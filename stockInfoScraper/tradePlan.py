@@ -1,4 +1,5 @@
-from .models import TradePlan
+from .models import TradePlan, TradeRecord
+from django.db.models import Sum
 
 
 class TradePlanView:
@@ -6,30 +7,36 @@ class TradePlanView:
         pass
 
     def createPlan(self, sid, planType, targetPrice, targetQuantity):
-        plan = TradePlan(sid=sid, planType=planType, targetPrice=targetPrice,
-                         targetQuantity=targetQuantity)
+        plan = TradePlan(
+            sid=sid,
+            planType=planType,
+            targetPrice=targetPrice,
+            targetQuantity=targetQuantity,
+        )
         plan.save()
 
     def readPlan(self, sidList):
         dictResultList = []
-        for each in sidList:
-            temp = TradePlan.objects.filter(sid=each)
-            for each in temp:
-                dictResultList.append({
+        if sidList == []:
+            q = TradePlan.objects.all()
+        else:
+            q = TradePlan.objects.filter(sid__in=sidList)
+        for each in q:
+            dictResultList.append(
+                {
                     "id": each.id,
                     "sid": each.sid,
                     "plan-type": each.planType,
                     "target-price": each.targetPrice,
-                    "target-quantity": each.targetQuantity
-                })
+                    "target-quantity": each.targetQuantity,
+                }
+            )
         return dictResultList
 
     def updatePlan(self, ID, planType, targetPrice, targetQuantity):
-        target = TradePlan.objects.get(id=ID)
-        target.planType = planType
-        target.targetPrice = targetPrice
-        target.targetQuantity = targetQuantity
-        target.save()
+        TradePlan.objects.filter(id=ID).update(
+            planType=planType, targetPrice=targetPrice, targetQuantity=targetQuantity
+        )
 
     def deletePlan(self, ID):
         target = TradePlan.objects.get(id=ID)

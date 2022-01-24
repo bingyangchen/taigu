@@ -21,17 +21,12 @@ class TradeRecordView:
         if dealTimeList != [] or sidList != []:    # specific dealTimes, specific sids
             if dealTimeList != [] and sidList != []:
                 result = TradeRecord.objects.filter(
-                    dealTime=dealTimeList[0]).filter(sid=sidList[0])
+                    dealTime__in=dealTimeList).filter(sid__in=sidList)
             elif dealTimeList == []:
-                result = TradeRecord.objects.filter(sid=sidList[0])
+                result = TradeRecord.objects.filter(sid__in=sidList)
             else:
-                result = TradeRecord.objects.filter(
-                    dealTime=dealTimeList[0])
-            for each in dealTimeList:
-                result.union(TradeRecord.objects.filter(dealTime=each))
-            for each in sidList:
-                result.union(TradeRecord.objects.filter(sid=each))
-        result = result.order_by("dealTime").reverse()
+                result = TradeRecord.objects.filter(dealTime__in=dealTimeList)
+        result = result.order_by("dealTime", "id").reverse()
         dictResultList = []
         for each in result:
             dictResultList.append({
@@ -46,14 +41,14 @@ class TradeRecordView:
         return dictResultList
 
     def updateTradeLog(self, ID, dealTime, sid, dealPrice, dealQuantity, handlingFee):
-        target = TradeRecord.objects.get(id=ID)
-        target.dealTime = int(dealTime)
-        target.sid = sid
-        target.companyName = self.getCompanyName(sid)
-        target.dealPrice = float(dealPrice)
-        target.dealQuantity = int(dealQuantity)
-        target.handlingFee = int(handlingFee)
-        target.save()
+        TradeRecord.objects.filter(id=ID).update(
+            dealTime = int(dealTime),
+            sid = sid,
+            companyName = self.getCompanyName(sid),
+            dealPrice = float(dealPrice),
+            dealQuantity = int(dealQuantity),
+            handlingFee = int(handlingFee)
+        )
 
     def deleteTradeLog(self, ID):
         target = TradeRecord.objects.get(id=ID)

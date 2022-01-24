@@ -1,8 +1,5 @@
-from django.shortcuts import render
-# from django.http.response import HttpResponse
-from django.http import HttpResponse
+from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-import json
 from .stockInfo import StockInfoView
 from .tradeRecord import TradeRecordView
 from .cashDividendRecord import CashDividendRecordView
@@ -12,22 +9,20 @@ from .tradePlan import TradePlanView
 
 @csrf_exempt
 def fetchStockInfo(request):
-    if request.method == 'GET':
+    if request.method == "GET":
         s = StockInfoView()
-        date = str(request.GET.get("date")) if request.GET.get(
-            "date") != None else None
-        sidList = str(request.GET.get("sid-list")).split(
-            ",") if request.GET.get("sid-list") != None else []
-        result = None
+        date = request.GET.get("date")
+        sidList = request.GET.get("sid-list", default=[])
+        sidList = sidList.split(",") if len(sidList) > 0 else sidList
         try:
             if date != None:
                 s.stocksSingleDay(date=date, sidList=sidList)
             else:
                 s.stocksSingleDay(sidList=sidList)
-            result = json.dumps({"data": s.result})
+            result = {"data": s.result}
         except Exception as e:
-            result = json.dumps({"Error Message from views": str(e)})
-        response = HttpResponse(result)
+            result = {"Error Message from views": str(e)}
+        response = JsonResponse(result)
         response["Access-Control-Allow-Origin"] = "*"
         return response
 
@@ -36,43 +31,59 @@ def fetchStockInfo(request):
 def tradeCRUD(request):
     if request.method == "POST":
         s = TradeRecordView()
-        mode = str(request.POST.get("mode"))
-        ID = str(request.POST.get("id"))
-        dealTime = str(request.POST.get("deal-time"))
-        sid = str(request.POST.get("sid"))
-        dealPrice = str(request.POST.get("deal-price"))
-        dealQuantity = str(request.POST.get("deal-quantity"))
-        handlingFee = str(request.POST.get("handling-fee"))
-        result = None
+        mode = request.POST.get("mode")
+        ID = request.POST.get("id")
+        dealTime = request.POST.get("deal-time")
+        sid = request.POST.get("sid")
+        dealPrice = request.POST.get("deal-price")
+        dealQuantity = request.POST.get("deal-quantity")
+        handlingFee = request.POST.get("handling-fee")
         if mode == "create":
-            if dealTime == "" or sid == "" or dealPrice == "" or dealQuantity == "" or handlingFee == "":
+            if (
+                dealTime == None
+                or sid == None
+                or dealPrice == None
+                or dealQuantity == None
+                or handlingFee == None
+            ):
                 result = {"error-message": "Data not sufficient."}
             else:
-                s.createTradeLog(dealTime, sid, dealPrice,
-                                 dealQuantity, handlingFee)
+                s.createTradeLog(dealTime, sid, dealPrice, dealQuantity, handlingFee)
                 result = {"success-message": "creation-success"}
         elif mode == "read":
-            dealTimeList = str(request.POST.get("deal-time-list")).split(
-                ",") if request.POST.get("deal-time-list") != None else []
-            sidList = str(request.POST.get("sid-list")).split(
-                ",") if request.POST.get("sid-list") != None else []
+            dealTimeList = request.POST.get("deal-time-list", default=[])
+            dealTimeList = (
+                dealTimeList.split(",") if len(dealTimeList) > 0 else dealTimeList
+            )
+            sidList = request.POST.get("sid-list", default=[])
+            sidList = sidList.split(",") if len(sidList) > 0 else sidList
             result = {"data": s.readTradeLog(dealTimeList, sidList)}
         elif mode == "update":
-            if ID == "" or dealTime == "" or sid == "" or dealPrice == "" or dealQuantity == "" or handlingFee == "":
+            if (
+                ID == None
+                or dealTime == None
+                or sid == None
+                or dealPrice == None
+                or dealQuantity == None
+                or handlingFee == None
+            ):
                 result = {"error-message": "Data not sufficient."}
             else:
-                s.updateTradeLog(ID, dealTime, sid, dealPrice,
-                                 dealQuantity, handlingFee)
+                s.updateTradeLog(
+                    ID, dealTime, sid, dealPrice, dealQuantity, handlingFee
+                )
                 result = {"success-message": "update-success"}
         elif mode == "delete":
-            s.deleteTradeLog(ID)
-            result = {"success-message": "deletion-success"}
+            if ID == None:
+                result = {"error-message": "Data not sufficient."}
+            else:
+                s.deleteTradeLog(ID)
+                result = {"success-message": "deletion-success"}
         else:
             result = {"error-message": "Mode Not Exsist"}
-        result = json.dumps(result)
     else:
         result = {"error-message": "Only POST methods are available."}
-    response = HttpResponse(result)
+    response = JsonResponse(result)
     response["Access-Control-Allow-Origin"] = "*"
     return response
 
@@ -81,39 +92,42 @@ def tradeCRUD(request):
 def dividendCRUD(request):
     if request.method == "POST":
         s = CashDividendRecordView()
-        mode = str(request.POST.get("mode"))
-        ID = str(request.POST.get("id"))
-        dealTime = str(request.POST.get("deal-time"))
-        sid = str(request.POST.get("sid"))
-        cashDividend = str(request.POST.get("cash-dividend"))
-        result = None
+        mode = request.POST.get("mode")
+        ID = request.POST.get("id")
+        dealTime = request.POST.get("deal-time")
+        sid = request.POST.get("sid")
+        cashDividend = request.POST.get("cash-dividend")
         if mode == "create":
-            if dealTime == "" or sid == "" or cashDividend == "":
+            if dealTime == None or sid == None or cashDividend == None:
                 result = {"error-message": "Data not sufficient."}
             else:
                 s.createCashDividendLog(dealTime, sid, cashDividend)
                 result = {"success-message": "creation-success"}
         elif mode == "read":
-            dealTimeList = str(request.POST.get("deal-time-list")).split(
-                ",") if request.POST.get("deal-time-list") != None else []
-            sidList = str(request.POST.get("sid-list")).split(
-                ",") if request.POST.get("sid-list") != None else []
+            dealTimeList = request.POST.get("deal-time-list", default=[])
+            dealTimeList = (
+                dealTimeList.split(",") if len(dealTimeList) > 0 else dealTimeList
+            )
+            sidList = request.POST.get("sid-list", default=[])
+            sidList = sidList.split(",") if len(sidList) > 0 else sidList
             result = {"data": s.readCashDividendLog(dealTimeList, sidList)}
         elif mode == "update":
-            if ID == "" or dealTime == "" or sid == "" or cashDividend == "":
+            if ID == None or dealTime == None or sid == None or cashDividend == None:
                 result = {"error-message": "Data not sufficient."}
             else:
                 s.updateCashDividendLog(ID, dealTime, sid, cashDividend)
                 result = {"success-message": "update-success"}
         elif mode == "delete":
-            s.deleteCashDividendLog(ID)
-            result = {"success-message": "deletion-success"}
+            if ID == None:
+                result = {"error-message": "Data not sufficient."}
+            else:
+                s.deleteCashDividendLog(ID)
+                result = {"success-message": "deletion-success"}
         else:
             result = {"error-message": "Mode Not Exist"}
-        result = json.dumps(result)
     else:
         result = {"error-message": "Only POST methods are available."}
-    response = HttpResponse(result)
+    response = JsonResponse(result)
     response["Access-Control-Allow-Origin"] = "*"
     return response
 
@@ -122,41 +136,39 @@ def dividendCRUD(request):
 def memoCRUD(request):
     if request.method == "POST":
         s = StockMemoView()
-        mode = str(request.POST.get("mode"))
-        ID = str(request.POST.get("id"))
-        sid = str(request.POST.get("sid"))
-        mainGoodsOrServices = str(request.POST.get("main-goods-or-services"))
-        strategyUsed = str(request.POST.get("strategy-used"))
-        myNote = str(request.POST.get("my-note"))
-        result = None
+        mode = request.POST.get("mode")
+        ID = request.POST.get("id")
+        sid = request.POST.get("sid")
+        mainGoodsOrServices = request.POST.get("main-goods-or-services")
+        strategyUsed = request.POST.get("strategy-used")
+        myNote = request.POST.get("my-note")
         if mode == "create":
-            if sid == "":
+            if sid == None:
                 result = {"error-message": "Data not sufficient."}
             else:
                 s.createMemo(sid, mainGoodsOrServices, strategyUsed, myNote)
                 result = {"success-message": "creation-success"}
         elif mode == "read":
-            sidList = str(request.POST.get("sid-list")).split(
-                ",") if request.POST.get("sid-list") != None else []
+            sidList = request.POST.get("sid-list", default=[])
+            sidList = sidList.split(",") if len(sidList) > 0 else sidList
             result = {"data": s.readMemo(sidList)}
         elif mode == "update":
-            if ID == "":
+            if ID == None:
                 result = {"error-message": "Data not sufficient."}
             else:
                 s.updateMemo(ID, mainGoodsOrServices, strategyUsed, myNote)
                 result = {"success-message": "update-success"}
         elif mode == "delete":
-            if ID == "":
+            if ID == None:
                 result = {"error-message": "Data not sufficient."}
             else:
                 s.deleteMemo(ID)
                 result = {"success-message": "deletion-success"}
         else:
             result = {"error-message": "Mode %s Not Exist" % mode}
-        result = json.dumps(result)
     else:
         result = {"error-message": "Only POST methods are available."}
-    response = HttpResponse(result)
+    response = JsonResponse(result)
     response["Access-Control-Allow-Origin"] = "*"
     return response
 
@@ -165,40 +177,38 @@ def memoCRUD(request):
 def planCRUD(request):
     if request.method == "POST":
         s = TradePlanView()
-        mode = str(request.POST.get("mode"))
-        ID = str(request.POST.get("id"))
-        sid = str(request.POST.get("sid"))
-        planType = str(request.POST.get("plan-type"))
-        targetPrice = str(request.POST.get("target-price"))
-        targetQuantity = str(request.POST.get("target-quantity"))
-        result = None
+        mode = request.POST.get("mode")
+        ID = request.POST.get("id")
+        sid = request.POST.get("sid")
+        planType = request.POST.get("plan-type")
+        targetPrice = request.POST.get("target-price")
+        targetQuantity = request.POST.get("target-quantity")
         if mode == "create":
-            if sid == "":
+            if sid == None:
                 result = {"error-message": "Data not sufficient."}
             else:
                 s.createPlan(sid, planType, targetPrice, targetQuantity)
                 result = {"success-message": "creation-success"}
         elif mode == "read":
-            sidList = str(request.POST.get("sid-list")).split(
-                ",") if request.POST.get("sid-list") != None else []
+            sidList = request.POST.get("sid-list", default=[])
+            sidList = sidList.split(",") if len(sidList) > 0 else sidList
             result = {"data": s.readPlan(sidList)}
         elif mode == "update":
-            if ID == "":
+            if ID == None:
                 result = {"error-message": "Data not sufficient."}
             else:
                 s.updatePlan(ID, planType, targetPrice, targetQuantity)
                 result = {"success-message": "update-success"}
         elif mode == "delete":
-            if ID == "":
+            if ID == None:
                 result = {"error-message": "Data not sufficient."}
             else:
                 s.deletePlan(ID)
                 result = {"success-message": "deletion-success"}
         else:
             result = {"error-message": "Mode %s Not Exist" % mode}
-        result = json.dumps(result)
     else:
         result = {"error-message": "Only POST methods are available."}
-    response = HttpResponse(result)
+    response = JsonResponse(result)
     response["Access-Control-Allow-Origin"] = "*"
     return response

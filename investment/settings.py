@@ -88,9 +88,9 @@ WSGI_APPLICATION = 'investment.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'Investment',
+        'NAME': 'investment',
         'USER': 'postgres',
-        'PASSWORD': 'REDACTED',
+        'PASSWORD': '0000',
         'HOST': 'localhost',
         'PORT': '5432'
     }
@@ -133,4 +133,5 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/3.1/howto/static-files/
 
-STATIC_URL = '/static/'
+STATIC_ROOT = 'staticfiles'
+STATIC_URL = '/staticfiles/'
