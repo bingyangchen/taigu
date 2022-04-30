@@ -1,8 +1,8 @@
 import dj_database_url
-from .settings import *
 import os
 
-# heroku使用的資料庫為PostgreSQL，所以要修改資料庫設定
+from .settings import *
+
 DATABASES = {
     "default": dj_database_url.config(),
 }
