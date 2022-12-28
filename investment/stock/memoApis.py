@@ -1,11 +1,13 @@
 import json
 
 from django.db.models import Sum
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpRequest
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from .models import stock_memo, company
+from investment.account.models import user as User
+
+from .models import stock_memo as StockMemo, company as Company
 from .utils import getCompanyName
 from ..decorators import require_login
 
@@ -13,7 +15,7 @@ from ..decorators import require_login
 @csrf_exempt
 @require_POST
 @require_login
-def crud(request):
+def crud(request: HttpRequest):
     helper = Helper()
 
     mode = request.POST.get("mode")
@@ -23,34 +25,34 @@ def crud(request):
     strategy = request.POST.get("strategy")
     note = request.POST.get("note")
 
-    res = {"error-message": "", "status": "failed", "data": []}
+    res = {"error": "", "success": False, "data": []}
 
     if mode == "create":
         if sid == None:
-            res["error-message"] = "Data not sufficient."
+            res["error"] = "Data not sufficient."
         else:
-            helper.create(
+            res["data"] = helper.create(
                 request.user, str(sid), str(business), str(strategy), str(note)
             )
-            res["status"] = "succeeded"
+            res["success"] = True
     elif mode == "read":
         sidList = json.loads(request.POST.get("sid-list", "[]"))
         res["data"] = helper.read(request.user, sidList)
-        res["status"] = "succeeded"
+        res["success"] = True
     elif mode == "update":
         if _id == None:
-            res["error-message"] = "Data not sufficient."
+            res["error"] = "Data not sufficient."
         else:
-            helper.update(_id, str(business), str(strategy), str(note))
-            res["status"] = "succeeded"
+            res["data"] = helper.update(_id, str(business), str(strategy), str(note))
+            res["success"] = True
     elif mode == "delete":
         if _id == None:
-            res["error-message"] = "Data not sufficient."
+            res["error"] = "Data not sufficient."
         else:
             helper.delete(_id)
-            res["status"] = "succeeded"
+            res["success"] = True
     else:
-        res["error-message"] = "Mode {} Not Exist".format(mode)
+        res["error"] = "Mode {} Not Exist".format(mode)
 
     return JsonResponse(res)
 
@@ -59,31 +61,45 @@ class Helper:
     def __init__(self):
         pass
 
-    def create(self, user, sid: str, business: str, strategy: str, note: str):
-        c, created = company.objects.get_or_create(
+    def create(
+        self,
+        user: User,
+        sid: str,
+        business: str,
+        strategy: str,
+        note: str,
+    ):
+        c, created = Company.objects.get_or_create(
             pk=sid, defaults={"name": getCompanyName(sid)}
         )
-        stock_memo.objects.create(
-            owner=user, company=c, business=business, strategy=strategy, note=note
+        m: StockMemo = StockMemo.objects.create(
+            owner=user,
+            company=c,
+            business=business,
+            strategy=strategy,
+            note=note,
         )
+        return {
+            "id": m.pk,
+            "sid": m.company.pk,
+            "company_name": m.company.name,
+            "business": m.business,
+            "strategy": m.strategy,
+            "note": m.note,
+        }
 
-    def read(self, user, sidList):
+    def read(self, user: User, sidList):
         result = []
-        if sidList == []:
-            autoSidQuery = (
-                user.trade_records.values("company__pk")
-                .annotate(sum=Sum("deal_quantity"))
-                .filter(sum__gt=0)
-                .values("company__pk")
-            )
-            for each in autoSidQuery:
-                sidList.append(each["company__pk"])
-        query = user.stock_memos.filter(company__pk__in=sidList)
+        if sidList != []:
+            query = user.stock_memos.filter(company__pk__in=sidList)
+        else:
+            query = user.stock_memos.all()
         for each in query:
             result.append(
                 {
                     "id": each.pk,
                     "sid": each.company.pk,
+                    "company_name": each.company.name,
                     "business": each.business,
                     "strategy": each.strategy,
                     "note": each.note,
@@ -91,12 +107,20 @@ class Helper:
             )
         return result
 
-    def update(self, _id, business: str, strategy: str, note: str):
-        stock_memo.objects.filter(pk=_id).update(
-            business=business,
-            strategy=strategy,
-            note=note,
-        )
+    def update(self, _id: str, business: str, strategy: str, note: str):
+        m: StockMemo = StockMemo.objects.get(pk=_id)
+        m.business = business
+        m.strategy = strategy
+        m.note = note
+        m.save()
+        return {
+            "id": m.pk,
+            "sid": m.company.pk,
+            "company_name": m.company.name,
+            "business": m.business,
+            "strategy": m.strategy,
+            "note": m.note,
+        }
 
     def delete(self, _id):
-        stock_memo.objects.get(pk=_id).delete()
+        StockMemo.objects.get(pk=_id).delete()

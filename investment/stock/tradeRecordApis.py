@@ -1,5 +1,6 @@
 import json
 import datetime
+from typing import List
 
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -19,13 +20,13 @@ def crud(request):
 
     mode = request.POST.get("mode")
     _id = request.POST.get("id")
-    dealTime = request.POST.get("deal-time")
+    dealTime = request.POST.get("deal_time")
     sid = request.POST.get("sid")
-    dealPrice = request.POST.get("deal-price")
-    dealQuantity = request.POST.get("deal-quantity")
-    handlingFee = request.POST.get("handling-fee")
+    dealPrice = request.POST.get("deal_price")
+    dealQuantity = request.POST.get("deal_quantity")
+    handlingFee = request.POST.get("handling_fee")
 
-    res = {"error-message": "", "status": "failed", "data": []}
+    res = {"error": "", "success": False, "data": None}
     if mode == "create":
         if (
             dealTime == None
@@ -34,10 +35,10 @@ def crud(request):
             or dealQuantity == None
             or handlingFee == None
         ):
-            res["error-message"] = "Data not sufficient."
+            res["error"] = "Data not sufficient."
         else:
             dealTime = datetime.datetime.strptime(dealTime, "%Y-%m-%d").date()
-            helper.create(
+            res["data"] = helper.create(
                 request.user,
                 dealTime,
                 str(sid),
@@ -45,15 +46,15 @@ def crud(request):
                 int(dealQuantity),
                 int(handlingFee),
             )
-            res["status"] = "succeeded"
+            res["success"] = True
     elif mode == "read":
         dealTimeList = [
             datetime.datetime.strptime(each, "%Y-%m-%d").date()
-            for each in json.loads(request.POST.get("deal-time-list", "[]"))
+            for each in json.loads(request.POST.get("deal_time_list", "[]"))
         ]
-        sidList = json.loads(request.POST.get("sid-list", "[]"))
+        sidList = json.loads(request.POST.get("sid_list", "[]"))
         res["data"] = helper.read(request.user, dealTimeList, sidList)
-        res["status"] = "succeeded"
+        res["success"] = True
     elif mode == "update":
         if (
             _id == None
@@ -63,10 +64,10 @@ def crud(request):
             or dealQuantity == None
             or handlingFee == None
         ):
-            res["error-message"] = "Data not sufficient."
+            res["error"] = "Data not sufficient."
         else:
             dealTime = datetime.datetime.strptime(dealTime, "%Y-%m-%d").date()
-            helper.update(
+            res["data"] = helper.update(
                 _id,
                 dealTime,
                 str(sid),
@@ -74,15 +75,15 @@ def crud(request):
                 int(dealQuantity),
                 int(handlingFee),
             )
-            res["status"] = "succeeded"
+            res["success"] = True
     elif mode == "delete":
         if _id == None:
-            res["error-message"] = "Data not sufficient."
+            res["error"] = "Data not sufficient."
         else:
             helper.delete(_id)
-            res["status"] = "succeeded"
+            res["success"] = True
     else:
-        res["error-message"] = "Mode Not Exsist"
+        res["error"] = "Mode Not Exsist"
 
     return JsonResponse(res)
 
@@ -103,7 +104,7 @@ class Helper:
         c, created = company.objects.get_or_create(
             pk=sid, defaults={"name": getCompanyName(sid)}
         )
-        trade_record.objects.create(
+        r = trade_record.objects.create(
             owner=user,
             company=c,
             deal_time=dealTime,
@@ -111,8 +112,17 @@ class Helper:
             deal_quantity=int(dealQuantity),
             handling_fee=int(handlingFee),
         )
+        return {
+            "id": r.pk,
+            "deal_time": r.deal_time,
+            "sid": r.company.pk,
+            "company_name": r.company.name,
+            "deal_price": r.deal_price,
+            "deal_quantity": r.deal_quantity,
+            "handling_fee": r.handling_fee,
+        }
 
-    def read(self, user: User, dealTimeList, sidList):
+    def read(self, user: User, dealTimeList, sidList) -> List:
         if dealTimeList != [] or sidList != []:
             if dealTimeList != [] and sidList != []:
                 result = user.trade_records.filter(deal_time__in=dealTimeList).filter(
@@ -130,12 +140,12 @@ class Helper:
             dictResultList.append(
                 {
                     "id": each.pk,
-                    "deal-time": each.deal_time,
+                    "deal_time": each.deal_time,
                     "sid": each.company.pk,
-                    "company-name": each.company.name,
-                    "deal-price": each.deal_price,
-                    "deal-quantity": each.deal_quantity,
-                    "handling-fee": each.handling_fee,
+                    "company_name": each.company.name,
+                    "deal_price": each.deal_price,
+                    "deal_quantity": each.deal_quantity,
+                    "handling_fee": each.handling_fee,
                 }
             )
         return dictResultList
@@ -152,13 +162,22 @@ class Helper:
         c, created = company.objects.get_or_create(
             pk=sid, defaults={"name": getCompanyName(sid)}
         )
-        trade_record.objects.filter(pk=_id).update(
-            company=c,
-            deal_time=dealTime,
-            deal_price=float(dealPrice),
-            deal_quantity=int(dealQuantity),
-            handling_fee=int(handlingFee),
-        )
+        r = trade_record.objects.get(pk=_id)
+        r.company = c
+        r.deal_time = dealTime
+        r.deal_price = float(dealPrice)
+        r.deal_quantity = int(dealQuantity)
+        r.handling_fee = int(handlingFee)
+        r.save()
+        return {
+            "id": r.pk,
+            "deal_time": r.deal_time,
+            "sid": r.company.pk,
+            "company_name": r.company.name,
+            "deal_price": r.deal_price,
+            "deal_quantity": r.deal_quantity,
+            "handling_fee": r.handling_fee,
+        }
 
     def delete(self, _id):
         trade_record.objects.get(pk=_id).delete()
