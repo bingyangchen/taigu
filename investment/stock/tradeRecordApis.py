@@ -7,8 +7,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from .utils import getCompanyName
-from .models import trade_record, company
-from ..account.models import user as User
+from .models import TradeRecord, Company
+from investment.account.models import User
 from ..decorators import require_login
 
 
@@ -26,7 +26,7 @@ def crud(request):
     dealQuantity = request.POST.get("deal_quantity")
     handlingFee = request.POST.get("handling_fee")
 
-    res = {"error": "", "success": False, "data": None}
+    res = {"success": False, "data": None}
     if mode == "create":
         if (
             dealTime == None
@@ -101,10 +101,10 @@ class Helper:
         dealQuantity: int,
         handlingFee: int,
     ):
-        c, created = company.objects.get_or_create(
+        c, created = Company.objects.get_or_create(
             pk=sid, defaults={"name": getCompanyName(sid)}
         )
-        r = trade_record.objects.create(
+        r = TradeRecord.objects.create(
             owner=user,
             company=c,
             deal_time=dealTime,
@@ -159,10 +159,10 @@ class Helper:
         dealQuantity: int,
         handlingFee: int,
     ):
-        c, created = company.objects.get_or_create(
+        c, created = Company.objects.get_or_create(
             pk=sid, defaults={"name": getCompanyName(sid)}
         )
-        r = trade_record.objects.get(pk=_id)
+        r = TradeRecord.objects.get(pk=_id)
         r.company = c
         r.deal_time = dealTime
         r.deal_price = float(dealPrice)
@@ -180,4 +180,4 @@ class Helper:
         }
 
     def delete(self, _id):
-        trade_record.objects.get(pk=_id).delete()
+        TradeRecord.objects.get(pk=_id).delete()

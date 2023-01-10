@@ -4,11 +4,11 @@ from django.http import JsonResponse, HttpRequest, HttpResponseBadRequest
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from django.contrib.auth import authenticate
-from django.conf import settings
+from django.contrib.auth.hashers import check_password
 
 from rest_framework.authtoken.models import Token
 
-from .models import user as User
+from .models import User
 from .utils import validate_registration_info, update_user
 from ..decorators import require_login
 
@@ -16,12 +16,7 @@ from ..decorators import require_login
 @csrf_exempt
 @require_POST
 def register(request):
-    """
-    "username": str,
-    "email": str,
-    "password": str
-    """
-    res = {"success": False, "error": None}
+    res = {"success": False}
     try:
         username = request.POST.get("username")
         email = request.POST.get("email")
@@ -43,17 +38,12 @@ def register(request):
 
 @csrf_exempt
 @require_POST
-def login(request):
-    """
-    "email": str,
-    "password": str
-    """
-    res = {"success": False, "error": None}
+def login(request: HttpRequest):
+    res = {"success": False}
     if (email := request.POST.get("email")) and (
         password := request.POST.get("password")
     ):
         try:
-            print(0)
             user = authenticate(request, email=email, password=password)
             request.user = user
             token = Token.objects.get_or_create(user=user)[0].key
@@ -62,7 +52,6 @@ def login(request):
             res.headers["new-token"] = token
             return res
         except Exception as e:
-            print(1)
             res["error"] = str(e)
             return HttpResponseBadRequest(JsonResponse(res))
     else:
@@ -73,10 +62,8 @@ def login(request):
 @csrf_exempt
 @require_POST
 @require_login
-def check_login(request):
-    """ """
+def check_login(request: HttpRequest):
     res = {
-        "error": None,
         "success": True,
         "data": {
             "id": request.user.pk,
@@ -90,29 +77,22 @@ def check_login(request):
 
 @csrf_exempt
 @require_POST
-def logout(request):
-    """ """
+@require_login
+def logout(request: HttpRequest):
     res = {"success": False}
     Token.objects.filter(user=request.user).delete()
     res["success"] = True
     res = JsonResponse(res)
     res.headers["is-log-out"] = "yes"
-    res.delete_cookie("token", samesite=settings.CSRF_COOKIE_SAMESITE)
+    res.delete_cookie("token", samesite="None")
     return res
 
 
 @csrf_exempt
 @require_POST
+@require_login
 def update(request: HttpRequest):
-    """
-    "id": str,
-    "username": str | None,
-    "email": str | None,
-    "avatar_url": str | None
-    "old_password": str | None
-    "new_password": str | None
-    """
-    res = {"success": False, "error": None, "data": {}}
+    res = {"success": False, "data": None}
     try:
         data_posted = json.loads(request.body)
 
@@ -124,7 +104,7 @@ def update(request: HttpRequest):
         new_password = data_posted.get("new_password")
 
         u = update_user(
-            id=id,
+            id=id or request.user.pk,
             username=username,
             email=email,
             avatar_url=avatar_url,
@@ -145,4 +125,26 @@ def update(request: HttpRequest):
             res["error"] = str(list(e)[0])
         except:
             res["error"] = str(e)
+        return HttpResponseBadRequest(JsonResponse(res))
+
+
+@csrf_exempt
+@require_POST
+@require_login
+def delete(request: HttpRequest):
+    data_posted = json.loads(request.body)
+    password = data_posted.get("password")
+
+    res = {"success": False}
+
+    if check_password(password, request.user.password):
+        Token.objects.filter(user=request.user).delete()
+        request.user.delete()
+        res["success"] = True
+        res = JsonResponse(res)
+        res.headers["is-log-out"] = "yes"
+        res.delete_cookie("token", samesite="None")
+        return res
+    else:
+        res["error"] = "Wrong Password"
         return HttpResponseBadRequest(JsonResponse(res))

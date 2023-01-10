@@ -3,7 +3,7 @@ from django.contrib.auth.hashers import check_password
 
 from rest_framework.authtoken.models import Token
 
-from ..account.models import user as User
+from .models import User
 
 
 class MyBackend(BaseBackend):
@@ -20,7 +20,7 @@ class MyBackend(BaseBackend):
                 if check_password(password, user.password):
                     return user
                 else:
-                    raise Exception("Login Failed")
+                    raise Exception("Wrong Password")
             except User.DoesNotExist:
-                raise Exception("Login Failed")
+                raise Exception("User Not Exists")
         return None
