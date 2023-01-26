@@ -1,8 +1,8 @@
 import json
 
-from django.http import JsonResponse, HttpRequest, HttpResponseBadRequest
+from django.http import JsonResponse, HttpRequest
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_GET
 from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import check_password
 
@@ -23,7 +23,6 @@ def register(request):
         password = request.POST.get("password")
 
         validate_registration_info(username, email, password)
-
         User.objects.create_user(email, password, username=username)
 
         res["success"] = True
@@ -33,7 +32,7 @@ def register(request):
             res["error"] = str(list(e)[0])
         except:
             res["error"] = str(e)
-        return HttpResponseBadRequest(JsonResponse(res))
+        return JsonResponse(res, status=400)
 
 
 @csrf_exempt
@@ -53,16 +52,16 @@ def login(request: HttpRequest):
             return res
         except Exception as e:
             res["error"] = str(e)
-            return HttpResponseBadRequest(JsonResponse(res))
+            return JsonResponse(res, status=400)
     else:
         res["error"] = "Info not sufficient."
-        return HttpResponseBadRequest(JsonResponse(res))
+        return JsonResponse(res, status=400)
 
 
 @csrf_exempt
-@require_POST
+@require_GET
 @require_login
-def check_login(request: HttpRequest):
+def me(request: HttpRequest):
     res = {
         "success": True,
         "data": {
@@ -76,7 +75,7 @@ def check_login(request: HttpRequest):
 
 
 @csrf_exempt
-@require_POST
+@require_GET
 @require_login
 def logout(request: HttpRequest):
     res = {"success": False}
@@ -125,26 +124,27 @@ def update(request: HttpRequest):
             res["error"] = str(list(e)[0])
         except:
             res["error"] = str(e)
-        return HttpResponseBadRequest(JsonResponse(res))
+        return JsonResponse(res, status=400)
 
 
 @csrf_exempt
-@require_POST
 @require_login
 def delete(request: HttpRequest):
-    data_posted = json.loads(request.body)
-    password = data_posted.get("password")
-
     res = {"success": False}
-
-    if check_password(password, request.user.password):
-        Token.objects.filter(user=request.user).delete()
-        request.user.delete()
-        res["success"] = True
-        res = JsonResponse(res)
-        res.headers["is-log-out"] = "yes"
-        res.delete_cookie("token", samesite="None")
-        return res
+    if request.method == "DELETE":
+        data_posted = json.loads(request.body)
+        password = data_posted.get("password")
+        if check_password(password, request.user.password):
+            Token.objects.filter(user=request.user).delete()
+            request.user.delete()
+            res["success"] = True
+            res = JsonResponse(res)
+            res.headers["is-log-out"] = "yes"
+            res.delete_cookie("token", samesite="None")
+            return res
+        else:
+            res["error"] = "Wrong Password"
+            return JsonResponse(res, status=400)
     else:
-        res["error"] = "Wrong Password"
-        return HttpResponseBadRequest(JsonResponse(res))
+        res["error"] = "DELETE method is required for this endpoint."
+        return JsonResponse(res, status=405)
