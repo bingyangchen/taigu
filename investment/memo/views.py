@@ -1,24 +1,21 @@
 import json
 
 from django.http import HttpRequest, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
+from investment.core.decorators import require_login
 from investment.stock.models import Company
 from investment.stock.utils import UnknownStockIdError, fetch_company_info
 
-from ..decorators import require_login
 from .models import StockMemo, TradePlan
 
 
-@csrf_exempt
 @require_POST
 @require_login
-def update_or_create_stock_memo(request: HttpRequest, sid):
+def update_or_create_stock_memo(request: HttpRequest, sid: str):
     res = {"success": False, "data": None}
 
     payload = json.loads(request.body)
-    sid = str(sid)
     business = payload.get("business")
     strategy = payload.get("strategy")
     note = payload.get("note")
@@ -34,11 +31,11 @@ def update_or_create_stock_memo(request: HttpRequest, sid):
         )
         m = StockMemo.objects.filter(owner=request.user, company=c).first()
         if m:
-            if business != None:
+            if business is not None:
                 m.business = business
-            if strategy != None:
+            if strategy is not None:
                 m.strategy = strategy
-            if note != None:
+            if note is not None:
                 m.note = note
             m.save()
         else:
@@ -63,7 +60,6 @@ def update_or_create_stock_memo(request: HttpRequest, sid):
     return JsonResponse(res)
 
 
-@csrf_exempt
 @require_GET
 @require_login
 def list_stock_memo(request: HttpRequest):
@@ -93,7 +89,6 @@ def list_stock_memo(request: HttpRequest):
     return JsonResponse(res)
 
 
-@csrf_exempt
 @require_login
 def create_or_list_trade_plan(request: HttpRequest):
     res = {"success": False, "data": None}
@@ -102,8 +97,8 @@ def create_or_list_trade_plan(request: HttpRequest):
         if (
             (not (sid := payload.get("sid")))
             or (not (plan_type := payload.get("plan_type")))
-            or ((target_price := payload.get("target_price")) == None)
-            or ((target_quantity := payload.get("target_quantity")) == None)
+            or ((target_price := payload.get("target_price")) is None)
+            or ((target_quantity := payload.get("target_quantity")) is None)
         ):
             res["error"] = "Data Not Sufficient"
         else:
@@ -164,7 +159,6 @@ def create_or_list_trade_plan(request: HttpRequest):
     return JsonResponse(res)
 
 
-@csrf_exempt
 @require_login
 def update_or_delete_trade_plan(request: HttpRequest, id):
     res = {"success": False, "data": None}
@@ -175,8 +169,8 @@ def update_or_delete_trade_plan(request: HttpRequest, id):
         if (
             (not (sid := payload.get("sid")))
             or (not (plan_type := payload.get("plan_type")))
-            or ((target_price := payload.get("target_price")) == None)
-            or ((target_quantity := payload.get("target_quantity")) == None)
+            or ((target_price := payload.get("target_price")) is None)
+            or ((target_quantity := payload.get("target_quantity")) is None)
         ):
             res["error"] = "Data Not Sufficient"
         else:
