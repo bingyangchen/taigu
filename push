@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 if [[ -z $1 ]]; then
     echo Please provide the commit message.
@@ -8,11 +8,7 @@ else
     # git config --local user.name "Jamison Chen"
     # git config --local user.email "REDACTED"
 
-    git add .
+    git add -A
     git commit -m "$1"
-
-    # ssh-add -D
-    # ssh-add ~/.ssh/id_rsa
-
-    git push origin master
+    git push -u origin master
 fi

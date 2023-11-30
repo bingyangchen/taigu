@@ -1,5 +1,6 @@
 import csv
 import datetime
+from contextlib import suppress
 from io import StringIO
 from time import sleep
 
@@ -9,6 +10,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from dateutil.relativedelta import relativedelta
 from django.conf import settings
+from django_apscheduler import util
 from django_apscheduler.jobstores import DjangoJobStore
 from django_apscheduler.models import DjangoJobExecution
 from pyquery import PyQuery
@@ -33,19 +35,22 @@ def fetch_company_info(sid: str) -> dict:
         raise UnknownStockIdError("Unknown Stock ID")
 
 
+@util.close_old_connections
 def fetch_and_store_real_time_info() -> None:
-    queryset = Company.objects.filter(trade_type__isnull=False).values(
+    print("Start Fetching Realtime Stock Info...")
+    query_set = Company.objects.filter(trade_type__isnull=False).values(
         "pk", "trade_type"
     )
-    all = list(map(lambda x: f"{x['trade_type']}_{x['pk']}.tw", queryset))
+    all = list(map(lambda x: f"{x['trade_type']}_{x['pk']}.tw", query_set))
     batch_size = 150
+    print(f"Expected request count: {len(all) / batch_size}")
     while len(all) > 0:
-        start_timestamp = datetime.datetime.now()
-        query = "|".join(all[:batch_size])
-        url = f"{InfoEndpoint.single_day['real_time']}{query}"
+        start = datetime.datetime.now()
+        url = f"{InfoEndpoint.single_day['real_time']}{'|'.join(all[:batch_size])}"
         try:
-            r = requests.get(url, timeout=7).json()
-            for row in r["msgArray"]:
+            response = requests.get(url, timeout=10)
+            json_data = response.json()
+            for row in json_data["msgArray"]:
                 try:
                     # parse row data
                     company_id = row["c"]
@@ -104,16 +109,19 @@ def fetch_and_store_real_time_info() -> None:
                     )
                 except Exception:
                     continue
+            print(".", end="")
         except Exception as e:
+            print("x")
             print(e)
+        finally:
+            all = all[batch_size:]
 
-        all = all[batch_size:]
-
-        # deal with rate limit (3 requests per 5 seconds)
-        sleep(max(0, 1.8 - (datetime.datetime.now() - start_timestamp).total_seconds()))
-    print("All Realtime Stock Info Updated")
+            # deal with rate limit (3 requests per 5 seconds)
+            sleep(max(0, 2 - (datetime.datetime.now() - start).total_seconds()))
+    print("All Realtime Stock Info Updated!")
 
 
+@util.close_old_connections
 def fetch_and_store_latest_day_info() -> None:
     date = (datetime.datetime.now(pytz.utc) + datetime.timedelta(hours=8)).date()
 
@@ -197,21 +205,21 @@ def fetch_and_store_latest_day_info() -> None:
 
 
 def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> None:
-    end_datetime = datetime.datetime.now()
-    start_datetime = end_datetime - relativedelta(days=80)
+    end = datetime.datetime.now()
+    start = end - relativedelta(days=80)
     interval = "1d"
     if frequency == Frequency.WEEKLY:
-        start_datetime = end_datetime - relativedelta(weeks=55)
+        start = end - relativedelta(weeks=55)
         interval = "1wk"
     elif frequency == Frequency.MONTHLY:
-        start_datetime = end_datetime - relativedelta(months=55)
+        start = end - relativedelta(months=55)
         interval = "1mo"
 
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3"  # noqa: E501
     }
     response = requests.get(
-        f"{InfoEndpoint.multiple_days}{company.pk}.{'TW' if company.trade_type == TradeType.TSE else 'TWO'}?period1={int(start_datetime.timestamp())}&period2={int(end_datetime.timestamp())}&interval={interval}&events=history&includeAdjustedClose=true",  # noqa: E501
+        f"{InfoEndpoint.multiple_days}{company.pk}.{'TW' if company.trade_type == TradeType.TSE else 'TWO'}?period1={int(start.timestamp())}&period2={int(end.timestamp())}&interval={interval}&events=history&includeAdjustedClose=true",  # noqa: E501
         headers=headers,
     )
     data = StringIO(response.text)
@@ -237,18 +245,17 @@ def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> N
             )
 
 
+@util.close_old_connections
 def update_all_stocks_history() -> None:
     for company in Company.objects.filter(trade_type__isnull=False):
-        start_timestamp = datetime.datetime.now()
-        try:
+        start = datetime.datetime.now()
+        with suppress(Exception):
             fetch_and_store_historical_info_yahoo(
                 company=company, frequency=Frequency.DAILY
             )
-        except Exception:
-            ...
 
         # deal with rate limit (3000 per hour)
-        sleep(max(0, 2 - (datetime.datetime.now() - start_timestamp).total_seconds()))
+        sleep(max(0, 2 - (datetime.datetime.now() - start).total_seconds()))
 
 
 def set_up_cron_jobs() -> None:
@@ -265,7 +272,7 @@ def set_up_cron_jobs() -> None:
     )
     scheduler.add_job(
         fetch_and_store_real_time_info,
-        trigger=CronTrigger.from_crontab("0/2 9-14 * * MON-FRI"),
+        trigger=CronTrigger.from_crontab("* 9-14 * * MON-FRI"),
         id="fetch_and_store_real_time_info",
         max_instances=1,
         replace_existing=True,
