@@ -1,8 +1,9 @@
 import csv
-import datetime
 from contextlib import suppress
+from datetime import date, datetime, timedelta
 from io import StringIO
 from time import sleep
+from typing import Literal
 
 import pytz
 import requests
@@ -16,13 +17,11 @@ from django_apscheduler.models import DjangoJobExecution
 from pyquery import PyQuery
 
 from . import Frequency, InfoEndpoint, TradeType, UnknownStockIdError
-from .models import Company, History, StockInfo
+from .models import Company, History, MarketIndexPerMinute, StockInfo
 
 
 def fetch_company_info(sid: str) -> dict:
-    response = requests.post(
-        f"https://isin.twse.com.tw/isin/single_main.jsp?owncode={sid}"
-    )
+    response = requests.post(f"{InfoEndpoint.company}{sid}")
     document = PyQuery(response.text)
     name = document.find("tr:nth-child(2)>td:nth-child(4)").text()
     trade_type = document.find("tr:nth-child(2)>td:nth-child(5)").text()
@@ -36,17 +35,20 @@ def fetch_company_info(sid: str) -> dict:
 
 
 @util.close_old_connections
-def fetch_and_store_real_time_info() -> None:
-    print("Start Fetching Realtime Stock Info...")
+def fetch_and_store_realtime_stock_info() -> None:
+    print("Start Fetching Realtime Stock Info")
+    market_indices = ["t00", "o00"]
     query_set = Company.objects.filter(trade_type__isnull=False).values(
         "pk", "trade_type"
     )
-    all = list(map(lambda x: f"{x['trade_type']}_{x['pk']}.tw", query_set))
+    all = [f"tse_{market_indices[0]}.tw", f"otc_{market_indices[1]}.tw"] + list(
+        map(lambda x: f"{x['trade_type']}_{x['pk']}.tw", query_set)
+    )
     batch_size = 150
     print(f"Expected request count: {len(all) / batch_size}")
     while len(all) > 0:
-        start = datetime.datetime.now()
-        url = f"{InfoEndpoint.single_day['real_time']}{'|'.join(all[:batch_size])}"
+        start = datetime.now()
+        url = f"{InfoEndpoint.realtime['stock']}{'|'.join(all[:batch_size])}"
         try:
             response = requests.get(url, timeout=10)
             json_data = response.json()
@@ -54,30 +56,40 @@ def fetch_and_store_real_time_info() -> None:
                 try:
                     # parse row data
                     company_id = row["c"]
-                    date = datetime.datetime.strptime(row["d"], "%Y%m%d").date()
-                    quantity = (int(row["v"]) * 1000) if row["v"] != "-" else 0
+                    date = datetime.strptime(row["d"], "%Y%m%d").date()
+                    quantity = (
+                        int(row["v"]) * 1000
+                        if row.get("v") is not None and row["v"] != "-"
+                        else 0
+                    )
                     yesterday_price = (
-                        round(float(row["y"]), 2) if row["y"] != "-" else 0.0
+                        round(float(row["y"]), 2)
+                        if row.get("y") is not None and row["y"] != "-"
+                        else 0.0
                     )
                     current_dealt_price = (
-                        round(float(row["z"]), 2) if row["z"] != "-" else None
+                        round(float(row["z"]), 2)
+                        if row.get("z") is not None and row["z"] != "-"
+                        else None
                     )
                     lowest_ask_price = (
                         round(float(row["a"].split("_")[0]), 2)
-                        if row["a"] != "-"
+                        if row.get("a") is not None and row["a"] != "-"
                         else None
                     )
                     highest_bid_price = (
                         round(float(row["b"].split("_")[0]), 2)
-                        if row["b"] != "-"
+                        if row.get("b") is not None and row["b"] != "-"
                         else None
                     )
                     price_upper_bound = (
-                        round(float(row["u"]), 2) if row["u"] != "-" else None
+                        round(float(row["u"]), 2)
+                        if row.get("u") is not None and row["u"] != "-"
+                        else None
                     )
                     price_lower_bound = (
                         round(float(row["w"]), 2)
-                        if row.get("w") and (row["w"] != "-")
+                        if row.get("w") is not None and row["w"] != "-"
                         else None
                     )
 
@@ -97,17 +109,26 @@ def fetch_and_store_real_time_info() -> None:
                     elif yesterday_price:
                         price = yesterday_price
 
-                    # create or update stock info
-                    StockInfo.objects.update_or_create(
-                        company=Company.objects.get(pk=company_id),
-                        defaults={
-                            "date": date,
-                            "quantity": quantity,
-                            "close_price": price,
-                            "fluct_price": round(price - yesterday_price, 2),
-                        },
-                    )
-                except Exception:
+                    fluct_price = round(price - yesterday_price, 2)
+                    if company_id in market_indices:
+                        store_market_per_minute_info(
+                            id=company_id,
+                            date=date,
+                            price=price,
+                            fluct_price=fluct_price,
+                        )
+                    else:
+                        StockInfo.objects.update_or_create(
+                            company=Company.objects.get(pk=company_id),
+                            defaults={
+                                "date": date,
+                                "quantity": quantity,
+                                "close_price": price,
+                                "fluct_price": fluct_price,
+                            },
+                        )
+                except Exception as e:
+                    print(e)
                     continue
             print(".", end="")
         except Exception as e:
@@ -117,15 +138,42 @@ def fetch_and_store_real_time_info() -> None:
             all = all[batch_size:]
 
             # deal with rate limit (3 requests per 5 seconds)
-            sleep(max(0, 2 - (datetime.datetime.now() - start).total_seconds()))
-    print("All Realtime Stock Info Updated!")
+            sleep(max(0, 2 - (datetime.now() - start).total_seconds()))
+    print("\nAll Realtime Stock Info Updated!")
+
+
+def store_market_per_minute_info(
+    id: Literal["t00", "o00"], date: date, price: float, fluct_price: float
+) -> None:
+    now = (datetime.now(pytz.utc) + timedelta(hours=8)).time()
+    minutes_after_opening = (now.hour - 9) * 60 + now.minute
+
+    # Do nothing during 13:30 ~ 13:58
+    if 269 < minutes_after_opening < 298:
+        return
+
+    # Convert the last few minutes to 270
+    if minutes_after_opening >= 298:
+        minutes_after_opening = 270
+
+    market = TradeType.TSE if id == "t00" else TradeType.OTC
+
+    # Delete data that are not belong to the latest day
+    MarketIndexPerMinute.objects.filter(market=market).exclude(date=date).delete()
+
+    MarketIndexPerMinute.objects.get_or_create(
+        market=market,
+        date=date,
+        number=minutes_after_opening,
+        defaults={"price": price, "fluct_price": fluct_price},
+    )
 
 
 @util.close_old_connections
-def fetch_and_store_latest_day_info() -> None:
-    date = (datetime.datetime.now(pytz.utc) + datetime.timedelta(hours=8)).date()
+def fetch_and_store_close_info_today() -> None:
+    date = (datetime.now(pytz.utc) + timedelta(hours=8)).date()
 
-    # Process TSE trade type
+    # Process TSE stocks
     try:
         tse_response: list[dict[str, str]] = requests.get(
             InfoEndpoint.single_day[TradeType.TSE]
@@ -151,12 +199,13 @@ def fetch_and_store_latest_day_info() -> None:
                         "fluct_price": round(float(row["Change"] or 0.0), 2),
                     },
                 )
-            except Exception:
+            except Exception as e:
+                print(e)
                 continue
     except Exception as e:
-        print(str(e))
+        print(e)
 
-    # Process OTC trade type
+    # Process OTC stocks
     try:
         otc_response: list[dict[str, str]] = requests.get(
             InfoEndpoint.single_day[TradeType.OTC]
@@ -197,15 +246,16 @@ def fetch_and_store_latest_day_info() -> None:
                         ),
                     },
                 )
-            except Exception:
+            except Exception as e:
+                print(e)
                 continue
     except Exception as e:
-        print(str(e))
-    print("Stock Info of Latest Day Updated")
+        print(e)
+    print("Stock info is up to date!")
 
 
 def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> None:
-    end = datetime.datetime.now()
+    end = datetime.now()
     start = end - relativedelta(days=80)
     interval = "1d"
     if frequency == Frequency.WEEKLY:
@@ -239,7 +289,7 @@ def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> N
             History.objects.create(
                 company=company,
                 frequency=frequency,
-                date=datetime.datetime.strptime(row[0], "%Y-%m-%d").date(),
+                date=datetime.strptime(row[0], "%Y-%m-%d").date(),
                 quantity=quantity,
                 close_price=close_price,
             )
@@ -248,14 +298,14 @@ def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> N
 @util.close_old_connections
 def update_all_stocks_history() -> None:
     for company in Company.objects.filter(trade_type__isnull=False):
-        start = datetime.datetime.now()
+        start = datetime.now()
         with suppress(Exception):
             fetch_and_store_historical_info_yahoo(
                 company=company, frequency=Frequency.DAILY
             )
 
         # deal with rate limit (3000 per hour)
-        sleep(max(0, 2 - (datetime.datetime.now() - start).total_seconds()))
+        sleep(max(0, 2 - (datetime.now() - start).total_seconds()))
 
 
 def set_up_cron_jobs() -> None:
@@ -264,16 +314,16 @@ def set_up_cron_jobs() -> None:
     scheduler.add_jobstore(DjangoJobStore(), "default")
     scheduler.remove_all_jobs()
     scheduler.add_job(
-        fetch_and_store_latest_day_info,
-        trigger=CronTrigger.from_crontab("4 14 * * MON-FRI"),
-        id="fetch_and_store_latest_day_info",
+        fetch_and_store_realtime_stock_info,
+        trigger=CronTrigger.from_crontab("* 9-14 * * MON-FRI"),
+        id="fetch_and_store_realtime_stock_info",
         max_instances=1,
         replace_existing=True,
     )
     scheduler.add_job(
-        fetch_and_store_real_time_info,
-        trigger=CronTrigger.from_crontab("* 9-14 * * MON-FRI"),
-        id="fetch_and_store_real_time_info",
+        fetch_and_store_close_info_today,
+        trigger=CronTrigger.from_crontab("4 14 * * MON-FRI"),
+        id="fetch_and_store_close_info_today",
         max_instances=1,
         replace_existing=True,
     )
