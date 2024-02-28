@@ -3,6 +3,9 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get("SECRET_KEY")
+
+# IMPORTANT: Use `DEBUG` to determine whether we are in the development env or in
+# the production env.
 DEBUG = True
 
 ALLOWED_HOSTS = []
@@ -105,10 +108,3 @@ TIME_ZONE = "Asia/Taipei"
 USE_I18N = True
 USE_L10N = True
 USE_TZ = True
-
-# STATIC_ROOT = os.path.join(BASE_DIR, "static")
-# STATIC_URL = "/static/"
-# MEDIA_ROOT = os.path.join(BASE_DIR, "media")
-# MEDIA_URL = "/media/"
-
-APSCHEDULER_RUN_NOW_TIMEOUT = 240

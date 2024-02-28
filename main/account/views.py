@@ -10,6 +10,7 @@ from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
 from rest_framework.authtoken.models import Token
 
+from main.core import env
 from main.core.decorators import require_login
 
 from . import OAuthOrganization
@@ -105,7 +106,9 @@ def logout(request: HttpRequest):
     result["success"] = True
     http_response = JsonResponse(result)
     http_response.headers["is-log-out"] = "yes"
-    http_response.delete_cookie("token", samesite="None")
+    http_response.delete_cookie(
+        "token", samesite="Strict" if env.is_production else "None"
+    )
     return http_response
 
 
@@ -146,7 +149,9 @@ def update(request: HttpRequest):
 #         result["success"] = True
 #         http_response = JsonResponse(result)
 #         http_response.headers["is-log-out"] = "yes"
-#         http_response.delete_cookie("token", samesite="None")
+#         http_response.delete_cookie(
+#             "token", samesite="Strict" if env.is_production else "None"
+#         )
 #         return http_response
 #     else:
 #         result["error"] = "DELETE Method Required"
