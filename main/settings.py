@@ -28,9 +28,9 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework.authtoken",
     "corsheaders",
-    "django_apscheduler",
     # Local Apps
     "main.core",
+    "main.crontab",
     "main.account",
     "main.stock",
     "main.memo",

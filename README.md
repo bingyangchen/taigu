@@ -17,9 +17,7 @@ pipenv install --dev
 
 ### Step2: 建立並設定 .env 檔
 
-```bash
-./create_env_file
-```
+請參考 env.example 的內容。
 
 ### Step3: 初始化資料庫 (Optional)
 
@@ -51,17 +49,9 @@ pipenv install --dev
 
 ### 開發環境常用指令
 
-- `python manage.py runserver 8001`
+- `python manage.py runserver`
   - 啟動 pseudo server，並配置一個 terminal
   - `Ctrl` + `C` 停止 pseudo server
-
-- `gunicorn`
-  - 啟動 Gunicorn web server，並配置一個 terminal
-  - 鍵盤 `Ctrl` + `C` 停止
-
-- `gunicorn --daemon`
-  - 啟動 Gunicorn web server，並丟到背景執行
-  - 輸入指令 `pkill -f gunicorn` 停止
 
 - `python manage.py dbshell`
   - 開啟 DB 的 CLI
@@ -72,8 +62,9 @@ pipenv install --dev
   - 開啟 Python interpreter 並設定好環境變數
   - 輸入 `exit()` 離開互動模式
 
-- `./runtest`
+- `bash scripts/dev/runpytest.sh`
   - 跑測試
+  - 須在本專案的根目錄執行這個指令
   - 本專案使用 `pytest` 取代 Django 內建的測試套件，所以不是使用 `python manage.py test` 這個指令
   - 關於 Pytest 的詳細使用方式，請見 [Pytest 官方文件](https://docs.pytest.org/en/latest/index.html)
 
@@ -149,7 +140,7 @@ pipenv requirements > requirements.txt
 - Step8: 使用 pyenv 安裝 Python 3.10.10
   - 安裝完後將 global 使用的 Python 版本切換成這個版本
 - Step9: 進入本專案的 root directory
-  - Step9-1: 參考 `create_env_file` 的內容建立 `.env`
+  - Step9-1: 參考 `env.example` 的內容建立 `.env`
   - Step9-2: 使用 pip 安裝所有 Python packages for production：
 
     ```bash
@@ -210,7 +201,22 @@ pipenv requirements > requirements.txt
   每次 requirements.txt 有變動時都要做，須注意的是，`pip install` 執行完後若真的有安裝或移除套件，Gunicorn 就會被 kill 掉，所以要馬上重啟：
 
   ```bash
-  pip install -r requirements.txt && gunicorn --daemon
+  pip install -r ~/trade-smartly-backend/requirements.txt && gunicorn --daemon
+  ```
+
+- **更新 Crontab**
+
+  當 crontab 這個檔案的內容有變動時就必須執行以下指令：
+
+  ```bash
+  # Transform the content of the crontab file of this project
+  python ~/trade-smartly-backend/scripts/prod/transform_crontab.py
+
+  # Update the real crontab
+  crontab ~/trade-smartly-backend/main/crontab/crontab
+
+  # Undo the transform
+  git reset HEAD --hard
   ```
 
 - **Gracefully restart Gunicorn mannually**

@@ -1,4 +1,5 @@
 import csv
+import math
 from contextlib import suppress
 from datetime import date, datetime, timedelta
 from io import StringIO
@@ -7,21 +8,16 @@ from typing import Literal
 
 import pytz
 import requests
-from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.triggers.cron import CronTrigger
 from dateutil.relativedelta import relativedelta
-from django.conf import settings
-from django_apscheduler import util
-from django_apscheduler.jobstores import DjangoJobStore
-from django_apscheduler.models import DjangoJobExecution
 
 from . import Frequency, InfoEndpoint, TradeType
 from .models import Company, History, MarketIndexPerMinute, StockInfo
 
 
-@util.close_old_connections
 def fetch_and_store_realtime_stock_info() -> None:
-    print("Start Fetching Realtime Stock Info")
+    print(
+        f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Start fetching realtime sotck info!"
+    )
     market_indices = ["t00", "o00"]
     query_set = Company.objects.filter(trade_type__isnull=False).values(
         "pk", "trade_type"
@@ -29,13 +25,13 @@ def fetch_and_store_realtime_stock_info() -> None:
     all = [f"tse_{market_indices[0]}.tw", f"otc_{market_indices[1]}.tw"] + list(
         map(lambda x: f"{x['trade_type']}_{x['pk']}.tw", query_set)
     )
-    batch_size = 150
-    print(f"Expected request count: {len(all) / batch_size}")
+    batch_size = 145
+    print(f"Expected request count: {math.ceil(len(all) / batch_size)}")
     while len(all) > 0:
         start = datetime.now()
         url = f"{InfoEndpoint.realtime['stock']}{'|'.join(all[:batch_size])}"
         try:
-            response = requests.get(url, timeout=10)
+            response = requests.get(url, timeout=4)
             json_data = response.json()
             for row in json_data["msgArray"]:
                 try:
@@ -58,12 +54,26 @@ def fetch_and_store_realtime_stock_info() -> None:
                         else None
                     )
                     lowest_ask_price = (
-                        round(float(row["a"].split("_")[0]), 2)
+                        round(
+                            min(
+                                float(price_str)
+                                for price_str in row["a"].split("_")
+                                if price_str
+                            ),
+                            2,
+                        )
                         if row.get("a") is not None and row["a"] != "-"
                         else None
                     )
                     highest_bid_price = (
-                        round(float(row["b"].split("_")[0]), 2)
+                        round(
+                            max(
+                                float(price_str)
+                                for price_str in row["b"].split("_")
+                                if price_str
+                            ),
+                            2,
+                        )
                         if row.get("b") is not None and row["b"] != "-"
                         else None
                     )
@@ -118,14 +128,15 @@ def fetch_and_store_realtime_stock_info() -> None:
                     continue
             print(".", end="")
         except Exception as e:
-            print("x")
             print(e)
         finally:
             all = all[batch_size:]
 
             # deal with rate limit (3 requests per 5 seconds)
             sleep(max(0, 2 - (datetime.now() - start).total_seconds()))
-    print("\nAll Realtime Stock Info Updated!")
+    print(
+        f"\n[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] All realtime stock info updated!"
+    )
 
 
 def store_market_per_minute_info(
@@ -155,8 +166,10 @@ def store_market_per_minute_info(
     )
 
 
-@util.close_old_connections
 def fetch_and_store_close_info_today() -> None:
+    print(
+        f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Start fetching sotck market close info today!"
+    )
     date_ = (datetime.now(pytz.utc) + timedelta(hours=8)).date()
 
     # Process TSE stocks
@@ -211,22 +224,23 @@ def fetch_and_store_close_info_today() -> None:
                         "date": date_,
                         "quantity": int(
                             row["TradingShares"]
-                            if row["TradingShares"].find("--") == -1
+                            if "--" not in row["TradingShares"]
                             else 0
                         ),
                         "close_price": round(
                             float(
                                 row["Close"]
-                                if row["Close"].find("--") == -1
-                                else (
-                                    row["High"] if row["High"].find("--") == -1 else 0
-                                )
+                                if "--" not in row["Close"]
+                                else (row["High"] if "--" not in row["High"] else 0)
                             ),
                             2,
                         ),
                         "fluct_price": round(
                             float(
-                                row["Change"] if row["Change"].find("--") == -1 else 0
+                                row["Change"]
+                                if "--" not in row["Change"]
+                                and "除息" not in row["Change"]
+                                else 0
                             ),
                             2,
                         ),
@@ -237,7 +251,8 @@ def fetch_and_store_close_info_today() -> None:
                 continue
     except Exception as e:
         print(e)
-    print("Stock info is up to date!")
+    end = datetime.now()
+    print(f"[{end}] Stock market close info of {end.date()} is up to date!")
 
 
 def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> None:
@@ -284,8 +299,10 @@ def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> N
                 )
 
 
-@util.close_old_connections
 def update_all_stocks_history() -> None:
+    print(
+        f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Start fetching historical price for all stocks!"
+    )
     for company in Company.objects.filter(trade_type__isnull=False):
         start = datetime.now()
         with suppress(Exception):
@@ -295,32 +312,6 @@ def update_all_stocks_history() -> None:
 
         # deal with rate limit (3000 per hour)
         sleep(max(0, 2 - (datetime.now() - start).total_seconds()))
-
-
-def set_up_cron_jobs() -> None:
-    DjangoJobExecution.objects.delete_old_job_executions(0)
-    scheduler = BackgroundScheduler(timezone=settings.TIME_ZONE)
-    scheduler.add_jobstore(DjangoJobStore(), "default")
-    scheduler.remove_all_jobs()
-    scheduler.add_job(
-        fetch_and_store_realtime_stock_info,
-        trigger=CronTrigger.from_crontab("* 9-14 * * MON-FRI"),
-        id="fetch_and_store_realtime_stock_info",
-        max_instances=1,
-        replace_existing=True,
+    print(
+        f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] All historical price updated!"
     )
-    scheduler.add_job(
-        fetch_and_store_close_info_today,
-        trigger=CronTrigger.from_crontab("4 14 * * MON-FRI"),
-        id="fetch_and_store_close_info_today",
-        max_instances=1,
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        update_all_stocks_history,
-        trigger=CronTrigger.from_crontab("0 1 * * TUE-SAT"),
-        id="update_all_stocks_history",
-        max_instances=1,
-        replace_existing=True,
-    )
-    scheduler.start()
