@@ -14,37 +14,16 @@ from .models import Favorite, StockMemo, TradePlan
 @require_login
 def update_or_create_stock_memo(request: HttpRequest, sid: str):
     result = {"success": False, "data": None}
-
-    payload = json.loads(request.body)
-    business = payload.get("business")
-    strategy = payload.get("strategy")
-    note = payload.get("note")
-
+    note = json.loads(request.body)["note"] or ""
     try:
         company, created = Company.objects.get_or_create(pk=sid)
-        memo = StockMemo.objects.filter(owner=request.user, company=company).first()
-        if memo:
-            if business is not None:
-                memo.business = business
-            if strategy is not None:
-                memo.strategy = strategy
-            if note is not None:
-                memo.note = note
-            memo.save()
-        else:
-            memo = StockMemo.objects.create(
-                owner=request.user,
-                company=company,
-                business=business or "",
-                strategy=strategy or "",
-                note=note or "",
-            )
+        memo, created = StockMemo.objects.update_or_create(
+            owner=request.user, company=company, defaults={"note": note}
+        )
         result["data"] = {
-            "id": memo.pk,
             "sid": memo.company.pk,
             "company_name": memo.company.name,
-            "business": memo.business,
-            "strategy": memo.strategy,
+            "business": company.business,
             "note": memo.note,
         }
         result["success"] = True
@@ -55,25 +34,40 @@ def update_or_create_stock_memo(request: HttpRequest, sid: str):
 
 @require_GET
 @require_login
-def list_stock_memo(request: HttpRequest):
-    result = {"success": False, "data": None}
+def list_company_info(request: HttpRequest):
+    result = {"success": False, "data": []}
     sids = [sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid]
-    if sids:
-        query_set = request.user.stock_memos.filter(company__pk__in=sids)
-    else:
-        query_set = request.user.stock_memos.all()
-
-    result["data"] = [
-        {
-            "id": memo.pk,
-            "sid": memo.company.pk,
-            "company_name": memo.company.name,
-            "business": memo.business,
-            "strategy": memo.strategy,
-            "note": memo.note,
-        }
-        for memo in query_set
-    ]
+    if not sids:
+        result["error"] = "Argument sids is required."
+        return JsonResponse(result)
+    company_query_set = Company.objects.prefetch_related("material_facts").filter(
+        pk__in=sids
+    )
+    memo_query_set = request.user.stock_memos.filter(company__pk__in=sids)
+    stock_id_memo_map = {
+        memo.company.pk: memo.note for memo in memo_query_set.select_related("company")
+    }
+    for company in company_query_set:
+        result["data"].append(
+            {
+                "sid": company.pk,
+                "company_name": company.name,
+                "business": company.business,
+                "note": stock_id_memo_map.get(company.pk, ""),
+                "material_facts": sorted(
+                    [
+                        {
+                            "date_time": m.date_time,
+                            "title": m.title,
+                            "description": m.description,
+                        }
+                        for m in company.material_facts.all()
+                    ],
+                    key=lambda x: x["date_time"],
+                    reverse=True,
+                ),
+            }
+        )
     result["success"] = True
     return JsonResponse(result)
 
@@ -114,12 +108,13 @@ def create_or_list_trade_plan(request: HttpRequest):
             except UnknownStockIdError as e:
                 result["error"] = str(e)
     elif request.method == "GET":
-        sids = [sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid]
-        if sids:
+        if sids := [
+            sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid
+        ]:
             query_set = request.user.trade_plans.filter(company__pk__in=sids)
         else:
             query_set = request.user.trade_plans.all()
-
+        query_set = query_set.select_related("company")
         result["data"] = [
             {
                 "id": plan.pk,
@@ -208,7 +203,9 @@ def create_or_delete_favorite(request: HttpRequest, sid: str):
 def list_favorites(request: HttpRequest):
     result = {"success": False, "data": None}
     try:
-        query_set = Favorite.objects.filter(owner=request.user)
+        query_set = Favorite.objects.filter(owner=request.user).select_related(
+            "company"
+        )
         result["data"] = [favorite.company.pk for favorite in query_set]
         result["success"] = True
     except Exception as e:

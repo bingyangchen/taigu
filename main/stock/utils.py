@@ -1,18 +1,17 @@
 import csv
 import math
 from contextlib import suppress
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from io import StringIO
 from time import sleep
 from typing import Literal
 
-import pytz
 import requests
 from dateutil.relativedelta import relativedelta
 from requests import ConnectTimeout, JSONDecodeError, ReadTimeout
 
 from . import Frequency, InfoEndpoint, TradeType
-from .models import Company, History, MarketIndexPerMinute, StockInfo
+from .models import Company, History, MarketIndexPerMinute, MaterialFact, StockInfo
 
 
 def fetch_and_store_realtime_stock_info() -> None:
@@ -32,8 +31,8 @@ def fetch_and_store_realtime_stock_info() -> None:
         start = datetime.now()
         url = f"{InfoEndpoint.realtime['stock']}{'|'.join(all[:batch_size])}"
         try:
-            response = requests.get(url, timeout=4)
-            json_data = response.json()
+            json_data = requests.get(url, timeout=4, verify=False).json()
+            to_update_batch = []
             for row in json_data["msgArray"]:
                 try:
                     # parse row data
@@ -115,18 +114,24 @@ def fetch_and_store_realtime_stock_info() -> None:
                                 fluct_price=fluct_price,
                             )
                         else:
-                            StockInfo.objects.update_or_create(
-                                company=Company.objects.get(pk=company_id),
-                                defaults={
-                                    "date": date_,
-                                    "quantity": quantity,
-                                    "close_price": price,
-                                    "fluct_price": fluct_price,
-                                },
+                            to_update_batch.append(
+                                StockInfo(
+                                    company_id=company_id,
+                                    date=date_,
+                                    quantity=quantity,
+                                    close_price=price,
+                                    fluct_price=fluct_price,
+                                )
                             )
                 except Exception as e:
-                    print(e)
+                    print(f"\n[{type(e)}] {e}")
                     continue
+            StockInfo.objects.bulk_create(
+                to_update_batch,
+                update_conflicts=True,
+                update_fields=["date", "quantity", "close_price", "fluct_price"],
+                unique_fields=["company_id"],
+            )
             print(".", end="")
         except ReadTimeout:
             print("R", end="")
@@ -135,12 +140,12 @@ def fetch_and_store_realtime_stock_info() -> None:
         except JSONDecodeError:
             print("J", end="")
         except Exception as e:
-            print(e)
+            print(f"\n[{type(e)}] {e}")
         finally:
             all = all[batch_size:]
-
-            # deal with rate limit (3 requests per 5 seconds)
-            sleep(max(0, 2 - (datetime.now() - start).total_seconds()))
+            sleep(
+                max(0, 2 - (datetime.now() - start).total_seconds())
+            )  # Rate limit: 3 requests per 5 seconds
     print(
         f"\n[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] All realtime stock info updated!"
     )
@@ -149,7 +154,7 @@ def fetch_and_store_realtime_stock_info() -> None:
 def store_market_per_minute_info(
     id: Literal["t00", "o00"], date_: date, price: float, fluct_price: float
 ) -> None:
-    now = (datetime.now(pytz.utc) + timedelta(hours=8)).time()
+    now = (datetime.now(timezone.utc) + timedelta(hours=8)).time()
     minutes_after_opening = (now.hour - 9) * 60 + now.minute
 
     # Do nothing during 13:30 ~ 13:58
@@ -174,10 +179,11 @@ def store_market_per_minute_info(
 
 
 def fetch_and_store_close_info_today() -> None:
+    """This function is currently not used."""
     print(
         f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Start fetching sotck market close info today!"
     )
-    date_ = (datetime.now(pytz.utc) + timedelta(hours=8)).date()
+    date_ = (datetime.now(timezone.utc) + timedelta(hours=8)).date()
 
     # Process TSE stocks
     try:
@@ -186,13 +192,7 @@ def fetch_and_store_close_info_today() -> None:
         ).json()
         for row in tse_response:
             try:
-                company, created = Company.objects.update_or_create(
-                    pk=row["Code"],
-                    defaults={
-                        "name": row["Name"],
-                        "trade_type": TradeType.TSE,
-                    },
-                )
+                company, created = Company.objects.get_or_create(pk=row["Code"])
                 StockInfo.objects.update_or_create(
                     company=company,
                     defaults={
@@ -218,12 +218,8 @@ def fetch_and_store_close_info_today() -> None:
         ).json()
         for row in otc_response:
             try:
-                company, created = Company.objects.update_or_create(
-                    pk=row["SecuritiesCompanyCode"],
-                    defaults={
-                        "name": row["CompanyName"],
-                        "trade_type": TradeType.OTC,
-                    },
+                company, created = Company.objects.get_or_create(
+                    pk=row["SecuritiesCompanyCode"]
                 )
                 StockInfo.objects.update_or_create(
                     company=company,
@@ -259,7 +255,9 @@ def fetch_and_store_close_info_today() -> None:
     except Exception as e:
         print(e)
     end = datetime.now()
-    print(f"[{end}] Stock market close info of {end.date()} is up to date!")
+    print(
+        f"[{end.strftime('%Y-%m-%d %H:%M:%S')}] Stock market close info of {end.date()} is up to date!"
+    )
 
 
 def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> None:
@@ -285,6 +283,7 @@ def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> N
     History.objects.filter(company=company, frequency=frequency).delete()
     previous_quantity = None
     previous_close_price = None
+    to_create_batch = []
     for row in csv_reader:
         # ['Date', 'Open', 'High', 'Low', 'Close', 'Adj Close', 'Volume']
         if "Date" not in row:  # skip the header row
@@ -297,13 +296,21 @@ def fetch_and_store_historical_info_yahoo(company: Company, frequency: str) -> N
             except Exception:
                 close_price = previous_close_price
             if quantity is not None and close_price is not None:
-                History.objects.create(
-                    company=company,
-                    frequency=frequency,
-                    date=datetime.strptime(row[0], "%Y-%m-%d").date(),
-                    quantity=quantity,
-                    close_price=close_price,
+                to_create_batch.append(
+                    History(
+                        company_id=company.pk,
+                        frequency=frequency,
+                        date=datetime.strptime(row[0], "%Y-%m-%d").date(),
+                        quantity=quantity,
+                        close_price=close_price,
+                    )
                 )
+    History.objects.bulk_create(
+        to_create_batch,
+        update_conflicts=True,
+        update_fields=["quantity", "close_price"],
+        unique_fields=["company_id", "frequency", "date"],
+    )
 
 
 def update_all_stocks_history() -> None:
@@ -322,3 +329,108 @@ def update_all_stocks_history() -> None:
     print(
         f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] All historical price updated!"
     )
+
+
+def update_material_facts() -> None:
+    print(
+        f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Start fetching material facts."
+    )
+
+    # TSE
+    try:
+        tse_response: list[dict[str, str]] = requests.get(
+            InfoEndpoint.material_fact[TradeType.TSE]
+        ).json()
+
+        # Fill the data of missed companies
+        stock_id_set = {row["公司代號"] for row in tse_response}
+        for stock_id in stock_id_set - {
+            row["pk"]
+            for row in Company.objects.filter(pk__in=stock_id_set).values("pk")
+        }:
+            # Do not use bulk_create because only get_or_create will automatically
+            # fetch company info.
+            Company.objects.get_or_create(pk=stock_id)
+            sleep(0.5)
+
+        MaterialFact.objects.bulk_create(
+            [
+                MaterialFact(
+                    company_id=row["公司代號"],
+                    date_time=datetime.combine(
+                        roc_date_string_to_date(row["發言日期"]),
+                        time(
+                            int(row["發言時間"][-6:-4] or 0),
+                            int(row["發言時間"][-4:-2] or 0),
+                            int(row["發言時間"][-2:] or 0),
+                        ),
+                        tzinfo=timezone(timedelta(hours=8)),
+                    ),
+                    title=row["主旨 "],  # the extra space here is not a typo
+                    description=row["說明"],
+                )
+                for row in tse_response
+            ],
+            update_conflicts=True,
+            update_fields=["title", "description"],
+            unique_fields=["company_id", "date_time"],
+        )
+    except Exception as e:
+        print(f"[{type(e)}] {e}")
+
+    # OTC
+    try:
+        otc_response: list[dict[str, str]] = requests.get(
+            InfoEndpoint.material_fact[TradeType.OTC]
+        ).json()
+
+        # Fill the data of missed companies
+        stock_id_set = {row["SecuritiesCompanyCode"] for row in otc_response}
+        for stock_id in stock_id_set - {
+            row["pk"]
+            for row in Company.objects.filter(pk__in=stock_id_set).values("pk")
+        }:
+            # Do not use bulk_create because only get_or_create will automatically
+            # fetch company info.
+            Company.objects.get_or_create(pk=stock_id)
+            sleep(0.5)
+
+        MaterialFact.objects.bulk_create(
+            [
+                MaterialFact(
+                    company_id=row["SecuritiesCompanyCode"],
+                    date_time=datetime.combine(
+                        roc_date_string_to_date(row["發言日期"]),
+                        time(
+                            int(row["發言時間"][-6:-4] or 0),
+                            int(row["發言時間"][-4:-2] or 0),
+                            int(row["發言時間"][-2:] or 0),
+                        ),
+                        tzinfo=timezone(timedelta(hours=8)),
+                    ),
+                    title=row["主旨"],
+                    description=row["說明"],
+                )
+                for row in otc_response
+            ],
+            update_conflicts=True,
+            update_fields=["title", "description"],
+            unique_fields=["company_id", "date_time"],
+        )
+    except Exception as e:
+        print(f"[{type(e)}] {e}")
+
+    # Delete data that is too old
+    MaterialFact.objects.filter(
+        date_time__lt=(datetime.now(timezone.utc) + timedelta(hours=8))
+        - timedelta(days=30)
+    ).delete()
+    print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Material facts updated!")
+
+
+def roc_date_string_to_date(roc_date_string: str) -> date:
+    return datetime(
+        int(roc_date_string[:3]) + 1911,
+        int(roc_date_string[3:5]),
+        int(roc_date_string[5:]),
+    ).date()
