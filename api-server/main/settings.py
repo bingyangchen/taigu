@@ -8,10 +8,7 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 DEBUG = True  # NOTE: We use this variable to determine whether we are in the development environment or in the production one.
 
 ALLOWED_HOSTS = ["*"]
-CORS_ALLOWED_ORIGIN_REGEXES = [
-    r"^https?://(localhost|127\.0\.0\.1):300[0-9]$",
-    r"^https://dev\.trade-smartly\.com:300[0-9]$",
-]
+CORS_ALLOWED_ORIGIN_REGEXES = [r"^https?://(localhost|127\.0\.0\.1):300[0-9]$"]
 CORS_ALLOW_CREDENTIALS = True
 
 ROOT_URLCONF = "main.urls"
@@ -28,7 +25,6 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     # 3rd-party packages
     "corsheaders",
-    "django_extensions",  # NOTE: This is only for dev environment, in production_settings.py, we remove it
     # Local Apps
     "main.core",
     "main.crontab",
@@ -70,18 +66,18 @@ TEMPLATES = [
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": "trade_smartly",
+        "NAME": os.environ.get("DB_NAME"),
         "USER": os.environ.get("DB_USER"),
         "PASSWORD": os.environ.get("DB_PASSWORD"),
         "HOST": os.environ.get("DB_HOST"),
-        "PORT": "5432",
+        "PORT": os.environ.get("DB_PORT"),
     }
 }
 
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": "redis://127.0.0.1:6379",
+        "LOCATION": f"redis://{os.environ.get('REDIS_HOST')}:{os.environ.get('REDIS_PORT')}",
     }
 }
 
@@ -103,9 +99,6 @@ TIME_ZONE = "Asia/Taipei"
 USE_I18N = True
 USE_L10N = True
 USE_TZ = True
-
-# In dev environment, Werkzeug need this even though we don't use it
-STATIC_URL = "/static/"
 
 ## Uncomment the following block to see the SQL log in console
 # LOGGING = {
