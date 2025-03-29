@@ -14,9 +14,9 @@ stop:
 restart:
 	$(SHELL) ./scripts/restart.sh
 
-# api-server-shell | frontend-shell | reverse-proxy-shell | db-shell | redis-shell
-.PHONY: %-shell
-%-shell:
+# shell-api-server | shell-frontend | shell-reverse-proxy | shell-db | shell-redis
+.PHONY: shell-%
+shell-%:
 	$(SHELL) ./scripts/enter-shell.sh $*
 
 # Install/update all git hooks (for development, run this only once when you clone this repo)
@@ -24,22 +24,12 @@ restart:
 install-git-hooks:
 	$(SHELL) ./scripts/dev/install-git-hooks.sh
 
-# Push code to remote master branch (for development)
-.PHONY: push-to-remote-master
-push-to-remote-master:
-	$(SHELL) ./scripts/dev/pushtoremotemaster.sh
+# Generate a self-signed certificate for development
+.PHONY: dev-cert
+dev-cert:
+	$(SHELL) ./scripts/dev/cert.sh
 
-# Run pytest (for development)
-.PHONY: run-pytest
-run-pytest:
-	$(SHELL) ./scripts/dev/runpytest.sh
-
-# Pull code from remote master branch and deploy (for production)
-.PHONY: pull-master-and-deploy
-pull-master-and-deploy:
-	$(SHELL) ./scripts/prod/pullmasteranddeploy.sh
-
-# Reboot the server (for production)
-.PHONY: reboot
-reboot:
-	$(SHELL) ./scripts/prod/reboot.sh
+# Generate a certificate for production
+.PHONY: prod-cert
+prod-cert:
+	$(SHELL) ./scripts/prod/cert.sh
