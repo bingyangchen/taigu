@@ -12,11 +12,15 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = env.SECRET_KEY
 DEBUG = env.ENV == Env.DEV
 
-ALLOWED_HOSTS = ["*"] if env.ENV == Env.DEV else ["taigu.tw"]
+ALLOWED_HOSTS = ["*"] if env.ENV == Env.DEV else ["api.taigu.tw"]
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOWED_ORIGINS = (
+    ["https://localhost"] if env.ENV == Env.DEV else ["https://taigu.tw"]
+)
 
-CSRF_COOKIE_SAMESITE = "Strict"
+CSRF_COOKIE_SAMESITE = "None"
 CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_DOMAIN = None if env.ENV == Env.DEV else ".taigu.tw"
 CSRF_TRUSTED_ORIGINS = (
     ["https://localhost"] if env.ENV == Env.DEV else ["https://taigu.tw"]
 )
