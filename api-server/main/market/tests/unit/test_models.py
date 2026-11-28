@@ -31,7 +31,6 @@ class TestCompanyManager:
         return manager
 
     def test_get_or_create_existing_company(self, manager: CompanyManager) -> None:
-        # Create a company first
         existing_company = Company.objects.create(
             stock_id="1234",
             name="Test Company",
@@ -98,21 +97,18 @@ class TestCompanyManager:
     def test_fetch_company_info_success(
         self, mock_pyquery: Mock, mock_post: Mock
     ) -> None:
-        # Mock the basic info response
         mock_basic_response = Mock()
         mock_basic_response.text = "<html>basic info</html>"
 
-        # Mock the business response
         mock_business_response = Mock()
         mock_business_response.text = "<html>business info</html>"
 
         mock_post.side_effect = [mock_basic_response, mock_business_response]
 
-        # Mock PyQuery responses
         mock_basic_doc = Mock()
         mock_basic_doc.find.side_effect = [
-            Mock(text=Mock(return_value="Test Company")),  # company name
-            Mock(text=Mock(return_value="上市")),  # trade type
+            Mock(text=Mock(return_value="Test Company")),
+            Mock(text=Mock(return_value="上市")),
         ]
 
         mock_business_doc = Mock()
@@ -139,8 +135,8 @@ class TestCompanyManager:
 
         mock_doc = Mock()
         mock_doc.find.side_effect = [
-            Mock(text=Mock(return_value="")),  # empty company name
-            Mock(text=Mock(return_value="上市")),  # trade type
+            Mock(text=Mock(return_value="")),
+            Mock(text=Mock(return_value="上市")),
         ]
         mock_pyquery.return_value = mock_doc
 
@@ -154,14 +150,11 @@ class TestCompanyManager:
     def test_fetch_company_info_business_request_fails(
         self, mock_logger: Mock, mock_pyquery: Mock, mock_post: Mock
     ) -> None:
-        # Mock successful basic info request
         mock_basic_response = Mock()
         mock_basic_response.text = "<html>basic info</html>"
 
-        # Mock failed business request
         mock_post.side_effect = [mock_basic_response, Exception("Network error")]
 
-        # Mock PyQuery for basic info
         mock_basic_doc = Mock()
         mock_basic_doc.find.side_effect = [
             Mock(text=Mock(return_value="Test Company")),
@@ -205,12 +198,10 @@ class TestCompanyModel:
         assert company.stock_id == "1234"
 
     def test_company_trade_type_choices(self, company_data: dict[str, Any]) -> None:
-        # Test TSE
         company_data["trade_type"] = TradeType.TSE
         company = Company.objects.create(**company_data)
         assert company.trade_type == TradeType.TSE
 
-        # Test OTC
         company_data["stock_id"] = "5678"
         company_data["trade_type"] = TradeType.OTC
         company2 = Company.objects.create(**company_data)
@@ -223,13 +214,13 @@ class TestCompanyModel:
             Company.objects.create(**company_data)
 
     def test_company_name_max_length(self, company_data: dict[str, Any]) -> None:
-        company_data["name"] = "a" * 33  # Exceeds max_length=32
+        company_data["name"] = "a" * 33
 
         with pytest.raises((IntegrityError, ValueError, DataError)):
             Company.objects.create(**company_data)
 
     def test_company_stock_id_max_length(self, company_data: dict[str, Any]) -> None:
-        company_data["stock_id"] = "a" * 33  # Exceeds max_length=32
+        company_data["stock_id"] = "a" * 33
 
         with pytest.raises((IntegrityError, ValueError, DataError)):
             Company.objects.create(**company_data)
@@ -435,7 +426,6 @@ class TestHistoryModel:
         assert history2.frequency == Frequency.WEEKLY
 
     def test_history_frequency_choices(self, history_data: dict[str, Any]) -> None:
-        # Test all frequency choices
         for frequency in [Frequency.DAILY, Frequency.WEEKLY, Frequency.MONTHLY]:
             history_data["frequency"] = frequency
             history_data["date"] = date.today() - timedelta(days=len(Frequency.ALL))
@@ -529,7 +519,6 @@ class TestTradeRecordModel:
         company = trade_record_data["company"]
         TradeRecord.objects.create(**trade_record_data)
 
-        # Company deletion should be protected
         with pytest.raises((IntegrityError, Exception)):
             company.delete()
 
@@ -541,7 +530,6 @@ class TestTradeRecordModel:
 
         user.delete()
 
-        # Trade record should be deleted when user is deleted
         assert not TradeRecord.objects.filter(pk=trade_record.pk).exists()
 
 
@@ -590,7 +578,6 @@ class TestCashDividendRecordModel:
         company = cash_dividend_data["company"]
         CashDividendRecord.objects.create(**cash_dividend_data)
 
-        # Company deletion should be protected
         with pytest.raises((IntegrityError, Exception)):
             company.delete()
 
@@ -602,5 +589,4 @@ class TestCashDividendRecordModel:
 
         user.delete()
 
-        # Cash dividend record should be deleted when user is deleted
         assert not CashDividendRecord.objects.filter(pk=cash_dividend.pk).exists()

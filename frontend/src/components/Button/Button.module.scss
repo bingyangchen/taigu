@@ -64,6 +64,7 @@
     &.primary {
       background-color: transparent;
       color: var(--color-text-accent);
+
       // A stronger blue, because the hover overlay darkens the background behind it.
       @media (hover: hover) {
         &:hover:not(:disabled, [data-disabled], [data-waiting]) {
@@ -87,6 +88,7 @@
         }
       }
     }
+
     // After the variants, so a disabled or waiting button looks the same whatever its
     // variant.
     &:disabled,

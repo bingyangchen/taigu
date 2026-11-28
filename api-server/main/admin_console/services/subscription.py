@@ -92,7 +92,8 @@ def get_trial_conversions(now: datetime) -> list[dict]:
             "settles_on": None,
         }
         if trial_count > 0:
-            # A cohort's last trial ends at most TRIAL_LENGTH after its month ends.
+            # ADMIN-R9: a cohort's last trial ends at most TRIAL_LENGTH after its month
+            # ends, and a trial can still convert within the window after that.
             settles_at = (
                 timezone.make_aware(
                     datetime.combine(month + relativedelta(months=1), time())

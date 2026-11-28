@@ -471,7 +471,8 @@ function Main() {
       retryRestoringPositionRef.current?.();
     }
 
-    // Conditionally navigate back one more time
+    // Arriving at an entry with a hash whose URL and state repeat the entry just left
+    // goes back once more, so Back never stops on a copy of the same screen.
     if (previousLocation.key !== location.key) {
       window.history.scrollRestoration = "manual";
       if (

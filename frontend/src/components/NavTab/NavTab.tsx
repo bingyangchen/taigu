@@ -41,7 +41,7 @@ export default function NavTab({
   const isHighlighted = changeColor && isActive;
   const tab =
     (isCustomActive === undefined && isCurrentTab) || isCustomActive ? (
-      <div // prevent auto navigate one more time
+      <div // Not a link, so clicking the current tab does not navigate to it again.
         className={`${styles.tab} ${changeColor ? styles.active : ""} ${iconOnly ? styles.icon_only : ""}`}
         aria-label={iconOnlyLabel}
       >

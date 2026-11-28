@@ -13,8 +13,7 @@ export default class Nav {
   public static goTo404Page(): void {
     if (Nav.isAt404Page) return;
 
-    // Don't use window.location.pathname = `${Env.frontendRootPath}404`;
-    // because this approach will push a new history.
+    // Assigning `window.location.pathname` instead would push a history entry.
     window.history.replaceState({}, "", `${Env.frontendRootPath}404`);
     window.location.reload();
   }
@@ -91,8 +90,7 @@ export default class Nav {
     if (Nav.isAtWelcomePage) return;
     if (from) rememberReturnUrl(from);
 
-    // Don't use window.location.pathname = `${Env.frontendRootPath}welcome`;
-    // because this approach will push a new history.
+    // Assigning `window.location.pathname` instead would push a history entry.
     window.history.replaceState({}, "", `${Env.frontendRootPath}welcome`);
     window.location.reload();
   }

@@ -33,7 +33,7 @@ from main.market.views import (
 class TestMarketIndexView:
     @pytest.fixture(autouse=True)
     def mock_rate_limit(self, monkeypatch: MonkeyPatch) -> None:
-        mock_lua_script = Mock(return_value=1)  # Allow all requests
+        mock_lua_script = Mock(return_value=1)
         monkeypatch.setattr(
             "main.core.decorators.rate_limit.LUA_SCRIPT", mock_lua_script
         )
@@ -198,7 +198,7 @@ class TestMarketIndexView:
 class TestCurrentStockInfoView:
     @pytest.fixture(autouse=True)
     def mock_rate_limit(self, monkeypatch: MonkeyPatch) -> None:
-        mock_lua_script = Mock(return_value=1)  # Allow all requests
+        mock_lua_script = Mock(return_value=1)
         monkeypatch.setattr(
             "main.core.decorators.rate_limit.LUA_SCRIPT", mock_lua_script
         )
@@ -574,7 +574,7 @@ class TestMarketIndexHistoricalPricesView:
 class TestHistoricalPricesView:
     @pytest.fixture(autouse=True)
     def mock_rate_limit(self, monkeypatch: MonkeyPatch) -> None:
-        mock_lua_script = Mock(return_value=1)  # Allow all requests
+        mock_lua_script = Mock(return_value=1)
         monkeypatch.setattr(
             "main.core.decorators.rate_limit.LUA_SCRIPT", mock_lua_script
         )
@@ -721,7 +721,7 @@ class TestHistoricalPricesView:
 class TestSearchView:
     @pytest.fixture(autouse=True)
     def mock_rate_limit(self, monkeypatch: MonkeyPatch) -> None:
-        mock_lua_script = Mock(return_value=1)  # Allow all requests
+        mock_lua_script = Mock(return_value=1)
         monkeypatch.setattr(
             "main.core.decorators.rate_limit.LUA_SCRIPT", mock_lua_script
         )

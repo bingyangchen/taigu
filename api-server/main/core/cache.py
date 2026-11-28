@@ -16,8 +16,8 @@ redis_connection_pool = redis.ConnectionPool(
     port=env.REDIS_PORT,
     decode_responses=True,
     max_connections=1000,
-    socket_connect_timeout=10,  # TCP connection
-    socket_timeout=10,  # Socket I/O
+    socket_connect_timeout=10,
+    socket_timeout=10,
 )
 redis_retry_policy = Retry(backoff=ExponentialBackoff(), retries=5)
 

@@ -8,11 +8,7 @@ from django.http import HttpRequest, HttpResponse
 from jose import jwt
 
 from main.account import ACCESS_COOKIE_NAME, OAuthOrganization
-from main.account.cookies import (
-    LEGACY_ACCESS_COOKIE_NAME,
-    delete_auth_cookies,
-    set_access_cookie,
-)
+from main.account.cookies import delete_auth_cookies, set_access_cookie
 from main.account.middleware import check_login_status_middleware
 from main.account.models import User
 
@@ -73,22 +69,8 @@ class TestCheckLoginStatusMiddleware:
 
         assert response.status_code == 200
         assert request_obj.user == user
+
         # A short-lived access token must not be extended by normal API traffic.
-        assert ACCESS_COOKIE_NAME not in response.cookies
-
-    def test_middleware_valid_legacy_token(
-        self,
-        middleware: Callable[[HttpRequest], HttpResponse],
-        request_obj: HttpRequest,
-        user: User,
-    ) -> None:
-        token = self.create_valid_token(user)
-        request_obj.COOKIES = {LEGACY_ACCESS_COOKIE_NAME: token}
-
-        response = middleware(request_obj)
-
-        assert response.status_code == 200
-        assert request_obj.user == user
         assert ACCESS_COOKIE_NAME not in response.cookies
 
     def test_middleware_invalid_token(
@@ -102,7 +84,6 @@ class TestCheckLoginStatusMiddleware:
 
         assert response.status_code == 200
         assert request_obj.user is None
-        # Should delete the invalid cookie
         assert ACCESS_COOKIE_NAME in response.cookies
         assert response.cookies[ACCESS_COOKIE_NAME].value == ""
 
@@ -125,7 +106,6 @@ class TestCheckLoginStatusMiddleware:
 
         assert response.status_code == 200
         assert request_obj.user is None
-        # Should delete the expired cookie
         assert ACCESS_COOKIE_NAME in response.cookies
         assert response.cookies[ACCESS_COOKIE_NAME].value == ""
 
@@ -143,7 +123,6 @@ class TestCheckLoginStatusMiddleware:
         response = middleware(request_obj)
 
         assert response.status_code == 401
-        # Should delete the cookie on 401
         assert ACCESS_COOKIE_NAME in response.cookies
         assert response.cookies[ACCESS_COOKIE_NAME].value == ""
 

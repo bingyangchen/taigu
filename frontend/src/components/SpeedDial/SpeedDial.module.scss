@@ -18,8 +18,8 @@ $short-viewport-max-height: 450px;
 }
 
 .main {
-  // --layout-speed-dial-clearance in styles/tokens/_layout.scss is computed from this
-  // 60px size.
+  // The same 60px as $-speed-dial-size in styles/tokens/_layout.scss, which
+  // --layout-speed-dial-clearance is computed from; change the two together.
   $side-length: 60px;
   position: fixed;
   bottom: calc(var(--layout-footer-height) + env(safe-area-inset-bottom) + 16px);

@@ -123,6 +123,7 @@ export default function BottomSheet({
         latestRenderRef.current;
       keyBeforePushRef.current = latestLocation.key;
       isPushingHistoryEntryRef.current = true;
+
       // Main goes back again when two adjacent entries share a URL and state, which
       // would pop this entry as soon as it lands on a URL that already ends in "#!".
       latestNavigate(

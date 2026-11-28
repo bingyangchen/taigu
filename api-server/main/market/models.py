@@ -65,7 +65,7 @@ class CompanyManager(Manager):
             try:
                 business_response = requests.post(
                     ThirdPartyApi.company_business,
-                    data={  # please refer to https://mopsov.twse.com.tw/mops/web/t05st03
+                    data={  # The form fields of https://mopsov.twse.com.tw/mops/web/t05st03
                         "co_id": sid,
                         "queryName": "co_id",
                         "inpuType": "co_id",

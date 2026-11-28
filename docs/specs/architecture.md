@@ -42,7 +42,7 @@ scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 ### 回補股票收盤價
 
-股票收盤價平常只靠 15:00 的 cron job 每天替每一檔股票寫入當天的一筆（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的那些較早的日期沒有收盤價。`backfill_all_stocks_history` 這個 management command 補上保留期間內缺少的收盤價，要由開發者在 prod 手動執行。
+股票收盤價平常只靠平日 15:00 的 cron job 寫入當天的收盤價（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的那些較早的日期沒有收盤價。`backfill_all_stocks_history` 這個 management command 補上保留期間內缺少的收盤價，要由開發者在 prod 手動執行。
 
 - 資料來源是證交所與櫃買中心依日期查詢全部個股收盤行情的 API，一個 request 取得一個市場一天的收盤價。2026-11 實測，休市日證交所的回應沒有 `tables` 欄位，櫃買中心的回應有 `tables`，但每個表格的 `data` 都是空的；沒有成交的股票，收盤價那一欄（證交所是 `收盤價`，櫃買中心是 `收盤`）的值是 `--` 或 `---`。
 - 某個市場在某一天已經有任何一檔股票的收盤價時，command 跳過那個市場的那一天，所以 command 失敗後，開發者可以直接重新執行。
@@ -180,7 +180,7 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 
 - 讀到帳號資料時，畫出頁面。
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
-- 其他失敗時，畫面依 ACCT-R18 顯示，不畫出頁面。前端無法開始讀取帳號資料時，例如 service worker 沒有確認支援帳號資料隔離（見「Service Worker 的帳號資料隔離」），畫面跟讀取失敗時一樣依 ACCT-R18 顯示，只是使用者點「重試」時，前端重新載入整頁，因為 service worker 仍然沒有確認支援帳號資料隔離，前端再讀一次帳號資料也無法開始。
+- 其他失敗時，畫面依 ACCT-R18 顯示，不畫出頁面。前端無法開始讀取帳號資料時，例如 service worker 沒有確認支援帳號資料隔離（見「Service Worker 的帳號資料隔離」），畫面跟讀取失敗時一樣依 ACCT-R18 顯示，只是使用者點「重試」時，前端重新載入整頁。
 
 > 設計理由：以前前端在每個頁面畫出來之後，才在各個頁面裡讀取帳號資料，所以未登入的使用者在換到歡迎頁之前，會先短暫看到沒有內容的頁面；改成由 layout route 的 loader 統一確認之後，新增的頁面只要放在這個 route 底下，就不會再出現這種情況。
 
@@ -205,7 +205,7 @@ ACCT-R18 的畫面要靠 service worker 與 precache 才會出現：瀏覽器清
 
 #### 頁面使用 Loader 讀到的帳號資料
 
-儀表板或後台掛載時，store 裡已經有帳號資料的話，前端直接使用這份資料，例如儀表板用它讀取交易紀錄，後台用它判斷使用者是不是 superuser。接著前端在背景重新讀取一次帳號資料，不過在後台，只有使用者是 superuser 時才重新讀取。
+前台（`Main`）或後台掛載時，store 裡已經有帳號資料的話，前端直接使用這份資料，例如前台用它讀取交易紀錄，後台用它判斷使用者是不是 superuser。接著前端在背景重新讀取一次帳號資料，不過在後台，只有使用者是 superuser 時才重新讀取。
 
 > 設計理由：前端沒有在 loader 剛讀過帳號資料時讓頁面跳過重新讀取，因為前端得另外記錄帳號資料是不是剛由 loader 讀到的，而背景多讀的這一次不會讓使用者多等。
 
@@ -333,8 +333,6 @@ sequenceDiagram
 
 放 `state` 與 PKCE 的 code verifier 的 cookie 由 Django 的 `SECRET_KEY` 簽章，而且是 HTTP-only，只屬於後端的網域，SameSite 是 `Strict`；cookie 的期限，以及同一個瀏覽器開始好幾次授權時哪一次能通過檢查，見 ACCT-R12。
 
-後端處理更換綁定的 Google 帳號的 request 時，先確認登入狀態，再比對 `state`，所以 access token 過期時，後端在刪除 cookie 之前就回 401，前端更新 access token 之後重送的 request 仍能通過檢查。
-
 > 設計理由：`state` 與 code verifier 存在後端簽章的 cookie，而不是 Django session 或前端的 sessionStorage。不用 Django session，是因為後端用 JWT cookie 維持登入，沒有用 Django session，存進 Django session 的話，每次開始授權都要在資料庫寫一筆 session，還要另外清掉過期的 session；不存在前端的 sessionStorage、由前端比對 `state`，是因為這樣後端仍然會拿任何送來的 `code` 去換 token，而且 code verifier 會變成 JavaScript 讀得到的值。完整討論見 [0001](../plans/archive/0001-oauth-state-check.md)。
 
 授權沒有完成時，後端把 ACCT-R13 的錯誤提示放在回應的 `message`，前端把 `message` 顯示成錯誤提示。回應的 status code 依原因而不同：
@@ -362,15 +360,11 @@ Google 與瀏覽器在這個流程裡的行為如下：
 - 交易紀錄存在瀏覽器的 IndexedDB。後端用 `DataChangeLog` 記錄使用者每次新增、修改或刪除交易紀錄，前端記下最後同步到的 revision，之後只向後端要這個 revision 之後變動的紀錄。大盤指數的歷史收盤指數也存在 IndexedDB，前端只向後端要最新一筆之後的資料。
 - 歷史收盤指數使用交易所日期。舊版曾依瀏覽器時區換算日期，寫入 IndexedDB。新版使用新的 key 前綴，從後端重新取得資料，讓新舊版分頁可各自讀寫歷史行情。IndexedDB 無法讀寫時，前端仍可使用後端回應。
 - 大盤指數頁會並行查詢加權指數與櫃買指數的歷史收盤指數，並分別記錄查詢狀態。歷史查詢每秒補回 2 筆 rate limit 額度，單一帳號最多累積 4 筆，讓兩個分頁可以各查兩個市場。
-
-  > 設計理由：前端不重試舊版後端回的 429。後端部署之前，容量仍為 2 筆的舊版後端可能讓大盤指數頁的歷史查詢收到 429，不過收到 429 的圖表會照 MKT-R14 顯示讀取失敗與重試入口。
-
 - 盤中行情回應的 `dates` 欄位提供各指數的行情日期，`date` 欄位保留給舊版前端。新版前端依 MKT-R14 與 MKT-R15 使用這些日期。
 - Service worker 先向後端查詢大盤指數的盤中行情或歷史收盤指數。網路請求失敗且有可用的 API cache 時，service worker 會在回應加上 `X-Taigu-Cache-Fallback`，前端據此把這次查詢當作失敗（見 MKT-R13、MKT-R14）。畫面已有盤中行情時，前端分別比較各指數的行情日期與最後一筆的時間，只採用比畫面上更新的 cache 資料。
 - 前端新增、修改或刪除資料時都要連上後端。IndexedDB 讓前端只向後端讀取有變動的交易紀錄與歷史收盤指數（見這一節的第一項）；service worker 的 API cache 對 `frontend/src/utils/cache.ts` 的 `API_CACHE_PATHS` 列出的 API 先向後端讀取，request 因連線失敗結束，或後端（大盤指數以外的 API）超過 3 秒才回應時，改用上次的回應，例如 REC-R19 的現金股利紀錄與 MKT-R13 的大盤指數。兩者都不是為了讓 Taigu 離線可用：沒有網路時畫面依 ACCT-R18 顯示，所以使用者不會在沒有網路時修改資料，也就不會跟後端上的資料衝突。
 
   > 設計理由：做了 ACCT-R18 之後仍保留 service worker 的 API cache，因為前端讀到帳號資料之後，後端仍可能回應太慢，前端也可能連不上後端，這時 API cache 讓前端先顯示上次存下的現金股利紀錄（REC-R19），大盤指數也依 MKT-R13 顯示上次的行情。完整討論見 [0013](../plans/archive/0013-offline-screen.md)。
-- 頭像與名字頁向 gravatar.com 查詢頭像時帶 `d=404`，所以使用者的 email 沒有 Gravatar 頭像時，gravatar.com 回 404（使用者看到的結果見 ACCT-R10）。
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區；`Main.module.scss` 設定 `overflow`，以及 `Main.tsx` 存下與還原捲動位置時，都依這幾個條件選捲動容器。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
 - 側邊欄的「新增」與「搜尋」開啟的視窗由 `Main` 管理。2026-11 在 macOS 的 Chrome 實測，以 768 × 1024 的可用畫面從圖示列開啟新增現金股利的編輯器視窗，填了入帳金額之後把可用畫面縮成 390 × 844，編輯器視窗與填好的金額都還在。
 
@@ -415,14 +409,14 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 - REC-R25 的昨收價是 `current-stock-info` 回應的 `close` 減去 `fluct_price`；使用者選好股票時，前端向後端要這檔股票的價格。
 - 成交股數上次用的單位存在 localStorage 的 `record_editor_quantity_unit`，不過這個單位是這個瀏覽器的設定、不是帳號資料，所以登出時不清除。
 - 後端回額度不足時，前端先關掉最先開啟、而且沒有設定 `staysOpenOnQuotaExceeded` 的視窗，再顯示 `PlanUpsellModal`（見 BILL-R9）；交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器視窗都設定了 `staysOpenOnQuotaExceeded`（REC-R7、PLAN-R5；手續費折讓不受額度限制，見 FEE-R13）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗再換頁，編輯器這時不顯示「捨棄變更？」。
-- 窄版的編輯頁用 `visualViewport` 判斷鍵盤有沒有彈出：使用者沒有放大頁面、`visualViewport` 的高度又比 `innerHeight` 少 150px 以上時，前端當作鍵盤彈出，前端把編輯頁固定在 `visualViewport` 的範圍內，讓主要按鈕留在鍵盤上方。iOS Safari、iOS 的 PWA 與 Android Chrome 上的實際行為還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
+- 窄版的編輯頁用 `visualViewport` 判斷鍵盤有沒有彈出（`frontend/src/utils/useKeyboardViewport.ts`），鍵盤彈出時前端把編輯頁固定在 `visualViewport` 的範圍內，讓主要按鈕留在鍵盤上方。iOS Safari、iOS 的 PWA 與 Android Chrome 上的實際行為還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 - 日期欄位是 `type="date"` 的 input，前端在 `change` 事件的值是空字串時，把欄位恢復成原本的日期。2026-11 在 macOS 的 Chrome 158 實測，焦點在日期欄位時按 Backspace，Chrome 會清空年、月、日其中一格，並觸發值是空字串的 `change` 事件，恢復之後欄位仍是原本的日期；iOS Safari 與 Android Chrome 的日期選擇器的「清除」還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 
 ### Design Token
 
 前端的樣式從 `frontend/src/styles/` 取值。Token 分成原始色與用途 token 兩層，`tokens/_palette.scss` 的原始色只給 `tokens/` 用，元件只用用途 token。每一類 token 都以 Sass map 定義，`base/_root.scss` 把它們在 `:root` 輸出成 CSS custom properties，元件寫 `var(--color-text-secondary)` 讀取。
 
-`tokens.module.scss` 用 `:export` 把同一份 map 交給 TypeScript，ECharts 的選項與 SVG 圖示的顏色都從 `styles/tokens.ts` 讀取。`styles/tokens.ts` 匯出的不透明顏色是 6 位數的 hex，字級是 px 的數字。
+`tokens.module.scss` 用 `:export` 把同一份 map 交給 TypeScript，ECharts 的選項與 SVG 圖示的顏色都從 `styles/tokens.ts` 讀取。
 
 每個 SCSS 檔用 `@use "styles" as ds;` 載入 `styles/`，`ds` 只提供 CSS custom properties 做不到的部分：斷點的 `ds.down()`、`ds.up()`、`ds.breakpoint()`，窄版與寬版（見 ui-guidelines.md 的「版面」）的 `ds.narrow-layout` 與 `ds.wide-layout`，以及 `styles/mixins/` 裡的 mixin，例如 focus ring 與只讓 screen reader 讀到內容的 `ds.visually-hidden`。TypeScript 的 media query 由 `utils/mediaQuery.ts` 從同一組值產生，所以跟 SCSS 在同一個像素切換；元件用 `useIsNarrowLayout()` 判斷窄版。
 
@@ -433,10 +427,6 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 > 設計理由：Token 以 Sass map 定義，從同一份 map 輸出 CSS custom properties 與給 TypeScript 的值，透明色在 Sass 裡算成固定的值。不直接手寫 CSS custom properties、用 `color-mix()` 組出透明色，因為 TypeScript 用 `getComputedStyle` 讀到的是還沒算出結果的 `color-mix(...)` 字串，ECharts 無法使用，而且公開頁面的 prerender 在 Node 裡執行，沒有 `getComputedStyle`。不用 Style Dictionary 從 DTCG 格式的 JSON 產生 token，因為那要多一個 build 步驟與 dependency，而 `main` 上只有網頁一個平台。斷點只留在 Sass，因為 media query 裡不能用 `var()`。完整討論見 [0011](../plans/archive/0011-design-system.md)。
 
 > 設計理由：元件不透過 Sass function（例如 `ds.color(text-secondary)`）取值，因為 devtools 裡看到的 SCSS 寫法會跟輸出的 CSS 不同，設計稿也不能照抄元件的寫法。完整討論見 [0011](../plans/archive/0011-design-system.md)。
-
-Vitest 預設不處理 CSS，`tokens.module.scss` 匯出的值會是空的，所以 `vite.config.ts` 讓 Vitest 處理這一個檔案，test 讀到的 token 跟畫面上的值相同。
-
-後台沒有窄版的字級，所以 `Admin` 開啟時替 `body` 加上 `admin-page` class，`base/_global.scss` 在這個 class 底下把隨版面切換的用途字級固定成寬版的值；class 加在 `body` 上，是因為 toast 用 portal render 在後台的元素樹之外。
 
 #### CSS 的分層
 
@@ -457,7 +447,7 @@ Vitest 預設不處理 CSS，`tokens.module.scss` 匯出的值會是空的，所
 
   需要新的顏色時，在 `tokens/_color.scss` 新增一個用途 token。不過寫死的顏色與這些函式在 `styles/base/` 也會被擋下，只有 `styles/tokens/` 可以寫。
 
-- `z-index` 用了大於 3 的數字。
+- `z-index` 用了 -3 到 3 以外的數字。
 
   0 到 3 只用在元件內部排列子元素，會蓋在其他頁面內容上的元素用 `--z-*` token。
 
@@ -506,8 +496,7 @@ Stylelint 不檢查 `calc()`、`clamp()` 這類函式裡的值，所以函式裡
 後端用 `SubscriptionPayment` 記下每一筆付款與每期扣款，下面這些機制跨了好幾個檔案：
 
 - `BillingProfile.initial_payment` 指向讓訂閱變成自動續訂中的那筆付款。這筆付款的 `provider_subscription_id`（綠界的 `MerchantTradeNo`）就是 BILL-R27 所說訂閱自己的定期扣款，`paid_at` 則是 BILL-R14 推算每期結束時間的起點。自動續訂中的訂閱一定有 `initial_payment`；沒有的話，後端不知道要向綠界查詢或終止哪一份定期扣款，所以停止自動續訂時回錯誤，每天的到期處理也不處理這份訂閱，只記下錯誤。
-- 定期扣款成功的紀錄，`provider_request_id` 是「第一次付款的 `MerchantTradeNo`」加上 `P` 與 `TotalSuccessTimes`。後端從 `PeriodReturnURL` 的通知記下扣款，或照 BILL-R22 從查詢的結果記下扣款時，都用這個編號，所以只要兩邊的 `TotalSuccessTimes` 一樣算進第一次扣款，同一次扣款不論先從哪一邊記下，另一邊都會對到同一筆紀錄，本期只延後一次（BILL-R20）；通知這一邊還沒有實測（見「綠界的定期扣款」）。扣款失敗的紀錄改用 `F` 加上通知裡的 `Gwsr`，因為扣款失敗不會增加 `TotalSuccessTimes`。
-- 後端送給綠界的定期扣款 request，連線與讀取的逾時加起來不超過 13 秒，因為等待期內停止自動續訂要依序查詢與終止，兩個 request 都要在 gunicorn 預設 30 秒的 worker timeout 之內結束，後端才回得了 BILL-R23 的錯誤訊息。
+- 定期扣款成功的紀錄，`provider_request_id` 是「第一次付款的 `MerchantTradeNo`」加上 `P` 與 `TotalSuccessTimes`。後端從 `PeriodReturnURL` 的通知記下扣款，或照 BILL-R22 從查詢的結果記下扣款時，都用這個編號，所以只要兩邊的 `TotalSuccessTimes` 一樣算進第一次扣款，同一次扣款不論先從哪一邊記下，另一邊都會對到同一筆紀錄，本期只延後一次（BILL-R20）；通知這一邊還沒有實測（見「綠界的定期扣款」）。扣款失敗的紀錄改用 `F` 加上通知裡的 `Gwsr`（沒有 `Gwsr` 時用 `TradeNo`）。
 - 訂閱已經是自動續訂中時，若另一筆付款成功（BILL-R27），後端會將這筆付款的 `provider_subscription_termination_pending` 欄位設為 true，直到綠界終止這筆付款的定期扣款。每天的到期處理依這個欄位再請綠界終止。
 - 每天的到期處理逐份處理等待期內的訂閱，處理其中一份時綠界回傳錯誤的話，這份訂閱留到下一次再處理，不影響其他訂閱。
 
@@ -541,7 +530,7 @@ Stylelint 不檢查 `calc()`、`clamp()` 這類函式裡的值，所以函式裡
 
 使用紀錄（USAGE-R1）存在 `daily_activity` 資料表，帳號刪除時一併刪除（USAGE-R2）。前端在 USAGE-R1 規定的時候呼叫 `open-session`，並帶上 `platform` 參數。舊版前端呼叫 `open-session` 時不會帶 `platform` 參數，後端照樣記下這一天，這一列的 `platform` 欄位是空的；同一位使用者同一天，`platform` 欄位是空的列也只有一列。
 
-前端呼叫 `open-session` 時，如果瀏覽器還沒有 CSRF cookie，先等 `me` 的回應設定 cookie，再呼叫 `open-session`，避免第一次記錄使用情況就得到可預防的 CSRF 錯誤；實際發生 CSRF 失敗時依 ACCT-R16 處理，提示則依 USAGE-R1。
+`open-session` 的 request 沒通過 CSRF 檢查時，前端依 ACCT-R16 處理，提示則依 USAGE-R1。
 
 2026-10 在 macOS 的桌面 Chrome 實測時，瀏覽器的行為如下：
 

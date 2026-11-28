@@ -40,8 +40,6 @@ function UserInfo() {
     dispatch(updateHeaderTitle("頭像與名字"));
   }, [dispatch]);
 
-  // The fields start from the saved account, and follow it when the account data
-  // loads or changes while the page is open.
   useLayoutEffect(() => {
     setUsername(savedUsername);
   }, [savedUsername]);
@@ -54,6 +52,9 @@ function UserInfo() {
     if (!email) return;
     const checkIfGravatarExists = async (): Promise<void> => {
       const emailHash = MD5(email.toLowerCase().trim()).toString();
+
+      // `d=404` makes gravatar.com answer 404 instead of a default image when the
+      // email has no avatar (ACCT-R10).
       const url = `https://www.gravatar.com/avatar/${emailHash}?d=404&s=128`;
       const response = await fetch(url);
       setValidGravatarUrl(response.ok ? url : null);

@@ -14,10 +14,8 @@ if [ "$deployment_environment" = "prod" ]; then
     export IMAGE_TAG="$(resolve_prod_image_tag)"
 fi
 
-# NOTE:
-# For db and redis, a newly created container would not be able to connect to the
-# running postgres/redis. So we use 'exec' to get a shell in the existing container
-# instead of creating a new one.
+# db and redis use exec instead of run: a new container would not run the postgres or
+# redis server, so psql and redis-cli in it would have no local server to connect to.
 if [ "$service" = "db" ]; then
     docker compose -f "compose.$deployment_environment.yaml" --progress quiet exec "$service" bash
 elif [ "$service" = "redis" ]; then

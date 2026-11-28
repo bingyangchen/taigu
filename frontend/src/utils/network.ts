@@ -14,7 +14,6 @@ let isBrowserOnline = typeof navigator === "undefined" ? true : navigator.onLine
 let offlineSince = isBrowserOnline ? null : Date.now();
 const listeners = new Set<() => void>();
 
-/** Reads the browser's report again and tells the listeners if it changed. */
 export function updateNetworkStatus(): void {
   if (navigator.onLine === isBrowserOnline) return;
   isBrowserOnline = navigator.onLine;
@@ -37,7 +36,6 @@ export function getOfflineSince(): number | null {
   return offlineSince;
 }
 
-/** Calls the listener each time the reported status changes. */
 export function addNetworkStatusListener(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

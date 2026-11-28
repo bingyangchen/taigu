@@ -3,8 +3,7 @@
 set -euo pipefail
 source "$(dirname "$(realpath "$0")")/../common.sh"
 
-# NOTE: Do not call require_triggered_by_make because this script is also called by
-#       post-merge hook.
+# No require_triggered_by_make: the post-merge hook also runs this script, outside make.
 
 load_env_vars
 check_env dev

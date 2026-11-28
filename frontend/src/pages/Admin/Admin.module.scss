@@ -1,8 +1,6 @@
 @use "styles" as ds;
 @use "layout" as admin;
 
-// Matches the border of MainSideBar, so the console reads as part of Taigu.
-
 .access_failure {
   max-width: admin.$narrow-content-max-width;
   margin: 0 auto;
@@ -25,6 +23,8 @@
   flex-direction: column;
   min-height: 0;
   padding: var(--space-200) var(--space-150) var(--space-300);
+
+  // Matches the border of MainSideBar, so the console reads as part of Taigu.
   border-right: 0.5px solid var(--color-border-default);
   background-color: var(--color-bg-surface);
   overflow-y: auto;

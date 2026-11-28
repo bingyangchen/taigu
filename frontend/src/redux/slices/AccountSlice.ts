@@ -41,7 +41,6 @@ export const updateAccountInfo = createAsyncThunk(
       "post",
       JSON.stringify(requestBody),
     );
-    // if (navigator.vibrate) navigator.vibrate(20);
     return response;
   },
 );
@@ -52,7 +51,8 @@ export const openSession = createAsyncThunk(
     // A page opened in a background tab is recorded once the user switches to it.
     if (document.visibilityState !== "visible") return;
 
-    // Wait for `me` to set the cookie before the first activity write.
+    // Wait for `me` to set the CSRF cookie, so the first activity write does not fail
+    // a CSRF check it could have passed.
     if (!Api.hasCsrfToken) await thunkAPI.dispatch(fetchAccountInfo()).unwrap();
     await Api.sendRequest(
       "account/open-session",

@@ -95,19 +95,18 @@ const getSidGainMap = (sidTradeRecordsMap: {
 }): { [sid: string]: number } => {
   const result: { [sid: string]: number } = {};
   for (const [sid, tradeRecords] of Object.entries(sidTradeRecordsMap)) {
-    // `queue` can only contains elements with all positive `q` or all negative `q`
+    // `queue` holds the open trades oldest first, all buys (positive `q`) or all
+    // sells (negative `q`), never both.
     const queue: { q: number; p: number }[] = [];
     result[sid] = 0;
 
     for (const { deal_quantity, deal_price: p } of tradeRecords) {
       let q = deal_quantity;
-      // Check if the last q in `queue` is of the same sign as the incoming q
       if (queue.length === 0 || queue[queue.length - 1].q * q > 0) {
         queue.push({ q, p });
       } else {
         while (queue.length > 0 && q !== 0) {
-          // Check if there's remaining q after eliminating the first
-          // element in `queue` with the incoming q
+          // The incoming trade closes only part of the oldest open trade.
           if ((queue[0].q + q) * queue[0].q > 0) {
             queue[0].q += q;
             result[sid] += (p - queue[0].p) * -q;
@@ -125,7 +124,7 @@ const getSidGainMap = (sidTradeRecordsMap: {
 };
 
 const getChartData = (orderedTradeRecords: TradeRecord[]): (string | number)[][] => {
-  // return columns: date, cashInvested, tradeVolume
+  // Each row is [date, cashInvested, tradeVolume].
   if (orderedTradeRecords.length === 0) return [];
   if (new Date(orderedTradeRecords[0].deal_time) > new Date()) return [];
 

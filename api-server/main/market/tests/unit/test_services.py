@@ -441,7 +441,6 @@ class TestFetchAndStoreRealtimeStockInfo:
     ) -> None:
         mock_filter.return_value.values.return_value = []
 
-        # Test different types of errors
         errors = [ReadTimeout(), ConnectTimeout(), JSONDecodeError("msg", "doc", 0)]
 
         for error in errors:
@@ -454,7 +453,6 @@ class TestFetchAndStoreRealtimeStockInfo:
 
             fetch_and_store_realtime_stock_info()
 
-            # Verify error was logged
             assert mock_logger.warning.called or mock_logger.error.called
 
     @patch("main.market.services.requests.get")
@@ -477,7 +475,6 @@ class TestFetchAndStoreRealtimeStockInfo:
 
         fetch_and_store_realtime_stock_info()
 
-        # Should log error for invalid row
         assert mock_logger.error.called
 
 
@@ -503,7 +500,6 @@ class TestStoreMarketPerMinuteInfo:
 
         test_date = date(2023, 12, 1)
 
-        # Mock local time to return 10:30 (90 minutes after 9:00)
         with patch("main.market.services.timezone.localtime") as mock_localtime:
             mock_localtime.return_value = datetime(
                 2023, 12, 1, 10, 30, tzinfo=ZoneInfo("Asia/Taipei")
@@ -537,7 +533,6 @@ class TestStoreMarketPerMinuteInfo:
 
         test_date = date(2023, 12, 1)
 
-        # Mock local time to return 10:30 (90 minutes after 9:00)
         with patch("main.market.services.timezone.localtime") as mock_localtime:
             mock_localtime.return_value = datetime(
                 2023, 12, 1, 10, 30, tzinfo=ZoneInfo("Asia/Taipei")
@@ -742,7 +737,6 @@ class TestUpdateCompanyList:
         mock_get_or_create: Mock,
         mock_get: Mock,
     ) -> None:
-        # Mock API responses
         tse_response = [
             {"SecuritiesCompanyCode": "1234"},
             {"SecuritiesCompanyCode": "5678"},
@@ -754,10 +748,8 @@ class TestUpdateCompanyList:
             Mock(json=Mock(return_value=otc_response)),
         ]
 
-        # Mock existing companies
-        mock_filter.return_value = []  # No existing companies
+        mock_filter.return_value = []
 
-        # Mock company creation
         mock_get_or_create.side_effect = [
             (Mock(pk="1234"), True),
             (Mock(pk="5678"), True),
@@ -767,7 +759,6 @@ class TestUpdateCompanyList:
 
         update_company_list()
 
-        # Verify API calls
         assert mock_get.call_count == 2
         assert mock_get_or_create.call_count == 4
         mock_bulk_create.assert_called_once()
@@ -783,7 +774,6 @@ class TestUpdateCompanyList:
 
         update_company_list()
 
-        # Should log the error
         assert mock_logger.error.called
 
 
@@ -1026,12 +1016,11 @@ class TestUpdateMaterialFacts:
         mock_get_or_create: Mock,
         mock_get: Mock,
     ) -> None:
-        # Mock API responses
         tse_response = [
             {
                 "公司代號": "1234",
-                "發言日期": "1121130",  # ROC date: 112/11/30
-                "發言時間": "143000",  # 14:30:00
+                "發言日期": "1121130",
+                "發言時間": "143000",
                 "主旨 ": "Test announcement",
                 "說明": "Test description",
             }
@@ -1051,18 +1040,15 @@ class TestUpdateMaterialFacts:
             Mock(json=Mock(return_value=otc_response)),
         ]
 
-        # Mock existing companies
         mock_company_filter.return_value.values.return_value = [
             {"pk": "1234"},
             {"pk": "5678"},
         ]
 
-        # Mock delete old records
         mock_fact_filter.return_value.delete.return_value = None
 
         update_material_facts()
 
-        # Verify bulk_create was called
         assert mock_bulk_create.call_count == 2
         mock_logger.info.assert_any_call("Start fetching material facts.")
         mock_logger.info.assert_any_call("Material facts updated!")
@@ -1076,30 +1062,25 @@ class TestUpdateMaterialFacts:
 
         update_material_facts()
 
-        # Should log the error
         assert mock_logger.error.called
 
 
 class TestRocDateStringToDate:
     def test_roc_date_string_to_date_valid(self) -> None:
-        # ROC year 112 = 2023
         result = roc_date_string_to_date("1121130")
         expected = date(2023, 11, 30)
         assert result == expected
 
     def test_roc_date_string_to_date_different_date(self) -> None:
-        # ROC year 110 = 2021
         result = roc_date_string_to_date("1100101")
         expected = date(2021, 1, 1)
         assert result == expected
 
     def test_roc_date_string_to_date_leap_year(self) -> None:
-        # ROC year 109 = 2020 (leap year)
         result = roc_date_string_to_date("1090229")
         expected = date(2020, 2, 29)
         assert result == expected
 
     def test_roc_date_string_to_date_invalid_format(self) -> None:
-        # Test with invalid date format - should raise ValueError
         with pytest.raises(ValueError):
             roc_date_string_to_date("invalid")

@@ -20,17 +20,11 @@ function DataControls() {
         <BeautifulRow onClick={handleExportAllTradeRecords}>
           <div className={styles.blue}>匯出所有交易紀錄</div>
         </BeautifulRow>
-        {/* <BeautifulRow>
-            <div className={styles.red}>刪除所有交易紀錄</div>
-          </BeautifulRow> */}
       </BeautifulBlock>
       <BeautifulBlock title="現金股利紀錄">
         <BeautifulRow onClick={handleExportAllCashDividendRecords}>
           <div className={styles.blue}>匯出所有現金股利紀錄</div>
         </BeautifulRow>
-        {/* <BeautifulRow>
-            <div className={styles.red}>刪除所有現金股利紀錄</div>
-          </BeautifulRow> */}
       </BeautifulBlock>
     </div>
   );

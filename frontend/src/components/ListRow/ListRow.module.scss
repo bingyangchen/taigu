@@ -15,6 +15,7 @@ $ripple-duration: 500ms;
   &:not(:first-child) {
     border-top: 1px solid var(--color-border-subtle);
   }
+
   // Room for the delete button, which shows only on hover.
   @media (hover: hover) {
     & > .content > :last-child {
@@ -33,6 +34,7 @@ $ripple-duration: 500ms;
       }
     }
   }
+
   // Hidden by opacity rather than display, so keyboard users can tab to the button.
   &:has(:focus-visible) > .action_bar_outer {
     opacity: 1;
@@ -41,6 +43,7 @@ $ripple-duration: 500ms;
   & > span {
     display: flex;
   }
+
   // The row's own children stay its flex items.
   & > .content {
     display: contents;

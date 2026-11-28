@@ -150,6 +150,7 @@
     gap: var(--space-150);
     max-height: 512px;
     margin: 0 var(--space-300) var(--space-075);
+
     // Leaves room for the focus ring of the buttons inside, which overflow: auto
     // would otherwise clip.
     padding: calc(var(--focus-ring-width) + var(--focus-ring-offset));

@@ -21,8 +21,8 @@ ECPAY_PROD_AIO_URL = "https://payment.ecpay.com.tw"
 _PERIODIC_ORDER_DISABLED_RTN_CODE = "90100149"
 
 # (connect, read) seconds. Stopping auto-renewal in the waiting period calls ECPay
-# twice, and both calls must end within gunicorn's 30-second worker timeout, so that
-# the view can still answer with its own error.
+# twice in a row, and both calls must end within gunicorn's 30-second worker timeout,
+# so that the view can still answer with BILL-R23's error message.
 _PERIODIC_ORDER_REQUEST_TIMEOUT = (5, 8)
 
 

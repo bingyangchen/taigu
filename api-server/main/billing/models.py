@@ -148,7 +148,8 @@ class SubscriptionPayment(CreateUpdateDateModel):
     )
 
     # ECPay MerchantTradeNo of this charge. Recurring charges have none of their
-    # own, so it is derived as `<first charge's MerchantTradeNo>P<n>`.
+    # own, so it is derived from the first charge's MerchantTradeNo; see
+    # _make_period_provider_request_id and _make_period_failure_provider_request_id.
     provider_request_id = models.CharField(max_length=64, unique=True)
 
     # MerchantTradeNo of the subscription's first charge, shared by all of its

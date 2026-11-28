@@ -4,7 +4,6 @@ function isLocalhost(): boolean {
     (hostname === "localhost" ||
       hostname === "local.taigu.tw" ||
       hostname.endsWith(".localhost") ||
-      // [::1] is the IPv6 localhost address.
       hostname === "[::1]" ||
       // 127.0.0.0/8 are considered localhost for IPv4.
       hostname.match(/^127(?:\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}$/)) ??
@@ -22,6 +21,7 @@ export default class Env {
       : "https://api.taigu.tw/api/";
   }
   public static frontendRootPath: string = "/";
+
   // Canonical/OG URLs must always point at the production origin, even when
   // the app runs on localhost or in the build-time prerenderer.
   public static siteOrigin: string = "https://taigu.tw";

@@ -41,7 +41,6 @@ function Login() {
 
       if (await Api.sendRequest("account/me", "get")) {
         clearReturnUrl();
-        // Go to root if already login
         navigate(Env.frontendRootPath, { replace: true });
       } else if (searchParamsRef.current.get("code")) {
         try {

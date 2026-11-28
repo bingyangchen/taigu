@@ -15,7 +15,7 @@ def check_login_status_middleware(
 ) -> Callable:
     def middleware(request: HttpRequest) -> HttpResponse:
         token: str = get_access_token(request).strip()
-        user = authenticate(request, token=token)  # request.user will be modified here
+        user = authenticate(request, token=token)  # MyBackend also sets request.user
         token = token if user else ""
 
         response = get_response(request)

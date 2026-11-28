@@ -21,7 +21,6 @@ export default class Util {
       if (document.visibilityState === "visible") listener();
     };
     const handlePageShow = (event: PageTransitionEvent): void => {
-      // `persisted` means the page was restored from the back-forward cache.
       if (event.persisted) listener();
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -105,7 +104,6 @@ export default class Util {
       return { days, amount };
     });
 
-    // NPV function: Σ(CF_i / (1 + rate)^(days_i / 365))
     const npv = (r: number): number => {
       return cashFlowData.reduce((sum, cf) => {
         const years = cf.days / 365;
@@ -114,7 +112,6 @@ export default class Util {
       }, 0);
     };
 
-    // Bisection method
     const maxIterations = 100;
     const tolerance = 1e-6;
     let minRate = -0.99;

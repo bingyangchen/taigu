@@ -89,7 +89,6 @@ class TestCashDividendRecordListView:
         assert "data" in data
         assert len(data["data"]) == 2
 
-        # Check data structure
         record = data["data"][0]
         expected_keys = {"id", "deal_time", "sid", "company_name", "cash_dividend"}
         assert set(record.keys()) == expected_keys
@@ -170,7 +169,7 @@ class TestCashDividendRecordListView:
 
         data = json.loads(response.content)
         assert "data" in data
-        assert len(data["data"]) == 2  # Should return all records
+        assert len(data["data"]) == 2
 
     def test_list_invalid_json_params(
         self, request_factory: RequestFactory, user: User
@@ -178,7 +177,7 @@ class TestCashDividendRecordListView:
         request = request_factory.get("/api/cash-dividends/?deal_times=invalid")
         request.user = user
 
-        with pytest.raises(ValueError):  # Should raise JSON decode error
+        with pytest.raises(ValueError):
             list_view(request)
 
     @patch("main.core.decorators.auth.require_login")
@@ -188,7 +187,6 @@ class TestCashDividendRecordListView:
         request = request_factory.get("/api/cash-dividends/")
         request.user = AnonymousUser()
 
-        # The decorator should handle this, but we can test the decorator is applied
         mock_require_login.return_value = lambda func: func
         assert hasattr(list_view, "__wrapped__") or callable(list_view)
 
@@ -197,7 +195,7 @@ class TestCashDividendRecordListView:
 class TestCashDividendRecordCreateView:
     @pytest.fixture(autouse=True)
     def mock_rate_limit(self, monkeypatch: MonkeyPatch) -> None:
-        mock_lua_script = Mock(return_value=1)  # Allow all requests
+        mock_lua_script = Mock(return_value=1)
         monkeypatch.setattr(
             "main.core.decorators.rate_limit.LUA_SCRIPT", mock_lua_script
         )
@@ -248,14 +246,12 @@ class TestCashDividendRecordCreateView:
         assert data["cash_dividend"] == 1500
         assert data["deal_time"] == "2023-12-01"
 
-        # Verify record was created in database
         assert CashDividendRecord.objects.filter(owner=user, company=company).exists()
 
     @pytest.mark.scenario("REC-R5.1")
     def test_create_missing_required_fields(
         self, request_factory: RequestFactory, user: User
     ) -> None:
-        # Test missing deal_time
         payload = {"sid": "1234", "cash_dividend": 1500}
         request = request_factory.post(
             "/api/cash-dividends/",
@@ -268,7 +264,6 @@ class TestCashDividendRecordCreateView:
         assert response.status_code == 400
         assert json.loads(response.content)["message"] == "Data Not Sufficient"
 
-        # Test missing sid
         payload = {"deal_time": "2023-12-01", "cash_dividend": 1500}
         request = request_factory.post(
             "/api/cash-dividends/",
@@ -281,7 +276,6 @@ class TestCashDividendRecordCreateView:
         assert response.status_code == 400
         assert json.loads(response.content)["message"] == "Data Not Sufficient"
 
-        # Test missing cash_dividend
         payload = {"deal_time": "2023-12-01", "sid": "1234"}
         request = request_factory.post(
             "/api/cash-dividends/",
@@ -298,7 +292,6 @@ class TestCashDividendRecordCreateView:
     def test_create_edge_cases(
         self, request_factory: RequestFactory, user: User, company: Company
     ) -> None:
-        # Test zero cash dividend
         payload = {"deal_time": "2023-12-01", "sid": "1234", "cash_dividend": 0}
         request = request_factory.post(
             "/api/cash-dividends/",
@@ -311,7 +304,6 @@ class TestCashDividendRecordCreateView:
         assert response.status_code == 200
         assert json.loads(response.content)["cash_dividend"] == 0
 
-        # Test negative cash dividend
         payload = {"deal_time": "2023-12-01", "sid": "1234", "cash_dividend": -500}
         request = request_factory.post(
             "/api/cash-dividends/",
@@ -363,7 +355,7 @@ class TestCashDividendRecordCreateView:
         )
         request.user = user
 
-        with pytest.raises(ValueError):  # strptime should raise ValueError
+        with pytest.raises(ValueError):
             create(request)
 
 
@@ -371,7 +363,7 @@ class TestCashDividendRecordCreateView:
 class TestCashDividendRecordUpdateOrDeleteView:
     @pytest.fixture(autouse=True)
     def mock_rate_limit(self, monkeypatch: MonkeyPatch) -> None:
-        mock_lua_script = Mock(return_value=1)  # Allow all requests
+        mock_lua_script = Mock(return_value=1)
         monkeypatch.setattr(
             "main.core.decorators.rate_limit.LUA_SCRIPT", mock_lua_script
         )
@@ -437,7 +429,7 @@ class TestCashDividendRecordUpdateOrDeleteView:
         user: User,
         cash_dividend_record: CashDividendRecord,
     ) -> None:
-        payload = {"deal_time": "2023-12-05"}  # Missing other required fields
+        payload = {"deal_time": "2023-12-05"}
 
         request = request_factory.post(
             f"/api/cash-dividends/{cash_dividend_record.pk}/",
@@ -502,7 +494,6 @@ class TestCashDividendRecordUpdateOrDeleteView:
         data = json.loads(response.content)
         assert data == {}
 
-        # Verify record was deleted
         assert not CashDividendRecord.objects.filter(pk=record_id).exists()
 
     def test_invalid_method(
@@ -536,9 +527,8 @@ class TestCashDividendRecordUpdateOrDeleteView:
         assert isinstance(response, JsonResponse)
         assert (
             response.status_code == 400
-        )  # Currently returns 400 for non-existent record
+        )  # From the unknown stock ID; this test creates no company 1234
 
-        # Check the response content to see what error message is returned
         data = json.loads(response.content)
         assert "message" in data
 
@@ -549,7 +539,6 @@ class TestCashDividendRecordUpdateOrDeleteView:
         company: Company,
         cash_dividend_record: CashDividendRecord,
     ) -> None:
-        # Create another user
         other_user = User.objects.create_user(
             oauth_org=OAuthOrganization.GOOGLE,
             oauth_id="other_oauth_id",

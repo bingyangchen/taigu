@@ -14,7 +14,6 @@ export type CompanyInfo = {
   material_facts: MaterialFact[];
 };
 
-/** The company info without its material facts. */
 export type UpdateOrCreateMemoResponse = Omit<CompanyInfo, "material_facts">;
 
 export type StockInfo = {
@@ -24,8 +23,8 @@ export type StockInfo = {
   close: number;
   fluct_price: number;
 
-  // The trading date of the quote. Only `market/current-stock-info` returns it,
-  // and the backend in production leaves it out until it is deployed with it.
+  // The trading date of the quote. Only `market/current-stock-info` returns it, and a
+  // backend older than this field leaves it out.
   date?: string;
 };
 

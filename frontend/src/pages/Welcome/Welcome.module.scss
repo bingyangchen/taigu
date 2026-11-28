@@ -8,7 +8,8 @@ $hero-rise: 40px;
 // --duration-* steps, which are for control feedback.
 $hero-rise-duration: 1.2s;
 
-// <body> does not scroll in this app, so the page scrolls inside <main>.
+// <body> does not scroll on this page (styles/base/_global.scss), so the page scrolls
+// inside <main>.
 .main {
   height: 100dvh;
   overflow: hidden auto;
@@ -93,8 +94,6 @@ $hero-rise-duration: 1.2s;
   }
 }
 
-// ---------- Navigation ----------
-
 .nav {
   position: sticky;
   top: 0;
@@ -156,8 +155,6 @@ $hero-rise-duration: 1.2s;
     display: none;
   }
 }
-
-// ---------- Hero ----------
 
 .hero {
   position: relative;
@@ -268,8 +265,6 @@ $hero-rise-duration: 1.2s;
   font-size: var(--font-size-xs);
 }
 
-// ---------- Sections ----------
-
 .section {
   padding-block: welcome.$section-padding;
 }
@@ -288,8 +283,6 @@ $hero-rise-duration: 1.2s;
     text-wrap: balance;
   }
 }
-
-// ---------- Spreadsheet ----------
 
 .spreadsheet {
   @include welcome.wrap;
@@ -379,8 +372,6 @@ $hero-rise-duration: 1.2s;
     }
   }
 }
-
-// ---------- Devices (dark stage) ----------
 
 .dark {
   overflow: clip;
@@ -488,8 +479,6 @@ $hero-rise-duration: 1.2s;
   }
 }
 
-// ---------- Trust ----------
-
 .trust_points {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
@@ -519,8 +508,6 @@ $hero-rise-duration: 1.2s;
     line-height: var(--line-height-relaxed);
   }
 }
-
-// ---------- Pricing ----------
 
 .plans {
   display: grid;
@@ -621,8 +608,6 @@ $hero-rise-duration: 1.2s;
   text-align: center;
 }
 
-// ---------- Closing ----------
-
 .closing {
   overflow: clip;
   padding-bottom: 0;
@@ -649,8 +634,6 @@ $hero-rise-duration: 1.2s;
   // The peek clips the phone, which would cut its shadow into a hard edge.
   filter: none;
 }
-
-// ---------- Footer ----------
 
 .footer {
   @include welcome.wrap;

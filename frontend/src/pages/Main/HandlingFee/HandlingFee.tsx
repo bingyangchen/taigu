@@ -302,7 +302,7 @@ function makeHandlingFeeChartOption(
         fontSize: FONT_SIZES.chartTick,
         hideOverlap: true,
         formatter: (value: string) => {
-          // value is in format "YYYY/MM", extract month directly instead of using new Date(value).getMonth() + 1
+          // `value` is "YYYY/MM", a format that new Date() is not specified to parse.
           const month = parseInt(value.split("/")[1], 10);
           return `${month}月`;
         },
@@ -346,7 +346,7 @@ function getMonthlyHandlingFeeData(
   const cutoffDate = new Date();
   if (daysToShow !== Infinity) {
     cutoffDate.setDate(now.getDate() - daysToShow);
-    cutoffDate.setDate(1); // Set to first day of the month
+    cutoffDate.setDate(1);
   } else {
     cutoffDate.setFullYear(2000, 0, 1);
   }

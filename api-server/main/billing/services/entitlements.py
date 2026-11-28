@@ -285,7 +285,7 @@ def assert_can_create_trade_plan(user: User) -> None:
 
 def assert_can_add_favorite(user: User, sid: str) -> None:
     if Favorite.objects.filter(owner=user, company_id=sid).exists():
-        # NOTE: For idempotency
+        # FAV-R3: re-adding a favorite succeeds without a quota check.
         return
     entitlements = _get_entitlements(user)
     quota = entitlements.quota.favorites

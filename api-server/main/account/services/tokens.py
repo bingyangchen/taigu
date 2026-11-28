@@ -11,8 +11,8 @@ from jose import jwt
 
 from main.account.models import RefreshToken, User
 
-ACCESS_TOKEN_MAX_AGE = 15 * 60  # 15 minutes
-REFRESH_TOKEN_MAX_AGE = 30 * 24 * 60 * 60  # 30 days
+ACCESS_TOKEN_MAX_AGE = 15 * 60
+REFRESH_TOKEN_MAX_AGE = 30 * 24 * 60 * 60
 
 
 @dataclass(frozen=True)

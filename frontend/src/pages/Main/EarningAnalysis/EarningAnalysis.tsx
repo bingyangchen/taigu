@@ -55,7 +55,7 @@ function EarningAnalysis() {
         );
         setCompanyNamesMap(response);
       } catch {
-        // Silently fail - fallback to sid
+        // Without the names, the chart labels each stock by its sid.
       }
     };
     void fetchCompanyNames();

@@ -51,8 +51,7 @@ function registerValidSW(swUrl: string, config?: Config) {
           } else if (installingWorker.state === "activated" && isUpdate) {
             console.log("Reloading to update service worker...");
 
-            // Don't use window.location.pathname = "/";
-            // because this approach will push a new history.
+            // Assigning `window.location.pathname` instead would push a history entry.
             window.history.replaceState({}, "", "/");
             window.location.reload();
             console.log("Done.");

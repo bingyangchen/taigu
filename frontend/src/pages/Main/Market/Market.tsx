@@ -212,7 +212,6 @@ function Market() {
         type="button"
         onClick={() => navigateToDetail(activeTab, sid)}
       >
-        {/* Line 1: Market Identifiers & Price */}
         <div className={styles.mobile_row_line1}>
           <div className={styles.mobile_company_info}>
             <strong className={styles.mobile_stock_name}>{stockName}</strong>
@@ -223,7 +222,6 @@ function Market() {
           </strong>
         </div>
 
-        {/* Line 2: Portfolio Summary OR Market Signals ─── Change */}
         <div className={styles.mobile_row_line2}>
           {activeTab === "holding" ? (
             <div className={styles.mobile_holding_summary}>

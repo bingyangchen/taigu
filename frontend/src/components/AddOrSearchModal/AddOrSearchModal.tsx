@@ -16,7 +16,6 @@ interface Props {
   hideModal: () => void;
 }
 
-/** The editor or search window that the sidebar's add and search entries open. */
 export default function AddOrSearchModal({ modalName, hideModal }: Props) {
   switch (modalName) {
     case "createTradeRecord":

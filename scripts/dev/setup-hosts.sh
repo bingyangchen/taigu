@@ -18,7 +18,6 @@ else
     sudo sh -c "echo '# Taigu Development' >> $HOSTS_FILE"
     sudo sh -c "echo '$HOSTS_LINE' >> $HOSTS_FILE"
 
-    # Flush DNS cache on macOS
     if [[ "$OSTYPE" == "darwin"* ]]; then
         printf "${BLUE}Flushing DNS cache...${RESET}\n"
         sudo dscacheutil -flushcache

@@ -1,5 +1,4 @@
 /// <reference lib="webworker" />
-// Workbox Docs: https://developers.google.com/web/tools/workbox/modules
 
 import { clientsClaim, type WorkboxPlugin } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
@@ -26,32 +25,25 @@ console.log(`Service worker version: ${VERSION}`);
 
 clientsClaim();
 
-// The build injects the URLs of its output into this manifest variable.
 cleanupOutdatedCaches();
+
+// vite-plugin-pwa replaces `self.__WB_MANIFEST` with the URLs of the build output.
 precacheAndRoute(self.__WB_MANIFEST);
 
-// Set up App Shell-style routing, so that all navigation requests
-// are fulfilled with your index.html shell. Learn more at
-// https://developers.google.com/web/fundamentals/architecture/app-shell
 const fileExtensionRegexp = new RegExp("/[^/?]+\\.[^/]+$");
+
 // These routes have prerendered HTML files with their own metadata, so they
 // must reach the network instead of being fulfilled by the app shell.
 const prerenderedPaths = new Set<string>(PRERENDERED_PATHS);
-registerRoute(
-  // Return false to exempt requests from being fulfilled by index.html.
-  ({ request, url }) => {
-    const isNavigate = request.mode === "navigate";
-    const isApiRoute = url.pathname.startsWith("/_");
-    const isAsset = fileExtensionRegexp.test(url.pathname);
-    const isPrerendered = prerenderedPaths.has(url.pathname);
-    return isNavigate && !isApiRoute && !isAsset && !isPrerendered;
-  },
-  createHandlerBoundToURL("/index.html"),
-);
+registerRoute(({ request, url }) => {
+  const isNavigate = request.mode === "navigate";
+  const isApiRoute = url.pathname.startsWith("/_");
+  const isAsset = fileExtensionRegexp.test(url.pathname);
+  const isPrerendered = prerenderedPaths.has(url.pathname);
+  return isNavigate && !isApiRoute && !isAsset && !isPrerendered;
+}, createHandlerBoundToURL("/index.html"));
 
-// Videos are not cached (see the service worker section of docs/specs/architecture.md):
-// Safari fetches a video in byte ranges, which Workbox's cached responses do not
-// answer by default.
+// Videos are not cached (architecture.md「Service Worker 的更新」).
 const IMAGE_CACHE_NAME = "images";
 registerRoute(
   ({ url }) =>
@@ -62,10 +54,7 @@ registerRoute(
       url.pathname.endsWith(".webp")),
   new StaleWhileRevalidate({
     cacheName: IMAGE_CACHE_NAME,
-    plugins: [
-      // Ensure that once this runtime cache reaches a maximum size the LRU images are removed.
-      new ExpirationPlugin({ maxEntries: 50 }),
-    ],
+    plugins: [new ExpirationPlugin({ maxEntries: 50 })],
   }),
 );
 
@@ -119,7 +108,8 @@ const marketIndexApiPaths = new Set([
   "market/market-index-historical-prices",
 ]);
 
-// The index UI distinguishes a failed refresh from a pending network response.
+// No network timeout, and a cached response carries API_CACHE_FALLBACK_HEADER, so the
+// index UI can tell a failed refresh from a response that is still on its way.
 registerRoute(
   ({ url }) => marketIndexApiPaths.has(getApiPath(url)),
   new NetworkFirst({

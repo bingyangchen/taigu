@@ -4,7 +4,8 @@
 
 
 
-# THIS SCRIPT IS DEPRECATED. NOW WE USE CLOUDFLARE TO GENERATE THE SSL CERTIFICATE.
+# DEPRECATED: the production reverse proxy serves a Cloudflare origin certificate (see
+# reverse-proxy/nginx.conf), so nothing runs this certbot script.
 
 
 
