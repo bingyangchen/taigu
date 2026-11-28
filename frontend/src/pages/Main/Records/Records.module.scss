@@ -78,7 +78,6 @@
       width: 100%;
       min-width: 0;
       box-sizing: border-box;
-      padding-right: var(--layout-row-action-bar-space);
 
       @container (width < #{ds.$list-row-one-line-min-width}) {
         display: flex;
@@ -86,17 +85,48 @@
         align-items: stretch;
         gap: var(--space-150);
       }
-
-      // The delete button shows only on hover, so a touch screen keeps no room for it.
-      @media (hover: none) {
-        padding-right: 0;
-      }
     }
-    .identity {
+    .day_group + .day_group {
+      border-top: 1px solid var(--color-border-subtle);
+    }
+    .day_header {
       display: flex;
-      flex-direction: column;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-200);
+      padding: var(--space-200) var(--space-250) var(--space-100);
+    }
+    .day_records > :first-child {
+      padding-top: var(--space-150);
+    }
+    .day_date {
+      margin: 0;
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-caption);
+      font-weight: var(--font-weight-semibold);
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+    .day_subtotal {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--space-025) var(--space-200);
+    }
+    .day_amount {
+      display: inline-flex;
+      align-items: baseline;
       gap: var(--space-075);
-      min-width: 0;
+      font-size: var(--font-size-caption);
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+    .day_amount_label {
+      color: var(--color-text-secondary);
+    }
+    .day_amount_value {
+      color: var(--color-text-primary);
+      font-weight: var(--font-weight-semibold);
     }
     .company {
       display: flex;
@@ -117,12 +147,6 @@
       color: var(--color-text-primary);
       font-weight: var(--font-weight-medium);
       text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .date {
-      color: var(--color-text-secondary);
-      font-size: var(--font-size-caption);
-      letter-spacing: 0;
       white-space: nowrap;
     }
     .record_metrics {
@@ -173,20 +197,8 @@
         text-align: left;
       }
     }
-    .price_group {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: var(--space-025);
-      min-width: 0;
-      white-space: nowrap;
-    }
-    .price_label {
-      color: var(--color-text-secondary);
-      font-size: var(--font-size-caption);
-      letter-spacing: 0;
-    }
     .price {
+      grid-column: 3;
       display: flex;
       align-items: baseline;
       justify-content: flex-end;
@@ -195,6 +207,12 @@
       font-weight: var(--font-weight-bold);
       letter-spacing: 0;
       white-space: nowrap;
+    }
+    .multiply {
+      margin-right: var(--space-075);
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-regular);
     }
   }
 }

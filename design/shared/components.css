@@ -143,12 +143,14 @@
     --z-footer: 2;
     --z-header: 4;
     --z-header-raised: 5;
+    --z-offline-notice: 5;
     --z-backdrop: 6;
     --z-toast: 6;
     --z-dialog: 7;
     --z-speed-dial: 7;
     --z-loading-screen: 8;
     --z-nested-backdrop: 8;
+    --z-offline-notice-raised: 9;
     --z-nested-dialog: 9;
     --z-popover: 10;
     --layout-header-height: min(4.0625rem, 25dvh);
@@ -156,15 +158,24 @@
     --layout-sidebar-width: 230px;
     --layout-sidebar-collapsed-width: 64px;
     --layout-speed-dial-clearance: 92px;
+    --layout-speed-dial-size: 60px;
+    --layout-speed-dial-inset-inline-end: 24px;
     --layout-row-action-bar-space: 64px;
     --layout-list-max-width: 780px;
     --layout-search-box-width: 280px;
+    --layout-toast-width: 360px;
     --layout-search-box-focused-width: 400px;
   }
   @media (width < 600px), (height < 480px) {
     :root {
       --font-size-button: 0.875rem;
       --font-size-caption: 0.6875rem;
+    }
+  }
+  @media (width < 512px) {
+    :root {
+      --layout-speed-dial-size: 54px;
+      --layout-speed-dial-inset-inline-end: 18px;
     }
   }
   body {

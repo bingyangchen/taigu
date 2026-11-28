@@ -31,6 +31,7 @@ flowchart TD
   market_index_overview("大盤指數總覽<br/>已完成"):::done
   frontend_layout_fixes("前台版面修正<br/>已完成"):::done
   offline_screen("沒有網路時的畫面<br/>已完成"):::done
+  records_daily_summary("歷史紀錄的每日小計<br/>已完成"):::done
   usage_recording("記錄使用情況<br/>已完成"):::done
   admin_console("後台<br/>已完成"):::done
   issue_report_notification("問題回報通知<br/>未規劃"):::unplanned
