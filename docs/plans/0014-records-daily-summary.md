@@ -1,7 +1,7 @@
 ---
 id: "0014"
 title: records-daily-summary
-status: draft
+status: approved
 specs:
   - records.md
 depends_on: []
