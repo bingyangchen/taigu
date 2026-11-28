@@ -136,8 +136,6 @@ function getAdjacentStockSid(
 
 interface DetailsState {
   activeModalName: "companyInfo" | "updateOrCreateNote" | null;
-  historicalPriceLineChart: React.ReactElement | null;
-  intradayLineChart: React.ReactElement | null;
   marketValue: number;
   xirr: number;
   inventoryHistogram: React.ReactElement | null;
@@ -148,8 +146,6 @@ interface DetailsState {
 
 const INITIAL_STATE: DetailsState = {
   activeModalName: null,
-  historicalPriceLineChart: null,
-  intradayLineChart: null,
   marketValue: 0,
   xirr: 0,
   inventoryHistogram: null,
@@ -199,11 +195,11 @@ function Details() {
   const historicalPrices = useAppSelector(
     (rootState) => rootState.stockInfo.sidHistoricalPricesMap[sid],
   );
-  const isWaitingHistoricalPrices = useAppSelector(
-    (rootState) => rootState.stockInfo.isWaitingHistoricalPrices,
+  const intradayPricesStatus = useAppSelector(
+    (rootState) => rootState.stockInfo.sidIntradayPricesStatusMap[sid],
   );
-  const isWaitingIntradayPrices = useAppSelector(
-    (rootState) => rootState.stockInfo.isWaitingIntradayPrices,
+  const historicalPricesStatus = useAppSelector(
+    (rootState) => rootState.stockInfo.sidHistoricalPricesStatusMap[sid],
   );
   const inventory = useAppSelector(
     (rootState) => rootState.tradeRecord.stockWarehouse[sid],
@@ -246,6 +242,12 @@ function Details() {
           ),
     [historicalPrices, stockDetailChartMode],
   );
+  const isWaitingIntradayPrices = intradayPricesStatus === "loading";
+  const isWaitingHistoricalPrices = historicalPricesStatus === "loading";
+  const intradayChartData = useMemo(
+    () => intradayPrices && buildStockIntradayChartData(intradayPrices),
+    [intradayPrices],
+  );
   const dispatch = useAppDispatch();
   const [state, setState, runAfterCommitCallbacks] =
     useMergedState<DetailsState>(INITIAL_STATE);
@@ -263,6 +265,9 @@ function Details() {
   // hint icons draw, renders the page again.
   const swipeRef = useRef<Swipe>(makeSwipe(0, 0));
   const fetchStockInfoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Not the store's request status: MKT-R12 fetches the closes again on every stay.
+  const historicalPricesFetchedSidRef = useRef<string | null>(null);
   const isUnmountedRef = useRef(false);
 
   const calculateXirr = (): number => {
@@ -284,56 +289,22 @@ function Details() {
     );
   };
 
-  const updateIntradayLineChart = (): void => {
-    setState(() => {
-      const latest = latestRenderRef.current;
-      if (latest.stockDetailChartMode !== "intraday") return null;
-
-      const latestIntradayPrices = latest.intradayPrices;
+  const fetchChartPrices = (chartSid: string): void => {
+    if (latestRenderRef.current.stockDetailChartMode === "intraday") {
+      dispatch(fetchSingleStockIntradayPrices(chartSid));
+      return;
+    }
+    if (historicalPricesFetchedSidRef.current === chartSid) return;
+    void dispatch(
+      fetchSingleStockHistoricalPrices({ sid: chartSid, frequency: "DAILY" }),
+    ).then((action) => {
       if (
-        !latest.isWaitingIntradayPrices &&
-        (latestIntradayPrices === undefined ||
-          !hasStockIntradayPlottedData(latestIntradayPrices))
+        fetchSingleStockHistoricalPrices.fulfilled.match(action) &&
+        !isUnmountedRef.current &&
+        chartSid === latestRenderRef.current.sid
       ) {
-        return { intradayLineChart: null };
+        historicalPricesFetchedSidRef.current = chartSid;
       }
-
-      const chartData = buildStockIntradayChartData(
-        latestIntradayPrices ?? { date: null },
-      );
-      const prevClosePrice = latestIntradayPrices?.yesterday_price ?? 0;
-      if (!chartData.some(([, price]) => price !== null)) {
-        return { intradayLineChart: null };
-      }
-
-      return {
-        intradayLineChart: (
-          <StockIntradayLineChart data={chartData} prevClosePrice={prevClosePrice} />
-        ),
-      };
-    });
-  };
-
-  const updateHistoricalPriceLineChart = (): void => {
-    setState(() => {
-      const latest = latestRenderRef.current;
-      if (latest.stockPriceHistory === null) return null;
-
-      const { dates, values, previousValues } = latest.stockPriceHistory;
-      if (!latest.isWaitingHistoricalPrices && dates.length === 0) {
-        return { historicalPriceLineChart: null };
-      }
-
-      return {
-        historicalPriceLineChart: (
-          <HistoricalPriceLineChart
-            dates={dates}
-            values={values}
-            previousValues={previousValues}
-            isWaiting={latest.isWaitingHistoricalPrices}
-          />
-        ),
-      };
     });
   };
 
@@ -359,7 +330,7 @@ function Details() {
         if (refreshedSid === latestRenderRef.current.sid)
           setState({ didStockInfoFail: true });
       });
-    dispatch(fetchSingleStockIntradayPrices(refreshedSid));
+    fetchChartPrices(refreshedSid);
   };
 
   useMarketRefreshAfterRestore(() => {
@@ -371,15 +342,8 @@ function Details() {
   });
 
   const loadStockDetail = async (loadedSid: string): Promise<void> => {
-    const inventoryHistogramPrices =
-      await calculateInventoryHistogramChartData(loadedSid);
     const isStale = (): boolean =>
       isUnmountedRef.current || loadedSid !== latestRenderRef.current.sid;
-    if (isStale()) return;
-    setState({
-      inventoryHistogram: <InventoryHistogram prices={inventoryHistogramPrices} />,
-      activeMaterialFact: null,
-    });
     dispatch(fetchSingleStockInfo(loadedSid))
       .unwrap()
       .then(() => {
@@ -390,20 +354,17 @@ function Details() {
       .catch(() => {
         if (!isStale()) setState({ didStockInfoFail: true });
       });
-    dispatch(fetchSingleStockHistoricalPrices({ sid: loadedSid, frequency: "DAILY" }))
-      .unwrap()
-      .then(() => {
-        if (isStale()) return;
-        latestRenderRef.current.updateHistoricalPriceLineChart();
-      });
-    dispatch(fetchSingleStockIntradayPrices(loadedSid))
-      .unwrap()
-      .then(() => {
-        if (isStale()) return;
-        latestRenderRef.current.updateIntradayLineChart();
-      });
+    latestRenderRef.current.fetchChartPrices(loadedSid);
     dispatch(fetchCompanyInfo(loadedSid));
     latestRenderRef.current.startFetchStockInfoTimer(loadedSid);
+
+    const inventoryHistogramPrices =
+      await calculateInventoryHistogramChartData(loadedSid);
+    if (isStale()) return;
+    setState({
+      inventoryHistogram: <InventoryHistogram prices={inventoryHistogramPrices} />,
+      activeMaterialFact: null,
+    });
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
@@ -483,17 +444,12 @@ function Details() {
     inventory,
     tradeRecords,
     cashDividendRecords,
-    intradayPrices,
-    isWaitingIntradayPrices,
-    isWaitingHistoricalPrices,
     stockDetailChartMode,
-    stockPriceHistory,
     subscription,
     state,
     calculateXirr,
     updateMarketValue,
-    updateIntradayLineChart,
-    updateHistoricalPriceLineChart,
+    fetchChartPrices,
     startFetchStockInfoTimer,
     loadStockDetail,
   });
@@ -520,10 +476,6 @@ function Details() {
     stockDetailChartMode,
     inventory,
     stockInfo,
-    historicalPrices,
-    isWaitingHistoricalPrices,
-    intradayPrices,
-    isWaitingIntradayPrices,
   });
   useLayoutEffect(() => {
     const previous = lastCommitRef.current;
@@ -534,10 +486,6 @@ function Details() {
       stockDetailChartMode,
       inventory,
       stockInfo,
-      historicalPrices,
-      isWaitingHistoricalPrices,
-      intradayPrices,
-      isWaitingIntradayPrices,
     };
 
     if (
@@ -558,12 +506,11 @@ function Details() {
         clearInterval(fetchStockInfoTimerRef.current);
         fetchStockInfoTimerRef.current = null;
       }
+      historicalPricesFetchedSidRef.current = null;
       setState(
         {
           activeMaterialFact: null,
           didStockInfoFail: false,
-          historicalPriceLineChart: null,
-          intradayLineChart: null,
           inventoryHistogram: null,
           marketValue: 0,
           xirr: 0,
@@ -575,24 +522,9 @@ function Details() {
       );
       return;
     }
-    if (previous.stockDetailChartMode !== stockDetailChartMode) {
-      if (stockDetailChartMode === "intraday") updateIntradayLineChart();
-      else updateHistoricalPriceLineChart();
-    }
+    if (previous.stockDetailChartMode !== stockDetailChartMode) fetchChartPrices(sid);
     if (previous.inventory !== inventory || previous.stockInfo !== stockInfo) {
       updateMarketValue();
-    }
-    if (
-      previous.historicalPrices !== historicalPrices ||
-      previous.isWaitingHistoricalPrices !== isWaitingHistoricalPrices
-    ) {
-      updateHistoricalPriceLineChart();
-    }
-    if (
-      previous.intradayPrices !== intradayPrices ||
-      previous.isWaitingIntradayPrices !== isWaitingIntradayPrices
-    ) {
-      updateIntradayLineChart();
     }
   });
 
@@ -676,9 +608,7 @@ function Details() {
     .slice(0, 3);
   const historicalChartDateCount = stockPriceHistory?.dates.length ?? 0;
   const showHistoricalPriceEmptyState =
-    !isWaitingHistoricalPrices &&
-    historicalPrices !== undefined &&
-    historicalChartDateCount === 0;
+    historicalPricesStatus === "ready" && historicalChartDateCount === 0;
   const showIntradayEmptyState =
     !isWaitingIntradayPrices &&
     (intradayPrices === undefined || !hasStockIntradayPlottedData(intradayPrices));
@@ -717,12 +647,6 @@ function Details() {
       }
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  const retryFetchStockInfo = (): void => {
-    dispatch(fetchSingleStockInfo(sid))
-      .unwrap()
-      .then(() => setState({ didStockInfoFail: false }))
-      .catch(() => setState({ didStockInfoFail: true }));
   };
   const changeFavStatus = (): void => {
     if (isFavorite) {
@@ -905,7 +829,7 @@ function Details() {
         {state.didStockInfoFail && (
           <div className={styles.inline_notice}>
             <span>資料暫時無法更新，畫面顯示的是最近一次取得的資訊。</span>
-            <button type="button" onClick={retryFetchStockInfo}>
+            <button type="button" onClick={() => refreshStockInfo(sid)}>
               重試
             </button>
           </div>
@@ -1026,7 +950,12 @@ function Details() {
                     <span>開盤後會顯示今日走勢。</span>
                   </div>
                 ) : (
-                  state.intradayLineChart
+                  intradayChartData && (
+                    <StockIntradayLineChart
+                      data={intradayChartData}
+                      prevClosePrice={intradayPrices?.yesterday_price ?? 0}
+                    />
+                  )
                 )
               ) : showHistoricalPriceEmptyState ? (
                 <div className={styles.empty_chart}>
@@ -1034,7 +963,14 @@ function Details() {
                   <span>稍後更新後會顯示走勢圖。</span>
                 </div>
               ) : (
-                state.historicalPriceLineChart
+                stockPriceHistory && (
+                  <HistoricalPriceLineChart
+                    dates={stockPriceHistory.dates}
+                    values={stockPriceHistory.values}
+                    previousValues={stockPriceHistory.previousValues}
+                    isWaiting={isWaitingHistoricalPrices}
+                  />
+                )
               )}
             </div>
           </div>
