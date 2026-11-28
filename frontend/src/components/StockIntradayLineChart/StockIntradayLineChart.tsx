@@ -1,5 +1,6 @@
 import type { EChartsOption } from "echarts";
 import ReactECharts from "echarts-for-react";
+import { memo } from "react";
 
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
 import { formatMarketMinute } from "../../utils/marketIndex";
@@ -26,7 +27,7 @@ interface Props {
 
 const MAJOR_MINUTES = [60, 120, 180, 240, 270];
 
-export default function StockIntradayLineChart({ data, prevClosePrice }: Props) {
+function StockIntradayLineChart({ data, prevClosePrice }: Props) {
   const option = makeStockIntradayChartOption(data, prevClosePrice);
   if (!option) return null;
 
@@ -38,6 +39,8 @@ export default function StockIntradayLineChart({ data, prevClosePrice }: Props) 
     />
   );
 }
+
+export default memo(StockIntradayLineChart);
 
 /** Returns null when no minute of `data` has a quote. */
 export function makeStockIntradayChartOption(
