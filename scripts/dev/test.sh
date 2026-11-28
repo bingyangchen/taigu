@@ -3,15 +3,16 @@
 set -euo pipefail
 source "$(dirname "$(realpath "$0")")/../common.sh"
 
-# NOTE: Do not call require_triggered_by_make because this script is also called by
-#       pre-push hook.
+# No require_triggered_by_make: the pre-push hook also runs this script, outside make.
 
 load_env_vars
 check_env dev
 
+# Outside make, stdin is git's ref list, so `docker compose exec` must not allocate a
+# TTY; under make, the TTY keeps colors.
 T=""
 if [ -z "${MAKELEVEL:-}" ]; then
-    T="-T"  # For colorizing output
+    T="-T"
 fi
 
 printf "${BLUE}Running codespell...${RESET}\n"

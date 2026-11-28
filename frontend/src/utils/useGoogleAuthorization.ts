@@ -37,7 +37,6 @@ export function useGoogleAuthorization(redirectPath: string) {
   return { isRequestingAuthorizationUrl, startGoogleAuthorization };
 }
 
-/** Builds the body that hands the `code` Google sent back to the backend. */
 export function makeGoogleCodeRequestBody(
   searchParams: URLSearchParams,
   redirectPath: string,

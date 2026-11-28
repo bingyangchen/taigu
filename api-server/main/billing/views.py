@@ -82,7 +82,6 @@ def cancel_subscription(request: HttpRequest) -> JsonResponse:
 @require_POST
 def ecpay_return(request: HttpRequest) -> HttpResponse:
     # Ref: https://developers.ecpay.com.tw/2878/
-    # 使用者手動完成付款後，綠界會呼叫此 API。
     try:
         data = request.POST.dict()
         config = get_ecpay_config()
@@ -142,7 +141,6 @@ def ecpay_order_result(request: HttpRequest) -> HttpResponse:
 @require_POST
 def ecpay_period_return(request: HttpRequest) -> HttpResponse:
     # Ref: https://developers.ecpay.com.tw/5631/
-    # 系統自動定期扣款後，綠界會呼叫此 API。
     try:
         data = request.POST.dict()
         config = get_ecpay_config()

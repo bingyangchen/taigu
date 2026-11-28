@@ -322,6 +322,7 @@ $saved-mark-duration: 480ms;
   @include narrow {
     position: sticky;
     bottom: 0;
+
     // Above the segmented control options and field labels (`z-index: 1`)
     // that scroll under the summary.
     z-index: 2;
@@ -355,6 +356,7 @@ $saved-mark-duration: 480ms;
 
     .primary_button {
       width: auto;
+
       // Keeps the button at the right edge when the summary has no total
       // to fill the row, as in the trade plan editor.
       margin: 0 0 0 auto;

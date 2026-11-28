@@ -13,11 +13,10 @@ OAUTH_COOKIE_PATH = "/api/account"
 OAUTH_COOKIE_MAX_AGE = 10 * 60
 OAUTH_COOKIE_SALT = "main.account.cookies.oauth"
 
-# TODO: Cookies issued before 2026-07 used these names, scoped to the registrable domain
-# in prod. Every authenticated response now expires them so stale copies leave the
-# browser on the first request instead of lingering. Remove these constants, the
-# read fallbacks, and the _delete_legacy_* helpers once all legacy refresh cookies
-# have expired, i.e. REFRESH_TOKEN_MAX_AGE after this change reaches prod.
+# Auth cookies issued before they became host-only used these names, scoped to the
+# registrable domain in prod; every authenticated response expires them.
+# TODO: Remove these constants, the read fallbacks, and the _delete_legacy_* helpers
+# once REFRESH_TOKEN_MAX_AGE has passed since the host-only cookies reached prod.
 LEGACY_ACCESS_COOKIE_NAME = "access_token"
 LEGACY_REFRESH_COOKIE_NAME = "refresh_token"
 

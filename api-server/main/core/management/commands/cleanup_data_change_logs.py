@@ -16,9 +16,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
         cutoff = timezone.now() - timedelta(days=options["days"])
 
-        # NOTE:
-        # Always keep the newest row per (user, subject), even past the retention cutoff,
-        # so monotonic numbering and incremental sync stay anchored.
+        # Keep the newest row per (user, subject) even past the cutoff: the next
+        # revision is numbered from it, and a client synced up to it gets an empty
+        # delta instead of a full snapshot.
         latest_log_ids = (
             DataChangeLog.objects.filter(
                 user=OuterRef("user"), subject=OuterRef("subject")

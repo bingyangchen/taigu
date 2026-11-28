@@ -51,7 +51,6 @@ function Dashboard() {
   );
   const [animatedTotalCashInvested, setAnimatedTotalCashInvested] = useState(0);
 
-  // The total counts up to the cash invested, one step per animation frame.
   useEffect(() => {
     if (animatedTotalCashInvested === totalCashInvested) return;
     const animationFrameId = requestAnimationFrame(() =>
@@ -168,9 +167,6 @@ function Dashboard() {
                       )
                     }
                   />
-                  {/* <RoundButton size="l" hint_text="查看詳情">
-                      <Icons.IconFullScreen sideLength="14" />
-                    </RoundButton> */}
                 </div>
               </>
             )}

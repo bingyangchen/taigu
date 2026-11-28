@@ -1,7 +1,3 @@
-"""
-We don't use Cronjob.
-"""
-
 import logging
 import os
 import signal
@@ -21,9 +17,6 @@ logger = logging.getLogger(__name__)
 
 scheduler = None
 shutdown_event = threading.Event()
-
-
-###################################### Define Jobs #####################################
 
 
 def fetch_and_store_realtime_stock_info() -> None:
@@ -96,9 +89,6 @@ def reconcile_due_billing_profiles() -> None:
         logger.error(f"Error in reconcile_due_billing_profiles: {e}")
 
 
-########################################################################################
-
-
 def cleanup_threads(signum, frame) -> None:  # noqa: ANN001
     logger.info("Shutting down gracefully...")
     shutdown_event.set()
@@ -111,7 +101,6 @@ if __name__ == "__main__":
     signal.signal(signal.SIGINT, cleanup_threads)
     signal.signal(signal.SIGTERM, cleanup_threads)
 
-    # Log current time and timezone
     timezone = os.environ.get("TZ")
     if timezone is None:
         raise ValueError("TZ environment variable is not set")
@@ -128,7 +117,8 @@ if __name__ == "__main__":
         timezone=ZoneInfo(timezone),
     )
 
-    # NOTE: In the day_of_week field, 0 = Monday, 6 = Sunday
+    # APScheduler 3's from_crontab reads day_of_week 0 as Monday, not Sunday as cron
+    # does, so write days by name.
     scheduler.add_job(
         fetch_and_store_realtime_stock_info,
         CronTrigger.from_crontab("* 9-13 * * mon-fri"),

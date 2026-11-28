@@ -188,7 +188,7 @@ def _fetch_and_store_realtime_stock_batch(
                         else None
                     )
 
-                    # Determine the realtime price
+                    # The fallback order is MKT-R2 in docs/specs/market-data.md.
                     price = 0.0
                     if current_dealt_price:
                         price = current_dealt_price
@@ -203,7 +203,8 @@ def _fetch_and_store_realtime_stock_batch(
                     elif yesterday_price:
                         price = yesterday_price
 
-                    # Do nothing if market is not opened or price is not available
+                    # Skip a stock with no price, and a quote dated before today, which
+                    # means the market has not opened today.
                     if today == date_ and price:
                         fluct_price = round(price - yesterday_price, 2)
                         if company_id in MARKET_INDICES:
@@ -560,7 +561,6 @@ def update_material_facts() -> None:
                 timeout=10,
             ).json()
 
-            # Fill the data of missed companies
             stock_id_key = (
                 "公司代號" if trade_type == TradeType.TSE else "SecuritiesCompanyCode"
             )
@@ -569,8 +569,8 @@ def update_material_facts() -> None:
                 row["pk"]
                 for row in Company.objects.filter(pk__in=stock_id_set).values("pk")
             }:
-                # Do not use bulk_create because only get_or_create will automatically
-                # fetch company info.
+                # Not bulk_create: only CompanyManager.get_or_create fetches the
+                # company's name and trade type.
                 Company.objects.get_or_create(pk=stock_id)
                 sleep(0.5)
 
@@ -599,7 +599,6 @@ def update_material_facts() -> None:
         except Exception as e:
             logger.error(f"<{type(e).__name__}>: {e}")
 
-    # Delete data that is too old
     MaterialFact.objects.filter(
         date_time__lt=(datetime.now(UTC) + timedelta(hours=8)) - timedelta(days=30)
     ).delete()

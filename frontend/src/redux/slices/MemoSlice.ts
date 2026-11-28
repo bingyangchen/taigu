@@ -43,12 +43,12 @@ export const updateOrCreateMemo = createAsyncThunk(
       "post",
       JSON.stringify(requestBody),
     );
+
     // The response has no material facts to make a whole company info from, so
     // company info that has not loaded is loaded again, with the saved note.
     if (!(getState() as RootState).memo.sidCompanyInfoMap[requestBody.sid]) {
       void dispatch(fetchCompanyInfo(requestBody.sid));
     }
-    // if (navigator.vibrate) navigator.vibrate(20);
     return response;
   },
 );
@@ -116,6 +116,7 @@ export const memoSlice = createSlice({
       })
       .addCase(updateOrCreateMemo.fulfilled, (state, action) => {
         const companyInfo = state.sidCompanyInfoMap[action.payload.sid];
+
         // The response leaves out the material facts, so it updates the loaded
         // company info instead of replacing it.
         if (companyInfo) Object.assign(companyInfo, action.payload);

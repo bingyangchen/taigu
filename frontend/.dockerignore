@@ -12,5 +12,5 @@
 !.prettierrc
 !.prettierignore
 
-# Re-including a directory re-includes its junk — strip it back out
+# Re-including a directory also re-includes the .DS_Store files inside it.
 **/.DS_Store

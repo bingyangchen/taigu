@@ -20,7 +20,7 @@ export default function Footer({ subpages }: Props) {
       {subpages.map((subpage, idx) => {
         const isHighlighted = isMainTabActive(location.pathname, subpage.path);
         return getMainTabPath(location) === subpage.path ? (
-          <div // prevent auto navigate one more time
+          <div // Not a link, so tapping the current tab does not navigate to it again.
             key={idx}
             className={`${styles.icon_outer} ${styles.active}`}
             aria-current="page"

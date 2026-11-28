@@ -3,6 +3,7 @@
 .main {
   position: fixed;
   inset-inline-end: var(--space-400);
+
   // Above ACCT-R18's notice while it shows; OfflineNotice sets the property.
   inset-block-end: max(
     var(--space-400),

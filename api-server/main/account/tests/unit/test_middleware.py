@@ -73,6 +73,7 @@ class TestCheckLoginStatusMiddleware:
 
         assert response.status_code == 200
         assert request_obj.user == user
+
         # A short-lived access token must not be extended by normal API traffic.
         assert ACCESS_COOKIE_NAME not in response.cookies
 
@@ -102,7 +103,6 @@ class TestCheckLoginStatusMiddleware:
 
         assert response.status_code == 200
         assert request_obj.user is None
-        # Should delete the invalid cookie
         assert ACCESS_COOKIE_NAME in response.cookies
         assert response.cookies[ACCESS_COOKIE_NAME].value == ""
 
@@ -125,7 +125,6 @@ class TestCheckLoginStatusMiddleware:
 
         assert response.status_code == 200
         assert request_obj.user is None
-        # Should delete the expired cookie
         assert ACCESS_COOKIE_NAME in response.cookies
         assert response.cookies[ACCESS_COOKIE_NAME].value == ""
 
@@ -143,7 +142,6 @@ class TestCheckLoginStatusMiddleware:
         response = middleware(request_obj)
 
         assert response.status_code == 401
-        # Should delete the cookie on 401
         assert ACCESS_COOKIE_NAME in response.cookies
         assert response.cookies[ACCESS_COOKIE_NAME].value == ""
 

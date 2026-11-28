@@ -58,6 +58,7 @@ class TestSetAuthCookies:
         # New cookies stay host-only even in prod.
         assert response.cookies[ACCESS_COOKIE_NAME]["domain"] == ""
         assert response.cookies[REFRESH_COOKIE_NAME]["domain"] == ""
+
         # Legacy cookies were domain-scoped, so deletion must target that domain.
         assert response.cookies[LEGACY_ACCESS_COOKIE_NAME]["domain"] == "taigu.tw"
         assert response.cookies[LEGACY_REFRESH_COOKIE_NAME]["domain"] == "taigu.tw"

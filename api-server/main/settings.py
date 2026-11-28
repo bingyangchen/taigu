@@ -34,13 +34,10 @@ AUTH_USER_MODEL = "account.User"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 INSTALLED_APPS = [
-    # Django
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
-    # 3rd-party
     "corsheaders",
-    # Local
     "main.core",
     "main.account",
     "main.billing",
@@ -64,7 +61,6 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "csp.middleware.CSPMiddleware",
-    # Local
     "main.account.middleware.check_login_status_middleware",
 ]
 

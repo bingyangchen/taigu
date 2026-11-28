@@ -39,7 +39,6 @@ export const createRecord = createAsyncThunk(
       "post",
       JSON.stringify(requestBody),
     );
-    // if (navigator.vibrate) navigator.vibrate(20);
     return response;
   },
 );
@@ -54,7 +53,6 @@ export const updateRecord = createAsyncThunk(
       "post",
       JSON.stringify(requestBody),
     );
-    // if (navigator.vibrate) navigator.vibrate(20);
     return response;
   },
 );
@@ -63,7 +61,6 @@ export const deleteRecord = createAsyncThunk(
   "cashDividendRecord/deleteRecord",
   async (id: string | number): Promise<string | number> => {
     await Api.sendRequest(`cash-dividends/${id}`, "delete");
-    // if (navigator.vibrate) navigator.vibrate(20);
     return id;
   },
 );

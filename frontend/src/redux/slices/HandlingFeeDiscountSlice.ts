@@ -35,7 +35,6 @@ export const createDiscount = createAsyncThunk(
       "post",
       JSON.stringify(requestBody),
     );
-    // if (navigator.vibrate) navigator.vibrate(20);
     return response;
   },
 );
@@ -48,7 +47,6 @@ export const updateDiscount = createAsyncThunk(
       "put",
       JSON.stringify(requestBody),
     );
-    // if (navigator.vibrate) navigator.vibrate(20);
     return response;
   },
 );
@@ -57,7 +55,6 @@ export const deleteDiscount = createAsyncThunk(
   "handlingFeeDiscount/deleteDiscount",
   async (id: string | number) => {
     await Api.sendRequest(`handling-fee/discount/${id}`, "delete");
-    // if (navigator.vibrate) navigator.vibrate(20);
     return id;
   },
 );

@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { build } from "vite";
 
 const BUILD_DIR = path.resolve("build");
+
 // Inside node_modules, so the SSR bundle resolves the packages it leaves external.
 const SSR_DIR = path.resolve("node_modules/.cache/prerender");
 
@@ -40,6 +41,7 @@ function makePageHtml(template, pageMetaTags, siteOrigin, pagePath, renderedPage
   const body = renderedPage.slice(headTags.length);
   let html = template;
   for (const tag of pageMetaTags) html = html.replace(makeTagPattern(tag), "");
+
   // React adds a preload for every image, so below-the-fold images would compete with
   // the app's scripts, which render the page again anyway.
   html = replaceOnce(html, "</head>", `${headTags.replace(IMAGE_PRELOAD, "")}</head>`);

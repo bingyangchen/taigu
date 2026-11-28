@@ -104,6 +104,7 @@ class FakeGoogle:
 @pytest.fixture
 def google(monkeypatch: Any) -> FakeGoogle:
     fake = FakeGoogle()
+
     # requests-oauthlib sends the token request through requests.Session.request.
     monkeypatch.setattr(
         requests.Session,
@@ -279,7 +280,7 @@ class TestGoogleLoginView:
     def test_google_login_insufficient_data(self) -> None:
         request = HttpRequest()
         request.method = "POST"
-        request.POST = {"code": "auth_code"}  # Missing redirect_uri
+        request.POST = {"code": "auth_code"}
 
         response = google_login(request)
 
@@ -377,6 +378,7 @@ class TestGoogleLoginView:
         self, google: FakeGoogle
     ) -> None:
         tab_a_state, _ = _start_authorization(LOGIN_REDIRECT_URI)
+
         # Tab B's cookie replaces tab A's in the same browser.
         tab_b_state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
 
@@ -410,6 +412,7 @@ class TestGoogleLoginView:
         assert response.status_code == 400
         assert json.loads(response.content)["message"] == GOOGLE_LOGIN_FAILED_MESSAGE
         assert ACCESS_COOKIE_NAME not in response.cookies
+
         # The callback URL counts as processed even though its code was modified.
         assert _is_oauth_cookie_deleted(response)
 
@@ -598,7 +601,7 @@ class TestChangeGoogleBindingView:
         request = HttpRequest()
         request.user = user
         request.method = "POST"
-        request.POST = {"code": "auth_code"}  # Missing redirect_uri
+        request.POST = {"code": "auth_code"}
 
         response = change_google_binding(request)
 
@@ -676,6 +679,7 @@ class TestChangeGoogleBindingView:
             "state": state,
             "redirect_uri": BINDING_REDIRECT_URI,
         }
+
         # Someone else's request without login, right before the user comes back.
         Client().post("/api/account/change-binding", callback_data)
 
@@ -973,7 +977,6 @@ class TestLogoutView:
         response = logout(request_obj)
 
         assert response.status_code == 200
-        # Check that cookie is deleted
         assert response.cookies[ACCESS_COOKIE_NAME].value == ""
 
 
@@ -1012,7 +1015,6 @@ class TestRefreshView:
         assert response.status_code == 200
         assert ACCESS_COOKIE_NAME in response.cookies
         assert REFRESH_COOKIE_NAME in response.cookies
-        # The legacy cookie must be expired in the same response.
         assert response.cookies[LEGACY_REFRESH_COOKIE_NAME].value == ""
         assert response.cookies[LEGACY_REFRESH_COOKIE_NAME]["max-age"] == 0
 
@@ -1066,7 +1068,6 @@ class TestUpdateView:
             "market_refresh_interval_seconds": 30,
         }
 
-        # Verify user was updated in database
         user.refresh_from_db()
         assert user.username == "New Username"
 
@@ -1086,7 +1087,6 @@ class TestUpdateView:
         data = json.loads(response.content)
         assert data["avatar_url"] == "https://example.com/new_avatar.jpg"
 
-        # Verify user was updated in database
         user.refresh_from_db()
         assert user.avatar_url == "https://example.com/new_avatar.jpg"
 
@@ -1104,7 +1104,6 @@ class TestUpdateView:
         data = json.loads(response.content)
         assert data["avatar_url"] is None
 
-        # Verify user was updated in database
         user.refresh_from_db()
         assert user.avatar_url is None
 
@@ -1125,7 +1124,6 @@ class TestUpdateView:
         assert data["username"] == "New Username"
         assert data["avatar_url"] == "https://example.com/new_avatar.jpg"
 
-        # Verify user was updated in database
         user.refresh_from_db()
         assert user.username == "New Username"
         assert user.avatar_url == "https://example.com/new_avatar.jpg"
@@ -1179,10 +1177,8 @@ class TestUpdateView:
 
         assert response.status_code == 200
         data = json.loads(response.content)
-        # Email should not be updated
         assert data["email"] == "test@example.com"
 
-        # Verify user was not updated in database
         user.refresh_from_db()
         assert user.email == "test@example.com"
 

@@ -118,16 +118,14 @@ class TestUserModel:
             User.objects.create_user(**user_data2)
 
     def test_user_oauth_choices(self, user_data: dict[str, Any]) -> None:
-        # Test Google
         user_data["oauth_org"] = OAuthOrganization.GOOGLE
         user = User.objects.create_user(**user_data)
         assert user.oauth_org == OAuthOrganization.GOOGLE
 
-        # Test Facebook
         user_data2 = user_data.copy()
         user_data2["oauth_id"] = "facebook_oauth_id"
         user_data2["oauth_org"] = OAuthOrganization.FACEGOOK
-        user_data2["email"] = "test2@example.com"  # Use different email
+        user_data2["email"] = "test2@example.com"
         user2 = User.objects.create_user(**user_data2)
         assert user2.oauth_org == OAuthOrganization.FACEGOOK
 
@@ -151,4 +149,4 @@ class TestUserModel:
 
         assert not created2
         assert user2.id == user.id
-        assert user2.email == user.email  # Should not be updated
+        assert user2.email == user.email

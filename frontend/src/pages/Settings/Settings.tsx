@@ -106,7 +106,8 @@ function Settings() {
       dispatch(openSession());
     } else if (sameOverviewTraversal) restoreOverviewPosition();
 
-    // Conditionally navigate back one more time
+    // Arriving at an entry whose URL and state repeat the entry just left goes back
+    // once more, so Back never stops on a copy of the same screen.
     if (
       !sameOverviewTraversal &&
       previousLocation.pathname === location.pathname &&

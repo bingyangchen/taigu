@@ -22,7 +22,6 @@ class TestTimeSeriesStockInfoPointData:
         assert point_data.fluct_price == 2.3
 
     def test_point_data_validation(self) -> None:
-        # Test strict mode and missing required fields
         with pytest.raises(ValidationError):
             TimeSeriesStockInfoPointData(
                 date=date(2023, 12, 1),
@@ -31,14 +30,13 @@ class TestTimeSeriesStockInfoPointData:
                 extra_field="not_allowed",  # type: ignore
             )
 
-        # Test missing required fields
         with pytest.raises(ValidationError):
             TimeSeriesStockInfoPointData(
                 price=100.5,  # type: ignore
                 fluct_price=2.3,
             )
 
-        # Test invalid types
+        # Strict mode rejects a date string that lax mode would parse.
         with pytest.raises(ValidationError):
             TimeSeriesStockInfoPointData(
                 date="2023-12-01",  # type: ignore
@@ -79,20 +77,17 @@ class TestTimeSeriesStockInfo:
         assert time_series.data == {}
 
     def test_time_series_validation(self) -> None:
-        # Test strict mode
         with pytest.raises(ValidationError):
             TimeSeriesStockInfo(
                 data={},
                 extra_field="not_allowed",  # type: ignore
             )
 
-        # Test invalid data type
         with pytest.raises(ValidationError):
             TimeSeriesStockInfo(
                 data="invalid_data"  # type: ignore
             )
 
-        # Test with invalid point data in dict
         with pytest.raises(ValidationError):
             TimeSeriesStockInfo(
                 data={
@@ -128,10 +123,8 @@ class TestTimeSeriesStockInfoCacheManager:
         assert cache_manager._value_validator_model == TimeSeriesStockInfo
 
     def test_cache_manager_inheritance(self) -> None:
-        # Test that it inherits from BaseCacheManager
         cache_manager = TimeSeriesStockInfoCacheManager()
 
-        # Should have methods from BaseCacheManager
         assert hasattr(cache_manager, "get")
         assert hasattr(cache_manager, "set")
 
@@ -145,7 +138,7 @@ class TestTimeSeriesStockInfoCacheManager:
 
         time_series = TimeSeriesStockInfo(data={30: point_data})
 
-        cache_manager.set("test_stock_id", time_series, 300)  # 5 minutes TTL
+        cache_manager.set("test_stock_id", time_series, 300)
 
         mock_cache.set.assert_called_once_with(
             "TimeSeriesStockInfoCacheManager:test_stock_id", time_series, 300
@@ -218,34 +211,28 @@ class TestTimeSeriesStockInfoCacheManager:
     def test_cache_manager_validation_error(
         self, mock_cache: Mock, cache_manager: TimeSeriesStockInfoCacheManager
     ) -> None:
-        # Test setting invalid data should raise validation error
         invalid_data = "invalid_time_series_data"
 
-        # The validation should happen at the pydantic model level
         with pytest.raises(ValidationError):
             cache_manager.set("test_stock_id", invalid_data, 300)  # type: ignore
 
-        # Verify cache.set was never called due to validation failure
         mock_cache.set.assert_not_called()
 
     @patch("main.core.cache.cache")
     def test_cache_manager_full_workflow(
         self, mock_cache: Mock, cache_manager: TimeSeriesStockInfoCacheManager
     ) -> None:
-        # Test complete cache workflow: set, get, delete
         point_data = TimeSeriesStockInfoPointData(
             date=date(2023, 12, 1), price=150.75, fluct_price=5.25
         )
         time_series = TimeSeriesStockInfo(data={30: point_data, 60: point_data})
         stock_id = "WORKFLOW_TEST"
 
-        # Test set
         cache_manager.set(stock_id, time_series, 300)
         mock_cache.set.assert_called_once_with(
             f"TimeSeriesStockInfoCacheManager:{stock_id}", time_series, 300
         )
 
-        # Test get
         mock_cache.get.return_value = time_series
         result = cache_manager.get(stock_id)
         mock_cache.get.assert_called_once_with(
@@ -253,7 +240,6 @@ class TestTimeSeriesStockInfoCacheManager:
         )
         assert result == time_series
 
-        # Test delete
         cache_manager.delete(stock_id)
         mock_cache.delete.assert_called_once_with(
             f"TimeSeriesStockInfoCacheManager:{stock_id}"

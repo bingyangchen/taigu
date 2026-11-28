@@ -23,8 +23,7 @@ export default defineConfig({
         rollupFormat: "iife",
         globPatterns: ["index.html", "assets/**/*"],
 
-        // Videos stay on the network; see the comment on the image route in
-        // src/service-worker.ts.
+        // Videos stay on the network (architecture.md「Service Worker 的更新」).
         globIgnores: ["**/*.mp4"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
@@ -61,7 +60,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["src/setupTests.ts"],
 
-    // tokens.ts reads the design tokens from this module's :export block.
+    // Vitest skips CSS by default, and tokens.ts reads the design tokens from this
+    // module's :export block, so tests would read empty tokens without it.
     css: { include: [/src\/styles\/tokens\.module\.scss$/] },
 
     // The files scripts/sdd/frontend_scenarios.cjs counts as tests, so every scenario

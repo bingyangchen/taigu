@@ -25,11 +25,9 @@ removeStaticPageMeta();
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 
 root.render(
-  // <React.StrictMode>
   <Provider store={store}>
     <RouterProvider router={myRouter} />
   </Provider>,
-  // </React.StrictMode>
 );
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

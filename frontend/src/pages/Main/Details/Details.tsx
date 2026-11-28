@@ -251,9 +251,11 @@ function Details() {
   const mainRef = useRef<HTMLDivElement>(null);
   const priceChartRef = useRef<HTMLDivElement>(null);
   const inventoryHistogramRef = useRef<HTMLDivElement>(null);
-  // A swipe that starts on a rendered ECharts chart, including the placeholder drawn
-  // while closes load, never switches stocks, so the user can move the tooltip.
-  // Empty states and the loading skeleton render no chart and still switch.
+
+  // STOCK-R16: a swipe that starts on a rendered ECharts chart, including the
+  // placeholder drawn while closes load, never switches stocks, so the user can move
+  // the tooltip. Empty states and the loading skeleton render no chart and still
+  // switch.
   const isTouchFromChartRef = useRef(false);
   const fetchStockInfoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isUnmountedRef = useRef(false);
@@ -853,8 +855,10 @@ function Details() {
         <Modal
           title="公司資訊"
           discardButtonProps={{
-            children: "", // no use
-            variant: "transparent", // no use
+            // noFooter hides the button, so only onClick matters: the modal runs it
+            // when it is closed.
+            children: "",
+            variant: "transparent",
             onClick: () =>
               setState({ activeModalName: null, activeMaterialFact: null }),
           }}

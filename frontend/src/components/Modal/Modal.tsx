@@ -91,6 +91,7 @@ export default function Modal(props: Props) {
       latestRenderRef.current;
     keyBeforeHistoryEntryRef.current = latestLocation.key;
     historyEntryKeyRef.current = null;
+
     // Main and Settings go back again when two adjacent entries share a URL and
     // state, which would pop a modal opened on top of another. A state object of
     // its own keeps this entry apart from the one below it.
