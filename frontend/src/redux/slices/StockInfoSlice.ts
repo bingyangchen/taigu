@@ -17,6 +17,8 @@ import {
 import { assertCurrentSession, getDocumentSessionVersion } from "../../utils/session";
 import type { RootState } from "../store";
 
+type StockPricesRequestStatus = "loading" | "ready" | "failed";
+
 export type MarketIndexQueryStatus =
   | "idle"
   | "loading"
@@ -45,6 +47,7 @@ function canReplaceMarketIndexQuote(
 interface StockInfoState {
   sidStockInfoMap: { [sid: string]: StockInfo };
   sidIntradayPricesMap: { [sid: string]: StockIntradayPrices };
+  sidIntradayPricesStatusMap: { [sid: string]: StockPricesRequestStatus };
   sidHistoricalPricesMap: {
     [sid: string]: {
       daily?: { [date: string]: number };
@@ -52,22 +55,21 @@ interface StockInfoState {
       monthly?: { [date: string]: number };
     };
   };
+  sidHistoricalPricesStatusMap: { [sid: string]: StockPricesRequestStatus };
   marketIndexHistoricalPricesMap: Partial<Record<MarketId, Record<string, number>>>;
   marketIndexHistoricalStatus: Record<MarketId, MarketIndexQueryStatus>;
   marketIndexRealtimeStatus: MarketIndexQueryStatus;
   marketIndexRealtimeDates: Record<MarketId, string | null>;
   marketIndexRealtimePrices: Record<MarketId, MarketIndexIntradayPrices>;
-  isWaitingHistoricalPrices: boolean;
-  isWaitingIntradayPrices: boolean;
 }
 
 const initialState: StockInfoState = {
   sidStockInfoMap: {},
   sidIntradayPricesMap: {},
+  sidIntradayPricesStatusMap: {},
   sidHistoricalPricesMap: {},
+  sidHistoricalPricesStatusMap: {},
   marketIndexHistoricalPricesMap: {},
-  isWaitingHistoricalPrices: false,
-  isWaitingIntradayPrices: false,
   marketIndexHistoricalStatus: { tse: "idle", otc: "idle" },
   marketIndexRealtimeStatus: "idle",
   marketIndexRealtimeDates: { tse: null, otc: null },
@@ -180,6 +182,10 @@ export const fetchSingleStockIntradayPrices = createAsyncThunk(
     );
     return { sid, data: response };
   },
+  {
+    condition: (sid, { getState }) =>
+      (getState() as RootState).stockInfo.sidIntradayPricesStatusMap[sid] !== "loading",
+  },
 );
 
 export const fetchSingleStockHistoricalPrices = createAsyncThunk(
@@ -206,6 +212,11 @@ export const fetchSingleStockHistoricalPrices = createAsyncThunk(
       },
     );
     return { sid, frequency, data };
+  },
+  {
+    condition: ({ sid }, { getState }) =>
+      (getState() as RootState).stockInfo.sidHistoricalPricesStatusMap[sid] !==
+      "loading",
   },
 );
 
@@ -280,20 +291,20 @@ export const stockInfoSlice = createSlice({
       })
       .addCase(fetchSingleStockInfo.rejected, () => {})
 
-      .addCase(fetchSingleStockIntradayPrices.pending, (state) => {
-        state.isWaitingIntradayPrices = true;
+      .addCase(fetchSingleStockIntradayPrices.pending, (state, action) => {
+        state.sidIntradayPricesStatusMap[action.meta.arg] = "loading";
       })
       .addCase(fetchSingleStockIntradayPrices.fulfilled, (state, action) => {
         const { sid, data } = action.payload;
         state.sidIntradayPricesMap[sid] = data;
-        state.isWaitingIntradayPrices = false;
+        state.sidIntradayPricesStatusMap[sid] = "ready";
       })
-      .addCase(fetchSingleStockIntradayPrices.rejected, (state) => {
-        state.isWaitingIntradayPrices = false;
+      .addCase(fetchSingleStockIntradayPrices.rejected, (state, action) => {
+        state.sidIntradayPricesStatusMap[action.meta.arg] = "failed";
       })
 
-      .addCase(fetchSingleStockHistoricalPrices.pending, (state) => {
-        state.isWaitingHistoricalPrices = true;
+      .addCase(fetchSingleStockHistoricalPrices.pending, (state, action) => {
+        state.sidHistoricalPricesStatusMap[action.meta.arg.sid] = "loading";
       })
       .addCase(fetchSingleStockHistoricalPrices.fulfilled, (state, action) => {
         const { sid, frequency, data } = action.payload;
@@ -326,10 +337,10 @@ export const stockInfoSlice = createSlice({
             monthly[row.date] = row.price;
           });
         }
-        state.isWaitingHistoricalPrices = false;
+        state.sidHistoricalPricesStatusMap[sid] = "ready";
       })
-      .addCase(fetchSingleStockHistoricalPrices.rejected, (state) => {
-        state.isWaitingHistoricalPrices = false;
+      .addCase(fetchSingleStockHistoricalPrices.rejected, (state, action) => {
+        state.sidHistoricalPricesStatusMap[action.meta.arg.sid] = "failed";
       })
 
       .addCase(fetchMarketIndexHistoricalPrices.pending, (state, action) => {
