@@ -587,6 +587,7 @@ def update_material_facts() -> None:
                             ),
                             tzinfo=stdlib_timezone(timedelta(hours=8)),
                         ),
+                        # The TWSE key really ends with a space; the TPEx key does not.
                         title=row["主旨 " if trade_type == TradeType.TSE else "主旨"],
                         description=row["說明"],
                     )
