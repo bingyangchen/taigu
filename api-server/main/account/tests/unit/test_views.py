@@ -28,7 +28,6 @@ from main.account import (
     OAuthOrganization,
 )
 from main.account.cookies import (
-    LEGACY_REFRESH_COOKIE_NAME,
     OAUTH_COOKIE_MAX_AGE,
     OAUTH_COOKIE_PATH,
     OAUTH_COOKIE_SALT,
@@ -1002,21 +1001,6 @@ class TestRefreshView:
         assert response.status_code == 200
         assert ACCESS_COOKIE_NAME in response.cookies
         assert REFRESH_COOKIE_NAME in response.cookies
-
-    def test_refresh_accepts_legacy_refresh_cookie(self, user: User) -> None:
-        request = HttpRequest()
-        request.method = "POST"
-        request.COOKIES = {
-            LEGACY_REFRESH_COOKIE_NAME: issue_token_pair(user).refresh_token
-        }
-
-        response = refresh_token(request)
-
-        assert response.status_code == 200
-        assert ACCESS_COOKIE_NAME in response.cookies
-        assert REFRESH_COOKIE_NAME in response.cookies
-        assert response.cookies[LEGACY_REFRESH_COOKIE_NAME].value == ""
-        assert response.cookies[LEGACY_REFRESH_COOKIE_NAME]["max-age"] == 0
 
     def test_refresh_rejects_missing_refresh_token(self) -> None:
         request = HttpRequest()

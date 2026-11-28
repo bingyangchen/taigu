@@ -5,8 +5,6 @@ from django.http import HttpRequest, HttpResponse
 
 from main.account import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
 from main.account.cookies import (
-    LEGACY_ACCESS_COOKIE_NAME,
-    LEGACY_REFRESH_COOKIE_NAME,
     REFRESH_COOKIE_PATH,
     delete_auth_cookies,
     get_access_token,
@@ -36,86 +34,44 @@ class TestSetAuthCookies:
         assert refresh["domain"] == ""
         assert refresh["path"] == REFRESH_COOKIE_PATH
 
-    def test_setting_expires_legacy_cookies(self) -> None:
-        response = set_auth_cookies(HttpResponse(), "access", "refresh")
-
-        legacy_access = response.cookies[LEGACY_ACCESS_COOKIE_NAME]
-        assert legacy_access.value == ""
-        assert legacy_access["max-age"] == 0
-
-        legacy_refresh = response.cookies[LEGACY_REFRESH_COOKIE_NAME]
-        assert legacy_refresh.value == ""
-        assert legacy_refresh["max-age"] == 0
-        assert legacy_refresh["path"] == REFRESH_COOKIE_PATH
-
-    def test_legacy_cleanup_targets_parent_domain_in_prod(
-        self, monkeypatch: Any
-    ) -> None:
+    def test_cookies_stay_host_only_in_prod(self, monkeypatch: Any) -> None:
+        """Prod shares the CSRF cookie with the frontend's domain; the JWT cookies
+        must still belong to the backend's host alone."""
         monkeypatch.setattr(env, "ENV", Env.PROD)
 
         response = set_auth_cookies(HttpResponse(), "access", "refresh")
 
-        # New cookies stay host-only even in prod.
         assert response.cookies[ACCESS_COOKIE_NAME]["domain"] == ""
         assert response.cookies[REFRESH_COOKIE_NAME]["domain"] == ""
-
-        # Legacy cookies were domain-scoped, so deletion must target that domain.
-        assert response.cookies[LEGACY_ACCESS_COOKIE_NAME]["domain"] == "taigu.tw"
-        assert response.cookies[LEGACY_REFRESH_COOKIE_NAME]["domain"] == "taigu.tw"
 
 
 class TestDeleteAuthCookies:
-    def test_expires_new_and_legacy_cookies(self) -> None:
+    def test_expires_both_cookies(self) -> None:
         response = delete_auth_cookies(HttpResponse())
 
-        for name in (
-            ACCESS_COOKIE_NAME,
-            LEGACY_ACCESS_COOKIE_NAME,
-            REFRESH_COOKIE_NAME,
-            LEGACY_REFRESH_COOKIE_NAME,
-        ):
+        for name in (ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME):
             assert response.cookies[name].value == ""
             assert response.cookies[name]["max-age"] == 0
         assert response.cookies[REFRESH_COOKIE_NAME]["path"] == REFRESH_COOKIE_PATH
-        assert (
-            response.cookies[LEGACY_REFRESH_COOKIE_NAME]["path"] == REFRESH_COOKIE_PATH
-        )
 
-    def test_deletion_targets_parent_domain_for_legacy_cookies_in_prod(
-        self, monkeypatch: Any
-    ) -> None:
+    def test_deletion_stays_host_only_in_prod(self, monkeypatch: Any) -> None:
+        """A deletion only reaches a cookie set for the same domain, so it must match
+        the host-only cookies that set_auth_cookies issues."""
         monkeypatch.setattr(env, "ENV", Env.PROD)
 
         response = delete_auth_cookies(HttpResponse())
 
         assert response.cookies[ACCESS_COOKIE_NAME]["domain"] == ""
         assert response.cookies[REFRESH_COOKIE_NAME]["domain"] == ""
-        assert response.cookies[LEGACY_ACCESS_COOKIE_NAME]["domain"] == "taigu.tw"
-        assert response.cookies[LEGACY_REFRESH_COOKIE_NAME]["domain"] == "taigu.tw"
 
 
 class TestTokenGetters:
-    def test_prefers_new_cookie_over_legacy(self) -> None:
+    def test_reads_the_auth_cookies(self) -> None:
         request = HttpRequest()
-        request.COOKIES = {
-            ACCESS_COOKIE_NAME: "new_access",
-            LEGACY_ACCESS_COOKIE_NAME: "old_access",
-            REFRESH_COOKIE_NAME: "new_refresh",
-            LEGACY_REFRESH_COOKIE_NAME: "old_refresh",
-        }
+        request.COOKIES = {ACCESS_COOKIE_NAME: "access", REFRESH_COOKIE_NAME: "refresh"}
 
-        assert get_access_token(request) == "new_access"
-        assert get_refresh_token(request) == "new_refresh"
-
-    def test_falls_back_to_legacy_cookie(self) -> None:
-        request = HttpRequest()
-        request.COOKIES = {
-            LEGACY_ACCESS_COOKIE_NAME: "old_access",
-            LEGACY_REFRESH_COOKIE_NAME: "old_refresh",
-        }
-
-        assert get_access_token(request) == "old_access"
-        assert get_refresh_token(request) == "old_refresh"
+        assert get_access_token(request) == "access"
+        assert get_refresh_token(request) == "refresh"
 
     def test_defaults_to_empty_string(self) -> None:
         request = HttpRequest()
