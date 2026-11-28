@@ -30,6 +30,7 @@ export function useMergedState<T extends object>(initialState: T | (() => T)) {
       });
       if (!afterCommit) return;
       afterCommitCallbacksRef.current.push(afterCommit);
+
       // Renders even when the update leaves the state unchanged, as a class
       // component does, so that the callback runs.
       setRenderRequestCount((count) => count + 1);

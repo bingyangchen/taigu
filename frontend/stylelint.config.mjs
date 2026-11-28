@@ -17,6 +17,7 @@ function readTokenCustomProperties() {
 }
 
 const KEYWORDS = ["inherit", "initial", "unset"];
+
 // With expandShorthand, `border`, `outline`, and `background` are checked through
 // their color longhands.
 const COLOR_PROPERTIES = ["/color$/", "fill", "stroke"];
@@ -42,11 +43,13 @@ export default {
     "scss/double-slash-comment-empty-line-before": null,
     "scss/operator-no-newline-after": null,
     "value-keyword-case": ["lower", { ignoreProperties: ["/^\\$font-family/"] }],
+
     // Safari before 18 needs the prefix.
     "property-no-vendor-prefix": [
       true,
       { ignoreProperties: ["-webkit-backdrop-filter"] },
     ],
+
     // CSS Modules' :export and :global.
     "selector-pseudo-class-no-unknown": [
       true,
@@ -79,6 +82,7 @@ export default {
             "1px",
             "/^[\\d.]+(%|vw|vh|dvh|svh|lvh)$/",
           ],
+
           // 0 to 3 order an element's own children; anything that covers other
           // page content takes a --z-* token.
           "z-index": [...KEYWORDS, "auto", "/^-?[0-3]$/"],
@@ -90,12 +94,14 @@ export default {
       // variable, whose comment says why it is off the scale.
       "/(color|^background|^border(-(top|right|bottom|left|block|inline)(-(start|end))?)?|^outline|^fill|^stroke|^box-shadow)$/":
         ["/\\$[a-z]/"],
+
       // Durations shorter than 480ms take a --duration-* token.
       "/^(transition|animation)/": [
         "/(^|[\\s,(])([1-9]\\d?|[1-3]\\d{2}|4[0-7]\\d)ms\\b/",
         "/(^|[\\s,(])0?\\.([0-3]\\d*|4([0-7]\\d*)?)s\\b/",
       ],
     },
+
     // Restyle a primitive from outside its layer instead; see "CSS 的分層" in
     // docs/specs/architecture.md.
     "declaration-no-important": true,

@@ -1,7 +1,7 @@
 export function getDateStringList(start: Date, end: Date): string[] {
   const result = [];
   for (let date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
-    // Do not drop weekend because sometimes the market would open on weekend
+    // Weekends stay in: the market has opened on some Saturdays (PERF-R3).
     result.push(date.toLocaleDateString("af"));
   }
   return result;

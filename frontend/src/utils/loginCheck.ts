@@ -76,7 +76,7 @@ export function retryLoginCheck(): void {
   if (check === null || screenState.isRetrying) return;
 
   // The service worker never confirmed the account data isolation, and asking again
-  // from this page would fail the same way (see architecture.md).
+  // from this page would fail the same way.
   if (check.needsReload) {
     window.location.reload();
     return;

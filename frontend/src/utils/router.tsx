@@ -5,7 +5,6 @@ import Env from "./env";
 export const settingsPagePath = "settings";
 export const adminPagePath = "admin";
 
-/** The state the settings page gives the subpages it opens. */
 export const settingsSubpageNavigationState = { fromSettings: true } as const;
 
 type RouterHooks = { location: Location; navigate: NavigateFunction };
@@ -15,6 +14,7 @@ export function navigateBack(
   fallbackPath: string,
 ): void {
   const index = window.history.state?.idx;
+
   // Replacing a deep link creates a key but keeps the router at its initial index.
   if (location.key === "default" || !Number.isInteger(index) || index <= 0) {
     navigate(fallbackPath, { replace: true });

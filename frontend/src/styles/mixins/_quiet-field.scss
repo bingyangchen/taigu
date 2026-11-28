@@ -16,8 +16,7 @@ $-transition: (
   }
 }
 
-// A wide layout's search box: a quiet field that widens while it has the focus and
-// goes back to its width when it loses it.
+// For a search box in the wide layout.
 @mixin expanding-search-box {
   @include quiet-field;
   width: var(--layout-search-box-width);

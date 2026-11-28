@@ -65,7 +65,7 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
   This command will:
   - Add `local.taigu.tw` to your `/etc/hosts` file (requires `sudo`) so you can access the local server via domain name.
   - Generate development SSL certificates and keys under `reverse-proxy/` matching `local.taigu.tw` (uses [mkcert](https://github.com/FiloSottile/mkcert) when installed so browsers trust HTTPS and service workers work locally).
-  - Install Git hooks in `.git/hooks/` to run automatic pre-commit linting and testing.
+  - Install Git hooks in `.git/hooks/` that block commits on `main` and run linting and tests before each push.
 
 - Step 4: Run the Development Server
 

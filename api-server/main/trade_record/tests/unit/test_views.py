@@ -93,7 +93,6 @@ class TestTradeRecordListView:
         assert data["is_full_snapshot"] is True
         assert len(data["updates"]) == 2
 
-        # Check data structure
         record = data["updates"][0]
         expected_keys = {
             "id",
@@ -241,7 +240,6 @@ class TestTradeRecordListView:
         request = request_factory.get("/api/trade-records/")
         request.user = AnonymousUser()
 
-        # The decorator should handle this, but we can test the decorator is applied
         mock_require_login.return_value = lambda func: func
         assert hasattr(list_view, "__wrapped__") or callable(list_view)
 
@@ -301,7 +299,6 @@ class TestTradeRecordCreateView:
         assert data["deal_quantity"] == 1000
         assert data["handling_fee"] == 50
 
-        # Verify record was created in database
         record = TradeRecord.objects.get(owner=user, company=company)
         change_log = DataChangeLog.objects.get(
             user=user,
@@ -396,7 +393,7 @@ class TestTradeRecordCreateView:
     ) -> None:
         payload = {
             "deal_time": "2023-12-01",
-            "sid": "9999",  # Non-existent stock ID
+            "sid": "9999",
             "deal_price": 100.5,
             "deal_quantity": 1000,
             "handling_fee": 50,
@@ -435,7 +432,7 @@ class TestTradeRecordCreateView:
         )
         request.user = user
 
-        with pytest.raises(ValueError):  # strptime should raise ValueError
+        with pytest.raises(ValueError):
             create(request)
 
 
@@ -547,7 +544,6 @@ class TestTradeRecordUpdateOrDeleteView:
         data = json.loads(response.content)
         assert data == {}
 
-        # Verify record was deleted
         assert not TradeRecord.objects.filter(pk=record_id).exists()
         change_log = DataChangeLog.objects.get(
             user=user,
@@ -577,7 +573,7 @@ class TestTradeRecordUpdateOrDeleteView:
     ) -> None:
         payload = {
             "deal_time": "2023-12-05",
-            "sid": "5678",  # Change to different company
+            "sid": "5678",
             "deal_price": 250.75,
             "deal_quantity": 1500,
             "handling_fee": 75,
@@ -603,7 +599,6 @@ class TestTradeRecordUpdateOrDeleteView:
         assert data["deal_quantity"] == 1500
         assert data["handling_fee"] == 75
 
-        # Verify database was updated
         trade_record.refresh_from_db()
         assert trade_record.deal_price == 250.75
         assert trade_record.company.stock_id == "5678"
@@ -638,7 +633,7 @@ class TestTradeRecordUpdateOrDeleteView:
     ) -> None:
         payload = {
             "deal_time": "2023-12-05",
-            "sid": "9999",  # Non-existent stock ID
+            "sid": "9999",
             "deal_price": 250.75,
             "deal_quantity": 1500,
             "handling_fee": 75,
@@ -696,7 +691,6 @@ class TestTradeRecordUpdateOrDeleteView:
         company: Company,
         trade_record: TradeRecord,
     ) -> None:
-        # Create another user
         other_user = User.objects.create_user(
             oauth_org=OAuthOrganization.GOOGLE,
             oauth_id="other_oauth_id",

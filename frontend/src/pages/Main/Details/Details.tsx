@@ -141,13 +141,7 @@ interface DetailsState {
   marketValue: number;
   xirr: number;
   inventoryHistogram: React.ReactElement | null;
-  touchStartX: number;
-  touchStartY: number;
-  touchDiffX: number;
-  switchDirection: "prev" | "next" | null;
-  isScrollingHorizontally: boolean;
-  isScrollingVertically: boolean;
-  hasVibrated: boolean;
+  switchDirection: SwitchDirection | null;
   activeMaterialFact: MaterialFact | null;
   didStockInfoFail: boolean;
 }
@@ -159,19 +153,26 @@ const INITIAL_STATE: DetailsState = {
   marketValue: 0,
   xirr: 0,
   inventoryHistogram: null,
-  touchStartX: 0,
-  touchStartY: 0,
-  touchDiffX: 0,
   switchDirection: null,
-  isScrollingHorizontally: false,
-  isScrollingVertically: false,
-  hasVibrated: false,
   activeMaterialFact: null,
   didStockInfoFail: false,
 };
 
+type SwitchDirection = "prev" | "next";
+
+type Swipe = {
+  startX: number;
+  startY: number;
+  axis: "horizontal" | "vertical" | null;
+  direction: SwitchDirection | null;
+};
+
 const SCROLLING_THRESHOLD = 10;
 const SWITCHING_THRESHOLD = 85;
+
+function makeSwipe(startX: number, startY: number): Swipe {
+  return { startX, startY, axis: null, direction: null };
+}
 
 function Details() {
   const params = useParams();
@@ -251,10 +252,16 @@ function Details() {
   const mainRef = useRef<HTMLDivElement>(null);
   const priceChartRef = useRef<HTMLDivElement>(null);
   const inventoryHistogramRef = useRef<HTMLDivElement>(null);
-  // A swipe that starts on a rendered ECharts chart, including the placeholder drawn
-  // while closes load, never switches stocks, so the user can move the tooltip.
-  // Empty states and the loading skeleton render no chart and still switch.
+
+  // STOCK-R16: a swipe that starts on a rendered ECharts chart, including the
+  // placeholder drawn while closes load, never switches stocks, so the user can move
+  // the tooltip. Empty states and the loading skeleton render no chart and still
+  // switch.
   const isTouchFromChartRef = useRef(false);
+
+  // The swipe's progress lives in a ref so that only a change of direction, which the
+  // hint icons draw, renders the page again.
+  const swipeRef = useRef<Swipe>(makeSwipe(0, 0));
   const fetchStockInfoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isUnmountedRef = useRef(false);
 
@@ -399,7 +406,7 @@ function Details() {
     latestRenderRef.current.startFetchStockInfoTimer(loadedSid);
   };
 
-  const handleTouchStart = (e: TouchEvent): void => {
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
     // A second finger keeps the first finger's classification.
     if (e.touches.length === 1) {
       const chart =
@@ -410,90 +417,78 @@ function Details() {
     }
     if (isTouchFromChartRef.current) return;
     const touch = e.touches[0];
-    setState({ touchStartX: touch.clientX, touchStartY: touch.clientY });
+    if (e.touches.length === 1)
+      swipeRef.current = makeSwipe(touch.clientX, touch.clientY);
+    else
+      Object.assign(swipeRef.current, { startX: touch.clientX, startY: touch.clientY });
   };
 
-  const handleTouchMove = (e: TouchEvent): void => {
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>): void => {
     if (isTouchFromChartRef.current) return;
+    const swipe = swipeRef.current;
     const touch = e.changedTouches[0];
-    const latestState = latestRenderRef.current.state;
-    if (!latestState.isScrollingVertically && !latestState.isScrollingHorizontally) {
-      setState((previous) => {
-        if (Math.abs(touch.clientY - previous.touchStartY) > SCROLLING_THRESHOLD) {
-          return { isScrollingVertically: true };
-        } else if (
-          Math.abs(touch.clientX - previous.touchStartX) > SCROLLING_THRESHOLD
-        ) {
-          return { isScrollingHorizontally: true };
-        }
-        return null;
-      });
-    } else {
-      if (!latestState.isScrollingHorizontally) return;
-      setState((previous) => ({ touchDiffX: touch.clientX - previous.touchStartX }));
-      if (latestState.touchDiffX <= -SWITCHING_THRESHOLD) {
-        setState((previous) =>
-          previous.hasVibrated
-            ? { switchDirection: "next" }
-            : { hasVibrated: true, switchDirection: "next" },
-        );
-      } else if (latestState.touchDiffX >= SWITCHING_THRESHOLD) {
-        setState((previous) =>
-          previous.hasVibrated
-            ? { switchDirection: "prev" }
-            : { hasVibrated: true, switchDirection: "prev" },
-        );
-      } else setState({ switchDirection: null });
+    const diffX = touch.clientX - swipe.startX;
+    if (swipe.axis === null) {
+      if (Math.abs(touch.clientY - swipe.startY) > SCROLLING_THRESHOLD) {
+        swipe.axis = "vertical";
+      } else if (Math.abs(diffX) > SCROLLING_THRESHOLD) swipe.axis = "horizontal";
+      return;
     }
+    if (swipe.axis === "vertical") return;
+
+    let direction: SwitchDirection | null = null;
+    if (diffX <= -SWITCHING_THRESHOLD) direction = "next";
+    else if (diffX >= SWITCHING_THRESHOLD) direction = "prev";
+    if (direction === swipe.direction) return;
+    swipe.direction = direction;
+    setState({ switchDirection: direction });
   };
 
   const switchToStock = (targetSid: string | undefined): void => {
     if (!targetSid) return;
-    const latest = latestRenderRef.current;
-    const path = latest.location.pathname
+    const path = location.pathname
       .replace(/\/+$/, "")
       .replace(/\/[^/]+$/, `/${targetSid}`);
-    latest.navigate(path, { replace: true });
+    navigate(path, { replace: true });
+  };
+
+  const endSwipe = (): SwitchDirection | null => {
+    const { direction } = swipeRef.current;
+    swipeRef.current = makeSwipe(0, 0);
+    if (direction) setState({ switchDirection: null });
+    return direction;
   };
 
   const handleTouchEnd = (): void => {
     if (isTouchFromChartRef.current) return;
-    const latest = latestRenderRef.current;
-    if (latest.state.switchDirection === "next") switchToStock(latest.nextStockSid);
-    else if (latest.state.switchDirection === "prev") {
-      switchToStock(latest.previousStockSid);
-    }
-    setState({
-      touchStartX: 0,
-      touchStartY: 0,
-      touchDiffX: 0,
-      switchDirection: null,
-      isScrollingHorizontally: false,
-      isScrollingVertically: false,
-      hasVibrated: false,
-    });
+    const direction = endSwipe();
+    if (direction === "next") switchToStock(nextStockSid);
+    else if (direction === "prev") switchToStock(previousStockSid);
   };
 
-  // Timers, request callbacks and the touch listeners, which are set up once, act on
-  // the props and state of the latest render.
+  const swipeHandlers = stockListTab
+    ? {
+        onTouchStartCapture: handleTouchStart,
+        onTouchMoveCapture: handleTouchMove,
+        onTouchEndCapture: handleTouchEnd,
+        onTouchCancelCapture: endSwipe,
+      }
+    : {};
+
+  // Timers and request callbacks, which are set up once, act on the props and state of
+  // the latest render.
   const latestRenderRef = useLatestRef({
     sid,
-    stockListTab,
-    location,
-    navigate,
     stockInfo,
     inventory,
     tradeRecords,
     cashDividendRecords,
     intradayPrices,
     isWaitingIntradayPrices,
-    historicalPrices,
     isWaitingHistoricalPrices,
     stockDetailChartMode,
     stockPriceHistory,
     subscription,
-    previousStockSid,
-    nextStockSid,
     state,
     calculateXirr,
     updateMarketValue,
@@ -501,9 +496,6 @@ function Details() {
     updateHistoricalPriceLineChart,
     startFetchStockInfoTimer,
     loadStockDetail,
-    handleTouchStart,
-    handleTouchMove,
-    handleTouchEnd,
   });
 
   useLayoutEffect(() => {
@@ -511,22 +503,9 @@ function Details() {
     // the same component, so the flag has to be cleared here as well.
     isUnmountedRef.current = false;
     const latest = latestRenderRef.current;
-    const touchTarget = latest.stockListTab ? mainRef.current : null;
-    const handleTouchStartEvent = (e: TouchEvent): void =>
-      latestRenderRef.current.handleTouchStart(e);
-    const handleTouchMoveEvent = (e: TouchEvent): void =>
-      latestRenderRef.current.handleTouchMove(e);
-    const handleTouchEndEvent = (): void => latestRenderRef.current.handleTouchEnd();
-    // Do not write this using React inline event handling
-    touchTarget?.addEventListener("touchstart", handleTouchStartEvent, true);
-    touchTarget?.addEventListener("touchmove", handleTouchMoveEvent, true);
-    touchTarget?.addEventListener("touchend", handleTouchEndEvent, true);
     void latest.loadStockDetail(latest.sid);
     return () => {
       isUnmountedRef.current = true;
-      touchTarget?.removeEventListener("touchstart", handleTouchStartEvent, true);
-      touchTarget?.removeEventListener("touchmove", handleTouchMoveEvent, true);
-      touchTarget?.removeEventListener("touchend", handleTouchEndEvent, true);
       if (fetchStockInfoTimerRef.current) {
         clearInterval(fetchStockInfoTimerRef.current);
         fetchStockInfoTimerRef.current = null;
@@ -853,8 +832,10 @@ function Details() {
         <Modal
           title="公司資訊"
           discardButtonProps={{
-            children: "", // no use
-            variant: "transparent", // no use
+            // noFooter hides the button, so only onClick matters: the modal runs it
+            // when it is closed.
+            children: "",
+            variant: "transparent",
             onClick: () =>
               setState({ activeModalName: null, activeMaterialFact: null }),
           }}
@@ -871,7 +852,7 @@ function Details() {
   return (
     <>
       {activeModal}
-      <div className={styles.main} ref={mainRef}>
+      <div className={styles.main} ref={mainRef} {...swipeHandlers}>
         {isNarrowLayout && (
           <ScrollThresholdContainer>
             {(isScrolled) => (

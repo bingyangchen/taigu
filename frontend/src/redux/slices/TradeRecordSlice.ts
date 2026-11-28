@@ -58,7 +58,6 @@ export const createRecord = createAsyncThunk(
       "post",
       JSON.stringify(requestBody),
     );
-    // if (navigator.vibrate) navigator.vibrate(20);
     await LocalDatabase.upsertTradeRecord(response);
     const rootState = thunkAPI.getState() as RootState;
     return await computeNewState([response, ...rootState.tradeRecord.tradeRecords]);
@@ -76,7 +75,6 @@ export const updateRecord = createAsyncThunk(
       "post",
       JSON.stringify(requestBody),
     );
-    // if (navigator.vibrate) navigator.vibrate(20);
     await LocalDatabase.upsertTradeRecord(response);
     const rootState = thunkAPI.getState() as RootState;
     return await computeNewState(
@@ -91,7 +89,6 @@ export const deleteRecord = createAsyncThunk(
   "tradeRecord/deleteRecord",
   async (id: string | number, thunkAPI): Promise<ComputedTradeRecordState> => {
     await Api.sendRequest(`trade-records/${id}`, "delete");
-    // if (navigator.vibrate) navigator.vibrate(20);
     await LocalDatabase.deleteTradeRecord(id);
     const rootState = thunkAPI.getState() as RootState;
     return await computeNewState(

@@ -45,8 +45,7 @@ class TestRateLimitDecorator:
 
     @pytest.fixture
     def anonymous_user_request(self) -> HttpRequest:
-        request = HttpRequest()
-        # No user attribute
+        request = HttpRequest()  # No user attribute
         request.method = "GET"  # type: ignore[assignment]
         request.path = "/api/test"
         return request
@@ -55,8 +54,7 @@ class TestRateLimitDecorator:
     def test_rate_limit_allows_request_when_under_limit(
         self, mock_lua_script: Mock, authenticated_request: HttpRequest
     ) -> None:
-        """Test that requests are allowed when rate limit is not exceeded."""
-        mock_lua_script.return_value = 1  # Allowed
+        mock_lua_script.return_value = 1
 
         @rate_limit(rate=10.0, capacity=20)
         def test_view(request: HttpRequest) -> JsonResponse:
@@ -78,8 +76,7 @@ class TestRateLimitDecorator:
     def test_rate_limit_blocks_request_when_exceeded(
         self, mock_lua_script: Mock, authenticated_request: HttpRequest
     ) -> None:
-        """Test that requests are blocked when rate limit is exceeded."""
-        mock_lua_script.return_value = 0  # Not allowed
+        mock_lua_script.return_value = 0
 
         @rate_limit(rate=10.0, capacity=20)
         def test_view(request: HttpRequest) -> JsonResponse:
@@ -97,8 +94,7 @@ class TestRateLimitDecorator:
     def test_rate_limit_with_anonymous_user(
         self, mock_lua_script: Mock, anonymous_user_request: HttpRequest
     ) -> None:
-        """Test that anonymous users are handled correctly."""
-        mock_lua_script.return_value = 1  # Allowed
+        mock_lua_script.return_value = 1
 
         @rate_limit(rate=5.0, capacity=10)
         def test_view(request: HttpRequest) -> JsonResponse:
@@ -116,8 +112,7 @@ class TestRateLimitDecorator:
     def test_rate_limit_with_unauthenticated_user(
         self, mock_lua_script: Mock, unauthenticated_request: HttpRequest
     ) -> None:
-        """Test that unauthenticated users are handled correctly."""
-        mock_lua_script.return_value = 1  # Allowed
+        mock_lua_script.return_value = 1
 
         @rate_limit(rate=5.0)
         def test_view(request: HttpRequest) -> JsonResponse:
@@ -129,20 +124,18 @@ class TestRateLimitDecorator:
         assert response.status_code == 200
         call_args = mock_lua_script.call_args
         assert call_args.kwargs["keys"] == ["rate_limit:POST:/api/test:anonymous"]
-        assert call_args.kwargs["args"] == [5.0, 5]  # capacity defaults to ceil(rate)
+        assert call_args.kwargs["args"] == [5.0, 5]
 
     @patch("main.core.decorators.rate_limit.LUA_SCRIPT")
     def test_rate_limit_key_includes_method_and_path(
         self, mock_lua_script: Mock, authenticated_user: User
     ) -> None:
-        """Test that rate limit key includes HTTP method and path."""
         mock_lua_script.return_value = 1
 
         @rate_limit(rate=10.0)
         def test_view(request: HttpRequest) -> JsonResponse:
             return JsonResponse({"message": "success"})
 
-        # Test different methods and paths
         for method, path in [
             ("GET", "/api/users"),
             ("POST", "/api/users"),
@@ -155,7 +148,6 @@ class TestRateLimitDecorator:
 
             test_view(request)
 
-            # Check the last call
             call_args = mock_lua_script.call_args
             expected_key = f"rate_limit:{method}:{path}:{authenticated_user.id}"
             assert call_args.kwargs["keys"] == [expected_key]
@@ -164,7 +156,6 @@ class TestRateLimitDecorator:
     def test_rate_limit_default_capacity(
         self, mock_lua_script: Mock, authenticated_request: HttpRequest
     ) -> None:
-        """Test that capacity defaults to ceil(rate) when not provided."""
         mock_lua_script.return_value = 1
 
         @rate_limit(rate=10.5)
@@ -174,13 +165,12 @@ class TestRateLimitDecorator:
         test_view(authenticated_request)
 
         call_args = mock_lua_script.call_args
-        assert call_args.kwargs["args"] == [10.5, 11]  # ceil(10.5) = 11
+        assert call_args.kwargs["args"] == [10.5, 11]  # ceil(10.5)
 
     @patch("main.core.decorators.rate_limit.LUA_SCRIPT")
     def test_rate_limit_with_custom_capacity(
         self, mock_lua_script: Mock, authenticated_request: HttpRequest
     ) -> None:
-        """Test that custom capacity is used when provided."""
         mock_lua_script.return_value = 1
 
         @rate_limit(rate=10.0, capacity=50)
@@ -196,7 +186,6 @@ class TestRateLimitDecorator:
     def test_rate_limit_preserves_view_functionality(
         self, mock_lua_script: Mock, authenticated_request: HttpRequest
     ) -> None:
-        """Test that the decorator preserves the original view function behavior."""
         mock_lua_script.return_value = 1
 
         @rate_limit(rate=10.0)
@@ -215,14 +204,12 @@ class TestRateLimitDecorator:
     def test_rate_limit_with_different_users(
         self, mock_lua_script: Mock, authenticated_user: User
     ) -> None:
-        """Test that different users have separate rate limits."""
         mock_lua_script.return_value = 1
 
         @rate_limit(rate=10.0)
         def test_view(request: HttpRequest) -> JsonResponse:
             return JsonResponse({"message": "success"})
 
-        # Create another user
         user2 = User.objects.create_user(
             oauth_org=OAuthOrganization.GOOGLE,
             oauth_id="test_oauth_id_2",
@@ -243,7 +230,6 @@ class TestRateLimitDecorator:
         test_view(request1)
         test_view(request2)
 
-        # Check that different keys were used
         assert mock_lua_script.call_count == 2
         call1_key = mock_lua_script.call_args_list[0].kwargs["keys"][0]
         call2_key = mock_lua_script.call_args_list[1].kwargs["keys"][0]

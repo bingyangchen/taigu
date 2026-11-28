@@ -215,8 +215,8 @@ $stock-switch-button-size: 44px;
   }
 }
 
-// RoundButton already gives the toolbar button these, along with its press and
-// disabled states, which a rule here would override.
+// Not `.toolbar_button`: RoundButton already gives it this background and color,
+// along with its press and disabled states, which a rule here would override.
 .icon_button,
 .mobile_favorite_button {
   background: transparent;

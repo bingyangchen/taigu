@@ -84,7 +84,7 @@ _ACTIVE_USER_COUNTS_SQL = """
     WHERE day >= %(first_day)s::date
 """
 
-# Inclusive day ranges counted from the signup day, which is day 0.
+# ADMIN-R8: inclusive day ranges counted from the signup day, which is day 0.
 _RETENTION_CELL_TO_DAY_RANGE = {"day_1": (1, 6), "day_7": (7, 13), "day_30": (30, 36)}
 
 

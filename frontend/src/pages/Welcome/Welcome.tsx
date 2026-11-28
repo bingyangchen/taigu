@@ -24,7 +24,6 @@ type InstallPromptEvent = Event & { prompt: () => Promise<void> };
 
 const LOGIN_PATH = `${Env.frontendRootPath}login`;
 
-// How far the page scrolls before the navigation bar shows its bottom border.
 const NAV_BORDER_SCROLL_OFFSET = 8;
 
 const STANDARD_BENEFITS: ReactNode[] = [
@@ -122,7 +121,7 @@ export default function Welcome(): React.ReactElement {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
   }, []);
 
-  // The page scrolls inside <main>, because <body> does not scroll in this app.
+  // The page scrolls inside <main>, because <body> does not scroll on this page.
   useEffect(() => {
     const main = mainRef.current;
     if (!main) return;
@@ -145,9 +144,6 @@ export default function Welcome(): React.ReactElement {
     setInstallPrompt(null);
   };
 
-  // The navigation bar and the calls to action install Taigu when the browser offers
-  // to, and otherwise lead to the login page, where the first sign-in creates the
-  // account.
   const renderInstallOrLogin = (loginLabel: string, installLabel: string) =>
     canInstallPWA ? (
       <Button

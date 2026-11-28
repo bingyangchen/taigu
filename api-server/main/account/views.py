@@ -221,6 +221,9 @@ def google_login(
 
 
 @require_POST
+# Login is checked before the OAuth state, so an expired access token gets its 401
+# before the state cookie is deleted, and the request retried after the refresh
+# still passes the state check.
 @require_login
 @rate_limit(rate=0.5)
 @_require_google_authorization(GOOGLE_BINDING_FAILED_MESSAGE)

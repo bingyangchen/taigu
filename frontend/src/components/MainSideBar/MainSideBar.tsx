@@ -82,7 +82,8 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
   const showsIconOnly = isCollapsed || !isExpandable;
   const [menuShowsIconOnly, setMenuShowsIconOnly] = useState(showsIconOnly);
   if (menuShowsIconOnly !== showsIconOnly) {
-    // The open menu is placed for the sidebar it opened in.
+    // The open menu is placed for the sidebar it opened in, so switching between the
+    // icon rail and the expanded sidebar closes it.
     setMenuShowsIconOnly(showsIconOnly);
     setIsContextMenuOpen(false);
   }
@@ -129,7 +130,8 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
   return (
     <div
       className={`${styles.main} ${showsIconOnly ? styles.collapsed : ""}`}
-      // The rail menu stays where the add button was when it opened.
+      // The rail menu is fixed where the add button was when it opened, so scrolling
+      // the rail closes it.
       onScroll={railMenuStyle ? () => setIsContextMenuOpen(false) : undefined}
     >
       <div className={styles.profile_row}>

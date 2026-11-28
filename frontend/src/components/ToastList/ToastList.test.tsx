@@ -43,6 +43,7 @@ function renderToastList() {
 /** Ends the leave animation that a closing toast runs before it is removed. */
 function finishLeaving(text: string): void {
   const toastElement = screen.getByText(text).parentElement as HTMLElement;
+
   // jsdom has a WebkitAnimation style but no AnimationEvent, so React listens for the
   // prefixed event name there.
   fireEvent(toastElement, new Event("webkitAnimationEnd", { bubbles: true }));

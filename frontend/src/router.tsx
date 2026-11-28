@@ -74,8 +74,8 @@ const myRouter = createBrowserRouter(
       <Route path="login" element={<Login />} />
       <Route
         loader={requireLogin}
-        // Pages inside keep the account fresh themselves, so moving between them
-        // does not wait for another check.
+        // A 401 inside these pages already ends the login (ACCT-R5), so moving
+        // between them does not wait for another check.
         shouldRevalidate={() => false}
         HydrateFallback={LoginCheckScreen}
       >

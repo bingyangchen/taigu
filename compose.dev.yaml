@@ -39,7 +39,6 @@ services:
       - ./frontend/eslint.config.js:/app/eslint.config.js:cached
       - ./frontend/stylelint.config.mjs:/app/stylelint.config.mjs:cached
     command: ["npm", "run", "dev"]
-    # command: ["sh", "-lc", "npm run build && npm run preview"]
     depends_on:
       - api-server
     healthcheck:

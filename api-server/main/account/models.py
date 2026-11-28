@@ -25,7 +25,6 @@ class UserManager(BaseUserManager):
         is_superuser: bool = False,
         **extra_fields,  # noqa: ANN003
     ) -> "User":
-        # `normalize_email` is a class method
         email = UserManager.normalize_email(email)
         user = self.model(
             oauth_org=oauth_org,
@@ -56,14 +55,13 @@ class User(AbstractUser):
     avatar_url = CharField(max_length=2048, blank=True, null=True)
     is_active = BooleanField(db_default=True)  # type: ignore
 
-    # Remove default attributes of AbstracUser
+    # Drop these AbstractUser fields from the model and the table.
     first_name = None
     last_name = None
     is_staff = None
 
     objects = UserManager()
 
-    # Implementation of AbstractUser
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["oauth_org", "oauth_id", "username"]
 

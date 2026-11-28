@@ -8,11 +8,10 @@ from main.core.cache import BaseCacheManager
 
 
 class ValueModelForTesting(BaseModel):
-    value: str = ""  # Default field to make it accept string inputs
+    value: str = ""
 
     @classmethod
     def model_validate(cls, value: str) -> "Self":
-        # Accept string inputs by wrapping them
         if isinstance(value, str):
             return cls(value=value)
         return super().model_validate(value)
@@ -32,7 +31,6 @@ class TestBaseCacheManager:
 
     def test_cache_key_generation(self) -> None:
         manager = self.ConcreteCacheManager()
-        # Test the private method directly using name mangling
         cache_key = manager._BaseCacheManager__gen_cache_key("test_id")
         assert cache_key == "ConcreteCacheManager:test_id"
 
@@ -89,13 +87,11 @@ class TestBaseCacheManager:
         test_value = ValueModelForTesting(value="workflow_test_value")
         test_timeout = 1800
 
-        # Test set operation
         cache_manager.set("test_id", test_value, test_timeout)
         mock_cache.set.assert_called_once_with(
             "ConcreteCacheManager:test_id", test_value, test_timeout
         )
 
-        # Test get operation
         mock_cache.get.return_value = test_value
         result = cache_manager.get("test_id")
 
@@ -132,11 +128,9 @@ class TestBaseCacheManager:
     def test_validation_called_before_cache_set(
         self, mock_cache: Mock, cache_manager: ConcreteCacheManager
     ) -> None:
-        # Test that validation happens before cache.set is called
-        invalid_value = 123  # Should fail validation
+        invalid_value = 123
 
         with pytest.raises(ValidationError):
             cache_manager.set("test_id", invalid_value, 3600)
 
-        # Verify cache.set was never called due to validation failure
         mock_cache.set.assert_not_called()

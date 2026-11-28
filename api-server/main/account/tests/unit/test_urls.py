@@ -6,7 +6,6 @@ from main.account import views
 
 class TestAccountUrls:
     def test_all_url_patterns_resolve_correctly(self) -> None:
-        """Test that all URL patterns resolve to the correct view functions."""
         url_patterns = [
             ("/api/account/csrf-token/", views.csrf_token),
             ("/api/account/csrf-token", views.csrf_token),
@@ -33,12 +32,10 @@ class TestAccountUrls:
             assert resolver.func == expected_view
 
     def test_url_patterns_configuration(self) -> None:
-        """Test that URL patterns are configured correctly with expected count and no duplicates."""
         from main.account.urls import urlpatterns
 
         assert len(urlpatterns) == 9
 
-        # Check for duplicate patterns
         patterns = []
         for pattern in urlpatterns:
             if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex"):
@@ -47,7 +44,6 @@ class TestAccountUrls:
         assert len(patterns) == len(set(patterns))
 
     def test_url_patterns_regex_format(self) -> None:
-        """Test that URL patterns use the expected regex format."""
         from main.account.urls import urlpatterns
 
         expected_patterns = [
@@ -67,16 +63,13 @@ class TestAccountUrls:
             if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex"):
                 actual_patterns.append(pattern.pattern._regex)
 
-        # Sort both lists for comparison
         expected_patterns.sort()
         actual_patterns.sort()
 
         assert actual_patterns == expected_patterns
 
     def test_url_patterns_case_sensitivity(self) -> None:
-        """Test that URLs are case sensitive as expected."""
         url = "/api/account/google-login/"
 
-        # Should not match with different case
         with pytest.raises(Resolver404):
             resolve(url.upper())

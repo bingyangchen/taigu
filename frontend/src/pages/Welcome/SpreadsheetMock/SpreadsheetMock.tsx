@@ -10,7 +10,6 @@ interface Cell {
   isSelected?: boolean;
 }
 
-// Columns B, E and F only show in layouts wide enough for every column.
 const COLUMNS = [
   { letter: "A", label: "日期" },
   { letter: "B", label: "代號", isWideOnly: true },

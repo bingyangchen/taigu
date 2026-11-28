@@ -32,7 +32,6 @@ class TestMyBackend:
     def test_authenticate_valid_token_success(
         self, backend: MyBackend, request_obj: HttpRequest, user: User
     ) -> None:
-        # Create a valid JWT token
         payload = {
             "id": str(user.id),
             "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
@@ -48,7 +47,6 @@ class TestMyBackend:
     def test_authenticate_expired_token(
         self, backend: MyBackend, request_obj: HttpRequest, user: User
     ) -> None:
-        # Create an expired JWT token
         payload = {
             "id": str(user.id),
             "exp": int((datetime.now() - timedelta(days=1)).timestamp()),
