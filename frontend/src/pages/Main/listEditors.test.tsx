@@ -225,7 +225,7 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
     makeStore({ tradeRecords: [tradeRecord2330] }),
   );
 
-  await user.click(listRow(/2330台積電2024-03-01/u));
+  await user.click(listRow(/2330台積電買進/u));
 
   expect(currentPath).toBe("/records/trade/1/edit");
   expect(screen.getByRole("heading", { name: "編輯交易紀錄" })).toBeInTheDocument();
@@ -237,7 +237,7 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
 test("[REC-R11.2] opens the editor window from a row in the wide layout", async () => {
   renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
 
-  await user.click(listRow(/2330台積電2024-03-01/u));
+  await user.click(listRow(/2330台積電買進/u));
 
   const dialog = screen.getByRole("dialog");
   expect(
@@ -253,7 +253,7 @@ test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", a
     PHONE_PORTRAIT,
     makeStore({ cashDividendRecords: [cashDividend2330] }),
   );
-  const row = listRow(/2330台積電2024-07-15/u);
+  const row = listRow(/2330台積電股利/u);
 
   fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
   act(() => {
@@ -279,7 +279,7 @@ test("[REC-R11.3] opens the editor once for a long press on a tablet", () => {
     { width: 768, height: 1024, canHover: false },
     makeStore({ tradeRecords: [tradeRecord2330] }),
   );
-  const row = listRow(/2330台積電2024-03-01/u);
+  const row = listRow(/2330台積電買進/u);
 
   fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
   act(() => {
@@ -305,7 +305,7 @@ test("a long press that turns into a scroll opens nothing on a tablet", () => {
     { width: 768, height: 1024, canHover: false },
     makeStore({ tradeRecords: [tradeRecord2330] }),
   );
-  const row = listRow(/2330台積電2024-03-01/u);
+  const row = listRow(/2330台積電買進/u);
 
   fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
   act(() => {
