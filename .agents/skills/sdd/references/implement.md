@@ -43,7 +43,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
 
 7. Tell the user the work is ready and stop. When the user instructs a push, commit and push, rewrite the PR body from `templates/pr-plan.md`, and mark the PR ready for review (`gh pr ready`). Write the body against the approval commit, not the branch's history: describe the final state, and leave out problems that were found and fixed on the branch.
    - The body keeps the "目標" paragraph, the link to the approval commit, and any section that another rule requires, such as the list of plans that "Rules That Apply Everywhere" in `SKILL.md` asks for when the PR also edits this skill. The link points at the commit, not the branch, because GitHub deletes the branch on merge, and the plan file moves to the archive.
-   - "需要你注意的偏離" lists the following from the deviations that the review reported (computed as step 6 describes). Leave other implementation choices out: the user does not approve them, and the diff shows them.
+   - "需要你注意的偏離" lists the following from the deviations, recomputed after the last review round as step 6 describes. Leave other implementation choices out: the user does not approve them, and the diff shows them.
      - Each one that changes spec'd behavior.
      - Each difference between a screen and its draft in "設計稿".
      - Each departure from a risky item in "做法要點", such as the deploy order or a data migration.
