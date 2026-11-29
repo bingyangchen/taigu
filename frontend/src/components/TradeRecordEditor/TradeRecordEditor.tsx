@@ -14,14 +14,19 @@ import {
   deleteRecord,
   updateRecord,
 } from "../../redux/slices/TradeRecordSlice";
-import type { QuantityUnit, SelectedStock, TradeRecord, TradeSide } from "../../types";
+import type {
+  QuantityUnit,
+  SecurityType,
+  SelectedStock,
+  TradeRecord,
+  TradeSide,
+} from "../../types";
 import { getTodayDateString, isWeekend } from "../../utils/date";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
 import {
-  BUY_HANDLING_FEE_RATE,
-  calculateDefaultHandlingFee,
   calculateTradeAmount,
   calculateTradeTotal,
+  calculateTrialFee,
   findOversoldSell,
   formatEditorDate,
   formatNumber,
@@ -31,6 +36,8 @@ import {
   formatQuantityWithUnit,
   formatRelativeEditorDate,
   formatStoredPrice,
+  getDefaultTaxRateChoice,
+  getFixedTaxNote,
   getHeldShares,
   getInitialQuantityUnit,
   getMaxQuantityDecimals,
@@ -39,17 +46,21 @@ import {
   getSharesFromQuantityText,
   getSignedShares,
   getTradeSide,
+  HANDLING_FEE_RATE,
+  hasTaxRateChoice,
   makeSidHeldSharesMap,
   makeStockSuggestions,
   MAX_PRICE_DECIMALS,
   parseNumberText,
   quantityUnitToLabel,
   rememberQuantityUnit,
-  SECURITIES_TRANSACTION_TAX_RATE,
-  SELL_HANDLING_FEE_RATE,
+  type TaxRateChoice,
+  taxRateChoiceToLabel,
   tradeSideToLabel,
+  type TrialFee,
 } from "../../utils/recordEditor";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
+import { useSecurityType } from "../../utils/useSecurityType";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
 import DeletePreview from "../DeletePreview/DeletePreview";
 import DollarSign from "../DollarSign/DollarSign";
@@ -89,6 +100,9 @@ type StepKey = "pick" | "date" | "quantity" | "fee";
 
 const STEP_KEYS: StepKey[] = ["pick", "date", "quantity", "fee"];
 
+/** REC-R3's 跟著試算, 不跟著試算 and 比對前. */
+type FeeMode = "trial" | "custom" | "pending";
+
 type TradeForm = {
   side: TradeSide;
   stock: SelectedStock | null;
@@ -96,8 +110,14 @@ type TradeForm = {
   unit: QuantityUnit;
   quantityText: string;
   priceText: string;
-  isFeeManual: boolean;
-  manualFeeText: string;
+  feeMode: FeeMode;
+  customFeeText: string;
+  fixedTaxRateChoice: TaxRateChoice | null;
+};
+
+type TrialContext = {
+  securityType: SecurityType | null;
+  defaultTaxRateChoice: TaxRateChoice;
 };
 
 type SavedTrade = {
@@ -122,10 +142,9 @@ function makeInitialForm(
       unit,
       quantityText: formatQuantityFieldText(shares, unit),
       priceText: formatStoredPrice(record.deal_price),
-      isFeeManual:
-        record.handling_fee !==
-        calculateDefaultHandlingFee(record.deal_price, shares, side),
-      manualFeeText: formatNumber(record.handling_fee),
+      feeMode: "pending",
+      customFeeText: formatNumber(record.handling_fee),
+      fixedTaxRateChoice: null,
     };
   }
   return {
@@ -135,36 +154,89 @@ function makeInitialForm(
     unit: getRememberedQuantityUnit(),
     quantityText: "",
     priceText: "",
-    isFeeManual: false,
-    manualFeeText: "",
+    feeMode: "trial",
+    customFeeText: "",
+    fixedTaxRateChoice: null,
   };
 }
 
-function getAutoFee(
-  form: TradeForm,
-  shares: number | null,
-  price: number | null,
-): number | null {
-  if (shares === null || price === null) return null;
-  return calculateDefaultHandlingFee(price, shares, form.side);
+function getTaxRateChoice(form: TradeForm, context: TrialContext): TaxRateChoice {
+  return form.fixedTaxRateChoice ?? context.defaultTaxRateChoice;
 }
 
-function getFormValues(form: TradeForm): {
+type FilledTrade = { side: TradeSide; shares: number; price: number };
+
+function parseSharesAndPrice(form: TradeForm): {
   shares: number | null;
   price: number | null;
-  fee: number | null;
 } {
-  const shares = getSharesFromQuantityText(form.quantityText, form.unit);
-  const price = parseNumberText(form.priceText);
-  const fee = form.isFeeManual
-    ? parseNumberText(form.manualFeeText)
-    : getAutoFee(form, shares, price);
+  return {
+    shares: getSharesFromQuantityText(form.quantityText, form.unit),
+    price: parseNumberText(form.priceText),
+  };
+}
+
+function makeFilledTrade(
+  side: TradeSide,
+  { shares, price }: { shares: number | null; price: number | null },
+): FilledTrade | null {
+  return shares === null || price === null ? null : { side, shares, price };
+}
+
+function getTrialFee(
+  trade: FilledTrade,
+  context: TrialContext,
+  taxRateChoice: TaxRateChoice,
+): TrialFee {
+  return calculateTrialFee({
+    ...trade,
+    securityType: context.securityType,
+    taxRateChoice,
+  });
+}
+
+function getFormValues(
+  form: TradeForm,
+  context: TrialContext,
+): { shares: number | null; price: number | null; fee: number | null } {
+  const { shares, price } = parseSharesAndPrice(form);
+  if (form.feeMode !== "trial") {
+    return { shares, price, fee: parseNumberText(form.customFeeText) };
+  }
+  const trade = makeFilledTrade(form.side, { shares, price });
+  const fee = trade
+    ? getTrialFee(trade, context, getTaxRateChoice(form, context)).total
+    : null;
   return { shares, price, fee };
 }
 
-function isSameForm(first: TradeForm, second: TradeForm): boolean {
-  const firstValues = getFormValues(first);
-  const secondValues = getFormValues(second);
+function resolvePendingFee(
+  form: TradeForm,
+  context: TrialContext,
+  savedFee: number,
+): TradeForm {
+  const trade = makeFilledTrade(form.side, parseSharesAndPrice(form));
+  const hasChoice = hasTaxRateChoice(form.side, context.securityType);
+  const choices: TaxRateChoice[] = hasChoice
+    ? [
+        context.defaultTaxRateChoice,
+        context.defaultTaxRateChoice === "normal" ? "dayTrade" : "normal",
+      ]
+    : [context.defaultTaxRateChoice];
+  const matched =
+    trade &&
+    choices.find((choice) => getTrialFee(trade, context, choice).total === savedFee);
+  if (!matched) return { ...form, feeMode: "custom" };
+  return { ...form, feeMode: "trial", fixedTaxRateChoice: hasChoice ? matched : null };
+}
+
+function isSameForm(
+  first: TradeForm,
+  second: TradeForm,
+  context: TrialContext,
+): boolean {
+  const firstValues = getFormValues(first, context);
+  const secondValues = getFormValues(second, context);
   return (
     first.side === second.side &&
     first.stock?.sid === second.stock?.sid &&
@@ -177,10 +249,11 @@ function isSameForm(first: TradeForm, second: TradeForm): boolean {
 
 function getFilledSteps(
   form: TradeForm,
+  context: TrialContext,
   pendingKeyword: string,
   today: string,
 ): Record<StepKey, boolean> {
-  const { shares, price, fee } = getFormValues(form);
+  const { shares, price, fee } = getFormValues(form, context);
   return {
     pick: Boolean(form.stock) && pendingKeyword === "",
     date: form.date <= today,
@@ -230,12 +303,25 @@ export default function TradeRecordEditor({
   const priceInputRef = useRef<HTMLInputElement>(null);
   const feeInputRef = useRef<HTMLInputElement>(null);
 
+  const sid = form.stock?.sid;
+  const { isResolved: isSecurityTypeResolved, securityType } = useSecurityType(sid);
+  const defaultTaxRateChoice = getDefaultTaxRateChoice(
+    tradeRecords,
+    sid,
+    form.date,
+    record?.id,
+  );
+  const trialContext: TrialContext = useMemo(
+    () => ({ securityType, defaultTaxRateChoice }),
+    [securityType, defaultTaxRateChoice],
+  );
+
   const formId = useId();
   const steps = useEditorSteps<StepKey, "price" | "title" | "finish">({
     stepKeys: STEP_KEYS,
     isCollapsible,
     isNew: !record,
-    initialFilled: getFilledSteps(form, "", today),
+    initialFilled: getFilledSteps(form, trialContext, "", today),
     focusTargets: {
       pick: () => stockPickerRef.current?.focus(),
       date: () => dateFieldRef.current?.focus(),
@@ -248,14 +334,26 @@ export default function TradeRecordEditor({
     },
   });
 
-  const sid = form.stock?.sid;
+  // No check for edits here: an edit before the comparison has already moved the fee
+  // off "pending".
+  const savedFee = record?.handling_fee;
+  const canResolvePendingFee =
+    form.feeMode === "pending" && isSecurityTypeResolved && hasLoadedRecords;
   useEffect(() => {
-    if (sid) dispatch(fetchSingleStockInfo(sid));
-  }, [dispatch, sid]);
+    if (!canResolvePendingFee || savedFee === undefined) return;
+    setForm((current) =>
+      current.feeMode === "pending"
+        ? resolvePendingFee(current, trialContext, savedFee)
+        : current,
+    );
+  }, [canResolvePendingFee, trialContext, savedFee]);
 
-  const { shares, price, fee } = getFormValues(form);
-  const autoFee = getAutoFee(form, shares, price);
-  const filled = getFilledSteps(form, pendingKeyword, today);
+  const { shares, price, fee } = getFormValues(form, trialContext);
+  const taxRateChoice = getTaxRateChoice(form, trialContext);
+  const hasRateChoice = hasTaxRateChoice(form.side, securityType);
+  const filledTrade = makeFilledTrade(form.side, parseSharesAndPrice(form));
+  const trialFee = filledTrade && getTrialFee(filledTrade, trialContext, taxRateChoice);
+  const filled = getFilledSteps(form, trialContext, pendingKeyword, today);
   const sideLabel = tradeSideToLabel[form.side];
 
   const stockProblem = pendingKeyword
@@ -268,7 +366,7 @@ export default function TradeRecordEditor({
     shares === null ? "請填寫成交股數" : shares === 0 ? "成交股數要大於 0" : null;
   const priceProblem = price === null ? "請填寫成交單價" : null;
   const feeProblem =
-    shares !== null && price !== null && fee === null ? "請填寫手續費用" : null;
+    shares !== null && price !== null && fee === null ? "請填寫費用與稅" : null;
 
   const tradeAmount =
     shares !== null && price !== null ? calculateTradeAmount(price, shares) : null;
@@ -338,19 +436,42 @@ export default function TradeRecordEditor({
   );
 
   const updateForm = (changes: Partial<TradeForm>): void => {
-    setForm((current) => ({ ...current, ...changes }));
+    setForm((current) => {
+      const next = { ...current, ...changes };
+      const isChanged =
+        next.side !== current.side ||
+        next.stock?.sid !== current.stock?.sid ||
+        next.date !== current.date ||
+        next.quantityText !== current.quantityText ||
+        next.priceText !== current.priceText ||
+        next.customFeeText !== current.customFeeText;
+      return current.feeMode === "pending" && isChanged
+        ? { ...next, feeMode: "custom" }
+        : next;
+    });
+  };
+
+  const applyTrial = (choice: TaxRateChoice | null): void => {
+    setForm((current) => ({
+      ...current,
+      feeMode: "trial",
+      fixedTaxRateChoice: choice ?? current.fixedTaxRateChoice,
+    }));
   };
 
   const handleSelectStock = (stock: SelectedStock): void => {
-    steps.advance(getFilledSteps({ ...form, stock }, "", today));
+    steps.advance(getFilledSteps({ ...form, stock }, trialContext, "", today));
   };
 
   const handleChangeUnit = (unit: QuantityUnit): void => {
     if (unit === form.unit) return;
-    updateForm({
+
+    // Switching the unit keeps the shares, so it does not count as a change.
+    setForm((current) => ({
+      ...current,
       unit,
       quantityText: shares === null ? "" : formatQuantityFieldText(shares, unit),
-    });
+    }));
   };
 
   const close = (): void => hideModal({} as React.MouseEvent);
@@ -439,7 +560,7 @@ export default function TradeRecordEditor({
     setInitialForm(nextForm);
     setIsShowingErrors(false);
     setSaved(null);
-    steps.restart("title", getFilledSteps(nextForm, "", today));
+    steps.restart("title", getFilledSteps(nextForm, trialContext, "", today));
   };
 
   const quantityFlag: Notice | null =
@@ -461,43 +582,80 @@ export default function TradeRecordEditor({
     fee !== null ? (
       <>
         {formatNumber(fee)} 元
-        {form.isFeeManual ? (
-          <span className={styles.summary_note}>已手動修改</span>
-        ) : (
-          !record && <span className={styles.summary_note}>試算</span>
+        {form.feeMode === "trial" && !record && (
+          <span className={styles.summary_note}>
+            {hasRateChoice && taxRateChoice === "dayTrade" ? "試算・當沖" : "試算"}
+          </span>
         )}
       </>
-    ) : form.isFeeManual ? (
-      <>
-        還沒填<span className={styles.summary_note}>已手動修改</span>
-      </>
-    ) : (
+    ) : form.feeMode === "trial" ? (
       "填好股數與單價後自動試算"
+    ) : (
+      "還沒填"
     );
-  const feeHint = form.isFeeManual ? (
-    <>
-      你改過這個金額，之後改股數或單價時不會覆蓋。試算是{" "}
-      {autoFee === null ? "--" : `${formatNumber(autoFee)} 元`}。
-      <button
-        type="button"
-        className={styles.reset_fee_button}
-        onClick={() => updateForm({ isFeeManual: false })}
-      >
-        改回試算
-      </button>
-    </>
-  ) : autoFee === null ? (
-    "填好股數與單價後自動試算"
-  ) : form.side === "buy" ? (
-    `依成交金額 × ${formatPercentage(BUY_HANDLING_FEE_RATE)} 試算，可以改成券商通知上的金額`
-  ) : (
-    `依成交金額 × ${formatPercentage(SELL_HANDLING_FEE_RATE)} 試算，包含手續費與 ${formatPercentage(SECURITIES_TRANSACTION_TAX_RATE)} 證交稅；要改的話，請填券商通知上手續費加交易稅的合計`
+
+  const trialOptions: { choice: TaxRateChoice | null; label: string; fee: number }[] =
+    form.feeMode === "pending" || !filledTrade || !trialFee
+      ? []
+      : hasRateChoice
+        ? (["normal", "dayTrade"] as const).map((choice) => ({
+            choice,
+            label: `改用${taxRateChoiceToLabel[choice]}稅率`,
+            fee: getTrialFee(filledTrade, trialContext, choice).total,
+          }))
+        : [{ choice: null, label: "改回試算", fee: trialFee.total }];
+  const trialButtons = trialOptions.filter((option) => option.fee !== fee);
+  const trialActions = trialButtons.length > 0 && (
+    <span className={styles.trial_actions}>
+      {trialButtons.map((option) => (
+        <button
+          key={option.label}
+          type="button"
+          className={styles.reset_fee_button}
+          onClick={() => applyTrial(option.choice)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </span>
   );
+  const getTrialBreakdown = (trial: TrialFee): string =>
+    `手續費 ${formatNumber(trial.handlingFee)} 元＋證交稅 ${formatNumber(trial.tax)} 元`;
+  const fixedTaxNote = getFixedTaxNote(securityType);
+  const feeHint =
+    form.feeMode === "pending" ? undefined : form.feeMode === "custom" ? (
+      trialOptions.length > 0 && (
+        <>
+          {hasRateChoice
+            ? `試算：${trialOptions
+                .map(
+                  (option) =>
+                    `${option.choice ? taxRateChoiceToLabel[option.choice] : ""}稅率 ${formatNumber(option.fee)} 元`,
+                )
+                .join("，")}。`
+            : `試算是 ${formatNumber(trialOptions[0].fee)} 元。`}
+          {trialActions}
+        </>
+      )
+    ) : trialFee === null ? (
+      "填好股數與單價後自動試算"
+    ) : form.side === "buy" ? (
+      `依成交金額 × ${formatPercentage(HANDLING_FEE_RATE)} 試算`
+    ) : hasRateChoice ? (
+      <>
+        用{taxRateChoiceToLabel[taxRateChoice]}稅率試算：{getTrialBreakdown(trialFee)}
+        {trialActions}
+      </>
+    ) : fixedTaxNote ? (
+      `${getTrialBreakdown(trialFee)}，${fixedTaxNote}`
+    ) : (
+      getTrialBreakdown(trialFee)
+    );
 
   const missing = [
     !form.stock && "股票",
     (shares === null || price === null) && "股數與單價",
-    feeProblem && "手續費用",
+    feeProblem && "費用與稅",
   ].filter((item): item is string => Boolean(item));
 
   const stepList = (
@@ -617,7 +775,7 @@ export default function TradeRecordEditor({
       </EditorStep>
       <EditorStep
         index={4}
-        title="手續費用"
+        title="費用與稅"
         state={steps.getStepState("fee", filled)}
         isCollapsible={isCollapsible}
         summary={feeSummary}
@@ -628,14 +786,14 @@ export default function TradeRecordEditor({
       >
         <EditorNumberField
           ref={feeInputRef}
-          label="手續費用"
+          label="費用與稅"
           unit="元"
           value={
-            form.isFeeManual
-              ? form.manualFeeText
-              : autoFee === null
+            form.feeMode === "trial"
+              ? trialFee === null
                 ? ""
-                : formatNumber(autoFee)
+                : formatNumber(trialFee.total)
+              : form.customFeeText
           }
           maxDecimals={0}
           inputMode="numeric"
@@ -643,16 +801,13 @@ export default function TradeRecordEditor({
             isShowingErrors && feeProblem ? { tone: "error", text: feeProblem } : null
           }
           hint={feeHint}
-          labelAccessory={
-            form.isFeeManual && <span className={styles.manual_tag}>已手動修改</span>
-          }
-          onChange={(manualFeeText) => updateForm({ isFeeManual: true, manualFeeText })}
+          onChange={(customFeeText) => updateForm({ feeMode: "custom", customFeeText })}
         />
       </EditorStep>
       {record && (
         <EditorDeleteSection
           buttonLabel="刪除交易紀錄"
-          description="刪除後無法復原，投資績效、持股與手續費統計會同步更新。"
+          description="刪除後無法復原，投資績效、持股，以及費用與稅的統計會同步更新。"
           onClick={() => setIsCheckingDelete(true)}
         />
       )}
@@ -670,7 +825,7 @@ export default function TradeRecordEditor({
           : [
               { label: "成交金額", value: `${formatNumber(tradeAmount)} 元` },
               {
-                label: "手續費用",
+                label: "費用與稅",
                 value: fee === null ? "--" : `${formatNumber(fee)} 元`,
               },
             ]
@@ -678,7 +833,7 @@ export default function TradeRecordEditor({
       totalLabel={form.side === "buy" ? "應付金額" : "應收金額"}
       total={total === null ? null : formatNumber(total)}
       totalPlaceholder={
-        tradeAmount === null ? "填好股數與單價後計算" : "填好手續費用後計算"
+        tradeAmount === null ? "填好股數與單價後計算" : "填好費用與稅後計算"
       }
       holding={
         form.stock && hasLoadedRecords ? (
@@ -705,7 +860,7 @@ export default function TradeRecordEditor({
         presentation={presentation}
         title={`${record ? "編輯" : "新增"}交易紀錄`}
         titleRef={titleRef}
-        isDirty={!saved && !isSameForm(form, initialForm)}
+        isDirty={!saved && !isSameForm(form, initialForm, trialContext)}
         isCollapsible={isCollapsible}
         keyboardViewport={saved ? null : keyboardViewport}
         onClose={close}
@@ -739,7 +894,7 @@ export default function TradeRecordEditor({
             else setIsCheckingDelete(false);
           }}
           title="刪除交易紀錄？"
-          description="刪除後，這筆紀錄會從投資績效、持股與手續費統計中移除。"
+          description="刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。"
           submitLabel="刪除交易紀錄"
           isWaiting={isWaiting}
           nested

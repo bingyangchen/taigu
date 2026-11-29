@@ -16,7 +16,12 @@ import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vi
 import stockInfo from "../../redux/slices/StockInfoSlice";
 import { mockNetworkStatus } from "../../testing/network";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
-import type { CashDividendRecord, StockInfo, TradeRecord } from "../../types";
+import type {
+  CashDividendRecord,
+  SecurityType,
+  StockInfo,
+  TradeRecord,
+} from "../../types";
 import Api from "../../utils/api";
 import CashDividendRecordEditor from "../CashDividendRecordEditor/CashDividendRecordEditor";
 import OfflineNotice from "../OfflineNotice/OfflineNotice";
@@ -32,6 +37,7 @@ vi.mock("../../pages/Main/Details/Details", () => ({ default: () => null }));
 const mockSaveTradeRecord = vi.fn();
 const mockSaveCashDividend = vi.fn();
 let quotes: { [sid: string]: StockInfo } = {};
+let quoteDelays: { [sid: string]: number } = {};
 
 vi.mock("../../redux/slices/TradeRecordSlice", async () => {
   const { createAsyncThunk } =
@@ -73,7 +79,20 @@ const STOCK_NAMES: { [sid: string]: string } = {
   "00878": "國泰永續高股息",
   "2454": "聯發科",
   "2412": "中華電",
+  "00679B": "元大美債20年",
 };
+
+/** A quote without a price, so it only carries the security type. */
+function typeQuote(sid: string, securityType: SecurityType | null): StockInfo {
+  return {
+    sid,
+    name: STOCK_NAMES[sid],
+    quantity: 0,
+    close: 0,
+    fluct_price: 0,
+    security_type: securityType,
+  };
+}
 
 let nextRecordId = 1;
 
@@ -227,8 +246,11 @@ async function searchAndSelect(sid: string): Promise<void> {
   await user.click(stockInput());
   await user.type(stockInput(), sid);
   advance(300);
+
+  // The name comes first, so a name ending in digits, such as 元大台灣50, runs into
+  // the stock ID.
   const option = await screen.findByRole("option", {
-    name: new RegExp(`(^|\\D)${sid}(\\D|$)`),
+    name: new RegExp(`(^|\\D|${STOCK_NAMES[sid]})${sid}(\\D|$)`),
   });
   await user.click(option);
 }
@@ -257,6 +279,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 24, 10, 0));
   window.localStorage.clear();
   quotes = {};
+  quoteDelays = {};
   nextRecordId = 1;
   mockSaveTradeRecord.mockReset().mockResolvedValue({});
   mockSaveCashDividend.mockReset().mockResolvedValue({});
@@ -275,6 +298,9 @@ beforeEach(() => {
     }
     if (endpoint.startsWith("market/current-stock-info")) {
       const sid = endpoint.split("sids=")[1];
+      if (quoteDelays[sid]) {
+        await new Promise((resolve) => setTimeout(resolve, quoteDelays[sid]));
+      }
       if (!quotes[sid]) throw new Error("Failed to fetch");
       return { [sid]: quotes[sid] };
     }
@@ -293,7 +319,7 @@ describe("trade record fields", () => {
     fireEvent.change(dateInput("交易日期"), { target: { value: "2024-03-01" } });
     await user.type(field("成交股數"), "1");
     await user.type(field("成交單價"), "600");
-    expect(field("手續費用")).toHaveValue("855");
+    expect(field("費用與稅")).toHaveValue("855");
     await submit("新增買進紀錄");
     expect(await screen.findByText("已新增買進紀錄")).toBeInTheDocument();
     expect(mockSaveTradeRecord).toHaveBeenCalledWith("create", {
@@ -448,9 +474,9 @@ describe("trade record fields", () => {
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "1");
     await user.type(field("成交單價"), "600");
-    await user.clear(field("手續費用"));
+    await user.clear(field("費用與稅"));
     await submit("新增買進紀錄");
-    expect(within(step("手續費用")).getByText("請填寫手續費用")).toBeInTheDocument();
+    expect(within(step("費用與稅")).getByText("請填寫費用與稅")).toBeInTheDocument();
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
   });
 
@@ -552,8 +578,8 @@ describe("trade record fields", () => {
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "1");
     await user.type(field("成交單價"), "600");
-    await user.clear(field("手續費用"));
-    expect(within(summary()).getByText("還沒填：手續費用")).toBeInTheDocument();
+    await user.clear(field("費用與稅"));
+    expect(within(summary()).getByText("還沒填：費用與稅")).toBeInTheDocument();
   });
 
   test("[REC-R1.21] saves once when the button is pressed twice", async () => {
@@ -586,12 +612,15 @@ test("deleting from the editor does not submit the form", async () => {
 });
 
 describe("default handling fee", () => {
+  const feeStep = (): HTMLElement => step("費用與稅");
+  const feeHintText = (): string => feeStep().textContent ?? "";
+
   test("[REC-R3.1] estimates the buy fee", async () => {
     renderTradeEditor();
     await user.type(field("成交單價"), "50.5");
     await setUnit("股");
     await user.type(field("成交股數"), "1000");
-    expect(field("手續費用")).toHaveValue("71");
+    expect(field("費用與稅")).toHaveValue("71");
   });
 
   test("[REC-R3.2] estimates the sell fee", async () => {
@@ -600,7 +629,7 @@ describe("default handling fee", () => {
     await user.type(field("成交單價"), "600");
     await setUnit("股");
     await user.type(field("成交股數"), "1000");
-    expect(field("手續費用")).toHaveValue("2,655");
+    expect(field("費用與稅")).toHaveValue("2,655");
   });
 
   test("[REC-R3.3] charges at least 1", async () => {
@@ -608,16 +637,19 @@ describe("default handling fee", () => {
     await user.type(field("成交單價"), "10");
     await setUnit("股");
     await user.type(field("成交股數"), "1");
-    expect(field("手續費用")).toHaveValue("1");
+    expect(field("費用與稅")).toHaveValue("1");
   });
 
   test("[REC-R3.4] keeps a changed fee of an edited record", async () => {
+    quotes["2330"] = typeQuote("2330", "stock");
     const record = { ...trade("2330", "2024-03-01", 1000, 600), handling_fee: 20 };
     renderTradeEditor({ record, trades: [record] });
+    await act(async () => {});
     await user.clear(field("成交單價"));
     await user.type(field("成交單價"), "610");
-    expect(field("手續費用")).toHaveValue("20");
-    expect(within(step("手續費用")).getByText("已手動修改")).toBeInTheDocument();
+    expect(field("費用與稅")).toHaveValue("20");
+    expect(feeHintText()).toContain("試算是 869 元");
+    expect(within(feeStep()).getByRole("button", { name: "改回試算" })).toBeVisible();
   });
 
   async function fillManualFee(): Promise<void> {
@@ -625,16 +657,16 @@ describe("default handling fee", () => {
     await user.type(field("成交單價"), "600");
     await setUnit("股");
     await user.type(field("成交股數"), "1000");
-    expect(field("手續費用")).toHaveValue("855");
-    await user.clear(field("手續費用"));
-    await user.type(field("手續費用"), "500");
+    expect(field("費用與稅")).toHaveValue("855");
+    await user.clear(field("費用與稅"));
+    await user.type(field("費用與稅"), "500");
   }
 
   test("[REC-R3.5] keeps a changed fee when the shares change", async () => {
     await fillManualFee();
     await user.clear(field("成交股數"));
     await user.type(field("成交股數"), "2000");
-    expect(field("手續費用")).toHaveValue("500");
+    expect(field("費用與稅")).toHaveValue("500");
   });
 
   test("[REC-R3.6] goes back to the estimate", async () => {
@@ -642,17 +674,19 @@ describe("default handling fee", () => {
     await user.clear(field("成交股數"));
     await user.type(field("成交股數"), "2000");
     await user.click(screen.getByRole("button", { name: "改回試算" }));
-    expect(field("手續費用")).toHaveValue("1,710");
-    expect(screen.queryByText("已手動修改")).not.toBeInTheDocument();
+    expect(field("費用與稅")).toHaveValue("1,710");
+    expect(
+      within(feeStep()).queryByRole("button", { name: "改回試算" }),
+    ).not.toBeInTheDocument();
   });
 
   test("keeps 改回試算 next to the fee error", async () => {
     await fillManualFee();
-    await user.clear(field("手續費用"));
+    await user.clear(field("費用與稅"));
     await submit("新增買進紀錄");
-    expect(screen.getAllByText("請填寫手續費用").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("請填寫費用與稅").length).toBeGreaterThan(0);
     await user.click(screen.getByRole("button", { name: "改回試算" }));
-    expect(field("手續費用")).toHaveValue("855");
+    expect(field("費用與稅")).toHaveValue("855");
   });
 
   test("keeps the first four decimals of a pasted price", async () => {
@@ -663,11 +697,13 @@ describe("default handling fee", () => {
   });
 
   test("[REC-R3.7] keeps estimating a record whose fee is the estimate", async () => {
+    quotes["2330"] = typeQuote("2330", "stock");
     const record = { ...trade("2330", "2024-03-01", 1000, 600), handling_fee: 855 };
     renderTradeEditor({ record, trades: [record] });
+    await act(async () => {});
     await user.clear(field("成交單價"));
     await user.type(field("成交單價"), "610");
-    expect(field("手續費用")).toHaveValue("869");
+    expect(field("費用與稅")).toHaveValue("869");
   });
 
   async function fillEstimatedFee(): Promise<void> {
@@ -675,22 +711,23 @@ describe("default handling fee", () => {
     await user.type(field("成交單價"), "600");
     await setUnit("股");
     await user.type(field("成交股數"), "1000");
-    expect(field("手續費用")).toHaveValue("855");
+    expect(field("費用與稅")).toHaveValue("855");
   }
 
   test("[REC-R3.8] clears the estimate with the price", async () => {
     await fillEstimatedFee();
     await user.clear(field("成交單價"));
-    expect(field("手續費用")).toHaveValue("");
+    expect(field("費用與稅")).toHaveValue("");
   });
 
   test("[REC-R3.9] counts a cleared fee as changed", async () => {
     await fillEstimatedFee();
-    await user.clear(field("手續費用"));
+    await user.clear(field("費用與稅"));
     await user.clear(field("成交股數"));
     await user.type(field("成交股數"), "2000");
-    expect(field("手續費用")).toHaveValue("");
-    expect(within(step("手續費用")).getByText("已手動修改")).toBeInTheDocument();
+    expect(field("費用與稅")).toHaveValue("");
+    expect(feeHintText()).toContain("試算是 1,710 元");
+    expect(within(feeStep()).getByRole("button", { name: "改回試算" })).toBeVisible();
   });
 
   test("[REC-R3.10] charges nothing for stock dividends", async () => {
@@ -699,7 +736,7 @@ describe("default handling fee", () => {
     await user.type(field("成交單價"), "0");
     await setUnit("股");
     await user.type(field("成交股數"), "50");
-    expect(field("手續費用")).toHaveValue("0");
+    expect(field("費用與稅")).toHaveValue("0");
     expect(within(summary()).getByText("應付金額").nextSibling).toHaveTextContent(
       "0元",
     );
@@ -708,7 +745,216 @@ describe("default handling fee", () => {
   test("[REC-R3.11] keeps a changed fee when the side changes", async () => {
     await fillManualFee();
     await user.click(screen.getByRole("tab", { name: "賣出" }));
-    expect(field("手續費用")).toHaveValue("500");
+    expect(field("費用與稅")).toHaveValue("500");
+  });
+
+  async function fillSell({
+    sid,
+    date,
+    price,
+    shares,
+    trades = [],
+  }: {
+    sid: string;
+    date?: string;
+    price: string;
+    shares: string;
+    trades?: TradeRecord[];
+  }): Promise<void> {
+    renderTradeEditor({ trades });
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
+    await searchAndSelect(sid);
+    if (date) fireEvent.change(dateInput("交易日期"), { target: { value: date } });
+    await user.type(field("成交單價"), price);
+    await setUnit("股");
+    await user.type(field("成交股數"), shares);
+  }
+
+  test("[REC-R3.12] floors the handling fee and the tax apart", async () => {
+    vi.setSystemTime(new Date(2026, 10, 25, 10, 0));
+    quotes["2317"] = typeQuote("2317", "stock");
+    await fillSell({ sid: "2317", date: "2026-11-25", price: "26", shares: "100" });
+    expect(field("費用與稅")).toHaveValue("10");
+    expect(feeHintText()).toContain("用一般稅率試算：手續費 3 元＋證交稅 7 元");
+    expect(
+      within(feeStep()).getByRole("button", { name: "改用當沖稅率" }),
+    ).toBeVisible();
+    expect(
+      within(feeStep()).queryByRole("button", { name: "改用一般稅率" }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("[REC-R3.13] sells an ETF", async () => {
+    vi.setSystemTime(new Date(2026, 10, 25, 10, 0));
+    quotes["0050"] = typeQuote("0050", "etf");
+    await fillSell({
+      sid: "0050",
+      date: "2026-11-25",
+      price: "200",
+      shares: "1000",
+      trades: [trade("0050", "2026-11-25", 1000)],
+    });
+    expect(field("費用與稅")).toHaveValue("485");
+    for (const name of ["改用一般稅率", "改用當沖稅率", "改回試算"]) {
+      expect(within(feeStep()).queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
+
+  test("[REC-R3.14] sells a bond ETF", async () => {
+    quotes["00679B"] = typeQuote("00679B", "bond_etf");
+    await fillSell({ sid: "00679B", price: "28.6", shares: "10000" });
+    expect(field("費用與稅")).toHaveValue("407");
+  });
+
+  async function fillDayTradeSell(): Promise<void> {
+    vi.setSystemTime(new Date(2026, 10, 25, 10, 0));
+    quotes["2330"] = typeQuote("2330", "stock");
+    await fillSell({
+      sid: "2330",
+      date: "2026-11-25",
+      price: "1040",
+      shares: "1000",
+      trades: [trade("2330", "2026-11-25", 1000)],
+    });
+  }
+
+  test("[REC-R3.15] defaults to the day-trade rate after a same-day buy", async () => {
+    await fillDayTradeSell();
+    expect(field("費用與稅")).toHaveValue("3,042");
+    expect(feeHintText()).toContain("用當沖稅率試算");
+  });
+
+  test("[REC-R3.16] keeps the normal rate once chosen", async () => {
+    await fillDayTradeSell();
+    await user.click(screen.getByRole("button", { name: "改用一般稅率" }));
+    expect(field("費用與稅")).toHaveValue("4,602");
+    fireEvent.change(dateInput("交易日期"), { target: { value: "2026-11-24" } });
+    fireEvent.change(dateInput("交易日期"), { target: { value: "2026-11-25" } });
+    expect(feeHintText()).toContain("用一般稅率試算");
+    expect(field("費用與稅")).toHaveValue("4,602");
+  });
+
+  test("[REC-R3.17] edits a record estimated with the day-trade rate", async () => {
+    quotes["2330"] = typeQuote("2330", "stock");
+    const record = { ...trade("2330", "2026-11-24", -1000, 1040), handling_fee: 3042 };
+    renderTradeEditor({ record, trades: [record] });
+    await act(async () => {});
+    expect(feeHintText()).toContain("用當沖稅率試算");
+    expect(
+      within(feeStep()).getByRole("button", { name: "改用一般稅率" }),
+    ).toBeVisible();
+    expect(
+      within(feeStep()).queryByRole("button", { name: "改用當沖稅率" }),
+    ).not.toBeInTheDocument();
+    await user.clear(field("成交單價"));
+    await user.type(field("成交單價"), "1050");
+    expect(field("費用與稅")).toHaveValue("3,071");
+  });
+
+  test("[REC-R3.18] ignores a same-day stock dividend", async () => {
+    vi.setSystemTime(new Date(2026, 10, 25, 10, 0));
+    quotes["2330"] = typeQuote("2330", "stock");
+    await fillSell({
+      sid: "2330",
+      date: "2026-11-25",
+      price: "1040",
+      shares: "1000",
+      trades: [trade("2330", "2026-11-25", 50, 0)],
+    });
+    expect(feeHintText()).toContain("用一般稅率試算");
+    expect(field("費用與稅")).toHaveValue("4,602");
+  });
+
+  test("[REC-R3.19] takes a stock as unclassified without its type", async () => {
+    await fillSell({ sid: "0050", price: "200", shares: "1000" });
+    expect(field("費用與稅")).toHaveValue("885");
+  });
+
+  test("[REC-R3.20] estimates again once the type arrives", async () => {
+    quotes["0050"] = typeQuote("0050", "etf");
+    quoteDelays["0050"] = 3000;
+    await fillSell({ sid: "0050", price: "200", shares: "1000" });
+    expect(field("費用與稅")).toHaveValue("885");
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(field("費用與稅")).toHaveValue("485");
+  });
+
+  const etfSell = (): TradeRecord => ({
+    ...trade("0050", "2026-11-20", -1000, 200),
+    handling_fee: 485,
+  });
+
+  test("[REC-R3.21] compares the saved fee once the type arrives", async () => {
+    quotes["0050"] = typeQuote("0050", "etf");
+    quoteDelays["0050"] = 3000;
+    const record = etfSell();
+    renderTradeEditor({ record, trades: [record] });
+    expect(field("費用與稅")).toHaveValue("485");
+    expect(feeHintText()).not.toContain("試算");
+    expect(within(feeStep()).queryByRole("button")).not.toBeInTheDocument();
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+    await user.clear(field("成交單價"));
+    await user.type(field("成交單價"), "210");
+    expect(field("費用與稅")).toHaveValue("509");
+  });
+
+  test("[REC-R3.22] goes back to a rate after a change", async () => {
+    await fillDayTradeSell();
+    await user.clear(field("費用與稅"));
+    await user.type(field("費用與稅"), "2650");
+    expect(feeHintText()).toContain("試算：一般稅率 4,602 元，當沖稅率 3,042 元。");
+    expect(
+      within(feeStep()).getByRole("button", { name: "改用一般稅率" }),
+    ).toBeVisible();
+    expect(
+      within(feeStep()).getByRole("button", { name: "改用當沖稅率" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "改用一般稅率" }));
+    expect(field("費用與稅")).toHaveValue("4,602");
+  });
+
+  test("[REC-R3.23] keeps a fee changed before the comparison", async () => {
+    quotes["0050"] = typeQuote("0050", "etf");
+    quoteDelays["0050"] = 3000;
+    const record = etfSell();
+    renderTradeEditor({ record, trades: [record] });
+    await user.clear(field("費用與稅"));
+    await user.type(field("費用與稅"), "480");
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(field("費用與稅")).toHaveValue("480");
+  });
+
+  test("tells the ETF rate in the hint", async () => {
+    quotes["0050"] = typeQuote("0050", "etf");
+    await fillSell({ sid: "0050", price: "200", shares: "1000" });
+    expect(feeHintText()).toContain(
+      "手續費 285 元＋證交稅 200 元，ETF 的證交稅率是 0.1%",
+    );
+  });
+
+  test("tells the tax-free type in the hint", async () => {
+    quotes["00679B"] = typeQuote("00679B", "bond_etf");
+    await fillSell({ sid: "00679B", price: "28.6", shares: "10000" });
+    expect(feeHintText()).toContain("手續費 407 元＋證交稅 0 元，債券 ETF 免證交稅");
+  });
+
+  test("tells the day-trade rate in the collapsed summary", async () => {
+    vi.setSystemTime(new Date(2026, 10, 25, 10, 0));
+    quotes["2330"] = typeQuote("2330", "stock");
+    renderTradeEditor({ trades: [trade("2330", "2026-11-25", 1000)], isNarrow: true });
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
+    await searchAndSelect("2330");
+    await setUnit("股");
+    await user.type(field("成交股數"), "1000");
+    await user.type(field("成交單價"), "1040");
+    await user.click(within(step("交易日期")).getByRole("button", { expanded: false }));
+    expect(stepSummary("費用與稅")).toContain("3,042 元試算・當沖");
   });
 });
 
@@ -820,7 +1066,7 @@ describe("steps", () => {
     expect(within(step("買賣與股票")).getByRole("combobox")).toBeVisible();
     expect(summaryOf("交易日期")).toContain("11/24（二）");
     expect(summaryOf("股數與單價")).toContain("還沒填");
-    expect(summaryOf("手續費用")).toContain("填好股數與單價後自動試算");
+    expect(summaryOf("費用與稅")).toContain("填好股數與單價後自動試算");
   });
 
   test("[REC-R21.2] opens the next step once a stock is picked", async () => {
@@ -838,7 +1084,7 @@ describe("steps", () => {
     expect(summaryOf("買賣與股票")).toContain("賣出・2317 鴻海");
     expect(summaryOf("交易日期")).toContain("2024/5/2（四）");
     expect(summaryOf("股數與單價")).toContain("200 股 × 150 元");
-    expect(summaryOf("手續費用")).toContain("132 元");
+    expect(summaryOf("費用與稅")).toContain("132 元");
   });
 
   test("[REC-R21.6] focuses the primary button when every step is filled", async () => {
@@ -1010,15 +1256,16 @@ describe("amount and holdings", () => {
   });
 
   test("[REC-R23.2] shows the receivable amount of a sell", async () => {
+    quotes["00878"] = typeQuote("00878", "etf");
     renderTradeEditor({ trades: [trade("00878", "2026-11-01", 5000)] });
     await user.click(screen.getByRole("tab", { name: "賣出" }));
     await searchAndSelect("00878");
     await user.type(field("成交股數"), "5");
     await user.type(field("成交單價"), "22.35");
     expect(within(summary()).getByText("111,750 元")).toBeInTheDocument();
-    expect(within(summary()).getByText("494 元")).toBeInTheDocument();
+    expect(within(summary()).getByText("270 元")).toBeInTheDocument();
     expect(within(summary()).getByText("應收金額").nextSibling).toHaveTextContent(
-      "111,256",
+      "111,480",
     );
     expect(holdingText()).toBe("庫存5,000→0股");
   });
@@ -1054,7 +1301,7 @@ describe("amount and holdings", () => {
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "1");
     await user.type(field("成交單價"), "600");
-    await user.clear(field("手續費用"));
+    await user.clear(field("費用與稅"));
     expect(within(summary()).getByText("應付金額").nextSibling).not.toHaveTextContent(
       /\d/,
     );
@@ -1266,7 +1513,7 @@ describe("price limit", () => {
     renderTradeEditor({ isNarrow: true, stockInfo: quotes });
     await searchAndSelect("2330");
     await user.type(field("成交單價"), "10400");
-    await user.click(within(step("手續費用")).getByRole("button"));
+    await user.click(within(step("費用與稅")).getByRole("button"));
     expect(
       within(step("股數與單價")).getByText("單價超出今天的漲跌停範圍"),
     ).toBeInTheDocument();

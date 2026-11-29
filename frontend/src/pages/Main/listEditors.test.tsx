@@ -442,7 +442,7 @@ test("[FEE-R7.1] adds a discount in the editor window in the wide layout", async
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()).toEqual(["9月退佣2002026-10-21"]);
-  expect(screen.getByText("累積手續費").nextElementSibling).toHaveTextContent("800");
+  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent("800");
   expect(sendRequest).toHaveBeenCalledWith(
     "handling-fee/discount",
     "post",
@@ -488,7 +488,7 @@ test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout",
 
   expect(currentPath).toBe("/handling-fee");
   expect(rowTexts()).toEqual(["9月退佣3002026-09-15"]);
-  expect(screen.getByText("累積手續費").nextElementSibling).toHaveTextContent("700");
+  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent("700");
   expect(sendRequest).toHaveBeenCalledWith(
     "handling-fee/discount/7",
     "put",

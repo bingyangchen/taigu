@@ -16,6 +16,16 @@ export type CompanyInfo = {
 
 export type UpdateOrCreateMemoResponse = Omit<CompanyInfo, "material_facts">;
 
+export type SecurityType =
+  | "stock"
+  | "etf"
+  | "bond_etf"
+  | "active_bond_etf"
+  | "tdr"
+  | "reit"
+  | "abs"
+  | "etn";
+
 export type StockInfo = {
   sid: string;
   name: string;
@@ -26,6 +36,10 @@ export type StockInfo = {
   // The trading date of the quote. Only `market/current-stock-info` returns it, and a
   // backend older than this field leaves it out.
   date?: string;
+
+  // `null` is an unclassified stock. Only `market/current-stock-info` returns it, and
+  // a backend older than this field leaves it out.
+  security_type?: SecurityType | null;
 };
 
 export type StockIntradayPrices = {

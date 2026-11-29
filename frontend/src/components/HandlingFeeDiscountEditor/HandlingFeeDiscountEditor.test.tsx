@@ -122,7 +122,7 @@ test("[FEE-R7.3] shows the saved discount", async () => {
   await screen.findByRole("heading", { name: "已新增折讓紀錄" });
   expect(screen.getByText("9 月退佣・10/21（三）")).toBeInTheDocument();
   expect(rowText(document.body, "折讓金額")).toBe("折讓金額200元");
-  expect(rowText(document.body, "累積手續費")).toBe("累積手續費1,000→800元");
+  expect(rowText(document.body, "累積費用與稅")).toBe("累積費用與稅1,000→800元");
   expect(mockSaveDiscount).toHaveBeenCalledWith("create", {
     date: "2026-10-21",
     amount: 200,
@@ -241,7 +241,7 @@ test("[FEE-R18.1] shows the net handling fee after a new discount", async () => 
   renderDiscountEditor({ grossHandlingFee: 1000 });
   await user.type(field("折讓金額"), "200");
   expect(rowText(summary(), "折讓金額")).toBe("折讓金額200元");
-  expect(rowText(summary(), "累積手續費")).toBe("累積手續費1,000→變成800元");
+  expect(rowText(summary(), "累積費用與稅")).toBe("累積費用與稅1,000→變成800元");
 });
 
 test("[FEE-R18.2] replaces the original amount when editing", async () => {
@@ -253,12 +253,12 @@ test("[FEE-R18.2] replaces the original amount when editing", async () => {
   await user.clear(field("折讓金額"));
   await user.type(field("折讓金額"), "300");
   expect(rowText(summary(), "折讓金額")).toBe("折讓金額300元");
-  expect(rowText(summary(), "累積手續費")).toBe("累積手續費800→變成700元");
+  expect(rowText(summary(), "累積費用與稅")).toBe("累積費用與稅800→變成700元");
 });
 
 test("[FEE-R18.3] leaves out the net handling fee while trades load", async () => {
   renderDiscountEditor({ grossHandlingFee: 0, hasLoadedTrades: false });
   await user.type(field("折讓金額"), "200");
   expect(rowText(summary(), "折讓金額")).toBe("折讓金額200元");
-  expect(within(summary()).queryByText("累積手續費")).not.toBeInTheDocument();
+  expect(within(summary()).queryByText("累積費用與稅")).not.toBeInTheDocument();
 });

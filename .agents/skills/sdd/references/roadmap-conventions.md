@@ -43,12 +43,12 @@ flowchart TD
   - Remove the subsection when the node's work is done.
 - When a stage is renamed, split, or removed, update every reference to its name in `docs/specs/` in the same PR.
 
-## Updating the Roadmap When Work Finishes
+## Updating the Roadmap for a Plan or a Change
 
-The roadmap on `main` changes only when the work merges: a plan or a change in an open PR updates `roadmap.md` on its own branch, as part of finishing the work.
+The roadmap on `main` changes only when the work merges: a plan or a change in an open PR updates `roadmap.md` on its own branch. A plan updates it in the plan stage, together with the specs, so the user approves the roadmap edits with the plan; a change updates it together with its code.
 
-- A plan's PR, as step 5 of `references/implement.md` requires, does the following:
-  - Adds the plan to the node that its `roadmap` field names, adding the node if it does not exist, and links the archived plan from the node's subsection.
+- A plan's branch, as step 6 of `references/plan.md` requires, does the following:
+  - Adds the plan to the node that its `roadmap` field names, adding the node if it does not exist, and links the plan at its archive path `archive/NNNN-slug.md` from the node's subsection, because the implementation archives the plan in the same PR.
   - Adds edges from `depends_on`, except those "The Graph" leaves out.
   - Marks the node `已完成` if the plan finishes the stage.
   - In a known-issue subsection of its own node, replaces the issues it fixed with a sentence that summarizes the fix and links the archived plan. If no issue remains, it marks the node `已完成` and removes the subsection instead.

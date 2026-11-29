@@ -169,7 +169,7 @@ test("[REC-R27.1] nets a day's buys against its sells", () => {
   });
   renderWithStore(<Records />, store);
   expect(readDayGroups()[0].header).toBe(
-    "2026-11-25（三）淨買進3,008,250手續費用4,940",
+    "2026-11-25（三）淨買進3,008,250費用與稅4,940",
   );
 });
 
@@ -182,7 +182,7 @@ test("[REC-R27.2] shows a day's cash dividends apart from its trades", () => {
   });
   renderWithStore(<Records />, store);
   expect(readDayGroups()[0].header).toBe(
-    "2026-11-20（五）淨賣出111,750手續費用494股利1,110",
+    "2026-11-20（五）淨賣出111,750費用與稅494股利1,110",
   );
 });
 
@@ -199,7 +199,7 @@ test("[REC-R27.4] counts a zero-price stock dividend as a net buy of 0", () => {
     tradeRecords: [tradeRecord(1, "0056", "元大高股息", "2026-10-16", 120, 0, 0)],
   });
   renderWithStore(<Records />, store);
-  expect(readDayGroups()[0].header).toBe("2026-10-16（五）淨買進0手續費用0");
+  expect(readDayGroups()[0].header).toBe("2026-10-16（五）淨買進0費用與稅0");
 });
 
 test("[REC-R27.5] sums the day's records that are not shown yet", () => {
@@ -230,7 +230,7 @@ test("[REC-R27.5] sums the day's records that are not shown yet", () => {
   });
   try {
     renderWithStore(<Records />, store);
-    const expectedHeader = "2026-01-02（五）淨買進1,200,000手續費用1,710";
+    const expectedHeader = "2026-01-02（五）淨買進1,200,000費用與稅1,710";
     const groupsBefore = readDayGroups();
     const oldestGroupBefore = groupsBefore[groupsBefore.length - 1];
     expect(oldestGroupBefore.header).toBe(expectedHeader);
@@ -271,7 +271,7 @@ test("[REC-R27.7] rounds each odd-lot deal amount before summing", () => {
     ],
   });
   renderWithStore(<Records />, store);
-  expect(readDayGroups()[0].header).toBe("2026-11-26（四）淨買進22手續費用2");
+  expect(readDayGroups()[0].header).toBe("2026-11-26（四）淨買進22費用與稅2");
 });
 
 test("[PLAN-R4.1] filters buy plans by 買", async () => {

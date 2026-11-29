@@ -72,6 +72,7 @@ def current_stock_info(request: HttpRequest) -> JsonResponse:
             "close": info.close_price,
             "fluct_price": info.fluct_price,
             "date": info.date,
+            "security_type": info.company.security_type,
         }
     return JsonResponse(result)
 

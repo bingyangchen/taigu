@@ -14,8 +14,45 @@ class TradeType:
     TRADE_TYPE_ZH_ENG_MAP = {"上市": TSE, "上櫃": OTC}
 
 
+class SecurityType:
+    STOCK = "stock"
+    ETF = "etf"
+    BOND_ETF = "bond_etf"
+    ACTIVE_BOND_ETF = "active_bond_etf"
+    TDR = "tdr"
+    REIT = "reit"
+    ABS = "abs"
+    ETN = "etn"
+    ALL = [STOCK, ETF, BOND_ETF, ACTIVE_BOND_ETF, TDR, REIT, ABS, ETN]
+    CHOICES = [(security_type, security_type) for security_type in ALL]
+
+    _CATEGORY_TO_SECURITY_TYPE = {
+        "股票": STOCK,
+        "創新板": STOCK,
+        "特別股": STOCK,
+        "臺灣存託憑證(TDR)": TDR,
+        "受益證券-不動產投資信託": REIT,
+        "受益證券-資產基礎證券": ABS,
+        "ETN": ETN,
+    }
+
+    @classmethod
+    def classify(cls, category: str, sid: str) -> str | None:
+        if category == "ETF":
+            if sid[-1:] in ("B", "C"):
+                return cls.BOND_ETF
+            if sid[-1:] == "D":
+                return cls.ACTIVE_BOND_ETF
+            return cls.ETF
+        return cls._CATEGORY_TO_SECURITY_TYPE.get(category)
+
+
 class ThirdPartyApi:
     company_info = "https://isin.twse.com.tw/isin/single_main.jsp?owncode="
+    security_list = {
+        TradeType.TSE: "https://isin.twse.com.tw/isin/C_public.jsp?strMode=2",
+        TradeType.OTC: "https://isin.twse.com.tw/isin/C_public.jsp?strMode=4",
+    }
     company_business = "https://mopsov.twse.com.tw/mops/web/ajax_t05st03"
     realtime = {
         # Allows 3 requests per 5 seconds.
