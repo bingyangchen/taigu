@@ -55,7 +55,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
    The PR stays a draft until the implementation is done (see `references/spec-conventions.md` for what CI checks while it is a draft). Then wait for the user to approve the plan.
 
 10. When the user approves the plan in the conversation:
-    - Set `status: approved` in the plan file, commit only that change as `Approve plan NNNN`, and push, which the approval itself authorizes. That commit is the approval commit, which the implementation and its review compare against.
+    - Commit every other change on the branch first, if any remains. Then set `status: approved` in the plan file, commit only that change as `Approve plan NNNN`, and push, which the approval itself authorizes. That commit is the approval commit, which the implementation and its review compare against.
     - Put this line in the PR body, after the "目標" paragraph: `核准的 plan：[plan NNNN](https://github.com/bingyangchen/taigu/blob/<approval commit>/docs/plans/NNNN-slug.md)`.
     - Then stop: tell the user to run `/sdd implement NNNN` in a new session.
 
@@ -63,7 +63,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
 
 ## Revising a Plan
 
-How to revise a plan depends on whether its implementation has started, that is, whether the branch has a commit after the approval commit other than a merge of `main` or the local commit of a spec review round run while revising the plan:
+How to revise a plan depends on whether its implementation has started, that is, whether the branch has a commit after the approval commit other than a merge of `main` or the local commit of a spec review round run while revising the plan, whose message names the spec review round:
 
 - Before the implementation starts, edit the plan and the specs on its branch. If the plan is approved, set `status: draft` first. Run the spec review with the revised parts as the changes, then get the user's approval again as step 10 describes, which records a new approval commit and replaces the link in the PR body.
 - Once the implementation has started, revise the plan through step 3 of `references/implement.md`.
