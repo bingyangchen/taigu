@@ -63,7 +63,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
 
 ## Revising a Plan
 
-How to revise a plan depends on whether its implementation has started, that is, whether a commit after the approval commit, other than a merge of `main`, changes any file outside `docs/plans/`, `docs/specs/`, `design/`, and `tests/manual/` beyond renaming or removing the scenario marks in tests:
+How to revise a plan depends on whether its implementation has started, that is, whether a commit after the approval commit, other than a merge of `main`, changes any file outside `docs/plans/`, `docs/specs/`, `design/`, and `tests/manual/` beyond renaming or removing the scenario IDs that tests name:
 
 - Before the implementation starts, edit the plan and the specs on its branch. If the plan is approved, set `status: draft` first. Run the spec review with the revised parts as the changes, then get the user's approval again as step 10 describes, which records a new approval commit and replaces the link in the PR body.
 - Once the implementation has started, revise the plan through step 3 of `references/implement.md`.
