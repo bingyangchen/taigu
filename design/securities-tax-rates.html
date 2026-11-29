@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>依證券類型與當沖試算證交稅｜Taigu 設計稿</title>
+  <link rel="stylesheet" href="shared/components.css" />
+  <style>
+    /* Draft-only chrome: the scenario picker above the screen. */
+    .draft_bar {
+      position: sticky;
+      top: 0;
+      z-index: calc(var(--z-dialog) + 1);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-100);
+      padding: var(--space-100) var(--space-200);
+      border-bottom: 1px solid var(--color-border-subtle);
+      background-color: var(--color-bg-surface);
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-xs);
+    }
+    .draft_bar select {
+      min-height: 32px;
+      padding: 0 var(--space-100);
+      border: 1px solid var(--color-border-default);
+      border-radius: var(--radius-md);
+      background-color: var(--color-bg-surface);
+      color: var(--color-text-primary);
+      font: inherit;
+    }
+
+    /* Screen layouts: the modal on the wide layout, the edit page on the narrow one. */
+    .wide_only { display: block; }
+    .narrow_only { display: none; }
+    @media (width < 960px) {
+      .wide_only { display: none; }
+      .narrow_only { display: block; }
+    }
+    .Modal_main.draft_static_modal {
+      animation: none;
+    }
+    .narrow_only .FormPageShell_main {
+      height: calc(100dvh - 49px);
+    }
+
+    /* The tax-rate row inside the 手續費用 step (decision: 證交稅率的選擇放在手續費用段落). */
+    .tax_rate_row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-100);
+      padding-left: var(--space-150);
+    }
+    .tax_rate_label {
+      display: grid;
+      gap: var(--space-025);
+      color: var(--color-text-primary);
+      font-size: var(--font-size-sm);
+    }
+    .tax_rate_label > small {
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-xs);
+    }
+
+    /* Copied from TradeRecordEditor.module.scss, which the shared CSS does not include. */
+    .summary_note {
+      margin-left: var(--space-075);
+      color: var(--color-text-secondary);
+      font-size: var(--font-size-xs);
+    }
+    .manual_tag {
+      color: var(--color-text-accent);
+      font-size: var(--font-size-xs);
+    }
+    .reset_fee_button {
+      display: block;
+      min-height: 44px;
+      margin-left: calc(-1 * var(--space-075));
+      padding: 0 var(--space-075);
+      border: none;
+      background: transparent;
+      color: var(--color-text-accent);
+      cursor: pointer;
+      font: inherit;
+      font-weight: var(--font-weight-bold);
+    }
+    .field_row_accessory {
+      display: flex;
+      justify-content: flex-end;
+    }
+  </style>
+</head>
+<body>
+  <div class="draft_bar">
+    <label for="scenario">情境</label>
+    <select id="scenario">
+      <option value="daytrade">賣出 2330，同一天也買進（預設當沖）</option>
+      <option value="stock">賣出 2317，同一天沒有買進</option>
+      <option value="etf">賣出 00878（ETF）</option>
+      <option value="bond">賣出 00679B（債券 ETF）</option>
+      <option value="manual">賣出 2330，手續費已手動修改</option>
+      <option value="buy">買進 2330</option>
+    </select>
+    <span>點「證交稅率」的選項可以切換一般與當沖</span>
+  </div>
+
+  <div class="wide_only">
+    <div class="Modal_background"></div>
+    <div class="Modal_main Modal_editor draft_static_modal" role="dialog" aria-labelledby="wide-title">
+      <div class="Modal_header">
+        <div class="Modal_header_title"><h1 class="RecordEditor_modal_title" id="wide-title">新增交易紀錄</h1></div>
+        <button class="RoundButton_main RoundButton_l" type="button" aria-label="關閉">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M23.707.293h0a1,1,0,0,0-1.414,0L12,10.586,1.707.293a1,1,0,0,0-1.414,0h0a1,1,0,0,0,0,1.414L10.586,12,.293,22.293a1,1,0,0,0,0,1.414h0a1,1,0,0,0,1.414,0L12,13.414,22.293,23.707a1,1,0,0,0,1.414,0h0a1,1,0,0,0,0-1.414L13.414,12,23.707,1.707A1,1,0,0,0,23.707.293Z" /></svg>
+        </button>
+      </div>
+      <div class="Modal_body">
+        <div class="RecordEditor_body" data-mount="wide"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="narrow_only">
+    <section class="FormPageShell_main RecordEditor_narrow_page">
+      <header class="FormPageShell_header">
+        <div class="FormPageShell_header_action">
+          <button class="RoundButton_main RoundButton_l" type="button" aria-label="返回">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M16.752,23.994,6.879,14.121a3,3,0,0,1,0-4.242L16.746.012,18.16,1.426,8.293,11.293a1,1,0,0,0,0,1.414l9.873,9.873Z" /></svg>
+          </button>
+        </div>
+        <h1>新增交易紀錄</h1>
+        <div class="FormPageShell_header_action"></div>
+      </header>
+      <div class="FormPageShell_body RecordEditor_page_body">
+        <div class="RecordEditor_body" data-mount="narrow"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const FEE_RATE = 0.001425;
+    const SCENARIOS = {
+      daytrade: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 1000 },
+      stock: { side: "sell", sid: "2317", name: "鴻海", kind: "stock", shares: 2000, price: 210, held: 5000, sameDayBuy: 0 },
+      etf: { side: "sell", sid: "00878", name: "國泰永續高股息", kind: "etf", shares: 5000, price: 22.35, held: 5000, sameDayBuy: 0 },
+      bond: { side: "sell", sid: "00679B", name: "元大美債20年", kind: "bond_etf", shares: 10000, price: 28.6, held: 10000, sameDayBuy: 0 },
+      manual: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 1000, manualFee: 2650 },
+      buy: { side: "buy", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1032, held: 0, sameDayBuy: 0 },
+    };
+    const TAX_RATE = { stock: 0.003, etf: 0.001, bond_etf: 0 };
+    const DAY_TRADE_RATE = 0.0015;
+
+    let state = {};
+    function reset(key) {
+      const s = SCENARIOS[key];
+      state = { ...s, isDayTrade: s.sameDayBuy > 0, isFeeManual: s.manualFee !== undefined, manualFee: s.manualFee };
+      render();
+    }
+
+    const fmt = (n) => n.toLocaleString("en-US");
+    function amounts() {
+      const tradeAmount = Math.round(state.price * state.shares);
+      const handlingFee = Math.max(1, Math.floor(tradeAmount * FEE_RATE));
+      const taxRate = state.side === "buy" ? 0 : state.kind === "stock" && state.isDayTrade ? DAY_TRADE_RATE : TAX_RATE[state.kind];
+      const tax = Math.floor(tradeAmount * taxRate);
+      const autoFee = handlingFee + tax;
+      const fee = state.isFeeManual ? state.manualFee : autoFee;
+      const total = state.side === "buy" ? tradeAmount + fee : tradeAmount - fee;
+      return { tradeAmount, handlingFee, tax, autoFee, fee, total };
+    }
+
+    function hint(a) {
+      if (state.isFeeManual) {
+        const rateName = state.side === "sell" && state.kind === "stock" ? (state.isDayTrade ? "（當沖）" : "（一般）") : "";
+        return `你改過這個金額，之後改股數或單價時不會覆蓋。試算是 ${fmt(a.autoFee)} 元${rateName}。<button type="button" class="reset_fee_button" data-action="reset-fee">改回試算</button>`;
+      }
+      if (state.side === "buy") return "依成交金額 × 0.1425% 試算，可以改成券商通知上的金額";
+      if (state.kind === "bond_etf") {
+        return `手續費 ${fmt(a.handlingFee)} 元。債券 ETF 在這個交易日期停徵證交稅，可以改成券商通知上的金額`;
+      }
+      const rateNote = state.kind === "etf" ? "，ETF 的稅率是 0.1%" : "";
+      return `手續費 ${fmt(a.handlingFee)} 元＋證交稅 ${fmt(a.tax)} 元${rateNote}。可以改成券商通知上兩者的合計`;
+    }
+
+    function taxRateRow() {
+      if (state.side !== "sell" || state.kind !== "stock") return "";
+      const index = state.isDayTrade ? 1 : 0;
+      return `
+        <div class="RecordEditor_field">
+        <div class="tax_rate_row">
+          <span class="tax_rate_label" id="tax-rate-label-MOUNT">證交稅率</span>
+          <div class="SegmentedControl_main SegmentedControl_subtle">
+            <div class="SegmentedControl_list" role="tablist" aria-labelledby="tax-rate-label-MOUNT" style="--active-index:${index};--option-count:2;--option-width:104px">
+              <div class="SegmentedControl_sliding_background"></div>
+              <button type="button" role="tab" class="SegmentedControl_trigger" aria-selected="${!state.isDayTrade}" data-state="${state.isDayTrade ? "inactive" : "active"}" data-action="normal">一般 0.3%</button>
+              <button type="button" role="tab" class="SegmentedControl_trigger" aria-selected="${state.isDayTrade}" data-state="${state.isDayTrade ? "active" : "inactive"}" data-action="daytrade">當沖 0.15%</button>
+            </div>
+          </div>
+        </div>
+          ${state.sameDayBuy > 0 ? `<div class="RecordEditor_field_hint">同一天有買進 ${fmt(state.sameDayBuy)} 股 ${state.sid}</div>` : ""}
+        </div>`;
+    }
+
+    function collapsedStep(index, title, summary, collapsible) {
+      if (!collapsible) {
+        return `
+          <section class="RecordEditor_step" data-state="done">
+            <div class="RecordEditor_step_head">
+              <span class="RecordEditor_step_mark" aria-hidden="true">${index}</span>
+              <h2 class="RecordEditor_step_title"><small>${title}</small></h2>
+            </div>
+            <div class="RecordEditor_step_body"><p class="RecordEditor_step_summary">${summary}</p></div>
+          </section>`;
+      }
+      return `
+        <section class="RecordEditor_step RecordEditor_collapsible" data-state="done">
+          <button type="button" class="RecordEditor_step_head">
+            <span class="RecordEditor_step_mark" aria-hidden="true">${index}</span>
+            <span class="RecordEditor_step_title"><small>${title}</small><span class="RecordEditor_step_summary">${summary}</span></span>
+            <span class="RecordEditor_step_edit" aria-hidden="true">修改</span>
+          </button>
+        </section>`;
+    }
+
+    function feeStep(a, collapsible, mount) {
+      const note = state.isFeeManual
+        ? '<span class="manual_tag">已手動修改</span>'
+        : "";
+      return `
+        <section class="RecordEditor_step ${collapsible ? "RecordEditor_collapsible" : ""}" data-state="open">
+          <div class="RecordEditor_step_head">
+            <span class="RecordEditor_step_mark" aria-hidden="true">4</span>
+            <h2 class="RecordEditor_step_title"><small>手續費用</small></h2>
+          </div>
+          <div class="RecordEditor_step_body">
+            <div class="RecordEditor_field">
+              ${note ? `<div class="field_row_accessory">${note}</div>` : ""}
+              <fieldset class="LabeledInput_main">
+                <legend>手續費用</legend>
+                <input aria-label="手續費用" inputmode="numeric" value="${fmt(a.fee)}" data-action="fee-input" aria-describedby="fee-hint-${mount}" />
+                <span class="LabeledInput_suffix">元</span>
+              </fieldset>
+              <div class="RecordEditor_field_hint" id="fee-hint-${mount}">${hint(a)}</div>
+            </div>
+            ${taxRateRow().replaceAll("MOUNT", mount)}
+          </div>
+        </section>`;
+    }
+
+    function summary(a) {
+      const sideLabel = state.side === "buy" ? "買進" : "賣出";
+      const after = state.side === "buy" ? state.held + state.shares : state.held - state.shares;
+      return `
+        <aside class="RecordEditor_summary" aria-label="這筆紀錄的金額">
+          <p class="RecordEditor_summary_heading">11/25（三）・${sideLabel}・${state.sid} ${state.name}</p>
+          <dl class="RecordEditor_summary_lines">
+            <div><dt>成交金額</dt><dd>${fmt(a.tradeAmount)} 元</dd></div>
+            <div><dt>手續費用</dt><dd>${fmt(a.fee)} 元</dd></div>
+          </dl>
+          <div class="RecordEditor_summary_total">
+            <span>${state.side === "buy" ? "應付金額" : "應收金額"}</span>
+            <strong>${fmt(a.total)}<small>元</small></strong>
+          </div>
+          <div class="RecordEditor_summary_holding">
+            <span class="RecordEditor_muted">庫存</span>
+            <span>${fmt(state.held)}</span><span class="RecordEditor_muted" aria-hidden="true">→</span><span>${fmt(after)}</span><span class="RecordEditor_muted">股</span>
+          </div>
+          <button type="submit" class="Button_main Button_primary_fill Button_action RecordEditor_primary_button">
+            <span class="Button_content">新增${sideLabel}紀錄</span>
+          </button>
+        </aside>`;
+    }
+
+    function stepsHtml(a, collapsible, mount) {
+      const sideLabel = state.side === "buy" ? "買進" : "賣出";
+      const lots = state.shares % 1000 === 0 ? `${fmt(state.shares / 1000)} 張` : `${fmt(state.shares)} 股`;
+      return `
+        <form class="RecordEditor_steps" novalidate onsubmit="return false">
+          ${collapsedStep(1, "買賣與股票", `${sideLabel}・${state.sid} ${state.name}`, collapsible)}
+          ${collapsedStep(2, "交易日期", "11/25（三）", collapsible)}
+          ${collapsedStep(3, "股數與單價", `${lots} × ${state.price} 元`, collapsible)}
+          ${feeStep(a, collapsible, mount)}
+        </form>`;
+    }
+
+    function render() {
+      const a = amounts();
+      document.querySelectorAll("[data-mount]").forEach((el) => {
+        const mount = el.dataset.mount;
+        el.innerHTML = stepsHtml(a, mount === "narrow", mount) + summary(a);
+      });
+    }
+
+    document.addEventListener("click", (event) => {
+      const action = event.target.closest("[data-action]")?.dataset.action;
+      if (action === "normal") state.isDayTrade = false;
+      else if (action === "daytrade") state.isDayTrade = true;
+      else if (action === "reset-fee") state.isFeeManual = false;
+      else return;
+      render();
+    });
+    document.addEventListener("change", (event) => {
+      if (event.target.dataset.action === "fee-input") {
+        const value = Number(event.target.value.replace(/,/g, ""));
+        state.isFeeManual = true;
+        state.manualFee = Number.isFinite(value) ? value : 0;
+        render();
+      }
+    });
+    document.getElementById("scenario").addEventListener("change", (event) => reset(event.target.value));
+    const initial = new URLSearchParams(location.search).get("s") ?? "daytrade";
+    document.getElementById("scenario").value = initial;
+    reset(initial);
+  </script>
+</body>
+</html>

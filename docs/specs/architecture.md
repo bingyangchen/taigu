@@ -48,6 +48,17 @@ scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 - 某個市場在某一天已經有任何一檔股票的收盤價時，command 跳過那個市場的那一天，所以 command 失敗後，開發者可以直接重新執行。
 - Command 以 2 秒的間隔送出 request，在 dev 環境實測，回補一年約需 40 分鐘。
 
+### 證券類型的資料來源與回補
+
+證券類型（MKT-R23）存在 `Company` 的 `security_type`，`null` 代表未分類。資料來源是證交所的國際證券辨識號碼查詢，後端用到兩種頁面，2026-11 實測的行為如下：
+
+- 單一證券的查詢頁 `https://isin.twse.com.tw/isin/single_main.jsp?owncode=<代號>` 是後端把股票加進股票清單時已經在抓的頁面，有價證券別在資料列的第 6 欄，緊接在市場別之後。查不到的代號沒有資料列。
+- 「本國上市證券」與「本國上櫃證券」的一覽表 `https://isin.twse.com.tw/isin/C_public.jsp?strMode=2` 與 `strMode=4`，一個 request 就列出一個市場所有證券，用 MS950 編碼。表格依有價證券別分段，每一段前有一列只有一欄、寫著有價證券別的列；第一欄是代號與名稱，中間以全形空白隔開。一覽表也列出認購（售）權證，上市與上櫃合計約五萬七千列，股票清單上沒有權證，所以權證的列用不到。
+
+股票清單上既有的股票由 `backfill_security_types` 這個 management command 補上證券類型，要由開發者在 prod 手動執行：command 下載上市與上櫃兩份一覽表，替每一檔 `security_type` 還是 `null` 的股票寫入證券類型，一覽表上找不到的股票（例如已經下市的股票）維持未分類，所以 command 失敗後，開發者可以直接重新執行。
+
+> 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券種類與交易日期規定的：債券 ETF 停徵與現股當沖減半都有起訖日期，同一檔股票不同日期的交易適用不同稅率，法律修改時也是整類一起改，每檔記一個稅率表達不出日期，修法時還要改上千筆資料。回補不寫成 Django 的 data migration，因為 migration 也會在 CI 與測試這些不該連外部服務的環境執行。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
+
 ## 部署
 
 ```mermaid
@@ -407,6 +418,10 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 - REC-R22 到 REC-R24 用到的庫存股數、「持有中」與「最近記過」列出的股票，以及累計現金股利，前端都從 Redux 裡已經載入的交易紀錄與現金股利紀錄算出，不另外向後端要。REC-R23 的「前端還沒載入完使用者的紀錄」，指的是 slice 的 `hasLoaded` 還是 false 的時候。
 - REC-R25 的昨收價是 `current-stock-info` 回應的 `close` 減去 `fluct_price`；使用者選好股票時，前端向後端要這檔股票的價格。
+- REC-R3 的證交稅率表寫在前端的程式碼裡，交易紀錄與買賣計畫的編輯器（PLAN-R7）共用同一個試算函式；前端從後端的股票資料拿到每檔股票的證券類型（MKT-R23）。
+
+  > 設計理由：稅率表放在前端的程式碼，不放在資料庫，也不由後端計算。預設手續費是使用者在編輯器裡打字時同步算出來的試算值，後端不計算也不驗證手續費，放在後端就得每改一個欄位問一次後端，或把規則再傳給前端；稅率表只在修法時才改，改了要有測試、經過 review 再上線，放在資料庫反而要另做管理介面，也不容易表達交易日期的區間。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
+
 - 成交股數上次用的單位存在 localStorage 的 `record_editor_quantity_unit`，不過這個單位是這個瀏覽器的設定、不是帳號資料，所以登出時不清除。
 - 後端回額度不足時，前端先關掉最先開啟、而且沒有設定 `staysOpenOnQuotaExceeded` 的視窗，再顯示 `PlanUpsellModal`（見 BILL-R9）；交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器視窗都設定了 `staysOpenOnQuotaExceeded`（REC-R7、PLAN-R5；手續費折讓不受額度限制，見 FEE-R13）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗再換頁，編輯器這時不顯示「捨棄變更？」。
 - 窄版的編輯頁用 `visualViewport` 判斷鍵盤有沒有彈出（`frontend/src/utils/useKeyboardViewport.ts`），鍵盤彈出時前端把編輯頁固定在 `visualViewport` 的範圍內，讓主要按鈕留在鍵盤上方。iOS Safari、iOS 的 PWA 與 Android Chrome 上的實際行為還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
@@ -607,4 +622,5 @@ sequenceDiagram
 ## Data Model
 
 - 股票代號在 API 與前端叫做 `sid`，在參照股票的資料表裡是 `company_id`，在 `Company` 自己的資料表裡則是主鍵 `stock_id`，型別都是字串，例如 `"2330"`、`"0050"`。
+- `TradeRecord` 的 `handling_fee` 存的是手續費與證交稅的合計（REC-R3），沒有分開記錄證交稅的欄位。
 - `TradeRecord` 沒有記錄買賣方向的欄位，`deal_quantity` 在買進時是正數，賣出時是負數，前端依正負號判斷買賣。

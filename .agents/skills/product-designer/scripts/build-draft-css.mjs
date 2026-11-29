@@ -29,6 +29,7 @@ const COMPONENTS = [
   "Modal",
   "FormPageShell",
   "DestructiveActionSection",
+  "RecordEditor",
 ];
 
 // The base styles keep the page from scrolling because the app scrolls inside its
