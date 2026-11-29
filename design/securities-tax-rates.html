@@ -68,10 +68,9 @@
       <option value="stock">賣出 2317，同一天沒有買進</option>
       <option value="etf">賣出 00878（ETF）</option>
       <option value="bond">賣出 00679B（債券 ETF）</option>
-      <option value="manual">編輯 2330 的賣出紀錄，手續費是券商通知上的金額</option>
+      <option value="manual">編輯 2330 的賣出紀錄，手續費跟試算不同</option>
       <option value="edit">編輯 2330 的當沖賣出紀錄</option>
       <option value="unknown">賣出 0050，拿不到證券類型</option>
-      <option value="old">賣出 2330，交易日期 2017/4/27</option>
       <option value="buy">買進 2330</option>
     </select>
     <span>點提示裡的按鈕可以切換一般與當沖稅率</span>
@@ -119,7 +118,6 @@
       manual: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 1000, manualFee: 2650, isEdit: true },
       edit: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 0, isEdit: true, fixedDayTrade: true },
       unknown: { side: "sell", sid: "0050", name: "元大台灣50", kind: "unknown", shares: 1000, price: 200, held: 1000, sameDayBuy: 0 },
-      old: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 190, held: 1000, sameDayBuy: 1000, date: "2017/4/27（四）", outOfWindow: true },
       buy: { side: "buy", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1032, held: 0, sameDayBuy: 0 },
     };
     const TAX_RATE = { stock: 0.003, unknown: 0.003, etf: 0.001, bond_etf: 0 };
@@ -145,7 +143,7 @@
     }
 
     function hasRateOption() {
-      return state.side === "sell" && (state.kind === "stock" || state.kind === "unknown") && !state.outOfWindow;
+      return state.side === "sell" && (state.kind === "stock" || state.kind === "unknown");
     }
 
     function trial(isDayTrade) {
@@ -159,27 +157,32 @@
     const linkButton = (action, label) =>
       `<button type="button" class="reset_fee_button" data-action="${action}">${label}</button>`;
 
+    // Shows a button for each trial whose amount differs from the field.
+    function trialButtons(a) {
+      if (!hasRateOption()) {
+        return a.fee === a.autoFee ? "" : linkButton("reset-fee", "改回試算");
+      }
+      return (
+        (a.fee === trial(false) ? "" : linkButton("use-normal", "使用一般稅率")) +
+        (a.fee === trial(true) ? "" : linkButton("use-daytrade", "使用當沖稅率"))
+      );
+    }
+
     function hint(a) {
       if (state.isFeeManual) {
-        const buttons = hasRateOption()
-          ? linkButton("reset-normal", `改回一般稅率的試算 ${fmt(trial(false))} 元`) +
-            linkButton("reset-daytrade", `改回當沖稅率的試算 ${fmt(trial(true))} 元`)
-          : linkButton("reset-fee", `改回試算 ${fmt(a.autoFee)} 元`);
-        return `這個金額跟試算不同，改股數或單價時不會跟著變。${buttons}`;
+        return `這個金額跟試算不同，改股數或單價時不會跟著變。${trialButtons(a)}`;
       }
       if (state.side === "buy") return "依成交金額 × 0.1425% 試算";
       if (state.kind === "bond_etf") {
-        return `手續費 ${fmt(a.handlingFee)} 元＋證交稅 0 元，債券 ETF 在這個交易日期停徵證交稅`;
+        return `手續費 ${fmt(a.handlingFee)} 元＋證交稅 0 元，債券 ETF 停徵證交稅`;
       }
       const breakdown = `手續費 ${fmt(a.handlingFee)} 元＋證交稅 ${fmt(a.tax)} 元`;
       if (state.kind === "etf") return `${breakdown}，ETF 的證交稅率是 0.1%`;
       const unknownNote = state.kind === "unknown" ? "查不到這檔的證券類型，先照股票的稅率試算。" : "";
       if (!hasRateOption()) return `${unknownNote}${breakdown}`;
-      if (state.isDayTrade) {
-        const reason = state.sameDayBuy > 0 && !state.isRateFixed ? `同一天有買進 ${fmt(state.sameDayBuy)} 股，` : "";
-        return `${unknownNote}${reason}用當沖稅率試算：${breakdown}${linkButton("use-normal", "改用一般稅率")}`;
-      }
-      return `${unknownNote}${breakdown}${linkButton("use-daytrade", "改用當沖稅率")}`;
+      const reason = state.isDayTrade && state.sameDayBuy > 0 && !state.isRateFixed ? `同一天有買進 ${fmt(state.sameDayBuy)} 股，` : "";
+      const rateName = state.isDayTrade ? "當沖" : "一般";
+      return `${unknownNote}${reason}用${rateName}稅率試算：${breakdown}${trialButtons(a)}`;
     }
 
     function collapsedStep(index, title, summary, collapsible) {
@@ -208,13 +211,13 @@
         <section class="RecordEditor_step ${collapsible ? "RecordEditor_collapsible" : ""}" data-state="open">
           <div class="RecordEditor_step_head">
             <span class="RecordEditor_step_mark" aria-hidden="true">4</span>
-            <h2 class="RecordEditor_step_title"><small>手續費用</small></h2>
+            <h2 class="RecordEditor_step_title"><small>費用與稅</small></h2>
           </div>
           <div class="RecordEditor_step_body">
             <div class="RecordEditor_field">
               <fieldset class="LabeledInput_main">
-                <legend>手續費用</legend>
-                <input aria-label="手續費用" inputmode="numeric" value="${fmt(a.fee)}" data-action="fee-input" aria-describedby="fee-hint-${mount}" />
+                <legend>費用與稅</legend>
+                <input aria-label="費用與稅" inputmode="numeric" value="${fmt(a.fee)}" data-action="fee-input" aria-describedby="fee-hint-${mount}" />
                 <span class="LabeledInput_suffix">元</span>
               </fieldset>
               <div class="RecordEditor_field_hint" id="fee-hint-${mount}">${hint(a)}</div>
@@ -231,7 +234,7 @@
           <p class="RecordEditor_summary_heading">${state.date ?? "11/25（三）"}・${sideLabel}・${state.sid} ${state.name}</p>
           <dl class="RecordEditor_summary_lines">
             <div><dt>成交金額</dt><dd>${fmt(a.tradeAmount)} 元</dd></div>
-            <div><dt>手續費用</dt><dd>${fmt(a.fee)} 元</dd></div>
+            <div><dt>費用與稅</dt><dd>${fmt(a.fee)} 元</dd></div>
           </dl>
           <div class="RecordEditor_summary_total">
             <span>${state.side === "buy" ? "應付金額" : "應收金額"}</span>
@@ -271,8 +274,8 @@
 
     document.addEventListener("click", (event) => {
       const action = event.target.closest("[data-action]")?.dataset.action;
-      if (action === "use-normal" || action === "reset-normal") Object.assign(state, { isDayTrade: false, isRateFixed: true, isFeeManual: false });
-      else if (action === "use-daytrade" || action === "reset-daytrade") Object.assign(state, { isDayTrade: true, isRateFixed: true, isFeeManual: false });
+      if (action === "use-normal") Object.assign(state, { isDayTrade: false, isRateFixed: true, isFeeManual: false });
+      else if (action === "use-daytrade") Object.assign(state, { isDayTrade: true, isRateFixed: true, isFeeManual: false });
       else if (action === "reset-fee") state.isFeeManual = false;
       else return;
       render();
