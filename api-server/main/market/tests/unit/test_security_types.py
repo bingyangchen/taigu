@@ -1,7 +1,9 @@
 from collections.abc import Callable
+from io import StringIO
 from unittest.mock import Mock, patch
 
 import pytest
+from django.core.management import call_command
 
 from main.market import SecurityType, TradeType
 from main.market.models import Company
@@ -158,3 +160,16 @@ class TestBackfillSecurityTypes:
         assert Company.objects.get(pk="0050").security_type == SecurityType.STOCK
         # A stock missing from both lists stays unclassified.
         assert Company.objects.get(pk="T01").security_type is None
+
+    @patch("main.market.services.requests.get")
+    def test_command_prints_how_many_it_wrote(self, mock_get: Mock) -> None:
+        Company.objects.create(stock_id="2330", name="台積電", trade_type=TradeType.TSE)
+        mock_get.side_effect = [
+            Mock(content=_make_security_list({"股票": ["2330"]})),
+            Mock(content=_make_security_list({})),
+        ]
+        stdout = StringIO()
+
+        call_command("backfill_security_types", stdout=stdout)
+
+        assert stdout.getvalue() == "Wrote the security types of 1 stocks.\n"

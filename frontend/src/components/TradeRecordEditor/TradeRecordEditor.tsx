@@ -209,10 +209,14 @@ function getFormValues(
   if (form.feeMode !== "trial") {
     return { shares, price, fee: parseNumberText(form.customFeeText) };
   }
-  const trade = getFilledTrade(form);
-  const fee = trade
-    ? getTrialFee(trade, context, getTaxRateChoice(form, context)).total
-    : null;
+  const fee =
+    shares === null || price === null
+      ? null
+      : getTrialFee(
+          { side: form.side, shares, price },
+          context,
+          getTaxRateChoice(form, context),
+        ).total;
   return { shares, price, fee };
 }
 
