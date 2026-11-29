@@ -1,12 +1,12 @@
 """Checks that every scenario in docs/specs/ has a test or a section in tests/manual/.
 
 A plan's branch changes the specs before the code, so with --allow-untested-scenarios,
-as in the pre-push hook and on a draft PR, a scenario with neither is only a warning.
+as in `make test`, the pre-push hook, and on a draft PR, a scenario with neither is only a warning.
 Without the option, as on a PR that is ready for review, it is a problem, and so is every
 plan still in docs/plans/, so a PR cannot merge before its implementation archives the
 plan.
 
-The rules are in "Spec Conventions" of .agents/skills/sdd/SKILL.md.
+The rules are in .agents/skills/sdd/references/spec-conventions.md.
 """
 
 import argparse
@@ -437,7 +437,7 @@ def main() -> int:
         sys.stderr.write(f"{problem.path}:{problem.line}: {problem.message}\n")
     if report.problems:
         sys.stderr.write(
-            f'{len(report.problems)} problem(s). The rules are in "Spec Conventions" of .agents/skills/sdd/SKILL.md.\n'
+            f'{len(report.problems)} problem(s). The rules are in .agents/skills/sdd/references/spec-conventions.md.\n'
         )
         return 1
     for warning in report.warnings:

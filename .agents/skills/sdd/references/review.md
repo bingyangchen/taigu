@@ -1,0 +1,152 @@
+# Independent Review
+
+The procedures run two kinds of review, each in a sub-agent that does not share the conversation's context. Each procedure step names the review's inputs.
+
+- The spec review looks for gaps and contradictions in spec changes.
+- The code review checks the branch against what the user approved or agreed to.
+
+## Running a Review
+
+- Start a review only when every agreed edit is in place and no question about the scope of the work is waiting for the user's answer.
+- Start a sub-agent without this conversation's context. If your tool cannot start one, tell the user and give them the instructions to run in a new session.
+- Check which skills this environment offers. If one fits the review, tell the sub-agent to use it, and add each checklist item below that the skill does not cover. Without a fitting skill, give the checklists themselves. One sub-agent runs every check of a review.
+- If the fitting skill itself hands the review to sub-agents without your conversation context, run the skill yourself instead of inside a sub-agent, because some tools do not let a sub-agent start another. The rules in this section then apply to the sub-agents that the skill starts: besides what the skill tells them, they get only the inputs and the checklist items that the skill does not cover.
+- Give the sub-agent only the inputs that the procedure step names, and the checklists. For a spec review, the checklist is the whole "Spec Review" section, including what each finding reports and the labels, because the stop rule and "Handling Findings" depend on them. Never add your own summary, reasoning, or assessment of the work: the review is worth running only because the sub-agent lacks them.
+- "The branch's changes" means the working tree compared with the point where the branch left `main`: `git diff $(git merge-base main HEAD)` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists. Do not point the sub-agent at a commit range; it misses uncommitted work.
+- Tell the sub-agent to report findings and not edit files.
+- Check every finding against the documents and code. Never drop a finding silently: for each one you reject, tell the user why in one sentence.
+- When a round's report arrives, and before resolving its findings, commit every change on the branch locally, including new files (`git add -A`), without pushing, with a message that names the review and the round, such as `Spec review round 2`, so that the next round can tell what changed since.
+- If resolving findings changes the meaning of spec text or changes code beyond comments and formatting, start a new round of the same review with fresh sub-agents and no inherited conversation. Each new round runs two sub-agents in parallel, because a sub-agent that starts from the previous report spends its attention on the earlier findings and misses new problems in the edits:
+  - The verification sub-agent gets, verbatim, every earlier finding that is still open, that is, each finding that held, that you did not set aside as adding nothing, and that the user neither left as it is nor recorded elsewhere, taken from the previous round's report (round 1's report, or the discovery report of a later round) and from the previous verification's list of findings not resolved or partly resolved. It gets them together with the round's inputs, and reports for each earlier finding whether it is resolved, partly resolved, or not resolved. It does not look for new findings.
+  - The discovery sub-agent gets every input that the procedure step names and the checklist, but not the previous report or any summary of earlier rounds. Only the changes it reviews differ: they are the edits since the commit that the previous round made before its findings were resolved: `git diff <that commit>` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists. These edits replace the changes that the procedure step names, and they include edits to every file of the round, not only `docs/specs/`, such as the plan file and drafts.
+
+  Keep previous findings and fix summaries in the parent agent. A discovery finding that repeats an earlier finding the user already decided needs no new decision: tell the user so in one line. Handle every other discovery finding as new.
+
+- A review loop stops once a round leaves no Wrong Behavior finding that holds, belongs to the changes rather than being pre-existing, and is not rare, counting earlier findings that the verification sub-agent reports as not resolved or partly resolved, and not counting findings that you set aside as adding nothing, or that the user decided to leave as they are or to record elsewhere, such as in `roadmap.md`. A finding of a code review itself, as opposed to the spec review it runs, carries no label, and each one that holds and belongs to the changes counts as such a finding. Once the loop stops, start no further round, even if the round reported other findings, except a round that the wording review below starts, which reopens the loop under this stop rule. A reviewer always finds something, and turning every gap into a rule pulls implementation details into the spec, which creates the next round's gaps. So in every round, and in the last one, a finding that asks the specs to gain a rule or scenario they should not hold, such as which field has focus or a boundary that mirrors one with a scenario, adds nothing, as the first case of "Handling Findings" describes.
+- Reviews check substance, not wording: tell the sub-agent not to report word choice, phrasing, or punctuation.
+- Once a round needs no further round, review the wording of the documents the branch adds or changes, once, with a writing skill for the documents' language if this environment offers one. The wording review changes wording only:
+  - Drop every suggestion that would change what a rule, scenario, or decision says.
+  - If it shows that a text can be read two ways, rewrite the text to the meaning already decided.
+  - If that meaning was never decided, ask the user, as an open question, and handle the answer like any other change, which starts another round of the review.
+
+## Handling Findings
+
+Handle each finding that holds by the first of these cases that applies. Where the procedures differ, the case says so.
+
+- A finding that asks the specs to gain a rule or scenario that `references/spec-conventions.md` keeps out of a spec, whatever its label, adds nothing: list it to the user in one line and set it aside. A finding about such text already in the specs is Too Detailed instead, below.
+- Too Detailed: remove the text or scenario from the specs on the branch, together with every test mark and `tests/manual/` section that names a removed scenario, and list each removal to the user in one line. A pre-existing Too Detailed finding stays on `main` as it is; list it to the user in one line.
+- In a backfill:
+  - A finding that the spec does not match `main`: fix the spec text.
+  - A finding that shows `main` behaves wrongly, including a pre-existing problem about the capability's own behavior: handle it as step 4 of `references/backfill.md` does.
+- Needs a Diagram, unless pre-existing: draw the diagram in the spec on the branch, and check it against the rules it summarizes.
+- A rare Wrong Behavior finding: only rare findings whose result loses the user's data, gets an amount wrong, or breaks access control are reported, so ask the user about each one like an open question, stating that result.
+- A finding that depends on untested behavior of a browser or an outside service: add no rule or scenario, and handle it by the procedure:
+  - In a plan, state in "做法要點" the result the implementation must reach, and that the implementation records the tested behavior in `architecture.md`.
+  - In an implementation or a change, test the behavior now and record it in `architecture.md`.
+  - In a backfill, ask the user how to settle it, because testing an outside service such as ECPay may need the user's account or a real payment.
+- A pre-existing problem: ask the user about each, like an open question, with one of these recommendations:
+  - Fold it into this work, when it lies in a requirement the work already rewrites and the fix is small.
+  - Otherwise, record it in `roadmap.md` for a later plan (see `references/roadmap-conventions.md`). Record it through its own trivial PR to `main`, not on this branch, because the roadmap on this branch reaches `main` only when this work merges, and abandoned work would lose it.
+- Any other Wrong Behavior or Unverifiable finding, or in a backfill any other gap or contradiction:
+  - In a plan, write it into "還沒定案的問題" and settle it with the user like any other open question.
+  - Elsewhere, settle it with the user directly.
+
+  When the finding involves text that a fix in an earlier round wrote, the options you give the user include revising that fix, not only the other texts.
+
+After handling the findings, these rules apply:
+
+- In an implementation or a change, ask the user before resolving a finding by changing any spec'd behavior. In an implementation, the outcome is a deviation too.
+- In a change, when the resolution alters behavior, rewrite the affected part of the "Spec 變更" or the "做法" and get the user's agreement on the full new text, which is the agreed text from then on, including as the input of later reviews.
+- In a change, a spec edit that needs no agreement, as step 3 of `references/change.md` lists, such as removing a scenario labeled Too Detailed that the "Spec 變更" names, updates the agreed text in place: list the update to the user in one line.
+- In an implementation, a change, or a backfill, if resolving any finding of either review changes any spec text, test, or code, give every added or changed scenario a test or a `tests/manual/` section as the procedure describes, then run `make test` again and make it pass, and rerun every manual check you can run. The spec review in step 4 of `references/change.md` is the exception: no code exists yet, so step 6 of that procedure gives the scenarios their tests.
+
+## Spec Review
+
+The spec review looks for gaps and contradictions that the changes bring into the specs. It covers the changes that the procedure step names, plus every existing requirement and scenario in the specs on the branch that:
+
+1. Refers to a changed requirement by ID, or uses a term or definition that the changes alter.
+2. Handles an input or state that a changed requirement also handles.
+3. Has a scenario whose 前提 or 結果 depends on a changed rule.
+
+The sub-agent sorts what it finds as follows:
+
+- A finding belongs to the changes when the changes create it: a contradiction with changed text, or a situation whose result the changes alter or leave unspecified.
+- A gap or contradiction that exists on `main` whether or not the changes land is pre-existing. The sub-agent reports it like any other finding, marked as pre-existing, and never drops it as out of scope.
+- A plan's "決策" section, and a change's agreed "做法" and "Spec 變更", record choices the user already made. The sub-agent does not report a recorded choice again unless it contradicts spec text.
+
+Checklist:
+
+- How every input or state that the changes add or alter combines with the existing rules that handle the same input or state: for example, a record added while the user is at a Free quota, after the Standard trial has ended, for a stock that has no price yet, or for a date the market was closed. If an affected spec opens with a flowchart, start from the inputs and states it routes.
+- For each situation that the changes touch, applying at once every rule that handles it gives a single result, and every scenario's 結果 follows from its requirement's rule.
+- No changed text restates a rule that another requirement states; it cites that requirement by ID instead.
+- Spec text outside the requirements, such as definitions and flowcharts, agrees with the requirements.
+- No requirement conflicts with the scope or non-goals in `product.md`, with a rule in `ui-guidelines.md`, or with a constraint recorded in `architecture.md`, such as tested behavior of a browser or an outside service.
+- Every scenario's 結果 can be judged as met or not met.
+- Every boundary of a rule that the changes add or alter has its own scenario when `references/spec-conventions.md` asks for one.
+- The changes hold no rule or scenario that `references/spec-conventions.md` keeps out of a spec.
+- The changes have every diagram that `references/spec-conventions.md` asks for, and each diagram agrees with the rules it summarizes.
+- When the inputs include drafts, each draft shows every state that the rules describe for its screen, and nothing in it contradicts a rule.
+
+The sub-agent reports each finding with these items:
+
+- Its label, one of those below.
+- Whether it is pre-existing.
+- For a Wrong Behavior finding, whether it is rare: it is rare when the situation needs several uncommon conditions at once, such as editing the same record on two devices in the minute the Standard plan expires, or occurs only while developing, such as during `make start`.
+- The file and line it is about.
+- The concrete situation in which the specs go wrong, such as what the user does and what the specs then say or leave unsaid.
+
+The labels are:
+
+- Wrong Behavior
+
+  Two texts contradict each other, including a diagram that disagrees with the rules, or the specs leave a situation wrong or unspecified.
+
+- Unverifiable
+
+  A scenario's 結果 cannot be judged as met or not met.
+
+- Too Detailed
+
+  A rule or scenario that `references/spec-conventions.md` keeps out of a spec.
+
+- Needs a Diagram
+
+  Text that `references/spec-conventions.md` asks to come with a diagram has none.
+
+Do not report a rare Wrong Behavior finding unless its result loses the user's data, gets an amount wrong, or breaks access control.
+
+When a finding's result depends on behavior of a browser or an outside service, such as ECPay, the market data source, or Google sign-in, that `architecture.md` does not record, the sub-agent says so and suggests the result to aim for, not a new rule or scenario.
+
+## Code Review
+
+The items below cover only what this workflow adds. They do not replace a general review of correctness and code quality: tell the sub-agent to run one too.
+
+Every code review checks:
+
+- Every test asserts its scenario's 結果. `make check-scenarios` only matches scenario IDs to tests.
+- No scenario that an automated test could assert relies on a `tests/manual/` section alone, as `references/spec-conventions.md` describes for choosing a level.
+- The code respects the constraints that `architecture.md` records, such as checking Free quotas through the entitlements service before a write, and UI code follows `ui-guidelines.md`.
+- Database migrations and API changes keep the frontend in production working while the API server and the frontend deploy at different times (see the deployment section of `architecture.md`), and match what the plan's "做法要點" or the agreed "做法" says about them.
+- Every legal page that the changes make outdated is updated with the text the user agreed to.
+
+For an implementation, the sub-agent also:
+
+- Checks that the code carries out every scenario of the specs that this branch changes, as written. User-visible behavior that no scenario describes is a finding too when `references/spec-conventions.md` lets a spec hold it: either the code or the spec is wrong. Check the other details of a screen against its draft.
+- Checks that every screen listed in the plan's "設計稿" matches its draft in layout, states, and copy.
+- Checks that every screen built from a draft uses the shared components in `frontend/src/components/` and the design tokens in `frontend/src/styles/`, and reports each class, color, or size value copied from a draft's own CSS into `frontend/`. A look that the plan approves as a decision belongs in a token or a variant of a shared component, not in a value local to one screen.
+- Lists every deviation from the approval commit, in the plan, the specs, and the code, computed as step 6 of `references/implement.md` describes.
+
+For a change, the sub-agent also:
+
+- Checks that the code follows the agreed "做法" and solves the "問題".
+- Checks that the behavior the branch's spec changes describe is the agreed "Spec 變更"; spec edits that alter no behavior need no agreement, as step 3 of `references/change.md` lists. Also checks that the code carries out every scenario that the branch adds or changes, as written.
+- If the "做法" names a draft, checks that the screen matches it in layout, states, and copy, apart from the differences the user's polishing made, and runs the check on shared components and tokens from the implementation list above against it.
+- Checks that every other behavior the specs describe stays as it was. In a capability that has no spec yet, every behavior other than what the agreed "問題" describes stays as it was.
+- Reports user-visible behavior that the code adds and that no scenario describes, when `references/spec-conventions.md` lets a spec hold it: either the code or the spec is wrong.
+- Lists every scenario in `tests/manual/` whose behavior the change could affect.
+
+For a backfill, the sub-agent also:
+
+- Checks every scenario against the code on `main`, and reports each one that the code does not carry out as written, citing the code.
+- Reports user-visible behavior of the capability that no scenario describes and that `references/spec-conventions.md` lets a spec hold.
+- Runs the spec review with every requirement of the new spec as the changes.
