@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from unittest.mock import Mock, patch
 
 import pytest
@@ -27,7 +28,9 @@ def _make_isin_lookup_page(sid: str, name: str, market: str, category: str) -> s
     """
 
 
-def _mock_post_for(pages: dict[str, str]) -> Mock:
+def _make_post(pages: dict[str, str]) -> Callable[..., Mock]:
+    """A `requests.post` that answers each stock's ISIN lookup with its page."""
+
     def post(url: str, **_kwargs: object) -> Mock:
         for sid, page in pages.items():
             if url.endswith(f"owncode={sid}"):
@@ -35,7 +38,7 @@ def _mock_post_for(pages: dict[str, str]) -> Mock:
         # The business lookup of MOPS; an empty page leaves the business blank.
         return Mock(text="<html></html>")
 
-    return Mock(side_effect=post)
+    return post
 
 
 def _make_security_list(sections: dict[str, list[str]]) -> bytes:
@@ -67,9 +70,9 @@ class TestSecurityTypeOfNewStocks:
             Mock(json=Mock(return_value=[{"Code": "00878"}])),
             Mock(json=Mock(return_value=[])),
         ]
-        mock_post.side_effect = _mock_post_for(
+        mock_post.side_effect = _make_post(
             {"00878": _make_isin_lookup_page("00878", "國泰永續高股息", "上市", "ETF")}
-        ).side_effect
+        )
 
         update_company_list()
 
@@ -90,9 +93,9 @@ class TestSecurityTypeOfNewStocks:
     def test_adds_stock_with_security_type_of_its_category_and_id(
         self, mock_post: Mock, sid: str, category: str, expected: str
     ) -> None:
-        mock_post.side_effect = _mock_post_for(
+        mock_post.side_effect = _make_post(
             {sid: _make_isin_lookup_page(sid, "名稱", "上櫃", category)}
-        ).side_effect
+        )
 
         company, created = Company.objects.get_or_create(pk=sid)
 
@@ -146,9 +149,8 @@ class TestBackfillSecurityTypes:
             Mock(content=_make_security_list({"ETF": ["00679B"]})),
         ]
 
-        count = backfill_security_types()
+        backfill_security_types()
 
-        assert count == 2
         assert Company.objects.get(pk="2330").security_type == SecurityType.STOCK
         assert Company.objects.get(pk="00679B").security_type == SecurityType.BOND_ETF
         # A type that is already written is kept.

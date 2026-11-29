@@ -7,5 +7,4 @@ class Command(BaseCommand):
     help = "Write the security type of every stock that has none yet. Safe to rerun."
 
     def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
-        count = backfill_security_types()
-        self.stdout.write(f"Wrote the security types of {count} stocks.")
+        backfill_security_types()

@@ -37,6 +37,7 @@ import {
   formatRelativeEditorDate,
   formatStoredPrice,
   getDefaultTaxRateChoice,
+  getFixedTaxNote,
   getHeldShares,
   getInitialQuantityUnit,
   getMaxQuantityDecimals,
@@ -54,6 +55,7 @@ import {
   quantityUnitToLabel,
   rememberQuantityUnit,
   type TaxRateChoice,
+  taxRateChoiceToLabel,
   tradeSideToLabel,
   type TrialFee,
 } from "../../utils/recordEditor";
@@ -125,26 +127,6 @@ type TrialContext = {
   defaultTaxRateChoice: TaxRateChoice;
 };
 
-const TAX_RATE_CHOICE_LABELS: Record<TaxRateChoice, string> = {
-  normal: "一般",
-  dayTrade: "當沖",
-};
-
-const TAX_FREE_TYPE_LABELS: Partial<Record<SecurityType, string>> = {
-  bond_etf: "債券 ETF",
-  reit: "不動產投資信託",
-};
-
-const REDUCED_TAX_TYPE_LABELS: Partial<Record<SecurityType, string>> = {
-  etf: "ETF",
-  active_bond_etf: "主動式債券 ETF",
-  tdr: "臺灣存託憑證",
-  abs: "資產基礎證券",
-  etn: "ETN",
-};
-
-const REDUCED_TAX_RATE = 0.001;
-
 type SavedTrade = {
   side: TradeSide;
   stock: SelectedStock;
@@ -189,18 +171,22 @@ function getTaxRateChoice(form: TradeForm, context: TrialContext): TaxRateChoice
   return form.fixedTaxRateChoice ?? context.defaultTaxRateChoice;
 }
 
-function getTrialFee(
-  form: TradeForm,
-  context: TrialContext,
-  taxRateChoice: TaxRateChoice = getTaxRateChoice(form, context),
-): TrialFee | null {
+/** The side, shares and price of a form, once both shares and price are filled. */
+type FilledTrade = { side: TradeSide; shares: number; price: number };
+
+function getFilledTrade(form: TradeForm): FilledTrade | null {
   const shares = getSharesFromQuantityText(form.quantityText, form.unit);
   const price = parseNumberText(form.priceText);
-  if (shares === null || price === null) return null;
+  return shares === null || price === null ? null : { side: form.side, shares, price };
+}
+
+function getTrialFee(
+  trade: FilledTrade,
+  context: TrialContext,
+  taxRateChoice: TaxRateChoice,
+): TrialFee {
   return calculateTrialFee({
-    price,
-    shares,
-    side: form.side,
+    ...trade,
     securityType: context.securityType,
     taxRateChoice,
   });
@@ -212,10 +198,13 @@ function getFormValues(
 ): { shares: number | null; price: number | null; fee: number | null } {
   const shares = getSharesFromQuantityText(form.quantityText, form.unit);
   const price = parseNumberText(form.priceText);
+  const trade = getFilledTrade(form);
   const fee =
-    form.feeMode === "trial"
-      ? (getTrialFee(form, context)?.total ?? null)
-      : parseNumberText(form.customFeeText);
+    form.feeMode !== "trial"
+      ? parseNumberText(form.customFeeText)
+      : trade
+        ? getTrialFee(trade, context, getTaxRateChoice(form, context)).total
+        : null;
   return { shares, price, fee };
 }
 
@@ -225,23 +214,19 @@ function resolvePendingFee(
   context: TrialContext,
   savedFee: number,
 ): TradeForm {
-  const choices: TaxRateChoice[] = hasTaxRateChoice(form.side, context.securityType)
+  const trade = getFilledTrade(form);
+  const hasChoice = hasTaxRateChoice(form.side, context.securityType);
+  const choices: TaxRateChoice[] = hasChoice
     ? [
         context.defaultTaxRateChoice,
         context.defaultTaxRateChoice === "normal" ? "dayTrade" : "normal",
       ]
     : [context.defaultTaxRateChoice];
-  const matched = choices.find(
-    (choice) => getTrialFee(form, context, choice)?.total === savedFee,
-  );
-  if (matched === undefined) return { ...form, feeMode: "custom" };
-  return {
-    ...form,
-    feeMode: "trial",
-    fixedTaxRateChoice: hasTaxRateChoice(form.side, context.securityType)
-      ? matched
-      : null,
-  };
+  const matched =
+    trade &&
+    choices.find((choice) => getTrialFee(trade, context, choice).total === savedFee);
+  if (!matched) return { ...form, feeMode: "custom" };
+  return { ...form, feeMode: "trial", fixedTaxRateChoice: hasChoice ? matched : null };
 }
 
 function isSameForm(
@@ -319,15 +304,16 @@ export default function TradeRecordEditor({
 
   const sid = form.stock?.sid;
   const { isResolved: isSecurityTypeResolved, securityType } = useSecurityType(sid);
-  const trialContext: TrialContext = {
-    securityType,
-    defaultTaxRateChoice: getDefaultTaxRateChoice(
-      tradeRecords,
-      sid,
-      form.date,
-      record?.id,
-    ),
-  };
+  const defaultTaxRateChoice = getDefaultTaxRateChoice(
+    tradeRecords,
+    sid,
+    form.date,
+    record?.id,
+  );
+  const trialContext: TrialContext = useMemo(
+    () => ({ securityType, defaultTaxRateChoice }),
+    [securityType, defaultTaxRateChoice],
+  );
 
   const formId = useId();
   const steps = useEditorSteps<StepKey, "price" | "title" | "finish">({
@@ -352,24 +338,20 @@ export default function TradeRecordEditor({
   const savedFee = record?.handling_fee;
   const canResolvePendingFee =
     form.feeMode === "pending" && isSecurityTypeResolved && hasLoadedRecords;
-  const { securityType: contextSecurityType, defaultTaxRateChoice } = trialContext;
   useEffect(() => {
     if (!canResolvePendingFee || savedFee === undefined) return;
     setForm((current) =>
       current.feeMode === "pending"
-        ? resolvePendingFee(
-            current,
-            { securityType: contextSecurityType, defaultTaxRateChoice },
-            savedFee,
-          )
+        ? resolvePendingFee(current, trialContext, savedFee)
         : current,
     );
-  }, [canResolvePendingFee, contextSecurityType, defaultTaxRateChoice, savedFee]);
+  }, [canResolvePendingFee, trialContext, savedFee]);
 
   const { shares, price, fee } = getFormValues(form, trialContext);
   const taxRateChoice = getTaxRateChoice(form, trialContext);
   const hasRateChoice = hasTaxRateChoice(form.side, securityType);
-  const trialFee = getTrialFee(form, trialContext);
+  const filledTrade = getFilledTrade(form);
+  const trialFee = filledTrade && getTrialFee(filledTrade, trialContext, taxRateChoice);
   const filled = getFilledSteps(form, trialContext, pendingKeyword, today);
   const sideLabel = tradeSideToLabel[form.side];
 
@@ -616,15 +598,21 @@ export default function TradeRecordEditor({
   // One button per trial that differs from 費用與稅, none before the saved fee is
   // compared (REC-R3).
   const trialOptions: { choice: TaxRateChoice | null; label: string; fee: number }[] =
-    form.feeMode === "pending" || shares === null || price === null
+    form.feeMode === "pending" || !filledTrade
       ? []
       : hasRateChoice
         ? (["normal", "dayTrade"] as const).map((choice) => ({
             choice,
-            label: `改用${TAX_RATE_CHOICE_LABELS[choice]}稅率`,
-            fee: getTrialFee(form, trialContext, choice)?.total ?? 0,
+            label: `改用${taxRateChoiceToLabel[choice]}稅率`,
+            fee: getTrialFee(filledTrade, trialContext, choice).total,
           }))
-        : [{ choice: null, label: "改回試算", fee: trialFee?.total ?? 0 }];
+        : [
+            {
+              choice: null,
+              label: "改回試算",
+              fee: getTrialFee(filledTrade, trialContext, taxRateChoice).total,
+            },
+          ];
   const trialButtons = trialOptions.filter((option) => option.fee !== fee);
   const trialActions = trialButtons.length > 0 && (
     <span className={styles.trial_actions}>
@@ -642,8 +630,7 @@ export default function TradeRecordEditor({
   );
   const getTrialBreakdown = (trial: TrialFee): string =>
     `手續費 ${formatNumber(trial.handlingFee)} 元＋證交稅 ${formatNumber(trial.tax)} 元`;
-  const typeLabel = securityType && TAX_FREE_TYPE_LABELS[securityType];
-  const reducedTypeLabel = securityType && REDUCED_TAX_TYPE_LABELS[securityType];
+  const fixedTaxNote = getFixedTaxNote(securityType);
   const feeHint =
     form.feeMode === "pending" ? undefined : form.feeMode === "custom" ? (
       trialOptions.length > 0 && (
@@ -652,7 +639,7 @@ export default function TradeRecordEditor({
             ? `試算：${trialOptions
                 .map(
                   (option) =>
-                    `${option.choice ? TAX_RATE_CHOICE_LABELS[option.choice] : ""}稅率 ${formatNumber(option.fee)} 元`,
+                    `${option.choice ? taxRateChoiceToLabel[option.choice] : ""}稅率 ${formatNumber(option.fee)} 元`,
                 )
                 .join("，")}。`
             : `試算是 ${formatNumber(trialOptions[0].fee)} 元。`}
@@ -665,13 +652,11 @@ export default function TradeRecordEditor({
       `依成交金額 × ${formatPercentage(HANDLING_FEE_RATE)} 試算`
     ) : hasRateChoice ? (
       <>
-        用{TAX_RATE_CHOICE_LABELS[taxRateChoice]}稅率試算：{getTrialBreakdown(trialFee)}
+        用{taxRateChoiceToLabel[taxRateChoice]}稅率試算：{getTrialBreakdown(trialFee)}
         {trialActions}
       </>
-    ) : typeLabel ? (
-      `${getTrialBreakdown(trialFee)}，${typeLabel}${/[A-Za-z]$/u.test(typeLabel) ? " " : ""}免證交稅`
-    ) : reducedTypeLabel ? (
-      `${getTrialBreakdown(trialFee)}，${reducedTypeLabel}的證交稅率是 ${formatPercentage(REDUCED_TAX_RATE)}`
+    ) : fixedTaxNote ? (
+      `${getTrialBreakdown(trialFee)}，${fixedTaxNote}`
     ) : (
       getTrialBreakdown(trialFee)
     );

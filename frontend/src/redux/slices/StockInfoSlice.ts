@@ -17,7 +17,7 @@ import {
 import { assertCurrentSession, getDocumentSessionVersion } from "../../utils/session";
 import type { RootState } from "../store";
 
-type StockPricesRequestStatus = "loading" | "ready" | "failed";
+type RequestStatus = "loading" | "ready" | "failed";
 
 export type MarketIndexQueryStatus =
   | "idle"
@@ -49,9 +49,9 @@ interface StockInfoState {
 
   // The status of the latest `fetchSingleStockInfo` of each stock, which tells the
   // editors whether the security type (MKT-R23) is still on its way.
-  sidStockInfoStatusMap: { [sid: string]: StockPricesRequestStatus };
+  sidStockInfoStatusMap: { [sid: string]: RequestStatus };
   sidIntradayPricesMap: { [sid: string]: StockIntradayPrices };
-  sidIntradayPricesStatusMap: { [sid: string]: StockPricesRequestStatus };
+  sidIntradayPricesStatusMap: { [sid: string]: RequestStatus };
   sidHistoricalPricesMap: {
     [sid: string]: {
       daily?: { [date: string]: number };
@@ -59,7 +59,7 @@ interface StockInfoState {
       monthly?: { [date: string]: number };
     };
   };
-  sidHistoricalPricesStatusMap: { [sid: string]: StockPricesRequestStatus };
+  sidHistoricalPricesStatusMap: { [sid: string]: RequestStatus };
   marketIndexHistoricalPricesMap: Partial<Record<MarketId, Record<string, number>>>;
   marketIndexHistoricalStatus: Record<MarketId, MarketIndexQueryStatus>;
   marketIndexRealtimeStatus: MarketIndexQueryStatus;

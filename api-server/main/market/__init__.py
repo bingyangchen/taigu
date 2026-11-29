@@ -30,7 +30,7 @@ class SecurityType:
 
     # The 有價證券別 of TWSE's ISIN lookup. ETF is classified by its stock ID too, so
     # it is not here.
-    _CATEGORY_TYPE_MAP = {
+    _CATEGORY_TO_SECURITY_TYPE = {
         "股票": STOCK,
         "創新板": STOCK,
         "特別股": STOCK,
@@ -49,7 +49,7 @@ class SecurityType:
             if sid[-1:] == "D":
                 return cls.ACTIVE_BOND_ETF
             return cls.ETF
-        return cls._CATEGORY_TYPE_MAP.get(category)
+        return cls._CATEGORY_TO_SECURITY_TYPE.get(category)
 
 
 class ThirdPartyApi:

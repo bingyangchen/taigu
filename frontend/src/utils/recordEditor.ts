@@ -24,7 +24,6 @@ export const MAX_PRICE_DECIMALS = 4;
 
 const SHARES_PER_LOT = 1000;
 const MAX_LOT_DECIMALS = 3;
-export const HANDLING_FEE_RATE = 0.001425;
 
 const PRICE_LIMIT_RATIO = 0.1;
 
@@ -160,38 +159,76 @@ export function rememberQuantityUnit(unit: QuantityUnit): void {
 
 export type TaxRateChoice = "normal" | "dayTrade";
 
+export const taxRateChoiceToLabel: Record<TaxRateChoice, string> = {
+  normal: "一般",
+  dayTrade: "當沖",
+};
+
 // Rates as integers over these denominators, so the trial is exact integer arithmetic
 // and an amount such as 2,600 × 0.3% is never floored from 7.7999… to 7.
 const HANDLING_FEE_PER_MILLION = 1425;
-const TAX_RATE_PER_TEN_THOUSAND_BY_CHOICE: Record<TaxRateChoice, number> = {
+export const HANDLING_FEE_RATE = HANDLING_FEE_PER_MILLION / 1_000_000;
+const TAX_PER_TEN_THOUSAND = 10_000;
+
+const taxRateChoiceToTaxPerTenThousand: Record<TaxRateChoice, number> = {
   normal: 30,
   dayTrade: 15,
 };
 
-// The REC-R3 table; stocks and unclassified ones take the tax rate choice instead.
-const TAX_RATE_PER_TEN_THOUSAND_BY_TYPE: Record<
-  Exclude<SecurityType, "stock">,
-  number
-> = { etf: 10, bond_etf: 0, active_bond_etf: 10, tdr: 10, reit: 0, abs: 10, etn: 10 };
+type FixedRateSecurityType = Exclude<SecurityType, "stock">;
+
+// The REC-R3 table, with the name the fee hint gives each type; stocks and
+// unclassified ones take the tax rate choice instead.
+const fixedRateSecurityTypeToTax: Record<
+  FixedRateSecurityType,
+  { perTenThousand: number; label: string }
+> = {
+  etf: { perTenThousand: 10, label: "ETF" },
+  bond_etf: { perTenThousand: 0, label: "債券 ETF" },
+  active_bond_etf: { perTenThousand: 10, label: "主動式債券 ETF" },
+  tdr: { perTenThousand: 10, label: "臺灣存託憑證" },
+  reit: { perTenThousand: 0, label: "不動產投資信託" },
+  abs: { perTenThousand: 10, label: "資產基礎證券" },
+  etn: { perTenThousand: 10, label: "ETN" },
+};
+
+function isFixedRateSecurityType(
+  securityType: SecurityType | null,
+): securityType is FixedRateSecurityType {
+  return securityType !== null && securityType !== "stock";
+}
 
 /** Whether the REC-R3 trial of a trade has the tax rate choice of 一般 and 當沖. */
 export function hasTaxRateChoice(
   side: TradeSide,
   securityType: SecurityType | null,
 ): boolean {
-  return side === "sell" && (securityType === null || securityType === "stock");
+  return side === "sell" && !isFixedRateSecurityType(securityType);
 }
 
-function getTaxRatePerTenThousand(
+/**
+ * The fee hint's note on the tax of a type whose rate the tax rate choice does not
+ * decide, such as 「ETF 的證交稅率是 0.1%」; `null` for stocks and unclassified ones.
+ */
+export function getFixedTaxNote(securityType: SecurityType | null): string | null {
+  if (!isFixedRateSecurityType(securityType)) return null;
+  const { perTenThousand, label } = fixedRateSecurityTypeToTax[securityType];
+  // A space only between Latin letters and Chinese, as in 「債券 ETF 免證交稅」.
+  const spacer = /[A-Za-z]$/u.test(label) ? " " : "";
+  return perTenThousand === 0
+    ? `${label}${spacer}免證交稅`
+    : `${label}${spacer}的證交稅率是 ${formatPercentage(perTenThousand / TAX_PER_TEN_THOUSAND)}`;
+}
+
+function getTaxPerTenThousand(
   side: TradeSide,
   securityType: SecurityType | null,
   taxRateChoice: TaxRateChoice,
 ): number {
   if (side === "buy") return 0;
-  if (securityType === null || securityType === "stock") {
-    return TAX_RATE_PER_TEN_THOUSAND_BY_CHOICE[taxRateChoice];
-  }
-  return TAX_RATE_PER_TEN_THOUSAND_BY_TYPE[securityType];
+  return isFixedRateSecurityType(securityType)
+    ? fixedRateSecurityTypeToTax[securityType].perTenThousand
+    : taxRateChoiceToTaxPerTenThousand[taxRateChoice];
 }
 
 export type TrialFee = { handlingFee: number; tax: number; total: number };
@@ -220,8 +257,8 @@ export function calculateTrialFee({
       ? 0
       : Math.max(1, Math.floor((tradeAmount * HANDLING_FEE_PER_MILLION) / 1_000_000));
   const tax = Math.floor(
-    (tradeAmount * getTaxRatePerTenThousand(side, securityType, taxRateChoice)) /
-      10_000,
+    (tradeAmount * getTaxPerTenThousand(side, securityType, taxRateChoice)) /
+      TAX_PER_TEN_THOUSAND,
   );
   return { handlingFee, tax, total: handlingFee + tax };
 }
