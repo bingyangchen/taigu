@@ -294,6 +294,7 @@
       if (event.target.dataset.action === "fee-input") {
         const text = event.target.value.replace(/,/g, "");
         state.isFeeManual = true;
+        state.waiting = false;
         state.manualFee = text === "" || !Number.isFinite(Number(text)) ? null : Number(text);
         render();
       }
