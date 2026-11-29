@@ -149,8 +149,9 @@ class TestBackfillSecurityTypes:
             Mock(content=_make_security_list({"ETF": ["00679B"]})),
         ]
 
-        backfill_security_types()
+        count = backfill_security_types()
 
+        assert count == 2
         assert Company.objects.get(pk="2330").security_type == SecurityType.STOCK
         assert Company.objects.get(pk="00679B").security_type == SecurityType.BOND_ETF
         # A type that is already written is kept.

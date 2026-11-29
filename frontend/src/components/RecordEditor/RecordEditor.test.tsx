@@ -933,6 +933,14 @@ describe("default handling fee", () => {
     expect(field("費用與稅")).toHaveValue("480");
   });
 
+  test("tells the ETF rate in the hint", async () => {
+    quotes["0050"] = typeQuote("0050", "etf");
+    await fillSell({ sid: "0050", price: "200", shares: "1000" });
+    expect(feeHintText()).toContain(
+      "手續費 285 元＋證交稅 200 元，ETF 的證交稅率是 0.1%",
+    );
+  });
+
   test("tells the tax-free type in the hint", async () => {
     quotes["00679B"] = typeQuote("00679B", "bond_etf");
     await fillSell({ sid: "00679B", price: "28.6", shares: "10000" });

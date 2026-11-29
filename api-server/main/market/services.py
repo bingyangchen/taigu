@@ -375,11 +375,11 @@ def update_company_list() -> None:
     logger.info("Company list updated!")
 
 
-def backfill_security_types() -> None:
+def backfill_security_types() -> int:
     """
     Writes the security type of every stock that has none yet, from TWSE's lists of
-    listed and OTC securities. A stock missing from both lists, such as a delisted
-    one, stays unclassified.
+    listed and OTC securities, and returns how many it wrote. A stock missing from
+    both lists, such as a delisted one, stays unclassified.
     """
     unclassified_sids = set(
         Company.objects.filter(security_type__isnull=True).values_list("pk", flat=True)
@@ -392,9 +392,7 @@ def backfill_security_types() -> None:
             verify=False,  # noqa: S501
         )
         response.raise_for_status()
-        for sid, category in _parse_security_list(
-            response.content.decode("ms950", errors="replace")
-        ):
+        for sid, category in _parse_security_list(response.content.decode("ms950")):
             if sid in unclassified_sids and (
                 security_type := SecurityType.classify(category, sid)
             ):
@@ -405,7 +403,7 @@ def backfill_security_types() -> None:
         for sid, security_type in sid_to_security_type.items()
     ]
     Company.objects.bulk_update(to_update, ["security_type"], batch_size=500)
-    logger.info(f"Wrote the security types of {len(to_update)} stocks.")
+    return len(to_update)
 
 
 def _parse_security_list(html: str) -> list[tuple[str, str]]:

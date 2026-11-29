@@ -174,9 +174,18 @@ function getTaxRateChoice(form: TradeForm, context: TrialContext): TaxRateChoice
 /** The side, shares and price of a form, once both shares and price are filled. */
 type FilledTrade = { side: TradeSide; shares: number; price: number };
 
+function parseSharesAndPrice(form: TradeForm): {
+  shares: number | null;
+  price: number | null;
+} {
+  return {
+    shares: getSharesFromQuantityText(form.quantityText, form.unit),
+    price: parseNumberText(form.priceText),
+  };
+}
+
 function getFilledTrade(form: TradeForm): FilledTrade | null {
-  const shares = getSharesFromQuantityText(form.quantityText, form.unit);
-  const price = parseNumberText(form.priceText);
+  const { shares, price } = parseSharesAndPrice(form);
   return shares === null || price === null ? null : { side: form.side, shares, price };
 }
 
@@ -196,15 +205,14 @@ function getFormValues(
   form: TradeForm,
   context: TrialContext,
 ): { shares: number | null; price: number | null; fee: number | null } {
-  const shares = getSharesFromQuantityText(form.quantityText, form.unit);
-  const price = parseNumberText(form.priceText);
+  const { shares, price } = parseSharesAndPrice(form);
+  if (form.feeMode !== "trial") {
+    return { shares, price, fee: parseNumberText(form.customFeeText) };
+  }
   const trade = getFilledTrade(form);
-  const fee =
-    form.feeMode !== "trial"
-      ? parseNumberText(form.customFeeText)
-      : trade
-        ? getTrialFee(trade, context, getTaxRateChoice(form, context)).total
-        : null;
+  const fee = trade
+    ? getTrialFee(trade, context, getTaxRateChoice(form, context)).total
+    : null;
   return { shares, price, fee };
 }
 
@@ -598,7 +606,7 @@ export default function TradeRecordEditor({
   // One button per trial that differs from 費用與稅, none before the saved fee is
   // compared (REC-R3).
   const trialOptions: { choice: TaxRateChoice | null; label: string; fee: number }[] =
-    form.feeMode === "pending" || !filledTrade
+    form.feeMode === "pending" || !filledTrade || !trialFee
       ? []
       : hasRateChoice
         ? (["normal", "dayTrade"] as const).map((choice) => ({
@@ -606,13 +614,7 @@ export default function TradeRecordEditor({
             label: `改用${taxRateChoiceToLabel[choice]}稅率`,
             fee: getTrialFee(filledTrade, trialContext, choice).total,
           }))
-        : [
-            {
-              choice: null,
-              label: "改回試算",
-              fee: getTrialFee(filledTrade, trialContext, taxRateChoice).total,
-            },
-          ];
+        : [{ choice: null, label: "改回試算", fee: trialFee.total }];
   const trialButtons = trialOptions.filter((option) => option.fee !== fee);
   const trialActions = trialButtons.length > 0 && (
     <span className={styles.trial_actions}>

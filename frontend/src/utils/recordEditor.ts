@@ -164,13 +164,17 @@ export const taxRateChoiceToLabel: Record<TaxRateChoice, string> = {
   dayTrade: "當沖",
 };
 
-// Rates as integers over these denominators, so the trial is exact integer arithmetic
-// and an amount such as 2,600 × 0.3% is never floored from 7.7999… to 7.
-const HANDLING_FEE_PER_MILLION = 1425;
-export const HANDLING_FEE_RATE = HANDLING_FEE_PER_MILLION / 1_000_000;
-const TAX_PER_TEN_THOUSAND = 10_000;
+// Rates as integer numerators over these denominators, so the trial is exact integer
+// arithmetic and an amount such as 2,600 × 0.3% is never floored from 7.7999… to 7.
+const HANDLING_FEE_RATE_DENOMINATOR = 1_000_000;
+const TAX_RATE_DENOMINATOR = 10_000;
+const HANDLING_FEE_RATE_NUMERATOR = 1425;
 
-const taxRateChoiceToTaxPerTenThousand: Record<TaxRateChoice, number> = {
+/** The handling fee rate as a number, for the hint; the trial uses the numerator. */
+export const HANDLING_FEE_RATE =
+  HANDLING_FEE_RATE_NUMERATOR / HANDLING_FEE_RATE_DENOMINATOR;
+
+const taxRateChoiceToTaxRateNumerator: Record<TaxRateChoice, number> = {
   normal: 30,
   dayTrade: 15,
 };
@@ -181,15 +185,15 @@ type FixedRateSecurityType = Exclude<SecurityType, "stock">;
 // unclassified ones take the tax rate choice instead.
 const fixedRateSecurityTypeToTax: Record<
   FixedRateSecurityType,
-  { perTenThousand: number; label: string }
+  { taxRateNumerator: number; label: string }
 > = {
-  etf: { perTenThousand: 10, label: "ETF" },
-  bond_etf: { perTenThousand: 0, label: "債券 ETF" },
-  active_bond_etf: { perTenThousand: 10, label: "主動式債券 ETF" },
-  tdr: { perTenThousand: 10, label: "臺灣存託憑證" },
-  reit: { perTenThousand: 0, label: "不動產投資信託" },
-  abs: { perTenThousand: 10, label: "資產基礎證券" },
-  etn: { perTenThousand: 10, label: "ETN" },
+  etf: { taxRateNumerator: 10, label: "ETF" },
+  bond_etf: { taxRateNumerator: 0, label: "債券 ETF" },
+  active_bond_etf: { taxRateNumerator: 10, label: "主動式債券 ETF" },
+  tdr: { taxRateNumerator: 10, label: "臺灣存託憑證" },
+  reit: { taxRateNumerator: 0, label: "不動產投資信託" },
+  abs: { taxRateNumerator: 10, label: "資產基礎證券" },
+  etn: { taxRateNumerator: 10, label: "ETN" },
 };
 
 function isFixedRateSecurityType(
@@ -212,23 +216,23 @@ export function hasTaxRateChoice(
  */
 export function getFixedTaxNote(securityType: SecurityType | null): string | null {
   if (!isFixedRateSecurityType(securityType)) return null;
-  const { perTenThousand, label } = fixedRateSecurityTypeToTax[securityType];
+  const { taxRateNumerator, label } = fixedRateSecurityTypeToTax[securityType];
   // A space only between Latin letters and Chinese, as in 「債券 ETF 免證交稅」.
   const spacer = /[A-Za-z]$/u.test(label) ? " " : "";
-  return perTenThousand === 0
+  return taxRateNumerator === 0
     ? `${label}${spacer}免證交稅`
-    : `${label}${spacer}的證交稅率是 ${formatPercentage(perTenThousand / TAX_PER_TEN_THOUSAND)}`;
+    : `${label}${spacer}的證交稅率是 ${formatPercentage(taxRateNumerator / TAX_RATE_DENOMINATOR)}`;
 }
 
-function getTaxPerTenThousand(
+function getTaxRateNumerator(
   side: TradeSide,
   securityType: SecurityType | null,
   taxRateChoice: TaxRateChoice,
 ): number {
   if (side === "buy") return 0;
   return isFixedRateSecurityType(securityType)
-    ? fixedRateSecurityTypeToTax[securityType].perTenThousand
-    : taxRateChoiceToTaxPerTenThousand[taxRateChoice];
+    ? fixedRateSecurityTypeToTax[securityType].taxRateNumerator
+    : taxRateChoiceToTaxRateNumerator[taxRateChoice];
 }
 
 export type TrialFee = { handlingFee: number; tax: number; total: number };
@@ -255,10 +259,15 @@ export function calculateTrialFee({
   const handlingFee =
     price === 0
       ? 0
-      : Math.max(1, Math.floor((tradeAmount * HANDLING_FEE_PER_MILLION) / 1_000_000));
+      : Math.max(
+          1,
+          Math.floor(
+            (tradeAmount * HANDLING_FEE_RATE_NUMERATOR) / HANDLING_FEE_RATE_DENOMINATOR,
+          ),
+        );
   const tax = Math.floor(
-    (tradeAmount * getTaxPerTenThousand(side, securityType, taxRateChoice)) /
-      TAX_PER_TEN_THOUSAND,
+    (tradeAmount * getTaxRateNumerator(side, securityType, taxRateChoice)) /
+      TAX_RATE_DENOMINATOR,
   );
   return { handlingFee, tax, total: handlingFee + tax };
 }
