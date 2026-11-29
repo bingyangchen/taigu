@@ -180,7 +180,10 @@
 
     function hint(a) {
       if (state.isFeeManual) {
-        return `這個金額跟試算不同，改股數或單價時不會跟著變。${trialButtons(a)}`;
+        const trials = hasRateOption()
+          ? `試算：一般稅率 ${fmt(trial(false))} 元，當沖稅率 ${fmt(trial(true))} 元。`
+          : `試算是 ${fmt(a.autoFee)} 元。`;
+        return `改股數或單價時，這個金額不會跟著變。${trials}${trialButtons(a)}`;
       }
       if (state.side === "buy") return "依成交金額 × 0.1425% 試算";
       if (state.kind === "bond_etf") {
@@ -190,7 +193,7 @@
       if (state.kind === "etf") return `${breakdown}，ETF 的證交稅率是 0.1%`;
       const unknownNote = state.kind === "unknown" && !state.noStock ? "這檔股票沒有證券類型的資料，先照股票的稅率試算。" : "";
       if (!hasRateOption()) return `${unknownNote}${breakdown}`;
-      const reason = state.isDayTrade && state.sameDayBuy > 0 && !state.isRateFixed ? `同一天有買進 ${fmt(state.sameDayBuy)} 股，` : "";
+      const reason = state.isDayTrade && state.sameDayBuy > 0 ? `同一天有買進 ${fmt(state.sameDayBuy)} 股，` : "";
       const rateName = state.isDayTrade ? "當沖" : "一般";
       return `${unknownNote}${reason}用${rateName}稅率試算：${breakdown}${trialButtons(a)}`;
     }
