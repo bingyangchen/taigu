@@ -1,6 +1,7 @@
 import type {
   CashDividendRecord,
   QuantityUnit,
+  SecurityType,
   StockInfo,
   StockSuggestions,
   StockWarehouse,
@@ -23,10 +24,7 @@ export const MAX_PRICE_DECIMALS = 4;
 
 const SHARES_PER_LOT = 1000;
 const MAX_LOT_DECIMALS = 3;
-export const BUY_HANDLING_FEE_RATE = 0.001425;
-export const SECURITIES_TRANSACTION_TAX_RATE = 0.003;
-export const SELL_HANDLING_FEE_RATE =
-  BUY_HANDLING_FEE_RATE + SECURITIES_TRANSACTION_TAX_RATE;
+export const HANDLING_FEE_RATE = 0.001425;
 
 const PRICE_LIMIT_RATIO = 0.1;
 
@@ -160,14 +158,94 @@ export function rememberQuantityUnit(unit: QuantityUnit): void {
   }
 }
 
-export function calculateDefaultHandlingFee(
-  price: number,
-  shares: number,
+export type TaxRateChoice = "normal" | "dayTrade";
+
+// Rates as integers over these denominators, so the trial is exact integer arithmetic
+// and an amount such as 2,600 × 0.3% is never floored from 7.7999… to 7.
+const HANDLING_FEE_PER_MILLION = 1425;
+const TAX_RATE_PER_TEN_THOUSAND_BY_CHOICE: Record<TaxRateChoice, number> = {
+  normal: 30,
+  dayTrade: 15,
+};
+
+// The REC-R3 table; stocks and unclassified ones take the tax rate choice instead.
+const TAX_RATE_PER_TEN_THOUSAND_BY_TYPE: Record<
+  Exclude<SecurityType, "stock">,
+  number
+> = { etf: 10, bond_etf: 0, active_bond_etf: 10, tdr: 10, reit: 0, abs: 10, etn: 10 };
+
+/** Whether the REC-R3 trial of a trade has the tax rate choice of 一般 and 當沖. */
+export function hasTaxRateChoice(
   side: TradeSide,
+  securityType: SecurityType | null,
+): boolean {
+  return side === "sell" && (securityType === null || securityType === "stock");
+}
+
+function getTaxRatePerTenThousand(
+  side: TradeSide,
+  securityType: SecurityType | null,
+  taxRateChoice: TaxRateChoice,
 ): number {
-  if (price === 0) return 0;
-  const rate = side === "buy" ? BUY_HANDLING_FEE_RATE : SELL_HANDLING_FEE_RATE;
-  return Math.max(1, Math.floor(price * shares * rate));
+  if (side === "buy") return 0;
+  if (securityType === null || securityType === "stock") {
+    return TAX_RATE_PER_TEN_THOUSAND_BY_CHOICE[taxRateChoice];
+  }
+  return TAX_RATE_PER_TEN_THOUSAND_BY_TYPE[securityType];
+}
+
+export type TrialFee = { handlingFee: number; tax: number; total: number };
+
+/**
+ * The REC-R3 trial: the broker's handling fee plus the securities transaction tax,
+ * each floored on its own. The trade record editor and the trade plan editor
+ * (PLAN-R7) share it.
+ */
+export function calculateTrialFee({
+  price,
+  shares,
+  side,
+  securityType,
+  taxRateChoice,
+}: {
+  price: number;
+  shares: number;
+  side: TradeSide;
+  securityType: SecurityType | null;
+  taxRateChoice: TaxRateChoice;
+}): TrialFee {
+  const tradeAmount = calculateTradeAmount(price, shares);
+  const handlingFee =
+    price === 0
+      ? 0
+      : Math.max(1, Math.floor((tradeAmount * HANDLING_FEE_PER_MILLION) / 1_000_000));
+  const tax = Math.floor(
+    (tradeAmount * getTaxRatePerTenThousand(side, securityType, taxRateChoice)) /
+      10_000,
+  );
+  return { handlingFee, tax, total: handlingFee + tax };
+}
+
+/**
+ * The REC-R3 default of the tax rate choice: 當沖 when the user has another buy of the
+ * stock on the date at a price above 0.
+ */
+export function getDefaultTaxRateChoice(
+  tradeRecords: TradeRecord[],
+  sid: string | undefined,
+  date: string,
+  excludedRecordId?: number,
+): TaxRateChoice {
+  return tradeRecords.some(
+    (record) =>
+      record.sid === sid &&
+      record.deal_time === date &&
+      record.deal_quantity > 0 &&
+      record.deal_price > 0 &&
+      record.id !== excludedRecordId,
+  )
+    ? "dayTrade"
+    : "normal";
 }
 
 export function calculateTradeAmount(price: number, shares: number): number {

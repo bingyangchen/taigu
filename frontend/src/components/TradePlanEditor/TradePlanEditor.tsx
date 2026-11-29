@@ -5,8 +5,8 @@ import { createPlan, deletePlan, updatePlan } from "../../redux/slices/TradePlan
 import type { QuantityUnit, SelectedStock, TradePlan, TradeSide } from "../../types";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
 import {
-  calculateDefaultHandlingFee,
   calculateTradeAmount,
+  calculateTrialFee,
   formatNumber,
   formatQuantityFieldText,
   formatQuantityWithShares,
@@ -22,6 +22,7 @@ import {
   tradeSideToLabel,
 } from "../../utils/recordEditor";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
+import { useSecurityType } from "../../utils/useSecurityType";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
 import DeletePreview from "../DeletePreview/DeletePreview";
 import DollarSign from "../DollarSign/DollarSign";
@@ -163,6 +164,7 @@ export default function TradePlanEditor({
     },
   });
 
+  const { securityType } = useSecurityType(form.stock?.sid);
   const { shares, price } = getFormValues(form);
   const filled = getFilledSteps(form, pendingKeyword);
   const sideLabel = tradeSideToLabel[form.side];
@@ -183,8 +185,16 @@ export default function TradePlanEditor({
             value: `${formatNumber(calculateTradeAmount(price, shares))} 元`,
           },
           {
-            label: "預估手續費",
-            value: `${formatNumber(calculateDefaultHandlingFee(price, shares, form.side))} 元`,
+            label: "預估費用與稅",
+            value: `${formatNumber(
+              calculateTrialFee({
+                price,
+                shares,
+                side: form.side,
+                securityType,
+                taxRateChoice: "normal",
+              }).total,
+            )} 元`,
           },
         ]
       : [];

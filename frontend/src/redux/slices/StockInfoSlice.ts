@@ -46,6 +46,10 @@ function canReplaceMarketIndexQuote(
 
 interface StockInfoState {
   sidStockInfoMap: { [sid: string]: StockInfo };
+
+  // The status of the latest `fetchSingleStockInfo` of each stock, which tells the
+  // editors whether the security type (MKT-R23) is still on its way.
+  sidStockInfoStatusMap: { [sid: string]: StockPricesRequestStatus };
   sidIntradayPricesMap: { [sid: string]: StockIntradayPrices };
   sidIntradayPricesStatusMap: { [sid: string]: StockPricesRequestStatus };
   sidHistoricalPricesMap: {
@@ -65,6 +69,7 @@ interface StockInfoState {
 
 const initialState: StockInfoState = {
   sidStockInfoMap: {},
+  sidStockInfoStatusMap: {},
   sidIntradayPricesMap: {},
   sidIntradayPricesStatusMap: {},
   sidHistoricalPricesMap: {},
@@ -274,10 +279,13 @@ export const stockInfoSlice = createSlice({
       })
       .addCase(fetchStockInfo.rejected, () => {})
 
-      .addCase(fetchSingleStockInfo.pending, () => {})
+      .addCase(fetchSingleStockInfo.pending, (state, action) => {
+        state.sidStockInfoStatusMap[action.meta.arg] = "loading";
+      })
       .addCase(fetchSingleStockInfo.fulfilled, (state, action) => {
         const { sid, close, date } = action.payload;
         state.sidStockInfoMap[sid] = action.payload;
+        state.sidStockInfoStatusMap[action.meta.arg] = "ready";
         if (!(sid in state.sidHistoricalPricesMap)) {
           state.sidHistoricalPricesMap[sid] = {};
         }
@@ -289,7 +297,9 @@ export const stockInfoSlice = createSlice({
         // trading day's close with the same price instead of adding a point.
         historicalPrices.daily[date ?? new Date().toLocaleDateString("af")] = close;
       })
-      .addCase(fetchSingleStockInfo.rejected, () => {})
+      .addCase(fetchSingleStockInfo.rejected, (state, action) => {
+        state.sidStockInfoStatusMap[action.meta.arg] = "failed";
+      })
 
       .addCase(fetchSingleStockIntradayPrices.pending, (state, action) => {
         state.sidIntradayPricesStatusMap[action.meta.arg] = "loading";

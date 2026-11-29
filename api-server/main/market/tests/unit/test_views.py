@@ -273,6 +273,7 @@ class TestCurrentStockInfoView:
         assert data["1234"]["close"] == 100.5
         assert data["1234"]["fluct_price"] == 2.3
         assert data["1234"]["date"] == "2026-10-23"
+        assert data["1234"]["security_type"] is None
 
     def test_current_stock_info_with_empty_sids(
         self, request_factory: RequestFactory, user: User

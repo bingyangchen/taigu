@@ -199,7 +199,7 @@ function Dashboard() {
           {Math.round(totalEarning).toLocaleString()}
         </SummaryCard>
         <SummaryCard
-          title="手續費用(-)"
+          title="費用與稅(-)"
           onClick={() => navigate(`${Env.frontendRootPath}handling-fee`)}
         >
           <DollarSign />

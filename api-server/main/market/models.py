@@ -22,7 +22,13 @@ from django.db.models import (
 from pyquery import PyQuery
 
 from main.core.models import CreateUpdateDateModel
-from main.market import Frequency, ThirdPartyApi, TradeType, UnknownStockIdError
+from main.market import (
+    Frequency,
+    SecurityType,
+    ThirdPartyApi,
+    TradeType,
+    UnknownStockIdError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +66,9 @@ class CompanyManager(Manager):
         ).text()
         trade_type = basic_info_document.find("tr:nth-child(2)>td:nth-child(5)").text()
         trade_type = TradeType.TRADE_TYPE_ZH_ENG_MAP.get(str(trade_type))
+        security_category = basic_info_document.find(
+            "tr:nth-child(2)>td:nth-child(6)"
+        ).text()
         if company_name and trade_type:
             business = ""
             try:
@@ -91,6 +100,7 @@ class CompanyManager(Manager):
             return {
                 "name": str(company_name),
                 "trade_type": trade_type,
+                "security_type": SecurityType.classify(str(security_category), sid),
                 "business": re.sub(r"\s+", "", str(business)),
             }
         else:
@@ -101,6 +111,7 @@ class Company(Model):
     stock_id = CharField(max_length=32, primary_key=True)
     name = CharField(max_length=32)
     trade_type = CharField(max_length=4, choices=TradeType.CHOICES, null=True)
+    security_type = CharField(max_length=16, choices=SecurityType.CHOICES, null=True)
     business = TextField(db_default="")
 
     objects = CompanyManager()

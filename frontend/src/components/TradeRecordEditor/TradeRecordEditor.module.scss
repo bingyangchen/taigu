@@ -4,11 +4,6 @@
   font-size: var(--font-size-xs);
 }
 
-.manual_tag {
-  color: var(--color-text-accent);
-  font-size: var(--font-size-xs);
-}
-
 .reset_fee_button {
   display: block;
   min-height: 44px;
@@ -20,4 +15,16 @@
   cursor: pointer;
   font: inherit;
   font-weight: var(--font-weight-bold);
+}
+
+// Lays the trial buttons out in one row when the hint is wide enough.
+.trial_actions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-200);
+  margin-left: calc(-1 * var(--space-075));
+
+  .reset_fee_button {
+    margin-left: 0;
+  }
 }

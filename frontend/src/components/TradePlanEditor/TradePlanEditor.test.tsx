@@ -13,8 +13,9 @@ import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
 
+import stockInfo from "../../redux/slices/StockInfoSlice";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
-import type { TradePlan } from "../../types";
+import type { SecurityType, TradePlan } from "../../types";
 import Api from "../../utils/api";
 import TradePlanEditor from "./TradePlanEditor";
 
@@ -46,7 +47,20 @@ vi.mock("../../redux/slices/TradePlanSlice", async () => {
 
 const sendRequest = Api.sendRequest as Mock;
 
-const STOCK_NAMES: { [sid: string]: string } = { "2330": "台積電", "2317": "鴻海" };
+const STOCK_NAMES: { [sid: string]: string } = {
+  "2330": "台積電",
+  "2317": "鴻海",
+  "0050": "元大台灣50",
+};
+const SECURITY_TYPES: { [sid: string]: SecurityType } = {
+  "2330": "stock",
+  "2317": "stock",
+  "0050": "etf",
+};
+
+// Resolves the pending `current-stock-info` requests, so a test controls when the
+// editor gets a stock's security type.
+let resolveStockInfo: (() => void)[] = [];
 
 const plan2330: TradePlan = {
   id: "7",
@@ -59,20 +73,30 @@ const plan2330: TradePlan = {
 
 function renderPlanEditor({
   plan,
+  defaultSid,
   isNarrow = false,
   hideModal = vi.fn(),
-}: { plan?: TradePlan; isNarrow?: boolean; hideModal?: Mock } = {}) {
+}: {
+  plan?: TradePlan;
+  defaultSid?: string;
+  isNarrow?: boolean;
+  hideModal?: Mock;
+} = {}) {
   mockViewport(isNarrow ? PHONE_PORTRAIT : DESKTOP);
   const slice = (name: string, initialState: object) =>
     createSlice({ name, initialState, reducers: {} }).reducer;
   const store = configureStore({
-    reducer: { tradePlan: slice("tradePlan", { tradePlans: [], isWaiting: false }) },
+    reducer: {
+      tradePlan: slice("tradePlan", { tradePlans: [], isWaiting: false }),
+      stockInfo,
+    },
   });
   render(
     <Provider store={store}>
       <MemoryRouter>
         <TradePlanEditor
           plan={plan}
+          defaultSid={defaultSid}
           hideModal={hideModal}
           presentation={isNarrow ? "page" : "modal"}
         />
@@ -127,9 +151,30 @@ beforeEach(() => {
           .map(([sid, name]) => ({ sid, name })),
       };
     }
+    if (endpoint.startsWith("market/current-stock-info")) {
+      const sid = endpoint.split("sids=")[1];
+      await new Promise<void>((resolve) => resolveStockInfo.push(resolve));
+      return {
+        [sid]: {
+          sid,
+          name: STOCK_NAMES[sid],
+          quantity: 0,
+          close: 100,
+          fluct_price: 0,
+          security_type: SECURITY_TYPES[sid],
+        },
+      };
+    }
     return {};
   });
+  resolveStockInfo = [];
 });
+
+async function receiveSecurityTypes(): Promise<void> {
+  await act(async () => {
+    for (const resolve of resolveStockInfo) resolve();
+  });
+}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -241,7 +286,7 @@ test("[PLAN-R7.1] estimates the buy fee", async () => {
   await user.type(field("目標股數"), "1000");
   await user.type(field("目標價格"), "100");
   expect(summaryRow("成交金額")).toBe("成交金額100,000元");
-  expect(summaryRow("預估手續費")).toBe("預估手續費142元");
+  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅142元");
 });
 
 test("[PLAN-R7.2] estimates the sell fee", async () => {
@@ -251,7 +296,7 @@ test("[PLAN-R7.2] estimates the sell fee", async () => {
   await user.type(field("目標價格"), "100");
   await user.click(screen.getByRole("tab", { name: "賣出" }));
   expect(summaryRow("成交金額")).toBe("成交金額100,000元");
-  expect(summaryRow("預估手續費")).toBe("預估手續費442元");
+  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅442元");
 });
 
 test("[PLAN-R7.3] estimates at least 1 for the fee", async () => {
@@ -260,7 +305,51 @@ test("[PLAN-R7.3] estimates at least 1 for the fee", async () => {
   await user.type(field("目標股數"), "10");
   await user.type(field("目標價格"), "10");
   expect(summaryRow("成交金額")).toBe("成交金額100元");
-  expect(summaryRow("預估手續費")).toBe("預估手續費1元");
+  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅1元");
+});
+
+test("[PLAN-R7.4] estimates the sell fee of an ETF", async () => {
+  renderPlanEditor();
+  await selectStock("0050");
+  await receiveSecurityTypes();
+  await user.click(screen.getByRole("tab", { name: "賣出" }));
+  await setUnit("股");
+  await user.type(field("目標股數"), "1000");
+  await user.type(field("目標價格"), "200");
+  expect(summaryRow("成交金額")).toBe("成交金額200,000元");
+  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅485元");
+});
+
+test("[PLAN-R7.5] estimates an existing ETF sell plan once the type arrives", async () => {
+  renderPlanEditor({
+    plan: {
+      id: "8",
+      sid: "0050",
+      company_name: "元大台灣50",
+      plan_type: "sell",
+      target_price: 200,
+      target_quantity: 1000,
+    },
+  });
+  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅885元");
+  await receiveSecurityTypes();
+  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅485元");
+});
+
+test("[PLAN-R7.6] estimates an ETF sell plan opened from its details page", async () => {
+  renderPlanEditor({ defaultSid: "0050", isNarrow: true });
+  await receiveSecurityTypes();
+
+  // With the stock picked in advance, the editor opens on the target step.
+  await user.click(within(step("買賣與股票")).getByRole("button", { expanded: false }));
+  await user.click(screen.getByRole("tab", { name: "賣出" }));
+  await user.click(
+    within(step("目標股數與價格")).getByRole("button", { expanded: false }),
+  );
+  await setUnit("股");
+  await user.type(field("目標股數"), "1000");
+  await user.type(field("目標價格"), "200");
+  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅485元");
 });
 
 test("[PLAN-R11.3] asks before closing a changed window", async () => {

@@ -1,7 +1,7 @@
 ---
 id: "0015"
 title: securities-tax-rates
-status: approved
+status: done
 specs:
   - docs/specs/architecture.md
   - docs/specs/market-data.md
@@ -159,7 +159,7 @@ roadmap: trade_fee_fixes
 - 資料 migration：`Company` 加上可以是 `null` 的 `security_type`。Migration 只加欄位，不連外部服務。
 - 部署之後，開發者要在 prod 手動執行 `backfill_security_types`（見 [architecture.md](../specs/architecture.md) 的「證券類型的資料來源與回補」），PR 的 manual checklist 列出這一步。執行之前所有股票都是未分類，前端照股票的稅率試算；前端拿不到證券類型時也照未分類處理，所以後端還沒上線或回補還沒執行時，試算都能運作，前端與後端可以一起部署。
 - 修法的狀況：債券 ETF 停徵在 2026-12-31 到期。行政院已提案延長到 2036-12-31，並讓主動式債券 ETF 從 2027-01-01 起也停徵，2026-11-11 立法院財政委員會初審通過，還沒三讀。現股當沖減半目前到 2027-12-31。
-- 實作時先查[全國法規資料庫的證券交易稅條例](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=G0340036)。修正案已經公布、或停徵已經到期而沒有延長時，有一類證券的稅率會在 2027-01-01 改變（主動式債券 ETF 不再課證交稅，或債券 ETF 改課 0.1%），這時照 `sdd` skill 的 `references/implement.md` 裡修訂 plan 的流程，替那一類加上依交易日期的條件，讓 2026 年以前的紀錄照舊稅率試算，並補上情境。
+- 實作時先查[全國法規資料庫的證券交易稅條例](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=G0340078)。修正案已經公布、或停徵已經到期而沒有延長時，有一類證券的稅率會在 2027-01-01 改變（主動式債券 ETF 不再課證交稅，或債券 ETF 改課 0.1%），這時照 `sdd` skill 的 `references/implement.md` 裡修訂 plan 的流程，替那一類加上依交易日期的條件，讓 2026 年以前的紀錄照舊稅率試算，並補上情境。
 - 交易紀錄的編輯器與買賣計畫的編輯器都要在股票確定時拿到這檔股票的證券類型，否則 ETF 這類證券會照未分類用 0.3% 試算。股票確定的時機如下：
   - 交易紀錄的編輯器：從搜尋、REC-R22 的建議清單或個股詳情頁選好股票時，以及開啟既有紀錄時。
   - 買賣計畫的編輯器：選好股票時、從個股詳情頁開啟時（PLAN-R5），以及開啟既有計畫時。
