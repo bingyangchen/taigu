@@ -79,8 +79,6 @@
       <option value="etf">賣出 00878（ETF）</option>
       <option value="bond">賣出 00679B（債券 ETF）</option>
       <option value="manual">編輯 2330 的賣出紀錄，費用與稅跟試算不同</option>
-      <option value="edit">編輯 2330 的當沖賣出紀錄</option>
-      <option value="unknown">賣出沒有證券類型資料的股票</option>
       <option value="nostock">賣出，還沒選股票</option>
       <option value="buy">買進 2330</option>
     </select>
@@ -127,8 +125,6 @@
       etf: { side: "sell", sid: "00878", name: "國泰永續高股息", kind: "etf", shares: 5000, price: 22.35, held: 5000, sameDayBuy: 0 },
       bond: { side: "sell", sid: "00679B", name: "元大美債20年", kind: "bond_etf", shares: 10000, price: 28.6, held: 10000, sameDayBuy: 0 },
       manual: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 1000, manualFee: 2650, isEdit: true },
-      edit: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 0, isEdit: true, fixedDayTrade: true },
-      unknown: { side: "sell", sid: "0050", name: "元大台灣50", kind: "unknown", shares: 1000, price: 200, held: 1000, sameDayBuy: 0 },
       nostock: { side: "sell", sid: "", name: "", kind: "unknown", noStock: true, shares: 1000, price: 100, held: 0, sameDayBuy: 0 },
       buy: { side: "buy", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1032, held: 0, sameDayBuy: 0 },
     };
