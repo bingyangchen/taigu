@@ -1,6 +1,6 @@
 # Roadmap
 
-<!-- 圖、功能願景與已知問題的寫法見 sdd skill 的「Roadmap Conventions」一節。 -->
+<!-- 圖、功能願景與已知問題的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
 
 ## 總覽
 
@@ -118,7 +118,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ## 已知問題
 
-這一節的每個小節列的，都是 `main` 已經有的行為裡發現的問題。已有 plan 的修正方式見該 plan，其餘等寫 plan 時再決定。
+這一節的每個小節列的，都是 `main` 已經有的行為裡發現的問題。已有 plan 的修正方式見該 plan，其餘等寫 plan 或 change 時再決定。
 
 ### 依賴套件漏洞修正
 

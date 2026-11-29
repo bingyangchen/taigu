@@ -1,0 +1,95 @@
+# Spec Conventions
+
+These conventions cover the capability specs, `architecture.md`, the tests that name scenarios, and `tests/manual/`. The requirement format is in `templates/spec.md`.
+
+## Files and IDs
+
+- One spec file per product capability that a user would recognize (`trade-records.md`, `billing.md`), not per page or technical module. Split a file into smaller capabilities when it grows too large.
+- The frontmatter declares `prefix` (for example `TRADE`), and every requirement in the file uses it. Never change it, even if the file is renamed, so existing IDs stay valid. A file split from another declares a new prefix, and the split does the following:
+  - Renumber the requirements moved into it under that prefix in their order in the new file, and number each one's scenarios from 1.
+  - In the same PR, rename the matching scenario IDs in tests and `tests/manual/` sections, and every reference to the old IDs in specs and in the plans and specs of open PRs.
+- Requirement IDs are `<PREFIX>-R<n>`.
+- A new requirement or scenario takes one more than the largest number its prefix or requirement has in `docs/specs/` on `main` and in the spec changes of every open PR, for example `grep -rhoE 'TRADE-R9\.[0-9]+' docs/specs` on `main`, plus the same grep over the diff of each open PR that changes `docs/specs/`. Open PRs count because a plan or a change claims its numbers on its branch before they reach `main`.
+- Scenario IDs are `<requirement ID>.<n>` and start the scenario's line, followed by the scenario's name, as in `- TRADE-R8.11 在手機上刪除紀錄`. Plans, PR bodies, tests, and `tests/manual/` refer to a scenario by its ID, so a grep for the ID from any of them finds the scenario. Number a new requirement's scenarios from 1 in order. A scenario added to an existing requirement takes the next number as above, wherever it goes in the list.
+- The requirement and scenario IDs that a branch adds are not final until its PR merges: whenever the branch adds or removes one, renumber the IDs it added so they have no gaps:
+  - In a new spec or under a new requirement, they run from 1 in list order.
+  - Elsewhere, they start at one more than the largest number that `docs/specs/` on `main` and the other open PRs have for that prefix or requirement.
+
+  Update every reference to them at the same time, in the plan, the specs, tests, and `tests/manual/` on the branch. If two branches still claim the same ID before either reaches a spec on `main`, the later of the two to merge renumbers its own IDs, along with every reference to them on its branch.
+
+- Once an ID is in a spec on `main`, never renumber it, even while a branch modifies it, except when its requirement moves to a split-off spec: a scenario keeps its ID when its content changes, and a removed scenario leaves a gap, so a test that names an ID keeps pointing at the scenario it was written for.
+
+## Who Does What
+
+Name the component that does each thing. When spec text says what the system does, such as accepting or rejecting a request, recording, computing, or deleting data, fetching from an outside service, or deciding where to send the user, the subject is one of these:
+
+- `前端`: the React app in `frontend/`.
+- `後端`: the Django service in `api-server/` together with the cron jobs that scheduler runs, which are its management commands.
+
+When both components take part, give each part its own subject. The reason: where a rule runs decides whether it holds for a request sent from outside the frontend, what happens when one side fails, and which test level can verify it, and `Taigu` as the subject hides all three. The following words have narrower uses:
+
+- A sentence about what the screen shows, such as 「畫面換到登入頁」, needs no subject, because only the frontend draws screens.
+- `api-server` is only the name of the service, always in backticks: its container, its directory, the service diagram in `architecture.md`, and text that has to tell it apart from scheduler, such as deployment. The same goes for `frontend`.
+- `Taigu` is only the product's name: what the user opens, uses, or holds an account in, and its pages and URLs. It is never the subject that does something or has a state; write the state itself, as in 「這檔股票還沒有價格」.
+- `瀏覽器` is only the user's browser: what the user does with it, what the browser itself does, such as keeping an HTTP-only cookie that the frontend's JavaScript cannot read, and the browser that a login or locally stored data belongs to.
+- `伺服器` and `系統` are not used for either component.
+
+The rule covers the specs, `architecture.md`, a plan's "做法要點", a change's "做法", `roadmap.md`, and `tests/manual/`. The positioning, target users, scope, and non-goals in `product.md`, `ui-guidelines.md`, and "功能願景" in `roadmap.md` describe the intended product, where the split between the components may not be decided yet, so they may use `Taigu` as the subject.
+
+## What a Spec Holds
+
+- A spec holds only the rules that do at least one of the following, because tests and reviews check every rule a spec holds, and each extra detail becomes one more scenario to test and one more gap for the next review:
+  - Decides what is stored, or a number the screen shows, such as an amount or a share count.
+  - Blocks or allows an action, or decides which screen the user ends up on.
+  - Keeps the user from losing what they entered or from saving a wrong record, such as Enter submitting a half-filled form.
+  - Carries out a decision that the spec records as a rationale, such as one from a plan's "決策".
+  - Records an exception to a 預設 rule of `ui-guidelines.md`, which that file requires the capability's spec to record.
+
+  Leave every other detail of a screen to the draft and the code: which element has focus, keyboard behavior inside one control that follows the platform's convention, whether an input ignores a keystroke or shows an error for it, placeholder and empty-state copy, which fields a hint or summary lists and in what order, and what a small viewport hides. A detail on this list that also does one of the things above stays in the spec, such as an ignored keystroke that turns 1.5 into 15, or a delete action that a phone screen hides. A rule that `ui-guidelines.md` already states, such as moving focus to the first field with an error, is not written again either.
+
+- Give a boundary of a rule its own scenario only where an implementation could plausibly get that boundary wrong, such as where a running total drops below zero or how an amount is rounded. A boundary that mirrors one that already has a scenario, such as the lower limit of a range whose upper limit has one, gets no scenario, and neither does a case that takes the same branch of the rule as an existing scenario.
+- State each rule in one place: the requirement whose topic it is, which also holds the scenarios that test it. Anywhere else, including other specs and `architecture.md`, cite it by ID in one clause, without restating its conditions and details or narrowing it to some of its cases. A spec's opening summary, a glossary definition, and a flowchart or state diagram may describe a rule in general terms, but leave its conditions and details to the requirement. The positioning, target users, scope, and non-goals in `product.md`, and `ui-guidelines.md`, describe the intended product, so what they state does not count as a restatement.
+- Draw a Mermaid diagram wherever a reader would otherwise have to piece a picture together from the text: states that change into one another (`stateDiagram-v2`), a decision with several branches (`flowchart`), or the order of requests between the frontend, the backend, and outside services (`sequenceDiagram`). Put the diagram before the rules it summarizes, name its states, branches, and steps with the terms the spec defines, and write under it, in a sentence, whatever it leaves out. The rules and scenarios stay in text, because tests and `tests/manual/` sections refer to them by ID; the diagram describes the rules in general terms, as the previous item allows. A requirement whose rule has only one or two conditions gets no diagram, because the text alone is faster to read.
+- Specs never defer work. When a plan leaves an issue for a later stage, record it in that stage's line in `roadmap.md`, as `references/roadmap-conventions.md` describes. A cost written in a rationale reads as accepted, so a later plan that removes it would have to treat that as reversing a decision.
+- `architecture.md` records only what an agent cannot read from the repo's files: decisions and their rationale, constraints the code must keep, tested behavior of browsers and outside services, mechanisms that span several files, such as a field named differently in the API and the database, and the domain rules of capabilities that have no spec yet. Restate a command, config value, or identifier from the code only when one of these needs it as context. The feature-to-code map is the exception: it lists each capability's code, because the procedures start from it.
+
+## Rationales
+
+- Write the reason for the chosen option and, for each rejected option, the facts that rule it out, so a future agent does not propose it again. Leave out what mattered only while deciding: the option-by-option comparison, research notes, and anything the reader can infer from the choice itself. Behavior trade-offs go in the capability spec; technical trade-offs go in `architecture.md`.
+- Write every rationale, in capability specs and `architecture.md` alike, as a blockquote that starts with `> 設計理由：`, so readers recognize it at a glance and one grep finds them all. A rationale that comes from a plan ends with `完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。`; a rationale recorded without a plan, such as one that a change or a backfill writes, ends with its last reason. Each rationale covers one decision and follows the paragraph, table, or heading it explains, so the reader knows what it is about before reading it. Never stack rationales back to back: when several would end up adjacent, give each its own subsection under a heading that names what it explains.
+
+## Verifying Scenarios
+
+- A scenario is verified at one or more of these levels:
+  - `unit`: a pytest test under an `api-server` app's `tests/unit/`, or a frontend Vitest test under `frontend/src/`.
+  - `integration`: a pytest test under `tests/integration/`, which calls outside services and which CI does not run.
+  - `手動`: a section in `tests/manual/`.
+
+  Use an automated test whenever one can assert the scenario's 結果, and a manual check only for what no automated test here can assert, such as touch gestures, a real device, or the PWA; the code review checks this choice. Frontend Vitest tests run in Docker through `make test` and CI; the scenario checker reads both backend and frontend tests. The repo has no E2E test setup; a plan that needs E2E tests proposes it as a decision.
+
+- A backend test that carries out a scenario takes the `scenario` mark with literal IDs, as in `@pytest.mark.scenario("TRADE-R8.1")` or `@pytest.mark.scenario("BILL-R2.1", "BILL-R2.2")`.
+- For frontend scenario tests (for example, `frontend/src/example.test.tsx`), call `test` or `it` directly at module scope or inside an inline `describe` callback. Use an inline test callback and a literal title starting with `[ID]` or `[ID, ID]`, followed by the test name, as in `test("[MKT-R22.2] selects the earlier quote", () => { ... })`. With `test.each` or `describe.each`, keep IDs in the literal test title.
+- The scenario checker rejects Vitest `.only` tests and suites.
+- When a frontend test covers only part of a scenario's result, keep a manual check for the rest.
+- Every scenario that needs a manual check, alone or on top of automated tests, has a section in the file of `tests/manual/` named after its spec, headed `## <scenario ID> <scenario name>`. The section states why the check is manual, then gives the steps and the expected result. Setup that every section of a file shares goes before its first section, without a `##` heading of its own. When a scenario changes or is removed, update or remove its section in the same PR.
+
+## The Scenario Check
+
+`make check-scenarios`, which `make test` and CI run, reads only the specs, the tests, and `tests/manual/`. It fails when any of these holds:
+
+- A scenario has neither a test nor a `tests/manual/` section.
+- A test or a section names an ID that no spec has.
+- A section's name or file does not match its scenario.
+- A scenario line, a `scenario` mark, or a section heading breaks the formats above.
+- A scenario ID is used twice, or a requirement ID is used twice in one spec.
+- A code block in a spec or a `tests/manual/` file never closes.
+
+How strict the check is depends on where it runs:
+
+- Locally, through `make test`, `make check-scenarios`, and the pre-push hook, and on a draft PR in CI, a scenario with neither a test nor a section is only a warning, and a plan still in `docs/plans/` is accepted, so a plan's branch can be pushed before its implementation.
+- Once a PR is ready for review, CI makes the first a failure again, and also fails while any plan is still in `docs/plans/`.
+
+Two things keep a plan's PR from merging before its implementation archives the plan:
+
+- The PR stays a GitHub draft until then.
+- The ruleset of `main` requires the scenario check to pass.
