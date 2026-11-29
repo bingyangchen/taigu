@@ -187,7 +187,7 @@
       }
       if (state.side === "buy") return "依成交金額 × 0.1425% 試算";
       if (state.kind === "bond_etf") {
-        return `手續費 ${fmt(a.handlingFee)} 元＋證交稅 0 元，債券 ETF 停徵證交稅`;
+        return `手續費 ${fmt(a.handlingFee)} 元＋證交稅 0 元，債券 ETF 免證交稅`;
       }
       const breakdown = `手續費 ${fmt(a.handlingFee)} 元＋證交稅 ${fmt(a.tax)} 元`;
       if (state.kind === "etf") return `${breakdown}，ETF 的證交稅率是 0.1%`;
