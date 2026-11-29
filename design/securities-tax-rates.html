@@ -101,6 +101,9 @@
       <option value="etf">賣出 00878（ETF）</option>
       <option value="bond">賣出 00679B（債券 ETF）</option>
       <option value="manual">賣出 2330，手續費已手動修改</option>
+      <option value="edit">編輯 2330 的當沖賣出紀錄</option>
+      <option value="unknown">賣出 0050，拿不到證券類型</option>
+      <option value="old">賣出 2330，交易日期 2017/4/27</option>
       <option value="buy">買進 2330</option>
     </select>
     <span>點「證交稅率」的選項可以切換一般與當沖</span>
@@ -146,15 +149,18 @@
       etf: { side: "sell", sid: "00878", name: "國泰永續高股息", kind: "etf", shares: 5000, price: 22.35, held: 5000, sameDayBuy: 0 },
       bond: { side: "sell", sid: "00679B", name: "元大美債20年", kind: "bond_etf", shares: 10000, price: 28.6, held: 10000, sameDayBuy: 0 },
       manual: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 1000, manualFee: 2650 },
+      edit: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 0, isEdit: true, fixedDayTrade: true },
+      unknown: { side: "sell", sid: "0050", name: "元大台灣50", kind: "unknown", shares: 1000, price: 200, held: 1000, sameDayBuy: 0 },
+      old: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 190, held: 1000, sameDayBuy: 1000, date: "2017/4/27（四）", outOfWindow: true },
       buy: { side: "buy", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1032, held: 0, sameDayBuy: 0 },
     };
-    const TAX_RATE = { stock: 0.003, etf: 0.001, bond_etf: 0 };
+    const TAX_RATE = { stock: 0.003, unknown: 0.003, etf: 0.001, bond_etf: 0 };
     const DAY_TRADE_RATE = 0.0015;
 
     let state = {};
     function reset(key) {
       const s = SCENARIOS[key];
-      state = { ...s, isDayTrade: s.sameDayBuy > 0, isFeeManual: s.manualFee !== undefined, manualFee: s.manualFee };
+      state = { ...s, isDayTrade: s.fixedDayTrade ?? s.sameDayBuy > 0, isFeeManual: s.manualFee !== undefined, manualFee: s.manualFee };
       render();
     }
 
@@ -162,7 +168,7 @@
     function amounts() {
       const tradeAmount = Math.round(state.price * state.shares);
       const handlingFee = Math.max(1, Math.floor(tradeAmount * FEE_RATE));
-      const taxRate = state.side === "buy" ? 0 : state.kind === "stock" && state.isDayTrade ? DAY_TRADE_RATE : TAX_RATE[state.kind];
+      const taxRate = state.side === "buy" ? 0 : hasRateOption() && state.isDayTrade ? DAY_TRADE_RATE : TAX_RATE[state.kind];
       const tax = Math.floor(tradeAmount * taxRate);
       const autoFee = handlingFee + tax;
       const fee = state.isFeeManual ? state.manualFee : autoFee;
@@ -170,21 +176,26 @@
       return { tradeAmount, handlingFee, tax, autoFee, fee, total };
     }
 
+    function hasRateOption() {
+      return state.side === "sell" && (state.kind === "stock" || state.kind === "unknown") && !state.outOfWindow;
+    }
+
     function hint(a) {
       if (state.isFeeManual) {
-        const rateName = state.side === "sell" && state.kind === "stock" ? (state.isDayTrade ? "（當沖）" : "（一般）") : "";
+        const rateName = hasRateOption() ? (state.isDayTrade ? "（當沖）" : "（一般）") : "";
         return `你改過這個金額，之後改股數或單價時不會覆蓋。試算是 ${fmt(a.autoFee)} 元${rateName}。<button type="button" class="reset_fee_button" data-action="reset-fee">改回試算</button>`;
       }
       if (state.side === "buy") return "依成交金額 × 0.1425% 試算，可以改成券商通知上的金額";
       if (state.kind === "bond_etf") {
-        return `手續費 ${fmt(a.handlingFee)} 元。債券 ETF 在這個交易日期停徵證交稅，可以改成券商通知上的金額`;
+        return `手續費 ${fmt(a.handlingFee)} 元＋證交稅 0 元，債券 ETF 在這個交易日期停徵證交稅。可以改成券商通知上的金額`;
       }
       const rateNote = state.kind === "etf" ? "，ETF 的稅率是 0.1%" : "";
-      return `手續費 ${fmt(a.handlingFee)} 元＋證交稅 ${fmt(a.tax)} 元${rateNote}。可以改成券商通知上兩者的合計`;
+      const unknownNote = state.kind === "unknown" ? "查不到這檔的證券類型，先照股票的稅率試算，" : "";
+      return `手續費 ${fmt(a.handlingFee)} 元＋證交稅 ${fmt(a.tax)} 元${rateNote}。${unknownNote}可以改成券商通知上兩者的合計`;
     }
 
     function taxRateRow() {
-      if (state.side !== "sell" || state.kind !== "stock") return "";
+      if (!hasRateOption()) return "";
       const index = state.isDayTrade ? 1 : 0;
       return `
         <div class="RecordEditor_field">
@@ -253,7 +264,7 @@
       const after = state.side === "buy" ? state.held + state.shares : state.held - state.shares;
       return `
         <aside class="RecordEditor_summary" aria-label="這筆紀錄的金額">
-          <p class="RecordEditor_summary_heading">11/25（三）・${sideLabel}・${state.sid} ${state.name}</p>
+          <p class="RecordEditor_summary_heading">${state.date ?? "11/25（三）"}・${sideLabel}・${state.sid} ${state.name}</p>
           <dl class="RecordEditor_summary_lines">
             <div><dt>成交金額</dt><dd>${fmt(a.tradeAmount)} 元</dd></div>
             <div><dt>手續費用</dt><dd>${fmt(a.fee)} 元</dd></div>
@@ -267,7 +278,7 @@
             <span>${fmt(state.held)}</span><span class="RecordEditor_muted" aria-hidden="true">→</span><span>${fmt(after)}</span><span class="RecordEditor_muted">股</span>
           </div>
           <button type="submit" class="Button_main Button_primary_fill Button_action RecordEditor_primary_button">
-            <span class="Button_content">新增${sideLabel}紀錄</span>
+            <span class="Button_content">${state.isEdit ? "儲存變更" : `新增${sideLabel}紀錄`}</span>
           </button>
         </aside>`;
     }
@@ -278,7 +289,7 @@
       return `
         <form class="RecordEditor_steps" novalidate onsubmit="return false">
           ${collapsedStep(1, "買賣與股票", `${sideLabel}・${state.sid} ${state.name}`, collapsible)}
-          ${collapsedStep(2, "交易日期", "11/25（三）", collapsible)}
+          ${collapsedStep(2, "交易日期", state.date ?? "11/25（三）", collapsible)}
           ${collapsedStep(3, "股數與單價", `${lots} × ${state.price} 元`, collapsible)}
           ${feeStep(a, collapsible, mount)}
         </form>`;
@@ -290,6 +301,8 @@
         const mount = el.dataset.mount;
         el.innerHTML = stepsHtml(a, mount === "narrow", mount) + summary(a);
       });
+      const title = state.isEdit ? "編輯交易紀錄" : "新增交易紀錄";
+      document.querySelectorAll("#wide-title, .FormPageShell_header > h1").forEach((el) => (el.textContent = title));
     }
 
     document.addEventListener("click", (event) => {
