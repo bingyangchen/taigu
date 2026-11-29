@@ -78,7 +78,7 @@
       <option value="stock">賣出 2317，同一天沒有買進</option>
       <option value="etf">賣出 00878（ETF）</option>
       <option value="bond">賣出 00679B（債券 ETF）</option>
-      <option value="manual">編輯 2330 的賣出紀錄，手續費跟試算不同</option>
+      <option value="manual">編輯 2330 的賣出紀錄，費用與稅跟試算不同</option>
       <option value="edit">編輯 2330 的當沖賣出紀錄</option>
       <option value="unknown">賣出沒有證券類型資料的股票</option>
       <option value="nostock">賣出，還沒選股票</option>
@@ -183,7 +183,7 @@
         const trials = hasRateOption()
           ? `試算：一般稅率 ${fmt(trial(false))} 元，當沖稅率 ${fmt(trial(true))} 元。`
           : `試算是 ${fmt(a.autoFee)} 元。`;
-        return `改股數或單價時，這個金額不會跟著變。${trials}${trialButtons(a)}`;
+        return `${trials}${trialButtons(a)}`;
       }
       if (state.side === "buy") return "依成交金額 × 0.1425% 試算";
       if (state.kind === "bond_etf") {
