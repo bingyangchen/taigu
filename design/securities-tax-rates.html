@@ -46,6 +46,16 @@
     }
 
     /* Copied from TradeRecordEditor.module.scss, which the shared CSS does not include. */
+    /* Lays the trial buttons out in one row (decision: 回到試算的按鈕排成一列). */
+    .trial_actions {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: var(--space-200);
+      margin-left: calc(-1 * var(--space-075));
+    }
+    .trial_actions .reset_fee_button {
+      margin-left: 0;
+    }
     .reset_fee_button {
       display: block;
       min-height: 44px;
@@ -159,13 +169,11 @@
 
     // Shows a button for each trial whose amount differs from the field.
     function trialButtons(a) {
-      if (!hasRateOption()) {
-        return a.fee === a.autoFee ? "" : linkButton("reset-fee", "改回試算");
-      }
-      return (
-        (a.fee === trial(false) ? "" : linkButton("use-normal", "使用一般稅率")) +
-        (a.fee === trial(true) ? "" : linkButton("use-daytrade", "使用當沖稅率"))
-      );
+      const buttons = !hasRateOption()
+        ? a.fee === a.autoFee ? "" : linkButton("reset-fee", "改回試算")
+        : (a.fee === trial(false) ? "" : linkButton("use-normal", "改用一般稅率")) +
+          (a.fee === trial(true) ? "" : linkButton("use-daytrade", "改用當沖稅率"));
+      return buttons ? `<span class="trial_actions">${buttons}</span>` : "";
     }
 
     function hint(a) {
