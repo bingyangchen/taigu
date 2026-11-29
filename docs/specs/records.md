@@ -152,13 +152,13 @@ prefix: REC
 
 ```mermaid
 stateDiagram-v2
-  state "預設的選擇" as Default
-  state "固定的選擇" as Fixed
-  [*] --> Default: 開啟編輯器
-  Default --> Default: 修改股票、交易日期，或載入完使用者的紀錄
-  Default --> Fixed: 按「改用一般稅率」或「改用當沖稅率」
-  Default --> Fixed: 編輯既有紀錄時，存下的手續費等於某個稅率的試算
-  Fixed --> Fixed: 按另一個稅率的按鈕
+  state "預設的選擇" as DefaultChoice
+  state "固定的選擇" as FixedChoice
+  [*] --> DefaultChoice: 開啟編輯器
+  DefaultChoice --> DefaultChoice: 修改股票、交易日期，或載入完使用者的紀錄
+  DefaultChoice --> FixedChoice: 按「改用一般稅率」或「改用當沖稅率」
+  DefaultChoice --> FixedChoice: 編輯既有紀錄時，存下的手續費等於某個稅率的試算
+  FixedChoice --> FixedChoice: 按另一個稅率的按鈕
 ```
 
 上圖是賣出股票或未分類的證券時，稅率選擇的狀態。試算依以下規則：
