@@ -80,6 +80,7 @@
       <option value="bond">賣出 00679B（債券 ETF）</option>
       <option value="manual">編輯 2330 的賣出紀錄，費用與稅跟試算不同</option>
       <option value="nostock">賣出，還沒選股票</option>
+      <option value="loading">剛開啟既有紀錄，還沒拿到證券類型</option>
       <option value="buy">買進 2330</option>
     </select>
     <span>點提示裡的按鈕可以切換一般與當沖稅率</span>
@@ -126,6 +127,7 @@
       bond: { side: "sell", sid: "00679B", name: "元大美債20年", kind: "bond_etf", shares: 10000, price: 28.6, held: 10000, sameDayBuy: 0 },
       manual: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 1000, manualFee: 2650, isEdit: true },
       nostock: { side: "sell", sid: "", name: "", kind: "unknown", noStock: true, shares: 1000, price: 100, held: 0, sameDayBuy: 0 },
+      loading: { side: "sell", sid: "0050", name: "元大台灣50", kind: "unknown", shares: 1000, price: 200, held: 1000, sameDayBuy: 0, isEdit: true, manualFee: 485, waiting: true },
       buy: { side: "buy", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1032, held: 0, sameDayBuy: 0 },
     };
     const TAX_RATE = { stock: 0.003, unknown: 0.003, etf: 0.001, bond_etf: 0 };
@@ -146,7 +148,7 @@
       const tax = Math.floor(tradeAmount * taxRate);
       const autoFee = handlingFee + tax;
       const fee = state.isFeeManual ? state.manualFee : autoFee;
-      const total = state.side === "buy" ? tradeAmount + fee : tradeAmount - fee;
+      const total = fee === null ? null : state.side === "buy" ? tradeAmount + fee : tradeAmount - fee;
       return { tradeAmount, handlingFee, tax, autoFee, fee, total };
     }
 
@@ -175,6 +177,7 @@
     }
 
     function hint(a) {
+      if (state.waiting) return "";
       if (state.isFeeManual) {
         const trials = hasRateOption()
           ? `試算：一般稅率 ${fmt(trial(false))} 元，當沖稅率 ${fmt(trial(true))} 元。`
@@ -224,7 +227,7 @@
             <div class="RecordEditor_field">
               <fieldset class="LabeledInput_main">
                 <legend>費用與稅</legend>
-                <input aria-label="費用與稅" inputmode="numeric" value="${fmt(a.fee)}" data-action="fee-input" aria-describedby="fee-hint-${mount}" />
+                <input aria-label="費用與稅" inputmode="numeric" value="${a.fee === null ? "" : fmt(a.fee)}" data-action="fee-input" aria-describedby="fee-hint-${mount}" />
                 <span class="LabeledInput_suffix">元</span>
               </fieldset>
               <div class="RecordEditor_field_hint" id="fee-hint-${mount}">${hint(a)}</div>
@@ -241,11 +244,11 @@
           <p class="RecordEditor_summary_heading">${state.date ?? "11/25（三）"}・${sideLabel}${state.noStock ? "" : `・${state.sid} ${state.name}`}</p>
           <dl class="RecordEditor_summary_lines">
             <div><dt>成交金額</dt><dd>${fmt(a.tradeAmount)} 元</dd></div>
-            <div><dt>費用與稅</dt><dd>${fmt(a.fee)} 元</dd></div>
+            <div><dt>費用與稅</dt><dd>${a.fee === null ? "--" : `${fmt(a.fee)} 元`}</dd></div>
           </dl>
           <div class="RecordEditor_summary_total">
             <span>${state.side === "buy" ? "應付金額" : "應收金額"}</span>
-            <strong>${fmt(a.total)}<small>元</small></strong>
+            ${a.total === null ? `<strong class="RecordEditor_placeholder">填好費用與稅後計算</strong>` : `<strong>${fmt(a.total)}<small>元</small></strong>`}
           </div>
           ${state.noStock ? "" : `<div class="RecordEditor_summary_holding">
             <span class="RecordEditor_muted">庫存</span>
@@ -289,9 +292,9 @@
     });
     document.addEventListener("change", (event) => {
       if (event.target.dataset.action === "fee-input") {
-        const value = Number(event.target.value.replace(/,/g, ""));
+        const text = event.target.value.replace(/,/g, "");
         state.isFeeManual = true;
-        state.manualFee = Number.isFinite(value) ? value : 0;
+        state.manualFee = text === "" || !Number.isFinite(Number(text)) ? null : Number(text);
         render();
       }
     });
