@@ -1,7 +1,7 @@
 ---
 id: "0015"
 title: securities-tax-rates
-status: draft
+status: approved
 specs:
   - docs/specs/architecture.md
   - docs/specs/market-data.md
