@@ -184,9 +184,15 @@ function parseSharesAndPrice(form: TradeForm): {
   };
 }
 
+function toFilledTrade(
+  side: TradeSide,
+  { shares, price }: { shares: number | null; price: number | null },
+): FilledTrade | null {
+  return shares === null || price === null ? null : { side, shares, price };
+}
+
 function getFilledTrade(form: TradeForm): FilledTrade | null {
-  const { shares, price } = parseSharesAndPrice(form);
-  return shares === null || price === null ? null : { side: form.side, shares, price };
+  return toFilledTrade(form.side, parseSharesAndPrice(form));
 }
 
 function getTrialFee(
@@ -209,14 +215,10 @@ function getFormValues(
   if (form.feeMode !== "trial") {
     return { shares, price, fee: parseNumberText(form.customFeeText) };
   }
-  const fee =
-    shares === null || price === null
-      ? null
-      : getTrialFee(
-          { side: form.side, shares, price },
-          context,
-          getTaxRateChoice(form, context),
-        ).total;
+  const trade = toFilledTrade(form.side, { shares, price });
+  const fee = trade
+    ? getTrialFee(trade, context, getTaxRateChoice(form, context)).total
+    : null;
   return { shares, price, fee };
 }
 
