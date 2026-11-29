@@ -80,7 +80,8 @@
       <option value="bond">賣出 00679B（債券 ETF）</option>
       <option value="manual">編輯 2330 的賣出紀錄，手續費跟試算不同</option>
       <option value="edit">編輯 2330 的當沖賣出紀錄</option>
-      <option value="unknown">賣出 0050，拿不到證券類型</option>
+      <option value="unknown">賣出沒有證券類型資料的股票</option>
+      <option value="nostock">賣出，還沒選股票</option>
       <option value="buy">買進 2330</option>
     </select>
     <span>點提示裡的按鈕可以切換一般與當沖稅率</span>
@@ -128,6 +129,7 @@
       manual: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 1000, manualFee: 2650, isEdit: true },
       edit: { side: "sell", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1040, held: 1000, sameDayBuy: 0, isEdit: true, fixedDayTrade: true },
       unknown: { side: "sell", sid: "0050", name: "元大台灣50", kind: "unknown", shares: 1000, price: 200, held: 1000, sameDayBuy: 0 },
+      nostock: { side: "sell", sid: "", name: "", kind: "unknown", noStock: true, shares: 1000, price: 100, held: 0, sameDayBuy: 0 },
       buy: { side: "buy", sid: "2330", name: "台積電", kind: "stock", shares: 1000, price: 1032, held: 0, sameDayBuy: 0 },
     };
     const TAX_RATE = { stock: 0.003, unknown: 0.003, etf: 0.001, bond_etf: 0 };
@@ -186,7 +188,7 @@
       }
       const breakdown = `手續費 ${fmt(a.handlingFee)} 元＋證交稅 ${fmt(a.tax)} 元`;
       if (state.kind === "etf") return `${breakdown}，ETF 的證交稅率是 0.1%`;
-      const unknownNote = state.kind === "unknown" ? "查不到這檔的證券類型，先照股票的稅率試算。" : "";
+      const unknownNote = state.kind === "unknown" && !state.noStock ? "這檔股票沒有證券類型的資料，先照股票的稅率試算。" : "";
       if (!hasRateOption()) return `${unknownNote}${breakdown}`;
       const reason = state.isDayTrade && state.sameDayBuy > 0 && !state.isRateFixed ? `同一天有買進 ${fmt(state.sameDayBuy)} 股，` : "";
       const rateName = state.isDayTrade ? "當沖" : "一般";
@@ -239,7 +241,7 @@
       const after = state.side === "buy" ? state.held + state.shares : state.held - state.shares;
       return `
         <aside class="RecordEditor_summary" aria-label="這筆紀錄的金額">
-          <p class="RecordEditor_summary_heading">${state.date ?? "11/25（三）"}・${sideLabel}・${state.sid} ${state.name}</p>
+          <p class="RecordEditor_summary_heading">${state.date ?? "11/25（三）"}・${sideLabel}${state.noStock ? "" : `・${state.sid} ${state.name}`}</p>
           <dl class="RecordEditor_summary_lines">
             <div><dt>成交金額</dt><dd>${fmt(a.tradeAmount)} 元</dd></div>
             <div><dt>費用與稅</dt><dd>${fmt(a.fee)} 元</dd></div>
@@ -248,10 +250,10 @@
             <span>${state.side === "buy" ? "應付金額" : "應收金額"}</span>
             <strong>${fmt(a.total)}<small>元</small></strong>
           </div>
-          <div class="RecordEditor_summary_holding">
+          ${state.noStock ? "" : `<div class="RecordEditor_summary_holding">
             <span class="RecordEditor_muted">庫存</span>
             <span>${fmt(state.held)}</span><span class="RecordEditor_muted" aria-hidden="true">→</span><span>${fmt(after)}</span><span class="RecordEditor_muted">股</span>
-          </div>
+          </div>`}
           <button type="submit" class="Button_main Button_primary_fill Button_action RecordEditor_primary_button">
             <span class="Button_content">${state.isEdit ? "儲存變更" : `新增${sideLabel}紀錄`}</span>
           </button>
@@ -263,7 +265,7 @@
       const lots = state.shares % 1000 === 0 ? `${fmt(state.shares / 1000)} 張` : `${fmt(state.shares)} 股`;
       return `
         <form class="RecordEditor_steps" novalidate onsubmit="return false">
-          ${collapsedStep(1, "買賣與股票", `${sideLabel}・${state.sid} ${state.name}`, collapsible)}
+          ${collapsedStep(1, "買賣與股票", state.noStock ? `${sideLabel}・還沒選股票` : `${sideLabel}・${state.sid} ${state.name}`, collapsible)}
           ${collapsedStep(2, "交易日期", state.date ?? "11/25（三）", collapsible)}
           ${collapsedStep(3, "股數與單價", `${lots} × ${state.price} 元`, collapsible)}
           ${feeStep(a, collapsible, mount)}
