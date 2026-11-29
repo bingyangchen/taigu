@@ -100,10 +100,7 @@ type StepKey = "pick" | "date" | "quantity" | "fee";
 
 const STEP_KEYS: StepKey[] = ["pick", "date", "quantity", "fee"];
 
-/**
- * The REC-R3 states of 費用與稅: following the trial, not following it, or, for an
- * existing record, waiting to compare the saved fee with the trial.
- */
+/** REC-R3's 跟著試算, 不跟著試算 and 比對前. */
 type FeeMode = "trial" | "custom" | "pending";
 
 type TradeForm = {
@@ -115,13 +112,9 @@ type TradeForm = {
   priceText: string;
   feeMode: FeeMode;
   customFeeText: string;
-
-  // Set once the user presses a rate button or the saved fee matches a rate; until
-  // then the choice follows the same-day buys.
   fixedTaxRateChoice: TaxRateChoice | null;
 };
 
-/** What the trial of a form needs besides the form itself. */
 type TrialContext = {
   securityType: SecurityType | null;
   defaultTaxRateChoice: TaxRateChoice;
@@ -171,7 +164,6 @@ function getTaxRateChoice(form: TradeForm, context: TrialContext): TaxRateChoice
   return form.fixedTaxRateChoice ?? context.defaultTaxRateChoice;
 }
 
-/** The side, shares and price of a form, once both shares and price are filled. */
 type FilledTrade = { side: TradeSide; shares: number; price: number };
 
 function parseSharesAndPrice(form: TradeForm): {
@@ -218,7 +210,6 @@ function getFormValues(
   return { shares, price, fee };
 }
 
-/** Decides the state of 費用與稅 of an existing record as the end of REC-R3 says. */
 function resolvePendingFee(
   form: TradeForm,
   context: TrialContext,
@@ -343,8 +334,8 @@ export default function TradeRecordEditor({
     },
   });
 
-  // Compares the saved fee once the trial has what it needs (REC-R3); a change made
-  // before that has already moved 費用與稅 off "pending".
+  // No check for edits here: an edit before the comparison has already moved the fee
+  // off "pending".
   const savedFee = record?.handling_fee;
   const canResolvePendingFee =
     form.feeMode === "pending" && isSecurityTypeResolved && hasLoadedRecords;
@@ -444,8 +435,6 @@ export default function TradeRecordEditor({
     ],
   );
 
-  // A change to any field before the saved fee is compared leaves 費用與稅 not
-  // following the trial (REC-R3).
   const updateForm = (changes: Partial<TradeForm>): void => {
     setForm((current) => {
       const next = { ...current, ...changes };
@@ -605,8 +594,6 @@ export default function TradeRecordEditor({
       "還沒填"
     );
 
-  // One button per trial that differs from 費用與稅, none before the saved fee is
-  // compared (REC-R3).
   const trialOptions: { choice: TaxRateChoice | null; label: string; fee: number }[] =
     form.feeMode === "pending" || !filledTrade || !trialFee
       ? []

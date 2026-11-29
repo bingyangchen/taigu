@@ -170,7 +170,7 @@ const HANDLING_FEE_RATE_DENOMINATOR = 1_000_000;
 const TAX_RATE_DENOMINATOR = 10_000;
 const HANDLING_FEE_RATE_NUMERATOR = 1425;
 
-/** The handling fee rate as a number, for the hint; the trial uses the numerator. */
+/** For the hint only: the trial uses the numerator to stay exact. */
 export const HANDLING_FEE_RATE =
   HANDLING_FEE_RATE_NUMERATOR / HANDLING_FEE_RATE_DENOMINATOR;
 
@@ -181,8 +181,6 @@ const taxRateChoiceToTaxRateNumerator: Record<TaxRateChoice, number> = {
 
 type FixedRateSecurityType = Exclude<SecurityType, "stock">;
 
-// The REC-R3 table, with the name the fee hint gives each type; stocks and
-// unclassified ones take the tax rate choice instead.
 const fixedRateSecurityTypeToTax: Record<
   FixedRateSecurityType,
   { taxRateNumerator: number; label: string }
@@ -202,7 +200,6 @@ function isFixedRateSecurityType(
   return securityType !== null && securityType !== "stock";
 }
 
-/** Whether the REC-R3 trial of a trade has the tax rate choice of 一般 and 當沖. */
 export function hasTaxRateChoice(
   side: TradeSide,
   securityType: SecurityType | null,
@@ -210,10 +207,6 @@ export function hasTaxRateChoice(
   return side === "sell" && !isFixedRateSecurityType(securityType);
 }
 
-/**
- * The fee hint's note on the tax of a type whose rate the tax rate choice does not
- * decide, such as 「ETF 的證交稅率是 0.1%」; `null` for stocks and unclassified ones.
- */
 export function getFixedTaxNote(securityType: SecurityType | null): string | null {
   if (!isFixedRateSecurityType(securityType)) return null;
   const { taxRateNumerator, label } = fixedRateSecurityTypeToTax[securityType];
@@ -237,11 +230,6 @@ function getTaxRateNumerator(
 
 export type TrialFee = { handlingFee: number; tax: number; total: number };
 
-/**
- * The REC-R3 trial: the broker's handling fee plus the securities transaction tax,
- * each floored on its own. The trade record editor and the trade plan editor
- * (PLAN-R7) share it.
- */
 export function calculateTrialFee({
   price,
   shares,
@@ -272,10 +260,6 @@ export function calculateTrialFee({
   return { handlingFee, tax, total: handlingFee + tax };
 }
 
-/**
- * The REC-R3 default of the tax rate choice: 當沖 when the user has another buy of the
- * stock on the date at a price above 0.
- */
 export function getDefaultTaxRateChoice(
   tradeRecords: TradeRecord[],
   sid: string | undefined,

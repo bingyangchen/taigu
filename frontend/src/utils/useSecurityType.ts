@@ -13,9 +13,8 @@ export type SecurityTypeState = {
 };
 
 /**
- * Asks the backend for the stock's `current-stock-info`, which carries its security
- * type (MKT-R23), whenever `sid` changes, and returns the type the editors try the fee
- * with.
+ * Fetches the stock's `current-stock-info`, which carries its type, whenever `sid`
+ * changes.
  */
 export function useSecurityType(sid: string | undefined): SecurityTypeState {
   const dispatch = useAppDispatch();

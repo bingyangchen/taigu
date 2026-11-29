@@ -15,8 +15,6 @@ class TradeType:
 
 
 class SecurityType:
-    """The security types of MKT-R23; a stock without one is unclassified (`None`)."""
-
     STOCK = "stock"
     ETF = "etf"
     BOND_ETF = "bond_etf"
@@ -28,8 +26,6 @@ class SecurityType:
     ALL = [STOCK, ETF, BOND_ETF, ACTIVE_BOND_ETF, TDR, REIT, ABS, ETN]
     CHOICES = [(security_type, security_type) for security_type in ALL]
 
-    # The 有價證券別 of TWSE's ISIN lookup. ETF is classified by its stock ID too, so
-    # it is not here.
     _CATEGORY_TO_SECURITY_TYPE = {
         "股票": STOCK,
         "創新板": STOCK,
@@ -42,7 +38,6 @@ class SecurityType:
 
     @classmethod
     def classify(cls, category: str, sid: str) -> str | None:
-        """Maps a 有價證券別 and stock ID to a security type as MKT-R23 does."""
         if category == "ETF":
             if sid[-1:] in ("B", "C"):
                 return cls.BOND_ETF
@@ -54,7 +49,7 @@ class SecurityType:
 
 class ThirdPartyApi:
     company_info = "https://isin.twse.com.tw/isin/single_main.jsp?owncode="
-    security_list = {  # Every security of a market, with its 有價證券別
+    security_list = {
         TradeType.TSE: "https://isin.twse.com.tw/isin/C_public.jsp?strMode=2",
         TradeType.OTC: "https://isin.twse.com.tw/isin/C_public.jsp?strMode=4",
     }

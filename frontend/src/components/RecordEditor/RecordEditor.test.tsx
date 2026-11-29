@@ -37,8 +37,6 @@ vi.mock("../../pages/Main/Details/Details", () => ({ default: () => null }));
 const mockSaveTradeRecord = vi.fn();
 const mockSaveCashDividend = vi.fn();
 let quotes: { [sid: string]: StockInfo } = {};
-
-// Milliseconds before `current-stock-info` answers for a stock, on the fake clock.
 let quoteDelays: { [sid: string]: number } = {};
 
 vi.mock("../../redux/slices/TradeRecordSlice", async () => {
@@ -750,7 +748,6 @@ describe("default handling fee", () => {
     expect(field("費用與稅")).toHaveValue("500");
   });
 
-  /** Opens a new sell of `sid` on `date` and fills in the price and shares. */
   async function fillSell({
     sid,
     date,

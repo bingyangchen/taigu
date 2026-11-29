@@ -11,7 +11,6 @@ from main.market.services import backfill_security_types, update_company_list
 
 
 def _make_isin_lookup_page(sid: str, name: str, market: str, category: str) -> str:
-    """A TWSE single-security ISIN lookup page in the format seen in 2026-11."""
     return f"""
     <html><body>
     <TABLE class='h4' align=center>
@@ -31,8 +30,6 @@ def _make_isin_lookup_page(sid: str, name: str, market: str, category: str) -> s
 
 
 def _make_post(pages: dict[str, str]) -> Callable[..., Mock]:
-    """A `requests.post` that answers each stock's ISIN lookup with its page."""
-
     def post(url: str, **_kwargs: object) -> Mock:
         for sid, page in pages.items():
             if url.endswith(f"owncode={sid}"):
@@ -44,7 +41,6 @@ def _make_post(pages: dict[str, str]) -> Callable[..., Mock]:
 
 
 def _make_security_list(sections: dict[str, list[str]]) -> bytes:
-    """A TWSE security list page in the format seen in 2026-11, encoded in MS950."""
     rows = [
         "<tr><td>有價證券代號及名稱</td><td>國際證券辨識號碼(ISIN Code)</td>"
         "<td>上市日</td><td>市場別</td><td>產業別</td><td>CFICode</td><td>備註</td></tr>"
@@ -156,9 +152,7 @@ class TestBackfillSecurityTypes:
         assert count == 2
         assert Company.objects.get(pk="2330").security_type == SecurityType.STOCK
         assert Company.objects.get(pk="00679B").security_type == SecurityType.BOND_ETF
-        # A type that is already written is kept.
         assert Company.objects.get(pk="0050").security_type == SecurityType.STOCK
-        # A stock missing from both lists stays unclassified.
         assert Company.objects.get(pk="T01").security_type is None
 
     @patch("main.market.services.requests.get")

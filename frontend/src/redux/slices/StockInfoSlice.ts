@@ -46,9 +46,6 @@ function canReplaceMarketIndexQuote(
 
 interface StockInfoState {
   sidStockInfoMap: { [sid: string]: StockInfo };
-
-  // The status of the latest `fetchSingleStockInfo` of each stock, which tells the
-  // editors whether the security type (MKT-R23) is still on its way.
   sidStockInfoStatusMap: { [sid: string]: RequestStatus };
   sidIntradayPricesMap: { [sid: string]: StockIntradayPrices };
   sidIntradayPricesStatusMap: { [sid: string]: RequestStatus };

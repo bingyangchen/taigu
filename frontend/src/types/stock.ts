@@ -16,7 +16,6 @@ export type CompanyInfo = {
 
 export type UpdateOrCreateMemoResponse = Omit<CompanyInfo, "material_facts">;
 
-/** The security types of MKT-R23; `null` is an unclassified stock. */
 export type SecurityType =
   | "stock"
   | "etf"
@@ -38,8 +37,8 @@ export type StockInfo = {
   // backend older than this field leaves it out.
   date?: string;
 
-  // Only `market/current-stock-info` returns it, and a backend older than this field
-  // leaves it out.
+  // `null` is an unclassified stock. Only `market/current-stock-info` returns it, and
+  // a backend older than this field leaves it out.
   security_type?: SecurityType | null;
 };
 

@@ -57,9 +57,6 @@ const SECURITY_TYPES: { [sid: string]: SecurityType } = {
   "2317": "stock",
   "0050": "etf",
 };
-
-// Resolves the pending `current-stock-info` requests, so a test controls when the
-// editor gets a stock's security type.
 let resolveStockInfo: (() => void)[] = [];
 
 const plan2330: TradePlan = {

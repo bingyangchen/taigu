@@ -376,11 +376,7 @@ def update_company_list() -> None:
 
 
 def backfill_security_types() -> int:
-    """
-    Writes the security type of every stock that has none yet, from TWSE's lists of
-    listed and OTC securities, and returns how many it wrote. A stock missing from
-    both lists, such as a delisted one, stays unclassified.
-    """
+    """Returns how many stocks it classified."""
     unclassified_sids = set(
         Company.objects.filter(security_type__isnull=True).values_list("pk", flat=True)
     )
@@ -407,10 +403,7 @@ def backfill_security_types() -> int:
 
 
 def _parse_security_list(html: str) -> list[tuple[str, str]]:
-    """
-    Returns (stock ID, 有價證券別) for each row of a TWSE security list, where a row
-    with a single cell starts the section of that 有價證券別.
-    """
+    """Returns a (stock ID, 有價證券別) pair for each security on the list."""
     result = []
     category = ""
     for row in PyQuery(html)("tr").items():
