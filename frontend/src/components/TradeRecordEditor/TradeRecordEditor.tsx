@@ -191,10 +191,6 @@ function makeFilledTrade(
   return shares === null || price === null ? null : { side, shares, price };
 }
 
-function getFilledTrade(form: TradeForm): FilledTrade | null {
-  return makeFilledTrade(form.side, parseSharesAndPrice(form));
-}
-
 function getTrialFee(
   trade: FilledTrade,
   context: TrialContext,
@@ -228,7 +224,7 @@ function resolvePendingFee(
   context: TrialContext,
   savedFee: number,
 ): TradeForm {
-  const trade = getFilledTrade(form);
+  const trade = makeFilledTrade(form.side, parseSharesAndPrice(form));
   const hasChoice = hasTaxRateChoice(form.side, context.securityType);
   const choices: TaxRateChoice[] = hasChoice
     ? [
@@ -364,7 +360,7 @@ export default function TradeRecordEditor({
   const { shares, price, fee } = getFormValues(form, trialContext);
   const taxRateChoice = getTaxRateChoice(form, trialContext);
   const hasRateChoice = hasTaxRateChoice(form.side, securityType);
-  const filledTrade = getFilledTrade(form);
+  const filledTrade = makeFilledTrade(form.side, parseSharesAndPrice(form));
   const trialFee = filledTrade && getTrialFee(filledTrade, trialContext, taxRateChoice);
   const filled = getFilledSteps(form, trialContext, pendingKeyword, today);
   const sideLabel = tradeSideToLabel[form.side];
