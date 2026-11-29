@@ -191,11 +191,10 @@
       }
       const breakdown = `手續費 ${fmt(a.handlingFee)} 元＋證交稅 ${fmt(a.tax)} 元`;
       if (state.kind === "etf") return `${breakdown}，ETF 的證交稅率是 0.1%`;
-      const unknownNote = state.kind === "unknown" && !state.noStock ? "這檔股票沒有證券類型的資料，先照股票的稅率試算。" : "";
-      if (!hasRateOption()) return `${unknownNote}${breakdown}`;
+      if (!hasRateOption()) return `${breakdown}`;
       const reason = state.isDayTrade && state.sameDayBuy > 0 ? `同一天有買進 ${fmt(state.sameDayBuy)} 股，` : "";
       const rateName = state.isDayTrade ? "當沖" : "一般";
-      return `${unknownNote}${reason}用${rateName}稅率試算：${breakdown}${trialButtons(a)}`;
+      return `${reason}用${rateName}稅率試算：${breakdown}${trialButtons(a)}`;
     }
 
     function collapsedStep(index, title, summary, collapsible) {
