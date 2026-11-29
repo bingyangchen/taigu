@@ -160,7 +160,7 @@ export default function HandlingFeeDiscountEditor({
     ];
     if (hasLoadedNetHandlingFee && netHandlingFeeAfter !== null) {
       rows.push({
-        label: "累積手續費",
+        label: "累積費用與稅",
         value: `${formatNumber(netHandlingFee)} → ${formatNumber(netHandlingFeeAfter)} 元`,
       });
     }
@@ -256,7 +256,7 @@ export default function HandlingFeeDiscountEditor({
       {record && (
         <EditorDeleteSection
           buttonLabel="刪除折讓紀錄"
-          description="刪除後無法復原，手續費分析會同步更新。"
+          description="刪除後無法復原，費用與稅的分析會同步更新。"
           onClick={() => setIsCheckingDelete(true)}
         />
       )}
@@ -273,7 +273,7 @@ export default function HandlingFeeDiscountEditor({
       holding={
         hasLoadedNetHandlingFee ? (
           <HoldingChange
-            label="累積手續費"
+            label="累積費用與稅"
             before={formatNumber(netHandlingFee)}
             after={
               netHandlingFeeAfter === null ? null : formatNumber(netHandlingFeeAfter)
@@ -328,7 +328,7 @@ export default function HandlingFeeDiscountEditor({
             else setIsCheckingDelete(false);
           }}
           title="刪除手續費折讓？"
-          description="刪除後，這筆折讓不會再計入手續費分析。"
+          description="刪除後，這筆折讓不會再計入費用與稅的分析。"
           submitLabel="刪除折讓紀錄"
           isWaiting={isWaiting}
           nested

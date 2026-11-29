@@ -48,6 +48,22 @@ scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 - 某個市場在某一天已經有任何一檔股票的收盤價時，command 跳過那個市場的那一天，所以 command 失敗後，開發者可以直接重新執行。
 - Command 以 2 秒的間隔送出 request，在 dev 環境實測，回補一年約需 40 分鐘。
 
+### 證券類型的資料來源與回補
+
+證券類型（MKT-R23）存在 `Company` 的 `security_type`，`null` 代表未分類。
+
+> 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
+
+資料來源是證交所的國際證券辨識號碼查詢，後端用到兩種頁面，2026-11 實測的行為如下：
+
+- 單一證券的查詢頁 `https://isin.twse.com.tw/isin/single_main.jsp?owncode=<代號>` 是後端把股票加進股票清單時已經在抓的頁面，有價證券別在資料列的第 6 欄，緊接在市場別之後。查不到的代號沒有資料列。
+- 「本國上市證券」與「本國上櫃證券」的一覽表 `https://isin.twse.com.tw/isin/C_public.jsp?strMode=2` 與 `strMode=4`，一個 request 就列出一個市場所有證券，用 MS950 編碼。表格依有價證券別分段，每一段的前面有一列只有一欄，寫著這一段的有價證券別；第一欄是代號與名稱，中間以全形空白隔開。上市與上櫃的一覽表合計約五萬七千列，大部分是認購（售）權證的列，不過股票清單上沒有權證，所以後端用不到權證的列。
+- 單一證券的查詢頁與一覽表的有價證券別用同一組字串，2026-11 在上市與上櫃一覽表看到的有：`股票`、`創新板`、`特別股`、`ETF`、`ETN`、`臺灣存託憑證(TDR)`、`受益證券-不動產投資信託`、`受益證券-資產基礎證券`、`上市認購(售)權證`、`上櫃認購(售)權證`。
+
+股票清單上既有的股票由 `backfill_security_types` 這個 management command 補上證券類型，要由開發者在 prod 手動執行：command 下載上市與上櫃兩份一覽表，替每一檔 `security_type` 還是 `null` 的股票寫入證券類型，一覽表上找不到的股票（例如已經下市的股票）維持未分類。因為 command 只寫入 `security_type` 還是 `null` 的股票，command 失敗後，開發者可以直接重新執行。
+
+> 設計理由：回補不寫成 Django 的 data migration，因為 migration 也會在 CI 與測試這些不該連外部服務的環境執行。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
+
 ## 部署
 
 ```mermaid
@@ -385,7 +401,7 @@ Google 與瀏覽器在這個流程裡的行為如下：
 
 Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（見 FEE-R1）時，才用這個總和減掉手續費折讓的總和算出來。
 
-> 設計理由：以前淨手續費直接存在 Redux，每次新增、修改、刪除交易紀錄或手續費折讓時再修補這個值，結果算出來的值會跟紀錄對不上。改成讀取時才算之後，儀表板與手續費頁顯示的數字一定跟紀錄一致。
+> 設計理由：以前淨手續費直接存在 Redux，每次新增、修改、刪除交易紀錄或手續費折讓時再修補這個值，結果算出來的值會跟紀錄對不上。改成讀取時才算之後，儀表板與費用與稅頁顯示的數字一定跟紀錄一致。
 
 ### 頁面的 Head
 
@@ -407,6 +423,10 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 - REC-R22 到 REC-R24 用到的庫存股數、「持有中」與「最近記過」列出的股票，以及累計現金股利，前端都從 Redux 裡已經載入的交易紀錄與現金股利紀錄算出，不另外向後端要。REC-R23 的「前端還沒載入完使用者的紀錄」，指的是 slice 的 `hasLoaded` 還是 false 的時候。
 - REC-R25 的昨收價是 `current-stock-info` 回應的 `close` 減去 `fluct_price`；使用者選好股票時，前端向後端要這檔股票的價格。
+- REC-R3 的證交稅率表寫在前端的程式碼裡，交易紀錄與買賣計畫的編輯器（PLAN-R7）共用同一個試算函式；前端從後端的股票資料拿到每檔股票的證券類型（MKT-R23）。
+
+  > 設計理由：稅率表放在前端的程式碼，不放在資料庫，也不由後端計算。預設手續費是使用者在編輯器裡打字時同步算出來的試算值，後端不計算也不驗證手續費，放在後端就得每改一個欄位問一次後端，或把規則再傳給前端；稅率表只在修法時才改，改了要有測試、經過 review 再上線，放在資料庫反而要另做管理介面。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
+
 - 成交股數上次用的單位存在 localStorage 的 `record_editor_quantity_unit`，不過這個單位是這個瀏覽器的設定、不是帳號資料，所以登出時不清除。
 - 後端回額度不足時，前端先關掉最先開啟、而且沒有設定 `staysOpenOnQuotaExceeded` 的視窗，再顯示 `PlanUpsellModal`（見 BILL-R9）；交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器視窗都設定了 `staysOpenOnQuotaExceeded`（REC-R7、PLAN-R5；手續費折讓不受額度限制，見 FEE-R13）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗再換頁，編輯器這時不顯示「捨棄變更？」。
 - 窄版的編輯頁用 `visualViewport` 判斷鍵盤有沒有彈出（`frontend/src/utils/useKeyboardViewport.ts`），鍵盤彈出時前端把編輯頁固定在 `visualViewport` 的範圍內，讓主要按鈕留在鍵盤上方。iOS Safari、iOS 的 PWA 與 Android Chrome 上的實際行為還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
@@ -591,7 +611,7 @@ sequenceDiagram
 | 交易紀錄與現金股利 | `/`、`/records`、`/records/trade/new`、`/records/trade/:recordId/edit`、`/records/cash-dividend/new`、`/records/cash-dividend/:recordId/edit`、`/settings/data-controls` | `frontend/src/pages/Main/Dashboard/Dashboard.tsx`、`frontend/src/pages/Main/Records/Records.tsx`、`frontend/src/pages/Main/EditorRoutes/EditorRoutes.tsx`、`frontend/src/pages/Settings/DataControls/DataControls.tsx`，編輯器在 `frontend/src/components/TradeRecordEditor/`、`frontend/src/components/CashDividendRecordEditor/` 與共用的 `frontend/src/components/RecordEditor/` | `api-server/main/trade_record/`、`api-server/main/cash_dividend/` | [records.md](records.md) |
 | 持股 | `/`、`/market`、`/market/holding/:sid` | `frontend/src/pages/Main/Dashboard/Dashboard.tsx`、`frontend/src/pages/Main/Market/Market.tsx`、`frontend/src/pages/Main/Details/Details.tsx`，計算在 `frontend/src/workers/tradeRecordWorker.ts` 與 `frontend/src/utils/market.ts` | 無，由前端依交易紀錄計算；Free 方案的持股檔數由 `api-server/main/billing/services/entitlements.py` 計算 | [holdings.md](holdings.md) |
 | 投資績效 | `/`、`/earning-analysis`、`/market`、`/market/:sid` | `frontend/src/pages/Main/Dashboard/Dashboard.tsx`、`frontend/src/pages/Main/EarningAnalysis/EarningAnalysis.tsx`、`frontend/src/pages/Main/Market/Market.tsx`、`frontend/src/pages/Main/Details/Details.tsx`，計算在 `frontend/src/workers/tradeRecordWorker.ts` 與 `frontend/src/utils/util.ts` | 無，在前端計算 | [performance.md](performance.md) |
-| 手續費 | `/`、`/handling-fee`、`/handling-fee/discounts/new`、`/handling-fee/discounts/:discountId/edit` | `frontend/src/pages/Main/Dashboard/Dashboard.tsx`、`frontend/src/pages/Main/HandlingFee/HandlingFee.tsx`、`frontend/src/pages/Main/EditorRoutes/EditorRoutes.tsx`，編輯器在 `frontend/src/components/HandlingFeeDiscountEditor/` 與共用的 `frontend/src/components/RecordEditor/` | `api-server/main/handling_fee/` | [handling-fees.md](handling-fees.md) |
+| 費用與稅 | `/`、`/handling-fee`、`/handling-fee/discounts/new`、`/handling-fee/discounts/:discountId/edit` | `frontend/src/pages/Main/Dashboard/Dashboard.tsx`、`frontend/src/pages/Main/HandlingFee/HandlingFee.tsx`、`frontend/src/pages/Main/EditorRoutes/EditorRoutes.tsx`，編輯器在 `frontend/src/components/HandlingFeeDiscountEditor/` 與共用的 `frontend/src/components/RecordEditor/` | `api-server/main/handling_fee/` | [handling-fees.md](handling-fees.md) |
 | 市場行情 | `/`、`/market-index`、`/search`、`/market`、`/market/:sid`，以及各編輯器的「股票」欄位 | `frontend/src/pages/Main/Dashboard/Dashboard.tsx`、`frontend/src/pages/Main/MarketIndexDetails/MarketIndexDetails.tsx`、`frontend/src/pages/Main/Search/Search.tsx`、`frontend/src/components/StockSearchContent/StockSearchContent.tsx`（搜尋頁與寬版的搜尋視窗 `frontend/src/components/StockSearchModal/StockSearchModal.tsx` 共用）、`frontend/src/components/StockPicker/StockPicker.tsx`，重新抓行情的間隔在 `frontend/src/pages/Main/Main.tsx`、`Market.tsx` 與 `Details.tsx` | `api-server/main/market/` | [market-data.md](market-data.md) |
 | 個股詳情 | `/market/:sid`、`/market/holding/:sid`、`/market/favorites/:sid` | `frontend/src/pages/Main/Details/Details.tsx` | `api-server/main/market/`、`api-server/main/stock_memo/` | [stock-details.md](stock-details.md) |
 | 自選股 | `/market`、`/market/favorites/:sid` | `frontend/src/pages/Main/Market/Market.tsx`、`frontend/src/pages/Main/Details/Details.tsx` | `api-server/main/favorite/` | [favorites.md](favorites.md) |
@@ -607,4 +627,5 @@ sequenceDiagram
 ## Data Model
 
 - 股票代號在 API 與前端叫做 `sid`，在參照股票的資料表裡是 `company_id`，在 `Company` 自己的資料表裡則是主鍵 `stock_id`，型別都是字串，例如 `"2330"`、`"0050"`。
+- `TradeRecord` 的 `handling_fee` 存的是券商手續費與證交稅的合計（REC-R3），沒有分開記錄證交稅的欄位。
 - `TradeRecord` 沒有記錄買賣方向的欄位，`deal_quantity` 在買進時是正數，賣出時是負數，前端依正負號判斷買賣。

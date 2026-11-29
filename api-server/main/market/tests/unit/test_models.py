@@ -8,7 +8,7 @@ from django.db import DataError, IntegrityError
 from main.account import OAuthOrganization
 from main.account.models import User
 from main.cash_dividend.models import CashDividendRecord
-from main.market import Frequency, TradeType, UnknownStockIdError
+from main.market import Frequency, SecurityType, TradeType, UnknownStockIdError
 from main.market.models import (
     Company,
     CompanyManager,
@@ -55,6 +55,7 @@ class TestCompanyManager:
         mock_fetch.return_value = {
             "name": "New Company",
             "trade_type": TradeType.TSE,
+            "security_type": SecurityType.STOCK,
             "business": "New business",
         }
 
@@ -80,6 +81,7 @@ class TestCompanyManager:
         defaults = {
             "name": "Custom Company",
             "trade_type": TradeType.TSE,
+            "security_type": SecurityType.STOCK,
             "business": "Custom business",
         }
 
@@ -109,6 +111,7 @@ class TestCompanyManager:
         mock_basic_doc.find.side_effect = [
             Mock(text=Mock(return_value="Test Company")),
             Mock(text=Mock(return_value="上市")),
+            Mock(text=Mock(return_value="股票")),
         ]
 
         mock_business_doc = Mock()
@@ -121,6 +124,7 @@ class TestCompanyManager:
         assert result == {
             "name": "Test Company",
             "trade_type": TradeType.TSE,
+            "security_type": SecurityType.STOCK,
             "business": "MainBusiness",
         }
 
@@ -137,6 +141,7 @@ class TestCompanyManager:
         mock_doc.find.side_effect = [
             Mock(text=Mock(return_value="")),
             Mock(text=Mock(return_value="上市")),
+            Mock(text=Mock(return_value="股票")),
         ]
         mock_pyquery.return_value = mock_doc
 
@@ -159,6 +164,7 @@ class TestCompanyManager:
         mock_basic_doc.find.side_effect = [
             Mock(text=Mock(return_value="Test Company")),
             Mock(text=Mock(return_value="上市")),
+            Mock(text=Mock(return_value="股票")),
         ]
         mock_pyquery.return_value = mock_basic_doc
 
@@ -167,6 +173,7 @@ class TestCompanyManager:
         assert result == {
             "name": "Test Company",
             "trade_type": TradeType.TSE,
+            "security_type": SecurityType.STOCK,
             "business": "",
         }
         mock_logger.error.assert_called_once_with("Failed to fetch business for 1234")
@@ -180,6 +187,7 @@ class TestCompanyModel:
             "stock_id": "1234",
             "name": "Test Company",
             "trade_type": TradeType.TSE,
+            "security_type": SecurityType.STOCK,
             "business": "Test business",
         }
 

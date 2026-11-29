@@ -17,7 +17,7 @@ import {
 import { assertCurrentSession, getDocumentSessionVersion } from "../../utils/session";
 import type { RootState } from "../store";
 
-type StockPricesRequestStatus = "loading" | "ready" | "failed";
+type RequestStatus = "loading" | "ready" | "failed";
 
 export type MarketIndexQueryStatus =
   | "idle"
@@ -46,8 +46,9 @@ function canReplaceMarketIndexQuote(
 
 interface StockInfoState {
   sidStockInfoMap: { [sid: string]: StockInfo };
+  sidStockInfoStatusMap: { [sid: string]: RequestStatus };
   sidIntradayPricesMap: { [sid: string]: StockIntradayPrices };
-  sidIntradayPricesStatusMap: { [sid: string]: StockPricesRequestStatus };
+  sidIntradayPricesStatusMap: { [sid: string]: RequestStatus };
   sidHistoricalPricesMap: {
     [sid: string]: {
       daily?: { [date: string]: number };
@@ -55,7 +56,7 @@ interface StockInfoState {
       monthly?: { [date: string]: number };
     };
   };
-  sidHistoricalPricesStatusMap: { [sid: string]: StockPricesRequestStatus };
+  sidHistoricalPricesStatusMap: { [sid: string]: RequestStatus };
   marketIndexHistoricalPricesMap: Partial<Record<MarketId, Record<string, number>>>;
   marketIndexHistoricalStatus: Record<MarketId, MarketIndexQueryStatus>;
   marketIndexRealtimeStatus: MarketIndexQueryStatus;
@@ -65,6 +66,7 @@ interface StockInfoState {
 
 const initialState: StockInfoState = {
   sidStockInfoMap: {},
+  sidStockInfoStatusMap: {},
   sidIntradayPricesMap: {},
   sidIntradayPricesStatusMap: {},
   sidHistoricalPricesMap: {},
@@ -274,10 +276,13 @@ export const stockInfoSlice = createSlice({
       })
       .addCase(fetchStockInfo.rejected, () => {})
 
-      .addCase(fetchSingleStockInfo.pending, () => {})
+      .addCase(fetchSingleStockInfo.pending, (state, action) => {
+        state.sidStockInfoStatusMap[action.meta.arg] = "loading";
+      })
       .addCase(fetchSingleStockInfo.fulfilled, (state, action) => {
         const { sid, close, date } = action.payload;
         state.sidStockInfoMap[sid] = action.payload;
+        state.sidStockInfoStatusMap[action.meta.arg] = "ready";
         if (!(sid in state.sidHistoricalPricesMap)) {
           state.sidHistoricalPricesMap[sid] = {};
         }
@@ -289,7 +294,9 @@ export const stockInfoSlice = createSlice({
         // trading day's close with the same price instead of adding a point.
         historicalPrices.daily[date ?? new Date().toLocaleDateString("af")] = close;
       })
-      .addCase(fetchSingleStockInfo.rejected, () => {})
+      .addCase(fetchSingleStockInfo.rejected, (state, action) => {
+        state.sidStockInfoStatusMap[action.meta.arg] = "failed";
+      })
 
       .addCase(fetchSingleStockIntradayPrices.pending, (state, action) => {
         state.sidIntradayPricesStatusMap[action.meta.arg] = "loading";

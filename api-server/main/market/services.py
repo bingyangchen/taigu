@@ -12,9 +12,10 @@ import requests
 import urllib3
 from django.db import close_old_connections, connections, transaction
 from django.utils import timezone
+from pyquery import PyQuery
 from requests import ConnectTimeout, JSONDecodeError, ReadTimeout, RequestException
 
-from main.market import Frequency, ThirdPartyApi, TradeType
+from main.market import Frequency, SecurityType, ThirdPartyApi, TradeType
 from main.market.cache import (
     TimeSeriesStockInfo,
     TimeSeriesStockInfoCacheManager,
@@ -372,6 +373,48 @@ def update_company_list() -> None:
 
     logger.info(f"New company list: {new_sids}")
     logger.info("Company list updated!")
+
+
+def backfill_security_types() -> int:
+    """Returns how many stocks it classified."""
+    unclassified_sids = set(
+        Company.objects.filter(security_type__isnull=True).values_list("pk", flat=True)
+    )
+    sid_to_security_type: dict[str, str] = {}
+    for trade_type in (TradeType.TSE, TradeType.OTC):
+        response = requests.get(
+            ThirdPartyApi.security_list[trade_type],
+            timeout=60,
+            verify=False,  # noqa: S501
+        )
+        response.raise_for_status()
+        for sid, category in _parse_security_list(response.content.decode("ms950")):
+            if sid in unclassified_sids and (
+                security_type := SecurityType.classify(category, sid)
+            ):
+                sid_to_security_type[sid] = security_type
+
+    to_update = [
+        Company(pk=sid, security_type=security_type)
+        for sid, security_type in sid_to_security_type.items()
+    ]
+    Company.objects.bulk_update(to_update, ["security_type"], batch_size=500)
+    return len(to_update)
+
+
+def _parse_security_list(html: str) -> list[tuple[str, str]]:
+    """Returns a (stock ID, 有價證券別) pair for each security on the list."""
+    result = []
+    category = ""
+    for row in PyQuery(html)("tr").items():
+        cells = row("td")
+        if len(cells) == 1:
+            category = cells.text().strip()
+        elif len(cells) > 1 and category:
+            sid = cells.eq(0).text().split("\u3000")[0].strip()
+            if sid:
+                result.append((sid, category))
+    return result
 
 
 def update_market_indices_history() -> None:

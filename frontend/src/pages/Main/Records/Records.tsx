@@ -114,7 +114,7 @@ function Records() {
           title={Util.isTradeRecord(record) ? "刪除交易紀錄？" : "刪除現金股利？"}
           description={
             Util.isTradeRecord(record)
-              ? "刪除後，這筆紀錄會從投資績效、持股與手續費統計中移除。"
+              ? "刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。"
               : "刪除後，這筆現金股利不會再計入收益分析。"
           }
           submitLabel={Util.isTradeRecord(record) ? "刪除交易紀錄" : "刪除現金股利"}
@@ -271,7 +271,7 @@ function DaySubtotalAmounts({ subtotal }: { subtotal: DaySubtotal }) {
     const { netSellAmount, handlingFee } = subtotal.trade;
     labelAndAmounts.push(
       [netSellAmount > 0 ? "淨賣出" : "淨買進", Math.abs(netSellAmount)],
-      ["手續費用", handlingFee],
+      ["費用與稅", handlingFee],
     );
   }
   if (subtotal.cashDividend !== null) {

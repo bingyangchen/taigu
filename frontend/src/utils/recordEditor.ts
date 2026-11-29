@@ -1,6 +1,7 @@
 import type {
   CashDividendRecord,
   QuantityUnit,
+  SecurityType,
   StockInfo,
   StockSuggestions,
   StockWarehouse,
@@ -23,10 +24,6 @@ export const MAX_PRICE_DECIMALS = 4;
 
 const SHARES_PER_LOT = 1000;
 const MAX_LOT_DECIMALS = 3;
-export const BUY_HANDLING_FEE_RATE = 0.001425;
-export const SECURITIES_TRANSACTION_TAX_RATE = 0.003;
-export const SELL_HANDLING_FEE_RATE =
-  BUY_HANDLING_FEE_RATE + SECURITIES_TRANSACTION_TAX_RATE;
 
 const PRICE_LIMIT_RATIO = 0.1;
 
@@ -160,14 +157,125 @@ export function rememberQuantityUnit(unit: QuantityUnit): void {
   }
 }
 
-export function calculateDefaultHandlingFee(
-  price: number,
-  shares: number,
+export type TaxRateChoice = "normal" | "dayTrade";
+
+export const taxRateChoiceToLabel: Record<TaxRateChoice, string> = {
+  normal: "一般",
+  dayTrade: "當沖",
+};
+
+// Rates as integer numerators over these denominators, so the trial is exact integer
+// arithmetic and an amount such as 2,600 × 0.3% is never floored from 7.7999… to 7.
+const HANDLING_FEE_RATE_DENOMINATOR = 1_000_000;
+const TAX_RATE_DENOMINATOR = 10_000;
+const HANDLING_FEE_RATE_NUMERATOR = 1425;
+
+/** For the hint only: the trial uses the numerator to stay exact. */
+export const HANDLING_FEE_RATE =
+  HANDLING_FEE_RATE_NUMERATOR / HANDLING_FEE_RATE_DENOMINATOR;
+
+const taxRateChoiceToTaxRateNumerator: Record<TaxRateChoice, number> = {
+  normal: 30,
+  dayTrade: 15,
+};
+
+type FixedRateSecurityType = Exclude<SecurityType, "stock">;
+
+const fixedRateSecurityTypeToTax: Record<
+  FixedRateSecurityType,
+  { taxRateNumerator: number; label: string }
+> = {
+  etf: { taxRateNumerator: 10, label: "ETF" },
+  bond_etf: { taxRateNumerator: 0, label: "債券 ETF" },
+  active_bond_etf: { taxRateNumerator: 10, label: "主動式債券 ETF" },
+  tdr: { taxRateNumerator: 10, label: "臺灣存託憑證" },
+  reit: { taxRateNumerator: 0, label: "不動產投資信託" },
+  abs: { taxRateNumerator: 10, label: "資產基礎證券" },
+  etn: { taxRateNumerator: 10, label: "ETN" },
+};
+
+function isFixedRateSecurityType(
+  securityType: SecurityType | null,
+): securityType is FixedRateSecurityType {
+  return securityType !== null && securityType !== "stock";
+}
+
+export function hasTaxRateChoice(
   side: TradeSide,
+  securityType: SecurityType | null,
+): boolean {
+  return side === "sell" && !isFixedRateSecurityType(securityType);
+}
+
+export function getFixedTaxNote(securityType: SecurityType | null): string | null {
+  if (!isFixedRateSecurityType(securityType)) return null;
+  const { taxRateNumerator, label } = fixedRateSecurityTypeToTax[securityType];
+  // A space only between Latin letters and Chinese, as in 「債券 ETF 免證交稅」.
+  const spacer = /[A-Za-z]$/u.test(label) ? " " : "";
+  return taxRateNumerator === 0
+    ? `${label}${spacer}免證交稅`
+    : `${label}${spacer}的證交稅率是 ${formatPercentage(taxRateNumerator / TAX_RATE_DENOMINATOR)}`;
+}
+
+function getTaxRateNumerator(
+  side: TradeSide,
+  securityType: SecurityType | null,
+  taxRateChoice: TaxRateChoice,
 ): number {
-  if (price === 0) return 0;
-  const rate = side === "buy" ? BUY_HANDLING_FEE_RATE : SELL_HANDLING_FEE_RATE;
-  return Math.max(1, Math.floor(price * shares * rate));
+  if (side === "buy") return 0;
+  return isFixedRateSecurityType(securityType)
+    ? fixedRateSecurityTypeToTax[securityType].taxRateNumerator
+    : taxRateChoiceToTaxRateNumerator[taxRateChoice];
+}
+
+export type TrialFee = { handlingFee: number; tax: number; total: number };
+
+export function calculateTrialFee({
+  price,
+  shares,
+  side,
+  securityType,
+  taxRateChoice,
+}: {
+  price: number;
+  shares: number;
+  side: TradeSide;
+  securityType: SecurityType | null;
+  taxRateChoice: TaxRateChoice;
+}): TrialFee {
+  const tradeAmount = calculateTradeAmount(price, shares);
+  const handlingFee =
+    price === 0
+      ? 0
+      : Math.max(
+          1,
+          Math.floor(
+            (tradeAmount * HANDLING_FEE_RATE_NUMERATOR) / HANDLING_FEE_RATE_DENOMINATOR,
+          ),
+        );
+  const tax = Math.floor(
+    (tradeAmount * getTaxRateNumerator(side, securityType, taxRateChoice)) /
+      TAX_RATE_DENOMINATOR,
+  );
+  return { handlingFee, tax, total: handlingFee + tax };
+}
+
+export function getDefaultTaxRateChoice(
+  tradeRecords: TradeRecord[],
+  sid: string | undefined,
+  date: string,
+  excludedRecordId?: number,
+): TaxRateChoice {
+  return tradeRecords.some(
+    (record) =>
+      record.sid === sid &&
+      record.deal_time === date &&
+      record.deal_quantity > 0 &&
+      record.deal_price > 0 &&
+      record.id !== excludedRecordId,
+  )
+    ? "dayTrade"
+    : "normal";
 }
 
 export function calculateTradeAmount(price: number, shares: number): number {

@@ -122,7 +122,7 @@ function HandlingFee() {
         <CheckDeleteModal
           hideModal={hideModal}
           title="刪除手續費折讓？"
-          description="刪除後，這筆折讓不會再計入手續費分析。"
+          description="刪除後，這筆折讓不會再計入費用與稅的分析。"
           submitLabel="刪除折讓紀錄"
           isWaiting={isWaitingDiscount}
           onDelete={async () => {
@@ -188,7 +188,7 @@ function HandlingFee() {
           )}
           <div className={styles.left_block}>
             <div className={styles.handling_fee_section}>
-              <div className={styles.title}>累積手續費</div>
+              <div className={styles.title}>累積費用與稅</div>
               <div className={styles.total_handling_fee}>
                 <DollarSign />
                 {Math.round(animatedHandlingFee).toLocaleString()}
@@ -199,7 +199,7 @@ function HandlingFee() {
                 <div className={styles.chart_container}>{handlingFeeChart}</div>
                 <div className={styles.controls}>
                   <SegmentedControl
-                    label="手續費圖表時間區間"
+                    label="費用與稅圖表時間區間"
                     options={[
                       { label: "6M", value: "182" },
                       { label: "1Y", value: "365" },
@@ -215,7 +215,7 @@ function HandlingFee() {
               </div>
             ) : (
               <div className={styles.hint}>
-                手續費由交易紀錄產生，請先新增交易紀錄。
+                費用與稅由交易紀錄產生，請先新增交易紀錄。
               </div>
             )}
           </div>
@@ -327,7 +327,7 @@ function makeHandlingFeeChartOption(
     },
     series: [
       {
-        name: "手續費",
+        name: "費用與稅",
         type: "bar",
         data: values,
         itemStyle: { color: COLORS.chartAccent, borderRadius: borderRadius },
