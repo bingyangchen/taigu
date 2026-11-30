@@ -21,18 +21,17 @@
     margin: var(--space-150) var(--space-200) var(--space-200);
     padding: var(--space-100) var(--space-050);
     border: 0.5px solid var(--color-border-subtle);
-    background-color: var(--color-bg-frosted);
+    background-color: var(--color-bg-muted);
     backdrop-filter: blur(10px) saturate(150%);
     -webkit-backdrop-filter: blur(10px) saturate(150%);
-    box-shadow: var(--shadow-md);
     transition:
       transform var(--duration-base) var(--ease-standard),
       opacity var(--duration-base) var(--ease-standard);
     will-change: transform;
 
-    &.active {
+    // The component sets `top`, since it also measures against it.
+    &.detached {
       position: sticky;
-      top: 18px;
     }
 
     &.hidden {

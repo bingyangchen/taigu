@@ -196,3 +196,56 @@ test("[ACCT-R9.3] shows the default avatar once the avatar is cleared", () => {
     imgPersonFill,
   );
 });
+
+test("publishes a bounce past the bottom as the end of the scrollable range", async () => {
+  renderMain(PHONE_PORTRAIT);
+  expect(store.getState().mainPage).toMatchObject({ isScrollTopRestored: true });
+  const scrollingElement = document.documentElement;
+  const restoreGeometry = mockDocumentScroll(scrollingElement, {
+    scrollHeight: 2000,
+    clientHeight: 800,
+    scrollY: 1300,
+  });
+
+  try {
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+
+    // iOS reports the rubber-band bounce past the end as a position beyond it, and
+    // its way back must not read as scrolling up.
+    await vi.waitFor(() =>
+      expect(store.getState().mainPage).toMatchObject({
+        scrollTop: 1200,
+        isScrollTopRestored: false,
+      }),
+    );
+  } finally {
+    restoreGeometry();
+  }
+});
+
+function mockDocumentScroll(
+  scrollingElement: HTMLElement,
+  geometry: { scrollHeight: number; clientHeight: number; scrollY: number },
+): () => void {
+  const overrides: [object, string, unknown][] = [
+    [document, "scrollingElement", scrollingElement],
+    [scrollingElement, "scrollHeight", geometry.scrollHeight],
+    [scrollingElement, "clientHeight", geometry.clientHeight],
+    [window, "scrollY", geometry.scrollY],
+  ];
+  const originals = overrides.map(
+    ([target, key]) =>
+      [target, key, Object.getOwnPropertyDescriptor(target, key)] as const,
+  );
+  for (const [target, key, value] of overrides) {
+    Object.defineProperty(target, key, { configurable: true, value });
+  }
+  return () => {
+    for (const [target, key, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(target, key, descriptor);
+      else delete (target as Record<string, unknown>)[key];
+    }
+  };
+}

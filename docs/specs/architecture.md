@@ -397,6 +397,9 @@ Google 與瀏覽器在這個流程裡的行為如下：
 
   > 設計理由：選擇拖動時收起鍵盤，跟原生 App 的清單一樣。不採用鍵盤開著時隱藏導覽列與加號選單，因為頁面仍會在鍵盤上方捲動，畫面上的位置還是跟著鍵盤跑。iOS 不支援 viewport 的 `interactive-widget` 與 VirtualKeyboard API，所以也不能用這兩者讓版面避開鍵盤。
 
+- `Main` 發布到 Redux 的 `scrollTop` 限制在 0 到可捲動的最大值之間。2026-11 在 iOS 26.2 模擬器的 iPhone 17 Pro 實測，在 Safari 的窄版歷史紀錄頁只往下快滑到列表底部，回彈之後搜尋框會浮出，因為回彈的後半段被 `ScrollAwareFloatingControls` 當成往上捲；`scrollTop` 限制在最大值以內之後，搜尋框就不再浮出。
+- `Main` 還原捲動位置時，例如按上一頁回到一頁，把 `isScrollTopRestored` 設成 true，使用者捲動時設成 false。還原是從前一頁的捲動位置直接跳到這一頁的位置，所以 `ScrollAwareFloatingControls` 不把這一跳算進捲動的方向，否則搜尋框收起或浮出會取決於前一頁捲得多深。
+
 - 市場頁依名稱排序（見 FAV-R8）時用 `localeCompare(…, "zh-Hant")`。CLDR 對 zh-Hant 預設的排序是依筆畫，在 Node 22（ICU 76.1）實測，「中華電、台塑、台積電、聯發科、鴻海」依這個順序排列。
 
 Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（見 FEE-R1）時，才用這個總和減掉手續費折讓的總和算出來。

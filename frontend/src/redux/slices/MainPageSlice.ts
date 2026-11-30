@@ -8,6 +8,8 @@ export type StockDetailChartMode = "intraday" | "1M" | "1Q" | "1Y";
 interface MainPageState {
   headerTitle: string | null;
   scrollTop: number;
+  /** Whether `scrollTop` comes from restoring a position rather than from scrolling. */
+  isScrollTopRestored: boolean;
   dashboardDaysToShow: number;
   stockDetailChartMode: StockDetailChartMode;
   marketPageSubpageName: MarketTab;
@@ -18,6 +20,7 @@ interface MainPageState {
 const initialState: MainPageState = {
   headerTitle: null,
   scrollTop: 0,
+  isScrollTopRestored: false,
   dashboardDaysToShow: 30,
   stockDetailChartMode: "intraday",
   marketPageSubpageName: "holding",
@@ -32,8 +35,12 @@ export const mainPageSlice = createSlice({
     updateHeaderTitle(state, action: PayloadAction<string | null>) {
       state.headerTitle = action.payload;
     },
-    updateScrollTop(state, action: PayloadAction<number>) {
-      state.scrollTop = action.payload;
+    updateScrollTop(
+      state,
+      action: PayloadAction<{ scrollTop: number; isRestored: boolean }>,
+    ) {
+      state.scrollTop = action.payload.scrollTop;
+      state.isScrollTopRestored = action.payload.isRestored;
     },
     changeDashboardDaysToShow(state, action: PayloadAction<number>) {
       state.dashboardDaysToShow = action.payload;
