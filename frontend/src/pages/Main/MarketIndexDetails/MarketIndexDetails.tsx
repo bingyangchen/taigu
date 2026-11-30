@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
+  LiveIndicator,
   MarketIndexHistoricalLineChart,
   MarketIndexIntradayLineChart,
   RoundButton,
@@ -9,6 +10,7 @@ import {
   Skeleton,
   SpeedDial,
 } from "../../../components";
+import { useIsMarketIndexLive } from "../../../components/LiveIndicator/useIsMarketIndexLive";
 import type { SegmentedControlOption } from "../../../components/SegmentedControl/SegmentedControl";
 import { IconChevronLeft } from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
@@ -197,11 +199,6 @@ function MarketChart({
           />
         ) : null}
       </div>
-      {hasChart && status === "failed" && (
-        <p className={styles.update_error} role="status">
-          更新失敗，顯示上次取得的走勢
-        </p>
-      )}
     </section>
   );
 }
@@ -222,6 +219,7 @@ export default function MarketIndexDetails() {
     [prices, dates],
   );
   const sharedDate = getSharedMarketIndexDate(quotes.tse, quotes.otc);
+  const isLive = useIsMarketIndexLive();
   const isSharedIntradayError =
     range.historyLimit === null &&
     (status === "failed" || status === "retrying") &&
@@ -252,7 +250,10 @@ export default function MarketIndexDetails() {
           <IconChevronLeft sideLength="16" />
         </RoundButton>
         <div className={styles.title}>
-          <h1>大盤指數</h1>
+          <div className={styles.title_text}>
+            <h1>大盤指數</h1>
+            {isLive && <LiveIndicator subject="指數" />}
+          </div>
           {sharedDate && (
             <time className={styles.shared_date} dateTime={sharedDate}>
               {formatMarketIndexDate(quotes.tse)}

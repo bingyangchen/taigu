@@ -1,0 +1,57 @@
+@use "styles" as ds;
+
+$dot-size: 8px;
+$breath-duration: 2.4s;
+
+.main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-075);
+  color: var(--color-text-accent);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+.dot {
+  position: relative;
+  flex: none;
+  inline-size: $dot-size;
+  block-size: $dot-size;
+  border-radius: var(--radius-circle);
+  background-color: var(--color-bg-accent);
+}
+
+// Only this halo breathes, never the dot, so the light reads as on at any glance; it
+// animates only transform and opacity, which stay cheap for a whole session.
+.breathing::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-circle);
+  background-color: var(--color-bg-accent);
+  content: "";
+  animation: liveIndicatorBreathe $breath-duration var(--ease-in-out) infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@keyframes liveIndicatorBreathe {
+  0% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+.detail {
+  @include ds.visually-hidden;
+}

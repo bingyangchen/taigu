@@ -19,6 +19,9 @@ import type { RootState } from "../store";
 
 type RequestStatus = "loading" | "ready" | "failed";
 
+// How the last finished refresh of a list of prices ended (MKT-R24).
+export type PriceRefreshStatus = "idle" | "ready" | "failed";
+
 export type MarketIndexQueryStatus =
   | "idle"
   | "loading"
@@ -62,6 +65,7 @@ interface StockInfoState {
   marketIndexRealtimeStatus: MarketIndexQueryStatus;
   marketIndexRealtimeDates: Record<MarketId, string | null>;
   marketIndexRealtimePrices: Record<MarketId, MarketIndexIntradayPrices>;
+  holdingPriceStatus: PriceRefreshStatus;
 }
 
 const initialState: StockInfoState = {
@@ -76,6 +80,7 @@ const initialState: StockInfoState = {
   marketIndexRealtimeStatus: "idle",
   marketIndexRealtimeDates: { tse: null, otc: null },
   marketIndexRealtimePrices: { tse: {}, otc: {} },
+  holdingPriceStatus: "idle",
 };
 
 export const fetchRealtimeMarketIndex = createAsyncThunk(
@@ -109,6 +114,15 @@ export const fetchStockInfo = createAsyncThunk(
       `market/current-stock-info${sids.length > 0 ? `?sids=${sids.join(",")}` : ""}`,
       "get",
     );
+  },
+);
+
+// A thunk of its own, so the slice records how the holdings' refresh ended (MKT-R24)
+// apart from the other price fetches.
+export const fetchHoldingStockInfo = createAsyncThunk(
+  "stockInfo/fetchHoldingStockInfo",
+  async (sids: string[], { dispatch }): Promise<void> => {
+    await dispatch(fetchStockInfo(sids)).unwrap();
   },
 );
 
@@ -275,6 +289,12 @@ export const stockInfoSlice = createSlice({
         }
       })
       .addCase(fetchStockInfo.rejected, () => {})
+      .addCase(fetchHoldingStockInfo.fulfilled, (state) => {
+        state.holdingPriceStatus = "ready";
+      })
+      .addCase(fetchHoldingStockInfo.rejected, (state) => {
+        state.holdingPriceStatus = "failed";
+      })
 
       .addCase(fetchSingleStockInfo.pending, (state, action) => {
         state.sidStockInfoStatusMap[action.meta.arg] = "loading";

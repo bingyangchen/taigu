@@ -18,7 +18,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
 ## Writing a Plan
 
 1. Read the documents and agree the path:
-   - Read `product.md`, `architecture.md`, every affected spec, `roadmap.md`, and the output of `gh pr list --state open`. If the plan adds or changes a screen or UI copy, read `ui-guidelines.md` too.
+   - Read `product.md`, `architecture.md`, every affected spec, `roadmap.md`, and the output of `gh pr list --state open`, including the issues that open PRs record in the "已知問題" of `roadmap.md` on their branches. If the plan adds or changes a screen or UI copy, read `ui-guidelines.md` too.
    - Unless the user asked for a plan, agree the path with the user first, as "Choosing a Path" in `SKILL.md` describes.
    - Then, if a capability that the plan changes has no spec on `main`, stop and tell the user: the plan edits that spec's requirements, so backfill the capability first (see `references/backfill.md`) and continue once the backfill PR merges.
 2. Pick the ID:
@@ -72,5 +72,5 @@ How to revise a plan depends on whether its implementation has started, that is,
 ## Abandoning a Plan
 
 1. List every open PR whose plan names NNNN in `depends_on`. If there are any, tell the user and wait for a decision on each: revise it on its branch as "Revising a Plan" describes, or abandon it too.
-2. Close the plan's PR with a comment stating why, and which plan replaces it if any. Nothing on the branch has reached `main`, so no other file changes.
+2. Close the plan's PR with a comment stating why, and which plan replaces it if any. Nothing on the branch has reached `main`, so no other file changes, except one case: if the branch records issues in "已知問題" of `roadmap.md` that the plan does not fix, such as issues that a review found, ask the user whether to carry them to `main` through a trivial PR before closing, because closing the PR drops them.
 3. If the branch exists locally or on `origin`, tell the user and let them decide whether to delete it; never delete it yourself.

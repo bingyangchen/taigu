@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>盤中更新燈｜Taigu 設計稿</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        background: linear-gradient(
+          180deg,
+          var(--color-bg-shell-top) 0%,
+          var(--color-bg-shell-bottom) 100%
+        );
+        color: var(--color-text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .shell {
+        display: flex;
+        min-height: 100dvh;
+      }
+
+      /* Stand-in for MainSideBar; only its width matters to this draft. */
+      .sidebar {
+        flex: 0 0 var(--layout-sidebar-width);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-050);
+        padding: var(--space-200) var(--space-100);
+        border-right: 1px solid var(--color-border-subtle);
+        background: var(--color-bg-surface);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .sidebar span {
+        padding: var(--space-150);
+        border-radius: var(--radius-lg);
+      }
+
+      .sidebar span[aria-current] {
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      .content {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .main {
+        width: min(100%, 1120px);
+        margin: 0 auto;
+        padding: var(--space-400) var(--space-400) var(--space-600);
+        letter-spacing: 0;
+      }
+
+      [data-view="dashboard"] .market_view,
+      [data-view="market"] .dashboard_view {
+        display: none;
+      }
+
+      /* Proposal (the 做法 of PR #292): an 8px accent dot whose halo breathes, still on Free. */
+      .live {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-075);
+        color: var(--color-text-accent);
+        font-size: var(--font-size-xs);
+        font-weight: var(--font-weight-medium);
+        line-height: 1;
+        white-space: nowrap;
+      }
+
+      .live_dot {
+        position: relative;
+        flex: none;
+        inline-size: 8px;
+        block-size: 8px;
+        border-radius: 50%;
+        background: var(--color-bg-accent);
+      }
+
+      .live_dot::after {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: var(--color-bg-accent);
+        content: "";
+        animation: breathe 2.4s var(--ease-in-out) infinite;
+      }
+
+      @keyframes breathe {
+        0% {
+          opacity: 0.45;
+          transform: scale(1);
+        }
+        70%,
+        100% {
+          opacity: 0;
+          transform: scale(2.4);
+        }
+      }
+
+      [data-plan="free"] .live_dot::after,
+      .reduce .live_dot::after {
+        animation: none;
+        opacity: 0;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .live_dot::after {
+          animation: none;
+          opacity: 0;
+        }
+      }
+
+      .visually_hidden,
+      [data-variant="a"] .live_text {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      [data-state="off"] .live {
+        display: none;
+      }
+
+      .index_card {
+        display: block;
+        padding: var(--space-200) var(--space-250);
+        border-radius: var(--radius-2xl);
+        background-color: var(--color-bg-frosted);
+      }
+
+      .index_header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-050) var(--space-100);
+        padding-block-end: var(--space-100);
+        border-block-end: 1px solid var(--color-border-default);
+      }
+
+      .index_heading {
+        display: flex;
+        flex: 1 1 0;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-025) var(--space-150);
+        min-width: 0;
+      }
+
+      .index_title {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-100);
+      }
+
+      .index_title h2 {
+        margin: 0;
+        font-size: var(--font-size-sm);
+      }
+
+      .date {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      .action {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-050);
+        font-size: var(--font-size-xs);
+      }
+
+      .action svg,
+      .quiet svg {
+        inline-size: 12px;
+        block-size: 12px;
+        fill: currentColor;
+      }
+
+      .index_markets {
+        display: grid;
+        grid-template-columns: repeat(2, max-content minmax(0, 1fr) max-content);
+        column-gap: var(--space-100);
+      }
+
+      .index_market {
+        display: grid;
+        grid-template-columns: subgrid;
+        grid-column: span 3;
+        align-items: center;
+        padding-block-start: var(--space-150);
+      }
+
+      .index_market:first-child {
+        padding-inline-end: var(--space-250);
+      }
+
+      .index_market + .index_market {
+        padding-inline-start: var(--space-250);
+      }
+
+      .index_name {
+        align-self: start;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .index_chart {
+        block-size: 48px;
+      }
+
+      .index_chart svg {
+        inline-size: 100%;
+        block-size: 100%;
+      }
+
+      .index_values {
+        display: grid;
+        justify-items: end;
+        row-gap: var(--space-050);
+        font-size: var(--font-size-xs);
+      }
+
+      .index_values strong {
+        font-size: var(--font-size-lg);
+      }
+
+      .up {
+        color: var(--color-price-up);
+      }
+
+      .down {
+        color: var(--color-price-down);
+      }
+
+      .placeholder_block {
+        margin-top: var(--space-300);
+        padding: var(--space-300);
+        border-radius: var(--radius-2xl);
+        background: var(--color-bg-frosted);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .placeholder_block strong {
+        display: block;
+        margin-top: var(--space-100);
+        color: var(--color-text-accent-large);
+        font-size: var(--font-size-3xl);
+      }
+
+      .summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-300);
+        padding: var(--space-100) 0 var(--space-050);
+      }
+
+      .summary_copy {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-075);
+        min-width: 0;
+        padding-left: var(--space-100);
+      }
+
+      .summary_title {
+        display: flex;
+        align-items: center;
+        gap: var(--space-100);
+      }
+
+      .summary_title h1 {
+        margin: 0;
+        font-size: var(--font-size-2xl);
+        font-weight: var(--font-weight-bold);
+        line-height: var(--line-height-tight);
+      }
+
+      .summary_copy p {
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(86px, max-content));
+        padding: var(--space-150) 0;
+        border-radius: var(--radius-xl);
+        background: var(--color-bg-muted);
+      }
+
+      .metric {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-050);
+        padding: 0 var(--space-250);
+      }
+
+      .metric span {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      .metric strong {
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-bold);
+        line-height: var(--line-height-snug);
+      }
+
+      .control_bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-200);
+        min-height: 56px;
+        margin-top: var(--space-250);
+      }
+
+      .quiet {
+        display: flex;
+        align-items: center;
+        gap: var(--space-100);
+        height: 52px;
+        padding: 0 var(--space-150);
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-muted);
+        color: var(--color-text-tertiary);
+        font-size: var(--font-size-md);
+      }
+
+      .quiet.search {
+        width: 280px;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: var(--space-200);
+        margin-top: var(--space-200);
+      }
+
+      .stock_card {
+        display: flex;
+        justify-content: space-between;
+        padding: var(--space-200);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: var(--radius-xl);
+        background: var(--color-bg-frosted);
+        box-shadow: var(--shadow-md);
+      }
+
+      .stock_card b {
+        display: block;
+        font-size: var(--font-size-md);
+      }
+
+      .stock_card small {
+        color: var(--color-text-tertiary);
+        font-size: var(--font-size-xs);
+      }
+
+      .stock_price {
+        text-align: right;
+      }
+
+      .stock_price b {
+        font-size: var(--font-size-xl);
+      }
+
+      .stock_price small {
+        display: block;
+        color: inherit;
+      }
+
+      .bottom_nav {
+        display: none;
+      }
+
+      @media (width < 600px) {
+        .sidebar {
+          display: none;
+        }
+
+        .main {
+          padding: var(--space-200) 0 calc(var(--space-600) + 64px);
+        }
+
+        .index_card {
+          margin-inline: var(--space-200);
+          padding: var(--space-200);
+        }
+
+        .index_markets {
+          grid-template-columns: max-content minmax(0, 1fr);
+        }
+
+        .index_market {
+          grid-column: 1 / -1;
+          grid-template-rows: auto auto;
+          row-gap: var(--space-050);
+          padding-block: var(--space-100);
+        }
+
+        .index_market:first-child {
+          padding-inline-end: 0;
+        }
+
+        .index_market + .index_market {
+          padding-inline-start: 0;
+          border-top: 1px solid var(--color-border-default);
+        }
+
+        .index_name {
+          grid-column: 1;
+          grid-row: 1;
+        }
+
+        .index_values {
+          grid-column: 1;
+          grid-row: 2;
+          justify-items: start;
+          row-gap: var(--space-025);
+        }
+
+        .index_chart {
+          grid-column: 2;
+          grid-row: 1 / span 2;
+          block-size: auto;
+          align-self: stretch;
+        }
+
+        .placeholder_block {
+          margin-inline: var(--space-200);
+        }
+
+        .market_view {
+          padding-inline: var(--space-200);
+        }
+
+        .summary {
+          flex-direction: column;
+          align-items: stretch;
+          gap: var(--space-250);
+          padding: 0;
+        }
+
+        .metrics {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .control_bar {
+          flex-direction: column;
+          align-items: stretch;
+          gap: var(--space-150);
+        }
+
+        .quiet {
+          height: 44px;
+          background: var(--color-bg-frosted);
+        }
+
+        .quiet.search {
+          width: auto;
+        }
+
+        .bottom_nav {
+          position: fixed;
+          inset: auto 0 0;
+          display: flex;
+          justify-content: space-around;
+          padding: var(--space-150) 0 var(--space-200);
+          border-top: 1px solid var(--color-border-subtle);
+          background: var(--color-bg-surface);
+          color: var(--color-text-secondary);
+          font-size: var(--font-size-2xs);
+        }
+
+        .bottom_nav span[aria-current] {
+          color: var(--color-text-accent);
+        }
+      }
+
+      .demo {
+        position: fixed;
+        right: var(--space-200);
+        bottom: var(--space-200);
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-100);
+        max-width: min(420px, calc(100vw - 2 * var(--space-200)));
+        padding: var(--space-150);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background: var(--color-bg-surface);
+        box-shadow: var(--shadow-md);
+        font-size: var(--font-size-xs);
+      }
+
+      .demo[hidden] {
+        display: none;
+      }
+
+      .demo fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-050);
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .demo legend {
+        margin-bottom: var(--space-050);
+        color: var(--color-text-secondary);
+      }
+
+      .demo label {
+        padding: var(--space-050) var(--space-100);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-pill);
+        cursor: pointer;
+      }
+
+      .demo input {
+        position: absolute;
+        opacity: 0;
+      }
+
+      .demo label:has(input:checked) {
+        border-color: var(--color-bg-accent);
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      .demo label:has(input:focus-visible) {
+        outline: 2px solid var(--color-bg-accent);
+        outline-offset: 2px;
+      }
+
+      .demo p {
+        margin: 0;
+        color: var(--color-text-secondary);
+        line-height: var(--line-height-snug);
+      }
+    </style>
+  </head>
+  <body data-view="dashboard" data-state="live" data-variant="b" data-plan="standard">
+    <div class="shell">
+      <nav class="sidebar" aria-label="主選單">
+        <span data-nav="dashboard" aria-current="page">儀表板</span>
+        <span data-nav="market">市場</span>
+        <span>歷史紀錄</span>
+        <span>買賣計畫</span>
+        <span>新增</span>
+        <span>搜尋</span>
+      </nav>
+      <div class="content">
+        <main class="main">
+          <div class="dashboard_view">
+            <a class="index_card" href="#">
+              <div class="index_header">
+                <div class="index_heading">
+                  <span class="index_title">
+                    <h2>大盤指數</h2>
+                    <span class="live">
+                      <span class="live_dot" aria-hidden="true"></span>
+                      <span class="live_text">盤中</span>
+                      <span class="visually_hidden" data-live-detail="指數"></span>
+                    </span>
+                  </span>
+                  <time class="date">行情日期 2026/12/01</time>
+                </div>
+                <span class="action">
+                  查看走勢
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M15.4,9.88,10.81,5.29a1,1,0,0,0-1.41,0,1,1,0,0,0,0,1.42L14,11.29a1,1,0,0,1,0,1.42L9.4,17.29a1,1,0,0,0,1.41,1.42l4.59-4.59A3,3,0,0,0,15.4,9.88Z"
+                    />
+                  </svg>
+                </span>
+              </div>
+              <div class="index_markets">
+                <div class="index_market">
+                  <span class="index_name">加權指數</span>
+                  <div class="index_chart" data-spark="tse"></div>
+                  <div class="index_values">
+                    <strong>23,481.62</strong>
+                    <span class="up">▲146.37 (0.63%)</span>
+                  </div>
+                </div>
+                <div class="index_market">
+                  <span class="index_name">櫃買指數</span>
+                  <div class="index_chart" data-spark="otc"></div>
+                  <div class="index_values">
+                    <strong>252.18</strong>
+                    <span class="down">▼1.24 (0.49%)</span>
+                  </div>
+                </div>
+              </div>
+            </a>
+            <div class="placeholder_block">投入金額<strong>$1,284,560</strong></div>
+          </div>
+
+          <div class="market_view">
+            <section class="summary">
+              <div class="summary_copy">
+                <div class="summary_title">
+                  <h1 data-title>持股追蹤</h1>
+                  <span class="live">
+                    <span class="live_dot" aria-hidden="true"></span>
+                    <span class="live_text">盤中</span>
+                    <span class="visually_hidden" data-live-detail="價格"></span>
+                  </span>
+                </div>
+                <p data-subtitle>追蹤你的持股現況、報酬率與最新價格。</p>
+              </div>
+              <div class="metrics">
+                <div class="metric"><span>持股檔數</span><strong>6</strong></div>
+                <div class="metric"><span>今日上漲</span><strong class="up">4</strong></div>
+                <div class="metric"><span>今日下跌</span><strong class="down">2</strong></div>
+              </div>
+            </section>
+            <section class="control_bar" aria-label="市場控制列">
+              <div class="SegmentedControl_main SegmentedControl_subtle">
+                <div
+                  class="SegmentedControl_list"
+                  style="--option-count: 2; --option-width: 80px; --active-index: 0"
+                >
+                  <div class="SegmentedControl_sliding_background"></div>
+                  <button class="SegmentedControl_trigger SegmentedControl_active" type="button">
+                    持股
+                  </button>
+                  <button class="SegmentedControl_trigger" type="button">關注</button>
+                </div>
+              </div>
+              <span class="quiet search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"
+                  />
+                </svg>
+                搜尋持股代號或名稱
+              </span>
+            </section>
+            <section class="cards" id="cards"></section>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <nav class="bottom_nav" aria-label="底部導覽">
+      <span data-nav="dashboard" aria-current="page">儀表板</span>
+      <span data-nav="market">市場</span>
+      <span>歷史紀錄</span>
+      <span>買賣計畫</span>
+      <span>帳號</span>
+    </nav>
+
+    <form class="demo" aria-label="設計稿切換">
+      <fieldset>
+        <legend>畫面</legend>
+        <label><input type="radio" name="view" value="dashboard" checked />儀表板</label>
+        <label><input type="radio" name="view" value="market" />市場頁</label>
+      </fieldset>
+      <fieldset>
+        <legend>狀態</legend>
+        <label><input type="radio" name="state" value="live" checked />盤中更新成功（亮）</label>
+        <label><input type="radio" name="state" value="off" />收盤、休市或更新失敗（熄）</label>
+        <label><input type="radio" name="state" value="reduce" />減少動態效果</label>
+      </fieldset>
+      <fieldset>
+        <legend>樣式</legend>
+        <label><input type="radio" name="variant" value="a" />A 只有燈</label>
+        <label><input type="radio" name="variant" value="b" checked />B 燈加「盤中」（推薦）</label>
+      </fieldset>
+      <fieldset>
+        <legend>方案</legend>
+        <label><input type="radio" name="plan" value="standard" checked />Standard（每 30 秒）</label>
+        <label><input type="radio" name="plan" value="free" />Free（每 10 分鐘）</label>
+      </fieldset>
+      <p data-caption></p>
+    </form>
+
+    <script>
+      const sparkPoints = {
+        tse: [0, 4, 3, 8, 6, 11, 14, 12, 16, 15, 19, 18, 22, 21, 24],
+        otc: [10, 9, 11, 7, 8, 6, 7, 4, 5, 3, 4, 2, 3, 1, 2],
+      };
+      for (const el of document.querySelectorAll("[data-spark]")) {
+        const values = sparkPoints[el.dataset.spark];
+        const max = Math.max(...values);
+        const points = values
+          .map((value, index) => `${(index / (values.length - 1)) * 100},${40 - (value / max) * 36}`)
+          .join(" ");
+        const tone = el.dataset.spark === "tse" ? "up" : "down";
+        el.innerHTML = `<svg viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><polyline points="${points}" fill="none" stroke="var(--color-price-${tone})" stroke-width="1.5" vector-effect="non-scaling-stroke" /></svg>`;
+      }
+
+      const stocks = [
+        ["台積電", "2330", "1,085", "▲ 15.00 1.40%", "up"],
+        ["聯發科", "2454", "1,320", "▼ 10.00 0.75%", "down"],
+        ["鴻海", "2317", "212.5", "▲ 3.50 1.67%", "up"],
+        ["元大高股息", "0056", "37.42", "▲ 0.12 0.32%", "up"],
+        ["台達電", "2308", "418", "▲ 6.00 1.46%", "up"],
+        ["國泰金", "2882", "61.3", "▼ 0.40 0.65%", "down"],
+      ];
+      document.getElementById("cards").innerHTML = stocks
+        .map(
+          ([name, sid, price, change, tone]) => `
+        <article class="stock_card">
+          <div><b>${name}</b><small>${sid}</small></div>
+          <div class="stock_price" style="color: var(--color-price-${tone})"><b>${price}</b><small>${change}</small></div>
+        </article>`,
+        )
+        .join("");
+
+      const captions = {
+        live: "交易時段內，這個位置最近一次更新成功：圓點一直亮著，外圈緩慢呼吸。Free 方案 10 分鐘才更新一次，所以圓點亮著但不呼吸。Screen reader 讀到「盤中，指數每 30 秒更新」這類完整的句子。",
+        off: "13:30 收盤、休市日、更新失敗，或「關注」沒有自選股時，燈與「盤中」都不顯示，標題回到原本的樣子。",
+        reduce: "使用者開啟「減少動態效果」時，外圈不再呼吸，只留一直亮著的圓點。",
+      };
+
+      const form = document.querySelector(".demo");
+      const apply = () => {
+        const data = new FormData(form);
+        const state = data.get("state");
+        document.body.dataset.view = data.get("view");
+        document.body.dataset.state = state === "off" ? "off" : "live";
+        document.body.classList.toggle("reduce", state === "reduce");
+        document.body.dataset.variant = data.get("variant");
+        for (const nav of document.querySelectorAll("[data-nav]")) {
+          nav.toggleAttribute("aria-current", nav.dataset.nav === data.get("view"));
+        }
+        document.body.dataset.plan = data.get("plan");
+        const interval = data.get("plan") === "free" ? "10 分鐘" : "30 秒";
+        for (const el of document.querySelectorAll("[data-live-detail]")) {
+          el.textContent = `，${el.dataset.liveDetail}每 ${interval}更新`;
+        }
+        form.querySelector("[data-caption]").textContent = captions[state];
+      };
+
+      const tabs = [
+        ["持股追蹤", "追蹤你的持股現況、報酬率與最新價格。"],
+        ["關注", "觀察你關注的股票，等待適合的進場時機。"],
+      ];
+      const tabList = document.querySelector(".SegmentedControl_list");
+      tabList.querySelectorAll(".SegmentedControl_trigger").forEach((button, index) => {
+        button.addEventListener("click", () => {
+          tabList.style.setProperty("--active-index", index);
+          tabList
+            .querySelectorAll(".SegmentedControl_trigger")
+            .forEach((other) => other.classList.toggle("SegmentedControl_active", other === button));
+          document.querySelector("[data-title]").textContent = tabs[index][0];
+          document.querySelector("[data-subtitle]").textContent = tabs[index][1];
+        });
+      });
+
+      const params = new URLSearchParams(location.search);
+      for (const [name, value] of params) {
+        const input = form.querySelector(`input[name="${name}"][value="${value}"]`);
+        if (input) input.checked = true;
+      }
+      if (params.has("nodemo")) form.hidden = true;
+      form.addEventListener("change", apply);
+      apply();
+    </script>
+  </body>
+</html>

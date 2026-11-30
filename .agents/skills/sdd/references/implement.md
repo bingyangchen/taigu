@@ -24,7 +24,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - The tested behavior that "做法要點" asks for, recorded in `architecture.md`.
    - Each legal page that "做法要點" names, with the new text.
    - The plan with `status: done`, moved to `docs/plans/archive/` with `git mv`. Once a PR is ready for review, CI fails while any plan is still in `docs/plans/`.
-   - `roadmap.md` matching every deviation that changes which issues the plan fixes or whether it finishes its stage; the plan stage already made the other roadmap edits.
+   - `roadmap.md` matching every deviation that changes which issues the plan fixes or whether it finishes its stage; the plan stage already made the other roadmap edits, apart from the issues that a review in this implementation records on this branch, as "Handling Findings" in `references/review.md` describes, which are not deviations.
 6. If the branch adds or changes a frontend screen, do not start the code review yet. Tell the user which screens changed, with their URLs on `https://local.taigu.tw`, and wait until the user says they have finished polishing them; the user may edit the code on this branch in the meantime. Then read the user's edits:
    - Where they change behavior or copy that a spec states, confirm with the user and update the spec on this branch to match, which is a deviation.
    - Where a screen now differs from its draft in "設計稿", that difference is a deviation too, recorded in the PR body and not by editing the draft.

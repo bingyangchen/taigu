@@ -9,8 +9,8 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
 - No open `[backfill]` PR covers the capability.
 
 1. Create branch `backfill/<capability>` from up-to-date `main`.
-2. Read the capability, starting from its row in the feature-to-code map of `architecture.md`:
-   - Its code: the frontend page and the components it uses, the backend app, and the scheduler jobs that touch its data.
+2. Read the capability, starting from its row in the capability map of `architecture.md`:
+   - Its code: the frontend pages that `frontend/src/router.tsx` maps its URLs to and the components they use, the backend app under `api-server/main/`, and the scheduler jobs that touch its data.
    - Its existing tests.
    - Everything `product.md`, `architecture.md`, and `ui-guidelines.md` say about it.
 3. Copy `templates/spec.md` to `docs/specs/<capability>.md` and describe what the code on `main` does, as the user sees it, including errors, quota limits, and the differences between the Free and Standard plans.
@@ -20,7 +20,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Fix it first with a change (see `references/change.md`), then rebase this branch onto `main` after the fix merges and describe the fixed behavior.
    - Leave the case out of the spec and record it in `roadmap.md` for a later plan (see `references/roadmap-conventions.md`).
    - Describe it as it is, because the user confirms it is intended.
-5. Move each rule of this capability from the "Domain 規則" section of `architecture.md` into the spec, written as a requirement, and change every reference to the moved rule, such as one in the glossary of `product.md`, to cite the requirement by ID. Link the spec from the capability's row in the feature-to-code map.
+5. Move each rule of this capability from the "Domain 規則" section of `architecture.md` into the spec, written as a requirement, and change every reference to the moved rule, such as one in the glossary of `product.md`, to cite the requirement by ID. Link the spec from the capability's row in the capability map.
 6. Test the spec:
    - For each scenario, find the existing tests that assert its 結果, and name the scenario in them (see `references/spec-conventions.md`).
    - Write a section in `tests/manual/` for every scenario that no test covers.

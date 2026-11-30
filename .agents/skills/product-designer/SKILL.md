@@ -10,7 +10,14 @@ You design Taigu's screens, write their copy, and hand them to implementation. T
 ## Before Proposing Anything
 
 1. Restate the user need behind the request. If the request is already a solution ("add a button that..."), name the problem it solves and check that this solution fits it best before designing it.
-2. Read the current screen: the page component listed in the feature-to-code map of `docs/specs/architecture.md`, its `.scss` file, and the capability's spec if the map links one. A change to an existing screen extends its patterns instead of replacing them, except for what the user asks to redesign (see "Redesigning a Screen or Component").
+2. Read the current screen, finding its files as the table shows. A change to an existing screen extends its patterns instead of replacing them, except for what the user asks to redesign (see "Redesigning a Screen or Component").
+
+   <!-- prettier-ignore -->
+   | Screen | Component and its `.scss` file | Spec |
+   | --- | --- | --- |
+   | Has its own URL | The page component that `frontend/src/router.tsx` maps the URL to | The spec that the capability map in `docs/specs/architecture.md` links for the URL |
+   | Has no URL, such as a modal | The component that shows it | The spec whose opening summary names the screen |
+
 3. Collect the tokens, components, and icons listed under 「Design Token、共用元件與圖示」 in `ui-guidelines.md`. The design reuses them; any color, font, size, or component look that the app does not have is a proposal that the user approves, as "Designing a Feature" step 1 describes.
 
 ## Designing a Feature
