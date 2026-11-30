@@ -771,6 +771,23 @@
         form.querySelector("[data-caption]").textContent = captions[state];
       };
 
+      // The 持股 and 關注 tabs switch the market header; the light follows each tab's own prices.
+      const tabs = [
+        ["持股追蹤", "追蹤你的持股現況、報酬率與最新價格。"],
+        ["關注", "觀察你關注的股票，等待適合的進場時機。"],
+      ];
+      const tabList = document.querySelector(".SegmentedControl_list");
+      tabList.querySelectorAll(".SegmentedControl_trigger").forEach((button, index) => {
+        button.addEventListener("click", () => {
+          tabList.style.setProperty("--active-index", index);
+          tabList
+            .querySelectorAll(".SegmentedControl_trigger")
+            .forEach((other) => other.classList.toggle("SegmentedControl_active", other === button));
+          document.querySelector("[data-title]").textContent = tabs[index][0];
+          document.querySelector("[data-subtitle]").textContent = tabs[index][1];
+        });
+      });
+
       const params = new URLSearchParams(location.search);
       for (const [name, value] of params) {
         const input = form.querySelector(`input[name="${name}"][value="${value}"]`);
