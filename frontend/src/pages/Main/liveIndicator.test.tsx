@@ -285,12 +285,16 @@ test("[MKT-R24.8] keeps the light off on the 持股 tab without holdings", async
   expect(queryLight("價格")).not.toBeInTheDocument();
 });
 
-test("[MKT-R24.9] lights the index page only while 今日 is selected", async () => {
+test("[MKT-R24.9] lights the index page on every range", async () => {
   await renderPage("/market-index");
   const header = screen.getByRole("heading", { name: "大盤指數" }).closest("header");
   expect(header).not.toBeNull();
   expect(within(header as HTMLElement).getByText("盤中")).toBeInTheDocument();
 
   await user.click(screen.getByRole("tab", { name: /^1M/ }));
-  expect(queryLight("指數")).not.toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: /^1M/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(queryLight("指數")).toBeInTheDocument();
 });

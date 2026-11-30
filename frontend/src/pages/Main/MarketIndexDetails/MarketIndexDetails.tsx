@@ -219,8 +219,7 @@ export default function MarketIndexDetails() {
     [prices, dates],
   );
   const sharedDate = getSharedMarketIndexDate(quotes.tse, quotes.otc);
-  const isMarketIndexLive = useIsMarketIndexLive();
-  const isLive = isMarketIndexLive && range.historyLimit === null;
+  const isLive = useIsMarketIndexLive();
   const isSharedIntradayError =
     range.historyLimit === null &&
     (status === "failed" || status === "retrying") &&
