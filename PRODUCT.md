@@ -29,7 +29,7 @@ See "定位" in [docs/specs/product.md](docs/specs/product.md#定位).
 
 - Scope, pricing plans, and non-goals: "[範圍](docs/specs/product.md#範圍)" and "[不做的事](docs/specs/product.md#不做的事)" in `docs/specs/product.md`.
 - Terminology: "術語表" in [docs/specs/product.md](docs/specs/product.md#術語表).
-- Behavior of each capability: the capability specs in [docs/specs/](docs/specs/), listed in the feature-to-code map of [docs/specs/architecture.md](docs/specs/architecture.md).
+- Behavior of each capability: the capability specs in [docs/specs/](docs/specs/), listed in the capability map of [docs/specs/architecture.md](docs/specs/architecture.md).
 - Technical constraints: [docs/specs/architecture.md](docs/specs/architecture.md).
 
 ## Brand Commitments
