@@ -44,6 +44,7 @@ import styles from "./Main.module.scss";
 import {
   captureViewPosition,
   findScrollAnchor,
+  getMaxScrollTop,
   getScrollTop,
   getViewHistory,
   restoreViewPosition,
@@ -124,13 +125,19 @@ function Main() {
     return mainRef.current;
   };
 
-  const publishScrollTop = (): void => {
+  const publishScrollTop = ({
+    isScrollTopRestored,
+  }: {
+    isScrollTopRestored: boolean;
+  }): void => {
     const container = getScrollContainer();
     if (!container) return;
-    const top = getScrollTop(container);
+    // An iOS rubber-band bounce past the bottom reports a scroll position beyond the
+    // end, and its way back would read as scrolling up.
+    const top = Math.min(getScrollTop(container), getMaxScrollTop(container));
     if (top === lastDispatchedScrollTopRef.current) return;
     lastDispatchedScrollTopRef.current = top;
-    dispatch(updateScrollTop(top));
+    dispatch(updateScrollTop({ scrollTop: top, isScrollTopRestored }));
   };
 
   const capturePosition = (): ViewPosition | null => {
@@ -163,10 +170,7 @@ function Main() {
     const hasMovedSinceRestore = (container: Window | HTMLElement) => {
       const restoredTop = restoredScrollTops.get(container);
       if (restoredTop === undefined) return false;
-      const element =
-        container instanceof HTMLElement ? container : document.scrollingElement;
-      if (!element) return false;
-      const maxTop = Math.max(0, element.scrollHeight - element.clientHeight);
+      const maxTop = getMaxScrollTop(container);
       return Math.abs(getScrollTop(container) - Math.min(restoredTop, maxTop)) > 1;
     };
 
@@ -202,7 +206,7 @@ function Main() {
         : true;
       restoredScrollTops.set(container, getScrollTop(container));
       if (page) restoredScrollTops.set(page, getScrollTop(page));
-      publishScrollTop();
+      publishScrollTop({ isScrollTopRestored: true });
 
       if (
         document.activeElement === document.body ||
@@ -353,7 +357,7 @@ function Main() {
 
       scrollAnimationFrameIdRef.current = requestAnimationFrame(() => {
         scrollAnimationFrameIdRef.current = null;
-        latestRenderRef.current.publishScrollTop();
+        latestRenderRef.current.publishScrollTop({ isScrollTopRestored: false });
       });
     };
 
@@ -367,7 +371,7 @@ function Main() {
     if (position || latest.navigationType !== "POP") {
       latest.restorePosition(position ?? { top: 0 });
     } else {
-      latest.publishScrollTop();
+      latest.publishScrollTop({ isScrollTopRestored: true });
     }
     const removePageReturnListener = Util.addPageReturnListener(() =>
       dispatch(openSession()),

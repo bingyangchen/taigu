@@ -2,102 +2,90 @@ import React, { memo, useLayoutEffect, useRef, useState } from "react";
 
 import { useAppSelector } from "../../redux/hooks";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import {
+  type ControlsLayout,
+  type ControlsState,
+  initialControlsState,
+  makeNextControlsState,
+} from "./controlsState";
 import styles from "./ScrollAwareFloatingControls.module.scss";
+
+const STUCK_TOP = 18;
 
 interface Props {
   children: React.ReactNode;
   className?: string;
 }
 
-interface ControlsState {
-  isActivated: boolean;
-  isVisible: boolean;
-  shouldAnimate: boolean;
-}
-
-interface ScrollTracking {
-  activationScrollTop: number;
-  lastScrollTop: number;
-  upwardDistance: number;
-  downwardDistance: number;
-}
-
 function ScrollAwareFloatingControls({ children, className = "" }: Props) {
   const scrollTop = useAppSelector((state) => state.mainPage.scrollTop);
+  const isScrollTopRestored = useAppSelector(
+    (state) => state.mainPage.isScrollTopRestored,
+  );
   const isNarrowLayout = useIsNarrowLayout();
-  const [state, setState] = useState<ControlsState>({
-    isActivated: false,
-    isVisible: true,
-    shouldAnimate: true,
-  });
+  const [appearance, setAppearance] =
+    useState<Pick<ControlsState, "placement" | "shouldAnimate">>(initialControlsState);
+  const flowAnchorRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<HTMLDivElement>(null);
-  const trackingRef = useRef<ScrollTracking | null>(null);
+  const stateRef = useRef(initialControlsState);
+  const lastScrollTopRef = useRef(scrollTop);
 
   useLayoutEffect(() => {
-    const tracking = trackingRef.current;
-    if (!tracking) {
-      const controlsElement = controlsRef.current;
-      trackingRef.current = {
-        activationScrollTop: controlsElement
-          ? scrollTop + controlsElement.getBoundingClientRect().bottom
-          : 0,
-        lastScrollTop: scrollTop,
-        upwardDistance: 0,
-        downwardDistance: 0,
-      };
-      return;
+    const scrollDelta = scrollTop - lastScrollTopRef.current;
+    lastScrollTopRef.current = scrollTop;
+    const flowAnchor = flowAnchorRef.current;
+    const controls = controlsRef.current;
+    if (!flowAnchor || !controls) return;
+
+    let nextState = initialControlsState;
+    if (isNarrowLayout) {
+      const layout = getControlsLayout(flowAnchor, controls);
+      // A restored position, such as after Back, is a jump from wherever the previous
+      // page was, so the scroll so far says nothing about it: start over from the
+      // flow, as if the user had scrolled here from the top.
+      nextState = isScrollTopRestored
+        ? makeNextControlsState(initialControlsState, layout, 0)
+        : makeNextControlsState(stateRef.current, layout, scrollDelta);
     }
-    if (!isNarrowLayout || tracking.lastScrollTop === scrollTop) return;
+    if (nextState === stateRef.current) return;
+    stateRef.current = nextState;
+    setAppearance((previous) =>
+      previous.placement === nextState.placement &&
+      previous.shouldAnimate === nextState.shouldAnimate
+        ? previous
+        : { placement: nextState.placement, shouldAnimate: nextState.shouldAnimate },
+    );
+  }, [isNarrowLayout, isScrollTopRestored, scrollTop]);
 
-    const delta = scrollTop - tracking.lastScrollTop;
-    tracking.lastScrollTop = scrollTop;
-
-    if (!state.isActivated) {
-      if (scrollTop >= tracking.activationScrollTop && delta > 0) {
-        tracking.upwardDistance = 0;
-        tracking.downwardDistance = 0;
-        setState({ isActivated: true, isVisible: false, shouldAnimate: false });
-      }
-      return;
-    }
-
-    if (scrollTop < tracking.activationScrollTop) {
-      tracking.upwardDistance = 0;
-      tracking.downwardDistance = 0;
-      setState({ isActivated: false, isVisible: true, shouldAnimate: true });
-      return;
-    }
-
-    if (delta > 0) {
-      tracking.downwardDistance += delta;
-      tracking.upwardDistance = 0;
-      if (tracking.downwardDistance >= 8 && state.isVisible) {
-        setState((previous) => ({
-          ...previous,
-          isVisible: false,
-          shouldAnimate: true,
-        }));
-      }
-    } else if (delta < 0) {
-      tracking.upwardDistance += Math.abs(delta);
-      tracking.downwardDistance = 0;
-      if (tracking.upwardDistance >= 12 && !state.isVisible) {
-        setState((previous) => ({ ...previous, isVisible: true, shouldAnimate: true }));
-      }
-    }
-  }, [isNarrowLayout, scrollTop, state.isActivated, state.isVisible]);
-
-  const isActivated = isNarrowLayout && state.isActivated;
+  const isDetached = isNarrowLayout && appearance.placement !== "inFlow";
   return (
-    <div
-      ref={controlsRef}
-      className={`${styles.main} ${className} ${isActivated ? styles.active : ""} ${
-        isActivated && !state.isVisible ? styles.hidden : ""
-      } ${isActivated && !state.shouldAnimate ? styles.no_transition : ""}`}
-    >
-      {children}
-    </div>
+    <>
+      {/* Marks where the page flow puts the controls while they are detached. */}
+      <div ref={flowAnchorRef} />
+      <div
+        ref={controlsRef}
+        className={`${styles.main} ${className} ${isDetached ? styles.detached : ""} ${
+          isDetached && appearance.placement === "hidden" ? styles.hidden : ""
+        } ${isNarrowLayout && !appearance.shouldAnimate ? styles.no_transition : ""}`}
+        style={isDetached ? { top: STUCK_TOP } : undefined}
+      >
+        {children}
+      </div>
+    </>
   );
 }
 
 export default memo(ScrollAwareFloatingControls);
+
+function getControlsLayout(
+  flowAnchor: HTMLElement,
+  controls: HTMLElement,
+): ControlsLayout {
+  return {
+    flowTop:
+      flowAnchor.getBoundingClientRect().bottom +
+      parseFloat(getComputedStyle(controls).marginTop),
+    height: controls.offsetHeight,
+    stuckTop: STUCK_TOP,
+  };
+}

@@ -75,6 +75,12 @@ export function getScrollTop(container: Window | HTMLElement): number {
   );
 }
 
+export function getMaxScrollTop(container: Window | HTMLElement): number {
+  const element =
+    container instanceof HTMLElement ? container : document.scrollingElement;
+  return element ? Math.max(0, element.scrollHeight - element.clientHeight) : 0;
+}
+
 function getViewportTop(container: Window | HTMLElement): number {
   return container instanceof HTMLElement ? container.getBoundingClientRect().top : 0;
 }
