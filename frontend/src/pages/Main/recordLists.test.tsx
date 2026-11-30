@@ -51,7 +51,7 @@ function makeStore({
       }),
       tradePlan: slice("tradePlan", { tradePlans, isWaiting: false }),
       stockInfo: slice("stockInfo", { sidStockInfoMap: {} }),
-      mainPage: slice("mainPage", { scrollTop: 0 }),
+      mainPage: slice("mainPage", { scrollTop: 0, isScrollTopRestored: false }),
     },
   });
 }
