@@ -87,7 +87,7 @@ $market-separation: min(2cqi, var(--space-250));
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
   align-items: center;
-  column-gap: var(--space-100);
+  gap: var(--space-050) var(--space-100);
 }
 
 @container market-index-summary (width < #{$side-by-side-min-width}) {
@@ -159,10 +159,6 @@ $market-separation: min(2cqi, var(--space-250));
     grid-template-columns: minmax(0, 1fr) max-content;
   }
 
-  .market {
-    row-gap: var(--space-050);
-  }
-
   // On a row of its own, a short chart keeps the card from growing taller.
   .chart {
     grid-column: 1 / -1;
@@ -210,18 +206,15 @@ $market-separation: min(2cqi, var(--space-250));
   color: var(--color-price-down);
 }
 
-// In the narrow layout, a stacked market sets its name, value and change in one
-// column, so its chart takes the rest of the row and grows as tall as that column.
-// The markets of a landscape phone, which also uses the narrow layout, stay side by
-// side, and a card too narrow for a chart beside its figures keeps the chart's own row.
+// In the narrow layout, stacked markets set the name, value and change in one column,
+// so the chart takes the rest of the row and grows as tall as that column; the wide
+// layout keeps each market on one row. Side-by-side markets and a card under 16rem keep
+// their own layouts. This block overrides the base `.market_identity` and `.values`
+// rules at equal specificity, so it must stay after them.
 @include ds.narrow-layout {
   @container market-index-summary (#{$chart-own-row-max-width} <= width < #{$side-by-side-min-width}) {
     .markets {
       grid-template-columns: max-content minmax(0, 1fr);
-    }
-
-    .market {
-      row-gap: var(--space-050);
     }
 
     .market_identity {

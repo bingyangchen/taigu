@@ -208,7 +208,7 @@ test("[MKT-R13.5] keeps both summaries without a failure notice when an update f
     await testStore.dispatch(fetchRealtimeMarketIndex());
   });
   expect(testStore.getState().stockInfo.marketIndexRealtimeStatus).toBe("failed");
-  expect(screen.queryByText(/失敗/)).toBeNull();
+  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
   expect(screen.getByText("23,100.5")).toBeVisible();
   expect(screen.getByText("252.5")).toBeVisible();
   expect(screen.getAllByTestId("sparkline")).toHaveLength(2);
@@ -230,7 +230,7 @@ test("[MKT-R13.7] shows cached quotes without a failure notice when the first re
     </Provider>,
   );
   expect(testStore.getState().stockInfo.marketIndexRealtimeStatus).toBe("failed");
-  expect(screen.queryByText(/失敗/)).toBeNull();
+  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
   expect(screen.getByText("23,100.5")).toBeVisible();
   expect(screen.getByText("252.5")).toBeVisible();
   expect(screen.getAllByTestId("sparkline")).toHaveLength(2);
