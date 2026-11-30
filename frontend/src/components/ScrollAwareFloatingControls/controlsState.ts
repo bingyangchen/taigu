@@ -16,7 +16,7 @@ export interface ControlsState {
   downwardDistance: number;
 }
 
-/** Viewport positions, in pixels, measured after the latest scroll. */
+/** The controls' geometry in viewport pixels after the latest scroll. */
 export interface ControlsLayout {
   /** The top of the controls' box where the page flow puts it. */
   flowTop: number;
@@ -31,6 +31,17 @@ export const initialControlsState: ControlsState = {
   upwardDistance: 0,
   downwardDistance: 0,
 };
+
+/**
+ * The state for a position the page jumped to rather than scrolled to, such as one
+ * restored after Back: in the flow where the flow puts the controls in place, else
+ * hidden, so the result does not depend on where the jump came from.
+ */
+export function makeRestoredControlsState(layout: ControlsLayout): ControlsState {
+  return layout.flowTop >= layout.stuckTop
+    ? initialControlsState
+    : { ...initialControlsState, placement: "hidden" };
+}
 
 /** Returns `state` itself when nothing changes. */
 export function makeNextControlsState(

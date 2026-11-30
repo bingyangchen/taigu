@@ -43,6 +43,10 @@
     &.no_transition {
       transition: none;
     }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
 
   // A quiet field on the list's left edge. A keyword gives it the translucent

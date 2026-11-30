@@ -7,6 +7,7 @@ import {
   type ControlsState,
   initialControlsState,
   makeNextControlsState,
+  makeRestoredControlsState,
 } from "./controlsState";
 import styles from "./ScrollAwareFloatingControls.module.scss";
 
@@ -31,21 +32,21 @@ function ScrollAwareFloatingControls({ children, className = "" }: Props) {
   const lastScrollTopRef = useRef(scrollTop);
 
   useLayoutEffect(() => {
-    // A restored position, such as after Back, is a jump from wherever the previous
-    // page was, so it says nothing about which way the user is scrolling.
-    const scrollDelta = isScrollTopRestored ? 0 : scrollTop - lastScrollTopRef.current;
+    const scrollDelta = scrollTop - lastScrollTopRef.current;
     lastScrollTopRef.current = scrollTop;
     const flowAnchor = flowAnchorRef.current;
     const controls = controlsRef.current;
     if (!flowAnchor || !controls) return;
 
-    const nextState = isNarrowLayout
-      ? makeNextControlsState(
-          stateRef.current,
-          getControlsLayout(flowAnchor, controls),
-          scrollDelta,
-        )
-      : initialControlsState;
+    let nextState = initialControlsState;
+    if (isNarrowLayout) {
+      const layout = getControlsLayout(flowAnchor, controls);
+      // A restored position, such as after Back, is a jump from wherever the previous
+      // page was, so it says nothing about which way the user is scrolling.
+      nextState = isScrollTopRestored
+        ? makeRestoredControlsState(layout)
+        : makeNextControlsState(stateRef.current, layout, scrollDelta);
+    }
     if (nextState === stateRef.current) return;
     stateRef.current = nextState;
     setAppearance((previous) =>

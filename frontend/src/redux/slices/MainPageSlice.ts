@@ -37,10 +37,10 @@ export const mainPageSlice = createSlice({
     },
     updateScrollTop(
       state,
-      action: PayloadAction<{ scrollTop: number; isRestored: boolean }>,
+      action: PayloadAction<{ scrollTop: number; isScrollTopRestored: boolean }>,
     ) {
       state.scrollTop = action.payload.scrollTop;
-      state.isScrollTopRestored = action.payload.isRestored;
+      state.isScrollTopRestored = action.payload.isScrollTopRestored;
     },
     changeDashboardDaysToShow(state, action: PayloadAction<number>) {
       state.dashboardDaysToShow = action.payload;

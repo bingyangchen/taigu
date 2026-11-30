@@ -45,6 +45,7 @@ function renderMain(viewport: Viewport) {
         <Routes>
           <Route path="/" element={<Main />}>
             <Route index element={<div>儀表板內容</div>} />
+            <Route path="market" element={<div>市場內容</div>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -221,6 +222,54 @@ test("publishes a bounce past the bottom as the end of the scrollable range", as
       }),
     );
   } finally {
+    restoreGeometry();
+  }
+});
+
+test("publishes the position restored on a page change as restored", async () => {
+  renderMain(PHONE_PORTRAIT);
+  const restoreGeometry = mockDocumentScroll(document.documentElement, {
+    scrollHeight: 2000,
+    clientHeight: 800,
+    scrollY: 600,
+  });
+  // Leaving a scrolled page looks for a row to anchor the saved position to.
+  Object.defineProperty(document, "elementsFromPoint", {
+    configurable: true,
+    value: () => [],
+  });
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(((
+    options: ScrollToOptions,
+  ) => {
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      value: options.top ?? 0,
+    });
+  }) as typeof window.scrollTo);
+
+  try {
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+    await vi.waitFor(() =>
+      expect(store.getState().mainPage).toMatchObject({
+        scrollTop: 600,
+        isScrollTopRestored: false,
+      }),
+    );
+
+    await user.click(screen.getByRole("link", { name: "市場" }));
+
+    // The jump from the previous page's position is not a scroll, so the search box
+    // on a list page must not read it as one.
+    expect(screen.getByText("市場內容")).toBeInTheDocument();
+    expect(store.getState().mainPage).toMatchObject({
+      scrollTop: 0,
+      isScrollTopRestored: true,
+    });
+  } finally {
+    scrollTo.mockRestore();
+    delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
     restoreGeometry();
   }
 });
