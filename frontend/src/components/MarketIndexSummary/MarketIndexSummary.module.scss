@@ -209,7 +209,7 @@ $market-separation: min(2cqi, var(--space-250));
 // In the narrow layout, stacked markets set the name, value and change in one column,
 // so the chart takes the rest of the row and grows as tall as that column; the wide
 // layout keeps each market on one row. Side-by-side markets and a card under 16rem keep
-// their own layouts. This block overrides the base `.market_identity` and `.values`
+// their own layouts. This block overrides the base `.markets`, `.chart` and `.values`
 // rules at equal specificity, so it must stay after them.
 @include ds.narrow-layout {
   @container market-index-summary (#{$chart-own-row-max-width} <= width < #{$side-by-side-min-width}) {
