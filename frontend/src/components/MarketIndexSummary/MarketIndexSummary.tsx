@@ -31,12 +31,10 @@ function MarketIndexSummary() {
     !hasQuote && (status === "idle" || status === "loading" || status === "retrying");
   const statusText = isLoading
     ? "讀取行情中"
-    : status === "failed"
-      ? hasQuote
-        ? "更新失敗，顯示上次行情"
-        : "行情讀取失敗"
-      : hasQuote
-        ? null
+    : hasQuote
+      ? null
+      : status === "failed"
+        ? "行情讀取失敗"
         : "目前沒有行情";
 
   return (

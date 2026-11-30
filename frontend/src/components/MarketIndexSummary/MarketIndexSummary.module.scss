@@ -209,3 +209,41 @@ $market-separation: min(2cqi, var(--space-250));
 .down {
   color: var(--color-price-down);
 }
+
+// In the narrow layout, a stacked market sets its name, value and change in one
+// column, so its chart takes the rest of the row and grows as tall as that column.
+// The markets of a landscape phone, which also uses the narrow layout, stay side by
+// side, and a card too narrow for a chart beside its figures keeps the chart's own row.
+@include ds.narrow-layout {
+  @container market-index-summary (#{$chart-own-row-max-width} <= width < #{$side-by-side-min-width}) {
+    .markets {
+      grid-template-columns: max-content minmax(0, 1fr);
+    }
+
+    .market {
+      row-gap: var(--space-050);
+    }
+
+    .market_identity {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .values {
+      grid-column: 1;
+      grid-row: 2;
+      justify-items: start;
+      text-align: start;
+      row-gap: var(--space-025);
+    }
+
+    .chart {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: stretch;
+      aspect-ratio: auto;
+      min-block-size: 0;
+      max-block-size: none;
+    }
+  }
+}

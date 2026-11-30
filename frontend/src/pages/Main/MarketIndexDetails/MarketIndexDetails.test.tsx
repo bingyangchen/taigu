@@ -201,19 +201,20 @@ test("[MKT-R13.4] shows that there are no quotes yet", async () => {
   );
 });
 
-test("[MKT-R13.5] keeps both summaries when an update fails", async () => {
+test("[MKT-R13.5] keeps both summaries without a failure notice when an update fails", async () => {
   const testStore = await showPage({ fromDashboard: true });
   sendRequest.mockRejectedValueOnce(new Error("offline"));
   await act(async () => {
     await testStore.dispatch(fetchRealtimeMarketIndex());
   });
-  expect(screen.getByText("更新失敗，顯示上次行情")).toBeVisible();
+  expect(testStore.getState().stockInfo.marketIndexRealtimeStatus).toBe("failed");
+  expect(screen.queryByText(/失敗/)).toBeNull();
   expect(screen.getByText("23,100.5")).toBeVisible();
   expect(screen.getByText("252.5")).toBeVisible();
   expect(screen.getAllByTestId("sparkline")).toHaveLength(2);
 });
 
-test("[MKT-R13.7] shows cached quotes as a failed update when the first read fails", async () => {
+test("[MKT-R13.7] shows cached quotes without a failure notice when the first read fails", async () => {
   mockQuotes();
   sendRequest.mockImplementationOnce(async (_endpoint, _method, _body, options) => {
     options?.onCacheFallback?.();
@@ -228,7 +229,8 @@ test("[MKT-R13.7] shows cached quotes as a failed update when the first read fai
       </MemoryRouter>
     </Provider>,
   );
-  expect(screen.getByText("更新失敗，顯示上次行情")).toBeVisible();
+  expect(testStore.getState().stockInfo.marketIndexRealtimeStatus).toBe("failed");
+  expect(screen.queryByText(/失敗/)).toBeNull();
   expect(screen.getByText("23,100.5")).toBeVisible();
   expect(screen.getByText("252.5")).toBeVisible();
   expect(screen.getAllByTestId("sparkline")).toHaveLength(2);
