@@ -14,6 +14,7 @@ import Api from "../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../utils/session";
 import Main from "./Main";
 import Market from "./Market/Market";
+import MarketIndexDetails from "./MarketIndexDetails/MarketIndexDetails";
 
 vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 vi.mock("../../storage/localDatabase", () => ({
@@ -23,11 +24,21 @@ vi.mock("../../storage/localDatabase", () => ({
     getTradeRecordsLastRevision: vi.fn(async () => 0),
     applyTradeRecordSyncResponse: vi.fn(async () => [HOLDING]),
     getMarketIndexHistoricalPrices: vi.fn(async () => ({})),
+    getNextMarketIndexHistoricalSinceDate: vi.fn(() => null),
+    putMarketIndexHistoricalPrices: vi.fn(async () => undefined),
   },
 }));
 vi.mock("../../components/MarketIndexLineChart/MarketIndexLineChart", () => ({
   default: () => null,
 }));
+vi.mock(
+  "../../components/MarketIndexIntradayLineChart/MarketIndexIntradayLineChart",
+  () => ({ default: () => null }),
+);
+vi.mock(
+  "../../components/MarketIndexHistoricalLineChart/MarketIndexHistoricalLineChart",
+  () => ({ default: () => null }),
+);
 
 const HOLDING: TradeRecord = {
   id: 1,
@@ -72,7 +83,7 @@ function countRequests(prefix: string): number {
     .length;
 }
 
-async function renderPage(path: "/" | "/market"): Promise<void> {
+async function renderPage(path: "/" | "/market" | "/market-index"): Promise<void> {
   mockViewport(PHONE_PORTRAIT);
   render(
     <Provider store={store}>
@@ -81,6 +92,7 @@ async function renderPage(path: "/" | "/market"): Promise<void> {
           <Route path="/" element={<Main />}>
             <Route index element={<MarketIndexSummary />} />
             <Route path="market" element={<Market />} />
+            <Route path="market-index" element={<MarketIndexDetails />} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -271,4 +283,13 @@ test("[MKT-R24.8] keeps the light off on the 持股 tab without holdings", async
   expect(store.getState().stockInfo.marketIndexRealtimeStatus).toBe("ready");
   expect(screen.getByRole("heading", { name: "持股追蹤" })).toBeInTheDocument();
   expect(queryLight("價格")).not.toBeInTheDocument();
+});
+
+test("[MKT-R24.9] lights the index page only while 今日 is selected", async () => {
+  await renderPage("/market-index");
+  expect(screen.getByRole("heading", { name: "大盤指數" })).toBeInTheDocument();
+  expect(getDot(queryLight("指數"))).toHaveClass(/breathing/);
+
+  await user.click(screen.getByRole("tab", { name: /^1M/ }));
+  expect(queryLight("指數")).not.toBeInTheDocument();
 });

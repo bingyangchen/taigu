@@ -13,8 +13,8 @@ import {
   MARKET_ID_TO_INDEX_NAME,
   MARKET_IDS,
 } from "../../utils/marketIndex";
-import { useIsInTradingSession } from "../../utils/tradingSession";
 import LiveIndicator from "../LiveIndicator/LiveIndicator";
+import { useIsMarketIndexLive } from "../LiveIndicator/useIsMarketIndexLive";
 import MarketIndexLineChart from "../MarketIndexLineChart/MarketIndexLineChart";
 import Skeleton from "../Skeleton/Skeleton";
 import styles from "./MarketIndexSummary.module.scss";
@@ -39,10 +39,7 @@ function MarketIndexSummary() {
         ? "行情讀取失敗"
         : "目前沒有行情";
 
-  // "loading" is a refresh after a successful one (after a failure it is "retrying"),
-  // so the light stays on while it runs.
-  const isInTradingSession = useIsInTradingSession(dates.tse);
-  const isLive = isInTradingSession && (status === "ready" || status === "loading");
+  const isLive = useIsMarketIndexLive();
 
   return (
     <Link
