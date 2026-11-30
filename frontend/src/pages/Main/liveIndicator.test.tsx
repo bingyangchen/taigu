@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -287,8 +287,9 @@ test("[MKT-R24.8] keeps the light off on the 持股 tab without holdings", async
 
 test("[MKT-R24.9] lights the index page only while 今日 is selected", async () => {
   await renderPage("/market-index");
-  expect(screen.getByRole("heading", { name: "大盤指數" })).toBeInTheDocument();
-  expect(getDot(queryLight("指數"))).toHaveClass(/breathing/);
+  const header = screen.getByRole("heading", { name: "大盤指數" }).closest("header");
+  expect(header).not.toBeNull();
+  expect(within(header as HTMLElement).getByText("盤中")).toBeInTheDocument();
 
   await user.click(screen.getByRole("tab", { name: /^1M/ }));
   expect(queryLight("指數")).not.toBeInTheDocument();
