@@ -397,10 +397,10 @@ Google 與瀏覽器在這個流程裡的行為如下：
 
   > 設計理由：選擇拖動時收起鍵盤，跟原生 App 的清單一樣。不採用鍵盤開著時隱藏導覽列與加號選單，因為頁面仍會在鍵盤上方捲動，畫面上的位置還是跟著鍵盤跑。iOS 不支援 viewport 的 `interactive-widget` 與 VirtualKeyboard API，所以也不能用這兩者讓版面避開鍵盤。
 
-- `Main` 發布到 Redux 的 `scrollTop` 限制在 0 到可捲動的最大值之間。2026-11 在 iOS 26.2 模擬器的 iPhone 17 Pro 實測，Safari 的窄版儀表板可捲動的最大值是 723，快滑到底部回彈時 `window.scrollY` 最高到 1136；在窄版歷史紀錄頁只往下快滑到底部，回彈的後半段會被 `ScrollAwareFloatingControls` 當成往上捲而叫出搜尋框，`scrollTop` 限制在最大值以內之後，搜尋框就不再浮出。同一次實測中，頁面在頂端與捲到底部時，`document.documentElement.clientHeight` 與 `window.innerHeight` 都是 714，所以最大值用 `clientHeight` 計算。
-- `Main` 還原捲動位置時，例如按上一頁回到一頁，把 `isScrollTopRestored` 設成 true，使用者捲動時設成 false。`ScrollAwareFloatingControls` 看到 true 時清掉之前捲動的方向與距離，從搜尋框在原位的狀態重新套用捲動的規則，所以結果跟使用者從頁面頂端捲到這個位置時一樣。
+- `Main` 把發布到 Redux 的 `scrollTop` 限制在 0 到可捲動的最大值之間，因為 Safari 回彈時捲動位置會超過這個最大值：2026-11 在 iOS 26.2 模擬器的 iPhone 17 Pro 實測，Safari 的窄版儀表板可捲動的最大值是 723，快滑到底部回彈時 `window.scrollY` 最高到 1136。在窄版歷史紀錄頁只往下快滑到底部時，回彈的後半段會被 `ScrollAwareFloatingControls` 當成往上捲，讓搜尋框浮出；`Main` 把 `scrollTop` 限制在最大值以內之後，搜尋框就不再浮出。同一次實測中，頁面在頂端與捲到底部時，`document.documentElement.clientHeight` 與 `window.innerHeight` 都是 714，所以用 `clientHeight` 算出的最大值就是頁面實際能捲到的最大值。
+- `Main` 還原捲動位置時，例如使用者按上一頁回到前一個頁面時，把 `isScrollTopRestored` 設成 true，使用者捲動時設成 false。`isScrollTopRestored` 是 true 時，`ScrollAwareFloatingControls` 清掉之前累計的捲動方向與距離，從搜尋框在原位的狀態重新判斷搜尋框要留在原位、收起還是浮出，所以搜尋框的狀態跟使用者從頁面頂端捲到這個位置時一樣。
 
-  > 設計理由：還原是從前一頁的捲動位置直接跳到這一頁的位置，把這一跳算成捲動，或沿用跳躍之前的狀態，搜尋框收起或浮出都會取決於前一頁捲得多深。不在換頁時重設 `ScrollAwareFloatingControls` 追蹤的捲動位置，因為 `Main` 等這一頁的內容載入後才還原到位，這時已經換頁一段時間了。
+  > 設計理由：還原捲動位置時，頁面從前一頁的捲動位置直接跳到這一頁的位置，如果 `ScrollAwareFloatingControls` 把這次跳躍算成捲動，或沿用跳躍之前搜尋框的狀態，搜尋框收起或浮出就會取決於使用者在前一頁捲得多深。不在換頁時重設 `ScrollAwareFloatingControls` 記下的捲動位置，因為 `Main` 要等這一頁的內容載入之後才還原捲動位置，換頁時就重設的話，之後還原時的跳躍仍會被當成捲動。
 
 - 市場頁依名稱排序（見 FAV-R8）時用 `localeCompare(…, "zh-Hant")`。CLDR 對 zh-Hant 預設的排序是依筆畫，在 Node 22（ICU 76.1）實測，「中華電、台塑、台積電、聯發科、鴻海」依這個順序排列。
 

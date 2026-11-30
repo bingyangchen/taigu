@@ -238,9 +238,9 @@ test("publishes the position restored on a page change as restored", async () =>
     configurable: true,
     value: () => [],
   });
-  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(((
-    options: ScrollToOptions,
-  ) => {
+  const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(((options: {
+    top?: number;
+  }) => {
     Object.defineProperty(window, "scrollY", {
       configurable: true,
       value: options.top ?? 0,

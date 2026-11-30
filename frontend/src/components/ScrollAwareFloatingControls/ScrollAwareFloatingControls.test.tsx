@@ -78,6 +78,7 @@ test.each([
     moveTo(scrollTop, true);
 
     expect(controls).toHaveClass(/hidden/);
+    expect(controls).toHaveClass(/no_transition/);
   },
 );
 
@@ -94,6 +95,7 @@ test("puts the controls in the flow at a restored position where the flow shows 
 
 test("shows the controls after scrolling up 12 pixels from a restored position", () => {
   const controls = renderControls();
+  showDetachedControls(controls);
   moveTo(600, true);
   expect(controls).toHaveClass(/hidden/);
 
