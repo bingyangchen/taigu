@@ -23,8 +23,8 @@ import { fetchAllDiscounts } from "../../redux/slices/HandlingFeeDiscountSlice";
 import { updateScrollTop } from "../../redux/slices/MainPageSlice";
 import { fetchAllFavorites } from "../../redux/slices/MemoSlice";
 import {
+  fetchHoldingStockInfo,
   fetchRealtimeMarketIndex,
-  fetchStockInfo,
 } from "../../redux/slices/StockInfoSlice";
 import { fetchAllTradePlans } from "../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../redux/slices/TradeRecordSlice";
@@ -292,14 +292,16 @@ function Main() {
     );
   };
 
-  const fetchHoldingStockInfo = async (
+  const refreshHoldingStockInfo = async (
     warehouseFromStore?: StockWarehouse,
   ): Promise<void> => {
     const warehouse = warehouseFromStore ?? latestRenderRef.current.stockWarehouse;
     const holdingSids = Object.entries(warehouse)
       .filter(([, warehouse]) => warehouse.length > 0)
       .map(([sid]) => sid);
-    await dispatch(fetchStockInfo(holdingSids)).unwrap();
+
+    // Not unwrapped: a failed fetch keeps the last prices, and the slice records it.
+    await dispatch(fetchHoldingStockInfo(holdingSids));
     setIsLoading(false);
   };
 
@@ -318,7 +320,7 @@ function Main() {
     getSavedPosition,
     restorePosition,
     syncDocumentScrollMode,
-    fetchHoldingStockInfo,
+    refreshHoldingStockInfo,
   });
 
   // Leaving a page replaces its DOM, and no hook runs between the render and that DOM
@@ -342,7 +344,7 @@ function Main() {
     let isUnmounted = false;
     let fetchStockInfoTimer: ReturnType<typeof setInterval> | undefined;
     const refreshMarketData = (): void => {
-      void latestRenderRef.current.fetchHoldingStockInfo();
+      void latestRenderRef.current.refreshHoldingStockInfo();
       dispatch(fetchRealtimeMarketIndex());
     };
     const startMarketRefresh = (): void => {
@@ -399,7 +401,7 @@ function Main() {
           const res = await dispatch(fetchAllTradeRecords(currentAccountId)).unwrap();
 
           await Promise.allSettled([
-            latestRenderRef.current.fetchHoldingStockInfo(res.stockWarehouse),
+            latestRenderRef.current.refreshHoldingStockInfo(res.stockWarehouse),
             independentPromises,
           ]);
         }

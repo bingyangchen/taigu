@@ -56,15 +56,25 @@ $market-separation: min(2cqi, var(--space-250));
   border-block-end: 1px solid var(--color-border-default);
 }
 
+// The heading takes the room left by the action, so on a narrow phone the date wraps
+// under the title instead of pushing 「查看走勢」 to a row of its own.
 .heading {
   display: flex;
+  flex: 1 1 0;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-025) var(--space-150);
+  min-width: 0;
   h2 {
     margin: 0;
     font-size: var(--font-size-sm);
   }
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
 }
 
 .action {
@@ -87,7 +97,7 @@ $market-separation: min(2cqi, var(--space-250));
   grid-template-columns: subgrid;
   grid-column: 1 / -1;
   align-items: center;
-  column-gap: var(--space-100);
+  gap: var(--space-050) var(--space-100);
 }
 
 @container market-index-summary (width < #{$side-by-side-min-width}) {
@@ -159,10 +169,6 @@ $market-separation: min(2cqi, var(--space-250));
     grid-template-columns: minmax(0, 1fr) max-content;
   }
 
-  .market {
-    row-gap: var(--space-050);
-  }
-
   // On a row of its own, a short chart keeps the card from growing taller.
   .chart {
     grid-column: 1 / -1;
@@ -208,4 +214,37 @@ $market-separation: min(2cqi, var(--space-250));
 
 .down {
   color: var(--color-price-down);
+}
+
+// Narrow layout only, because the wide layout keeps each market on one row. This block
+// overrides the base `.markets`, `.chart` and `.values` rules at equal specificity, so
+// it must stay after them.
+@include ds.narrow-layout {
+  @container market-index-summary (#{$chart-own-row-max-width} <= width < #{$side-by-side-min-width}) {
+    .markets {
+      grid-template-columns: max-content minmax(0, 1fr);
+    }
+
+    .market_identity {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .values {
+      grid-column: 1;
+      grid-row: 2;
+      justify-items: start;
+      text-align: start;
+      row-gap: var(--space-025);
+    }
+
+    .chart {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: stretch;
+      aspect-ratio: auto;
+      min-block-size: 0;
+      max-block-size: none;
+    }
+  }
 }

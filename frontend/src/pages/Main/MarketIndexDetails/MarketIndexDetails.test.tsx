@@ -201,19 +201,20 @@ test("[MKT-R13.4] shows that there are no quotes yet", async () => {
   );
 });
 
-test("[MKT-R13.5] keeps both summaries when an update fails", async () => {
+test("[MKT-R13.5] keeps both summaries without a failure notice when an update fails", async () => {
   const testStore = await showPage({ fromDashboard: true });
   sendRequest.mockRejectedValueOnce(new Error("offline"));
   await act(async () => {
     await testStore.dispatch(fetchRealtimeMarketIndex());
   });
-  expect(screen.getByText("更新失敗，顯示上次行情")).toBeVisible();
+  expect(testStore.getState().stockInfo.marketIndexRealtimeStatus).toBe("failed");
+  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
   expect(screen.getByText("23,100.5")).toBeVisible();
   expect(screen.getByText("252.5")).toBeVisible();
   expect(screen.getAllByTestId("sparkline")).toHaveLength(2);
 });
 
-test("[MKT-R13.7] shows cached quotes as a failed update when the first read fails", async () => {
+test("[MKT-R13.7] shows cached quotes without a failure notice when the first read fails", async () => {
   mockQuotes();
   sendRequest.mockImplementationOnce(async (_endpoint, _method, _body, options) => {
     options?.onCacheFallback?.();
@@ -228,7 +229,8 @@ test("[MKT-R13.7] shows cached quotes as a failed update when the first read fai
       </MemoryRouter>
     </Provider>,
   );
-  expect(screen.getByText("更新失敗，顯示上次行情")).toBeVisible();
+  expect(testStore.getState().stockInfo.marketIndexRealtimeStatus).toBe("failed");
+  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
   expect(screen.getByText("23,100.5")).toBeVisible();
   expect(screen.getByText("252.5")).toBeVisible();
   expect(screen.getAllByTestId("sparkline")).toHaveLength(2);
@@ -345,18 +347,23 @@ test("[MKT-R14.7] retries only the failed market without replacing the other cha
   ).toHaveLength(1);
 });
 
-test("[MKT-R14.8] keeps cached historical points when the update fails", async () => {
+test("[MKT-R14.8] keeps cached historical points without a notice when the update fails", async () => {
   readHistoryCache.mockImplementation(async (market) =>
     market === "otc" ? { [yesterday]: 251 } : {},
   );
-  await showPage({
+  const testStore = await showPage({
     getHistory: (market) => {
       if (market === "otc") throw new Error("offline");
       return { data: [] };
     },
   });
   await selectOneMonth();
-  expect(await screen.findByText("更新失敗，顯示上次取得的走勢")).toBeVisible();
+  await waitFor(() =>
+    expect(testStore.getState().stockInfo.marketIndexHistoricalStatus.otc).toBe(
+      "failed",
+    ),
+  );
+  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
   expect(getHistoryPoints("櫃買指數")).toEqual([
     [yesterday, 251],
     [today, 252.5],
@@ -381,7 +388,7 @@ test("preserves newer intraday charts after a service worker fallback", async ()
   expect(screen.getByText("行情日期 2026/11/24")).toBeVisible();
   expect(screen.getByLabelText("加權指數今日走勢（點）")).toHaveTextContent("23100.5");
   expect(screen.getByLabelText("櫃買指數今日走勢（點）")).toHaveTextContent("252.5");
-  expect(screen.getAllByText("更新失敗，顯示上次取得的走勢")).toHaveLength(2);
+  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
 });
 
 test("uses a newer fallback point per index during repeated slow responses", async () => {
@@ -401,7 +408,7 @@ test("uses a newer fallback point per index during repeated slow responses", asy
 
   expect(screen.getByLabelText("加權指數今日走勢（點）")).toHaveTextContent("23120");
   expect(screen.getByLabelText("櫃買指數今日走勢（點）")).toHaveTextContent("252.5");
-  expect(screen.getAllByText("更新失敗，顯示上次取得的走勢")).toHaveLength(2);
+  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
 });
 
 test("renders the network history when IndexedDB cannot read or write", async () => {
@@ -441,7 +448,7 @@ test("preserves newer history when a later cache read succeeds", async () => {
       await store.dispatch(fetchMarketIndexHistoricalPrices({ market: "tse" }));
     });
 
-    expect(screen.getByText("更新失敗，顯示上次取得的走勢")).toBeVisible();
+    expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
     expect(getHistoryPoints("加權指數")).toContainEqual([earlier, 22900]);
     expect(getHistoryPoints("加權指數")).toContainEqual([yesterday, 23000]);
   } finally {

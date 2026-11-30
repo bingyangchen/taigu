@@ -2,6 +2,7 @@ import React, { memo, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
+  LiveIndicator,
   SearchKeywordInput,
   SegmentedControl,
   Skeleton,
@@ -16,7 +17,10 @@ import {
   changeMarketSortKey,
   updateHeaderTitle,
 } from "../../../redux/slices/MainPageSlice";
-import { fetchStockInfo } from "../../../redux/slices/StockInfoSlice";
+import {
+  fetchStockInfo,
+  type PriceRefreshStatus,
+} from "../../../redux/slices/StockInfoSlice";
 import type { MarketSortKey, MarketTab, StockInfo } from "../../../types";
 import Env from "../../../utils/env";
 import {
@@ -28,6 +32,7 @@ import {
 } from "../../../utils/market";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import { useMarketRefreshAfterRestore } from "../../../utils/network";
+import { useIsInTradingSession } from "../../../utils/tradingSession";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import styles from "./Market.module.scss";
 
@@ -71,7 +76,15 @@ function Market() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const isNarrowLayout = useIsNarrowLayout();
-  const [favoriteUpdateFailed, setFavoriteUpdateFailed] = useState(false);
+  const holdingPriceStatus = useAppSelector(
+    (state) => state.stockInfo.holdingPriceStatus,
+  );
+  const taiexDate = useAppSelector(
+    (state) => state.stockInfo.marketIndexRealtimeDates.tse,
+  );
+  const isInTradingSession = useIsInTradingSession(taiexDate);
+  const [favoritePriceStatus, setFavoritePriceStatus] =
+    useState<PriceRefreshStatus>("idle");
   const [isRefreshingFavorites, setIsRefreshingFavorites] = useState(false);
 
   const renderMetrics = (activeTab: MarketTab): React.ReactNode => {
@@ -379,7 +392,7 @@ function Market() {
   };
 
   const renderUpdateFailure = (): React.ReactNode => {
-    if (!favoriteUpdateFailed || marketPageSubpageName !== "favorites") {
+    if (favoritePriceStatus !== "failed" || marketPageSubpageName !== "favorites") {
       return null;
     }
     return (
@@ -418,9 +431,9 @@ function Market() {
     setIsRefreshingFavorites(true);
     try {
       await dispatch(fetchStockInfo(favorites)).unwrap();
-      setFavoriteUpdateFailed(false);
+      setFavoritePriceStatus("ready");
     } catch {
-      setFavoriteUpdateFailed(true);
+      setFavoritePriceStatus("failed");
     }
     setIsRefreshingFavorites(false);
   };
@@ -589,6 +602,10 @@ function Market() {
   const activeTab = marketPageSubpageName;
   const allSids = getAllMarketSids(activeTab, stockWarehouse, favorites);
   const visibleSids = getVisibleSids(activeTab);
+  const isLive =
+    isInTradingSession &&
+    allSids.length > 0 &&
+    (activeTab === "holding" ? holdingPriceStatus : favoritePriceStatus) === "ready";
   const isLoading =
     (activeTab === "holding" && isWaitingTradeRecords) ||
     (activeTab === "favorites" &&
@@ -606,7 +623,10 @@ function Market() {
     >
       <section className={styles.summary_panel}>
         <div className={styles.summary_copy}>
-          <h1>{getTitle(activeTab)}</h1>
+          <div className={styles.summary_title}>
+            <h1>{getTitle(activeTab)}</h1>
+            {isLive && <LiveIndicator subject="價格" />}
+          </div>
           <p>{getSubtitle(activeTab)}</p>
         </div>
         <div className={styles.metrics}>{renderMetrics(activeTab)}</div>

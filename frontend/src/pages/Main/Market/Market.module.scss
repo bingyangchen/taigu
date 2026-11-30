@@ -43,6 +43,12 @@ $one-row-controls-min-width: 620px;
   }
 }
 
+.summary_title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
 .summary_copy {
   display: flex;
   flex-direction: column;

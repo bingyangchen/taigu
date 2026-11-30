@@ -13,6 +13,8 @@ import {
   MARKET_ID_TO_INDEX_NAME,
   MARKET_IDS,
 } from "../../utils/marketIndex";
+import LiveIndicator from "../LiveIndicator/LiveIndicator";
+import { useIsMarketIndexLive } from "../LiveIndicator/useIsMarketIndexLive";
 import MarketIndexLineChart from "../MarketIndexLineChart/MarketIndexLineChart";
 import Skeleton from "../Skeleton/Skeleton";
 import styles from "./MarketIndexSummary.module.scss";
@@ -31,13 +33,13 @@ function MarketIndexSummary() {
     !hasQuote && (status === "idle" || status === "loading" || status === "retrying");
   const statusText = isLoading
     ? "讀取行情中"
-    : status === "failed"
-      ? hasQuote
-        ? "更新失敗，顯示上次行情"
-        : "行情讀取失敗"
-      : hasQuote
-        ? null
+    : hasQuote
+      ? null
+      : status === "failed"
+        ? "行情讀取失敗"
         : "目前沒有行情";
+
+  const isLive = useIsMarketIndexLive();
 
   return (
     <Link
@@ -48,7 +50,10 @@ function MarketIndexSummary() {
     >
       <div className={styles.header}>
         <div className={styles.heading}>
-          <h2>大盤指數</h2>
+          <div className={styles.title}>
+            <h2>大盤指數</h2>
+            {isLive && <LiveIndicator subject="指數" />}
+          </div>
           {sharedDate && (
             <time className={styles.date} dateTime={sharedDate}>
               {formatMarketIndexDate(quotes.tse)}

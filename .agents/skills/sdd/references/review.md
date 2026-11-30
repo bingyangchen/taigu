@@ -46,7 +46,7 @@ Handle each finding that holds by the first of these cases that applies. Where t
   - In a backfill, ask the user how to settle it, because testing an outside service such as ECPay may need the user's account or a real payment.
 - A pre-existing problem: ask the user about each, like an open question, with one of these recommendations:
   - Fold it into this work, when it lies in a requirement the work already rewrites and the fix is small.
-  - Otherwise, record it in `roadmap.md` for a later plan (see `references/roadmap-conventions.md`). Record it through its own trivial PR to `main`, not on this branch, because the roadmap on this branch reaches `main` only when this work merges, and abandoned work would lose it.
+  - Otherwise, record it in `roadmap.md` for a later plan (see `references/roadmap-conventions.md`). Record it on the branch you are working on, in the same PR as this work, so the user reviews it with the rest of the PR instead of in a separate one. Only when you are working on `main` itself, record it through its own trivial PR.
 - Any other Wrong Behavior or Unverifiable finding, or in a backfill any other gap or contradiction:
   - In a plan, write it into "還沒定案的問題" and settle it with the user like any other open question.
   - Elsewhere, settle it with the user directly.
