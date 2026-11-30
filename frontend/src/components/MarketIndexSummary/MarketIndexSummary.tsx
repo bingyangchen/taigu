@@ -13,6 +13,8 @@ import {
   MARKET_ID_TO_INDEX_NAME,
   MARKET_IDS,
 } from "../../utils/marketIndex";
+import { useIsInTradingSession } from "../../utils/tradingSession";
+import LiveIndicator from "../LiveIndicator/LiveIndicator";
 import MarketIndexLineChart from "../MarketIndexLineChart/MarketIndexLineChart";
 import Skeleton from "../Skeleton/Skeleton";
 import styles from "./MarketIndexSummary.module.scss";
@@ -37,6 +39,11 @@ function MarketIndexSummary() {
         ? "行情讀取失敗"
         : "目前沒有行情";
 
+  // A refresh in flight keeps the light of the last one, which ended "ready"; one
+  // after a failure is "retrying" instead (MKT-R24).
+  const isInTradingSession = useIsInTradingSession(dates.tse);
+  const isLive = isInTradingSession && (status === "ready" || status === "loading");
+
   return (
     <Link
       className={styles.card}
@@ -46,7 +53,10 @@ function MarketIndexSummary() {
     >
       <div className={styles.header}>
         <div className={styles.heading}>
-          <h2>大盤指數</h2>
+          <span className={styles.title}>
+            <h2>大盤指數</h2>
+            {isLive && <LiveIndicator subject="指數" />}
+          </span>
           {sharedDate && (
             <time className={styles.date} dateTime={sharedDate}>
               {formatMarketIndexDate(quotes.tse)}

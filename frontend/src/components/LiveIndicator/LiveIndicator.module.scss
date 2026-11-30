@@ -1,0 +1,60 @@
+@use "styles" as ds;
+
+$dot-size: 8px;
+$breath-duration: 2.4s;
+
+.main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-075);
+  color: var(--color-text-accent);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+// The dot never dims, so a glance at any moment reads the light as on; only its halo
+// breathes. Accent blue, because red and green mean up and down on the prices around
+// it.
+.dot {
+  position: relative;
+  flex: none;
+  inline-size: $dot-size;
+  block-size: $dot-size;
+  border-radius: var(--radius-circle);
+  background-color: var(--color-bg-accent);
+}
+
+// Only transform and opacity animate, so a page left open for the whole session
+// stays cheap to draw.
+.breathing::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-circle);
+  background-color: var(--color-bg-accent);
+  content: "";
+  animation: liveIndicatorBreathe $breath-duration var(--ease-in-out) infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@keyframes liveIndicatorBreathe {
+  0% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+.detail {
+  @include ds.visually-hidden;
+}

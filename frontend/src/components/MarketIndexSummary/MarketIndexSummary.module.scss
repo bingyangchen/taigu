@@ -56,15 +56,25 @@ $market-separation: min(2cqi, var(--space-250));
   border-block-end: 1px solid var(--color-border-default);
 }
 
+// The heading takes the room left by the action, so on a narrow phone the date wraps
+// under the title instead of pushing 「查看走勢」 to a row of its own.
 .heading {
   display: flex;
+  flex: 1 1 0;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-025) var(--space-150);
+  min-width: 0;
   h2 {
     margin: 0;
     font-size: var(--font-size-sm);
   }
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
 }
 
 .action {

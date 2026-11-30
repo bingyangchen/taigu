@@ -19,6 +19,9 @@ import type { RootState } from "../store";
 
 type RequestStatus = "loading" | "ready" | "failed";
 
+// How the last finished refresh of a list of prices ended (MKT-R24).
+export type PriceRefreshStatus = "idle" | "ready" | "failed";
+
 export type MarketIndexQueryStatus =
   | "idle"
   | "loading"
@@ -62,6 +65,7 @@ interface StockInfoState {
   marketIndexRealtimeStatus: MarketIndexQueryStatus;
   marketIndexRealtimeDates: Record<MarketId, string | null>;
   marketIndexRealtimePrices: Record<MarketId, MarketIndexIntradayPrices>;
+  holdingPriceStatus: PriceRefreshStatus;
 }
 
 const initialState: StockInfoState = {
@@ -76,6 +80,7 @@ const initialState: StockInfoState = {
   marketIndexRealtimeStatus: "idle",
   marketIndexRealtimeDates: { tse: null, otc: null },
   marketIndexRealtimePrices: { tse: {}, otc: {} },
+  holdingPriceStatus: "idle",
 };
 
 export const fetchRealtimeMarketIndex = createAsyncThunk(
@@ -226,6 +231,9 @@ export const stockInfoSlice = createSlice({
   name: "stockInfo",
   initialState,
   reducers: {
+    setHoldingPriceStatus: (state, action: PayloadAction<PriceRefreshStatus>) => {
+      state.holdingPriceStatus = action.payload;
+    },
     restoreMarketIndexHistoricalPrices: (
       state,
       action: PayloadAction<{ market: MarketId; prices: { [date: string]: number } }>,
@@ -372,4 +380,5 @@ export const stockInfoSlice = createSlice({
 });
 
 const { restoreMarketIndexHistoricalPrices } = stockInfoSlice.actions;
+export const { setHoldingPriceStatus } = stockInfoSlice.actions;
 export default stockInfoSlice.reducer;
