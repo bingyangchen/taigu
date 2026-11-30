@@ -23,9 +23,8 @@ import { fetchAllDiscounts } from "../../redux/slices/HandlingFeeDiscountSlice";
 import { updateScrollTop } from "../../redux/slices/MainPageSlice";
 import { fetchAllFavorites } from "../../redux/slices/MemoSlice";
 import {
+  fetchHoldingStockInfo as fetchHoldingStockInfoThunk,
   fetchRealtimeMarketIndex,
-  fetchStockInfo,
-  setHoldingPriceStatus,
 } from "../../redux/slices/StockInfoSlice";
 import { fetchAllTradePlans } from "../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../redux/slices/TradeRecordSlice";
@@ -300,14 +299,9 @@ function Main() {
     const holdingSids = Object.entries(warehouse)
       .filter(([, warehouse]) => warehouse.length > 0)
       .map(([sid]) => sid);
-    // A failed fetch keeps the last prices on screen (HOLD-R5) and only turns the
-    // market page's light off (MKT-R24).
-    try {
-      await dispatch(fetchStockInfo(holdingSids)).unwrap();
-      dispatch(setHoldingPriceStatus("ready"));
-    } catch {
-      dispatch(setHoldingPriceStatus("failed"));
-    }
+    // A failed fetch keeps the last prices on screen (HOLD-R5); the slice records the
+    // outcome for the market page's light (MKT-R24).
+    await dispatch(fetchHoldingStockInfoThunk(holdingSids));
     setIsLoading(false);
   };
 

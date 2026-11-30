@@ -53,10 +53,10 @@ function MarketIndexSummary() {
     >
       <div className={styles.header}>
         <div className={styles.heading}>
-          <span className={styles.title}>
+          <div className={styles.title}>
             <h2>大盤指數</h2>
             {isLive && <LiveIndicator subject="指數" />}
-          </span>
+          </div>
           {sharedDate && (
             <time className={styles.date} dateTime={sharedDate}>
               {formatMarketIndexDate(quotes.tse)}

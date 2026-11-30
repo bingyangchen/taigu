@@ -117,6 +117,14 @@ export const fetchStockInfo = createAsyncThunk(
   },
 );
 
+// The prices of the holdings, whose outcome MKT-R24's light on the market page reads.
+export const fetchHoldingStockInfo = createAsyncThunk(
+  "stockInfo/fetchHoldingStockInfo",
+  async (sids: string[], { dispatch }): Promise<void> => {
+    await dispatch(fetchStockInfo(sids)).unwrap();
+  },
+);
+
 export const fetchSingleStockInfo = createAsyncThunk(
   "stockInfo/fetchSingleStockInfo",
   async (sid: string): Promise<StockInfo> => {
@@ -231,9 +239,6 @@ export const stockInfoSlice = createSlice({
   name: "stockInfo",
   initialState,
   reducers: {
-    setHoldingPriceStatus: (state, action: PayloadAction<PriceRefreshStatus>) => {
-      state.holdingPriceStatus = action.payload;
-    },
     restoreMarketIndexHistoricalPrices: (
       state,
       action: PayloadAction<{ market: MarketId; prices: { [date: string]: number } }>,
@@ -283,6 +288,12 @@ export const stockInfoSlice = createSlice({
         }
       })
       .addCase(fetchStockInfo.rejected, () => {})
+      .addCase(fetchHoldingStockInfo.fulfilled, (state) => {
+        state.holdingPriceStatus = "ready";
+      })
+      .addCase(fetchHoldingStockInfo.rejected, (state) => {
+        state.holdingPriceStatus = "failed";
+      })
 
       .addCase(fetchSingleStockInfo.pending, (state, action) => {
         state.sidStockInfoStatusMap[action.meta.arg] = "loading";
@@ -380,5 +391,4 @@ export const stockInfoSlice = createSlice({
 });
 
 const { restoreMarketIndexHistoricalPrices } = stockInfoSlice.actions;
-export const { setHoldingPriceStatus } = stockInfoSlice.actions;
 export default stockInfoSlice.reducer;

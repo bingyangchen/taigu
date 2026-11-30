@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { MARKET_CLOSE_MINUTE } from "./marketIndex";
+import { MARKET_CLOSE_MINUTE, MARKET_OPEN_MINUTE_OF_DAY } from "./marketIndex";
 
 const TAIWAN_TIME_ZONE = "Asia/Taipei";
-const SESSION_START_MINUTE_OF_DAY = 9 * 60;
-const SESSION_END_MINUTE_OF_DAY = SESSION_START_MINUTE_OF_DAY + MARKET_CLOSE_MINUTE;
+const SESSION_END_MINUTE_OF_DAY = MARKET_OPEN_MINUTE_OF_DAY + MARKET_CLOSE_MINUTE;
 const MILLISECONDS_PER_MINUTE = 60_000;
 
 const taiwanTimeFormat = new Intl.DateTimeFormat("en-CA", {
@@ -42,7 +41,7 @@ function getMillisecondsLeftInSession(
 ): number | null {
   const { date, millisecondOfDay } = getTaiwanTime(now);
   if (indexDate !== date) return null;
-  const start = SESSION_START_MINUTE_OF_DAY * MILLISECONDS_PER_MINUTE;
+  const start = MARKET_OPEN_MINUTE_OF_DAY * MILLISECONDS_PER_MINUTE;
   const end = SESSION_END_MINUTE_OF_DAY * MILLISECONDS_PER_MINUTE;
   return millisecondOfDay >= start && millisecondOfDay < end
     ? end - millisecondOfDay
@@ -56,20 +55,20 @@ function getMillisecondsLeftInSession(
  * timer.
  */
 export function useIsInTradingSession(indexDate: string | null): boolean {
-  const [, setSessionEndCount] = useState(0);
+  const [sessionEndCheckCount, setSessionEndCheckCount] = useState(0);
   const isInSession = getMillisecondsLeftInSession(indexDate, new Date()) !== null;
 
-  // `isInSession` is listed so the timer is set again when a refresh starts the
-  // session, not on every render.
+  // The timer is set again when a refresh starts the session, and after it fires in
+  // case it fired a little before 13:30, but not on every render.
   useEffect(() => {
     const millisecondsLeft = getMillisecondsLeftInSession(indexDate, new Date());
     if (millisecondsLeft === null) return;
     const timer = setTimeout(
-      () => setSessionEndCount((count) => count + 1),
+      () => setSessionEndCheckCount((count) => count + 1),
       millisecondsLeft,
     );
     return () => clearTimeout(timer);
-  }, [isInSession, indexDate]);
+  }, [isInSession, indexDate, sessionEndCheckCount]);
 
   return isInSession;
 }

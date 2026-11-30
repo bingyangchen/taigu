@@ -15,8 +15,6 @@ function formatRefreshInterval(seconds: number): string {
 export default function LiveIndicator({ subject }: Props) {
   const subscription = useAppSelector((state) => state.account.subscription);
 
-  // Free refreshes every 10 minutes, so a breathing light would claim fresher prices
-  // than it has (MKT-R24).
   const isBreathing = subscription.plan === "standard";
 
   return (

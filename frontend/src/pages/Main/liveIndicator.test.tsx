@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import MarketIndexSummary from "../../components/MarketIndexSummary/MarketIndexSummary";
-import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
+import { removeFromFavorites } from "../../redux/slices/MemoSlice";
 import { store } from "../../redux/store";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -96,7 +96,7 @@ const queryLight = (subject: "指數" | "價格", interval = "30 秒"): HTMLElem
   );
 
 function getDot(light: HTMLElement | null): Element | null {
-  return light?.firstElementChild ?? null;
+  return light?.querySelector('[aria-hidden="true"]') ?? null;
 }
 
 beforeAll(() => {
@@ -161,6 +161,7 @@ beforeEach(() => {
     }
     if (endpoint === "trade-records") return { records: [HOLDING] };
     if (endpoint === "favorites") return { data: favorites };
+    if (endpoint.startsWith("favorites/")) return { sid: endpoint.split("/")[1] };
     if (endpoint.startsWith("market/current-stock-info")) {
       const sids = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";
       return Object.fromEntries(
@@ -254,10 +255,17 @@ test("[MKT-R24.6] lights each place by its own prices", async () => {
   expect(queryLight("價格")).toBeInTheDocument();
 });
 
-test("[MKT-R24.7] keeps the light off on an empty 關注 tab", async () => {
-  store.dispatch(changeMarketPageSubpage("favorites"));
+test("[MKT-R24.7] turns the light off once the last favorite is removed", async () => {
+  favorites = ["2454"];
   await renderPage("/market");
-  expect(store.getState().stockInfo.marketIndexRealtimeStatus).toBe("ready");
+  await user.click(screen.getByRole("tab", { name: "關注" }));
+  await advance(0);
   expect(screen.getByRole("heading", { name: "關注" })).toBeInTheDocument();
+  expect(queryLight("價格")).toBeInTheDocument();
+
+  await act(async () => {
+    await store.dispatch(removeFromFavorites("2454"));
+  });
+  expect(store.getState().memo.favorites).toEqual([]);
   expect(queryLight("價格")).not.toBeInTheDocument();
 });

@@ -5,6 +5,8 @@ export const MARKET_ID_TO_INDEX_NAME: Record<MarketId, string> = {
   tse: "加權指數",
   otc: "櫃買指數",
 };
+// The session opens at 09:00; MARKET_CLOSE_MINUTE counts minutes after the open.
+export const MARKET_OPEN_MINUTE_OF_DAY = 9 * 60;
 export const MARKET_CLOSE_MINUTE = 270;
 
 const indexNumberFormat = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 2 });
@@ -14,8 +16,9 @@ export function formatIndexPoints(value: number): string {
 }
 
 export function formatMarketMinute(minuteAfterOpen: number): string {
-  const hour = 9 + Math.floor(minuteAfterOpen / 60);
-  const minute = minuteAfterOpen % 60;
+  const minuteOfDay = MARKET_OPEN_MINUTE_OF_DAY + minuteAfterOpen;
+  const hour = Math.floor(minuteOfDay / 60);
+  const minute = minuteOfDay % 60;
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
