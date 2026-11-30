@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { MARKET_CLOSE_MINUTE, MARKET_OPEN_MINUTE_OF_DAY } from "./marketIndex";
 
 const TAIWAN_TIME_ZONE = "Asia/Taipei";
-const SESSION_END_MINUTE_OF_DAY = MARKET_OPEN_MINUTE_OF_DAY + MARKET_CLOSE_MINUTE;
 const MILLISECONDS_PER_MINUTE = 60_000;
 
 const taiwanTimeFormat = new Intl.DateTimeFormat("en-CA", {
@@ -42,7 +41,8 @@ function getMillisecondsLeftInSession(
   const { date, millisecondOfDay } = getTaiwanTime(now);
   if (indexDate !== date) return null;
   const start = MARKET_OPEN_MINUTE_OF_DAY * MILLISECONDS_PER_MINUTE;
-  const end = SESSION_END_MINUTE_OF_DAY * MILLISECONDS_PER_MINUTE;
+  const end =
+    (MARKET_OPEN_MINUTE_OF_DAY + MARKET_CLOSE_MINUTE) * MILLISECONDS_PER_MINUTE;
   return millisecondOfDay >= start && millisecondOfDay < end
     ? end - millisecondOfDay
     : null;

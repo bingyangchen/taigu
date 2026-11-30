@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import MarketIndexSummary from "../../components/MarketIndexSummary/MarketIndexSummary";
-import { removeFromFavorites } from "../../redux/slices/MemoSlice";
+import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
 import { store } from "../../redux/store";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -49,6 +49,7 @@ const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 const sendRequest = Api.sendRequest as Mock;
 let subscription: object;
 let favorites: string[];
+let hasHolding: boolean;
 let indexDate: string;
 let failingEndpoint: string | null;
 let cachedEndpoint: string | null;
@@ -116,14 +117,14 @@ beforeAll(() => {
         queueMicrotask(() =>
           this.onmessage?.({
             data: {
-              tradeRecords: [HOLDING],
-              sidTradeRecordsMap: { "2330": [HOLDING] },
-              stockWarehouse: { "2330": Array(1000).fill(1000) },
-              sidCashInvestedMap: { "2330": 1_000_000 },
-              sidHandlingFeeMap: { "2330": 1425 },
+              tradeRecords: hasHolding ? [HOLDING] : [],
+              sidTradeRecordsMap: hasHolding ? { "2330": [HOLDING] } : {},
+              stockWarehouse: hasHolding ? { "2330": Array(1000).fill(1000) } : {},
+              sidCashInvestedMap: hasHolding ? { "2330": 1_000_000 } : {},
+              sidHandlingFeeMap: hasHolding ? { "2330": 1425 } : {},
               sidGainMap: {},
-              totalCashInvested: 1_000_000,
-              grossHandlingFee: 1425,
+              totalCashInvested: hasHolding ? 1_000_000 : 0,
+              grossHandlingFee: hasHolding ? 1425 : 0,
               cashInvestedChartData: [],
               tradeVolumeChartData: [],
               averageCashInvested: 0,
@@ -146,6 +147,7 @@ beforeEach(() => {
   store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   subscription = STANDARD_PLAN;
   favorites = [];
+  hasHolding = true;
   indexDate = TODAY;
   failingEndpoint = null;
   cachedEndpoint = null;
@@ -159,9 +161,8 @@ beforeEach(() => {
     if (endpoint === "account/me") {
       return { id: "1", email: "a@example.com", username: "A", subscription };
     }
-    if (endpoint === "trade-records") return { records: [HOLDING] };
+    if (endpoint === "trade-records") return { records: hasHolding ? [HOLDING] : [] };
     if (endpoint === "favorites") return { data: favorites };
-    if (endpoint.startsWith("favorites/")) return { sid: endpoint.split("/")[1] };
     if (endpoint.startsWith("market/current-stock-info")) {
       const sids = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";
       return Object.fromEntries(
@@ -255,17 +256,19 @@ test("[MKT-R24.6] lights each place by its own prices", async () => {
   expect(queryLight("價格")).toBeInTheDocument();
 });
 
-test("[MKT-R24.7] turns the light off once the last favorite is removed", async () => {
-  favorites = ["2454"];
+test("[MKT-R24.7] keeps the light off on an empty 關注 tab", async () => {
+  store.dispatch(changeMarketPageSubpage("favorites"));
   await renderPage("/market");
-  await user.click(screen.getByRole("tab", { name: "關注" }));
-  await advance(0);
+  expect(store.getState().stockInfo.marketIndexRealtimeStatus).toBe("ready");
   expect(screen.getByRole("heading", { name: "關注" })).toBeInTheDocument();
-  expect(queryLight("價格")).toBeInTheDocument();
+  expect(queryLight("價格")).not.toBeInTheDocument();
+});
 
-  await act(async () => {
-    await store.dispatch(removeFromFavorites("2454"));
-  });
-  expect(store.getState().memo.favorites).toEqual([]);
+test("[MKT-R24.8] keeps the light off on the 持股 tab without holdings", async () => {
+  hasHolding = false;
+  await renderPage("/market");
+  expect(store.getState().stockInfo.holdingPriceStatus).toBe("ready");
+  expect(store.getState().stockInfo.marketIndexRealtimeStatus).toBe("ready");
+  expect(screen.getByRole("heading", { name: "持股追蹤" })).toBeInTheDocument();
   expect(queryLight("價格")).not.toBeInTheDocument();
 });

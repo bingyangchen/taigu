@@ -23,7 +23,7 @@ import { fetchAllDiscounts } from "../../redux/slices/HandlingFeeDiscountSlice";
 import { updateScrollTop } from "../../redux/slices/MainPageSlice";
 import { fetchAllFavorites } from "../../redux/slices/MemoSlice";
 import {
-  fetchHoldingStockInfo as fetchHoldingStockInfoThunk,
+  fetchHoldingStockInfo,
   fetchRealtimeMarketIndex,
 } from "../../redux/slices/StockInfoSlice";
 import { fetchAllTradePlans } from "../../redux/slices/TradePlanSlice";
@@ -292,7 +292,7 @@ function Main() {
     );
   };
 
-  const fetchHoldingStockInfo = async (
+  const refreshHoldingStockInfo = async (
     warehouseFromStore?: StockWarehouse,
   ): Promise<void> => {
     const warehouse = warehouseFromStore ?? latestRenderRef.current.stockWarehouse;
@@ -301,7 +301,7 @@ function Main() {
       .map(([sid]) => sid);
     // A failed fetch keeps the last prices on screen (HOLD-R5); the slice records the
     // outcome for the market page's light (MKT-R24).
-    await dispatch(fetchHoldingStockInfoThunk(holdingSids));
+    await dispatch(fetchHoldingStockInfo(holdingSids));
     setIsLoading(false);
   };
 
@@ -320,7 +320,7 @@ function Main() {
     getSavedPosition,
     restorePosition,
     syncDocumentScrollMode,
-    fetchHoldingStockInfo,
+    refreshHoldingStockInfo,
   });
 
   // Leaving a page replaces its DOM, and no hook runs between the render and that DOM
@@ -344,7 +344,7 @@ function Main() {
     let isUnmounted = false;
     let fetchStockInfoTimer: ReturnType<typeof setInterval> | undefined;
     const refreshMarketData = (): void => {
-      void latestRenderRef.current.fetchHoldingStockInfo();
+      void latestRenderRef.current.refreshHoldingStockInfo();
       dispatch(fetchRealtimeMarketIndex());
     };
     const startMarketRefresh = (): void => {
@@ -401,7 +401,7 @@ function Main() {
           const res = await dispatch(fetchAllTradeRecords(currentAccountId)).unwrap();
 
           await Promise.allSettled([
-            latestRenderRef.current.fetchHoldingStockInfo(res.stockWarehouse),
+            latestRenderRef.current.refreshHoldingStockInfo(res.stockWarehouse),
             independentPromises,
           ]);
         }
