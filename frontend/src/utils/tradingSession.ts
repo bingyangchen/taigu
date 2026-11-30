@@ -30,10 +30,6 @@ function getTaiwanTime(now: Date): { date: string; millisecondOfDay: number } {
   };
 }
 
-/**
- * The milliseconds left in today's trading session (MKT-R24), or null outside it.
- * The session needs today's index quote, so a holiday, which has none, has no session.
- */
 function getMillisecondsLeftInSession(
   indexDate: string | null,
   now: Date,
@@ -49,8 +45,7 @@ function getMillisecondsLeftInSession(
 }
 
 /**
- * Whether the trading session is on, given the date of the latest TAIEX quote. It
- * turns false at 13:30 by itself, because on the Free plan the next refresh can be
+ * Turns false at 13:30 by itself, because on the Free plan the next refresh can be
  * minutes later. A quote dated today only arrives after 09:00, so the start needs no
  * timer.
  */
@@ -58,8 +53,8 @@ export function useIsInTradingSession(indexDate: string | null): boolean {
   const [sessionEndCheckCount, setSessionEndCheckCount] = useState(0);
   const isInSession = getMillisecondsLeftInSession(indexDate, new Date()) !== null;
 
-  // The timer is set again when a refresh starts the session, and after it fires in
-  // case it fired a little before 13:30, but not on every render.
+  // Set again after it fires, in case it fired a little before 13:30, but not on every
+  // render.
   useEffect(() => {
     const millisecondsLeft = getMillisecondsLeftInSession(indexDate, new Date());
     if (millisecondsLeft === null) return;

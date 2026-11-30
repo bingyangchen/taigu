@@ -5,7 +5,7 @@ export const MARKET_ID_TO_INDEX_NAME: Record<MarketId, string> = {
   tse: "加權指數",
   otc: "櫃買指數",
 };
-// The session opens at 09:00; MARKET_CLOSE_MINUTE counts minutes after the open.
+// MARKET_CLOSE_MINUTE counts minutes after the open.
 export const MARKET_OPEN_MINUTE_OF_DAY = 9 * 60;
 export const MARKET_CLOSE_MINUTE = 270;
 

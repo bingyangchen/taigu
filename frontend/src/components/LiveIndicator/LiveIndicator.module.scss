@@ -14,9 +14,6 @@ $breath-duration: 2.4s;
   white-space: nowrap;
 }
 
-// The dot never dims, so a glance at any moment reads the light as on; only its halo
-// breathes. Accent blue, because red and green mean up and down on the prices around
-// it.
 .dot {
   position: relative;
   flex: none;
@@ -26,8 +23,8 @@ $breath-duration: 2.4s;
   background-color: var(--color-bg-accent);
 }
 
-// Only transform and opacity animate, so a page left open for the whole session
-// stays cheap to draw.
+// Only this halo breathes, never the dot, so the light reads as on at any glance; it
+// animates only transform and opacity, which stay cheap for a whole session.
 .breathing::after {
   position: absolute;
   inset: 0;

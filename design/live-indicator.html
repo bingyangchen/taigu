@@ -67,12 +67,7 @@
         display: none;
       }
 
-      /*
-       * The light. Proposal (named in the change's 做法): a solid 8px accent dot with
-       * a halo that slowly breathes out of it. Accent blue, not red or green, because
-       * those mean up and down on every price around it. The dot itself never dims, so
-       * a glance at any moment reads it as on.
-       */
+      /* Proposal (the 做法 of PR #292): an 8px accent dot whose halo breathes, still on Free. */
       .live {
         display: inline-flex;
         align-items: center;
@@ -93,7 +88,6 @@
         background: var(--color-bg-accent);
       }
 
-      /* Only transform and opacity animate, so hours of breathing stay cheap. */
       .live_dot::after {
         position: absolute;
         inset: 0;
@@ -115,10 +109,6 @@
         }
       }
 
-      /*
-       * Free refreshes every 10 minutes, so a breathing halo would claim more
-       * freshness than the prices have: the dot stays lit but still.
-       */
       [data-plan="free"] .live_dot::after,
       .reduce .live_dot::after {
         animation: none;
@@ -146,7 +136,6 @@
         display: none;
       }
 
-      /* Dashboard: the 大盤指數 card as it is on main, plus the light. */
       .index_card {
         display: block;
         padding: var(--space-200) var(--space-250);
@@ -275,7 +264,6 @@
         font-size: var(--font-size-3xl);
       }
 
-      /* Market page: the header as it is on main, plus the light. */
       .summary {
         display: flex;
         align-items: center;
@@ -420,7 +408,6 @@
           padding: var(--space-200);
         }
 
-        /* The narrow stacked card of PR #292: figures in the left column. */
         .index_markets {
           grid-template-columns: max-content minmax(0, 1fr);
         }
@@ -771,7 +758,6 @@
         form.querySelector("[data-caption]").textContent = captions[state];
       };
 
-      // The 持股 and 關注 tabs switch the market header; the light follows each tab's own prices.
       const tabs = [
         ["持股追蹤", "追蹤你的持股現況、報酬率與最新價格。"],
         ["關注", "觀察你關注的股票，等待適合的進場時機。"],

@@ -117,7 +117,8 @@ export const fetchStockInfo = createAsyncThunk(
   },
 );
 
-// The prices of the holdings, whose outcome MKT-R24's light on the market page reads.
+// A thunk of its own, so the slice records how the holdings' refresh ended (MKT-R24)
+// apart from the other price fetches.
 export const fetchHoldingStockInfo = createAsyncThunk(
   "stockInfo/fetchHoldingStockInfo",
   async (sids: string[], { dispatch }): Promise<void> => {

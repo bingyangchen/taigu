@@ -39,8 +39,8 @@ function MarketIndexSummary() {
         ? "行情讀取失敗"
         : "目前沒有行情";
 
-  // A refresh in flight keeps the light of the last one, which ended "ready"; one
-  // after a failure is "retrying" instead (MKT-R24).
+  // "loading" is a refresh after a successful one (after a failure it is "retrying"),
+  // so the light stays on while it runs.
   const isInTradingSession = useIsInTradingSession(dates.tse);
   const isLive = isInTradingSession && (status === "ready" || status === "loading");
 

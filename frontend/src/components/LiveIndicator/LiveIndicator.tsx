@@ -2,8 +2,6 @@ import { useAppSelector } from "../../redux/hooks";
 import styles from "./LiveIndicator.module.scss";
 
 interface Props {
-  // What the refresh updates where the light sits: the card shows index points, the
-  // market page prices.
   subject: "指數" | "價格";
 }
 

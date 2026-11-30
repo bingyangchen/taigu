@@ -299,8 +299,8 @@ function Main() {
     const holdingSids = Object.entries(warehouse)
       .filter(([, warehouse]) => warehouse.length > 0)
       .map(([sid]) => sid);
-    // A failed fetch keeps the last prices on screen (HOLD-R5); the slice records the
-    // outcome for the market page's light (MKT-R24).
+
+    // Not unwrapped: a failed fetch keeps the last prices, and the slice records it.
     await dispatch(fetchHoldingStockInfo(holdingSids));
     setIsLoading(false);
   };
