@@ -373,8 +373,8 @@ Google 與瀏覽器在這個流程裡的行為如下：
 
 ## 前端
 
-- 持股與投資績效由前端計算，後端不存這些結果。只用交易紀錄就算得出的部分在 Web Worker（`frontend/src/workers/tradeRecordWorker.ts`）裡算，要用到價格的證券市值與年化報酬率則在主執行緒用 `frontend/src/utils/market.ts` 與 `frontend/src/utils/util.ts` 算。
-- 後端為了 BILL-R6 的持股檔數額度，在 `api-server/main/billing/services/entitlements.py` 另外依 HOLD-R1 判斷哪些股票是持股，所以 HOLD-R1 改變時，前端與後端的判斷都要跟著改。
+- 持股與投資績效由前端計算，後端不存這些結果。逐筆累計交易紀錄的部分，例如庫存與投入成本，在 Web Worker（`frontend/src/workers/tradeRecordWorker.ts`）裡算；其他數字，例如證券市值、年化報酬率，以及加上現金股利的已實現損益，由各頁面在主執行緒用 Web Worker 的結果算出。
+- 後端為了 BILL-R6 的持股檔數額度，在 `api-server/main/billing/services/entitlements.py` 另外判斷哪些股票是持股，所以 HOLD-R1 改變時，前端與後端的判斷都要跟著改。
 - 交易紀錄存在瀏覽器的 IndexedDB。後端用 `DataChangeLog` 記錄使用者每次新增、修改或刪除交易紀錄，前端記下最後同步到的 revision，之後只向後端要這個 revision 之後變動的紀錄。大盤指數的歷史收盤指數也存在 IndexedDB，前端只向後端要最新一筆之後的資料。
 - 歷史收盤指數使用交易所日期。舊版曾依瀏覽器時區換算日期，寫入 IndexedDB。新版使用新的 key 前綴，從後端重新取得資料，讓新舊版分頁可各自讀寫歷史行情。IndexedDB 無法讀寫時，前端仍可使用後端回應。
 - 大盤指數頁會並行查詢加權指數與櫃買指數的歷史收盤指數，並分別記錄查詢狀態。歷史查詢每秒補回 2 筆 rate limit 額度，單一帳號最多累積 4 筆，讓兩個分頁可以各查兩個市場。
