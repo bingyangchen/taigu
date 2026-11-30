@@ -10,7 +10,8 @@ import ScrollAwareFloatingControls from "./ScrollAwareFloatingControls";
 const CONTROLS_MARGIN_TOP = 12;
 const CONTROLS_HEIGHT = 48;
 
-// jsdom has no layout, so the test sets where the page flow puts the controls.
+// jsdom has no layout, so the test sets where the page flow puts the controls. The
+// component measures that position from the element right before the controls.
 let flowTop = 100;
 
 beforeEach(() => {
@@ -18,13 +19,9 @@ beforeEach(() => {
   act(() => {
     store.dispatch(updateScrollTop({ scrollTop: 0, isScrollTopRestored: true }));
   });
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    const bottom =
-      this.dataset.testid === "controls" ? 0 : flowTop - CONTROLS_MARGIN_TOP;
-    return { bottom } as DOMRect;
-  });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    () => ({ bottom: flowTop - CONTROLS_MARGIN_TOP }) as DOMRect,
+  );
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(
     CONTROLS_HEIGHT,
   );
@@ -46,9 +43,7 @@ function renderControls() {
       </ScrollAwareFloatingControls>
     </Provider>,
   );
-  const controls = screen.getByRole("textbox").parentElement as HTMLElement;
-  controls.dataset.testid = "controls";
-  return controls;
+  return screen.getByRole("textbox").parentElement as HTMLElement;
 }
 
 /** Moves the page to `scrollTop`, by scrolling or by a restored jump. */
@@ -60,39 +55,51 @@ function moveTo(scrollTop: number, isScrollTopRestored: boolean): void {
   });
 }
 
-test("hides the controls at a restored position, whichever way the jump went", () => {
-  // Back restores the position with one jump from wherever the previous page was, so
-  // reading it as a scroll direction would show or hide the controls depending on how
-  // far down that page was.
-  const controls = renderControls();
+/** Scrolls far down and back up a little, so the controls are detached and shown. */
+function showDetachedControls(controls: HTMLElement): void {
   moveTo(1000, false);
   moveTo(980, false);
-  expect(controls).not.toHaveClass(/hidden/);
   expect(controls).toHaveClass(/detached/);
+  expect(controls).not.toHaveClass(/hidden/);
+}
 
-  moveTo(600, true);
+// Back restores the position with one jump from wherever the previous page was, so
+// reading it as a scroll would show or hide the controls depending on how far down
+// that page was.
+test.each([
+  ["up", 600],
+  ["down", 1500],
+])(
+  "hides the controls at a restored position out of view, after a jump %s",
+  (_direction, scrollTop) => {
+    const controls = renderControls();
+    showDetachedControls(controls);
 
-  expect(controls).toHaveClass(/hidden/);
-});
+    moveTo(scrollTop, true);
 
-test("hides the controls at a restored position where their flow position is partly in view", () => {
+    expect(controls).toHaveClass(/hidden/);
+  },
+);
+
+test("puts the controls in the flow at a restored position where the flow shows them", () => {
   const controls = renderControls();
-  moveTo(1000, false);
-  moveTo(980, false);
+  showDetachedControls(controls);
 
   moveTo(110, true);
 
   expect(flowTop).toBeLessThan(18);
   expect(flowTop).toBeGreaterThan(-CONTROLS_HEIGHT);
-  expect(controls).toHaveClass(/hidden/);
+  expect(controls).not.toHaveClass(/detached/);
 });
 
-test("puts the controls in the flow at a restored position near the top", () => {
+test("shows the controls after scrolling up 12 pixels from a restored position", () => {
   const controls = renderControls();
-  moveTo(1000, false);
+  moveTo(600, true);
+  expect(controls).toHaveClass(/hidden/);
 
-  moveTo(0, true);
+  moveTo(589, false);
+  expect(controls).toHaveClass(/hidden/);
+  moveTo(588, false);
 
-  expect(controls).not.toHaveClass(/detached/);
   expect(controls).not.toHaveClass(/hidden/);
 });

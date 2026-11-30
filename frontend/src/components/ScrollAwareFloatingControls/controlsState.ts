@@ -32,17 +32,6 @@ export const initialControlsState: ControlsState = {
   downwardDistance: 0,
 };
 
-/**
- * The state for a position the page jumped to rather than scrolled to, such as one
- * restored after Back: in the flow where the flow puts the controls in place, else
- * hidden, so the result does not depend on where the jump came from.
- */
-export function makeRestoredControlsState(layout: ControlsLayout): ControlsState {
-  return layout.flowTop >= layout.stuckTop
-    ? initialControlsState
-    : { ...initialControlsState, placement: "hidden" };
-}
-
 /** Returns `state` itself when nothing changes. */
 export function makeNextControlsState(
   state: ControlsState,
