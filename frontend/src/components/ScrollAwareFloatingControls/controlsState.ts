@@ -1,5 +1,4 @@
-// How far the page has to scroll in one direction before detached controls hide or
-// show, so a small jitter of the finger does not toggle them.
+// So a finger's jitter does not hide or show detached controls.
 const HIDE_DISTANCE = 8;
 const SHOW_DISTANCE = 12;
 
@@ -21,7 +20,6 @@ export interface ControlsLayout {
   /** The top of the controls' box where the page flow puts it. */
   flowTop: number;
   height: number;
-  /** The top of the controls' box while detached and shown. */
   stuckTop: number;
 }
 

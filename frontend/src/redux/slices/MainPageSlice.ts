@@ -8,7 +8,6 @@ export type StockDetailChartMode = "intraday" | "1M" | "1Q" | "1Y";
 interface MainPageState {
   headerTitle: string | null;
   scrollTop: number;
-  /** Whether `scrollTop` comes from restoring a position rather than from scrolling. */
   isScrollTopRestored: boolean;
   dashboardDaysToShow: number;
   stockDetailChartMode: StockDetailChartMode;

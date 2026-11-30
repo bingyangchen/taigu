@@ -10,8 +10,6 @@ import ScrollAwareFloatingControls from "./ScrollAwareFloatingControls";
 const CONTROLS_MARGIN_TOP = 12;
 const CONTROLS_HEIGHT = 48;
 
-// jsdom has no layout, so the test sets where the page flow puts the controls. The
-// component measures that position from the element right before the controls.
 let flowTop = 100;
 
 beforeEach(() => {
@@ -19,6 +17,8 @@ beforeEach(() => {
   act(() => {
     store.dispatch(updateScrollTop({ scrollTop: 0, isScrollTopRestored: true }));
   });
+  // The component reads the flow position only from the element right before the
+  // controls, so every element can report it.
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     () => ({ bottom: flowTop - CONTROLS_MARGIN_TOP }) as DOMRect,
   );
@@ -46,7 +46,6 @@ function renderControls() {
   return screen.getByRole("textbox").parentElement as HTMLElement;
 }
 
-/** Moves the page to `scrollTop`, by scrolling or by a restored jump. */
 function moveTo(scrollTop: number, isScrollTopRestored: boolean): void {
   const previous = store.getState().mainPage.scrollTop;
   flowTop -= scrollTop - previous;
@@ -55,7 +54,6 @@ function moveTo(scrollTop: number, isScrollTopRestored: boolean): void {
   });
 }
 
-/** Scrolls far down and back up a little, so the controls are detached and shown. */
 function showDetachedControls(controls: HTMLElement): void {
   moveTo(1000, false);
   moveTo(980, false);

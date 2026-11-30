@@ -20,7 +20,6 @@ function makeState(placement: ControlsState["placement"]): ControlsState {
   return { ...initialControlsState, placement };
 }
 
-/** Applies each scroll step in turn, starting from `state` at `flowTop`. */
 function scroll(
   state: ControlsState,
   flowTop: number,
@@ -108,8 +107,7 @@ describe("detached", () => {
   });
 
   test("hides in the band where the flow position is partly in view", () => {
-    // Between the stuck position and out of view, shown controls still follow the
-    // scroll direction instead of jumping to the flow position.
+    // Jumping to the flow position here would move the controls partly off screen.
     expect(scroll(makeState("shown"), 0, [4, 4])).toMatchObject({
       placement: "hidden",
     });
