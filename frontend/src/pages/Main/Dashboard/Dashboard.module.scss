@@ -53,6 +53,7 @@ $one-column-max-width: 1200px;
         box-shadow: none;
       }
       & > .cash_invested_text {
+        container-type: inline-size;
         display: flex;
         flex-direction: column;
         gap: var(--space-075);
@@ -63,7 +64,9 @@ $one-column-max-width: 1200px;
           color: var(--color-text-secondary);
         }
         & > .cash_invested {
-          font-size: var(--font-size-display-number-hero);
+          // "$888,888,888" is about 7.3 times as wide as its font size, so 13cqi keeps
+          // a nine-digit amount within the box on a narrow screen or with large text.
+          font-size: min(var(--font-size-display-number-lg), 13cqi);
           letter-spacing: calc(0.5 * var(--letter-spacing-base));
           font-weight: var(--font-weight-bold);
           color: var(--color-text-accent-large);
