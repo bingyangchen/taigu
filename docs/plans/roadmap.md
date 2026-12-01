@@ -23,6 +23,7 @@ flowchart TD
   frontend_vite_migration("前端改用 Vite 與 React 19<br/>已完成"):::done
   backend_profiling("後端效能分析工具<br/>未規劃"):::unplanned
   worktree_pre_push("在 git worktree 跑 pre-push 測試<br/>未規劃"):::unplanned
+  manual_check_automation("手動檢查改成前端 test<br/>未規劃"):::unplanned
   design_system("重整前端的 Design System<br/>已完成"):::done
   trade_fee_fixes("手續費與證交稅修正<br/>未規劃"):::unplanned
   pull_to_refresh("下拉更新資料<br/>未規劃"):::unplanned
@@ -134,6 +135,12 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - `scripts/dev/test.sh` 從 `.env` 讀取 `ENV` 與 `DOCKER_USERNAME`，而 `.env` 不在版本控制裡，所以新建的 worktree 沒有這個檔案，`check_env dev` 會擋下測試。目標是開發者不必先手動複製 `.env`，在 worktree 裡也能跑測試。
 - `compose.dev.yaml` 沒有設定 project name，所以 Docker Compose 用目錄名稱當 project name，在 worktree 裡跑 `scripts/dev/test.sh` 時會另外啟動一組 db 與 redis。這兩個 service 會綁定主機的 5433 與 6380 port，所以主 checkout 的開發環境執行中時，port 已經被占用，worktree 裡的測試可能起不來，這一點還沒實測。目標是主 checkout 的開發環境執行中時，worktree 裡也能跑測試，而且好幾個 worktree 可以同時跑測試。
 
+### 手動檢查改成前端 Test
+
+讓前端 unit test 能判斷結果的情境不再只靠 `tests/manual/` 的手動檢查。
+
+- `tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果在 jsdom 裡就判斷得出來，例如畫面上顯示的文案：MKT-R19.1、MKT-R21.1、PERF-R17.1、FEE-R5.1、FEE-R10.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1 都是。目標是依 sdd skill 的 `references/spec-conventions.md` 選擇驗證層級的規則，替 test 判斷得出結果的情境補上前端 unit test，只把 test 判斷不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫過時的理由。
+
 ### 投資數字的計算修正
 
 讓持股、年化報酬率、漲跌幅這些數字在每個畫面都算得對，而且算法一致。
@@ -226,7 +233,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - 歷史紀錄頁的搜尋區分英文字母的大小寫，搜尋 `00679b` 找不到 00679B，市場頁的搜尋則不分大小寫。目標是都不分大小寫。
 - 一台裝置同步紀錄時，如果帳號還沒有任何變更紀錄（例如新帳號第一次使用），之後超過 90 天沒有開啟 Taigu，再開啟時會漏掉這段期間在其他裝置做的變更。目標是這台裝置上次同步的時間早於變更紀錄保留的 90 天時，一律重新下載全部紀錄。
 - 匯出的交易紀錄是一個陣列，現金股利紀錄卻包在 `data` 欄位裡。目標是兩個檔案的格式一致。
-- 「關注」分頁依持倉、年化報酬率或今日漲跌幅排序時，數值相同的自選股（例如都不是持股，或都是平盤）沒有固定的順序。依年化報酬率排序時，沒有年化報酬率的股票（例如不是持股的自選股）也依前端算出的某個值排序，所以會排在其他股票之間。目標是有固定的順序，例如依加入的時間，沒有年化報酬率的股票排在哪裡在 plan 裡決定。
+- 「關注」分頁依市值、年化報酬率或今日漲跌幅排序時，數值相同的自選股（例如都不是持股，或都是平盤）沒有固定的順序。依年化報酬率排序時，沒有年化報酬率的股票（例如不是持股的自選股）也依前端算出的某個值排序，所以會排在其他股票之間。目標是有固定的順序，例如依加入的時間，沒有年化報酬率的股票排在哪裡在 plan 裡決定。
 - 後端收到不合法的 request 時一律回 400，沒有區分格式錯誤（例如日期格式不對、缺少必填欄位）與內容不符合規則（例如金額不是正數、證券代號不存在）。目標是在 plan 裡決定要不要把內容不符合規則的情況改成回 422；決定要改的話，在 `architecture.md` 寫下 400 與 422 的分界，整個 API 一起改，前端也照新的 status code 處理。
 
 ### 介面回饋與導覽修正

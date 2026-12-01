@@ -649,7 +649,7 @@ function Market() {
           <div className={styles.search_box}>
             <SearchKeywordInput
               aria-label="搜尋股票"
-              placeholder={"輸入證券代號或名稱"}
+              placeholder="輸入證券代號或名稱"
               keyword={marketSearchText}
               onChange={(keyword) => dispatch(changeMarketSearchText(keyword))}
             />

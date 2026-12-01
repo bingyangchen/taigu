@@ -197,7 +197,8 @@ $one-row-controls-min-width: 620px;
 
 .sort_menu {
   position: relative;
-  flex: 0 0 132px;
+  flex: 0 0 auto;
+  min-width: 132px;
 
   select {
     width: 100%;
@@ -237,7 +238,6 @@ $one-row-controls-min-width: 620px;
   @include ds.narrow-layout {
     // The label sets the width, so a long label such as 年化報酬率 stays clear of the
     // chevron.
-    flex: 0 0 auto;
     min-width: 92px;
     height: 44px;
 
