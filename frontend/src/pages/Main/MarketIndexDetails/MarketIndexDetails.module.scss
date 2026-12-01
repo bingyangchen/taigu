@@ -269,6 +269,10 @@ $quote-grid-max-width: 1160px;
   // Without the card, the markets line up with the page padding.
   .market {
     padding-inline: 0;
+
+    & + & {
+      border-block-start: 0;
+    }
   }
 
   .toolbar {

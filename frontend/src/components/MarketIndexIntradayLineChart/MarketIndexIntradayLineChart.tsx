@@ -7,18 +7,23 @@ import {
   formatMarketMinute,
   MARKET_CLOSE_MINUTE,
 } from "../../utils/marketIndex";
+import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import AccessibleChart from "../AccessibleChart/AccessibleChart";
 import { makeTooltipTitle } from "../chartTooltip";
 import { makeIntradayTooltipSeries } from "../intradayTooltip";
-import { PREVIOUS_CLOSE_LINE_STYLE } from "../intradayTrend";
+import {
+  makePreviousCloseAreaStyle,
+  PREVIOUS_CLOSE_LINE_STYLE,
+} from "../intradayTrend";
 import {
   getChartPreviousClose,
   getMarketIndexAxisPadding,
   getMarketIndexMaxPrice,
   getMarketIndexMinPrice,
   makeIndexChangeTooltipLine,
+  makeMarketIndexGrid,
+  makeMarketIndexXAxisLabel,
   MARKET_INDEX_AXIS_LABEL_STYLE,
-  MARKET_INDEX_GRID,
   MARKET_INDEX_SPLIT_LINE_STYLE,
   MARKET_INDEX_TOOLTIP_STYLE,
   splitMarketIndexDataIntoColoredSegments,
@@ -47,6 +52,7 @@ function makePointDescription(
 export function makeMarketIndexIntradayChartOption(
   data: [number, number | null][],
   quotedPrevClosePrice: number | null,
+  isNarrowLayout: boolean,
 ): EChartsOption | null {
   const prevClosePrice = getChartPreviousClose(quotedPrevClosePrice);
   const pointCount = data.filter(([, price]) => price !== null).length;
@@ -59,7 +65,7 @@ export function makeMarketIndexIntradayChartOption(
   return {
     animation: false,
     backgroundColor: "transparent",
-    grid: MARKET_INDEX_GRID,
+    grid: makeMarketIndexGrid(isNarrowLayout),
     xAxis: {
       type: "value",
       min: 0,
@@ -67,9 +73,10 @@ export function makeMarketIndexIntradayChartOption(
       interval: 90,
       axisLabel: {
         ...MARKET_INDEX_AXIS_LABEL_STYLE,
+        showMinLabel: true,
         alignMinLabel: "left",
         hideOverlap: true,
-        formatter: formatMarketMinute,
+        ...makeMarketIndexXAxisLabel(formatMarketMinute, isNarrowLayout),
       },
       axisLine: { show: false },
       axisTick: { show: false },
@@ -100,6 +107,9 @@ export function makeMarketIndexIntradayChartOption(
         symbol: pointCount === 1 ? "circle" : "none",
         itemStyle: { color: segment.color },
         lineStyle: { color: segment.color, width: 2 },
+        ...(prevClosePrice === null
+          ? {}
+          : { areaStyle: makePreviousCloseAreaStyle(segment, prevClosePrice) }),
         tooltip: { show: false },
       })),
       { ...makeIntradayTooltipSeries(data), id: TOOLTIP_SERIES_ID },
@@ -144,9 +154,10 @@ export default function MarketIndexIntradayLineChart({
   prevClosePrice,
   label,
 }: Props) {
+  const isNarrowLayout = useIsNarrowLayout();
   const option = useMemo(
-    () => makeMarketIndexIntradayChartOption(data, prevClosePrice),
-    [data, prevClosePrice],
+    () => makeMarketIndexIntradayChartOption(data, prevClosePrice, isNarrowLayout),
+    [data, prevClosePrice, isNarrowLayout],
   );
   if (option === null) return null;
   return <AccessibleChart label={label} option={option} />;

@@ -7,6 +7,7 @@ import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { makeTooltipTitle } from "../chartTooltip";
 import { makeDateAxisLabel } from "../dateAxisLabel";
 import { getPeriodTrendColor, makePeriodTrendAreaGradient } from "../periodTrend";
+import { makeStockPriceAxisLayout } from "../stockPriceChart";
 import {
   formatStockPriceAxisLabel,
   makeStockChangeTooltipLine,
@@ -53,6 +54,7 @@ export function makeHistoricalPriceChartOption(
     ? COLORS.chartInactive
     : getPeriodTrendColor(props.values);
   const areaGradient = makePeriodTrendAreaGradient(props.values);
+  const { gridRight, labelMargin } = makeStockPriceAxisLayout(isNarrowLayout);
 
   if (dates.length === 0 || values.length === 0) {
     return {};
@@ -63,7 +65,7 @@ export function makeHistoricalPriceChartOption(
     grid: {
       left: 0,
       top: 12,
-      right: 48,
+      right: gridRight,
       bottom: 24,
       containLabel: false,
       outerBoundsMode: "none",
@@ -71,13 +73,14 @@ export function makeHistoricalPriceChartOption(
     xAxis: {
       type: "category",
       data: dates,
+      boundaryGap: !isNarrowLayout,
       show: !props.isWaiting,
       axisLabel: {
         show: !props.isWaiting,
         showMinLabel: false,
         color: COLORS.textSecondary,
         fontSize: FONT_SIZES.chartTick,
-        ...(props.isWaiting ? {} : makeDateAxisLabel(dates)),
+        ...(props.isWaiting ? {} : makeStockDateAxisLabel(dates, isNarrowLayout)),
         hideOverlap: true,
       },
       axisLine: { show: false },
@@ -105,7 +108,7 @@ export function makeHistoricalPriceChartOption(
           axisLabel: {
             color: COLORS.textSecondary,
             fontSize: FONT_SIZES.chartTick,
-            margin: 0,
+            margin: labelMargin,
             showMinLabel: false,
             showMaxLabel: false,
             formatter: formatStockPriceAxisLabel,
@@ -169,6 +172,18 @@ export function makeHistoricalPriceChartOption(
     },
     animationDuration: 300,
     animationDurationUpdate: 160,
+  };
+}
+
+function makeStockDateAxisLabel(dates: string[], isNarrowLayout: boolean) {
+  const { interval, formatter } = makeDateAxisLabel(dates);
+  return {
+    interval,
+    // ECharts ignores showMinLabel when it shows every label, and in the narrow layout
+    // the first label would then be centered on the screen edge. A lone date sits
+    // mid-chart instead, so it keeps its label.
+    formatter: (date: string, index: number) =>
+      isNarrowLayout && dates.length > 1 && index === 0 ? "" : formatter(date),
   };
 }
 

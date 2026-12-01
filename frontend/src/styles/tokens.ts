@@ -56,6 +56,13 @@ export const FONT_SIZES = {
   xs: parseFloat(getToken("font-size-xs")),
 };
 
+// Spacing tokens in px, for ECharts options that line up with the page's spacing.
+export const SPACE = {
+  "100": parseFloat(getToken("space-100")),
+  "200": parseFloat(getToken("space-200")),
+  "300": parseFloat(getToken("space-300")),
+};
+
 // Each value is the width in px where the wider layout starts.
 export const BREAKPOINTS = {
   sm: parseFloat(getToken("breakpoint-sm")),

@@ -22,6 +22,7 @@ test.each([
     const option = makeMarketIndexIntradayChartOption(
       buildData({ 155: 103 }),
       prevClosePrice,
+      false,
     );
     if (!option) throw new Error("Expected an intraday chart");
     const { series, tooltip } = option;
@@ -43,20 +44,34 @@ test.each([
   },
 );
 
-describe.each([
-  {
-    name: "market index",
-    makeOption: (props: { data: [number, number | null][]; prevClosePrice: number }) =>
-      makeMarketIndexIntradayChartOption(props.data, props.prevClosePrice),
-    expectedPrice: (price: number) => `指數 ${price.toLocaleString()}`,
-  },
-  {
-    name: "stock",
-    makeOption: (props: { data: [number, number | null][]; prevClosePrice: number }) =>
-      makeStockIntradayChartOption(props.data, props.prevClosePrice),
-    expectedPrice: (price: number) => `價格 $${price.toFixed(2)}`,
-  },
-])("$name intraday tooltip", ({ makeOption, expectedPrice }) => {
+describe.each(
+  [false, true].flatMap((isNarrowLayout) => [
+    {
+      name: "market index",
+      layout: isNarrowLayout ? "narrow" : "wide",
+      makeOption: (props: {
+        data: [number, number | null][];
+        prevClosePrice: number;
+      }) =>
+        makeMarketIndexIntradayChartOption(
+          props.data,
+          props.prevClosePrice,
+          isNarrowLayout,
+        ),
+      expectedPrice: (price: number) => `指數 ${price.toLocaleString()}`,
+    },
+    {
+      name: "stock",
+      layout: isNarrowLayout ? "narrow" : "wide",
+      makeOption: (props: {
+        data: [number, number | null][];
+        prevClosePrice: number;
+      }) =>
+        makeStockIntradayChartOption(props.data, props.prevClosePrice, isNarrowLayout),
+      expectedPrice: (price: number) => `價格 $${price.toFixed(2)}`,
+    },
+  ]),
+)("$name intraday tooltip in the $layout layout", ({ makeOption, expectedPrice }) => {
   function getSelectedQuote(
     prices: Record<number, number>,
     minute: number,
