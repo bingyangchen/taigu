@@ -187,7 +187,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：列表列出台積電與台塑，沒有鴻海。
 
-## FAV-R6.2 用股票代號搜尋自選股
+## FAV-R6.2 用證券代號搜尋自選股
 
 前端沒有自動化 test。
 
@@ -230,7 +230,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：列表依序列出 2317、0050、2330。
 
-## FAV-R8.2 依持倉排序時有不是持股的自選股
+## FAV-R8.2 依市值排序時有不是持股的自選股
 
 前端沒有自動化 test。這一節要求帳號原本沒有 0050、2330、2317 的交易紀錄，否則市值會不同、順序也可能跟預期不一樣。
 
