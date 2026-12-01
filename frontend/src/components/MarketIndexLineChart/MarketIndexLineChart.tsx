@@ -3,6 +3,7 @@ import ReactECharts from "echarts-for-react";
 
 import { COLORS } from "../../styles/tokens";
 import { MARKET_CLOSE_MINUTE } from "../../utils/marketIndex";
+import { makePreviousCloseAreaStyle } from "../intradayTrend";
 import {
   getChartPreviousClose,
   getMarketIndexMaxPrice,
@@ -27,7 +28,7 @@ export default function MarketIndexLineChart(props: Props) {
   );
 }
 
-function makeMarketIndexLineChartOption(props: Props): EChartsOption {
+export function makeMarketIndexLineChartOption(props: Props): EChartsOption {
   const { data } = props;
   const prevClosePrice = getChartPreviousClose(props.prevClosePrice);
   const segments = splitMarketIndexDataIntoColoredSegments(data, prevClosePrice);
@@ -66,6 +67,9 @@ function makeMarketIndexLineChartOption(props: Props): EChartsOption {
         symbol: data.length === 1 ? "circle" : "none",
         itemStyle: { color: segment.color },
         lineStyle: { color: segment.color, width: 2 },
+        ...(prevClosePrice === null
+          ? {}
+          : { areaStyle: makePreviousCloseAreaStyle(segment, prevClosePrice) }),
       })),
       ...(prevClosePrice === null
         ? []
