@@ -1,7 +1,7 @@
 ---
 id: "0016"
 title: ui-terminology
-status: draft
+status: approved
 specs:
   - docs/specs/product.md
   - docs/specs/admin.md
