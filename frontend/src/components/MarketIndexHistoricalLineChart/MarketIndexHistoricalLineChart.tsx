@@ -10,8 +10,9 @@ import { makeDateAxisLabel } from "../dateAxisLabel";
 import {
   getMarketIndexAxisPadding,
   makeIndexChangeTooltipLine,
+  makeMarketIndexGrid,
+  makeMarketIndexXAxisLabel,
   MARKET_INDEX_AXIS_LABEL_STYLE,
-  MARKET_INDEX_GRID,
   MARKET_INDEX_SPLIT_LINE_STYLE,
   MARKET_INDEX_TOOLTIP_STYLE,
 } from "../MarketIndexLineChart/marketIndexChartData";
@@ -35,19 +36,22 @@ export function makeMarketIndexHistoricalChartOption(
   const minValue = Math.min(...values);
   const maxValue = Math.max(...values);
   const padding = getMarketIndexAxisPadding(minValue, maxValue);
+  const dateAxisLabel = makeDateAxisLabel(dates);
   return {
     animation: false,
     backgroundColor: "transparent",
-    grid: MARKET_INDEX_GRID,
+    grid: makeMarketIndexGrid(isNarrowLayout),
     xAxis: {
       type: "category",
       data: dates,
+      boundaryGap: !isNarrowLayout,
       axisLabel: {
         ...MARKET_INDEX_AXIS_LABEL_STYLE,
         showMinLabel: true,
         showMaxLabel: true,
         alignMinLabel: "left",
-        ...makeDateAxisLabel(dates),
+        interval: dateAxisLabel.interval,
+        ...makeMarketIndexXAxisLabel(dateAxisLabel.formatter, isNarrowLayout),
         hideOverlap: true,
       },
       axisLine: { show: false },

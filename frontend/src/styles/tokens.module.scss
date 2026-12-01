@@ -1,6 +1,7 @@
 @use "sass:map";
 @use "sass:math";
 @use "tokens/color" as tokens;
+@use "tokens/spacing";
 @use "tokens/typography";
 @use "tokens/breakpoints";
 
@@ -18,6 +19,9 @@
     font-size-#{$name}: -to-px-number($size);
   }
   font-size-chart-tick: -to-px-number(map.get(typography.$font-size-usage, chart-tick));
+  @each $name, $size in spacing.$space {
+    space-#{$name}: $size;
+  }
   @each $name, $width in breakpoints.$breakpoints {
     breakpoint-#{$name}: $width;
   }

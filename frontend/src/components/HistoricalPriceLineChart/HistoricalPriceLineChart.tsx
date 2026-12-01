@@ -7,6 +7,7 @@ import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { makeTooltipTitle } from "../chartTooltip";
 import { makeDateAxisLabel } from "../dateAxisLabel";
 import { getPeriodTrendColor, makePeriodTrendAreaGradient } from "../periodTrend";
+import { makeStockPriceAxisLayout } from "../stockPriceChart";
 import {
   formatStockPriceAxisLabel,
   makeStockChangeTooltipLine,
@@ -53,6 +54,7 @@ export function makeHistoricalPriceChartOption(
     ? COLORS.chartInactive
     : getPeriodTrendColor(props.values);
   const areaGradient = makePeriodTrendAreaGradient(props.values);
+  const { gridRight, labelMargin } = makeStockPriceAxisLayout(isNarrowLayout);
 
   if (dates.length === 0 || values.length === 0) {
     return {};
@@ -63,7 +65,7 @@ export function makeHistoricalPriceChartOption(
     grid: {
       left: 0,
       top: 12,
-      right: 48,
+      right: gridRight,
       bottom: 24,
       containLabel: false,
       outerBoundsMode: "none",
@@ -71,6 +73,7 @@ export function makeHistoricalPriceChartOption(
     xAxis: {
       type: "category",
       data: dates,
+      boundaryGap: !isNarrowLayout,
       show: !props.isWaiting,
       axisLabel: {
         show: !props.isWaiting,
@@ -105,7 +108,7 @@ export function makeHistoricalPriceChartOption(
           axisLabel: {
             color: COLORS.textSecondary,
             fontSize: FONT_SIZES.chartTick,
-            margin: 0,
+            margin: labelMargin,
             showMinLabel: false,
             showMaxLabel: false,
             formatter: formatStockPriceAxisLabel,
