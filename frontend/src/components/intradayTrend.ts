@@ -1,4 +1,4 @@
-import { COLORS } from "../styles/tokens";
+import { COLORS, TRANSPARENT_ALPHA } from "../styles/tokens";
 
 type IntradayPoint = [number, number | null];
 
@@ -12,6 +12,35 @@ export const PREVIOUS_CLOSE_LINE_STYLE = {
   width: 1,
   type: "dashed" as const,
 };
+
+// The gradient runs from the top of the area (offset 0) to its bottom (offset 1), so
+// the color is strongest at the line and fades out at the previous close.
+export function makePreviousCloseAreaStyle(
+  segment: IntradayTrendSegment,
+  prevClosePrice: number,
+) {
+  const transparent = `${segment.color}${TRANSPARENT_ALPHA}`;
+  const isAbovePreviousClose = segment.color === COLORS.chartUp;
+  return {
+    origin: prevClosePrice,
+    color: {
+      type: "linear" as const,
+      x: 0,
+      y: 0,
+      x2: 0,
+      y2: 1,
+      colorStops: isAbovePreviousClose
+        ? [
+            { offset: 0, color: segment.color },
+            { offset: 1, color: transparent },
+          ]
+        : [
+            { offset: 0, color: transparent },
+            { offset: 1, color: segment.color },
+          ],
+    },
+  };
+}
 
 /**
  * Splits an intraday line into red segments above the previous close and green

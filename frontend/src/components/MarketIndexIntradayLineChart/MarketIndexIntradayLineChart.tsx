@@ -11,7 +11,10 @@ import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import AccessibleChart from "../AccessibleChart/AccessibleChart";
 import { makeTooltipTitle } from "../chartTooltip";
 import { makeIntradayTooltipSeries } from "../intradayTooltip";
-import { PREVIOUS_CLOSE_LINE_STYLE } from "../intradayTrend";
+import {
+  makePreviousCloseAreaStyle,
+  PREVIOUS_CLOSE_LINE_STYLE,
+} from "../intradayTrend";
 import {
   getChartPreviousClose,
   getMarketIndexAxisPadding,
@@ -104,6 +107,9 @@ export function makeMarketIndexIntradayChartOption(
         symbol: pointCount === 1 ? "circle" : "none",
         itemStyle: { color: segment.color },
         lineStyle: { color: segment.color, width: 2 },
+        ...(prevClosePrice === null
+          ? {}
+          : { areaStyle: makePreviousCloseAreaStyle(segment, prevClosePrice) }),
         tooltip: { show: false },
       })),
       { ...makeIntradayTooltipSeries(data), id: TOOLTIP_SERIES_ID },

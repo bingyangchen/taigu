@@ -54,3 +54,19 @@ test("draws nothing without quotes", () => {
   expect(container).toBeEmptyDOMElement();
   expect(renderedOption).toBeNull();
 });
+
+test("fills every red and green segment to the previous close", () => {
+  const option = makeStockIntradayChartOption(
+    buildData({ 0: 100, 150: 102 }),
+    101,
+    false,
+  );
+  if (!option || !Array.isArray(option.series)) throw new Error("Expected a chart");
+  const segments = option.series.filter(
+    (series) => "lineStyle" in series && series.lineStyle?.width === 2,
+  );
+  expect(segments).toHaveLength(2);
+  for (const segment of segments) {
+    expect(segment).toMatchObject({ areaStyle: { origin: 101 } });
+  }
+});

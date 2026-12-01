@@ -8,6 +8,7 @@ import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { makeTooltipTitle } from "../chartTooltip";
 import { makeIntradayTooltipSeries } from "../intradayTooltip";
 import {
+  makePreviousCloseAreaStyle,
   PREVIOUS_CLOSE_LINE_STYLE,
   splitIntradayDataAtPreviousClose,
 } from "../intradayTrend";
@@ -109,6 +110,7 @@ export function makeStockIntradayChartOption(
         smooth: false,
         symbol: "none",
         lineStyle: { color: segment.color, width: 2 },
+        areaStyle: makePreviousCloseAreaStyle(segment, prevClosePrice),
         z: 2,
         tooltip: { show: false },
       })),
