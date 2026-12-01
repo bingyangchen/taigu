@@ -29,9 +29,9 @@ const NAV_BORDER_SCROLL_OFFSET = 8;
 const STANDARD_BENEFITS: ReactNode[] = [
   "交易紀錄與現金股利不限筆數",
   "買賣計畫不限筆數",
-  "持股與關注不限檔數",
+  "持股與關注的股票不限檔數",
   <>
-    股價約每 <strong>30 秒</strong>更新
+    行情約每 <strong>30 秒</strong>更新
   </>,
 ];
 
@@ -52,7 +52,7 @@ const FREE_TRACKING_LIMITS: ReactNode[] = [
     關注：<strong>10 檔</strong>
   </>,
   <>
-    股價約每 <strong>10 分鐘</strong>更新
+    行情約每 <strong>10 分鐘</strong>更新
   </>,
 ];
 
@@ -231,7 +231,7 @@ export default function Welcome(): React.ReactElement {
             />
           </PhoneFrame>
         </div>
-        <p className={styles.hero_caption}>畫面為示意，帳戶與交易資料皆為虛構。</p>
+        <p className={styles.hero_caption}>畫面為示意，帳號與交易資料皆為虛構。</p>
       </section>
 
       <section
@@ -251,7 +251,7 @@ export default function Welcome(): React.ReactElement {
             <PhoneFrame className={styles.spreadsheet_phone}>
               <PhoneScreenshot
                 screen={SCREENS.records}
-                alt="Taigu 的紀錄列表：買進與股利依日期排好，每筆都有成交價或入帳金額"
+                alt="Taigu 的紀錄列表：買進與股利依日期排好，每筆都有成交單價或入帳金額"
               />
             </PhoneFrame>
           </div>
@@ -485,7 +485,7 @@ export default function Welcome(): React.ReactElement {
           </ul>
         </div>
         <p>
-          本頁畫面為示意，畫面中的帳戶與交易資料皆為虛構。Taigu
+          本頁畫面為示意，畫面中的帳號與交易資料皆為虛構。Taigu
           提供的行情與計算結果僅供記錄參考，不構成投資建議。
         </p>
         <p>Copyright © Taigu 2021-{new Date().getFullYear()} All rights reserved</p>

@@ -235,10 +235,15 @@ $one-row-controls-min-width: 620px;
   }
 
   @include ds.narrow-layout {
-    flex: 0 0 92px;
+    // The label sets the width, so a long label such as 年化報酬率 stays clear of the
+    // chevron.
+    flex: 0 0 auto;
+    min-width: 92px;
     height: 44px;
 
     select {
+      position: absolute;
+      inset: 0;
       border: 1px solid var(--color-border-subtle);
       background: var(--color-bg-frosted);
       color: transparent;
@@ -254,15 +259,16 @@ $one-row-controls-min-width: 620px;
   display: none;
 
   @include ds.narrow-layout {
-    position: absolute;
-    top: 50%;
-    left: 16px;
-    display: block;
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 var(--space-400) 0 var(--space-200);
     color: var(--color-text-primary);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-bold);
     pointer-events: none;
-    transform: translateY(-50%);
+    white-space: nowrap;
   }
 }
 

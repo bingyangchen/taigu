@@ -200,7 +200,7 @@ test("[MKT-R24.1] lights both the index card and the holdings header during the 
   cleanup();
 
   await renderPage("/market");
-  expect(screen.getByRole("heading", { name: "持股追蹤" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "持股" })).toBeInTheDocument();
   expect(getDot(queryLight("價格"))).toHaveClass(/breathing/);
 });
 
@@ -281,7 +281,7 @@ test("[MKT-R24.8] keeps the light off on the 持股 tab without holdings", async
   await renderPage("/market");
   expect(store.getState().stockInfo.holdingPriceStatus).toBe("ready");
   expect(store.getState().stockInfo.marketIndexRealtimeStatus).toBe("ready");
-  expect(screen.getByRole("heading", { name: "持股追蹤" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "持股" })).toBeInTheDocument();
   expect(queryLight("價格")).not.toBeInTheDocument();
 });
 

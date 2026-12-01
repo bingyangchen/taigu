@@ -1187,13 +1187,13 @@ describe("stock suggestions", () => {
     });
     await user.click(screen.getByRole("tab", { name: "賣出" }));
     await user.click(stockInput());
-    expect(screen.getByText("持有中")).toBeInTheDocument();
+    expect(screen.getByText("持股")).toBeInTheDocument();
     const options = screen.getAllByRole("option");
     expect(options).toHaveLength(2);
     expect(options[0]).toHaveTextContent("00878");
-    expect(options[0]).toHaveTextContent("持有 5,000 股");
+    expect(options[0]).toHaveTextContent("庫存 5,000 股");
     expect(options[1]).toHaveTextContent("2330");
-    expect(options[1]).toHaveTextContent("持有 2,000 股");
+    expect(options[1]).toHaveTextContent("庫存 2,000 股");
   });
 
   test("[REC-R22.5] shows no list without records", async () => {
@@ -1674,7 +1674,7 @@ describe("cash dividend editor", () => {
     await user.type(stockInput(), "2330");
     advance(300);
     expect(await screen.findByRole("option", { name: /2330/ })).toHaveTextContent(
-      "持有 2,000 股",
+      "庫存 2,000 股",
     );
   });
 
@@ -1728,7 +1728,7 @@ describe("cash dividend editor", () => {
       trades: [trade("2330", "2026-11-01", 2000), trade("00878", "2026-11-01", 5000)],
     });
     await user.click(stockInput());
-    expect(screen.getByText("持有中")).toBeInTheDocument();
+    expect(screen.getByText("持股")).toBeInTheDocument();
     const options = screen.getAllByRole("option");
     expect(options[0]).toHaveTextContent("00878");
     expect(options[1]).toHaveTextContent("2330");

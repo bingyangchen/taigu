@@ -367,7 +367,7 @@ export default function StockPicker(props: Props) {
                 <span className={styles.result_sid}>
                   {option.sid}
                   {option.heldShares !== null &&
-                    `・持有 ${formatNumber(option.heldShares)} 股`}
+                    `・庫存 ${formatNumber(option.heldShares)} 股`}
                 </span>
               </button>
             );
@@ -383,12 +383,12 @@ export default function StockPicker(props: Props) {
       return renderOptions(suggestedOptions, suggestions?.title);
     }
     if (state.isSearching) {
-      return <div className={styles.feedback}>搜尋股票中...</div>;
+      return <div className={styles.feedback}>正在搜尋股票</div>;
     }
     if (state.searchError) {
       return (
         <div className={`${styles.feedback} ${styles.error}`}>
-          目前無法搜尋股票，請稍後再試一次。
+          目前無法搜尋股票，請稍後再試。
         </div>
       );
     }
@@ -426,7 +426,7 @@ export default function StockPicker(props: Props) {
           >
             <span className={styles.selected_identity}>
               <span className={styles.selected_name}>
-                {selectedStock.name ?? "讀取股票名稱中..."}
+                {selectedStock.name ?? "正在載入股票名稱"}
               </span>
               <span className={styles.selected_sid}>{selectedStock.sid}</span>
             </span>
@@ -447,7 +447,7 @@ export default function StockPicker(props: Props) {
             type="search"
             inputMode="search"
             autoComplete="off"
-            placeholder="搜尋證券代號或名稱"
+            placeholder="輸入證券代號或名稱"
             value={state.searchKeyword}
             onChange={handleSearchKeywordChange}
             onFocus={handleFocusInput}

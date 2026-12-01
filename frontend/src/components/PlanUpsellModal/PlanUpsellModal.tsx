@@ -14,12 +14,13 @@ const titleByResource: Record<PlanQuotaResource, string> = {
   records: "這個月的新增額度已用完",
   trade_plans: "這個月的買賣計畫額度已用完",
   holdings: "持股檔數已達 Free 上限",
-  favorites: "關注清單已達 Free 上限",
+  favorites: "關注的股票已達 Free 上限",
 };
 
 const standardBenefits = [
   "交易紀錄與現金股利不限筆數",
-  "買賣計畫、持股與關注清單不限量",
+  "買賣計畫不限筆數",
+  "持股與關注的股票不限檔數",
   "行情約每 30 秒更新",
 ];
 

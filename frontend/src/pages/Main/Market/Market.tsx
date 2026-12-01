@@ -37,15 +37,15 @@ import { useLatestRef } from "../../../utils/useLatestRef";
 import styles from "./Market.module.scss";
 
 const sortLabels: Record<MarketSortKey, string> = {
-  marketValue: "持倉高到低",
-  xirr: "報酬率高到低",
+  marketValue: "市值高到低",
+  xirr: "年化報酬率高到低",
   fluct: "今日漲跌幅",
   name: "名稱",
 };
 
 const shortSortLabels: Record<MarketSortKey, string> = {
-  marketValue: "持倉",
-  xirr: "報酬率",
+  marketValue: "市值",
+  xirr: "年化報酬率",
   fluct: "漲跌幅",
   name: "名稱",
 };
@@ -98,7 +98,7 @@ function Market() {
     if (activeTab === "favorites") {
       return (
         <>
-          {renderMetric("最愛檔數", favorites.length.toLocaleString())}
+          {renderMetric("關注檔數", favorites.length.toLocaleString())}
           {renderMetric("今日上漲", upCount.toLocaleString(), "up")}
           {renderMetric("今日下跌", downCount.toLocaleString(), "down")}
         </>
@@ -240,7 +240,7 @@ function Market() {
             <div className={styles.mobile_holding_summary}>
               <span>庫存 {inventory.toLocaleString()} 股</span>
               <span className={styles.mobile_dot}>·</span>
-              <span>報酬率 </span>
+              <span>年化報酬率 </span>
               <strong
                 className={`${styles.mobile_return_value} ${styles["text_" + returnTone]}`}
               >
@@ -286,7 +286,7 @@ function Market() {
           <strong>${averageCost.toFixed(2)}</strong>
         </div>
         <div>
-          <span>報酬率</span>
+          <span>年化報酬率</span>
           <strong className={styles[returnTone]}>{formatPercent(xirr)}</strong>
         </div>
       </div>
@@ -312,11 +312,11 @@ function Market() {
     return (
       <div className={styles.empty_state}>
         <EmptyIcon sideLength="32" />
-        <h2>{isHolding ? "還沒有持股" : "還沒有最愛股票"}</h2>
+        <h2>{isHolding ? "還沒有持股" : "還沒有關注的股票"}</h2>
         <p>
           {isHolding
-            ? "新增第一筆交易紀錄後，這裡會自動整理你的庫存、成本與報酬率。"
-            : "到股票詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。"}
+            ? "新增第一筆交易紀錄後，這裡會自動整理你的庫存、成本與年化報酬率。"
+            : "到個股詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。"}
         </p>
         <div>
           <button
@@ -351,7 +351,7 @@ function Market() {
       <div className={styles.empty_state}>
         <Icons.IconMagnifier sideLength="32" />
         <h2>找不到符合的股票</h2>
-        <p>請確認代號或名稱是否正確，或清除搜尋條件。</p>
+        <p>請確認證券代號或名稱是否正確，或清除搜尋條件。</p>
         <button className={styles.primary_action} type="button" onClick={clearSearch}>
           清除搜尋
         </button>
@@ -399,7 +399,7 @@ function Market() {
       <div className={styles.update_failure}>
         <span title="暫時無法取得最新價格，已保留上次資料。">更新失敗</span>
         <button
-          aria-label="重新整理最愛股價"
+          aria-label="重新整理關注的股票價格"
           type="button"
           onClick={fetchFavoriteStockInfo}
         >
@@ -488,12 +488,12 @@ function Market() {
 
   const getSubtitle = (activeTab: MarketTab): string => {
     return activeTab === "holding"
-      ? "追蹤你的持股現況、報酬率與最新價格。"
+      ? "追蹤你的持股現況、年化報酬率與最新價格。"
       : "觀察你關注的股票，等待適合的進場時機。";
   };
 
   const getTitle = (activeTab: MarketTab): string => {
-    return activeTab === "holding" ? "持股追蹤" : "關注";
+    return activeTab === "holding" ? "持股" : "關注";
   };
 
   const getAccessibleChangeText = (stockInfo: StockInfo | undefined): string => {
@@ -522,7 +522,7 @@ function Market() {
       stockInfo,
     )}，庫存 ${inventory.toLocaleString()} 股，平均成本 ${averageCost.toFixed(
       2,
-    )}，報酬率 ${formatPercent(xirr)}，${getVolumeText(
+    )}，年化報酬率 ${formatPercent(xirr)}，${getVolumeText(
       stockInfo,
     )}${planText ? `，${planText}` : ""}，${stockInfo ? "可查看詳情" : "尚未取得價格"}`;
   };
@@ -649,9 +649,7 @@ function Market() {
           <div className={styles.search_box}>
             <SearchKeywordInput
               aria-label="搜尋股票"
-              placeholder={
-                activeTab === "holding" ? "搜尋持股代號或名稱" : "搜尋最愛代號或名稱"
-              }
+              placeholder={"輸入證券代號或名稱"}
               keyword={marketSearchText}
               onChange={(keyword) => dispatch(changeMarketSearchText(keyword))}
             />
