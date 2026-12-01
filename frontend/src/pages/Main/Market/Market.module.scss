@@ -5,7 +5,7 @@ $three-signal-min-width: 360px;
 
 // Narrower than this, the tabs, search box and sort menu no longer fit in one row,
 // nor the page title beside the counts.
-$one-row-controls-min-width: 620px;
+$one-row-controls-min-width: 640px;
 
 .main {
   position: relative;
@@ -198,7 +198,6 @@ $one-row-controls-min-width: 620px;
 .sort_menu {
   position: relative;
   flex: 0 0 auto;
-  min-width: 132px;
 
   select {
     width: 100%;
