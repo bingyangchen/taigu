@@ -20,7 +20,9 @@ export function makePreviousCloseAreaStyle(
   prevClosePrice: number,
 ) {
   const transparent = `${segment.color}${TRANSPARENT_ALPHA}`;
-  const isAbovePreviousClose = segment.color === COLORS.chartUp;
+  const isAbovePreviousClose = segment.data.some(
+    ([, price]) => price !== null && price > prevClosePrice,
+  );
   return {
     origin: prevClosePrice,
     color: {
