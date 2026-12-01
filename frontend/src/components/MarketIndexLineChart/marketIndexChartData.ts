@@ -1,4 +1,4 @@
-import { COLORS, FONT_SIZES } from "../../styles/tokens";
+import { COLORS, FONT_SIZES, SPACE } from "../../styles/tokens";
 import { formatIndexChange, getChangePercent } from "../../utils/marketIndex";
 import { makeChangeTooltipLine, NO_CHANGE_TEXT } from "../chartTooltip";
 import {
@@ -33,16 +33,44 @@ export function makeIndexChangeTooltipLine(
   );
 }
 
+const MIN_AXIS_LABEL_RICH_KEY = "min";
+
 // The first time or date label starts at the plot's left edge (alignMinLabel), so the
-// plot runs almost to the edge like the stock charts; the right inset fits point
-// labels such as "23,100.5".
-export const MARKET_INDEX_GRID = {
-  left: 6,
-  top: 12,
-  right: 61,
-  bottom: 20,
-  outerBoundsMode: "none" as const,
-};
+// plot needs no room on its left for it; the right inset fits point labels such as
+// "23,100.5".
+export function makeMarketIndexGrid(isNarrowLayout: boolean) {
+  return {
+    left: isNarrowLayout ? 0 : 6,
+    top: 12,
+    right: 61,
+    bottom: 20,
+    outerBoundsMode: "none" as const,
+  };
+}
+
+// When the first label sits at the screen edge, it is inset by the page padding to line
+// up with the page's text. The padding around every label makes hideOverlap hide one
+// that comes within SPACE["300"] of another.
+export function makeMarketIndexXAxisLabel<T>(
+  formatLabel: (value: T) => string,
+  isFirstLabelAtScreenEdge: boolean,
+) {
+  if (!isFirstLabelAtScreenEdge) return { formatter: formatLabel };
+  const sidePadding = SPACE["300"] / 2;
+  return {
+    padding: [0, sidePadding, 0, sidePadding],
+    // A label's bounds include its padding only when it has a background, and
+    // hideOverlap compares those bounds.
+    backgroundColor: "transparent",
+    formatter: (value: T, index: number) =>
+      index === 0
+        ? `{${MIN_AXIS_LABEL_RICH_KEY}|${formatLabel(value)}}`
+        : formatLabel(value),
+    rich: {
+      [MIN_AXIS_LABEL_RICH_KEY]: { padding: [0, 0, 0, SPACE["200"] - sidePadding] },
+    },
+  };
+}
 
 // MKT-R14 treats a previous close of 0 as missing, so it gets no reference line or axis room.
 export function getChartPreviousClose(prevClosePrice: number | null): number | null {

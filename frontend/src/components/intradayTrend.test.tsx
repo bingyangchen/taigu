@@ -3,7 +3,10 @@
 import { expect, test } from "vitest";
 
 import { COLORS } from "../styles/tokens";
-import { splitIntradayDataAtPreviousClose } from "./intradayTrend";
+import {
+  makePreviousCloseAreaStyle,
+  splitIntradayDataAtPreviousClose,
+} from "./intradayTrend";
 
 test("splits the line at the previous close across minutes without a quote", () => {
   expect(
@@ -144,5 +147,29 @@ test("keeps a price equal to the previous close on the green side", () => {
       ],
       color: COLORS.chartDown,
     },
+  ]);
+});
+
+test("fills down from a rise to the previous close, strongest at the line", () => {
+  const style = makePreviousCloseAreaStyle(
+    { data: [[0, 101]], color: COLORS.chartUp },
+    100,
+  );
+  expect(style.origin).toBe(100);
+  expect(style.color.colorStops).toEqual([
+    { offset: 0, color: COLORS.chartUp },
+    { offset: 1, color: `${COLORS.chartUp}00` },
+  ]);
+});
+
+test("fills up from a fall to the previous close, strongest at the line", () => {
+  const style = makePreviousCloseAreaStyle(
+    { data: [[0, 99]], color: COLORS.chartDown },
+    100,
+  );
+  expect(style.origin).toBe(100);
+  expect(style.color.colorStops).toEqual([
+    { offset: 0, color: `${COLORS.chartDown}00` },
+    { offset: 1, color: COLORS.chartDown },
   ]);
 });
