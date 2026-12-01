@@ -51,7 +51,11 @@ export function makeMarketIndexHistoricalChartOption(
         showMaxLabel: true,
         alignMinLabel: "left",
         interval: dateAxisLabel.interval,
-        ...makeMarketIndexXAxisLabel(dateAxisLabel.formatter, isNarrowLayout),
+        // ECharts centers a lone point, and its label with it.
+        ...makeMarketIndexXAxisLabel(
+          dateAxisLabel.formatter,
+          isNarrowLayout && dates.length > 1,
+        ),
         hideOverlap: true,
       },
       axisLine: { show: false },

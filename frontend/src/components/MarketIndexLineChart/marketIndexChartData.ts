@@ -48,14 +48,14 @@ export function makeMarketIndexGrid(isNarrowLayout: boolean) {
   };
 }
 
-// In the narrow layout the plot starts at the screen edge, so the first label is inset
-// by the page padding to line up with the page's text. The padding around every label
-// makes hideOverlap hide one that comes within SPACE["300"] of another.
+// When the first label sits at the screen edge, it is inset by the page padding to line
+// up with the page's text. The padding around every label makes hideOverlap hide one
+// that comes within SPACE["300"] of another.
 export function makeMarketIndexXAxisLabel<T>(
   formatLabel: (value: T) => string,
-  isNarrowLayout: boolean,
+  isFirstLabelAtScreenEdge: boolean,
 ) {
-  if (!isNarrowLayout) return { formatter: formatLabel };
+  if (!isFirstLabelAtScreenEdge) return { formatter: formatLabel };
   const sidePadding = SPACE["300"] / 2;
   return {
     padding: [0, sidePadding, 0, sidePadding],

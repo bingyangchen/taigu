@@ -80,7 +80,7 @@ export function makeHistoricalPriceChartOption(
         showMinLabel: false,
         color: COLORS.textSecondary,
         fontSize: FONT_SIZES.chartTick,
-        ...(props.isWaiting ? {} : makeDateAxisLabel(dates)),
+        ...(props.isWaiting ? {} : makeStockDateAxisLabel(dates, isNarrowLayout)),
         hideOverlap: true,
       },
       axisLine: { show: false },
@@ -172,6 +172,18 @@ export function makeHistoricalPriceChartOption(
     },
     animationDuration: 300,
     animationDurationUpdate: 160,
+  };
+}
+
+function makeStockDateAxisLabel(dates: string[], isNarrowLayout: boolean) {
+  const { interval, formatter } = makeDateAxisLabel(dates);
+  return {
+    interval,
+    // ECharts ignores showMinLabel when it shows every label, and in the narrow layout
+    // the first label would then be centered on the screen edge. A lone date sits
+    // mid-chart instead, so it keeps its label.
+    formatter: (date: string, index: number) =>
+      isNarrowLayout && dates.length > 1 && index === 0 ? "" : formatter(date),
   };
 }
 

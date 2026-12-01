@@ -70,6 +70,7 @@ export function makeMarketIndexIntradayChartOption(
       interval: 90,
       axisLabel: {
         ...MARKET_INDEX_AXIS_LABEL_STYLE,
+        showMinLabel: true,
         alignMinLabel: "left",
         hideOverlap: true,
         ...makeMarketIndexXAxisLabel(formatMarketMinute, isNarrowLayout),
