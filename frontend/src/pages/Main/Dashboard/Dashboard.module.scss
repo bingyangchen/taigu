@@ -66,7 +66,7 @@ $one-column-max-width: 1200px;
         & > .cash_invested {
           // "$888,888,888" is about 7.3 times as wide as its font size, so 13cqi keeps
           // a nine-digit amount within the box on a narrow screen or with large text.
-          font-size: min(var(--font-size-display-number-lg), 13cqi);
+          font-size: min(var(--font-size-display-number-hero), 13cqi);
           letter-spacing: calc(0.5 * var(--letter-spacing-base));
           font-weight: var(--font-weight-bold);
           color: var(--color-text-accent-large);
