@@ -19,6 +19,7 @@ import {
   StockMemoEditor,
 } from "../../../components";
 import { formatMoney } from "../../../components/moneyFormat";
+import { formatSignedRate } from "../../../components/rateFormat";
 import type { SegmentedControlOption } from "../../../components/SegmentedControl/SegmentedControl";
 import {
   buildStockIntradayChartData,
@@ -590,7 +591,7 @@ function Details() {
       label: "年化報酬率",
       value: (
         <>
-          {(state.xirr * 100).toFixed(2)}
+          {formatSignedRate(state.xirr)}
           <PercentSign />
         </>
       ),

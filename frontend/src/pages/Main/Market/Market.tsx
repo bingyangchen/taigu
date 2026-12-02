@@ -8,6 +8,7 @@ import {
   Skeleton,
   SpeedDial,
 } from "../../../components";
+import { formatSignedRate } from "../../../components/rateFormat";
 import { formatStockChange } from "../../../components/stockPriceFormat";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
@@ -545,7 +546,7 @@ function Market() {
 
   const formatPercent = (value: number): string => {
     if (!Number.isFinite(value)) return "-";
-    return `${value > 0 ? "+" : ""}${(value * 100).toFixed(2)}%`;
+    return `${formatSignedRate(value)}%`;
   };
 
   const formatVolume = (quantity: number): string => {

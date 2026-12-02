@@ -13,6 +13,7 @@ import {
   TradeRecordEditor,
 } from "../../../components";
 import { formatMoney } from "../../../components/moneyFormat";
+import { formatSignedRate } from "../../../components/rateFormat";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { changeDashboardDaysToShow } from "../../../redux/slices/MainPageSlice";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
@@ -189,7 +190,7 @@ function Dashboard() {
           </div>
         </div>
         <SummaryCard title="年化報酬率">
-          {tradeRecords.length > 0 ? (xirr * 100).toFixed(2) : 0}
+          {tradeRecords.length > 0 ? formatSignedRate(xirr) : 0}
           <PercentSign />
         </SummaryCard>
         <SummaryCard
