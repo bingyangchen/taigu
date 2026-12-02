@@ -103,7 +103,9 @@ $option-stagger: 30ms;
       padding: 0;
 
       // Closed options stay in the layout, so closing can animate too. The
-      // container's `inert` keeps them out of reach while they fade out.
+      // container's `inert` keeps them out of reach while they fade out, so they
+      // can take back the pointer events the container passes through.
+      pointer-events: auto;
       visibility: hidden;
       opacity: 0;
       scale: 0.8;
