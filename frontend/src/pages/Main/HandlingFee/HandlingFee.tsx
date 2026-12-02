@@ -18,6 +18,7 @@ import {
   HandlingFeeDiscountEditor,
   InfiniteScrollSentinel,
   ListRow,
+  MoneyAmount,
   RoundButton,
   ScrollThresholdContainer,
   SegmentedControl,
@@ -190,8 +191,7 @@ function HandlingFee() {
             <div className={styles.handling_fee_section}>
               <div className={styles.title}>累積費用與稅</div>
               <div className={styles.total_handling_fee}>
-                <DollarSign />
-                {Math.round(animatedHandlingFee).toLocaleString()}
+                <MoneyAmount value={Math.round(animatedHandlingFee)} />
               </div>
             </div>
             {netHandlingFee > 0 ? (

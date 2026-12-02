@@ -8,6 +8,7 @@ import {
   HistoricalPriceLineChart,
   InventoryHistogram,
   Modal,
+  MoneyAmount,
   PercentSign,
   RoundButton,
   ScrollThresholdContainer,
@@ -582,12 +583,7 @@ function Details() {
     { label: "平均成本", value: averageCostText },
     {
       label: "實現損益",
-      value: (
-        <>
-          <DollarSign />
-          {Math.round(finalGain).toLocaleString()}
-        </>
-      ),
+      value: <MoneyAmount value={Math.round(finalGain)} signed />,
       tone: finalGain > 0 ? "red" : finalGain < 0 ? "green" : "gray",
     },
     {

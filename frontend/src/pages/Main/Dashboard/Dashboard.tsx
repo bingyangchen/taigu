@@ -5,6 +5,7 @@ import {
   DollarSign,
   MarketIndexSummary,
   MarketValuePieChart,
+  MoneyAmount,
   PercentSign,
   SegmentedControl,
   SimpleCashInvestedLineChart,
@@ -195,15 +196,13 @@ function Dashboard() {
           title="實現損益"
           onClick={() => navigate(`${Env.frontendRootPath}earning-analysis`)}
         >
-          <DollarSign />
-          {Math.round(totalEarning).toLocaleString()}
+          <MoneyAmount value={Math.round(totalEarning)} signed />
         </SummaryCard>
         <SummaryCard
           title="費用與稅(-)"
           onClick={() => navigate(`${Env.frontendRootPath}handling-fee`)}
         >
-          <DollarSign />
-          {netHandlingFee.toLocaleString()}
+          <MoneyAmount value={netHandlingFee} />
         </SummaryCard>
       </div>
       {activeModalName === "createTradeRecord" && (
