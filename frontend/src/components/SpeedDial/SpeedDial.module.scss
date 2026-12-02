@@ -4,6 +4,10 @@
 // a scrolling list so every action stays reachable.
 $short-viewport-max-height: 450px;
 
+// The gap between two options' start times: the option nearest the trigger moves first
+// when the menu opens, and the farthest one first when it closes.
+$option-stagger: 30ms;
+
 .trigger {
   display: grid;
   place-items: center;
@@ -15,6 +19,12 @@ $short-viewport-max-height: 450px;
   background: transparent;
   color: inherit;
   cursor: pointer;
+
+  & > svg {
+    @media (prefers-reduced-motion: no-preference) {
+      transition: rotate var(--duration-base) var(--ease-out);
+    }
+  }
 }
 
 .main {
@@ -28,32 +38,28 @@ $short-viewport-max-height: 450px;
   background-color: var(--color-bg-surface);
   box-shadow: var(--shadow-sm);
   z-index: var(--z-speed-dial);
-  transition-duration: var(--duration-base);
+  transition: box-shadow var(--duration-base);
   display: flex;
   justify-content: center;
   align-items: center;
   &.active {
-    & > .button_container {
-      gap: var(--space-200);
-      height: max-content;
-      width: max-content;
-      padding-bottom: calc(var(--layout-speed-dial-size) + var(--space-200));
+    // The plus turns into a close mark.
+    & .trigger > svg {
+      rotate: 45deg;
+    }
+    & > .button_container > .button {
+      --option-delay: calc(
+        (var(--option-count, 1) - 1 - var(--option-index, 0)) * #{$option-stagger}
+      );
+      visibility: visible;
       opacity: 1;
-      & > .button {
-        height: var(--layout-speed-dial-size);
-        width: var(--layout-speed-dial-size);
-        display: flex;
-      }
+      scale: 1;
+      translate: 0;
+      pointer-events: auto;
     }
     & + .background {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100dvh;
-      display: block;
-      background-color: var(--color-bg-backdrop);
-      z-index: var(--z-backdrop);
+      visibility: visible;
+      opacity: 1;
     }
   }
   @media (hover: hover) {
@@ -66,23 +72,22 @@ $short-viewport-max-height: 450px;
   }
   & > .button_container {
     position: absolute;
-    bottom: 0;
+    bottom: calc(100% + var(--space-200));
     left: 50%;
-    width: 0;
-    height: 0;
+    translate: -50% 0;
     display: flex;
     flex-direction: column;
-    align-items: flex-end;
-    transition-duration: var(--duration-base);
+    align-items: center;
+    gap: var(--space-200);
     z-index: var(--z-speed-dial);
-    opacity: 0;
     pointer-events: none;
-    transform: translate(-50%, 0);
     & > .button {
+      --option-delay: calc(var(--option-index, 0) * #{$option-stagger});
       position: relative;
-      height: 0;
-      width: 0;
-      display: none;
+      flex: none;
+      height: var(--layout-speed-dial-size);
+      width: var(--layout-speed-dial-size);
+      display: flex;
       justify-content: center;
       align-items: center;
       border-radius: var(--radius-pill);
@@ -93,7 +98,23 @@ $short-viewport-max-height: 450px;
       overflow: hidden;
       cursor: pointer;
       padding: 0;
-      pointer-events: auto;
+
+      // Closed options stay in the layout, so closing can animate too; visibility
+      // keeps them out of the tab order and the accessibility tree, and
+      // pointer-events stops a tap on one while it fades out.
+      visibility: hidden;
+      opacity: 0;
+      scale: 0.8;
+      translate: 0 var(--space-200);
+      transform-origin: bottom center;
+      pointer-events: none;
+      @media (prefers-reduced-motion: no-preference) {
+        transition:
+          opacity var(--duration-base) var(--ease-out) var(--option-delay),
+          scale var(--duration-base) var(--ease-out) var(--option-delay),
+          translate var(--duration-base) var(--ease-out) var(--option-delay),
+          visibility var(--duration-base) var(--option-delay);
+      }
       & > .hint_text {
         position: absolute;
         top: 50%;
@@ -113,8 +134,9 @@ $short-viewport-max-height: 450px;
           overflow: visible;
           & > .hint_text {
             opacity: 1;
-            transition-delay: var(--duration-base);
-            transition-duration: var(--duration-base);
+            @media (prefers-reduced-motion: no-preference) {
+              transition: opacity var(--duration-base) var(--duration-base);
+            }
           }
         }
       }
@@ -139,32 +161,49 @@ $short-viewport-max-height: 450px;
 }
 
 .background {
-  animation: var(--duration-slow) fadein var(--ease-standard);
-  display: none;
+  position: fixed;
+  inset: 0;
+  background-color: var(--color-bg-backdrop);
+  z-index: var(--z-backdrop);
+  visibility: hidden;
+  opacity: 0;
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      opacity var(--duration-slow) var(--ease-standard),
+      visibility var(--duration-slow);
+  }
 }
 
 @media (height <= #{$short-viewport-max-height}) {
-  .main.active > .button_container {
+  .main > .button_container {
     bottom: calc(100% + 8px);
     right: -4px;
     left: auto;
+    translate: none;
+    align-items: stretch;
     gap: var(--space-075);
     max-height: calc(
       100dvh - var(--layout-footer-height) - env(safe-area-inset-bottom) - 88px
     );
     padding: var(--space-050);
     overflow-y: auto;
-    pointer-events: auto;
-    transform: none;
+
+    // Hides the list's own scrollbar while the menu is closed, once the last option
+    // has faded out.
+    visibility: hidden;
+    @media (prefers-reduced-motion: no-preference) {
+      transition: visibility 0s
+        calc(var(--duration-base) + (var(--option-count, 1) - 1) * #{$option-stagger});
+    }
 
     & > .button {
-      flex: none;
       justify-content: flex-start;
       gap: var(--space-100);
       min-height: 44px;
       height: auto;
       width: 100%;
       padding: var(--space-050) var(--space-150);
+      transform-origin: bottom right;
 
       & > .hint_text {
         position: static;
@@ -176,25 +215,10 @@ $short-viewport-max-height: 450px;
       }
     }
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .main,
-  .main > .button_container,
-  .main > .button_container > .button > .hint_text {
-    transition: none;
-  }
-
-  .background {
-    animation: none;
-  }
-}
-
-@keyframes fadein {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
+  .main.active > .button_container {
+    visibility: visible;
+    transition-delay: 0s;
+    pointer-events: auto;
   }
 }
