@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timedelta
 
+import jwt
 import pytest
 from django.conf import settings
 from django.db import connection
@@ -8,7 +9,6 @@ from django.test import Client
 from django.test.client import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
-from jose import jwt
 
 from main.account import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, OAuthOrganization
 from main.account.models import User

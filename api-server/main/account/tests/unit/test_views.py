@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
+import jwt
 import pytest
 import requests
 from django.conf import settings
@@ -19,7 +20,6 @@ from django.http import HttpRequest, HttpResponse, QueryDict
 from django.test import Client
 from django.utils import timezone
 from google.auth import exceptions as google_auth_exceptions
-from jose import jwt
 
 from main.account import (
     ACCESS_COOKIE_NAME,

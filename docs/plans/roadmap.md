@@ -117,7 +117,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### 依賴套件漏洞修正
 
-修復 GitHub Dependabot 回報的所有依賴套件漏洞，優先處理風險最高的項目。修正合併到 `main` 後，在 GitHub 確認這批警示都已標示為修復。
+修復 GitHub Dependabot 對前端 `frontend/package-lock.json` 回報的依賴套件漏洞，優先處理風險最高的項目。修正合併到 `main` 後，在 GitHub 確認這批警示都已標示為修復。
 
 ### 後端套件管理改用 uv
 

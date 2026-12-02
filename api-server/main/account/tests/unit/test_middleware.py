@@ -2,10 +2,10 @@
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
+import jwt
 import pytest
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
-from jose import jwt
 
 from main.account import ACCESS_COOKIE_NAME, OAuthOrganization
 from main.account.cookies import delete_auth_cookies, set_access_cookie
