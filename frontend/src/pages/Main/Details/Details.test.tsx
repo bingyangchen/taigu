@@ -247,7 +247,6 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
   expect(countStockRequests("2454").closes).toBe(1);
 });
 
-/** The text before and after the dollar sign, which CSS draws, in a summary value. */
 test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
   await showStandardDetails("/market/2330", "intraday");
 

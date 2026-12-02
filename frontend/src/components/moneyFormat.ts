@@ -1,7 +1,7 @@
 function formatCompactMagnitude(magnitude: number): string {
   if (magnitude >= 1_000_000) return `${(magnitude / 1_000_000).toFixed(1)}M`;
   if (magnitude >= 10_000) return `${(magnitude / 1_000).toFixed(1)}K`;
-  return magnitude.toLocaleString();
+  return magnitude.toLocaleString("zh-TW");
 }
 
 /**
@@ -17,6 +17,6 @@ export function formatMoney(
   const magnitude = Math.abs(value);
   const digits = compact
     ? formatCompactMagnitude(magnitude)
-    : magnitude.toLocaleString();
+    : magnitude.toLocaleString("zh-TW");
   return `${sign}$${digits}`;
 }
