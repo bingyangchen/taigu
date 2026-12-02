@@ -119,8 +119,11 @@ $option-stagger: 30ms;
       & > .hint_text {
         position: absolute;
         top: 50%;
-        left: 0;
-        transform: translate(-110%, -50%);
+
+        // The same gap as the tip of the trigger tooltip's arrow (`sideOffset` in
+        // Tooltip.tsx).
+        right: calc(100% + var(--space-100));
+        transform: translateY(-50%);
         opacity: 0;
         width: max-content;
         padding-block: var(--space-050);
