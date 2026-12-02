@@ -38,28 +38,32 @@ $option-stagger: 30ms;
   background-color: var(--color-bg-surface);
   box-shadow: var(--shadow-sm);
   z-index: var(--z-speed-dial);
-  transition: box-shadow var(--duration-base);
   display: flex;
   justify-content: center;
   align-items: center;
+  @media (prefers-reduced-motion: no-preference) {
+    transition: box-shadow var(--duration-base);
+  }
   &.active {
     // The plus turns into a close mark.
     & .trigger > svg {
       rotate: 45deg;
     }
     & > .button_container > .button {
-      --option-delay: calc(
-        (var(--option-count, 1) - 1 - var(--option-index, 0)) * #{$option-stagger}
-      );
       visibility: visible;
       opacity: 1;
       scale: 1;
       translate: 0;
-      pointer-events: auto;
+      @media (prefers-reduced-motion: no-preference) {
+        transition-delay: calc(
+          (var(--option-count, 1) - 1 - var(--option-index, 0)) * #{$option-stagger}
+        );
+      }
     }
     & + .background {
       visibility: visible;
       opacity: 1;
+      pointer-events: auto;
     }
   }
   @media (hover: hover) {
@@ -82,7 +86,6 @@ $option-stagger: 30ms;
     z-index: var(--z-speed-dial);
     pointer-events: none;
     & > .button {
-      --option-delay: calc(var(--option-index, 0) * #{$option-stagger});
       position: relative;
       flex: none;
       height: var(--layout-speed-dial-size);
@@ -99,21 +102,17 @@ $option-stagger: 30ms;
       cursor: pointer;
       padding: 0;
 
-      // Closed options stay in the layout, so closing can animate too; visibility
-      // keeps them out of the tab order and the accessibility tree, and
-      // pointer-events stops a tap on one while it fades out.
+      // Closed options stay in the layout, so closing can animate too. The
+      // container's `inert` keeps them out of reach while they fade out.
       visibility: hidden;
       opacity: 0;
       scale: 0.8;
       translate: 0 var(--space-200);
       transform-origin: bottom center;
-      pointer-events: none;
       @media (prefers-reduced-motion: no-preference) {
-        transition:
-          opacity var(--duration-base) var(--ease-out) var(--option-delay),
-          scale var(--duration-base) var(--ease-out) var(--option-delay),
-          translate var(--duration-base) var(--ease-out) var(--option-delay),
-          visibility var(--duration-base) var(--option-delay);
+        transition: var(--duration-base) var(--ease-out);
+        transition-property: opacity, scale, translate, visibility;
+        transition-delay: calc(var(--option-index, 0) * #{$option-stagger});
       }
       & > .hint_text {
         position: absolute;
@@ -167,6 +166,9 @@ $option-stagger: 30ms;
   z-index: var(--z-backdrop);
   visibility: hidden;
   opacity: 0;
+
+  // The page under a fading backdrop takes taps at once.
+  pointer-events: none;
   @media (prefers-reduced-motion: no-preference) {
     transition:
       opacity var(--duration-slow) var(--ease-standard),
@@ -204,6 +206,9 @@ $option-stagger: 30ms;
       width: 100%;
       padding: var(--space-050) var(--space-150);
       transform-origin: bottom right;
+
+      // A moving row would stretch the list's scroll area and flash a scrollbar.
+      translate: none;
 
       & > .hint_text {
         position: static;

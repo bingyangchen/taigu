@@ -36,9 +36,9 @@ function NarrowSpeedDial({ defaultSid }: Props) {
 
   const latestRenderRef = useLatestRef({ isActive, location, navigate });
 
-  // Closing the menu takes focus out of the options, and no hook runs between the
-  // render and that DOM update, so the render reads whether focus was in them while
-  // the DOM still shows the open menu.
+  // Closing the menu makes the options inert, which takes focus out of them, and no
+  // hook runs between the render and that DOM update, so the render reads whether
+  // focus was in them while the DOM still shows the open menu.
   const focusWasInOptions =
     lastHashRef.current === OPEN_HASH &&
     !isActive &&
@@ -162,6 +162,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
         <div
           className={styles.button_container}
           ref={optionsRef}
+          inert={!isActive}
           style={{ "--option-count": options.length } as CSSProperties}
         >
           {options.map(({ label, Icon, path }, index) => (
