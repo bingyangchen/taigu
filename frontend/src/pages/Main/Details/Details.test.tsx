@@ -248,20 +248,6 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
 });
 
 /** The text before and after the dollar sign, which CSS draws, in a summary value. */
-function getTextAroundDollarSign(label: string): [string, string] {
-  const value = screen.getByText(label).nextElementSibling;
-  const dollarSign = value?.querySelector("span");
-  if (!value || !dollarSign) throw new Error(`No dollar sign next to ${label}`);
-  const nodes = [...value.childNodes];
-  const dollarSignIndex = nodes.indexOf(dollarSign);
-  const getText = (part: typeof nodes): string =>
-    part.map((node) => node.textContent).join("");
-  return [
-    getText(nodes.slice(0, dollarSignIndex)),
-    getText(nodes.slice(dollarSignIndex + 1)),
-  ];
-}
-
 test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
   await showStandardDetails("/market/2330", "intraday");
 
@@ -289,8 +275,8 @@ test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar si
       ),
     );
   });
-  expect(getTextAroundDollarSign("實現損益")).toEqual(["+", "3,000"]);
+  expect(screen.getByText("實現損益").nextElementSibling).toHaveTextContent("+$3,000");
 
   await switchToStock("2317");
-  expect(getTextAroundDollarSign("實現損益")).toEqual(["-", "1,000"]);
+  expect(screen.getByText("實現損益").nextElementSibling).toHaveTextContent("-$1,000");
 });

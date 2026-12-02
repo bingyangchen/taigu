@@ -32,7 +32,6 @@ export { default as MarketIndexLineChart } from "./MarketIndexLineChart/MarketIn
 export { default as MarketIndexSummary } from "./MarketIndexSummary/MarketIndexSummary";
 export { default as MarketValuePieChart } from "./MarketValuePieChart/MarketValuePieChart";
 export { default as Modal } from "./Modal/Modal";
-export { default as MoneyAmount } from "./MoneyAmount/MoneyAmount";
 export { default as NavTab } from "./NavTab/NavTab";
 export { default as OfflineNotice } from "./OfflineNotice/OfflineNotice";
 export { default as PageMeta } from "./PageMeta/PageMeta";

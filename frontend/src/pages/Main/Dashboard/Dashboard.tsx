@@ -5,7 +5,6 @@ import {
   DollarSign,
   MarketIndexSummary,
   MarketValuePieChart,
-  MoneyAmount,
   PercentSign,
   SegmentedControl,
   SimpleCashInvestedLineChart,
@@ -13,6 +12,7 @@ import {
   SummaryCard,
   TradeRecordEditor,
 } from "../../../components";
+import { formatMoney } from "../../../components/moneyFormat";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { changeDashboardDaysToShow } from "../../../redux/slices/MainPageSlice";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
@@ -196,13 +196,13 @@ function Dashboard() {
           title="實現損益"
           onClick={() => navigate(`${Env.frontendRootPath}earning-analysis`)}
         >
-          <MoneyAmount value={Math.round(totalEarning)} signed />
+          {formatMoney(Math.round(totalEarning), { signed: true })}
         </SummaryCard>
         <SummaryCard
           title="費用與稅(-)"
           onClick={() => navigate(`${Env.frontendRootPath}handling-fee`)}
         >
-          <MoneyAmount value={netHandlingFee} />
+          {formatMoney(netHandlingFee)}
         </SummaryCard>
       </div>
       {activeModalName === "createTradeRecord" && (

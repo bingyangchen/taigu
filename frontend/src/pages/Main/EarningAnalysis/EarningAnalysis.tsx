@@ -9,6 +9,7 @@ import {
   SegmentedControl,
   SpeedDial,
 } from "../../../components";
+import { formatMoney } from "../../../components/moneyFormat";
 import * as Icons from "../../../icons";
 import { useAppSelector } from "../../../redux/hooks";
 import { COLORS, FONT_SIZES } from "../../../styles/tokens";
@@ -165,7 +166,7 @@ function makeGainChartOption(chartData: ChartItem[]): EChartsOption {
         const dataItem = chartData.find((item) => item.name === param.name);
         const percentage =
           totalGain > 0 ? ((param.value / totalGain) * 100).toFixed(1) : "0.0";
-        return `${dataItem?.sid ?? param.name}<br/>${param.name}<br/>$${param.value.toLocaleString()} (${percentage}%)`;
+        return `${dataItem?.sid ?? param.name}<br/>${param.name}<br/>${formatMoney(param.value, { signed: true })} (${percentage}%)`;
       },
     },
     xAxis: { type: "value", show: false },
@@ -195,11 +196,7 @@ function makeGainChartOption(chartData: ChartItem[]): EChartsOption {
           fontSize: FONT_SIZES.chartTick,
           formatter: (params: unknown) => {
             const param = params as { value: number };
-            const value = Number(param.value);
-            if (Math.abs(value) >= 1_000_000)
-              return `$${(value / 1_000_000).toFixed(1)}M`;
-            if (Math.abs(value) >= 10_000) return `$${(value / 1_000).toFixed(1)}K`;
-            return `$${value.toLocaleString()}`;
+            return formatMoney(Number(param.value), { signed: true, compact: true });
           },
         },
       },
@@ -231,7 +228,7 @@ function makeCashDividendChartOption(chartData: ChartItem[]): EChartsOption {
           totalCashDividend > 0
             ? ((param.value / totalCashDividend) * 100).toFixed(1)
             : "0.0";
-        return `${dataItem?.sid ?? param.name}<br/>${param.name}<br/>$${param.value.toLocaleString()} (${percentage}%)`;
+        return `${dataItem?.sid ?? param.name}<br/>${param.name}<br/>${formatMoney(param.value)} (${percentage}%)`;
       },
     },
     xAxis: { type: "value", show: false },
@@ -261,10 +258,7 @@ function makeCashDividendChartOption(chartData: ChartItem[]): EChartsOption {
           fontSize: FONT_SIZES.chartTick,
           formatter: (params: unknown) => {
             const param = params as { value: number };
-            const value = Number(param.value);
-            if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}M`;
-            if (value >= 10_000) return `$${(value / 1_000).toFixed(1)}K`;
-            return `$${value.toLocaleString()}`;
+            return formatMoney(Number(param.value), { compact: true });
           },
         },
       },

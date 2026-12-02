@@ -8,7 +8,6 @@ import {
   HistoricalPriceLineChart,
   InventoryHistogram,
   Modal,
-  MoneyAmount,
   PercentSign,
   RoundButton,
   ScrollThresholdContainer,
@@ -19,6 +18,7 @@ import {
   StockIntradayLineChart,
   StockMemoEditor,
 } from "../../../components";
+import { formatMoney } from "../../../components/moneyFormat";
 import type { SegmentedControlOption } from "../../../components/SegmentedControl/SegmentedControl";
 import {
   buildStockIntradayChartData,
@@ -583,7 +583,7 @@ function Details() {
     { label: "平均成本", value: averageCostText },
     {
       label: "實現損益",
-      value: <MoneyAmount value={Math.round(finalGain)} signed />,
+      value: formatMoney(Math.round(finalGain), { signed: true }),
       tone: finalGain > 0 ? "red" : finalGain < 0 ? "green" : "gray",
     },
     {
