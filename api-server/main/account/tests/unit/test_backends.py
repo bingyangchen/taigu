@@ -174,10 +174,13 @@ class TestMyBackend:
 
     @pytest.mark.filterwarnings("ignore::jwt.warnings.InsecureKeyLengthWarning")
     @pytest.mark.parametrize("algorithm", ["HS384", "HS512"])
-    def test_authenticate_rejects_other_algorithm(
+    def test_authenticate_other_algorithm(
         self, backend: MyBackend, request_obj: HttpRequest, user: User, algorithm: str
     ) -> None:
-        """Only the configured algorithm may be accepted, even with the right key."""
+        """
+        The server, not the token, picks the algorithm; otherwise whoever crafts a
+        token could pick the one the signature is checked with.
+        """
         payload = {
             "id": str(user.id),
             "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
@@ -188,7 +191,7 @@ class TestMyBackend:
 
         assert authenticated_user is None
 
-    def test_authenticate_rejects_unsigned_token(
+    def test_authenticate_unsigned_token(
         self, backend: MyBackend, request_obj: HttpRequest, user: User
     ) -> None:
         payload = {
