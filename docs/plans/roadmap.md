@@ -18,7 +18,6 @@ flowchart TD
   data_fixes("資料驗證與資料處理修正<br/>未規劃"):::unplanned
   ui_feedback_fixes("介面回饋與導覽修正<br/>未規劃"):::unplanned
   copy_fixes("介面文案與數字格式修正<br/>未規劃"):::unplanned
-  dependency_vulnerability_fixes("依賴套件漏洞修正<br/>未規劃"):::unplanned
   backend_uv_migration("後端套件管理改用 uv<br/>未規劃"):::unplanned
   frontend_vite_migration("前端改用 Vite 與 React 19<br/>已完成"):::done
   backend_profiling("後端效能分析工具<br/>未規劃"):::unplanned
@@ -114,10 +113,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 ## 已知問題
 
 這一節的每個小節列的，都是 `main` 已經有的行為裡發現的問題。已有 plan 的修正方式見該 plan，其餘等寫 plan 或 change 時再決定。
-
-### 依賴套件漏洞修正
-
-修復 GitHub Dependabot 回報的所有依賴套件漏洞，優先處理風險最高的項目。修正合併到 `main` 後，在 GitHub 確認這批警示都已標示為修復。
 
 ### 後端套件管理改用 uv
 

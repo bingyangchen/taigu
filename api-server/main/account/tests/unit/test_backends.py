@@ -1,13 +1,16 @@
+import base64
+import hmac
 from datetime import datetime, timedelta
 
+import jwt
 import pytest
 from django.conf import settings
 from django.http import HttpRequest
-from jose import jwt
 
 from main.account import OAuthOrganization
 from main.account.backends import MyBackend
 from main.account.models import User
+from main.account.services.tokens import issue_token_pair
 
 
 @pytest.mark.django_db
@@ -68,6 +71,7 @@ class TestMyBackend:
 
         assert authenticated_user is None
 
+    @pytest.mark.filterwarnings("ignore::jwt.warnings.InsecureKeyLengthWarning")
     def test_authenticate_wrong_secret_key(
         self, backend: MyBackend, request_obj: HttpRequest, user: User
     ) -> None:
@@ -139,3 +143,67 @@ class TestMyBackend:
         authenticated_user = backend.authenticate(request_obj, token)
 
         assert authenticated_user is None
+
+    def test_authenticate_issued_access_token(
+        self, backend: MyBackend, request_obj: HttpRequest, user: User
+    ) -> None:
+        token_pair = issue_token_pair(user)
+
+        authenticated_user = backend.authenticate(request_obj, token_pair.access_token)
+
+        assert authenticated_user == user
+
+    def test_authenticate_token_in_previous_library_format(
+        self, backend: MyBackend, request_obj: HttpRequest, user: User
+    ) -> None:
+        """
+        Access tokens issued by python-jose before a deploy must keep working after it,
+        so a hand-built token in its exact format has to authenticate.
+        """
+        header = _encode_segment(b'{"alg":"HS256","typ":"JWT"}')
+        exp = int((datetime.now() + timedelta(minutes=15)).timestamp())
+        payload = _encode_segment(f'{{"id":"{user.id}","exp":{exp}}}'.encode())
+        signature = hmac.new(
+            settings.SECRET_KEY.encode(), f"{header}.{payload}".encode(), "sha256"
+        ).digest()
+        token = f"{header}.{payload}.{_encode_segment(signature)}"
+
+        authenticated_user = backend.authenticate(request_obj, token)
+
+        assert authenticated_user == user
+
+    @pytest.mark.filterwarnings("ignore::jwt.warnings.InsecureKeyLengthWarning")
+    @pytest.mark.parametrize("algorithm", ["HS384", "HS512"])
+    def test_authenticate_other_algorithm(
+        self, backend: MyBackend, request_obj: HttpRequest, user: User, algorithm: str
+    ) -> None:
+        """
+        The server, not the token, picks the algorithm; otherwise whoever crafts a
+        token could pick the one the signature is checked with.
+        """
+        payload = {
+            "id": str(user.id),
+            "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
+        }
+        token = jwt.encode(payload, settings.SECRET_KEY, algorithm=algorithm)
+
+        authenticated_user = backend.authenticate(request_obj, token)
+
+        assert authenticated_user is None
+
+    def test_authenticate_unsigned_token(
+        self, backend: MyBackend, request_obj: HttpRequest, user: User
+    ) -> None:
+        payload = {
+            "id": str(user.id),
+            "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
+        }
+        token = jwt.encode(payload, None, algorithm="none")
+
+        authenticated_user = backend.authenticate(request_obj, token)
+
+        assert authenticated_user is None
+
+
+def _encode_segment(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()

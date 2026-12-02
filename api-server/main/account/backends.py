@@ -1,10 +1,10 @@
 from contextlib import suppress
 from datetime import datetime
 
+import jwt
 from django.conf import settings
 from django.contrib.auth.backends import BaseBackend
 from django.http import HttpRequest
-from jose import jwt
 
 from main.account.models import User
 

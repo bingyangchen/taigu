@@ -58,7 +58,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install pytest
-        run: pip install pytest==8.3.4
+        run: pip install pytest==9.2.0
       - name: Build frontend image for scenario parsing
         run: docker build --target final -t taigu-frontend-tests frontend
       - name: Test the frontend scenario parser
