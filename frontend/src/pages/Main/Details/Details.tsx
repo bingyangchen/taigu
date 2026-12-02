@@ -556,7 +556,13 @@ function Details() {
         {((cashInvested ?? 0) / inventoryLength).toFixed(2)}
       </>
     );
-  const finalGain = (realizedGain ?? 0) + (sidTotalCashDividendMap[sid] || 0);
+  // The colors follow the shown, rounded values, so a value shown as 0 stays neutral.
+  const shownGain = Math.round(
+    (realizedGain ?? 0) + (sidTotalCashDividendMap[sid] || 0),
+  );
+  const shownXirr = roundRate(state.xirr);
+  const getTone = (shownValue: number): "red" | "green" | "gray" =>
+    shownValue > 0 ? "red" : shownValue < 0 ? "green" : "gray";
   const summaryRows: {
     label: string;
     value: React.ReactNode;
@@ -584,23 +590,18 @@ function Details() {
     { label: "平均成本", value: averageCostText },
     {
       label: "實現損益",
-      value: formatMoney(Math.round(finalGain), { signed: true }),
-      tone: finalGain > 0 ? "red" : finalGain < 0 ? "green" : "gray",
+      value: formatMoney(shownGain, { signed: true }),
+      tone: getTone(shownGain),
     },
     {
       label: "年化報酬率",
       value: (
         <>
-          {formatSignedRate(state.xirr)}
+          {formatSignedRate(shownXirr)}
           <PercentSign />
         </>
       ),
-      tone:
-        roundRate(state.xirr) > 0
-          ? "red"
-          : roundRate(state.xirr) < 0
-            ? "green"
-            : "gray",
+      tone: getTone(shownXirr),
     },
   ];
   const tradeRecordCount = (tradeRecords ?? []).length;
