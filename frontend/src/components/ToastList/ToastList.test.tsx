@@ -73,24 +73,24 @@ afterEach(() => {
 
 test("tells assistive technology about successes politely and about errors at once", async () => {
   const { push } = renderToastList();
-  await push({ type: "success", text: "備註已更新" });
+  await push({ type: "success", text: "筆記已更新" });
   await push({ type: "error", text: "沒有連上網路" });
-  expect(screen.getByRole("status")).toHaveTextContent("備註已更新");
+  expect(screen.getByRole("status")).toHaveTextContent("筆記已更新");
   expect(screen.getByRole("alert")).toHaveTextContent("沒有連上網路");
   expect(screen.getAllByRole("button", { name: "關閉通知" })).toHaveLength(2);
 });
 
 test("closes itself after 5 seconds", async () => {
   const { push } = renderToastList();
-  await push({ type: "success", text: "備註已更新" });
+  await push({ type: "success", text: "筆記已更新" });
   act(() => vi.advanceTimersByTime(5000));
-  finishLeaving("備註已更新");
-  expect(screen.queryByText("備註已更新")).not.toBeInTheDocument();
+  finishLeaving("筆記已更新");
+  expect(screen.queryByText("筆記已更新")).not.toBeInTheDocument();
 });
 
 test("waits while the pointer is on the toast", async () => {
   const { push } = renderToastList();
-  await push({ type: "success", text: "備註已更新" });
+  await push({ type: "success", text: "筆記已更新" });
   act(() => vi.advanceTimersByTime(4000));
   movePointerOnto(screen.getByRole("status"), "mouse");
   act(() => vi.advanceTimersByTime(10000));
@@ -126,7 +126,7 @@ test("closing one toast leaves the others' time alone", async () => {
 
 test("a tap on a touch screen does not keep the toast open", async () => {
   const { push } = renderToastList();
-  await push({ type: "success", text: "備註已更新" });
+  await push({ type: "success", text: "筆記已更新" });
   movePointerOnto(screen.getByRole("status"), "touch");
   act(() => vi.advanceTimersByTime(5000));
   expect(screen.getByRole("status")).toHaveClass(/leaving/);
@@ -148,9 +148,9 @@ test("resumes with the time left once focus leaves the toast", async () => {
 
 test("the end of the countdown bar's animation does not remove the toast", async () => {
   const { push } = renderToastList();
-  await push({ type: "success", text: "備註已更新" });
+  await push({ type: "success", text: "筆記已更新" });
   fireEvent.click(screen.getByRole("button", { name: "關閉通知" }));
   const timer = screen.getByRole("status").lastElementChild as HTMLElement;
   fireEvent(timer, new Event("webkitAnimationEnd", { bubbles: true }));
-  expect(screen.getByText("備註已更新")).toBeInTheDocument();
+  expect(screen.getByText("筆記已更新")).toBeInTheDocument();
 });

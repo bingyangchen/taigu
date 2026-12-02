@@ -349,7 +349,7 @@ test("[PLAN-R5.1] adds a plan from the editor window in the wide layout", async 
   await user.click(await screen.findByRole("option", { name: /2330/u }));
   await user.click(within(dialog).getByRole("tab", { name: "股" }));
   await user.type(field("目標股數"), "1000");
-  await user.type(field("目標價格"), "500");
+  await user.type(field("目標價"), "500");
   await user.click(within(dialog).getByRole("button", { name: "新增買進計畫" }));
   await user.click(await screen.findByRole("button", { name: "完成" }));
   await settle();
@@ -377,7 +377,7 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   renderPages("/plans", DESKTOP, makeStore({ tradePlans: [buyPlan2330] }));
 
   await user.click(listRow(/2330/u));
-  await replaceValue(field("目標價格"), "520");
+  await replaceValue(field("目標價"), "520");
   await user.click(screen.getByRole("button", { name: "儲存變更" }));
   await settle();
 
@@ -398,7 +398,7 @@ test("[PLAN-R9.2] edits a plan on the edit page in the narrow layout", async () 
   await user.click(
     within(step("目標股數與價格")).getByRole("button", { expanded: false }),
   );
-  await replaceValue(field("目標價格"), "520");
+  await replaceValue(field("目標價"), "520");
   await user.click(screen.getByRole("button", { name: "儲存變更" }));
   await settle();
 

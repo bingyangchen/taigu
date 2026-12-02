@@ -373,7 +373,7 @@ Google 與瀏覽器在這個流程裡的行為如下：
 
 ## 前端
 
-- 持股與投資績效由前端計算，後端不存這些結果。逐筆累計交易紀錄的部分，例如庫存與投入成本，在 Web Worker（`frontend/src/workers/tradeRecordWorker.ts`）裡算；其他數字，例如證券市值、年化報酬率與已實現損益（PERF-R12、PERF-R13），由各頁面在主執行緒用 Web Worker 的結果算出。
+- 持股與投資績效由前端計算，後端不存這些結果。逐筆累計交易紀錄的部分，例如庫存與投入成本，在 Web Worker（`frontend/src/workers/tradeRecordWorker.ts`）裡算；其他數字，例如市值、年化報酬率與已實現損益（PERF-R12、PERF-R13），由各頁面在主執行緒用 Web Worker 的結果算出。
 - 庫存與持股的判斷有三份實作，HOLD-R1 或 HOLD-R2 改變時，三份都要跟著改：
   - `frontend/src/workers/tradeRecordWorker.ts`：前端各頁面的庫存與持股。
   - `frontend/src/workers/histogramChartWorker.ts`：個股詳情頁的「庫存分佈」（STOCK-R7），從交易紀錄另外算一次庫存。
@@ -431,7 +431,7 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器（`frontend/src/components/TradeRecordEditor/`、`CashDividendRecordEditor/`、`TradePlanEditor/`、`HandlingFeeDiscountEditor/`）共用 `frontend/src/components/RecordEditor/` 的段落、日期欄位、金額摘要與完成畫面。交易紀錄、現金股利紀錄與買賣計畫的編輯器的「股票」欄位都是 `StockPicker`，MKT-R20 的處理寫在 `StockPicker` 裡面。
 
-- REC-R22 到 REC-R24 用到的庫存股數、「持有中」與「最近記過」列出的股票，以及累計現金股利，前端都從 Redux 裡已經載入的交易紀錄與現金股利紀錄算出，不另外向後端要。REC-R23 的「前端還沒載入完使用者的紀錄」，指的是 slice 的 `hasLoaded` 還是 false 的時候。
+- REC-R22 到 REC-R24 用到的庫存股數、「持股」與「最近記過」列出的股票，以及累計現金股利，前端都從 Redux 裡已經載入的交易紀錄與現金股利紀錄算出，不另外向後端要。REC-R23 的「前端還沒載入完使用者的紀錄」，指的是 slice 的 `hasLoaded` 還是 false 的時候。
 - REC-R25 的昨收價是 `current-stock-info` 回應的 `close` 減去 `fluct_price`；使用者選好股票時，前端向後端要這檔股票的價格。
 - REC-R3 的證交稅率表寫在前端的程式碼裡，交易紀錄與買賣計畫的編輯器（PLAN-R7）共用同一個試算函式；前端從後端的股票資料拿到每檔股票的證券類型（MKT-R23）。
 
@@ -636,6 +636,6 @@ sequenceDiagram
 
 ## Data Model
 
-- 股票代號在 API 與前端叫做 `sid`，在參照股票的資料表裡是 `company_id`，在 `Company` 自己的資料表裡則是主鍵 `stock_id`，型別都是字串，例如 `"2330"`、`"0050"`。
+- 證券代號在 API 與前端叫做 `sid`，在參照股票的資料表裡是 `company_id`，在 `Company` 自己的資料表裡則是主鍵 `stock_id`，型別都是字串，例如 `"2330"`、`"0050"`。
 - `TradeRecord` 的 `handling_fee` 存的是券商手續費與證交稅的合計（REC-R3），沒有分開記錄證交稅的欄位。
 - `TradeRecord` 沒有記錄買賣方向的欄位，`deal_quantity` 在買進時是正數，賣出時是負數，前端依正負號判斷買賣。

@@ -8,7 +8,7 @@ import styles from "./CancelSubscriptionDialog.module.scss";
 import { formatDate } from "./date";
 
 const impactItems = [
-  "既有交易紀錄、股利、持股與關注不會被刪除。",
+  "既有交易紀錄、股利、持股與關注的股票不會被刪除。",
   "超過 Free 額度的資料仍會保留，但到期後可能無法新增超額項目。",
   "行情更新會從約每 30 秒改為約每 10 分鐘。",
 ];

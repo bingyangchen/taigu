@@ -31,7 +31,8 @@ type Direction = "previous" | "next";
 const TILES: Tile[] = [
   {
     title: "現金股利",
-    description: "記下每次入帳的股利，Taigu 依股票列出你領了多少，也一起算進報酬率。",
+    description:
+      "記下每次入帳的股利，Taigu 依股票列出你領了多少，也一起算進年化報酬率。",
     screen: SCREENS.dividends,
     alt: "依股票列出累計領到的現金股利的長條圖",
   },
@@ -56,7 +57,7 @@ const TILES: Tile[] = [
   },
   {
     title: "買賣計畫",
-    description: "先寫下目標價格與數量，價格接近目標時，會提示還差多少。",
+    description: "先寫下目標價與數量，價格接近目標時，會提示還差多少。",
     screen: SCREENS.tradePlans,
     alt: "買賣計畫列表：台積電目標價 $2,080 買進 20 股",
   },
@@ -64,7 +65,7 @@ const TILES: Tile[] = [
     title: "手續費折讓",
     description: "記下券商退還的手續費，算出你實際付了多少。",
     screen: SCREENS.handlingFee,
-    alt: "累積手續費與每月手續費的長條圖",
+    alt: "累積費用與稅，以及每月費用與稅的長條圖",
   },
 ];
 

@@ -95,7 +95,7 @@ function ChartStatus({
             <span>正在載入{trend}</span>
           </>
         ) : status === "failed" ? (
-          <span>{trend}讀取失敗</span>
+          <span>{trend}載入失敗</span>
         ) : (
           <span>目前沒有{trend}</span>
         )}
@@ -275,7 +275,7 @@ export default function MarketIndexDetails() {
         {isSharedIntradayError && (
           <div className={styles.shared_error}>
             <span role="status">
-              {status === "retrying" ? "正在載入盤中走勢" : "盤中行情讀取失敗"}
+              {status === "retrying" ? "正在載入盤中走勢" : "盤中行情載入失敗"}
             </span>
             <RetryButton
               isRetrying={status === "retrying"}

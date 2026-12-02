@@ -121,7 +121,7 @@ function HandlingFee() {
       return (
         <CheckDeleteModal
           hideModal={hideModal}
-          title="刪除手續費折讓？"
+          title="刪除折讓紀錄？"
           description="刪除後，這筆折讓不會再計入費用與稅的分析。"
           submitLabel="刪除折讓紀錄"
           isWaiting={isWaitingDiscount}
@@ -227,7 +227,7 @@ function HandlingFee() {
               </Button>
             </div>
             {handlingFeeDiscountRecords.length === 0 ? (
-              <div className={styles.empty_section}>目前沒有手續費折讓紀錄</div>
+              <div className={styles.empty_section}>目前沒有折讓紀錄</div>
             ) : (
               <div className={styles.record_list} data-page-scroll>
                 {handlingFeeDiscountRecords

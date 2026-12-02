@@ -467,7 +467,7 @@ export function makeStockSuggestions({
   const [title, sids] =
     source === "recent"
       ? ["最近記過", getRecentlyRecordedSids(tradeRecords)]
-      : ["持有中", Object.keys(stockWarehouse).sort()];
+      : ["持股", Object.keys(stockWarehouse).sort()];
   if (sids.length === 0) return null;
   return {
     title,
