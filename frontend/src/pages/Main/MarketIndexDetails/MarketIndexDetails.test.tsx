@@ -185,7 +185,7 @@ test("[MKT-R13.3] shows a loading card until the first quote arrives", async () 
       </MemoryRouter>
     </Provider>,
   );
-  expect(screen.getByText("讀取行情中")).toBeVisible();
+  expect(screen.getByText("正在載入行情")).toBeVisible();
   expect(screen.queryByText("--")).not.toBeInTheDocument();
 });
 
@@ -238,7 +238,7 @@ test("[MKT-R13.7] shows cached quotes without a failure notice when the first re
 
 test("[MKT-R13.6] shows a failed first read", async () => {
   await showPage({ fromDashboard: true, intraday: new Error("offline") });
-  expect(screen.getByText("行情讀取失敗")).toBeVisible();
+  expect(screen.getByText("行情載入失敗")).toBeVisible();
   expect(screen.getByRole("link", { name: /大盤指數/ })).toHaveAttribute(
     "href",
     "/market-index",
@@ -476,7 +476,7 @@ test("[MKT-R14.9] presents different dates and places the OTC quote on its own d
 
 test("[MKT-R14.10] retries the shared intraday request once", async () => {
   await showPage({ intraday: new Error("offline") });
-  expect(screen.getByText("盤中行情讀取失敗")).toBeVisible();
+  expect(screen.getByText("盤中行情載入失敗")).toBeVisible();
   expect(screen.queryByText("目前沒有盤中走勢")).not.toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: "重試" })).toHaveLength(1);
   mockQuotes();

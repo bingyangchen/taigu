@@ -68,7 +68,7 @@ export function LoadFailure({ onRetry }: { onRetry: () => void }): React.ReactEl
         className={styles.touch_button}
         onClick={onRetry}
       >
-        重新載入
+        重試
       </Button>
     </div>
   );

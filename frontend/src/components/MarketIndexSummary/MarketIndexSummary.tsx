@@ -32,11 +32,11 @@ function MarketIndexSummary() {
   const isLoading =
     !hasQuote && (status === "idle" || status === "loading" || status === "retrying");
   const statusText = isLoading
-    ? "讀取行情中"
+    ? "正在載入行情"
     : hasQuote
       ? null
       : status === "failed"
-        ? "行情讀取失敗"
+        ? "行情載入失敗"
         : "目前沒有行情";
 
   const isLive = useIsMarketIndexLive();

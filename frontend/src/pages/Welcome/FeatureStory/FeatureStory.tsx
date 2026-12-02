@@ -32,7 +32,7 @@ const STEPS: Step[] = [
   {
     title: "記一筆交易，十秒就好。",
     description:
-      "選好股票，填上股數和成交價，就記好了。手續費依公定費率自動試算，賣出時連證交稅一起算；零股、整張都能記。",
+      "選好股票，填上股數和成交單價，就記好了。手續費依公定費率自動試算，賣出時連證交稅一起算；零股、整張都能記。",
     video: recordTradeVideo,
     poster: recordTradePoster,
     videoDescription:
@@ -41,7 +41,7 @@ const STEPS: Step[] = [
   {
     title: "持股與成本，自動整理。",
     description:
-      "每檔股票的庫存、平均成本和報酬率，都從你的紀錄算出來。賣出時，依先買先賣扣掉成本。",
+      "每檔股票的庫存、平均成本和年化報酬率，都從你的紀錄算出來。賣出時，依先買先賣扣掉成本。",
     video: holdingsScrollVideo,
     poster: holdingsScrollPoster,
     videoDescription:

@@ -45,7 +45,7 @@ function Overview() {
   const [showDefaultAvatar, setShowDefaultAvatar] = useState(false);
 
   useLayoutEffect(() => {
-    dispatch(updateHeaderTitle("設定"));
+    dispatch(updateHeaderTitle("帳號與設定"));
   }, [dispatch]);
 
   const openSubpage = (subpagePath: string): void => {

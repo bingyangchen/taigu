@@ -480,7 +480,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：第 3 步印出 15；第 5 步印出 40，列表最後一個日期標頭是 2024-01-01，每個日期標頭底下只有一列。
 
-## REC-R17.1 用股票代號搜尋
+## REC-R17.1 用證券代號搜尋
 
 前端沒有自動化 test。
 

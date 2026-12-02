@@ -110,7 +110,7 @@ function EarningAnalysis() {
         {chartData.length === 0 ? (
           <div className={styles.empty_section}>
             {activeChartType === "gain"
-              ? "目前沒有任何損益資料"
+              ? "目前沒有任何資本利得資料"
               : "目前沒有任何現金股利資料"}
           </div>
         ) : (

@@ -33,10 +33,10 @@ PERF-R3 與 PERF-R4 的段落要在台灣時間 08:00 以後執行。
 - 「開啟儀表板」指點側邊欄的「儀表板」。在收益分析頁上點側邊欄的「儀表板」沒有反應，要改點頁面左上角的返回按鈕。
 - 「開啟收益分析頁」指開啟儀表板後，點「實現損益」卡片。
 - 走勢圖上一個點的日期與金額，在把滑鼠移到那個點上時顯示在提示框裡。
-- 「設定價格」指先執行 `docker compose -f compose.dev.yaml stop scheduler`，讓 scheduler 不會蓋掉設定的價格，再執行下面的指令，把 `<股票代號>` 與 `<價格>` 換成段落指定的值，然後重新整理頁面。這一段檢查完之後，執行 `docker compose -f compose.dev.yaml start scheduler`。這個指令把行情的日期設成昨天，所以 15:00 寫入收盤價的工作不會把設定的價格當成今天的收盤價；不過它仍會改掉開發環境資料庫裡這檔股票的行情，所有帳號都看得到，而且要等 scheduler 在下一個交易日的盤中抓到行情才會更新回來；要保留原本的行情，先照 `tests/manual/stock-details.md` 準備步驟的做法備份，檢查完再還原。
+- 「設定價格」指先執行 `docker compose -f compose.dev.yaml stop scheduler`，讓 scheduler 不會蓋掉設定的價格，再執行下面的指令，把 `<證券代號>` 與 `<價格>` 換成段落指定的值，然後重新整理頁面。這一段檢查完之後，執行 `docker compose -f compose.dev.yaml start scheduler`。這個指令把行情的日期設成昨天，所以 15:00 寫入收盤價的工作不會把設定的價格當成今天的收盤價；不過它仍會改掉開發環境資料庫裡這檔股票的行情，所有帳號都看得到，而且要等 scheduler 在下一個交易日的盤中抓到行情才會更新回來；要保留原本的行情，先照 `tests/manual/stock-details.md` 準備步驟的做法備份，檢查完再還原。
 
   ```bash
-  docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from datetime import date, timedelta; from main.market.models import StockInfo; print(StockInfo.objects.update_or_create(company_id='<股票代號>', defaults={'date': date.today() - timedelta(days=1), 'close_price': <價格>, 'fluct_price': 0, 'quantity': 1000000}))"
+  docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from datetime import date, timedelta; from main.market.models import StockInfo; print(StockInfo.objects.update_or_create(company_id='<證券代號>', defaults={'date': date.today() - timedelta(days=1), 'close_price': <價格>, 'fluct_price': 0, 'quantity': 1000000}))"
   ```
 
 ## PERF-R1.1 加總每檔持股的現金投入
@@ -289,7 +289,7 @@ PERF-R3 與 PERF-R4 的段落要在台灣時間 08:00 以後執行。
 
 1. 新增交易紀錄：2330，買進 1,000 股，成交單價 100，交易日期是今天。
 2. 開啟收益分析頁。
-3. 確認「資本利得」顯示「目前沒有任何損益資料」。
+3. 確認「資本利得」顯示「目前沒有任何資本利得資料」。
 4. 點「現金股利」。
 
 預期：步驟 3 的確認成立；步驟 4 之後畫面顯示「目前沒有任何現金股利資料」。

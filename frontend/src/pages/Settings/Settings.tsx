@@ -138,7 +138,7 @@ function Settings() {
         isSettingsEditorRoute ? styles.mobile_editor_shell : ""
       }`}
     >
-      <PageMeta title="帳戶設定 | Taigu" noindex />
+      <PageMeta title="帳號與設定 | Taigu" noindex />
       <ToastList />
       <OfflineNotice narrowPlacement="bottom" />
       <div className={styles.body}>

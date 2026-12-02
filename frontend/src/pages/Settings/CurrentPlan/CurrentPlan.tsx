@@ -27,7 +27,7 @@ type PendingCheckout = { interval: BillingInterval; nextRenewalDate: string };
 const standardBenefitItems = [
   "交易紀錄與現金股利不限筆數",
   "買賣計畫不限筆數",
-  "持股與關注清單不限檔數",
+  "持股與關注的股票不限檔數",
   "行情約每 30 秒更新",
 ];
 const confirmationBenefitItems = [
@@ -140,7 +140,7 @@ export default function CurrentPlan(): React.ReactElement {
             className={styles.reloadButton}
             onClick={() => void loadBilling()}
           >
-            重新載入
+            重試
           </Button>
         </div>
       </div>
@@ -234,7 +234,9 @@ export default function CurrentPlan(): React.ReactElement {
           {isStandard && (
             <div className={styles.quotaInline}>
               <span>額度</span>
-              <strong>交易與股利、買賣計畫、持股、關注皆不限量</strong>
+              <strong>
+                交易紀錄與現金股利、買賣計畫不限筆數，持股與關注的股票不限檔數
+              </strong>
             </div>
           )}
           {showUpgradeOptions && isTrialing && (

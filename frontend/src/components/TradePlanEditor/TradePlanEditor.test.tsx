@@ -182,7 +182,7 @@ test("[PLAN-R5.6] shows the saved plan", async () => {
   await selectStock("2330");
   await setUnit("張");
   await user.type(field("目標股數"), "1.5");
-  await user.type(field("目標價格"), "500");
+  await user.type(field("目標價"), "500");
   await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
   await screen.findByRole("heading", { name: /已新增/ });
   expect(screen.getByText("已新增買進計畫")).toBeInTheDocument();
@@ -197,7 +197,7 @@ test("writes a lot quantity typed with a trailing decimal point without the poin
   await selectStock("2330");
   await setUnit("張");
   await user.type(field("目標股數"), "3.");
-  await user.type(field("目標價格"), "500");
+  await user.type(field("目標價"), "500");
   await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
   await screen.findByRole("heading", { name: /已新增/ });
   expect(screen.getByText("3 張（3,000 股） × 500 元")).toBeInTheDocument();
@@ -209,14 +209,14 @@ test("[PLAN-R5.7] keeps the side and unit for another plan", async () => {
   await selectStock("2330");
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
-  await user.type(field("目標價格"), "650");
+  await user.type(field("目標價"), "650");
   await user.click(screen.getByRole("button", { name: "新增賣出計畫" }));
   await screen.findByText("已新增賣出計畫");
   await user.click(screen.getByRole("button", { name: "再記一筆" }));
   expect(screen.getByRole("heading", { name: "新增買賣計畫" })).toBeInTheDocument();
   expect(screen.getByRole("combobox")).toHaveValue("");
   expect(field("目標股數")).toHaveValue("");
-  expect(field("目標價格")).toHaveValue("");
+  expect(field("目標價")).toHaveValue("");
   expect(screen.getByRole("tab", { name: "賣出", selected: true })).toBeInTheDocument();
   expect(screen.getByRole("tab", { name: "股", selected: true })).toBeInTheDocument();
 });
@@ -225,7 +225,7 @@ test("[PLAN-R6.1] points at the missing stock", async () => {
   renderPlanEditor();
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
-  await user.type(field("目標價格"), "500");
+  await user.type(field("目標價"), "500");
   await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
   expect(screen.getByText("請選擇股票")).toBeInTheDocument();
   expect(mockSavePlan).not.toHaveBeenCalled();
@@ -255,7 +255,7 @@ test("[PLAN-R6.3] saves lots as shares", async () => {
   await selectStock("2330");
   await setUnit("張");
   await user.type(field("目標股數"), "1.5");
-  await user.type(field("目標價格"), "500");
+  await user.type(field("目標價"), "500");
   await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
   await waitFor(() => expect(mockSavePlan).toHaveBeenCalled());
   expect(mockSavePlan).toHaveBeenCalledWith("create", {
@@ -272,8 +272,8 @@ test("[PLAN-R6.4] points at the missing target price on the narrow page", async 
   await setUnit("張");
   await user.type(field("目標股數"), "1");
   await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
-  expect(within(step("目標股數與價格")).getByText("請填寫目標價格")).toBeVisible();
-  expect(field("目標價格")).toHaveFocus();
+  expect(within(step("目標股數與價格")).getByText("請填寫目標價")).toBeVisible();
+  expect(field("目標價")).toHaveFocus();
   expect(mockSavePlan).not.toHaveBeenCalled();
 });
 
@@ -281,7 +281,7 @@ test("[PLAN-R7.1] estimates the buy fee", async () => {
   renderPlanEditor();
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
-  await user.type(field("目標價格"), "100");
+  await user.type(field("目標價"), "100");
   expect(summaryRow("成交金額")).toBe("成交金額100,000元");
   expect(summaryRow("預估費用與稅")).toBe("預估費用與稅142元");
 });
@@ -290,7 +290,7 @@ test("[PLAN-R7.2] estimates the sell fee", async () => {
   renderPlanEditor();
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
-  await user.type(field("目標價格"), "100");
+  await user.type(field("目標價"), "100");
   await user.click(screen.getByRole("tab", { name: "賣出" }));
   expect(summaryRow("成交金額")).toBe("成交金額100,000元");
   expect(summaryRow("預估費用與稅")).toBe("預估費用與稅442元");
@@ -300,7 +300,7 @@ test("[PLAN-R7.3] estimates at least 1 for the fee", async () => {
   renderPlanEditor();
   await setUnit("股");
   await user.type(field("目標股數"), "10");
-  await user.type(field("目標價格"), "10");
+  await user.type(field("目標價"), "10");
   expect(summaryRow("成交金額")).toBe("成交金額100元");
   expect(summaryRow("預估費用與稅")).toBe("預估費用與稅1元");
 });
@@ -312,7 +312,7 @@ test("[PLAN-R7.4] estimates the sell fee of an ETF", async () => {
   await user.click(screen.getByRole("tab", { name: "賣出" }));
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
-  await user.type(field("目標價格"), "200");
+  await user.type(field("目標價"), "200");
   expect(summaryRow("成交金額")).toBe("成交金額200,000元");
   expect(summaryRow("預估費用與稅")).toBe("預估費用與稅485元");
 });
@@ -345,14 +345,14 @@ test("[PLAN-R7.6] estimates an ETF sell plan opened from its details page", asyn
   );
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
-  await user.type(field("目標價格"), "200");
+  await user.type(field("目標價"), "200");
   expect(summaryRow("預估費用與稅")).toBe("預估費用與稅485元");
 });
 
 test("[PLAN-R11.3] asks before closing a changed window", async () => {
   const { hideModal } = renderPlanEditor();
-  await user.type(field("目標價格"), "500");
-  fireEvent.keyDown(field("目標價格"), { key: "Escape" });
+  await user.type(field("目標價"), "500");
+  fireEvent.keyDown(field("目標價"), { key: "Escape" });
   expect(screen.getByText("捨棄變更？")).toBeInTheDocument();
   expect(hideModal).not.toHaveBeenCalled();
 });

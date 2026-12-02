@@ -570,7 +570,7 @@ function Details() {
       ),
     },
     {
-      label: "證券市值",
+      label: "市值",
       value: (
         <>
           <DollarSign />
@@ -655,7 +655,7 @@ function Details() {
         .unwrap()
         .catch(() => {
           dispatch(fakeAddToFavorites(sid));
-          dispatch(pushToast({ type: "error", text: "收藏更新失敗，請稍後再試" }));
+          dispatch(pushToast({ type: "error", text: "關注更新失敗，請稍後再試。" }));
         });
     } else {
       dispatch(fakeAddToFavorites(sid));
@@ -663,7 +663,7 @@ function Details() {
         .unwrap()
         .catch(() => {
           dispatch(fakeRemoveFromFavorites(sid));
-          dispatch(pushToast({ type: "error", text: "收藏更新失敗，請稍後再試" }));
+          dispatch(pushToast({ type: "error", text: "關注更新失敗，請稍後再試。" }));
         });
     }
   };
@@ -876,7 +876,7 @@ function Details() {
                 <button
                   type="button"
                   className={styles.icon_button}
-                  aria-label="編輯備註"
+                  aria-label="編輯筆記"
                   onClick={() => {
                     setState({ activeModalName: "updateOrCreateNote" });
                   }}
@@ -921,10 +921,10 @@ function Details() {
                 <button
                   type="button"
                   onClick={() => setState({ activeModalName: "updateOrCreateNote" })}
-                  aria-label="編輯備註"
+                  aria-label="編輯筆記"
                 >
                   <Icons.IconMemo sideLength="16" />
-                  備註
+                  筆記
                 </button>
               </div>
             )}

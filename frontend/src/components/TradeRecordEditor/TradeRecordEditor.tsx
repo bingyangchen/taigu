@@ -908,7 +908,7 @@ export default function TradeRecordEditor({
             meta={record.deal_time}
             details={[
               {
-                label: "成交價",
+                label: "成交單價",
                 value: (
                   <>
                     <DollarSign />
