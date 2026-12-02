@@ -174,7 +174,6 @@
   }
   @media (width < 512px) {
     :root {
-      --layout-speed-dial-size: 54px;
       --layout-speed-dial-inset-inline-end: 18px;
     }
   }

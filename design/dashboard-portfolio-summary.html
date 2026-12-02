@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>儀表板的投資組合與績效｜Taigu 設計稿</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+
+      body {
+        min-height: 100dvh;
+        background: linear-gradient(
+          180deg,
+          var(--color-bg-shell-top) 0%,
+          var(--color-bg-shell-bottom) 100%
+        );
+        background-attachment: fixed;
+        color: var(--color-text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .shell {
+        display: flex;
+        min-height: 100dvh;
+      }
+
+      /* Stand-in for MainSideBar; only its width matters to this draft. */
+      .sidebar {
+        flex: 0 0 var(--layout-sidebar-width);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-050);
+        padding: var(--space-200) var(--space-100);
+        border-right: 1px solid var(--color-border-subtle);
+        background: var(--color-bg-surface);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-nav-sidebar);
+      }
+
+      .sidebar span {
+        padding: var(--space-150);
+        border-radius: var(--radius-lg);
+      }
+
+      .sidebar span[aria-current] {
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      .content {
+        flex: 1;
+        min-width: 0;
+        padding: var(--space-400);
+      }
+
+      .dashboard {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+        gap: var(--space-250);
+      }
+
+      /* Stand-ins for the market index summary and the invested-amount chart. */
+      .left {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-250);
+      }
+
+      .placeholder {
+        display: grid;
+        place-items: center;
+        border-radius: var(--radius-2xl);
+        background: var(--color-bg-frosted);
+        box-shadow: var(--shadow-sm);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .placeholder.index {
+        height: 180px;
+      }
+
+      .placeholder.chart {
+        height: 420px;
+      }
+
+      .right {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-250);
+        min-width: 0;
+      }
+
+      @media (max-width: 1279px) {
+        .dashboard {
+          display: flex;
+          flex-direction: column;
+          gap: var(--space-400);
+        }
+      }
+
+      /* ---------- Shared pieces ---------- */
+
+      .section_title {
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-regular);
+        text-align: center;
+      }
+
+      .donut {
+        position: relative;
+        width: 200px;
+        aspect-ratio: 1;
+        margin: 0 auto;
+      }
+
+      .donut svg {
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+        overflow: visible;
+      }
+
+      .donut circle {
+        fill: none;
+        stroke-width: 26;
+        stroke-linecap: round;
+        transition:
+          opacity var(--duration-fast) var(--ease-standard),
+          stroke-width var(--duration-fast) var(--ease-standard);
+      }
+
+      .donut[data-focus] circle {
+        opacity: 0.25;
+      }
+
+      .donut[data-focus] circle.focused {
+        opacity: 1;
+        stroke-width: 30;
+      }
+
+      .donut_center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-050);
+        text-align: center;
+      }
+
+      .donut_center small {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      .donut_center strong {
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .dollar {
+        margin-right: 2px;
+        color: var(--color-text-tertiary);
+        font-size: 0.6em;
+        font-weight: var(--font-weight-regular);
+      }
+
+      .up {
+        color: var(--color-price-up);
+      }
+
+      .down {
+        color: var(--color-price-down);
+      }
+
+      .pending {
+        color: var(--color-text-secondary);
+        font-weight: var(--font-weight-regular);
+      }
+
+      .chevron {
+        flex: none;
+        width: 12px;
+        height: 12px;
+        fill: var(--color-icon-muted);
+      }
+
+      /* ---------- Current: three separate frosted cards ---------- */
+
+      [data-variant="current"] .proposal {
+        display: none;
+      }
+
+      [data-variant="proposal"] .current {
+        display: none;
+      }
+
+      .current {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-250);
+      }
+
+      .current .portfolio {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-300);
+        padding: var(--space-300);
+        border-radius: var(--radius-2xl);
+        background: var(--color-bg-frosted);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .summary_card {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 55px;
+        padding: var(--space-200) var(--space-300);
+        border-radius: var(--radius-2xl);
+        background: var(--color-bg-frosted);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .summary_card > span {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .summary_card > b {
+        font-size: var(--font-size-lg);
+      }
+
+      .summary_card > .chevron {
+        position: absolute;
+        right: 9px;
+      }
+
+      .summary_card small {
+        margin-left: 2px;
+        color: var(--color-text-tertiary);
+        font-size: 0.6em;
+        font-weight: var(--font-weight-regular);
+      }
+
+      /* ---------- Proposal ---------- */
+
+      .proposal {
+        container-type: inline-size;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-250);
+      }
+
+      .block {
+        padding: var(--space-300);
+        border-radius: var(--radius-2xl);
+        background: var(--color-bg-frosted);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .portfolio_body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-300);
+        margin-top: var(--space-300);
+      }
+
+      .rows {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .rows > li + li {
+        border-top: 1px solid var(--color-border-subtle);
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-150);
+        min-height: 52px;
+        padding: var(--space-100) 0;
+        border-radius: var(--radius-md);
+        outline-offset: 2px;
+      }
+
+      a.row {
+        cursor: pointer;
+      }
+
+      a.row:focus-visible {
+        outline: 2px solid var(--color-bg-accent);
+      }
+
+      @media (hover: hover) {
+        a.row:hover .row_label {
+          color: var(--color-text-accent);
+        }
+      }
+
+      .swatch {
+        flex: none;
+        width: 10px;
+        height: 10px;
+        border-radius: var(--radius-circle);
+      }
+
+      /* A holding without a price has no slice, so its swatch is only an outline. */
+      .swatch.unpriced {
+        box-shadow: inset 0 0 0 1.5px var(--color-border-default);
+      }
+
+      .row_label {
+        display: flex;
+        flex: 1;
+        align-items: baseline;
+        gap: var(--space-075);
+        min-width: 0;
+        font-size: var(--font-size-md);
+        transition: color var(--duration-fast) var(--ease-standard);
+      }
+
+      .row_label small {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      .row_value {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: var(--space-025);
+      }
+
+      .row_value b {
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .row_value small {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      .metrics .rows {
+        margin-top: var(--space-150);
+      }
+
+      .metric .row_label {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .metric .row_value b {
+        font-size: var(--font-size-lg);
+        font-weight: var(--font-weight-bold);
+      }
+
+      .note {
+        margin: var(--space-150) 0 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+        line-height: var(--line-height-normal);
+      }
+
+      .empty {
+        margin: var(--space-200) 0 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-normal);
+        text-align: center;
+      }
+
+      .empty a {
+        color: var(--color-text-accent-strong);
+      }
+
+      /* Loading skeleton, the same shimmer-free blocks the app uses. */
+      .skeleton {
+        display: block;
+        height: 14px;
+        border-radius: var(--radius-sm);
+        background: var(--color-bg-muted);
+      }
+
+      /* The wide layout's right column at 1280px and up is about 240px wide: the
+         ticker moves under the name and the donut shrinks, so names never break. */
+      @container (max-width: 320px) {
+        .proposal .donut {
+          width: 168px;
+        }
+
+        .row_label {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0;
+        }
+
+        .row_label .name {
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+
+        .row {
+          gap: var(--space-100);
+        }
+
+        .block {
+          padding: var(--space-250) var(--space-200);
+        }
+
+        .metric .row_label {
+          white-space: nowrap;
+        }
+
+        .donut_center strong,
+        .metric .row_value b {
+          font-size: var(--font-size-md);
+        }
+      }
+
+      /* With room beside the donut, the holdings list sits next to it. */
+      @container (min-width: 560px) {
+        .portfolio_body {
+          flex-direction: row;
+          align-items: center;
+          gap: var(--space-500);
+        }
+
+        .portfolio_body .donut {
+          flex: none;
+          margin: 0;
+        }
+
+        .portfolio_body .rows {
+          flex: 1;
+        }
+
+        .metrics .rows {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          column-gap: var(--space-400);
+        }
+
+        .metrics .rows > li + li {
+          border-top: 0;
+        }
+
+        .metrics .rows > li:nth-child(n + 3) {
+          border-top: 1px solid var(--color-border-subtle);
+        }
+      }
+
+      /* ---------- Narrow layout ---------- */
+
+      .bottom_nav,
+      .speed_dial {
+        display: none;
+      }
+
+      @media (max-width: 599px), (max-height: 479px) {
+        .sidebar {
+          display: none;
+        }
+
+        .content {
+          padding: 0 0 calc(var(--layout-footer-height) + var(--layout-speed-dial-clearance));
+        }
+
+        .left {
+          gap: var(--space-800);
+        }
+
+        .placeholder {
+          border-radius: 0;
+          background: none;
+          box-shadow: none;
+        }
+
+        .placeholder.index {
+          height: 72px;
+        }
+
+        .placeholder.chart {
+          height: 200px;
+        }
+
+        .current {
+          padding: 0 var(--space-250);
+        }
+
+        .current .portfolio {
+          padding: 0;
+          background: none;
+          box-shadow: none;
+        }
+
+        .summary_card {
+          margin: 0;
+        }
+
+        /* One column: no card containers, groups keep their titles and dividers. */
+        .proposal {
+          gap: var(--space-600);
+          padding: 0 var(--space-250);
+        }
+
+        .block {
+          padding: 0;
+          border-radius: 0;
+          background: none;
+          box-shadow: none;
+        }
+
+        .bottom_nav {
+          position: fixed;
+          inset: auto 0 0;
+          z-index: 2;
+          display: grid;
+          grid-template-columns: repeat(5, 1fr);
+          height: var(--layout-footer-height);
+          border-top: 1px solid var(--color-border-subtle);
+          background: var(--color-bg-surface);
+          color: var(--color-text-secondary);
+          font-size: var(--font-size-nav-bar);
+        }
+
+        .bottom_nav span {
+          display: grid;
+          place-items: center;
+        }
+
+        .bottom_nav span[aria-current] {
+          color: var(--color-text-accent);
+        }
+
+        .speed_dial {
+          position: fixed;
+          right: var(--layout-speed-dial-inset-inline-end);
+          bottom: calc(var(--layout-footer-height) + 16px);
+          z-index: 2;
+          display: grid;
+          place-items: center;
+          width: var(--layout-speed-dial-size);
+          height: var(--layout-speed-dial-size);
+          border: 0.1px solid var(--color-border-default);
+          border-radius: var(--radius-pill);
+          background: var(--color-bg-surface);
+          box-shadow: var(--shadow-sm);
+          font-size: var(--font-size-2xl);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .donut circle,
+        .row_label {
+          transition: none;
+        }
+      }
+
+      /* ---------- Demo controls ---------- */
+
+      .demo {
+        position: fixed;
+        top: var(--space-200);
+        right: var(--space-200);
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-100);
+        padding: var(--space-150);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background: var(--color-bg-surface);
+        box-shadow: var(--shadow-md);
+        font-size: var(--font-size-xs);
+      }
+
+      .demo[hidden] {
+        display: none;
+      }
+
+      .demo fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-050);
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .demo legend {
+        margin-bottom: var(--space-050);
+        color: var(--color-text-secondary);
+      }
+
+      .demo label {
+        padding: var(--space-050) var(--space-100);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-pill);
+        cursor: pointer;
+      }
+
+      .demo input {
+        position: absolute;
+        opacity: 0;
+      }
+
+      .demo label:has(input:checked) {
+        border-color: var(--color-bg-accent);
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      .demo label:has(input:focus-visible) {
+        outline: 2px solid var(--color-bg-accent);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body data-variant="proposal" data-state="default">
+    <div class="shell">
+      <nav class="sidebar" aria-label="主選單">
+        <span aria-current="page">儀表板</span>
+        <span>市場</span>
+        <span>歷史紀錄</span>
+        <span>買賣計畫</span>
+        <span>新增</span>
+        <span>搜尋</span>
+      </nav>
+      <div class="content">
+        <div class="dashboard">
+          <div class="left">
+            <div class="placeholder index">大盤指數（不在這份設計稿的範圍）</div>
+            <div class="placeholder chart">投入金額與走勢圖（不在這份設計稿的範圍）</div>
+          </div>
+          <div class="right">
+            <div class="current" id="current"></div>
+            <div class="proposal" id="proposal"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom_nav" aria-label="主選單">
+      <span aria-current="page">儀表板</span><span>市場</span><span>歷史紀錄</span
+      ><span>買賣計畫</span><span>帳號</span>
+    </nav>
+    <div class="speed_dial" aria-hidden="true">＋</div>
+
+    <form class="demo" aria-label="設計稿切換">
+      <fieldset>
+        <legend>版本</legend>
+        <label><input type="radio" name="variant" value="current" />現況</label>
+        <label><input type="radio" name="variant" value="proposal" checked />提案</label>
+      </fieldset>
+      <fieldset>
+        <legend>資料</legend>
+        <label><input type="radio" name="state" value="default" checked />7 檔持股</label>
+        <label><input type="radio" name="state" value="few" />2 檔持股</label>
+        <label><input type="radio" name="state" value="no_price" />有持股沒有價格</label>
+        <label><input type="radio" name="state" value="sold_out" />全部賣出</label>
+        <label><input type="radio" name="state" value="no_records" />沒有交易紀錄</label>
+        <label><input type="radio" name="state" value="loading" />讀取中</label>
+      </fieldset>
+    </form>
+
+    <script>
+      const CHEVRON =
+        '<svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4,9.88,10.81,5.29a1,1,0,0,0-1.41,0,1,1,0,0,0,0,1.42L14,11.29a1,1,0,0,1,0,1.42L9.4,17.29a1,1,0,0,0,1.41,1.42l4.59-4.59A3,3,0,0,0,15.4,9.88Z"/></svg>';
+
+      // The list shows the five largest holdings; the rest share one row and one slice.
+      const SHOWN_HOLDINGS = 5;
+
+      const STATES = {
+        default: {
+          holdings: [
+            ["台積電", "2330", 1210000],
+            ["元大台灣50", "0050", 420500],
+            ["聯發科", "2454", 296400],
+            ["鴻海", "2317", 214800],
+            ["台達電", "2308", 168000],
+            ["富邦金", "2881", 92300],
+            ["中華電", "2412", 81600],
+          ],
+          invested: 2105000,
+          realized: 52340,
+          xirr: 12.48,
+          fees: 9796,
+        },
+        few: {
+          holdings: [
+            ["台積電", "2330", 300000],
+            ["元大台灣50", "0050", 100000],
+          ],
+          invested: 372000,
+          realized: -4180,
+          xirr: -3.12,
+          fees: 1290,
+        },
+        no_price: {
+          holdings: [
+            ["台積電", "2330", 300000],
+            ["新上市股", "7799", null],
+          ],
+          invested: 412000,
+          realized: 0,
+          xirr: null,
+          fees: 1560,
+        },
+        sold_out: { holdings: [], invested: 0, realized: 38650, xirr: 9.27, fees: 4120 },
+        no_records: { holdings: [], invested: 0, realized: 0, xirr: 0, fees: 0, noRecords: true },
+      };
+
+      const format = (n) => Math.round(Math.abs(n)).toLocaleString("en-US");
+      const signed = (n, unit = "") => {
+        if (n === 0) return `<b>${unit === "%" ? "0.00%" : '<span class="dollar">$</span>0'}</b>`;
+        const tone = n > 0 ? "up" : "down";
+        const sign = n > 0 ? "+" : "-";
+        const body =
+          unit === "%" ? `${Math.abs(n).toFixed(2)}%` : `<span class="dollar">$</span>${format(n)}`;
+        return `<b class="${tone}">${sign}${body}</b>`;
+      };
+
+      function makeSlices(holdings) {
+        const priced = holdings.filter(([, , value]) => value > 0).sort((a, b) => b[2] - a[2]);
+        const total = priced.reduce((sum, [, , value]) => sum + value, 0);
+        const slices = priced.slice(0, SHOWN_HOLDINGS).map(([name, sid, value], index) => ({
+          name,
+          sid,
+          value,
+          color: `var(--color-chart-category-${index + 1})`,
+        }));
+        const rest = priced.slice(SHOWN_HOLDINGS);
+        if (rest.length > 0) {
+          slices.push({
+            name: `其他 ${rest.length} 檔`,
+            sid: null,
+            value: rest.reduce((sum, [, , value]) => sum + value, 0),
+            // Proposal: the merged slice takes the chart's inactive grey.
+            color: "var(--color-chart-inactive)",
+          });
+        }
+        const unpriced = holdings.filter(([, , value]) => value === null);
+        return { slices, total, unpriced };
+      }
+
+      function makeDonut({ slices, total }) {
+        const radius = 80;
+        const circumference = 2 * Math.PI * radius;
+        // Each slice leaves a gap so the rounded caps do not touch.
+        const gap = slices.length > 1 ? 14 : 0;
+        let offset = 0;
+        const circles = slices
+          .map((slice, index) => {
+            const length = (slice.value / total) * circumference;
+            const visible = Math.max(length - gap, 0.1);
+            const circle = `<circle data-index="${index}" r="${radius}" cx="100" cy="100" stroke="${slice.color}" stroke-dasharray="${visible} ${circumference}" stroke-dashoffset="${-offset - gap / 2}"></circle>`;
+            offset += length;
+            return circle;
+          })
+          .join("");
+        return `<div class="donut" id="donut"><svg viewBox="0 0 200 200" aria-hidden="true">${circles}</svg>
+          <div class="donut_center" id="donut_center">${centerText("目前市值", total)}</div></div>`;
+      }
+
+      function centerText(label, value) {
+        return `<small>${label}</small><strong><span class="dollar">$</span>${format(value)}</strong>`;
+      }
+
+      function renderCurrent(data) {
+        const { slices, total } = makeSlices(data.holdings);
+        const donut = total > 0 ? makeDonut({ slices, total }) : "";
+        const xirr = data.xirr === null ? 0 : data.xirr;
+        return `
+          <div class="portfolio">
+            <h2 class="section_title">投資組合</h2>
+            ${donut || `<div class="donut_center" style="position:static">${centerText("目前市值", 0)}</div>`}
+          </div>
+          <div class="summary_card"><span>年化報酬率</span><b>${xirr.toFixed(2)}<small>%</small></b></div>
+          <div class="summary_card"><span>實現損益</span><b><small>$</small>${data.realized < 0 ? "-" : ""}${format(data.realized)}</b>${CHEVRON}</div>
+          <div class="summary_card"><span>費用與稅(-)</span><b><small>$</small>${format(data.fees)}</b>${CHEVRON}</div>`;
+      }
+
+      function renderProposal(data) {
+        const { slices, total, unpriced } = makeSlices(data.holdings);
+        let portfolio;
+        if (data.holdings.length === 0) {
+          portfolio = data.noRecords
+            ? `<p class="empty">新增第一筆交易紀錄後，這裡會顯示每檔持股占目前市值的比例。<br /><a href="#">新增交易紀錄</a></p>`
+            : `<p class="empty">目前沒有持股。賣出的股票計入下方的實現損益。</p>`;
+        } else {
+          const rows = slices
+            .map((slice, index) => {
+              const share = ((slice.value / total) * 100).toFixed(2);
+              const label = slice.sid
+                ? `<span class="name">${slice.name}</span><small>${slice.sid}</small>`
+                : slice.name;
+              const href = slice.sid ? `#/market/holding/${slice.sid}` : "#/market";
+              return `<li><a class="row" href="${href}" data-index="${index}">
+                <span class="swatch" style="background:${slice.color}"></span>
+                <span class="row_label">${label}</span>
+                <span class="row_value"><b>${share}%</b><small><span class="dollar">$</span>${format(slice.value)}</small></span>
+                ${CHEVRON}</a></li>`;
+            })
+            .join("");
+          const unpricedRows = unpriced
+            .map(
+              ([name, sid]) => `<li><a class="row" href="#/market/holding/${sid}">
+                <span class="swatch unpriced"></span>
+                <span class="row_label"><span class="name">${name}</span><small>${sid}</small></span>
+                <span class="row_value"><b class="pending">等待價格</b></span>
+                ${CHEVRON}</a></li>`,
+            )
+            .join("");
+          portfolio = `<div class="portfolio_body">
+              ${total > 0 ? makeDonut({ slices, total }) : `<div class="donut_center" style="position:static">${centerText("目前市值", 0)}</div>`}
+              <ul class="rows">${rows}${unpricedRows}</ul>
+            </div>`;
+        }
+
+        const unrealized = total - data.invested;
+        const unrealizedRate = data.invested > 0 ? (unrealized / data.invested) * 100 : 0;
+        const hasUnpriced = unpriced.length > 0;
+        const xirr =
+          data.xirr === null
+            ? `<b class="pending">等待價格</b>`
+            : signed(data.xirr, "%");
+        const unrealizedValue = hasUnpriced
+          ? `<b class="pending">等待價格</b>`
+          : `${signed(unrealized)}${data.invested > 0 ? `<small>${unrealizedRate > 0 ? "+" : unrealizedRate < 0 ? "-" : ""}${Math.abs(unrealizedRate).toFixed(2)}%</small>` : ""}`;
+
+        // With no records every figure is zero, so the empty state stands alone.
+        const metrics = data.noRecords ? "" : `
+          <section class="block metrics" aria-labelledby="metrics_title">
+            <h2 class="section_title" id="metrics_title">損益與報酬</h2>
+            <ul class="rows">
+              <li><div class="row metric"><span class="row_label">未實現損益</span><span class="row_value">${unrealizedValue}</span><span class="chevron" aria-hidden="true"></span></div></li>
+              <li><a class="row metric" href="#/earning-analysis"><span class="row_label">實現損益</span><span class="row_value">${signed(data.realized)}</span>${CHEVRON}</a></li>
+              <li><div class="row metric"><span class="row_label">年化報酬率</span><span class="row_value">${xirr}</span><span class="chevron" aria-hidden="true"></span></div></li>
+              <li><a class="row metric" href="#/handling-fee"><span class="row_label">費用與稅</span><span class="row_value"><b><span class="dollar">$</span>${format(data.fees)}</b></span>${CHEVRON}</a></li>
+            </ul>
+            ${hasUnpriced ? `<p class="note">有持股還沒有價格，未實現損益與年化報酬率要等價格出來才算得出來。</p>` : ""}
+          </section>`;
+
+        return `
+          <section class="block" aria-labelledby="portfolio_title">
+            <h2 class="section_title" id="portfolio_title">投資組合</h2>
+            ${portfolio}
+          </section>
+          ${metrics}`;
+      }
+
+      function renderLoading() {
+        const bar = (width) => `<span class="skeleton" style="width:${width}"></span>`;
+        const row = `<li><div class="row">${bar("40%")}<span style="flex:1"></span>${bar("22%")}</div></li>`;
+        return `
+          <section class="block"><h2 class="section_title">投資組合</h2>
+            <div class="portfolio_body"><div class="donut"><svg viewBox="0 0 200 200" aria-hidden="true"><circle r="80" cx="100" cy="100" stroke="var(--color-bg-muted)" style="stroke-width:26"></circle></svg></div>
+            <ul class="rows">${row.repeat(4)}</ul></div></section>
+          <section class="block metrics"><h2 class="section_title">損益與報酬</h2><ul class="rows">${row.repeat(4)}</ul></section>`;
+      }
+
+      function render() {
+        const { variant, state } = document.body.dataset;
+        if (state === "loading") {
+          document.getElementById("current").innerHTML = renderCurrent(STATES.no_records);
+          document.getElementById("proposal").innerHTML = renderLoading();
+          return;
+        }
+        const data = STATES[state];
+        document.getElementById("current").innerHTML = renderCurrent(data);
+        document.getElementById("proposal").innerHTML = renderProposal(data);
+        bindDonutFocus(data);
+      }
+
+      // Pointing at a holding row picks out its slice and shows its value in the centre.
+      function bindDonutFocus(data) {
+        const donut = document.querySelector(".proposal #donut");
+        if (!donut) return;
+        const { slices, total } = makeSlices(data.holdings);
+        const center = donut.querySelector(".donut_center");
+        const focus = (index) => {
+          donut.dataset.focus = "";
+          donut.querySelectorAll("circle").forEach((circle) => {
+            circle.classList.toggle("focused", circle.dataset.index === String(index));
+          });
+          center.innerHTML = centerText(slices[index].name, slices[index].value);
+        };
+        const reset = () => {
+          delete donut.dataset.focus;
+          donut.querySelectorAll("circle").forEach((circle) => circle.classList.remove("focused"));
+          center.innerHTML = centerText("目前市值", total);
+        };
+        document.querySelectorAll(".proposal .rows a[data-index]").forEach((row) => {
+          row.addEventListener("pointerenter", () => focus(row.dataset.index));
+          row.addEventListener("focus", () => focus(row.dataset.index));
+          row.addEventListener("pointerleave", reset);
+          row.addEventListener("blur", reset);
+        });
+      }
+
+      const params = new URLSearchParams(location.search);
+      for (const key of ["variant", "state"]) {
+        if (!params.has(key)) continue;
+        document.body.dataset[key] = params.get(key);
+        const input = document.querySelector(`.demo input[name="${key}"][value="${params.get(key)}"]`);
+        if (input) input.checked = true;
+      }
+      if (params.has("nodemo")) document.querySelector(".demo").hidden = true;
+      document.querySelector(".demo").addEventListener("change", (event) => {
+        document.body.dataset[event.target.name] = event.target.value;
+        render();
+      });
+      document.addEventListener("click", (event) => {
+        if (event.target.closest('a[href^="#"]')) event.preventDefault();
+      });
+      render();
+    </script>
+  </body>
+</html>
