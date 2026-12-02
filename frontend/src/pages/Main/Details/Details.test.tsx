@@ -251,111 +251,44 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
 function getTextAroundDollarSign(label: string): [string, string] {
   const value = screen.getByText(label).nextElementSibling;
   const dollarSign = value?.querySelector("span");
-  if (!dollarSign) throw new Error(`No dollar sign next to ${label}`);
-  const textBefore = [...value!.childNodes]
-    .slice(0, [...value!.childNodes].indexOf(dollarSign))
-    .map((node) => node.textContent)
-    .join("");
-  const textAfter = [...value!.childNodes]
-    .slice([...value!.childNodes].indexOf(dollarSign) + 1)
-    .map((node) => node.textContent)
-    .join("");
-  return [textBefore, textAfter];
+  if (!value || !dollarSign) throw new Error(`No dollar sign next to ${label}`);
+  const nodes = [...value.childNodes];
+  const dollarSignIndex = nodes.indexOf(dollarSign);
+  const getText = (part: typeof nodes): string =>
+    part.map((node) => node.textContent).join("");
+  return [
+    getText(nodes.slice(0, dollarSignIndex)),
+    getText(nodes.slice(dollarSignIndex + 1)),
+  ];
 }
 
 test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
   await showStandardDetails("/market/2330", "intraday");
-  expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 1, closes: 0 });
 
-  await advance(30_000);
-  expect(countStockRequests("2330")).toEqual({ price: 2, intraday: 2, closes: 0 });
-  await advance(30_000);
-  expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 3, closes: 0 });
-});
-
-test("[MKT-R12.3] fetches closes once and refreshes only the price", async () => {
-  await showStandardDetails("/market/2330", "1M");
-  expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 0, closes: 1 });
-
-  await advance(60_000);
-  expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 1 });
-  await selectChartRange("1Y，最近 365 天");
-  expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 1 });
-});
-
-test("[MKT-R12.4] fetches what each selected range draws", async () => {
-  await showStandardDetails("/market/2330", "intraday");
-  expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 1, closes: 0 });
-
-  await selectChartRange("1M，最近 30 天");
-  expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 1, closes: 1 });
-  await selectChartRange("今日");
-  expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 2, closes: 1 });
-});
-
-test("[MKT-R12.5] fetches closes again with the next price refresh after a failure", async () => {
-  canFetchClosePrices = false;
-  await showStandardDetails("/market/2330", "1M");
-  expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 0, closes: 1 });
-
-  canFetchClosePrices = true;
-  await advance(30_000);
-  expect(countStockRequests("2330")).toEqual({ price: 2, intraday: 0, closes: 2 });
-  await advance(30_000);
-  expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 2 });
-});
-
-test("[MKT-R12.6] fetches closes again after switching away and back", async () => {
-  await showStandardDetails("/market/holding/2330", "1M");
-  expect(countStockRequests("2330").closes).toBe(1);
-
-  await switchToStock("2454");
-  expect(countStockRequests("2454").closes).toBe(1);
-  await switchToStock("2330");
-  expect(countStockRequests("2330").closes).toBe(2);
-  expect(countStockRequests("2454").closes).toBe(1);
-});
-
-/** The text before and after the dollar sign, which CSS draws, in a summary value. */
-function getTextAroundDollarSign(label: string): [string, string] {
-  const value = screen.getByText(label).nextElementSibling;
-  const dollarSign = value?.querySelector("span");
-  if (!dollarSign) throw new Error(`No dollar sign next to ${label}`);
-  const textBefore = [...value!.childNodes]
-    .slice(0, [...value!.childNodes].indexOf(dollarSign))
-    .map((node) => node.textContent)
-    .join("");
-  const textAfter = [...value!.childNodes]
-    .slice([...value!.childNodes].indexOf(dollarSign) + 1)
-    .map((node) => node.textContent)
-    .join("");
-  return [textBefore, textAfter];
-}
-
-test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
   // PERF-R11 computes these gains from the scenario's trades: (503 - 500) × 1,000 and
-  // (99 - 100) × 1,000.
-  store.dispatch(
-    fetchAllTradeRecords.fulfilled(
-      {
-        tradeRecords: [],
-        sidTradeRecordsMap: {},
-        sidHandlingFeeMap: {},
-        sidGainMap: { "2330": 3000, "2317": -1000 },
-        sidCashInvestedMap: {},
-        stockWarehouse: {},
-        totalCashInvested: 0,
-        grossHandlingFee: 0,
-        cashInvestedChartData: [],
-        tradeVolumeChartData: [],
-        averageCashInvested: 0,
-      },
-      "request",
-      "1",
-    ),
-  );
-  await showStandardDetails("/market/2330", "intraday");
-
+  // (99 - 100) × 1,000. The store drops a result whose request it never saw start.
+  act(() => {
+    store.dispatch(fetchAllTradeRecords.pending("request", "1"));
+    store.dispatch(
+      fetchAllTradeRecords.fulfilled(
+        {
+          tradeRecords: [],
+          sidTradeRecordsMap: {},
+          sidHandlingFeeMap: {},
+          sidGainMap: { "2330": 3000, "2317": -1000 },
+          sidCashInvestedMap: {},
+          stockWarehouse: {},
+          totalCashInvested: 0,
+          grossHandlingFee: 0,
+          cashInvestedChartData: [],
+          tradeVolumeChartData: [],
+          averageCashInvested: 0,
+        },
+        "request",
+        "1",
+      ),
+    );
+  });
   expect(getTextAroundDollarSign("實現損益")).toEqual(["+", "3,000"]);
 
   await switchToStock("2317");
