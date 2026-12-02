@@ -1,4 +1,10 @@
-import { type MouseEvent, useCallback, useLayoutEffect, useRef } from "react";
+import {
+  type CSSProperties,
+  type MouseEvent,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { Tooltip } from "../../components";
@@ -30,9 +36,9 @@ function NarrowSpeedDial({ defaultSid }: Props) {
 
   const latestRenderRef = useLatestRef({ isActive, location, navigate });
 
-  // Closing the menu takes focus out of the options, and no hook runs between the
-  // render and that DOM update, so the render reads whether focus was in them while
-  // the DOM still shows the open menu.
+  // Closing the menu makes the options inert, which takes focus out of them, and no
+  // hook runs between the render and that DOM update, so the render reads whether
+  // focus was in them while the DOM still shows the open menu.
   const focusWasInOptions =
     lastHashRef.current === OPEN_HASH &&
     !isActive &&
@@ -99,6 +105,24 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   });
 
   const defaultSidSearch = defaultSid ? `?sid=${encodeURIComponent(defaultSid)}` : "";
+  const options = [
+    {
+      label: "新增交易紀錄",
+      Icon: Icons.IconPencilSquare,
+      path: `${Env.frontendRootPath}records/trade/new${defaultSidSearch}`,
+    },
+    {
+      label: "新增現金股利",
+      Icon: Icons.IconCoin,
+      path: `${Env.frontendRootPath}records/cash-dividend/new${defaultSidSearch}`,
+    },
+    {
+      label: "新增買賣計畫",
+      Icon: Icons.IconThumbtack,
+      path: `${Env.frontendRootPath}plans/new${defaultSidSearch}`,
+    },
+    { label: "搜尋", Icon: Icons.IconMagnifier, path: `${Env.frontendRootPath}search` },
+  ];
 
   const toggle = (event: MouseEvent): void => {
     event.stopPropagation();
@@ -135,45 +159,24 @@ function NarrowSpeedDial({ defaultSid }: Props) {
             <Icons.IconPlus sideLength="26" />
           </button>
         </Tooltip>
-        <div className={styles.button_container} ref={optionsRef}>
-          <button
-            type="button"
-            className={styles.button}
-            onClick={makeNavigationHandler(
-              `${Env.frontendRootPath}records/trade/new${defaultSidSearch}`,
-            )}
-          >
-            <Icons.IconPencilSquare sideLength="20" />
-            <span className={styles.hint_text}>新增交易紀錄</span>
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            onClick={makeNavigationHandler(
-              `${Env.frontendRootPath}records/cash-dividend/new${defaultSidSearch}`,
-            )}
-          >
-            <Icons.IconCoin sideLength="20" />
-            <span className={styles.hint_text}>新增現金股利</span>
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            onClick={makeNavigationHandler(
-              `${Env.frontendRootPath}plans/new${defaultSidSearch}`,
-            )}
-          >
-            <Icons.IconThumbtack sideLength="20" />
-            <span className={styles.hint_text}>新增買賣計畫</span>
-          </button>
-          <button
-            type="button"
-            className={styles.button}
-            onClick={makeNavigationHandler(`${Env.frontendRootPath}search`)}
-          >
-            <Icons.IconMagnifier sideLength="20" />
-            <span className={styles.hint_text}>搜尋</span>
-          </button>
+        <div
+          className={styles.button_container}
+          ref={optionsRef}
+          inert={!isActive}
+          style={{ "--option-count": options.length } as CSSProperties}
+        >
+          {options.map(({ label, Icon, path }, index) => (
+            <button
+              key={path}
+              type="button"
+              className={styles.button}
+              style={{ "--option-index": index } as CSSProperties}
+              onClick={makeNavigationHandler(path)}
+            >
+              <Icon sideLength="20" />
+              <span className={styles.hint_text}>{label}</span>
+            </button>
+          ))}
         </div>
       </div>
       <div className={styles.background} onClick={hide} />

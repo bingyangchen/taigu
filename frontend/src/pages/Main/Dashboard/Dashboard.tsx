@@ -12,6 +12,8 @@ import {
   SummaryCard,
   TradeRecordEditor,
 } from "../../../components";
+import { formatMoney } from "../../../components/moneyFormat";
+import { formatSignedRate } from "../../../components/rateFormat";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { changeDashboardDaysToShow } from "../../../redux/slices/MainPageSlice";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
@@ -188,22 +190,20 @@ function Dashboard() {
           </div>
         </div>
         <SummaryCard title="年化報酬率">
-          {tradeRecords.length > 0 ? (xirr * 100).toFixed(2) : 0}
+          {formatSignedRate(tradeRecords.length > 0 ? xirr : 0)}
           <PercentSign />
         </SummaryCard>
         <SummaryCard
           title="實現損益"
           onClick={() => navigate(`${Env.frontendRootPath}earning-analysis`)}
         >
-          <DollarSign />
-          {Math.round(totalEarning).toLocaleString()}
+          {formatMoney(Math.round(totalEarning), { signed: true })}
         </SummaryCard>
         <SummaryCard
           title="費用與稅(-)"
           onClick={() => navigate(`${Env.frontendRootPath}handling-fee`)}
         >
-          <DollarSign />
-          {netHandlingFee.toLocaleString()}
+          {formatMoney(netHandlingFee)}
         </SummaryCard>
       </div>
       {activeModalName === "createTradeRecord" && (

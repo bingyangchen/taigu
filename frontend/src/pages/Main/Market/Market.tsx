@@ -8,6 +8,7 @@ import {
   Skeleton,
   SpeedDial,
 } from "../../../components";
+import { formatSignedRate, roundRate } from "../../../components/rateFormat";
 import { formatStockChange } from "../../../components/stockPriceFormat";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
@@ -51,6 +52,11 @@ const shortSortLabels: Record<MarketSortKey, string> = {
 };
 
 const planDistanceThreshold = 0.05;
+
+function getReturnTone(xirr: number): "up" | "down" | "neutral" {
+  const shownXirr = roundRate(xirr);
+  return shownXirr > 0 ? "up" : shownXirr < 0 ? "down" : "neutral";
+}
 
 function Market() {
   const isWaitingTradeRecords = useAppSelector((state) => state.tradeRecord.isWaiting);
@@ -211,7 +217,7 @@ function Market() {
       const inventoryCosts = stockWarehouse[sid] ?? [];
       inventory = inventoryCosts.length;
       xirr = getHoldingXirr(sid, stockInfo);
-      returnTone = xirr > 0 ? "up" : xirr < 0 ? "down" : "neutral";
+      returnTone = getReturnTone(xirr);
     }
 
     const volumeText = stockInfo?.quantity ? formatVolume(stockInfo.quantity) : "--";
@@ -273,7 +279,7 @@ function Market() {
     const inventory = inventoryCosts.length;
     const averageCost = inventory > 0 ? (sidCashInvestedMap[sid] ?? 0) / inventory : 0;
     const xirr = getHoldingXirr(sid, stockInfo);
-    const returnTone = xirr > 0 ? "up" : xirr < 0 ? "down" : "neutral";
+    const returnTone = getReturnTone(xirr);
 
     return (
       <div className={styles.holding_chips}>
@@ -545,7 +551,7 @@ function Market() {
 
   const formatPercent = (value: number): string => {
     if (!Number.isFinite(value)) return "-";
-    return `${value > 0 ? "+" : ""}${(value * 100).toFixed(2)}%`;
+    return `${formatSignedRate(value)}%`;
   };
 
   const formatVolume = (quantity: number): string => {

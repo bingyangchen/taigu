@@ -14,8 +14,9 @@ $layout: (
   // Room under a page's last item for the speed dial button, which floats 16px above
   // the bottom navigation bar, plus 16px.
   speed-dial-clearance: $-speed-dial-size + 2 * map.get(spacing.$space, "200"),
-  // The speed dial's size and its distance from the right edge. A viewport narrower
-  // than the `sm` breakpoint uses $layout-below-sm.
+  // The speed dial's size, shared by its trigger and its options, and its distance
+  // from the right edge. A viewport narrower than the `sm` breakpoint takes the
+  // distance from $layout-below-sm.
   speed-dial-size: $-speed-dial-size,
   speed-dial-inset-inline-end: 24px,
   // Room on the right of a list row for the delete button that shows on hover.
@@ -30,6 +31,5 @@ $layout: (
 );
 
 $layout-below-sm: (
-  speed-dial-size: 54px,
   speed-dial-inset-inline-end: 18px,
 );

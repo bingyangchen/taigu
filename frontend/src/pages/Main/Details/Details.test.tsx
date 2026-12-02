@@ -16,6 +16,7 @@ import {
   changeStockDetailChartMode,
   type StockDetailChartMode,
 } from "../../../redux/slices/MainPageSlice";
+import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { mockNetworkStatus } from "../../../testing/network";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
@@ -244,4 +245,37 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
   await switchToStock("2330");
   expect(countStockRequests("2330").closes).toBe(2);
   expect(countStockRequests("2454").closes).toBe(1);
+});
+
+test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+
+  // PERF-R11 computes these gains from the scenario's trades: (503 - 500) × 1,000 and
+  // (99 - 100) × 1,000. The store drops a result whose request it never saw start.
+  act(() => {
+    store.dispatch(fetchAllTradeRecords.pending("request", "1"));
+    store.dispatch(
+      fetchAllTradeRecords.fulfilled(
+        {
+          tradeRecords: [],
+          sidTradeRecordsMap: {},
+          sidHandlingFeeMap: {},
+          sidGainMap: { "2330": 3000, "2317": -1000 },
+          sidCashInvestedMap: {},
+          stockWarehouse: {},
+          totalCashInvested: 0,
+          grossHandlingFee: 0,
+          cashInvestedChartData: [],
+          tradeVolumeChartData: [],
+          averageCashInvested: 0,
+        },
+        "request",
+        "1",
+      ),
+    );
+  });
+  expect(screen.getByText("實現損益").nextElementSibling).toHaveTextContent("+$3,000");
+
+  await switchToStock("2317");
+  expect(screen.getByText("實現損益").nextElementSibling).toHaveTextContent("-$1,000");
 });
