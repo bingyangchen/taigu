@@ -23,6 +23,7 @@ import {
   SegmentedControl,
   SpeedDial,
 } from "../../../components";
+import { formatMoney } from "../../../components/moneyFormat";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { deleteDiscount } from "../../../redux/slices/HandlingFeeDiscountSlice";
@@ -190,8 +191,7 @@ function HandlingFee() {
             <div className={styles.handling_fee_section}>
               <div className={styles.title}>累積費用與稅</div>
               <div className={styles.total_handling_fee}>
-                <DollarSign />
-                {Math.round(animatedHandlingFee).toLocaleString()}
+                {formatMoney(Math.round(animatedHandlingFee))}
               </div>
             </div>
             {netHandlingFee > 0 ? (
@@ -290,7 +290,7 @@ function makeHandlingFeeChartOption(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       formatter: (params: any) => {
         const param = params[0];
-        return `${param.name}<br/>${param.seriesName}: $${param.value.toLocaleString()}`;
+        return `${param.name}<br/>${param.seriesName}: ${formatMoney(param.value)}`;
       },
     },
     grid: { left: "3%", right: "4%", bottom: "3%", top: "10%", containLabel: true },

@@ -18,6 +18,8 @@ import {
   StockIntradayLineChart,
   StockMemoEditor,
 } from "../../../components";
+import { formatMoney } from "../../../components/moneyFormat";
+import { formatSignedRate, roundRate } from "../../../components/rateFormat";
 import type { SegmentedControlOption } from "../../../components/SegmentedControl/SegmentedControl";
 import {
   buildStockIntradayChartData,
@@ -554,7 +556,13 @@ function Details() {
         {((cashInvested ?? 0) / inventoryLength).toFixed(2)}
       </>
     );
-  const finalGain = (realizedGain ?? 0) + (sidTotalCashDividendMap[sid] || 0);
+  // The colors follow the shown, rounded values, so a value shown as 0 stays neutral.
+  const shownGain = Math.round(
+    (realizedGain ?? 0) + (sidTotalCashDividendMap[sid] || 0),
+  );
+  const shownXirr = roundRate(state.xirr);
+  const getTone = (shownValue: number): "red" | "green" | "gray" =>
+    shownValue > 0 ? "red" : shownValue < 0 ? "green" : "gray";
   const summaryRows: {
     label: string;
     value: React.ReactNode;
@@ -582,23 +590,18 @@ function Details() {
     { label: "平均成本", value: averageCostText },
     {
       label: "實現損益",
-      value: (
-        <>
-          <DollarSign />
-          {Math.round(finalGain).toLocaleString()}
-        </>
-      ),
-      tone: finalGain > 0 ? "red" : finalGain < 0 ? "green" : "gray",
+      value: formatMoney(shownGain, { signed: true }),
+      tone: getTone(shownGain),
     },
     {
       label: "年化報酬率",
       value: (
         <>
-          {(state.xirr * 100).toFixed(2)}
+          {formatSignedRate(shownXirr)}
           <PercentSign />
         </>
       ),
-      tone: state.xirr > 0 ? "red" : state.xirr < 0 ? "green" : "gray",
+      tone: getTone(shownXirr),
     },
   ];
   const tradeRecordCount = (tradeRecords ?? []).length;
