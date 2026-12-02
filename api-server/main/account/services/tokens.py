@@ -4,10 +4,10 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+import jwt
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-from jose import jwt
 
 from main.account.models import RefreshToken, User
 

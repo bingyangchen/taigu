@@ -6,7 +6,7 @@ FROM python:3.13.3-slim-bookworm AS python-base
 ########################################################################################
 
 FROM python-base AS package-manager
-RUN pip install poetry==2.3.2 && poetry self add poetry-plugin-export
+RUN pip install poetry==2.5.2 && poetry self add poetry-plugin-export
 COPY pyproject.toml poetry.lock ./
 
 ########################################################################################
@@ -18,7 +18,7 @@ RUN poetry export --with main,dev --without-hashes --no-interaction --no-ansi \
 ########################################################################################
 
 FROM package-manager AS prod-dependencies
-RUN poetry export --without dev --without-hashes --no-interaction --no-ansi \
+RUN poetry export --only main --without-hashes --no-interaction --no-ansi \
     -f requirements.txt -o requirements.txt
 
 ########################################################################################

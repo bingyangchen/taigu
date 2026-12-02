@@ -70,5 +70,10 @@
     "stylelint-config-standard-scss": "^17.0.0",
     "stylelint-declaration-strict-value": "^1.13.0",
     "stylelint-value-no-unknown-custom-properties": "^6.1.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^14.0.6"
+    }
   }
 }
