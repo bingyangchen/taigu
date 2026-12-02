@@ -18,9 +18,6 @@ $short-viewport-max-height: 450px;
 }
 
 .main {
-  // The same 60px as $-speed-dial-size in styles/tokens/_layout.scss, which
-  // --layout-speed-dial-clearance is computed from; change the two together.
-  $side-length: 60px;
   position: fixed;
   bottom: calc(var(--layout-footer-height) + env(safe-area-inset-bottom) + 16px);
   right: var(--layout-speed-dial-inset-inline-end);
@@ -40,11 +37,11 @@ $short-viewport-max-height: 450px;
       gap: var(--space-200);
       height: max-content;
       width: max-content;
-      padding-bottom: calc($side-length + var(--space-200));
+      padding-bottom: calc(var(--layout-speed-dial-size) + var(--space-200));
       opacity: 1;
       & > .button {
-        height: 0.95 * $side-length;
-        width: 0.95 * $side-length;
+        height: var(--layout-speed-dial-size);
+        width: var(--layout-speed-dial-size);
         display: flex;
       }
     }
