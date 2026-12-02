@@ -9,6 +9,8 @@ test.each([
   { rate: 10, expected: "+1000.00" },
   { rate: -0.99, expected: "-99.00" },
   { rate: 0, expected: "0.00" },
+  { rate: 0.0000001, expected: "0.00" },
+  { rate: -0.00000024, expected: "0.00" },
 ])("writes a $rate rate as $expected, with + only on a gain", ({ rate, expected }) => {
   expect(formatSignedRate(rate)).toBe(expected);
 });

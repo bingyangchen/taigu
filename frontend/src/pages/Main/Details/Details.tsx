@@ -19,7 +19,7 @@ import {
   StockMemoEditor,
 } from "../../../components";
 import { formatMoney } from "../../../components/moneyFormat";
-import { formatSignedRate } from "../../../components/rateFormat";
+import { formatSignedRate, roundRate } from "../../../components/rateFormat";
 import type { SegmentedControlOption } from "../../../components/SegmentedControl/SegmentedControl";
 import {
   buildStockIntradayChartData,
@@ -595,7 +595,12 @@ function Details() {
           <PercentSign />
         </>
       ),
-      tone: state.xirr > 0 ? "red" : state.xirr < 0 ? "green" : "gray",
+      tone:
+        roundRate(state.xirr) > 0
+          ? "red"
+          : roundRate(state.xirr) < 0
+            ? "green"
+            : "gray",
     },
   ];
   const tradeRecordCount = (tradeRecords ?? []).length;

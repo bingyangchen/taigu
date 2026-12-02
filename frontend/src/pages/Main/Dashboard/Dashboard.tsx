@@ -190,7 +190,7 @@ function Dashboard() {
           </div>
         </div>
         <SummaryCard title="年化報酬率">
-          {tradeRecords.length > 0 ? formatSignedRate(xirr) : 0}
+          {formatSignedRate(tradeRecords.length > 0 ? xirr : 0)}
           <PercentSign />
         </SummaryCard>
         <SummaryCard
