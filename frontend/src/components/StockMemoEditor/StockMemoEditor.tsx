@@ -26,7 +26,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
     await dispatch(
       updateOrCreateMemo({ sid: initialSid, note: value.trim() }),
     ).unwrap();
-    dispatch(pushToast({ type: "success", text: "備註已更新" }));
+    dispatch(pushToast({ type: "success", text: "筆記已更新" }));
     hideModal(e);
   };
 
@@ -34,7 +34,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
     <AutoResizeTextarea
       value={value}
       onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setValue(e.target.value)}
-      placeholder="還沒有備註，可以記下你的觀察或交易想法。"
+      placeholder="還沒有筆記，可以記下你的觀察或交易想法。"
       autoFocus
     />
   );
@@ -44,7 +44,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
       <BottomSheet onClickBackground={hideModal} canMaximize>
         <div className={styles.sheet_content}>
           <div className={styles.sheet_header}>
-            <h2>備註</h2>
+            <h2>筆記</h2>
           </div>
           <div className={styles.sheet_body}>{memoTextarea}</div>
           <div className={styles.sheet_footer}>
@@ -58,7 +58,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
               waiting={isWaiting}
               onClick={handleClickSubmit}
             >
-              {defaultValue ? "送出" : "新增備註"}
+              {defaultValue ? "送出" : "新增筆記"}
             </Button>
           </div>
         </div>
@@ -68,14 +68,14 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
 
   return (
     <Modal
-      title="備註"
+      title="筆記"
       discardButtonProps={{
         children: "捨棄",
         variant: "transparent",
         onClick: hideModal,
       }}
       submitButtonProps={{
-        children: defaultValue ? "送出" : "新增備註",
+        children: defaultValue ? "送出" : "新增筆記",
         variant: "primary",
         disabled: !canSubmit,
         waiting: isWaiting,

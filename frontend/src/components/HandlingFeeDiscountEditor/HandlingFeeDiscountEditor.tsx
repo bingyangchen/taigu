@@ -327,7 +327,7 @@ export default function HandlingFeeDiscountEditor({
             if (hasDeletedRef.current) close();
             else setIsCheckingDelete(false);
           }}
-          title="刪除手續費折讓？"
+          title="刪除折讓紀錄？"
           description="刪除後，這筆折讓不會再計入費用與稅的分析。"
           submitLabel="刪除折讓紀錄"
           isWaiting={isWaiting}

@@ -18,7 +18,7 @@
    "
    ```
 
-5. 如果某檔測試股票印出的數字不全是 0，換一檔印出全是 0 的股票，並把下文所有段落裡的那個股票代號一起換掉。
+5. 如果某檔測試股票印出的數字不全是 0，換一檔印出全是 0 的股票，並把下文所有段落裡的那個證券代號一起換掉。
 6. 執行以下指令，把 2330 與三檔測試股票的行情，以及 2330 的主要經營業務備份到 `api-server` container 的 `/tmp/stock_details_backup.json`（全部檢查完之前不要重建 `api-server` container）：
 
    ```bash
@@ -170,7 +170,7 @@
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import Company; print(Company.objects.filter(stock_prices_per_minute__isnull=True, stock_info__isnull=False).values_list('pk', 'name').first())"
    ```
 
-2. 把下面指令裡的 `<股票代號>` 換成步驟 1 印出的股票代號，執行指令，讓這檔股票的盤中走勢是昨天的點：
+2. 把下面指令裡的 `<證券代號>` 換成步驟 1 印出的證券代號，執行指令，讓這檔股票的盤中走勢是昨天的點：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
@@ -179,21 +179,21 @@
    from main.market.cache import TimeSeriesStockInfoCacheManager
    from main.market.models import StockPricePerMinute
    for number, price in [(5, 23.2), (135, 23.1), (270, 23.3)]:
-       StockPricePerMinute.objects.create(company_id='<股票代號>', date=timezone.localdate() - timedelta(days=1), number=number, price=price, fluct_price=round(price - 23.0, 2))
-   TimeSeriesStockInfoCacheManager.delete('<股票代號>')
+       StockPricePerMinute.objects.create(company_id='<證券代號>', date=timezone.localdate() - timedelta(days=1), number=number, price=price, fluct_price=round(price - 23.0, 2))
+   TimeSeriesStockInfoCacheManager.delete('<證券代號>')
    "
    ```
 
-3. 開啟 `https://local.taigu.tw/market/<股票代號>`。
+3. 開啟 `https://local.taigu.tw/market/<證券代號>`。
 4. 如果走勢圖沒有選「今日」，點選「今日」。
-5. 檢查完把下面指令裡的 `<股票代號>` 換成同一個股票代號，執行指令，刪除步驟 2 新增的盤中走勢：
+5. 檢查完把下面指令裡的 `<證券代號>` 換成同一個證券代號，執行指令，刪除步驟 2 新增的盤中走勢：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
    from main.market.cache import TimeSeriesStockInfoCacheManager
    from main.market.models import StockPricePerMinute
-   StockPricePerMinute.objects.filter(company_id='<股票代號>').delete()
-   TimeSeriesStockInfoCacheManager.delete('<股票代號>')
+   StockPricePerMinute.objects.filter(company_id='<證券代號>').delete()
+   TimeSeriesStockInfoCacheManager.delete('<證券代號>')
    "
    ```
 
@@ -214,7 +214,7 @@
 前端沒有自動化 test。
 
 1. 照 STOCK-R4.1 的步驟 1，印出一檔沒有任何盤中走勢的股票。
-2. 開啟 `https://local.taigu.tw/market/<步驟 1 印出的股票代號>`。
+2. 開啟 `https://local.taigu.tw/market/<步驟 1 印出的證券代號>`。
 3. 如果走勢圖沒有選「今日」，點選「今日」。
 
 預期：走勢圖的位置顯示「盤中尚未有成交資料」與「開盤後會顯示今日走勢。」。
@@ -246,7 +246,7 @@
 
 前端沒有自動化 test。
 
-1. 在 `https://local.taigu.tw/records` 新增一筆 1101 的交易紀錄：買進、成交價 500、1,000 股。
+1. 在 `https://local.taigu.tw/records` 新增一筆 1101 的交易紀錄：買進、成交單價 500、1,000 股。
 2. 執行：
 
    ```bash
@@ -257,7 +257,7 @@
 4. 確認「投資摘要」的內容。
 5. 在 `https://local.taigu.tw/records` 刪除步驟 1 新增的 1101 交易紀錄。
 
-預期：步驟 4 的「現金投入」是「$500,000」，「證券市值」是「$600,000」，「庫存」是「1,000 股」，「平均成本」是「$500.00」，「實現損益」是「$0」。
+預期：步驟 4 的「現金投入」是「$500,000」，「市值」是「$600,000」，「庫存」是「1,000 股」，「平均成本」是「$500.00」，「實現損益」是「$0」。
 
 ## STOCK-R6.2 不是持股
 
@@ -265,14 +265,14 @@
 
 1. 開啟 `https://local.taigu.tw/market/1102`。
 
-預期：「投資摘要」的「現金投入」「證券市值」「實現損益」都是「$0」，「庫存」是「0 股」，「平均成本」是「-」。
+預期：「投資摘要」的「現金投入」「市值」「實現損益」都是「$0」，「庫存」是「0 股」，「平均成本」是「-」。
 
 ## STOCK-R7.1 持股
 
 前端沒有自動化 test。
 
-1. 在 `https://local.taigu.tw/records` 新增一筆 1216 的交易紀錄：買進、成交價 500、1,000 股。
-2. 新增一筆 1216 的交易紀錄：買進、成交價 550、500 股。
+1. 在 `https://local.taigu.tw/records` 新增一筆 1216 的交易紀錄：買進、成交單價 500、1,000 股。
+2. 新增一筆 1216 的交易紀錄：買進、成交單價 550、500 股。
 3. 開啟 `https://local.taigu.tw/market/1216`。
 4. 把游標移到「庫存分佈」最左邊有高度的長條上。
 5. 把游標移到「庫存分佈」最右邊有高度的長條上。
@@ -308,7 +308,7 @@
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import Company; print(Company.objects.filter(material_facts__isnull=True, stock_info__isnull=False).exclude(business='').values_list('pk', 'name').first())"
    ```
 
-2. 把下面指令裡的 `<股票代號>` 換成步驟 1 印出的股票代號，執行指令，替這檔股票準備 1 到 5 天前 14:30 各 1 則重大消息，標題的數字是幾天前：
+2. 把下面指令裡的 `<證券代號>` 換成步驟 1 印出的證券代號，執行指令，替這檔股票準備 1 到 5 天前 14:30 各 1 則重大消息，標題的數字是幾天前：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
@@ -317,16 +317,16 @@
    taipei = timezone(timedelta(hours=8))
    today = datetime.now(taipei).date()
    for days_ago in range(1, 6):
-       MaterialFact.objects.create(company_id='<股票代號>', date_time=datetime.combine(today - timedelta(days=days_ago), time(14, 30), tzinfo=taipei), title=f'測試重大消息 {days_ago}', description='第一行說明\n第二行說明')
+       MaterialFact.objects.create(company_id='<證券代號>', date_time=datetime.combine(today - timedelta(days=days_ago), time(14, 30), tzinfo=taipei), title=f'測試重大消息 {days_ago}', description='第一行說明\n第二行說明')
    "
    ```
 
-3. 開啟 `https://local.taigu.tw/market/<股票代號>`。
+3. 開啟 `https://local.taigu.tw/market/<證券代號>`。
 4. 確認「公司與重大消息」區塊的內容。
-5. 把下面指令裡的 `<股票代號>` 換成同一個股票代號，執行指令，刪除步驟 2 新增的重大消息：
+5. 把下面指令裡的 `<證券代號>` 換成同一個證券代號，執行指令，刪除步驟 2 新增的重大消息：
 
    ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import MaterialFact; MaterialFact.objects.filter(company_id='<股票代號>', title__startswith='測試重大消息').delete()"
+   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import MaterialFact; MaterialFact.objects.filter(company_id='<證券代號>', title__startswith='測試重大消息').delete()"
    ```
 
 預期：步驟 4 的「公司與重大消息」區塊顯示這家公司的主要經營業務，下面由上到下列出「測試重大消息 1」「測試重大消息 2」「測試重大消息 3」。
@@ -336,7 +336,7 @@
 前端沒有自動化 test。
 
 1. 照 STOCK-R9.1 的步驟 1，印出一檔沒有任何重大消息的股票。
-2. 開啟 `https://local.taigu.tw/market/<步驟 1 印出的股票代號>`。
+2. 開啟 `https://local.taigu.tw/market/<步驟 1 印出的證券代號>`。
 
 預期：「公司與重大消息」區塊顯示「目前沒有重大消息」。
 
@@ -349,7 +349,7 @@
 3. 確認公司資訊的內容。
 4. 照 STOCK-R9.1 的步驟 5 刪除準備的重大消息。
 
-預期：步驟 3 的公司資訊，「證券代號」是這檔股票的股票代號，「公司簡稱」是它的公司名稱，「主要經營業務」是它的主要經營業務，下面由上到下列出「測試重大消息 1」到「測試重大消息 5」的標題與日期。
+預期：步驟 3 的公司資訊，「證券代號」是這檔股票的證券代號，「公司簡稱」是它的公司名稱，「主要經營業務」是它的主要經營業務，下面由上到下列出「測試重大消息 1」到「測試重大消息 5」的標題與日期。
 
 ## STOCK-R10.2 查看一則重大消息
 
@@ -367,11 +367,11 @@
 `[STOCK-R10.3]` 的 test 只驗證儲存後前端保留的公司資料仍有重大消息，畫面要人工確認。
 
 1. 照 STOCK-R9.1 的步驟 1 到步驟 3，替一檔沒有重大消息的股票準備 5 則重大消息，並開啟它的個股詳情頁。
-2. 點選頁面上方的「編輯備註」圖示，輸入「等法說會」，點選儲存按鈕。
+2. 點選頁面上方的「編輯筆記」圖示，輸入「等法說會」，點選儲存按鈕。
 3. 點選「公司與重大消息」區塊的「完整資料」。
-4. 照 STOCK-R9.1 的步驟 5 刪除準備的重大消息，並照 STOCK-R14.1 的步驟 6 的指令，把指令裡的 1102 換成這檔股票的股票代號，刪除這個段落新增的個股筆記。
+4. 照 STOCK-R9.1 的步驟 5 刪除準備的重大消息，並照 STOCK-R14.1 的步驟 6 的指令，把指令裡的 1102 換成這檔股票的證券代號，刪除這個段落新增的個股筆記。
 
-預期：步驟 2 之後畫面跳出「備註已更新」的提示，頁面沒有換成錯誤畫面，「公司與重大消息」區塊仍列出「測試重大消息 1」到「測試重大消息 3」；步驟 3 的公司資訊由上到下列出「測試重大消息 1」到「測試重大消息 5」。
+預期：步驟 2 之後畫面跳出「筆記已更新」的提示，頁面沒有換成錯誤畫面，「公司與重大消息」區塊仍列出「測試重大消息 1」到「測試重大消息 3」；步驟 3 的公司資訊由上到下列出「測試重大消息 1」到「測試重大消息 5」。
 
 ## STOCK-R11.1 取不到主要經營業務
 
@@ -529,7 +529,7 @@
 後端存下個股筆記的部分由 test 驗證，畫面與去掉空白的部分在前端，前端沒有自動化 test。
 
 1. 開啟 `https://local.taigu.tw/market/1102`。
-2. 點選頁面上方的「編輯備註」圖示。
+2. 點選頁面上方的「編輯筆記」圖示。
 3. 輸入兩個空白、「等法說會」與兩個空白。
 4. 點選儲存按鈕。
 5. 執行以下指令，印出後端存下的 1102 個股筆記：
@@ -544,41 +544,41 @@
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.stock_memo.models import StockMemo; StockMemo.objects.filter(owner__email='<email>', company_id='1102').delete()"
    ```
 
-預期：步驟 4 之後畫面跳出「備註已更新」的提示，編輯器關閉；步驟 5 印出 `'等法說會'`，前後沒有空白。
+預期：步驟 4 之後畫面跳出「筆記已更新」的提示，編輯器關閉；步驟 5 印出 `'等法說會'`，前後沒有空白。
 
 ## STOCK-R14.2 修改個股筆記
 
 前端沒有自動化 test，也沒有 test 驗證後端修改既有的個股筆記。
 
 1. 照 STOCK-R14.1 的步驟 1 到步驟 4，把 1102 的個股筆記存成「等法說會」。
-2. 點選頁面上方的「編輯備註」圖示。
+2. 點選頁面上方的「編輯筆記」圖示。
 3. 確認文字框顯示「等法說會」。
 4. 把文字框的內容改成「法說會後再加碼」。
 5. 點選儲存按鈕。
-6. 再次點選頁面上方的「編輯備註」圖示。
+6. 再次點選頁面上方的「編輯筆記」圖示。
 7. 照 STOCK-R14.1 的步驟 6 刪除這個段落新增的 1102 個股筆記。
 
-預期：步驟 5 之後畫面跳出「備註已更新」的提示，編輯器關閉；步驟 6 的文字框顯示「法說會後再加碼」。
+預期：步驟 5 之後畫面跳出「筆記已更新」的提示，編輯器關閉；步驟 6 的文字框顯示「法說會後再加碼」。
 
 ## STOCK-R14.3 清空個股筆記
 
 前端沒有自動化 test。
 
 1. 照 STOCK-R14.1 的步驟 1 到步驟 4，把 1102 的個股筆記存成「等法說會」。
-2. 點選頁面上方的「編輯備註」圖示。
+2. 點選頁面上方的「編輯筆記」圖示。
 3. 刪除文字框裡的全部文字。
 4. 點選儲存按鈕。
-5. 再次點選頁面上方的「編輯備註」圖示。
+5. 再次點選頁面上方的「編輯筆記」圖示。
 6. 照 STOCK-R14.1 的步驟 6 刪除這個段落新增的 1102 個股筆記。
 
-預期：步驟 4 之後畫面跳出「備註已更新」的提示；步驟 5 的文字框是空的，並顯示「還沒有備註，可以記下你的觀察或交易想法。」。
+預期：步驟 4 之後畫面跳出「筆記已更新」的提示；步驟 5 的文字框是空的，並顯示「還沒有筆記，可以記下你的觀察或交易想法。」。
 
 ## STOCK-R15.1 儲存失敗
 
 前端沒有自動化 test。
 
 1. 開啟 `https://local.taigu.tw/market/1102`。
-2. 點選頁面上方的「編輯備註」圖示。
+2. 點選頁面上方的「編輯筆記」圖示。
 3. 在文字框輸入「等法說會」。
 4. 在 Chrome DevTools 的「Network request blocking」面板加入 `*stock-memo/1102*`。
 5. 勾選「Enable network request blocking」。
@@ -592,7 +592,7 @@
 
 滑動要在模擬觸控的真實瀏覽器裡操作，前端沒有自動化 test。
 
-1. 在 `https://local.taigu.tw/records` 替 1101、1102、1216 各新增一筆交易紀錄：買進、成交價 100、1,000 股。
+1. 在 `https://local.taigu.tw/records` 替 1101、1102、1216 各新增一筆交易紀錄：買進、成交單價 100、1,000 股。
 2. 執行以下指令，讓這三檔股票的市值依序是 9,000,000、8,000,000 與 7,000,000 元，排在「持股」分頁的前面：
 
    ```bash

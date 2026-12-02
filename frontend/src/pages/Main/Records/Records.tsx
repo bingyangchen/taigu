@@ -130,7 +130,7 @@ function Records() {
               Util.isTradeRecord(record)
                 ? [
                     {
-                      label: "成交價",
+                      label: "成交單價",
                       value: (
                         <>
                           <DollarSign />

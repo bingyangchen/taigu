@@ -23,16 +23,16 @@
 各節用到下面這些說法與指令：
 
 - 指令裡的 `<email>` 換成登入用的 Google 帳號 email。用指令改過自選股或價格之後，要重新整理頁面，前端才會載入新的資料。
-- 「關注」分頁上方顯示自選股檔數的數字，目前的標籤是「最愛檔數」。
-- 各節用到的股票代號只是範例。如果你的帳號已經有某一檔股票的交易紀錄，而那一節要求股票不是持股，就換成其他沒有交易紀錄的股票，後面步驟裡的股票代號也跟著換；換上的股票要一起加進步驟 3 的備份與步驟 6 的還原指令，而且要在做步驟 3 之前決定。
+- 「關注」分頁上方顯示自選股檔數的數字，標籤是「關注檔數」。
+- 各節用到的證券代號只是範例。如果你的帳號已經有某一檔股票的交易紀錄，而那一節要求股票不是持股，就換成其他沒有交易紀錄的股票，後面步驟裡的證券代號也跟著換；換上的股票要一起加進步驟 3 的備份與步驟 6 的還原指令，而且要在做步驟 3 之前決定。
 
-「設定自選股」指令會清掉原本的自選股，再依序加入清單裡的股票。把 `['2330', '2317', '1301']` 換成各節指定的股票代號，順序照各節寫的：
+「設定自選股」指令會清掉原本的自選股，再依序加入清單裡的股票。把 `['2330', '2317', '1301']` 換成各節指定的證券代號，順序照各節寫的：
 
 ```bash
 docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import User; from main.favorite.models import Favorite; u = User.objects.get(email='<email>'); Favorite.objects.filter(owner=u).delete(); [Favorite.objects.create(owner=u, company_id=sid) for sid in ['2330', '2317', '1301']]"
 ```
 
-「設定價格」指令設定一檔股票目前的價格。把 `company_id` 換成股票代號；`close_price` 是目前的價格，`fluct_price` 是漲跌（目前的價格減去昨收價），`quantity` 是成交股數：
+「設定價格」指令設定一檔股票目前的價格。把 `company_id` 換成證券代號；`close_price` 是目前的價格，`fluct_price` 是漲跌（目前的價格減去昨收價），`quantity` 是成交股數：
 
 ```bash
 docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=1010, fluct_price=10, quantity=3500000)"
@@ -62,7 +62,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 後端的 test 只驗證自選股有存下來，愛心與列表的變化要在前端確認，而前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2317。
+1. 執行「設定自選股」指令，證券代號用 2317。
 2. 開啟 `https://local.taigu.tw/market/2330`。
 3. 點選空心愛心。
 4. 點選側邊欄的「市場」。
@@ -74,7 +74,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 後端的 test 只驗證自選股有刪掉，愛心與列表的變化要在前端確認，而前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330、2317。
+1. 執行「設定自選股」指令，證券代號用 2330、2317。
 2. 開啟 `https://local.taigu.tw/market/2330`。
 3. 點選實心愛心。
 4. 點選側邊欄的「市場」。
@@ -95,13 +95,13 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 7. 點選「關注」。
 8. 執行「改回 Standard 試用期」指令。
 
-預期：第 4 步之後畫面顯示 `PlanUpsellModal` 視窗（標題是「關注清單已達 Free 上限」），愛心變回空心；第 7 步的列表沒有 2317，上方的「最愛檔數」是 10。
+預期：第 4 步之後畫面顯示 `PlanUpsellModal` 視窗（標題是「關注的股票已達 Free 上限」），愛心變回空心；第 7 步的列表沒有 2317，上方的「關注檔數」是 10。
 
 ## FAV-R2.2 連不上後端時加入
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2317。
+1. 執行「設定自選股」指令，證券代號用 2317。
 2. 開啟 `https://local.taigu.tw/market/2330`。
 3. 封鎖 API。
 4. 點選空心愛心。
@@ -114,7 +114,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330。
+1. 執行「設定自選股」指令，證券代號用 2330。
 2. 開啟 `https://local.taigu.tw/market/2330`。
 3. 封鎖 API。
 4. 點選實心愛心。
@@ -145,7 +145,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330、2317、1301。
+1. 執行「設定自選股」指令，證券代號用 2330、2317、1301。
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 
@@ -155,7 +155,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330、2317、1301。
+1. 執行「設定自選股」指令，證券代號用 2330、2317、1301。
 2. 開啟 `https://local.taigu.tw/market`。
 3. 在「持股」分頁的搜尋框輸入「台」。
 4. 在排序選單選「名稱」。
@@ -167,31 +167,31 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330、2317、1301。
+1. 執行「設定自選股」指令，證券代號用 2330、2317、1301。
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 4. 在搜尋框輸入「積」。
 5. 在排序選單選「今日漲跌幅」。
 6. 重新整理頁面。
 
-預期：市場頁顯示「持股」分頁，搜尋框是空的，排序是「持倉高到低」。
+預期：市場頁顯示「持股」分頁，搜尋框是空的，排序是「市值高到低」。
 
 ## FAV-R6.1 用股票名稱搜尋自選股
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330、2317、1301。
+1. 執行「設定自選股」指令，證券代號用 2330、2317、1301。
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 4. 在搜尋框輸入「台」。
 
 預期：列表列出台積電與台塑，沒有鴻海。
 
-## FAV-R6.2 用股票代號搜尋自選股
+## FAV-R6.2 用證券代號搜尋自選股
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330、2317、1301。
+1. 執行「設定自選股」指令，證券代號用 2330、2317、1301。
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 4. 在搜尋框輸入「23」。
@@ -202,7 +202,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330、2317、1301。
+1. 執行「設定自選股」指令，證券代號用 2330、2317、1301。
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 4. 在搜尋框輸入「9999」。
@@ -222,7 +222,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號依序用 2330、0050、2317。
+1. 執行「設定自選股」指令，證券代號依序用 2330、0050、2317。
 2. 執行「設定價格」指令 3 次，依序把 2330 設成 `close_price=1010, fluct_price=10`，2317 設成 `close_price=97, fluct_price=-3`，0050 設成 `close_price=102, fluct_price=2`；`quantity` 維持指令裡的值。
 3. 開啟 `https://local.taigu.tw/market`。
 4. 點選「關注」。
@@ -230,17 +230,17 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：列表依序列出 2317、0050、2330。
 
-## FAV-R8.2 依持倉排序時有不是持股的自選股
+## FAV-R8.2 依市值排序時有不是持股的自選股
 
 前端沒有自動化 test。這一節要求帳號原本沒有 0050、2330、2317 的交易紀錄，否則市值會不同、順序也可能跟預期不一樣。
 
-1. 執行「設定自選股」指令，股票代號依序用 0050、2330、2317。
+1. 執行「設定自選股」指令，證券代號依序用 0050、2330、2317。
 2. 執行「設定價格」指令 2 次，把 2317 設成 `close_price=300, fluct_price=0`，2330 設成 `close_price=200, fluct_price=0`；`quantity` 維持指令裡的值。
 3. 到 `https://local.taigu.tw/records/trade/new` 新增一筆 2317 的買進交易紀錄，成交單價 300 元，成交股數 1,000 股。
 4. 到 `https://local.taigu.tw/records/trade/new` 新增一筆 2330 的買進交易紀錄，成交單價 200 元，成交股數 1,000 股。
 5. 開啟 `https://local.taigu.tw/market`。
 6. 點選「關注」。
-7. 在排序選單選「持倉高到低」。
+7. 在排序選單選「市值高到低」。
 8. 到 `https://local.taigu.tw/records` 刪除第 3 步與第 4 步新增的交易紀錄。
 
 預期：第 7 步時，列表依序列出 2317、2330、0050。
@@ -249,19 +249,19 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330、2317、1301、2412、3008。
+1. 執行「設定自選股」指令，證券代號用 2330、2317、1301、2412、3008。
 2. 執行「設定價格」指令 5 次，依序把 2330 設成 `close_price=1010, fluct_price=10`，2317 設成 `close_price=105, fluct_price=5`，1301 設成 `close_price=48, fluct_price=-2`，2412 設成 `close_price=100, fluct_price=0`，3008 設成 `close_price=0, fluct_price=0, quantity=0`；其他欄位維持指令裡的值。
 3. 開啟 `https://local.taigu.tw/market`。
 4. 點選「關注」。
 5. 在搜尋框輸入「2412」。
 
-預期：列表只列出 2412；上方的「最愛檔數」是 5，「今日上漲」是 2，「今日下跌」是 1。
+預期：列表只列出 2412；上方的「關注檔數」是 5，「今日上漲」是 2，「今日下跌」是 1。
 
 ## FAV-R10.1 在寬版的一列
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330。
+1. 執行「設定自選股」指令，證券代號用 2330。
 2. 執行「設定價格」指令，把 2330 設成 `close_price=1010, fluct_price=10, quantity=3500000`。
 3. 以寬版開啟 `https://local.taigu.tw/market`。
 4. 點選「關注」。
@@ -272,7 +272,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 3008。
+1. 執行「設定自選股」指令，證券代號用 3008。
 2. 執行「設定價格」指令，把 3008 設成 `close_price=0, fluct_price=0, quantity=0`。
 3. 開啟 `https://local.taigu.tw/market`。
 4. 點選「關注」。
@@ -283,7 +283,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330。
+1. 執行「設定自選股」指令，證券代號用 2330。
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 4. 點選 2330 那一列。
@@ -294,7 +294,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 窄版的列表要在真實瀏覽器的可用畫面下確認，前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330。
+1. 執行「設定自選股」指令，證券代號用 2330。
 2. 執行「設定價格」指令，把 2330 設成 `close_price=1010, fluct_price=10, quantity=3500000`。
 3. 以窄版開啟 `https://local.taigu.tw/market`。
 4. 點選「關注」。
@@ -305,7 +305,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330。
+1. 執行「設定自選股」指令，證券代號用 2330。
 2. 執行「設定價格」指令，把 2330 設成 `close_price=1000, fluct_price=0`；`quantity` 維持指令裡的值。
 3. 開啟 `https://local.taigu.tw/market`。
 4. 點選「關注」。
@@ -320,7 +320,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 前端沒有自動化 test。
 
-1. 執行「設定自選股」指令，股票代號用 2330。
+1. 執行「設定自選股」指令，證券代號用 2330。
 2. 執行「設定價格」指令，把 2330 設成 `close_price=1000, fluct_price=0`；`quantity` 維持指令裡的值。
 3. 開啟 `https://local.taigu.tw/market`。
 4. 點選「關注」。
@@ -348,7 +348,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 直接用網址開啟市場頁時，「關注」分頁的自動更新間隔是 600 秒（roadmap.md 記錄的已知問題），所以這一節從儀表板進入市場頁，讓間隔是 30 秒。
 
-1. 執行「設定自選股」指令，股票代號用 2330。
+1. 執行「設定自選股」指令，證券代號用 2330。
 2. 執行「設定價格」指令，把 2330 設成 `close_price=1000, fluct_price=0`；`quantity` 維持指令裡的值。
 3. 開啟 `https://local.taigu.tw/`，等儀表板載入完成。
 4. 點選側邊欄的「市場」，再點選「關注」。
@@ -368,4 +368,4 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 
-預期：列表的位置顯示「到股票詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。」、「搜尋股票」與「查看持股」；上方的「最愛檔數」、「今日上漲」與「今日下跌」都是 0。
+預期：列表的位置顯示「到個股詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。」、「搜尋股票」與「查看持股」；上方的「關注檔數」、「今日上漲」與「今日下跌」都是 0。

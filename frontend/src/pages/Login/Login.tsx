@@ -85,7 +85,7 @@ function Login() {
           onClick={startGoogleAuthorization}
         >
           <img className={styles.google_icon} src={google} alt="google login" />
-          使用 Google 帳戶繼續
+          使用 Google 帳號繼續
         </Button>
       </div>
     </div>

@@ -175,7 +175,7 @@ export default function TradePlanEditor({
       ? null
       : "請選擇股票";
   const quantityProblem = shares === null ? "請填寫目標股數" : null;
-  const priceProblem = price === null ? "請填寫目標價格" : null;
+  const priceProblem = price === null ? "請填寫目標價" : null;
 
   const amountLines: SummaryLine[] =
     shares !== null && price !== null && shares > 0 && price > 0
@@ -365,7 +365,7 @@ export default function TradePlanEditor({
         />
         <EditorNumberField
           ref={priceInputRef}
-          label="目標價格"
+          label="目標價"
           unit="元"
           value={form.priceText}
           maxDecimals={MAX_PRICE_DECIMALS}

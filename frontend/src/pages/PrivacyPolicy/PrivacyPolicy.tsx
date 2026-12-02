@@ -19,7 +19,7 @@ export default function PrivacyPolicy() {
     <div className={styles.main}>
       <PageMeta
         title="隱私權政策 | Taigu"
-        description="了解 Taigu 台股記帳如何蒐集、使用與保護你的帳戶資料與投資紀錄。"
+        description="了解 Taigu 台股記帳如何蒐集、使用與保護你的帳號資料與投資紀錄。"
         canonicalPath="/privacy-policy"
       />
       <div className={styles.header}>

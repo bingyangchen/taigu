@@ -241,7 +241,7 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
               <div className={styles.empty_state_description}>
                 {hasCompletedKeyword
                   ? "請確認證券代號或名稱是否正確，或換個關鍵字再試一次。"
-                  : "輸入證券代號或名稱，快速前往個股頁查看價格、持股與相關紀錄。"}
+                  : "輸入證券代號或名稱，快速前往個股詳情頁查看價格、持股與相關紀錄。"}
               </div>
             </div>
           </div>
