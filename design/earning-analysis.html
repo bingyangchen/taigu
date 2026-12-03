@@ -2075,15 +2075,19 @@
         combined: renderCombined,
       };
 
-      function render() {
+      function render({ keepScroll = false } = {}) {
         const { variant } = document.body.dataset;
         state = STATES[document.body.dataset.state];
         document.getElementById("names_notice").hidden = !state.noNames;
         const target = document.querySelector(`.variant.${variant}`);
+        // Picking a year or a kind re-renders; keep the chart where the user scrolled it.
+        const previousScroll = keepScroll ? target.querySelector(".yc_cols")?.scrollLeft : undefined;
         target.innerHTML = state.loading ? renderLoading(variant) : RENDER[variant](state.events);
-        // The newest year sits on the right; when the years overflow, start there.
         const cols = target.querySelector(".yc_cols");
-        if (cols && !cols.hasAttribute("data-picked")) cols.scrollLeft = cols.scrollWidth;
+        if (!cols) return;
+        if (previousScroll !== undefined) cols.scrollLeft = previousScroll;
+        // The newest year sits on the right; when the years overflow, start there.
+        else cols.scrollLeft = cols.scrollWidth;
       }
 
       document.querySelector(".page").addEventListener("click", (event) => {
@@ -2097,7 +2101,7 @@
           } else {
             ui[key] = value;
           }
-          render();
+          render({ keepScroll: true });
           const variant = document.querySelector(`.variant.${document.body.dataset.variant}`);
           (variant.querySelector(`[data-ui="${key}"][data-value="${value}"]`) ?? variant.querySelector(".yc_col"))?.focus();
           return;
@@ -2133,7 +2137,7 @@
       document.querySelector(".page").addEventListener("change", (event) => {
         if (event.target.dataset.ui === "year") {
           ui.year = event.target.value;
-          render();
+          render({ keepScroll: true });
         }
       });
 
