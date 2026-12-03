@@ -1,7 +1,7 @@
 ---
 id: "0017"
 title: earning-analysis-redesign
-status: draft
+status: approved
 specs:
   - docs/specs/performance.md
   - docs/specs/stock-details.md
