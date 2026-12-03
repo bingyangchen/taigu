@@ -1,0 +1,2194 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>收益分析頁｜Taigu 設計稿</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+
+      body {
+        min-height: 100dvh;
+        background: linear-gradient(
+          180deg,
+          var(--color-bg-shell-top) 0%,
+          var(--color-bg-shell-bottom) 100%
+        );
+        background-attachment: fixed;
+        color: var(--color-text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      ::selection {
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      a:focus-visible,
+      button:focus-visible,
+      select:focus-visible {
+        outline: var(--focus-ring-width) solid var(--color-focus-ring);
+        outline-offset: var(--focus-ring-offset);
+      }
+
+      h1,
+      h2,
+      h3,
+      p,
+      ol,
+      ul,
+      dl,
+      dd {
+        margin: 0;
+        padding: 0;
+      }
+
+      ol,
+      ul {
+        list-style: none;
+      }
+
+      /* ---------- Shell ---------- */
+
+      .shell {
+        display: flex;
+        min-height: 100dvh;
+      }
+
+      /* Stand-in for MainSideBar; only its width matters to this draft. */
+      .sidebar {
+        flex: 0 0 var(--layout-sidebar-width);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-050);
+        padding: var(--space-200) var(--space-100);
+        border-right: 1px solid var(--color-border-subtle);
+        background: var(--color-bg-surface);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-nav-sidebar);
+      }
+
+      .sidebar span {
+        padding: var(--space-150);
+        border-radius: var(--radius-lg);
+      }
+
+      .sidebar span[aria-current] {
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      .content {
+        flex: 1;
+        min-width: 0;
+        padding: var(--space-300) var(--space-400) var(--space-600);
+      }
+
+      .page {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-300);
+        max-width: 1120px;
+        margin: 0 auto;
+      }
+
+      .page_header {
+        display: flex;
+        align-items: center;
+        gap: var(--space-100);
+        margin-left: calc(-1 * var(--space-150));
+      }
+
+      .page_header h1 {
+        font-size: var(--font-size-page-title);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .narrow_header {
+        display: none;
+      }
+
+      /* ---------- Shared pieces ---------- */
+
+      .up {
+        color: var(--color-price-up);
+      }
+
+      .down {
+        color: var(--color-price-down);
+      }
+
+      .flat {
+        color: var(--color-price-flat);
+      }
+
+      .caption {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      .notice {
+        display: flex;
+        align-items: center;
+        gap: var(--space-075);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      .notice[hidden] {
+        display: none;
+      }
+
+      .notice svg {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        fill: var(--color-icon-muted);
+      }
+
+      /* Charts and lists sit on white surfaces. */
+      .surface {
+        padding: var(--space-300);
+        border-radius: var(--radius-2xl);
+        background: var(--color-bg-surface);
+      }
+
+      .stock {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-075);
+        min-width: 0;
+      }
+
+      .stock .name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--font-size-data);
+      }
+
+      .stock .sid {
+        flex: none;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      .amount {
+        font-size: var(--font-size-data);
+        font-weight: var(--font-weight-medium);
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-150) var(--space-200);
+      }
+
+      .select_wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-100);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-data);
+      }
+
+      .select_wrap select {
+        min-height: 44px;
+        padding: 0 var(--space-400) 0 var(--space-150);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background: var(--color-bg-surface);
+        color: var(--color-text-primary);
+        font: inherit;
+        appearance: none;
+        cursor: pointer;
+      }
+
+      .select_wrap svg {
+        position: absolute;
+        right: var(--space-150);
+        width: 10px;
+        height: 10px;
+        fill: var(--color-icon-muted);
+        pointer-events: none;
+        rotate: -90deg;
+      }
+
+      @media (hover: hover) {
+        .select_wrap select:hover {
+          border-color: var(--color-border-medium);
+        }
+      }
+
+      .row_link {
+        border-radius: var(--radius-md);
+        transition: background-color var(--duration-fast) var(--ease-standard);
+      }
+
+      @media (hover: hover) {
+        .row_link:hover {
+          background: var(--color-bg-hover);
+        }
+      }
+
+      .row_link:active {
+        background: var(--color-bg-hover);
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-050) var(--space-200);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-075);
+      }
+
+      .legend i {
+        width: 8px;
+        height: 8px;
+        border-radius: var(--radius-xs);
+      }
+
+      .swatch_up {
+        background: var(--color-chart-up);
+      }
+
+      .swatch_down {
+        background: var(--color-chart-down);
+      }
+
+      .swatch_dividend {
+        background: var(--color-chart-accent);
+      }
+
+      /* Summary: one total, then what it is made of. */
+      .summary {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-100);
+      }
+
+      .summary_label {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .summary_total {
+        font-size: var(--font-size-display-number);
+        font-weight: var(--font-weight-semibold);
+        line-height: var(--line-height-tight);
+      }
+
+      .summary_parts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-050) var(--space-300);
+        font-size: var(--font-size-data);
+      }
+
+      .summary_parts div {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-075);
+      }
+
+      .summary_parts dt {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      .summary_parts dd {
+        font-weight: var(--font-weight-medium);
+      }
+
+      /* Empty and first-use states. */
+      .empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-200);
+        padding: var(--space-800) var(--space-250);
+        text-align: center;
+      }
+
+      .empty h2 {
+        font-size: var(--font-size-lg);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .empty p {
+        max-width: 30em;
+        text-wrap: balance;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-relaxed);
+      }
+
+      .empty_actions .Button_main,
+      .board .more {
+        min-height: 44px;
+      }
+
+      .empty_actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--space-100);
+      }
+
+      .inline_empty {
+        padding: var(--space-500) var(--space-200);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-relaxed);
+        text-align: center;
+      }
+
+      .skeleton {
+        display: block;
+        border-radius: var(--radius-sm);
+        background: var(--color-bg-muted);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .skeleton {
+          animation: pulse 1.4s var(--ease-in-out) infinite alternate;
+        }
+      }
+
+      @keyframes pulse {
+        to {
+          opacity: 0.45;
+        }
+      }
+
+      [data-variant] .variant {
+        display: none;
+      }
+
+      [data-variant="current"] .variant.current,
+      [data-variant="timeline"] .variant.timeline,
+      [data-variant="leaders"] .variant.leaders,
+      [data-variant="waterfall"] .variant.waterfall,
+      [data-variant="combined"] .variant.combined {
+        display: flex;
+      }
+
+      .variant {
+        flex-direction: column;
+        gap: var(--space-300);
+      }
+
+      /* ---------- Current ---------- */
+
+      .current .float_bar {
+        position: sticky;
+        top: var(--space-100);
+        z-index: 2;
+        display: flex;
+        justify-content: center;
+      }
+
+      .current_chart {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-100);
+      }
+
+      .current_row {
+        display: grid;
+        grid-template-columns: 120px minmax(0, 1fr);
+        align-items: center;
+        gap: var(--space-150);
+        min-height: 32px;
+        font-size: var(--font-size-chart-tick);
+      }
+
+      .current_row > span:first-child {
+        overflow: hidden;
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--color-text-secondary);
+      }
+
+      .current_track {
+        position: relative;
+        height: 18px;
+      }
+
+      .current_track .zero {
+        position: absolute;
+        inset-block: -7px;
+        width: 1px;
+        background: var(--color-border-medium);
+      }
+
+      .current_bar {
+        position: absolute;
+        top: 0;
+        height: 100%;
+        border-radius: var(--radius-xs);
+      }
+
+      /* ---------- A: timeline ---------- */
+
+      .timeline_layout {
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-400);
+      }
+
+      .overview {
+        position: sticky;
+        top: var(--space-300);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-400);
+      }
+
+      .years {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-150);
+      }
+
+      .years h2,
+      .board h2 {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        font-weight: var(--font-weight-regular);
+      }
+
+      .years ol {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-025);
+        margin-inline: calc(-1 * var(--space-100));
+      }
+
+      .year_link {
+        display: grid;
+        grid-template-columns: 3.2em minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--space-150);
+        min-height: 44px;
+        padding: 0 var(--space-100);
+      }
+
+      .year_link .year {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-data);
+      }
+
+      .year_link[aria-current] {
+        background: var(--color-bg-surface);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .year_link[aria-current] .year {
+        color: var(--color-text-primary);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      /* A year's bar: its capital gain and its dividends side by side, to one scale. */
+      .year_bar {
+        display: flex;
+        gap: 2px;
+        height: 8px;
+      }
+
+      .year_bar span {
+        min-width: 2px;
+        border-radius: var(--radius-xs);
+      }
+
+      .ledger {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-200);
+        padding-top: var(--space-200);
+      }
+
+      .ledger .toolbar {
+        padding: 0 var(--space-100);
+      }
+
+      .year_section + .year_section {
+        margin-top: var(--space-200);
+      }
+
+      .year_head {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-050) var(--space-150);
+        padding: var(--space-150) var(--space-100);
+        border-bottom: 1px solid var(--color-border-subtle);
+        background: var(--color-bg-surface);
+        scroll-margin-top: var(--space-300);
+      }
+
+      .year_head h3 {
+        font-size: var(--font-size-lg);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      /* The year and its total share a line; what the total is made of goes below. */
+      .year_head strong {
+        margin-left: auto;
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .year_head .caption {
+        order: 1;
+        flex-basis: 100%;
+      }
+
+      .event {
+        display: grid;
+        grid-template-columns: 3.4em minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--space-150);
+        min-height: 56px;
+        padding: var(--space-100);
+      }
+
+      .event + .event {
+        border-top: 1px solid var(--color-border-subtle);
+      }
+
+      .event time {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      .event_body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-025);
+        min-width: 0;
+      }
+
+      .event_kind {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-075);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      .event_kind i {
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: var(--radius-circle);
+      }
+
+      /* ---------- B: leaders ---------- */
+
+      .leaders_top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--space-200);
+      }
+
+      .boards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding: var(--space-300) 0;
+      }
+
+      .board {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-150);
+        padding: 0 var(--space-300);
+      }
+
+      .board + .board {
+        border-left: 1px solid var(--color-border-subtle);
+      }
+
+      .board_head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-100);
+      }
+
+      .board_head strong {
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .board ol {
+        display: flex;
+        flex-direction: column;
+        margin-inline: calc(-1 * var(--space-100));
+      }
+
+      .leader {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--space-075) var(--space-150);
+        padding: var(--space-100);
+      }
+
+      .leader_track {
+        grid-column: 1 / -1;
+        height: 6px;
+        border-radius: var(--radius-xs);
+        background: var(--color-bg-subtle);
+      }
+
+      .leader_track span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+      }
+
+      /* The button's own padding moves its text; pull it back to the rows' edge. */
+      .board .more {
+        align-self: flex-start;
+        margin-left: calc(-1 * var(--space-150));
+      }
+
+      .board .inline_empty {
+        padding: var(--space-300) 0;
+        text-align: left;
+      }
+
+      @media (max-width: 1179px) {
+        .boards {
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--space-400);
+        }
+
+        .board + .board {
+          padding-top: var(--space-400);
+          border-top: 1px solid var(--color-border-subtle);
+          border-left: 0;
+        }
+      }
+
+      /* ---------- C: waterfall ---------- */
+
+      /* The total and its filter share the chart's white area, since they describe the same bars. */
+      .waterfall_top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--space-200);
+        margin-bottom: var(--space-150);
+      }
+
+      .wf {
+        --wf-label: 200px;
+        --wf-value: 96px;
+        --wf-row: 40px;
+        --wf-bar: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-150);
+      }
+
+      .wf_axis,
+      .wf_link {
+        display: grid;
+        grid-template-columns: var(--wf-label) minmax(0, 1fr) var(--wf-value);
+        align-items: center;
+        gap: var(--space-150);
+      }
+
+      .wf_axis {
+        height: 20px;
+        padding: 0 var(--space-100);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-chart-tick);
+      }
+
+      .wf_axis .wf_track span {
+        position: absolute;
+        translate: -50% 0;
+        white-space: nowrap;
+      }
+
+      .wf_axis .wf_track span:first-child {
+        translate: 0;
+      }
+
+      .wf_axis .wf_track span:last-child {
+        translate: -100% 0;
+      }
+
+      .wf_link {
+        position: relative;
+        height: var(--wf-row);
+        padding: 0 var(--space-100);
+      }
+
+      .wf_track {
+        position: relative;
+        align-self: stretch;
+      }
+
+      .wf_grid {
+        position: absolute;
+        inset-block: 0;
+        width: 1px;
+        background: var(--color-border-subtle);
+      }
+
+      .wf_grid.zero {
+        background: var(--color-border-medium);
+      }
+
+      .wf_bar {
+        position: absolute;
+        top: calc(50% - var(--wf-bar) / 2);
+        z-index: 1;
+        height: var(--wf-bar);
+        min-width: 2px;
+        border-radius: var(--radius-xs);
+      }
+
+      /* The signature step: each bar starts where the one above it ended. */
+      .wf_step {
+        position: absolute;
+        top: calc(50% + var(--wf-bar) / 2);
+        z-index: 1;
+        height: calc(var(--wf-row) - var(--wf-bar));
+        border-left: 1px dashed var(--color-chart-muted);
+      }
+
+      .wf_link.total {
+        margin-top: var(--space-100);
+      }
+
+      .wf_link.total::before {
+        content: "";
+        position: absolute;
+        inset: calc(-1 * var(--space-100) / 2) 0 auto;
+        border-top: 1px solid var(--color-border-default);
+      }
+
+      .wf_link.total .name {
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .wf_link.total .amount {
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .bar_total {
+        background: var(--color-bg-inverse);
+      }
+
+      .wf_label {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-075);
+        min-width: 0;
+      }
+
+      /* ---------- D: years over the waterfall ---------- */
+
+      /* Each year's realized earning, oldest on the left; picking one scopes the waterfall below. */
+      .yc {
+        --yc-plot: 160px;
+        --yc-bar: 28px;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-150);
+        margin-bottom: var(--space-150);
+      }
+
+      .yc_head,
+      .combined_stocks .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-100) var(--space-200);
+        min-height: 44px;
+      }
+
+      .yc_head h2,
+      .combined_stocks h2 {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        font-weight: var(--font-weight-regular);
+      }
+
+      .yc_head .legend {
+        margin-right: auto;
+      }
+
+      .yc_reset {
+        min-height: 44px;
+        padding: 0 var(--space-100);
+        border: 0;
+        border-radius: var(--radius-lg);
+        background: transparent;
+        color: var(--color-text-accent);
+        font: inherit;
+        font-size: var(--font-size-sm);
+        cursor: pointer;
+      }
+
+      .yc_body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      /* The scale stays put on the right, as on the dashboard, while the years scroll beside it. */
+      .yc_axis {
+        padding: var(--space-100) 0 0 var(--space-050);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-chart-tick);
+      }
+
+      .yc_ticks {
+        position: relative;
+        display: block;
+        height: var(--yc-plot);
+      }
+
+      .yc_ticks span {
+        position: absolute;
+        left: 0;
+        translate: 0 -50%;
+        white-space: nowrap;
+      }
+
+      /* Holds the widest label's width, since the labels themselves are taken out of the flow. */
+      .yc_ticks::before {
+        content: "999K";
+        visibility: hidden;
+      }
+
+      .yc_cols {
+        display: grid;
+        grid-auto-columns: minmax(72px, 1fr);
+        grid-auto-flow: column;
+        overflow-x: auto;
+        scrollbar-width: thin;
+      }
+
+      .yc_col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-025);
+        padding: var(--space-100) 0 var(--space-075);
+        border: 0;
+        border-radius: var(--radius-lg);
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        transition: background-color var(--duration-fast) var(--ease-standard);
+      }
+
+      @media (hover: hover) {
+        .yc_col:hover {
+          background: var(--color-bg-hover);
+        }
+      }
+
+      .yc_col:focus-visible,
+      .yc_reset:focus-visible {
+        outline: 2px solid var(--color-border-accent);
+        outline-offset: -2px;
+      }
+
+      .yc_plot {
+        position: relative;
+        align-self: stretch;
+        height: var(--yc-plot);
+        margin-bottom: var(--space-075);
+      }
+
+      .yc_grid {
+        position: absolute;
+        inset-inline: 0;
+        height: 1px;
+        background: var(--color-border-subtle);
+      }
+
+      .yc_grid.zero {
+        background: var(--color-border-medium);
+      }
+
+      .yc_bar {
+        position: absolute;
+        left: 50%;
+        z-index: 1;
+        width: var(--yc-bar);
+        min-height: 2px;
+        translate: -50% 0;
+        transition: opacity var(--duration-fast) var(--ease-standard);
+      }
+
+      .yc_bar.cap_up {
+        border-radius: 4px 4px 0 0;
+      }
+
+      .yc_bar.cap_down {
+        border-radius: 0 0 4px 4px;
+      }
+
+      /* With a year picked, the others step back so the pick reads at a glance. */
+      .yc_cols[data-picked] .yc_col:not([aria-pressed="true"]) .yc_bar {
+        opacity: 0.3;
+      }
+
+      .yc_year {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-data);
+      }
+
+      .yc_col[aria-pressed="true"] .yc_year {
+        color: var(--color-text-primary);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .yc_col .amount {
+        font-size: var(--font-size-caption);
+      }
+
+      /* A loading column: the same plot and year line as a real one, but nothing to press. */
+      .yc_skel {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: var(--space-100) 0 var(--space-075);
+      }
+
+      .yc_col .short {
+        display: none;
+      }
+
+      .combined_stocks {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-150);
+        padding-top: var(--space-250);
+        border-top: 1px solid var(--color-border-subtle);
+      }
+
+      .combined_stocks .legend {
+        margin-left: auto;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .yc_col,
+        .yc_bar {
+          transition: none;
+        }
+      }
+
+      /* ---------- Narrow layout ---------- */
+
+      .bottom_nav,
+      .speed_dial {
+        display: none;
+      }
+
+      @media (max-width: 599px), (max-height: 479px) {
+        /* Narrow screens drop the gradient, as on records, market and plans: only the dashboard is an overview. */
+        body {
+          background: var(--color-bg-page);
+        }
+
+        .sidebar,
+        .page_header {
+          display: none;
+        }
+
+        .content {
+          padding: 0 0 calc(var(--layout-footer-height) + var(--layout-speed-dial-clearance));
+        }
+
+        .narrow_header {
+          position: sticky;
+          top: 0;
+          z-index: 3;
+          display: grid;
+          grid-template-columns: 44px 1fr 44px;
+          align-items: center;
+          height: var(--layout-header-height);
+          padding: 0 var(--space-100);
+          background: var(--color-bg-page);
+        }
+
+        .narrow_header h1 {
+          font-size: var(--font-size-md);
+          font-weight: var(--font-weight-semibold);
+          text-align: center;
+        }
+
+        .page {
+          gap: var(--space-250);
+        }
+
+        .variant {
+          gap: var(--space-250);
+        }
+
+        .variant > :not(.surface, .timeline_layout),
+        .notice {
+          padding-inline: var(--space-250);
+        }
+
+        /* One column: the white areas run edge to edge, without a card's corners. */
+        .surface {
+          padding: var(--space-200) var(--space-150);
+          border-radius: 0;
+        }
+
+        .current .float_bar {
+          top: calc(var(--layout-header-height) + var(--space-050));
+        }
+
+        .current_row {
+          grid-template-columns: 88px minmax(0, 1fr);
+          gap: var(--space-100);
+        }
+
+        .timeline_layout {
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--space-250);
+        }
+
+        .overview {
+          position: static;
+          gap: var(--space-250);
+          padding-inline: var(--space-250);
+        }
+
+        /* Years turn into a row of chips that scrolls inside itself, without bars to explain. */
+        .years .legend {
+          display: none;
+        }
+
+        /* Kept for screen readers, so the year headings below still follow an h2. */
+        .years h2 {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+          white-space: nowrap;
+        }
+
+        .years ol {
+          flex-direction: row;
+          gap: var(--space-100);
+          margin-inline: calc(-1 * var(--space-250));
+          padding: var(--space-025) var(--space-250);
+          overflow-x: auto;
+          scrollbar-width: none;
+        }
+
+        .year_link {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          justify-content: center;
+          gap: 0;
+          min-width: 92px;
+          padding: var(--space-075) var(--space-150);
+          border: 1px solid var(--color-border-default);
+          border-radius: var(--radius-lg);
+        }
+
+        .year_link[aria-current] {
+          border-color: var(--color-border-accent);
+          box-shadow: none;
+        }
+
+        .year_link .year_bar {
+          display: none;
+        }
+
+        .year_link .amount {
+          font-size: var(--font-size-caption);
+        }
+
+        .ledger {
+          padding-top: var(--space-150);
+        }
+
+        .ledger .toolbar {
+          padding: 0 var(--space-100);
+        }
+
+        .year_head {
+          top: var(--layout-header-height);
+          scroll-margin-top: var(--layout-header-height);
+        }
+
+        .event {
+          grid-template-columns: 3em minmax(0, 1fr) auto;
+          gap: var(--space-100);
+        }
+
+        .boards {
+          padding: var(--space-250) 0;
+        }
+
+        .board {
+          padding: 0 var(--space-250);
+        }
+
+
+        .waterfall_top,
+        .wf .toolbar,
+        .yc_head {
+          padding-inline: var(--space-100);
+        }
+
+        .yc {
+          --yc-plot: 120px;
+          --yc-bar: 20px;
+        }
+
+        /* The legend gets its own line, so picking a year adds the reset without moving anything. */
+        .yc_head h2 {
+          display: flex;
+          align-items: center;
+          min-height: 44px;
+        }
+
+        .yc_head .legend {
+          order: 1;
+          flex-basis: 100%;
+        }
+
+        .yc_reset {
+          margin-left: auto;
+        }
+
+        .yc_col .full {
+          display: none;
+        }
+
+        .yc_col .short {
+          display: inline;
+        }
+
+        /* Five years fit across a phone; more scroll sideways without a bar, like the timeline's chips. */
+        .yc_cols {
+          grid-auto-columns: minmax(60px, 1fr);
+          scrollbar-width: none;
+        }
+
+        .wf {
+          --wf-row: 56px;
+          --wf-bar: 14px;
+        }
+
+        .wf_axis,
+        .wf_link {
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 0 var(--space-100);
+        }
+
+        .wf_axis > :not(.wf_track) {
+          display: none;
+        }
+
+        .wf_axis .wf_track {
+          grid-column: 1 / -1;
+          height: 100%;
+        }
+
+        .wf_link {
+          grid-template-rows: 24px 1fr;
+          align-items: stretch;
+          padding: var(--space-050) var(--space-100);
+        }
+
+        .wf_label,
+        .wf_link .amount {
+          align-self: center;
+        }
+
+        .wf_link .wf_track {
+          grid-row: 2;
+          grid-column: 1 / -1;
+        }
+
+        /* A step line would cross the next row's name, so the bars carry the cascade alone. */
+        .wf_step {
+          display: none;
+        }
+
+        .bottom_nav {
+          position: fixed;
+          inset: auto 0 0;
+          z-index: 3;
+          display: grid;
+          grid-template-columns: repeat(5, 1fr);
+          height: var(--layout-footer-height);
+          border-top: 1px solid var(--color-border-subtle);
+          background: var(--color-bg-surface);
+          color: var(--color-text-secondary);
+          font-size: var(--font-size-nav-bar);
+        }
+
+        .bottom_nav span {
+          display: grid;
+          place-items: center;
+        }
+
+        .bottom_nav span[aria-current] {
+          color: var(--color-text-accent);
+        }
+
+        .speed_dial {
+          position: fixed;
+          right: var(--layout-speed-dial-inset-inline-end);
+          bottom: calc(var(--layout-footer-height) + 16px);
+          z-index: 3;
+          display: grid;
+          place-items: center;
+          width: var(--layout-speed-dial-size);
+          height: var(--layout-speed-dial-size);
+          border: 0.1px solid var(--color-border-default);
+          border-radius: var(--radius-pill);
+          background: var(--color-bg-surface);
+          box-shadow: var(--shadow-sm);
+        }
+
+        .speed_dial svg {
+          width: 26px;
+          height: 26px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .row_link {
+          transition: none;
+        }
+      }
+
+      /* ---------- Demo controls ---------- */
+
+      .demo {
+        position: fixed;
+        top: var(--space-200);
+        right: var(--space-200);
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-100);
+        max-width: 340px;
+        padding: var(--space-150);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background: var(--color-bg-surface);
+        box-shadow: var(--shadow-md);
+        font-size: var(--font-size-xs);
+      }
+
+      .demo[hidden] {
+        display: none;
+      }
+
+      /* Drag the panel by this bar to uncover what it covers; arrow keys move it too. */
+      .demo_handle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 20px;
+        margin: calc(-1 * var(--space-100)) calc(-1 * var(--space-150)) 0;
+        padding: 0;
+        border: 0;
+        border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+        background: transparent;
+        color: var(--color-icon-muted);
+        cursor: grab;
+        touch-action: none;
+      }
+
+      .demo_handle svg {
+        width: 20px;
+        height: 8px;
+        fill: currentColor;
+      }
+
+      @media (hover: hover) {
+        .demo_handle:hover {
+          color: var(--color-text-secondary);
+        }
+      }
+
+      .demo.dragging,
+      .demo.dragging .demo_handle {
+        cursor: grabbing;
+        user-select: none;
+      }
+
+      .demo fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-050);
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .demo legend {
+        margin-bottom: var(--space-050);
+        color: var(--color-text-secondary);
+      }
+
+      .demo label {
+        padding: var(--space-050) var(--space-100);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-pill);
+        cursor: pointer;
+      }
+
+      .demo input {
+        position: absolute;
+        opacity: 0;
+      }
+
+      .demo label:has(input:checked) {
+        border-color: var(--color-bg-accent);
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      .demo label:has(input:focus-visible) {
+        outline: 2px solid var(--color-bg-accent);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body data-variant="combined" data-state="default">
+    <div class="shell">
+      <nav class="sidebar" aria-label="主選單">
+        <span aria-current="page">儀表板</span>
+        <span>市場</span>
+        <span>歷史紀錄</span>
+        <span>買賣計畫</span>
+        <span>新增</span>
+        <span>搜尋</span>
+      </nav>
+      <main class="content">
+        <header class="narrow_header">
+          <a class="RoundButton_main" href="#" aria-label="回儀表板">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M16.752,23.994,6.879,14.121a3,3,0,0,1,0-4.242L16.746.012,18.16,1.426,8.293,11.293a1,1,0,0,0,0,1.414l9.873,9.873Z"
+              />
+            </svg>
+          </a>
+          <h1>收益分析</h1>
+        </header>
+        <div class="page">
+          <header class="page_header">
+            <a class="RoundButton_main RoundButton_l" href="#" aria-label="回儀表板">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path
+                  d="M16.752,23.994,6.879,14.121a3,3,0,0,1,0-4.242L16.746.012,18.16,1.426,8.293,11.293a1,1,0,0,0,0,1.414l9.873,9.873Z"
+                />
+              </svg>
+            </a>
+            <h1>收益分析</h1>
+          </header>
+          <p class="notice" id="names_notice" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12,0A12,12,0,1,0,24,12,12.013,12.013,0,0,0,12,0Zm0,22A10,10,0,1,1,22,12,10.011,10.011,0,0,1,12,22Zm1-15.5a1,1,0,0,1-2,0V6a1,1,0,0,1,2,0Zm0,11.5a1,1,0,0,1-2,0V11a1,1,0,0,1,2,0Z"
+                transform="rotate(180 12 12)"
+              />
+            </svg>
+            暫時取不到公司名稱，先以股票代號顯示。
+          </p>
+          <section class="variant current" aria-label="現況"></section>
+          <section class="variant timeline" aria-label="時間軸"></section>
+          <section class="variant leaders" aria-label="排行"></section>
+          <section class="variant waterfall" aria-label="瀑布圖"></section>
+          <section class="variant combined" aria-label="年度與瀑布圖"></section>
+        </div>
+      </main>
+    </div>
+
+    <nav class="bottom_nav" aria-label="主選單">
+      <span aria-current="page">儀表板</span><span>市場</span><span>歷史紀錄</span
+      ><span>買賣計畫</span><span>帳號</span>
+    </nav>
+    <div class="speed_dial" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <path d="M23,11H13V1a1,1,0,0,0-2,0V11H1a1,1,0,0,0,0,2H11V23a1,1,0,0,0,2,0V13H23a1,1,0,0,0,0-2Z" />
+      </svg>
+    </div>
+
+    <form class="demo" aria-label="設計稿切換">
+      <button type="button" class="demo_handle" aria-label="移動切換面板，可以拖曳或用方向鍵">
+        <svg viewBox="0 0 20 8" aria-hidden="true">
+          <circle cx="4" cy="2" r="1.5" /><circle cx="10" cy="2" r="1.5" /><circle cx="16" cy="2" r="1.5" />
+          <circle cx="4" cy="6" r="1.5" /><circle cx="10" cy="6" r="1.5" /><circle cx="16" cy="6" r="1.5" />
+        </svg>
+      </button>
+      <fieldset>
+        <legend>版本</legend>
+        <label><input type="radio" name="variant" value="current" />現況</label>
+        <label><input type="radio" name="variant" value="timeline" />A 時間軸</label>
+        <label><input type="radio" name="variant" value="leaders" />B 排行</label>
+        <label><input type="radio" name="variant" value="waterfall" />C 瀑布圖</label>
+        <label><input type="radio" name="variant" value="combined" checked />D 年度＋瀑布圖</label>
+      </fieldset>
+      <fieldset>
+        <legend>資料狀態</legend>
+        <label><input type="radio" name="state" value="default" checked />五年的紀錄</label>
+        <label><input type="radio" name="state" value="first" />只有一筆現金股利</label>
+        <label><input type="radio" name="state" value="no_dividend" />沒有現金股利</label>
+        <label><input type="radio" name="state" value="empty" />沒有任何資料</label>
+        <label><input type="radio" name="state" value="no_names" />取不到公司名稱</label>
+        <label><input type="radio" name="state" value="loading" />讀取中</label>
+      </fieldset>
+    </form>
+
+    <script>
+      const NAMES = {
+        2330: "台積電",
+        "0050": "元大台灣50",
+        2454: "聯發科",
+        2317: "鴻海",
+        2603: "長榮",
+        2882: "國泰金",
+        "0056": "元大高股息",
+        2412: "中華電",
+        3008: "大立光",
+        2881: "富邦金",
+        1101: "台泥",
+        "00878": "國泰永續高股息",
+      };
+
+      // [date, sid, kind, amount, shares sold]
+      const EVENTS = [
+        ["2022-01-13", "0056", "dividend", 1800],
+        ["2022-03-18", "3008", "gain", -22600, 200],
+        ["2022-07-14", "2330", "dividend", 5500],
+        ["2022-07-20", "0056", "dividend", 2200],
+        ["2022-08-11", "2412", "dividend", 4650],
+        ["2023-01-12", "2330", "dividend", 2750],
+        ["2023-04-21", "2317", "gain", -8750, 2000],
+        ["2023-07-17", "0056", "dividend", 3100],
+        ["2023-07-26", "2603", "dividend", 9000],
+        ["2023-08-10", "2412", "dividend", 4700],
+        ["2023-08-16", "2882", "dividend", 3500],
+        ["2023-10-12", "2330", "dividend", 2750],
+        ["2024-01-11", "2330", "dividend", 3000],
+        ["2024-03-07", "2330", "gain", 86400, 1000],
+        ["2024-06-25", "2603", "gain", -15400, 1000],
+        ["2024-07-11", "2330", "dividend", 1400],
+        ["2024-07-17", "0056", "dividend", 3600],
+        ["2024-08-08", "2412", "dividend", 4750],
+        ["2024-08-15", "2882", "dividend", 4000],
+        ["2024-08-28", "2881", "dividend", 3000],
+        ["2025-01-16", "2330", "dividend", 1800],
+        ["2025-02-19", "0050", "gain", 12300, 500],
+        ["2025-05-08", "2454", "gain", 31200, 100],
+        ["2025-07-10", "2330", "dividend", 1800],
+        ["2025-07-17", "0056", "dividend", 4200],
+        ["2025-08-07", "2412", "dividend", 4750],
+        ["2025-08-14", "2882", "dividend", 4500],
+        ["2025-08-27", "2881", "dividend", 3500],
+        ["2025-11-18", "00878", "dividend", 2400],
+        ["2025-12-03", "1101", "gain", -1320, 1000],
+        ["2026-01-15", "2330", "dividend", 2000],
+        ["2026-02-23", "00878", "dividend", 2400],
+        ["2026-04-16", "2882", "gain", 4180, 1000],
+        ["2026-06-11", "2412", "gain", 2050, 1000],
+        ["2026-07-09", "2330", "dividend", 2000],
+        ["2026-07-16", "0056", "dividend", 4400],
+        ["2026-08-13", "2881", "dividend", 3800],
+        ["2026-08-20", "00878", "dividend", 2400],
+        ["2026-11-19", "00878", "dividend", 2600],
+      ].map(([date, sid, kind, amount, shares]) => ({ date, sid, kind, amount, shares }));
+
+      const STATES = {
+        default: { events: EVENTS },
+        first: { events: EVENTS.filter((e) => e.date === "2026-07-16") },
+        no_dividend: { events: EVENTS.filter((e) => e.kind === "gain") },
+        empty: { events: [] },
+        no_names: { events: EVENTS, noNames: true },
+        loading: { loading: true },
+      };
+
+      const ui = { filter: "all", category: "gain", year: "all", mode: "total", expanded: new Set() };
+
+      const CHEVRON =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.752,23.994,6.879,14.121a3,3,0,0,1,0-4.242L16.746.012,18.16,1.426,8.293,11.293a1,1,0,0,0,0,1.414l9.873,9.873Z"/></svg>';
+
+      const sign = (n) => (n > 0 ? "up" : n < 0 ? "down" : "flat");
+      // A signed amount writes its "$" as plain text, in the number's own style: +$2,600, -$1,320.
+      const fmt = (n) => (n > 0 ? "+" : n < 0 ? "-" : "") + "$" + Math.abs(n).toLocaleString("en-US");
+      const sum = (list, pick = (e) => e.amount) => list.reduce((total, e) => total + pick(e), 0);
+      const yearOf = (e) => e.date.slice(0, 4);
+      let state;
+
+      const stock = (sid) =>
+        state.noNames
+          ? `<span class="stock"><span class="name">${sid}</span></span>`
+          : `<span class="stock"><span class="name">${NAMES[sid]}</span><span class="sid">${sid}</span></span>`;
+
+      const barColor = (kind, n) =>
+        kind === "dividend" ? "swatch_dividend" : n < 0 ? "swatch_down" : "swatch_up";
+
+      const segmented = (name, options, active, style = "subtle", width = 84) => {
+        const index = options.findIndex(([value]) => value === active);
+        return `<div class="SegmentedControl_main SegmentedControl_${style}">
+          <div class="SegmentedControl_list" role="radiogroup" aria-label="${name.label}"
+            style="--option-count: ${options.length}; --option-width: ${width}px; --active-index: ${index}">
+            <div class="SegmentedControl_sliding_background"></div>
+            ${options
+              .map(
+                ([value, label]) =>
+                  `<button type="button" role="radio" class="SegmentedControl_trigger"
+                    aria-checked="${value === active}" data-state="${value === active ? "active" : "inactive"}"
+                    data-ui="${name.key}" data-value="${value}">${label}</button>`,
+              )
+              .join("")}
+          </div>
+        </div>`;
+      };
+
+      const yearSelect = (events) => {
+        const years = [...new Set(events.map(yearOf))].sort().reverse();
+        return `<label class="select_wrap">期間
+          <select data-ui="year">
+            <option value="all" ${ui.year === "all" ? "selected" : ""}>全部年度</option>
+            ${years.map((y) => `<option value="${y}" ${ui.year === y ? "selected" : ""}>${y} 年</option>`).join("")}
+          </select>${CHEVRON}</label>`;
+      };
+
+      const summary = (events, label = "實現損益") => {
+        const gain = sum(events.filter((e) => e.kind === "gain"));
+        const dividend = sum(events.filter((e) => e.kind === "dividend"));
+        const total = gain + dividend;
+        return `<div class="summary">
+          <p class="summary_label">${label}</p>
+          <p class="summary_total ${sign(total)}">${fmt(total)}</p>
+          <dl class="summary_parts">
+            <div><dt>資本利得</dt><dd class="${sign(gain)}">${fmt(gain)}</dd></div>
+            <div><dt>現金股利</dt><dd class="${sign(dividend)}">${fmt(dividend)}</dd></div>
+          </dl>
+        </div>`;
+      };
+
+      const BUTTONS = `<div class="empty_actions">
+          <button type="button" class="Button_main Button_primary_fill">新增交易紀錄</button>
+          <button type="button" class="Button_main Button_light">新增現金股利</button>
+        </div>`;
+
+      const emptyPage = (body) => `<div class="surface empty">
+          <h2>還沒有實現的收益</h2>
+          <p>${body}</p>
+          ${BUTTONS}
+        </div>`;
+
+      const FILTER_EMPTY = {
+        gain: "還沒有賣出過股票。賣出後，每一筆賣出的資本利得會列在這裡。",
+        dividend: "還沒有現金股利紀錄。新增後，每一筆現金股利會列在這裡。",
+      };
+
+      /* ---------- Current ---------- */
+
+      function renderCurrent(events) {
+        const kind = ui.category;
+        const totals = {};
+        for (const e of events.filter((e) => e.kind === kind)) totals[e.sid] = (totals[e.sid] ?? 0) + e.amount;
+        const rows = Object.entries(totals)
+          .filter(([, v]) => v !== 0)
+          .sort((a, b) => b[1] - a[1]);
+        const control = `<div class="float_bar">${segmented(
+          { key: "category", label: "收益分析分類" },
+          [
+            ["gain", "資本利得"],
+            ["dividend", "現金股利"],
+          ],
+          kind,
+          "floating",
+        )}</div>`;
+        if (!rows.length) {
+          const text = kind === "gain" ? "目前沒有任何資本利得資料" : "目前沒有任何現金股利資料";
+          return `${control}<div class="inline_empty">${text}</div>`;
+        }
+        const min = Math.min(0, ...rows.map(([, v]) => v));
+        const max = Math.max(0, ...rows.map(([, v]) => v));
+        const x = (v) => ((v - min) / (max - min)) * 100;
+        return `${control}<div class="surface current_chart">${rows
+          .map(([sid, v]) => {
+            const left = Math.min(x(0), x(v));
+            const width = Math.abs(x(v) - x(0));
+            return `<div class="current_row"><span>${state.noNames ? sid : NAMES[sid]}</span>
+              <span class="current_track"><span class="zero" style="left:${x(0)}%"></span>
+              <span class="current_bar ${barColor(kind, v)}" style="left:${left}%;width:${width}%"></span></span></div>`;
+          })
+          .join("")}</div>`;
+      }
+
+      /* ---------- A: timeline ---------- */
+
+      function renderTimeline(events) {
+        if (!events.length) {
+          return emptyPage("賣出股票或收到現金股利後，這裡會依年度列出每一筆實現的收益。");
+        }
+        const years = [...new Set(events.map(yearOf))].sort().reverse();
+        const shown = events.filter((e) => ui.filter === "all" || e.kind === ui.filter);
+        const byYear = years.map((year) => {
+          const list = shown.filter((e) => yearOf(e) === year);
+          return {
+            year,
+            gain: sum(list.filter((e) => e.kind === "gain")),
+            dividend: sum(list.filter((e) => e.kind === "dividend")),
+          };
+        });
+        const scale = Math.max(1, ...byYear.map((y) => Math.abs(y.gain) + y.dividend));
+        const rail = years.length < 2 ? "" : `<nav class="years" aria-label="各年度">
+            <h2>各年度</h2>
+            <ol>${byYear
+              .map(
+                ({ year, gain, dividend }, i) => `<li><a class="year_link row_link" href="#y${year}" data-year="${year}" ${i === 0 ? 'aria-current="true"' : ""}>
+                  <span class="year">${year}</span>
+                  <span class="year_bar" aria-hidden="true">
+                    ${gain ? `<span class="${barColor("gain", gain)}" style="width:${(Math.abs(gain) / scale) * 100}%"></span>` : ""}
+                    ${dividend ? `<span class="swatch_dividend" style="width:${(dividend / scale) * 100}%"></span>` : ""}
+                  </span>
+                  <span class="amount ${sign(gain + dividend)}">${fmt(gain + dividend)}</span></a></li>`,
+              )
+              .join("")}</ol>
+            <div class="legend" aria-hidden="true"><span><i class="swatch_up"></i>獲利</span><span><i class="swatch_down"></i>虧損</span><span><i class="swatch_dividend"></i>現金股利</span></div>
+          </nav>`;
+
+        const sections = years
+          .map((year) => {
+            const list = shown.filter((e) => yearOf(e) === year).sort((a, b) => b.date.localeCompare(a.date));
+            if (!list.length) return "";
+            const gain = sum(list.filter((e) => e.kind === "gain"));
+            const dividend = sum(list.filter((e) => e.kind === "dividend"));
+            const parts =
+              ui.filter === "all"
+                ? `資本利得 ${fmt(gain)}・現金股利 ${fmt(dividend)}`
+                : `${list.length} 筆`;
+            return `<section class="year_section" aria-labelledby="h${year}">
+              <header class="year_head" id="y${year}"><h3 id="h${year}">${year}</h3>
+                <span class="caption">${parts}</span>
+                <strong class="${sign(gain + dividend)}">${fmt(gain + dividend)}</strong></header>
+              <ul>${list
+                .map(
+                  (e) => `<li><a class="event row_link" href="#">
+                    <time datetime="${e.date}">${e.date.slice(5).replace("-", "/")}</time>
+                    <span class="event_body">${stock(e.sid)}
+                      <span class="event_kind"><i class="${barColor(e.kind, e.amount)}" aria-hidden="true"></i>${
+                        e.kind === "gain" ? `賣出 ${e.shares.toLocaleString("en-US")} 股` : "現金股利"
+                      }</span></span>
+                    <span class="amount ${sign(e.amount)}">${fmt(e.amount)}</span></a></li>`,
+                )
+                .join("")}</ul></section>`;
+          })
+          .join("");
+
+        const ledger = `<div class="surface ledger">
+            <div class="toolbar">${segmented(
+              { key: "filter", label: "收益種類" },
+              [
+                ["all", "全部"],
+                ["gain", "資本利得"],
+                ["dividend", "現金股利"],
+              ],
+              ui.filter,
+            )}</div>
+            ${sections || `<p class="inline_empty">${FILTER_EMPTY[ui.filter]}</p>`}
+          </div>`;
+
+        return `<div class="timeline_layout"><aside class="overview">${summary(events)}${rail}</aside>${ledger}</div>`;
+      }
+
+      /* ---------- B: leaders ---------- */
+
+      function renderLeaders(allEvents) {
+        if (!allEvents.length) {
+          return emptyPage("賣出股票或收到現金股利後，這裡會依金額排出貢獻最多與虧損最多的股票。");
+        }
+        if (ui.year !== "all" && !allEvents.some((e) => yearOf(e) === ui.year)) ui.year = "all";
+        const events = allEvents.filter((e) => ui.year === "all" || yearOf(e) === ui.year);
+        const per = {};
+        for (const e of events) {
+          per[e.sid] ??= { gain: 0, dividend: 0 };
+          per[e.sid][e.kind] += e.amount;
+        }
+        const entries = Object.entries(per);
+        const boards = [
+          {
+            key: "gain",
+            title: "獲利",
+            kind: "gain",
+            rows: entries.filter(([, v]) => v.gain > 0).map(([sid, v]) => [sid, v.gain]).sort((a, b) => b[1] - a[1]),
+            empty: "這段期間沒有賣出後獲利的股票。",
+          },
+          {
+            key: "loss",
+            title: "虧損",
+            kind: "gain",
+            rows: entries.filter(([, v]) => v.gain < 0).map(([sid, v]) => [sid, v.gain]).sort((a, b) => a[1] - b[1]),
+            empty: "這段期間沒有賣出後虧損的股票。",
+          },
+          {
+            key: "dividend",
+            title: "現金股利",
+            kind: "dividend",
+            rows: entries.filter(([, v]) => v.dividend > 0).map(([sid, v]) => [sid, v.dividend]).sort((a, b) => b[1] - a[1]),
+            empty: "這段期間沒有現金股利紀錄。",
+          },
+        ];
+        const head = `<div class="leaders_top">
+            ${summary(events)}
+            ${yearSelect(allEvents)}
+          </div>`;
+        const LIMIT = 5;
+        // One scale for all three lists, so equal bars mean equal amounts.
+        const max = Math.max(...boards.flatMap((board) => board.rows.map(([, v]) => Math.abs(v))));
+        const body = boards
+          .map((board) => {
+            const subtotal = sum(board.rows, ([, v]) => v);
+            const open = ui.expanded.has(board.key);
+            const rows = open ? board.rows : board.rows.slice(0, LIMIT);
+            const more =
+              board.rows.length > LIMIT
+                ? `<button type="button" class="Button_main Button_primary Button_s more" data-ui="expand" data-value="${board.key}">${
+                    open ? "只看前 5 檔" : `顯示全部 ${board.rows.length} 檔`
+                  }</button>`
+                : "";
+            return `<section class="board" aria-labelledby="b_${board.key}">
+              <div class="board_head"><h2 id="b_${board.key}">${board.title}・${board.rows.length} 檔</h2>
+                <strong class="${sign(subtotal)}">${fmt(subtotal)}</strong></div>
+              ${
+                board.rows.length
+                  ? `<ol>${rows
+                      .map(
+                        ([sid, v]) => `<li><a class="leader row_link" href="#">${stock(sid)}
+                          <span class="amount ${sign(v)}">${fmt(v)}</span>
+                          <span class="leader_track" aria-hidden="true"><span class="${barColor(board.kind, v)}" style="width:${(Math.abs(v) / max) * 100}%"></span></span></a></li>`,
+                      )
+                      .join("")}</ol>${more}`
+                  : `<p class="inline_empty">${board.empty}</p>`
+              }</section>`;
+          })
+          .join("");
+        return `${head}<div class="surface boards">${body}</div>`;
+      }
+
+      /* ---------- C: waterfall ---------- */
+
+      function niceStep(range) {
+        const raw = range / 5;
+        const power = 10 ** Math.floor(Math.log10(raw));
+        return [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw);
+      }
+
+      const shortAmount = (n) =>
+        Math.abs(n) >= 10000 ? `${(n / 10000).toLocaleString("en-US")} 萬` : n.toLocaleString("en-US");
+
+      function renderWaterfall(events) {
+        if (!events.length) {
+          return emptyPage("賣出股票或收到現金股利後，這裡會畫出每檔股票讓實現損益增加或減少了多少。");
+        }
+        const head = `<div class="waterfall_top">${summary(events)}${modeControl()}</div>`;
+        return `<div class="surface wf">${head}${waterfallChart(events, FILTER_EMPTY[ui.mode])}</div>`;
+      }
+
+      const modeControl = () =>
+        segmented(
+          { key: "mode", label: "收益種類" },
+          [
+            ["total", "合計"],
+            ["gain", "資本利得"],
+            ["dividend", "現金股利"],
+          ],
+          ui.mode,
+        );
+
+      // The legend, axis and bars of the waterfall; a title, when given, leads the legend's row.
+      function waterfallChart(events, emptyText, title = "") {
+        const per = {};
+        for (const e of events) {
+          if (ui.mode !== "total" && e.kind !== ui.mode) continue;
+          per[e.sid] = (per[e.sid] ?? 0) + e.amount;
+        }
+        const items = Object.entries(per).filter(([, v]) => v !== 0);
+        const positive = items.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+        const negative = items.filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1]);
+        const ordered = [...positive, ...negative];
+        const heading = title ? `<h2>${title}</h2>` : "";
+        if (!ordered.length) {
+          return `${heading ? `<div class="toolbar">${heading}</div>` : ""}<p class="inline_empty">${emptyText}</p>`;
+        }
+        let running = 0;
+        const steps = ordered.map(([sid, v]) => {
+          const start = running;
+          running += v;
+          return { sid, v, start, end: running };
+        });
+        const total = running;
+        const values = [0, ...steps.map((s) => s.end)];
+        const step = niceStep(Math.max(...values) - Math.min(...values) || 1);
+        const lo = Math.floor(Math.min(...values) / step) * step;
+        const hi = Math.ceil(Math.max(...values) / step) * step;
+        const x = (v) => ((v - lo) / (hi - lo)) * 100;
+        const ticks = [];
+        for (let t = lo; t <= hi + step / 2; t += step) ticks.push(t);
+        const grid = ticks.map((t) => `<span class="wf_grid ${t === 0 ? "zero" : ""}" style="left:${x(t)}%"></span>`).join("");
+        const kindOf = (v) => (ui.mode === "dividend" ? "dividend" : "gain");
+        const axis = `<div class="wf_axis" aria-hidden="true"><span></span><span class="wf_track">${ticks
+          .filter((_, i) => ticks.length <= 6 || i % 2 === 0 || i === ticks.length - 1)
+          .map((t) => `<span style="left:${x(t)}%">${shortAmount(t)}</span>`)
+          .join("")}</span><span></span></div>`;
+        const rows = steps
+          .map(
+            (s) => `<li><a class="wf_link row_link" href="#">
+              <span class="wf_label">${stock(s.sid)}</span>
+              <span class="wf_track" aria-hidden="true">${grid}
+                <span class="wf_bar ${barColor(kindOf(s.v), s.v)}" style="left:${x(Math.min(s.start, s.end))}%;width:${Math.abs(x(s.end) - x(s.start))}%"></span>
+                <span class="wf_step" style="left:${x(s.end)}%"></span></span>
+              <span class="amount ${sign(s.v)}">${fmt(s.v)}</span></a></li>`,
+          )
+          .join("");
+        const label = { total: "實現損益", gain: "資本利得", dividend: "現金股利" }[ui.mode];
+        const totalRow = `<li><div class="wf_link total">
+            <span class="wf_label"><span class="stock"><span class="name">${label}</span></span></span>
+            <span class="wf_track" aria-hidden="true">${grid}
+              <span class="wf_bar bar_total" style="left:${x(Math.min(0, total))}%;width:${Math.abs(x(total) - x(0))}%"></span></span>
+            <span class="amount ${sign(total)}">${fmt(total)}</span></div></li>`;
+        const legend =
+          ui.mode === "dividend"
+            ? '<span><i class="swatch_dividend"></i>現金股利</span>'
+            : '<span><i class="swatch_up"></i>讓實現損益增加</span><span><i class="swatch_down"></i>讓實現損益減少</span>';
+        return `<div class="toolbar">${heading}<div class="legend">${legend}</div></div>
+            ${axis}<ol>${rows}${totalRow}</ol>`;
+      }
+
+      /* ---------- D: years over the waterfall ---------- */
+
+      const YEAR_EMPTY = {
+        total: "這一年沒有實現的收益。",
+        gain: "這一年沒有賣出股票。",
+        dividend: "這一年沒有收到現金股利。",
+      };
+
+      // The dashboard's invested-amount chart writes its axis this way (SimpleCashInvestedLineChart);
+      // a loss keeps its minus sign.
+      const axisAmount = (n) => {
+        const a = Math.abs(n);
+        const text = a >= 1_000_000 ? (a / 1_000_000).toFixed(1) + "M" : a >= 1_000 ? Math.round(a / 1_000) + "K" : String(a);
+        return (n < 0 ? "-" : "") + text;
+      };
+
+      // On a phone five full amounts do not fit side by side, so the columns use the app's compact
+      // money format (formatMoney with `compact`): +$90.8K, and amounts under 10,000 in full.
+      const columnAmount = (n) => {
+        const a = Math.abs(n);
+        const digits =
+          a >= 1_000_000 ? `${(a / 1_000_000).toFixed(1)}M` : a >= 10_000 ? `${(a / 1_000).toFixed(1)}K` : a.toLocaleString("en-US");
+        return `${n < 0 ? "-" : n > 0 ? "+" : ""}$${digits}`;
+      };
+
+      // ECharts' own tick step for `splitNumber: 3`, the dashboard chart's setting: 1, 2, 3 or 5 times a power of 10.
+      function echartsStep(range) {
+        const raw = range / 3;
+        const power = 10 ** Math.floor(Math.log10(raw));
+        const f = raw / power;
+        return (f < 1.5 ? 1 : f < 2.5 ? 2 : f < 4 ? 3 : f < 7 ? 5 : 10) * power;
+      }
+
+      function yearChart(events, years) {
+        const shown = events.filter((e) => ui.mode === "total" || e.kind === ui.mode);
+        const rows = years.map((year) => {
+          const list = shown.filter((e) => yearOf(e) === year);
+          const gain = sum(list.filter((e) => e.kind === "gain"));
+          const dividend = sum(list.filter((e) => e.kind === "dividend"));
+          return { year, gain, dividend };
+        });
+        // Round the scale out to the next gridline, so the bars sit inside a readable frame.
+        const rawUp = Math.max(0, ...rows.map((r) => Math.max(r.gain, 0) + r.dividend));
+        const rawDown = Math.max(0, ...rows.map((r) => Math.max(-r.gain, 0)));
+        const step = echartsStep(rawUp + rawDown || 1);
+        const up = Math.ceil(rawUp / step) * step;
+        const down = Math.ceil(rawDown / step) * step;
+        const span = up + down || 1;
+        const pct = (v) => (v / span) * 100;
+        const zero = pct(up);
+        const ticks = [];
+        for (let t = -down; t <= up; t += step) ticks.push(t);
+        const at = (t) => pct(up - t);
+        const grid = ticks.map((t) => `<span class="yc_grid ${t === 0 ? "zero" : ""}" style="top:${at(t)}%"></span>`).join("");
+        const axis = ticks
+          .slice(1)
+          .map((t) => `<span style="top:${at(t)}%">${axisAmount(t)}</span>`)
+          .join("");
+        // Capital gain sits on the zero line, above it or below; dividends stack on top, 2px apart.
+        // Only a column's outer ends are rounded, so a stack reads as one bar.
+        const cols = rows
+          .map(({ year, gain, dividend }) => {
+            const total = gain + dividend;
+            const base = 100 - zero;
+            const bars = [
+              gain > 0
+                ? `<span class="yc_bar swatch_up ${dividend ? "" : "cap_up"}" style="bottom:${base}%;height:${pct(gain)}%"></span>`
+                : "",
+              gain < 0
+                ? `<span class="yc_bar swatch_down cap_down" style="top:${zero}%;height:${pct(-gain)}%"></span>`
+                : "",
+              dividend
+                ? `<span class="yc_bar swatch_dividend cap_up" style="bottom:calc(${base + pct(Math.max(gain, 0))}% + ${gain > 0 ? 2 : 0}px);height:${pct(dividend)}%"></span>`
+                : "",
+            ].join("");
+            const parts =
+              ui.mode === "total" ? `，資本利得 ${fmt(gain)}，現金股利 ${fmt(dividend)}` : "";
+            return `<button type="button" class="yc_col" data-ui="year" data-value="${year}"
+                aria-pressed="${ui.year === year}" aria-label="${year} 年 ${fmt(total)}${parts}">
+                <span class="yc_plot" aria-hidden="true">${grid}${bars}</span>
+                <span class="yc_year" aria-hidden="true">${year}</span>
+                <span class="amount ${sign(total)}" aria-hidden="true"><span class="full">${fmt(total)}</span><span class="short">${columnAmount(total)}</span></span></button>`;
+          })
+          .join("");
+        const legend = {
+          total:
+            '<span><i class="swatch_up"></i>獲利</span><span><i class="swatch_down"></i>虧損</span><span><i class="swatch_dividend"></i>現金股利</span>',
+          gain: '<span><i class="swatch_up"></i>獲利</span><span><i class="swatch_down"></i>虧損</span>',
+          dividend: '<span><i class="swatch_dividend"></i>現金股利</span>',
+        }[ui.mode];
+        const reset =
+          ui.year === "all"
+            ? ""
+            : '<button type="button" class="yc_reset" data-ui="year" data-value="all">看全部年度</button>';
+        return `<section class="yc" aria-labelledby="yc_title">
+            <div class="yc_head"><h2 id="yc_title">各年度</h2><div class="legend" aria-hidden="true">${legend}</div>${reset}</div>
+            <div class="yc_body">
+              <div class="yc_cols" role="group" aria-label="選一年，只看那一年的股票" ${ui.year === "all" ? "" : "data-picked"}>${cols}</div>
+              <div class="yc_axis" aria-hidden="true"><span class="yc_ticks">${axis}</span></div>
+            </div>
+          </section>`;
+      }
+
+      function renderCombined(events) {
+        if (!events.length) {
+          return emptyPage("賣出股票或收到現金股利後，這裡會畫出每年的實現損益，以及每檔股票讓實現損益增加或減少了多少。");
+        }
+        // Every year from the first record to this year (PERF-R19), so a year without earnings still holds its place.
+        const sorted = events.map(yearOf).sort();
+        const years = [];
+        const thisYear = new Date().getFullYear();
+        for (let y = +sorted[0]; y <= Math.max(+sorted.at(-1), thisYear); y++) years.push(String(y));
+        if (ui.year !== "all" && !years.includes(ui.year)) ui.year = "all";
+        const picked = ui.year === "all" ? null : ui.year;
+        const scoped = picked ? events.filter((e) => yearOf(e) === picked) : events;
+        const label = picked ? `${picked} 年實現損益` : "實現損益";
+        const head = `<div class="waterfall_top">${summary(scoped, label)}${modeControl()}</div>`;
+        const yearly = years.length < 2 ? "" : yearChart(events, years);
+        const stocks = waterfallChart(
+          scoped,
+          picked ? YEAR_EMPTY[ui.mode] : FILTER_EMPTY[ui.mode],
+          yearly ? (picked ? `${picked} 年各股票` : "各股票") : "",
+        );
+        const body = yearly ? `${yearly}<div class="combined_stocks">${stocks}</div>` : stocks;
+        return `<div class="surface wf">${head}${body}</div>`;
+      }
+
+      /* ---------- Loading ---------- */
+
+      function renderLoading(variant) {
+        const lines = Array.from({ length: 6 }, (_, i) => `<div style="display:flex;justify-content:space-between;gap:16px;padding:14px 8px">
+            <span class="skeleton" style="width:${[46, 38, 52, 34, 44, 40][i]}%;height:16px"></span>
+            <span class="skeleton" style="width:72px;height:16px"></span></div>`).join("");
+        const head = `<div class="summary" aria-hidden="true"><span class="skeleton" style="width:72px;height:14px"></span>
+            <span class="skeleton" style="width:180px;height:36px"></span><span class="skeleton" style="width:220px;height:14px"></span></div>`;
+        const list = `<div class="surface" aria-busy="true" aria-label="讀取中">${lines}</div>`;
+        if (variant === "timeline") return `<div class="timeline_layout"><aside class="overview">${head}</aside>${list}</div>`;
+        if (variant === "current") return list;
+        // C and D keep the total inside the chart's white area, so their placeholders do too.
+        const top = `<div class="waterfall_top">${head}</div>`;
+        if (variant === "waterfall") return `<div class="surface wf" aria-busy="true" aria-label="讀取中">${top}${lines}</div>`;
+        if (variant === "combined") {
+          const cols = [38, 52, 86, 70, 46]
+            .map(
+              (h) => `<div class="yc_skel"><span class="yc_plot"><span class="yc_grid skeleton" style="top:80%"></span>
+                  <span class="yc_bar skeleton" style="bottom:20%;height:${h * 0.8}%"></span></span>
+                  <span class="skeleton" style="width:36px;height:14px"></span></div>`,
+            )
+            .join("");
+          return `<div class="surface wf" aria-busy="true" aria-label="讀取中">${top}
+              <div class="yc" aria-hidden="true"><div class="yc_head"><span class="skeleton" style="width:48px;height:14px"></span></div>
+                <div class="yc_cols">${cols}</div></div>
+              <div class="combined_stocks">${lines}</div></div>`;
+        }
+        return `${head}${list}`;
+      }
+
+      /* ---------- Render ---------- */
+
+      const RENDER = {
+        current: renderCurrent,
+        timeline: renderTimeline,
+        leaders: renderLeaders,
+        waterfall: renderWaterfall,
+        combined: renderCombined,
+      };
+
+      function render() {
+        const { variant } = document.body.dataset;
+        state = STATES[document.body.dataset.state];
+        document.getElementById("names_notice").hidden = !state.noNames;
+        const target = document.querySelector(`.variant.${variant}`);
+        target.innerHTML = state.loading ? renderLoading(variant) : RENDER[variant](state.events);
+        // The newest year sits on the right; when the years overflow, start there.
+        const cols = target.querySelector(".yc_cols");
+        if (cols && !cols.hasAttribute("data-picked")) cols.scrollLeft = cols.scrollWidth;
+      }
+
+      document.querySelector(".page").addEventListener("click", (event) => {
+        const control = event.target.closest("[data-ui]");
+        if (control && control.tagName === "BUTTON") {
+          const { ui: key, value } = control.dataset;
+          if (key === "expand") {
+            ui.expanded.has(value) ? ui.expanded.delete(value) : ui.expanded.add(value);
+          } else if (control.classList.contains("yc_col") && ui.year === value) {
+            ui.year = "all";
+          } else {
+            ui[key] = value;
+          }
+          render();
+          const variant = document.querySelector(`.variant.${document.body.dataset.variant}`);
+          (variant.querySelector(`[data-ui="${key}"][data-value="${value}"]`) ?? variant.querySelector(".yc_col"))?.focus();
+          return;
+        }
+        const year = event.target.closest(".year_link");
+        if (year) {
+          const smooth = matchMedia("(prefers-reduced-motion: no-preference)").matches;
+          document.querySelector(year.getAttribute("href"))?.scrollIntoView({ behavior: smooth ? "smooth" : "auto" });
+        }
+      });
+      // The year rail follows the year whose section is at the top of the screen.
+      function syncYearRail() {
+        const links = document.querySelectorAll(".timeline .year_link");
+        if (!links.length) return;
+        const offset = document.querySelector(".narrow_header").offsetHeight + 8;
+        let current = links[0].dataset.year;
+        for (const section of document.querySelectorAll(".timeline .year_head")) {
+          if (section.parentElement.getBoundingClientRect().top <= offset) current = section.id.slice(1);
+        }
+        links.forEach((link) => link.toggleAttribute("aria-current", link.dataset.year === current));
+        // On narrow screens the chips scroll sideways; bring the current one into view
+        // without moving the page.
+        const chip = document.querySelector(`.timeline .year_link[data-year="${current}"]`);
+        const row = chip.closest("ol");
+        if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: chip.parentElement.offsetLeft - row.offsetLeft - 20 });
+      }
+      let spyFrame;
+      addEventListener("scroll", () => {
+        cancelAnimationFrame(spyFrame);
+        spyFrame = requestAnimationFrame(syncYearRail);
+      });
+
+      document.querySelector(".page").addEventListener("change", (event) => {
+        if (event.target.dataset.ui === "year") {
+          ui.year = event.target.value;
+          render();
+        }
+      });
+
+      const params = new URLSearchParams(location.search);
+      for (const key of ["variant", "state"]) {
+        if (!params.has(key)) continue;
+        document.body.dataset[key] = params.get(key);
+        const input = document.querySelector(`.demo input[name="${key}"][value="${params.get(key)}"]`);
+        if (input) input.checked = true;
+      }
+      for (const key of ["filter", "category", "year", "mode"]) if (params.has(key)) ui[key] = params.get(key);
+      if (params.has("nodemo")) document.querySelector(".demo").hidden = true;
+      // Moves the panel, keeping it fully on screen.
+      const demo = document.querySelector(".demo");
+      const handle = demo.querySelector(".demo_handle");
+      function placeDemo(left, top) {
+        const { width, height } = demo.getBoundingClientRect();
+        demo.style.left = `${Math.min(Math.max(0, left), innerWidth - width)}px`;
+        demo.style.top = `${Math.min(Math.max(0, top), innerHeight - height)}px`;
+        demo.style.right = "auto";
+      }
+      let grab = null;
+      handle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        const rect = demo.getBoundingClientRect();
+        grab = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        handle.setPointerCapture(event.pointerId);
+        demo.classList.add("dragging");
+      });
+      handle.addEventListener("pointermove", (event) => {
+        if (grab) placeDemo(event.clientX - grab.x, event.clientY - grab.y);
+      });
+      const release = () => {
+        grab = null;
+        demo.classList.remove("dragging");
+      };
+      handle.addEventListener("pointerup", release);
+      handle.addEventListener("pointercancel", release);
+      handle.addEventListener("keydown", (event) => {
+        const step = event.shiftKey ? 64 : 16;
+        const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+        if (!move) return;
+        event.preventDefault();
+        const rect = demo.getBoundingClientRect();
+        placeDemo(rect.left + move[0], rect.top + move[1]);
+      });
+      addEventListener("resize", () => {
+        if (demo.style.left) placeDemo(parseFloat(demo.style.left), parseFloat(demo.style.top));
+      });
+
+      document.querySelector(".demo").addEventListener("change", (event) => {
+        document.body.dataset[event.target.name] = event.target.value;
+        render();
+      });
+      document.addEventListener("click", (event) => {
+        if (event.target.closest('a[href^="#"]')) event.preventDefault();
+      });
+      render();
+    </script>
+  </body>
+</html>
