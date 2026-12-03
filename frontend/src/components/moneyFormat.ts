@@ -20,3 +20,15 @@ export function formatMoney(
     : magnitude.toLocaleString("zh-TW");
   return `${sign}$${digits}`;
 }
+
+/** A chart's tick label without the dollar sign: 500, 30K, 1.2M, -30K. */
+export function formatAxisTick(value: number): string {
+  const magnitude = Math.abs(value);
+  const text =
+    magnitude >= 1_000_000
+      ? `${(magnitude / 1_000_000).toFixed(1)}M`
+      : magnitude >= 1_000
+        ? `${Math.round(magnitude / 1_000)}K`
+        : String(magnitude);
+  return value < 0 ? `-${text}` : text;
+}

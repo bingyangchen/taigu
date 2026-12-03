@@ -5,14 +5,13 @@ import {
   LiveIndicator,
   MarketIndexHistoricalLineChart,
   MarketIndexIntradayLineChart,
-  RoundButton,
+  PageHeader,
   SegmentedControl,
   Skeleton,
   SpeedDial,
 } from "../../../components";
 import { useIsMarketIndexLive } from "../../../components/LiveIndicator/useIsMarketIndexLive";
 import type { SegmentedControlOption } from "../../../components/SegmentedControl/SegmentedControl";
-import { IconChevronLeft } from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import {
   fetchMarketIndexHistoricalPrices,
@@ -241,26 +240,20 @@ export default function MarketIndexDetails() {
 
   return (
     <div className={styles.main}>
-      <header className={styles.heading}>
-        <RoundButton
-          onClick={returnToDashboard}
-          className={styles.back}
-          hint_text="回儀表板"
-        >
-          <IconChevronLeft sideLength="16" />
-        </RoundButton>
-        <div className={styles.title}>
-          <div className={styles.title_text}>
-            <h1>大盤指數</h1>
-            {isLive && <LiveIndicator subject="指數" />}
-          </div>
-          {sharedDate && (
+      <PageHeader
+        className={styles.heading}
+        title="大盤指數"
+        backHint="回儀表板"
+        onBack={returnToDashboard}
+        titleAddon={isLive && <LiveIndicator subject="指數" />}
+        aside={
+          sharedDate && (
             <time className={styles.shared_date} dateTime={sharedDate}>
               {formatMarketIndexDate(quotes.tse)}
             </time>
-          )}
-        </div>
-      </header>
+          )
+        }
+      />
       <SpeedDial />
       <div className={styles.surface}>
         <div className={styles.toolbar}>

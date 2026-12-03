@@ -1,5 +1,6 @@
 import type { Location, NavigationType } from "react-router-dom";
 
+import type { EarningKind } from "../../types";
 import { getMainTabPath } from "../../utils/mainNavigation";
 import { getDocumentSessionVersion } from "../../utils/session";
 
@@ -14,7 +15,13 @@ export type ListView = {
   searchKeyword?: string | null;
   daysToShow?: number;
 };
-type ViewHistoryEntry = { position?: ViewPosition; list?: ListView };
+/** The earning analysis page's selections (PERF-R14). */
+export type EarningAnalysisView = { kind: EarningKind; year: string | null };
+export type ViewHistoryEntry = {
+  position?: ViewPosition;
+  list?: ListView;
+  earningAnalysis?: EarningAnalysisView;
+};
 
 const maxSavedViews = 100;
 const anchorSelector = "[data-scroll-anchor]";

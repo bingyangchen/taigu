@@ -1,71 +1,625 @@
 @use "styles" as ds;
 
+// Sizes off the spacing scale, which no other screen uses.
+
+// Wide enough for the waterfall's name, bar, and amount to sit on one line at 1280px,
+// while a 1920px screen still leaves margins instead of stretching the bars.
+$-content-max-width: 1120px;
+// The empty page's description wraps at a comfortable line length.
+$-description-max-width: 30em;
+// Tall enough for three tick intervals, each taller than a tick label; the narrow
+// layout gives up height to keep the waterfall above the fold.
+$-year-plot-height: 160px;
+$-year-plot-height-narrow: 120px;
+// A bar narrow enough to leave gaps between years, wide enough to read its color.
+$-year-bar-width: 28px;
+$-year-bar-width-narrow: var(--space-250);
+// Each year's column fits its amount with room on both sides, such as +$65,130, or
+// +$279.5K in the narrow layout, where five still fit across a 390px phone.
+$-year-column-min-width: 72px;
+$-year-column-min-width-narrow: var(--space-800);
+// The years not picked step back, but their bars stay readable.
+$-unpicked-year-opacity: 0.3;
+// Fits a company name of about ten characters with its sid.
+$-waterfall-label-width: 200px;
+// Fits an amount up to -$9,999,999.
+$-waterfall-amount-width: 96px;
+$-waterfall-row-height: var(--space-500);
+// The narrow layout puts the bar under the name, so a row holds two lines.
+$-waterfall-row-height-narrow: 56px;
+$-waterfall-bar-height: var(--space-200);
+// Slimmer than the wide bar, so the row's two lines keep apart.
+$-waterfall-bar-height-narrow: 14px;
+
 .main {
   position: relative;
   display: flex;
   flex-direction: column;
-  flex-grow: 1;
+  gap: var(--space-300);
+  width: 100%;
+  max-width: $-content-max-width;
   min-height: 100%;
-  & > .back_button_container {
-    position: fixed;
-    top: 0;
+  margin: 0 auto;
+  padding: var(--space-300) var(--space-400) var(--space-600);
+  font-variant-numeric: tabular-nums;
+  @include ds.narrow-layout {
+    gap: var(--space-250);
+    padding: 0 0 calc(var(--layout-footer-height) + var(--layout-speed-dial-clearance));
+  }
+  & > .page_header {
+    @include ds.narrow-layout {
+      padding-inline: var(--space-100);
+    }
+  }
+  & > .notice {
     display: flex;
-    align-self: flex-start;
     align-items: center;
-    height: var(--layout-header-height);
-    width: fit-content;
-    padding-left: var(--space-150);
+    gap: var(--space-075);
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+    @include ds.narrow-layout {
+      padding-inline: var(--space-250);
+    }
+    & > svg {
+      flex: none;
+      fill: var(--color-icon-muted);
+    }
+  }
+}
+
+// The total, the kind switch and both charts describe the same amounts, so they share
+// one white area.
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  padding: var(--space-300);
+  border-radius: var(--radius-2xl);
+  background: var(--color-bg-surface);
+  @include ds.narrow-layout {
+    padding: var(--space-200) var(--space-150);
+    border-radius: 0;
+  }
+  h2,
+  p,
+  ol,
+  dl,
+  dd {
+    margin: 0;
+    padding: 0;
+  }
+  ol {
+    list-style: none;
+  }
+}
+
+.up {
+  color: var(--color-price-up);
+}
+
+.down {
+  color: var(--color-price-down);
+}
+
+.flat {
+  color: var(--color-price-flat);
+}
+
+.amount {
+  font-size: var(--font-size-data);
+  font-weight: var(--font-weight-medium);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.swatch_up {
+  background: var(--color-chart-up);
+}
+
+.swatch_down {
+  background: var(--color-chart-down);
+}
+
+.swatch_dividend {
+  background: var(--color-chart-accent);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-050) var(--space-200);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  & > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-075);
+  }
+  & i {
+    width: var(--space-100);
+    height: var(--space-100);
+    border-radius: var(--radius-xs);
+  }
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-200);
+  margin-bottom: var(--space-150);
+  @include ds.narrow-layout {
+    // The kind switch drops below the total here, so it gets the room that sets the
+    // charts apart.
+    row-gap: var(--space-300);
+    padding-inline: var(--space-100);
+  }
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+
+.summary_label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.summary_total {
+  font-size: var(--font-size-display-number);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.summary_parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-050) var(--space-300);
+  font-size: var(--font-size-data);
+  & > div {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-075);
+  }
+  & dt {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+  }
+  & dd {
+    font-weight: var(--font-weight-medium);
+  }
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-200);
+  padding: var(--space-800) var(--space-250);
+  text-align: center;
+  & > h2 {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+  }
+  & > p {
+    max-width: $-description-max-width;
+    text-wrap: balance;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-relaxed);
+  }
+}
+
+.empty_actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-100);
+  & > * {
+    min-height: 44px;
+  }
+}
+
+.inline_empty {
+  padding: var(--space-500) var(--space-200);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+  text-align: center;
+}
+
+.toolbar,
+.year_chart_head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-100) var(--space-200);
+  @include ds.narrow-layout {
+    padding-inline: var(--space-100);
+  }
+  & > h2 {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-regular);
+  }
+}
+
+.toolbar > .legend {
+  margin-left: auto;
+}
+
+// ---------- Yearly chart ----------
+
+// Each year's amount, oldest on the left; picking one scopes the total and the
+// waterfall.
+.year_chart {
+  --year-plot-height: #{$-year-plot-height};
+  --year-bar-width: #{$-year-bar-width};
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  margin-bottom: var(--space-150);
+  @include ds.narrow-layout {
+    --year-plot-height: #{$-year-plot-height-narrow};
+    --year-bar-width: #{$-year-bar-width-narrow};
+  }
+}
+
+.year_chart_head {
+  & > .legend {
     margin-right: auto;
-    z-index: 3;
-    transition: top var(--duration-slow) var(--ease-standard);
-    @include ds.narrow-layout {
-      left: 0;
+  }
+  // The legend gets its own line, so picking a year adds the reset without moving
+  // anything.
+  @include ds.narrow-layout {
+    & > .legend {
+      order: 1;
+      flex-basis: 100%;
     }
-    &.scrolled {
-      top: 13px;
-      height: auto;
+    & > .year_chart_reset {
+      margin-left: auto;
     }
   }
-  & > .floating_pill_wrapper {
-    position: sticky;
-    top: 10px;
-    display: flex;
-    justify-content: center;
-    padding: var(--space-075) var(--space-200) var(--space-250);
-    z-index: 2;
-    background-color: transparent;
-    @include ds.narrow-layout {
-      padding-top: var(--space-075);
+}
+
+// A 44px touch target that takes only a line of text in the heading row, so the row
+// keeps its height whether or not a year is picked, and the space above the heading
+// matches the space between the total and the kind switch.
+.year_chart_reset {
+  min-height: 44px;
+  // Firefox before 120 has no lh unit and keeps this estimate of a normal line.
+  margin-block: calc((var(--font-size-sm) * 1.2 - 44px) / 2);
+  margin-block: calc((1lh - 44px) / 2);
+}
+
+.year_chart_body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+// The scale stays put on the right, as on the dashboard, while the years scroll
+// beside it.
+.year_chart_axis {
+  padding: var(--space-100) 0 0 var(--space-050);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-chart-tick);
+}
+
+.year_chart_ticks {
+  position: relative;
+  display: block;
+  height: var(--year-plot-height);
+  & > span {
+    position: absolute;
+    left: 0;
+    translate: 0 -50%;
+    white-space: nowrap;
+  }
+  // Holds the widest label's width, since the labels are out of the flow.
+  &::before {
+    content: "-999K";
+    visibility: hidden;
+  }
+}
+
+.year_chart_cols {
+  display: grid;
+  grid-auto-columns: minmax($-year-column-min-width, 1fr);
+  grid-auto-flow: column;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  // Five years fit across a phone; more scroll sideways without a bar.
+  @include ds.narrow-layout {
+    grid-auto-columns: minmax($-year-column-min-width-narrow, 1fr);
+    scrollbar-width: none;
+  }
+}
+
+.year_chart_col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-025);
+  padding: var(--space-100) 0 var(--space-075);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-bg-hover);
     }
   }
-  & > .chart_container {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    padding: var(--space-250);
-    // Clips the chart sideways without becoming a scroll container, so Main keeps
-    // the page's own scroll position.
-    overflow-x: clip;
-    @include ds.narrow-layout {
-      padding: var(--space-150);
+  & > .amount {
+    font-size: var(--font-size-caption);
+  }
+}
+
+// Inset, because the columns' scroller clips anything outside them.
+.year_chart_col:focus-visible {
+  @include ds.focus-ring-inset;
+}
+
+.year_chart_plot {
+  position: relative;
+  align-self: stretch;
+  height: var(--year-plot-height);
+  margin-bottom: var(--space-075);
+}
+
+.year_chart_grid {
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--color-border-subtle);
+  &.zero {
+    background: var(--color-border-medium);
+  }
+}
+
+.year_chart_bar {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+  width: var(--year-bar-width);
+  min-height: var(--space-025);
+  translate: -50% 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+  &.stacked_up {
+    translate: -50% calc(-1 * var(--space-025));
+  }
+  &.stacked_down {
+    translate: -50% var(--space-025);
+  }
+  &.cap_up {
+    border-top-left-radius: var(--radius-xs);
+    border-top-right-radius: var(--radius-xs);
+  }
+  &.cap_down {
+    border-bottom-left-radius: var(--radius-xs);
+    border-bottom-right-radius: var(--radius-xs);
+  }
+}
+
+// With a year picked, the others step back so the pick reads at a glance.
+.year_chart_cols.picked .year_chart_col:not([aria-pressed="true"]) .year_chart_bar {
+  opacity: $-unpicked-year-opacity;
+}
+
+.year_chart_year {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-data);
+}
+
+.year_chart_col[aria-pressed="true"] > .year_chart_year {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+// A loading column: the same plot and year line as a real one, but nothing to press.
+.year_chart_skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-100) 0 var(--space-075);
+  // Outranks Skeleton's own position and color, whichever stylesheet loads last.
+  & .year_chart_grid,
+  & .year_chart_bar {
+    position: absolute;
+  }
+  & .year_chart_grid {
+    background: var(--color-border-subtle);
+  }
+}
+
+.stocks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  padding-top: var(--space-250);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.skeleton_line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-200);
+  padding: var(--space-150) var(--space-100);
+}
+
+// ---------- Waterfall ----------
+
+.waterfall {
+  --waterfall-row-height: #{$-waterfall-row-height};
+  --waterfall-bar-height: #{$-waterfall-bar-height};
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  @include ds.narrow-layout {
+    --waterfall-row-height: #{$-waterfall-row-height-narrow};
+    --waterfall-bar-height: #{$-waterfall-bar-height-narrow};
+  }
+}
+
+.waterfall_axis,
+.waterfall_link {
+  display: grid;
+  grid-template-columns: $-waterfall-label-width minmax(0, 1fr) $-waterfall-amount-width;
+  align-items: center;
+  gap: var(--space-150);
+  @include ds.narrow-layout {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-100);
+  }
+}
+
+.waterfall_axis {
+  height: var(--space-250);
+  padding: 0 var(--space-100);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-chart-tick);
+  & > .waterfall_track > span {
+    position: absolute;
+    translate: -50% 0;
+    white-space: nowrap;
+    &:first-child {
+      translate: 0;
     }
-    & > .empty_section {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: var(--space-800) var(--space-250);
-      text-align: center;
-      color: var(--color-text-secondary);
-      line-height: var(--line-height-relaxed);
-      font-size: var(--font-size-sm);
-      @include ds.narrow-layout {
-        padding: var(--space-500) var(--space-250);
-      }
+    &:last-child {
+      translate: -100% 0;
     }
   }
-  & > .mobile_padding {
-    height: calc(var(--layout-footer-height) + 60px);
+  @include ds.narrow-layout {
+    & > :not(.waterfall_track) {
+      display: none;
+    }
+    & > .waterfall_track {
+      grid-column: 1 / -1;
+      height: 100%;
+    }
+  }
+}
+
+.waterfall_link {
+  position: relative;
+  height: var(--waterfall-row-height);
+  padding: 0 var(--space-100);
+  border-radius: var(--radius-md);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+  @media (hover: hover) {
+    &:is(a):hover {
+      background: var(--color-bg-hover);
+    }
+  }
+  &:is(a):active {
+    background: var(--color-bg-hover);
+  }
+  &:focus-visible {
+    @include ds.focus-ring;
+  }
+  @include ds.narrow-layout {
+    grid-template-rows: var(--space-300) 1fr;
+    align-items: stretch;
+    padding: var(--space-050) var(--space-100);
+    & > .waterfall_label,
+    & > .amount {
+      align-self: center;
+    }
+    & > .waterfall_track {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+  }
+  &.total {
+    margin-top: var(--space-100);
+    &::before {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--space-100) / 2) 0 auto;
+      border-top: 1px solid var(--color-border-default);
+    }
+    & .name {
+      font-weight: var(--font-weight-semibold);
+    }
+    & > .amount {
+      font-size: var(--font-size-md);
+      font-weight: var(--font-weight-semibold);
+    }
+  }
+}
+
+.waterfall_label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-075);
+  min-width: 0;
+  & > .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--font-size-data);
+  }
+  & > .sid {
+    flex: none;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-caption);
+  }
+}
+
+.waterfall_track {
+  position: relative;
+  align-self: stretch;
+}
+
+.waterfall_grid {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: var(--color-border-subtle);
+  &.zero {
+    background: var(--color-border-medium);
+  }
+}
+
+.waterfall_bar {
+  position: absolute;
+  top: calc(50% - var(--waterfall-bar-height) / 2);
+  z-index: 1;
+  height: var(--waterfall-bar-height);
+  min-width: var(--space-025);
+  border-radius: var(--radius-xs);
+}
+
+.bar_total {
+  background: var(--color-bg-inverse);
+}
+
+// Each bar starts where the one above it ended.
+.waterfall_step {
+  position: absolute;
+  top: calc(50% + var(--waterfall-bar-height) / 2);
+  z-index: 1;
+  height: calc(var(--waterfall-row-height) - var(--waterfall-bar-height));
+  border-left: 1px dashed var(--color-chart-muted);
+  // A step line would cross the next row's name, so the bars carry the cascade alone.
+  @include ds.narrow-layout {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .year_chart_col,
+  .year_chart_bar,
+  .waterfall_link {
+    transition: none;
   }
 }

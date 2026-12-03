@@ -31,6 +31,7 @@ flowchart TD
   frontend_layout_fixes("前台版面修正<br/>已完成"):::done
   offline_screen("沒有網路時的畫面<br/>已完成"):::done
   records_daily_summary("歷史紀錄的每日小計<br/>已完成"):::done
+  earning_analysis_redesign("收益分析頁重新設計<br/>已完成"):::done
   usage_recording("記錄使用情況<br/>已完成"):::done
   admin_console("後台<br/>已完成"):::done
   issue_report_notification("問題回報通知<br/>未規劃"):::unplanned
@@ -134,7 +135,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 讓前端 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。
 
-- `tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R19.1、MKT-R21.1、PERF-R17.1、FEE-R5.1、FEE-R10.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
+- `tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R19.1、MKT-R21.1、FEE-R5.1、FEE-R10.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
 
 ### 投資數字的計算修正
 
@@ -303,6 +304,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - 刪除手續費折讓的確認視窗只寫「刪除後，這筆折讓不會再計入手續費分析。」，編輯器「其他操作」區塊的「刪除後無法復原，手續費分析會同步更新。」也一樣，都沒寫出儀表板的年化報酬率也會跟著改變；刪除現金股利紀錄的確認視窗也只寫「刪除後，這筆現金股利不會再計入收益分析。」，沒寫出儀表板的年化報酬率與實現損益也會改變。目標是寫出所有會跟著改變的數字。
 - 歡迎頁的頁面標題「專業投資組合管理，精準損益計算與績效追蹤」與頁面說明「Taigu 是專業的台股投資記帳工具……」用「專業」「精準」形容 Taigu。ui-guidelines.md 的「語言與語氣」規定文案不誇大功能，不過「引導、動態與回饋」允許歡迎頁的文案比日常功能的文案親切。目標是在 plan 裡決定這些說法算不算誇大功能，算的話改成務實的說法。
 - 儀表板沒有交易紀錄時的說明用了行銷的語氣，可以點的「點這裡」也沒寫出動作，而且沒辦法用鍵盤操作。目標是改成寫出動作、鍵盤也能操作的按鈕，例如「新增交易紀錄」。
-- 收益分析的長條圖的金額，正數沒有 + 號，負數寫成「$-1,000」。目標是寫成「+$1,000」與「−$1,000」。
 - 數字格式不一致：搜尋結果的價格沒有千分位符號，個股詳情頁正的實現損益與年化報酬率沒有 + 號，圖表的 tooltip 用半形冒號、市值沒有四捨五入、庫存分佈的數量沒寫單位。目標是照 ui-guidelines.md 的規則顯示。
+- 負數的彙總金額剛好是 .5 元時，前台用 `Math.round` 往較大的整數進位，例如 -2.5 元顯示成 -$2、-0.5 元顯示成 $0；中文的「四捨五入」一般依絕對值，-2.5 是 -3。ui-guidelines.md 的「彙總金額四捨五入到整數」也沒寫負數的情況。目標是全站的彙總金額用同一個依絕對值的四捨五入，並寫進 ui-guidelines.md。
 - 手續費頁的圖表略過沒有紀錄的月份，月份標籤也沒寫年份，所以 1Y、5Y 與 ALL 可能出現兩個「3月」。目標是看得出每個長條是哪一年的哪個月。

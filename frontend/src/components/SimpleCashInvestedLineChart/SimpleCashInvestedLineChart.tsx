@@ -6,6 +6,7 @@ import { memo, useLayoutEffect, useRef } from "react";
 import { useAppSelector } from "../../redux/hooks";
 import { COLORS, FONT_SIZES, TRANSPARENT_ALPHA } from "../../styles/tokens";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import { formatAxisTick } from "../moneyFormat";
 
 interface Props {
   dates: Date[];
@@ -129,11 +130,7 @@ function makeCashInvestedChartOption(
         fontSize: FONT_SIZES.chartTick,
         margin: 3,
         showMinLabel: false,
-        formatter: (value: number) => {
-          if (value >= 1_000_000) return (value / 1_000_000).toFixed(1) + "M";
-          else if (value >= 1_000) return Math.round(value / 1_000) + "K";
-          return value.toString();
-        },
+        formatter: formatAxisTick,
       },
       axisLine: { show: false },
       axisTick: { show: false },

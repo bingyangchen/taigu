@@ -13,10 +13,7 @@ function HeaderForMain() {
   // after each navigation.
   useLocation();
 
-  const logoTranslateX =
-    Nav.isAtDetailsPage || Nav.isAtHandlingFeePage || Nav.isAtEarningAnalysisPage
-      ? 40
-      : 0;
+  const logoTranslateX = Nav.isAtDetailsPage || Nav.isAtHandlingFeePage ? 40 : 0;
 
   return (
     <header className={styles.main}>
