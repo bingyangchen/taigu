@@ -85,6 +85,10 @@ a {
     background-color: var(--color-bg-page);
   }
 
+  body.main-page-surface-shell-scroll {
+    background-color: var(--color-bg-surface);
+  }
+
   body.main-page-document-scroll #root {
     min-height: 100dvh;
     height: auto;

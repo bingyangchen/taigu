@@ -1,0 +1,33 @@
+.main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-150);
+  min-height: var(--layout-header-height);
+}
+
+.back {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.title {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-025) var(--space-200);
+  min-width: 0;
+}
+
+.title_text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  & > h1 {
+    margin: 0;
+    font-size: var(--font-size-page-title);
+    font-weight: inherit;
+  }
+}

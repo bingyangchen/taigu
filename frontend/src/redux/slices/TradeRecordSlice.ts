@@ -17,6 +17,7 @@ const initialState: TradeRecordState = {
   sidTradeRecordsMap: {},
   sidHandlingFeeMap: {},
   sidGainMap: {},
+  sidYearlyGainMap: {},
   sidCashInvestedMap: {},
   stockWarehouse: {},
   totalCashInvested: 0,
@@ -119,6 +120,7 @@ export const tradeRecordSlice = createSlice({
         state.sidTradeRecordsMap = action.payload.sidTradeRecordsMap;
         state.sidHandlingFeeMap = action.payload.sidHandlingFeeMap;
         state.sidGainMap = action.payload.sidGainMap;
+        state.sidYearlyGainMap = action.payload.sidYearlyGainMap;
         state.stockWarehouse = action.payload.stockWarehouse;
         state.sidCashInvestedMap = action.payload.sidCashInvestedMap;
         state.totalCashInvested = action.payload.totalCashInvested;
@@ -141,6 +143,7 @@ export const tradeRecordSlice = createSlice({
         state.sidTradeRecordsMap = action.payload.sidTradeRecordsMap;
         state.sidHandlingFeeMap = action.payload.sidHandlingFeeMap;
         state.sidGainMap = action.payload.sidGainMap;
+        state.sidYearlyGainMap = action.payload.sidYearlyGainMap;
         state.stockWarehouse = action.payload.stockWarehouse;
         state.sidCashInvestedMap = action.payload.sidCashInvestedMap;
         state.totalCashInvested = action.payload.totalCashInvested;
@@ -162,6 +165,7 @@ export const tradeRecordSlice = createSlice({
         state.sidTradeRecordsMap = action.payload.sidTradeRecordsMap;
         state.sidHandlingFeeMap = action.payload.sidHandlingFeeMap;
         state.sidGainMap = action.payload.sidGainMap;
+        state.sidYearlyGainMap = action.payload.sidYearlyGainMap;
         state.stockWarehouse = action.payload.stockWarehouse;
         state.sidCashInvestedMap = action.payload.sidCashInvestedMap;
         state.totalCashInvested = action.payload.totalCashInvested;
@@ -183,6 +187,7 @@ export const tradeRecordSlice = createSlice({
         state.sidTradeRecordsMap = action.payload.sidTradeRecordsMap;
         state.sidHandlingFeeMap = action.payload.sidHandlingFeeMap;
         state.sidGainMap = action.payload.sidGainMap;
+        state.sidYearlyGainMap = action.payload.sidYearlyGainMap;
         state.stockWarehouse = action.payload.stockWarehouse;
         state.sidCashInvestedMap = action.payload.sidCashInvestedMap;
         state.totalCashInvested = action.payload.totalCashInvested;

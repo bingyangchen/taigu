@@ -2,7 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import { formatMoney } from "./moneyFormat";
+import { formatAxisTick, formatMoney } from "./moneyFormat";
 
 test.each([
   { value: -200, options: {}, expected: "-$200" },
@@ -21,3 +21,13 @@ test.each([
     expect(formatMoney(value, options)).toBe(expected);
   },
 );
+
+test("writes a chart's ticks without the dollar sign: 500, 30K, 1.2M, -30K", () => {
+  expect([0, 500, 30_000, 1_200_000, -30_000].map(formatAxisTick)).toEqual([
+    "0",
+    "500",
+    "30K",
+    "1.2M",
+    "-30K",
+  ]);
+});

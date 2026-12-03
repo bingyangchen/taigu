@@ -1,11 +1,10 @@
 import { memo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { RoundButton } from "../../components";
-import * as Icons from "../../icons";
 import { useAppSelector } from "../../redux/hooks";
 import Env from "../../utils/env";
 import { returnToSettings, settingsPagePath } from "../../utils/router";
+import PageHeader from "../PageHeader/PageHeader";
 import styles from "./HeaderForSettings.module.scss";
 
 function HeaderForSettings() {
@@ -27,12 +26,12 @@ function HeaderForSettings() {
   };
 
   return (
-    <header className={styles.main}>
-      <RoundButton size="l" hint_text="上一頁" onClick={goToParentDirectory}>
-        <Icons.IconChevronLeft sideLength="16" />
-      </RoundButton>
-      {headerTitle}
-    </header>
+    <PageHeader
+      className={styles.main}
+      title={headerTitle}
+      backHint="上一頁"
+      onBack={goToParentDirectory}
+    />
   );
 }
 

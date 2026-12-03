@@ -51,9 +51,11 @@ vi.mock("../../../components", async () => ({
       typeof import("../../../components/SegmentedControl/SegmentedControl")
     >("../../../components/SegmentedControl/SegmentedControl")
   ).default,
-  RoundButton: ({ onClick }: { onClick: () => void }) => (
-    <button onClick={onClick}>回儀表板</button>
-  ),
+  PageHeader: (
+    await vi.importActual<typeof import("../../../components/PageHeader/PageHeader")>(
+      "../../../components/PageHeader/PageHeader",
+    )
+  ).default,
   Skeleton: () => null,
   SpeedDial: () => null,
   MarketIndexIntradayLineChart: ({

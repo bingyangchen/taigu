@@ -1,11 +1,7 @@
+// The settings pages' header stays at the top while the page scrolls.
 .main {
   position: sticky;
   top: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-150);
-  height: var(--layout-header-height);
-  padding: 0 var(--space-150) 0 var(--space-100);
   z-index: var(--z-header);
-  font-size: var(--font-size-page-title);
+  padding: 0 var(--space-150) 0 var(--space-100);
 }

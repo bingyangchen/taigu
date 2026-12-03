@@ -4,11 +4,18 @@ export type TradeSide = "buy" | "sell";
 
 export type QuantityUnit = "lot" | "share";
 
+/** The 收益種類 the earning analysis page shows (PERF-R15). */
+export type EarningKind = "total" | "gain" | "cashDividend";
+
+/** Each stock's capital gain by the year of the trade that realized it (PERF-R18). */
+export type SidYearlyGainMap = { [sid: string]: { [year: string]: number } };
+
 export type TradeRecordState = {
   tradeRecords: TradeRecord[];
   sidTradeRecordsMap: { [sid: string]: TradeRecord[] };
   sidHandlingFeeMap: { [sid: string]: number };
   sidGainMap: { [sid: string]: number };
+  sidYearlyGainMap: SidYearlyGainMap;
   sidCashInvestedMap: { [sid: string]: number };
   stockWarehouse: StockWarehouse;
   totalCashInvested: number;

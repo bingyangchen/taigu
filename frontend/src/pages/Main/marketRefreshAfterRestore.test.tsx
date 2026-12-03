@@ -113,6 +113,7 @@ beforeAll(() => {
               sidCashInvestedMap: { "2330": 1_000_000 },
               sidHandlingFeeMap: { "2330": 1425 },
               sidGainMap: {},
+              sidYearlyGainMap: {},
               totalCashInvested: 1_000_000,
               grossHandlingFee: 1425,
               cashInvestedChartData: [],

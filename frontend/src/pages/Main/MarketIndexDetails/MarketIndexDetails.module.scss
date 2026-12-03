@@ -14,39 +14,7 @@ $quote-grid-max-width: 1160px;
 }
 
 .heading {
-  display: flex;
-  align-items: center;
-  gap: var(--space-150);
-  min-block-size: var(--layout-header-height);
   margin-block-end: var(--space-150);
-
-  h1 {
-    font-size: var(--font-size-page-title);
-
-    margin: 0;
-    font-weight: inherit;
-  }
-}
-
-.title {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-025) var(--space-200);
-}
-
-.title_text {
-  display: flex;
-  align-items: center;
-  gap: var(--space-100);
-}
-
-.heading .back {
-  flex: none;
-  min-inline-size: 44px;
-  min-block-size: 44px;
 }
 
 .surface {

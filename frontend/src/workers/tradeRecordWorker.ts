@@ -1,4 +1,5 @@
 import { ComputedTradeRecordState, StockWarehouse, TradeRecord } from "../types";
+import { getSidGains } from "../utils/capitalGain";
 import { getDateStringList } from "../utils/date";
 
 self.onmessage = (e: MessageEvent<TradeRecord[]>): void => {
@@ -8,7 +9,7 @@ self.onmessage = (e: MessageEvent<TradeRecord[]>): void => {
   const sidTradeRecordsMap = getSidTradeRecordsMap(tradeRecords);
   const stockWarehouse = getStockWarehouse([...tradeRecords].reverse());
   const sidHandlingFeeMap = getSidHandlingFeeMap(sidTradeRecordsMap);
-  const sidGainMap = getSidGainMap(sidTradeRecordsMap);
+  const { sidGainMap, sidYearlyGainMap } = getSidGains(sidTradeRecordsMap);
   const chartData = getChartData([...tradeRecords].reverse());
   const cashInvestedChartData = chartData.map((row) => [row[0], row[1]]);
   const tradeVolumeChartData = chartData.map((row) => [row[0], row[2]]);
@@ -21,6 +22,7 @@ self.onmessage = (e: MessageEvent<TradeRecord[]>): void => {
     sidCashInvestedMap: getSidCashInvestedMap(stockWarehouse),
     sidHandlingFeeMap,
     sidGainMap,
+    sidYearlyGainMap,
     totalCashInvested: getTotalCashInvested(stockWarehouse),
     grossHandlingFee: Object.values(sidHandlingFeeMap).reduce(
       (sum, fee) => sum + fee,
@@ -85,39 +87,6 @@ const getSidHandlingFeeMap = (sidTradeRecordsMap: {
     for (const record of tradeRecords) {
       if (result[sid] === undefined) result[sid] = record.handling_fee;
       else result[sid] += record.handling_fee;
-    }
-  }
-  return result;
-};
-
-const getSidGainMap = (sidTradeRecordsMap: {
-  [sid: string]: TradeRecord[];
-}): { [sid: string]: number } => {
-  const result: { [sid: string]: number } = {};
-  for (const [sid, tradeRecords] of Object.entries(sidTradeRecordsMap)) {
-    // `queue` holds the open trades oldest first, all buys (positive `q`) or all
-    // sells (negative `q`), never both.
-    const queue: { q: number; p: number }[] = [];
-    result[sid] = 0;
-
-    for (const { deal_quantity, deal_price: p } of tradeRecords) {
-      let q = deal_quantity;
-      if (queue.length === 0 || queue[queue.length - 1].q * q > 0) {
-        queue.push({ q, p });
-      } else {
-        while (queue.length > 0 && q !== 0) {
-          // The incoming trade closes only part of the oldest open trade.
-          if ((queue[0].q + q) * queue[0].q > 0) {
-            queue[0].q += q;
-            result[sid] += (p - queue[0].p) * -q;
-            q = 0;
-          } else {
-            q += queue[0].q;
-            result[sid] += (p - queue[0].p) * queue[0].q;
-            queue.shift();
-          }
-        }
-      }
     }
   }
   return result;

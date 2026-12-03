@@ -102,6 +102,14 @@ function Main() {
   const isFullScreenPage = isFullScreenPagePath(location.pathname);
   const shouldUseDocumentScroll = isNarrowLayout && !isFullScreenPage;
   const isDetailPage = Nav.isAtDetailsPage || Nav.isAtMarketIndexDetailsPage;
+  const isEarningAnalysisPage = Nav.isAtEarningAnalysisPage;
+  // Pages under the dashboard that put their own back button and title at the top in
+  // place of the header.
+  const hasOwnPageHeader = isDetailPage || isEarningAnalysisPage;
+  // 收益分析's card runs edge to edge in the narrow layout, so the page around it,
+  // its header included, takes the surface color (white) too, unlike the page color
+  // of the white mobile shell.
+  const shouldUseSurfaceMobileShell = isEarningAnalysisPage;
 
   // Also sets the body color, which the iOS home-screen app shows behind the status
   // bar, so every page whose background is the page color has to be listed.
@@ -111,7 +119,7 @@ function Main() {
     location.pathname === `${Env.frontendRootPath}records` ||
     location.pathname === `${Env.frontendRootPath}plans` ||
     isDetailPage;
-  const shouldShowHeader = isNarrowLayout && !isFullScreenPage && !isDetailPage;
+  const shouldShowHeader = isNarrowLayout && !isFullScreenPage && !hasOwnPageHeader;
 
   // Follows Main.module.scss.
   const getScrollContainer = (): Window | HTMLElement | null => {
@@ -284,11 +292,17 @@ function Main() {
     );
     document.body.classList.toggle(
       "main-page-gradient-scroll",
-      latest.shouldUseDocumentScroll && !latest.shouldUseWhiteMobileShell,
+      latest.shouldUseDocumentScroll &&
+        !latest.shouldUseWhiteMobileShell &&
+        !latest.shouldUseSurfaceMobileShell,
     );
     document.body.classList.toggle(
       "main-page-white-shell-scroll",
       latest.shouldUseDocumentScroll && latest.shouldUseWhiteMobileShell,
+    );
+    document.body.classList.toggle(
+      "main-page-surface-shell-scroll",
+      latest.shouldUseDocumentScroll && latest.shouldUseSurfaceMobileShell,
     );
   };
 
@@ -315,6 +329,7 @@ function Main() {
     subscription,
     shouldUseDocumentScroll,
     shouldUseWhiteMobileShell,
+    shouldUseSurfaceMobileShell,
     publishScrollTop,
     capturePosition,
     getSavedPosition,
@@ -438,6 +453,7 @@ function Main() {
       document.body.classList.remove("main-page-document-scroll");
       document.body.classList.remove("main-page-gradient-scroll");
       document.body.classList.remove("main-page-white-shell-scroll");
+      document.body.classList.remove("main-page-surface-shell-scroll");
       if (scrollAnimationFrameIdRef.current !== null) {
         cancelAnimationFrame(scrollAnimationFrameIdRef.current);
         scrollAnimationFrameIdRef.current = null;
@@ -538,9 +554,9 @@ function Main() {
     <main
       className={`${styles.main} ${
         shouldUseWhiteMobileShell ? styles.white_mobile_shell : ""
-      } ${isFullScreenPage ? styles.mobile_editor_shell : ""} ${
-        isDetailPage ? styles.mobile_detail_shell : ""
-      }`}
+      } ${shouldUseSurfaceMobileShell ? styles.surface_mobile_shell : ""} ${
+        isFullScreenPage ? styles.mobile_editor_shell : ""
+      } ${isDetailPage ? styles.mobile_detail_shell : ""}`}
       ref={mainRef}
     >
       <PageMeta title="Taigu | 台股記帳" noindex />
