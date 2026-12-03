@@ -10,12 +10,22 @@
     var(--color-bg-shell-bottom) 100%
   );
 
+  // Narrow pages that drop the gradient for one flat color.
   &.white_mobile_shell {
+    --mobile-shell-bg: var(--color-bg-page);
+  }
+
+  &.surface_mobile_shell {
+    --mobile-shell-bg: var(--color-bg-surface);
+  }
+
+  &.white_mobile_shell,
+  &.surface_mobile_shell {
     @include ds.narrow-layout {
-      background: var(--color-bg-page);
+      background: var(--mobile-shell-bg);
 
       & > .body {
-        background: var(--color-bg-page);
+        background: var(--mobile-shell-bg);
       }
     }
   }

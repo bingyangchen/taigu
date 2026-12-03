@@ -135,6 +135,7 @@ beforeAll(() => {
               sidCashInvestedMap: hasHolding ? { "2330": 1_000_000 } : {},
               sidHandlingFeeMap: hasHolding ? { "2330": 1425 } : {},
               sidGainMap: {},
+              sidYearlyGainMap: {},
               totalCashInvested: hasHolding ? 1_000_000 : 0,
               grossHandlingFee: hasHolding ? 1425 : 0,
               cashInvestedChartData: [],

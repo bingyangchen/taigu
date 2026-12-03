@@ -261,6 +261,7 @@ test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar si
           sidTradeRecordsMap: {},
           sidHandlingFeeMap: {},
           sidGainMap: { "2330": 3000, "2317": -1000 },
+          sidYearlyGainMap: {},
           sidCashInvestedMap: {},
           stockWarehouse: {},
           totalCashInvested: 0,

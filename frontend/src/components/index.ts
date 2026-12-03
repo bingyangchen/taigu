@@ -34,6 +34,7 @@ export { default as MarketValuePieChart } from "./MarketValuePieChart/MarketValu
 export { default as Modal } from "./Modal/Modal";
 export { default as NavTab } from "./NavTab/NavTab";
 export { default as OfflineNotice } from "./OfflineNotice/OfflineNotice";
+export { default as PageHeader } from "./PageHeader/PageHeader";
 export { default as PageMeta } from "./PageMeta/PageMeta";
 export { default as PercentSign } from "./PercentSign/PercentSign";
 export { default as PlanUpsellModal } from "./PlanUpsellModal/PlanUpsellModal";

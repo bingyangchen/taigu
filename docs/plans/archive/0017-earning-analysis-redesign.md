@@ -1,7 +1,7 @@
 ---
 id: "0017"
 title: earning-analysis-redesign
-status: approved
+status: done
 specs:
   - docs/specs/performance.md
   - docs/specs/stock-details.md
@@ -21,7 +21,8 @@ roadmap: earning_analysis_redesign
   - 前端依 PERF-R18 算出每檔股票每一年的資本利得與現金股利。
   - 照設計稿的版本 D 重做收益分析頁，取代現在的兩張橫條圖與浮動的收益種類切換。
   - 做出讀取中的 skeleton，以及沒有任何資料、選取的範圍沒有資料這兩種情況的畫面。
-  - 窄版的收益分析頁改用頁面底色：把 `/earning-analysis` 加進 `frontend/src/pages/Main/Main.tsx` 的 `shouldUseWhiteMobileShell`。
+  - 窄版的收益分析頁整頁改用白色（見「窄版的背景」）：在 `frontend/src/pages/Main/Main.tsx` 讓 `/earning-analysis` 使用白色（`--color-bg-surface`）的外框與 iOS 狀態列底色，並在 `docs/specs/architecture.md` 記下新增的 `body` class `main-page-surface-shell-scroll`。
+  - 收益分析頁的頁首照大盤指數頁與設定頁的頁首：頁首由返回按鈕與頁面標題組成，高度與前台的 header 相同；窄版的頁首取代前台的 header。三個頁面的頁首抽成共用元件 `frontend/src/components/PageHeader/`，設定頁的返回按鈕因此從 40px 變成和大盤指數頁一樣的 44px，設定頁的標題也改成 `<h1>`。頁首照 `PageHeader` 而不照設計稿，是產品負責人在實作時看過畫面後決定的，所以兩種版面的頁首都照 `PageHeader`：標題的字級與字重、返回圖示的大小、返回按鈕與標題的間距都跟大盤指數頁相同，不用設計稿的 semibold 標題、窄版 16px 標題、18px 與 20px 的返回圖示和 `--space-100` 的間距；窄版的標題不置中，頁首也不固定在畫面上方；寬版的返回按鈕不像設計稿那樣往左移到返回圖示對齊卡片邊緣的位置。
   - 依 spec 的情境補上前端 unit test，更新 `tests/manual/performance.md` 裡 PERF-R14 到 PERF-R17 的段落，能用 unit test 驗證的情境改用 unit test。
 - 刻意不做的事：
   - 賣出超過當時庫存的情況。PERF-R11 沒有規定這個情況，實作照現在的程式；這個情況的已知問題留在 roadmap 的「投資數字的計算修正」。
@@ -71,9 +72,9 @@ roadmap: earning_analysis_redesign
 
 ### 窄版的背景
 
-- 選項：沿用前台的淡漸層；改用頁面底色。
-- 取捨：[ui-guidelines.md](../specs/ui-guidelines.md) 的淡漸層只用於總覽與導覽，前台的總覽頁只有儀表板。
-- 結論：窄版改用頁面底色，和歷史紀錄頁、市場頁、買賣計畫頁一樣；寬版維持每一頁共用的漸層外框。
+- 選項：沿用前台的淡漸層；改用頁面底色；改用白色。
+- 取捨：[ui-guidelines.md](../specs/ui-guidelines.md) 的淡漸層只用於總覽與導覽，前台的總覽頁只有儀表板。窄版的白色卡片佔滿螢幕寬度，所以改用頁面底色時，卡片上方頁首的顏色會比卡片深。
+- 結論：窄版改用白色，讓頁首和卡片連成一片；寬版維持每一頁共用的漸層外框。實作時原本照歷史紀錄頁、市場頁、買賣計畫頁用頁面底色，產品負責人看過畫面後改成白色。
 
 ### 各年度長條圖的縱軸
 
