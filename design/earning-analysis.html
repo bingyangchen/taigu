@@ -1478,6 +1478,7 @@
         <label><input type="radio" name="state" value="default" checked />五年的紀錄</label>
         <label><input type="radio" name="state" value="first" />只有一筆現金股利</label>
         <label><input type="radio" name="state" value="no_dividend" />沒有現金股利</label>
+        <label><input type="radio" name="state" value="gap_years" />有幾年沒有收益</label>
         <label><input type="radio" name="state" value="empty" />沒有任何資料</label>
         <label><input type="radio" name="state" value="no_names" />取不到公司名稱</label>
         <label><input type="radio" name="state" value="loading" />讀取中</label>
@@ -1547,6 +1548,8 @@
         default: { events: EVENTS },
         first: { events: EVENTS.filter((e) => e.date === "2026-07-16") },
         no_dividend: { events: EVENTS.filter((e) => e.kind === "gain") },
+        // 2023 and this year have nothing, so the yearly chart draws their $0 columns.
+        gap_years: { events: EVENTS.filter((e) => !["2023", "2026"].includes(e.date.slice(0, 4))) },
         empty: { events: [] },
         no_names: { events: EVENTS, noNames: true },
         loading: { loading: true },

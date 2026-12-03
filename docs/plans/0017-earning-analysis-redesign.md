@@ -4,6 +4,7 @@ title: earning-analysis-redesign
 status: draft
 specs:
   - docs/specs/performance.md
+  - docs/specs/stock-details.md
 depends_on: []
 roadmap: earning_analysis_redesign
 ---
@@ -48,9 +49,9 @@ roadmap: earning_analysis_redesign
 
 ### 進入頁面時的收益種類與年度
 
-- 選項：預設「合計」；沿用現在的預設「資本利得」。
-- 取捨：預設「資本利得」時，瀑布圖累加出來的金額和使用者剛點的「實現損益」卡片對不起來。
-- 結論：每次進入都選「合計」、不選年度。
+- 選項：預設「合計」；沿用現在的預設「資本利得」。返回這一頁時，保留離開前的選擇；或一律重設。
+- 取捨：預設「資本利得」時，瀑布圖累加出來的金額和使用者剛點的「實現損益」卡片對不起來。瀑布圖的每一列會開啟個股詳情頁，一律重設時，使用者看完一檔股票按返回，就得重選收益種類與年度。
+- 結論：以返回的方式回到這一頁時，保留離開前的收益種類與年度；以其他方式進入時，選「合計」、不選年度。
 
 ### 各年度長條圖的年份範圍
 
@@ -83,6 +84,8 @@ roadmap: earning_analysis_redesign
 - 縱軸照「各年度長條圖的縱軸」這個決策。直條下方的金額：寬版寫完整金額，例如 `+$65,130`；窄版五根直條放不下完整金額，改用 `frontend/src/components/moneyFormat.ts` 的 `formatMoney(value, { signed: true, compact: true })`，例如 `+$90.8K`、`-$8,450`。
 - 年份超過一列放得下的數量時，各年度長條圖在自己的容器裡橫向捲動，一開始捲到最右邊的今年；縱軸固定不跟著捲動。
 - 瀑布圖每一列開啟的個股詳情頁是 `/market/<證券代號>`，和使用者目前有沒有持有這檔股票無關。
+- 「以返回的方式回到這一頁」就是 react-router 的 `POP` 導覽。`frontend/src/pages/Main/viewHistory.ts` 已經依 history entry 記住各頁的捲動位置，收益種類與年度可以照同樣的方式記在離開時的 history entry 上。
+- 公司名稱要替範圍內任一年金額不是 0 的股票都取到，不能只取全部年度合計不是 0 的股票（見 PERF-R16.2）；現在的 `EarningAnalysis.tsx` 只取合計不是 0 的股票。
 - 頁面上的金額與正負號照 ui-guidelines.md 的「數字」與「漲跌」：資本利得、現金股利與實現損益都是損益，正數紅色加 `+`，負數綠色加 `-`，零是中性色，例如 `+$1,000`、`-$1,000`。
 
 ## 還沒定案的問題
