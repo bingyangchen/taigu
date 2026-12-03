@@ -1479,6 +1479,7 @@
         <label><input type="radio" name="state" value="first" />只有一筆現金股利</label>
         <label><input type="radio" name="state" value="no_dividend" />沒有現金股利</label>
         <label><input type="radio" name="state" value="gap_years" />有幾年沒有收益</label>
+        <label><input type="radio" name="state" value="zero_net" />有紀錄但合計是 $0</label>
         <label><input type="radio" name="state" value="empty" />沒有任何資料</label>
         <label><input type="radio" name="state" value="no_names" />取不到公司名稱</label>
         <label><input type="radio" name="state" value="loading" />讀取中</label>
@@ -1550,6 +1551,13 @@
         no_dividend: { events: EVENTS.filter((e) => e.kind === "gain") },
         // 2023 and this year have nothing, so the yearly chart draws their $0 columns.
         gap_years: { events: EVENTS.filter((e) => !["2023", "2026"].includes(e.date.slice(0, 4))) },
+        // A gain in 2024 and an equal loss in 2025: every stock is $0 across all years (PERF-R16.2).
+        zero_net: {
+          events: [
+            { date: "2024-09-02", sid: "2603", kind: "gain", amount: 1000, shares: 500 },
+            { date: "2025-04-01", sid: "2603", kind: "gain", amount: -1000, shares: 500 },
+          ],
+        },
         empty: { events: [] },
         no_names: { events: EVENTS, noNames: true },
         loading: { loading: true },
@@ -1915,6 +1923,18 @@
         gain: "這一年沒有賣出股票。",
         dividend: "這一年沒有收到現金股利。",
       };
+      const COMBINED_EMPTY = {
+        gain: "還沒有賣出過股票。賣出後，每檔股票的資本利得會列在這裡。",
+        dividend: "還沒有現金股利紀錄。新增後，每檔股票的現金股利會列在這裡。",
+      };
+      const MODE_NAME = { total: "實現損益", gain: "資本利得", dividend: "現金股利" };
+
+      // The note where the waterfall would be: no record of this kind in scope, or records that net to $0.
+      function combinedEmpty(scoped, picked) {
+        const ofKind = ui.mode === "total" ? scoped : scoped.filter((e) => e.kind === ui.mode);
+        if (ofKind.length) return `${picked ? `${picked} 年` : ""}每檔股票的${MODE_NAME[ui.mode]}加起來都是 $0。`;
+        return picked ? YEAR_EMPTY[ui.mode] : COMBINED_EMPTY[ui.mode];
+      }
 
       // The dashboard's invested-amount chart writes its axis this way (SimpleCashInvestedLineChart);
       // a loss keeps its minus sign.
@@ -2028,7 +2048,7 @@
         const yearly = years.length < 2 ? "" : yearChart(events, years);
         const stocks = waterfallChart(
           scoped,
-          picked ? YEAR_EMPTY[ui.mode] : FILTER_EMPTY[ui.mode],
+          combinedEmpty(scoped, picked),
           yearly ? (picked ? `${picked} 年各股票` : "各股票") : "",
         );
         const body = yearly ? `${yearly}<div class="combined_stocks">${stocks}</div>` : stocks;
@@ -2085,7 +2105,13 @@
         target.innerHTML = state.loading ? renderLoading(variant) : RENDER[variant](state.events);
         const cols = target.querySelector(".yc_cols");
         if (!cols) return;
+        const pressed = cols.querySelector('.yc_col[aria-pressed="true"]');
         if (previousScroll !== undefined) cols.scrollLeft = previousScroll;
+        else if (pressed) {
+          // A kept year (?year=2022 stands in for coming back): center its column.
+          const offset = pressed.getBoundingClientRect().left - cols.getBoundingClientRect().left;
+          cols.scrollLeft = offset - (cols.clientWidth - pressed.offsetWidth) / 2;
+        }
         // The newest year sits on the right; when the years overflow, start there.
         else cols.scrollLeft = cols.scrollWidth;
       }
