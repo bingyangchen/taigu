@@ -79,7 +79,7 @@ roadmap: earning_analysis_redesign
 ### 各年度長條圖的縱軸
 
 - 選項：照儀表板投入金額走勢圖的縱軸；自己訂一套刻度。
-- 結論：照 `frontend/src/components/SimpleCashInvestedLineChart/SimpleCashInvestedLineChart.tsx` 的縱軸：刻度在右側，大約分三段，間距依 ECharts `splitNumber: 3` 的取整方式，不標最低那條刻度，滿千寫成 `30K`、滿百萬寫成 `1.2M`。負的刻度在前面加負號，例如 `-30K`。
+- 結論：照 `frontend/src/components/SimpleCashInvestedLineChart/SimpleCashInvestedLineChart.tsx` 的縱軸：刻度在右側，大約分三段，間距依 ECharts `splitNumber: 3` 的取整方式，不標最低那條刻度，滿千寫成 `30K`、滿百萬寫成 `1.2M`。負的刻度在前面加負號，例如 `-30K`。實作時兩張圖共用同一個刻度格式，所以儀表板投入金額走勢圖負的刻度也從 `-30000` 這類寫法改成 `-30K`。
 
 ## 做法要點
 
