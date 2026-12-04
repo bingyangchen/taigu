@@ -29,11 +29,11 @@ flowchart TD
 
   Taigu 已經安裝在這個瀏覽器，或前端暫時叫不出安裝視窗時，算不提供安裝。
 
-- 照步驟安裝：瀏覽器是 iPhone 或 iPad 的 Safari 或 Chrome。使用者點安裝按鈕時，畫面顯示加入主畫面的步驟說明。
+- 照步驟安裝：Taigu 不是以 PWA 開啟，而且瀏覽器是 iPhone 或 iPad 的 Safari 或 Chrome。使用者點安裝按鈕時，畫面顯示加入主畫面的步驟說明。
 
   Safari 與 Chrome 把分享按鈕放在不同的位置，iPhone 與 iPad 的 Safari 也不一樣，所以步驟說明依使用者用的瀏覽器與裝置寫出各自的按鈕位置。
 
-- 不提供安裝：瀏覽器是其他瀏覽器，例如 Firefox、桌面 Safari、iOS 上的 Edge 與 Firefox，以及 LINE 這類 App 內建的瀏覽器。前端不顯示任何安裝按鈕。
+- 不提供安裝：Taigu 以 PWA 開啟，或瀏覽器是其他瀏覽器，例如 Firefox、桌面 Safari、iOS 上的 Edge 與 Firefox，以及 LINE 這類 App 內建的瀏覽器。前端不顯示任何安裝按鈕。
 
   其中有些瀏覽器也能把 Taigu 加入主畫面或 Dock，例如桌面 Safari，不過前端不提供這些瀏覽器的步驟說明。
 
