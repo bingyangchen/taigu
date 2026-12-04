@@ -429,14 +429,14 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 ### 安裝 Taigu
 
-前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件，瀏覽器有 `navigator.install()` 時，前端用 `navigator.install()` 叫出安裝視窗。`manifest.json` 的 `id` 是 `/`，跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響，而 `navigator.install()` 要求 manifest 有 `id`。
+前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件。不過瀏覽器有 `navigator.install()` 時，前端用 `navigator.install()` 叫出安裝視窗。`manifest.json` 的 `id` 是 `/`，因為 `navigator.install()` 要求 manifest 有 `id`，而這個值跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響。
 
 INSTALL-R2 記下的值存在瀏覽器的 localStorage。
 
 2026-12 在 iOS 26.2 模擬器（英文介面）實測，在 Safari 加入主畫面的步驟如下：
 
 - iPhone 17 的 Safari 用預設的分頁列樣式時，網址列旁只有「⋯」，點開之後才有「Share」。iPad mini（A17 Pro）的 Safari 把分享按鈕直接放在工具列右上角。
-- 分享選單第一屏沒有「Add to Home Screen」，要點動作列最右邊的「More」才看得到。
+- 分享選單一開始顯示的動作裡沒有「Add to Home Screen」，要點動作列最右邊的「More」才看得到。
 - 點「Add to Home Screen」之後，「Open as Web App」預設是開啟的，點「Add」就完成；加入時用的網址是 manifest 的 `start_url`，也就是 `https://taigu.tw/`。
 
 ### 頁面的 Head

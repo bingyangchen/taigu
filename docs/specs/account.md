@@ -170,7 +170,7 @@ stateDiagram-v2
 
 ### ACCT-R8 設定頁總覽
 
-設定頁（`/settings`）顯示使用者的頭像、名字、Email 與目前方案的名稱（Standard 或 Free），並提供頭像與名字頁、帳號綁定頁、資料控制頁、方案頁、隱私權政策、服務條款與問題回報的入口，以及登出（見 ACCT-R7）；能安裝 Taigu 時另外有安裝的入口（見 INSTALL-R4），superuser 的設定頁另外有後台的入口（見 ADMIN-R3）。
+設定頁（`/settings`）顯示使用者的頭像、名字、Email 與目前方案的名稱（Standard 或 Free），並提供頭像與名字頁、帳號綁定頁、資料控制頁、方案頁、隱私權政策、服務條款與問題回報的入口，以及登出（見 ACCT-R7）；能直接安裝或照步驟安裝 Taigu 時另外有安裝的入口（見 INSTALL-R4），superuser 的設定頁另外有後台的入口（見 ADMIN-R3）。
 
 頁尾的 Taigu Logo 連到歡迎頁（`/welcome`），在同一個瀏覽器分頁開啟，保留登入狀態，使用者按瀏覽器的上一頁可回到設定頁。
 
