@@ -407,11 +407,14 @@ Google 與瀏覽器在這個流程裡的行為如下：
 
   > 設計理由：選擇拖動時收起鍵盤，跟原生 App 的清單一樣。不採用鍵盤開著時隱藏導覽列與加號選單，因為頁面仍會在鍵盤上方捲動，畫面上的位置還是跟著鍵盤跑。iOS 不支援 viewport 的 `interactive-widget` 與 VirtualKeyboard API，所以也不能用這兩者讓版面避開鍵盤。
 
-- 窄版的編輯頁也在使用者拖動頁面時讓有焦點的欄位失去焦點，收起鍵盤，跟 `SearchKeywordInput` 共用 `frontend/src/utils/useDismissKeyboardOnDrag.ts`。不過以下兩種拖動不收起鍵盤：
-  - 從「股票」欄位的建議清單或搜尋結果開始的拖動，因為 `StockPicker` 在欄位失去焦點時會關掉清單，使用者就不能捲動清單找股票。`StockPicker` 與 `SearchKeywordInput` 用 `data-keyboard-field` 標出欄位的範圍，從範圍內、欄位以外的地方開始的拖動都不收起鍵盤。
+- 在窄版的編輯頁，`RecordEditor` 也在使用者拖動頁面時讓有焦點的欄位失去焦點，收起鍵盤，跟 `SearchKeywordInput` 一樣用 `frontend/src/utils/useDismissKeyboardOnDrag.ts`。不過以下兩種拖動不收起鍵盤：
+  - 從「股票」欄位的建議清單或搜尋結果開始的拖動，因為 `StockPicker` 在欄位失去焦點時會關掉清單，使用者就不能捲動清單找股票。
+
+    `StockPicker` 在包住欄位與清單的元素上加 `data-keyboard-field`，`SearchKeywordInput` 在包住搜尋框與清除按鈕的元素上加，從加了這個屬性的元素裡、欄位以外的地方開始的拖動都不收起鍵盤。
+
   - 長按欄位之後的拖動，因為 iOS 這時是在移動游標。
 
-  2026-12 在 iOS 26.2 模擬器的 Safari 實測，交易紀錄的編輯頁在鍵盤開著時拖動頁面，鍵盤收起；在「最近記過」清單上拖動時，清單捲動，鍵盤與清單都留著；長按「成交股數」之後拖動時，鍵盤留著。
+  2026-12 在 iOS 26.2 模擬器的 Safari 實測，在交易紀錄的編輯頁裡，鍵盤開著時拖動頁面，鍵盤會收起；在「最近記過」清單上拖動時，清單捲動，鍵盤與清單都留著；長按「成交股數」之後拖動時，鍵盤留著。
 
 - `Main` 把發布到 Redux 的 `scrollTop` 限制在 0 到可捲動的最大值之間，因為 Safari 回彈時捲動位置會超過這個最大值：2026-11 在 iOS 26.2 模擬器的 iPhone 17 Pro 實測，Safari 的窄版儀表板可捲動的最大值是 723，快滑到底部回彈時 `window.scrollY` 最高到 1136。在窄版歷史紀錄頁只往下快滑到底部時，回彈的後半段會被 `ScrollAwareFloatingControls` 當成往上捲，讓搜尋框浮出；`Main` 把 `scrollTop` 限制在最大值以內之後，搜尋框就不再浮出。同一次實測中，頁面在頂端與捲到底部時，`document.documentElement.clientHeight` 與 `window.innerHeight` 都是 714，所以用 `clientHeight` 算出的最大值就是頁面實際能捲到的最大值。
 - `Main` 還原捲動位置時，例如使用者按上一頁回到前一個頁面時，把 `isScrollTopRestored` 設成 true，使用者捲動時設成 false。`isScrollTopRestored` 是 true 時，`ScrollAwareFloatingControls` 清掉之前累計的捲動方向與距離，從搜尋框在原位的狀態重新判斷搜尋框要留在原位、收起還是浮出，所以搜尋框的狀態跟使用者從頁面頂端捲到這個位置時一樣。

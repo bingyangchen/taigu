@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 
+import { isTextField } from "../../utils/keyboard";
 import { getOfflineSince, updateNetworkStatus, useIsOnline } from "../../utils/network";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useIsLoadingScreenShown } from "../LoadingScreen/LoadingScreen";
@@ -104,6 +105,8 @@ export default function OfflineNotice({
       }
       const placed = notice.getBoundingClientRect();
       const focused = document.activeElement;
+
+      // ACCT-R18: the notice never covers the field the user is typing in.
       const coversField =
         isTextField(focused) && overlaps(focused.getBoundingClientRect(), placed);
       notice.classList.toggle(styles.hidden, coversField);
@@ -189,25 +192,4 @@ function getOfflineDelayLeft(pageDrawnAt: number): number | null {
 
 function overlaps(a: DOMRect, b: DOMRect): boolean {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-}
-
-// ACCT-R18: the notice never covers the field the user is typing in.
-function isTextField(element: Element | null): element is HTMLElement {
-  if (!(element instanceof HTMLElement)) return false;
-  if (element.isContentEditable || element instanceof HTMLTextAreaElement) return true;
-  return (
-    element instanceof HTMLInputElement &&
-    ![
-      "button",
-      "checkbox",
-      "color",
-      "file",
-      "hidden",
-      "image",
-      "radio",
-      "range",
-      "reset",
-      "submit",
-    ].includes(element.type)
-  );
 }

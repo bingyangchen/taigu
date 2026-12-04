@@ -1437,6 +1437,20 @@ describe("oversold sells", () => {
     expect(collapsed.getByText(/會有一筆賣出超過當時的庫存/)).toBeInTheDocument();
   });
 
+  test("[REC-R24.14] flags only the missing price on the collapsed step", async () => {
+    // The missing price is what blocks the save; the shortfall shows again once the
+    // price is filled.
+    renderTradeEditor({ trades: [trade("2330", "2026-11-20", 2000)], isNarrow: true });
+    await searchAndSelect("2330");
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
+    await user.type(field("成交股數"), "3");
+    await submit("新增賣出紀錄");
+    await user.click(within(step("費用與稅")).getByRole("button"));
+    const collapsed = within(within(step("成交")).getByRole("button"));
+    expect(collapsed.getByText("請填寫成交單價")).toBeInTheDocument();
+    expect(collapsed.queryByText(/會有一筆賣出超過當時的庫存/)).not.toBeInTheDocument();
+  });
+
   test("[REC-R24.2] does not warn when selling every share", async () => {
     await addTrade([trade("2330", "2026-11-20", 2000)], { side: "賣出", lots: "2" });
     expect(screen.queryByText(/存下這筆之後/)).not.toBeInTheDocument();

@@ -11,6 +11,7 @@ function Form({ isEnabled }: { isEnabled?: boolean }) {
     <form ref={formRef}>
       <input aria-label="股數" />
       <button type="button">賣出</button>
+      <input type="checkbox" aria-label="當沖" />
     </form>
   );
 }
@@ -28,13 +29,13 @@ describe("useDismissKeyboardOnDrag", () => {
     expect(screen.getByRole("textbox")).not.toHaveFocus();
   });
 
-  test("leaves a focused button alone", () => {
-    // A button opens no keyboard, and taking its focus away would only lose the
-    // keyboard user's place.
+  test.each(["button", "checkbox"])("leaves a focused %s alone", (role) => {
+    // A button or a checkbox opens no keyboard, and taking its focus away would only
+    // lose the keyboard user's place.
     render(<Form />);
-    screen.getByRole("button").focus();
+    screen.getByRole(role).focus();
     drag(document.body);
-    expect(screen.getByRole("button")).toHaveFocus();
+    expect(screen.getByRole(role)).toHaveFocus();
   });
 
   test("does nothing while disabled", () => {
