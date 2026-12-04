@@ -167,15 +167,28 @@
   }
 }
 
+.result_stock {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--space-100);
+  color: var(--color-text-primary);
+}
+
+.result_sid {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
 .result_name {
   min-width: 0;
   overflow: hidden;
-  color: var(--color-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.result_sid {
+.result_held_shares {
   flex-shrink: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);

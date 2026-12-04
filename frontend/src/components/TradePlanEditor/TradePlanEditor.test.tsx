@@ -272,7 +272,7 @@ test("[PLAN-R6.4] points at the missing target price on the narrow page", async 
   await setUnit("張");
   await user.type(field("目標股數"), "1");
   await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
-  expect(within(step("目標股數與價格")).getByText("請填寫目標價")).toBeVisible();
+  expect(within(step("目標")).getByText("請填寫目標價")).toBeVisible();
   expect(field("目標價")).toHaveFocus();
   expect(mockSavePlan).not.toHaveBeenCalled();
 });
@@ -337,12 +337,8 @@ test("[PLAN-R7.6] estimates an ETF sell plan opened from its details page", asyn
   renderPlanEditor({ defaultSid: "0050", isNarrow: true });
   await receiveSecurityTypes();
 
-  // With the stock picked in advance, the editor opens on the target step.
-  await user.click(within(step("買賣與股票")).getByRole("button", { expanded: false }));
-  await user.click(screen.getByRole("tab", { name: "賣出" }));
-  await user.click(
-    within(step("目標股數與價格")).getByRole("button", { expanded: false }),
-  );
+  // With the stock picked in advance, the editor opens on the step that holds the side.
+  await user.click(within(step("目標")).getByRole("tab", { name: "賣出" }));
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
   await user.type(field("目標價"), "200");
@@ -359,14 +355,16 @@ test("[PLAN-R11.3] asks before closing a changed window", async () => {
 
 test("[PLAN-R15.1] opens the first step of a new plan", () => {
   renderPlanEditor({ isNarrow: true });
-  expect(within(step("買賣與股票")).getByRole("combobox")).toBeVisible();
-  expect(summaryOf("目標股數與價格")).toContain("還沒填");
+  expect(within(step("股票")).getByRole("combobox")).toBeVisible();
+  expect(summaryOf("目標")).toContain("還沒填");
+  expect(summaryOf("目標")).not.toContain("買進");
 });
 
 test("[PLAN-R15.2] opens the next step once a stock is picked", async () => {
   renderPlanEditor({ isNarrow: true });
   await selectStock("2330");
-  expect(summaryOf("買賣與股票")).toContain("買進・2330 台積電");
+  expect(summaryOf("股票")).toContain("2330 台積電");
+  expect(summaryOf("股票")).not.toContain("買進");
   expect(field("目標股數")).toHaveFocus();
 });
 
@@ -375,6 +373,6 @@ test("[PLAN-R15.3] collapses every step when editing", () => {
     isNarrow: true,
     plan: { ...plan2330, plan_type: "sell", target_quantity: 2000, target_price: 650 },
   });
-  expect(summaryOf("買賣與股票")).toContain("賣出・2330 台積電");
-  expect(summaryOf("目標股數與價格")).toContain("2 張 × 650 元");
+  expect(summaryOf("股票")).toContain("2330 台積電");
+  expect(summaryOf("目標")).toContain("賣出・2 張 × 650 元");
 });

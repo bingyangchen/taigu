@@ -9,7 +9,7 @@ import React, {
 } from "react";
 
 import * as Icons from "../../icons";
-import type { QuantityUnit, TradeSide } from "../../types";
+import type { QuantityUnit, SelectedStock, TradeSide } from "../../types";
 import { getWeekdayName, isWeekend } from "../../utils/date";
 import {
   formatEditorDate,
@@ -348,6 +348,11 @@ export function QuantityUnitControl({
       onChange={(unit) => onChange(unit as QuantityUnit)}
     />
   );
+}
+
+export function formatStockSummary(stock: SelectedStock | null): string {
+  if (!stock) return "還沒填";
+  return stock.name ? `${stock.sid} ${stock.name}` : stock.sid;
 }
 
 export function EditorDeleteSection({

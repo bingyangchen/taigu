@@ -239,6 +239,9 @@
     body.main-page-white-shell-scroll {
       background-color: var(--color-bg-page);
     }
+    body.main-page-surface-shell-scroll {
+      background-color: var(--color-bg-surface);
+    }
     body.main-page-document-scroll #root {
       min-height: 100dvh;
       height: auto;
@@ -816,15 +819,28 @@ body {
   background-color: var(--color-bg-hover);
 }
 
+.StockPicker_result_stock {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--space-100);
+  color: var(--color-text-primary);
+}
+
+.StockPicker_result_sid {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
 .StockPicker_result_name {
   min-width: 0;
   overflow: hidden;
-  color: var(--color-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.StockPicker_result_sid {
+.StockPicker_result_held_shares {
   flex-shrink: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
@@ -1338,7 +1354,11 @@ body {
 
 .RecordEditor_field_accessory {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-150);
+}
+.RecordEditor_field_accessory > :last-child {
+  margin-left: auto;
 }
 
 .RecordEditor_field_hint {
@@ -1720,4 +1740,56 @@ body {
   margin: var(--space-150) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
+}
+
+/* SearchKeywordInput/SearchKeywordInput.module.scss (classes prefixed with SearchKeywordInput_) */
+.SearchKeywordInput_main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  background-color: transparent;
+  width: 100%;
+  margin: 0;
+  color: var(--color-text-secondary);
+}
+.SearchKeywordInput_main.SearchKeywordInput_m {
+  height: 100%;
+  padding: 0 var(--space-150);
+  border-radius: var(--radius-xl);
+}
+.SearchKeywordInput_main.SearchKeywordInput_l {
+  height: 55px;
+  padding: 0 var(--space-200);
+  border-radius: 0;
+  background-color: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border: none;
+}
+.SearchKeywordInput_main > .SearchKeywordInput_clear_button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+@media (any-pointer: coarse) {
+  .SearchKeywordInput_main > .SearchKeywordInput_clear_button::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}
+.SearchKeywordInput_main > input {
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  flex-grow: 1;
+  margin: 0;
+  border: none;
+  font-size: inherit;
+  font-family: inherit;
+  outline: none;
+  background-color: transparent;
+  color: var(--color-text-primary);
 }

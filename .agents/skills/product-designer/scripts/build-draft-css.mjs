@@ -30,6 +30,7 @@ const COMPONENTS = [
   "FormPageShell",
   "DestructiveActionSection",
   "RecordEditor",
+  "SearchKeywordInput",
 ];
 
 // The base styles keep the page from scrolling because the app scrolls inside its
