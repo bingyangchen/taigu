@@ -15,7 +15,7 @@ roadmap: pwa_install_prompt
 
 ## 目標
 
-使用者在瀏覽器裡使用 Taigu 時，前端會在適當的時機顯示安裝提示：Android Chrome、桌面 Chrome 與 Edge 這類能直接安裝的瀏覽器，點提示上的按鈕就會叫出瀏覽器的安裝視窗；iPhone 與 iPad 的 Safari 與 Chrome 則會打開加入主畫面的步驟說明。使用者不想再看到提示時，可以在提示上選「不再顯示」；設定頁另外放一個固定的安裝入口，讓錯過提示的使用者之後還能找到。歡迎頁的頁首也會同時顯示「登入」與「安裝」，讓回訪的使用者仍然找得到登入。
+使用者在瀏覽器裡使用 Taigu 時，前端會在適當的時機顯示安裝提示：在 Android Chrome、桌面 Chrome 與 Edge 這類能直接安裝的瀏覽器上，使用者點提示上的按鈕就會叫出瀏覽器的安裝視窗；在 iPhone 與 iPad 的 Safari 與 Chrome 上，前端則會打開加入主畫面的步驟說明。使用者不想再看到提示時，可以在提示上選「不再顯示」；設定頁另外放一個固定的安裝入口，讓錯過提示的使用者之後還能找到。歡迎頁的頁首也會同時顯示「登入」與「安裝」，讓回訪的使用者仍然找得到登入。
 
 ## 範圍
 
@@ -30,8 +30,8 @@ roadmap: pwa_install_prompt
   - 在 `frontend/src/icons/` 新增 iOS 分享按鈕樣式的圖示，給步驟說明使用。
   - 在 `frontend/src/icons/` 新增下載圖示（Flaticon uicons 的 `fi-rr-download`，與其他圖示同一套），給設定頁的「安裝 Taigu」使用，路徑照設計稿。
 - 刻意不做的事：
-  - 桌面 Safari、Firefox，以及 iOS 上的 Edge、Firefox 都不顯示安裝提示與步驟說明，桌面 Safari 也沒有「加入 Dock」的步驟說明，理由見「決策」的「要支援的瀏覽器」。
-  - LINE、Facebook 這類 App 內建的瀏覽器不顯示提示，也不提示使用者改用 Safari 或 Chrome 開啟。
+  - 前端在桌面 Safari、Firefox，以及 iOS 上的 Edge、Firefox 都不顯示安裝提示與步驟說明，理由見「決策」的「要支援的瀏覽器」。
+  - LINE、Facebook 這類 app 內建的瀏覽器不顯示提示，也不提示使用者改用 Safari 或 Chrome 開啟。
   - 不在後端記錄使用者是否選過「不再顯示」，也不依帳號同步。
   - 歡迎頁主標題下與頁面最後的按鈕維持現在的行為：只在能直接安裝時換成「安裝 Taigu」。
 
@@ -47,12 +47,12 @@ roadmap: pwa_install_prompt
   - A. 只支援有 `beforeinstallprompt` 的 Chromium 系瀏覽器，按鈕直接叫出安裝視窗。
   - B. 再加上 iPhone 與 iPad 的 Safari，按鈕打開加入主畫面的步驟說明。
   - C. 再加上 iPhone 與 iPad 的 Safari 與 Chrome，按鈕打開加入主畫面的步驟說明。
-- 取捨：iOS 上的瀏覽器都沒有 `beforeinstallprompt`，網頁沒辦法叫出安裝視窗，不過從 iOS 16.4 起，Safari 以外的瀏覽器也能把網頁加入主畫面。modern-web-guidance 這份網頁開發建議提到，除非產品會實測並持續維護步驟說明，否則不要用步驟說明代替安裝按鈕，因為瀏覽器常常移動這些按鈕的位置，例如 iOS 26 的 iPhone Safari 把「分享」收進了「⋯」選單。所以每多支援一種瀏覽器，就要多寫一套步驟說明，並在那種瀏覽器改版時重新實測。C 的代價還有：iOS 模擬器裝不了 Chrome，Chrome 的步驟只能用真的 iPhone 或 iPad 實測。
-- 結論：C。依 [StatCounter 的台灣行動瀏覽器市佔](https://gs.statcounter.com/browser-market-share/mobile/taiwan)，2026 年 6 月 iPhone 上的 Safari 佔 42.3%、Chrome 佔 14.34%，也就是 iPhone 的使用者裡約四分之一用 Chrome，所以只支援 A 或 B 的話，有一大群 iPhone 使用者看不到提示。
+- 取捨：iOS 上的瀏覽器都沒有 `beforeinstallprompt`，網頁沒辦法叫出安裝視窗，不過從 iOS 16.4 起，Safari 以外的瀏覽器也能把網頁加入主畫面。npm 上的 [modern-web-guidance](https://www.npmjs.com/package/modern-web-guidance) 這套網頁開發建議提到，除非產品會實測並持續維護步驟說明，否則不要用步驟說明代替安裝按鈕，因為瀏覽器常常移動這些按鈕的位置，例如 iOS 26 的 iPhone 的 Safari 把「分享」收進了「⋯」選單。所以每多支援一種瀏覽器，就要多寫一套步驟說明，並在那種瀏覽器改版時重新實測。C 的代價還有：iOS 模擬器裝不了 Chrome，Chrome 的步驟只能用真的 iPhone 或 iPad 實測。
+- 結論：C。依 [StatCounter 的台灣行動瀏覽器市佔](https://gs.statcounter.com/browser-market-share/mobile/taiwan)，2026 年 6 月 iPhone 上的 Safari 佔 42.3%、Chrome 佔 14.34%，也就是 iPhone 的使用者裡約四分之一用 Chrome，所以選 A 或 B 的話，約四分之一的 iPhone 使用者看不到提示。
 
   使用者原本選了 B，因為計劃當時把 iOS 上的 Chrome 寫成不能安裝、用的人也少，這兩點都不正確；使用者看到上面的數字之後改選 C。
 
-  iOS 上的其他瀏覽器、App 內建的瀏覽器與桌面 Safari 的「加入 Dock」不提供步驟說明，因為每一種都要另寫一套步驟並持續實測，計劃也還沒查證這些瀏覽器的使用者有多少。
+  前端不提供 iOS 上的其他瀏覽器、app 內建的瀏覽器與桌面 Safari「加入 Dock」的步驟說明，除了取捨寫的維護成本之外，計劃也還沒查證這些瀏覽器的使用者有多少。
 
 ### 提示出現的頁面
 
@@ -99,13 +99,16 @@ roadmap: pwa_install_prompt
   - 依上面的實測，iPhone 的步驟說明從網址列旁的「⋯」開始，並在下方註明工具列上有「分享」時直接點「分享」，這段註明是給把分頁列改成預設以外樣式的使用者看的，實作時要在模擬器確認這些樣式下「分享」的位置。iPad 的步驟說明從右上角的「分享」開始。兩種裝置的第二步都直接寫「點『更多』，再點『加入主畫面』」，因為分享選單一開始顯示的動作裡沒有「加入主畫面」。
   - 步驟說明裡的按鈕名稱是中文介面的名稱（「分享」「更多」「加入主畫面」「以網頁 App 開啟」「加入」），不過規劃時是在英文介面實測的，所以實作時要把模擬器切到繁體中文確認這些名稱，並把實測結果與日期記進 architecture.md。
 - 實作要測試、並記進 architecture.md 的瀏覽器行為：
-  - 判斷 iPhone 與 iPad 的 Safari 與 Chrome 的方法。iPadOS 的 Safari 預設送出 Mac 的 User-Agent，要另外用觸控點數區分；iPad 的 Chrome 送出哪一種 User-Agent 也要實測。iOS 上的 Edge、Firefox、App 內建的瀏覽器，以及其他 App 用來開啟連結的網頁檢視（例如 SFSafariViewController），都不能判斷成 Safari 或 Chrome。實作要實測這些瀏覽器送出的 User-Agent；前端分不出其中某一種跟 Safari 時，那一種也顯示 Safari 的步驟說明，因為步驟說明的第一句寫著「在 Safari 照著做」，使用者看得出這些步驟是給 Safari 的，並把這種情況記成與計劃不同的地方。這個方法依 User-Agent 判斷安裝的方式，跟 ui-guidelines.md「版面不看 User-Agent」不衝突，因為版面仍然只看可用空間。
+  - 判斷 iPhone 與 iPad 的 Safari 與 Chrome 的方法。iPadOS 的 Safari 預設送出 Mac 的 User-Agent，所以前端要另外用觸控點數區分 iPad 與 Mac；iPad 的 Chrome 送出哪一種 User-Agent 也要實測。iOS 上的 Edge、Firefox、app 內建的瀏覽器，以及其他 app 開啟連結時用的 WebView 或 SFSafariViewController，都不能判斷成 Safari 或 Chrome。實作要實測這些瀏覽器送出的 User-Agent；前端分不出某一種 iOS 瀏覽器跟 Safari 時，不論那種瀏覽器有沒有列在這裡（例如 Brave），前端都顯示 Safari 的步驟說明，因為步驟說明的第一句寫著「在 Safari 照著做」，使用者看得出這些步驟是給 Safari 的。實作要把這種情況記成與計劃不同的地方。這個方法依 User-Agent 判斷安裝的方式，跟 ui-guidelines.md「版面不看 User-Agent」不衝突，因為版面仍然只看可用空間。
   - Android Chrome 與桌面 Chrome 在 Taigu 已經安裝之後，於瀏覽器分頁開啟 Taigu 時不送出 `beforeinstallprompt`，所以提示與設定頁的入口都不會出現。
   - 瀏覽器有 `navigator.install()` 不代表能直接安裝：Taigu 已經安裝時，或瀏覽器不在「要支援的瀏覽器」裡時，前端都要判斷成不能直接安裝。實作要實測 `navigator.install()` 在 Taigu 已經安裝時的行為，並把前端判斷「能直接安裝」的方法記進 architecture.md。
   - 使用者在 Chrome 的安裝視窗點「取消」之後，`beforeinstallprompt` 已經用掉。實作要實測 Chrome 之後什麼時候再送出這個事件，並做到這個結果：設定頁的入口與歡迎頁的安裝按鈕只在前端現在能叫出安裝視窗時顯示，不論前端用的是 `navigator.install()` 還是 `beforeinstallprompt`，使用者都不會點了按鈕卻沒有任何反應。
   - 提示在畫面上時，使用者從 Chrome 自己的網址列或選單安裝 Taigu：Chrome 會不會送出 `appinstalled`、桌面 Chrome 會不會把目前的分頁移進 PWA 的視窗，以及這時呼叫已經過期的 `beforeinstallprompt` 的 `prompt()` 會怎樣。實作要做到這個結果：前端一知道不能再直接安裝，或頁面變成以 PWA 顯示，提示就依 INSTALL-R3 消失。
   - `beforeinstallprompt` 可能在頁面畫出來之後才送出。使用者還停在 NAV-R2 列出的頁面時，提示要在事件送出時出現。實作要記下測試的人怎麼看出前端在什麼時候變成能直接安裝，讓 INSTALL-R2.1 與 R2.10 到 R2.13 能人工確認。
-  - 在真的 iPhone 上，iOS 26 的 Chrome 加入主畫面的步驟，以及從 Chrome 加入主畫面的 Taigu 開啟時是不是像從 Safari 加入的一樣，沒有瀏覽器的網址列。iOS 模擬器裝不了 Chrome，所以這一項由使用者用自己的 iPhone 實測；有 iPad 的話，也實測 iPad 的 Chrome。實作照實測結果改寫設計稿裡 Chrome 的步驟說明。如果開啟時仍有 Chrome 的網址列，iOS 上的 Chrome 就改成不提供安裝，並記成與計劃不同的地方。前端分得出 iPad 的 Chrome 與 Safari，但 iPad 的 Chrome 沒有在真的 iPad 上實測過時，iPad 的 Chrome 改成不提供安裝，同樣記成與計劃不同的地方。前端分不出兩者時，不論 iPad 的 Chrome 有沒有實測過，兩者都顯示 iPad 的 Safari 的步驟說明，因為 Safari 的步驟實測過，而且步驟說明的第一句寫著「在 Safari 照著做」，用 Chrome 的人看得出這些步驟是給 Safari 的；這種情況也記成與計劃不同的地方。iPad 的 Chrome 的步驟說明用跟 iPhone 的 Chrome 相同的版面，內容照實測結果寫。
+  - 在真的 iPhone 上，iOS 26 的 Chrome 加入主畫面的步驟，以及從 Chrome 加入主畫面的 Taigu 開啟時是不是像從 Safari 加入的一樣，沒有瀏覽器的網址列。iOS 模擬器裝不了 Chrome，所以這一項由使用者用自己的 iPhone 實測；有 iPad 的話，也實測 iPad 的 Chrome。實作照實測結果改寫設計稿裡 Chrome 的步驟說明；iPad 的 Chrome 的步驟說明用跟 iPhone 的 Chrome 相同的版面，內容照實測結果寫。實作依實測結果照以下規則處理，每一種情況都記成與計劃不同的地方：
+    - 從 Chrome 加入主畫面的 Taigu 開啟時仍有 Chrome 的網址列：iOS 上的 Chrome 改成不提供安裝。
+    - 前端分得出 iPad 的 Chrome 與 Safari，但 iPad 的 Chrome 沒有在真的 iPad 上實測過：iPad 的 Chrome 改成不提供安裝。
+    - 前端分不出 iPad 的 Chrome 與 Safari：不論 iPad 的 Chrome 有沒有實測過，前端在這兩種瀏覽器上都顯示 iPad 的 Safari 的步驟說明，理由同「判斷 iPhone 與 iPad 的 Safari 與 Chrome 的方法」那一項，而且 Safari 的步驟實測過。
   - iPhone 的 Safari 什麼時候重新載入放在背景的分頁。實作要記下測試的人怎麼確認切回分頁時 Safari 沒有重新載入頁面，讓 INSTALL-R2.14 能人工確認。
 - 前端怎麼保存提示的狀態：是否點過安裝按鈕與是否選過「不再顯示」存在這個瀏覽器的本機儲存空間（跟側邊欄的收合狀態一樣），這些資料不屬於帳號，所以前端依 ACCT-R17 清除帳號資料時不清除。這次開啟 Taigu 之後提示有沒有出現過只記在記憶體裡，瀏覽器重新載入頁面時就清掉，從 bfcache 還原頁面時則跟著頁面一起還原。
 - 提示已經在畫面上時，使用者打開視窗、bottom sheet 或螢幕鍵盤，提示就消失（INSTALL-R3）。前端不讓提示留在視窗、bottom sheet 或螢幕鍵盤上面，因為使用者這時正在處理別的事，提示會蓋住他正在操作的內容；前端也不讓提示暫時隱藏、等它們都關閉再出現，因為這次開啟 Taigu 時使用者已經看過提示。

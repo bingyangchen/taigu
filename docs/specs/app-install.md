@@ -33,9 +33,9 @@ flowchart TD
 
   Safari 與 Chrome 把分享按鈕放在不同的位置，iPhone 與 iPad 的 Safari 也不一樣，所以步驟說明依使用者用的瀏覽器與裝置寫出各自的按鈕位置。
 
-- 不提供安裝：Taigu 以 PWA 開啟，或瀏覽器是其他瀏覽器，例如 Firefox、桌面 Safari、iOS 上的 Edge 與 Firefox，以及 LINE 這類 App 內建的瀏覽器。前端不顯示任何安裝按鈕。
+- 不提供安裝：Taigu 以 PWA 開啟，或瀏覽器是其他瀏覽器，例如 Firefox、桌面 Safari、iOS 上的 Edge 與 Firefox，以及 LINE 這類 app 內建的瀏覽器。前端不顯示任何安裝按鈕。
 
-  其中有些瀏覽器也能把 Taigu 加入主畫面或 Dock，例如桌面 Safari，不過前端不提供這些瀏覽器的步驟說明。
+  其中有些瀏覽器自己也能把 Taigu 加入主畫面或 Dock，例如桌面 Safari。
 
 使用者在這個瀏覽器點過任何一個安裝按鈕之後，前端記下這件事，依 INSTALL-R2 不再自動顯示安裝提示。
 
@@ -55,7 +55,7 @@ flowchart TD
   - 前提：使用者在 iPhone 的 Chrome 開啟 Taigu 的設定頁。
   - 動作：點「安裝 Taigu」。
   - 結果：畫面顯示在 Chrome 加入主畫面的步驟說明。
-- INSTALL-R1.5 在不提供安裝的瀏覽器
+- INSTALL-R1.5 前端不提供安裝的瀏覽器沒有安裝按鈕
   - 前提：使用者在 iPhone 的 Firefox 開啟 Taigu 的設定頁。
   - 動作：查看「關於」區塊。
   - 結果：「關於」區塊沒有「安裝 Taigu」。
@@ -64,7 +64,7 @@ flowchart TD
   - 動作：在 Chrome 的分頁裡開啟 Taigu 的設定頁 `/settings`，再開啟歡迎頁 `/welcome`。
   - 結果：設定頁的「關於」區塊沒有「安裝 Taigu」；歡迎頁的頁首只有「登入」，主標題下的按鈕是「開始免費使用」。
 
-> 設計理由：iOS 上的瀏覽器沒辦法讓網頁叫出安裝視窗，所以 iPhone 與 iPad 的 Safari 與 Chrome 改用步驟說明。只支援這兩種瀏覽器，因為它們是 iPhone 使用者最常用的瀏覽器，而每多支援一種瀏覽器，就要多寫一套步驟說明，並在那種瀏覽器改版時重新實測；桌面 Safari 的「加入 Dock」也是同樣的原因。代價是 iOS 或 Chrome 改版移動按鈕時（例如 iOS 26 把 iPhone Safari 的「分享」收進「⋯」選單），步驟說明就要跟著改，而且 iOS 模擬器裝不了 Chrome，Chrome 的步驟只能用真的 iPhone 或 iPad 實測。完整討論見 [0018](../plans/archive/0018-pwa-install-prompt.md)。
+> 設計理由：iOS 上的瀏覽器沒辦法讓網頁叫出安裝視窗，所以 iPhone 與 iPad 的 Safari 與 Chrome 改用步驟說明。前端只支援這兩種瀏覽器，因為它們是 iPhone 使用者最常用的瀏覽器，而每多支援一種瀏覽器，就要多寫一套步驟說明，並在那種瀏覽器改版時重新實測（例如 iOS 26 把 iPhone 的 Safari 的「分享」收進「⋯」選單）；前端不提供桌面 Safari「加入 Dock」的步驟說明，也是因為要多寫一套步驟說明並持續實測。代價是 iOS 模擬器裝不了 Chrome，Chrome 的步驟只能用真的 iPhone 或 iPad 實測。完整討論見 [0018](../plans/archive/0018-pwa-install-prompt.md)。
 
 ### INSTALL-R2 自動出現的安裝提示
 
@@ -126,7 +126,7 @@ flowchart TD
   - 前提：使用者已經把 Taigu 安裝成 PWA。
   - 動作：從主畫面開啟 Taigu，畫面顯示儀表板。
   - 結果：畫面沒有安裝提示。
-- INSTALL-R2.8 不提供安裝的瀏覽器不出現
+- INSTALL-R2.8 在前端不提供安裝的瀏覽器上不出現
   - 前提：使用者在 Firefox 登入 Taigu。
   - 動作：開啟儀表板。
   - 結果：畫面沒有安裝提示。
@@ -176,7 +176,7 @@ flowchart TD
 - 使用者關閉提示。
 - 使用者換到其他頁面。
 - 畫面打開視窗、bottom sheet 或螢幕鍵盤。
-- 這個瀏覽器變成不提供安裝（INSTALL-R1），或 Taigu 變成以 PWA 開啟，例如使用者從瀏覽器自己的選單安裝了 Taigu。
+- 安裝的方式變成不提供安裝（INSTALL-R1），例如使用者從瀏覽器自己的選單安裝了 Taigu。
 
 提示不會因為時間過去而自動消失。
 
