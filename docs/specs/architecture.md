@@ -429,7 +429,7 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 ### 安裝 Taigu
 
-前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件，INSTALL-R1 的「能直接安裝」指的是前端現在能叫出瀏覽器的安裝視窗：瀏覽器有 `navigator.install()`，或前端收到了這個事件、而且還沒用掉。兩者都有時，前端用 `navigator.install()`。`manifest.json` 的 `id` 是 `/`，跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響，而 `navigator.install()` 要求 manifest 有 `id`。
+前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件，INSTALL-R1 的「能直接安裝」指的是 Taigu 還沒安裝在這個瀏覽器，而且前端現在能叫出瀏覽器的安裝視窗。瀏覽器有 `navigator.install()` 時，前端用 `navigator.install()` 叫出安裝視窗。`manifest.json` 的 `id` 是 `/`，跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響，而 `navigator.install()` 要求 manifest 有 `id`。
 
 INSTALL-R2 記下的值存在瀏覽器的 localStorage。
 

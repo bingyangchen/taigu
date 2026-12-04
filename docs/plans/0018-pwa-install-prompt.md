@@ -88,9 +88,10 @@ roadmap: pwa_install_prompt
 - 實作要測試、並記進 architecture.md 的瀏覽器行為：
   - 判斷 iPhone 與 iPad 的 Safari 的方法。iPadOS 的 Safari 預設送出 Mac 的 User-Agent，要另外用觸控點數區分，而 iOS 上的 Chrome、Edge、Firefox 與 App 內建的瀏覽器都不能判斷成 Safari。這是依 User-Agent 判斷「能不能安裝」，跟 ui-guidelines.md「版面不看 User-Agent」不衝突，因為版面仍然只看可用空間。
   - Android Chrome 與桌面 Chrome 在 Taigu 已經安裝之後，於瀏覽器分頁開啟 Taigu 時不送出 `beforeinstallprompt`，所以提示與設定頁的入口都不會出現。
+  - 只有瀏覽器有 `navigator.install()` 不代表能安裝：Taigu 已經安裝時，或瀏覽器不在「要支援的瀏覽器」裡時，前端都要判斷成不能直接安裝。實作要實測 `navigator.install()` 在 Taigu 已經安裝時的行為，並把前端判斷「能直接安裝」的方法記進 architecture.md。
   - 使用者在 Chrome 的安裝視窗點「取消」之後，`beforeinstallprompt` 已經用掉。實作要實測 Chrome 之後什麼時候再送出這個事件，並做到這個結果：設定頁的入口與歡迎頁的安裝按鈕只在前端現在能叫出安裝視窗時顯示，不論前端用的是 `navigator.install()` 還是 `beforeinstallprompt`，使用者都不會點了按鈕卻沒有任何反應。
   - `beforeinstallprompt` 可能在頁面畫出來之後才送出。使用者還停在可以顯示提示的頁面時，提示要在事件送出時出現。
-- 前端怎麼保存提示的狀態：存在這個瀏覽器的本機儲存空間（跟側邊欄的收合狀態一樣），只記下第一次開啟 NAV-R2 頁面的日期、提示出現的次數與最後一次出現的日期，以及是否點過安裝按鈕。這些資料不屬於帳號，所以登出時依 ACCT-R17 清除帳號資料時不清除。日期依台灣時間計算。
+- 前端怎麼保存提示的狀態：存在這個瀏覽器的本機儲存空間（跟側邊欄的收合狀態一樣），只記下第一次開啟 NAV-R2 頁面的日期、提示出現的次數與最後一次出現的日期，以及是否點過安裝按鈕。這些資料不屬於帳號，所以前端依 ACCT-R17 清除帳號資料時不清除。日期依台灣時間計算。
 - 判斷螢幕鍵盤有沒有打開的方法（INSTALL-R2 的等待條件之一）由實作決定，並記進 architecture.md。
 - 提示不搶焦點，用 live region 讓 screen reader 讀出提示的文字，關閉按鈕的名稱是「關閉」，鍵盤焦點在提示裡時按 Esc 也會關閉。開啟「減少動態效果」時，提示直接出現與消失，不滑動。
 - 提示上的「安裝」維持 toast 大小的按鈕，在觸控螢幕上用跟 toast 關閉按鈕一樣的做法把可點範圍加高到 44px，符合 ui-guidelines.md「可讀性與操作」。
