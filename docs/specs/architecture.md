@@ -407,6 +407,15 @@ Google 與瀏覽器在這個流程裡的行為如下：
 
   > 設計理由：選擇拖動時收起鍵盤，跟原生 App 的清單一樣。不採用鍵盤開著時隱藏導覽列與加號選單，因為頁面仍會在鍵盤上方捲動，畫面上的位置還是跟著鍵盤跑。iOS 不支援 viewport 的 `interactive-widget` 與 VirtualKeyboard API，所以也不能用這兩者讓版面避開鍵盤。
 
+- 在窄版的編輯頁，`RecordEditor` 也在使用者拖動頁面時讓有焦點的欄位失去焦點，收起鍵盤，跟 `SearchKeywordInput` 一樣用 `frontend/src/utils/useDismissKeyboardOnDrag.ts`。不過以下兩種拖動不收起鍵盤：
+  - 從「股票」欄位的建議清單或搜尋結果開始的拖動，因為 `StockPicker` 在欄位失去焦點時會關掉清單，使用者就不能捲動清單找股票。
+
+    `StockPicker` 在包住欄位與清單的元素上加 `data-keyboard-field`，`SearchKeywordInput` 在包住搜尋框與清除按鈕的元素上加，從加了這個屬性的元素裡、欄位以外的地方開始的拖動都不收起鍵盤。
+
+  - 長按欄位之後的拖動，因為 iOS 這時是在移動游標。
+
+  2026-12 在 iOS 26.2 模擬器的 Safari 實測，在交易紀錄的編輯頁裡，鍵盤開著時拖動頁面，鍵盤會收起；在「最近記過」清單上拖動時，清單捲動，鍵盤與清單都留著；長按「成交股數」之後拖動時，鍵盤留著。
+
 - `Main` 把發布到 Redux 的 `scrollTop` 限制在 0 到可捲動的最大值之間，因為 Safari 回彈時捲動位置會超過這個最大值：2026-11 在 iOS 26.2 模擬器的 iPhone 17 Pro 實測，Safari 的窄版儀表板可捲動的最大值是 723，快滑到底部回彈時 `window.scrollY` 最高到 1136。在窄版歷史紀錄頁只往下快滑到底部時，回彈的後半段會被 `ScrollAwareFloatingControls` 當成往上捲，讓搜尋框浮出；`Main` 把 `scrollTop` 限制在最大值以內之後，搜尋框就不再浮出。同一次實測中，頁面在頂端與捲到底部時，`document.documentElement.clientHeight` 與 `window.innerHeight` 都是 714，所以用 `clientHeight` 算出的最大值就是頁面實際能捲到的最大值。
 - `Main` 還原捲動位置時，例如使用者按上一頁回到前一個頁面時，把 `isScrollTopRestored` 設成 true，使用者捲動時設成 false。`isScrollTopRestored` 是 true 時，`ScrollAwareFloatingControls` 清掉之前累計的捲動方向與距離，從搜尋框在原位的狀態重新判斷搜尋框要留在原位、收起還是浮出，所以搜尋框的狀態跟使用者從頁面頂端捲到這個位置時一樣。
 
@@ -444,7 +453,11 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 - 成交股數上次用的單位存在 localStorage 的 `record_editor_quantity_unit`，不過這個單位是這個瀏覽器的設定、不是帳號資料，所以登出時不清除。
 - 後端回額度不足時，前端先關掉最先開啟、而且沒有設定 `staysOpenOnQuotaExceeded` 的視窗，再顯示 `PlanUpsellModal`（見 BILL-R9）；交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器視窗都設定了 `staysOpenOnQuotaExceeded`（REC-R7、PLAN-R5；手續費折讓不受額度限制，見 FEE-R13）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗再換頁，編輯器這時不顯示「捨棄變更？」。
-- 窄版的編輯頁用 `visualViewport` 判斷鍵盤有沒有彈出（`frontend/src/utils/useKeyboardViewport.ts`），鍵盤彈出時前端把編輯頁固定在 `visualViewport` 的範圍內，讓主要按鈕留在鍵盤上方。iOS Safari、iOS 的 PWA 與 Android Chrome 上的實際行為還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
+- 窄版的編輯頁用 `visualViewport` 判斷鍵盤有沒有開著（`frontend/src/utils/useKeyboardViewport.ts`），`visualViewport` 的高度比 `document.documentElement.clientHeight` 少 150px 以上時，前端判斷鍵盤開著，把編輯頁固定在 `visualViewport` 的範圍內，讓主要按鈕留在鍵盤上方。
+
+  > 設計理由：判斷鍵盤時跟 `clientHeight` 比，不跟 `window.innerHeight` 比，因為 iOS 26.2 模擬器的 Safari 為了讓被鍵盤蓋住的欄位露出來，會把頁面捲過文件的底端，`innerHeight` 也跟著少掉捲過頭的距離。2026-12 在 iOS 26.2 模擬器的 Safari 實測，鍵盤開著時，選好股票之後前端把焦點移到被鍵盤蓋住的「成交股數」，Safari 把頁面捲過文件的底端 176px，`innerHeight` 從 714 變成 538，`visualViewport` 的高度是 404，`innerHeight` 只比 `visualViewport` 的高度多 134px，不到 150px，所以跟 `innerHeight` 比時，前端判斷鍵盤沒開，金額摘要仍顯示所有內容，主要按鈕被鍵盤蓋住；這段期間 `clientHeight` 一直是 714。
+
+- 2026-12 在 iOS 26.2 模擬器實測，交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯頁在 Safari 裡，以及交易紀錄、現金股利紀錄與買賣計畫的編輯頁在加到主畫面的網頁 App 裡，鍵盤開著時，主要按鈕都在鍵盤上方，有焦點的欄位與「股票」欄位的清單都沒有被金額摘要蓋住。實測的操作包括選好股票之後焦點自動移到「成交股數」、點開編輯頁裡收合的段落、在 Safari 裡用鍵盤上方的箭頭換到下一個欄位，以及用注音輸入法在「股票」欄位搜尋股票。Android Chrome 還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 - 日期欄位是 `type="date"` 的 input，前端在 `change` 事件的值是空字串時，把欄位恢復成原本的日期。2026-11 在 macOS 的 Chrome 158 實測，焦點在日期欄位時按 Backspace，Chrome 會清空年、月、日其中一格，並觸發值是空字串的 `change` 事件，恢復之後欄位仍是原本的日期；iOS Safari 與 Android Chrome 的日期選擇器的「清除」還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 
 ### Design Token
