@@ -427,6 +427,18 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 > 設計理由：以前淨手續費直接存在 Redux，每次新增、修改、刪除交易紀錄或手續費折讓時再修補這個值，結果算出來的值會跟紀錄對不上。改成讀取時才算之後，儀表板與費用與稅頁顯示的數字一定跟紀錄一致。
 
+### 安裝 Taigu
+
+前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件，所以 INSTALL-R1 的「能直接安裝」指的是前端已經收到這個事件、而且還沒用掉；瀏覽器有 `navigator.install()` 時，前端優先用 `navigator.install()`。`manifest.json` 的 `id` 是 `/`，跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響，而 `navigator.install()` 要求 manifest 有 `id`。
+
+INSTALL-R2 記下的第一天、出現次數、上次出現的日期，以及是否點過安裝按鈕，存在瀏覽器的 localStorage，跟側邊欄的收合狀態（NAV-R1）一樣屬於這個瀏覽器，所以前端依 ACCT-R17 清除帳號資料時不清除這些值。
+
+2026-12 在 iOS 26.2 模擬器（英文介面）實測，在 Safari 加入主畫面的步驟如下：
+
+- iPhone 17 的 Safari 用預設的分頁列樣式時，網址列旁只有「⋯」，點開之後才有「Share」。iPad mini（A17 Pro）的 Safari 把分享按鈕直接放在工具列右上角。
+- 分享選單第一屏沒有「Add to Home Screen」，要點動作列最右邊的「More」才看得到。
+- 點「Add to Home Screen」之後，「Open as Web App」預設是開啟的，點「Add」就完成；加入時用的網址是 manifest 的 `start_url`，也就是 `https://taigu.tw/`。
+
 ### 頁面的 Head
 
 每個頁面用 `PageMeta`（`frontend/src/components/PageMeta/PageMeta.tsx`）render React 19 原生的 `<title>`、`<meta>`、`<link>`，React 把這些 tag 放進 head，換到其他頁面時移除舊頁面的 tag。Prerender 也用這些頁面產生 HTML 裡的 head tag，所以頁面的 metadata 只寫在頁面裡。
@@ -649,6 +661,7 @@ sequenceDiagram
 | 方案與付款 | `/settings/current-plan` | [billing.md](billing.md) |
 | 問題回報 | `/settings`、`/settings/issue-report` | [issue-reports.md](issue-reports.md) |
 | 使用統計 | 要登入才能使用的頁面（見 ACCT-R3），後台 `/admin` 底下的頁面除外 | [usage-stats.md](usage-stats.md) |
+| 安裝 Taigu | NAV-R2 列出的頁面、`/settings`、`/welcome` | [app-install.md](app-install.md) |
 | 後台 | `/admin`、`/admin/usage`、`/admin/subscriptions`、`/admin/issue-reports`、`/settings` | [admin.md](admin.md) |
 | 公開頁面 | `/welcome`、`/privacy-policy`、`/terms-of-service`，以及其他找不到的網址 | [public-pages.md](public-pages.md) |
 
