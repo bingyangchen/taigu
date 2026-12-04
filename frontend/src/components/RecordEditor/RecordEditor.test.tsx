@@ -1402,8 +1402,8 @@ describe("oversold sells", () => {
     // The notice under the quantity is out of sight once its step collapses, and a
     // backfilled sell can leave the holdings line looking fine.
     renderTradeEditor({ trades: [trade("2330", "2026-11-20", 2000)], isNarrow: true });
-    await user.click(screen.getByRole("tab", { name: "賣出" }));
     await searchAndSelect("2330");
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
     await user.type(field("成交股數"), "3");
     await user.type(field("成交單價"), "1050");
     await user.click(within(step("費用與稅")).getByRole("button"));
@@ -1414,15 +1414,21 @@ describe("oversold sells", () => {
 
   test("[REC-R24.13] flags both problems on the collapsed step", async () => {
     quotes = {
-      "2330": { sid: "2330", name: "台積電", quantity: 0, close: 1045, fluct_price: 15 },
+      "2330": {
+        sid: "2330",
+        name: "台積電",
+        quantity: 0,
+        close: 1045,
+        fluct_price: 15,
+      },
     };
     renderTradeEditor({
       trades: [trade("2330", "2026-11-20", 2000)],
       isNarrow: true,
       stockInfo: quotes,
     });
-    await user.click(screen.getByRole("tab", { name: "賣出" }));
     await searchAndSelect("2330");
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
     await user.type(field("成交股數"), "3");
     await user.type(field("成交單價"), "10400");
     await user.click(within(step("費用與稅")).getByRole("button"));
@@ -1670,6 +1676,45 @@ describe("stock field", () => {
     expect(screen.getByText("請從搜尋結果選擇一檔股票")).toBeInTheDocument();
     expect(stockInput()).toHaveValue("2317");
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
+  });
+});
+
+describe("dragging the narrow page", () => {
+  function drag(element: Element): void {
+    // The dialog's scroll lock reads `changedTouches`.
+    const at = (clientY: number) => {
+      const touches = [{ clientX: 200, clientY }];
+      return { touches, changedTouches: touches, targetTouches: touches };
+    };
+    fireEvent.touchStart(element, at(400));
+    fireEvent.touchMove(element, at(300));
+  }
+
+  test("closes the keyboard", async () => {
+    // Otherwise the page scrolls above the keyboard with the summary riding on top.
+    renderTradeEditor({ isNarrow: true });
+    await searchAndSelect("2330");
+    await user.click(field("成交股數"));
+    drag(document.body);
+    expect(field("成交股數")).not.toHaveFocus();
+  });
+
+  test("keeps the stock list open while it is dragged", async () => {
+    // The list closes when the stock field loses the focus.
+    renderTradeEditor({ isNarrow: true, trades: [trade("2330", "2026-11-01", 1000)] });
+    await user.click(stockInput());
+    drag(screen.getByRole("option", { name: /2330/ }));
+    advance(150);
+    expect(stockInput()).toHaveFocus();
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+  });
+
+  test("keeps the keyboard in the editor dialog", async () => {
+    renderTradeEditor({ isNarrow: false });
+    await searchAndSelect("2330");
+    await user.click(field("成交股數"));
+    drag(document.body);
+    expect(field("成交股數")).toHaveFocus();
   });
 });
 
