@@ -229,9 +229,16 @@ $saved-mark-duration: 480ms;
   min-width: 0;
 }
 
+// The last control sits at the right edge; an earlier one, such as the trade
+// side beside the quantity unit, stays at the left.
 .field_accessory {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-150);
+
+  & > :last-child {
+    margin-left: auto;
+  }
 }
 
 .field_hint {

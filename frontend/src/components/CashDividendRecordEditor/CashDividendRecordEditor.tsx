@@ -29,6 +29,7 @@ import {
   EditorDeleteSection,
   EditorNumberField,
   EditorStep,
+  formatStockSummary,
   getFinishButtonId,
   getSubmitButtonId,
   HoldingChange,
@@ -268,11 +269,7 @@ export default function CashDividendRecordEditor({
         title="股票"
         state={steps.getStepState("pick", filled)}
         isCollapsible={isCollapsible}
-        summary={
-          form.stock
-            ? `${form.stock.sid}${form.stock.name ? ` ${form.stock.name}` : ""}`
-            : "還沒填"
-        }
+        summary={formatStockSummary(form.stock)}
         flag={
           pendingKeyword
             ? { tone: "error", text: PENDING_KEYWORD_MESSAGE }

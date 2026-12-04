@@ -230,8 +230,8 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
   expect(currentPath).toBe("/records/trade/1/edit");
   expect(screen.getByRole("heading", { name: "編輯交易紀錄" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(summaryOf("買賣與股票")).toContain("買進・2330 台積電");
-  expect(summaryOf("股數與單價")).toContain("× 600 元");
+  expect(summaryOf("股票")).toContain("2330 台積電");
+  expect(summaryOf("成交")).toContain("買進・1 張 × 600 元");
 });
 
 test("[REC-R11.2] opens the editor window from a row in the wide layout", async () => {
@@ -395,9 +395,7 @@ test("[PLAN-R9.2] edits a plan on the edit page in the narrow layout", async () 
 
   await user.click(listRow(/2330/u));
   expect(currentPath).toBe("/plans/7/edit");
-  await user.click(
-    within(step("目標股數與價格")).getByRole("button", { expanded: false }),
-  );
+  await user.click(within(step("目標")).getByRole("button", { expanded: false }));
   await replaceValue(field("目標價"), "520");
   await user.click(screen.getByRole("button", { name: "儲存變更" }));
   await settle();

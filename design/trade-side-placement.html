@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>買賣別的位置｜Taigu 設計稿</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      /* Draft-only: the bar that switches entries. Not part of the app. */
+      :root {
+        --demo-bar: 52px;
+      }
+      body {
+        background-color: var(--color-bg-page);
+      }
+      .demo_bar {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        gap: var(--space-150);
+        height: var(--demo-bar);
+        padding: 0 var(--space-150);
+        overflow-x: auto;
+        border-bottom: 1px solid var(--color-border-default);
+        background-color: var(--color-bg-surface);
+        font-size: var(--font-size-xs);
+        color: var(--color-text-secondary);
+        white-space: nowrap;
+      }
+      .demo_bar select {
+        min-height: 36px;
+        padding: 0 var(--space-100);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background-color: var(--color-bg-surface);
+        color: var(--color-text-primary);
+        font: inherit;
+      }
+      .demo_bar label {
+        display: flex;
+        align-items: center;
+        gap: var(--space-075);
+      }
+
+      /* Narrow page: the app's edit page fills the screen below the demo bar. */
+      .stage_narrow {
+        display: none;
+      }
+      .stage_wide {
+        display: block;
+      }
+      @media (width < 600px), (height < 480px) {
+        .stage_narrow {
+          display: block;
+        }
+        .stage_wide {
+          display: none;
+        }
+        .stage_narrow .RecordEditor_narrow_page {
+          height: calc(100dvh - var(--demo-bar));
+        }
+      }
+
+      /* Wide: a stand-in for the stock details page behind the editor modal. */
+      .app_shell {
+        display: grid;
+        grid-template-columns: var(--layout-sidebar-width) 1fr;
+        min-height: calc(100dvh - var(--demo-bar));
+      }
+      .app_sidebar {
+        background-color: var(--color-bg-surface);
+        border-right: 1px solid var(--color-border-subtle);
+      }
+      .app_content {
+        padding: var(--space-400);
+        color: var(--color-text-secondary);
+      }
+      .stage_wide .Modal_main {
+        top: calc(50% + var(--demo-bar) / 2);
+        height: min(720px, 100dvh - var(--demo-bar) - var(--space-800));
+      }
+      .stage_wide .Modal_background {
+        top: var(--demo-bar);
+      }
+
+      /* Copies TradeRecordEditor's `.summary_note`, which shared CSS does not compile. */
+      .summary_note {
+        margin-left: var(--space-075);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+      .trial_action {
+        display: block;
+        min-height: 44px;
+        padding: 0;
+        border: none;
+        background: none;
+        color: var(--color-text-accent);
+        font: inherit;
+        font-weight: var(--font-weight-bold);
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo_bar" role="group" aria-label="設計稿切換">
+      <label
+        >入口
+        <select id="demo-entry">
+          <option value="details">帶入 2330（窄版從個股詳情頁，寬版用網址開啟）</option>
+          <option value="blank">沒有帶入股票</option>
+          <option value="edit">編輯既有紀錄</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="stage_narrow" id="stage-narrow"></div>
+    <div class="stage_wide" id="stage-wide"></div>
+
+    <script>
+      const ICON_EXCLAMATION =
+        '<path d="M24,24H12C5.383,24,0,18.617,0,12S5.383,0,12,0s12,5.383,12,12v12ZM12,2C6.486,2,2,6.486,2,12s4.486,10,10,10h10V12c0-5.514-4.486-10-10-10Zm1,3h-2V15h2V5Zm0,12h-2v2h2v-2Z"/>';
+      const ICON_CHECK = '<path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/>';
+      const ICON_CHEVRON_LEFT =
+        '<path d="M16.752,23.994,6.879,14.121a3,3,0,0,1,0-4.242L16.746.012,18.16,1.426,8.293,11.293a1,1,0,0,0,0,1.414l9.873,9.873Z"/>';
+      const ICON_X =
+        '<path d="M23.707.293h0a1,1,0,0,0-1.414,0L12,10.586,1.707.293a1,1,0,0,0-1.414,0h0a1,1,0,0,0,0,1.414L10.586,12,.293,22.293a1,1,0,0,0,0,1.414h0a1,1,0,0,0,1.414,0L12,13.414,22.293,23.707a1,1,0,0,0,1.414,0h0a1,1,0,0,0,0-1.414L13.414,12,23.707,1.707A1,1,0,0,0,23.707.293Z"/>';
+      const icon = (path, size) =>
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" fill="currentColor" viewBox="0 0 24 24">${path}</svg>`;
+
+      const TODAY = "12/4（五）";
+      const HOLDINGS = { "0050": 5000, 2317: 3000, 2330: 2000, 2881: 10000, 2884: 8000 };
+      const NAMES = {
+        "0050": "元大台灣50",
+        2317: "鴻海",
+        2330: "台積電",
+        2454: "聯發科",
+        2603: "長榮",
+        2881: "富邦金",
+        2884: "玉山金",
+      };
+      const RECENT = ["2330", "2317", "2603", "0050", "2454"];
+      const SIDE_LABEL = { buy: "買進", sell: "賣出" };
+      const fmt = (n) => n.toLocaleString("en-US");
+
+      const params = new URLSearchParams(location.search);
+      const state = {
+        entry: params.get("entry") ?? "details",
+      };
+      let form;
+      let openStep;
+
+      function resetForm() {
+        if (state.entry === "edit") {
+          form = {
+            side: "sell",
+            sid: "2317",
+            unit: "share",
+            qty: "200",
+            price: "150",
+            isEdit: true,
+          };
+          openStep = null;
+        } else {
+          form = {
+            side: params.get("side") ?? "buy",
+            sid: state.entry === "details" ? "2330" : null,
+            unit: "lot",
+            qty: params.get("qty") ?? "",
+            price: params.get("price") ?? "",
+            isEdit: false,
+          };
+          openStep = form.sid ? "quantity" : "pick";
+        }
+      }
+
+      const num = (text) => (text === "" ? null : Number(text.replace(/,/g, "")));
+      function values() {
+        const qty = num(form.qty);
+        const price = num(form.price);
+        const shares = qty === null ? null : form.unit === "lot" ? qty * 1000 : qty;
+        if (!shares || price === null) return { shares, price, amount: null };
+        const amount = Math.round(shares * price);
+        const handlingFee = Math.max(1, Math.floor((amount * 1425) / 1000000));
+        const tax = form.side === "sell" ? Math.floor((amount * 30) / 10000) : 0;
+        return { shares, price, amount, handlingFee, tax, fee: handlingFee + tax };
+      }
+
+      // ---- Shared components, with the DOM their .tsx renders ----
+      function segmented(label, options, value, width, dataKey) {
+        const index = Math.max(
+          options.findIndex((o) => o.value === value),
+          0,
+        );
+        return `<div class="SegmentedControl_main SegmentedControl_subtle">
+          <div role="tablist" aria-label="${label}" class="SegmentedControl_list"
+            style="--active-index:${index};--option-count:${options.length};--option-width:${width}">
+            <div class="SegmentedControl_sliding_background"></div>
+            ${options
+              .map(
+                (o) =>
+                  `<button type="button" role="tab" class="SegmentedControl_trigger" data-${dataKey}="${o.value}"
+                    data-state="${o.value === value ? "active" : "inactive"}" aria-selected="${o.value === value}">${o.label}</button>`,
+              )
+              .join("")}
+          </div>
+        </div>`;
+      }
+      const sideControl = () =>
+        segmented(
+          "買賣別",
+          [
+            { label: "買進", value: "buy" },
+            { label: "賣出", value: "sell" },
+          ],
+          form.side,
+          "65px",
+          "side",
+        );
+      const unitControl = () =>
+        segmented(
+          "股數單位",
+          [
+            { label: "張", value: "lot" },
+            { label: "股", value: "share" },
+          ],
+          form.unit,
+          "52px",
+          "unit",
+        );
+
+      function labeledInput(title, value, { suffix, type = "text", key } = {}) {
+        return `<fieldset class="LabeledInput_main">
+          <legend>${title}</legend>
+          <input aria-label="${title}" type="${type}" value="${value}" ${key ? `data-input="${key}"` : ""} inputmode="decimal" />
+          ${suffix ? `<span class="LabeledInput_suffix">${suffix}</span>` : ""}
+        </fieldset>`;
+      }
+
+      function stockPicker() {
+        if (form.sid && !form.isChanging) {
+          return `<div class="StockPicker_main"><fieldset class="StockPicker_field"><legend>股票</legend>
+            <button type="button" class="StockPicker_selected_stock" data-action="change-stock">
+              <span class="StockPicker_selected_identity">
+                <span class="StockPicker_selected_name">${NAMES[form.sid]}</span>
+                <span class="StockPicker_selected_sid">${form.sid}</span>
+              </span>
+              <span class="StockPicker_change_action">更換</span>
+            </button></fieldset></div>`;
+        }
+        const sids = RECENT;
+        const title = "最近記過";
+        return `<div class="StockPicker_main">
+          <fieldset class="StockPicker_field StockPicker_focused"><legend class="StockPicker_focused">股票</legend>
+            <input role="combobox" type="search" aria-label="股票" aria-expanded="true" placeholder="輸入證券代號或名稱" data-input="keyword" value="${form.keyword ?? ""}" />
+          </fieldset>
+          <div class="StockPicker_search_panel">
+            <div class="StockPicker_group_title">${title}</div>
+            <div class="StockPicker_results" role="listbox">
+              ${sids
+                .map(
+                  (sid) => `<button type="button" role="option" class="StockPicker_result" data-pick="${sid}">
+                    <span class="StockPicker_result_stock"><span class="StockPicker_result_sid">${sid}</span><span class="StockPicker_result_name">${NAMES[sid]}</span></span>
+                    ${HOLDINGS[sid] ? `<span class="StockPicker_result_held_shares">庫存 ${fmt(HOLDINGS[sid])} 股</span>` : ""}
+                  </button>`,
+                )
+                .join("")}
+            </div>
+          </div>
+        </div>`;
+      }
+
+      function step({ key, index, title, isDone, summary, body, collapsible }) {
+        const stepState =
+          collapsible && openStep === key ? "open" : isDone ? "done" : collapsible ? "todo" : "open";
+        const collapsed = collapsible && stepState !== "open";
+        const mark = `<span class="RecordEditor_step_mark" aria-hidden="true">${
+          stepState === "done" ? icon(ICON_CHECK, 13) : index
+        }</span>`;
+        const head = collapsed
+          ? `<button type="button" class="RecordEditor_step_head" aria-expanded="false" data-open="${key}">
+              ${mark}
+              <span class="RecordEditor_step_title"><small>${title}</small><span class="RecordEditor_step_summary">${summary}</span></span>
+              <span class="RecordEditor_step_edit" aria-hidden="true">修改</span>
+            </button>`
+          : `<div class="RecordEditor_step_head">${mark}<h2 class="RecordEditor_step_title"><small>${title}</small></h2></div>`;
+        return `<section class="RecordEditor_step ${collapsible ? "RecordEditor_collapsible" : ""}" data-state="${stepState}" aria-label="${title}">
+          ${head}
+          <div class="RecordEditor_step_body" ${collapsed ? "hidden" : ""}>${body}</div>
+        </section>`;
+      }
+
+      function stepList(collapsible) {
+        const v = values();
+        const side = SIDE_LABEL[form.side];
+        const stockName = form.sid ? `${form.sid} ${NAMES[form.sid]}` : "還沒填";
+        const qtyDone = v.amount !== null;
+        const qtyText = qtyDone
+          ? `${fmt(num(form.qty))} ${form.unit === "lot" ? "張" : "股"} × ${fmt(v.price)} 元`
+          : form.qty || form.price
+            ? "還沒填完"
+            : "還沒填";
+
+        const pickBody = stockPicker();
+        // REC-R21: a collapsed step keeps the original stock and flags unselected text.
+        const pickSummary =
+          stockName +
+          (form.keyword
+            ? `<span class="RecordEditor_notice RecordEditor_notice_error RecordEditor_notice_inline RecordEditor_step_flag">${icon(ICON_EXCLAMATION, 14)}<span>請從搜尋結果選擇一檔股票</span></span>`
+            : "");
+
+        const unitRow = `<div class="RecordEditor_field_accessory">${sideControl()}${unitControl()}</div>`;
+        const qtyHint =
+          form.unit === "share"
+            ? ""
+            : v.shares
+              ? `共 ${fmt(v.shares)} 股`
+              : "1 張是 1,000 股，可以填小數，例如 1.5 張";
+        const quantityBody = `
+          <div class="RecordEditor_field">
+            ${unitRow}
+            ${labeledInput("成交股數", form.qty, { suffix: form.unit === "lot" ? "張" : "股", key: "qty" })}
+            ${qtyHint ? `<div class="RecordEditor_field_hint">${qtyHint}</div>` : ""}
+          </div>
+          <div class="RecordEditor_field">
+            ${labeledInput("成交單價", form.price, { suffix: "元", key: "price" })}
+          </div>`;
+        const quantitySummary = qtyDone ? `${side}・${qtyText}` : qtyText;
+
+        let feeHint = "填好股數與單價後自動試算";
+        if (v.amount !== null) {
+          feeHint =
+            form.side === "buy"
+              ? "依成交金額 × 0.1425% 試算"
+              : `用一般稅率試算：手續費 ${fmt(v.handlingFee)} 元＋證交稅 ${fmt(v.tax)} 元<button type="button" class="trial_action">改用當沖稅率</button>`;
+        }
+        const feeBody = `<div class="RecordEditor_field">
+            ${labeledInput("費用與稅", v.amount === null ? "" : fmt(v.fee), { suffix: "元" })}
+            <div class="RecordEditor_field_hint">${feeHint}</div>
+          </div>`;
+        const feeSummary =
+          v.amount === null
+            ? "填好股數與單價後自動試算"
+            : `${fmt(v.fee)} 元${form.isEdit ? "" : '<span class="summary_note">試算</span>'}`;
+
+        const titles = ["股票", "交易日期", "成交"];
+
+        const steps = [
+          step({
+            key: "pick",
+            index: 1,
+            title: titles[0],
+            isDone: Boolean(form.sid),
+            summary: pickSummary,
+            body: pickBody,
+            collapsible,
+          }),
+          step({
+            key: "date",
+            index: 2,
+            title: titles[1],
+            isDone: true,
+            summary: form.isEdit ? "11/25（三）" : `今天 ${TODAY}`,
+            body: `<div class="RecordEditor_field">${labeledInput("交易日期", form.isEdit ? "2026-11-25" : "2026-12-04", { type: "date" })}</div>`,
+            collapsible,
+          }),
+          step({
+            key: "quantity",
+            index: 3,
+            title: titles[2],
+            isDone: qtyDone,
+            summary: quantitySummary,
+            body: quantityBody,
+            collapsible,
+          }),
+          step({
+            key: "fee",
+            index: 4,
+            title: "費用與稅",
+            isDone: v.amount !== null,
+            summary: feeSummary,
+            body: feeBody,
+            collapsible,
+          }),
+        ].join("");
+        return steps;
+      }
+
+      function summary() {
+        const v = values();
+        const side = SIDE_LABEL[form.side];
+        const date = form.isEdit ? "11/25（三）" : TODAY;
+        const heading = `${date}・${side}${form.sid ? `・${form.sid} ${NAMES[form.sid]}` : ""}`;
+        const lines =
+          v.amount === null
+            ? ""
+            : `<dl class="RecordEditor_summary_lines">
+                <div><dt>成交金額</dt><dd>${fmt(v.amount)} 元</dd></div>
+                <div><dt>費用與稅</dt><dd>${fmt(v.fee)} 元</dd></div>
+              </dl>`;
+        const total =
+          v.amount === null
+            ? `<strong class="RecordEditor_placeholder">填好股數與單價後計算</strong>`
+            : `<strong>${fmt(form.side === "buy" ? v.amount + v.fee : v.amount - v.fee)}<small>元</small></strong>`;
+        const held = form.sid ? HOLDINGS[form.sid] ?? 0 : null;
+        const after =
+          held !== null && v.shares ? held + (form.side === "buy" ? v.shares : -v.shares) : null;
+        const holding =
+          held === null
+            ? ""
+            : `<div class="RecordEditor_summary_holding">
+                <span class="RecordEditor_muted">庫存</span><strong>${fmt(held)}</strong>
+                ${after !== null ? `<span class="RecordEditor_muted" aria-hidden="true">→</span><strong>${fmt(after)}</strong>` : ""}
+                <span>股</span>
+              </div>`;
+        const missing = [!form.sid && "股票", v.amount === null && "股數與單價"].filter(Boolean);
+        return `<aside class="RecordEditor_summary" aria-label="這筆紀錄的金額">
+          <p class="RecordEditor_summary_heading">${heading}</p>
+          ${lines}
+          <div class="RecordEditor_summary_total"><span>${form.side === "buy" ? "應付金額" : "應收金額"}</span>${total}</div>
+          ${holding}
+          ${missing.length ? `<p class="RecordEditor_summary_missing">還沒填：${missing.join("、")}</p>` : ""}
+          <button type="submit" class="Button_main Button_primary_fill Button_action RecordEditor_primary_button">
+            <span class="Button_content">${form.isEdit ? "儲存變更" : `新增${SIDE_LABEL[form.side]}紀錄`}</span>
+          </button>
+        </aside>`;
+      }
+
+      function body(collapsible) {
+        return `<div class="RecordEditor_body">
+          <form class="RecordEditor_steps" novalidate>${stepList(collapsible)}</form>
+          ${summary()}
+        </div>`;
+      }
+
+      const title = () => (form.isEdit ? "編輯交易紀錄" : "新增交易紀錄");
+
+      function render() {
+        const narrow = document.getElementById("stage-narrow");
+        const wide = document.getElementById("stage-wide");
+        narrow.innerHTML = `<section class="FormPageShell_main RecordEditor_narrow_page">
+            <header class="FormPageShell_header">
+              <div class="FormPageShell_header_action">
+                <button type="button" aria-label="返回" class="RoundButton_main RoundButton_l">${icon(ICON_CHEVRON_LEFT, 16)}</button>
+              </div>
+              <h1>${title()}</h1>
+              <div class="FormPageShell_header_action"></div>
+            </header>
+            <div class="FormPageShell_body RecordEditor_page_body">${body(true)}</div>
+          </section>`;
+        // REC-R10: only the narrow speed dial preselects the stock, so the wide
+        // layout reaches a prefilled editor only as an edit page opened by URL.
+        wide.innerHTML =
+          state.entry === "details"
+            ? `<div class="app_shell">
+            <div class="app_sidebar" aria-hidden="true"></div>
+            <section class="FormPageShell_main">
+              <header class="FormPageShell_header">
+                <div class="FormPageShell_header_action">
+                  <button type="button" aria-label="返回" class="RoundButton_main RoundButton_l">${icon(ICON_CHEVRON_LEFT, 16)}</button>
+                </div>
+                <h1>${title()}</h1>
+                <div class="FormPageShell_header_action"></div>
+              </header>
+              <div class="FormPageShell_body RecordEditor_page_body">${body(false)}</div>
+            </section>
+          </div>`
+            : `<div class="app_shell" aria-hidden="true">
+            <div class="app_sidebar"></div>
+            <div class="app_content">歷史紀錄頁</div>
+          </div>
+          <div class="Modal_background"></div>
+          <div role="dialog" class="Modal_main Modal_editor">
+            <div class="Modal_header">
+              <div class="Modal_header_title"><h1 class="RecordEditor_modal_title">${title()}</h1></div>
+              <button type="button" aria-label="關閉" class="RoundButton_main RoundButton_l">${icon(ICON_X, 16)}</button>
+            </div>
+            <div class="Modal_body">${body(false)}</div>
+          </div>`;
+      }
+
+      document.addEventListener("click", (event) => {
+        const target = event.target.closest("[data-side],[data-unit],[data-open],[data-pick],[data-action]");
+        if (!target) return;
+        if (target.dataset.side) form.side = target.dataset.side;
+        if (target.dataset.unit) form.unit = target.dataset.unit;
+        if (target.dataset.open) openStep = target.dataset.open;
+        if (target.dataset.pick) {
+          form.sid = target.dataset.pick;
+          form.isChanging = false;
+          form.keyword = "";
+          // REC-R21: open the first unfilled step, or collapse when every step is filled.
+          openStep = values().amount === null ? "quantity" : null;
+        }
+        if (target.dataset.action === "change-stock") {
+          form.isChanging = true;
+          openStep = "pick";
+        }
+        render();
+      });
+      document.addEventListener("input", (event) => {
+        const key = event.target.dataset.input;
+        if (!key) return;
+        form[key] = event.target.value;
+        const caret = event.target.selectionStart;
+        const isNarrow = Boolean(event.target.closest("#stage-narrow"));
+        render();
+        const next = document.querySelector(
+          `${isNarrow ? "#stage-narrow" : "#stage-wide"} [data-input="${key}"]`,
+        );
+        next.focus();
+        next.setSelectionRange(caret, caret);
+      });
+      document.addEventListener("focusin", (event) => {
+        const fieldset = event.target.closest(".LabeledInput_main");
+        if (!fieldset) return;
+        fieldset.classList.add("LabeledInput_focused");
+        fieldset.querySelector("legend").classList.add("LabeledInput_focused");
+      });
+      document.addEventListener("focusout", (event) => {
+        const fieldset = event.target.closest(".LabeledInput_main");
+        if (!fieldset) return;
+        fieldset.classList.remove("LabeledInput_focused");
+        fieldset.querySelector("legend").classList.remove("LabeledInput_focused");
+      });
+
+      for (const key of ["entry"]) {
+        const select = document.getElementById(`demo-${key}`);
+        select.value = state[key];
+        select.addEventListener("change", () => {
+          state[key] = select.value;
+          resetForm();
+          render();
+        });
+      }
+      resetForm();
+      render();
+    </script>
+  </body>
+</html>

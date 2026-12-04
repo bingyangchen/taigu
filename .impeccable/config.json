@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/trade-side-placement.html"
+        ],
+        "createdAt": "2026-12-04T00:20:41.954Z",
+        "reason": "Claude: flagged element is the draft-only variant switcher bar (.demo_bar), not app UI; its controls are vertically centered in a 52px bar"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "design/index.html"
+        ],
+        "createdAt": "2026-12-04T00:31:02.426Z",
+        "reason": "ui-guidelines.md 文字對比 sets its own thresholds: secondary text on --color-bg-subtle is 4.1:1 against the 4:1 small-text floor, and a placeholder beside a search icon is the 提示 level (2:1)"
+      }
+    ]
+  }
+}
