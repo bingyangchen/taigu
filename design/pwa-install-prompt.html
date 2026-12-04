@@ -185,6 +185,22 @@
       .install_prompt .ToastList_close_button {
         margin-block: 0;
       }
+      /* INSTALL-R2 「不再顯示」: a quiet text button under the body, its text aligned with the body. */
+      .install_text #prompt_never {
+        justify-self: start;
+        position: relative;
+        margin-inline-start: calc(-1 * var(--space-100));
+        color: var(--color-text-secondary);
+        font-weight: var(--font-weight-medium);
+      }
+      @media (any-pointer: coarse) {
+        .install_text #prompt_never::after {
+          content: "";
+          position: absolute;
+          inset-block: -10px;
+          inset-inline: 0;
+        }
+      }
 
       /* ---------- Browser's own install dialog (stand-in, not designed here) ---------- */
       .system_dialog {
@@ -265,7 +281,7 @@
         vertical-align: -3px;
         color: var(--color-text-accent);
       }
-      /* Safari's ⋯ button, drawn as a text glyph in a circle like the button itself. */
+      /* Safari's ⋯ button: three dots in a circle, like the button itself. */
       .inline_glyph {
         display: inline-block;
         vertical-align: -5px;
@@ -547,6 +563,7 @@
         <div class="install_text">
           <h2 class="install_title" id="install_title">安裝 Taigu</h2>
           <p class="install_body">點圖示就能直接開啟，不用再找分頁。</p>
+          <button type="button" class="Button_main Button_transparent Button_xs" id="prompt_never">不再顯示</button>
         </div>
         <button type="button" class="Button_main Button_primary_fill Button_s Button_round" id="prompt_install">安裝</button>
         <button type="button" class="RoundButton_main RoundButton_l ToastList_close_button" aria-label="關閉" id="prompt_close"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M23.707.293h0a1,1,0,0,0-1.414,0L12,10.586,1.707.293a1,1,0,0,0-1.414,0h0a1,1,0,0,0,0,1.414L10.586,12,.293,22.293a1,1,0,0,0,0,1.414h0a1,1,0,0,0,1.414,0L12,13.414,22.293,23.707a1,1,0,0,0,1.414,0h0a1,1,0,0,0,0-1.414L13.414,12,23.707,1.707A1,1,0,0,0,23.707.293Z" /></svg></button>
@@ -649,7 +666,7 @@
         prompt.hidden = false;
         prompt.classList.remove("ToastList_leaving");
         prompt.style.transform = "";
-        // Restart the enter and countdown animations.
+        // Restart the enter animation.
         prompt.style.animation = "none";
         void prompt.offsetWidth;
         prompt.style.animation = "";
@@ -705,6 +722,7 @@
       });
 
       $("prompt_close").addEventListener("click", hidePrompt);
+      $("prompt_never").addEventListener("click", hidePrompt);
       $("prompt_install").addEventListener("click", () => {
         hidePrompt();
         install();
