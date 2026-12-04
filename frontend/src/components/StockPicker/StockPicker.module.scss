@@ -177,6 +177,8 @@
 
 .result_sid {
   flex-shrink: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
 }
 
 .result_name {

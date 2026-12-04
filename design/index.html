@@ -45,20 +45,20 @@
         font-variant-numeric: tabular-nums;
       }
 
-      /* The app's quiet search field: muted track, white with a border while focused. */
+      /*
+       * Copies the market page's `.search_box`, which wraps SearchKeywordInput in the
+       * quiet-field and expanding-search-box mixins; shared CSS compiles neither.
+       */
       .search_box {
         display: flex;
-        align-items: center;
-        gap: var(--space-100);
         flex: 0 1 auto;
+        align-items: center;
+        min-width: var(--layout-search-box-width);
         width: var(--layout-search-box-width);
-        min-width: 0;
         height: 52px;
-        padding: 0 var(--space-200);
         border: 1px solid transparent;
         border-radius: var(--radius-pill);
         background-color: var(--color-bg-muted);
-        color: var(--color-text-secondary);
         transition:
           background-color var(--duration-fast) var(--ease-standard),
           border-color var(--duration-fast) var(--ease-standard),
@@ -68,43 +68,15 @@
       .search_box:focus-within {
         width: var(--layout-search-box-focused-width);
         border-color: var(--color-border-medium);
-        background-color: var(--color-bg-surface);
+        background-color: var(--color-bg-frosted);
       }
 
       .search_box:has(input:not(:placeholder-shown)) {
-        background-color: var(--color-bg-surface);
+        background-color: var(--color-bg-frosted);
       }
 
-      .search_box svg {
-        flex: none;
-      }
-
-      .search_box input {
-        flex: 1;
-        min-width: 0;
-        height: 100%;
-        margin: 0;
-        border: none;
-        outline: none;
-        background: transparent;
-        color: var(--color-text-primary);
-        font-size: var(--font-size-sm);
-      }
-
-      .search_box input::-webkit-search-cancel-button {
-        display: none;
-      }
-
-      .search_box .Button_main {
-        flex: none;
-        width: 32px;
-        height: 32px;
-        padding: 0;
-        border-radius: var(--radius-pill);
-        color: var(--color-text-secondary);
-      }
-
-      .search_box input:placeholder-shown + .Button_main {
+      /* SearchKeywordInput renders the clear button only while there is a keyword. */
+      .search_box [hidden] {
         display: none;
       }
 
@@ -283,8 +255,8 @@
         .search_box:focus-within {
           width: 100%;
           height: 44px;
-          border-color: var(--color-border-default);
-          background: var(--color-bg-surface);
+          border-color: var(--color-border-subtle);
+          background: var(--color-bg-frosted);
         }
 
         .search_box:focus-within {
@@ -379,32 +351,35 @@
           </div>
         </div>
 
-        <label class="search_box">
-          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"
-            />
-          </svg>
-          <input
-            type="search"
-            id="searchInput"
-            placeholder="搜尋標題、說明或檔名"
-            aria-label="搜尋設計草稿"
-            autocomplete="off"
-          />
-          <button
-            type="button"
-            class="Button_main Button_transparent"
-            id="clearSearch"
-            aria-label="清除搜尋"
-          >
-            <svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <div class="search_box">
+          <div class="SearchKeywordInput_main SearchKeywordInput_m">
+            <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path
-                d="M13.93,12L21.666,2.443a1.5,1.5,0,0,0-2.332-1.886L12,9.613,4.666.557A1.5,1.5,0,1,0,2.334,2.443L10.07,12,2.334,21.557a1.5,1.5,0,1,0,2.332,1.886L12,14.387l7.334,9.056a1.5,1.5,0,1,0,2.332-1.886Z"
+                d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"
               />
             </svg>
-          </button>
-        </label>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="搜尋標題、說明或檔名"
+              aria-label="搜尋設計草稿"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="RoundButton_main SearchKeywordInput_clear_button"
+              id="clearSearch"
+              aria-label="清除搜尋"
+              hidden
+            >
+              <svg width="12" height="12" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M23.707.293h0a1,1,0,0,0-1.414,0L12,10.586,1.707.293a1,1,0,0,0-1.414,0h0a1,1,0,0,0,0,1.414L10.586,12,.293,22.293a1,1,0,0,0,0,1.414h0a1,1,0,0,0,1.414,0L12,13.414,22.293,23.707a1,1,0,0,0,1.414,0h0a1,1,0,0,0,0-1.414L13.414,12,23.707,1.707A1,1,0,0,0,23.707.293Z"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div role="tabpanel" id="draftPanel">
@@ -593,6 +568,7 @@
       }
 
       function render() {
+        document.getElementById("clearSearch").hidden = !input.value;
         const query = input.value.trim().toLowerCase();
         const matches = { active: 0, archived: 0 };
         items.forEach((item) => {

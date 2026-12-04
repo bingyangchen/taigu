@@ -85,12 +85,6 @@
         top: var(--demo-bar);
       }
 
-      /* The side control shares a row with the quantity unit control. */
-      .field_accessory_split {
-        justify-content: space-between;
-        align-items: center;
-      }
-
       /* Copies TradeRecordEditor's `.summary_note`, which shared CSS does not compile. */
       .summary_note {
         margin-left: var(--space-075);
@@ -115,7 +109,7 @@
       <label
         >入口
         <select id="demo-entry">
-          <option value="details">從 2330 個股詳情頁</option>
+          <option value="details">帶入 2330（窄版從個股詳情頁，寬版用網址開啟）</option>
           <option value="blank">沒有帶入股票</option>
           <option value="edit">編輯既有紀錄</option>
         </select>
@@ -317,7 +311,7 @@
             ? `<span class="RecordEditor_notice RecordEditor_notice_error RecordEditor_notice_inline RecordEditor_step_flag">${icon(ICON_EXCLAMATION, 14)}<span>請從搜尋結果選擇一檔股票</span></span>`
             : "");
 
-        const unitRow = `<div class="RecordEditor_field_accessory field_accessory_split">${sideControl()}${unitControl()}</div>`;
+        const unitRow = `<div class="RecordEditor_field_accessory">${sideControl()}${unitControl()}</div>`;
         const qtyHint =
           form.unit === "share"
             ? ""
@@ -456,9 +450,26 @@
             </header>
             <div class="FormPageShell_body RecordEditor_page_body">${body(true)}</div>
           </section>`;
-        wide.innerHTML = `<div class="app_shell" aria-hidden="true">
+        // REC-R10: only the narrow speed dial preselects the stock, so the wide
+        // layout reaches a prefilled editor only as an edit page opened by URL.
+        wide.innerHTML =
+          state.entry === "details"
+            ? `<div class="app_shell">
+            <div class="app_sidebar" aria-hidden="true"></div>
+            <section class="FormPageShell_main">
+              <header class="FormPageShell_header">
+                <div class="FormPageShell_header_action">
+                  <button type="button" aria-label="返回" class="RoundButton_main RoundButton_l">${icon(ICON_CHEVRON_LEFT, 16)}</button>
+                </div>
+                <h1>${title()}</h1>
+                <div class="FormPageShell_header_action"></div>
+              </header>
+              <div class="FormPageShell_body RecordEditor_page_body">${body(false)}</div>
+            </section>
+          </div>`
+            : `<div class="app_shell" aria-hidden="true">
             <div class="app_sidebar"></div>
-            <div class="app_content">${state.entry === "details" ? "2330 台積電・個股詳情頁" : "歷史紀錄頁"}</div>
+            <div class="app_content">歷史紀錄頁</div>
           </div>
           <div class="Modal_background"></div>
           <div role="dialog" class="Modal_main Modal_editor">

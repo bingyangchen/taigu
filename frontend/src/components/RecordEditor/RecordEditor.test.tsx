@@ -1154,7 +1154,7 @@ describe("stock suggestions", () => {
   const optionSids = (): string[] =>
     screen
       .getAllByRole("option")
-      .map((option) => option.firstElementChild?.firstElementChild?.textContent ?? "");
+      .map((option) => within(option).getByText(/^\d{4}\w*$/).textContent ?? "");
 
   test("[REC-R22.1] lists recently recorded stocks for a buy", async () => {
     renderTradeEditor({

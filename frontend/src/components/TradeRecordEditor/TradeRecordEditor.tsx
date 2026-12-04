@@ -71,6 +71,7 @@ import {
   EditorDeleteSection,
   EditorNumberField,
   EditorStep,
+  formatStockSummary,
   getFinishButtonId,
   getSubmitButtonId,
   HoldingChange,
@@ -81,7 +82,6 @@ import {
   RecordSummary,
   SideControl,
   type SummaryLine,
-  formatStockSummary,
 } from "../RecordEditor/RecordEditor";
 import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 import StockPicker, {
