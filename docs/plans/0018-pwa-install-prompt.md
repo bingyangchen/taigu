@@ -31,7 +31,7 @@ roadmap: pwa_install_prompt
   - 桌面 Safari 的「加入 Dock」、Firefox，以及 iOS 上的 Chrome、Edge、Firefox 都不顯示安裝提示與步驟說明，理由見「決策」的「要支援的瀏覽器」。
   - LINE、Facebook 這類 App 內建的瀏覽器不顯示提示，也不提示使用者改用 Safari 或 Chrome 開啟。
   - 不在後端記錄提示的出現次數，也不依帳號同步。
-  - 歡迎頁主標題下與方案卡片上的按鈕維持現在的行為：只在能直接安裝時換成「安裝 Taigu」。
+  - 歡迎頁主標題下與頁面最後的按鈕維持現在的行為：只在能直接安裝時換成「安裝 Taigu」。
 
 ## 設計稿
 
@@ -88,9 +88,10 @@ roadmap: pwa_install_prompt
 - 實作要測試、並記進 architecture.md 的瀏覽器行為：
   - 判斷 iPhone 與 iPad 的 Safari 的方法。iPadOS 的 Safari 預設送出 Mac 的 User-Agent，要另外用觸控點數區分，而 iOS 上的 Chrome、Edge、Firefox 與 App 內建的瀏覽器都不能判斷成 Safari。這是依 User-Agent 判斷「能不能安裝」，跟 ui-guidelines.md「版面不看 User-Agent」不衝突，因為版面仍然只看可用空間。
   - Android Chrome 與桌面 Chrome 在 Taigu 已經安裝之後，於瀏覽器分頁開啟 Taigu 時不送出 `beforeinstallprompt`，所以提示與設定頁的入口都不會出現。
+  - 使用者在 Chrome 的安裝視窗點「取消」之後，`beforeinstallprompt` 已經用掉。實作要實測 Chrome 之後什麼時候再送出這個事件，並做到這個結果：設定頁的入口與歡迎頁的安裝按鈕只在前端現在能叫出安裝視窗時顯示，不論前端用的是 `navigator.install()` 還是 `beforeinstallprompt`，使用者都不會點了按鈕卻沒有任何反應。
   - `beforeinstallprompt` 可能在頁面畫出來之後才送出。使用者還停在可以顯示提示的頁面時，提示要在事件送出時出現。
 - 前端怎麼保存提示的狀態：存在這個瀏覽器的本機儲存空間（跟側邊欄的收合狀態一樣），只記下第一次開啟 NAV-R2 頁面的日期、提示出現的次數與最後一次出現的日期，以及是否點過安裝按鈕。這些資料不屬於帳號，所以登出時依 ACCT-R17 清除帳號資料時不清除。日期依台灣時間計算。
-- 提示不在畫面上有視窗、bottom sheet、沒有網路的提示（ACCT-R18）或螢幕鍵盤時出現；本來應該出現時，等這些都關閉之後才出現，仍然算在同一天。10 秒的計時只在頁面看得到的時候進行，使用者切到其他分頁或 app 時暫停。
+- 判斷螢幕鍵盤有沒有打開的方法（INSTALL-R2 的等待條件之一）由實作決定，並記進 architecture.md。
 - 提示不搶焦點，用 live region 讓 screen reader 讀出提示的文字，關閉按鈕的名稱是「關閉」，鍵盤焦點在提示裡時按 Esc 也會關閉。開啟「減少動態效果」時，提示直接出現與消失，不滑動。
 - 提示上的「安裝」維持 toast 大小的按鈕，在觸控螢幕上用跟 toast 關閉按鈕一樣的做法把可點範圍加高到 44px，符合 ui-guidelines.md「可讀性與操作」。
 - `manifest.json` 加上 `"id": "/"`：目前沒有 `id`，瀏覽器用 `start_url` 算出來的 id 也是 `https://taigu.tw/`，所以已經安裝的 PWA 不受影響。之後瀏覽器支援 `navigator.install()` 時，這個 API 要求 manifest 有 `id`。實作時，若瀏覽器支援 `navigator.install()` 就優先使用，否則用 `beforeinstallprompt`。

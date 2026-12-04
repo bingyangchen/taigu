@@ -722,10 +722,18 @@
       const dragDelta = (event) =>
         atTop() ? Math.min(0, event.clientY - dragStart.y) : Math.max(0, event.clientX - dragStart.x);
       prompt.addEventListener("pointerdown", (event) => {
-        if (event.pointerType === "mouse" || event.target.closest("button")) return;
-        dragStart = { x: event.clientX, y: event.clientY };
+        if (event.pointerType === "mouse") return;
         pauseTimer();
+        if (event.target.closest("button")) {
+          // A finger on a button pauses the timer too; lifting it without a tap resumes.
+          event.target.closest("button").addEventListener("pointercancel", startTimer, { once: true });
+          return;
+        }
+        dragStart = { x: event.clientX, y: event.clientY };
         prompt.setPointerCapture(event.pointerId);
+      });
+      prompt.addEventListener("pointerup", (event) => {
+        if (event.pointerType !== "mouse" && dragStart === null && !prompt.hidden) startTimer();
       });
       prompt.addEventListener("pointermove", (event) => {
         if (dragStart === null) return;
@@ -742,6 +750,11 @@
           prompt.style.transform = "";
           startTimer();
         }
+      });
+      // The countdown runs only while the page is visible.
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) pauseTimer();
+        else if (!prompt.hidden) startTimer();
       });
       prompt.addEventListener("keydown", (event) => {
         if (event.key === "Escape") hidePrompt();

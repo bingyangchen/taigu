@@ -429,9 +429,9 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 ### 安裝 Taigu
 
-前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件，所以 INSTALL-R1 的「能直接安裝」指的是前端已經收到這個事件、而且還沒用掉；瀏覽器有 `navigator.install()` 時，前端優先用 `navigator.install()`。`manifest.json` 的 `id` 是 `/`，跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響，而 `navigator.install()` 要求 manifest 有 `id`。
+前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件，INSTALL-R1 的「能直接安裝」指的是前端現在能叫出瀏覽器的安裝視窗：瀏覽器有 `navigator.install()`，或前端收到了這個事件、而且還沒用掉。兩者都有時，前端用 `navigator.install()`。`manifest.json` 的 `id` 是 `/`，跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響，而 `navigator.install()` 要求 manifest 有 `id`。
 
-INSTALL-R2 記下的第一天、出現次數、上次出現的日期，以及是否點過安裝按鈕，存在瀏覽器的 localStorage，跟側邊欄的收合狀態（NAV-R1）一樣屬於這個瀏覽器，所以前端依 ACCT-R17 清除帳號資料時不清除這些值。
+INSTALL-R2 記下的值存在瀏覽器的 localStorage。
 
 2026-12 在 iOS 26.2 模擬器（英文介面）實測，在 Safari 加入主畫面的步驟如下：
 
