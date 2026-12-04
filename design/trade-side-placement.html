@@ -480,7 +480,8 @@
           form.sid = target.dataset.pick;
           form.isChanging = false;
           form.keyword = "";
-          openStep = "quantity";
+          // REC-R21: open the first unfilled step, or collapse when every step is filled.
+          openStep = values().amount === null ? "quantity" : null;
         }
         if (target.dataset.action === "change-stock") {
           form.isChanging = true;

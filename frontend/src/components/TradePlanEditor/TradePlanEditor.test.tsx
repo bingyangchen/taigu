@@ -359,6 +359,7 @@ test("[PLAN-R15.1] opens the first step of a new plan", () => {
   renderPlanEditor({ isNarrow: true });
   expect(within(step("股票")).getByRole("combobox")).toBeVisible();
   expect(summaryOf("買賣、目標股數與價格")).toContain("還沒填");
+  expect(summaryOf("買賣、目標股數與價格")).not.toContain("買進");
 });
 
 test("[PLAN-R15.2] opens the next step once a stock is picked", async () => {

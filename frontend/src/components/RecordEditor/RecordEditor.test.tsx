@@ -1066,6 +1066,7 @@ describe("steps", () => {
     expect(within(step("股票")).getByRole("combobox")).toBeVisible();
     expect(summaryOf("交易日期")).toContain("11/24（二）");
     expect(summaryOf("買賣、股數與單價")).toContain("還沒填");
+    expect(summaryOf("買賣、股數與單價")).not.toContain("買進");
     expect(summaryOf("費用與稅")).toContain("填好股數與單價後自動試算");
   });
 
