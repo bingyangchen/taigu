@@ -338,7 +338,9 @@ test("[PLAN-R7.6] estimates an ETF sell plan opened from its details page", asyn
   await receiveSecurityTypes();
 
   // With the stock picked in advance, the editor opens on the step that holds the side.
-  await user.click(within(step("買賣、目標股數與價格")).getByRole("tab", { name: "賣出" }));
+  await user.click(
+    within(step("買賣、目標股數與價格")).getByRole("tab", { name: "賣出" }),
+  );
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
   await user.type(field("目標價"), "200");

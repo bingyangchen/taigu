@@ -336,7 +336,9 @@ describe("trade record fields", () => {
     await searchAndSelect("2330");
     await user.type(field("成交單價"), "600");
     await submit("新增買進紀錄");
-    expect(within(step("買賣、股數與單價")).getByText("請填寫成交股數")).toBeInTheDocument();
+    expect(
+      within(step("買賣、股數與單價")).getByText("請填寫成交股數"),
+    ).toBeInTheDocument();
     expect(field("成交股數")).toHaveFocus();
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
   });

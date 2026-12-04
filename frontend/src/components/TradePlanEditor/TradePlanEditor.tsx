@@ -359,7 +359,10 @@ export default function TradePlanEditor({
           }
           labelAccessory={
             <>
-              <SideControl value={form.side} onChange={(side) => updateForm({ side })} />
+              <SideControl
+                value={form.side}
+                onChange={(side) => updateForm({ side })}
+              />
               <QuantityUnitControl value={form.unit} onChange={handleChangeUnit} />
             </>
           }

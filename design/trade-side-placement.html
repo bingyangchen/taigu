@@ -126,6 +126,8 @@
     <div class="stage_wide" id="stage-wide"></div>
 
     <script>
+      const ICON_EXCLAMATION =
+        '<path d="M24,24H12C5.383,24,0,18.617,0,12S5.383,0,12,0s12,5.383,12,12v12ZM12,2C6.486,2,2,6.486,2,12s4.486,10,10,10h10V12c0-5.514-4.486-10-10-10Zm1,3h-2V15h2V5Zm0,12h-2v2h2v-2Z"/>';
       const ICON_CHECK = '<path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/>';
       const ICON_CHEVRON_LEFT =
         '<path d="M16.752,23.994,6.879,14.121a3,3,0,0,1,0-4.242L16.746.012,18.16,1.426,8.293,11.293a1,1,0,0,0,0,1.414l9.873,9.873Z"/>';
@@ -244,7 +246,7 @@
       }
 
       function stockPicker() {
-        if (form.sid) {
+        if (form.sid && !form.isChanging) {
           return `<div class="StockPicker_main"><fieldset class="StockPicker_field"><legend>股票</legend>
             <button type="button" class="StockPicker_selected_stock" data-action="change-stock">
               <span class="StockPicker_selected_identity">
@@ -258,7 +260,7 @@
         const title = "最近記過";
         return `<div class="StockPicker_main">
           <fieldset class="StockPicker_field StockPicker_focused"><legend class="StockPicker_focused">股票</legend>
-            <input role="combobox" type="search" aria-label="股票" aria-expanded="true" placeholder="輸入證券代號或名稱" />
+            <input role="combobox" type="search" aria-label="股票" aria-expanded="true" placeholder="輸入證券代號或名稱" data-input="keyword" value="${form.keyword ?? ""}" />
           </fieldset>
           <div class="StockPicker_search_panel">
             <div class="StockPicker_group_title">${title}</div>
@@ -308,7 +310,12 @@
             : "還沒填";
 
         const pickBody = stockPicker();
-        const pickSummary = stockName;
+        // REC-R21: a collapsed step keeps the original stock and flags unselected text.
+        const pickSummary =
+          stockName +
+          (form.isChanging && form.keyword
+            ? `<span class="RecordEditor_notice RecordEditor_notice_error RecordEditor_notice_inline RecordEditor_step_flag">${icon(ICON_EXCLAMATION, 14)}<span>請從搜尋結果選擇一檔股票</span></span>`
+            : "");
 
         const unitRow = `<div class="RecordEditor_field_accessory field_accessory_split">${sideControl()}${unitControl()}</div>`;
         const qtyHint =
@@ -471,10 +478,12 @@
         if (target.dataset.open) openStep = target.dataset.open;
         if (target.dataset.pick) {
           form.sid = target.dataset.pick;
+          form.isChanging = false;
+          form.keyword = "";
           openStep = "quantity";
         }
         if (target.dataset.action === "change-stock") {
-          form.sid = null;
+          form.isChanging = true;
           openStep = "pick";
         }
         render();
