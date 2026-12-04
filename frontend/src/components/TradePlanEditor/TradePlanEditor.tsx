@@ -301,12 +301,12 @@ export default function TradePlanEditor({
     <>
       <EditorStep
         index={1}
-        title="買賣與股票"
+        title="股票"
         state={steps.getStepState("pick", filled)}
         isCollapsible={isCollapsible}
         summary={
           form.stock
-            ? `${sideLabel}・${form.stock.sid}${form.stock.name ? ` ${form.stock.name}` : ""}`
+            ? `${form.stock.sid}${form.stock.name ? ` ${form.stock.name}` : ""}`
             : "還沒填"
         }
         flag={
@@ -318,7 +318,6 @@ export default function TradePlanEditor({
         }
         onOpen={() => steps.openStepAndFocus("pick")}
       >
-        <SideControl value={form.side} onChange={(side) => updateForm({ side })} />
         <StockPicker
           ref={stockPickerRef}
           selectedStock={form.stock}
@@ -330,12 +329,12 @@ export default function TradePlanEditor({
       </EditorStep>
       <EditorStep
         index={2}
-        title="目標股數與價格"
+        title="買賣、目標股數與價格"
         state={steps.getStepState("target", filled)}
         isCollapsible={isCollapsible}
         summary={
           filled.target
-            ? `${formatQuantityWithUnit(shares ?? 0, form.unit)} × ${formatStoredPrice(price ?? 0)} 元`
+            ? `${sideLabel}・${formatQuantityWithUnit(shares ?? 0, form.unit)} × ${formatStoredPrice(price ?? 0)} 元`
             : shares !== null || price !== null
               ? "還沒填完"
               : "還沒填"
@@ -359,7 +358,10 @@ export default function TradePlanEditor({
             form.unit === "lot" && shares ? `共 ${formatNumber(shares)} 股` : undefined
           }
           labelAccessory={
-            <QuantityUnitControl value={form.unit} onChange={handleChangeUnit} />
+            <>
+              <SideControl value={form.side} onChange={(side) => updateForm({ side })} />
+              <QuantityUnitControl value={form.unit} onChange={handleChangeUnit} />
+            </>
           }
           onChange={(quantityText) => updateForm({ quantityText })}
         />

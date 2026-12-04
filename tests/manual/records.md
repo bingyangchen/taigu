@@ -294,7 +294,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 2. 以窄版開啟 `https://local.taigu.tw/records`。
 3. 點 2024-03-01 那筆交易紀錄。
 
-預期：網址變成 `https://local.taigu.tw/records/trade/<這筆紀錄的 id>/edit`，畫面是標題為「編輯交易紀錄」的編輯頁，四段都收合，摘要分別是「買進・2330 台積電」「2024/3/1（五）」「1 張 × 600 元」與「855 元」。
+預期：網址變成 `https://local.taigu.tw/records/trade/<這筆紀錄的 id>/edit`，畫面是標題為「編輯交易紀錄」的編輯頁，四段都收合，摘要分別是「2330 台積電」「2024/3/1（五）」「買進・1 張 × 600 元」與「855 元」。
 
 ## REC-R11.2 在寬版點歷史紀錄頁的一列
 
@@ -357,7 +357,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 1. 執行「建立範例紀錄」的指令。
 2. 以窄版開啟 `https://local.taigu.tw/records`。
 3. 點 2024-03-01 那筆交易紀錄。
-4. 點「股數與單價」，把「成交單價」改成 610。
+4. 點「買賣、股數與單價」，把「成交單價」改成 610。
 5. 點「儲存變更」。
 
 預期：畫面直接回到歷史紀錄頁，沒有顯示完成畫面。
@@ -418,7 +418,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 1. 以窄版開啟 `https://local.taigu.tw/market/2330`。
 2. 點加號按鈕，再點「新增交易紀錄」。
-3. 確認「買賣與股票」的摘要是「買進・2330 台積電」。
+3. 確認「股票」的摘要是「2330 台積電」。
 4. 不修改任何欄位，點左上角的返回箭頭。
 
 預期：畫面直接回到 2330 台積電的個股詳情頁，沒有出現確認視窗。
@@ -561,7 +561,7 @@ API 回傳的欄位由 unit test 驗證，下載的檔案要人工確認，因�
 1. 在桌面瀏覽器上把視窗寬度調到 1280px，開啟 `https://local.taigu.tw/`。
 2. 點側邊欄的「新增」。
 
-預期：編輯器的視窗裡「買賣與股票」「交易日期」「股數與單價」「費用與稅」四段都展開。
+預期：編輯器的視窗裡「股票」「交易日期」「買賣、股數與單價」「費用與稅」四段都展開。
 
 ## REC-R23.12 紀錄還沒載入完成
 

@@ -418,7 +418,7 @@ export default function TradeRecordEditor({
     () =>
       hasLoadedRecords
         ? makeStockSuggestions({
-            source: form.side === "buy" ? "recent" : "holdings",
+            source: "recent",
             tradeRecords,
             stockWarehouse,
             sidHeldSharesMap,
@@ -426,7 +426,6 @@ export default function TradeRecordEditor({
           })
         : null,
     [
-      form.side,
       hasLoadedRecords,
       sidStockInfoMap,
       sidHeldSharesMap,
@@ -662,12 +661,12 @@ export default function TradeRecordEditor({
     <>
       <EditorStep
         index={1}
-        title="買賣與股票"
+        title="股票"
         state={steps.getStepState("pick", filled)}
         isCollapsible={isCollapsible}
         summary={
           form.stock
-            ? `${sideLabel}・${form.stock.sid}${form.stock.name ? ` ${form.stock.name}` : ""}`
+            ? `${form.stock.sid}${form.stock.name ? ` ${form.stock.name}` : ""}`
             : "還沒填"
         }
         flag={
@@ -679,7 +678,6 @@ export default function TradeRecordEditor({
         }
         onOpen={() => steps.openStepAndFocus("pick")}
       >
-        <SideControl value={form.side} onChange={(side) => updateForm({ side })} />
         <StockPicker
           ref={stockPickerRef}
           selectedStock={form.stock}
@@ -717,12 +715,12 @@ export default function TradeRecordEditor({
       </EditorStep>
       <EditorStep
         index={3}
-        title="股數與單價"
+        title="買賣、股數與單價"
         state={steps.getStepState("quantity", filled)}
         isCollapsible={isCollapsible}
         summary={
           filled.quantity
-            ? `${formatQuantityWithUnit(shares ?? 0, form.unit)} × ${formatStoredPrice(price ?? 0)} 元`
+            ? `${sideLabel}・${formatQuantityWithUnit(shares ?? 0, form.unit)} × ${formatStoredPrice(price ?? 0)} 元`
             : shares !== null || price !== null
               ? "還沒填完"
               : "還沒填"
@@ -752,7 +750,10 @@ export default function TradeRecordEditor({
                 : "1 張是 1,000 股，可以填小數，例如 1.5 張"
           }
           labelAccessory={
-            <QuantityUnitControl value={form.unit} onChange={handleChangeUnit} />
+            <>
+              <SideControl value={form.side} onChange={(side) => updateForm({ side })} />
+              <QuantityUnitControl value={form.unit} onChange={handleChangeUnit} />
+            </>
           }
           onChange={(quantityText) => updateForm({ quantityText })}
         />
