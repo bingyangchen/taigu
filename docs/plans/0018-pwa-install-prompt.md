@@ -28,6 +28,7 @@ roadmap: pwa_install_prompt
   - 前端在整個 app 裡只用一處接收 `beforeinstallprompt`，讓歡迎頁、設定頁與安裝提示共用，取代目前歡迎頁自己接收事件的做法。
   - `manifest.json` 加上 `"id": "/"`。
   - 在 `frontend/src/icons/` 新增 Safari 分享按鈕樣式的圖示，給步驟說明使用。
+  - 在 `frontend/src/icons/` 新增下載圖示（Flaticon uicons 的 `fi-rr-download`，與其他圖示同一套），給設定頁的「安裝 Taigu」使用，路徑照設計稿。
 - 刻意不做的事：
   - 桌面 Safari、Firefox，以及 iOS 上的 Chrome、Edge、Firefox 都不顯示安裝提示與步驟說明，桌面 Safari 也沒有「加入 Dock」的步驟說明，理由見「決策」的「要支援的瀏覽器」。
   - LINE、Facebook 這類 App 內建的瀏覽器不顯示提示，也不提示使用者改用 Safari 或 Chrome 開啟。
@@ -78,7 +79,7 @@ roadmap: pwa_install_prompt
   - 一直留到使用者關閉。
   - 像 iOS 的 App 內通知一樣，一段時間沒有操作就自動消失。
 - 取捨：一直留著的話，可用寬度小於 960px 時，頂端的提示會一直蓋住頁首；自動消失的話，動作慢的使用者可能來不及按。
-- 結論：10 秒沒有操作就自動消失，滑鼠移到提示上、鍵盤焦點在提示裡，或手指按著提示的期間暫停計時。5 秒是 ui-guidelines.md 給成功 toast 的時間，但安裝提示要使用者讀完再決定，所以加長到 10 秒。錯過的使用者還有設定頁的入口可以用。
+- 結論：一直留到使用者關閉，或依 INSTALL-R3 換到其他頁面、打開視窗時才消失。安裝提示要使用者讀完再決定，自動消失的話，沒注意到提示的使用者也會用掉 3 次裡的一次。蓋住頁首只發生在提示出現的那幾天，最多 3 次，使用者也隨時可以關閉。ui-guidelines.md 給成功 toast 的 5 秒不適用，因為安裝提示不是成功 toast。
 
 ### 窄版與寬版的樣式
 

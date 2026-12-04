@@ -138,17 +138,14 @@
 
       /* ---------- Install prompt ----------
          Decision 「窄版與寬版的樣式」 of plan 0018: a neutral variant of the toast
-         card (surface background, subtle border), in the same ToastList container. */
+         card (surface background, default border), in the same ToastList container. */
       .install_prompt.ToastList_toast {
         grid-template-columns: auto 1fr auto auto;
         align-items: center;
         background: var(--color-bg-surface);
-        border-color: var(--color-border-subtle);
+        border-color: var(--color-border-default);
         color: var(--color-text-primary);
         touch-action: pan-x;
-      }
-      .install_prompt > .ToastList_timer {
-        background-color: var(--color-border-medium);
       }
       /* ui-guidelines 「可讀性與操作」: a 44px hit area on touch without growing the card. */
       .install_prompt #prompt_install {
@@ -270,16 +267,12 @@
       }
       /* Safari's ⋯ button, drawn as a text glyph in a circle like the button itself. */
       .inline_glyph {
-        display: inline-grid;
-        place-items: center;
-        inline-size: 22px;
-        block-size: 22px;
-        border-radius: var(--radius-circle);
-        background: var(--color-bg-subtle);
-        color: var(--color-text-accent);
-        font-weight: var(--font-weight-bold);
-        line-height: 1;
+        display: inline-block;
         vertical-align: -5px;
+        fill: var(--color-bg-subtle);
+      }
+      .inline_glyph .dot {
+        fill: var(--color-text-accent);
       }
       .nowrap {
         white-space: nowrap;
@@ -490,11 +483,12 @@
           <div class="BeautifulBlock_main" id="about">
             <h2 class="BeautifulBlock_title">關於</h2>
             <div class="BeautifulBlock_content">
+              <!-- Plan 0018 「範圍」: a new download icon in frontend/src/icons/ (uicons fi-rr-download). -->
               <div class="BeautifulRow_main BeautifulRow_reactive" id="settings_install_row" role="button" tabindex="0">
                 <div class="BeautifulRow_mask"></div>
                 <div class="BeautifulRow_value">
                   <div class="row_inner">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7,0H4A4,4,0,0,0,0,4V7a4,4,0,0,0,4,4H7a4,4,0,0,0,4-4V4A4,4,0,0,0,7,0ZM9,7A2,2,0,0,1,7,9H4A2,2,0,0,1,2,7V4A2,2,0,0,1,4,2H7A2,2,0,0,1,9,4Z" /><path d="M7,13H4a4,4,0,0,0-4,4v3a4,4,0,0,0,4,4H7a4,4,0,0,0,4-4V17A4,4,0,0,0,7,13Zm2,7a2,2,0,0,1-2,2H4a2,2,0,0,1-2-2V17a2,2,0,0,1,2-2H7a2,2,0,0,1,2,2Z" /><path d="M20,13H17a4,4,0,0,0-4,4v3a4,4,0,0,0,4,4h3a4,4,0,0,0,4-4V17A4,4,0,0,0,20,13Zm2,7a2,2,0,0,1-2,2H17a2,2,0,0,1-2-2V17a2,2,0,0,1,2-2h3a2,2,0,0,1,2,2Z" /><path d="M14,7h3v3a1,1,0,0,0,2,0V7h3a1,1,0,0,0,0-2H19V2a1,1,0,0,0-2,0V5H14a1,1,0,0,0,0,2Z" /></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9.84 18.16Q10.72 19.04 12 19.04Q13.28 19.04 14.16 18.16L17.36 14.88Q17.6 14.64 17.6 14.24Q17.6 13.84 17.32 13.56Q17.04 13.28 16.64 13.24Q16.24 13.2 15.92 13.52L12.96 16.4L13.04 0.96Q13.04 0.56 12.72 0.28Q12.4 0 12 0Q11.6 0 11.28 0.28Q10.96 0.56 10.96 0.96V16.4L8.08 13.52Q7.76 13.2 7.36 13.2Q6.96 13.2 6.68 13.48Q6.4 13.76 6.4 14.2Q6.4 14.64 6.64 14.88ZM23.04 16Q22.56 16 22.28 16.28Q22 16.56 22 17.04V20.96Q22 21.44 21.72 21.72Q21.44 22 21.04 22H3.04Q2.56 22 2.28 21.72Q2 21.44 2 20.96V16.96Q2 16.56 1.72 16.28Q1.44 16 1.04 16Q0.56 16 0.28 16.28Q0 16.56 0 17.04V20.96Q0 22.24 0.88 23.12Q1.76 24 2.96 24H21.04Q22.24 24 23.12 23.12Q24 22.24 24 20.96V16.96Q24 16.56 23.72 16.28Q23.44 16 23.04 16Z" /></svg>
                     安裝 Taigu
                   </div>
                 </div>
@@ -556,7 +550,6 @@
         </div>
         <button type="button" class="Button_main Button_primary_fill Button_s Button_round" id="prompt_install">安裝</button>
         <button type="button" class="RoundButton_main RoundButton_l ToastList_close_button" aria-label="關閉" id="prompt_close"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M23.707.293h0a1,1,0,0,0-1.414,0L12,10.586,1.707.293a1,1,0,0,0-1.414,0h0a1,1,0,0,0,0,1.414L10.586,12,.293,22.293a1,1,0,0,0,0,1.414h0a1,1,0,0,0,1.414,0L12,13.414,22.293,23.707a1,1,0,0,0,1.414,0h0a1,1,0,0,0,0-1.414L13.414,12,23.707,1.707A1,1,0,0,0,23.707.293Z" /></svg></button>
-        <span class="ToastList_timer" id="prompt_timer" style="animation-duration: 10000ms" aria-hidden="true"></span>
       </section>
     </div>
     <!-- Announces the prompt without moving focus -->
@@ -609,7 +602,7 @@
       <ol class="guide_steps">
         <li>
           <span>
-            點網址列旁的 <span class="inline_glyph">⋯</span> 按鈕，再點<span class="nowrap">「分享」<svg class="inline_icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1a1,1,0,0,1,.707.293l4,4a1,1,0,1,1-1.414,1.414L13,4.414V15a1,1,0,0,1-2,0V4.414L8.707,6.707A1,1,0,0,1,7.293,5.293l4-4A1,1,0,0,1,12,1Z" /><path d="M6,9H8a1,1,0,0,1,0,2H6a1,1,0,0,0-1,1v8a1,1,0,0,0,1,1H18a1,1,0,0,0,1-1V12a1,1,0,0,0-1-1H16a1,1,0,0,1,0-2h2a3,3,0,0,1,3,3v8a3,3,0,0,1-3,3H6a3,3,0,0,1-3-3V12A3,3,0,0,1,6,9Z" /></svg></span>。
+            點網址列旁的 <svg class="inline_glyph" width="22" height="22" viewBox="0 0 22 22" aria-label="⋯" role="img"><circle cx="11" cy="11" r="11" /><circle class="dot" cx="6" cy="11" r="1.6" /><circle class="dot" cx="11" cy="11" r="1.6" /><circle class="dot" cx="16" cy="11" r="1.6" /></svg> 按鈕，再點<span class="nowrap">「分享」<svg class="inline_icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1a1,1,0,0,1,.707.293l4,4a1,1,0,1,1-1.414,1.414L13,4.414V15a1,1,0,0,1-2,0V4.414L8.707,6.707A1,1,0,0,1,7.293,5.293l4-4A1,1,0,0,1,12,1Z" /><path d="M6,9H8a1,1,0,0,1,0,2H6a1,1,0,0,0-1,1v8a1,1,0,0,0,1,1H18a1,1,0,0,0,1-1V12a1,1,0,0,0-1-1H16a1,1,0,0,1,0-2h2a3,3,0,0,1,3,3v8a3,3,0,0,1-3,3H6a3,3,0,0,1-3-3V12A3,3,0,0,1,6,9Z" /></svg></span>。
             <span class="hint">下方工具列有「分享」按鈕的話，直接點它。</span>
           </span>
         </li>
@@ -651,41 +644,18 @@
 
       // ---------- Prompt ----------
       const prompt = $("install_prompt");
-      const timer = $("prompt_timer");
-      let hideTimer = null;
-      let remaining = 10000;
-      let startedAt = 0;
-
-      function startTimer() {
-        clearTimeout(hideTimer);
-        startedAt = Date.now();
-        hideTimer = setTimeout(hidePrompt, remaining);
-        timer.classList.remove("ToastList_paused");
-      }
-      function pauseTimer() {
-        if (prompt.hidden) return;
-        clearTimeout(hideTimer);
-        remaining -= Date.now() - startedAt;
-        timer.classList.add("ToastList_paused");
-      }
       function showPrompt() {
         if (state.platform === "none") return;
-        remaining = 10000;
         prompt.hidden = false;
         prompt.classList.remove("ToastList_leaving");
         prompt.style.transform = "";
         // Restart the enter and countdown animations.
         prompt.style.animation = "none";
-        timer.style.animation = "none";
         void prompt.offsetWidth;
         prompt.style.animation = "";
-        timer.style.animation = "";
-        timer.style.animationDuration = "10000ms";
         $("prompt_live").textContent = "安裝 Taigu：點圖示就能直接開啟，不用再找分頁。";
-        startTimer();
       }
       function hidePrompt() {
-        clearTimeout(hideTimer);
         if (prompt.hidden) return;
         if (reduceMotion()) {
           prompt.hidden = true;
@@ -704,36 +674,16 @@
         );
       }
 
-      prompt.addEventListener("pointerenter", (event) => {
-        if (event.pointerType === "mouse") pauseTimer();
-      });
-      prompt.addEventListener("pointerleave", (event) => {
-        if (event.pointerType === "mouse" && !prompt.contains(document.activeElement)) startTimer();
-      });
-      prompt.addEventListener("focusin", pauseTimer);
-      prompt.addEventListener("focusout", (event) => {
-        if (!prompt.contains(event.relatedTarget)) startTimer();
-      });
-
       // Swipe toward the nearest edge to dismiss: up when the prompt sits at the top
-      // (below 960px), right when it sits at the bottom right. A finger on it pauses the timer.
+      // (below 960px), right when it sits at the bottom right.
       const atTop = () => matchMedia("(width < 960px)").matches;
       let dragStart = null;
       const dragDelta = (event) =>
         atTop() ? Math.min(0, event.clientY - dragStart.y) : Math.max(0, event.clientX - dragStart.x);
       prompt.addEventListener("pointerdown", (event) => {
-        if (event.pointerType === "mouse") return;
-        pauseTimer();
-        if (event.target.closest("button")) {
-          // A finger on a button pauses the timer too; lifting it without a tap resumes.
-          event.target.closest("button").addEventListener("pointercancel", startTimer, { once: true });
-          return;
-        }
+        if (event.pointerType === "mouse" || event.target.closest("button")) return;
         dragStart = { x: event.clientX, y: event.clientY };
         prompt.setPointerCapture(event.pointerId);
-      });
-      prompt.addEventListener("pointerup", (event) => {
-        if (event.pointerType !== "mouse" && dragStart === null && !prompt.hidden) startTimer();
       });
       prompt.addEventListener("pointermove", (event) => {
         if (dragStart === null) return;
@@ -748,13 +698,7 @@
           hidePrompt();
         } else {
           prompt.style.transform = "";
-          startTimer();
         }
-      });
-      // The countdown runs only while the page is visible.
-      document.addEventListener("visibilitychange", () => {
-        if (document.hidden) pauseTimer();
-        else if (!prompt.hidden) startTimer();
       });
       prompt.addEventListener("keydown", (event) => {
         if (event.key === "Escape") hidePrompt();
@@ -802,7 +746,6 @@
           showPrompt();
         } else {
           prompt.hidden = true;
-          clearTimeout(hideTimer);
         }
       }
       document.querySelectorAll("[data-group]").forEach((group) => {
@@ -835,7 +778,6 @@
         prompt.hidden = true;
         install();
       }
-      if (params.get("freeze") === "1") pauseTimer();
     </script>
   </body>
 </html>
