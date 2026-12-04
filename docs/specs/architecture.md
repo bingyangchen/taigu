@@ -444,7 +444,12 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 - 成交股數上次用的單位存在 localStorage 的 `record_editor_quantity_unit`，不過這個單位是這個瀏覽器的設定、不是帳號資料，所以登出時不清除。
 - 後端回額度不足時，前端先關掉最先開啟、而且沒有設定 `staysOpenOnQuotaExceeded` 的視窗，再顯示 `PlanUpsellModal`（見 BILL-R9）；交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器視窗都設定了 `staysOpenOnQuotaExceeded`（REC-R7、PLAN-R5；手續費折讓不受額度限制，見 FEE-R13）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗再換頁，編輯器這時不顯示「捨棄變更？」。
-- 窄版的編輯頁用 `visualViewport` 判斷鍵盤有沒有彈出（`frontend/src/utils/useKeyboardViewport.ts`），鍵盤彈出時前端把編輯頁固定在 `visualViewport` 的範圍內，讓主要按鈕留在鍵盤上方。iOS Safari、iOS 的 PWA 與 Android Chrome 上的實際行為還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
+- 窄版的編輯頁用 `visualViewport` 判斷鍵盤有沒有彈出（`frontend/src/utils/useKeyboardViewport.ts`）：頁面沒有被放大，而且 `visualViewport` 的高度比 `document.documentElement.clientHeight` 少 150px 以上時，前端判斷鍵盤開著，把編輯頁固定在 `visualViewport` 的範圍內，金額摘要也只留下總額與主要按鈕，讓總額與主要按鈕留在鍵盤上方。
+
+  > 設計理由：判斷鍵盤時跟 `clientHeight` 比，不跟 `window.innerHeight` 比，因為 iOS 26.2 模擬器的 Safari 為了讓被鍵盤蓋住的欄位露出來，會把頁面捲過文件的底端，`innerHeight` 也跟著少掉捲過頭的距離。2026-12 在 iOS 26.2 模擬器的 Safari 實測，鍵盤開著時，選好股票之後前端把焦點移到被鍵盤蓋住的「成交股數」，Safari 把頁面捲過文件的底端 176px，`innerHeight` 從 714 變成 538，`visualViewport` 的高度是 404，`innerHeight` 只比 `visualViewport` 的高度多 134px，不到 150px，所以跟 `innerHeight` 比時，前端判斷鍵盤沒開，金額摘要仍顯示所有內容，主要按鈕被鍵盤蓋住；這段期間 `clientHeight` 一直是 714。
+
+- 窄版的金額摘要固定在可以捲動的表單底部，所以前端把表單的 `scroll-padding-bottom` 設成金額摘要的高度，讓瀏覽器把有焦點的欄位捲到金額摘要上方。編輯頁固定到 `visualViewport` 的範圍時，瀏覽器原本為了露出欄位所做的捲動會失效，金額摘要的高度也會改變，所以鍵盤彈出、`visualViewport` 的高度改變之後，前端再把有焦點的欄位捲進畫面。
+- 2026-12 在 iOS 26.2 模擬器實測，交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯頁在 Safari 裡，以及交易紀錄的編輯頁在加到主畫面的網頁 App 裡，鍵盤開著時金額摘要都只留下總額與主要按鈕，有焦點的欄位都在金額摘要上方。實測的操作包括選好股票之後焦點自動移到「成交股數」、點開下面的段落，以及在 Safari 裡用鍵盤上方的箭頭換到下一個欄位。Android Chrome 還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 - 日期欄位是 `type="date"` 的 input，前端在 `change` 事件的值是空字串時，把欄位恢復成原本的日期。2026-11 在 macOS 的 Chrome 158 實測，焦點在日期欄位時按 Backspace，Chrome 會清空年、月、日其中一格，並觸發值是空字串的 `change` 事件，恢復之後欄位仍是原本的日期；iOS Safari 與 Android Chrome 的日期選擇器的「清除」還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 
 ### Design Token

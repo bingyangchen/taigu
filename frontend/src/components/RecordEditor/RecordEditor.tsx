@@ -590,6 +590,20 @@ export function RecordEditorFrame({
 }: RecordEditorFrameProps): React.ReactElement {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
 
+  // Fixing the page to the visible area undoes the browser's own scroll to the
+  // focused field, and the keyboard layout changes the summary's height. Only a new
+  // height calls for this: `offsetTop` changes on every frame while the page pans,
+  // and scrolling the field back then would fight the user.
+  const keyboardViewportHeight = keyboardViewport?.height;
+  useLayoutEffect(() => {
+    if (keyboardViewportHeight === undefined) return;
+    const focused = document.activeElement;
+    const body = focused?.closest<HTMLElement>(`.${styles.body}`);
+    if (!focused || !body) return;
+    updateSummaryScrollPadding(body);
+    focused.scrollIntoView({ block: "nearest" });
+  }, [keyboardViewportHeight]);
+
   if (presentation === "page") {
     return (
       <FormPageShell
@@ -645,6 +659,12 @@ export function RecordEditorFrame({
   );
 }
 
+function updateSummaryScrollPadding(body: HTMLElement): void {
+  const summary = body.querySelector<HTMLElement>(`:scope > .${styles.summary}`);
+  if (!summary) throw new Error("Expected the editor body to hold the summary");
+  body.style.setProperty("--summary-height", `${summary.offsetHeight}px`);
+}
+
 export function EditorBody({
   formId,
   onSubmit,
@@ -657,7 +677,11 @@ export function EditorBody({
   summary: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className={styles.body}>
+    <div
+      className={styles.body}
+      // Runs on focusin, before the browser scrolls the newly focused field into view.
+      onFocus={(event) => updateSummaryScrollPadding(event.currentTarget)}
+    >
       <form className={styles.steps} id={formId} noValidate onSubmit={onSubmit}>
         {steps}
       </form>

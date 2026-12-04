@@ -60,6 +60,12 @@ $saved-mark-duration: 480ms;
     overflow: auto;
     overscroll-behavior: contain;
   }
+
+  @include narrow {
+    // The extra space keeps a field's outline, drawn around the input that
+    // scrolls into view, clear of the summary.
+    scroll-padding-bottom: calc(var(--summary-height, 0px) + var(--space-150));
+  }
 }
 
 .steps {

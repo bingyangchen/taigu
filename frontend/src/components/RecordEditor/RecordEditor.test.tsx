@@ -310,6 +310,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("trade record fields", () => {
@@ -1136,6 +1137,56 @@ describe("steps", () => {
     expect(summaryOf("股票")).toContain("2317 鴻海");
     expect(summaryOf("股票")).toContain("請從搜尋結果選擇一檔股票");
   });
+
+  test("scrolls the focused field into view when the keyboard opens", async () => {
+    // Once the keyboard opens, the edit page is fixed to the area the keyboard leaves
+    // visible, which undoes the browser's own scroll to the focused field, so the
+    // field would stay under the summary.
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(714);
+    const keyboard = Object.assign(new EventTarget(), {
+      height: 714,
+      offsetTop: 0,
+      scale: 1,
+    });
+    vi.stubGlobal("visualViewport", keyboard);
+    const scrollIntoView = Element.prototype.scrollIntoView as Mock;
+    renderTradeEditor({ isNarrow: true });
+    await searchAndSelect("2330");
+    await user.click(field("成交股數"));
+    scrollIntoView.mockClear();
+
+    act(() => {
+      keyboard.height = 404;
+      keyboard.dispatchEvent(new Event("resize"));
+    });
+
+    expect(scrollIntoView.mock.contexts).toEqual([field("成交股數")]);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
+  test("leaves the scroll alone while the page pans above the keyboard", async () => {
+    // The visible area moves on every frame while the user pans the page, and
+    // scrolling the focused field back each time would fight the user.
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(714);
+    const keyboard = Object.assign(new EventTarget(), {
+      height: 404,
+      offsetTop: 0,
+      scale: 1,
+    });
+    vi.stubGlobal("visualViewport", keyboard);
+    const scrollIntoView = Element.prototype.scrollIntoView as Mock;
+    renderTradeEditor({ isNarrow: true });
+    await searchAndSelect("2330");
+    await user.click(field("成交股數"));
+    scrollIntoView.mockClear();
+
+    act(() => {
+      keyboard.offsetTop = 100;
+      keyboard.dispatchEvent(new Event("scroll"));
+    });
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
 });
 
 describe("stock suggestions", () => {
@@ -1809,6 +1860,9 @@ describe("no network while editing", () => {
   });
 
   test("[ACCT-R18.20] waits for the on-screen keyboard to close", async () => {
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(
+      window.innerHeight,
+    );
     const keyboard = Object.assign(new EventTarget(), {
       height: window.innerHeight - 300,
       offsetTop: 0,
