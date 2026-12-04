@@ -105,7 +105,7 @@ roadmap: pwa_install_prompt
   - 使用者在 Chrome 的安裝視窗點「取消」之後，`beforeinstallprompt` 已經用掉。實作要實測 Chrome 之後什麼時候再送出這個事件，並做到這個結果：設定頁的入口與歡迎頁的安裝按鈕只在前端現在能叫出安裝視窗時顯示，不論前端用的是 `navigator.install()` 還是 `beforeinstallprompt`，使用者都不會點了按鈕卻沒有任何反應。
   - 提示在畫面上時，使用者從 Chrome 自己的網址列或選單安裝 Taigu：Chrome 會不會送出 `appinstalled`、桌面 Chrome 會不會把目前的分頁移進 PWA 的視窗，以及這時呼叫已經過期的 `beforeinstallprompt` 的 `prompt()` 會怎樣。實作要做到這個結果：前端一知道不能再直接安裝，或頁面變成以 PWA 顯示，提示就依 INSTALL-R3 消失。
   - `beforeinstallprompt` 可能在頁面畫出來之後才送出。使用者還停在 NAV-R2 列出的頁面時，提示要在事件送出時出現。實作要記下測試的人怎麼看出前端在什麼時候變成能直接安裝，讓 INSTALL-R2.1 與 R2.10 到 R2.13 能人工確認。
-  - 在真的 iPhone 上，iOS 26 的 Chrome 加入主畫面的步驟，以及從 Chrome 加入主畫面的 Taigu 開啟時是不是像從 Safari 加入的一樣，沒有瀏覽器的網址列。iOS 模擬器裝不了 Chrome，所以這一項由使用者用自己的 iPhone 實測；有 iPad 的話，也實測 iPad 的 Chrome。實作照實測結果改寫設計稿裡 Chrome 的步驟說明。如果開啟時仍有 Chrome 的網址列，iOS 上的 Chrome 就改成不提供安裝，並記成與計劃不同的地方。
+  - 在真的 iPhone 上，iOS 26 的 Chrome 加入主畫面的步驟，以及從 Chrome 加入主畫面的 Taigu 開啟時是不是像從 Safari 加入的一樣，沒有瀏覽器的網址列。iOS 模擬器裝不了 Chrome，所以這一項由使用者用自己的 iPhone 實測；有 iPad 的話，也實測 iPad 的 Chrome。實作照實測結果改寫設計稿裡 Chrome 的步驟說明。如果開啟時仍有 Chrome 的網址列，iOS 上的 Chrome 就改成不提供安裝，並記成與計劃不同的地方。iPad 的 Chrome 沒有在真的 iPad 上實測過時，iPad 的 Chrome 改成不提供安裝，同樣記成與計劃不同的地方。前端分不出 iPad 的 Chrome 與 Safari 時，兩者都顯示 iPad 的 Safari 的步驟說明，因為 Safari 的步驟實測過，而且步驟說明的第一句寫著「在 Safari 照著做」，用 Chrome 的人看得出這些步驟是給 Safari 的；這種情況也記成與計劃不同的地方。iPad 的 Chrome 的步驟說明用跟 iPhone 的 Chrome 相同的版面，內容照實測結果寫。
   - iPhone 的 Safari 什麼時候重新載入放在背景的分頁。實作要記下測試的人怎麼確認切回分頁時 Safari 沒有重新載入頁面，讓 INSTALL-R2.14 能人工確認。
 - 前端怎麼保存提示的狀態：是否點過安裝按鈕與是否選過「不再顯示」存在這個瀏覽器的本機儲存空間（跟側邊欄的收合狀態一樣），這些資料不屬於帳號，所以前端依 ACCT-R17 清除帳號資料時不清除。這次開啟 Taigu 之後提示有沒有出現過只記在記憶體裡，瀏覽器重新載入頁面時就清掉，從 bfcache 還原頁面時則跟著頁面一起還原。
 - 提示已經在畫面上時，使用者打開視窗、bottom sheet 或螢幕鍵盤，提示就消失（INSTALL-R3）。前端不讓提示留在視窗、bottom sheet 或螢幕鍵盤上面，因為使用者這時正在處理別的事，提示會蓋住他正在操作的內容；前端也不讓提示暫時隱藏、等它們都關閉再出現，因為這次開啟 Taigu 時使用者已經看過提示。

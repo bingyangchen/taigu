@@ -638,7 +638,8 @@
     </template>
 
     <!-- Chrome on iOS: not tested yet. The iOS Simulator cannot run Chrome, so the implementation
-         tests these steps on a real iPhone and rewrites them (plan 0018 「做法要點」). -->
+         tests these steps on a real iPhone and rewrites them (plan 0018 「做法要點」). Chrome on iPad
+         uses this layout with its own steps, written once tested on a real iPad. -->
     <template id="guide_steps_chrome">
       <p class="guide_lead">在 Chrome 照著做，之後就能從主畫面直接開啟 Taigu。</p>
       <ol class="guide_steps">
@@ -792,7 +793,7 @@
         $("draft_panel").toggleAttribute("data-collapsed");
       });
 
-      // ?platform=guide&screen=settings&guide=1&panel=0 for screenshots
+      // ?platform=iphone&screen=settings&guide=1&panel=0 for screenshots
       const params = new URLSearchParams(location.search);
       for (const key of ["platform", "screen"]) {
         const value = params.get(key);

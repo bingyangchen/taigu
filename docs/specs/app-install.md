@@ -12,6 +12,19 @@ prefix: INSTALL
 
 前端依瀏覽器把安裝的方式分成三種，安裝提示（INSTALL-R2）、設定頁的安裝入口（INSTALL-R4）與歡迎頁的安裝按鈕（PUB-R1）都照這三種方式運作：
 
+```mermaid
+flowchart TD
+  start["判斷安裝的方式"] --> pwa{"以 PWA 開啟？"}
+  pwa -- 是 --> none["不提供安裝"]
+  pwa -- 否 --> ios{"iPhone 或 iPad 的<br/>Safari 或 Chrome？"}
+  ios -- 是 --> steps["照步驟安裝"]
+  ios -- 否 --> dialog{"前端現在能叫出<br/>瀏覽器的安裝視窗？"}
+  dialog -- 是 --> direct["能直接安裝"]
+  dialog -- 否 --> none
+```
+
+圖裡沒有寫出各種方式在使用者點安裝按鈕時做什麼，見下面的清單。
+
 - 能直接安裝：前端現在能叫出瀏覽器自己的安裝視窗，例如 Taigu 還沒安裝在 Android Chrome、桌面 Chrome 或 Edge 時。使用者點安裝按鈕時，畫面顯示這個安裝視窗。
 
   Taigu 已經安裝在這個瀏覽器，或前端暫時叫不出安裝視窗時，算不提供安裝。
@@ -23,8 +36,6 @@ prefix: INSTALL
 - 不提供安裝：瀏覽器是其他瀏覽器，例如 Firefox、桌面 Safari、iOS 上的 Edge 與 Firefox，以及 LINE 這類 App 內建的瀏覽器。前端不顯示任何安裝按鈕。
 
   其中有些瀏覽器也能把 Taigu 加入主畫面或 Dock，例如桌面 Safari，不過前端不提供這些瀏覽器的步驟說明。
-
-Taigu 以 PWA 開啟時，前端也不顯示任何安裝按鈕。
 
 使用者在這個瀏覽器點過任何一個安裝按鈕之後，前端記下這件事，依 INSTALL-R2 不再自動顯示安裝提示。
 
