@@ -17,6 +17,7 @@ import {
   quantityUnitToLabel,
   tradeSideToLabel,
 } from "../../utils/recordEditor";
+import { useDismissKeyboardOnDrag } from "../../utils/useDismissKeyboardOnDrag";
 import type { KeyboardViewport } from "../../utils/useKeyboardViewport";
 import Button from "../Button/Button";
 import DestructiveActionSection from "../DestructiveActionSection/DestructiveActionSection";
@@ -583,6 +584,8 @@ export function RecordEditorFrame({
   children,
 }: RecordEditorFrameProps): React.ReactElement {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
+  const pageRef = useRef<HTMLElement>(null);
+  useDismissKeyboardOnDrag(pageRef, presentation === "page" && isCollapsible);
 
   // Fixing the page to the visible area undoes the browser's own scroll to the
   // focused field, and the keyboard layout changes the summary's height. Only a new
@@ -603,6 +606,7 @@ export function RecordEditorFrame({
       <FormPageShell
         title={title}
         titleRef={titleRef}
+        sectionRef={pageRef}
         isDirty={isDirty}
         discardButtonProps={{ children: "返回", onClick: onClose }}
         className={`${isCollapsible ? styles.narrow_page : ""} ${

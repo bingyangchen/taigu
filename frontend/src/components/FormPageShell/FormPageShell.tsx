@@ -13,6 +13,7 @@ interface Props {
   discardButtonProps?: ButtonProps;
   isDirty?: boolean;
   titleRef?: React.Ref<HTMLHeadingElement>;
+  sectionRef?: React.Ref<HTMLElement>;
   className?: string;
   bodyClassName?: string;
   style?: React.CSSProperties;
@@ -25,6 +26,7 @@ export default function FormPageShell({
   discardButtonProps,
   isDirty,
   titleRef,
+  sectionRef,
   className,
   bodyClassName,
   style,
@@ -41,7 +43,11 @@ export default function FormPageShell({
 
   return (
     <>
-      <section className={`${styles.main} ${className ?? ""}`} style={style}>
+      <section
+        ref={sectionRef}
+        className={`${styles.main} ${className ?? ""}`}
+        style={style}
+      >
         <header className={styles.header}>
           <div className={styles.header_action}>
             {discardButtonProps && (

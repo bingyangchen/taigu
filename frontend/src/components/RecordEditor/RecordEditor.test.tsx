@@ -1389,10 +1389,46 @@ describe("oversold sells", () => {
   test("[REC-R24.1] warns about selling more than the holdings", async () => {
     await addTrade([trade("2330", "2026-11-20", 2000)], { side: "賣出", lots: "3" });
     await user.type(field("成交單價"), "1050");
-    expect(screen.getAllByText(warningFor("11/24（二）", "1,000"))).toHaveLength(2);
+    expect(field("成交股數")).toHaveAccessibleDescription(
+      expect.stringContaining(warningFor("11/24（二）", "1,000")),
+    );
+    expect(within(summary()).queryByText(/存下這筆之後/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "新增賣出紀錄" }));
     await screen.findByText("已新增賣出紀錄");
     expect(mockSaveTradeRecord).toHaveBeenCalledTimes(1);
+  });
+
+  test("[REC-R24.12] flags the collapsed step", async () => {
+    // The notice under the quantity is out of sight once its step collapses, and a
+    // backfilled sell can leave the holdings line looking fine.
+    renderTradeEditor({ trades: [trade("2330", "2026-11-20", 2000)], isNarrow: true });
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
+    await searchAndSelect("2330");
+    await user.type(field("成交股數"), "3");
+    await user.type(field("成交單價"), "1050");
+    await user.click(within(step("費用與稅")).getByRole("button"));
+    expect(
+      within(step("成交")).getByText("會有一筆賣出超過當時的庫存"),
+    ).toBeInTheDocument();
+  });
+
+  test("[REC-R24.13] flags both problems on the collapsed step", async () => {
+    quotes = {
+      "2330": { sid: "2330", name: "台積電", quantity: 0, close: 1045, fluct_price: 15 },
+    };
+    renderTradeEditor({
+      trades: [trade("2330", "2026-11-20", 2000)],
+      isNarrow: true,
+      stockInfo: quotes,
+    });
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
+    await searchAndSelect("2330");
+    await user.type(field("成交股數"), "3");
+    await user.type(field("成交單價"), "10400");
+    await user.click(within(step("費用與稅")).getByRole("button"));
+    const collapsed = within(step("成交"));
+    expect(collapsed.getByText(/單價超出今天的漲跌停範圍/)).toBeInTheDocument();
+    expect(collapsed.getByText(/會有一筆賣出超過當時的庫存/)).toBeInTheDocument();
   });
 
   test("[REC-R24.2] does not warn when selling every share", async () => {
@@ -1407,7 +1443,7 @@ describe("oversold sells", () => {
       lots: "1",
     });
     expect(holdingText()).toBe("庫存2,000→1,000股");
-    expect(screen.getAllByText(warningFor("11/10（二）", "1,000"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("11/10（二）", "1,000"))).toBeInTheDocument();
   });
 
   test("[REC-R24.4] warns when an edited sell grows", async () => {
@@ -1416,7 +1452,7 @@ describe("oversold sells", () => {
     renderTradeEditor({ record: sell, trades: [buy, sell] });
     await user.clear(field("成交股數"));
     await user.type(field("成交股數"), "1800");
-    expect(screen.getAllByText(warningFor("2024/5/2（四）", "100"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("2024/5/2（四）", "100"))).toBeInTheDocument();
   });
 
   test("[REC-R24.5] warns about a later sell", async () => {
@@ -1424,7 +1460,7 @@ describe("oversold sells", () => {
       [trade("2330", "2026-11-02", 2000), trade("2330", "2026-11-20", -2000)],
       { side: "賣出", date: "2026-11-10", lots: "1" },
     );
-    expect(screen.getAllByText(warningFor("11/20（五）", "1,000"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("11/20（五）", "1,000"))).toBeInTheDocument();
   });
 
   test("[REC-R24.6] warns when an edited buy shrinks", async () => {
@@ -1433,7 +1469,7 @@ describe("oversold sells", () => {
     renderTradeEditor({ record: buy, trades: [buy, sell] });
     await user.clear(field("成交股數"));
     await user.type(field("成交股數"), "1");
-    expect(screen.getAllByText(warningFor("11/20（五）", "1,000"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("11/20（五）", "1,000"))).toBeInTheDocument();
   });
 
   test("[REC-R24.7] waits for the shares", async () => {
@@ -1458,7 +1494,7 @@ describe("oversold sells", () => {
     const sell = trade("2330", "2026-11-20", -2000);
     renderTradeEditor({ record: buy, trades: [buy, sell] });
     fireEvent.change(dateInput("交易日期"), { target: { value: "2026-11-23" } });
-    expect(screen.getAllByText(warningFor("11/20（五）", "2,000"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("11/20（五）", "2,000"))).toBeInTheDocument();
   });
 
   test("[REC-R24.10] puts a new record last on its day", async () => {
