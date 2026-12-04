@@ -175,6 +175,7 @@ async function receiveSecurityTypes(): Promise<void> {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 test("[PLAN-R5.6] shows the saved plan", async () => {
@@ -343,6 +344,26 @@ test("[PLAN-R7.6] estimates an ETF sell plan opened from its details page", asyn
   await user.type(field("目標股數"), "1000");
   await user.type(field("目標價"), "200");
   expect(summaryRow("預估費用與稅")).toBe("預估費用與稅485元");
+});
+
+test("keeps the amounts above the keyboard", async () => {
+  // Above the keyboard the summary keeps only a total and the button, but a plan
+  // has no total, so dropping its amounts would leave PLAN-R7 unmet while the
+  // user types the price.
+  vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(714);
+  vi.stubGlobal(
+    "visualViewport",
+    Object.assign(new EventTarget(), { height: 404, offsetTop: 0, scale: 1 }),
+  );
+  renderPlanEditor({ isNarrow: true });
+  await selectStock("2330");
+  await setUnit("股");
+  await user.type(field("目標股數"), "1000");
+  await user.type(field("目標價"), "100");
+  // The compact summary drops the heading, so the page is above the keyboard.
+  expect(within(summary()).queryByText(/^買進計畫/)).not.toBeInTheDocument();
+  expect(summaryRow("成交金額")).toBe("成交金額100,000元");
+  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅142元");
 });
 
 test("[PLAN-R11.3] asks before closing a changed window", async () => {

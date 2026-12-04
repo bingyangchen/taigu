@@ -416,7 +416,9 @@ export function RecordSummary({
       aria-label="這筆紀錄的金額"
     >
       {!isKeyboardOpen && <p className={styles.summary_heading}>{heading}</p>}
-      {!isKeyboardOpen && lines.length > 0 && (
+      {/* A total stands for its lines above the keyboard, but the trade plan
+          editor has no total, and its lines are the only amounts it shows. */}
+      {lines.length > 0 && (!isKeyboardOpen || !totalLabel) && (
         <dl className={styles.summary_lines}>
           {lines.map((line) => (
             <div key={line.label}>

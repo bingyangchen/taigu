@@ -1185,6 +1185,8 @@ describe("steps", () => {
       keyboard.dispatchEvent(new Event("scroll"));
     });
 
+    // The compact summary drops the missing fields, so the page is above the keyboard.
+    expect(within(summary()).queryByText("還沒填：股數與單價")).not.toBeInTheDocument();
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });
