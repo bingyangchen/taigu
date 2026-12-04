@@ -99,7 +99,7 @@ roadmap: pwa_install_prompt
   - 依上面的實測，iPhone 的步驟說明從網址列旁的「⋯」開始，並在下方註明工具列上有「分享」時直接點「分享」，這段註明是給把分頁列改成預設以外樣式的使用者看的，實作時要在模擬器確認這些樣式下「分享」的位置。iPad 的步驟說明從右上角的「分享」開始。兩種裝置的第二步都直接寫「點『更多』，再點『加入主畫面』」，因為分享選單一開始顯示的動作裡沒有「加入主畫面」。
   - 步驟說明裡的按鈕名稱是中文介面的名稱（「分享」「更多」「加入主畫面」「以網頁 App 開啟」「加入」），不過規劃時是在英文介面實測的，所以實作時要把模擬器切到繁體中文確認這些名稱，並把實測結果與日期記進 architecture.md。
 - 實作要測試、並記進 architecture.md 的瀏覽器行為：
-  - 判斷 iPhone 與 iPad 的 Safari 與 Chrome 的方法。iPadOS 的 Safari 預設送出 Mac 的 User-Agent，要另外用觸控點數區分；iPad 的 Chrome 送出哪一種 User-Agent 也要實測。iOS 上的 Edge、Firefox 與 App 內建的瀏覽器都不能判斷成 Safari 或 Chrome。這個方法依 User-Agent 判斷安裝的方式，跟 ui-guidelines.md「版面不看 User-Agent」不衝突，因為版面仍然只看可用空間。
+  - 判斷 iPhone 與 iPad 的 Safari 與 Chrome 的方法。iPadOS 的 Safari 預設送出 Mac 的 User-Agent，要另外用觸控點數區分；iPad 的 Chrome 送出哪一種 User-Agent 也要實測。iOS 上的 Edge、Firefox、App 內建的瀏覽器，以及其他 App 用來開啟連結的網頁檢視（例如 SFSafariViewController），都不能判斷成 Safari 或 Chrome。實作要實測這些瀏覽器送出的 User-Agent；前端分不出其中某一種跟 Safari 時，那一種也顯示 Safari 的步驟說明，因為步驟說明的第一句寫著「在 Safari 照著做」，使用者看得出這些步驟是給 Safari 的，並把這種情況記成與計劃不同的地方。這個方法依 User-Agent 判斷安裝的方式，跟 ui-guidelines.md「版面不看 User-Agent」不衝突，因為版面仍然只看可用空間。
   - Android Chrome 與桌面 Chrome 在 Taigu 已經安裝之後，於瀏覽器分頁開啟 Taigu 時不送出 `beforeinstallprompt`，所以提示與設定頁的入口都不會出現。
   - 瀏覽器有 `navigator.install()` 不代表能直接安裝：Taigu 已經安裝時，或瀏覽器不在「要支援的瀏覽器」裡時，前端都要判斷成不能直接安裝。實作要實測 `navigator.install()` 在 Taigu 已經安裝時的行為，並把前端判斷「能直接安裝」的方法記進 architecture.md。
   - 使用者在 Chrome 的安裝視窗點「取消」之後，`beforeinstallprompt` 已經用掉。實作要實測 Chrome 之後什麼時候再送出這個事件，並做到這個結果：設定頁的入口與歡迎頁的安裝按鈕只在前端現在能叫出安裝視窗時顯示，不論前端用的是 `navigator.install()` 還是 `beforeinstallprompt`，使用者都不會點了按鈕卻沒有任何反應。
