@@ -363,12 +363,15 @@ export default function StockPicker(props: Props) {
                 }}
                 onClick={() => selectStock(option)}
               >
-                <span className={styles.result_name}>{option.name}</span>
-                <span className={styles.result_sid}>
-                  {option.sid}
-                  {option.heldShares !== null &&
-                    `・庫存 ${formatNumber(option.heldShares)} 股`}
+                <span className={styles.result_stock}>
+                  <span className={styles.result_sid}>{option.sid}</span>
+                  <span className={styles.result_name}>{option.name}</span>
                 </span>
+                {option.heldShares !== null && (
+                  <span className={styles.result_held_shares}>
+                    {`庫存 ${formatNumber(option.heldShares)} 股`}
+                  </span>
+                )}
               </button>
             );
           })}

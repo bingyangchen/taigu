@@ -66,7 +66,7 @@
       /* Wide: a stand-in for the stock details page behind the editor modal. */
       .app_shell {
         display: grid;
-        grid-template-columns: 230px 1fr;
+        grid-template-columns: var(--layout-sidebar-width) 1fr;
         min-height: calc(100dvh - var(--demo-bar));
       }
       .app_sidebar {
@@ -79,7 +79,7 @@
       }
       .stage_wide .Modal_main {
         top: calc(50% + var(--demo-bar) / 2);
-        height: min(720px, 100dvh - var(--demo-bar) - 64px);
+        height: min(720px, 100dvh - var(--demo-bar) - var(--space-800));
       }
       .stage_wide .Modal_background {
         top: var(--demo-bar);
@@ -268,8 +268,8 @@
               ${sids
                 .map(
                   (sid) => `<button type="button" role="option" class="StockPicker_result" data-pick="${sid}">
-                    <span class="StockPicker_result_name">${NAMES[sid]}</span>
-                    <span class="StockPicker_result_sid">${sid}${HOLDINGS[sid] ? `・庫存 ${fmt(HOLDINGS[sid])} 股` : ""}</span>
+                    <span class="StockPicker_result_stock"><span class="StockPicker_result_sid">${sid}</span><span class="StockPicker_result_name">${NAMES[sid]}</span></span>
+                    ${HOLDINGS[sid] ? `<span class="StockPicker_result_held_shares">庫存 ${fmt(HOLDINGS[sid])} 股</span>` : ""}
                   </button>`,
                 )
                 .join("")}
@@ -313,7 +313,7 @@
         // REC-R21: a collapsed step keeps the original stock and flags unselected text.
         const pickSummary =
           stockName +
-          (form.isChanging && form.keyword
+          (form.keyword
             ? `<span class="RecordEditor_notice RecordEditor_notice_error RecordEditor_notice_inline RecordEditor_step_flag">${icon(ICON_EXCLAMATION, 14)}<span>請從搜尋結果選擇一檔股票</span></span>`
             : "");
 
@@ -351,7 +351,7 @@
             ? "填好股數與單價後自動試算"
             : `${fmt(v.fee)} 元${form.isEdit ? "" : '<span class="summary_note">試算</span>'}`;
 
-        const titles = ["股票", "交易日期", "買賣、股數與單價"];
+        const titles = ["股票", "交易日期", "成交"];
 
         const steps = [
           step({

@@ -336,9 +336,7 @@ describe("trade record fields", () => {
     await searchAndSelect("2330");
     await user.type(field("成交單價"), "600");
     await submit("新增買進紀錄");
-    expect(
-      within(step("買賣、股數與單價")).getByText("請填寫成交股數"),
-    ).toBeInTheDocument();
+    expect(within(step("成交")).getByText("請填寫成交股數")).toBeInTheDocument();
     expect(field("成交股數")).toHaveFocus();
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
   });
@@ -411,7 +409,7 @@ describe("trade record fields", () => {
     expect(
       within(step("交易日期")).getByText("交易日期不能晚於今天"),
     ).toBeInTheDocument();
-    await user.click(within(step("買賣、股數與單價")).getByRole("button"));
+    await user.click(within(step("成交")).getByRole("button"));
     await submit("新增買進紀錄");
     expect(within(step("交易日期")).getByText("交易日期不能晚於今天")).toBeVisible();
     expect(dateInput("交易日期")).toBeVisible();
@@ -1065,8 +1063,8 @@ describe("steps", () => {
     renderTradeEditor({ isNarrow: true });
     expect(within(step("股票")).getByRole("combobox")).toBeVisible();
     expect(summaryOf("交易日期")).toContain("11/24（二）");
-    expect(summaryOf("買賣、股數與單價")).toContain("還沒填");
-    expect(summaryOf("買賣、股數與單價")).not.toContain("買進");
+    expect(summaryOf("成交")).toContain("還沒填");
+    expect(summaryOf("成交")).not.toContain("買進");
     expect(summaryOf("費用與稅")).toContain("填好股數與單價後自動試算");
   });
 
@@ -1085,7 +1083,7 @@ describe("steps", () => {
     renderTradeEditor({ isNarrow: true, record, trades: [buy, record] });
     expect(summaryOf("股票")).toContain("2317 鴻海");
     expect(summaryOf("交易日期")).toContain("2024/5/2（四）");
-    expect(summaryOf("買賣、股數與單價")).toContain("賣出・200 股 × 150 元");
+    expect(summaryOf("成交")).toContain("賣出・200 股 × 150 元");
     expect(summaryOf("費用與稅")).toContain("132 元");
   });
 
@@ -1104,7 +1102,7 @@ describe("steps", () => {
   test("[REC-R21.8] skips a stock chosen in advance", async () => {
     renderTradeEditor({ isNarrow: true, defaultSid: "2330" });
     await waitFor(() => expect(summaryOf("股票")).toContain("2330 台積電"));
-    const quantityStep = step("買賣、股數與單價");
+    const quantityStep = step("成交");
     expect(field("成交股數")).toBeVisible();
     expect(within(quantityStep).getByRole("tablist", { name: "買賣別" })).toBeVisible();
     await user.click(within(quantityStep).getByRole("tab", { name: "賣出" }));
@@ -1116,14 +1114,14 @@ describe("steps", () => {
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "3");
     await user.click(within(step("交易日期")).getByRole("button"));
-    expect(summaryOf("買賣、股數與單價")).toContain("還沒填完");
+    expect(summaryOf("成交")).toContain("還沒填完");
   });
 
   test("[REC-R21.9] flags a future date in the collapsed step", async () => {
     renderTradeEditor({ isNarrow: true });
     await user.click(within(step("交易日期")).getByRole("button"));
     fireEvent.change(dateInput("交易日期"), { target: { value: "2026-11-25" } });
-    await user.click(within(step("買賣、股數與單價")).getByRole("button"));
+    await user.click(within(step("成交")).getByRole("button"));
     expect(summaryOf("交易日期")).toContain("交易日期不能晚於今天");
   });
 
@@ -1133,7 +1131,7 @@ describe("steps", () => {
     await user.click(within(step("股票")).getByRole("button"));
     await user.click(screen.getByRole("button", { name: /更換股票/ }));
     await user.type(stockInput(), "2330");
-    await user.click(within(step("買賣、股數與單價")).getByRole("button"));
+    await user.click(within(step("成交")).getByRole("button"));
     advance(150);
     expect(summaryOf("股票")).toContain("2317 鴻海");
     expect(summaryOf("股票")).toContain("請從搜尋結果選擇一檔股票");
@@ -1156,7 +1154,7 @@ describe("stock suggestions", () => {
   const optionSids = (): string[] =>
     screen
       .getAllByRole("option")
-      .map((option) => (option.lastElementChild?.textContent ?? "").split("・")[0]);
+      .map((option) => option.firstElementChild?.firstElementChild?.textContent ?? "");
 
   test("[REC-R22.1] lists recently recorded stocks for a buy", async () => {
     renderTradeEditor({
@@ -1505,7 +1503,7 @@ describe("price limit", () => {
     await user.type(field("成交單價"), "10400");
     await user.click(within(step("費用與稅")).getByRole("button"));
     expect(
-      within(step("買賣、股數與單價")).getByText("單價超出今天的漲跌停範圍"),
+      within(step("成交")).getByText("單價超出今天的漲跌停範圍"),
     ).toBeInTheDocument();
   });
 
@@ -1548,7 +1546,7 @@ describe("weekend dates", () => {
     expect(
       screen.getByText("11/22（日）是週日，台股沒有開盤，請確認交易日期。"),
     ).toBeInTheDocument();
-    await user.click(within(step("買賣、股數與單價")).getByRole("button"));
+    await user.click(within(step("成交")).getByRole("button"));
     expect(within(step("交易日期")).getByText("這天台股沒有開盤")).toBeInTheDocument();
   });
 

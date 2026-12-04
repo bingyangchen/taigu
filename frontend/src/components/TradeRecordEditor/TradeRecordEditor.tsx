@@ -81,6 +81,7 @@ import {
   RecordSummary,
   SideControl,
   type SummaryLine,
+  formatStockSummary,
 } from "../RecordEditor/RecordEditor";
 import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 import StockPicker, {
@@ -658,11 +659,7 @@ export default function TradeRecordEditor({
         title="股票"
         state={steps.getStepState("pick", filled)}
         isCollapsible={isCollapsible}
-        summary={
-          form.stock
-            ? `${form.stock.sid}${form.stock.name ? ` ${form.stock.name}` : ""}`
-            : "還沒填"
-        }
+        summary={formatStockSummary(form.stock)}
         flag={
           pendingKeyword
             ? { tone: "error", text: PENDING_KEYWORD_MESSAGE }
@@ -709,7 +706,7 @@ export default function TradeRecordEditor({
       </EditorStep>
       <EditorStep
         index={3}
-        title="買賣、股數與單價"
+        title="成交"
         state={steps.getStepState("quantity", filled)}
         isCollapsible={isCollapsible}
         summary={

@@ -819,15 +819,26 @@ body {
   background-color: var(--color-bg-hover);
 }
 
+.StockPicker_result_stock {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--space-100);
+  color: var(--color-text-primary);
+}
+
+.StockPicker_result_sid {
+  flex-shrink: 0;
+}
+
 .StockPicker_result_name {
   min-width: 0;
   overflow: hidden;
-  color: var(--color-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.StockPicker_result_sid {
+.StockPicker_result_held_shares {
   flex-shrink: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
@@ -1341,7 +1352,11 @@ body {
 
 .RecordEditor_field_accessory {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-150);
+}
+.RecordEditor_field_accessory > :last-child {
+  margin-left: auto;
 }
 
 .RecordEditor_field_hint {
