@@ -383,7 +383,6 @@ interface RecordSummaryProps {
   total: string | null;
   totalPlaceholder?: string;
   holding: React.ReactNode;
-  warning: string | null;
   missing: string[];
   submitLabel: string;
   isSubmitting: boolean;
@@ -402,7 +401,6 @@ export function RecordSummary({
   total,
   totalPlaceholder,
   holding,
-  warning,
   missing,
   submitLabel,
   isSubmitting,
@@ -446,12 +444,6 @@ export function RecordSummary({
       )}
       {!isKeyboardOpen && holding && (
         <div className={styles.summary_holding}>{holding}</div>
-      )}
-      {!isKeyboardOpen && warning && (
-        <NoticeText
-          notice={{ tone: "warning", text: warning }}
-          className={styles.summary_alert}
-        />
       )}
       {!isKeyboardOpen && missing.length > 0 && (
         <p className={styles.summary_missing}>還沒填：{missing.join("、")}</p>
