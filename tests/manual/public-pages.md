@@ -1,4 +1,4 @@
-執行 `make start`，等所有 container 都啟動。步驟寫「用未登入的桌面瀏覽器」時，開啟一個 Firefox 的隱私視窗，因為 Firefox 不能安裝 Taigu（見 INSTALL-R1），歡迎頁就不會出現「安裝」；步驟寫「用已登入的桌面瀏覽器」時，用 Chrome 開啟 `https://local.taigu.tw/login`，再用 Google 帳號登入；步驟寫「用行動裝置」時，開啟一個 Chrome 的無痕式視窗，開啟 DevTools 的 device toolbar（Toggle device toolbar），選 iPhone 14 Pro 這類手機；前端依可用畫面的大小切換版面，不看 user agent，所以不用重新整理頁面。
+執行 `make start`，等所有 container 都啟動。步驟寫「用未登入的桌面瀏覽器」時，開啟一個 Firefox 的隱私視窗，因為前端在 Firefox 不提供安裝（見 INSTALL-R1），歡迎頁就不會出現「安裝」；步驟寫「用已登入的桌面瀏覽器」時，用 Chrome 開啟 `https://local.taigu.tw/login`，再用 Google 帳號登入；步驟寫「用行動裝置」時，開啟一個 Chrome 的無痕式視窗，開啟 DevTools 的 device toolbar（Toggle device toolbar），選 iPhone 14 Pro 這類手機；前端依可用畫面的大小切換版面，不看 user agent，所以不用重新整理頁面。
 
 步驟寫「用安裝好的 PWA」時，照下面的做法開啟 Taigu。前端依 Taigu 是不是以 PWA 開啟，決定法律頁面在新分頁還是同一個畫面開啟，所以這些步驟不能用 device toolbar 代替：
 

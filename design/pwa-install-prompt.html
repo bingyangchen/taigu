@@ -440,7 +440,8 @@
         <button type="button" data-value="direct" aria-pressed="true">能直接安裝（Android Chrome）</button>
         <button type="button" data-value="iphone" aria-pressed="false">照步驟安裝（iPhone Safari）</button>
         <button type="button" data-value="ipad" aria-pressed="false">照步驟安裝（iPad Safari）</button>
-        <button type="button" data-value="none" aria-pressed="false">不能安裝（Firefox）</button>
+        <button type="button" data-value="chrome" aria-pressed="false">照步驟安裝（iPhone Chrome）</button>
+        <button type="button" data-value="none" aria-pressed="false">不提供安裝（Firefox）</button>
       </div>
       <span class="draft_label">畫面</span>
       <div class="draft_row" data-group="screen">
@@ -636,19 +637,30 @@
       </ol>
     </template>
 
+    <!-- Chrome on iOS: not tested yet. The iOS Simulator cannot run Chrome, so the implementation
+         tests these steps on a real iPhone and rewrites them (plan 0018 「做法要點」). -->
+    <template id="guide_steps_chrome">
+      <p class="guide_lead">在 Chrome 照著做，之後就能從主畫面直接開啟 Taigu。</p>
+      <ol class="guide_steps">
+        <li><span>點網址列右側的<span class="nowrap">「分享」<svg class="inline_icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1a1,1,0,0,1,.707.293l4,4a1,1,0,1,1-1.414,1.414L13,4.414V15a1,1,0,0,1-2,0V4.414L8.707,6.707A1,1,0,0,1,7.293,5.293l4-4A1,1,0,0,1,12,1Z" /><path d="M6,9H8a1,1,0,0,1,0,2H6a1,1,0,0,0-1,1v8a1,1,0,0,0,1,1H18a1,1,0,0,0,1-1V12a1,1,0,0,0-1-1H16a1,1,0,0,1,0-2h2a3,3,0,0,1,3,3v8a3,3,0,0,1-3,3H6a3,3,0,0,1-3-3V12A3,3,0,0,1,6,9Z" /></svg></span>。</span></li>
+        <li><span>點「加入主畫面」。</span></li>
+        <li><span>點「加入」。</span></li>
+      </ol>
+    </template>
+
     <script>
       const state = { platform: "direct", screen: "dashboard" };
       const $ = (id) => document.getElementById(id);
       const isNarrowLayout = () => matchMedia("(width < 600px), (height < 480px)").matches;
       const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      // Fill both guide containers with the steps for the selected device.
+      // Fill both guide containers with the steps for the selected browser and device.
       const sheetGuide = document.querySelector("#guide_sheet .guide");
       const modalGuide = document.querySelector("#guide_modal .guide");
       const sheetTitle = $("guide_sheet_title");
       $("guide_content").remove();
       function fillGuide() {
-        const steps = $(state.platform === "ipad" ? "guide_steps_ipad" : "guide_steps_iphone").content;
+        const steps = $(`guide_steps_${state.platform}`).content;
         sheetGuide.querySelectorAll(".guide_lead, .guide_steps").forEach((el) => el.remove());
         sheetTitle.after(steps.cloneNode(true));
         modalGuide.replaceChildren(steps.cloneNode(true));
@@ -732,7 +744,7 @@
       function install() {
         if (state.platform === "direct") {
           $("system_dialog").hidden = false;
-        } else if (state.platform === "iphone" || state.platform === "ipad") {
+        } else if (["iphone", "ipad", "chrome"].includes(state.platform)) {
           fillGuide();
           $(isNarrowLayout() ? "guide_sheet" : "guide_modal").hidden = false;
         }

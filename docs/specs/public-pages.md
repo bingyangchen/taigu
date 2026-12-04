@@ -15,7 +15,7 @@ prefix: PUB
 能直接安裝或照步驟安裝 Taigu 時，頁首在「登入」旁邊另外顯示「安裝」，點下去的動作見 INSTALL-R1。
 
 - PUB-R1.1 未登入時從歡迎頁進入登入頁
-  - 前提：訪客沒有登入，使用的瀏覽器不能安裝 Taigu（例如 Firefox，見 INSTALL-R1），畫面在歡迎頁，網址維持 `/welcome`。
+  - 前提：訪客沒有登入，前端在使用的瀏覽器不提供安裝（例如 Firefox，見 INSTALL-R1），畫面在歡迎頁，網址維持 `/welcome`。
   - 動作：點頁首的「登入」。
   - 結果：網址換成 `/login`，畫面顯示登入頁。
 - PUB-R1.2 能直接安裝時頁首同時有登入與安裝
@@ -107,7 +107,7 @@ prefix: PUB
   - 動作：開啟 `/privacy-policy`。
   - 結果：頁面標題是「隱私權政策 | Taigu」，頁面沒有 `robots` meta tag，canonical 網址是 `https://taigu.tw/privacy-policy`，頁面有頁面說明。
 - PUB-R6.2 從歡迎頁換到登入頁
-  - 前提：訪客沒有登入，使用的瀏覽器不能安裝 Taigu（見 INSTALL-R1），畫面在歡迎頁，頁面標題是歡迎頁的標題，canonical 網址是 `https://taigu.tw/welcome`。
+  - 前提：訪客沒有登入，前端在使用的瀏覽器不提供安裝（見 INSTALL-R1），畫面在歡迎頁，頁面標題是歡迎頁的標題，canonical 網址是 `https://taigu.tw/welcome`。
   - 動作：點頁首的「登入」。
   - 結果：頁面標題換成「登入 | Taigu」，`robots` meta tag 是 `noindex`，頁面沒有 canonical 網址，也沒有頁面說明。
 
