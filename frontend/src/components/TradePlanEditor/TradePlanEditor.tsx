@@ -429,7 +429,6 @@ export default function TradePlanEditor({
                     : undefined
                 }
                 holding={null}
-                warning={null}
                 missing={missing}
                 submitLabel={plan ? "儲存變更" : `新增${sideLabel}計畫`}
                 isSubmitting={isSubmitting}

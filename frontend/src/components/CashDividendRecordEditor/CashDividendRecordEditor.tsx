@@ -373,7 +373,6 @@ export default function CashDividendRecordEditor({
           />
         ) : null
       }
-      warning={null}
       missing={missing}
       submitLabel={record ? "儲存變更" : "新增現金股利"}
       isSubmitting={isSubmitting}

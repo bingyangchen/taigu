@@ -23,3 +23,24 @@ export function getNextHighlightedIndex(
   const currentIndex = highlightedIndex < 0 && offset < 0 ? 0 : highlightedIndex;
   return (currentIndex + offset + optionCount) % optionCount;
 }
+
+/** Whether the element takes typed text, so focusing it opens the on-screen keyboard. */
+export function isTextField(element: Element | null): element is HTMLElement {
+  if (!(element instanceof HTMLElement)) return false;
+  if (element.isContentEditable || element instanceof HTMLTextAreaElement) return true;
+  return (
+    element instanceof HTMLInputElement &&
+    ![
+      "button",
+      "checkbox",
+      "color",
+      "file",
+      "hidden",
+      "image",
+      "radio",
+      "range",
+      "reset",
+      "submit",
+    ].includes(element.type)
+  );
+}

@@ -282,7 +282,6 @@ export default function HandlingFeeDiscountEditor({
           />
         ) : null
       }
-      warning={null}
       missing={amountProblem ? ["折讓金額"] : []}
       submitLabel={record ? "儲存變更" : "新增折讓紀錄"}
       isSubmitting={isSubmitting}

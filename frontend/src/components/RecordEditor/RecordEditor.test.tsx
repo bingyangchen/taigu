@@ -310,6 +310,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("trade record fields", () => {
@@ -1136,6 +1137,58 @@ describe("steps", () => {
     expect(summaryOf("股票")).toContain("2317 鴻海");
     expect(summaryOf("股票")).toContain("請從搜尋結果選擇一檔股票");
   });
+
+  test("scrolls the focused field into view when the keyboard opens", async () => {
+    // Once the keyboard opens, the edit page is fixed to the area the keyboard leaves
+    // visible, which undoes the browser's own scroll to the focused field, so the
+    // field would stay under the summary.
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(714);
+    const keyboard = Object.assign(new EventTarget(), {
+      height: 714,
+      offsetTop: 0,
+      scale: 1,
+    });
+    vi.stubGlobal("visualViewport", keyboard);
+    const scrollIntoView = Element.prototype.scrollIntoView as Mock;
+    renderTradeEditor({ isNarrow: true });
+    await searchAndSelect("2330");
+    await user.click(field("成交股數"));
+    scrollIntoView.mockClear();
+
+    act(() => {
+      keyboard.height = 404;
+      keyboard.dispatchEvent(new Event("resize"));
+    });
+
+    expect(scrollIntoView.mock.contexts).toEqual([field("成交股數")]);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
+  test("leaves the scroll alone while the page pans above the keyboard", async () => {
+    // The visible area moves on every frame while the user pans the page, and
+    // scrolling the focused field back each time would fight the user.
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(714);
+    const keyboard = Object.assign(new EventTarget(), {
+      height: 404,
+      offsetTop: 0,
+      scale: 1,
+    });
+    vi.stubGlobal("visualViewport", keyboard);
+    const scrollIntoView = Element.prototype.scrollIntoView as Mock;
+    renderTradeEditor({ isNarrow: true });
+    await searchAndSelect("2330");
+    await user.click(field("成交股數"));
+    scrollIntoView.mockClear();
+
+    act(() => {
+      keyboard.offsetTop = 100;
+      keyboard.dispatchEvent(new Event("scroll"));
+    });
+
+    // The compact summary drops the missing fields, so the page is above the keyboard.
+    expect(within(summary()).queryByText("還沒填：股數與單價")).not.toBeInTheDocument();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
 });
 
 describe("stock suggestions", () => {
@@ -1336,10 +1389,66 @@ describe("oversold sells", () => {
   test("[REC-R24.1] warns about selling more than the holdings", async () => {
     await addTrade([trade("2330", "2026-11-20", 2000)], { side: "賣出", lots: "3" });
     await user.type(field("成交單價"), "1050");
-    expect(screen.getAllByText(warningFor("11/24（二）", "1,000"))).toHaveLength(2);
+    expect(field("成交股數")).toHaveAccessibleDescription(
+      expect.stringContaining(warningFor("11/24（二）", "1,000")),
+    );
+    expect(within(summary()).queryByText(/存下這筆之後/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "新增賣出紀錄" }));
     await screen.findByText("已新增賣出紀錄");
     expect(mockSaveTradeRecord).toHaveBeenCalledTimes(1);
+  });
+
+  test("[REC-R24.12] flags the collapsed step", async () => {
+    // The notice under the quantity is out of sight once its step collapses, and a
+    // backfilled sell can leave the holdings line looking fine.
+    renderTradeEditor({ trades: [trade("2330", "2026-11-20", 2000)], isNarrow: true });
+    await searchAndSelect("2330");
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
+    await user.type(field("成交股數"), "3");
+    await user.type(field("成交單價"), "1050");
+    await user.click(within(step("費用與稅")).getByRole("button"));
+    expect(
+      within(step("成交")).getByText("會有一筆賣出超過當時的庫存"),
+    ).toBeInTheDocument();
+  });
+
+  test("[REC-R24.13] flags both problems on the collapsed step", async () => {
+    quotes = {
+      "2330": {
+        sid: "2330",
+        name: "台積電",
+        quantity: 0,
+        close: 1045,
+        fluct_price: 15,
+      },
+    };
+    renderTradeEditor({
+      trades: [trade("2330", "2026-11-20", 2000)],
+      isNarrow: true,
+      stockInfo: quotes,
+    });
+    await searchAndSelect("2330");
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
+    await user.type(field("成交股數"), "3");
+    await user.type(field("成交單價"), "10400");
+    await user.click(within(step("費用與稅")).getByRole("button"));
+    const collapsed = within(step("成交"));
+    expect(collapsed.getByText(/單價超出今天的漲跌停範圍/)).toBeInTheDocument();
+    expect(collapsed.getByText(/會有一筆賣出超過當時的庫存/)).toBeInTheDocument();
+  });
+
+  test("[REC-R24.14] flags only the missing price on the collapsed step", async () => {
+    // The missing price is what blocks the save; the shortfall shows again once the
+    // price is filled.
+    renderTradeEditor({ trades: [trade("2330", "2026-11-20", 2000)], isNarrow: true });
+    await searchAndSelect("2330");
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
+    await user.type(field("成交股數"), "3");
+    await submit("新增賣出紀錄");
+    await user.click(within(step("費用與稅")).getByRole("button"));
+    const collapsed = within(within(step("成交")).getByRole("button"));
+    expect(collapsed.getByText("請填寫成交單價")).toBeInTheDocument();
+    expect(collapsed.queryByText(/會有一筆賣出超過當時的庫存/)).not.toBeInTheDocument();
   });
 
   test("[REC-R24.2] does not warn when selling every share", async () => {
@@ -1354,7 +1463,7 @@ describe("oversold sells", () => {
       lots: "1",
     });
     expect(holdingText()).toBe("庫存2,000→1,000股");
-    expect(screen.getAllByText(warningFor("11/10（二）", "1,000"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("11/10（二）", "1,000"))).toBeInTheDocument();
   });
 
   test("[REC-R24.4] warns when an edited sell grows", async () => {
@@ -1363,7 +1472,7 @@ describe("oversold sells", () => {
     renderTradeEditor({ record: sell, trades: [buy, sell] });
     await user.clear(field("成交股數"));
     await user.type(field("成交股數"), "1800");
-    expect(screen.getAllByText(warningFor("2024/5/2（四）", "100"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("2024/5/2（四）", "100"))).toBeInTheDocument();
   });
 
   test("[REC-R24.5] warns about a later sell", async () => {
@@ -1371,7 +1480,7 @@ describe("oversold sells", () => {
       [trade("2330", "2026-11-02", 2000), trade("2330", "2026-11-20", -2000)],
       { side: "賣出", date: "2026-11-10", lots: "1" },
     );
-    expect(screen.getAllByText(warningFor("11/20（五）", "1,000"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("11/20（五）", "1,000"))).toBeInTheDocument();
   });
 
   test("[REC-R24.6] warns when an edited buy shrinks", async () => {
@@ -1380,7 +1489,7 @@ describe("oversold sells", () => {
     renderTradeEditor({ record: buy, trades: [buy, sell] });
     await user.clear(field("成交股數"));
     await user.type(field("成交股數"), "1");
-    expect(screen.getAllByText(warningFor("11/20（五）", "1,000"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("11/20（五）", "1,000"))).toBeInTheDocument();
   });
 
   test("[REC-R24.7] waits for the shares", async () => {
@@ -1405,7 +1514,7 @@ describe("oversold sells", () => {
     const sell = trade("2330", "2026-11-20", -2000);
     renderTradeEditor({ record: buy, trades: [buy, sell] });
     fireEvent.change(dateInput("交易日期"), { target: { value: "2026-11-23" } });
-    expect(screen.getAllByText(warningFor("11/20（五）", "2,000"))).toHaveLength(2);
+    expect(screen.getByText(warningFor("11/20（五）", "2,000"))).toBeInTheDocument();
   });
 
   test("[REC-R24.10] puts a new record last on its day", async () => {
@@ -1581,6 +1690,45 @@ describe("stock field", () => {
     expect(screen.getByText("請從搜尋結果選擇一檔股票")).toBeInTheDocument();
     expect(stockInput()).toHaveValue("2317");
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
+  });
+});
+
+describe("dragging the narrow page", () => {
+  function drag(element: Element): void {
+    // The dialog's scroll lock reads `changedTouches`.
+    const at = (clientY: number) => {
+      const touches = [{ clientX: 200, clientY }];
+      return { touches, changedTouches: touches, targetTouches: touches };
+    };
+    fireEvent.touchStart(element, at(400));
+    fireEvent.touchMove(element, at(300));
+  }
+
+  test("closes the keyboard", async () => {
+    // Otherwise the page scrolls above the keyboard with the summary riding on top.
+    renderTradeEditor({ isNarrow: true });
+    await searchAndSelect("2330");
+    await user.click(field("成交股數"));
+    drag(document.body);
+    expect(field("成交股數")).not.toHaveFocus();
+  });
+
+  test("keeps the stock list open while it is dragged", async () => {
+    // The list closes when the stock field loses the focus.
+    renderTradeEditor({ isNarrow: true, trades: [trade("2330", "2026-11-01", 1000)] });
+    await user.click(stockInput());
+    drag(screen.getByRole("option", { name: /2330/ }));
+    advance(150);
+    expect(stockInput()).toHaveFocus();
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+  });
+
+  test("keeps the keyboard in the editor dialog", async () => {
+    renderTradeEditor({ isNarrow: false });
+    await searchAndSelect("2330");
+    await user.click(field("成交股數"));
+    drag(document.body);
+    expect(field("成交股數")).toHaveFocus();
   });
 });
 
@@ -1809,6 +1957,9 @@ describe("no network while editing", () => {
   });
 
   test("[ACCT-R18.20] waits for the on-screen keyboard to close", async () => {
+    vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(
+      window.innerHeight,
+    );
     const keyboard = Object.assign(new EventTarget(), {
       height: window.innerHeight - 300,
       offsetTop: 0,

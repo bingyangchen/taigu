@@ -410,7 +410,7 @@ export default function StockPicker(props: Props) {
   };
 
   return (
-    <div className={styles.main}>
+    <div className={styles.main} data-keyboard-field>
       <fieldset
         className={`${styles.field} ${state.isFocused ? styles.focused : ""} ${
           message ? styles.invalid : ""

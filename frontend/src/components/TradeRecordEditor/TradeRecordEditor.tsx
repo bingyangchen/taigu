@@ -568,8 +568,16 @@ export default function TradeRecordEditor({
                 : "請填寫成交股數與單價"
               : (quantityProblem ?? priceProblem ?? ""),
         }
-      : priceLimitWarning
-        ? { tone: "warning", text: "單價超出今天的漲跌停範圍" }
+      : priceLimitWarning || oversoldWarning
+        ? {
+            tone: "warning",
+            text: [
+              priceLimitWarning && "單價超出今天的漲跌停範圍",
+              oversoldWarning && "會有一筆賣出超過當時的庫存",
+            ]
+              .filter(Boolean)
+              .join("，"),
+          }
         : null;
 
   const feeSummary =
@@ -840,7 +848,6 @@ export default function TradeRecordEditor({
           />
         ) : null
       }
-      warning={oversoldWarning}
       missing={missing}
       submitLabel={record ? "儲存變更" : `新增${sideLabel}紀錄`}
       isSubmitting={isSubmitting}

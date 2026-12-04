@@ -60,6 +60,12 @@ $saved-mark-duration: 480ms;
     overflow: auto;
     overscroll-behavior: contain;
   }
+
+  @include narrow {
+    // The extra space keeps a field's outline, drawn around the input that
+    // scrolls into view, clear of the summary.
+    scroll-padding-bottom: calc(var(--summary-height, 0px) + var(--space-150));
+  }
 }
 
 .steps {
@@ -361,12 +367,24 @@ $saved-mark-duration: 480ms;
       }
     }
 
+    .summary_lines {
+      flex: 1;
+      flex-direction: column;
+      min-width: 0;
+      margin: 0;
+    }
+
     .primary_button {
       width: auto;
 
-      // Keeps the button at the right edge when the summary has no total
-      // to fill the row, as in the trade plan editor.
+      // Keeps the button at the right edge when nothing before it fills the
+      // row, as when the trade plan editor shows only its placeholder.
       margin: 0 0 0 auto;
+    }
+
+    // The open stock list needs the little room above the keyboard.
+    .body:has([role="combobox"][aria-expanded="true"]) > & {
+      display: none;
     }
   }
 }
@@ -463,10 +481,6 @@ $saved-mark-duration: 480ms;
 
 .muted {
   color: var(--color-text-secondary);
-}
-
-.summary_alert {
-  margin-top: var(--space-150);
 }
 
 .summary_missing {

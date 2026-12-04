@@ -17,6 +17,7 @@ import {
   quantityUnitToLabel,
   tradeSideToLabel,
 } from "../../utils/recordEditor";
+import { useDismissKeyboardOnDrag } from "../../utils/useDismissKeyboardOnDrag";
 import type { KeyboardViewport } from "../../utils/useKeyboardViewport";
 import Button from "../Button/Button";
 import DestructiveActionSection from "../DestructiveActionSection/DestructiveActionSection";
@@ -383,7 +384,6 @@ interface RecordSummaryProps {
   total: string | null;
   totalPlaceholder?: string;
   holding: React.ReactNode;
-  warning: string | null;
   missing: string[];
   submitLabel: string;
   isSubmitting: boolean;
@@ -402,7 +402,6 @@ export function RecordSummary({
   total,
   totalPlaceholder,
   holding,
-  warning,
   missing,
   submitLabel,
   isSubmitting,
@@ -416,7 +415,9 @@ export function RecordSummary({
       aria-label="這筆紀錄的金額"
     >
       {!isKeyboardOpen && <p className={styles.summary_heading}>{heading}</p>}
-      {!isKeyboardOpen && lines.length > 0 && (
+      {/* A total stands for its lines above the keyboard, but the trade plan
+          editor has no total, and its lines are the only amounts it shows. */}
+      {lines.length > 0 && (!isKeyboardOpen || !totalLabel) && (
         <dl className={styles.summary_lines}>
           {lines.map((line) => (
             <div key={line.label}>
@@ -444,12 +445,6 @@ export function RecordSummary({
       )}
       {!isKeyboardOpen && holding && (
         <div className={styles.summary_holding}>{holding}</div>
-      )}
-      {!isKeyboardOpen && warning && (
-        <NoticeText
-          notice={{ tone: "warning", text: warning }}
-          className={styles.summary_alert}
-        />
       )}
       {!isKeyboardOpen && missing.length > 0 && (
         <p className={styles.summary_missing}>還沒填：{missing.join("、")}</p>
@@ -589,12 +584,29 @@ export function RecordEditorFrame({
   children,
 }: RecordEditorFrameProps): React.ReactElement {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
+  const pageRef = useRef<HTMLElement>(null);
+  useDismissKeyboardOnDrag(pageRef, presentation === "page" && isCollapsible);
+
+  // Fixing the page to the visible area undoes the browser's own scroll to the
+  // focused field, and the keyboard layout changes the summary's height. Only a new
+  // height calls for this: `offsetTop` changes on every frame while the page pans,
+  // and scrolling the field back then would fight the user.
+  const keyboardViewportHeight = keyboardViewport?.height;
+  useLayoutEffect(() => {
+    if (keyboardViewportHeight === undefined) return;
+    const focused = document.activeElement;
+    const body = focused?.closest<HTMLElement>(`.${styles.body}`);
+    if (!focused || !body) return;
+    updateSummaryScrollPadding(body);
+    focused.scrollIntoView({ block: "nearest" });
+  }, [keyboardViewportHeight]);
 
   if (presentation === "page") {
     return (
       <FormPageShell
         title={title}
         titleRef={titleRef}
+        sectionRef={pageRef}
         isDirty={isDirty}
         discardButtonProps={{ children: "返回", onClick: onClose }}
         className={`${isCollapsible ? styles.narrow_page : ""} ${
@@ -645,6 +657,12 @@ export function RecordEditorFrame({
   );
 }
 
+function updateSummaryScrollPadding(body: HTMLElement): void {
+  const summary = body.querySelector<HTMLElement>(`:scope > .${styles.summary}`);
+  if (!summary) throw new Error("Expected the editor body to hold the summary");
+  body.style.setProperty("--summary-height", `${summary.offsetHeight}px`);
+}
+
 export function EditorBody({
   formId,
   onSubmit,
@@ -657,7 +675,11 @@ export function EditorBody({
   summary: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className={styles.body}>
+    <div
+      className={styles.body}
+      // Runs on focusin, before the browser scrolls the newly focused field into view.
+      onFocus={(event) => updateSummaryScrollPadding(event.currentTarget)}
+    >
       <form className={styles.steps} id={formId} noValidate onSubmit={onSubmit}>
         {steps}
       </form>

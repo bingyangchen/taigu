@@ -19,9 +19,13 @@ export function useKeyboardViewport(isEnabled: boolean): KeyboardViewport | null
       return;
     }
     const handleResize = (): void => {
+      // Not `window.innerHeight`: Safari on the iOS 26.2 simulator scrolls the
+      // document past its end to reveal a focused field and shrinks `innerHeight`
+      // by that distance, while `clientHeight` keeps the layout viewport's height.
       const isKeyboardOpen =
         visualViewport.scale <= UNZOOMED_MAX_SCALE &&
-        window.innerHeight - visualViewport.height >= KEYBOARD_MIN_HEIGHT;
+        document.documentElement.clientHeight - visualViewport.height >=
+          KEYBOARD_MIN_HEIGHT;
       const height = visualViewport.height;
       const offsetTop = visualViewport.offsetTop;
 
