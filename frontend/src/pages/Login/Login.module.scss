@@ -1,8 +1,8 @@
 @use "sass:math";
 @use "styles" as ds;
+@use "../../components/PhoneFrame/frame";
 
-// The size of assets/welcome/frame-phone.webp, which PhoneFrame keeps.
-$phone-aspect: math.div(885, 1777);
+$phone-aspect: math.div(frame.$width, frame.$height);
 
 .main {
   display: grid;
@@ -114,27 +114,12 @@ $phone-aspect: math.div(885, 1777);
 }
 
 .alert {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-100);
   margin-top: var(--space-300);
-  padding: var(--space-150) var(--space-200);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-bg-danger-subtle);
-  color: var(--color-text-danger);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-
-  svg {
-    flex: none;
-    margin-top: var(--space-025);
-  }
 }
 
 .google_button,
 .status {
   width: 100%;
-  min-height: 56px;
   margin-top: var(--space-400);
 }
 
@@ -143,14 +128,18 @@ $phone-aspect: math.div(885, 1777);
   height: 20px;
 }
 
+// Sized like the Google button it replaces (Button's `l` size with a border, and a
+// 20px icon), so the panel does not move when one changes into the other.
 .status {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-150);
+  padding: var(--space-150) var(--space-250);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background-color: var(--color-bg-subtle);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
 }
 
 .note {

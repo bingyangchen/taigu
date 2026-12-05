@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import type { Account, UpdateAccountInfoRequestBody } from "../../types";
-import Api, { ApiError, UNKNOWN_API_ERROR_MESSAGE } from "../../utils/api";
+import Api, { ApiError } from "../../utils/api";
 import { SessionChangedError } from "../../utils/session";
 import Util from "../../utils/util";
 import { pushToast } from "./ToastSlice";
@@ -83,8 +83,8 @@ export const changeAccountBinding = createAsyncThunk(
           // Without a reason from the backend, such as when it cannot be reached,
           // the toast shows the binding failure message (ACCT-R13).
           text:
-            error instanceof ApiError && error.message !== UNKNOWN_API_ERROR_MESSAGE
-              ? error.message
+            error instanceof ApiError && error.reason !== null
+              ? error.reason
               : "更換綁定的帳號失敗，請再試一次。",
         }),
       );

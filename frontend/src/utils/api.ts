@@ -39,16 +39,18 @@ type ApiErrorPayload = {
 
 const CSRF_FAILED_MESSAGE = "無法完成操作，請重新整理後再試一次。";
 
-export const UNKNOWN_API_ERROR_MESSAGE = "Unknown error occurred";
-
 export class ApiError extends Error {
   public readonly code?: string;
   public readonly resource?: PlanQuotaResource;
   public readonly status?: number;
 
+  /** The reason the backend wrote for the user, or null when the response has none. */
+  public readonly reason: string | null;
+
   public constructor(payload: ApiErrorPayload, status?: number) {
-    super(payload.message ?? UNKNOWN_API_ERROR_MESSAGE);
+    super(payload.message ?? "Unknown error occurred");
     this.name = "ApiError";
+    this.reason = payload.message ?? null;
     this.code = payload.code;
     this.resource = payload.resource;
     this.status = status;

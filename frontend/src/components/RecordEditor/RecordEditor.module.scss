@@ -255,42 +255,6 @@ $saved-mark-duration: 480ms;
   line-height: var(--line-height-normal);
 }
 
-.notice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-075);
-  margin: 0;
-  padding: 0 var(--space-150);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
-
-  & > svg {
-    flex: none;
-    margin-top: var(--space-050);
-  }
-}
-
-.notice_error {
-  color: var(--color-text-danger);
-}
-
-.notice_warning {
-  padding: var(--space-100) var(--space-150);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-bg-warning-subtle);
-  color: var(--color-text-primary);
-
-  & > svg {
-    fill: var(--color-icon-warning);
-  }
-}
-
-// After the tones, so an inline notice drops the warning's box.
-.notice_inline {
-  padding: 0;
-  background-color: transparent;
-}
-
 // Overrides `DestructiveActionSection`, whose own spacing assumes a plain form.
 .steps .delete_section {
   margin: var(--space-100) 0 0 var(--space-400);

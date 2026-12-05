@@ -1,9 +1,9 @@
 import type { CSSProperties, ReactNode } from "react";
 
-import phoneFrame from "../../../assets/welcome/frame-phone.webp";
-import { makeWidthAtLeastQuery } from "../../../utils/mediaQuery";
-import { type PhoneScreen, SCREENSHOT_HEIGHT, SCREENSHOT_WIDTH } from "../screens";
+import phoneFrame from "../../assets/welcome/frame-phone.webp";
+import { makeWidthAtLeastQuery } from "../../utils/mediaQuery";
 import styles from "./PhoneFrame.module.scss";
+import { type PhoneScreen, SCREENSHOT_HEIGHT, SCREENSHOT_WIDTH } from "./screens";
 
 interface ScreenshotProps {
   screen: PhoneScreen;

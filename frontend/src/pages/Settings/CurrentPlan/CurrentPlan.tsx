@@ -7,7 +7,7 @@ import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
 import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
 import type { SubscriptionEntitlements } from "../../../types";
-import Api, { UNKNOWN_API_ERROR_MESSAGE } from "../../../utils/api";
+import Api, { ApiError } from "../../../utils/api";
 import { SessionChangedError } from "../../../utils/session";
 import CancelSubscriptionDialog from "./CancelSubscriptionDialog";
 import styles from "./CurrentPlan.module.scss";
@@ -700,11 +700,7 @@ function getStopNotice(subscription: SubscriptionEntitlements): string {
 }
 
 function getUserFacingError(error: unknown, fallback: string): string {
-  return error instanceof Error &&
-    error.message &&
-    error.message !== UNKNOWN_API_ERROR_MESSAGE
-    ? error.message
-    : fallback;
+  return error instanceof ApiError && error.reason !== null ? error.reason : fallback;
 }
 
 function getCancelSubscriptionError(error: unknown): string {

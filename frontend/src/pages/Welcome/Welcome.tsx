@@ -15,6 +15,8 @@ import stockDetailsWide from "../../assets/welcome/stock-details-wide.webp";
 import Button from "../../components/Button/Button";
 import FullLogo from "../../components/FullLogo/FullLogo";
 import PageMeta from "../../components/PageMeta/PageMeta";
+import PhoneFrame, { PhoneScreenshot } from "../../components/PhoneFrame/PhoneFrame";
+import { SCREENS } from "../../components/PhoneFrame/screens";
 import Tooltip from "../../components/Tooltip/Tooltip";
 import * as Icons from "../../icons";
 import {
@@ -27,8 +29,6 @@ import { useLegalPageLinkTarget } from "../../utils/mediaQuery";
 import DetailsCarousel from "./DetailsCarousel/DetailsCarousel";
 import FeatureStory from "./FeatureStory/FeatureStory";
 import LaptopFrame from "./LaptopFrame/LaptopFrame";
-import PhoneFrame, { PhoneScreenshot } from "./PhoneFrame/PhoneFrame";
-import { SCREENS } from "./screens";
 import SpreadsheetMock from "./SpreadsheetMock/SpreadsheetMock";
 import styles from "./Welcome.module.scss";
 

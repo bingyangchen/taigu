@@ -11,15 +11,8 @@ import type { Account } from "../../../types";
 import Api, { ApiError, ConnectionError } from "../../../utils/api";
 import AccountBinding from "./AccountBinding";
 
-vi.mock("../../../utils/api", () => ({
-  // Like the real ApiError, a payload without a message gets the unknown message.
-  ApiError: class extends Error {
-    constructor(payload: { message?: string }) {
-      super(payload.message ?? "Unknown error occurred");
-    }
-  },
-  ConnectionError: class extends TypeError {},
-  UNKNOWN_API_ERROR_MESSAGE: "Unknown error occurred",
+vi.mock("../../../utils/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../utils/api")>()),
   default: { sendRequest: vi.fn() },
 }));
 
@@ -91,12 +84,8 @@ test("[ACCT-R13.10] shows that Taigu cannot be reached when starting the binding
     </Provider>,
   );
 
-  // BeautifulRow takes clicks on the mask in front of its content.
-  const rowContent = screen.getByText("更換綁定的帳號");
-  const rowMask = rowContent.parentElement?.parentElement?.firstElementChild;
-  if (!rowMask) throw new Error("The row has no mask to click.");
-  fireEvent.click(rowMask);
-  fireEvent.click(await screen.findByText("綁定 Google 帳號"));
+  fireEvent.click(screen.getByRole("button", { name: "更換綁定的帳號" }));
+  fireEvent.click(await screen.findByRole("button", { name: "綁定 Google 帳號" }));
 
   await waitFor(() =>
     expect(store.getState().toast.toasts.map((toast) => toast.text)).toEqual([

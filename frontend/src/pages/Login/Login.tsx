@@ -2,8 +2,16 @@ import { memo, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import google from "../../assets/google.png";
-import { Button, FullLogo, LoadingIcon, PageMeta, ToastList } from "../../components";
-import * as Icons from "../../icons";
+import {
+  Button,
+  FullLogo,
+  LoadingIcon,
+  NoticeText,
+  PageMeta,
+  ToastList,
+} from "../../components";
+import PhoneFrame, { PhoneScreenshot } from "../../components/PhoneFrame/PhoneFrame";
+import { SCREENS } from "../../components/PhoneFrame/screens";
 import { useAppDispatch } from "../../redux/hooks";
 import { loginWithGoogle } from "../../redux/slices/AccountSlice";
 import Api from "../../utils/api";
@@ -21,8 +29,6 @@ import {
   useGoogleAuthorization,
 } from "../../utils/useGoogleAuthorization";
 import { useLatestRef } from "../../utils/useLatestRef";
-import PhoneFrame, { PhoneScreenshot } from "../Welcome/PhoneFrame/PhoneFrame";
-import { SCREENS } from "../Welcome/screens";
 import styles from "./Login.module.scss";
 
 const LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。";
@@ -143,10 +149,12 @@ function Login() {
         <div className={styles.panel_main}>
           <h1 id="login-title">登入 Taigu</h1>
           {errorMessage && (
-            <div className={styles.alert} role="alert">
-              <Icons.IconExclamation sideLength="16" />
-              <span>{errorMessage}</span>
-            </div>
+            <NoticeText
+              notice={{ tone: "error", text: errorMessage }}
+              placement="page"
+              role="alert"
+              className={styles.alert}
+            />
           )}
           {isSigningIn ? (
             <div className={styles.status} role="status">

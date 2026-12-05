@@ -94,10 +94,14 @@ function AccountBinding() {
       {activeModalName === "changeBinding" &&
         (isNarrowLayout ? (
           <BottomSheet onClickBackground={() => setActiveModalName(null)}>
-            <div className={styles.bottom_sheet_row} onClick={handleClickGoogleLogin}>
+            <button
+              type="button"
+              className={styles.bottom_sheet_row}
+              onClick={handleClickGoogleLogin}
+            >
               <img className={styles.google_logo} src={googleLogo} alt="" />
               綁定 Google 帳號
-            </div>
+            </button>
           </BottomSheet>
         ) : (
           <Modal
