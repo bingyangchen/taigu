@@ -133,6 +133,15 @@ export function formatQuantityWithShares(shares: number, unit: QuantityUnit): st
     : formatQuantityWithUnit(shares, unit);
 }
 
+/** HOLD-R10: held shares are shown in 張 from one lot up, and in 股 below that. */
+export function getHeldSharesUnit(shares: number): QuantityUnit {
+  return shares >= SHARES_PER_LOT ? "lot" : "share";
+}
+
+export function formatHeldShares(shares: number): string {
+  return formatQuantityWithUnit(shares, getHeldSharesUnit(shares));
+}
+
 export function getInitialQuantityUnit(shares: number): QuantityUnit {
   return shares % SHARES_PER_LOT === 0 ? "lot" : "share";
 }

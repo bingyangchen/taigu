@@ -19,7 +19,7 @@ import type {
 } from "../../types";
 import Api from "../../utils/api";
 import { getNextHighlightedIndex, isImeComposing } from "../../utils/keyboard";
-import { formatNumber } from "../../utils/recordEditor";
+import { formatHeldShares } from "../../utils/recordEditor";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { useMergedState } from "../../utils/useMergedState";
 import { useScrollIntoViewAfterCommit } from "../../utils/useScrollIntoViewAfterCommit";
@@ -369,7 +369,7 @@ export default function StockPicker(props: Props) {
                 </span>
                 {option.heldShares !== null && (
                   <span className={styles.result_held_shares}>
-                    {`庫存 ${formatNumber(option.heldShares)} 股`}
+                    {`庫存 ${formatHeldShares(option.heldShares)}`}
                   </span>
                 )}
               </button>
