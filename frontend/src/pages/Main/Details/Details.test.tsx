@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
+import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import OfflineNotice from "../../../components/OfflineNotice/OfflineNotice";
 import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
 import {
@@ -247,11 +248,19 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
   expect(countStockRequests("2454").closes).toBe(1);
 });
 
-test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
-  await showStandardDetails("/market/2330", "intraday");
+interface TradeRecordResults {
+  sidCashInvestedMap?: Record<string, number>;
+  stockWarehouse?: Record<string, number[]>;
+  sidGainMap?: Record<string, number>;
+}
 
-  // PERF-R11 computes these gains from the scenario's trades: (503 - 500) × 1,000 and
-  // (99 - 100) × 1,000. The store drops a result whose request it never saw start.
+// Stands in for the results the trade records worker computes. The store drops a
+// result whose request it never saw start, so the request starts first.
+function putTradeRecordResults({
+  sidCashInvestedMap = {},
+  stockWarehouse = {},
+  sidGainMap = {},
+}: TradeRecordResults): void {
   act(() => {
     store.dispatch(fetchAllTradeRecords.pending("request", "1"));
     store.dispatch(
@@ -260,11 +269,14 @@ test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar si
           tradeRecords: [],
           sidTradeRecordsMap: {},
           sidHandlingFeeMap: {},
-          sidGainMap: { "2330": 3000, "2317": -1000 },
+          sidGainMap,
           sidYearlyGainMap: {},
-          sidCashInvestedMap: {},
-          stockWarehouse: {},
-          totalCashInvested: 0,
+          sidCashInvestedMap,
+          stockWarehouse,
+          totalCashInvested: Object.values(sidCashInvestedMap).reduce(
+            (sum, amount) => sum + amount,
+            0,
+          ),
           grossHandlingFee: 0,
           cashInvestedChartData: [],
           tradeVolumeChartData: [],
@@ -275,6 +287,53 @@ test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar si
       ),
     );
   });
+}
+
+function summaryValue(label: string): Element | null {
+  return screen.getByText(label).nextElementSibling;
+}
+
+// DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked
+// as the DollarSign element right before the number.
+function expectDollars(label: string, amount: string): void {
+  const value = summaryValue(label);
+  expect(value?.firstElementChild).toHaveClass(dollarSignStyles.main);
+  expect(value?.firstElementChild?.nextSibling?.textContent).toBe(amount);
+  expect(value?.textContent).toBe(amount);
+}
+
+test("[STOCK-R6.1] summarizes a holding", async () => {
+  price = 600;
+  await showStandardDetails("/market/2330", "intraday");
+  // HOLD-R2 and HOLD-R3 compute these from the scenario's one buy of 1,000 shares at 500.
+  putTradeRecordResults({
+    sidCashInvestedMap: { "2330": 500_000 },
+    stockWarehouse: { "2330": Array<number>(1000).fill(500) },
+  });
+  expectDollars("現金投入", "500,000");
+  expectDollars("市值", "600,000");
+  // The unit is a separate element with no space before it.
+  expect(summaryValue("庫存")).toHaveTextContent(/^1張$/);
+  expectDollars("平均成本", "500.00");
+  expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
+});
+
+test("[STOCK-R6.2] summarizes a stock the user does not hold", async () => {
+  await showStandardDetails("/market/2454", "intraday");
+  putTradeRecordResults({});
+  expectDollars("現金投入", "0");
+  expectDollars("市值", "0");
+  expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
+  // The unit is a separate element with no space before it.
+  expect(summaryValue("庫存")).toHaveTextContent(/^0股$/);
+  expect(summaryValue("平均成本")).toHaveTextContent(/^-$/);
+});
+
+test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  // PERF-R11 computes these gains from the scenario's trades: (503 - 500) × 1,000 and
+  // (99 - 100) × 1,000.
+  putTradeRecordResults({ sidGainMap: { "2330": 3000, "2317": -1000 } });
   expect(screen.getByText("實現損益").nextElementSibling).toHaveTextContent("+$3,000");
 
   await switchToStock("2317");

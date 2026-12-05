@@ -367,8 +367,8 @@ export default function CashDividendRecordEditor({
         form.stock && hasLoadedDividends ? (
           <HoldingChange
             label={`${form.stock.sid} 累計現金股利`}
-            before={formatNumber(totalBefore)}
-            after={totalAfter === null ? null : formatNumber(totalAfter)}
+            before={{ value: formatNumber(totalBefore) }}
+            after={totalAfter === null ? null : { value: formatNumber(totalAfter) }}
             unit="元"
           />
         ) : null

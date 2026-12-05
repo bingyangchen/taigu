@@ -54,6 +54,7 @@ import {
   parseNumberText,
   quantityUnitToLabel,
   rememberQuantityUnit,
+  splitHeldShares,
   type TaxRateChoice,
   taxRateChoiceToLabel,
   tradeSideToLabel,
@@ -74,6 +75,7 @@ import {
   formatStockSummary,
   getFinishButtonId,
   getSubmitButtonId,
+  type HoldingAmount,
   HoldingChange,
   type Notice,
   QuantityUnitControl,
@@ -263,8 +265,15 @@ function getFilledSteps(
   };
 }
 
-function formatShares(shares: number): string {
-  return shares < 0 ? `不足 ${formatNumber(-shares)}` : formatNumber(shares);
+// REC-R23: a shortfall takes its unit from the missing shares too (HOLD-R10).
+function getHeldSharesAmount(shares: number): Required<HoldingAmount> {
+  const { value, unit } = splitHeldShares(Math.abs(shares));
+  return { value: shares < 0 ? `不足 ${value}` : value, unit };
+}
+
+function formatHeldSharesChange(shares: number): string {
+  const { value, unit } = getHeldSharesAmount(shares);
+  return `${value} ${unit}`;
 }
 
 export default function TradeRecordEditor({
@@ -505,7 +514,7 @@ export default function TradeRecordEditor({
     if (hasLoadedRecords && heldAfter !== null) {
       rows.push({
         label: "庫存",
-        value: `${formatShares(heldNow)} → ${formatShares(heldAfter)} 股`,
+        value: `${formatHeldSharesChange(heldNow)} → ${formatHeldSharesChange(heldAfter)}`,
       });
     }
     const requestBody = {
@@ -842,9 +851,8 @@ export default function TradeRecordEditor({
         form.stock && hasLoadedRecords ? (
           <HoldingChange
             label="庫存"
-            before={formatShares(heldNow)}
-            after={heldAfter === null ? null : formatShares(heldAfter)}
-            unit="股"
+            before={getHeldSharesAmount(heldNow)}
+            after={heldAfter === null ? null : getHeldSharesAmount(heldAfter)}
           />
         ) : null
       }

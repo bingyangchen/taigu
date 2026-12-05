@@ -33,6 +33,7 @@ import {
 } from "../../../utils/market";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import { useMarketRefreshAfterRestore } from "../../../utils/network";
+import { formatHeldShares } from "../../../utils/recordEditor";
 import { useIsInTradingSession } from "../../../utils/tradingSession";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import styles from "./Market.module.scss";
@@ -244,7 +245,7 @@ function Market() {
         <div className={styles.mobile_row_line2}>
           {activeTab === "holding" ? (
             <div className={styles.mobile_holding_summary}>
-              <span>庫存 {inventory.toLocaleString()} 股</span>
+              <span>庫存 {formatHeldShares(inventory)}</span>
               <span className={styles.mobile_dot}>·</span>
               <span>年化報酬率 </span>
               <strong
@@ -285,7 +286,7 @@ function Market() {
       <div className={styles.holding_chips}>
         <div>
           <span>庫存</span>
-          <strong>{inventory.toLocaleString()} 股</strong>
+          <strong>{formatHeldShares(inventory)}</strong>
         </div>
         <div>
           <span>平均成本</span>
@@ -526,7 +527,7 @@ function Market() {
     const planText = getNearestPlanText(sid, stockInfo);
     return `${getFallbackStockName(sid)} ${sid}，${priceText}，${getAccessibleChangeText(
       stockInfo,
-    )}，庫存 ${inventory.toLocaleString()} 股，平均成本 ${averageCost.toFixed(
+    )}，庫存 ${formatHeldShares(inventory)}，平均成本 ${averageCost.toFixed(
       2,
     )}，年化報酬率 ${formatPercent(xirr)}，${getVolumeText(
       stockInfo,

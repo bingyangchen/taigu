@@ -63,6 +63,7 @@ import {
   useMediaQuery,
 } from "../../../utils/mediaQuery";
 import { useMarketRefreshAfterRestore } from "../../../utils/network";
+import { splitHeldShares } from "../../../utils/recordEditor";
 import { navigateBack } from "../../../utils/router";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import { useMergedState } from "../../../utils/useMergedState";
@@ -563,6 +564,7 @@ function Details() {
   const shownXirr = roundRate(state.xirr);
   const getTone = (shownValue: number): "red" | "green" | "gray" =>
     shownValue > 0 ? "red" : shownValue < 0 ? "green" : "gray";
+  const heldShares = splitHeldShares(inventoryLength);
   const summaryRows: {
     label: string;
     value: React.ReactNode;
@@ -586,7 +588,15 @@ function Details() {
         </>
       ),
     },
-    { label: "庫存", value: `${(inventory || []).length.toLocaleString()} 股` },
+    {
+      label: "庫存",
+      value: (
+        <>
+          {heldShares.value}
+          <span className={styles.summary_unit}>{heldShares.unit}</span>
+        </>
+      ),
+    },
     { label: "平均成本", value: averageCostText },
     {
       label: "實現損益",

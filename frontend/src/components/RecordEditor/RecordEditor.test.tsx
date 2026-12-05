@@ -1017,7 +1017,7 @@ describe("editing, leaving and adding another", () => {
     expect(screen.getByText("已新增買進紀錄")).toBeInTheDocument();
     expect(screen.getByText("2330 台積電・11/24（二）")).toBeInTheDocument();
     expect(screen.getByText("3,124,446 元")).toBeInTheDocument();
-    expect(screen.getByText("2,000 → 5,000 股")).toBeInTheDocument();
+    expect(screen.getByText("2 張 → 5 張")).toBeInTheDocument();
   });
 
   test("[REC-R13.4] asks before closing a changed window", async () => {
@@ -1293,7 +1293,7 @@ describe("amount and holdings", () => {
     expect(within(summary()).getByText("應付金額").nextSibling).toHaveTextContent(
       "3,124,446",
     );
-    expect(holdingText()).toBe("庫存2,000→5,000股");
+    expect(holdingText()).toBe("庫存2張→5張");
   });
 
   test("[REC-R23.2] shows the receivable amount of a sell", async () => {
@@ -1308,7 +1308,7 @@ describe("amount and holdings", () => {
     expect(within(summary()).getByText("應收金額").nextSibling).toHaveTextContent(
       "111,480",
     );
-    expect(holdingText()).toBe("庫存5,000→0股");
+    expect(holdingText()).toBe("庫存5張→0股");
   });
 
   test("[REC-R23.3] leaves out the edited record from the holdings after", async () => {
@@ -1317,7 +1317,7 @@ describe("amount and holdings", () => {
     renderTradeEditor({ record: sell, trades: [buy, sell] });
     await user.clear(field("成交股數"));
     await user.type(field("成交股數"), "100");
-    expect(holdingText()).toBe("庫存1,500→1,600股");
+    expect(holdingText()).toBe("庫存1.5張→1.6張");
   });
 
   test("[REC-R23.4] waits for the price", async () => {
@@ -1334,7 +1334,7 @@ describe("amount and holdings", () => {
     await user.click(screen.getByRole("tab", { name: "賣出" }));
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "3");
-    expect(holdingText()).toBe("庫存2,000→不足1,000股");
+    expect(holdingText()).toBe("庫存2張→不足1張");
   });
 
   test("[REC-R23.8] waits for the fee", async () => {
@@ -1365,7 +1365,7 @@ describe("amount and holdings", () => {
     renderTradeEditor({ trades: [trade("2330", "2026-11-01", -1000)] });
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "3");
-    expect(holdingText()).toBe("庫存不足1,000→2,000股");
+    expect(holdingText()).toBe("庫存不足1張→2張");
   });
 });
 
@@ -1462,7 +1462,7 @@ describe("oversold sells", () => {
       date: "2026-11-10",
       lots: "1",
     });
-    expect(holdingText()).toBe("庫存2,000→1,000股");
+    expect(holdingText()).toBe("庫存2張→1張");
     expect(screen.getByText(warningFor("11/10（二）", "1,000"))).toBeInTheDocument();
   });
 
@@ -1529,7 +1529,7 @@ describe("oversold sells", () => {
         /\s|變成/g,
         "",
       ),
-    ).toBe("庫存1,000→0股");
+    ).toBe("庫存1張→0股");
   });
 
   test("[REC-R24.11] does not warn about an unchanged shortfall", async () => {
@@ -1810,7 +1810,7 @@ describe("cash dividend editor", () => {
     await user.type(stockInput(), "2330");
     advance(300);
     expect(await screen.findByRole("option", { name: /2330/ })).toHaveTextContent(
-      "庫存 2,000 股",
+      "庫存 2 張",
     );
   });
 
