@@ -39,5 +39,8 @@ class EnvironmentVariableManager(BaseModel):
     LOG_LEVEL: LogLevel = LogLevel(os.environ.get("LOG_LEVEL"))
     SQL_LOG: bool = bool(int(os.environ.get("SQL_LOG")))  # type: ignore
 
+    # A bare domain, without https://.
+    NGROK_URL: str | None = os.environ.get("NGROK_URL") or None
+
 
 env = EnvironmentVariableManager()

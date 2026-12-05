@@ -30,6 +30,21 @@ def get_csrf_cookie_domain() -> str | None:
     return None
 
 
+def get_allowed_hosts() -> list[str]:
+    # "127.0.0.1" lets the in-container Docker healthcheck reach the app.
+    hosts = [get_public_api_host(), "127.0.0.1"]
+    if env.ENV == Env.DEV and env.NGROK_URL:
+        hosts.append(env.NGROK_URL)
+    return hosts
+
+
+def get_csrf_trusted_origins() -> list[str]:
+    origins = [get_public_frontend_origin()]
+    if env.ENV == Env.DEV and env.NGROK_URL:
+        origins.append(f"https://{env.NGROK_URL}")
+    return origins
+
+
 def build_frontend_urls(*paths: str) -> list[str]:
     return [
         f"{config['frontend']}{path}" for config in _ORIGINS.values() for path in paths

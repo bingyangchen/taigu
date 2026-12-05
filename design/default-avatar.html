@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>沒有頭像時的預設圖示</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      body {
+        min-height: 100dvh;
+        background-color: var(--color-bg-page);
+        color: var(--color-text-primary);
+      }
+
+      /* Draft chrome: not part of the design. */
+      .draft_bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-200);
+        padding: var(--space-150) var(--space-250);
+        border-bottom: 1px solid var(--color-border-default);
+        background-color: var(--color-bg-surface);
+        font-size: var(--font-size-sm);
+      }
+
+      .draft_bar label {
+        display: flex;
+        align-items: center;
+        gap: var(--space-100);
+      }
+
+      .app {
+        display: grid;
+        grid-template-columns: 230px 1fr;
+        min-height: calc(100dvh - 56px);
+      }
+
+      /* Sidebar profile, as MainSideBar draws it. */
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-300);
+        padding: var(--space-300) var(--space-200);
+        background-color: var(--color-bg-surface);
+        box-shadow: 1px 0 0 var(--color-border-default);
+      }
+
+      .profile {
+        display: flex;
+        align-items: flex-end;
+        gap: var(--space-150);
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .profile_text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+
+      .profile_name {
+        overflow: hidden;
+        font-size: var(--font-size-sm);
+        font-weight: var(--font-weight-bold);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
+      .profile_hint {
+        font-size: var(--font-size-xs);
+        color: var(--color-text-accent);
+      }
+
+      .nav_item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-150);
+        padding: var(--space-100) var(--space-150);
+        border-radius: var(--radius-md);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .nav_item.active {
+        background-color: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent);
+        font-weight: var(--font-weight-bold);
+      }
+
+      .content {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-400);
+        width: min(100%, 640px);
+        padding: var(--space-500) var(--space-400);
+      }
+
+      .section_title {
+        margin: 0 0 var(--space-150);
+        font-size: var(--font-size-xs);
+        color: var(--color-text-secondary);
+      }
+
+      .card {
+        border-radius: var(--radius-lg);
+        background-color: var(--color-bg-surface);
+        box-shadow: var(--shadow-sm);
+      }
+
+      /* Settings overview: the user-info row. */
+      .settings_row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-200);
+        padding: var(--space-200) var(--space-250);
+        font-size: var(--font-size-md);
+      }
+
+      /* 頭像與名字頁: the preview. */
+      .preview {
+        display: flex;
+        justify-content: center;
+        padding: var(--space-400);
+      }
+
+      /* Bottom navigation, as Footer draws it. */
+      .footer {
+        display: none;
+      }
+
+      .footer_item {
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-050);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-nav-bar);
+      }
+
+      .footer_icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+      }
+
+      .avatar {
+        --avatar-size: 40px;
+        position: relative;
+        display: grid;
+        flex: 0 0 var(--avatar-size);
+        place-items: center;
+        width: var(--avatar-size);
+        height: var(--avatar-size);
+        overflow: hidden;
+        border-radius: var(--radius-circle);
+      }
+
+      .avatar.size_28 {
+        --avatar-size: 28px;
+      }
+      .avatar.size_45 {
+        --avatar-size: 45px;
+      }
+      .avatar.size_150 {
+        --avatar-size: 150px;
+      }
+
+      .avatar > * {
+        display: none;
+      }
+
+      [data-variant="current"] .avatar > .current {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /*
+       * Proposal A (the 做法 names it): the first character of the name on the accent
+       * wash, as the plan 0007 sidebar draft drew it.
+       */
+      [data-variant="monogram"] .avatar {
+        background-color: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+      [data-variant="monogram"] .avatar > .monogram {
+        display: block;
+        font-size: calc(var(--avatar-size) * 0.44);
+        font-weight: var(--font-weight-bold);
+        line-height: 1;
+      }
+
+      /* Proposal B (the 做法 names it): a person cut off by the circle, on the accent wash. */
+      [data-variant="accent"] .avatar {
+        background-color: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent);
+      }
+
+      /* Proposal C, which the 做法 adopts: the same person in neutral grays. */
+      [data-variant="neutral"] .avatar {
+        background-color: var(--color-bg-subtle);
+        color: var(--color-icon-muted);
+      }
+
+      [data-variant="accent"] .avatar > .silhouette,
+      [data-variant="neutral"] .avatar > .silhouette {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      @media (width < 960px) {
+        .app {
+          display: block;
+          padding-bottom: 72px;
+        }
+
+        .sidebar {
+          display: none;
+        }
+
+        .content {
+          width: 100%;
+          padding: var(--space-300) var(--space-200);
+        }
+
+        .footer {
+          position: fixed;
+          right: 0;
+          bottom: 0;
+          left: 0;
+          display: flex;
+          align-items: center;
+          height: 64px;
+          padding: var(--space-100) var(--space-075);
+          border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+          background-color: var(--color-bg-frosted);
+          box-shadow: var(--shadow-sm);
+        }
+      }
+    </style>
+  </head>
+  <body data-variant="neutral">
+    <div class="draft_bar">
+      <label>
+        方案
+        <select id="variant">
+          <option value="neutral">C：人像，中性灰（採用）</option>
+          <option value="monogram">A：名字的第一個字</option>
+          <option value="accent">B：人像，品牌藍</option>
+          <option value="current">目前</option>
+        </select>
+      </label>
+      <label>
+        名字
+        <select id="name">
+          <option value="林冠宇">林冠宇</option>
+          <option value="bryan">bryan</option>
+          <option value="測試帳號">測試帳號</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="app">
+      <nav class="sidebar" aria-label="主選單">
+        <a class="profile" href="#">
+          <span class="avatar" data-avatar></span>
+          <span class="profile_text">
+            <span class="profile_name" data-name></span>
+            <span class="profile_hint">查看帳號與設定</span>
+          </span>
+        </a>
+        <div>
+          <div class="nav_item active">儀表板</div>
+          <div class="nav_item">市場</div>
+          <div class="nav_item">紀錄</div>
+          <div class="nav_item">買賣計畫</div>
+        </div>
+      </nav>
+
+      <main class="content">
+        <section>
+          <h2 class="section_title">設定頁</h2>
+          <div class="card settings_row">
+            <span class="avatar size_45" data-avatar></span>
+            <span data-name></span>
+          </div>
+        </section>
+        <section>
+          <h2 class="section_title">頭像與名字頁</h2>
+          <div class="card preview">
+            <span class="avatar size_150" data-avatar></span>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav class="footer" aria-label="主選單">
+      <div class="footer_item"><span class="footer_icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M19,24H5c-2.757,0-5-2.243-5-5V9.724c0-1.665,.824-3.215,2.204-4.145L9.203,.855c1.699-1.146,3.895-1.146,5.594,0l7,4.724c1.379,.93,2.203,2.479,2.203,4.145v9.276c0,2.757-2.243,5-5,5ZM12,1.997c-.584,0-1.168,.172-1.678,.517L3.322,7.237c-.828,.558-1.322,1.487-1.322,2.486v9.276c0,1.654,1.346,3,3,3h14c1.654,0,3-1.346,3-3V9.724c0-.999-.494-1.929-1.321-2.486L13.678,2.514c-.51-.345-1.094-.517-1.678-.517Z" /></svg></span>首頁</div>
+      <div class="footer_item"><span class="footer_icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M23,22H5a3,3,0,0,1-3-3V1A1,1,0,0,0,0,1V19a5.006,5.006,0,0,0,5,5H23a1,1,0,0,0,0-2Z" /><path d="M6,20a1,1,0,0,0,1-1V12a1,1,0,0,0-2,0v7A1,1,0,0,0,6,20Z" /><path d="M10,10v9a1,1,0,0,0,2,0V10a1,1,0,0,0-2,0Z" /><path d="M15,13v6a1,1,0,0,0,2,0V13a1,1,0,0,0-2,0Z" /><path d="M20,9V19a1,1,0,0,0,2,0V9a1,1,0,0,0-2,0Z" /><path d="M6,9a1,1,0,0,0,.707-.293l3.586-3.586a1.025,1.025,0,0,1,1.414,0l2.172,2.172a3,3,0,0,0,4.242,0l5.586-5.586A1,1,0,0,0,22.293.293L16.707,5.878a1,1,0,0,1-1.414,0L13.121,3.707a3,3,0,0,0-4.242,0L5.293,7.293A1,1,0,0,0,6,9Z" /></svg></span>市場</div>
+      <div class="footer_item"><span class="footer_icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12,0A11.972,11.972,0,0,0,4,3.073V1A1,1,0,0,0,2,1V4A3,3,0,0,0,5,7H8A1,1,0,0,0,8,5H5a.854.854,0,0,1-.1-.021A9.987,9.987,0,1,1,2,12a1,1,0,0,0-2,0A12,12,0,1,0,12,0Z" /><path d="M12,6a1,1,0,0,0-1,1v5a1,1,0,0,0,.293.707l3,3a1,1,0,0,0,1.414-1.414L13,11.586V7A1,1,0,0,0,12,6Z" /></svg></span>紀錄</div>
+      <div class="footer_item"><span class="footer_icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M1,24a1,1,0,0,0,.707-.293l6.619-6.619L9.574,18.38a5.169,5.169,0,0,0,3.605,1.614,3.991,3.991,0,0,0,1.339-.227,3.63,3.63,0,0,0,2.435-3.122,8.486,8.486,0,0,0-.222-3.027l-.214-1.042a1,1,0,0,1,.264-.943l1.587-1.588a.34.34,0,0,1,.236-.1.17.17,0,0,1,.167.065,3.077,3.077,0,0,0,3.971.432,3,3,0,0,0,.379-4.565L18.2.954a3.085,3.085,0,0,0-3.938-.4,3,3,0,0,0-.38,4.565l.076.076a.308.308,0,0,1,0,.434l-1.6,1.6a1,1,0,0,1-.954.261l-.817-.209a8.632,8.632,0,0,0-3.082-.233A3.863,3.863,0,0,0,4.25,9.634a4,4,0,0,0,.928,4.2l1.758,1.82L.293,22.293A1,1,0,0,0,1,24ZM6.135,10.3A1.856,1.856,0,0,1,7.713,9.036,6.7,6.7,0,0,1,8.406,9a6.622,6.622,0,0,1,1.681.217l.823.21a3.01,3.01,0,0,0,2.862-.785l1.6-1.6a2.31,2.31,0,0,0,0-3.262l-.076-.076a1,1,0,0,1,.134-1.528,1.084,1.084,0,0,1,1.356.19l4.924,4.924h0a1,1,0,0,1-.134,1.528,1.085,1.085,0,0,1-1.368-.2,2.212,2.212,0,0,0-1.584-.672,2.4,2.4,0,0,0-1.667.684l-1.586,1.587a3,3,0,0,0-.8,2.8l.219,1.058a6.646,6.646,0,0,1,.181,2.366,1.655,1.655,0,0,1-1.115,1.444,2.8,2.8,0,0,1-2.85-.9l-4.4-4.55A2.027,2.027,0,0,1,6.135,10.3Z" /></svg></span>計畫</div>
+      <div class="footer_item">
+        <span class="footer_icon"><span class="avatar size_28" data-avatar></span></span>帳號
+      </div>
+    </nav>
+
+    <template id="avatar_parts">
+      <!-- Inlined, because the app no longer ships this person-fill.svg. -->
+      <svg class="current" viewBox="0 0 512 512" aria-hidden="true">
+        <circle cx="256" cy="128" r="128" />
+        <path d="M256,298.667c-105.99,0.118-191.882,86.01-192,192C64,502.449,73.551,512,85.333,512h341.333c11.782,0,21.333-9.551,21.333-21.333C447.882,384.677,361.99,298.784,256,298.667z" />
+      </svg>
+      <span class="monogram" aria-hidden="true"></span>
+      <svg class="silhouette" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true">
+        <circle cx="20" cy="16" r="6" />
+        <ellipse cx="20" cy="36.5" rx="11.5" ry="10" />
+      </svg>
+    </template>
+
+    <script>
+      const parts = document.getElementById("avatar_parts");
+      document.querySelectorAll("[data-avatar]").forEach((avatar) => {
+        avatar.append(parts.content.cloneNode(true));
+      });
+
+      const variant = document.getElementById("variant");
+      const name = document.getElementById("name");
+      const params = new URLSearchParams(location.search);
+      if (params.get("variant")) variant.value = params.get("variant");
+      if (params.get("name")) name.value = params.get("name");
+
+      function apply() {
+        document.body.dataset.variant = variant.value;
+        const initial = Array.from(name.value.trim())[0]?.toUpperCase() ?? "";
+        document.querySelectorAll("[data-name]").forEach((el) => {
+          el.textContent = name.value;
+        });
+        document.querySelectorAll(".monogram").forEach((el) => {
+          el.textContent = initial;
+        });
+      }
+
+      variant.addEventListener("change", apply);
+      name.addEventListener("change", apply);
+      apply();
+    </script>
+  </body>
+</html>

@@ -166,3 +166,27 @@ test("shows no error when the account session changes while starting the login",
   await waitFor(() => expect(googleButton).not.toHaveAttribute("aria-busy"));
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("logs in as the dev test account without going to Google", async () => {
+  window.history.replaceState({}, "", "/login");
+  sendRequest.mockImplementation((endpoint: string) =>
+    Promise.resolve(endpoint === "account/me" ? false : {}),
+  );
+  renderLogin("/login");
+
+  fireEvent.click(await screen.findByRole("button", { name: "以測試帳號登入" }));
+
+  expect(await screen.findByText("儀表板")).toBeInTheDocument();
+  expect(sendRequest).toHaveBeenCalledWith(
+    "account/dev-login",
+    "post",
+    expect.any(URLSearchParams),
+    expect.anything(),
+  );
+  expect(sendRequest).not.toHaveBeenCalledWith(
+    "account/authorization-url",
+    expect.anything(),
+    expect.anything(),
+    expect.anything(),
+  );
+});

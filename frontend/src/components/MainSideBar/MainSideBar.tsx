@@ -9,7 +9,7 @@ import React, {
 } from "react";
 import { NavLink } from "react-router-dom";
 
-import { FullLogo, NavTab, Tooltip } from "../../components";
+import { Avatar, FullLogo, NavTab, Tooltip } from "../../components";
 import * as Icons from "../../icons";
 import { Subpage } from "../../types";
 import Env from "../../utils/env";
@@ -26,7 +26,7 @@ import {
 } from "./sidebarState";
 
 interface Props {
-  avatarUrl: string;
+  avatarUrl: string | null;
   username: string;
   subpages: Subpage[];
   onOpenModal: (_modalName: AddOrSearchModalName) => void;
@@ -143,7 +143,7 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
             aria-label={showsIconOnly ? "查看帳號與設定" : undefined}
           >
             <div className={styles.user_info}>
-              <img src={avatarUrl} alt="" />
+              <Avatar url={avatarUrl} className={styles.avatar} />
               <div className={styles.middle}>
                 <div className={styles.username}>{username}</div>
                 <div className={styles.hint}>查看帳號與設定</div>

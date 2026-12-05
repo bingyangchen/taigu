@@ -1,0 +1,19 @@
+// Callers set the width.
+.main {
+  display: block;
+  flex: none;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--radius-circle);
+  object-fit: cover;
+}
+
+.default {
+  overflow: hidden;
+  background-color: var(--color-bg-subtle);
+  color: var(--color-icon-muted);
+
+  & > svg {
+    display: block;
+  }
+}

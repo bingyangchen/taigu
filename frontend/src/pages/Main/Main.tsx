@@ -1,8 +1,8 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 
-import imgPersonFill from "../../assets/person-fill.svg";
 import {
+  Avatar,
   Footer,
   HeaderForMain,
   LoadingScreen,
@@ -543,13 +543,7 @@ function Main() {
         path: `${Env.frontendRootPath}plans`,
       },
       {
-        icon: (
-          <img
-            src={avatarUrl ? avatarUrl : imgPersonFill}
-            alt=""
-            className={styles.user_avatar}
-          />
-        ),
+        icon: <Avatar url={avatarUrl} className={styles.user_avatar} />,
         name: "帳號",
         path: `${Env.frontendRootPath}settings`,
       },
@@ -577,7 +571,7 @@ function Main() {
       <div className={styles.body}>
         {!isNarrowLayout && (
           <MainSideBar
-            avatarUrl={avatarUrl ? avatarUrl : imgPersonFill}
+            avatarUrl={avatarUrl}
             username={username}
             subpages={subpages.slice(0, 4)}
             onOpenModal={setActiveSideBarModalName}
