@@ -41,10 +41,7 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 #### 從其他裝置連到 Dev 環境
 
-開發者執行 `make tunnel` 時，compose 的 `ngrok` service 替 dev 的 reverse proxy 開一個 ngrok 的公開 HTTPS 網址。手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個網址，再用登入頁上登入測試帳號的按鈕登入（見「Dev 環境的測試帳號登入」）。前端與後端為這個網址做了以下調整：
-
-- Dev build 的前端一律把 request 送到同一個網域的 `/api/`，所以從 ngrok 網址打開的前端也連到 dev 的後端。
-- 後端在 `ENV` 是 `dev` 時，`ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 多接受 ngrok 免費方案的網域（`ngrok-free.app` 與 `ngrok-free.dev` 底下的所有網域），所以開發者不用把每次拿到的網址寫進設定。
+開發者執行 `make tunnel` 時，compose 的 `ngrok` service 替 dev 的 reverse proxy 開一個 ngrok 的公開 HTTPS 網址。手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個網址，再用登入頁上登入測試帳號的按鈕登入（見「Dev 環境的測試帳號登入」）。
 
 在 ngrok 網址上，以下功能不能用：
 
@@ -71,6 +68,12 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 `make tunnel` 用 `compose.dev.yaml` 裡的 `ngrok` service，不用開發者本機安裝的 ngrok。
 
 > 設計理由：Dev 環境的每個服務都在 Docker 裡，所以 ngrok 也放進 compose 之後，開發者不用另外安裝 ngrok，ngrok 的版本也跟其他 image 一樣固定在 compose 檔裡。
+
+##### 後端接受 ngrok 免費網域底下的所有網址
+
+`ENV` 是 `dev` 時，後端的 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 接受 `ngrok-free.app` 與 `ngrok-free.dev` 底下的所有網址，不只接受 `.env` 的 `NGROK_URL` 指定的那一個。
+
+> 設計理由：後端接受這兩個網域底下的所有網址，因為沒有設定 `NGROK_URL` 時，ngrok 每次給的臨時網址都不同，後端沒辦法事先把網址寫進設定。不過這樣做不會讓別人的 ngrok 網站帶著開發者的登入狀態送出 request，因為這兩個網域都在 Public Suffix List 上，瀏覽器把不同的 ngrok 網址當成不同的網站，而登入用的 cookie 與 CSRF cookie 都設了 `SameSite=Strict`，所以瀏覽器不會把這些 cookie 附在其他網站發出的 request 上。
 
 ### Scheduler 執行的 Cron Job
 
