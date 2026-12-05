@@ -11,8 +11,6 @@ if [ -z "${NGROK_AUTHTOKEN:-}" ]; then
     printf "${RED} ✗ NGROK_AUTHTOKEN is not set in .env. Copy it from https://dashboard.ngrok.com/get-started/your-authtoken.${RESET}\n" >&2
     exit 1
 fi
-
-# api-server adds this value to ALLOWED_HOSTS as it is, so it must be the bare domain.
 if [[ ! "${NGROK_URL:-}" =~ ^[a-z0-9.-]+$ ]]; then
     printf "${RED} ✗ Set NGROK_URL in .env to the domain on the Domains page of https://dashboard.ngrok.com, without https://.${RESET}\n" >&2
     exit 1
@@ -28,8 +26,6 @@ fi
 
 docker compose -f compose.dev.yaml --progress quiet up -d ngrok
 
-# ngrok takes a few seconds to open the tunnel, and its local API is the only place
-# that reports the URL it got.
 url=""
 for _ in $(seq 1 20); do
     if [ -z "$(docker compose -f compose.dev.yaml ps --status running --quiet ngrok)" ]; then

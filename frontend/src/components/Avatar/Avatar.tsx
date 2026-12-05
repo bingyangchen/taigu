@@ -26,7 +26,6 @@ export default function Avatar({ url, className = "" }: Props) {
     );
   }
 
-  // The default avatar when there is no avatar or it fails to load (ACCT-R9, ACCT-R15).
   return (
     <span
       className={`${styles.main} ${styles.default} ${className}`}
