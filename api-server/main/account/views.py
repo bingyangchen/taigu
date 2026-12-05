@@ -13,7 +13,7 @@ from django.http import HttpRequest, JsonResponse
 from django.http.request import HttpHeaders
 from django.middleware.csrf import REASON_NO_CSRF_COOKIE
 from django.utils import timezone
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from google.auth import exceptions as google_auth_exceptions
 from google.auth.transport.requests import Request as GoogleRequest
@@ -72,7 +72,6 @@ GOOGLE_LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。"
 GOOGLE_BINDING_FAILED_MESSAGE = "更換綁定的帳號失敗，請再試一次。"
 OPEN_SESSION_LAST_LOGIN_UPDATE_INTERVAL = timedelta(minutes=5)
 
-# Real Google `sub` values are all digits, so no Google account can share this one.
 DEV_TEST_ACCOUNT_OAUTH_ID = "dev-test-account"
 DEV_TEST_ACCOUNT_EMAIL = "test@local.taigu.tw"
 DEV_TEST_ACCOUNT_USERNAME = "測試帳號"
@@ -225,6 +224,9 @@ def google_login(
     return _set_new_token_pair(JsonResponse({}), user)
 
 
+# Exempt only so the check below runs before CSRF and every request outside dev
+# gets 404; `_dev_login` still checks CSRF.
+@csrf_exempt
 def dev_login(request: HttpRequest) -> JsonResponse:
     # Logs in without Google, so it must never answer outside dev: the frontend
     # hiding its button does not stop a request sent straight to the backend.
@@ -233,6 +235,7 @@ def dev_login(request: HttpRequest) -> JsonResponse:
     return _dev_login(request)
 
 
+@csrf_protect
 @require_POST
 def _dev_login(request: HttpRequest) -> JsonResponse:
     user, _ = User.objects.get_or_create(

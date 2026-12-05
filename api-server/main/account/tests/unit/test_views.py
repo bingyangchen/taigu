@@ -515,6 +515,17 @@ class TestDevLoginView:
         assert response.status_code == 200
         assert User.objects.filter(oauth_id="dev-test-account").count() == 1
 
+    def test_dev_login_checks_csrf_in_dev(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Another site must not be able to log a dev browser in as the test account."""
+        monkeypatch.setattr(env, "ENV", Env.DEV)
+
+        response = Client(enforce_csrf_checks=True).post("/api/account/dev-login")
+
+        assert response.status_code == 403
+        assert ACCESS_COOKIE_NAME not in response.cookies
+
     @pytest.mark.parametrize("method", ["get", "post"])
     def test_dev_login_is_not_found_outside_dev(
         self, monkeypatch: pytest.MonkeyPatch, method: str
@@ -525,7 +536,9 @@ class TestDevLoginView:
         """
         monkeypatch.setattr(env, "ENV", Env.PROD)
 
-        response = getattr(Client(), method)("/api/account/dev-login")
+        response = getattr(Client(enforce_csrf_checks=True), method)(
+            "/api/account/dev-login"
+        )
 
         assert response.status_code == 404
         assert ACCESS_COOKIE_NAME not in response.cookies
