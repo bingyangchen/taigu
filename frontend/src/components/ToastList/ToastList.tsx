@@ -74,7 +74,8 @@ function Toast({
   );
 }
 
-function ToastList() {
+/** `children` render in the list too, such as INSTALL-R2's prompt, stacking with the toasts. */
+function ToastList({ children }: { children?: React.ReactNode }) {
   const toasts = useAppSelector((state) => state.toast.toasts);
   const dispatch = useAppDispatch();
   const [toastRoot] = useState(() => {
@@ -90,6 +91,7 @@ function ToastList() {
     // elements with `aria-live`. "off" keeps the toasts reachable without making the
     // list a live region of its own, since each toast announces itself by its role.
     <div className={styles.main} aria-live="off">
+      {children}
       {toasts.map((toast) => (
         <Toast
           key={toast.id}

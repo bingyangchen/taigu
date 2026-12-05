@@ -10,10 +10,12 @@ import {
   Modal,
   Tooltip,
 } from "../../../components";
+import InstallGuide from "../../../components/InstallGuide/InstallGuide";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { logout } from "../../../redux/slices/AccountSlice";
 import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
+import { promptDirectInstall, useInstallMethod } from "../../../utils/appInstall";
 import Env from "../../../utils/env";
 import { useIsNarrowLayout, useIsPWA } from "../../../utils/mediaQuery";
 import Nav from "../../../utils/nav";
@@ -26,7 +28,7 @@ import Util from "../../../utils/util";
 import { IssueReportEditor } from "../IssueReport/IssueReport";
 import styles from "./Overview.module.scss";
 
-type ModalName = "checkLogout" | "issueReport";
+type ModalName = "checkLogout" | "issueReport" | "installGuide";
 
 function Overview() {
   const email = useAppSelector((state) => state.account.email);
@@ -43,6 +45,7 @@ function Overview() {
   const legalLinkTarget = useIsPWA() ? "_self" : "_blank";
   const [activeModalName, setActiveModalName] = useState<ModalName | null>(null);
   const [showDefaultAvatar, setShowDefaultAvatar] = useState(false);
+  const installMethod = useInstallMethod();
 
   useLayoutEffect(() => {
     dispatch(updateHeaderTitle("帳號與設定"));
@@ -61,6 +64,10 @@ function Overview() {
     }
     setActiveModalName("issueReport");
   };
+  const handleClickInstall = (): void => {
+    if (installMethod.kind === "direct") void promptDirectInstall();
+    else if (installMethod.kind === "steps") setActiveModalName("installGuide");
+  };
   const handleClickCheckLogout = async (): Promise<void> => {
     await dispatch(logout()).unwrap();
     if (Nav.isAtLoginPage) return;
@@ -71,7 +78,9 @@ function Overview() {
   };
 
   let activeModal: React.ReactNode = null;
-  if (activeModalName === "issueReport") {
+  if (activeModalName === "installGuide" && installMethod.kind === "steps") {
+    activeModal = <InstallGuide guide={installMethod.guide} onClose={hideModal} />;
+  } else if (activeModalName === "issueReport") {
     activeModal = <IssueReportEditor hideModal={hideModal} />;
   } else if (activeModalName === "checkLogout") {
     activeModal = (
@@ -140,6 +149,14 @@ function Overview() {
           </BeautifulRow>
         </BeautifulBlock>
         <BeautifulBlock id="about" title="關於">
+          {installMethod.kind !== "none" && (
+            <BeautifulRow onClick={handleClickInstall}>
+              <div className={styles.row_inner}>
+                <Icons.IconDownload sideLength="16px" />
+                安裝 Taigu
+              </div>
+            </BeautifulRow>
+          )}
           <BeautifulRow
             onClick={() =>
               window.open(`${Env.frontendRootPath}privacy-policy`, legalLinkTarget)

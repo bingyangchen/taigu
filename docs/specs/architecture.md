@@ -429,15 +429,56 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 ### 安裝 Taigu
 
-前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件。不過瀏覽器有 `navigator.install()` 時，前端用 `navigator.install()` 叫出安裝視窗。`manifest.json` 的 `id` 是 `/`，因為 `navigator.install()` 要求 manifest 有 `id`，而這個值跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響。
+前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件，並用這個事件的 `prompt()` 叫出安裝視窗。
 
-INSTALL-R2 記下的值存在瀏覽器的 localStorage。
+`manifest.json` 的 `id` 是 `/`。
 
-2026-12 在 iOS 26.2 模擬器（英文介面）實測，在 Safari 加入主畫面的步驟如下：
+> 設計理由：`navigator.install()` 要求 manifest 有 `id`，所以先設好 `id`，之後改用 `navigator.install()` 時就不用再改 manifest；`/` 跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響。
 
-- iPhone 17 的 Safari 用預設的分頁列樣式時，網址列旁只有「⋯」，點開之後才有「Share」。iPad mini（A17 Pro）的 Safari 把分享按鈕直接放在工具列右上角。
-- 分享選單一開始顯示的動作裡沒有「Add to Home Screen」，要點動作列最右邊的「More」才看得到。
-- 點「Add to Home Screen」之後，「Open as Web App」預設是開啟的，點「Add」就完成；加入時用的網址是 manifest 的 `start_url`，也就是 `https://taigu.tw/`。
+前端把使用者依 INSTALL-R2 選的「不再顯示」存在瀏覽器的 localStorage。關閉提示的紀錄只在使用者關閉提示的那個分頁有效，存在 sessionStorage，重新整理頁面或瀏覽器重新載入分頁時仍然保留，新的分頁或視窗則從空的 sessionStorage 開始。2026-12 在 iOS 26.2 模擬器（iPhone 17）實測 Safari：測試的人結束分頁的 WebContent process 之後（Safari 把背景分頁移出記憶體時也會結束這個 process），Safari 重新載入分頁時 sessionStorage 仍然保留；測試的人結束整個 Safari 再開啟之後，Safari 雖然還原分頁，sessionStorage 卻清空了。
+
+#### 判斷能直接安裝
+
+前端收到 `beforeinstallprompt` 之後，才判斷成能直接安裝（INSTALL-R1）。2026-12 在 macOS 的 Chrome 158 實測，Chrome 有 `navigator.install()`；Taigu 已經安裝時，Chrome 不送出 `beforeinstallprompt`，這時前端呼叫 `navigator.install()`，Chrome 會顯示選擇用哪個 app 開啟的視窗，而且回傳的 promise 一直沒有結束，所以前端不能用 `navigator.install()` 判斷能不能安裝。
+
+前端不用 `navigator.install()` 叫出安裝視窗，因為 2026-12 在 macOS 的 Chrome 158 實測，使用者在 `navigator.install()` 叫出的安裝視窗點「取消」之後，Chrome 沒有再送出 `beforeinstallprompt`，設定頁與歡迎頁的安裝按鈕就一直不出現；而 web.dev 的 [How to provide your own in-app install experience](https://web.dev/articles/customize-install) 說明，使用者關閉 `prompt()` 叫出的安裝視窗之後，Chrome 通常會馬上再送出 `beforeinstallprompt`。
+
+一個 `beforeinstallprompt` 只能叫出一次安裝視窗，所以前端依下列情況判斷還能不能直接安裝：
+
+- 安裝視窗在畫面上時，設定頁與歡迎頁的安裝按鈕留著。
+- 使用者在安裝視窗點「安裝」之後，前端判斷成不提供安裝。
+- 使用者點「取消」之後，前端等 Chrome 再送出 `beforeinstallprompt` 最多 1 秒。收到的話安裝按鈕繼續顯示，前端用新的事件叫出安裝視窗；沒收到的話前端判斷成不提供安裝，直到 Chrome 再送出 `beforeinstallprompt`，這樣安裝按鈕就不會顯示著卻點了沒有反應。
+- `prompt()` 丟出 `DOMException` 時，例如事件已經用過，前端判斷成不提供安裝，直到 Chrome 再送出 `beforeinstallprompt`。
+- Chrome 送出 `appinstalled`，或頁面改成以 PWA 顯示（`display-mode: standalone`）時，前端判斷成不提供安裝，提示依 INSTALL-R3 消失。
+
+使用者在提示顯示時從 Chrome 自己的網址列安裝 Taigu，之後再點提示上的「安裝」時，`prompt()` 會丟出錯誤還是沒有反應，還沒有實測；前端在這兩種情況下都會在收到 `appinstalled` 時判斷成不提供安裝。
+
+> 設計理由：使用者點「取消」之後，前端等 Chrome 再送出 `beforeinstallprompt` 最多 1 秒，是為了不讓安裝按鈕先消失、再馬上出現。
+
+在 Android Chrome 與桌面 Chrome 上，設定頁的「關於」區塊出現「安裝 Taigu」，就表示前端已經收到 `beforeinstallprompt`，測試的人可以用這一列確認前端什麼時候變成能直接安裝。
+
+#### 判斷 iPhone 與 iPad 的 Safari 與 Chrome
+
+前端依 User-Agent、`navigator.maxTouchPoints` 與螢幕較短的一邊判斷照步驟安裝的瀏覽器：
+
+- 裝置：User-Agent 有 `iPhone` 或 `iPod` 是 iPhone，有 `iPad` 是 iPad。有 `Macintosh` 而且 `maxTouchPoints` 大於 1 時，是送出 Mac 的 User-Agent 的 iPad 或 iPhone，因為 Mac 沒有觸控螢幕；iPadOS 的 Safari 預設送出 Mac 的 User-Agent，iPhone 的 Safari 在頁面選單選「切換為電腦版網站」時也是。這時螢幕較短的一邊至少 600px 是 iPad，否則是 iPhone，因為最小的 iPad（iPad mini）是 744px，最大的 iPhone 是 440px。2026-12 在 iOS 26.2 模擬器實測，iPhone 17 的 Safari 切換為電腦版網站之後，送出 Mac 的 User-Agent，`maxTouchPoints` 是 5，`screen` 仍然是 402 × 874。
+- 瀏覽器：有 `CriOS/` 是 Chrome，不過前端在 iPad 的 Chrome 不提供安裝（理由見 INSTALL-R1 的設計理由）；有 `Version/…` 而且之後有 `Safari/` 是 Safari。iPad 的 Chrome 送出的 User-Agent 沒有 `CriOS/` 而跟 Safari 一樣時，前端顯示 Safari 的步驟說明，理由同下面的 Brave。iPhone 的 Chrome 切換為電腦版網站之後，前端也依 User-Agent 判斷：有 `CriOS/` 就顯示 Chrome 的步驟說明，沒有就顯示 Safari 的步驟說明。iOS 上其他 app 用的 WebView 沒有 `Version/` 與 `Safari/`，所以前端不提供安裝。
+- 排除：User-Agent 有 `FxiOS`、`EdgiOS`、`OPiOS`、`OPT`、`GSA`、`Line`、`DuckDuckGo`、`YaBrowser`、`Instagram`、`MicroMessenger`、`KAKAOTALK`、`FBAV`、`FBIOS` 或 `FBAN` 時，前端不提供安裝，因為這些瀏覽器與 app 內建的瀏覽器雖然送出像 Safari 的 User-Agent，使用者在裡面卻沒辦法照 Safari 或 Chrome 的步驟操作。
+- 分不出的瀏覽器：Brave、其他 app 開啟連結時用的 SFSafariViewController，以及 User-Agent 跟 Safari 一樣的其他 iOS 瀏覽器，前端分不出它們跟 Safari，所以顯示 Safari 的步驟說明（見 INSTALL-R1）。
+
+2026-12 在 iOS 26.2 模擬器實測，iPhone 17 的 Safari 判斷成 iPhone 的 Safari，iPad mini（A17 Pro）的 Safari 送出 Mac 的 User-Agent，判斷成 iPad 的 Safari。
+
+#### 判斷螢幕鍵盤有沒有打開
+
+螢幕鍵盤打開時，INSTALL-R3 的安裝提示暫時隱藏。前端用兩個訊號判斷：`visualViewport` 的高度變小（iOS 的 Safari），或 `navigator.virtualKeyboard.boundingRect` 的高度大於 0（Android Chrome）。Android Chrome 要用 `navigator.virtualKeyboard.boundingRect`，因為 `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器把 `overlaysContent` 設成 `true`，這時鍵盤蓋在頁面上，`visualViewport` 的高度不會變。
+
+#### 在 Safari 加入主畫面的步驟
+
+2026-12 在 iOS 26.2 模擬器（繁體中文介面）實測，在 Safari 加入主畫面的步驟如下：
+
+- 使用者在 iOS 的「設定 > App > Safari > 標籤頁」選預設的「精簡」時，iPhone 17 的 Safari 在網址列旁只有「⋯」，點開之後才有「分享」；選「下方」或「上方」時，下方工具列中間直接有「分享」。iPad mini（A17 Pro）的 Safari 把「分享」直接放在工具列右上角。
+- 分享選單有兩個「更多」：app 那一排最右邊的「更多」列出其他 app，動作那一排（最下面一排）最右邊的「更多」才列出「加入主畫面」。分享選單一開始顯示的動作裡沒有「加入主畫面」。
+- 點「加入主畫面」之後，「打開為網頁 App」預設是開啟的，點右上角的「加入」就完成；加入時用的網址是 manifest 的 `start_url`。
 
 ### 頁面的 Head
 
