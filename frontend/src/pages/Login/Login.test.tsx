@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -16,6 +16,7 @@ vi.mock("../../utils/api", () => ({
 
 const sendRequest = vi.mocked(Api.sendRequest);
 const GOOGLE_RESULT_PATH = "/login?code=google-code&state=google-state";
+const CANCELED_PATH = "/login?error=access_denied&state=google-state";
 
 beforeEach(() => {
   sendRequest.mockReset();
@@ -24,13 +25,13 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="toast-root"></div>';
 });
 
-function renderLogin(): void {
+function renderLogin(initialPath = GOOGLE_RESULT_PATH): void {
   const router = createMemoryRouter(
     [
       { path: "/", element: <p>儀表板</p> },
       { path: "/login", element: <Login /> },
     ],
-    { initialEntries: [GOOGLE_RESULT_PATH] },
+    { initialEntries: [initialPath] },
   );
   render(
     <Provider store={store}>
@@ -87,4 +88,16 @@ test("[ACCT-R13.6] shows the login failure when sending Google's code cannot rea
 
   expect(await screen.findByRole("alert")).toHaveTextContent("登入失敗，請重新登入。");
   expect(window.location.search).toBe("");
+});
+
+test("[ACCT-R14.3] shows no error after canceling at Google even if the backend cannot be reached", async () => {
+  window.history.replaceState({}, "", CANCELED_PATH);
+  sendRequest.mockRejectedValue(new ConnectionError(new TypeError("Failed to fetch")));
+  renderLogin(CANCELED_PATH);
+
+  await waitFor(() => expect(window.location.search).toBe(""));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /使用 Google 帳號繼續/ }),
+  ).toBeInTheDocument();
 });
