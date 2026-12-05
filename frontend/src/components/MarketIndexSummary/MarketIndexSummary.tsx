@@ -54,7 +54,8 @@ function MarketIndexSummary() {
             <h2>大盤指數</h2>
             {isLive && <LiveIndicator subject="指數" />}
           </div>
-          {sharedDate && (
+          {/* MKT-R13: the light already says the TAIEX date is today. */}
+          {sharedDate && !isLive && (
             <time className={styles.date} dateTime={sharedDate}>
               {formatMarketIndexDate(quotes.tse)}
             </time>
