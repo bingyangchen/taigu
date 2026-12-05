@@ -247,6 +247,20 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
   expect(countStockRequests("2454").closes).toBe(1);
 });
 
+function summaryValue(label: string): Element | null {
+  return screen.getByText(label).nextElementSibling;
+}
+
+// DollarSign is an empty element that draws its 「$」 in CSS, so the 「$」 is not in
+// the text; the number must follow that element. The unit of 庫存 is likewise a
+// separate element with no space before it.
+function expectDollars(label: string, amount: string): void {
+  const value = summaryValue(label);
+  expect(value?.firstElementChild).toBeEmptyDOMElement();
+  expect(value?.firstElementChild?.nextSibling?.textContent).toBe(amount);
+  expect(value?.textContent).toBe(amount);
+}
+
 test("[STOCK-R6.1] summarizes a holding", async () => {
   price = 600;
   await showStandardDetails("/market/2330", "intraday");
@@ -276,14 +290,43 @@ test("[STOCK-R6.1] summarizes a holding", async () => {
       ),
     );
   });
-  // DollarSign draws its 「$」 in CSS, and the unit is a separate element with no
-  // space before it, so neither shows up in the text as on screen.
-  const value = (label: string) => screen.getByText(label).nextElementSibling;
-  expect(value("現金投入")).toHaveTextContent(/^500,000$/);
-  expect(value("市值")).toHaveTextContent(/^600,000$/);
-  expect(value("庫存")).toHaveTextContent(/^1張$/);
-  expect(value("平均成本")).toHaveTextContent(/^500\.00$/);
-  expect(value("實現損益")).toHaveTextContent("$0");
+  expectDollars("現金投入", "500,000");
+  expectDollars("市值", "600,000");
+  expect(summaryValue("庫存")).toHaveTextContent(/^1張$/);
+  expectDollars("平均成本", "500.00");
+  expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
+});
+
+test("[STOCK-R6.2] summarizes a stock the user does not hold", async () => {
+  await showStandardDetails("/market/2454", "intraday");
+  act(() => {
+    store.dispatch(fetchAllTradeRecords.pending("request", "1"));
+    store.dispatch(
+      fetchAllTradeRecords.fulfilled(
+        {
+          tradeRecords: [],
+          sidTradeRecordsMap: {},
+          sidHandlingFeeMap: {},
+          sidGainMap: {},
+          sidYearlyGainMap: {},
+          sidCashInvestedMap: {},
+          stockWarehouse: {},
+          totalCashInvested: 0,
+          grossHandlingFee: 0,
+          cashInvestedChartData: [],
+          tradeVolumeChartData: [],
+          averageCashInvested: 0,
+        },
+        "request",
+        "1",
+      ),
+    );
+  });
+  expectDollars("現金投入", "0");
+  expectDollars("市值", "0");
+  expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
+  expect(summaryValue("庫存")).toHaveTextContent(/^0股$/);
+  expect(summaryValue("平均成本")).toHaveTextContent(/^-$/);
 });
 
 test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
