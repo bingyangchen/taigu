@@ -90,6 +90,15 @@ services:
       options:
         max-size: "2m"
         max-file: "1"
+  # Started only by `make tunnel`, so `make start` does not open the dev environment
+  # to the internet.
+  ngrok:
+    image: ngrok/ngrok:3.39.13-alpine
+    profiles: [tunnel]
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN:-}
+    # ngrok skips verifying the upstream certificate, which is issued for local.taigu.tw.
+    command: ["http", "https://reverse-proxy:443"]
   redis:
     image: redis:7.4.4-alpine
     ports:

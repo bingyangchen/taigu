@@ -36,6 +36,17 @@ flowchart LR
 
 Dev 環境的每個服務都是本機的 container，前端與後端都在 `local.taigu.tw` 這個網域，所以前端的 request 不像 prod 那樣跨網域（cookie 的設定見「登入」）。
 
+#### 從其他裝置連到 Dev 環境
+
+開發者執行 `make tunnel` 時，ngrok 把 dev 的 reverse proxy 開成一個 `ngrok-free.app` 的公開 HTTPS 網址，手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個網址，再用「Dev 環境的測試帳號登入」的按鈕登入。前端與後端為這個網址放寬了以下限制：
+
+- 前端在 dev build 一律把 request 送到同一個網域的 `/api/`，不依網域判斷，所以從 ngrok 網址打開的前端也連到 dev 的後端，不會連到 prod。
+- 後端在 `ENV` 是 `dev` 時，`ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 多接受 ngrok 免費方案的網域（`ngrok-free.app` 與 `ngrok-free.dev` 底下的所有網域），所以不用把每次的網址寫進設定。
+
+Google 登入在 ngrok 網址上不能用，因為 Google 只接受 OAuth client 事先設定的 redirect URI。
+
+> 設計理由：ngrok 網址不另外加帳號密碼或 Google 登入的門檻，讓其他裝置打開網址後就能直接登入測試帳號。代價是 `make tunnel` 執行期間，任何人拿到網址都能登入測試帳號，也看得到 `DEBUG` 開啟時 Django 的錯誤頁，所以只在需要時執行，用完就關掉。不改成讓其他裝置在 Wi-Fi 下直接連開發者電腦的 IP，因為每台裝置都要另外安裝 mkcert 的 CA 並設定 `local.taigu.tw` 的 DNS，而且行動網路連不到。
+
 ### Scheduler 執行的 Cron Job
 
 scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command（放在 `api-server/main/<app>/management/commands/`）。所以要知道一個能力的資料由哪些 cron job 處理，要先從 `scheduler/main.py` 找到 command 名稱，再到 `api-server/main/<app>/management/commands/` 讀那個 command。

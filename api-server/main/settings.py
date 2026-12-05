@@ -3,8 +3,9 @@ from pathlib import Path
 
 from main.env import Env, env
 from main.origins import (
+    get_allowed_hosts,
     get_csrf_cookie_domain,
-    get_public_api_host,
+    get_csrf_trusted_origins,
     get_public_frontend_origin,
 )
 
@@ -18,15 +19,14 @@ SECRET_KEY = env.SECRET_KEY
 DEBUG = env.ENV == Env.DEV
 JWT_ALGORITHM = "HS256"
 
-# "127.0.0.1" lets the in-container Docker healthcheck reach the app.
-ALLOWED_HOSTS = [get_public_api_host(), "127.0.0.1"]
+ALLOWED_HOSTS = get_allowed_hosts()
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [get_public_frontend_origin()]
 CSRF_COOKIE_SAMESITE = "Strict"
 CSRF_COOKIE_SECURE = True
 CSRF_FAILURE_VIEW = "main.account.views.csrf_failure"
 CSRF_COOKIE_DOMAIN = get_csrf_cookie_domain()
-CSRF_TRUSTED_ORIGINS = [get_public_frontend_origin()]
+CSRF_TRUSTED_ORIGINS = get_csrf_trusted_origins()
 
 ROOT_URLCONF = "main.urls"
 WSGI_APPLICATION = "main.wsgi.application"

@@ -30,6 +30,25 @@ def get_csrf_cookie_domain() -> str | None:
     return None
 
 
+# The domains of the public URLs that `make tunnel` opens to the dev environment.
+_DEV_TUNNEL_DOMAINS = ("ngrok-free.app", "ngrok-free.dev")
+
+
+def get_allowed_hosts() -> list[str]:
+    # "127.0.0.1" lets the in-container Docker healthcheck reach the app.
+    hosts = [get_public_api_host(), "127.0.0.1"]
+    if env.ENV == Env.DEV:
+        hosts += [f".{domain}" for domain in _DEV_TUNNEL_DOMAINS]
+    return hosts
+
+
+def get_csrf_trusted_origins() -> list[str]:
+    origins = [get_public_frontend_origin()]
+    if env.ENV == Env.DEV:
+        origins += [f"https://*.{domain}" for domain in _DEV_TUNNEL_DOMAINS]
+    return origins
+
+
 def build_frontend_urls(*paths: str) -> list[str]:
     return [
         f"{config['frontend']}{path}" for config in _ORIGINS.values() for path in paths

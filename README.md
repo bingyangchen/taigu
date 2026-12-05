@@ -76,6 +76,15 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
 
   Once started, the application will automatically open or be accessible at `https://local.taigu.tw` in your browser.
 
+- Optional: Open the Development Server to Other Devices
+
+  ```bash
+  make tunnel
+  # Press Ctrl-C to stop
+  ```
+
+  This command uses [ngrok](https://ngrok.com/download), which must be installed with your authtoken added, to give the running development server a public HTTPS URL. Open the Forwarding URL it shows on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入; Google sign-in does not work on that URL. Anyone with the URL can reach the development server while the tunnel runs.
+
 ### Validation
 
 Run `make test` to check spelling, formatting, lint, backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI when frontend files or the lint-and-test workflow change.
