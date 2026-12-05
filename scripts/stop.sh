@@ -12,4 +12,5 @@ if [ "$deployment_environment" = "prod" ]; then
 fi
 
 file_name="compose.$deployment_environment.yaml"
-docker compose -f "$file_name" down -t 0
+# Every profile, so services started on their own, such as `make tunnel`'s ngrok, stop too.
+docker compose -f "$file_name" --profile "*" down -t 0
