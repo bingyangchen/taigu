@@ -450,9 +450,24 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。
   - `shouldUseSurfaceMobileShell` 成立時加上 `main-page-surface-shell-scroll`，背景是 `--color-bg-surface`。
-  - 兩者都不成立時加上 `main-page-gradient-scroll`，背景是儀表板漸層頂端的顏色。
+  - 兩者都不成立時加上 `main-page-gradient-scroll`，背景色隨整頁的捲動進度，從儀表板漸層頂端的顏色（`--color-bg-shell-top`）漸漸變成底端的顏色（`--color-bg-shell-bottom`）。這個變化用 CSS 的 scroll-driven animation（`animation-timeline: scroll(root)`）做，不支援的瀏覽器（例如 iOS 26 以前的 Safari）背景維持頂端的顏色。
 
   2026-11 在 iOS 26.2 模擬器加到主畫面的網頁 App 實測，狀態列顯示的是 `body` 的背景色，不是 `theme-color`，也不是頁面外框元素的背景色，所以背景是 `--color-bg-page` 的頁面都要讓 `shouldUseWhiteMobileShell` 成立，背景是 `--color-bg-surface` 的頁面（目前只有收益分析頁）都要讓 `shouldUseSurfaceMobileShell` 成立，狀態列才會和頁面同色。
+
+  2026-12 在 iOS 26.2 模擬器的 Safari 與加到主畫面的網頁 App 實測，結果如下：
+  - 頁面捲到頂端或底端再往外拉時露出的空白只畫 `body` 的背景色，元素的背景圖（包括畫在 `body` 上的漸層）與 `box-shadow` 都不會畫到這片空白。
+  - `position: fixed` 的元素在往外拉的期間跟著頁面內容移動，高度也只到 layout viewport 的底部（`innerHeight`），蓋不到 Safari 工具列底下那一條。
+  - 頁面底部有半透明的 fixed 元素（例如底部導覽列）時，Safari 工具列底下那一條是頁面載入時的 `body` 背景色，之後不論用 scroll-driven animation 還是 JavaScript 改 `body` 的背景色，那一條都不會跟著變。底部的 fixed 元素不透明時，那一條是那個元素的顏色。
+
+  > 設計理由：`main-page-gradient-scroll` 的背景色跟著捲動進度變，因為上面的實測顯示往外拉時露出的空白只畫 `body` 的背景色，背景色如果固定是漸層頂端的顏色，捲到底再往上拉時，漸層底端的顏色下面會露出頂端的顏色。其他做法因為以下原因不採用：
+  >
+  > - 把漸層畫在一層 `position: fixed` 的元素上：往外拉時這一層跟著內容移動，露出的空白仍然只畫 `body` 的背景色。
+  > - 把漸層畫在 `body` 上：背景圖不會畫到往外拉時露出的空白。
+  > - 用 `box-shadow` 在頁面底下多畫一段底端的顏色：`box-shadow` 不會畫到往外拉時露出的空白。
+  >
+  > 底部導覽列（`Footer`）用不透明的 `--color-bg-surface` 當背景，因為導覽列半透明時，Safari 工具列底下那一條停在頁面載入時的漸層頂端顏色，跟頁面底部的顏色接不上；導覽列不透明時，那一條是導覽列的顏色，看起來是導覽列往下延伸。
+  >
+  > 這個做法有兩個代價：網頁 App 的狀態列顏色會隨捲動改變；頁面短到不能捲動時，捲動進度停在起點，往上拉時底下露出的仍是頂端的顏色。不支援 scroll-driven animation 的瀏覽器沒有另外用 JavaScript 補上，因為這些瀏覽器的背景維持頂端的顏色，跟改之前一樣。
 - 2026-11 在 iOS 26.2 模擬器加到主畫面的網頁 App 實測，搜尋框的螢幕鍵盤開著時拖動頁面，鍵盤不會自己收起，頁面在鍵盤上方捲動，固定在底部的導覽列與加號選單會被帶到鍵盤上方。所以 `SearchKeywordInput` 在使用者拖動頁面時讓搜尋框失去焦點，收起鍵盤。前端依 ACCT-R18 在螢幕鍵盤開著時收起提示，也是這個原因。
 
   > 設計理由：選擇拖動時收起鍵盤，跟原生 App 的清單一樣。不採用鍵盤開著時隱藏導覽列與加號選單，因為頁面仍會在鍵盤上方捲動，畫面上的位置還是跟著鍵盤跑。iOS 不支援 viewport 的 `interactive-widget` 與 VirtualKeyboard API，所以也不能用這兩者讓版面避開鍵盤。
