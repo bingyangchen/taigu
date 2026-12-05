@@ -164,7 +164,7 @@ function Login() {
           ) : (
             <Button
               variant="white"
-              size="l"
+              size="xl"
               bordered
               round
               className={styles.google_button}

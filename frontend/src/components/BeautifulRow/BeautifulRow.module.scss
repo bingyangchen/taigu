@@ -33,6 +33,9 @@
     background: transparent;
     cursor: pointer;
     outline: none;
+    &[data-waiting] {
+      cursor: default;
+    }
 
     // The block around the rows clips their overflow.
     &:focus-visible {

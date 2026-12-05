@@ -1,5 +1,6 @@
 @use "sass:math";
 @use "styles" as ds;
+@use "../../components/Button/size" as button-size;
 @use "../../components/PhoneFrame/frame";
 
 $phone-aspect: math.div(frame.$width, frame.$height);
@@ -128,18 +129,19 @@ $phone-aspect: math.div(frame.$width, frame.$height);
   height: 20px;
 }
 
-// Sized like the Google button it replaces (Button's `l` size with a border, and a
-// 20px icon), so the panel does not move when one changes into the other.
+// Sized like the Google button it replaces, so the panel does not move when one
+// changes into the other.
 .status {
+  @include button-size.xl;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-150);
-  padding: var(--space-150) var(--space-250);
+
+  // Stands in for the button's border.
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background-color: var(--color-bg-subtle);
-  font-size: var(--font-size-sm);
 }
 
 .note {

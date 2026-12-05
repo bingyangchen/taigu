@@ -138,7 +138,8 @@ function AccountBinding() {
             <span className={styles.bound_account_email}>{email}</span>
           </div>
           <BeautifulRow
-            onClick={isWaiting ? undefined : () => setActiveModalName("changeBinding")}
+            waiting={isWaiting}
+            onClick={() => setActiveModalName("changeBinding")}
           >
             <div className={styles.beautiful_row_content}>
               {isWaiting ? (

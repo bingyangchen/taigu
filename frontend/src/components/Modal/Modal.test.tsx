@@ -89,3 +89,44 @@ test("closing every modal reports the history entries they leave", async () => {
   });
   expect(historyEntryCount).toBe(1);
 });
+
+function ModalOpenedByButton(): React.ReactElement {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        開啟視窗
+      </button>
+      {isOpen && (
+        <Modal
+          title="視窗"
+          noFooter
+          discardButtonProps={{ onClick: () => setIsOpen(false) }}
+        >
+          {/* Takes focus before Radix's own open handling, like the issue report. */}
+          <textarea aria-label="內容" autoFocus />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/**
+ * A keyboard user who closes a dialog continues from where they opened it, instead of
+ * from the top of the page (ui-guidelines.md).
+ */
+test("returns focus to the element that opened it when it closes", async () => {
+  render(
+    <MemoryRouter initialEntries={["/records"]}>
+      <ModalOpenedByButton />
+    </MemoryRouter>,
+  );
+  const opener = screen.getByRole("button", { name: "開啟視窗" });
+  await user.click(opener);
+  expect(await screen.findByRole("dialog", { name: "視窗" })).toBeInTheDocument();
+
+  await user.keyboard("{Escape}");
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(opener).toHaveFocus();
+});

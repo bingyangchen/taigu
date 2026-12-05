@@ -50,7 +50,9 @@ export class ApiError extends Error {
   public constructor(payload: ApiErrorPayload, status?: number) {
     super(payload.message ?? "Unknown error occurred");
     this.name = "ApiError";
-    this.reason = payload.message ?? null;
+
+    // An empty message gives the user no reason either.
+    this.reason = payload.message ? payload.message : null;
     this.code = payload.code;
     this.resource = payload.resource;
     this.status = status;

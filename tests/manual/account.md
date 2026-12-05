@@ -607,7 +607,7 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 ## ACCT-R11.2 選了已經綁定其他 Taigu 帳號的 Google 帳號
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+前端的自動化 test 用 mock 的後端回應，需要手動確認真的 Google 授權之後，後端實際回傳的提示，以及帳號資料與 refresh token 的 cookie 沒有改變。
 
 1. 用第二個 Google 帳號第一次登入 Taigu，建立帳號。
 2. 登出。
