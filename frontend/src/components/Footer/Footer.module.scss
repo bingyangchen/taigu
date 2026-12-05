@@ -10,9 +10,10 @@
   width: 100%;
   padding: var(--space-100) var(--space-075)
     calc(var(--space-100) + env(safe-area-inset-bottom)) var(--space-075);
-  background-color: var(--color-bg-frosted);
-  backdrop-filter: blur(10px) saturate(150%);
-  -webkit-backdrop-filter: blur(10px) saturate(150%);
+
+  // Opaque, because under a see-through bar Safari fills the strip below its toolbar
+  // with the page color from load time and never updates it.
+  background-color: var(--color-bg-surface);
   border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
   box-shadow: var(--shadow-sm);
   z-index: var(--z-footer);

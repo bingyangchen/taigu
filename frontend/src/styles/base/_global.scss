@@ -77,8 +77,17 @@ a {
     overflow: auto;
   }
 
+  // Safari paints the overscroll gaps in this one color only, so it moves from the
+  // gradient's top color to its bottom color as the page scrolls. Without the
+  // @supports, a browser that has no scroll timelines would run the animation on time
+  // and stop at the bottom color.
   body.main-page-gradient-scroll {
     background-color: var(--color-bg-shell-top);
+
+    @supports (animation-timeline: scroll()) {
+      animation: shell-color-follows-scroll auto linear both;
+      animation-timeline: scroll(root);
+    }
   }
 
   body.main-page-white-shell-scroll {
@@ -104,6 +113,12 @@ a {
   body.settings-page-document-scroll #root {
     min-height: 100dvh;
     height: auto;
+  }
+}
+
+@keyframes shell-color-follows-scroll {
+  to {
+    background-color: var(--color-bg-shell-bottom);
   }
 }
 
