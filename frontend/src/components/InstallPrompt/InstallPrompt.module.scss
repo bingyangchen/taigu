@@ -1,0 +1,83 @@
+@use "sass:math";
+@use "styles" as ds;
+
+// The toast's neutral look, with the app icon, the text, 「安裝」 and the close button
+// in one row.
+.main {
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+
+  // The swipe that closes the prompt; buttons inside still take taps.
+  touch-action: none;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+// The app icon's corners are a quarter of its side, as on a home screen icon.
+$app-icon-size: 56px;
+
+.app_icon {
+  width: $app-icon-size;
+  height: $app-icon-size;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: math.div($app-icon-size, 4);
+  object-fit: cover;
+}
+
+.text {
+  display: grid;
+  gap: var(--space-025);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-data);
+  font-weight: var(--font-weight-semibold);
+}
+
+.body {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-relaxed);
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+// A quiet text button whose text lines up with the body above it.
+.never_button {
+  position: relative;
+  justify-self: start;
+  margin-inline-start: calc(-1 * var(--space-100));
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+
+  @media (any-pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset-block: calc(-1 * var(--space-150));
+      inset-inline: 0;
+    }
+  }
+}
+
+// A primary button needs a 44px target with a mouse too; it reaches past the button
+// without making the prompt taller (ui-guidelines.md「可讀性與操作」).
+.install_button {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset-block: calc(-1 * var(--space-100));
+    inset-inline: calc(-1 * var(--space-050));
+  }
+}
+
+.close_button {
+  margin-block: 0;
+}

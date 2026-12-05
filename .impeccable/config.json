@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-04T00:31:02.426Z",
         "reason": "ui-guidelines.md 文字對比 sets its own thresholds: secondary text on --color-bg-subtle is 4.1:1 against the 4:1 small-text floor, and a placeholder beside a search icon is the 提示 level (2:1)"
+      },
+      {
+        "rule": "wide-tracking",
+        "value": "*",
+        "files": [
+          "design/pwa-install-prompt.html"
+        ],
+        "createdAt": "2026-12-04T13:49:52.868Z",
+        "reason": "Claude: the flagged 0.09em is the shared Button_main tracking (1.2px) on short CJK button labels, the app's house style; the draft's own 0.08em is on the uppercase TAIGU logo stand-in"
       }
     ]
   }

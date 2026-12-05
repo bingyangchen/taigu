@@ -25,6 +25,9 @@ interface Props {
   children?: React.ReactNode | ((close: CloseBottomSheet) => React.ReactNode);
   onClickBackground: MouseEventHandler;
   canMaximize?: boolean;
+
+  /** The sheet's name for screen readers, which they do not see on the sheet. */
+  title?: string;
 }
 
 interface TouchState {
@@ -42,6 +45,7 @@ export default function BottomSheet({
   children,
   onClickBackground,
   canMaximize,
+  title = "操作選單",
 }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -251,7 +255,7 @@ export default function BottomSheet({
           }}
         >
           <VisuallyHidden.Root asChild>
-            <Dialog.Title>操作選單</Dialog.Title>
+            <Dialog.Title>{title}</Dialog.Title>
           </VisuallyHidden.Root>
           <div
             className={styles.header}

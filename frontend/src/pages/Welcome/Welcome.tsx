@@ -1,4 +1,11 @@
-import React, { type ReactNode, useEffect, useRef, useState } from "react";
+import React, {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router-dom";
 
 import dashboardWide from "../../assets/welcome/dashboard-wide.webp";
@@ -10,6 +17,11 @@ import FullLogo from "../../components/FullLogo/FullLogo";
 import PageMeta from "../../components/PageMeta/PageMeta";
 import Tooltip from "../../components/Tooltip/Tooltip";
 import * as Icons from "../../icons";
+import {
+  promptDirectInstall,
+  type StepGuide,
+  useInstallMethod,
+} from "../../utils/appInstall";
 import Env from "../../utils/env";
 import { useIsPWA } from "../../utils/mediaQuery";
 import DetailsCarousel from "./DetailsCarousel/DetailsCarousel";
@@ -20,7 +32,8 @@ import { SCREENS } from "./screens";
 import SpreadsheetMock from "./SpreadsheetMock/SpreadsheetMock";
 import styles from "./Welcome.module.scss";
 
-type InstallPromptEvent = Event & { prompt: () => Promise<void> };
+// Loaded on demand: it renders a modal, whose module loads the store.
+const InstallGuide = lazy(() => import("../../components/InstallGuide/InstallGuide"));
 
 const LOGIN_PATH = `${Env.frontendRootPath}login`;
 
@@ -106,20 +119,9 @@ function CheckList({ items }: { items: ReactNode[] }) {
 }
 
 export default function Welcome(): React.ReactElement {
-  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+  const [shownGuide, setShownGuide] = useState<StepGuide | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setInstallPrompt(event as InstallPromptEvent);
-    };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    return () =>
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-  }, []);
 
   // The page scrolls inside <main>, because <body> does not scroll on this page.
   useEffect(() => {
@@ -133,19 +135,19 @@ export default function Welcome(): React.ReactElement {
   }, []);
 
   const isPWA = useIsPWA();
-  const canInstallPWA = installPrompt !== null && !isPWA;
+  const installMethod = useInstallMethod();
 
   // A new tab in the PWA would leave Taigu for the browser (PUB-R3).
   const legalLinkTarget = isPWA ? "_self" : "_blank";
 
-  const handleInstall = async (): Promise<void> => {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
-    setInstallPrompt(null);
+  const handleInstall = (): void => {
+    if (installMethod.kind === "direct") void promptDirectInstall();
+    else if (installMethod.kind === "steps") setShownGuide(installMethod.guide);
   };
 
+  // PUB-R1: only a browser that installs directly turns these into install buttons.
   const renderInstallOrLogin = (loginLabel: string, installLabel: string) =>
-    canInstallPWA ? (
+    installMethod.kind === "direct" ? (
       <Button
         variant="primary_fill"
         size="l"
@@ -174,7 +176,7 @@ export default function Welcome(): React.ReactElement {
           <a href="#top" className={styles.logo_link} aria-label="回到頁首">
             <FullLogo size="m" />
           </a>
-          <nav aria-label="歡迎頁">
+          <nav aria-label="歡迎頁" className={styles.nav_menu}>
             <ul className={styles.nav_links}>
               <li>
                 <a href="#features">功能</a>
@@ -184,9 +186,35 @@ export default function Welcome(): React.ReactElement {
               </li>
             </ul>
           </nav>
-          {renderInstallOrLogin("登入", "安裝")}
+          <div className={styles.nav_actions}>
+            {installMethod.kind !== "none" && (
+              <Button
+                variant="light"
+                size="l"
+                round
+                className={styles.cta}
+                onClick={handleInstall}
+              >
+                安裝
+              </Button>
+            )}
+            <Button
+              variant="primary_fill"
+              size="l"
+              round
+              className={styles.cta}
+              asChild
+            >
+              <Link to={LOGIN_PATH}>登入</Link>
+            </Button>
+          </div>
         </div>
       </header>
+      {shownGuide && (
+        <Suspense fallback={null}>
+          <InstallGuide guide={shownGuide} onClose={() => setShownGuide(null)} />
+        </Suspense>
+      )}
 
       {/* The logo scrolls back here. The target is the hero, not the sticky header,
           which already sits at the top of the scroll area once the page scrolls. */}
