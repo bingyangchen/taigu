@@ -4,6 +4,9 @@
   width: 100%;
   height: 100%;
   overflow: auto;
+
+  // The narrow body's background animates through the same colors as the page
+  // scrolls (`shell-color-follows-scroll` in _global.scss), so change both together.
   background: linear-gradient(
     180deg,
     var(--color-bg-shell-top) 0%,

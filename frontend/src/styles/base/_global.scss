@@ -85,7 +85,7 @@ a {
     background-color: var(--color-bg-shell-top);
 
     @supports (animation-timeline: scroll()) {
-      animation: shell-canvas-follows-scroll auto linear both;
+      animation: shell-color-follows-scroll auto linear both;
       animation-timeline: scroll(root);
     }
   }
@@ -116,11 +116,7 @@ a {
   }
 }
 
-@keyframes shell-canvas-follows-scroll {
-  from {
-    background-color: var(--color-bg-shell-top);
-  }
-
+@keyframes shell-color-follows-scroll {
   to {
     background-color: var(--color-bg-shell-bottom);
   }
