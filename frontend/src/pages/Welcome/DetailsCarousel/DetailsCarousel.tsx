@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import Button from "../../../components/Button/Button";
+import PhoneFrame, { PhoneScreenshot } from "../../../components/PhoneFrame/PhoneFrame";
+import { type PhoneScreen, SCREENS } from "../../../components/PhoneFrame/screens";
 import Tooltip from "../../../components/Tooltip/Tooltip";
 import * as Icons from "../../../icons";
-import PhoneFrame, { PhoneScreenshot } from "../PhoneFrame/PhoneFrame";
-import { type PhoneScreen, SCREENS } from "../screens";
 import styles from "./DetailsCarousel.module.scss";
 
 interface Tile {

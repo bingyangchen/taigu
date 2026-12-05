@@ -15,6 +15,8 @@ import stockDetailsWide from "../../assets/welcome/stock-details-wide.webp";
 import Button from "../../components/Button/Button";
 import FullLogo from "../../components/FullLogo/FullLogo";
 import PageMeta from "../../components/PageMeta/PageMeta";
+import PhoneFrame, { PhoneScreenshot } from "../../components/PhoneFrame/PhoneFrame";
+import { SCREENS } from "../../components/PhoneFrame/screens";
 import Tooltip from "../../components/Tooltip/Tooltip";
 import * as Icons from "../../icons";
 import {
@@ -23,12 +25,10 @@ import {
   useInstallMethod,
 } from "../../utils/appInstall";
 import Env from "../../utils/env";
-import { useIsPWA } from "../../utils/mediaQuery";
+import { useLegalPageLinkTarget } from "../../utils/mediaQuery";
 import DetailsCarousel from "./DetailsCarousel/DetailsCarousel";
 import FeatureStory from "./FeatureStory/FeatureStory";
 import LaptopFrame from "./LaptopFrame/LaptopFrame";
-import PhoneFrame, { PhoneScreenshot } from "./PhoneFrame/PhoneFrame";
-import { SCREENS } from "./screens";
 import SpreadsheetMock from "./SpreadsheetMock/SpreadsheetMock";
 import styles from "./Welcome.module.scss";
 
@@ -134,11 +134,9 @@ export default function Welcome(): React.ReactElement {
     return () => main.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const isPWA = useIsPWA();
   const installMethod = useInstallMethod();
 
-  // A new tab in the PWA would leave Taigu for the browser (PUB-R3).
-  const legalLinkTarget = isPWA ? "_self" : "_blank";
+  const legalLinkTarget = useLegalPageLinkTarget();
 
   const handleInstall = (): void => {
     if (installMethod.kind === "direct") void promptDirectInstall();

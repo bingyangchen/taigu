@@ -25,43 +25,12 @@ import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
 import FormPageShell from "../FormPageShell/FormPageShell";
 import LabeledInput from "../LabeledInput/LabeledInput";
 import Modal from "../Modal/Modal";
+import NoticeText, { type Notice } from "../NoticeText/NoticeText";
 import { useOfflineNoticeObstacle } from "../OfflineNotice/obstacles";
 import SegmentedControl from "../SegmentedControl/SegmentedControl";
 import styles from "./RecordEditor.module.scss";
 
 export type StepState = "open" | "done" | "todo";
-
-export type Notice = { tone: "error" | "warning"; text: string };
-
-export function NoticeText({
-  notice,
-  id,
-  className = "",
-  isInline = false,
-}: {
-  notice: Notice;
-  id?: string;
-  className?: string;
-  isInline?: boolean;
-}): React.ReactElement {
-  const Tag = isInline ? "span" : "p";
-  return (
-    <Tag
-      id={id}
-      className={[
-        styles.notice,
-        notice.tone === "error" ? styles.notice_error : styles.notice_warning,
-        isInline && styles.notice_inline,
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    >
-      <Icons.IconExclamation sideLength="14" />
-      <span>{notice.text}</span>
-    </Tag>
-  );
-}
 
 interface EditorStepProps {
   index: number;
@@ -109,7 +78,13 @@ export function EditorStep({
           <span className={styles.step_title}>
             <small>{title}</small>
             <span className={styles.step_summary}>{summary}</span>
-            {flag && <NoticeText notice={flag} className={styles.step_flag} isInline />}
+            {flag && (
+              <NoticeText
+                notice={flag}
+                placement="inline"
+                className={styles.step_flag}
+              />
+            )}
           </span>
           <span className={styles.step_edit} aria-hidden="true">
             修改

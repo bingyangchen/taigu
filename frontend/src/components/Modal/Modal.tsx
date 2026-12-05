@@ -10,6 +10,7 @@ import {
   closeActiveModalEventName,
 } from "../../utils/modal";
 import { useLatestRef } from "../../utils/useLatestRef";
+import { useReturnFocusOnClose } from "../../utils/useReturnFocusOnClose";
 import { Props as ButtonProps } from "../Button/Button";
 import styles from "./Modal.module.scss";
 
@@ -66,6 +67,7 @@ export default function Modal(props: Props) {
   } = props;
   const location = useLocation();
   const navigate = useNavigate();
+  const returnFocus = useReturnFocusOnClose();
 
   // Timers, the global close event and the unmount cleanup act on the props and
   // location of the latest render, not on those of the render that set them up.
@@ -252,6 +254,7 @@ export default function Modal(props: Props) {
           className={`${styles.main} ${layoutToClassName[layout ?? "compact"]} ${
             transparent ? styles.transparent : ""
           } ${visualLayer === "nested" ? styles.nested : ""}`}
+          onCloseAutoFocus={returnFocus}
           onEscapeKeyDown={handleEscapeKeyDown}
           onInteractOutside={handleInteractOutside}
           // Radix warns about a dialog without a description unless this is given.

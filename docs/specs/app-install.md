@@ -155,7 +155,7 @@ flowchart TD
 - INSTALL-R2.12 畫面上有 bottom sheet 時等它關閉才出現
   - 前提：使用者在 Android Chrome 登入 Taigu，從來沒有選過「不再顯示」。
   - 動作：開啟儀表板，在前端變成能直接安裝之前打開一個 bottom sheet，過一陣子再關閉它。
-  - 結果：bottom sheet 打開的期間沒有安裝提示；bottom sheet 關閉之後，畫面出現安裝提示。
+  - 結果：Bottom sheet 打開的期間沒有安裝提示；bottom sheet 關閉之後，畫面出現安裝提示。
 - INSTALL-R2.13 安裝之後不再出現
   - 前提：使用者在 Android Chrome 開啟儀表板，畫面出現安裝提示。
   - 動作：點提示上的「安裝」，在 Chrome 的安裝視窗裡點「安裝」。
@@ -200,7 +200,7 @@ flowchart TD
 - INSTALL-R3.4 打開 bottom sheet 時暫時隱藏
   - 前提：使用者在 iPhone 的 Safari 看到安裝提示。
   - 動作：打開一個 bottom sheet，再關閉它。
-  - 結果：bottom sheet 打開時安裝提示暫時隱藏；關閉 bottom sheet 之後，提示再出現。
+  - 結果：Bottom sheet 打開時安裝提示暫時隱藏；關閉 bottom sheet 之後，提示再出現。
 - INSTALL-R3.5 看完步驟說明之後提示再出現
   - 前提：使用者在 iPhone 的 Safari 看到安裝提示。
   - 動作：點提示上的「安裝」，再關閉步驟說明。

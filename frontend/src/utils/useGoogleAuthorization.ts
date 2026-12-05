@@ -1,6 +1,22 @@
 import { useLayoutEffect, useState } from "react";
 
-import Api from "./api";
+import Api, { ConnectionError } from "./api";
+import { SessionChangedError } from "./session";
+
+/**
+ * Picks the message for an authorization that fails to start, which leaves the user
+ * on the page that started it (ACCT-R13). Returns null when the account session
+ * changed during the request, which shows no message, like other requests.
+ */
+export function getStartGoogleAuthorizationErrorMessage(
+  error: unknown,
+  pageFailureMessage: string,
+): string | null {
+  if (error instanceof SessionChangedError) return null;
+  return error instanceof ConnectionError
+    ? "無法連上 Taigu，請確認網路連線後再試一次。"
+    : pageFailureMessage;
+}
 
 /**
  * Sends the browser to Google to sign in, and reports whether it is waiting for the

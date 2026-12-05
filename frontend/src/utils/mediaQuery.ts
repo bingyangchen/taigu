@@ -2,8 +2,8 @@ import { useCallback, useSyncExternalStore } from "react";
 
 import { type Breakpoint, BREAKPOINTS, NARROW_LAYOUT_SIZE } from "../styles/tokens";
 
-// The same queries as the `ds.down()`, `ds.up()` and `ds.narrow-layout` Sass mixins,
-// so TypeScript and the stylesheets switch at the same pixel.
+// Built from the same values as the `ds.down()`, `ds.up()` and `ds.narrow-layout` Sass
+// mixins, so TypeScript and the stylesheets switch at the same pixel.
 export function makeWidthBelowQuery(breakpoint: Breakpoint): string {
   return `(width < ${BREAKPOINTS[breakpoint]}px)`;
 }
@@ -13,6 +13,11 @@ export function makeWidthAtLeastQuery(breakpoint: Breakpoint): string {
 }
 
 export const NARROW_LAYOUT_QUERY = `(width < ${NARROW_LAYOUT_SIZE.width}px), (height < ${NARROW_LAYOUT_SIZE.height}px)`;
+
+/** The narrow layout on a screen shorter than `height`, which is above the narrow-layout height. */
+export function makeNarrowLayoutHeightBelowQuery(height: number): string {
+  return `(width < ${NARROW_LAYOUT_SIZE.width}px) and (height < ${height}px), (height < ${NARROW_LAYOUT_SIZE.height}px)`;
+}
 
 export const CAN_HOVER_QUERY = "(hover: hover)";
 
@@ -41,4 +46,9 @@ export function useIsNarrowLayout(): boolean {
 
 export function useIsPWA(): boolean {
   return useMediaQuery(PWA_QUERY);
+}
+
+/** A new tab in the PWA would leave Taigu for the browser (PUB-R3). */
+export function useLegalPageLinkTarget(): "_self" | "_blank" {
+  return useIsPWA() ? "_self" : "_blank";
 }

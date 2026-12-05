@@ -139,7 +139,7 @@
 
 ## PUB-R7.2 不執行 JavaScript 抓取首頁
 
-前端沒有自動化 test。dev server 回傳的 HTML 沒有壓縮，有些 meta tag 跨了好幾行，所以下面的指令先用 `tr` 把整份 HTML 接成一行再比對。
+前端沒有自動化 test。Dev server 回傳的 HTML 沒有壓縮，有些 meta tag 跨了好幾行，所以下面的指令先用 `tr` 把整份 HTML 接成一行再比對。
 
 1. 執行 `curl -sk https://local.taigu.tw/ | tr '\n' ' ' | grep -oE '<title>[^<]*</title>|<link rel="canonical"[^>]*>|<meta[^>]*property="og:(title|url)"[^>]*>|<noscript>[^<]*</noscript>|<div id="root">[^<]*</div>'`。
 

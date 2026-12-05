@@ -17,7 +17,7 @@ import { logout } from "../../../redux/slices/AccountSlice";
 import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { promptDirectInstall, useInstallMethod } from "../../../utils/appInstall";
 import Env from "../../../utils/env";
-import { useIsNarrowLayout, useIsPWA } from "../../../utils/mediaQuery";
+import { useIsNarrowLayout, useLegalPageLinkTarget } from "../../../utils/mediaQuery";
 import Nav from "../../../utils/nav";
 import {
   adminPagePath,
@@ -41,8 +41,7 @@ function Overview() {
   const navigate = useNavigate();
   const isNarrowLayout = useIsNarrowLayout();
 
-  // A new tab in the PWA would leave Taigu for the browser (PUB-R3).
-  const legalLinkTarget = useIsPWA() ? "_self" : "_blank";
+  const legalLinkTarget = useLegalPageLinkTarget();
   const [activeModalName, setActiveModalName] = useState<ModalName | null>(null);
   const [showDefaultAvatar, setShowDefaultAvatar] = useState(false);
   const installMethod = useInstallMethod();

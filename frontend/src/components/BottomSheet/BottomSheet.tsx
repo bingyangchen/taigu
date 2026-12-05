@@ -11,6 +11,7 @@ import React, {
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { useLatestRef } from "../../utils/useLatestRef";
+import { useReturnFocusOnClose } from "../../utils/useReturnFocusOnClose";
 import styles from "./BottomSheet.module.scss";
 
 /** Closes the sheet; `afterClose` runs once the sheet's history entry is gone. */
@@ -49,6 +50,7 @@ export default function BottomSheet({
 }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
+  const returnFocus = useReturnFocusOnClose();
   const [touchState, setTouchState] = useState<TouchState>({
     touchStartY: null,
     touchEndY: null,
@@ -58,6 +60,10 @@ export default function BottomSheet({
   const [initialMainHeight, setInitialMainHeight] = useState(0);
   const mainRef = useRef<HTMLDivElement>(null);
   const isClosingRef = useRef(false);
+
+  // Runs once the sheet has returned focus, so a dialog it opens records the sheet's
+  // opener as its own, not a button inside the closing sheet.
+  const afterCloseRef = useRef<(() => void) | null>(null);
   const timerIdsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   // The sheet pushes a "#!" entry when it opens and pops it when it closes, so that
@@ -87,8 +93,8 @@ export default function BottomSheet({
       if (isClosingRef.current) return;
       isClosingRef.current = true;
       const finish = (): void => {
+        afterCloseRef.current = afterClose ?? null;
         latestRenderRef.current.onClickBackground({} as MouseEvent);
-        afterClose?.();
       };
       if (isPushingHistoryEntryRef.current) {
         // The pop waits until the pushed entry lands.
@@ -236,6 +242,10 @@ export default function BottomSheet({
       <Dialog.Portal container={document.getElementById("modal-root") ?? undefined}>
         <Dialog.Overlay className={styles.background} />
         <Dialog.Content
+          onCloseAutoFocus={(event) => {
+            returnFocus(event);
+            afterCloseRef.current?.();
+          }}
           ref={mainRef}
           className={styles.main}
           // Radix warns about a dialog without a description unless this is given.

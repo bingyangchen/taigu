@@ -1935,6 +1935,11 @@ body {
 .ToastList_toast.ToastList_error > .ToastList_timer {
   background-color: var(--color-border-danger-subtle);
 }
+.ToastList_toast.ToastList_neutral {
+  background: var(--color-bg-surface);
+  border-color: var(--color-border-default);
+  color: var(--color-text-primary);
+}
 .ToastList_toast.ToastList_warning {
   background: var(--color-bg-warning-subtle);
   border-color: var(--color-border-warning);

@@ -22,6 +22,7 @@ import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import Nav from "../../../utils/nav";
 import { settingsPagePath } from "../../../utils/router";
 import {
+  getStartGoogleAuthorizationErrorMessage,
   makeGoogleCodeRequestBody,
   useGoogleAuthorization,
 } from "../../../utils/useGoogleAuthorization";
@@ -73,9 +74,17 @@ function AccountBinding() {
     void bindAccount();
   }, [dispatch, searchParamsRef]);
 
-  const handleClickGoogleLogin = (): void => {
+  const handleClickGoogleLogin = async (): Promise<void> => {
     setActiveModalName(null);
-    void startGoogleAuthorization();
+    try {
+      await startGoogleAuthorization();
+    } catch (error) {
+      const message = getStartGoogleAuthorizationErrorMessage(
+        error,
+        BINDING_FAILED_MESSAGE,
+      );
+      if (message) dispatch(pushToast({ type: "error", text: message }));
+    }
   };
 
   // The binding flow starts from the 「更換綁定的帳號」 row, so the row shows the waiting state.
@@ -85,10 +94,14 @@ function AccountBinding() {
       {activeModalName === "changeBinding" &&
         (isNarrowLayout ? (
           <BottomSheet onClickBackground={() => setActiveModalName(null)}>
-            <div className={styles.bottom_sheet_row} onClick={handleClickGoogleLogin}>
+            <button
+              type="button"
+              className={styles.bottom_sheet_row}
+              onClick={handleClickGoogleLogin}
+            >
               <img className={styles.google_logo} src={googleLogo} alt="" />
               綁定 Google 帳號
-            </div>
+            </button>
           </BottomSheet>
         ) : (
           <Modal
@@ -125,7 +138,8 @@ function AccountBinding() {
             <span className={styles.bound_account_email}>{email}</span>
           </div>
           <BeautifulRow
-            onClick={isWaiting ? undefined : () => setActiveModalName("changeBinding")}
+            waiting={isWaiting}
+            onClick={() => setActiveModalName("changeBinding")}
           >
             <div className={styles.beautiful_row_content}>
               {isWaiting ? (

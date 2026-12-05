@@ -1,0 +1,8 @@
+// Button's `xl` size. An element that stands in for an `xl` button, such as a status
+// that replaces it, includes this so the two stay the same size.
+@mixin xl {
+  // A fixed height, because the text's line height differs from font to font.
+  min-height: 56px;
+  padding: var(--space-150) var(--space-300);
+  font-size: var(--font-size-md);
+}

@@ -1,3 +1,5 @@
+@use "styles" as ds;
+
 .main {
   padding: 0 var(--space-250);
   & > .logo_container {
@@ -40,7 +42,18 @@
   display: flex;
   align-items: center;
   gap: var(--space-150);
+  width: 100%;
   padding: var(--space-200) var(--space-250) var(--space-250);
+  border: none;
+  margin: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  &:focus-visible {
+    @include ds.focus-ring-inset;
+  }
   .google_logo {
     height: 24px;
   }

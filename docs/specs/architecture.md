@@ -60,7 +60,7 @@ scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 - 「本國上市證券」與「本國上櫃證券」的一覽表 `https://isin.twse.com.tw/isin/C_public.jsp?strMode=2` 與 `strMode=4`，一個 request 就列出一個市場所有證券，用 MS950 編碼。表格依有價證券別分段，每一段的前面有一列只有一欄，寫著這一段的有價證券別；第一欄是代號與名稱，中間以全形空白隔開。上市與上櫃的一覽表合計約五萬七千列，大部分是認購（售）權證的列，不過股票清單上沒有權證，所以後端用不到權證的列。
 - 單一證券的查詢頁與一覽表的有價證券別用同一組字串，2026-11 在上市與上櫃一覽表看到的有：`股票`、`創新板`、`特別股`、`ETF`、`ETN`、`臺灣存託憑證(TDR)`、`受益證券-不動產投資信託`、`受益證券-資產基礎證券`、`上市認購(售)權證`、`上櫃認購(售)權證`。
 
-股票清單上既有的股票由 `backfill_security_types` 這個 management command 補上證券類型，要由開發者在 prod 手動執行：command 下載上市與上櫃兩份一覽表，替每一檔 `security_type` 還是 `null` 的股票寫入證券類型，一覽表上找不到的股票（例如已經下市的股票）維持未分類。因為 command 只寫入 `security_type` 還是 `null` 的股票，command 失敗後，開發者可以直接重新執行。
+股票清單上既有的股票由 `backfill_security_types` 這個 management command 補上證券類型，要由開發者在 prod 手動執行：Command 下載上市與上櫃兩份一覽表，替每一檔 `security_type` 還是 `null` 的股票寫入證券類型，一覽表上找不到的股票（例如已經下市的股票）維持未分類。因為 command 只寫入 `security_type` 還是 `null` 的股票，command 失敗後，開發者可以直接重新執行。
 
 > 設計理由：回補不寫成 Django 的 data migration，因為 migration 也會在 CI 與測試這些不該連外部服務的環境執行。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
@@ -477,7 +477,7 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 2026-12 在 iOS 26.2 模擬器（繁體中文介面）實測，在 Safari 加入主畫面的步驟如下：
 
 - 使用者在 iOS 的「設定 > App > Safari > 標籤頁」選預設的「精簡」時，iPhone 17 的 Safari 在網址列旁只有「⋯」，點開之後才有「分享」；選「下方」或「上方」時，下方工具列中間直接有「分享」。iPad mini（A17 Pro）的 Safari 把「分享」直接放在工具列右上角。
-- 分享選單有兩個「更多」：app 那一排最右邊的「更多」列出其他 app，動作那一排（最下面一排）最右邊的「更多」才列出「加入主畫面」。分享選單一開始顯示的動作裡沒有「加入主畫面」。
+- 分享選單有兩個「更多」：App 那一排最右邊的「更多」列出其他 app，動作那一排（最下面一排）最右邊的「更多」才列出「加入主畫面」。分享選單一開始顯示的動作裡沒有「加入主畫面」。
 - 點「加入主畫面」之後，「打開為網頁 App」預設是開啟的，點右上角的「加入」就完成；加入時用的網址是 manifest 的 `start_url`。
 
 ### 頁面的 Head
@@ -534,9 +534,9 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 `styles/base/index.scss` 用 cascade layer 宣告兩層，先宣告的層優先順序較低：
 
 - `base`：`:root` 的 token 與全域的元素樣式。
-- `primitives`：`Button` 與 `RoundButton`。這兩個共用元件會被其他元件與頁面組合使用，呼叫端常要調整它們的尺寸或外觀。之後的共用元件也有這種用法時，同樣放進這一層，並在檔案開頭重複 `@layer base, primitives;`，讓不論哪個檔案先載入，兩層的順序都不變。
+- `primitives`：`Button`、`RoundButton` 與 `NoticeText`。這些共用元件會被其他元件與頁面組合使用，caller 常要調整它們的尺寸或外觀。之後的共用元件也有這種用法時，同樣放進這一層，並在檔案開頭重複 `@layer base, primitives;`，讓不論哪個檔案先載入，兩層的順序都不變。
 
-其他元件與頁面的樣式不放進任何一層，所以不論 selector 的 specificity 或 CSS 載入的順序，都會蓋過這兩層。頁面要調整 `primitives` 裡元件的尺寸或外觀時，傳 `className` 寫自己的樣式即可，不需要 `!important`。不過顏色優先用元件提供的 variant 調整，例如 `Button` 的 `dangerous`，讓同一種用途的按鈕在每個畫面長得一樣。呼叫端自己寫的顏色與底色也會蓋過元件在 hover、停用與等待中的樣式，所以這類規則要用 `:not(:disabled, [data-disabled], [data-waiting])` 這類 selector 限定在一般狀態。
+其他元件與頁面的樣式不放進任何一層，所以不論 selector 的 specificity 或 CSS 載入的順序，都會蓋過這兩層。頁面要調整 `primitives` 裡元件的尺寸或外觀時，傳 `className` 寫自己的樣式即可，不需要 `!important`。不過顏色優先用元件提供的 variant 調整，例如 `Button` 的 `dangerous`，讓同一種用途的按鈕在每個畫面長得一樣。Caller 自己寫的顏色與底色也會蓋過元件在 hover、停用與等待中的樣式，所以這類規則要用 `:not(:disabled, [data-disabled], [data-waiting])` 這類 selector 限定在一般狀態。
 
 > 設計理由：用 cascade layer 而不靠提高 specificity 或 `!important`，因為 CSS Modules 的檔案在 build 之後的載入順序不固定，同樣 specificity 的兩條規則誰贏會隨頁面改變；`!important` 則會讓元件為了不被蓋過也加上 `!important`，互相疊加。`primitives` 放在 `base` 之上，是因為全域的 `button { font: inherit; }` 這類元素樣式不能蓋過元件。
 

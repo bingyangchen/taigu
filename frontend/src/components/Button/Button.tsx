@@ -15,8 +15,9 @@ export type ButtonVariant =
 
 // `action` is the submit and cancel row at the bottom of a dialog, an edit page, or a
 // form, whose type size follows ui-guidelines.md's table; `l` is the same size for
-// other buttons and does not change with the viewport width.
-export type ButtonSize = "xs" | "s" | "l" | "action";
+// other buttons and does not change with the viewport width. `xl` is for the one
+// action a page exists for, such as signing in on the login page.
+export type ButtonSize = "xs" | "s" | "l" | "xl" | "action";
 
 export interface Props
   extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "className"> {

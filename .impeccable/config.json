@@ -29,6 +29,24 @@
         ],
         "createdAt": "2026-12-04T13:49:52.868Z",
         "reason": "Claude: the flagged 0.09em is the shared Button_main tracking (1.2px) on short CJK button labels, the app's house style; the draft's own 0.08em is on the uppercase TAIGU logo stand-in"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "design/login.html"
+        ],
+        "createdAt": "2026-12-05T06:30:24.324Z",
+        "reason": "Claude: flagged element is the draft-only variant switcher bar (.demo_bar), not app UI; its controls are vertically centered in a 52px bar"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "design/login.html"
+        ],
+        "createdAt": "2026-12-05T06:30:24.345Z",
+        "reason": "ui-guidelines.md 文字對比 sets its own thresholds (at most 4:1 below 24px): the flagged secondary, link and danger texts measure 4.2 to 4.49:1"
       }
     ]
   }

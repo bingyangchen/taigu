@@ -30,13 +30,6 @@ function renderSettings(): ReturnType<typeof createBrowserRouter> {
   return router;
 }
 
-/** A settings row takes clicks on the layer in front of its content. */
-function getRowClickLayer(text: string): Element {
-  const layer = screen.getByText(text).parentElement?.previousElementSibling;
-  if (!layer) throw new Error(`The row of ${text} has no click layer`);
-  return layer;
-}
-
 async function goBackInBrowser(): Promise<void> {
   await act(async () => {
     window.history.back();
@@ -56,7 +49,7 @@ test("Back on the settings page leaves it after returning from a subpage", async
   // to return there rather than show the settings page again.
   const router = renderSettings();
   await act(() => router.navigate("/settings"));
-  await user.click(getRowClickLayer("資料控制"));
+  await user.click(screen.getByRole("button", { name: "資料控制" }));
 
   await user.click(await screen.findByRole("button", { name: "上一頁" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));
