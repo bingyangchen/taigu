@@ -7,10 +7,7 @@ afterEach(() => {
 });
 
 test("uses the page's own host for the backend in dev, such as the URL make tunnel opens", () => {
-  vi.stubGlobal("location", {
-    origin: "https://example.ngrok-free.app",
-    hostname: "example.ngrok-free.app",
-  });
+  vi.stubGlobal("location", { hostname: "example.ngrok-free.app" });
 
   expect(Env.backendUrl).toBe("https://example.ngrok-free.app/api/");
 });

@@ -97,6 +97,20 @@ services:
     profiles: [tunnel]
     environment:
       - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN:-}
+    # ngrok skips verifying the upstream certificate, which is issued for local.taigu.tw.
+    # Without NGROK_URL, "https://" lets ngrok pick the URL.
+    command:
+      - http
+      - https://reverse-proxy:443
+      - --url
+      - ${NGROK_URL:-https://}
+      - --log
+      - stdout
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "2m"
+        max-file: "1"
   redis:
     image: redis:7.4.4-alpine
     ports:

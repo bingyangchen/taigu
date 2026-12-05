@@ -76,6 +76,10 @@ check-scenarios:
 tunnel:
 	$(SHELL) ./scripts/dev/tunnel.sh
 
+.PHONY: stop-tunnel
+stop-tunnel:
+	$(SHELL) ./scripts/dev/stop-tunnel.sh
+
 .PHONY: setup-dev
 setup-dev:
 	$(MAKE) install-git-hooks

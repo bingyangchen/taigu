@@ -80,10 +80,10 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
 
   ```bash
   make tunnel
-  # Press Ctrl-C to stop
+  # To close the tunnel, run `make stop-tunnel`; `make stop` also closes it
   ```
 
-  This command runs [ngrok](https://ngrok.com/) in a container to give the running development server a public HTTPS URL. It needs `NGROK_AUTHTOKEN` in `.env`, which you can copy from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken). To keep the URL the same each time, also set `NGROK_URL` in `.env` to the domain on the Domains page of the ngrok dashboard. Open the Forwarding URL it shows on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入; Google sign-in does not work on that URL. Anyone with the URL can reach the development server while the tunnel runs.
+  This command starts [ngrok](https://ngrok.com/) in a background container to give the running development server a public HTTPS URL, and prints the URL. Run `docker compose -f compose.dev.yaml logs -f ngrok` to see its log. It needs `NGROK_AUTHTOKEN` in `.env`, which you can copy from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken). To keep the URL the same each time, also set `NGROK_URL` in `.env` to the domain on the Domains page of the ngrok dashboard. Open the URL on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入; Google sign-in does not work on that URL. Anyone with the URL can reach the development server while the tunnel runs.
 
 ### Validation
 

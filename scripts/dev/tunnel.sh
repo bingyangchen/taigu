@@ -16,11 +16,31 @@ if [ -z "$(docker compose -f compose.dev.yaml ps --status running --quiet revers
     exit 1
 fi
 
-# ngrok skips verifying the upstream certificate, which is issued for local.taigu.tw.
-ngrok_args=(http https://reverse-proxy:443)
-if [ -n "${NGROK_URL:-}" ]; then
-    ngrok_args+=(--url "$NGROK_URL")
+docker compose -f compose.dev.yaml --progress quiet up -d ngrok
+
+# ngrok takes a few seconds to open the tunnel, and its local API is the only place
+# that reports the URL it got.
+url=""
+for _ in $(seq 1 20); do
+    if [ -z "$(docker compose -f compose.dev.yaml ps --status running --quiet ngrok)" ]; then
+        docker compose -f compose.dev.yaml logs --no-log-prefix --tail 20 ngrok >&2
+        printf "${RED} ✗ ngrok stopped before opening the tunnel.${RESET}\n" >&2
+        exit 1
+    fi
+    url=$(docker compose -f compose.dev.yaml exec -T ngrok wget -qO- http://127.0.0.1:4040/api/tunnels 2> /dev/null \
+        | grep -o '"public_url":"[^"]*"' | head -n 1 | cut -d '"' -f 4 || true)
+    if [ -n "$url" ]; then
+        break
+    fi
+    sleep 1
+done
+if [ -z "$url" ]; then
+    # Stop ngrok, so it cannot open the tunnel later while the developer thinks it failed.
+    docker compose -f compose.dev.yaml logs --no-log-prefix --tail 20 ngrok >&2
+    docker compose -f compose.dev.yaml --progress quiet rm --stop --force ngrok
+    printf "${RED} ✗ ngrok did not open the tunnel in time, so it was stopped.${RESET}\n" >&2
+    exit 1
 fi
 
-printf "${BLUE}Open the Forwarding URL that ngrok shows on another device. Press Ctrl-C to stop.${RESET}\n"
-docker compose -f compose.dev.yaml --profile tunnel run --rm --no-deps ngrok "${ngrok_args[@]}"
+printf "${GREEN} ✔ Tunnel open at ${url}${RESET}\n"
+printf "Run \`make stop-tunnel\` to close it; \`docker compose -f compose.dev.yaml logs -f ngrok\` shows its log.\n"

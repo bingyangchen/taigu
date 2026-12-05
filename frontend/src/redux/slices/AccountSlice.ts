@@ -114,7 +114,8 @@ export const loginWithGoogle = createAsyncThunk(
   },
 );
 
-export const loginWithDevTestAccount = createAsyncThunk(
+// Pure, so the prod build, where only dev code uses it, leaves it out with its endpoint.
+export const loginWithDevTestAccount = /* @__PURE__ */ createAsyncThunk(
   "account/loginWithDevTestAccount",
   async (): Promise<void> => {
     await Api.sendRequest("account/dev-login", "post", new URLSearchParams(), {
