@@ -17,6 +17,7 @@ import {
   quantityUnitToLabel,
   tradeSideToLabel,
 } from "../../utils/recordEditor";
+import { useClampScrollTop } from "../../utils/useClampScrollTop";
 import { useDismissKeyboardOnDrag } from "../../utils/useDismissKeyboardOnDrag";
 import type { KeyboardViewport } from "../../utils/useKeyboardViewport";
 import Button from "../Button/Button";
@@ -665,8 +666,11 @@ export function EditorBody({
   steps: React.ReactNode;
   summary: React.ReactNode;
 }): React.ReactElement {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useClampScrollTop(bodyRef);
   return (
     <div
+      ref={bodyRef}
       className={styles.body}
       // Runs on focusin, before the browser scrolls the newly focused field into view.
       onFocus={(event) => updateSummaryScrollPadding(event.currentTarget)}
