@@ -8,11 +8,7 @@ import { removeToast } from "../../../redux/slices/ToastSlice";
 import { store } from "../../../redux/store";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { Account } from "../../../types";
-import Api, {
-  ApiError,
-  ConnectionError,
-  UNKNOWN_API_ERROR_MESSAGE,
-} from "../../../utils/api";
+import Api, { ApiError, ConnectionError } from "../../../utils/api";
 import AccountBinding from "./AccountBinding";
 
 vi.mock("../../../utils/api", () => ({
