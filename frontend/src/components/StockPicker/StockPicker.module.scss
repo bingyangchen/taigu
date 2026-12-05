@@ -116,6 +116,20 @@
   border-radius: var(--radius-lg);
   background-color: var(--color-bg-surface);
   box-shadow: var(--shadow-lg);
+
+  // The wide layout shows every step of the editor, so the list covers the fields
+  // below instead of pushing them down while the user searches.
+  @include ds.wide-layout {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+
+    // Above the segmented control options and field labels (`z-index: 1`) of the
+    // later steps. The editor's sticky summary has the same value and comes later,
+    // so it stays above the list.
+    z-index: 2;
+  }
 }
 
 .group_title {
@@ -139,12 +153,17 @@
   }
 }
 
+// In the narrow layout the list stays in the editor's flow and scrolls with it, so
+// the edit page has a single scroll area.
 .results {
   display: flex;
-  max-height: min(320px, 42dvh);
   flex-direction: column;
-  overflow-y: auto;
   padding: var(--space-050) 0;
+
+  @include ds.wide-layout {
+    max-height: min(320px, 42dvh);
+    overflow-y: auto;
+  }
 }
 
 .result {

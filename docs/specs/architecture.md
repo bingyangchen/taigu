@@ -408,7 +408,7 @@ Google 與瀏覽器在這個流程裡的行為如下：
   > 設計理由：選擇拖動時收起鍵盤，跟原生 App 的清單一樣。不採用鍵盤開著時隱藏導覽列與加號選單，因為頁面仍會在鍵盤上方捲動，畫面上的位置還是跟著鍵盤跑。iOS 不支援 viewport 的 `interactive-widget` 與 VirtualKeyboard API，所以也不能用這兩者讓版面避開鍵盤。
 
 - 在窄版的編輯頁，`RecordEditor` 也在使用者拖動頁面時讓有焦點的欄位失去焦點，收起鍵盤，跟 `SearchKeywordInput` 一樣用 `frontend/src/utils/useDismissKeyboardOnDrag.ts`。不過以下兩種拖動不收起鍵盤：
-  - 從「股票」欄位的建議清單或搜尋結果開始的拖動，因為 `StockPicker` 在欄位失去焦點時會關掉清單，使用者就不能捲動清單找股票。
+  - 從「股票」欄位的建議清單或搜尋結果開始的拖動，因為 `StockPicker` 在欄位失去焦點時會關掉清單，使用者就不能捲動畫面瀏覽清單找股票。
 
     `StockPicker` 在包住欄位與清單的元素上加 `data-keyboard-field`，`SearchKeywordInput` 在包住搜尋框與清除按鈕的元素上加，從加了這個屬性的元素裡、欄位以外的地方開始的拖動都不收起鍵盤。
 
@@ -511,6 +511,7 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
   > 設計理由：判斷鍵盤時跟 `clientHeight` 比，不跟 `window.innerHeight` 比，因為 iOS 26.2 模擬器的 Safari 為了讓被鍵盤蓋住的欄位露出來，會把頁面捲過文件的底端，`innerHeight` 也跟著少掉捲過頭的距離。2026-12 在 iOS 26.2 模擬器的 Safari 實測，鍵盤開著時，選好股票之後前端把焦點移到被鍵盤蓋住的「成交股數」，Safari 把頁面捲過文件的底端 176px，`innerHeight` 從 714 變成 538，`visualViewport` 的高度是 404，`innerHeight` 只比 `visualViewport` 的高度多 134px，不到 150px，所以跟 `innerHeight` 比時，前端判斷鍵盤沒開，金額摘要仍顯示所有內容，主要按鈕被鍵盤蓋住；這段期間 `clientHeight` 一直是 714。
 
 - 2026-12 在 iOS 26.2 模擬器實測，交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯頁在 Safari 裡，以及交易紀錄、現金股利紀錄與買賣計畫的編輯頁在加到主畫面的網頁 App 裡，鍵盤開著時，主要按鈕都在鍵盤上方，有焦點的欄位與「股票」欄位的清單都沒有被金額摘要蓋住。實測的操作包括選好股票之後焦點自動移到「成交股數」、點開編輯頁裡收合的段落、在 Safari 裡用鍵盤上方的箭頭換到下一個欄位，以及用注音輸入法在「股票」欄位搜尋股票。Android Chrome 還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
+- 編輯器的 `.body`（窄版編輯頁與可用寬度不到 960px 時的捲動區）或它的子元素大小改變時，前端把超出可捲範圍的 `scrollTop` 拉回範圍內（`frontend/src/utils/useClampScrollTop.ts`），因為 iOS 的 WebKit 在手指按著捲動區時不一定會自己拉回。2026-12 在 iOS 26.2 模擬器加到主畫面的網頁 App 裡實測，窄版的新增交易紀錄編輯頁打開「股票」的建議清單、往下捲到 `scrollTop` 是 359 之後，在清單外拖動讓鍵盤收起：可捲範圍先因為編輯頁變高縮成 133，接著 `StockPicker` 在欄位失去焦點 100ms 後收起清單，可捲範圍又縮成 0，`scrollTop` 卻一直停在 359，編輯頁不能再捲，畫面就卡在往上偏移的位置。可捲範圍一次就縮到 0 時，WebKit 會把 `scrollTop` 重設成 0，所以只有內容在手指按著時分兩次縮短才會卡住。等 WebKit 在這種情況會自己把 `scrollTop` 拉回範圍內，就可以拿掉這個 hook。
 - 日期欄位是 `type="date"` 的 input，前端在 `change` 事件的值是空字串時，把欄位恢復成原本的日期。2026-11 在 macOS 的 Chrome 158 實測，焦點在日期欄位時按 Backspace，Chrome 會清空年、月、日其中一格，並觸發值是空字串的 `change` 事件，恢復之後欄位仍是原本的日期；iOS Safari 與 Android Chrome 的日期選擇器的「清除」還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 
 ### Design Token
