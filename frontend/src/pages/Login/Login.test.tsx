@@ -6,6 +6,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { store } from "../../redux/store";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import Api, { ApiError, ConnectionError } from "../../utils/api";
+import { SessionChangedError } from "../../utils/session";
 import Login from "./Login";
 
 vi.mock("../../utils/api", () => ({
@@ -143,4 +144,23 @@ test("[ACCT-R13.11] shows the login failure when starting the login gets an erro
 
   expect(await screen.findByRole("alert")).toHaveTextContent("登入失敗，請重新登入。");
   expect(window.location.pathname).toBe("/login");
+});
+
+test("shows no error when the account session changes while starting the login", async () => {
+  // Another tab changed the session, and the page follows that change instead.
+  window.history.replaceState({}, "", "/login");
+  let rejectAuthorizationUrl: (error: unknown) => void = () => {};
+  sendRequest.mockImplementation((endpoint: string) =>
+    endpoint === "account/me"
+      ? Promise.resolve(false)
+      : new Promise((_, reject) => {
+          rejectAuthorizationUrl = reject;
+        }),
+  );
+  renderLogin("/login");
+
+  fireEvent.click(screen.getByRole("button", { name: /使用 Google 帳號繼續/ }));
+  await act(async () => rejectAuthorizationUrl(new SessionChangedError()));
+
+  expect(screen.queryByRole("alert")).toBeNull();
 });

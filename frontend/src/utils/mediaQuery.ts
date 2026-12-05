@@ -14,6 +14,11 @@ export function makeWidthAtLeastQuery(breakpoint: Breakpoint): string {
 
 export const NARROW_LAYOUT_QUERY = `(width < ${NARROW_LAYOUT_SIZE.width}px), (height < ${NARROW_LAYOUT_SIZE.height}px)`;
 
+/** The narrow layout on a screen shorter than `height`, which is above the narrow-layout height. */
+export function makeNarrowLayoutShorterThanQuery(height: number): string {
+  return `(width < ${NARROW_LAYOUT_SIZE.width}px) and (height < ${height}px), (height < ${NARROW_LAYOUT_SIZE.height}px)`;
+}
+
 export const CAN_HOVER_QUERY = "(hover: hover)";
 
 export const PWA_QUERY = "(display-mode: standalone)";

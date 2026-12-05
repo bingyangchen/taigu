@@ -240,13 +240,15 @@ $phone-aspect: math.div(885, 1777);
 }
 
 // Login.tsx leaves the phone out on short narrow screens.
-.phone_hidden {
-  height: auto;
-  min-height: 100dvh;
+@include ds.narrow-layout {
+  .phone_hidden {
+    height: auto;
+    min-height: 100dvh;
 
-  // Just above the sheet rather than floating at the top.
-  .hero {
-    grid-template-rows: auto;
-    align-self: end;
+    // Just above the sheet rather than floating at the top.
+    .hero {
+      grid-template-rows: auto;
+      align-self: end;
+    }
   }
 }
