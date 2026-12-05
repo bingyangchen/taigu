@@ -13,7 +13,10 @@ import {
 import PhoneFrame, { PhoneScreenshot } from "../../components/PhoneFrame/PhoneFrame";
 import { SCREENS } from "../../components/PhoneFrame/screens";
 import { useAppDispatch } from "../../redux/hooks";
-import { loginWithGoogle } from "../../redux/slices/AccountSlice";
+import {
+  loginWithDevTestAccount,
+  loginWithGoogle,
+} from "../../redux/slices/AccountSlice";
 import Api from "../../utils/api";
 import Env from "../../utils/env";
 import {
@@ -53,6 +56,7 @@ function Login() {
   // button that would start a new authorization and void this one (ACCT-R1).
   const [isSigningIn, setIsSigningIn] = useState(() => searchParams.has("code"));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isDevLoginWaiting, setIsDevLoginWaiting] = useState(false);
 
   // The sign-in below reads the query string after a request resolves, by which time
   // the URL may have changed.
@@ -113,6 +117,18 @@ function Login() {
     }
   };
 
+  const handleClickDevTestAccount = async (): Promise<void> => {
+    setErrorMessage(null);
+    setIsDevLoginWaiting(true);
+    try {
+      await dispatch(loginWithDevTestAccount()).unwrap();
+      navigate(consumeReturnUrl(), { replace: true });
+    } catch {
+      setIsDevLoginWaiting(false);
+      setErrorMessage(LOGIN_FAILED_MESSAGE);
+    }
+  };
+
   return (
     <main className={`${styles.main} ${isPhoneHidden ? styles.phone_hidden : ""}`}>
       <PageMeta title="登入 | Taigu" noindex />
@@ -162,18 +178,33 @@ function Login() {
               正在登入…
             </div>
           ) : (
-            <Button
-              variant="white"
-              size="xl"
-              bordered
-              round
-              className={styles.google_button}
-              waiting={isRequestingAuthorizationUrl}
-              onClick={handleClickGoogle}
-            >
-              <img className={styles.google_logo} src={google} alt="" />
-              使用 Google 帳號繼續
-            </Button>
+            <>
+              <Button
+                variant="white"
+                size="xl"
+                bordered
+                round
+                className={styles.google_button}
+                waiting={isRequestingAuthorizationUrl}
+                onClick={handleClickGoogle}
+              >
+                <img className={styles.google_logo} src={google} alt="" />
+                使用 Google 帳號繼續
+              </Button>
+              {/* Build-time flag, so the prod bundle leaves this button out. */}
+              {import.meta.env.DEV && (
+                <Button
+                  variant="light"
+                  size="xl"
+                  round
+                  className={styles.dev_login_button}
+                  waiting={isDevLoginWaiting}
+                  onClick={handleClickDevTestAccount}
+                >
+                  以測試帳號登入
+                </Button>
+              )}
+            </>
           )}
           <p className={styles.note}>
             新帳號可以免費試用{" "}

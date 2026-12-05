@@ -90,6 +90,24 @@ services:
       options:
         max-size: "2m"
         max-file: "1"
+  # A profile, so `make start` does not open the dev environment to the internet.
+  ngrok:
+    image: ngrok/ngrok:3.39.13-alpine
+    profiles: [tunnel]
+    environment:
+      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN:-}
+    command:
+      - http
+      - https://reverse-proxy:443
+      - --url
+      - ${NGROK_URL:-}
+      - --log
+      - stdout
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "2m"
+        max-file: "1"
   redis:
     image: redis:7.4.4-alpine
     ports:

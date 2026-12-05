@@ -52,6 +52,7 @@ from main.billing.models import (
     StandardWhitelist,
     SubscriptionStatus,
 )
+from main.env import Env, env
 from main.usage.models import DailyActivity
 
 TAIPEI = ZoneInfo("Asia/Taipei")
@@ -479,6 +480,69 @@ class TestGoogleLoginView:
             google_login(
                 _make_callback_request(LOGIN_REDIRECT_URI, state, oauth_cookie)
             )
+
+
+@pytest.mark.django_db
+class TestDevLoginView:
+    def test_dev_login_creates_test_account_with_trial_and_logs_in(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(env, "ENV", Env.DEV)
+
+        response = Client().post("/api/account/dev-login")
+
+        assert response.status_code == 200
+        assert ACCESS_COOKIE_NAME in response.cookies
+        assert REFRESH_COOKIE_NAME in response.cookies
+        user = User.objects.get(
+            oauth_org=OAuthOrganization.GOOGLE, oauth_id="dev-test-account"
+        )
+        assert user.email == "test@local.taigu.tw"
+        assert (
+            BillingProfile.objects.get(user=user).subscription_status
+            == SubscriptionStatus.TRIALING
+        )
+
+    def test_dev_login_reuses_test_account(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Data recorded while testing must still be there at the next login."""
+        monkeypatch.setattr(env, "ENV", Env.DEV)
+
+        Client().post("/api/account/dev-login")
+        response = Client().post("/api/account/dev-login")
+
+        assert response.status_code == 200
+        assert User.objects.filter(oauth_id="dev-test-account").count() == 1
+
+    def test_dev_login_checks_csrf_in_dev(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Another site must not be able to log a dev browser in as the test account."""
+        monkeypatch.setattr(env, "ENV", Env.DEV)
+
+        response = Client(enforce_csrf_checks=True).post("/api/account/dev-login")
+
+        assert response.status_code == 403
+        assert ACCESS_COOKIE_NAME not in response.cookies
+
+    @pytest.mark.parametrize("method", ["get", "post"])
+    def test_dev_login_is_not_found_outside_dev(
+        self, monkeypatch: pytest.MonkeyPatch, method: str
+    ) -> None:
+        """
+        Anyone can send this request straight to the prod backend, so the backend
+        alone must refuse to log in without Google there.
+        """
+        monkeypatch.setattr(env, "ENV", Env.PROD)
+
+        response = getattr(Client(enforce_csrf_checks=True), method)(
+            "/api/account/dev-login"
+        )
+
+        assert response.status_code == 404
+        assert ACCESS_COOKIE_NAME not in response.cookies
+        assert not User.objects.filter(oauth_id="dev-test-account").exists()
 
 
 @pytest.mark.django_db

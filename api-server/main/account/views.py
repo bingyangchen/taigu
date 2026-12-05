@@ -13,7 +13,7 @@ from django.http import HttpRequest, JsonResponse
 from django.http.request import HttpHeaders
 from django.middleware.csrf import REASON_NO_CSRF_COOKIE
 from django.utils import timezone
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_exempt, csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 from google.auth import exceptions as google_auth_exceptions
 from google.auth.transport.requests import Request as GoogleRequest
@@ -44,7 +44,7 @@ from main.billing.services.entitlements import (
 )
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
-from main.env import env
+from main.env import Env, env
 from main.origins import build_frontend_urls
 from main.usage.models import DailyActivity, Platform
 
@@ -71,6 +71,10 @@ GOOGLE_REQUEST_TIMEOUT_SECONDS = 10
 GOOGLE_LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。"
 GOOGLE_BINDING_FAILED_MESSAGE = "更換綁定的帳號失敗，請再試一次。"
 OPEN_SESSION_LAST_LOGIN_UPDATE_INTERVAL = timedelta(minutes=5)
+
+DEV_TEST_ACCOUNT_OAUTH_ID = "dev-test-account"
+DEV_TEST_ACCOUNT_EMAIL = "test@local.taigu.tw"
+DEV_TEST_ACCOUNT_USERNAME = "測試帳號"
 
 
 class TokenVerificationResult(BaseModel):
@@ -217,6 +221,30 @@ def google_login(
     )
     ensure_billing_profile(user)
     request.user = user  # type: ignore
+    return _set_new_token_pair(JsonResponse({}), user)
+
+
+# Exempt only so the check below runs before CSRF and every request outside dev
+# gets 404; `_dev_login` still checks CSRF.
+@csrf_exempt
+def dev_login(request: HttpRequest) -> JsonResponse:
+    if env.ENV != Env.DEV:
+        return JsonResponse({}, status=404)
+    return _dev_login(request)
+
+
+@csrf_protect
+@require_POST
+def _dev_login(request: HttpRequest) -> JsonResponse:
+    user, _ = User.objects.get_or_create(
+        oauth_org=OAuthOrganization.GOOGLE,
+        oauth_id=DEV_TEST_ACCOUNT_OAUTH_ID,
+        defaults={
+            "email": DEV_TEST_ACCOUNT_EMAIL,
+            "username": DEV_TEST_ACCOUNT_USERNAME,
+        },
+    )
+    ensure_billing_profile(user)
     return _set_new_token_pair(JsonResponse({}), user)
 
 

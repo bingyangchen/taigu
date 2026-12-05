@@ -386,6 +386,11 @@ body {
   .Button_main.Button_action {
     font-size: var(--font-size-button);
   }
+  .Button_main.Button_xl {
+    min-height: 56px;
+    padding: var(--space-150) var(--space-300);
+    font-size: var(--font-size-md);
+  }
   .Button_main.Button_s {
     font-size: var(--font-size-xs);
   }
@@ -771,6 +776,15 @@ body {
   background-color: var(--color-bg-surface);
   box-shadow: var(--shadow-lg);
 }
+@media (width >= 600px) and (height >= 480px) {
+  .StockPicker_search_panel {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: 2;
+  }
+}
 
 .StockPicker_group_title {
   padding: var(--space-150) var(--space-150) var(--space-025);
@@ -794,10 +808,14 @@ body {
 
 .StockPicker_results {
   display: flex;
-  max-height: min(320px, 42dvh);
   flex-direction: column;
-  overflow-y: auto;
   padding: var(--space-050) 0;
+}
+@media (width >= 600px) and (height >= 480px) {
+  .StockPicker_results {
+    max-height: min(320px, 42dvh);
+    overflow-y: auto;
+  }
 }
 
 .StockPicker_result {
@@ -1375,39 +1393,6 @@ body {
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
   line-height: var(--line-height-normal);
-}
-
-.RecordEditor_notice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-075);
-  margin: 0;
-  padding: 0 var(--space-150);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-normal);
-}
-.RecordEditor_notice > svg {
-  flex: none;
-  margin-top: var(--space-050);
-}
-
-.RecordEditor_notice_error {
-  color: var(--color-text-danger);
-}
-
-.RecordEditor_notice_warning {
-  padding: var(--space-100) var(--space-150);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-bg-warning-subtle);
-  color: var(--color-text-primary);
-}
-.RecordEditor_notice_warning > svg {
-  fill: var(--color-icon-warning);
-}
-
-.RecordEditor_notice_inline {
-  padding: 0;
-  background-color: transparent;
 }
 
 .RecordEditor_steps .RecordEditor_delete_section {
@@ -2090,6 +2075,19 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+}
+.BeautifulRow_main > .BeautifulRow_mask[data-waiting] {
+  cursor: default;
+}
+.BeautifulRow_main > .BeautifulRow_mask:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 .BeautifulRow_main > .BeautifulRow_mask > .BeautifulRow_ripple {
   position: absolute;

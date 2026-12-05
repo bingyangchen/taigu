@@ -57,10 +57,8 @@
     gap: var(--space-150);
     padding: 0;
     margin: 0;
-    & > img {
+    & > .avatar {
       width: 40px;
-      min-width: 40px;
-      border-radius: var(--radius-pill);
     }
     & > .middle {
       display: flex;

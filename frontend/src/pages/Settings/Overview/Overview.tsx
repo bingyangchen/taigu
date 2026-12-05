@@ -2,8 +2,8 @@ import React, { memo, useLayoutEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import googleLogo from "../../../assets/google.png";
-import imgPersonFill from "../../../assets/person-fill.svg";
 import {
+  Avatar,
   BeautifulBlock,
   BeautifulRow,
   FullLogo,
@@ -24,7 +24,6 @@ import {
   settingsPagePath,
   settingsSubpageNavigationState,
 } from "../../../utils/router";
-import Util from "../../../utils/util";
 import { IssueReportEditor } from "../IssueReport/IssueReport";
 import styles from "./Overview.module.scss";
 
@@ -43,7 +42,6 @@ function Overview() {
 
   const legalLinkTarget = useLegalPageLinkTarget();
   const [activeModalName, setActiveModalName] = useState<ModalName | null>(null);
-  const [showDefaultAvatar, setShowDefaultAvatar] = useState(false);
   const installMethod = useInstallMethod();
 
   useLayoutEffect(() => {
@@ -111,16 +109,7 @@ function Overview() {
           <BeautifulRow onClick={() => openSubpage("user-info")}>
             <div className={`${styles.row_inner} ${styles.user_info}`}>
               <div className={styles.avatar_container}>
-                <img
-                  className={styles.avatar}
-                  src={
-                    showDefaultAvatar
-                      ? imgPersonFill
-                      : (Util.validateAndSanitizeUrl(avatarUrl ?? "") ?? imgPersonFill)
-                  }
-                  alt=""
-                  onError={() => setShowDefaultAvatar(true)}
-                />
+                <Avatar url={avatarUrl} className={styles.avatar} />
               </div>
               <div className={styles.username}>{username}</div>
             </div>

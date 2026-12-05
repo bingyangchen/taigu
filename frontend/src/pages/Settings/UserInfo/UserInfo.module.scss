@@ -7,10 +7,7 @@ $shimmer-duration: 550ms;
   .avatar_preview {
     margin: 0 auto;
     width: min(20dvh, 150px);
-    aspect-ratio: 1;
-    object-fit: cover;
     border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-circle);
   }
   .gravatar_button {
     margin: 0 auto;
@@ -37,10 +34,7 @@ $shimmer-duration: 550ms;
   padding: var(--space-250);
   .gravatar_preview {
     width: min(30dvh, 200px);
-    aspect-ratio: 1;
-    object-fit: cover;
     border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-circle);
   }
   .gravatar_bottom_sheet_buttons {
     display: flex;
