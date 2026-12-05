@@ -98,12 +98,11 @@ services:
     environment:
       - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN:-}
     # ngrok skips verifying the upstream certificate, which is issued for local.taigu.tw.
-    # Without NGROK_URL, "https://" lets ngrok pick the URL.
     command:
       - http
       - https://reverse-proxy:443
       - --url
-      - ${NGROK_URL:-https://}
+      - ${NGROK_URL:-}
       - --log
       - stdout
     logging:

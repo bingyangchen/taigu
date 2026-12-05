@@ -61,7 +61,7 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 `make tunnel` 開出的 ngrok 網址前面不另外要求帳號密碼或 Google 登入，其他裝置打開網址後就能直接登入測試帳號。
 
-> 設計理由：這是專案負責人的決定，讓其他裝置不用再過一道登入就能測試。代價是 tunnel 開著的期間，任何人拿到網址都能登入測試帳號，也連得到前端的 Vite dev server、`/design/` 的草稿，以及 `DEBUG` 開啟時 Django 的錯誤頁，所以開發者只在需要時執行 `make tunnel`，用完就執行 `make stop-tunnel` 關掉。設定 `NGROK_URL` 之後，網址每次都一樣，所以網址外流一次，之後每次開 tunnel 時都還有效。
+> 設計理由：這是專案負責人的決定，讓其他裝置不用再過一道登入就能測試。代價是 tunnel 開著的期間，任何人拿到網址都能登入測試帳號，也連得到前端的 Vite dev server、`/design/` 的草稿，以及 `DEBUG` 開啟時 Django 的錯誤頁，所以開發者只在需要時執行 `make tunnel`，用完就執行 `make stop-tunnel` 關掉。網址每次都一樣，所以網址外流一次，之後每次開 tunnel 時都還有效。
 
 ##### ngrok 放在 Compose 裡
 
@@ -69,11 +69,11 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 > 設計理由：Dev 環境的每個服務都在 Docker 裡，所以 ngrok 也放進 compose 之後，開發者不用另外安裝 ngrok，ngrok 的版本也跟其他 image 一樣固定在 compose 檔裡。
 
-##### 後端接受 ngrok 免費網域底下的所有網址
+##### 後端只接受 `NGROK_URL` 的網域
 
-`ENV` 是 `dev` 時，後端的 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 接受 `ngrok-free.app` 與 `ngrok-free.dev` 底下的所有網址，不只接受 `.env` 的 `NGROK_URL` 指定的那一個。
+`make tunnel` 一定要用 `.env` 的 `NGROK_URL` 指定網域，而 `ENV` 是 `dev` 時，後端的 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 只多接受這一個網域。
 
-> 設計理由：後端接受這兩個網域底下的所有網址，因為沒有設定 `NGROK_URL` 時，ngrok 每次給的臨時網址都不同，後端沒辦法事先把網址寫進設定。不過這樣做不會讓別人的 ngrok 網站帶著開發者的登入狀態送出 request，因為這兩個網域都在 Public Suffix List 上，瀏覽器把不同的 ngrok 網址當成不同的網站，而登入用的 cookie 與 CSRF cookie 都設了 `SameSite=Strict`，所以瀏覽器不會把這些 cookie 附在其他網站發出的 request 上。
+> 設計理由：後端只接受開發者自己的網域，不接受 `ngrok-free.app` 與 `ngrok-free.dev` 底下的所有網址，因為那樣也會接受別人的 ngrok 網址。`NGROK_URL` 是必填，但這不會擋住任何開發者，因為依 ngrok 的文件，每個帳號都有一個固定的 dev domain，而且上面的實測也顯示，要明確指定網域才拿得到固定的網址。
 
 ### Scheduler 執行的 Cron Job
 

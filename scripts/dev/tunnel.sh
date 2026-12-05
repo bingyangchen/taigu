@@ -11,8 +11,18 @@ if [ -z "${NGROK_AUTHTOKEN:-}" ]; then
     printf "${RED} ✗ NGROK_AUTHTOKEN is not set in .env. Copy it from https://dashboard.ngrok.com/get-started/your-authtoken.${RESET}\n" >&2
     exit 1
 fi
+
+# api-server adds this value to ALLOWED_HOSTS as it is, so it must be the bare domain.
+if [[ ! "${NGROK_URL:-}" =~ ^[a-z0-9.-]+$ ]]; then
+    printf "${RED} ✗ Set NGROK_URL in .env to the domain on the Domains page of https://dashboard.ngrok.com, without https://.${RESET}\n" >&2
+    exit 1
+fi
 if [ -z "$(docker compose -f compose.dev.yaml ps --status running --quiet reverse-proxy)" ]; then
     printf "${RED} ✗ The development server is not running. Run \`make start\` first.${RESET}\n" >&2
+    exit 1
+fi
+if [ "$(docker compose -f compose.dev.yaml exec -T api-server printenv NGROK_URL || true)" != "$NGROK_URL" ]; then
+    printf "${RED} ✗ api-server was started with a different NGROK_URL. Run \`make restart\` first.${RESET}\n" >&2
     exit 1
 fi
 
