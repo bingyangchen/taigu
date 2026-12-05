@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import ReactDOM from "react-dom";
 
 import { isTextField } from "../../utils/keyboard";
@@ -19,6 +25,23 @@ const OFFLINE_NOTICE_DELAY_MS = 3000;
 // so moving between them does not start the delay again.
 let drawnSince: number | null = null;
 let mountedCount = 0;
+
+// INSTALL-R2 waits while the notice shows.
+let shownCount = 0;
+const shownListeners = new Set<() => void>();
+
+function addShownListener(listener: () => void): () => void {
+  shownListeners.add(listener);
+  return () => shownListeners.delete(listener);
+}
+
+export function useIsOfflineNoticeShown(): boolean {
+  return useSyncExternalStore(
+    addShownListener,
+    () => shownCount > 0,
+    () => false,
+  );
+}
 
 // The toast list reads it to stack above the notice instead of covering it.
 const TOAST_CLEARANCE_PROPERTY = "--offline-notice-clearance";
@@ -81,6 +104,16 @@ export default function OfflineNotice({
     const timer = window.setTimeout(() => setHasBeenOfflineLongEnough(true), delayLeft);
     return () => window.clearTimeout(timer);
   }, [isOnline, pageDrawnAt]);
+
+  useLayoutEffect(() => {
+    if (!isShown) return;
+    shownCount += 1;
+    for (const listener of shownListeners) listener();
+    return () => {
+      shownCount -= 1;
+      for (const listener of shownListeners) listener();
+    };
+  }, [isShown]);
 
   useLayoutEffect(() => {
     const notice = noticeRef.current;

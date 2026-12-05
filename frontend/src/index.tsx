@@ -9,6 +9,7 @@ import { store } from "./redux/store";
 import myRouter from "./router";
 import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
 import Api from "./utils/api";
+import { listenForInstallPrompt } from "./utils/appInstall";
 import { SESSION_VERSION_KEY } from "./utils/session";
 
 Api.connectStore(store.dispatch);
@@ -21,6 +22,7 @@ window.addEventListener("storage", (event) => {
 });
 
 removeStaticPageMeta();
+listenForInstallPrompt();
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 

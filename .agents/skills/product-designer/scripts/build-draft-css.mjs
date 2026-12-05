@@ -31,6 +31,10 @@ const COMPONENTS = [
   "DestructiveActionSection",
   "RecordEditor",
   "SearchKeywordInput",
+  "BottomSheet",
+  "ToastList",
+  "BeautifulBlock",
+  "BeautifulRow",
 ];
 
 // The base styles keep the page from scrolling because the app scrolls inside its

@@ -1198,6 +1198,14 @@ body {
   overflow: auto;
   overscroll-behavior: contain;
 }
+@media (width < 960px) {
+  .RecordEditor_body {
+    scroll-padding-bottom: calc(var(--summary-height, 0px) + var(--space-150));
+  }
+}
+.RecordEditor_narrow_page .RecordEditor_body {
+  scroll-padding-bottom: calc(var(--summary-height, 0px) + var(--space-150));
+}
 
 .RecordEditor_steps {
   display: flex;
@@ -1481,9 +1489,18 @@ body {
 .RecordEditor_summary.RecordEditor_keyboard_open .RecordEditor_summary_total > strong:not(.RecordEditor_placeholder) {
   font-size: var(--font-size-lg);
 }
+.RecordEditor_summary.RecordEditor_keyboard_open .RecordEditor_summary_lines {
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
 .RecordEditor_summary.RecordEditor_keyboard_open .RecordEditor_primary_button {
   width: auto;
   margin: 0 0 0 auto;
+}
+.RecordEditor_body:has([role=combobox][aria-expanded=true]) > .RecordEditor_summary.RecordEditor_keyboard_open {
+  display: none;
 }
 
 .RecordEditor_summary_heading {
@@ -1588,10 +1605,6 @@ body {
 
 .RecordEditor_muted {
   color: var(--color-text-secondary);
-}
-
-.RecordEditor_summary_alert {
-  margin-top: var(--space-150);
 }
 
 .RecordEditor_summary_missing {
@@ -1792,4 +1805,322 @@ body {
   outline: none;
   background-color: transparent;
   color: var(--color-text-primary);
+}
+
+/* BottomSheet/BottomSheet.module.scss (classes prefixed with BottomSheet_) */
+.BottomSheet_background {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100dvh;
+  width: 100vw;
+  background-color: var(--color-bg-backdrop);
+  z-index: var(--z-backdrop);
+  user-select: none;
+}
+
+.BottomSheet_main {
+  --border-radius: var(--radius-2xl);
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background-color: var(--color-bg-surface);
+  border-radius: var(--border-radius) var(--border-radius) 0 0;
+  animation: BottomSheet_flyin var(--duration-slow) var(--ease-standard);
+  z-index: var(--z-dialog);
+  outline: none;
+}
+.BottomSheet_main:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+.BottomSheet_main > .BottomSheet_header {
+  position: relative;
+  width: 100%;
+  height: 25px;
+  min-height: 25px;
+  border-radius: var(--border-radius) var(--border-radius) 0 0;
+}
+.BottomSheet_main > .BottomSheet_header::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 4px;
+  width: 50px;
+  border-radius: var(--radius-lg);
+  transform: translate(-50%, -50%);
+  background-color: var(--color-icon-muted);
+}
+.BottomSheet_main > .BottomSheet_header::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 35px;
+  width: 100%;
+  transform: translate(-50%, -10px);
+}
+.BottomSheet_main > .BottomSheet_body {
+  overflow: auto;
+  padding-bottom: calc(var(--space-150) + env(safe-area-inset-bottom));
+}
+
+@keyframes BottomSheet_flyin {
+  from {
+    bottom: -100%;
+  }
+  to {
+    bottom: 0;
+  }
+}
+
+/* ToastList/ToastList.module.scss (classes prefixed with ToastList_) */
+.ToastList_main {
+  position: fixed;
+  inset-inline-end: var(--space-400);
+  inset-block-end: max(var(--space-400), var(--offline-notice-clearance, 0px) + var(--space-150));
+  inline-size: var(--layout-toast-width);
+  max-inline-size: calc(100vw - 2 * var(--space-400));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  z-index: var(--z-toast);
+  pointer-events: auto;
+}
+@media (width < 960px) {
+  .ToastList_main {
+    inset-inline: var(--space-200);
+    inset-block: max(var(--space-200), env(safe-area-inset-top)) auto;
+    inline-size: auto;
+    max-inline-size: none;
+    flex-direction: column-reverse;
+  }
+}
+
+.ToastList_toast {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: var(--space-150);
+  padding: var(--space-150) var(--space-100) var(--space-150) var(--space-200);
+  border: 1px solid;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  animation: ToastList_enter var(--duration-base) var(--ease-out);
+}
+@media (width < 960px) {
+  .ToastList_toast {
+    animation-name: ToastList_enter-from-top;
+  }
+}
+.ToastList_toast.ToastList_success {
+  background: linear-gradient(var(--color-bg-success-subtle), var(--color-bg-success-subtle)), var(--color-bg-surface);
+  border-color: var(--color-border-success-subtle);
+  color: var(--color-text-success);
+}
+.ToastList_toast.ToastList_success > .ToastList_timer {
+  background-color: var(--color-border-success-subtle);
+}
+.ToastList_toast.ToastList_error {
+  background: linear-gradient(var(--color-bg-danger-subtle), var(--color-bg-danger-subtle)), var(--color-bg-surface);
+  border-color: var(--color-border-danger-subtle);
+  color: var(--color-text-danger);
+}
+.ToastList_toast.ToastList_error > .ToastList_timer {
+  background-color: var(--color-border-danger-subtle);
+}
+.ToastList_toast.ToastList_warning {
+  background: var(--color-bg-warning-subtle);
+  border-color: var(--color-border-warning);
+  color: var(--color-text-warning);
+}
+.ToastList_toast.ToastList_warning > .ToastList_timer {
+  background-color: var(--color-border-warning);
+}
+.ToastList_toast.ToastList_leaving {
+  animation: ToastList_leave var(--duration-fast) var(--ease-standard) forwards;
+}
+
+.ToastList_mark {
+  inline-size: 28px;
+  block-size: 28px;
+  display: grid;
+  place-items: center;
+  margin-block-start: calc(-1 * var(--space-025));
+}
+
+.ToastList_text {
+  margin: 0;
+  padding-block: var(--space-025);
+  font-size: var(--font-size-data);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-relaxed);
+  overflow-wrap: anywhere;
+}
+
+.ToastList_close_button {
+  margin-block: calc(-1 * var(--space-100));
+}
+@media (any-pointer: coarse) {
+  .ToastList_close_button::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-050));
+  }
+}
+
+.ToastList_timer {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 2px;
+  transform-origin: left;
+  animation-name: ToastList_countdown;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.ToastList_timer.ToastList_paused {
+  animation-play-state: paused;
+}
+
+@keyframes ToastList_enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-100)) scale(0.98);
+  }
+}
+@keyframes ToastList_enter-from-top {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--space-100))) scale(0.98);
+  }
+}
+@keyframes ToastList_leave {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes ToastList_countdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ToastList_toast {
+    animation-name: ToastList_fade-in;
+  }
+  .ToastList_toast.ToastList_leaving {
+    animation-name: ToastList_fade-out;
+  }
+}
+@keyframes ToastList_fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ToastList_fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* BeautifulBlock/BeautifulBlock.module.scss (classes prefixed with BeautifulBlock_) */
+.BeautifulBlock_main {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 720px);
+  height: fit-content;
+  margin: var(--space-200) 0;
+  overflow-x: hidden;
+}
+.BeautifulBlock_main > .BeautifulBlock_title {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  padding: 0 var(--space-200);
+  margin: 0 0 var(--space-150);
+  color: var(--color-text-secondary);
+}
+.BeautifulBlock_main > .BeautifulBlock_content {
+  background-color: var(--color-bg-surface);
+  border-radius: var(--radius-2xl);
+  overflow: hidden;
+}
+
+/* BeautifulRow/BeautifulRow.module.scss (classes prefixed with BeautifulRow_) */
+.BeautifulRow_main {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  line-height: var(--line-height-tight);
+  padding: var(--space-250);
+  gap: var(--space-250);
+  transition-duration: var(--duration-fast);
+}
+.BeautifulRow_main:not(:last-child) {
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+@media (hover: hover) {
+  .BeautifulRow_main.BeautifulRow_reactive:hover {
+    background-color: var(--color-bg-hover);
+  }
+  .BeautifulRow_main.BeautifulRow_reactive:hover > .BeautifulRow_tail_mark {
+    color: var(--color-text-secondary);
+  }
+}
+.BeautifulRow_main > .BeautifulRow_mask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.BeautifulRow_main > .BeautifulRow_mask > .BeautifulRow_ripple {
+  position: absolute;
+  border-radius: var(--radius-circle);
+  transform: scale(0);
+  animation: BeautifulRow_ripple var(--duration-base) linear;
+  background-color: var(--color-bg-hover);
+}
+.BeautifulRow_main > .BeautifulRow_label {
+  width: 55px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+.BeautifulRow_main > .BeautifulRow_value {
+  flex-grow: 1;
+  word-break: break-all;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+}
+.BeautifulRow_main > .BeautifulRow_value > .BeautifulRow_string {
+  min-height: 1rem;
+  overflow-wrap: break-word;
+}
+.BeautifulRow_main > .BeautifulRow_tail_mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+}
+
+@keyframes BeautifulRow_ripple {
+  to {
+    transform: scale(2);
+  }
 }

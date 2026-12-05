@@ -116,6 +116,10 @@ $hero-rise-duration: 1.2s;
   align-items: center;
   gap: var(--space-400);
   height: 100%;
+
+  @include ds.down(sm) {
+    gap: var(--space-200);
+  }
 }
 
 .logo_link {
@@ -125,6 +129,24 @@ $hero-rise-duration: 1.2s;
 
   &:focus-visible {
     @include ds.focus-ring;
+  }
+}
+
+.nav_menu {
+  @include ds.down(sm) {
+    display: none;
+  }
+}
+
+.nav_actions {
+  display: flex;
+  gap: var(--space-100);
+
+  // 安裝 and 登入 both fit beside the logo on a 320px-wide screen.
+  @include ds.down(sm) {
+    .cta {
+      padding-inline: var(--space-200);
+    }
   }
 }
 
@@ -149,10 +171,6 @@ $hero-rise-duration: 1.2s;
     &:focus-visible {
       @include ds.focus-ring;
     }
-  }
-
-  @include ds.down(sm) {
-    display: none;
   }
 }
 

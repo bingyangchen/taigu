@@ -15,6 +15,7 @@ import {
 import AddOrSearchModal, {
   type AddOrSearchModalName,
 } from "../../components/AddOrSearchModal/AddOrSearchModal";
+import InstallPrompt from "../../components/InstallPrompt/InstallPrompt";
 import * as Icons from "../../icons";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { fetchAccountInfo, openSession } from "../../redux/slices/AccountSlice";
@@ -100,6 +101,12 @@ function Main() {
 
   const isNarrowLayout = useIsNarrowLayout();
   const isFullScreenPage = isFullScreenPagePath(location.pathname);
+  // Kept between renders so the memoized ToastList skips Main's other updates.
+  const installPrompt = useMemo(
+    // NAV-R2's pages are those without a full-screen layout.
+    () => <InstallPrompt isOnNavigationPage={!isFullScreenPage} />,
+    [isFullScreenPage],
+  );
   const shouldUseDocumentScroll = isNarrowLayout && !isFullScreenPage;
   const isDetailPage = Nav.isAtDetailsPage || Nav.isAtMarketIndexDetailsPage;
   const isEarningAnalysisPage = Nav.isAtEarningAnalysisPage;
@@ -560,7 +567,7 @@ function Main() {
       ref={mainRef}
     >
       <PageMeta title="Taigu | 台股記帳" noindex />
-      <ToastList />
+      <ToastList>{installPrompt}</ToastList>
       <OfflineNotice
         narrowPlacement={isFullScreenPage ? "bottom" : "aboveNavigationBar"}
       />

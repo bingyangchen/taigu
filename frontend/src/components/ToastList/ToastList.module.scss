@@ -66,6 +66,12 @@
       background-color: var(--color-border-danger-subtle);
     }
   }
+  // A notice with no status, such as INSTALL-R2's prompt.
+  &.neutral {
+    background: var(--color-bg-surface);
+    border-color: var(--color-border-default);
+    color: var(--color-text-primary);
+  }
   &.warning {
     background: var(--color-bg-warning-subtle);
     border-color: var(--color-border-warning);

@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=0, viewport-fit=cover" />
+    <title>安裝 Taigu 的提示 | Taigu 設計草稿</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-block-size: 100dvh;
+        color: var(--color-text-primary);
+        background: linear-gradient(180deg, var(--color-bg-shell-top), var(--color-bg-shell-bottom));
+        background-attachment: fixed;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ol {
+        margin: 0;
+      }
+
+      /* ---------- Draft-only controls; not part of the design ---------- */
+      .draft_panel {
+        position: fixed;
+        inset-inline-start: var(--space-200);
+        inset-block-end: calc(var(--space-200) + 72px);
+        z-index: calc(var(--z-backdrop) - 1);
+        display: grid;
+        gap: var(--space-075);
+        max-inline-size: min(360px, calc(100vw - 2 * var(--space-200)));
+        padding: var(--space-100);
+        border-radius: var(--radius-lg);
+        background-color: var(--color-bg-subtle);
+        font-size: var(--font-size-caption);
+        box-shadow: var(--shadow-sm);
+      }
+      .draft_panel[data-collapsed] > :not(.draft_toggle) {
+        display: none;
+      }
+      .draft_row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-050);
+      }
+      .draft_panel button {
+        border: none;
+        border-radius: var(--radius-pill);
+        padding: var(--space-050) var(--space-100);
+        background: transparent;
+        color: var(--color-text-primary);
+        font: inherit;
+        cursor: pointer;
+      }
+      .draft_panel button[aria-pressed="true"] {
+        background-color: var(--color-bg-surface);
+      }
+      .draft_label {
+        color: var(--color-text-secondary);
+      }
+
+      /* ---------- App frame (context only) ---------- */
+      .frame {
+        display: grid;
+        grid-template-columns: var(--layout-sidebar-width) 1fr;
+        min-block-size: 100dvh;
+      }
+      .sidebar {
+        padding: var(--space-300) var(--space-200);
+        display: grid;
+        align-content: start;
+        gap: var(--space-050);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-nav-sidebar);
+      }
+      .sidebar .logo {
+        font-weight: var(--font-weight-bold);
+        letter-spacing: 0.08em;
+        color: var(--color-text-primary);
+        padding: 0 var(--space-150) var(--space-200);
+      }
+      .sidebar .nav_item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-150);
+        padding: var(--space-100) var(--space-150);
+        border-radius: var(--radius-md);
+      }
+      .sidebar .nav_item.active {
+        background: var(--color-bg-frosted);
+        color: var(--color-text-accent);
+      }
+      .content {
+        padding: var(--space-300);
+        display: grid;
+        align-content: start;
+        gap: var(--space-200);
+        max-inline-size: 880px;
+      }
+      .page_title {
+        font-size: var(--font-size-page-title);
+        font-weight: var(--font-weight-bold);
+      }
+      .card {
+        background: var(--color-bg-frosted);
+        border-radius: var(--radius-xl);
+        padding: var(--space-250);
+        display: grid;
+        gap: var(--space-100);
+      }
+      .card .label {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-data);
+      }
+      .card .figure {
+        font-size: var(--font-size-display-number);
+        font-weight: var(--font-weight-bold);
+        color: var(--color-text-accent);
+        font-variant-numeric: tabular-nums;
+      }
+      .index_row {
+        display: flex;
+        justify-content: space-between;
+        font-size: var(--font-size-data);
+        font-variant-numeric: tabular-nums;
+      }
+      .index_row .down {
+        color: var(--color-price-down);
+      }
+      .narrow_header,
+      .bottom_nav {
+        display: none;
+      }
+
+      /* ---------- Install prompt ----------
+         Decision 「窄版與寬版的樣式」 of plan 0018: a neutral variant of the toast
+         card (surface background, default border), in the same ToastList container. */
+      .install_prompt.ToastList_toast {
+        grid-template-columns: auto 1fr auto auto;
+        align-items: center;
+        background: var(--color-bg-surface);
+        border-color: var(--color-border-default);
+        color: var(--color-text-primary);
+        touch-action: pan-x;
+      }
+      /* ui-guidelines 「可讀性與操作」: a 44px hit area on touch without growing the card. */
+      .install_prompt #prompt_install {
+        position: relative;
+      }
+      @media (any-pointer: coarse) {
+        .install_prompt #prompt_install::after {
+          content: "";
+          position: absolute;
+          inset-block: -8px;
+          inset-inline: calc(-1 * var(--space-050));
+        }
+      }
+      .app_icon {
+        inline-size: 40px;
+        block-size: 40px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--color-border-subtle);
+        object-fit: cover;
+      }
+      .install_text {
+        display: grid;
+        gap: var(--space-025);
+        min-inline-size: 0;
+      }
+      .install_title {
+        font-size: var(--font-size-data);
+        font-weight: var(--font-weight-semibold);
+      }
+      .install_body {
+        text-wrap: balance;
+        word-break: keep-all;
+        font-size: var(--font-size-caption);
+        color: var(--color-text-secondary);
+        line-height: var(--line-height-relaxed);
+      }
+      .install_prompt .ToastList_close_button {
+        margin-block: 0;
+      }
+      /* INSTALL-R2 「不再顯示」: a quiet text button under the body, its text aligned with the body. */
+      .install_text #prompt_never {
+        justify-self: start;
+        position: relative;
+        margin-inline-start: calc(-1 * var(--space-100));
+        color: var(--color-text-secondary);
+        font-weight: var(--font-weight-medium);
+      }
+      @media (any-pointer: coarse) {
+        .install_text #prompt_never::after {
+          content: "";
+          position: absolute;
+          inset-block: -10px;
+          inset-inline: 0;
+        }
+      }
+
+      /* ---------- Browser's own install dialog (stand-in, not designed here) ---------- */
+      .system_dialog {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: var(--color-bg-backdrop);
+        z-index: var(--z-dialog);
+      }
+      .system_dialog > div {
+        inline-size: min(320px, 85vw);
+        padding: var(--space-300);
+        border-radius: var(--radius-lg);
+        background: var(--color-bg-surface);
+        display: grid;
+        gap: var(--space-200);
+        font-size: var(--font-size-data);
+      }
+      .system_dialog .note {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+      .system_dialog .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: var(--space-100);
+      }
+
+      /* ---------- Step guide (iPhone and iPad Safari) ---------- */
+      .guide {
+        display: grid;
+        gap: var(--space-250);
+        max-inline-size: 420px;
+      }
+      .guide_lead {
+        font-size: var(--font-size-data);
+        color: var(--color-text-secondary);
+        line-height: var(--line-height-relaxed);
+      }
+      .guide_steps {
+        list-style: none;
+        padding: 0;
+        display: grid;
+        gap: var(--space-200);
+        counter-reset: step;
+      }
+      .guide_steps li {
+        text-wrap: pretty;
+        counter-increment: step;
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        gap: var(--space-150);
+        align-items: start;
+        font-size: var(--font-size-body);
+        line-height: var(--line-height-relaxed);
+      }
+      .guide_steps li::before {
+        content: counter(step);
+        inline-size: 28px;
+        block-size: 28px;
+        border-radius: var(--radius-circle);
+        display: grid;
+        place-items: center;
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent);
+        font-size: var(--font-size-data);
+        font-weight: var(--font-weight-semibold);
+      }
+      .guide_steps .hint {
+        display: block;
+        font-size: var(--font-size-data);
+        color: var(--color-text-secondary);
+      }
+      /* Plan 0018 「範圍」: a new icon in frontend/src/icons/ for Safari's share button. */
+      .inline_icon {
+        display: inline-block;
+        vertical-align: -3px;
+        color: var(--color-text-accent);
+      }
+      /* Safari's ⋯ button: three dots in a circle, like the button itself. */
+      .inline_glyph {
+        display: inline-block;
+        vertical-align: -5px;
+        fill: var(--color-bg-subtle);
+      }
+      .inline_glyph .dot {
+        fill: var(--color-text-accent);
+      }
+      .nowrap {
+        white-space: nowrap;
+      }
+      .guide_footer {
+        display: flex;
+        justify-content: flex-end;
+      }
+      .BottomSheet_main .guide {
+        padding: var(--space-100) var(--space-300) var(--space-200);
+        margin-inline: auto;
+        inline-size: 100%;
+        box-sizing: border-box;
+      }
+      .BottomSheet_main .guide_title {
+        font-size: var(--font-size-lg);
+        font-weight: var(--font-weight-bold);
+      }
+      .BottomSheet_main .guide_footer .Button_main {
+        inline-size: 100%;
+      }
+
+      /* ---------- Settings page ---------- */
+      .settings {
+        display: grid;
+        gap: var(--space-300);
+        max-inline-size: 560px;
+      }
+      .row_inner {
+        display: flex;
+        align-items: center;
+        gap: var(--space-200);
+        color: var(--color-text-primary);
+      }
+
+      /* ---------- Welcome header ---------- */
+      .welcome {
+        min-block-size: 100dvh;
+        background: var(--color-bg-surface);
+      }
+      .welcome_nav {
+        display: flex;
+        align-items: center;
+        gap: var(--space-300);
+        max-inline-size: 1120px;
+        margin: 0 auto;
+        padding: var(--space-200) var(--space-300);
+      }
+      .welcome_nav .logo {
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-bold);
+        letter-spacing: 0.08em;
+      }
+      .welcome_nav .links {
+        display: flex;
+        gap: var(--space-300);
+        margin-inline-start: auto;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-data);
+      }
+      .welcome_nav .buttons {
+        display: flex;
+        gap: var(--space-100);
+      }
+      .welcome_hero {
+        text-align: center;
+        padding: var(--space-800) var(--space-300);
+        display: grid;
+        gap: var(--space-300);
+        justify-items: center;
+      }
+      .welcome_hero h1 {
+        font-size: var(--font-size-display-title);
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      /* ---------- Wide, below 960px: 64px icon sidebar; toasts move to the top ---------- */
+      @media (width < 960px) {
+        .frame {
+          grid-template-columns: var(--layout-sidebar-collapsed-width) 1fr;
+        }
+        .sidebar .nav_text,
+        .sidebar .logo {
+          display: none;
+        }
+      }
+
+      /* ---------- Narrow layout ---------- */
+      @media (width < 600px), (height < 480px) {
+        .frame {
+          grid-template-columns: 1fr;
+        }
+        .sidebar {
+          display: none;
+        }
+        .narrow_header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          block-size: var(--layout-header-height);
+          padding: max(var(--space-100), env(safe-area-inset-top)) var(--space-200) 0;
+          font-weight: var(--font-weight-bold);
+          letter-spacing: 0.08em;
+        }
+        .content {
+          padding: var(--space-100) var(--space-200) 96px;
+        }
+        .page_title {
+          display: none;
+        }
+        .bottom_nav {
+          display: flex;
+          justify-content: space-around;
+          position: fixed;
+          inset-inline: 0;
+          inset-block-end: 0;
+          padding: var(--space-150) var(--space-200) max(var(--space-150), env(safe-area-inset-bottom));
+          background: var(--color-bg-frosted);
+          backdrop-filter: blur(16px);
+          color: var(--color-text-secondary);
+          font-size: var(--font-size-nav-bar);
+        }
+        .bottom_nav .active {
+          color: var(--color-text-accent);
+        }
+        .welcome_nav {
+          padding: var(--space-150) var(--space-200);
+        }
+        .welcome_nav .links {
+          display: none;
+        }
+        .welcome_nav .buttons {
+          margin-inline-start: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Draft-only controls -->
+    <div class="draft_panel" id="draft_panel">
+      <div class="draft_row draft_toggle">
+        <button type="button" id="collapse_panel">設計稿控制 ▾</button>
+      </div>
+      <span class="draft_label">瀏覽器</span>
+      <div class="draft_row" data-group="platform">
+        <button type="button" data-value="direct" aria-pressed="true">能直接安裝（Android Chrome）</button>
+        <button type="button" data-value="iphone" aria-pressed="false">照步驟安裝（iPhone Safari）</button>
+        <button type="button" data-value="ipad" aria-pressed="false">照步驟安裝（iPad Safari）</button>
+        <button type="button" data-value="chrome" aria-pressed="false">照步驟安裝（iPhone Chrome）</button>
+        <button type="button" data-value="none" aria-pressed="false">不提供安裝（Firefox）</button>
+      </div>
+      <span class="draft_label">畫面</span>
+      <div class="draft_row" data-group="screen">
+        <button type="button" data-value="dashboard" aria-pressed="true">儀表板與提示</button>
+        <button type="button" data-value="with_toast" aria-pressed="false">提示與 toast</button>
+        <button type="button" data-value="settings" aria-pressed="false">設定頁</button>
+        <button type="button" data-value="welcome" aria-pressed="false">歡迎頁頁首</button>
+      </div>
+      <div class="draft_row">
+        <button type="button" id="replay">重新顯示提示</button>
+      </div>
+    </div>
+
+    <!-- App pages with navigation (NAV-R2) -->
+    <div class="frame" id="app_frame">
+      <nav class="sidebar" aria-label="主導覽">
+        <div class="logo">TAIGU</div>
+        <span class="nav_item active"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M23.121,9.069,15.536,1.483a5.008,5.008,0,0,0-7.072,0L.879,9.069A2.978,2.978,0,0,0,0,11.19v9.817a3,3,0,0,0,3,3H21a3,3,0,0,0,3-3V11.19A2.978,2.978,0,0,0,23.121,9.069ZM15,22.007H9V18.073a3,3,0,0,1,6,0Zm7-1a1,1,0,0,1-1,1H17V18.073a5,5,0,0,0-10,0v3.934H3a1,1,0,0,1-1-1V11.19a1.008,1.008,0,0,1,.293-.707L9.878,2.9a3.008,3.008,0,0,1,4.244,0l7.585,7.586A1.008,1.008,0,0,1,22,11.19Z" /></svg><span class="nav_text" id="nav_first">儀表板</span></span>
+        <span class="nav_item"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M23,22H3a1,1,0,0,1-1-1V1A1,1,0,0,0,0,1V21a3,3,0,0,0,3,3H23a1,1,0,0,0,0-2Z" /><path d="M15,20a1,1,0,0,0,1-1V12a1,1,0,0,0-2,0v7A1,1,0,0,0,15,20Z" /><path d="M7,20a1,1,0,0,0,1-1V12a1,1,0,0,0-2,0v7A1,1,0,0,0,7,20Z" /><path d="M19,20a1,1,0,0,0,1-1V7a1,1,0,0,0-2,0V19A1,1,0,0,0,19,20Z" /><path d="M11,20a1,1,0,0,0,1-1V7a1,1,0,0,0-2,0V19A1,1,0,0,0,11,20Z" /></svg><span class="nav_text">市場</span></span>
+        <span class="nav_item"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12,0A12,12,0,1,0,24,12,12.013,12.013,0,0,0,12,0Zm0,22A10,10,0,1,1,22,12,10.011,10.011,0,0,1,12,22Z" /><path d="M12,6a1,1,0,0,0-1,1v4.325L7.629,13.437a1,1,0,0,0,1.062,1.7l3.84-2.4A1,1,0,0,0,13,11.879V7A1,1,0,0,0,12,6Z" /></svg><span class="nav_text">歷史紀錄</span></span>
+        <span class="nav_item" id="nav_settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12,12A6,6,0,1,0,6,6,6.006,6.006,0,0,0,12,12ZM12,2A4,4,0,1,1,8,6,4,4,0,0,1,12,2Z" /><path d="M12,14a9.01,9.01,0,0,0-9,9,1,1,0,0,0,2,0,7,7,0,0,1,14,0,1,1,0,0,0,2,0A9.01,9.01,0,0,0,12,14Z" /></svg><span class="nav_text">設定</span></span>
+      </nav>
+      <div>
+        <header class="narrow_header" id="narrow_header">TAIGU</header>
+        <main class="content" id="dashboard_page">
+          <h1 class="page_title">儀表板</h1>
+          <section class="card" aria-label="大盤指數">
+            <span class="label">大盤指數　行情日期 2026/12/04</span>
+            <div class="index_row"><span>加權指數</span><span>39,110.5 <span class="down">▼41.31 (0.11%)</span></span></div>
+            <div class="index_row"><span>櫃買指數</span><span>285.33 <span class="down">▼4.51 (1.56%)</span></span></div>
+          </section>
+          <section class="card" aria-label="投入金額">
+            <span class="label">投入金額</span>
+            <span class="figure">$1,443,086</span>
+          </section>
+          <section class="card" aria-label="持股">
+            <span class="label">持股</span>
+            <div class="index_row"><span>2330 台積電</span><span>$1,085</span></div>
+            <div class="index_row"><span>0050 元大台灣50</span><span>$198.35</span></div>
+            <div class="index_row"><span>2454 聯發科</span><span>$1,390</span></div>
+          </section>
+        </main>
+        <main class="content settings" id="settings_page" hidden>
+          <h1 class="page_title">設定</h1>
+          <div class="BeautifulBlock_main" id="account">
+            <h2 class="BeautifulBlock_title">付款與方案</h2>
+            <div class="BeautifulBlock_content">
+              <div class="BeautifulRow_main BeautifulRow_reactive">
+                <div class="BeautifulRow_mask"></div>
+                <div class="BeautifulRow_label">目前方案</div>
+                <div class="BeautifulRow_value">Standard</div>
+                <div class="BeautifulRow_tail_mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15.4,9.88,10.81,5.29a1,1,0,0,0-1.41,0,1,1,0,0,0,0,1.42L14,11.29a1,1,0,0,1,0,1.42L9.4,17.29a1,1,0,0,0,1.41,1.42l4.59-4.59A3,3,0,0,0,15.4,9.88Z" /></svg></div>
+              </div>
+            </div>
+          </div>
+          <div class="BeautifulBlock_main" id="about">
+            <h2 class="BeautifulBlock_title">關於</h2>
+            <div class="BeautifulBlock_content">
+              <!-- Plan 0018 「範圍」: a new download icon in frontend/src/icons/ (uicons fi-rr-download). -->
+              <div class="BeautifulRow_main BeautifulRow_reactive" id="settings_install_row" role="button" tabindex="0">
+                <div class="BeautifulRow_mask"></div>
+                <div class="BeautifulRow_value">
+                  <div class="row_inner">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9.84 18.16Q10.72 19.04 12 19.04Q13.28 19.04 14.16 18.16L17.36 14.88Q17.6 14.64 17.6 14.24Q17.6 13.84 17.32 13.56Q17.04 13.28 16.64 13.24Q16.24 13.2 15.92 13.52L12.96 16.4L13.04 0.96Q13.04 0.56 12.72 0.28Q12.4 0 12 0Q11.6 0 11.28 0.28Q10.96 0.56 10.96 0.96V16.4L8.08 13.52Q7.76 13.2 7.36 13.2Q6.96 13.2 6.68 13.48Q6.4 13.76 6.4 14.2Q6.4 14.64 6.64 14.88ZM23.04 16Q22.56 16 22.28 16.28Q22 16.56 22 17.04V20.96Q22 21.44 21.72 21.72Q21.44 22 21.04 22H3.04Q2.56 22 2.28 21.72Q2 21.44 2 20.96V16.96Q2 16.56 1.72 16.28Q1.44 16 1.04 16Q0.56 16 0.28 16.28Q0 16.56 0 17.04V20.96Q0 22.24 0.88 23.12Q1.76 24 2.96 24H21.04Q22.24 24 23.12 23.12Q24 22.24 24 20.96V16.96Q24 16.56 23.72 16.28Q23.44 16 23.04 16Z" /></svg>
+                    安裝 Taigu
+                  </div>
+                </div>
+                <div class="BeautifulRow_tail_mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15.4,9.88,10.81,5.29a1,1,0,0,0-1.41,0,1,1,0,0,0,0,1.42L14,11.29a1,1,0,0,1,0,1.42L9.4,17.29a1,1,0,0,0,1.41,1.42l4.59-4.59A3,3,0,0,0,15.4,9.88Z" /></svg></div>
+              </div>
+              <div class="BeautifulRow_main BeautifulRow_reactive">
+                <div class="BeautifulRow_mask"></div>
+                <div class="BeautifulRow_value"><div class="row_inner">隱私權政策</div></div>
+                <div class="BeautifulRow_tail_mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15.4,9.88,10.81,5.29a1,1,0,0,0-1.41,0,1,1,0,0,0,0,1.42L14,11.29a1,1,0,0,1,0,1.42L9.4,17.29a1,1,0,0,0,1.41,1.42l4.59-4.59A3,3,0,0,0,15.4,9.88Z" /></svg></div>
+              </div>
+              <div class="BeautifulRow_main BeautifulRow_reactive">
+                <div class="BeautifulRow_mask"></div>
+                <div class="BeautifulRow_value"><div class="row_inner">服務條款</div></div>
+                <div class="BeautifulRow_tail_mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15.4,9.88,10.81,5.29a1,1,0,0,0-1.41,0,1,1,0,0,0,0,1.42L14,11.29a1,1,0,0,1,0,1.42L9.4,17.29a1,1,0,0,0,1.41,1.42l4.59-4.59A3,3,0,0,0,15.4,9.88Z" /></svg></div>
+              </div>
+              <div class="BeautifulRow_main BeautifulRow_reactive">
+                <div class="BeautifulRow_mask"></div>
+                <div class="BeautifulRow_value"><div class="row_inner">問題回報</div></div>
+                <div class="BeautifulRow_tail_mark"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M15.4,9.88,10.81,5.29a1,1,0,0,0-1.41,0,1,1,0,0,0,0,1.42L14,11.29a1,1,0,0,1,0,1.42L9.4,17.29a1,1,0,0,0,1.41,1.42l4.59-4.59A3,3,0,0,0,15.4,9.88Z" /></svg></div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+      <nav class="bottom_nav" aria-label="主導覽">
+        <span class="active">儀表板</span><span>市場</span><span>紀錄</span><span>計畫</span><span>設定</span>
+      </nav>
+    </div>
+
+    <!-- Welcome page header -->
+    <div class="welcome" id="welcome_page" hidden>
+      <header class="welcome_nav">
+        <span class="logo">TAIGU</span>
+        <nav class="links" aria-label="歡迎頁"><span>功能</span><span>方案</span></nav>
+        <div class="buttons">
+          <button type="button" class="Button_main Button_light Button_s Button_round" id="welcome_install">安裝</button>
+          <a class="Button_main Button_primary_fill Button_s Button_round" href="#">登入</a>
+        </div>
+      </header>
+      <section class="welcome_hero">
+        <h1>你的投資，<br />不靠感覺。</h1>
+        <button type="button" class="Button_main Button_primary_fill Button_l Button_round" id="welcome_cta">開始免費使用</button>
+      </section>
+    </div>
+
+    <!-- ToastList container: top below 960px, bottom right from 960px -->
+    <div class="ToastList_main" aria-live="off" id="toast_list">
+      <div class="ToastList_toast ToastList_success" role="status" id="demo_toast" hidden>
+        <span class="ToastList_mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7.8,21.425A2.542,2.542,0,0,1,6,20.679L.439,15.121,2.561,13,7.8,18.239,21.439,4.6l2.122,2.121L9.6,20.679A2.542,2.542,0,0,1,7.8,21.425Z" /></svg></span>
+        <p class="ToastList_text">筆記已更新</p>
+        <button type="button" class="RoundButton_main RoundButton_l ToastList_close_button" aria-label="關閉通知"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M23.707.293h0a1,1,0,0,0-1.414,0L12,10.586,1.707.293a1,1,0,0,0-1.414,0h0a1,1,0,0,0,0,1.414L10.586,12,.293,22.293a1,1,0,0,0,0,1.414h0a1,1,0,0,0,1.414,0L12,13.414,22.293,23.707a1,1,0,0,0,1.414,0h0a1,1,0,0,0,0-1.414L13.414,12,23.707,1.707A1,1,0,0,0,23.707.293Z" /></svg></button>
+        <span class="ToastList_timer" style="animation-duration: 5000ms" aria-hidden="true"></span>
+      </div>
+      <section class="ToastList_toast install_prompt" id="install_prompt" aria-labelledby="install_title" hidden>
+        <img class="app_icon" src="/logo-s.png" alt="" />
+        <div class="install_text">
+          <h2 class="install_title" id="install_title">安裝 Taigu</h2>
+          <p class="install_body">點圖示就能直接開啟，不用再找分頁。</p>
+          <button type="button" class="Button_main Button_transparent Button_xs" id="prompt_never">不再顯示</button>
+        </div>
+        <button type="button" class="Button_main Button_primary_fill Button_s Button_round" id="prompt_install">安裝</button>
+        <button type="button" class="RoundButton_main RoundButton_l ToastList_close_button" aria-label="關閉" id="prompt_close"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M23.707.293h0a1,1,0,0,0-1.414,0L12,10.586,1.707.293a1,1,0,0,0-1.414,0h0a1,1,0,0,0,0,1.414L10.586,12,.293,22.293a1,1,0,0,0,0,1.414h0a1,1,0,0,0,1.414,0L12,13.414,22.293,23.707a1,1,0,0,0,1.414,0h0a1,1,0,0,0,0-1.414L13.414,12,23.707,1.707A1,1,0,0,0,23.707.293Z" /></svg></button>
+      </section>
+    </div>
+    <!-- Announces the prompt without moving focus -->
+    <div aria-live="polite" class="visually_hidden" id="prompt_live" style="position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%)"></div>
+
+    <!-- Stand-in for the browser's own install dialog -->
+    <div class="system_dialog" id="system_dialog" hidden>
+      <div role="dialog" aria-label="瀏覽器的安裝視窗">
+        <strong>安裝應用程式？</strong>
+        <span>Taigu<br />taigu.tw</span>
+        <span class="note">這個視窗由瀏覽器提供，Taigu 不能改它的樣子。</span>
+        <div class="actions">
+          <button type="button" class="Button_main Button_light Button_s Button_round" data-close-system>取消</button>
+          <button type="button" class="Button_main Button_primary_fill Button_s Button_round" data-close-system>安裝</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step guide: bottom sheet in the narrow layout -->
+    <div id="guide_sheet" hidden>
+      <div class="BottomSheet_background" data-close-guide></div>
+      <div class="BottomSheet_main" role="dialog" aria-modal="true" aria-labelledby="guide_sheet_title">
+        <div class="BottomSheet_header"></div>
+        <div class="BottomSheet_body">
+          <div class="guide">
+            <h2 class="guide_title" id="guide_sheet_title">加入主畫面</h2>
+            <template id="guide_content"></template>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step guide: modal in the wide layout -->
+    <div id="guide_modal" hidden>
+      <div class="Modal_background" data-close-guide></div>
+      <div class="Modal_main Modal_auto" role="dialog" aria-modal="true" aria-labelledby="guide_modal_title">
+        <div class="Modal_header">
+          <div class="Modal_header_title" id="guide_modal_title">加入主畫面</div>
+          <button type="button" class="RoundButton_main RoundButton_l" aria-label="關閉" data-close-guide><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M23.707.293h0a1,1,0,0,0-1.414,0L12,10.586,1.707.293a1,1,0,0,0-1.414,0h0a1,1,0,0,0,0,1.414L10.586,12,.293,22.293a1,1,0,0,0,0,1.414h0a1,1,0,0,0,1.414,0L12,13.414,22.293,23.707a1,1,0,0,0,1.414,0h0a1,1,0,0,0,0-1.414L13.414,12,23.707,1.707A1,1,0,0,0,23.707.293Z" /></svg></button>
+        </div>
+        <div class="Modal_body"><div class="guide"></div></div>
+        <div class="Modal_footer">
+          <button type="button" class="Button_main Button_primary_fill Button_action" data-close-guide>知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <template id="guide_steps_iphone">
+      <p class="guide_lead">在 Safari 照著做，之後就能從主畫面直接開啟 Taigu。</p>
+      <ol class="guide_steps">
+        <li>
+          <span>
+            點網址列旁的 <svg class="inline_glyph" width="22" height="22" viewBox="0 0 22 22" aria-label="⋯" role="img"><circle cx="11" cy="11" r="11" /><circle class="dot" cx="6" cy="11" r="1.6" /><circle class="dot" cx="11" cy="11" r="1.6" /><circle class="dot" cx="16" cy="11" r="1.6" /></svg> 按鈕，再點<span class="nowrap">「分享」<svg class="inline_icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1a1,1,0,0,1,.707.293l4,4a1,1,0,1,1-1.414,1.414L13,4.414V15a1,1,0,0,1-2,0V4.414L8.707,6.707A1,1,0,0,1,7.293,5.293l4-4A1,1,0,0,1,12,1Z" /><path d="M6,9H8a1,1,0,0,1,0,2H6a1,1,0,0,0-1,1v8a1,1,0,0,0,1,1H18a1,1,0,0,0,1-1V12a1,1,0,0,0-1-1H16a1,1,0,0,1,0-2h2a3,3,0,0,1,3,3v8a3,3,0,0,1-3,3H6a3,3,0,0,1-3-3V12A3,3,0,0,1,6,9Z" /></svg></span>。
+            <span class="hint">下方工具列有「分享」按鈕的話，直接點它。</span>
+          </span>
+        </li>
+        <li><span>點「更多」，再點「加入主畫面」。</span></li>
+        <li><span>確認「以網頁 App 開啟」已打開，再點「加入」。</span></li>
+      </ol>
+    </template>
+    <template id="guide_steps_ipad">
+      <p class="guide_lead">在 Safari 照著做，之後就能從主畫面直接開啟 Taigu。</p>
+      <ol class="guide_steps">
+        <li><span>點右上角的<span class="nowrap">「分享」<svg class="inline_icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1a1,1,0,0,1,.707.293l4,4a1,1,0,1,1-1.414,1.414L13,4.414V15a1,1,0,0,1-2,0V4.414L8.707,6.707A1,1,0,0,1,7.293,5.293l4-4A1,1,0,0,1,12,1Z" /><path d="M6,9H8a1,1,0,0,1,0,2H6a1,1,0,0,0-1,1v8a1,1,0,0,0,1,1H18a1,1,0,0,0,1-1V12a1,1,0,0,0-1-1H16a1,1,0,0,1,0-2h2a3,3,0,0,1,3,3v8a3,3,0,0,1-3,3H6a3,3,0,0,1-3-3V12A3,3,0,0,1,6,9Z" /></svg></span>。</span></li>
+        <li><span>點「更多」，再點「加入主畫面」。</span></li>
+        <li><span>確認「以網頁 App 開啟」已打開，再點「加入」。</span></li>
+      </ol>
+    </template>
+
+    <!-- Chrome on iOS: not tested yet. The iOS Simulator cannot run Chrome, so the implementation
+         tests these steps on a real iPhone and rewrites them (plan 0018 「做法要點」). Chrome on iPad
+         uses this layout with its own steps, written once tested on a real iPad. -->
+    <template id="guide_steps_chrome">
+      <p class="guide_lead">在 Chrome 照著做，之後就能從主畫面直接開啟 Taigu。</p>
+      <ol class="guide_steps">
+        <li><span>點網址列右側的<span class="nowrap">「分享」<svg class="inline_icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1a1,1,0,0,1,.707.293l4,4a1,1,0,1,1-1.414,1.414L13,4.414V15a1,1,0,0,1-2,0V4.414L8.707,6.707A1,1,0,0,1,7.293,5.293l4-4A1,1,0,0,1,12,1Z" /><path d="M6,9H8a1,1,0,0,1,0,2H6a1,1,0,0,0-1,1v8a1,1,0,0,0,1,1H18a1,1,0,0,0,1-1V12a1,1,0,0,0-1-1H16a1,1,0,0,1,0-2h2a3,3,0,0,1,3,3v8a3,3,0,0,1-3,3H6a3,3,0,0,1-3-3V12A3,3,0,0,1,6,9Z" /></svg></span>。</span></li>
+        <li><span>點「加入主畫面」。</span></li>
+        <li><span>點「加入」。</span></li>
+      </ol>
+    </template>
+
+    <script>
+      const state = { platform: "direct", screen: "dashboard" };
+      const $ = (id) => document.getElementById(id);
+      const isNarrowLayout = () => matchMedia("(width < 600px), (height < 480px)").matches;
+      const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      // Fill both guide containers with the steps for the selected browser and device.
+      const sheetGuide = document.querySelector("#guide_sheet .guide");
+      const modalGuide = document.querySelector("#guide_modal .guide");
+      const sheetTitle = $("guide_sheet_title");
+      $("guide_content").remove();
+      function fillGuide() {
+        const steps = $(`guide_steps_${state.platform}`).content;
+        sheetGuide.querySelectorAll(".guide_lead, .guide_steps").forEach((el) => el.remove());
+        sheetTitle.after(steps.cloneNode(true));
+        modalGuide.replaceChildren(steps.cloneNode(true));
+      }
+      const sheetFooter = document.createElement("div");
+      sheetFooter.className = "guide_footer";
+      sheetFooter.innerHTML =
+        '<button type="button" class="Button_main Button_primary_fill Button_action" data-close-guide>知道了</button>';
+      document.querySelector("#guide_sheet .guide").append(sheetFooter);
+
+      // ---------- Prompt ----------
+      const prompt = $("install_prompt");
+      function showPrompt() {
+        if (state.platform === "none") return;
+        prompt.hidden = false;
+        prompt.classList.remove("ToastList_leaving");
+        prompt.style.transform = "";
+        // Restart the enter animation.
+        prompt.style.animation = "none";
+        void prompt.offsetWidth;
+        prompt.style.animation = "";
+        $("prompt_live").textContent = "安裝 Taigu：點圖示就能直接開啟，不用再找分頁。";
+      }
+      function hidePrompt() {
+        if (prompt.hidden) return;
+        if (reduceMotion()) {
+          prompt.hidden = true;
+          prompt.style.transform = "";
+          return;
+        }
+        prompt.classList.add("ToastList_leaving");
+        prompt.addEventListener(
+          "animationend",
+          () => {
+            prompt.hidden = true;
+            prompt.style.transform = "";
+            prompt.classList.remove("ToastList_leaving");
+          },
+          { once: true },
+        );
+      }
+
+      // Swipe toward the nearest edge to dismiss: up when the prompt sits at the top
+      // (below 960px), right when it sits at the bottom right.
+      const atTop = () => matchMedia("(width < 960px)").matches;
+      let dragStart = null;
+      const dragDelta = (event) =>
+        atTop() ? Math.min(0, event.clientY - dragStart.y) : Math.max(0, event.clientX - dragStart.x);
+      prompt.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" || event.target.closest("button")) return;
+        dragStart = { x: event.clientX, y: event.clientY };
+        prompt.setPointerCapture(event.pointerId);
+      });
+      prompt.addEventListener("pointermove", (event) => {
+        if (dragStart === null) return;
+        const d = dragDelta(event);
+        prompt.style.transform = atTop() ? `translateY(${d}px)` : `translateX(${d}px)`;
+      });
+      prompt.addEventListener("pointerup", (event) => {
+        if (dragStart === null) return;
+        const d = Math.abs(dragDelta(event));
+        dragStart = null;
+        if (d > 32) {
+          hidePrompt();
+        } else {
+          prompt.style.transform = "";
+        }
+      });
+      prompt.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") hidePrompt();
+      });
+
+      $("prompt_close").addEventListener("click", hidePrompt);
+      $("prompt_never").addEventListener("click", hidePrompt);
+      $("prompt_install").addEventListener("click", () => {
+        hidePrompt();
+        install();
+      });
+
+      // ---------- Install action ----------
+      function install() {
+        if (state.platform === "direct") {
+          $("system_dialog").hidden = false;
+        } else if (["iphone", "ipad", "chrome"].includes(state.platform)) {
+          fillGuide();
+          $(isNarrowLayout() ? "guide_sheet" : "guide_modal").hidden = false;
+        }
+      }
+      document.addEventListener("click", (event) => {
+        if (event.target.closest("[data-close-system]")) $("system_dialog").hidden = true;
+        if (event.target.closest("[data-close-guide]")) {
+          $("guide_sheet").hidden = true;
+          $("guide_modal").hidden = true;
+        }
+      });
+      $("settings_install_row").addEventListener("click", install);
+      $("welcome_install").addEventListener("click", install);
+
+      // ---------- Draft controls ----------
+      function render() {
+        const canInstall = state.platform !== "none";
+        $("app_frame").hidden = state.screen === "welcome";
+        $("welcome_page").hidden = state.screen !== "welcome";
+        $("dashboard_page").hidden = !["dashboard", "with_toast"].includes(state.screen);
+        $("settings_page").hidden = state.screen !== "settings";
+        $("settings_install_row").hidden = !canInstall;
+        $("welcome_install").hidden = !canInstall;
+        // The hero CTA becomes 「安裝 Taigu」 only where the browser installs directly.
+        $("welcome_cta").textContent = state.platform === "direct" ? "安裝 Taigu" : "開始免費使用";
+        $("demo_toast").hidden = state.screen !== "with_toast";
+        $("narrow_header").textContent = state.screen === "settings" ? "設定" : "TAIGU";
+        if (["dashboard", "with_toast"].includes(state.screen) && canInstall) {
+          showPrompt();
+        } else {
+          prompt.hidden = true;
+        }
+      }
+      document.querySelectorAll("[data-group]").forEach((group) => {
+        group.addEventListener("click", (event) => {
+          const button = event.target.closest("button");
+          if (!button) return;
+          group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+          state[group.dataset.group] = button.dataset.value;
+          render();
+        });
+      });
+      $("replay").addEventListener("click", showPrompt);
+      $("collapse_panel").addEventListener("click", () => {
+        $("draft_panel").toggleAttribute("data-collapsed");
+      });
+
+      // ?platform=iphone&screen=settings&guide=1&panel=0 for screenshots
+      const params = new URLSearchParams(location.search);
+      for (const key of ["platform", "screen"]) {
+        const value = params.get(key);
+        if (!value) continue;
+        state[key] = value;
+        document
+          .querySelectorAll(`[data-group="${key}"] button`)
+          .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.value === value)));
+      }
+      if (params.get("panel") === "0") $("draft_panel").setAttribute("data-collapsed", "");
+      render();
+      if (params.get("guide") === "1") {
+        prompt.hidden = true;
+        install();
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,99 @@
+@use "styles" as ds;
+
+// Keeps the steps' lines short in the wide layout's modal.
+$guide-max-width: 420px;
+// The step number's circle, as large as a toast's mark.
+$step-number-size: 28px;
+// Lowers an inline icon so it sits on the text's baseline: the share icon by its
+// stroke, the ⋯ glyph by its round background.
+$share-icon-offset: -3px;
+$more-glyph-offset: -5px;
+
+.main {
+  display: grid;
+  gap: var(--space-250);
+  max-width: $guide-max-width;
+}
+
+.in_sheet {
+  box-sizing: border-box;
+  width: 100%;
+  margin-inline: auto;
+  padding: var(--space-100) var(--space-300) var(--space-200);
+}
+
+.sheet_title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.sheet_button {
+  width: 100%;
+}
+
+.lead {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-data);
+  line-height: var(--line-height-relaxed);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-200);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+
+  li {
+    display: grid;
+    grid-template-columns: $step-number-size 1fr;
+    gap: var(--space-150);
+    align-items: start;
+    font-size: var(--font-size-body);
+    line-height: var(--line-height-relaxed);
+    text-wrap: pretty;
+    counter-increment: step;
+
+    &::before {
+      content: counter(step);
+      display: grid;
+      place-items: center;
+      width: $step-number-size;
+      height: $step-number-size;
+      border-radius: var(--radius-circle);
+      background-color: var(--color-bg-accent-subtle);
+      color: var(--color-text-accent);
+      font-size: var(--font-size-data);
+      font-weight: var(--font-weight-semibold);
+    }
+  }
+}
+
+.hint {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-data);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.inline_icon {
+  display: inline-block;
+  vertical-align: $share-icon-offset;
+  color: var(--color-text-accent);
+}
+
+.more_glyph {
+  display: inline-block;
+  vertical-align: $more-glyph-offset;
+  fill: var(--color-bg-subtle);
+
+  .dot {
+    fill: var(--color-text-accent);
+  }
+}
