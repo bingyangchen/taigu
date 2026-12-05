@@ -1,4 +1,5 @@
 export { default as AutoResizeTextarea } from "./AutoResizeTextarea/AutoResizeTextarea";
+export { default as Avatar } from "./Avatar/Avatar";
 export { default as BeautifulBlock } from "./BeautifulBlock/BeautifulBlock";
 export { default as BeautifulRow } from "./BeautifulRow/BeautifulRow";
 export { default as BottomSheet } from "./BottomSheet/BottomSheet";

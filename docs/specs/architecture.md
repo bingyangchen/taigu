@@ -367,7 +367,7 @@ Google 與瀏覽器在這個流程裡的行為如下：
 
 ### Dev 環境的測試帳號登入
 
-Dev 環境的登入頁多一個「以測試帳號登入」按鈕，不經過 Google 授權，直接登入一個綁定假 Google 帳號的測試帳號，讓開發者與 agent 不用真實的 Google 帳號就能在瀏覽器操作要登入才能使用的頁面。這個測試帳號第一次登入時才由後端建立，並照 BILL-R2 開始試用期，所以 dev 的資料庫重建之後也能直接登入。
+Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入一個綁定假 Google 帳號的測試帳號，讓開發者與 agent 不用真實的 Google 帳號就能在瀏覽器操作要登入才能使用的頁面。這個測試帳號第一次登入時才由後端建立，並照 BILL-R2 開始試用期，所以 dev 的資料庫重建之後也能直接登入。
 
 這個登入方式只能存在於 dev 環境，前端與後端各自擋一次：
 
@@ -375,8 +375,6 @@ Dev 環境的登入頁多一個「以測試帳號登入」按鈕，不經過 Goo
 - 前端只在 `import.meta.env.DEV` 是 true 時 render 這個按鈕。Prod 的前端由 Cloudflare Pages 用 `vite build` 產生，這個值在 build 時就是 false，按鈕的程式碼不會進到 prod 的 bundle。
 
 > 設計理由：前端不用 `Env` 判斷網域是不是 `local.taigu.tw` 來決定顯示按鈕，因為那是執行時的判斷，按鈕的程式碼仍會進到 prod 的 bundle，讓人從 bundle 看到這個 endpoint。
-
-測試帳號綁定的假 Google 帳號的 `sub` 是 `dev-test-account`。只有 dev 的後端會建立這個帳號，prod 的資料庫不會有它。
 
 ### 需要登入的 Endpoint 的 Rate Limit
 

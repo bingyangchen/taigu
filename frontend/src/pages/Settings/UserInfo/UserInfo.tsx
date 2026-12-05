@@ -2,8 +2,8 @@ import MD5 from "crypto-js/md5";
 import { memo, useEffect, useLayoutEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import imgPersonFill from "../../../assets/person-fill.svg";
 import {
+  Avatar,
   BeautifulBlock,
   BottomSheet,
   Button,
@@ -29,7 +29,6 @@ function UserInfo() {
   const location = useLocation();
   const navigate = useNavigate();
   const isNarrowLayout = useIsNarrowLayout();
-  const [showDefaultAvatar, setShowDefaultAvatar] = useState(false);
   const [validGravatarUrl, setValidGravatarUrl] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState(savedAvatarUrl ?? "");
   const [username, setUsername] = useState(savedUsername);
@@ -45,7 +44,6 @@ function UserInfo() {
   }, [savedUsername]);
   useLayoutEffect(() => {
     setAvatarUrl(savedAvatarUrl ?? "");
-    setShowDefaultAvatar(false);
   }, [savedAvatarUrl]);
 
   useEffect(() => {
@@ -66,7 +64,6 @@ function UserInfo() {
     if (validGravatarUrl) {
       setAvatarUrl(validGravatarUrl);
       setActiveModalName(null);
-      setShowDefaultAvatar(false);
       setShouldBlinkAvatarInput(true);
       setTimeout(() => setShouldBlinkAvatarInput(false), 500);
     }
@@ -105,11 +102,7 @@ function UserInfo() {
         (isNarrowLayout ? (
           <BottomSheet onClickBackground={() => setActiveModalName(null)}>
             <div className={styles.gravatar_modal_content}>
-              <img
-                className={styles.gravatar_preview}
-                src={validGravatarUrl ?? imgPersonFill}
-                alt=""
-              />
+              <Avatar url={validGravatarUrl} className={styles.gravatar_preview} />
               <div className={styles.gravatar_bottom_sheet_buttons}>
                 <Button
                   variant="primary_fill"
@@ -145,11 +138,7 @@ function UserInfo() {
             }}
           >
             <div className={styles.gravatar_modal_content}>
-              <img
-                className={styles.gravatar_preview}
-                src={validGravatarUrl ?? imgPersonFill}
-                alt=""
-              />
+              <Avatar url={validGravatarUrl} className={styles.gravatar_preview} />
             </div>
           </Modal>
         ))}
@@ -176,16 +165,7 @@ function UserInfo() {
             </Button>
           }
         >
-          <img
-            className={styles.avatar_preview}
-            src={
-              showDefaultAvatar
-                ? imgPersonFill
-                : (Util.validateAndSanitizeUrl(avatarUrl) ?? imgPersonFill)
-            }
-            alt=""
-            onError={() => setShowDefaultAvatar(true)}
-          />
+          <Avatar url={avatarUrl} className={styles.avatar_preview} />
           {validGravatarUrl && (
             <button
               className={styles.gravatar_button}
@@ -201,10 +181,7 @@ function UserInfo() {
                 title="頭像位置"
                 type="text"
                 value={avatarUrl || ""}
-                onChange={(value: string) => {
-                  setAvatarUrl(value);
-                  setShowDefaultAvatar(false);
-                }}
+                onChange={setAvatarUrl}
                 autoFocus
               />
             </div>

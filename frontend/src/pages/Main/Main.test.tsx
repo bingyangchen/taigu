@@ -4,7 +4,6 @@ import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-import imgPersonFill from "../../assets/person-fill.svg";
 import { updateAccountInfo } from "../../redux/slices/AccountSlice";
 import { store } from "../../redux/store";
 import {
@@ -190,12 +189,9 @@ test("[ACCT-R9.3] shows the default avatar once the avatar is cleared", () => {
 
   saveAvatar("");
 
-  expect(avatarIn(profileLink())).toHaveAttribute("src", imgPersonFill);
+  expect(avatarIn(profileLink()).tagName).toBe("svg");
   resize(PHONE_PORTRAIT);
-  expect(avatarIn(bottomNavigationBar() as HTMLElement)).toHaveAttribute(
-    "src",
-    imgPersonFill,
-  );
+  expect(avatarIn(bottomNavigationBar() as HTMLElement).tagName).toBe("svg");
 });
 
 test("publishes a bounce past the bottom as the end of the scrollable range", async () => {

@@ -228,8 +228,6 @@ def google_login(
 # gets 404; `_dev_login` still checks CSRF.
 @csrf_exempt
 def dev_login(request: HttpRequest) -> JsonResponse:
-    # Logs in without Google, so it must never answer outside dev: the frontend
-    # hiding its button does not stop a request sent straight to the backend.
     if env.ENV != Env.DEV:
         return JsonResponse({}, status=404)
     return _dev_login(request)

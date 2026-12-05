@@ -1,0 +1,14 @@
+// Callers set the width; the avatar stays a circle at any size.
+.main {
+  display: block;
+  flex: none;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--radius-circle);
+  object-fit: cover;
+}
+
+.default {
+  background-color: var(--color-bg-subtle);
+  color: var(--color-icon-muted);
+}
