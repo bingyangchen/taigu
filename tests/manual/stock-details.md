@@ -242,23 +242,6 @@
 
 預期：最左邊那一點的日期與收盤價是步驟 1 印出的最早一天；最右邊那一點的日期是今天，收盤價是步驟 1 印出的現在價格。
 
-## STOCK-R6.1 持股
-
-前端沒有自動化 test。
-
-1. 在 `https://local.taigu.tw/records` 新增一筆 1101 的交易紀錄：買進、成交單價 500、1,000 股。
-2. 執行：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='1101').update(close_price=600, fluct_price=0)"
-   ```
-
-3. 開啟 `https://local.taigu.tw/market/1101`。
-4. 確認「投資摘要」的內容。
-5. 在 `https://local.taigu.tw/records` 刪除步驟 1 新增的 1101 交易紀錄。
-
-預期：步驟 4 的「現金投入」是「$500,000」，「市值」是「$600,000」，「庫存」是「1 張」，「平均成本」是「$500.00」，「實現損益」是「$0」。
-
 ## STOCK-R6.2 不是持股
 
 前端沒有自動化 test。

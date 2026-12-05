@@ -247,6 +247,45 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
   expect(countStockRequests("2454").closes).toBe(1);
 });
 
+test("[STOCK-R6.1] summarizes a holding", async () => {
+  price = 600;
+  await showStandardDetails("/market/2330", "intraday");
+
+  // HOLD-R2 and HOLD-R3 compute these from the scenario's one buy of 1,000 shares at
+  // 500. The store drops a result whose request it never saw start.
+  act(() => {
+    store.dispatch(fetchAllTradeRecords.pending("request", "1"));
+    store.dispatch(
+      fetchAllTradeRecords.fulfilled(
+        {
+          tradeRecords: [],
+          sidTradeRecordsMap: {},
+          sidHandlingFeeMap: {},
+          sidGainMap: {},
+          sidYearlyGainMap: {},
+          sidCashInvestedMap: { "2330": 500_000 },
+          stockWarehouse: { "2330": Array<number>(1000).fill(500) },
+          totalCashInvested: 500_000,
+          grossHandlingFee: 0,
+          cashInvestedChartData: [],
+          tradeVolumeChartData: [],
+          averageCashInvested: 0,
+        },
+        "request",
+        "1",
+      ),
+    );
+  });
+  // DollarSign draws its 「$」 in CSS, and the unit is a separate element with no
+  // space before it, so neither shows up in the text as on screen.
+  const value = (label: string) => screen.getByText(label).nextElementSibling;
+  expect(value("現金投入")).toHaveTextContent(/^500,000$/);
+  expect(value("市值")).toHaveTextContent(/^600,000$/);
+  expect(value("庫存")).toHaveTextContent(/^1張$/);
+  expect(value("平均成本")).toHaveTextContent(/^500\.00$/);
+  expect(value("實現損益")).toHaveTextContent("$0");
+});
+
 test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
   await showStandardDetails("/market/2330", "intraday");
 

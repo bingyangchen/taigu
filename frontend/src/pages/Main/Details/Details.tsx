@@ -564,7 +564,7 @@ function Details() {
   const shownXirr = roundRate(state.xirr);
   const getTone = (shownValue: number): "red" | "green" | "gray" =>
     shownValue > 0 ? "red" : shownValue < 0 ? "green" : "gray";
-  const heldShares = splitHeldShares((inventory || []).length);
+  const heldShares = splitHeldShares(inventoryLength);
   const summaryRows: {
     label: string;
     value: React.ReactNode;
