@@ -65,7 +65,7 @@ test("[ACCT-R1.3] shows 正在登入 without the Google button until the sign-in
   );
 });
 
-test("[ACCT-R13.6] shows the login failure in place when the backend cannot be reached", async () => {
+test("[ACCT-R13.6] shows the login failure when checking the login state cannot reach the backend", async () => {
   sendRequest.mockRejectedValue(new ConnectionError(new TypeError("Failed to fetch")));
   renderLogin();
 
@@ -75,4 +75,16 @@ test("[ACCT-R13.6] shows the login failure in place when the backend cannot be r
   expect(
     screen.getByRole("button", { name: /使用 Google 帳號繼續/ }),
   ).toBeInTheDocument();
+});
+
+test("[ACCT-R13.6] shows the login failure when sending Google's code cannot reach the backend", async () => {
+  sendRequest.mockImplementation((endpoint: string) =>
+    endpoint === "account/me"
+      ? Promise.resolve(false)
+      : Promise.reject(new ConnectionError(new TypeError("Failed to fetch"))),
+  );
+  renderLogin();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("登入失敗，請重新登入。");
+  expect(window.location.search).toBe("");
 });

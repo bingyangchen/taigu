@@ -44,12 +44,20 @@ function Login() {
 
   useEffect(() => {
     const signIn = async (): Promise<void> => {
+      const failSignIn = (): void => {
+        Nav.clearSearchParams();
+        setIsSigningIn(false);
+        setErrorMessage(LOGIN_FAILED_MESSAGE);
+      };
+
       let isLoggedIn = false;
       try {
         isLoggedIn = Boolean(await Api.sendRequest("account/me", "get"));
       } catch {
-        // Not knowing whether the user is logged in, the page still sends Google's
-        // code, whose own failure ACCT-R13 handles.
+        if (searchParamsRef.current.get("code")) {
+          failSignIn();
+          return;
+        }
       }
 
       if (isLoggedIn) {
@@ -67,9 +75,7 @@ function Login() {
 
           navigate(consumeReturnUrl(), { replace: true });
         } catch {
-          Nav.clearSearchParams();
-          setIsSigningIn(false);
-          setErrorMessage(LOGIN_FAILED_MESSAGE);
+          failSignIn();
         }
       } else if (searchParamsRef.current.get("error")) {
         const isCanceled = searchParamsRef.current.get("error") === "access_denied";
