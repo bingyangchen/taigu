@@ -9,7 +9,7 @@ import { loginWithGoogle } from "../../redux/slices/AccountSlice";
 import Api from "../../utils/api";
 import Env from "../../utils/env";
 import {
-  makeNarrowLayoutShorterThanQuery,
+  makeNarrowLayoutHeightBelowQuery,
   useLegalPageLinkTarget,
   useMediaQuery,
 } from "../../utils/mediaQuery";
@@ -32,7 +32,7 @@ const WELCOME_PATH = `${Env.frontendRootPath}welcome`;
 // Phones shorter than this need the height for the panel, so the narrow layout
 // leaves the phone out.
 const PHONE_MIN_VIEWPORT_HEIGHT = 760;
-const PHONE_HIDDEN_QUERY = makeNarrowLayoutShorterThanQuery(PHONE_MIN_VIEWPORT_HEIGHT);
+const PHONE_HIDDEN_QUERY = makeNarrowLayoutHeightBelowQuery(PHONE_MIN_VIEWPORT_HEIGHT);
 
 function Login() {
   const dispatch = useAppDispatch();

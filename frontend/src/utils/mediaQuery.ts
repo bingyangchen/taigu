@@ -2,8 +2,8 @@ import { useCallback, useSyncExternalStore } from "react";
 
 import { type Breakpoint, BREAKPOINTS, NARROW_LAYOUT_SIZE } from "../styles/tokens";
 
-// The same queries as the `ds.down()`, `ds.up()` and `ds.narrow-layout` Sass mixins,
-// so TypeScript and the stylesheets switch at the same pixel.
+// Built from the same values as the `ds.down()`, `ds.up()` and `ds.narrow-layout` Sass
+// mixins, so TypeScript and the stylesheets switch at the same pixel.
 export function makeWidthBelowQuery(breakpoint: Breakpoint): string {
   return `(width < ${BREAKPOINTS[breakpoint]}px)`;
 }
@@ -15,7 +15,7 @@ export function makeWidthAtLeastQuery(breakpoint: Breakpoint): string {
 export const NARROW_LAYOUT_QUERY = `(width < ${NARROW_LAYOUT_SIZE.width}px), (height < ${NARROW_LAYOUT_SIZE.height}px)`;
 
 /** The narrow layout on a screen shorter than `height`, which is above the narrow-layout height. */
-export function makeNarrowLayoutShorterThanQuery(height: number): string {
+export function makeNarrowLayoutHeightBelowQuery(height: number): string {
   return `(width < ${NARROW_LAYOUT_SIZE.width}px) and (height < ${height}px), (height < ${NARROW_LAYOUT_SIZE.height}px)`;
 }
 

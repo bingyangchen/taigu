@@ -159,8 +159,10 @@ test("shows no error when the account session changes while starting the login",
   );
   renderLogin("/login");
 
-  fireEvent.click(screen.getByRole("button", { name: /使用 Google 帳號繼續/ }));
+  const googleButton = screen.getByRole("button", { name: /使用 Google 帳號繼續/ });
+  fireEvent.click(googleButton);
   await act(async () => rejectAuthorizationUrl(new SessionChangedError()));
 
+  await waitFor(() => expect(googleButton).not.toHaveAttribute("aria-busy"));
   expect(screen.queryByRole("alert")).toBeNull();
 });

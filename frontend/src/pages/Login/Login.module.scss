@@ -229,6 +229,11 @@ $phone-aspect: math.div(885, 1777);
     display: none;
   }
 
+  // Capped so that on a landscape phone the Google button still fits on the first screen.
+  .headline {
+    font-size: min(var(--font-size-display-title), var(--font-size-5xl));
+  }
+
   .panel_main h1 {
     font-size: var(--font-size-3xl);
   }
@@ -237,10 +242,8 @@ $phone-aspect: math.div(885, 1777);
     justify-content: center;
     margin-top: var(--space-300);
   }
-}
 
-// Login.tsx leaves the phone out on short narrow screens.
-@include ds.narrow-layout {
+  // Login.tsx leaves the phone out on short narrow screens.
   .phone_hidden {
     height: auto;
     min-height: 100dvh;
