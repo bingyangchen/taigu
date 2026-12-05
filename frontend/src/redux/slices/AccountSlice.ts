@@ -114,6 +114,16 @@ export const loginWithGoogle = createAsyncThunk(
   },
 );
 
+export const loginWithDevTestAccount = createAsyncThunk(
+  "account/loginWithDevTestAccount",
+  async (): Promise<void> => {
+    await Api.sendRequest("account/dev-login", "post", new URLSearchParams(), {
+      silentOnFailure: true,
+    });
+    await Api.clearCache();
+  },
+);
+
 export const logout = createAsyncThunk("account/logout", async (): Promise<void> => {
   await Api.sendRequest("account/logout", "post", new URLSearchParams());
 });

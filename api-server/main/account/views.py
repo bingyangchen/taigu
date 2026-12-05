@@ -44,7 +44,7 @@ from main.billing.services.entitlements import (
 )
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
-from main.env import env
+from main.env import Env, env
 from main.origins import build_frontend_urls
 from main.usage.models import DailyActivity, Platform
 
@@ -71,6 +71,11 @@ GOOGLE_REQUEST_TIMEOUT_SECONDS = 10
 GOOGLE_LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。"
 GOOGLE_BINDING_FAILED_MESSAGE = "更換綁定的帳號失敗，請再試一次。"
 OPEN_SESSION_LAST_LOGIN_UPDATE_INTERVAL = timedelta(minutes=5)
+
+# Real Google `sub` values are all digits, so no Google account can share this one.
+DEV_TEST_ACCOUNT_OAUTH_ID = "dev-test-account"
+DEV_TEST_ACCOUNT_EMAIL = "test@local.taigu.tw"
+DEV_TEST_ACCOUNT_USERNAME = "測試帳號"
 
 
 class TokenVerificationResult(BaseModel):
@@ -217,6 +222,28 @@ def google_login(
     )
     ensure_billing_profile(user)
     request.user = user  # type: ignore
+    return _set_new_token_pair(JsonResponse({}), user)
+
+
+def dev_login(request: HttpRequest) -> JsonResponse:
+    # Logs in without Google, so it must never answer outside dev: the frontend
+    # hiding its button does not stop a request sent straight to the backend.
+    if env.ENV != Env.DEV:
+        return JsonResponse({}, status=404)
+    return _dev_login(request)
+
+
+@require_POST
+def _dev_login(request: HttpRequest) -> JsonResponse:
+    user, _ = User.objects.get_or_create(
+        oauth_org=OAuthOrganization.GOOGLE,
+        oauth_id=DEV_TEST_ACCOUNT_OAUTH_ID,
+        defaults={
+            "email": DEV_TEST_ACCOUNT_EMAIL,
+            "username": DEV_TEST_ACCOUNT_USERNAME,
+        },
+    )
+    ensure_billing_profile(user)
     return _set_new_token_pair(JsonResponse({}), user)
 
 

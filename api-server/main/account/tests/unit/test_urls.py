@@ -25,6 +25,8 @@ class TestAccountUrls:
             ("/api/account/update", views.update),
             ("/api/account/change-binding/", views.change_google_binding),
             ("/api/account/change-binding", views.change_google_binding),
+            ("/api/account/dev-login/", views.dev_login),
+            ("/api/account/dev-login", views.dev_login),
         ]
 
         for url, expected_view in url_patterns:
@@ -34,7 +36,7 @@ class TestAccountUrls:
     def test_url_patterns_configuration(self) -> None:
         from main.account.urls import urlpatterns
 
-        assert len(urlpatterns) == 9
+        assert len(urlpatterns) == 10
 
         patterns = []
         for pattern in urlpatterns:
@@ -56,6 +58,7 @@ class TestAccountUrls:
             r"^open-session[/]?$",
             r"^update[/]?$",
             r"^change-binding[/]?$",
+            r"^dev-login[/]?$",
         ]
 
         actual_patterns = []

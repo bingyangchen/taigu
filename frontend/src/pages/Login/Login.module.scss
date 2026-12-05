@@ -124,6 +124,11 @@ $phone-aspect: math.div(frame.$width, frame.$height);
   margin-top: var(--space-400);
 }
 
+.dev_login_button {
+  width: 100%;
+  margin-top: var(--space-200);
+}
+
 .google_logo {
   width: 20px;
   height: 20px;

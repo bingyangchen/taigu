@@ -365,6 +365,19 @@ Google 與瀏覽器在這個流程裡的行為如下：
 - 在桌面 Chrome 用真實的 Google 帳號，以及在 Chromium（Playwright 1.64）實測時，頁面從 Google 或其他網站被帶回 Taigu 之後，前端送給後端的 request 仍帶著 SameSite 為 `Strict` 的 cookie，這個 cookie 是頁面換到其他網站之前存下的。Prod 的前端與後端分別在 `taigu.tw` 與 `api.taigu.tw`，屬於同一個 site，所以 SameSite 的規則跟 dev 環境一樣。
 - 在桌面 Chrome 實測時，使用者在 Google 的畫面取消授權之後，Google 帶回 Taigu 的網址有 `error=access_denied` 與 `state`，沒有 `code`。依 [Google 的文件](https://developers.google.com/identity/protocols/oauth2/web-server)，其他錯誤（例如 `redirect_uri_mismatch`、`admin_policy_enforced`）顯示在 Google 自己的錯誤頁，不會帶回 Taigu。
 
+### Dev 環境的測試帳號登入
+
+Dev 環境的登入頁多一個「以測試帳號登入」按鈕，不經過 Google 授權，直接登入一個綁定假 Google 帳號的測試帳號，讓開發者與 agent 不用真實的 Google 帳號就能在瀏覽器操作要登入才能使用的頁面。這個測試帳號第一次登入時才由後端建立，跟用 Google 帳號第一次登入一樣依 ACCT-R2 建立帳號與 BILL-R2 的試用期，所以 dev 的資料庫重建之後也能直接登入。
+
+這個登入方式只能存在於 dev 環境，前端與後端各自擋一次：
+
+- 後端的 `POST /api/account/dev-login` 只在 `ENV` 是 `dev` 時處理 request，其他環境一律回 404。這是唯一的安全邊界：任何人都能直接對 prod 的後端送 request，不會經過前端。
+- 前端只在 `import.meta.env.DEV` 是 true 時 render 這個按鈕。Prod 的前端由 Cloudflare Pages 用 `vite build` 產生，這個值在 build 時就是 false，按鈕的程式碼不會進到 prod 的 bundle。
+
+> 設計理由：前端不用 `Env` 判斷網域是不是 `local.taigu.tw` 來決定顯示按鈕，因為那是執行時的判斷，按鈕的程式碼仍會進到 prod 的 bundle，讓人從 bundle 看到這個 endpoint。
+
+測試帳號綁定的假 Google 帳號的 `sub` 是 `dev-test-account`。Google 帳號的 `sub` 都是數字，所以不會跟真實的 Google 帳號綁定同一個 Taigu 帳號。
+
 ### 需要登入的 Endpoint 的 Rate Limit
 
 需要登入的 endpoint 都先確認登入狀態，再套用 rate limit，所以未登入的 request 在確認登入狀態時就得到 401，不會用掉 rate limit 的額度。
