@@ -189,9 +189,9 @@ test("[ACCT-R9.3] shows the default avatar once the avatar is cleared", () => {
 
   saveAvatar("");
 
-  expect(avatarIn(profileLink()).tagName).toBe("svg");
+  expect(avatarIn(profileLink())).not.toHaveAttribute("src");
   resize(PHONE_PORTRAIT);
-  expect(avatarIn(bottomNavigationBar() as HTMLElement).tagName).toBe("svg");
+  expect(avatarIn(bottomNavigationBar() as HTMLElement)).not.toHaveAttribute("src");
 });
 
 test("publishes a bounce past the bottom as the end of the scrollable range", async () => {

@@ -8,7 +8,7 @@ test.each([null, "", "ftp://example.com/avatar.png"])(
   (url) => {
     const { container } = render(<Avatar url={url} />);
 
-    expect(container.firstElementChild?.tagName).toBe("svg");
+    expect(container.querySelector("img")).toBeNull();
   },
 );
 
@@ -27,7 +27,7 @@ test("shows the default avatar when the image fails to load, until the URL chang
   );
 
   fireEvent.error(container.querySelector("img") as HTMLImageElement);
-  expect(container.firstElementChild?.tagName).toBe("svg");
+  expect(container.querySelector("img")).toBeNull();
 
   rerender(<Avatar url="https://example.com/avatar.png" />);
   expect(container.querySelector("img")).toHaveAttribute(

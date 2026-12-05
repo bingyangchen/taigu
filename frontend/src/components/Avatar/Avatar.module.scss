@@ -9,6 +9,11 @@
 }
 
 .default {
+  overflow: hidden;
   background-color: var(--color-bg-subtle);
   color: var(--color-icon-muted);
+
+  & > svg {
+    display: block;
+  }
 }

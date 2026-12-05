@@ -45,4 +45,5 @@ export { default as IconThumbtack } from "./IconThumbtack";
 export { default as IconThumbtackBold } from "./IconThumbtackBold";
 export { default as IconTrash } from "./IconTrash";
 export { default as IconUser } from "./IconUser";
+export { default as IconUserFill } from "./IconUserFill";
 export { default as IconXLarge } from "./IconXLarge";

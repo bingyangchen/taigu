@@ -1,10 +1,11 @@
 import { useState } from "react";
 
+import { IconUserFill } from "../../icons";
 import Util from "../../utils/util";
 import styles from "./Avatar.module.scss";
 
 interface Props {
-  url: string | null | undefined;
+  url: string | null;
   className?: string;
 }
 
@@ -27,15 +28,11 @@ export default function Avatar({ url, className = "" }: Props) {
 
   // The default avatar when there is no avatar or it fails to load (ACCT-R9, ACCT-R15).
   return (
-    <svg
+    <span
       className={`${styles.main} ${styles.default} ${className}`}
-      viewBox="0 0 40 40"
-      fill="currentColor"
       role="presentation"
-      aria-hidden="true"
     >
-      <circle cx="20" cy="16" r="6" />
-      <ellipse cx="20" cy="36.5" rx="11.5" ry="10" />
-    </svg>
+      <IconUserFill sideLength="100%" />
+    </span>
   );
 }
