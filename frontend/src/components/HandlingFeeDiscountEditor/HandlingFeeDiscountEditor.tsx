@@ -274,9 +274,11 @@ export default function HandlingFeeDiscountEditor({
         hasLoadedNetHandlingFee ? (
           <HoldingChange
             label="累積費用與稅"
-            before={formatNumber(netHandlingFee)}
+            before={{ value: formatNumber(netHandlingFee) }}
             after={
-              netHandlingFeeAfter === null ? null : formatNumber(netHandlingFeeAfter)
+              netHandlingFeeAfter === null
+                ? null
+                : { value: formatNumber(netHandlingFeeAfter) }
             }
             unit="元"
           />

@@ -516,6 +516,14 @@ $stock-switch-button-size: 44px;
   }
 }
 
+.summary_unit {
+  // Same spacing as the 「%」 that PercentSign puts after a rate.
+  margin-left: var(--space-025);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-regular);
+}
+
 .summary_block .section_title,
 .action_block .section_title {
   margin-bottom: var(--space-200);

@@ -465,6 +465,22 @@ export function RecordSummary({
   );
 }
 
+/** A value of the holdings line, with its own unit when each side has one. */
+export interface HoldingAmount {
+  value: string;
+  unit?: string;
+}
+
+function renderHoldingAmount({ value, unit }: HoldingAmount): React.ReactElement {
+  return (
+    <>
+      <strong>{value}</strong>
+      {unit && <span>{unit}</span>}
+    </>
+  );
+}
+
+/** `unit` follows both values; each side's own unit goes in its `HoldingAmount`. */
 export function HoldingChange({
   label,
   before,
@@ -472,24 +488,24 @@ export function HoldingChange({
   unit,
 }: {
   label: string;
-  before: string;
-  after: string | null;
-  unit: string;
+  before: HoldingAmount;
+  after: HoldingAmount | null;
+  unit?: string;
 }): React.ReactElement {
   return (
     <>
       <span className={styles.muted}>{label}</span>
-      <strong>{before}</strong>
+      {renderHoldingAmount(before)}
       {after !== null && (
         <>
           <span className={styles.muted} aria-hidden="true">
             →
           </span>
           <VisuallyHidden.Root>變成</VisuallyHidden.Root>
-          <strong>{after}</strong>
+          {renderHoldingAmount(after)}
         </>
       )}
-      <span>{unit}</span>
+      {unit && <span>{unit}</span>}
     </>
   );
 }
