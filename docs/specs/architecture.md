@@ -23,7 +23,9 @@ flowchart LR
 ```mermaid
 flowchart LR
   browser("瀏覽器") --> proxy
+  device("其他裝置") -->|make tunnel 執行時| ngrok
   subgraph local ["開發者的本機"]
+    ngrok("ngrok") --> proxy
     proxy("reverse-proxy<br/>Nginx") -->|/api| api("api-server<br/>Django")
     proxy -->|/design/| design("design-server<br/>design/ 的草稿")
     proxy -->|其他路徑| frontend("前端的 dev server<br/>React、TypeScript")
@@ -38,14 +40,24 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 #### 從其他裝置連到 Dev 環境
 
-開發者執行 `make tunnel` 時，ngrok 把 dev 的 reverse proxy 開成一個 `ngrok-free.app` 的公開 HTTPS 網址，手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個網址，再用「Dev 環境的測試帳號登入」的按鈕登入。前端與後端為這個網址放寬了以下限制：
+開發者執行 `make tunnel` 時，compose 的 `ngrok` service 把 dev 的 reverse proxy 開成一個 ngrok 的公開 HTTPS 網址，手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個網址，再用「Dev 環境的測試帳號登入」的按鈕登入。`ngrok` service 放在 `tunnel` 這個 profile 底下，所以 `make start` 不會啟動它，而且它要用 `.env` 裡的 `NGROK_AUTHTOKEN` 連上 ngrok。`.env` 有 `NGROK_URL` 時，`make tunnel` 讓 ngrok 使用這個網域，網址就每次都一樣，手機存的書籤也一直能用。前端與後端為這個網址放寬了以下限制：
 
 - 前端在 dev build 一律把 request 送到同一個網域的 `/api/`，不依網域判斷，所以從 ngrok 網址打開的前端也連到 dev 的後端，不會連到 prod。
 - 後端在 `ENV` 是 `dev` 時，`ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 多接受 ngrok 免費方案的網域（`ngrok-free.app` 與 `ngrok-free.dev` 底下的所有網域），所以不用把每次的網址寫進設定。
 
-Google 登入在 ngrok 網址上不能用，因為 Google 只接受 OAuth client 事先設定的 redirect URI。
+在 ngrok 網址上，以下功能不能用：
 
-> 設計理由：ngrok 網址不另外加帳號密碼或 Google 登入的門檻，讓其他裝置打開網址後就能直接登入測試帳號。代價是 `make tunnel` 執行期間，任何人拿到網址都能登入測試帳號，也看得到 `DEBUG` 開啟時 Django 的錯誤頁，所以只在需要時執行，用完就關掉。不改成讓其他裝置在 Wi-Fi 下直接連開發者電腦的 IP，因為每台裝置都要另外安裝 mkcert 的 CA 並設定 `local.taigu.tw` 的 DNS，而且行動網路連不到。
+- Google 登入，因為 Google 只接受 OAuth client 事先設定的 redirect URI。
+- ECPay 付款，因為後端交給 ECPay 的回傳網址，以及付款完成後瀏覽器回到的網址，都在 `local.taigu.tw`，其他裝置連不到。
+
+2026-12 實測 ngrok 3 的免費方案，行為如下：
+
+- 沒有指定網址時，ngrok 每次啟動給的網址都不同，網址裡含開發者電腦的對外 IP，例如 `a850-1-161-45-118.ngrok-free.app`。ngrok 文件說 `--url https://` 會使用帳號固定的 dev domain，但實測的帳號仍拿到這種每次不同的網址，所以 `make tunnel` 要用 `NGROK_URL` 指定網域。
+- ngrok 轉給 reverse proxy 的 request 保留原本的 Host，所以 Django 看到的是 ngrok 網址。
+- ngrok 不驗證 reverse proxy 的憑證，所以 `local.taigu.tw` 的 mkcert 憑證不影響連線。
+- 瀏覽器第一次打開網址時，ngrok 會先顯示警告頁，按下 Visit Site 之後，頁面與前端的 API request 都直接轉到 reverse proxy。
+
+> 設計理由：ngrok 網址不另外加帳號密碼或 Google 登入的門檻，讓其他裝置打開網址後就能直接登入測試帳號。代價是 `make tunnel` 執行期間，任何人拿到網址都能登入測試帳號，也連得到前端的 Vite dev server、`/design/` 的草稿，以及 `DEBUG` 開啟時 Django 的錯誤頁，所以只在需要時執行，用完就關掉。ngrok 放在 compose 裡，不用開發者本機安裝的 ngrok，因為 dev 環境的每個服務都在 Docker 裡，開發者不用另外安裝 ngrok，版本也跟其他 image 一樣固定在 compose 檔裡。不改成讓其他裝置在 Wi-Fi 下直接連開發者電腦的 IP，因為每台裝置都要另外安裝 mkcert 的 CA 並設定 `local.taigu.tw` 的 DNS，而且行動網路連不到。
 
 ### Scheduler 執行的 Cron Job
 

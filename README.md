@@ -83,7 +83,7 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
   # Press Ctrl-C to stop
   ```
 
-  This command uses [ngrok](https://ngrok.com/download), which must be installed with your authtoken added, to give the running development server a public HTTPS URL. Open the Forwarding URL it shows on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入; Google sign-in does not work on that URL. Anyone with the URL can reach the development server while the tunnel runs.
+  This command runs [ngrok](https://ngrok.com/) in a container to give the running development server a public HTTPS URL. It needs `NGROK_AUTHTOKEN` in `.env`, which you can copy from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken). To keep the URL the same each time, also set `NGROK_URL` in `.env` to the domain on the Domains page of the ngrok dashboard. Open the Forwarding URL it shows on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入; Google sign-in does not work on that URL. Anyone with the URL can reach the development server while the tunnel runs.
 
 ### Validation
 

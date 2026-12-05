@@ -5,14 +5,15 @@ from main.origins import get_allowed_hosts, get_csrf_trusted_origins
 
 
 class TestDevTunnelOrigins:
+    @pytest.mark.parametrize("domain", ["ngrok-free.app", "ngrok-free.dev"])
     def test_dev_accepts_the_ngrok_url_of_make_tunnel(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, domain: str
     ) -> None:
         """Other devices open the dev environment through this URL."""
         monkeypatch.setattr(env, "ENV", Env.DEV)
 
-        assert ".ngrok-free.app" in get_allowed_hosts()
-        assert "https://*.ngrok-free.app" in get_csrf_trusted_origins()
+        assert f".{domain}" in get_allowed_hosts()
+        assert f"https://*.{domain}" in get_csrf_trusted_origins()
 
     def test_prod_does_not_accept_ngrok_urls(
         self, monkeypatch: pytest.MonkeyPatch

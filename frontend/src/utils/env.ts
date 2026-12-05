@@ -17,9 +17,8 @@ export default class Env {
   // not exist.
   public static get backendUrl(): string {
     // In dev the backend is always on the page's own host, including the ngrok URL
-    // of `make tunnel`, which isLocalhost would send to prod.
-    if (import.meta.env.DEV) return `${window.location.origin}/api/`;
-    return isLocalhost()
+    // of `make tunnel`, which isLocalhost alone would send to prod.
+    return import.meta.env.DEV || isLocalhost()
       ? `https://${window.location.hostname}/api/`
       : "https://api.taigu.tw/api/";
   }

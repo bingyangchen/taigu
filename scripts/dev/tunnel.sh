@@ -16,5 +16,11 @@ if [ -z "$(docker compose -f compose.dev.yaml ps --status running --quiet revers
     exit 1
 fi
 
+# ngrok skips verifying the upstream certificate, which is issued for local.taigu.tw.
+ngrok_args=(http https://reverse-proxy:443)
+if [ -n "${NGROK_URL:-}" ]; then
+    ngrok_args+=(--url "$NGROK_URL")
+fi
+
 printf "${BLUE}Open the Forwarding URL that ngrok shows on another device. Press Ctrl-C to stop.${RESET}\n"
-docker compose -f compose.dev.yaml --profile tunnel run --rm --no-deps ngrok
+docker compose -f compose.dev.yaml --profile tunnel run --rm --no-deps ngrok "${ngrok_args[@]}"
