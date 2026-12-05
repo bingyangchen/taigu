@@ -22,7 +22,7 @@ import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import Nav from "../../../utils/nav";
 import { settingsPagePath } from "../../../utils/router";
 import {
-  getStartAuthorizationErrorMessage,
+  getStartGoogleAuthorizationErrorMessage,
   makeGoogleCodeRequestBody,
   useGoogleAuthorization,
 } from "../../../utils/useGoogleAuthorization";
@@ -79,12 +79,11 @@ function AccountBinding() {
     try {
       await startGoogleAuthorization();
     } catch (error) {
-      dispatch(
-        pushToast({
-          type: "error",
-          text: getStartAuthorizationErrorMessage(error, BINDING_FAILED_MESSAGE),
-        }),
+      const message = getStartGoogleAuthorizationErrorMessage(
+        error,
+        BINDING_FAILED_MESSAGE,
       );
+      if (message) dispatch(pushToast({ type: "error", text: message }));
     }
   };
 

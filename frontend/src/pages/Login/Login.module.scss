@@ -4,9 +4,6 @@
 // The size of assets/welcome/frame-phone.webp, which PhoneFrame keeps.
 $phone-aspect: math.div(885, 1777);
 
-// Phones shorter than this need the height for the panel, so the phone is hidden.
-$phone-min-viewport-height: 760px;
-
 .main {
   display: grid;
   grid-template-columns: 1fr clamp(400px, 34vw, 520px);
@@ -242,22 +239,14 @@ $phone-min-viewport-height: 760px;
   }
 }
 
-@include ds.narrow-layout {
-  @media (height < $phone-min-viewport-height) {
-    .main {
-      height: auto;
-      min-height: 100dvh;
-    }
+// Login.tsx leaves the phone out on short narrow screens.
+.phone_hidden {
+  height: auto;
+  min-height: 100dvh;
 
-    .phone_slot,
-    .caption {
-      display: none;
-    }
-
-    // Just above the sheet rather than floating at the top.
-    .hero {
-      grid-template-rows: auto;
-      align-self: end;
-    }
+  // Just above the sheet rather than floating at the top.
+  .hero {
+    grid-template-rows: auto;
+    align-self: end;
   }
 }

@@ -6,13 +6,14 @@ import { Button, FullLogo, LoadingIcon, PageMeta, ToastList } from "../../compon
 import * as Icons from "../../icons";
 import { useAppDispatch } from "../../redux/hooks";
 import { loginWithGoogle } from "../../redux/slices/AccountSlice";
+import { NARROW_LAYOUT_SIZE } from "../../styles/tokens";
 import Api from "../../utils/api";
 import Env from "../../utils/env";
-import { useIsNarrowLayout, useLegalPageLinkTarget } from "../../utils/mediaQuery";
+import { useLegalPageLinkTarget, useMediaQuery } from "../../utils/mediaQuery";
 import Nav from "../../utils/nav";
 import { clearReturnUrl, consumeReturnUrl } from "../../utils/returnUrl";
 import {
-  getStartAuthorizationErrorMessage,
+  getStartGoogleAuthorizationErrorMessage,
   makeGoogleCodeRequestBody,
   useGoogleAuthorization,
 } from "../../utils/useGoogleAuthorization";
@@ -25,12 +26,17 @@ const LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。";
 const LOGIN_PATH = "/login";
 const WELCOME_PATH = `${Env.frontendRootPath}welcome`;
 
+// Phones shorter than this need the height for the panel, so the narrow layout
+// leaves the phone out.
+const PHONE_MIN_VIEWPORT_HEIGHT = 760;
+const PHONE_HIDDEN_QUERY = `(width < ${NARROW_LAYOUT_SIZE.width}px) and (height < ${PHONE_MIN_VIEWPORT_HEIGHT}px), (height < ${NARROW_LAYOUT_SIZE.height}px)`;
+
 function Login() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const legalLinkTarget = useLegalPageLinkTarget();
-  const isNarrowLayout = useIsNarrowLayout();
+  const isPhoneHidden = useMediaQuery(PHONE_HIDDEN_QUERY);
   const { isRequestingAuthorizationUrl, startGoogleAuthorization } =
     useGoogleAuthorization(LOGIN_PATH);
 
@@ -92,12 +98,14 @@ function Login() {
     try {
       await startGoogleAuthorization();
     } catch (error) {
-      setErrorMessage(getStartAuthorizationErrorMessage(error, LOGIN_FAILED_MESSAGE));
+      setErrorMessage(
+        getStartGoogleAuthorizationErrorMessage(error, LOGIN_FAILED_MESSAGE),
+      );
     }
   };
 
   return (
-    <main className={styles.main}>
+    <main className={`${styles.main} ${isPhoneHidden ? styles.phone_hidden : ""}`}>
       <PageMeta title="登入 | Taigu" noindex />
       <ToastList />
       <section className={styles.stage}>
@@ -110,19 +118,17 @@ function Login() {
             <br />
             不靠感覺。
           </p>
-          <div className={styles.phone_slot}>
-            {/* The narrow layout hides the phone on short screens, and the browser
-                skips a hidden image only when it is lazy. */}
-            <PhoneFrame priority={!isNarrowLayout} className={styles.phone}>
-              <PhoneScreenshot
-                screen={SCREENS.dashboard}
-                alt=""
-                priority={!isNarrowLayout}
-              />
-            </PhoneFrame>
-          </div>
+          {!isPhoneHidden && (
+            <div className={styles.phone_slot}>
+              <PhoneFrame priority className={styles.phone}>
+                <PhoneScreenshot screen={SCREENS.dashboard} alt="" priority />
+              </PhoneFrame>
+            </div>
+          )}
         </div>
-        <p className={styles.caption}>畫面為示意，帳號與交易資料皆為虛構。</p>
+        {!isPhoneHidden && (
+          <p className={styles.caption}>畫面為示意，帳號與交易資料皆為虛構。</p>
+        )}
       </section>
 
       <section className={styles.panel} aria-labelledby="login-title">

@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { store } from "../../redux/store";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
-import Api, { ConnectionError } from "../../utils/api";
+import Api, { ApiError, ConnectionError } from "../../utils/api";
 import Login from "./Login";
 
 vi.mock("../../utils/api", () => ({
@@ -110,14 +110,37 @@ test("[ACCT-R13.9] shows that Taigu cannot be reached when starting the login ca
       : Promise.reject(new ConnectionError(new TypeError("Failed to fetch"))),
   );
   renderLogin("/login");
+  const googleButton = screen.getByRole("button", { name: /使用 Google 帳號繼續/ });
 
-  fireEvent.click(screen.getByRole("button", { name: /使用 Google 帳號繼續/ }));
+  fireEvent.click(googleButton);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "無法連上 Taigu，請確認網路連線後再試一次。",
   );
   expect(window.location.pathname).toBe("/login");
+
+  fireEvent.click(googleButton);
+
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: /使用 Google 帳號繼續/ })).toBeEnabled(),
+    expect(
+      sendRequest.mock.calls.filter(([endpoint]) =>
+        endpoint.startsWith("account/authorization-url"),
+      ),
+    ).toHaveLength(2),
   );
+});
+
+test("[ACCT-R13.11] shows the login failure when starting the login gets an error from the backend", async () => {
+  window.history.replaceState({}, "", "/login");
+  sendRequest.mockImplementation((endpoint: string) =>
+    endpoint === "account/me"
+      ? Promise.resolve(false)
+      : Promise.reject(new ApiError({}, 500)),
+  );
+  renderLogin("/login");
+
+  fireEvent.click(screen.getByRole("button", { name: /使用 Google 帳號繼續/ }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("登入失敗，請重新登入。");
+  expect(window.location.pathname).toBe("/login");
 });
