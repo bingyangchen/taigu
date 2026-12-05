@@ -79,8 +79,13 @@ export const changeAccountBinding = createAsyncThunk(
             error instanceof ApiError && error.code === "GOOGLE_ALREADY_BOUND"
               ? "warning"
               : "error",
+
+          // Without a reason from the backend, such as when it cannot be reached,
+          // the toast shows the binding failure message (ACCT-R13).
           text:
-            error instanceof Error ? error.message : "更換綁定的帳號失敗，請再試一次。",
+            error instanceof ApiError && error.reason !== null
+              ? error.reason
+              : "更換綁定的帳號失敗，請再試一次。",
         }),
       );
       throw error;
@@ -101,7 +106,10 @@ export const login = createAsyncThunk(
 export const loginWithGoogle = createAsyncThunk(
   "account/loginWithGoogle",
   async (requestBody: URLSearchParams): Promise<void> => {
-    await Api.sendRequest("account/google-login", "post", requestBody);
+    // The login page shows its own error in place (ACCT-R13).
+    await Api.sendRequest("account/google-login", "post", requestBody, {
+      silentOnFailure: true,
+    });
     await Api.clearCache();
   },
 );
@@ -178,16 +186,6 @@ export const accountSlice = createSlice({
         state.isWaiting = false;
       })
       .addCase(login.rejected, (state) => {
-        state.isWaiting = false;
-      })
-
-      .addCase(loginWithGoogle.pending, (state) => {
-        state.isWaiting = true;
-      })
-      .addCase(loginWithGoogle.fulfilled, (state) => {
-        state.isWaiting = false;
-      })
-      .addCase(loginWithGoogle.rejected, (state) => {
         state.isWaiting = false;
       })
 

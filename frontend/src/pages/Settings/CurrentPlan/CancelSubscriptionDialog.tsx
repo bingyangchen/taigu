@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 import { Button } from "../../../components";
 import * as Icons from "../../../icons";
 import type { SubscriptionEntitlements } from "../../../types";
+import { useReturnFocusOnClose } from "../../../utils/useReturnFocusOnClose";
 import styles from "./CancelSubscriptionDialog.module.scss";
 import { formatDate } from "./date";
 
@@ -15,25 +16,22 @@ const impactItems = [
 
 export default function CancelSubscriptionDialog({
   subscription,
-  isOpen,
   isWaiting,
   errorMessage,
   onClose,
   onConfirm,
 }: {
   subscription: SubscriptionEntitlements;
-  isOpen: boolean;
   isWaiting: boolean;
   errorMessage: string | null;
   onClose: () => void;
   onConfirm: () => Promise<void>;
-}): React.ReactElement | null {
+}): React.ReactElement {
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const returnFocus = useReturnFocusOnClose();
   const periodEnd = formatDate(subscription.current_period_ends_at);
   const isWhitelisted = subscription.is_whitelisted === true;
   const isAwaitingRenewal = subscription.is_awaiting_renewal === true;
-
-  if (!isOpen) return null;
 
   return (
     <Dialog.Root open onOpenChange={(open) => !open && !isWaiting && onClose()}>
@@ -47,6 +45,7 @@ export default function CancelSubscriptionDialog({
           onInteractOutside={(event) => {
             if (isWaiting) event.preventDefault();
           }}
+          onCloseAutoFocus={returnFocus}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             titleRef.current?.focus();

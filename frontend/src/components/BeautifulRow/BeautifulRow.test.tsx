@@ -1,0 +1,37 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+
+import BeautifulRow from "./BeautifulRow";
+
+const user = userEvent.setup();
+
+/**
+ * A row such as 資料控制's export starts a download each time it acts, so holding a key
+ * on it must not start one per key repeat.
+ */
+test("acts once when Enter is held down", async () => {
+  const onClick = vi.fn();
+  render(<BeautifulRow onClick={onClick}>匯出交易紀錄</BeautifulRow>);
+  screen.getByRole("button", { name: "匯出交易紀錄" }).focus();
+
+  // Key repeats 100ms apart outlast the row's 250ms ripple.
+  await userEvent.setup({ delay: 100 }).keyboard("{Enter>8/}");
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  await waitFor(() => expect(onClick).toHaveBeenCalledTimes(1));
+});
+
+test("ignores clicks while waiting", async () => {
+  const onClick = vi.fn();
+  render(
+    <BeautifulRow onClick={onClick} waiting>
+      更換綁定的帳號
+    </BeautifulRow>,
+  );
+
+  await user.click(screen.getByRole("button", { name: "更換綁定的帳號" }));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+
+  expect(onClick).not.toHaveBeenCalled();
+});

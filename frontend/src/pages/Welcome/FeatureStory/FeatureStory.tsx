@@ -7,9 +7,9 @@ import holdingsScrollPoster from "../../../assets/welcome/holdings-scroll-poster
 import recordTradeVideo from "../../../assets/welcome/record-trade.mp4";
 import recordTradePoster from "../../../assets/welcome/record-trade-poster.webp";
 import Button from "../../../components/Button/Button";
+import PhoneFrame from "../../../components/PhoneFrame/PhoneFrame";
 import * as Icons from "../../../icons";
 import { makeWidthAtLeastQuery } from "../../../utils/mediaQuery";
-import PhoneFrame from "../PhoneFrame/PhoneFrame";
 import styles from "./FeatureStory.module.scss";
 
 // Each recording fills the phone's whole 390×844 screen, status bar included: the

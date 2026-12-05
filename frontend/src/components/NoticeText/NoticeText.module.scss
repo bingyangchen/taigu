@@ -1,0 +1,55 @@
+// Repeats the order in styles/base/index.scss, so it holds whichever file loads first.
+@layer base, primitives;
+
+@layer primitives {
+  .main {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-075);
+    margin: 0;
+    padding: 0 var(--space-150);
+    font-size: var(--font-size-xs);
+    line-height: var(--line-height-normal);
+
+    & > svg {
+      flex: none;
+      margin-top: var(--space-050);
+    }
+  }
+
+  .error {
+    color: var(--color-text-danger);
+  }
+
+  .warning {
+    padding: var(--space-100) var(--space-150);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-bg-warning-subtle);
+    color: var(--color-text-primary);
+
+    & > svg {
+      fill: var(--color-icon-warning);
+    }
+  }
+
+  // After the tones, so the placements override their boxes.
+  .inline {
+    padding: 0;
+    background-color: transparent;
+  }
+
+  .page {
+    gap: var(--space-100);
+    padding: var(--space-150) var(--space-200);
+    border-radius: var(--radius-lg);
+    font-size: var(--font-size-sm);
+
+    & > svg {
+      margin-top: var(--space-025);
+    }
+
+    &.error {
+      background-color: var(--color-bg-danger-subtle);
+    }
+  }
+}

@@ -51,17 +51,11 @@ function renderSettings(): void {
 }
 
 function queryInstallRow(): HTMLElement | null {
-  return screen.queryByText("安裝 Taigu");
+  return screen.queryByRole("button", { name: "安裝 Taigu" });
 }
 
-/**
- * A settings row takes clicks on the layer in front of its content, and acts once its
- * ripple ends.
- */
 async function clickInstallRow(): Promise<void> {
-  const layer = screen.getByText("安裝 Taigu").parentElement?.previousElementSibling;
-  if (!layer) throw new Error("The install row has no click layer");
-  await user.click(layer);
+  await user.click(screen.getByRole("button", { name: "安裝 Taigu" }));
 }
 
 async function getFirstStep(): Promise<HTMLElement> {

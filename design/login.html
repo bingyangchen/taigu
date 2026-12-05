@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>登入頁重新設計 | Taigu 設計稿</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      :root {
+        --demo-bar: 52px;
+      }
+      body {
+        margin: 0;
+        background-color: var(--color-bg-surface);
+        color: var(--color-text-primary);
+      }
+
+      /* Draft-only switcher, not part of the design. */
+      .demo_bar {
+        position: sticky;
+        top: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        gap: var(--space-150);
+        height: var(--demo-bar);
+        padding: 0 var(--space-150);
+        overflow-x: auto;
+        border-bottom: 1px solid var(--color-border-default);
+        background-color: var(--color-bg-surface);
+        font-size: var(--font-size-xs);
+        color: var(--color-text-secondary);
+        white-space: nowrap;
+      }
+      .demo_bar select {
+        min-height: 36px;
+        padding: 0 var(--space-100);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background-color: var(--color-bg-surface);
+        color: var(--color-text-primary);
+        font: inherit;
+      }
+      .demo_bar label {
+        display: flex;
+        align-items: center;
+        gap: var(--space-075);
+      }
+      body.bare .demo_bar {
+        display: none;
+      }
+      body.bare {
+        --demo-bar: 0px;
+      }
+
+      /* ---------- New design ---------- */
+      .login {
+        --panel-width: clamp(400px, 34vw, 520px);
+        display: grid;
+        grid-template-columns: 1fr var(--panel-width);
+        height: calc(100dvh - var(--demo-bar));
+        background:
+          radial-gradient(55% 60% at 28% 30%, var(--color-bg-shell-top), transparent 70%),
+          radial-gradient(45% 55% at 62% 85%, var(--color-bg-shell-bottom), transparent 70%),
+          var(--color-bg-page);
+      }
+      .stage {
+        position: relative;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: var(--space-400);
+        min-height: 0;
+        padding: var(--space-600) clamp(var(--space-500), 5vw, var(--space-1000))
+          var(--space-300);
+      }
+      .logo_link {
+        justify-self: start;
+        display: inline-flex;
+        border-radius: var(--radius-sm);
+      }
+      .logo_link img {
+        display: block;
+        height: 38px;
+      }
+      /* The headline and the phone share the space between the logo and the caption. */
+      .hero {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        gap: var(--space-500);
+        min-height: 0;
+      }
+      .headline {
+        margin: 0;
+        font-size: clamp(2.4rem, 0.6rem + 3.6vw, 4.5rem);
+        font-weight: 700;
+        line-height: 1.2;
+        letter-spacing: 0.02em;
+        text-wrap: balance;
+      }
+      /* The phone is sized to fit this slot whole, so it is never cut off. */
+      .phone_slot {
+        container-type: size;
+        display: grid;
+        place-items: center;
+        height: 100%;
+        min-height: 0;
+      }
+      .phone {
+        position: relative;
+        container-type: inline-size;
+        width: min(calc(100cqh * 885 / 1777), 100cqw, 320px);
+        aspect-ratio: 885 / 1777;
+        filter: var(--drop-shadow-image);
+        animation: rise 1.2s var(--ease-out) backwards;
+      }
+      /* Mirrors PhoneFrame and PhoneScreenshot on the welcome page. */
+      .phone .screen {
+        position: absolute;
+        left: calc(55 / 885 * 100%);
+        top: calc(51 / 1777 * 100%);
+        width: calc(775 / 885 * 100%);
+        height: calc(1673 / 1777 * 100%);
+        overflow: hidden;
+        border-radius: 12.5cqw;
+      }
+      .screenshot {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        background-color: var(--screen-bottom);
+      }
+      .status_bar {
+        flex: none;
+        aspect-ratio: 390 / 47;
+        background-color: var(--screen-top);
+      }
+      .viewport {
+        flex: none;
+        aspect-ratio: 390 / 763;
+      }
+      .viewport img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .home_bar {
+        position: relative;
+        flex: 1 0 auto;
+        background-color: var(--screen-bottom);
+      }
+      .home_indicator {
+        position: absolute;
+        left: 50%;
+        bottom: 2.4cqw;
+        width: 34cqw;
+        height: 1.3cqw;
+        border-radius: var(--radius-pill);
+        background-color: var(--color-text-primary);
+        translate: -50% 0;
+      }
+      .phone .frame {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        width: 100%;
+        height: 100%;
+      }
+      @keyframes rise {
+        from {
+          transform: translateY(40px);
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .phone {
+          animation: none;
+        }
+      }
+      .caption {
+        margin: 0;
+        font-size: var(--font-size-xs);
+        color: var(--color-text-secondary);
+      }
+
+      .panel {
+        display: flex;
+        flex-direction: column;
+        padding: var(--space-600) clamp(var(--space-500), 4vw, var(--space-800));
+        background-color: var(--color-bg-surface);
+        box-shadow: -1px 0 0 var(--color-border-default);
+      }
+      .panel_top {
+        display: flex;
+        justify-content: flex-end;
+        font-size: var(--font-size-sm);
+      }
+      .text_link {
+        color: var(--color-text-accent);
+        text-decoration: none;
+        border-radius: var(--radius-xs);
+      }
+      .text_link:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .panel_main {
+        margin-block: auto;
+        display: flex;
+        flex-direction: column;
+      }
+      .panel h1 {
+        margin: 0;
+        font-size: var(--font-size-4xl);
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      .action {
+        margin-top: var(--space-400);
+      }
+      .action .Button_main {
+        width: 100%;
+        min-height: 56px;
+        font-size: var(--font-size-md);
+        font-weight: 500;
+      }
+      .google_mark {
+        width: 20px;
+        height: 20px;
+        flex: none;
+      }
+      .status {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-150);
+        min-height: 56px;
+        border-radius: var(--radius-pill);
+        background-color: var(--color-bg-subtle);
+        font-size: var(--font-size-md);
+      }
+      .status img {
+        width: 20px;
+        height: 20px;
+      }
+      .alert {
+        display: flex;
+        gap: var(--space-100);
+        align-items: flex-start;
+        margin-top: var(--space-300);
+        padding: var(--space-150) var(--space-200);
+        border-radius: var(--radius-lg);
+        background-color: var(--color-bg-danger-subtle);
+        color: var(--color-text-danger);
+        font-size: var(--font-size-sm);
+        line-height: 1.6;
+      }
+      .alert svg {
+        flex: none;
+        margin-top: 3px;
+      }
+      .note {
+        margin: var(--space-200) 0 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        text-align: center;
+        text-wrap: balance;
+      }
+      .nowrap {
+        white-space: nowrap;
+      }
+      .legal {
+        display: flex;
+        gap: var(--space-250);
+        font-size: var(--font-size-xs);
+      }
+      .legal a {
+        color: var(--color-text-secondary);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        border-radius: var(--radius-xs);
+      }
+      [data-state] [data-show] {
+        display: none;
+      }
+      [data-state="idle"] [data-show~="idle"],
+      [data-state="requesting"] [data-show~="requesting"],
+      [data-state="signing"] [data-show~="signing"],
+      [data-state="failed"] [data-show~="failed"],
+      [data-state="offline"] [data-show~="offline"] {
+        display: flex;
+      }
+
+      /* Not enough width beside the panel for the headline and the phone side by side. */
+      @media (600px <= width < 960px) and (height >= 480px) {
+        .hero {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto 1fr;
+          align-items: stretch;
+        }
+      }
+
+      /* Narrow layout: the stage shrinks to a band and the panel becomes a sheet on the
+         bottom edge, so the button sits under the thumb. */
+      @media (width < 600px), (height < 480px) {
+        .login {
+          grid-template-columns: 1fr;
+          grid-template-rows: 1fr auto;
+        }
+        .stage {
+          gap: var(--space-300);
+          padding: var(--space-300) var(--space-250) var(--space-500);
+        }
+        .logo_link img {
+          height: 32px;
+        }
+        .hero {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto 1fr;
+          align-items: stretch;
+          gap: var(--space-300);
+        }
+        .headline {
+          font-size: clamp(2rem, 1rem + 5vw, 2.6rem);
+        }
+        /* Beside the logo. */
+        .caption {
+          position: absolute;
+          right: var(--space-250);
+          top: calc(var(--space-300) + 8px);
+        }
+        .panel {
+          position: relative;
+          margin-top: calc(-1 * var(--space-300));
+          padding: var(--space-400) var(--space-250)
+            calc(var(--space-250) + env(safe-area-inset-bottom));
+          border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+          box-shadow: none;
+        }
+        .panel_top {
+          display: none;
+        }
+        .panel h1 {
+          font-size: var(--font-size-3xl);
+        }
+        .action {
+          margin-top: var(--space-400);
+        }
+        .legal {
+          justify-content: center;
+          margin-top: var(--space-300);
+        }
+      }
+      /* Short phones such as the iPhone SE: the sheet needs the height. */
+      @media (width < 600px) and (height < 760px), (height < 480px) {
+        .login {
+          height: auto;
+          min-height: calc(100dvh - var(--demo-bar));
+        }
+        .phone_slot,
+        .caption {
+          display: none;
+        }
+        /* Keep the headline just above the sheet rather than floating at the top. */
+        .hero {
+          grid-template-rows: auto;
+          align-self: end;
+        }
+      }
+      /* ---------- Current design (for comparison) ---------- */
+      .current {
+        display: grid;
+        grid-template-columns: 1.618fr 1fr;
+        height: calc(100dvh - var(--demo-bar));
+      }
+      .current .left {
+        position: relative;
+      }
+      .current .left img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        filter: brightness(80%);
+      }
+      .current .right {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 3dvh;
+      }
+      .current .right img.logo {
+        height: 56px;
+      }
+      @media (width < 780px) {
+        .current {
+          display: flex;
+          justify-content: center;
+        }
+        .current .left {
+          display: none;
+        }
+      }
+      [data-variant="new"] .current,
+      [data-variant="current"] .login {
+        display: none;
+      }
+    </style>
+  </head>
+  <body data-variant="new">
+    <div class="demo_bar" role="group" aria-label="設計稿切換">
+      <label>版本
+        <select id="variant">
+          <option value="new">新設計</option>
+          <option value="current">現行版本</option>
+        </select>
+      </label>
+      <label>狀態
+        <select id="state">
+          <option value="idle">預設</option>
+          <option value="requesting">按下按鈕，等待前往 Google</option>
+          <option value="signing">從 Google 回來，正在登入</option>
+          <option value="failed">登入失敗</option>
+          <option value="offline">開始登入時連不上 Taigu</option>
+        </select>
+      </label>
+    </div>
+
+    <main class="login" data-state="idle">
+      <section class="stage" aria-hidden="false">
+        <a class="logo_link" href="/welcome" aria-label="Taigu 首頁">
+          <img src="/src/assets/logo-no-bg.png" alt="Taigu" />
+        </a>
+        <div class="hero">
+          <p class="headline">你的投資，<br />不靠感覺。</p>
+          <div class="phone_slot">
+            <div class="phone">
+              <div class="screen">
+                <!-- SCREENS.dashboard in Welcome/screens.ts -->
+                <div class="screenshot" style="--screen-top: #d1eeff; --screen-bottom: #f5f8ff">
+                  <div class="status_bar"></div>
+                  <div class="viewport">
+                    <img src="/src/assets/welcome/dashboard.webp" alt="" />
+                  </div>
+                  <div class="home_bar"><span class="home_indicator"></span></div>
+                </div>
+              </div>
+              <img class="frame" src="/src/assets/welcome/frame-phone.webp" alt="" />
+            </div>
+          </div>
+        </div>
+        <p class="caption">畫面為示意，帳號與交易資料皆為虛構。</p>
+      </section>
+
+      <section class="panel" aria-labelledby="login-title">
+        <div class="panel_top">
+          <a class="text_link" href="/welcome">認識 Taigu</a>
+        </div>
+        <div class="panel_main">
+          <h1 id="login-title">登入 Taigu</h1>
+
+          <div class="alert" role="alert" data-show="failed">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24,24H12C5.383,24,0,18.617,0,12S5.383,0,12,0s12,5.383,12,12v12ZM12,2C6.486,2,2,6.486,2,12s4.486,10,10,10h10V12c0-5.514-4.486-10-10-10Zm1,3h-2V15h2V5Zm0,12h-2v2h2v-2Z" /></svg>
+            <span>登入失敗，請重新登入。</span>
+          </div>
+          <div class="alert" role="alert" data-show="offline">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24,24H12C5.383,24,0,18.617,0,12S5.383,0,12,0s12,5.383,12,12v12ZM12,2C6.486,2,2,6.486,2,12s4.486,10,10,10h10V12c0-5.514-4.486-10-10-10Zm1,3h-2V15h2V5Zm0,12h-2v2h2v-2Z" /></svg>
+            <span>無法連上 Taigu，請確認網路連線後再試一次。</span>
+          </div>
+
+          <div class="action" data-show="idle failed offline">
+            <button class="Button_main Button_white Button_l Button_bordered Button_round" type="button">
+              <span class="Button_content">
+                <svg class="google_mark" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
+                使用 Google 帳號繼續
+              </span>
+            </button>
+          </div>
+          <div class="action" data-show="requesting">
+            <button class="Button_main Button_white Button_l Button_bordered Button_round" type="button" aria-label="使用 Google 帳號繼續" disabled>
+              <span class="Button_content"><img src="/src/assets/loading.svg" alt="" style="width: 20px; height: 20px" /></span>
+            </button>
+          </div>
+          <div class="action" data-show="signing">
+            <div class="status" role="status" style="width: 100%">
+              <img src="/src/assets/loading.svg" alt="" />
+              正在登入…
+            </div>
+          </div>
+
+          <p class="note">
+            新帳號可以免費試用 <span class="nowrap">Standard 方案一個月</span>。
+          </p>
+        </div>
+        <nav class="legal" aria-label="法律頁面">
+          <a href="/terms-of-service" target="_blank">服務條款</a>
+          <a href="/privacy-policy" target="_blank">隱私權政策</a>
+        </nav>
+      </section>
+    </main>
+
+    <div class="current">
+      <div class="left" style="background-color: var(--color-text-secondary)"></div>
+      <div class="right">
+        <div style="font-size: var(--font-size-xl)">歡迎使用</div>
+        <img class="logo" src="/src/assets/logo-no-bg.png" alt="Taigu" />
+        <button class="Button_main Button_white Button_l Button_bordered" type="button">
+          <span class="Button_content"><img src="/src/assets/google.png" alt="" style="height: 24px" />使用 Google 帳號繼續</span>
+        </button>
+      </div>
+    </div>
+
+    <script>
+      const params = new URLSearchParams(location.search);
+      const main = document.querySelector(".login");
+      const variant = document.getElementById("variant");
+      const state = document.getElementById("state");
+      if (params.has("bare")) document.body.classList.add("bare");
+      if (params.get("variant")) variant.value = params.get("variant");
+      if (params.get("state")) state.value = params.get("state");
+      const apply = () => {
+        document.body.dataset.variant = variant.value;
+        main.dataset.state = state.value;
+      };
+      variant.addEventListener("change", apply);
+      state.addEventListener("change", apply);
+      apply();
+    </script>
+  </body>
+</html>

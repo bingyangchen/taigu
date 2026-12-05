@@ -100,3 +100,52 @@ test("Back closes the sheet", async () => {
   expect(currentHash).toBe("");
   expect(currentPathname).toBe("/market/2330");
 });
+
+function SheetThatOpensAnotherSheet(): React.ReactElement {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsMenuOpen(true)}>
+        開啟選單
+      </button>
+      {isMenuOpen && (
+        <BottomSheet onClickBackground={() => setIsMenuOpen(false)}>
+          {(close) => (
+            <button type="button" onClick={() => close(() => setIsConfirmOpen(true))}>
+              刪除
+            </button>
+          )}
+        </BottomSheet>
+      )}
+      {isConfirmOpen && (
+        <BottomSheet onClickBackground={() => setIsConfirmOpen(false)}>
+          <button type="button" onClick={() => setIsConfirmOpen(false)}>
+            取消
+          </button>
+        </BottomSheet>
+      )}
+    </>
+  );
+}
+
+/**
+ * A keyboard user who opens a confirmation from a sheet continues from the control
+ * that opened the sheet, which is still on the page, rather than from the top of it.
+ */
+test("returns focus to the sheet's opener after a dialog the sheet opened closes", async () => {
+  render(
+    <MemoryRouter initialEntries={["/records"]}>
+      <SheetThatOpensAnotherSheet />
+    </MemoryRouter>,
+  );
+  const opener = screen.getByRole("button", { name: "開啟選單" });
+  await user.click(opener);
+  await user.click(await screen.findByRole("button", { name: "刪除" }));
+  await user.click(await screen.findByRole("button", { name: "取消" }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "取消" })).not.toBeInTheDocument(),
+  );
+  await waitFor(() => expect(opener).toHaveFocus());
+});

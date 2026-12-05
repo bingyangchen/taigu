@@ -7,7 +7,7 @@ import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
 import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
 import type { SubscriptionEntitlements } from "../../../types";
-import Api, { UNKNOWN_API_ERROR_MESSAGE } from "../../../utils/api";
+import Api, { ApiError } from "../../../utils/api";
 import { SessionChangedError } from "../../../utils/session";
 import CancelSubscriptionDialog from "./CancelSubscriptionDialog";
 import styles from "./CurrentPlan.module.scss";
@@ -55,7 +55,6 @@ export default function CurrentPlan(): React.ReactElement {
     text: string;
   } | null>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
-  const dialogTriggerRef = useRef<HTMLElement | null>(null);
 
   const loadBilling = useCallback(async (): Promise<void> => {
     const requestId = ++latestBillingRequestId.current;
@@ -267,7 +266,6 @@ export default function CurrentPlan(): React.ReactElement {
             priceYear={priceYear}
             yearlySavings={yearlySavings}
             onSelect={(interval) => {
-              rememberDialogTrigger();
               setPendingCheckout({
                 interval,
                 nextRenewalDate: getFirstPeriodEndDate(interval, new Date()),
@@ -328,7 +326,6 @@ export default function CurrentPlan(): React.ReactElement {
             children: "取消",
             onClick: () => {
               setPendingCheckout(null);
-              restoreDialogTriggerFocus();
             },
           }}
           submitButtonProps={{
@@ -372,14 +369,15 @@ export default function CurrentPlan(): React.ReactElement {
         </Modal>
       )}
 
-      <CancelSubscriptionDialog
-        subscription={subscription}
-        isOpen={isCancelDialogOpen}
-        isWaiting={isCancelingSubscription}
-        errorMessage={cancelSubscriptionError}
-        onClose={handleCloseCancelDialog}
-        onConfirm={handleCancelSubscription}
-      />
+      {isCancelDialogOpen && (
+        <CancelSubscriptionDialog
+          subscription={subscription}
+          isWaiting={isCancelingSubscription}
+          errorMessage={cancelSubscriptionError}
+          onClose={handleCloseCancelDialog}
+          onConfirm={handleCancelSubscription}
+        />
+      )}
     </div>
   );
 
@@ -391,9 +389,13 @@ export default function CurrentPlan(): React.ReactElement {
         "billing/subscription",
         "post",
         JSON.stringify({ plan: "standard", billing_interval: interval }),
+
+        // The page shows the error itself.
+        { silentOnFailure: true },
       )) as CheckoutResponse;
       submitCheckoutForm(response);
     } catch (error) {
+      if (error instanceof SessionChangedError) return;
       const text = getUserFacingError(error, "訂閱未建立，請稍後再試或確認付款資料。");
       setNotice({ type: "error", text });
       dispatch(pushToast({ type: "error", text }));
@@ -401,19 +403,7 @@ export default function CurrentPlan(): React.ReactElement {
     }
   }
 
-  // Neither dialog has a Radix trigger, so focus would fall to the page body when
-  // it closes.
-  function rememberDialogTrigger(): void {
-    dialogTriggerRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  }
-
-  function restoreDialogTriggerFocus(): void {
-    requestAnimationFrame(() => dialogTriggerRef.current?.focus());
-  }
-
   function handleOpenCancelDialog(): void {
-    rememberDialogTrigger();
     setCancelSubscriptionError(null);
     setIsCancelDialogOpen(true);
   }
@@ -422,7 +412,6 @@ export default function CurrentPlan(): React.ReactElement {
     if (isCancelingSubscription) return;
     setIsCancelDialogOpen(false);
     setCancelSubscriptionError(null);
-    restoreDialogTriggerFocus();
   }
 
   async function handleCancelSubscription(): Promise<void> {
@@ -445,6 +434,7 @@ export default function CurrentPlan(): React.ReactElement {
       dispatch(pushToast({ type: "success", text: "已停止自動續訂" }));
       void dispatch(fetchAccountInfo());
     } catch (error) {
+      if (error instanceof SessionChangedError) return;
       setCancelSubscriptionError(getCancelSubscriptionError(error));
     } finally {
       setIsCancelingSubscription(false);
@@ -700,11 +690,7 @@ function getStopNotice(subscription: SubscriptionEntitlements): string {
 }
 
 function getUserFacingError(error: unknown, fallback: string): string {
-  return error instanceof Error &&
-    error.message &&
-    error.message !== UNKNOWN_API_ERROR_MESSAGE
-    ? error.message
-    : fallback;
+  return error instanceof ApiError && error.reason !== null ? error.reason : fallback;
 }
 
 function getCancelSubscriptionError(error: unknown): string {

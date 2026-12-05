@@ -1,3 +1,5 @@
+@use "styles" as ds;
+
 .main {
   position: relative;
   display: flex;
@@ -25,6 +27,20 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
+    border: none;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+    outline: none;
+    &[data-waiting] {
+      cursor: default;
+    }
+
+    // The block around the rows clips their overflow.
+    &:focus-visible {
+      @include ds.focus-ring-inset;
+    }
     & > .ripple {
       position: absolute;
       border-radius: var(--radius-circle);

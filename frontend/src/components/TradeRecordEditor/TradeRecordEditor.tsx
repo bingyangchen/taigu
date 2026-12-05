@@ -65,6 +65,7 @@ import { useSecurityType } from "../../utils/useSecurityType";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
 import DeletePreview from "../DeletePreview/DeletePreview";
 import DollarSign from "../DollarSign/DollarSign";
+import type { Notice } from "../NoticeText/NoticeText";
 import {
   EditorBody,
   EditorDateField,
@@ -77,7 +78,6 @@ import {
   getSubmitButtonId,
   type HoldingAmount,
   HoldingChange,
-  type Notice,
   QuantityUnitControl,
   RecordEditorFrame,
   RecordSavedView,

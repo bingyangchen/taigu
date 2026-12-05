@@ -1,10 +1,5 @@
 @use "styles" as ds;
-
-// The frame image (assets/welcome/frame-phone.webp) is 885×1777 px and its screen is
-// transparent. The screen box covers the image's screen opening, extended a few
-// pixels under the bezel so no gap shows at the rounded corners.
-$frame-width: 885;
-$frame-height: 1777;
+@use "frame";
 
 // The screen's corner radius, in % of the phone's width (cqw), matching the frame.
 $screen-radius: 12.5cqw;
@@ -13,16 +8,19 @@ $screen-radius: 12.5cqw;
   position: relative;
   container-type: inline-size;
   isolation: isolate;
-  aspect-ratio: #{$frame-width} / #{$frame-height};
+  aspect-ratio: #{frame.$width} / #{frame.$height};
   filter: var(--drop-shadow-image);
 }
 
+// The frame image's screen is transparent. The screen box covers the image's screen
+// opening, extended a few pixels under the bezel so no gap shows at the rounded
+// corners.
 .screen {
   position: absolute;
-  left: calc(55 / $frame-width * 100%);
-  top: calc(51 / $frame-height * 100%);
-  width: calc(775 / $frame-width * 100%);
-  height: calc(1673 / $frame-height * 100%);
+  left: calc(55 / frame.$width * 100%);
+  top: calc(51 / frame.$height * 100%);
+  width: calc(775 / frame.$width * 100%);
+  height: calc(1673 / frame.$height * 100%);
   overflow: hidden;
   border-radius: $screen-radius;
   background-color: var(--color-bg-surface);

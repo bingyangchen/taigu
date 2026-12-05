@@ -33,6 +33,7 @@ export { default as MarketIndexSummary } from "./MarketIndexSummary/MarketIndexS
 export { default as MarketValuePieChart } from "./MarketValuePieChart/MarketValuePieChart";
 export { default as Modal } from "./Modal/Modal";
 export { default as NavTab } from "./NavTab/NavTab";
+export { default as NoticeText } from "./NoticeText/NoticeText";
 export { default as OfflineNotice } from "./OfflineNotice/OfflineNotice";
 export { default as PageHeader } from "./PageHeader/PageHeader";
 export { default as PageMeta } from "./PageMeta/PageMeta";
