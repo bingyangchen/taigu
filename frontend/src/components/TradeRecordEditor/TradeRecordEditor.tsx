@@ -39,7 +39,6 @@ import {
   getDefaultTaxRateChoice,
   getFixedTaxNote,
   getHeldShares,
-  getHeldSharesUnit,
   getInitialQuantityUnit,
   getMaxQuantityDecimals,
   getPriceLimitRange,
@@ -55,6 +54,7 @@ import {
   parseNumberText,
   quantityUnitToLabel,
   rememberQuantityUnit,
+  splitHeldShares,
   type TaxRateChoice,
   taxRateChoiceToLabel,
   tradeSideToLabel,
@@ -267,13 +267,8 @@ function getFilledSteps(
 
 // REC-R23: a shortfall takes its unit from the missing shares too (HOLD-R10).
 function getHeldSharesAmount(shares: number): Required<HoldingAmount> {
-  const heldShares = Math.abs(shares);
-  const unit = getHeldSharesUnit(heldShares);
-  const value = formatQuantityFieldText(heldShares, unit);
-  return {
-    value: shares < 0 ? `不足 ${value}` : value,
-    unit: quantityUnitToLabel[unit],
-  };
+  const { value, unit } = splitHeldShares(Math.abs(shares));
+  return { value: shares < 0 ? `不足 ${value}` : value, unit };
 }
 
 function formatHeldSharesChange(shares: number): string {
