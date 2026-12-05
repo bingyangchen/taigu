@@ -22,6 +22,7 @@ import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import Nav from "../../../utils/nav";
 import { settingsPagePath } from "../../../utils/router";
 import {
+  getStartAuthorizationErrorMessage,
   makeGoogleCodeRequestBody,
   useGoogleAuthorization,
 } from "../../../utils/useGoogleAuthorization";
@@ -73,9 +74,18 @@ function AccountBinding() {
     void bindAccount();
   }, [dispatch, searchParamsRef]);
 
-  const handleClickGoogleLogin = (): void => {
+  const handleClickGoogleLogin = async (): Promise<void> => {
     setActiveModalName(null);
-    void startGoogleAuthorization();
+    try {
+      await startGoogleAuthorization();
+    } catch (error) {
+      dispatch(
+        pushToast({
+          type: "error",
+          text: getStartAuthorizationErrorMessage(error, BINDING_FAILED_MESSAGE),
+        }),
+      );
+    }
   };
 
   // The binding flow starts from the 「更換綁定的帳號」 row, so the row shows the waiting state.

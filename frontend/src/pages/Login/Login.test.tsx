@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -100,4 +100,24 @@ test("[ACCT-R14.3] shows no error after canceling at Google even if the backend 
   expect(
     screen.getByRole("button", { name: /使用 Google 帳號繼續/ }),
   ).toBeInTheDocument();
+});
+
+test("[ACCT-R13.9] shows that Taigu cannot be reached when starting the login cannot reach the backend", async () => {
+  window.history.replaceState({}, "", "/login");
+  sendRequest.mockImplementation((endpoint: string) =>
+    endpoint === "account/me"
+      ? Promise.resolve(false)
+      : Promise.reject(new ConnectionError(new TypeError("Failed to fetch"))),
+  );
+  renderLogin("/login");
+
+  fireEvent.click(screen.getByRole("button", { name: /使用 Google 帳號繼續/ }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "無法連上 Taigu，請確認網路連線後再試一次。",
+  );
+  expect(window.location.pathname).toBe("/login");
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /使用 Google 帳號繼續/ })).toBeEnabled(),
+  );
 });

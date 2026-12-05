@@ -6,12 +6,13 @@ import { Button, FullLogo, LoadingIcon, PageMeta, ToastList } from "../../compon
 import * as Icons from "../../icons";
 import { useAppDispatch } from "../../redux/hooks";
 import { loginWithGoogle } from "../../redux/slices/AccountSlice";
-import Api, { ConnectionError } from "../../utils/api";
+import Api from "../../utils/api";
 import Env from "../../utils/env";
-import { useIsPWA } from "../../utils/mediaQuery";
+import { useIsNarrowLayout, useLegalPageLinkTarget } from "../../utils/mediaQuery";
 import Nav from "../../utils/nav";
 import { clearReturnUrl, consumeReturnUrl } from "../../utils/returnUrl";
 import {
+  getStartAuthorizationErrorMessage,
   makeGoogleCodeRequestBody,
   useGoogleAuthorization,
 } from "../../utils/useGoogleAuthorization";
@@ -21,7 +22,6 @@ import { SCREENS } from "../Welcome/screens";
 import styles from "./Login.module.scss";
 
 const LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。";
-const UNREACHABLE_MESSAGE = "無法連上 Taigu，請確認網路連線後再試一次。";
 const LOGIN_PATH = "/login";
 const WELCOME_PATH = `${Env.frontendRootPath}welcome`;
 
@@ -29,7 +29,8 @@ function Login() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const isPWA = useIsPWA();
+  const legalLinkTarget = useLegalPageLinkTarget();
+  const isNarrowLayout = useIsNarrowLayout();
   const { isRequestingAuthorizationUrl, startGoogleAuthorization } =
     useGoogleAuthorization(LOGIN_PATH);
 
@@ -91,14 +92,9 @@ function Login() {
     try {
       await startGoogleAuthorization();
     } catch (error) {
-      setErrorMessage(
-        error instanceof ConnectionError ? UNREACHABLE_MESSAGE : LOGIN_FAILED_MESSAGE,
-      );
+      setErrorMessage(getStartAuthorizationErrorMessage(error, LOGIN_FAILED_MESSAGE));
     }
   };
-
-  // A new tab in the PWA would leave Taigu for the browser (PUB-R3).
-  const legalLinkTarget = isPWA ? "_self" : "_blank";
 
   return (
     <main className={styles.main}>
@@ -115,8 +111,14 @@ function Login() {
             不靠感覺。
           </p>
           <div className={styles.phone_slot}>
-            <PhoneFrame priority className={styles.phone}>
-              <PhoneScreenshot screen={SCREENS.dashboard} alt="" priority />
+            {/* The narrow layout hides the phone on short screens, and the browser
+                skips a hidden image only when it is lazy. */}
+            <PhoneFrame priority={!isNarrowLayout} className={styles.phone}>
+              <PhoneScreenshot
+                screen={SCREENS.dashboard}
+                alt=""
+                priority={!isNarrowLayout}
+              />
             </PhoneFrame>
           </div>
         </div>
@@ -152,7 +154,7 @@ function Login() {
               waiting={isRequestingAuthorizationUrl}
               onClick={handleClickGoogle}
             >
-              <img className={styles.google_mark} src={google} alt="" />
+              <img className={styles.google_logo} src={google} alt="" />
               使用 Google 帳號繼續
             </Button>
           )}

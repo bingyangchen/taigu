@@ -23,7 +23,7 @@ import {
   useInstallMethod,
 } from "../../utils/appInstall";
 import Env from "../../utils/env";
-import { useIsPWA } from "../../utils/mediaQuery";
+import { useLegalPageLinkTarget } from "../../utils/mediaQuery";
 import DetailsCarousel from "./DetailsCarousel/DetailsCarousel";
 import FeatureStory from "./FeatureStory/FeatureStory";
 import LaptopFrame from "./LaptopFrame/LaptopFrame";
@@ -134,11 +134,9 @@ export default function Welcome(): React.ReactElement {
     return () => main.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const isPWA = useIsPWA();
   const installMethod = useInstallMethod();
 
-  // A new tab in the PWA would leave Taigu for the browser (PUB-R3).
-  const legalLinkTarget = isPWA ? "_self" : "_blank";
+  const legalLinkTarget = useLegalPageLinkTarget();
 
   const handleInstall = (): void => {
     if (installMethod.kind === "direct") void promptDirectInstall();

@@ -79,8 +79,9 @@ export const changeAccountBinding = createAsyncThunk(
             error instanceof ApiError && error.code === "GOOGLE_ALREADY_BOUND"
               ? "warning"
               : "error",
+
           // Without a reason from the backend, such as when it cannot be reached,
-          // the page shows its own failure message (ACCT-R13).
+          // the toast shows the binding failure message (ACCT-R13).
           text:
             error instanceof ApiError && error.message !== UNKNOWN_API_ERROR_MESSAGE
               ? error.message
@@ -185,16 +186,6 @@ export const accountSlice = createSlice({
         state.isWaiting = false;
       })
       .addCase(login.rejected, (state) => {
-        state.isWaiting = false;
-      })
-
-      .addCase(loginWithGoogle.pending, (state) => {
-        state.isWaiting = true;
-      })
-      .addCase(loginWithGoogle.fulfilled, (state) => {
-        state.isWaiting = false;
-      })
-      .addCase(loginWithGoogle.rejected, (state) => {
         state.isWaiting = false;
       })
 

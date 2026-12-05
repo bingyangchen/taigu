@@ -42,3 +42,8 @@ export function useIsNarrowLayout(): boolean {
 export function useIsPWA(): boolean {
   return useMediaQuery(PWA_QUERY);
 }
+
+/** A new tab in the PWA would leave Taigu for the browser (PUB-R3). */
+export function useLegalPageLinkTarget(): "_self" | "_blank" {
+  return useIsPWA() ? "_self" : "_blank";
+}

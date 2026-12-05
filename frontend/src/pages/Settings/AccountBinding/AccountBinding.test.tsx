@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -32,6 +32,7 @@ beforeEach(() => {
   for (const toast of store.getState().toast.toasts) {
     store.dispatch(removeToast(toast.id));
   }
+
   // The store keeps a thunk's result only when its pending action came first.
   store.dispatch(fetchAccountInfo.pending("request-id"));
   store.dispatch(
@@ -72,4 +73,36 @@ test("[ACCT-R13.8] shows the binding failure when the backend answers 502 withou
     new ApiError({ message: undefined }, 502),
   );
   await expectBindingFailureAfterGoogle();
+});
+
+test("[ACCT-R13.10] shows that Taigu cannot be reached when starting the binding cannot reach the backend", async () => {
+  const bindingPath = "/settings/account-binding";
+  window.history.replaceState({}, "", bindingPath);
+  vi.mocked(Api.sendRequest).mockRejectedValue(
+    new ConnectionError(new TypeError("Failed to fetch")),
+  );
+  const router = createMemoryRouter(
+    [{ path: bindingPath, element: <AccountBinding /> }],
+    { initialEntries: [bindingPath] },
+  );
+  render(
+    <Provider store={store}>
+      <RouterProvider router={router} />
+    </Provider>,
+  );
+
+  // BeautifulRow takes clicks on the mask in front of its content.
+  const rowContent = screen.getByText("更換綁定的帳號");
+  const rowMask = rowContent.parentElement?.parentElement?.firstElementChild;
+  if (!rowMask) throw new Error("The row has no mask to click.");
+  fireEvent.click(rowMask);
+  fireEvent.click(await screen.findByText("綁定 Google 帳號"));
+
+  await waitFor(() =>
+    expect(store.getState().toast.toasts.map((toast) => toast.text)).toEqual([
+      "無法連上 Taigu，請確認網路連線後再試一次。",
+    ]),
+  );
+  expect(window.location.pathname).toBe(bindingPath);
+  expect(screen.getByText(ORIGINAL_EMAIL)).toBeInTheDocument();
 });

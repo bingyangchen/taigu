@@ -1,6 +1,19 @@
 import { useLayoutEffect, useState } from "react";
 
-import Api from "./api";
+import Api, { ConnectionError } from "./api";
+
+/**
+ * Picks the message for an authorization that fails to start, which leaves the user
+ * on the page that started it (ACCT-R13).
+ */
+export function getStartAuthorizationErrorMessage(
+  error: unknown,
+  pageFailureMessage: string,
+): string {
+  return error instanceof ConnectionError
+    ? "無法連上 Taigu，請確認網路連線後再試一次。"
+    : pageFailureMessage;
+}
 
 /**
  * Sends the browser to Google to sign in, and reports whether it is waiting for the
