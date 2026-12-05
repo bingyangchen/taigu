@@ -1,7 +1,7 @@
 ---
 id: "0018"
 title: pwa-install-prompt
-status: draft
+status: approved
 specs:
   - docs/specs/app-install.md
   - docs/specs/public-pages.md
