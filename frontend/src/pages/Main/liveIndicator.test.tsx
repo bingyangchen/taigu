@@ -221,6 +221,16 @@ test("[MKT-R24.2] turns the light off at 13:30 without another fetch", async () 
   expect(countRequests("market/market-index")).toBe(indexRequests);
 });
 
+test("[MKT-R13.8] shows only the light on the index card during the session", async () => {
+  await renderPage("/");
+  expect(queryLight("指數")).toBeInTheDocument();
+  expect(screen.queryByText(/行情日期/)).not.toBeInTheDocument();
+
+  await advance(3.5 * 60 * 60_000);
+  expect(queryLight("指數")).not.toBeInTheDocument();
+  expect(screen.getByText("行情日期 2026/12/01")).toBeInTheDocument();
+});
+
 test("[MKT-R24.3] keeps the light off on a holiday", async () => {
   // Monday 2026-11-30 is a holiday; the latest TAIEX quote is last Friday's.
   vi.setSystemTime(new Date("2026-11-30T02:00:00Z"));
