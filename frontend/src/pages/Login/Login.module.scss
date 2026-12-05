@@ -1,57 +1,263 @@
+@use "sass:math";
 @use "styles" as ds;
+
+// The size of assets/welcome/frame-phone.webp, which PhoneFrame keeps.
+$phone-aspect: math.div(885, 1777);
+
+// Phones shorter than this need the height for the panel, so the phone is hidden.
+$phone-min-viewport-height: 760px;
 
 .main {
   display: grid;
-  grid-template-columns: 1.618fr 1fr;
-  width: 100vw;
+  grid-template-columns: 1fr clamp(400px, 34vw, 520px);
   height: 100dvh;
-  @include ds.down(md) {
-    display: flex;
-    justify-content: center;
+  background:
+    radial-gradient(55% 60% at 28% 30%, var(--color-bg-shell-top), transparent 70%),
+    radial-gradient(45% 55% at 62% 85%, var(--color-bg-shell-bottom), transparent 70%),
+    var(--color-bg-page);
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-400);
+  min-height: 0;
+  padding: var(--space-600) clamp(var(--space-500), 5vw, var(--space-1000))
+    var(--space-300);
+}
+
+.logo_link {
+  justify-self: start;
+  border-radius: var(--radius-sm);
+}
+
+// The headline and the phone share the space between the logo and the caption.
+.hero {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-500);
+  min-height: 0;
+}
+
+.headline {
+  margin: 0;
+  font-size: var(--font-size-display-title);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+// The phone is sized to fit this slot whole, so it is never cut off.
+.phone_slot {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 0;
+}
+
+.phone {
+  width: min(100cqh * $phone-aspect, 100cqw, 320px);
+  animation: rise 1.2s var(--ease-out) backwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
-  & > .left {
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(var(--space-500));
+    opacity: 0;
+  }
+}
+
+.caption {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-600) clamp(var(--space-500), 4vw, var(--space-800));
+  background-color: var(--color-bg-surface);
+  box-shadow: -1px 0 0 var(--color-border-default);
+}
+
+.panel_top {
+  display: flex;
+  justify-content: flex-end;
+  font-size: var(--font-size-sm);
+}
+
+.text_link {
+  border-radius: var(--radius-xs);
+  color: var(--color-text-accent);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.panel_main {
+  display: flex;
+  flex-direction: column;
+  margin-block: auto;
+
+  h1 {
+    margin: 0;
+    font-size: var(--font-size-4xl);
+    font-weight: var(--font-weight-bold);
+  }
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-100);
+  margin-top: var(--space-300);
+  padding: var(--space-150) var(--space-200);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-danger-subtle);
+  color: var(--color-text-danger);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+
+  svg {
+    flex: none;
+    margin-top: var(--space-025);
+  }
+}
+
+.google_button,
+.status {
+  width: 100%;
+  min-height: 56px;
+  margin-top: var(--space-400);
+}
+
+.google_mark {
+  width: 20px;
+  height: 20px;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-150);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-subtle);
+  font-size: var(--font-size-md);
+}
+
+.note {
+  margin: var(--space-200) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.legal {
+  display: flex;
+  gap: var(--space-250);
+  font-size: var(--font-size-xs);
+
+  a {
+    border-radius: var(--radius-xs);
+    color: var(--color-text-secondary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+// Not enough width beside the panel for the headline and the phone side by side.
+@include ds.wide-layout {
+  @include ds.down(lg) {
+    .hero {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto 1fr;
+      align-items: stretch;
+    }
+  }
+}
+
+// The stage becomes a band at the top and the panel a sheet on the bottom edge, so
+// the button sits under the thumb.
+@include ds.narrow-layout {
+  .main {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+
+  .stage {
+    gap: var(--space-300);
+    padding: var(--space-300) var(--space-250) var(--space-500);
+  }
+
+  .hero {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    align-items: stretch;
+    gap: var(--space-300);
+  }
+
+  // Beside the logo.
+  .caption {
+    position: absolute;
+    top: calc(var(--space-300) + var(--space-100));
+    right: var(--space-250);
+  }
+
+  .panel {
     position: relative;
-    @include ds.down(md) {
+    margin-top: calc(-1 * var(--space-300));
+    padding: var(--space-400) var(--space-250)
+      calc(var(--space-250) + env(safe-area-inset-bottom));
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+    box-shadow: none;
+  }
+
+  .panel_top {
+    display: none;
+  }
+
+  .panel_main h1 {
+    font-size: var(--font-size-3xl);
+  }
+
+  .legal {
+    justify-content: center;
+    margin-top: var(--space-300);
+  }
+}
+
+@include ds.narrow-layout {
+  @media (height < $phone-min-viewport-height) {
+    .main {
+      height: auto;
+      min-height: 100dvh;
+    }
+
+    .phone_slot,
+    .caption {
       display: none;
     }
-    &::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: 0;
-      height: 100%;
-      width: 100%;
-      backdrop-filter: brightness(80%);
-    }
-    &::after {
-      content: "Image by Taigu";
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      padding: var(--space-150);
-      color: var(--color-text-inverse);
-      font-size: var(--font-size-xs);
-      letter-spacing: calc(0.5 * var(--letter-spacing-base));
-      text-shadow: 0 0 5px var(--color-bg-backdrop);
-    }
-    & > img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-  }
-  & > .right {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    gap: 3dvh;
-    & > .greeting {
-      font-size: var(--font-size-xl);
-    }
-    .google_icon {
-      height: 24px;
-      margin-right: var(--space-075);
+
+    // Just above the sheet rather than floating at the top.
+    .hero {
+      grid-template-rows: auto;
+      align-self: end;
     }
   }
 }

@@ -1,13 +1,14 @@
 import { memo, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import google from "../../assets/google.png";
-import { Button, FullLogo, PageMeta, ToastList } from "../../components";
-import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { Button, FullLogo, LoadingIcon, PageMeta, ToastList } from "../../components";
+import * as Icons from "../../icons";
+import { useAppDispatch } from "../../redux/hooks";
 import { loginWithGoogle } from "../../redux/slices/AccountSlice";
-import { pushToast } from "../../redux/slices/ToastSlice";
-import Api from "../../utils/api";
+import Api, { ConnectionError } from "../../utils/api";
 import Env from "../../utils/env";
+import { useIsPWA } from "../../utils/mediaQuery";
 import Nav from "../../utils/nav";
 import { clearReturnUrl, consumeReturnUrl } from "../../utils/returnUrl";
 import {
@@ -15,19 +16,27 @@ import {
   useGoogleAuthorization,
 } from "../../utils/useGoogleAuthorization";
 import { useLatestRef } from "../../utils/useLatestRef";
+import PhoneFrame, { PhoneScreenshot } from "../Welcome/PhoneFrame/PhoneFrame";
+import { SCREENS } from "../Welcome/screens";
 import styles from "./Login.module.scss";
 
 const LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。";
+const UNREACHABLE_MESSAGE = "無法連上 Taigu，請確認網路連線後再試一次。";
 const LOGIN_PATH = "/login";
+const WELCOME_PATH = `${Env.frontendRootPath}welcome`;
 
 function Login() {
-  const isWaiting = useAppSelector((state) => state.account.isWaiting);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [coverImage, setCoverImage] = useState<string | undefined>(undefined);
+  const isPWA = useIsPWA();
   const { isRequestingAuthorizationUrl, startGoogleAuthorization } =
     useGoogleAuthorization(LOGIN_PATH);
+
+  // Read on the first render, so the page coming back from Google never shows a
+  // button that would start a new authorization and void this one (ACCT-R1).
+  const [isSigningIn, setIsSigningIn] = useState(() => searchParams.has("code"));
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // The sign-in below reads the query string after a request resolves, by which time
   // the URL may have changed.
@@ -35,11 +44,15 @@ function Login() {
 
   useEffect(() => {
     const signIn = async (): Promise<void> => {
-      // Vite resolves the template only when its placeholder is a plain variable.
-      const coverNumber = Math.floor(Math.random() * 5) + 1;
-      setCoverImage((await import(`../../assets/cover0${coverNumber}.webp`)).default);
+      let isLoggedIn = false;
+      try {
+        isLoggedIn = Boolean(await Api.sendRequest("account/me", "get"));
+      } catch {
+        // Not knowing whether the user is logged in, the page still sends Google's
+        // code, whose own failure ACCT-R13 handles.
+      }
 
-      if (await Api.sendRequest("account/me", "get")) {
+      if (isLoggedIn) {
         clearReturnUrl();
         navigate(Env.frontendRootPath, { replace: true });
       } else if (searchParamsRef.current.get("code")) {
@@ -55,40 +68,103 @@ function Login() {
           navigate(consumeReturnUrl(), { replace: true });
         } catch {
           Nav.clearSearchParams();
+          setIsSigningIn(false);
+          setErrorMessage(LOGIN_FAILED_MESSAGE);
         }
       } else if (searchParamsRef.current.get("error")) {
         const isCanceled = searchParamsRef.current.get("error") === "access_denied";
         Nav.clearSearchParams();
-        if (!isCanceled) {
-          dispatch(pushToast({ type: "error", text: LOGIN_FAILED_MESSAGE }));
-        }
+        if (!isCanceled) setErrorMessage(LOGIN_FAILED_MESSAGE);
       }
     };
     void signIn();
   }, [dispatch, navigate, searchParamsRef]);
 
+  const handleClickGoogle = async (): Promise<void> => {
+    setErrorMessage(null);
+    try {
+      await startGoogleAuthorization();
+    } catch (error) {
+      setErrorMessage(
+        error instanceof ConnectionError ? UNREACHABLE_MESSAGE : LOGIN_FAILED_MESSAGE,
+      );
+    }
+  };
+
+  // A new tab in the PWA would leave Taigu for the browser (PUB-R3).
+  const legalLinkTarget = isPWA ? "_self" : "_blank";
+
   return (
-    <div className={styles.main}>
+    <main className={styles.main}>
       <PageMeta title="登入 | Taigu" noindex />
       <ToastList />
-      <div className={styles.left}>
-        <img src={coverImage} alt="cover" />
-      </div>
-      <div className={styles.right}>
-        <div className={styles.greeting}>歡迎使用</div>
-        <FullLogo size="l" />
-        <Button
-          variant="white"
-          size="l"
-          bordered
-          waiting={isWaiting || isRequestingAuthorizationUrl}
-          onClick={startGoogleAuthorization}
-        >
-          <img className={styles.google_icon} src={google} alt="google login" />
-          使用 Google 帳號繼續
-        </Button>
-      </div>
-    </div>
+      <section className={styles.stage}>
+        <Link to={WELCOME_PATH} className={styles.logo_link} aria-label="Taigu 首頁">
+          <FullLogo size="s" />
+        </Link>
+        <div className={styles.hero}>
+          <p className={styles.headline}>
+            你的投資，
+            <br />
+            不靠感覺。
+          </p>
+          <div className={styles.phone_slot}>
+            <PhoneFrame priority className={styles.phone}>
+              <PhoneScreenshot screen={SCREENS.dashboard} alt="" priority />
+            </PhoneFrame>
+          </div>
+        </div>
+        <p className={styles.caption}>畫面為示意，帳號與交易資料皆為虛構。</p>
+      </section>
+
+      <section className={styles.panel} aria-labelledby="login-title">
+        <div className={styles.panel_top}>
+          <Link to={WELCOME_PATH} className={styles.text_link}>
+            認識 Taigu
+          </Link>
+        </div>
+        <div className={styles.panel_main}>
+          <h1 id="login-title">登入 Taigu</h1>
+          {errorMessage && (
+            <div className={styles.alert} role="alert">
+              <Icons.IconExclamation sideLength="16" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+          {isSigningIn ? (
+            <div className={styles.status} role="status">
+              <LoadingIcon />
+              正在登入…
+            </div>
+          ) : (
+            <Button
+              variant="white"
+              size="l"
+              bordered
+              round
+              className={styles.google_button}
+              waiting={isRequestingAuthorizationUrl}
+              onClick={handleClickGoogle}
+            >
+              <img className={styles.google_mark} src={google} alt="" />
+              使用 Google 帳號繼續
+            </Button>
+          )}
+          <p className={styles.note}>
+            新帳號可以免費試用{" "}
+            <span className={styles.nowrap}>Standard 方案一個月</span>。
+          </p>
+        </div>
+        <nav className={styles.legal} aria-label="法律頁面">
+          <Link to="/terms-of-service" target={legalLinkTarget}>
+            服務條款
+          </Link>
+          <Link to="/privacy-policy" target={legalLinkTarget}>
+            隱私權政策
+          </Link>
+        </nav>
+      </section>
+    </main>
   );
 }
 

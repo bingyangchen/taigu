@@ -1,0 +1,78 @@
+import { act, render, screen } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { beforeEach, expect, test, vi } from "vitest";
+
+import { store } from "../../redux/store";
+import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
+import Api, { ConnectionError } from "../../utils/api";
+import Login from "./Login";
+
+vi.mock("../../utils/api", () => ({
+  ApiError: class extends Error {},
+  ConnectionError: class extends TypeError {},
+  default: { sendRequest: vi.fn(), clearCache: vi.fn() },
+}));
+
+const sendRequest = vi.mocked(Api.sendRequest);
+const GOOGLE_RESULT_PATH = "/login?code=google-code&state=google-state";
+
+beforeEach(() => {
+  sendRequest.mockReset();
+  mockViewport(PHONE_PORTRAIT);
+  window.history.replaceState({}, "", GOOGLE_RESULT_PATH);
+  document.body.innerHTML = '<div id="toast-root"></div>';
+});
+
+function renderLogin(): void {
+  const router = createMemoryRouter(
+    [
+      { path: "/", element: <p>儀表板</p> },
+      { path: "/login", element: <Login /> },
+    ],
+    { initialEntries: [GOOGLE_RESULT_PATH] },
+  );
+  render(
+    <Provider store={store}>
+      <RouterProvider router={router} />
+    </Provider>,
+  );
+}
+
+test("[ACCT-R1.3] shows 正在登入 without the Google button until the sign-in finishes", async () => {
+  let resolveAccount: (account: unknown) => void = () => {};
+  sendRequest.mockImplementation((endpoint: string) => {
+    if (endpoint === "account/me") {
+      return new Promise((resolve) => {
+        resolveAccount = resolve;
+      });
+    }
+    return Promise.resolve({});
+  });
+  renderLogin();
+
+  expect(screen.getByRole("status")).toHaveTextContent("正在登入…");
+  expect(screen.queryByRole("button", { name: /使用 Google 帳號繼續/ })).toBeNull();
+
+  await act(async () => resolveAccount(false));
+
+  expect(await screen.findByText("儀表板")).toBeInTheDocument();
+  expect(sendRequest).toHaveBeenCalledWith(
+    "account/google-login",
+    "post",
+    expect.any(URLSearchParams),
+    expect.anything(),
+  );
+});
+
+test("[ACCT-R13.6] shows the login failure in place when the backend cannot be reached", async () => {
+  sendRequest.mockRejectedValue(new ConnectionError(new TypeError("Failed to fetch")));
+  renderLogin();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("登入失敗，請重新登入。");
+  expect(window.location.search).toBe("");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /使用 Google 帳號繼續/ }),
+  ).toBeInTheDocument();
+});

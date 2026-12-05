@@ -101,7 +101,10 @@ export const login = createAsyncThunk(
 export const loginWithGoogle = createAsyncThunk(
   "account/loginWithGoogle",
   async (requestBody: URLSearchParams): Promise<void> => {
-    await Api.sendRequest("account/google-login", "post", requestBody);
+    // The login page shows its own error in place (ACCT-R13).
+    await Api.sendRequest("account/google-login", "post", requestBody, {
+      silentOnFailure: true,
+    });
     await Api.clearCache();
   },
 );
