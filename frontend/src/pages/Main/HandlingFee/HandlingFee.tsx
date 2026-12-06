@@ -241,7 +241,7 @@ function HandlingFee() {
                       editPath={`${Env.frontendRootPath}handling-fee/discounts/${discount.id}/edit`}
                     >
                       <div className={styles.discount_row}>
-                        <span className={styles.title}>
+                        <span className={styles.discount_title}>
                           {getDiscountTitle(discount.memo)}
                         </span>
                         <span className={styles.amount}>

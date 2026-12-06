@@ -196,6 +196,7 @@ $two-column-min-width: 840px;
           max-height: none;
           overflow: visible;
         }
+
         // Transparent like the other narrow lists, so the narrow page is one color from
         // top to bottom, which is also the only color Safari paints when the page is
         // pulled past either end.
@@ -205,12 +206,10 @@ $two-column-min-width: 840px;
           padding-bottom: var(--layout-narrow-page-end-clearance);
           box-shadow: none;
         }
-        // One line in the wide layout. In the narrow layout the title takes its own
-        // line, like the rows of 歷史紀錄, and the amount and the date share the next.
         .discount_row {
           display: grid;
           grid-template-columns: minmax(0, 1fr) auto auto;
-          grid-template-areas: "title amount date";
+          grid-template-areas: "discount-title amount date";
           align-items: center;
           column-gap: var(--space-300);
           width: 100%;
@@ -218,13 +217,13 @@ $two-column-min-width: 840px;
           @include ds.narrow-layout {
             grid-template-columns: minmax(0, 1fr) auto;
             grid-template-areas:
-              "title title"
+              "discount-title discount-title"
               "amount date";
             row-gap: var(--space-150);
           }
         }
-        .title {
-          grid-area: title;
+        .discount_title {
+          grid-area: discount-title;
           min-width: 0;
           overflow: hidden;
           color: var(--color-text-primary);
