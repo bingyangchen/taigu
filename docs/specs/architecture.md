@@ -43,7 +43,7 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 開發者執行 `make tunnel` 時，compose 的 `cloudflared` service 連上開發者在 Cloudflare 建好的 tunnel，Cloudflare 就把 `.env` 的 `TUNNEL_HOST` 這個 `taigu.tw` 子網域收到的 request 轉給 dev 的 reverse proxy。手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個子網域的網址（以下稱 tunnel 網址），再按登入頁上登入測試帳號的按鈕（見「Dev 環境的測試帳號登入」），或用 Google 帳號登入。
 
-Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因為 dev 與 prod 共用的 OAuth client 登記了 tunnel 網址的 `/login` 與 `/settings/account-binding` 這兩個 redirect URI。Google 只接受 OAuth client 事先登記的 redirect URI，所以每位開發者的 `TUNNEL_HOST`，都要由能管理 Taigu 的 Google Cloud 專案的人加進這個 OAuth client。
+Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因為 dev 的 OAuth client 登記了 tunnel 網址的 `/login` 與 `/settings/account-binding` 這兩個 redirect URI（見「Dev 與 Prod 用不同的 OAuth Client」）。Google 只接受 OAuth client 事先登記的 redirect URI，所以每位開發者的 `TUNNEL_HOST`，都要由能管理 Taigu 的 Google Cloud 專案的人加進 dev 的 OAuth client。
 
 綠界付款在 tunnel 網址上不能用，因為付款完成後，綠界把瀏覽器帶回 `local.taigu.tw` 底下的網址，其他裝置連不到這個網域。
 
@@ -52,7 +52,7 @@ Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因
 - cloudflared 轉給 reverse proxy 的 request 保留原本的 `Host` header，所以後端讀到的 `Host` header 是 `TUNNEL_HOST`。
 - 瀏覽器打開 tunnel 網址時，Cloudflare 不顯示警告頁，直接把 request 轉給 reverse proxy。
 - 用過 prod 的 Taigu 的瀏覽器打開 tunnel 網址時，request 會同時帶著 prod 的後端設在 `.taigu.tw` 的 `csrftoken` 與 dev 後端設的 `csrftoken`。Dev 後端收到 prod 的 `csrftoken` 時沿用它的值，所以兩個 cookie 的值相同，登出與登入測試帳號的 request 都通過 CSRF 檢查。
-- 在桌面 Chrome 用真實的 Google 帳號，從 `dev.taigu.tw` 登入與更換綁定的 Google 帳號時，Google 接受 tunnel 網址的 redirect URI，後端也帶著它換到了 token。
+- 在桌面 Chrome 用真實的 Google 帳號，從 `dev.taigu.tw` 登入與更換綁定的 Google 帳號時，Google 接受 dev 的 OAuth client 登記的 tunnel 網址，後端也帶著它換到了 token。Prod 的後端產生的授權網址把 redirect URI 換成 tunnel 網址時，Google 顯示 `redirect_uri_mismatch`。
 
 > 設計理由：其他裝置透過 tunnel 連進來，不在 Wi-Fi 下直接連開發者本機的 IP，因為直接連的話，每台裝置都要另外安裝 mkcert 的 CA 並設定 `local.taigu.tw` 的 DNS，而且用行動網路的裝置連不到開發者本機的 IP。
 
@@ -79,6 +79,12 @@ Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因
 `.env` 沒有設定 `TUNNEL_HOST` 時，`make tunnel` 不會開啟 tunnel。`ENV` 是 `dev` 時，後端在 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 裡只多加上 `TUNNEL_HOST` 這個子網域。
 
 > 設計理由：後端只多接受開發者自己的子網域，不接受 `taigu.tw` 底下的所有子網域，因為那樣的話，`taigu.tw` 底下其他網站的頁面也能通過 dev 後端的 CSRF origin 檢查。`TUNNEL_HOST` 是必填，因為子網域設定在 Cloudflare 的後台，`make tunnel` 從 `TUNNEL_TOKEN` 讀不出子網域。
+
+##### Dev 與 Prod 用不同的 OAuth Client
+
+Dev 的 `.env` 填的是 dev 專用的 OAuth client，這個 client 登記 `local.taigu.tw` 與每位開發者的 `TUNNEL_HOST` 的 redirect URI；prod 的 OAuth client 只登記 `taigu.tw` 的 redirect URI。
+
+> 設計理由：後端不檢查前端送來的 `redirect_uri`，只靠 Google 拒絕 OAuth client 沒有登記的網址。如果 prod 的 OAuth client 也登記了 tunnel 網址，能收到 tunnel 網址 request 的人，例如持有 `TUNNEL_TOKEN` 的人，就能向 prod 的後端要一個 redirect URI 是 tunnel 網址的授權網址，騙使用者用它登入 Google，再把 tunnel 網址收到的 code 送回 prod 的後端，以那位使用者的身分登入 prod。Dev 用自己的 OAuth client 之後，dev 收到的 code 只能用 dev 的 client secret 換 token，prod 的後端換不到。另一個做法是讓後端拒絕不屬於自己環境的 `redirect_uri`，但這樣 dev 與 prod 仍共用 OAuth client，每位開發者的 `.env` 都要放 prod 的 client secret，安全也改成取決於後端這段檢查有沒有寫對，所以沒有採用。
 
 ### Scheduler 執行的 Cron Job
 
