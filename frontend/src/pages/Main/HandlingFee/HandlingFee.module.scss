@@ -178,6 +178,7 @@ $two-column-min-width: 840px;
         text-align: center;
         @include ds.narrow-layout {
           border-radius: 0;
+          background-color: transparent;
           box-shadow: none;
         }
       }
@@ -195,26 +196,51 @@ $two-column-min-width: 840px;
           max-height: none;
           overflow: visible;
         }
+        // Transparent like the other narrow lists, so the narrow page is one color from
+        // top to bottom, which is also the only color Safari paints when the page is
+        // pulled past either end.
         @include ds.narrow-layout {
           border-radius: 0;
+          background-color: transparent;
           padding-bottom: var(--layout-narrow-page-end-clearance);
           box-shadow: none;
         }
-        .company {
-          display: block;
-          width: 30%;
-          min-width: 150px;
+        // One line in the wide layout. In the narrow layout the title takes its own
+        // line, like the rows of 歷史紀錄, and the amount and the date share the next.
+        .discount_row {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto auto;
+          grid-template-areas: "title amount date";
+          align-items: center;
+          column-gap: var(--space-300);
+          width: 100%;
+          min-width: 0;
+          @include ds.narrow-layout {
+            grid-template-columns: minmax(0, 1fr) auto;
+            grid-template-areas:
+              "title title"
+              "amount date";
+            row-gap: var(--space-150);
+          }
+        }
+        .title {
+          grid-area: title;
+          min-width: 0;
           overflow: hidden;
+          color: var(--color-text-primary);
+          font-weight: var(--font-weight-medium);
           text-overflow: ellipsis;
           white-space: nowrap;
         }
-        .price {
-          justify-content: flex-end;
-          align-items: flex-end;
-          width: 60px;
+        .amount {
+          grid-area: amount;
+          display: flex;
+          align-items: baseline;
           white-space: nowrap;
         }
         .date {
+          grid-area: date;
+          justify-self: end;
           font-size: var(--font-size-xs);
           color: var(--color-text-secondary);
           white-space: nowrap;
