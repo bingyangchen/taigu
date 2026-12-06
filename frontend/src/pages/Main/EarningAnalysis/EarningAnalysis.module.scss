@@ -44,7 +44,7 @@ $-waterfall-bar-height-narrow: 14px;
   font-variant-numeric: tabular-nums;
   @include ds.narrow-layout {
     gap: var(--space-250);
-    padding: 0 0 calc(var(--layout-footer-height) + var(--layout-speed-dial-clearance));
+    padding: 0 0 var(--layout-narrow-page-end-clearance);
   }
   & > .page_header {
     @include ds.narrow-layout {

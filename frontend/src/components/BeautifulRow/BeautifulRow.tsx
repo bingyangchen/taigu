@@ -1,14 +1,9 @@
-import React, {
-  MouseEvent,
-  MouseEventHandler,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import React, { MouseEvent, MouseEventHandler, useId } from "react";
 
 import * as Icons from "../../icons";
 import { useLatestRef } from "../../utils/useLatestRef";
+import Ripple from "../Ripple/Ripple";
+import { useRipple } from "../Ripple/useRipple";
 import styles from "./BeautifulRow.module.scss";
 
 interface Props {
@@ -20,53 +15,25 @@ interface Props {
   waiting?: boolean;
 }
 
-interface Ripple {
-  diameter: number;
-  left: number;
-  top: number;
-}
-
-const RIPPLE_DURATION = 250;
-
 export default function BeautifulRow({
   label,
   children,
   onClick,
   waiting = false,
 }: Props) {
-  const [ripple, setRipple] = useState<Ripple | null>(null);
-  const pendingClickRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { rippleProps, startRipple } = useRipple();
 
   // The click acts once the ripple ends, by which time the row may be waiting.
   const latestPropsRef = useLatestRef({ onClick, waiting });
   const labelId = useId();
   const valueId = useId();
 
-  useEffect(
-    () => () => {
-      if (pendingClickRef.current) clearTimeout(pendingClickRef.current);
-    },
-    [],
-  );
-
-  const handleClick = (e: MouseEvent): void => {
-    if (!onClick || waiting || pendingClickRef.current) return;
-    const button = e.currentTarget as HTMLElement;
-    const diameter = Math.max(button.clientWidth, button.clientHeight);
-    const buttonRect = button.getBoundingClientRect();
-
-    // A click from Enter or Space has no pointer position, so its ripple starts at
-    // the center.
-    const isFromKeyboard = e.detail === 0;
-    const originX = isFromKeyboard ? buttonRect.width / 2 : e.clientX - buttonRect.left;
-    const originY = isFromKeyboard ? buttonRect.height / 2 : e.clientY - buttonRect.top;
-    setRipple({ diameter, left: originX - diameter / 2, top: originY - diameter / 2 });
-    pendingClickRef.current = setTimeout(() => {
-      pendingClickRef.current = null;
-      setRipple(null);
+  const handleClick = (e: MouseEvent<HTMLButtonElement>): void => {
+    if (!onClick || waiting) return;
+    startRipple(e, () => {
       const latestProps = latestPropsRef.current;
       if (!latestProps.waiting) latestProps.onClick?.(e);
-    }, RIPPLE_DURATION);
+    });
   };
 
   // The button reads the row's text as its name, so the text itself is hidden from
@@ -88,17 +55,7 @@ export default function BeautifulRow({
             if (e.repeat) e.preventDefault();
           }}
         >
-          {ripple && (
-            <span
-              className={styles.ripple}
-              style={{
-                width: `${ripple.diameter}px`,
-                height: `${ripple.diameter}px`,
-                left: `${ripple.left}px`,
-                top: `${ripple.top}px`,
-              }}
-            />
-          )}
+          {rippleProps && <Ripple {...rippleProps} />}
         </button>
       )}
       {label && (

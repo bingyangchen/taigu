@@ -18,7 +18,7 @@ $one-column-max-width: 1200px;
     height: fit-content;
   }
   @include ds.narrow-layout {
-    padding: 0 0 calc(var(--layout-footer-height) + var(--layout-speed-dial-clearance));
+    padding: 0 0 var(--layout-narrow-page-end-clearance);
     gap: 10dvh;
   }
   & > .left {

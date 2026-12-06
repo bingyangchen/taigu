@@ -41,13 +41,6 @@
     &:focus-visible {
       @include ds.focus-ring-inset;
     }
-    & > .ripple {
-      position: absolute;
-      border-radius: var(--radius-circle);
-      transform: scale(0);
-      animation: ripple var(--duration-base) linear;
-      background-color: var(--color-bg-hover);
-    }
   }
   & > .label {
     width: 55px;
@@ -73,11 +66,5 @@
     align-items: center;
     justify-content: center;
     color: transparent;
-  }
-}
-
-@keyframes ripple {
-  to {
-    transform: scale(2);
   }
 }

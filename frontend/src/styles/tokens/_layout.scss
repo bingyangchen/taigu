@@ -14,6 +14,12 @@ $layout: (
   // Room under a page's last item for the speed dial button, which floats 16px above
   // the bottom navigation bar, plus 16px.
   speed-dial-clearance: $-speed-dial-size + 2 * map.get(spacing.$space, "200"),
+  // Room under a page's last item in the narrow layout, where the speed dial floats
+  // above the bottom navigation bar and the home indicator area under it.
+  narrow-page-end-clearance: calc(
+      var(--layout-footer-height) + env(safe-area-inset-bottom) +
+        var(--layout-speed-dial-clearance)
+    ),
   // The speed dial's size, shared by its trigger and its options, and its distance
   // from the right edge. A viewport narrower than the `sm` breakpoint takes the
   // distance from $layout-below-sm.

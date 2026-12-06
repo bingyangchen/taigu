@@ -53,9 +53,13 @@ $quote-grid-max-width: 1160px;
     border-inline-start: 1px solid var(--color-border-default);
   }
 
+  // A label like the dashboard's index names, so the index and its trend lead the
+  // section.
   h2 {
     margin: 0;
+    color: var(--color-text-secondary);
     font-size: var(--font-size-md);
+    font-weight: var(--font-weight-regular);
     line-height: var(--line-height-snug);
   }
 }
@@ -74,10 +78,6 @@ $quote-grid-max-width: 1160px;
     line-height: var(--line-height-tight);
     letter-spacing: -0.025em;
   }
-
-  span {
-    font-weight: var(--font-weight-bold);
-  }
 }
 
 .up {
@@ -88,28 +88,9 @@ $quote-grid-max-width: 1160px;
   color: var(--color-price-down);
 }
 
-.chart_caption {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-025) var(--space-100);
-  min-block-size: 1rem;
+.quote_date {
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
-}
-
-.previous_close {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-075);
-  margin-inline-start: auto;
-
-  &::before {
-    content: "";
-    inline-size: 13px;
-    border-block-start: 1px dashed var(--color-chart-muted);
-  }
 }
 
 .plot {
@@ -217,11 +198,7 @@ $quote-grid-max-width: 1160px;
 
 @include ds.narrow-layout {
   .main {
-    padding: 0 var(--space-200)
-      calc(
-        var(--layout-footer-height) + var(--layout-speed-dial-clearance) +
-          env(safe-area-inset-bottom)
-      );
+    padding: 0 var(--space-200) var(--layout-narrow-page-end-clearance);
   }
 
   .heading {

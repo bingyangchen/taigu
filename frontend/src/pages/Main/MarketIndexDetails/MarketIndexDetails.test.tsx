@@ -20,6 +20,8 @@ import stockInfo, {
 } from "../../../redux/slices/StockInfoSlice";
 import router from "../../../router";
 import LocalDatabase from "../../../storage/localDatabase";
+import { endRipples } from "../../../testing/animation";
+import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import type { MarketId, MarketIndex } from "../../../types";
 import Api from "../../../utils/api";
 import MarketIndexDetails from "./MarketIndexDetails";
@@ -142,6 +144,13 @@ async function showPage({
   return testStore;
 }
 
+// The card opens the details page once its ripple ends.
+async function openDetailsFromCard(target: HTMLElement) {
+  fireEvent.click(target);
+  endRipples();
+  await screen.findByRole("tab", { name: "今日" });
+}
+
 async function selectOneMonth() {
   await user.click(screen.getByRole("tab", { name: /^1M/ }));
 }
@@ -154,6 +163,7 @@ function getHistoryPoints(market: "加權指數" | "櫃買指數"): [string, num
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockViewport(DESKTOP);
   readHistoryCache.mockResolvedValue({});
   nextHistoryDate.mockReturnValue(null);
   writeHistoryCache.mockResolvedValue(undefined);
@@ -258,16 +268,57 @@ test("[MKT-R13.2] all card content belongs to one keyboard-operable link", async
   await user.tab();
   expect(link).toHaveFocus();
   await user.keyboard("{Enter}");
+  endRipples();
   expect(
     await screen.findByRole("heading", { level: 1, name: "大盤指數" }),
   ).toBeVisible();
 });
 
+/**
+ * The card delays its own navigation for the ripple, so it must leave a click that
+ * opens a new tab or window to the browser.
+ */
+test("leaves a modified click on the card to the browser and opens the page after a plain click's ripple", async () => {
+  await showPage({ fromDashboard: true });
+  const link = screen.getByRole("link", { name: /大盤指數/ });
+
+  // Records whether each click reaches the browser, then cancels it, since jsdom
+  // cannot open another document.
+  const reachesBrowser: boolean[] = [];
+  const recordAndCancel = (e: Event) => {
+    reachesBrowser.push(!e.defaultPrevented);
+    e.preventDefault();
+  };
+  document.addEventListener("click", recordAndCancel);
+  for (const modifier of ["metaKey", "ctrlKey", "shiftKey", "altKey"] as const) {
+    fireEvent.click(link, { [modifier]: true });
+  }
+  expect(reachesBrowser).toEqual([true, true, true, true]);
+
+  // The card starts no ripple of its own, so the page itself stays on the dashboard.
+  expect(document.querySelector("[data-ripple]")).not.toBeInTheDocument();
+  endRipples();
+  expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
+
+  // A plain click stays the card's, which opens the page once its ripple ends.
+  fireEvent.click(link);
+  document.removeEventListener("click", recordAndCancel);
+  expect(reachesBrowser).toEqual([true, true, true, true, false]);
+  expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
+  endRipples();
+  expect(await screen.findByRole("tab", { name: "今日" })).toBeInTheDocument();
+});
+
+test("opens the details page at once from the card with reduced motion", async () => {
+  mockViewport({ ...DESKTOP, prefersReducedMotion: true });
+  await showPage({ fromDashboard: true });
+  fireEvent.click(screen.getByRole("link", { name: /大盤指數/ }));
+  expect(screen.getByRole("tab", { name: "今日" })).toBeInTheDocument();
+});
+
 test("[MKT-R14.1] opens both intraday charts and starts both historical queries", async () => {
   await showPage({ fromDashboard: true });
-  await act(async () => {
-    fireEvent.click(screen.getByText("櫃買指數"));
-  });
+  await openDetailsFromCard(screen.getByText("櫃買指數"));
   expect(screen.getByRole("tab", { name: "今日" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -466,9 +517,7 @@ test("[MKT-R14.9] presents different dates and places the OTC quote on its own d
   });
   expect(screen.getByText("行情日期 2026/11/24")).toBeVisible();
   expect(screen.getByText("行情日期 2026/11/23")).toBeVisible();
-  await act(async () => {
-    fireEvent.click(screen.getByRole("link", { name: /大盤指數/ }));
-  });
+  await openDetailsFromCard(screen.getByRole("link", { name: /大盤指數/ }));
   await selectOneMonth();
   expect(screen.getByText("行情日期 2026/11/24")).toBeVisible();
   expect(screen.getByText("行情日期 2026/11/23")).toBeVisible();
@@ -525,9 +574,7 @@ test("[MKT-R14.12] ignores the legacy shared date for both quotes", async () => 
   expect(screen.getAllByText("行情日期不明")).toHaveLength(2);
   expect(screen.getByText("23,100.5")).toBeVisible();
   expect(screen.getByText("252.5")).toBeVisible();
-  await act(async () => {
-    fireEvent.click(screen.getByRole("link", { name: /大盤指數/ }));
-  });
+  await openDetailsFromCard(screen.getByRole("link", { name: /大盤指數/ }));
   await selectOneMonth();
   await screen.findByLabelText("櫃買指數歷史走勢（點）");
   expect(screen.getAllByText("行情日期不明")).toHaveLength(2);

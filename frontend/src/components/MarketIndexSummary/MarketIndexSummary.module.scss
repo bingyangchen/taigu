@@ -18,6 +18,7 @@ $market-separation: min(2cqi, var(--space-250));
 
 .card {
   container: market-index-summary / inline-size;
+  position: relative;
   display: block;
 
   // The card is far wider than it is tall, so it takes less room above and below
@@ -40,10 +41,26 @@ $market-separation: min(2cqi, var(--space-250));
     }
   }
 
+  // The same gray as the market page's summary figures, so on a phone the card reads
+  // as a quiet panel instead of a white sheet over the gradient. Blue text on gray
+  // takes the stronger blue, as the token notes, for the live light and the hovered
+  // action.
   @include ds.narrow-layout {
     margin-inline: var(--space-200);
     padding: var(--space-200);
+    background-color: var(--color-bg-muted);
+    --color-text-accent: var(--color-text-accent-strong);
   }
+}
+
+// Clips the ripple to the card's rounded corners, without clipping the card's own
+// content or focus ring.
+.ripple_clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .header {
@@ -52,8 +69,9 @@ $market-separation: min(2cqi, var(--space-250));
   align-items: center;
   justify-content: space-between;
   gap: var(--space-050) var(--space-100);
-  padding-block-end: var(--space-100);
-  border-block-end: 1px solid var(--color-border-default);
+
+  // With no line under it, the header keeps apart from the first market by space.
+  padding-block-end: var(--space-050);
 }
 
 // The heading takes the room left by the action, so on a narrow phone the date wraps
@@ -65,9 +83,13 @@ $market-separation: min(2cqi, var(--space-250));
   align-items: baseline;
   gap: var(--space-025) var(--space-150);
   min-width: 0;
+  // Styled like the dashboard's other section titles, such as 「投入金額」, so the eye
+  // lands on the indices rather than on the heading.
   h2 {
     margin: 0;
-    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-regular);
   }
 }
 
@@ -81,6 +103,7 @@ $market-separation: min(2cqi, var(--space-250));
   display: inline-flex;
   align-items: center;
   gap: var(--space-050);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
   letter-spacing: normal;
 }
@@ -198,6 +221,11 @@ $market-separation: min(2cqi, var(--space-250));
   strong {
     font-size: var(--font-size-lg);
   }
+
+  // The change, as the date does, drops the base spacing that loosens small figures.
+  & > span {
+    letter-spacing: normal;
+  }
 }
 
 .date {
@@ -216,18 +244,42 @@ $market-separation: min(2cqi, var(--space-250));
   color: var(--color-price-down);
 }
 
+// The default border is about as light as the narrow card's gray, so it would vanish.
+@include ds.narrow-layout {
+  @container market-index-summary (width < #{$side-by-side-min-width}) {
+    .market + .market {
+      border-block-start-color: var(--color-border-medium);
+    }
+  }
+}
+
 // Narrow layout only, because the wide layout keeps each market on one row. This block
-// overrides the base `.markets`, `.chart` and `.values` rules at equal specificity, so
-// it must stay after them.
+// overrides the base `.markets`, `.market`, `.chart` and `.values` rules at equal
+// specificity, so it must stay after them.
 @include ds.narrow-layout {
   @container market-index-summary (#{$chart-own-row-max-width} <= width < #{$side-by-side-min-width}) {
     .markets {
       grid-template-columns: max-content minmax(0, 1fr);
     }
 
+    // The stacked markets sit above the rest of the dashboard on a phone, so their
+    // rows keep only the space that separates them.
+    .market {
+      row-gap: var(--space-025);
+      padding-block-start: var(--space-075);
+
+      &:not(:last-child) {
+        padding-block-end: var(--space-075);
+      }
+    }
+
+    // A grid with tight lines, so the row is only as tall as the market's name, not
+    // as a line of the card's larger body text.
     .market_identity {
+      display: grid;
       grid-column: 1;
       grid-row: 1;
+      line-height: var(--line-height-tight);
     }
 
     .values {

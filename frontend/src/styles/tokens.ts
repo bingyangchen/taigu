@@ -33,6 +33,7 @@ export const COLORS = {
   bgSurface: getColor("bg-surface"),
   borderDefault: getColor("border-default"),
   borderSubtle: getColor("border-subtle"),
+  borderMedium: getColor("border-medium"),
   priceUp: getColor("price-up"),
   priceDown: getColor("price-down"),
   priceFlat: getColor("price-flat"),

@@ -1,8 +1,9 @@
-import { memo } from "react";
-import { Link } from "react-router-dom";
+import { memo, type MouseEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { IconChevronRight } from "../../icons";
 import { useAppSelector } from "../../redux/hooks";
+import { COLORS } from "../../styles/tokens";
 import Env from "../../utils/env";
 import {
   formatIndexChange,
@@ -13,9 +14,12 @@ import {
   MARKET_ID_TO_INDEX_NAME,
   MARKET_IDS,
 } from "../../utils/marketIndex";
+import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import LiveIndicator from "../LiveIndicator/LiveIndicator";
 import { useIsMarketIndexLive } from "../LiveIndicator/useIsMarketIndexLive";
 import MarketIndexLineChart from "../MarketIndexLineChart/MarketIndexLineChart";
+import Ripple from "../Ripple/Ripple";
+import { useRipple } from "../Ripple/useRipple";
 import Skeleton from "../Skeleton/Skeleton";
 import styles from "./MarketIndexSummary.module.scss";
 
@@ -41,12 +45,31 @@ function MarketIndexSummary() {
 
   const isLive = useIsMarketIndexLive();
 
+  // The narrow layout's gray card is about as light as the default border, which
+  // would hide the previous close's line, as the card's divider does.
+  const isNarrowLayout = useIsNarrowLayout();
+  const baselineColor = isNarrowLayout ? COLORS.borderMedium : COLORS.borderDefault;
+
+  const navigate = useNavigate();
+  const { rippleProps, startRipple } = useRipple();
+  const detailsPath = `${Env.frontendRootPath}market-index`;
+  const detailsState = { fromDashboard: true };
+
+  // Like a BeautifulRow, the card shows its ripple before it opens the details page.
+  const handleClick = (e: MouseEvent<HTMLAnchorElement>): void => {
+    // A click that opens the link in a new tab or window stays the browser's.
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    startRipple(e, () => navigate(detailsPath, { state: detailsState }));
+  };
+
   return (
     <Link
       className={styles.card}
-      to={`${Env.frontendRootPath}market-index`}
-      state={{ fromDashboard: true }}
+      to={detailsPath}
+      state={detailsState}
       data-scroll-anchor="market-index"
+      onClick={handleClick}
     >
       <div className={styles.header}>
         <div className={styles.heading}>
@@ -87,6 +110,7 @@ function MarketIndexSummary() {
                     <MarketIndexLineChart
                       data={quote.points}
                       prevClosePrice={quote.previousClose}
+                      baselineColor={baselineColor}
                     />
                   )
                 )}
@@ -122,6 +146,11 @@ function MarketIndexSummary() {
           );
         })}
       </div>
+      {rippleProps && (
+        <span className={styles.ripple_clip}>
+          <Ripple {...rippleProps} />
+        </span>
+      )}
     </Link>
   );
 }
