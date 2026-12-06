@@ -46,6 +46,7 @@ function renderMain(viewport: Viewport, url = "/") {
             <Route index element={<div>儀表板內容</div>} />
             <Route path="market" element={<div>市場內容</div>} />
             <Route path="market/:sid" element={<div>個股內容</div>} />
+            <Route path="records" element={<div>歷史紀錄內容</div>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -85,22 +86,6 @@ test("[NAV-R2.2] shows the icon rail on a tablet held upright", async () => {
   await expectSidebarShowsIconsOnly(true);
   expect(collapseButton()).not.toBeInTheDocument();
   expect(bottomNavigationBar()).not.toBeInTheDocument();
-});
-
-test("marks a tab's own page with a query as the current page", () => {
-  renderMain(PHONE_PORTRAIT, "/market?tab=holding");
-  expect(screen.getByRole("link", { name: "市場" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-});
-
-test("marks a subpage's tab as the current section, not the current page", () => {
-  renderMain(PHONE_PORTRAIT, "/market/2330");
-  expect(screen.getByRole("link", { name: "市場" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
 });
 
 test("[NAV-R2.3] shows the bottom navigation bar on a phone held sideways", () => {
@@ -149,6 +134,51 @@ test("[NAV-R1.7] shows the collapse button from 960px", async () => {
   await expectSidebarShowsIconsOnly(false);
   expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
 });
+
+const LAYOUTS = [
+  ["bottom navigation bar", PHONE_PORTRAIT],
+  ["sidebar", DESKTOP],
+] as const;
+
+const mainMenu = () => within(screen.getByRole("navigation", { name: "主選單" }));
+
+test.each(LAYOUTS)("labels the %s as the main menu", (_, viewport) => {
+  renderMain(viewport);
+  expect(mainMenu().getByRole("link", { name: "市場" })).toBeInTheDocument();
+});
+
+test.each(LAYOUTS)(
+  "marks the current tab in the %s as the current page",
+  (_, viewport) => {
+    renderMain(viewport, "/market");
+    expect(mainMenu().getByText("市場").closest("[aria-current]")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  },
+);
+
+test.each(LAYOUTS)(
+  "marks a tab's own page with a query in the %s as the current page",
+  (_, viewport) => {
+    renderMain(viewport, "/records?sid=2330");
+    expect(mainMenu().getByRole("link", { name: "歷史紀錄" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  },
+);
+
+test.each(LAYOUTS)(
+  "marks a subpage's tab in the %s as the current section, not the current page",
+  (_, viewport) => {
+    renderMain(viewport, "/market/2330");
+    expect(mainMenu().getByRole("link", { name: "市場" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+  },
+);
 
 test("[REC-R10.3] opens the add menu from the icon rail", async () => {
   renderMain({ width: 768, height: 1024, canHover: false });
