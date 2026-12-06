@@ -1,5 +1,5 @@
 import { MouseEventHandler } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { Subpage } from "../../types";
 import {
@@ -15,7 +15,6 @@ interface Props {
   onClick?: MouseEventHandler;
   changeColor?: boolean;
   replace?: boolean;
-  end?: boolean;
   isCustomActive?: boolean;
   iconOnlyLabel?: string;
   iconOnly?: boolean;
@@ -27,7 +26,6 @@ export default function NavTab({
   onClick,
   changeColor,
   replace,
-  end,
   isCustomActive,
   iconOnlyLabel,
   iconOnly,
@@ -44,15 +42,18 @@ export default function NavTab({
       <div // Not a link, so clicking the current tab does not navigate to it again.
         className={`${styles.tab} ${changeColor ? styles.active : ""} ${iconOnly ? styles.icon_only : ""}`}
         aria-label={iconOnlyLabel}
+        // A custom active tab marks a section of the page, not a page.
+        aria-current={isCustomActive ? "true" : "page"}
       >
         <div className={styles.icon_outer}>{page.icon}</div>
         <span className={styles.label}>{page.name}</span>
       </div>
     ) : (
-      <NavLink
+      <Link
         to={page.path}
-        end={end ?? false}
         className={`${styles.tab} ${iconOnly ? styles.icon_only : ""} ${isHighlighted ? styles.active : ""}`}
+        // On a subpage, the tab holds the current page but is not it.
+        aria-current={isHighlighted ? "true" : undefined}
         onClick={onClick}
         replace={replace ?? false}
         state={restoreTabPosition ? mainTabNavigationState : undefined}
@@ -60,7 +61,7 @@ export default function NavTab({
       >
         <div className={styles.icon_outer}>{page.icon}</div>
         <span className={styles.label}>{page.name}</span>
-      </NavLink>
+      </Link>
     );
   return iconOnly ? (
     <Tooltip content={page.name} side="right">

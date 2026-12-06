@@ -128,8 +128,9 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
 
   const collapseLabel = isCollapsed ? "展開側邊欄" : "收合側邊欄";
   return (
-    <div
+    <nav
       className={`${styles.main} ${showsIconOnly ? styles.collapsed : ""}`}
+      aria-label="主選單"
       // The rail menu is fixed where the add button was when it opened, so scrolling
       // the rail closes it.
       onScroll={railMenuStyle ? () => setIsContextMenuOpen(false) : undefined}
@@ -173,7 +174,6 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
               key={idx}
               changeColor
               restoreTabPosition
-              end={subpage.path === Env.frontendRootPath}
               iconOnlyLabel={showsIconOnly ? subpage.name : undefined}
               iconOnly={showsIconOnly}
             />
@@ -274,7 +274,7 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
         </div>
         <div className={styles.copyright}>© Taigu 2021-{new Date().getFullYear()}</div>
       </div>
-    </div>
+    </nav>
   );
 }
 

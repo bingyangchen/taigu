@@ -1,7 +1,6 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import type { Subpage } from "../../types";
-import Env from "../../utils/env";
 import {
   getMainTabPath,
   isMainTabActive,
@@ -29,18 +28,19 @@ export default function Footer({ subpages }: Props) {
             <div className={styles.label}>{subpage.name}</div>
           </div>
         ) : (
-          <NavLink
+          <Link
             to={subpage.path}
             key={idx}
-            end={subpage.path === Env.frontendRootPath}
             className={`${styles.icon_outer} ${isHighlighted ? styles.active : ""}`}
+            // On a subpage, the tab holds the current page but is not it.
+            aria-current={isHighlighted ? "true" : undefined}
             state={mainTabNavigationState}
           >
             <div className={styles.icon_inner}>
               {isHighlighted ? (subpage.icon_bold ?? subpage.icon) : subpage.icon}
             </div>
             <div className={styles.label}>{subpage.name}</div>
-          </NavLink>
+          </Link>
         );
       })}
     </nav>

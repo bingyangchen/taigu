@@ -46,7 +46,6 @@ $top-corner-radius: 28px;
     min-width: 0;
     height: 100%;
     padding: var(--space-100) var(--space-050);
-    color: var(--color-text-primary);
     font-size: var(--font-size-nav-bar);
     line-height: var(--line-height-tight);
 
@@ -94,9 +93,11 @@ $top-corner-radius: 28px;
       }
     }
 
-    // Only the other tabs. The current tab is not a link, and on a subpage the
-    // highlighted tab keeps its accent label on white, as in the sidebar.
-    &:is(a):not(.active) {
+    // Only links: the current tab is not one, so pressing it does nothing. On a
+    // subpage the highlighted tab is a link back to the tab's main page and shows the
+    // gray too. Its blue label keeps its color, about 3.9:1 on the gray instead of 4:1,
+    // because the gray shows only while the finger or mouse is on it.
+    &:is(a) {
       @media (hover: hover) {
         &:hover::before {
           opacity: 1;
@@ -124,6 +125,7 @@ $top-corner-radius: 28px;
       // Positioned after the ::before, so they paint above it.
       position: relative;
     }
+    // Main sizes the 帳號 tab's avatar against this box, so change the two together.
     & > .icon_inner {
       display: flex;
       align-items: center;
