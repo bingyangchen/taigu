@@ -340,6 +340,18 @@ export default function BottomSheet({
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
           />
+          <pre data-debug style={{ fontSize: 11, margin: 0, whiteSpace: "pre-wrap" }}>
+            {JSON.stringify({
+              kv: keyboardViewport,
+              vvH: window.visualViewport?.height,
+              vvTop: window.visualViewport?.offsetTop,
+              vvPage: window.visualViewport?.pageTop,
+              ih: window.innerHeight,
+              ch: document.documentElement.clientHeight,
+              sy: window.scrollY,
+              rect: mainRef.current?.getBoundingClientRect().bottom,
+            })}
+          </pre>
           <div className={styles.body}>
             {typeof children === "function" ? children(close) : children}
           </div>
