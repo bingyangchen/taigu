@@ -5,7 +5,18 @@
 // the viewport's, because the sidebar beside it is either expanded or an icon rail.
 $two-column-min-width: 840px;
 
-$content-max-width: 1400px;
+$-content-max-width: 1400px;
+
+// Stacked, or in the narrow layout, where the whole page scrolls, both blocks take
+// their content's height instead of the viewport's.
+@mixin -content-height {
+  @container handling-fee-page (width < #{$two-column-min-width}) {
+    @content;
+  }
+  @include ds.narrow-layout {
+    @content;
+  }
+}
 
 .main {
   position: relative;
@@ -23,7 +34,7 @@ $content-max-width: 1400px;
   }
   & > .page_header {
     width: 100%;
-    max-width: $content-max-width;
+    max-width: $-content-max-width;
     @include ds.narrow-layout {
       padding-inline: var(--space-100);
     }
@@ -34,20 +45,24 @@ $content-max-width: 1400px;
     // At least 0, so the chart shrinks with its column instead of keeping the width
     // it was drawn at.
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    // Side by side in the wide layout, both blocks take the viewport's height under the
+    // page header, however tall their content is: the chart shrinks and the list
+    // scrolls on its own.
+    grid-template-rows: minmax(0, 1fr);
+    flex: 1 1 0;
+    min-height: 0;
     gap: var(--space-250);
     width: 100%;
-    max-width: $content-max-width;
-    // Side by side, both blocks fill the viewport under the page header and the list
-    // scrolls on its own.
-    height: calc(
-      100dvh - 2 * var(--space-400) - var(--layout-header-height) - var(--space-150)
-    );
+    max-width: $-content-max-width;
+    @include -content-height {
+      grid-template-rows: none;
+      flex: none;
+    }
     @container handling-fee-page (width < #{$two-column-min-width}) {
       display: flex;
       flex-direction: column;
       gap: var(--space-250);
       max-width: 100%;
-      height: auto;
     }
     & > .left_block {
       position: relative;
@@ -60,7 +75,9 @@ $content-max-width: 1400px;
       background-color: var(--color-bg-frosted);
       box-shadow: var(--shadow-sm);
       height: 100%;
-      @container handling-fee-page (width < #{$two-column-min-width}) {
+      @include -content-height {
+        // Stretched beside a long list, the block keeps its content at the top.
+        justify-content: start;
         height: auto;
       }
       @include ds.narrow-layout {
@@ -95,11 +112,15 @@ $content-max-width: 1400px;
         flex-direction: column;
         align-items: center;
         width: 100%;
+        // Both at least 0, so a card shorter than its content makes the chart shorter
+        // than 3:2 instead of spilling out of the card.
+        min-height: 0;
         gap: var(--space-250);
         padding: var(--space-250);
         & > .chart_container {
           aspect-ratio: calc(3 / 2);
           width: 100%;
+          min-height: 0;
         }
         & > .controls {
           display: flex;
@@ -131,7 +152,7 @@ $content-max-width: 1400px;
       flex-direction: column;
       height: 100%;
       overflow: hidden;
-      @container handling-fee-page (width < #{$two-column-min-width}) {
+      @include -content-height {
         height: auto;
       }
       @include ds.narrow-layout {
@@ -177,8 +198,7 @@ $content-max-width: 1400px;
         box-shadow: var(--shadow-sm);
         padding-bottom: var(--space-600);
         overflow: auto;
-        // Stacked under the chart, the list grows with the page instead of scrolling.
-        @container handling-fee-page (width < #{$two-column-min-width}) {
+        @include -content-height {
           max-height: none;
           overflow: visible;
         }

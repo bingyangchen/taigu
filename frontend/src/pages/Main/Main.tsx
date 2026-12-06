@@ -110,10 +110,10 @@ function Main() {
   const shouldUseDocumentScroll = isNarrowLayout && !isFullScreenPage;
   const isDetailPage = Nav.isAtDetailsPage || Nav.isAtMarketIndexDetailsPage;
   const isEarningAnalysisPage = Nav.isAtEarningAnalysisPage;
+  const isHandlingFeePage = Nav.isAtHandlingFeePage;
   // Pages under the dashboard that put their own back button and title at the top in
   // place of the header.
-  const hasOwnPageHeader =
-    isDetailPage || isEarningAnalysisPage || Nav.isAtHandlingFeePage;
+  const hasOwnPageHeader = isDetailPage || isEarningAnalysisPage || isHandlingFeePage;
   // 收益分析's card runs edge to edge in the narrow layout, so the page around it,
   // its header included, takes the surface color (white) too, unlike the page color
   // of the white mobile shell.
@@ -126,7 +126,7 @@ function Main() {
     location.pathname === `${Env.frontendRootPath}market` ||
     location.pathname === `${Env.frontendRootPath}records` ||
     location.pathname === `${Env.frontendRootPath}plans` ||
-    Nav.isAtHandlingFeePage ||
+    isHandlingFeePage ||
     isDetailPage;
   const shouldShowHeader = isNarrowLayout && !isFullScreenPage && !hasOwnPageHeader;
 

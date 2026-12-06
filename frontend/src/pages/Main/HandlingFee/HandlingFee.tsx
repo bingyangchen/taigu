@@ -294,6 +294,8 @@ function makeHandlingFeeChartOption(
       axisLabel: {
         color: COLORS.textSecondary,
         fontSize: FONT_SIZES.chartTick,
+        // A short viewport makes the chart short enough for the labels to collide.
+        hideOverlap: true,
         formatter: (value: number) => {
           if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
           if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
