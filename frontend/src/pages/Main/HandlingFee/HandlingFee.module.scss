@@ -30,7 +30,7 @@ $-content-max-width: 1400px;
   container: handling-fee-page / inline-size;
   @include ds.narrow-layout {
     gap: 0;
-    padding: 0;
+    padding: 0 0 var(--layout-narrow-page-end-clearance);
   }
   & > .page_header {
     width: 100%;
@@ -199,7 +199,6 @@ $-content-max-width: 1400px;
         padding-bottom: var(--space-600);
         overflow: auto;
         @include -content-height {
-          max-height: none;
           overflow: visible;
         }
 
@@ -209,7 +208,7 @@ $-content-max-width: 1400px;
         @include ds.narrow-layout {
           border-radius: 0;
           background-color: transparent;
-          padding-bottom: var(--layout-narrow-page-end-clearance);
+          padding-bottom: 0;
           box-shadow: none;
         }
         .discount_row {
