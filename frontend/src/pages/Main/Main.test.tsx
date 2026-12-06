@@ -61,6 +61,12 @@ function renderMain(viewport: Viewport, url = "/") {
 const bottomNavigationBar = () => screen.queryByRole("link", { name: "帳號" });
 const sidebarSearch = () => screen.queryByRole("button", { name: "搜尋" });
 const collapseButton = () => screen.queryByRole("button", { name: /側邊欄/u });
+const mainMenu = () => within(screen.getByRole("navigation", { name: "主選單" }));
+
+const LAYOUTS = [
+  ["bottom navigation bar", PHONE_PORTRAIT],
+  ["sidebar", DESKTOP],
+] as const;
 
 // In the icon rail a tab shows its name in a tooltip once it takes focus.
 async function expectSidebarShowsIconsOnly(iconsOnly: boolean): Promise<void> {
@@ -134,13 +140,6 @@ test("[NAV-R1.7] shows the collapse button from 960px", async () => {
   await expectSidebarShowsIconsOnly(false);
   expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
 });
-
-const LAYOUTS = [
-  ["bottom navigation bar", PHONE_PORTRAIT],
-  ["sidebar", DESKTOP],
-] as const;
-
-const mainMenu = () => within(screen.getByRole("navigation", { name: "主選單" }));
 
 test.each(LAYOUTS)("labels the %s as the main menu", (_, viewport) => {
   renderMain(viewport);
