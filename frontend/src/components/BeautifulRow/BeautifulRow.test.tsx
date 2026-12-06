@@ -20,7 +20,7 @@ test("acts once when Enter is held down", async () => {
   render(<BeautifulRow onClick={onClick}>匯出交易紀錄</BeautifulRow>);
   screen.getByRole("button", { name: "匯出交易紀錄" }).focus();
 
-  // Key repeats 100ms apart outlast the row's 250ms ripple.
+  // Key repeats 100ms apart outlast the row's 200ms ripple.
   await userEvent.setup({ delay: 100 }).keyboard("{Enter>8/}");
   await new Promise((resolve) => setTimeout(resolve, 300));
 

@@ -18,7 +18,8 @@ import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import LiveIndicator from "../LiveIndicator/LiveIndicator";
 import { useIsMarketIndexLive } from "../LiveIndicator/useIsMarketIndexLive";
 import MarketIndexLineChart from "../MarketIndexLineChart/MarketIndexLineChart";
-import Ripple, { useRipple } from "../Ripple/Ripple";
+import Ripple from "../Ripple/Ripple";
+import { useRipple } from "../Ripple/useRipple";
 import Skeleton from "../Skeleton/Skeleton";
 import styles from "./MarketIndexSummary.module.scss";
 

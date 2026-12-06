@@ -75,6 +75,13 @@ export const BREAKPOINTS = {
 
 export type Breakpoint = keyof typeof BREAKPOINTS;
 
+// In milliseconds, for timers that wait for a CSS animation to end.
+export const DURATIONS = {
+  fast: parseFloat(getToken("duration-fast")),
+  base: parseFloat(getToken("duration-base")),
+  slow: parseFloat(getToken("duration-slow")),
+};
+
 // A viewport narrower or shorter than these, in px, gets the narrow layout.
 export const NARROW_LAYOUT_SIZE = {
   width: parseFloat(getToken("narrow-layout-width")),

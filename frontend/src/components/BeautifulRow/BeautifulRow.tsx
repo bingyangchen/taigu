@@ -2,7 +2,8 @@ import React, { MouseEvent, MouseEventHandler, useId } from "react";
 
 import * as Icons from "../../icons";
 import { useLatestRef } from "../../utils/useLatestRef";
-import Ripple, { useRipple } from "../Ripple/Ripple";
+import Ripple from "../Ripple/Ripple";
+import { useRipple } from "../Ripple/useRipple";
 import styles from "./BeautifulRow.module.scss";
 
 interface Props {
