@@ -48,11 +48,17 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 - Google 登入，因為 Google 只接受 OAuth client 事先設定的 redirect URI。
 - 綠界付款，因為付款完成後，綠界把瀏覽器帶回 `local.taigu.tw` 底下的網址，其他裝置連不到這個網域。
 
+2026-12 實測 cloudflared 2026.12.0，行為如下：
+
+- cloudflared 轉給 reverse proxy 的 request 保留原本的 `Host` header，所以 Django 讀到的 `Host` 是 `TUNNEL_HOST`。
+- 瀏覽器打開網址時，Cloudflare 不顯示警告頁，直接把 request 轉給 reverse proxy。
+- 用過 prod 的 Taigu 的瀏覽器打開 tunnel 網址時，request 會同時帶著 prod 設在 `.taigu.tw` 的 `csrftoken` 與 dev 後端設的 `csrftoken`。Dev 後端收到 prod 的 `csrftoken` 時沿用它的值，所以兩個 cookie 的值相同，登出與登入測試帳號的 request 都通過 CSRF 檢查。
+
 > 設計理由：其他裝置透過 tunnel 連進來，不在 Wi-Fi 下直接連開發者電腦的 IP，因為直接連的話，每台裝置都要另外安裝 mkcert 的 CA 並設定 `local.taigu.tw` 的 DNS，而且用行動網路的裝置連不到開發者電腦的 IP。
 
 ##### 用 Cloudflare Tunnel 開 Tunnel
 
-`make tunnel` 用 Cloudflare Tunnel 的 named tunnel。Tunnel 收到 request 之後轉給哪個服務，設定在 Cloudflare 的後台，repo 只用 `.env` 的 `TUNNEL_TOKEN` 啟動 tunnel，所以每位開發者的 tunnel 與子網域，都要由能管理 `taigu.tw` 的 Cloudflare 帳號建立。
+`make tunnel` 用 Cloudflare Tunnel 的 named tunnel，repo 只用 `.env` 的 `TUNNEL_TOKEN` 啟動 tunnel。Tunnel 收到 request 之後轉給哪個服務，設定在 Cloudflare 的後台：`TUNNEL_HOST` 轉給 `https://reverse-proxy:443`，並打開 Disable TLS certificate verification，因為 cloudflared 不信任簽發 reverse proxy 憑證的 mkcert CA。每位開發者的 tunnel 與子網域都要在 Cloudflare 的後台建立，所以要由能管理 `taigu.tw` 的 Cloudflare 帳號來建。
 
 > 設計理由：Cloudflare Tunnel 每個方案都能用，不另外收費，Cloudflare 的文件也沒有寫傳輸額度，而且 `taigu.tw` 的 DNS 本來就由 Cloudflare 管理，子網域不用另外買。之前用的 ngrok 免費方案有每月的傳輸額度，用完之後 tunnel 就不能用。不用 trycloudflare.com 的 quick tunnel，因為它的網址每次都不同，後端就沒辦法只接受一個固定的網域（見「後端只接受 `TUNNEL_HOST` 的網域」）。不用 Tailscale Funnel，因為它有不公開、也不能調整的頻寬上限。
 
@@ -60,7 +66,7 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 `make tunnel` 開出的網址前面不另外要求帳號密碼或 Google 登入，其他裝置打開網址後就能直接登入測試帳號。
 
-> 設計理由：這是專案負責人的決定，讓開發者在其他裝置上打開網址就能開始測試。代價是 tunnel 開著的期間，任何人拿到網址都能登入測試帳號，也連得到前端的 Vite dev server、`/design/` 的草稿，以及 `DEBUG` 開啟時 Django 的錯誤頁，所以開發者只在需要時執行 `make tunnel`，用完就執行 `make stop-tunnel` 關掉。網址每次都一樣，所以網址外流一次，之後每次開 tunnel 時都還有效。
+> 設計理由：這是專案負責人的決定，讓開發者在其他裝置上打開網址就能開始測試。代價是 tunnel 開著的期間，任何人知道網址都能登入測試帳號，也連得到前端的 Vite dev server、`/design/` 的草稿，以及 `DEBUG` 開啟時 Django 的錯誤頁，所以開發者只在需要時執行 `make tunnel`，用完就執行 `make stop-tunnel` 關掉。網址每次都一樣，而且 `dev.taigu.tw` 這類常見的子網域名稱，別人用子網域字典掃描 `taigu.tw` 就找得到，不必等網址外流。專案負責人接受這個代價，所以子網域不用加上隨機字串。
 
 ##### cloudflared 放在 Compose 裡
 
