@@ -26,7 +26,8 @@ if [ "$("${compose[@]}" exec -T api-server printenv TUNNEL_HOST || true)" != "$T
     exit 1
 fi
 
-"${compose[@]}" --progress quiet up -d cloudflared
+# A new container, so its log holds no configuration from an earlier run.
+"${compose[@]}" --progress quiet up -d --force-recreate cloudflared
 
 is_ready=false
 for _ in $(seq 1 20); do
@@ -37,15 +38,15 @@ for _ in $(seq 1 20); do
     fi
 
     # The cloudflared image has no shell or HTTP client, so another container reads /ready.
-    # /ready only says cloudflared reached Cloudflare, so the routes it then logs must
-    # also include TUNNEL_HOST, which is set on the Cloudflare dashboard.
+    # /ready only says cloudflared reached Cloudflare, so the configuration it then logs
+    # must also route TUNNEL_HOST, a route set on the Cloudflare dashboard.
     if "${compose[@]}" exec -T reverse-proxy wget -qO /dev/null http://cloudflared:2000/ready 2> /dev/null; then
-        routes=$("${compose[@]}" logs --no-log-prefix cloudflared | grep "Updated to new configuration" | tail -n 1 || true)
-        if [[ "$routes" == *"hostname\\\":\\\"${TUNNEL_HOST}\\\""* ]]; then
+        config_log_line=$("${compose[@]}" logs --no-log-prefix cloudflared | grep "Updated to new configuration" | tail -n 1 || true)
+        if [[ "$config_log_line" == *"hostname\\\":\\\"${TUNNEL_HOST}\\\""* ]]; then
             is_ready=true
             break
         fi
-        if [ -n "$routes" ]; then
+        if [ -n "$config_log_line" ]; then
             "${compose[@]}" --progress quiet rm --stop --force cloudflared
             printf "${RED} ✗ The tunnel does not route ${TUNNEL_HOST}, so cloudflared was stopped. Add a published application route for it on the Cloudflare dashboard.${RESET}\n" >&2
             exit 1
@@ -57,7 +58,7 @@ if [ "$is_ready" = false ]; then
     # Stop cloudflared, so it cannot open the tunnel later while the developer thinks it failed.
     "${compose[@]}" logs --no-log-prefix --tail 20 cloudflared >&2
     "${compose[@]}" --progress quiet rm --stop --force cloudflared
-    printf "${RED} ✗ cloudflared did not open the tunnel in time, so it was stopped.${RESET}\n" >&2
+    printf "${RED} ✗ The tunnel did not become ready in time, so cloudflared was stopped.${RESET}\n" >&2
     exit 1
 fi
 
