@@ -40,8 +40,8 @@ class TestDevTunnelOrigins:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """
-        A page on the tunnel hostname must not pass the prod backend's host and CSRF origin
-        checks, even if TUNNEL_HOST is set by mistake.
+        A page on the tunnel hostname must not pass the prod backend's host and CSRF
+        origin checks, even if TUNNEL_HOST is set by mistake.
         """
         monkeypatch.setattr(env, "ENV", Env.PROD)
         monkeypatch.setattr(env, "TUNNEL_HOST", _TUNNEL_HOST)
