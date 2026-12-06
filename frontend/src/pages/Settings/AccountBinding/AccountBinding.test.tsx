@@ -6,6 +6,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
 import { removeToast } from "../../../redux/slices/ToastSlice";
 import { store } from "../../../redux/store";
+import { endRipples } from "../../../testing/animation";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { Account } from "../../../types";
 import Api, { ApiError, ConnectionError } from "../../../utils/api";
@@ -92,7 +93,9 @@ test("[ACCT-R13.10] shows that Taigu cannot be reached when starting the binding
   );
 
   fireEvent.click(screen.getByRole("button", { name: "更換綁定的帳號" }));
+  endRipples();
   fireEvent.click(await screen.findByRole("button", { name: "綁定 Google 帳號" }));
+  endRipples();
 
   await waitFor(() =>
     expect(store.getState().toast.toasts.map((toast) => toast.text)).toEqual([

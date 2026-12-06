@@ -5,6 +5,7 @@ import { Provider } from "react-redux";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import toast, { pushToast } from "../../redux/slices/ToastSlice";
+import { endAnimation } from "../../testing/animation";
 import type { ToastMessage } from "../../types";
 import ToastList from "./ToastList";
 
@@ -42,11 +43,7 @@ function renderToastList() {
 
 /** Ends the leave animation that a closing toast runs before it is removed. */
 function finishLeaving(text: string): void {
-  const toastElement = screen.getByText(text).parentElement as HTMLElement;
-
-  // jsdom has a WebkitAnimation style but no AnimationEvent, so React listens for the
-  // prefixed event name there.
-  fireEvent(toastElement, new Event("webkitAnimationEnd", { bubbles: true }));
+  endAnimation(screen.getByText(text).parentElement as HTMLElement);
 }
 
 /** jsdom has no PointerEvent, so the pointer type is set on a plain event. */
@@ -151,6 +148,6 @@ test("the end of the countdown bar's animation does not remove the toast", async
   await push({ type: "success", text: "筆記已更新" });
   fireEvent.click(screen.getByRole("button", { name: "關閉通知" }));
   const timer = screen.getByRole("status").lastElementChild as HTMLElement;
-  fireEvent(timer, new Event("webkitAnimationEnd", { bubbles: true }));
+  endAnimation(timer);
   expect(screen.getByText("筆記已更新")).toBeInTheDocument();
 });

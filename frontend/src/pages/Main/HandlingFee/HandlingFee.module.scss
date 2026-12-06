@@ -197,7 +197,7 @@ $two-column-min-width: 840px;
         }
         @include ds.narrow-layout {
           border-radius: 0;
-          padding-bottom: calc(var(--space-1000) + var(--layout-footer-height));
+          padding-bottom: var(--layout-narrow-page-end-clearance);
           box-shadow: none;
         }
         .company {

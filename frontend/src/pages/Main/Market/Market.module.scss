@@ -22,11 +22,7 @@ $one-row-controls-min-width: 640px;
 
   @include ds.narrow-layout {
     width: 100%;
-    padding: var(--space-200) var(--space-200)
-      calc(
-        var(--layout-footer-height) + var(--layout-speed-dial-clearance) +
-          env(safe-area-inset-bottom)
-      );
+    padding: var(--space-200) var(--space-200) var(--layout-narrow-page-end-clearance);
   }
 }
 

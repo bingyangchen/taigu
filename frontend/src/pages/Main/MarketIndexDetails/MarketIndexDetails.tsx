@@ -145,7 +145,6 @@ function MarketChart({
   const name = MARKET_ID_TO_INDEX_NAME[market];
   const label = `${name}${isHistorical ? "歷史" : "今日"}走勢（點）`;
   const quoteDate = sharedDate ? null : formatMarketIndexDate(quote);
-  const showPreviousClose = !isHistorical && hasChart && quote.previousClose !== null;
 
   return (
     <section className={styles.market} aria-labelledby={`market-index-${market}`}>
@@ -166,10 +165,7 @@ function MarketChart({
           {formatIndexChange(quote.change, quote.percent)}
         </span>
       </div>
-      <div className={styles.chart_caption}>
-        {quoteDate && <span>{quoteDate}</span>}
-        {showPreviousClose && <span className={styles.previous_close}>昨收</span>}
-      </div>
+      {quoteDate && <div className={styles.quote_date}>{quoteDate}</div>}
       <div className={styles.plot}>
         {hasChart ? (
           isHistorical ? (

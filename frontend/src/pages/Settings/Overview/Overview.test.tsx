@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { store } from "../../../redux/store";
+import { endRipples } from "../../../testing/animation";
 import {
   ANDROID_CHROME,
   IPAD_CHROME,
@@ -56,6 +57,7 @@ function queryInstallRow(): HTMLElement | null {
 
 async function clickInstallRow(): Promise<void> {
   await user.click(screen.getByRole("button", { name: "安裝 Taigu" }));
+  endRipples();
 }
 
 async function getFirstStep(): Promise<HTMLElement> {
