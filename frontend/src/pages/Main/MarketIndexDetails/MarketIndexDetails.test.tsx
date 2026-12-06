@@ -20,6 +20,7 @@ import stockInfo, {
 } from "../../../redux/slices/StockInfoSlice";
 import router from "../../../router";
 import LocalDatabase from "../../../storage/localDatabase";
+import { endRipples } from "../../../testing/ripple";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import type { MarketId, MarketIndex } from "../../../types";
 import Api from "../../../utils/api";
@@ -146,6 +147,7 @@ async function showPage({
 // The card opens the details page once its ripple ends.
 async function openDetailsFromCard(target: HTMLElement) {
   fireEvent.click(target);
+  endRipples();
   await screen.findByRole("tab", { name: "今日" });
 }
 
@@ -266,6 +268,7 @@ test("[MKT-R13.2] all card content belongs to one keyboard-operable link", async
   await user.tab();
   expect(link).toHaveFocus();
   await user.keyboard("{Enter}");
+  endRipples();
   expect(
     await screen.findByRole("heading", { level: 1, name: "大盤指數" }),
   ).toBeVisible();
@@ -292,8 +295,8 @@ test("leaves a modified click on the card to the browser and opens the page afte
   }
   expect(reachesBrowser).toEqual([true, true, true, true]);
 
-  // The page itself stays on the dashboard after the card's ripple would have ended.
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  // The card starts no ripple of its own, so the page itself stays on the dashboard.
+  endRipples();
   expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
 
   // A plain click stays the card's, which opens the page once its ripple ends.
@@ -301,6 +304,7 @@ test("leaves a modified click on the card to the browser and opens the page afte
   document.removeEventListener("click", recordAndCancel);
   expect(reachesBrowser).toEqual([true, true, true, true, false]);
   expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
+  endRipples();
   expect(await screen.findByRole("tab", { name: "今日" })).toBeInTheDocument();
 });
 

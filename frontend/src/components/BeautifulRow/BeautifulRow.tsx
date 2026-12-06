@@ -21,7 +21,7 @@ export default function BeautifulRow({
   onClick,
   waiting = false,
 }: Props) {
-  const { ripple, startRipple } = useRipple();
+  const { rippleProps, startRipple } = useRipple();
 
   // The click acts once the ripple ends, by which time the row may be waiting.
   const latestPropsRef = useLatestRef({ onClick, waiting });
@@ -55,7 +55,7 @@ export default function BeautifulRow({
             if (e.repeat) e.preventDefault();
           }}
         >
-          {ripple && <Ripple ripple={ripple} />}
+          {rippleProps && <Ripple {...rippleProps} />}
         </button>
       )}
       {label && (

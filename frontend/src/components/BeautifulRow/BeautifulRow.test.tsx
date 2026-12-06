@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { endRipples } from "../../testing/ripple";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import BeautifulRow from "./BeautifulRow";
 
@@ -20,11 +21,13 @@ test("acts once when Enter is held down", async () => {
   render(<BeautifulRow onClick={onClick}>匯出交易紀錄</BeautifulRow>);
   screen.getByRole("button", { name: "匯出交易紀錄" }).focus();
 
-  // Key repeats 100ms apart outlast the row's 200ms ripple.
-  await userEvent.setup({ delay: 100 }).keyboard("{Enter>8/}");
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  // Each ripple ends before the next key repeat, as when the key stays down longer
+  // than the animation.
+  const holdingUser = userEvent.setup({ delay: 0, advanceTimers: endRipples });
+  await holdingUser.keyboard("{Enter>8/}");
+  endRipples();
 
-  await waitFor(() => expect(onClick).toHaveBeenCalledTimes(1));
+  expect(onClick).toHaveBeenCalledTimes(1);
 });
 
 test("ignores clicks while waiting", async () => {
@@ -36,7 +39,7 @@ test("ignores clicks while waiting", async () => {
   );
 
   await user.click(screen.getByRole("button", { name: "更換綁定的帳號" }));
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  endRipples();
 
   expect(onClick).not.toHaveBeenCalled();
 });

@@ -4,7 +4,6 @@
 @use "tokens/spacing";
 @use "tokens/typography";
 @use "tokens/breakpoints";
-@use "tokens/motion";
 
 // ECharts takes font sizes as px numbers.
 @function -to-px-number($rem) {
@@ -25,9 +24,6 @@
   }
   @each $name, $width in breakpoints.$breakpoints {
     breakpoint-#{$name}: $width;
-  }
-  @each $name, $duration in motion.$duration {
-    duration-#{$name}: $duration;
   }
   narrow-layout-width: breakpoints.$narrow-layout-width;
   narrow-layout-height: breakpoints.$narrow-layout-height;

@@ -51,7 +51,7 @@ function MarketIndexSummary() {
   const baselineColor = isNarrowLayout ? COLORS.borderMedium : COLORS.borderDefault;
 
   const navigate = useNavigate();
-  const { ripple, startRipple } = useRipple();
+  const { rippleProps, startRipple } = useRipple();
   const detailsPath = `${Env.frontendRootPath}market-index`;
   const detailsState = { fromDashboard: true };
 
@@ -146,9 +146,9 @@ function MarketIndexSummary() {
           );
         })}
       </div>
-      {ripple && (
+      {rippleProps && (
         <span className={styles.ripple_clip}>
-          <Ripple ripple={ripple} />
+          <Ripple {...rippleProps} />
         </span>
       )}
     </Link>

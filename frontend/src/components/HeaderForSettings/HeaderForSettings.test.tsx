@@ -6,6 +6,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import Overview from "../../pages/Settings/Overview/Overview";
 import { store } from "../../redux/store";
+import { endRipples } from "../../testing/ripple";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import HeaderForSettings from "./HeaderForSettings";
 
@@ -50,6 +51,7 @@ test("Back on the settings page leaves it after returning from a subpage", async
   const router = renderSettings();
   await act(() => router.navigate("/settings"));
   await user.click(screen.getByRole("button", { name: "資料控制" }));
+  endRipples();
 
   await user.click(await screen.findByRole("button", { name: "上一頁" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));

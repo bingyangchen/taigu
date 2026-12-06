@@ -17,6 +17,7 @@ import {
   openInBrowser,
   sendInstallPromptEvent,
 } from "../../../testing/appInstall";
+import { endRipples } from "../../../testing/ripple";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import {
   listenForInstallPrompt,
@@ -56,6 +57,7 @@ function queryInstallRow(): HTMLElement | null {
 
 async function clickInstallRow(): Promise<void> {
   await user.click(screen.getByRole("button", { name: "安裝 Taigu" }));
+  endRipples();
 }
 
 async function getFirstStep(): Promise<HTMLElement> {

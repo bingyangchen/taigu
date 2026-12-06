@@ -1,6 +1,5 @@
-import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useRef, useState } from "react";
 
-import { DURATIONS } from "../../styles/tokens";
 import { REDUCED_MOTION_QUERY } from "../../utils/mediaQuery";
 
 export interface RippleState {
@@ -9,24 +8,22 @@ export interface RippleState {
   top: number;
 }
 
+export interface RippleProps {
+  ripple: RippleState;
+  onEnd: () => void;
+}
+
 /**
- * A ripple from the point clicked that runs the click's action once its
- * `--duration-base` animation ends, so the user sees the press before the screen
- * changes. A click that arrives while a ripple runs is dropped.
+ * A ripple from the point clicked that runs the click's action once its animation
+ * ends, so the user sees the press before the screen changes. A click that arrives
+ * while a ripple runs is dropped. `rippleProps` is null while no ripple runs.
  */
 export function useRipple(): {
-  ripple: RippleState | null;
+  rippleProps: RippleProps | null;
   startRipple: (_e: MouseEvent<HTMLElement>, _action: () => void) => void;
 } {
   const [ripple, setRipple] = useState<RippleState | null>(null);
-  const pendingActionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (pendingActionRef.current) clearTimeout(pendingActionRef.current);
-    },
-    [],
-  );
+  const pendingActionRef = useRef<(() => void) | null>(null);
 
   const startRipple = (e: MouseEvent<HTMLElement>, action: () => void): void => {
     if (pendingActionRef.current) return;
@@ -46,13 +43,16 @@ export function useRipple(): {
     const isFromKeyboard = e.detail === 0;
     const originX = isFromKeyboard ? targetRect.width / 2 : e.clientX - targetRect.left;
     const originY = isFromKeyboard ? targetRect.height / 2 : e.clientY - targetRect.top;
+    pendingActionRef.current = action;
     setRipple({ diameter, left: originX - diameter / 2, top: originY - diameter / 2 });
-    pendingActionRef.current = setTimeout(() => {
-      pendingActionRef.current = null;
-      setRipple(null);
-      action();
-    }, DURATIONS.base);
   };
 
-  return { ripple, startRipple };
+  const endRipple = (): void => {
+    const action = pendingActionRef.current;
+    pendingActionRef.current = null;
+    setRipple(null);
+    action?.();
+  };
+
+  return { rippleProps: ripple && { ripple, onEnd: endRipple }, startRipple };
 }
