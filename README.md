@@ -104,6 +104,15 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
 
 Run `make test` to check spelling, formatting, lint, backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI when frontend files or the lint-and-test workflow change.
 
+To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
+
+```bash
+make test ONLY=pytest,vitest
+make test SKIP=eslint,prettier
+```
+
+The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, and `eslint`. The pre-push hook always runs all of them.
+
 ### The Development Workflow
 
 - **Step 1:** Create a branch from `main`, named as [Spec-Driven Development](#spec-driven-development) describes.
