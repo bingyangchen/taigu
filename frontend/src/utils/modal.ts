@@ -60,3 +60,13 @@ function waitForNextFrame(): Promise<void> {
     window.requestAnimationFrame(() => resolve());
   });
 }
+
+/**
+ * On touch, Radix decides whether a tap landed outside a dialog only at the click
+ * that follows it, when the tap may already have closed a dialog stacked on top,
+ * such as by picking 「繼續編輯」. A tap on that closed dialog was not outside the
+ * dialog below it.
+ */
+export function isTapOnClosedLayer(event: Event): boolean {
+  return event.target instanceof Node && !event.target.isConnected;
+}

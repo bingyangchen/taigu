@@ -10,10 +10,10 @@ import {
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import stockInfo from "../../redux/slices/StockInfoSlice";
+import { TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { SecurityType, TradePlan } from "../../types";
 import Api from "../../utils/api";
@@ -90,14 +90,14 @@ function renderPlanEditor({
   });
   render(
     <Provider store={store}>
-      <MemoryRouter>
+      <TestRouter>
         <TradePlanEditor
           plan={plan}
           defaultSid={defaultSid}
           hideModal={hideModal}
           presentation={isNarrow ? "page" : "modal"}
         />
-      </MemoryRouter>
+      </TestRouter>
     </Provider>,
   );
   return { hideModal };

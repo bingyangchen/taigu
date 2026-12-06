@@ -31,6 +31,7 @@ import type {
   TradeRecord,
 } from "../../types";
 import Api from "../../utils/api";
+import { LONG_PRESS_MIN_DURATION } from "../../utils/touch";
 import {
   HandlingFeeDiscountCreateRoute,
   HandlingFeeDiscountEditRoute,
@@ -257,7 +258,7 @@ test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", a
 
   fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
   act(() => {
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
   });
   fireEvent.touchEnd(row);
   await user.click(await screen.findByText("刪除"));
@@ -271,6 +272,29 @@ test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", a
   ).not.toBeInTheDocument();
   expect(rowTexts()).toEqual([]);
   expect(sendRequest).toHaveBeenCalledWith("cash-dividends/4", "delete");
+});
+
+test("focuses 編輯 without a focus ring when a long press opens the sheet", () => {
+  // Safari takes focus moved without a click for keyboard focus, so the sheet would
+  // open with a blue ring around 編輯.
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  const row = listRow(/2330台積電買進/u);
+
+  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
+  act(() => {
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
+  });
+  fireEvent.touchEnd(row);
+
+  const editButton = screen.getByRole("button", { name: "編輯" });
+  expect(editButton).toHaveFocus();
+  expect(focus.mock.contexts.at(-1)).toBe(editButton);
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false });
 });
 
 test("[REC-R11.3] opens the editor once for a long press on a tablet", () => {
@@ -309,7 +333,7 @@ test("a long press that turns into a scroll opens nothing on a tablet", () => {
 
   fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
   act(() => {
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
   });
   fireEvent.touchMove(row, { touches: [{ clientX: 10, clientY: 80 }] });
   fireEvent.touchEnd(row);

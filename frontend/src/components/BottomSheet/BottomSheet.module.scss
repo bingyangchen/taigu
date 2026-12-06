@@ -14,7 +14,9 @@
 .main {
   --border-radius: var(--radius-2xl);
   position: fixed;
-  bottom: 0;
+
+  // Android Chrome lays the keyboard over the page (see `index.tsx`).
+  bottom: env(keyboard-inset-height, 0);
   left: 0;
   display: flex;
   flex-direction: column;
@@ -60,11 +62,35 @@
   }
 }
 
+// `top` holds the bottom edge of the area above the iOS keyboard.
+.main.keyboard_viewport {
+  bottom: auto;
+  transform: translateY(-100%);
+  animation: none;
+
+  // Safari's toolbar and the keyboard show the page below that edge through their
+  // blur, so the sheet continues under them as it does in native apps.
+  &::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    height: 100lvh;
+    background-color: var(--color-bg-surface);
+  }
+
+  & > .body {
+    // The keyboard covers the home indicator.
+    padding-bottom: var(--space-150);
+  }
+}
+
 @keyframes flyin {
   from {
     bottom: -100%;
   }
   to {
-    bottom: 0;
+    bottom: env(keyboard-inset-height, 0);
   }
 }

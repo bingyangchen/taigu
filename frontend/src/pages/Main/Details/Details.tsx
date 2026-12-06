@@ -65,6 +65,7 @@ import {
 import { useMarketRefreshAfterRestore } from "../../../utils/network";
 import { splitHeldShares } from "../../../utils/recordEditor";
 import { navigateBack } from "../../../utils/router";
+import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import { useMergedState } from "../../../utils/useMergedState";
 import Util from "../../../utils/util";
@@ -166,7 +167,6 @@ type Swipe = {
   direction: SwitchDirection | null;
 };
 
-const SCROLLING_THRESHOLD = 10;
 const SWITCHING_THRESHOLD = 85;
 
 function makeSwipe(startX: number, startY: number): Swipe {
@@ -393,9 +393,9 @@ function Details() {
     const touch = e.changedTouches[0];
     const diffX = touch.clientX - swipe.startX;
     if (swipe.axis === null) {
-      if (Math.abs(touch.clientY - swipe.startY) > SCROLLING_THRESHOLD) {
+      if (Math.abs(touch.clientY - swipe.startY) > DRAG_MIN_DISTANCE) {
         swipe.axis = "vertical";
-      } else if (Math.abs(diffX) > SCROLLING_THRESHOLD) swipe.axis = "horizontal";
+      } else if (Math.abs(diffX) > DRAG_MIN_DISTANCE) swipe.axis = "horizontal";
       return;
     }
     if (swipe.axis === "vertical") return;

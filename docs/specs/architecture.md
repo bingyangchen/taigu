@@ -119,9 +119,13 @@ flowchart LR
 
 前端的 Node 版本寫在 `frontend/.node-version`，CI 也讀這個檔案，`frontend/Dockerfile` 用的也是同一個版本。Cloudflare Pages 也讀這個檔案：2026-11 部署時，Pages 專案沒有設定環境變數 `NODE_VERSION`，build log 顯示安裝的是 22.14.0，不是 Cloudflare 預設的 22.23.4。`NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測，所以 Pages 專案不設定 `NODE_VERSION`。
 
-前端用 Vite 預設的 build target，也就是 Chrome 111、Edge 111、Firefox 114、Safari 16.4 與 iOS 16.4 以上的瀏覽器，所以只能升到 iOS 15 的 iPhone（例如 iPhone 6s、iPhone 7）可能無法使用 Taigu。
+前端的 build target 寫在 `vite.config.ts`，是 Chrome 111、Edge 111、Firefox 114、Safari 16.4 與 iOS 16.4 以上的瀏覽器，跟 Vite 8 預設的 build target 相同，所以只能升到 iOS 15 的 iPhone（例如 iPhone 6s、iPhone 7）可能無法使用 Taigu。
 
 > 設計理由：不加上 `@vitejs/plugin-legacy` 支援更舊的瀏覽器，因為它會另外產生附 polyfill 的 bundle，service worker 也要多 precache 這一份。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
+
+前端的 SCSS 在有標準 CSS 屬性時只寫標準屬性，由 Autoprefixer 依 build target 的瀏覽器版本補上需要的前綴，例如 Safari 不支援 `user-select`，Autoprefixer 會補上 `-webkit-user-select`。Autoprefixer 的設定寫在 `vite.config.ts` 的 `css.postcss`。
+
+> 設計理由：`vite build` 壓縮 CSS 時也會補前綴，但 dev server 不壓縮 CSS，少了 Autoprefixer，在 iPhone 上開發時看到的畫面會跟正式站不同。2026-12 在 iOS 26.2 模擬器的 Safari 實測，dev server 的頁面在長按清單時會選取整頁的文字，正式站的 build 不會。不在 SCSS 裡手寫前綴，因為新寫的屬性漏了前綴時，stylelint 抓不到。
 
 ### Service Worker 的更新
 
@@ -585,6 +589,35 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 - 2026-12 在 iOS 26.2 模擬器實測，交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯頁在 Safari 裡，以及交易紀錄、現金股利紀錄與買賣計畫的編輯頁在加到主畫面的網頁 App 裡，鍵盤開著時，主要按鈕都在鍵盤上方，有焦點的欄位與「股票」欄位的清單都沒有被金額摘要蓋住。實測的操作包括選好股票之後焦點自動移到「成交股數」、點開編輯頁裡收合的段落、在 Safari 裡用鍵盤上方的箭頭換到下一個欄位，以及用注音輸入法在「股票」欄位搜尋股票。Android Chrome 還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 - 編輯器的 `.body`（窄版編輯頁與可用寬度不到 960px 時的捲動區）或它的子元素大小改變時，前端把超出可捲範圍的 `scrollTop` 拉回範圍內（`frontend/src/utils/useClampScrollTop.ts`），因為 iOS 的 WebKit 在手指按著捲動區時不一定會自己拉回。2026-12 在 iOS 26.2 模擬器加到主畫面的網頁 App 裡實測，窄版的新增交易紀錄編輯頁打開「股票」的建議清單、往下捲到 `scrollTop` 是 359 之後，在清單外拖動讓鍵盤收起：可捲範圍先因為編輯頁變高縮成 133，接著 `StockPicker` 在欄位失去焦點 100ms 後收起清單，可捲範圍又縮成 0，`scrollTop` 卻一直停在 359，編輯頁不能再捲，畫面就卡在往上偏移的位置。可捲範圍一次就縮到 0 時，WebKit 會把 `scrollTop` 重設成 0，所以只有內容在手指按著時分兩次縮短才會卡住。等 WebKit 在這種情況會自己把 `scrollTop` 拉回範圍內，就可以拿掉這個 hook。
 - 日期欄位是 `type="date"` 的 input，前端在 `change` 事件的值是空字串時，把欄位恢復成原本的日期。2026-11 在 macOS 的 Chrome 158 實測，焦點在日期欄位時按 Backspace，Chrome 會清空年、月、日其中一格，並觸發值是空字串的 `change` 事件，恢復之後欄位仍是原本的日期；iOS Safari 與 Android Chrome 的日期選擇器的「清除」還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
+
+### Bottom Sheet
+
+前端依下面的實測，處理窄版的 bottom sheet（`frontend/src/components/BottomSheet/`）遇到螢幕鍵盤、觸控與焦點時的行為：
+
+- iOS 的鍵盤開著時（跟編輯頁一樣用 `useKeyboardViewport` 判斷），前端把 bottom sheet 的底部貼在 `visualViewport` 的底端，最大高度是 `visualViewport` 的高度減 20px。2026-12 在 iOS 26.2 模擬器的 Safari 實測，iPhone 17 Pro 的鍵盤開著時，`visualViewport` 的高度是 377px，底端在 Safari 網址列的上緣；網址列、鍵盤上方的工具列與鍵盤都是半透明的，會透出 bottom sheet 下方的頁面，所以前端讓 bottom sheet 往下延伸一塊跟 bottom sheet 同色的背景，蓋住 `visualViewport` 底端以下的區域。Android Chrome 的鍵盤蓋在頁面上（見「判斷螢幕鍵盤有沒有打開」），所以前端在 Android Chrome 改用 `env(keyboard-inset-height)` 讓 bottom sheet 留在鍵盤上方，這項行為還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
+- 同一次實測中，使用者點 bottom sheet 裡的文字框時，Safari 為了讓文字框露在鍵盤上方，在鍵盤彈出的同時把頁面往下捲 410px，bottom sheet 後面的頁面因此跳動，而 bottom sheet 本來就會貼在鍵盤上方，不需要這次捲動。實測時前端在 `focus` 事件裡把文字框移到畫面頂端，Safari 照樣捲動 410px，所以捲動的距離看來跟文字框當下的位置無關。因此使用者點 bottom sheet 裡還沒取得焦點、可以輸入文字的欄位時，前端在 `touchend` 事件裡呼叫 `preventDefault()`，改用 `focus({ preventScroll: true })` 讓欄位取得焦點，再用 `document.caretPositionFromPoint` 把游標放在點的位置；瀏覽器不支援 `document.caretPositionFromPoint` 時，前端把游標放在文字最後。這樣做之後，鍵盤彈出時頁面與 `visualViewport` 都不捲動。長按與拖動仍由 Safari 處理。
+
+  > 設計理由：前端不等 Safari 捲動之後再把頁面捲回原位，因為頁面會先往下再往上，使用者看得到這次跳動。
+
+  bottom sheet 打開時，前端不用 React 的 `autoFocus` 讓欄位取得焦點，因為 `autoFocus` 呼叫的 `focus()` 也會讓 Safari 捲動頁面；改由 Radix 的 Dialog 在打開時用 `preventScroll` 讓第一個欄位取得焦點。
+
+- 鍵盤開著時，使用者的手指一碰到 bottom sheet 的頂端，前端就讓有焦點的欄位失去焦點，收起鍵盤，跟原生 App 拖動 bottom sheet 時一樣。拖動時 bottom sheet 的頂端跟著手指移動，不會先落到鍵盤收起之後的位置。2026-12 在 iOS 26.2 模擬器的 Safari 實測，個股筆記的 bottom sheet 開著鍵盤時，點一下 bottom sheet 的頂端，鍵盤收起，bottom sheet 回到頁面底部。Android Chrome 還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
+
+- Radix 的 Dialog 在觸控時，等手指離開之後的 `click` 事件才判斷這次點擊是不是在 Dialog 外面。同一次實測中，在個股筆記的 bottom sheet 上方的「捨棄變更？」確認視窗點「繼續編輯」時，確認視窗在 `click` 事件之前就關閉了，bottom sheet 把這次點擊當成點在自己外面，又顯示一次「捨棄變更？」。所以 `click` 事件的 target 已經不在 DOM 裡時，bottom sheet 與 `Modal` 不把這次點擊當成點在外面（`frontend/src/utils/modal.ts` 的 `isTapOnClosedLayer`）。
+
+- 使用者長按清單的一列打開 bottom sheet 時，前端用 `focus({ focusVisible: false })` 讓 bottom sheet 裡的「編輯」取得焦點（`ListRow`）。前端在沒有點擊的情況下把焦點移到元素上時，Safari 會當成鍵盤操作，顯示焦點框；長按打開 bottom sheet 時沒有 `click` 事件，同一次實測中「編輯」因此出現一圈藍色焦點框。改用 `focusVisible: false` 之後就不再出現。不支援 `focusVisible` 的瀏覽器仍會顯示焦點框，但不影響操作。
+
+  > 設計理由：只在長按打開的 bottom sheet 這樣做，不改 bottom sheet 的預設，因為其他 bottom sheet 由點擊或鍵盤打開，瀏覽器本來就能判斷要不要顯示焦點框，用鍵盤打開時仍要顯示。
+
+### 確認視窗與上一頁
+
+前端在視窗（`Modal`）或 bottom sheet 開啟時，各自在瀏覽紀錄加上一筆；使用者按上一頁離開這一筆時，前端照視窗的取消按鈕或 bottom sheet 的關閉處理。處理後視窗仍開著時（例如編輯器先顯示「捨棄變更？」確認視窗），前端再加回這一筆，讓使用者下一次按上一頁時仍先由這個視窗處理。
+
+前端不替開在編輯器、bottom sheet 或編輯頁上方的確認視窗（`manageHistory={false}` 的 `Modal`，例如「捨棄變更？」與從編輯器開啟的刪除確認）另外加一筆，而是用 React Router 的 `useBlocker` 攔下上一頁：Router 先把網址退回原本的那一筆，前端再照確認視窗的取消按鈕處理，所以下面的編輯器或頁面不會收到這次上一頁。使用者按下確認視窗的送出按鈕之後，前端就不再攔，因為在窄版的編輯頁選「捨棄變更」時，前端會用上一頁回到開啟編輯頁之前的頁面。`useBlocker` 只在 data router 裡能用，所以測試要用 `frontend/src/testing/router.tsx` 的 `TestRouter`，不能用 `MemoryRouter`。
+
+2026-12 在 iOS 26.2 模擬器的 Safari 實測，窄版編輯頁的「捨棄變更？」、從編輯頁開啟的刪除確認，以及個股筆記 bottom sheet 上方的「捨棄變更？」開著時，按 Safari 工具列的上一頁，確認視窗關閉，下面的編輯頁或 bottom sheet 維持原樣，畫面沒有先退回上一頁再回來。從畫面左緣滑動返回的手勢，模擬器的觸控操作觸發不了，還沒有實測。
+
+> 設計理由：前端不替確認視窗另外加一筆瀏覽紀錄，因為如果加了，確認視窗跟下面的編輯器同時關閉時（例如使用者按「捨棄變更」），兩者都要退回自己加的那一筆，但編輯器關閉時網址還停在確認視窗加的那一筆，前端只退得回一筆，瀏覽紀錄裡會多留一筆。
 
 ### Design Token
 
