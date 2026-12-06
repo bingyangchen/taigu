@@ -595,6 +595,8 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
   > 設計理由：不等 Safari 捲動之後再把頁面捲回原位，因為頁面會先往下再往上，使用者看得到這次跳動。
 
+- 鍵盤開著時，使用者的手指一碰到 bottom sheet 的頂端，前端就讓有焦點的欄位失去焦點，收起鍵盤，跟原生 App 拖動 bottom sheet 時一樣；所以點一下頂端也會收起鍵盤。之後的拖動距離從鍵盤收起之後 bottom sheet 的位置開始算。
+
 - Radix 的 Dialog 在觸控時，等手指離開之後的 `click` 事件才判斷這次點擊是不是在對話框外面。同一次實測中，在個股筆記的 bottom sheet 上方的「捨棄變更？」點「繼續編輯」時，確認視窗在 `click` 事件之前就關閉了，bottom sheet 把這次點擊當成點在自己外面，又顯示一次「捨棄變更？」。所以 bottom sheet 與 `Modal` 不把目標已經不在文件裡的點擊當成點在外面（`frontend/src/utils/modal.ts` 的 `isTapOnClosedLayer`）。
 
 ### Design Token

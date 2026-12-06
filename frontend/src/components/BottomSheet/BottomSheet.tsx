@@ -10,7 +10,9 @@ import React, {
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { isTextField } from "../../utils/keyboard";
 import { isTapOnClosedLayer } from "../../utils/modal";
+import { DRAG_MIN_DISTANCE, LONG_PRESS_MIN_DURATION } from "../../utils/touch";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { useReturnFocusOnClose } from "../../utils/useReturnFocusOnClose";
@@ -32,6 +34,10 @@ interface Props {
    * While given, the user's own ways to close the sheet (tapping outside it, swiping
    * it down, Escape and Back) run this instead and leave the sheet open, such as for
    * an editor that asks 「捨棄變更？」 first.
+   *
+   * `Modal` instead lets its close handler decide and pushes its history entry again
+   * if it is still open. The sheet cannot: a swipe slides it away before it closes,
+   * so it has to know before the swipe ends whether to slide back.
    */
   onBlockedClose?: () => void;
 
@@ -62,10 +68,11 @@ const MAXIMIZE_THRESHOLD = 100;
 const MINIMIZE_THRESHOLD = 100;
 const TRANSITION_DURATION = 150;
 
-// A touch that lasts longer or moves farther is a long press or a drag, which Safari
-// handles itself.
-const TAP_MAX_DURATION = 500;
-const TAP_MAX_DISTANCE = 10;
+// The share of the visible area that an unmaximized sheet takes at most.
+const MAX_HEIGHT_RATIO = 0.618;
+
+// The share of its own height that the sheet is swiped down by to close it.
+const CLOSE_SWIPE_RATIO = 0.382;
 
 export default function BottomSheet({
   children,
@@ -213,25 +220,21 @@ export default function BottomSheet({
       finishAfterPop();
       return;
     }
-    const latestOnBlockedClose = latestRenderRef.current.onBlockedClose;
-    if (!latestOnBlockedClose) {
-      close();
-      return;
-    }
+    const isCloseBlocked = Boolean(latestRenderRef.current.onBlockedClose);
+    requestClose();
 
     // The sheet stays open, so the next Back has to reach it first again.
-    latestOnBlockedClose();
-    pushHistoryEntry();
+    if (isCloseBlocked) pushHistoryEntry();
   }, [
     location.hash,
     location.key,
-    close,
+    requestClose,
     latestRenderRef,
     popHistoryEntry,
     pushHistoryEntry,
   ]);
 
-  const handleTouchStartInSheet = (event: React.TouchEvent): void => {
+  const recordTapStart = (event: React.TouchEvent): void => {
     const touch = event.touches[0];
     tapStartRef.current = {
       x: touch.clientX,
@@ -250,13 +253,14 @@ export default function BottomSheet({
     const touch = event.changedTouches[0];
     if (
       !(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) ||
-      // Only fields with a caret: a date field opens a picker, not the keyboard.
+      !isTextField(field) ||
+      // Only fields whose caret a tap places; a date field opens a picker instead.
       field.selectionStart === null ||
       field === document.activeElement ||
       !tapStart ||
-      event.timeStamp - tapStart.timeStamp > TAP_MAX_DURATION ||
-      Math.hypot(touch.clientX - tapStart.x, touch.clientY - tapStart.y) >
-        TAP_MAX_DISTANCE
+      event.timeStamp - tapStart.timeStamp >= LONG_PRESS_MIN_DURATION ||
+      Math.hypot(touch.clientX - tapStart.x, touch.clientY - tapStart.y) >=
+        DRAG_MIN_DISTANCE
     ) {
       return;
     }
@@ -294,6 +298,7 @@ export default function BottomSheet({
   };
   const handleTouchEnd = (): void => {
     const touchDiffY = touchState.touchDiffY ?? 0;
+    const isSwipedToClose = touchDiffY > initialMainHeight * CLOSE_SWIPE_RATIO;
     const viewportHeight = getViewportHeight();
     let touchEndY: number | null = touchState.touchEndY;
     let isMaximized = touchState.isMaximized;
@@ -301,11 +306,11 @@ export default function BottomSheet({
       if (canMaximize && -touchDiffY > MAXIMIZE_THRESHOLD) {
         touchEndY = MAXIMIZED_TOP;
         isMaximized = true;
-      } else if (touchDiffY > initialMainHeight * 0.382 && !onBlockedClose) {
+      } else if (isSwipedToClose && !onBlockedClose) {
         touchEndY = viewportHeight;
         setTimer(() => close(), TRANSITION_DURATION);
       } else {
-        if (touchDiffY > initialMainHeight * 0.382) onBlockedClose?.();
+        if (isSwipedToClose) onBlockedClose?.();
         touchEndY = viewportHeight - initialMainHeight;
         setTimer(
           () => setTouchState((previous) => ({ ...previous, touchEndY: null })),
@@ -352,7 +357,7 @@ export default function BottomSheet({
         />
         <Dialog.Content
           onOpenAutoFocus={onOpenAutoFocus}
-          onTouchStartCapture={handleTouchStartInSheet}
+          onTouchStartCapture={recordTapStart}
           onTouchEndCapture={focusTappedFieldInPlace}
           onPointerDownOutside={(event) => {
             if (isTapOnClosedLayer(event)) event.preventDefault();
@@ -362,7 +367,7 @@ export default function BottomSheet({
             afterCloseRef.current?.();
           }}
           ref={mainRef}
-          className={`${styles.main} ${viewportAboveKeyboard ? styles.on_keyboard : ""}`}
+          className={`${styles.main} ${viewportAboveKeyboard ? styles.keyboard_viewport : ""}`}
           // Radix warns about a dialog without a description unless this is given.
           aria-describedby={undefined}
           style={{
@@ -379,7 +384,7 @@ export default function BottomSheet({
               : touchState.isMaximized || isTouchingAndMoving || isTransitioning
                 ? "unset"
                 : // Android Chrome lays the keyboard over the page (see `index.tsx`).
-                  `min(${getViewportHeight() * 0.618}px, calc(100dvh - env(keyboard-inset-height, 0px) - ${MAXIMIZED_TOP}px))`,
+                  `min(${getViewportHeight() * MAX_HEIGHT_RATIO}px, calc(100dvh - env(keyboard-inset-height, 0px) - ${MAXIMIZED_TOP}px))`,
           }}
         >
           <VisuallyHidden.Root asChild>

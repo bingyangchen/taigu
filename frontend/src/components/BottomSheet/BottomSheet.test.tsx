@@ -171,7 +171,7 @@ test("returns focus to the sheet's opener after a dialog the sheet opened closes
 });
 
 /** Real touch events carry both lists, which the sheet's scroll lock also reads. */
-function touchAt(
+function makeTouchInit(
   clientX: number,
   clientY: number,
 ): { touches: Touch[]; changedTouches: Touch[] } {
@@ -203,8 +203,8 @@ test("focuses a tapped field without scrolling the page", () => {
   const field = renderSheetWithField();
   const focus = vi.spyOn(field, "focus");
 
-  fireEvent.touchStart(field, touchAt(40, 600));
-  const isDefaultKept = fireEvent.touchEnd(field, touchAt(42, 602));
+  fireEvent.touchStart(field, makeTouchInit(40, 600));
+  const isDefaultKept = fireEvent.touchEnd(field, makeTouchInit(42, 602));
 
   expect(isDefaultKept).toBe(false);
   expect(focus).toHaveBeenCalledWith({ preventScroll: true });
@@ -217,8 +217,8 @@ test("focuses a tapped field without scrolling the page", () => {
 test("leaves a dragged field unfocused", () => {
   const field = renderSheetWithField();
 
-  fireEvent.touchStart(field, touchAt(40, 600));
-  const isDefaultKept = fireEvent.touchEnd(field, touchAt(40, 560));
+  fireEvent.touchStart(field, makeTouchInit(40, 600));
+  const isDefaultKept = fireEvent.touchEnd(field, makeTouchInit(40, 560));
 
   expect(isDefaultKept).toBe(true);
   expect(field).not.toHaveFocus();

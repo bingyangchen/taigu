@@ -549,21 +549,6 @@
 
 預期：步驟 4 之後出現「清空筆記？」確認視窗；步驟 5 之後畫面跳出「筆記已更新」的提示，編輯器關閉；步驟 6 的文字框是空的。
 
-## STOCK-R15.1 儲存失敗
-
-前端沒有自動化 test。
-
-1. 開啟 `https://local.taigu.tw/market/1102`。
-2. 點選頁面上方的「編輯筆記」圖示。
-3. 在文字框輸入「等法說會」。
-4. 在 Chrome DevTools 的「Network request blocking」面板加入 `*stock-memo/1102*`。
-5. 勾選「Enable network request blocking」。
-6. 點選儲存按鈕。
-7. 確認畫面的內容。
-8. 取消勾選「Enable network request blocking」。
-
-預期：步驟 7 的畫面跳出過錯誤提示，編輯器保持開啟，文字框仍是「等法說會」。
-
 ## STOCK-R16.1 換到下一檔
 
 滑動要在模擬觸控的真實瀏覽器裡操作，前端沒有自動化 test。

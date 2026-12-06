@@ -63,7 +63,7 @@
 }
 
 // `top` holds the bottom edge of the area above the iOS keyboard.
-.main.on_keyboard {
+.main.keyboard_viewport {
   bottom: auto;
   transform: translateY(-100%);
   animation: none;

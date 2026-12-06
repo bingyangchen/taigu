@@ -20,7 +20,7 @@ interface Props {
  */
 function focusDialogInsteadOfField(event: Event): void {
   event.preventDefault();
-  if (event.target instanceof HTMLElement) event.target.focus();
+  if (event.target instanceof HTMLElement) event.target.focus({ preventScroll: true });
 }
 
 function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
@@ -32,14 +32,17 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
   const [confirmation, setConfirmation] = useState<"discard" | "clear" | null>(null);
   const savedNote = defaultValue.trim();
   const note = value.trim();
-  const hasUnsavedChanges = note !== savedNote; // STOCK-R17
+  const isDirty = note !== savedNote; // STOCK-R17
   const hasSavedNote = savedNote !== "";
-  const canSubmit = !isWaiting && hasUnsavedChanges;
+  const canSubmit = !isWaiting && isDirty;
 
-  const save = async (): Promise<void> => {
-    await dispatch(updateOrCreateMemo({ sid: initialSid, note })).unwrap();
+  /** Returns whether the note was saved; on failure the request layer shows the error. */
+  const save = async (): Promise<boolean> => {
+    const result = await dispatch(updateOrCreateMemo({ sid: initialSid, note }));
+    if (!updateOrCreateMemo.fulfilled.match(result)) return false;
     dispatch(pushToast({ type: "success", text: "筆記已更新" }));
     hideModal();
+    return true;
   };
   const handleClickSubmit = async (): Promise<void> => {
     if (!canSubmit) return;
@@ -50,15 +53,13 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
     await save();
   };
   const confirmClear = async (): Promise<void> => {
-    try {
-      await save();
-    } catch {
-      // The request layer already showed the error; STOCK-R15 returns to the editor.
-      setConfirmation(null);
-    }
+    // STOCK-R15 returns to the editor after a failed save.
+    if (!(await save())) setConfirmation(null);
   };
   const requestClose = (): void => {
-    if (hasUnsavedChanges) setConfirmation("discard");
+    // Back while 「清空筆記？」 is open cancels it, as Escape does (STOCK-R14).
+    if (confirmation === "clear") setConfirmation(null);
+    else if (isDirty) setConfirmation("discard");
     else hideModal();
   };
 
@@ -106,9 +107,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
         <BottomSheet
           title="筆記"
           onClickBackground={hideModal}
-          onBlockedClose={
-            hasUnsavedChanges ? () => setConfirmation("discard") : undefined
-          }
+          onBlockedClose={isDirty ? requestClose : undefined}
           onOpenAutoFocus={onOpenAutoFocus}
           canMaximize
         >

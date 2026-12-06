@@ -3,8 +3,13 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { useState } from "react";
 import { Provider } from "react-redux";
-import { MemoryRouter, type NavigateFunction, useNavigate } from "react-router-dom";
-import { beforeEach, expect, test, vi } from "vitest";
+import {
+  MemoryRouter,
+  type NavigateFunction,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import memoReducer from "../../redux/slices/MemoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
@@ -18,9 +23,11 @@ vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 const sendRequest = vi.mocked(Api.sendRequest);
 
 let navigate: NavigateFunction = () => {};
+let pathname = "";
 
-function NavigateCapture(): null {
+function RouterCapture(): null {
   navigate = useNavigate();
+  pathname = useLocation().pathname;
   return null;
 }
 
@@ -28,7 +35,7 @@ function EditorOnStockPage({ savedNote }: { savedNote: string }): React.ReactEle
   const [isOpen, setIsOpen] = useState(true);
   return (
     <>
-      <NavigateCapture />
+      <RouterCapture />
       {isOpen ? (
         <StockMemoEditor
           sid="2330"
@@ -82,6 +89,10 @@ function getBackdrop(): Element {
 function isEditorOpen(): boolean {
   return screen.queryByText("編輯器已關閉") === null;
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 beforeEach(() => {
   sendRequest.mockReset();
@@ -137,9 +148,52 @@ test("[STOCK-R14.5] keeps the note and the emptied editor when the user cancels 
   expect(sendRequest).not.toHaveBeenCalled();
 });
 
+test("[STOCK-R14.6] cancels clearing when the user goes Back", async () => {
+  await openEditor({ savedNote: "等法說會", isNarrow: true });
+  await user.clear(getTextbox());
+  await user.click(screen.getByRole("button", { name: "儲存筆記" }));
+  expect(await screen.findByRole("dialog", { name: "清空筆記？" })).toBeInTheDocument();
+
+  act(() => navigate(-1));
+
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "清空筆記？" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(screen.queryByRole("dialog", { name: "捨棄變更？" })).not.toBeInTheDocument();
+  expect(isEditorOpen()).toBe(true);
+  expect(getTextbox()).toHaveValue("");
+  expect(pathname).toBe("/market/2330");
+  expect(sendRequest).not.toHaveBeenCalled();
+});
+
+test("[STOCK-R15.1] keeps the editor and the text when saving fails", async () => {
+  const { default: RealApi } =
+    await vi.importActual<typeof import("../../utils/api")>("../../utils/api");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }),
+  );
+  sendRequest.mockImplementation(RealApi.sendRequest);
+  const { store } = await openEditor({ savedNote: "" });
+  RealApi.connectStore(store.dispatch);
+
+  await user.type(getTextbox(), "等法說會");
+  await user.click(screen.getByRole("button", { name: "新增筆記" }));
+
+  await waitFor(() =>
+    expect(store.getState().toast.toasts.map((toast) => toast.type)).toEqual(["error"]),
+  );
+  expect(isEditorOpen()).toBe(true);
+  expect(getTextbox()).toHaveValue("等法說會");
+});
+
 test("[STOCK-R17.1] closes without asking when nothing changed", async () => {
   await openEditor({ savedNote: "等法說會", isNarrow: true });
-  await user.keyboard("{Escape}");
+  await user.click(getBackdrop());
   await waitFor(() => expect(isEditorOpen()).toBe(false));
   expect(screen.queryByRole("dialog", { name: "捨棄變更？" })).not.toBeInTheDocument();
 });
@@ -188,6 +242,7 @@ test("[STOCK-R17.4] asks again on every Back while the note has changes", async 
 
   act(() => navigate(-1));
   expect(await screen.findByRole("dialog", { name: "捨棄變更？" })).toBeInTheDocument();
+  expect(pathname).toBe("/market/2330");
   await user.click(screen.getByRole("button", { name: "繼續編輯" }));
   await waitFor(() =>
     expect(
@@ -201,20 +256,21 @@ test("[STOCK-R17.4] asks again on every Back while the note has changes", async 
   });
   act(() => navigate(-1));
   expect(await screen.findByRole("dialog", { name: "捨棄變更？" })).toBeInTheDocument();
+  expect(pathname).toBe("/market/2330");
+  expect(isEditorOpen()).toBe(true);
 
   // The confirmation hides the sheet from the accessibility tree while it is open.
   expect(screen.getByRole("textbox", { hidden: true })).toHaveValue("法說會後再加碼");
 });
 
 /** Reading a saved note on a phone should not bring up the on-screen keyboard. */
-test.each([
-  ["a saved note", "等法說會", false],
-  ["no note yet", "", true],
-])(
-  "focuses the text box only when there is %s to write",
-  async (_case, savedNote, shouldFocus) => {
-    await openEditor({ savedNote, isNarrow: true });
-    if (shouldFocus) expect(getTextbox()).toHaveFocus();
-    else expect(getTextbox()).not.toHaveFocus();
-  },
-);
+test("leaves the text box unfocused when opening a saved note", async () => {
+  await openEditor({ savedNote: "等法說會", isNarrow: true });
+  expect(getTextbox()).not.toHaveFocus();
+});
+
+/** With no note yet, the user opened the editor to write one. */
+test("focuses the text box when there is no note yet", async () => {
+  await openEditor({ savedNote: "", isNarrow: true });
+  expect(getTextbox()).toHaveFocus();
+});
