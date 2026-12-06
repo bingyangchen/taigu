@@ -16,7 +16,7 @@ interface Props {
 export default function Footer({ subpages }: Props) {
   const location = useLocation();
   return (
-    <div className={styles.main}>
+    <nav className={styles.main} aria-label="主選單">
       {subpages.map((subpage, idx) => {
         const isHighlighted = isMainTabActive(location.pathname, subpage.path);
         return getMainTabPath(location) === subpage.path ? (
@@ -43,6 +43,6 @@ export default function Footer({ subpages }: Props) {
           </NavLink>
         );
       })}
-    </div>
+    </nav>
   );
 }

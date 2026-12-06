@@ -106,6 +106,7 @@
   }
 }
 
+// The bottom navigation bar sets --nav-avatar-size; the sidebar keeps 28px.
 .user_avatar {
-  width: 28px;
+  width: var(--nav-avatar-size, 28px);
 }

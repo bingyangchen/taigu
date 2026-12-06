@@ -47,6 +47,24 @@
         ],
         "createdAt": "2026-12-05T06:30:24.345Z",
         "reason": "ui-guidelines.md 文字對比 sets its own thresholds (at most 4:1 below 24px): the flagged secondary, link and danger texts measure 4.2 to 4.49:1"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "design/bottom-nav.html"
+        ],
+        "createdAt": "2026-12-06T08:28:53.546Z",
+        "reason": "agent: flagged pairs are 4.1:1 small secondary text and 3.7:1 SegmentedControl labels, both above ui-guidelines 文字對比 floors (4:1 small, 3:1 body); Taigu does not use WCAG 4.5:1"
+      },
+      {
+        "rule": "wide-tracking",
+        "value": "*",
+        "files": [
+          "design/bottom-nav.html"
+        ],
+        "createdAt": "2026-12-06T08:30:04.771Z",
+        "reason": "agent: the tracking comes from the app's own base body style in design/shared/components.css, which the draft must mirror; not set by the draft"
       }
     ]
   }
