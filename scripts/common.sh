@@ -41,7 +41,7 @@ check_env() {
     local environment="${ENV:-}"
     local expected_environment="${1:-}"
     if [ "$environment" != "$expected_environment" ]; then
-        printf "${RED} ✗ This is a $expected_environment-only script, aborting...${RESET}\n" >&2
+        printf "${RED} ✗ This is a %s-only script, aborting...${RESET}\n" "$expected_environment" >&2
         exit 1
     fi
 }
@@ -58,26 +58,33 @@ clear_previous_line() {
     printf "\033[1A\r\033[K"
 }
 
+is_one_of() {
+    local value="$1"
+    local candidate
+    shift
+    for candidate in "$@"; do
+        if [ "$value" == "$candidate" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 validate_service() {
     local service="${1:-}"
-    if ! echo "${SERVICES[@]}" | grep -w "$service" >/dev/null; then
-        printf "${RED} ✗ Error: '$service' is not a valid service.\nMust be one of: ${SERVICES[*]}${RESET}\n" >&2
+    if ! is_one_of "$service" "${SERVICES[@]}"; then
+        printf "${RED} ✗ Error: '%s' is not a valid service.\nMust be one of: %s${RESET}\n" "$service" "${SERVICES[*]}" >&2
         exit 1
     fi
 }
 
 validate_environment() {
     local environment="${1:-}"
-    local valid_environment
     local usage="${DEPLOYMENT_ENVIRONMENTS[*]}"
-    for valid_environment in "${DEPLOYMENT_ENVIRONMENTS[@]}"; do
-        if [ "$environment" == "$valid_environment" ]; then
-            return
-        fi
-    done
-
-    printf "${RED} ✗ Usage: $0 <${usage// /|}>${RESET}\n" >&2
-    exit 1
+    if ! is_one_of "$environment" "${DEPLOYMENT_ENVIRONMENTS[@]}"; then
+        printf "${RED} ✗ Usage: %s <%s>${RESET}\n" "$0" "${usage// /|}" >&2
+        exit 1
+    fi
 }
 
 require_clean_working_tree() {
