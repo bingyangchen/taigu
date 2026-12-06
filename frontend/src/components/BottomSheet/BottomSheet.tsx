@@ -140,13 +140,9 @@ export default function BottomSheet({
         { search: latestLocation.search, hash: "#!" },
         { state: { bottomSheetHistoryEntry: true } },
       );
-      document.body.style.overscrollBehaviorY = "contain";
     });
     setInitialMainHeight(mainRef.current?.clientHeight ?? 0);
-    return () => {
-      document.body.style.overscrollBehaviorY = "initial";
-      leaveOnUnmount();
-    };
+    return leaveOnUnmount;
   }, [latestRenderRef, leaveOnUnmount, setTimer]);
 
   useLayoutEffect(() => {

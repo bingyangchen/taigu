@@ -26,7 +26,6 @@ interface Props {
   layout?: "compact" | "auto" | "fullScreen" | "editor";
   transparent?: boolean;
   manageHistory?: boolean;
-  manageBodyScroll?: boolean;
   visualLayer?: "base" | "nested";
 
   /** Replaces the default Escape handling, which runs the discard button. */
@@ -122,12 +121,9 @@ export default function Modal(props: Props) {
     [latestRenderRef],
   );
 
-  /** Releases the body scroll and pops this modal's history entry when it unmounts. */
+  /** Pops this modal's history entry when it unmounts. */
   const leaveOnUnmount = useCallback((): void => {
     const { props: latestProps, navigate: latestNavigate } = latestRenderRef.current;
-    if (latestProps.manageBodyScroll !== false) {
-      document.body.style.overscrollBehaviorY = "initial";
-    }
     if (
       latestProps.manageHistory !== false &&
       !isClosingFromGlobalEventRef.current &&
@@ -170,9 +166,6 @@ export default function Modal(props: Props) {
       const latestProps = latestRenderRef.current.props;
       if (latestProps.manageHistory !== false && !isUnmountedRef.current) {
         pushHistoryEntry();
-      }
-      if (latestProps.manageBodyScroll !== false) {
-        document.body.style.overscrollBehaviorY = "contain";
       }
     });
     return () => {

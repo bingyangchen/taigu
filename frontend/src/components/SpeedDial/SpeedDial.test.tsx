@@ -85,3 +85,46 @@ test("Escape closes the open menu and moves focus to the trigger", async () => {
   expect(currentHash).toBe("");
   expect(trigger()).toHaveFocus();
 });
+
+test("the open menu locks the page's scroll until it closes", async () => {
+  // The backdrop dims a page the user cannot act on, so dragging over it must not
+  // scroll that page, as with every other overlay.
+  renderSpeedDial();
+  expect(document.body).not.toHaveAttribute("data-scroll-locked");
+
+  await user.click(trigger());
+  expect(document.body).toHaveAttribute("data-scroll-locked");
+
+  await user.click(trigger());
+  expect(currentHash).toBe("");
+  expect(document.body).not.toHaveAttribute("data-scroll-locked");
+});
+
+test("tabbing out of the open menu closes it", async () => {
+  // Focus on the page under the backdrop would scroll a page the user cannot act on.
+  renderSpeedDial();
+  const outside = document.createElement("button");
+  document.body.append(outside);
+  try {
+    await user.click(trigger());
+    screen.getByRole("button", { name: "搜尋" }).focus();
+
+    await user.tab();
+
+    expect(outside).toHaveFocus();
+    expect(currentHash).toBe("");
+  } finally {
+    outside.remove();
+  }
+});
+
+test("tabbing between the trigger and the options keeps the menu open", async () => {
+  renderSpeedDial();
+  await user.click(trigger());
+  trigger().focus();
+
+  await user.tab();
+
+  expect(screen.getByRole("button", { name: "新增交易紀錄" })).toHaveFocus();
+  expect(currentHash).toBe("#@");
+});

@@ -27,7 +27,6 @@ export default function DiscardChangesModal({
       }}
       noX
       visualLayer="nested"
-      manageBodyScroll={false}
       manageHistory={false}
     />
   );
