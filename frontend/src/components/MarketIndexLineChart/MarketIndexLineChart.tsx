@@ -1,7 +1,6 @@
 import type { EChartsOption } from "echarts";
 import ReactECharts from "echarts-for-react";
 
-import { COLORS } from "../../styles/tokens";
 import { MARKET_CLOSE_MINUTE } from "../../utils/marketIndex";
 import { makePreviousCloseAreaStyle } from "../intradayTrend";
 import {
@@ -16,7 +15,7 @@ interface Props {
   prevClosePrice: number | null;
   // The color of the previous close's line, so the line stays visible on whatever
   // background the caller sets.
-  baselineColor?: string;
+  baselineColor: string;
 }
 
 export default function MarketIndexLineChart(props: Props) {
@@ -84,7 +83,7 @@ export function makeMarketIndexLineChartOption(props: Props): EChartsOption {
                 silent: true,
                 symbol: "none",
                 lineStyle: {
-                  color: props.baselineColor ?? COLORS.borderDefault,
+                  color: props.baselineColor,
                   width: 1,
                   type: "solid" as const,
                 },

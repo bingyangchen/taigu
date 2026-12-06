@@ -23,6 +23,8 @@ export const CAN_HOVER_QUERY = "(hover: hover)";
 
 export const PWA_QUERY = "(display-mode: standalone)";
 
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
 /** Reads false while src/prerender.tsx renders a page in Node, which has no window. */
 export function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(

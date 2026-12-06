@@ -50,7 +50,7 @@ function MarketIndexSummary() {
   const baselineColor = isNarrowLayout ? COLORS.borderMedium : COLORS.borderDefault;
 
   const navigate = useNavigate();
-  const { ripple, startRipple, isPending } = useRipple();
+  const { ripple, startRipple } = useRipple();
   const detailsPath = `${Env.frontendRootPath}market-index`;
   const detailsState = { fromDashboard: true };
 
@@ -59,7 +59,6 @@ function MarketIndexSummary() {
     // A click that opens the link in a new tab or window stays the browser's.
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    if (isPending()) return;
     startRipple(e, () => navigate(detailsPath, { state: detailsState }));
   };
 

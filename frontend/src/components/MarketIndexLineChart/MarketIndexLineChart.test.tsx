@@ -12,6 +12,7 @@ function getLineSegments(prevClosePrice: number | null) {
   const { series } = makeMarketIndexLineChartOption({
     data: buildData({ 0: 100, 150: 102 }),
     prevClosePrice,
+    baselineColor: "#000",
   });
   if (!Array.isArray(series)) throw new Error("Expected chart series");
   return series.filter((item) => "lineStyle" in item && item.lineStyle?.width === 2);

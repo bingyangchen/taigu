@@ -1,10 +1,15 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
+import { DESKTOP, mockViewport } from "../../testing/viewport";
 import BeautifulRow from "./BeautifulRow";
 
 const user = userEvent.setup();
+
+beforeEach(() => {
+  mockViewport(DESKTOP);
+});
 
 /**
  * A row such as 資料控制's export starts a download each time it acts, so holding a key

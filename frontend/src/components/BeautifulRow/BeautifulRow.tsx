@@ -20,7 +20,7 @@ export default function BeautifulRow({
   onClick,
   waiting = false,
 }: Props) {
-  const { ripple, startRipple, isPending } = useRipple();
+  const { ripple, startRipple } = useRipple();
 
   // The click acts once the ripple ends, by which time the row may be waiting.
   const latestPropsRef = useLatestRef({ onClick, waiting });
@@ -28,7 +28,7 @@ export default function BeautifulRow({
   const valueId = useId();
 
   const handleClick = (e: MouseEvent<HTMLButtonElement>): void => {
-    if (!onClick || waiting || isPending()) return;
+    if (!onClick || waiting) return;
     startRipple(e, () => {
       const latestProps = latestPropsRef.current;
       if (!latestProps.waiting) latestProps.onClick?.(e);

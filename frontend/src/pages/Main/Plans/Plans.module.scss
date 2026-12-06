@@ -67,7 +67,7 @@
       @include ds.narrow-layout {
         display: flex;
         flex-direction: column;
-        padding-bottom: calc(var(--space-1000) + var(--layout-footer-height));
+        padding-bottom: var(--layout-narrow-page-end-clearance);
       }
     }
     .plan_row {

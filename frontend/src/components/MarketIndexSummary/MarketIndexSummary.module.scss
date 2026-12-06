@@ -42,11 +42,14 @@ $market-separation: min(2cqi, var(--space-250));
   }
 
   // The same gray as the market page's summary figures, so on a phone the card reads
-  // as a quiet panel instead of a white sheet over the gradient.
+  // as a quiet panel instead of a white sheet over the gradient. Blue text on gray
+  // takes the stronger blue, as the token notes, for the live light and the hovered
+  // action.
   @include ds.narrow-layout {
     margin-inline: var(--space-200);
     padding: var(--space-200);
     background-color: var(--color-bg-muted);
+    --color-text-accent: var(--color-text-accent-strong);
   }
 }
 
@@ -241,6 +244,15 @@ $market-separation: min(2cqi, var(--space-250));
   color: var(--color-price-down);
 }
 
+// The default border is about as light as the narrow card's gray, so it would vanish.
+@include ds.narrow-layout {
+  @container market-index-summary (width < #{$side-by-side-min-width}) {
+    .market + .market {
+      border-block-start-color: var(--color-border-medium);
+    }
+  }
+}
+
 // Narrow layout only, because the wide layout keeps each market on one row. This block
 // overrides the base `.markets`, `.market`, `.chart` and `.values` rules at equal
 // specificity, so it must stay after them.
@@ -258,11 +270,6 @@ $market-separation: min(2cqi, var(--space-250));
 
       &:not(:last-child) {
         padding-block-end: var(--space-075);
-      }
-
-      // The default border is about as light as the card's gray, so it would vanish.
-      & + & {
-        border-block-start-color: var(--color-border-medium);
       }
     }
 

@@ -287,13 +287,22 @@ test("leaves a modified click on the card to the browser", async () => {
     e.preventDefault();
   };
   document.addEventListener("click", recordAndCancel);
-  for (const modifier of ["metaKey", "ctrlKey", "shiftKey"] as const) {
+  for (const modifier of ["metaKey", "ctrlKey", "shiftKey", "altKey"] as const) {
     fireEvent.click(link, { [modifier]: true });
   }
-  fireEvent.click(link);
   document.removeEventListener("click", recordAndCancel);
+  expect(reachesBrowser).toEqual([true, true, true, true]);
 
-  expect(reachesBrowser).toEqual([true, true, true, false]);
+  // The page itself stays on the dashboard after the card's ripple would have ended.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
+});
+
+test("opens the details page at once from the card with reduced motion", async () => {
+  mockViewport({ ...DESKTOP, prefersReducedMotion: true });
+  await showPage({ fromDashboard: true });
+  fireEvent.click(screen.getByRole("link", { name: /大盤指數/ }));
+  expect(screen.getByRole("tab", { name: "今日" })).toBeInTheDocument();
 });
 
 test("[MKT-R14.1] opens both intraday charts and starts both historical queries", async () => {

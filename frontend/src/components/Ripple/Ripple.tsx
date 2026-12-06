@@ -1,5 +1,6 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 
+import { REDUCED_MOTION_QUERY } from "../../utils/mediaQuery";
 import styles from "./Ripple.module.scss";
 
 export interface RippleState {
@@ -14,13 +15,12 @@ const RIPPLE_DURATION = 250;
 
 /**
  * A ripple from the point clicked that runs the click's action once it ends, so the
- * user sees the press before the screen changes. `isPending` reads true from the
- * click until the action runs.
+ * user sees the press before the screen changes. A click while one is pending is
+ * ignored, so a held key acts once.
  */
 export function useRipple(): {
   ripple: RippleState | null;
   startRipple: (_e: MouseEvent<HTMLElement>, _action: () => void) => void;
-  isPending: () => boolean;
 } {
   const [ripple, setRipple] = useState<RippleState | null>(null);
   const pendingActionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -33,6 +33,14 @@ export function useRipple(): {
   );
 
   const startRipple = (e: MouseEvent<HTMLElement>, action: () => void): void => {
+    if (pendingActionRef.current) return;
+
+    // With reduced motion, the press shows no ripple and acts at once.
+    if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
+      action();
+      return;
+    }
+
     const target = e.currentTarget;
     const diameter = Math.max(target.clientWidth, target.clientHeight);
     const targetRect = target.getBoundingClientRect();
@@ -50,7 +58,7 @@ export function useRipple(): {
     }, RIPPLE_DURATION);
   };
 
-  return { ripple, startRipple, isPending: () => pendingActionRef.current !== null };
+  return { ripple, startRipple };
 }
 
 /** Draws a ripple from `useRipple`. Its parent positions it and clips its overflow. */
