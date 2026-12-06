@@ -141,9 +141,9 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
             />
           )}
         </button>
-        <span id={contentId} className={styles.content}>
+        <div id={contentId} className={styles.content}>
           {children}
-        </span>
+        </div>
         <span className={styles.action_bar_outer}>
           <ListRowActionBar onClickDelete={handleClickDelete} />
         </span>

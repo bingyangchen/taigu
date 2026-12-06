@@ -240,7 +240,7 @@ $two-column-min-width: 840px;
         .date {
           grid-area: date;
           justify-self: end;
-          font-size: var(--font-size-xs);
+          font-size: var(--font-size-caption);
           color: var(--color-text-secondary);
           white-space: nowrap;
         }
