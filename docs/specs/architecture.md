@@ -23,10 +23,10 @@ flowchart LR
 ```mermaid
 flowchart LR
   browser("瀏覽器") --> proxy
-  device("其他裝置") -->|tunnel 開著時| cloud("ngrok 的伺服器")
-  cloud --> ngrok
+  device("其他裝置") -->|tunnel 開著時| cloud("Cloudflare")
+  cloud --> cloudflared
   subgraph local ["開發者的本機"]
-    ngrok("ngrok") --> proxy
+    cloudflared("cloudflared") --> proxy
     proxy("reverse-proxy<br/>Nginx") -->|/api| api("api-server<br/>Django")
     proxy -->|/design/| design("design-server<br/>design/ 的草稿")
     proxy -->|其他路徑| frontend("前端的 dev server<br/>React、TypeScript")
@@ -41,39 +41,50 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 #### 從其他裝置連到 Dev 環境
 
-開發者執行 `make tunnel` 時，compose 的 `ngrok` service 替 dev 的 reverse proxy 開一個 ngrok 的公開 HTTPS 網址。手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個網址，再用登入頁上登入測試帳號的按鈕登入（見「Dev 環境的測試帳號登入」）。
+開發者執行 `make tunnel` 時，compose 的 `cloudflared` service 連上開發者在 Cloudflare 建好的 tunnel，Cloudflare 就把 `.env` 的 `TUNNEL_HOST` 這個 `taigu.tw` 子網域收到的 request 轉給 dev 的 reverse proxy。手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個子網域的網址（以下稱 tunnel 網址），再按登入頁上登入測試帳號的按鈕（見「Dev 環境的測試帳號登入」），或用 Google 帳號登入。
 
-在 ngrok 網址上，以下功能不能用：
+Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因為 dev 的 OAuth client 登記了 tunnel 網址的 `/login` 與 `/settings/account-binding` 這兩個 redirect URI（見「Dev 與 Prod 用不同的 OAuth Client」）。Google 只接受 OAuth client 事先登記的 redirect URI，所以每位開發者的 `TUNNEL_HOST`，都要由能管理 Taigu 的 Google Cloud 專案的人加進 dev 的 OAuth client。
 
-- Google 登入，因為 Google 只接受 OAuth client 事先設定的 redirect URI。
-- 綠界付款，因為付款完成後，綠界把瀏覽器帶回 `local.taigu.tw` 底下的網址，其他裝置連不到這個網域。
+綠界付款在 tunnel 網址上不能用，因為付款完成後，綠界把瀏覽器帶回 `local.taigu.tw` 底下的網址，其他裝置連不到這個網域。
 
-2026-12 實測 ngrok 3 的免費方案，行為如下：
+2026-12 用 cloudflared 2026.12.0 實測 tunnel，結果如下：
 
-- [ngrok 的文件](https://ngrok.com/docs/gateway/domains)寫的是，ngrok agent 不指定網址，或用 `--url https://` 時，會使用帳號固定的 dev domain（`*.ngrok-free.dev`）。但實測的帳號在這兩種情況下，拿到的都是每次不同的臨時網址，例如 `a850-1-161-45-118.ngrok-free.app`；只有用 `--url` 明確寫出 dev domain，ngrok 才會使用它。所以 `make tunnel` 從 `.env` 的 `NGROK_URL` 讀出網域，再傳給 ngrok。
-- ngrok 轉給 reverse proxy 的 request 保留原本的 `Host` header，所以 Django 讀到的 `Host` 是 ngrok 網址的網域。
-- ngrok 不驗證 reverse proxy 的憑證，所以 `local.taigu.tw` 的 mkcert 憑證不影響連線。
-- 瀏覽器第一次打開網址時，ngrok 會先顯示警告頁，使用者按下 Visit Site 之後，ngrok 把載入頁面的 request 與前端的 API request 都直接轉給 reverse proxy。
+- cloudflared 轉給 reverse proxy 的 request 保留原本的 `Host` header，所以後端讀到的 `Host` header 是 `TUNNEL_HOST`。
+- 瀏覽器打開 tunnel 網址時，Cloudflare 不顯示警告頁，直接把 request 轉給 reverse proxy。
+- 用過 prod 的 Taigu 的瀏覽器打開 tunnel 網址時，request 會同時帶著 prod 的後端設在 `.taigu.tw` 的 `csrftoken` 與 dev 後端設的 `csrftoken`。Dev 後端收到 prod 的 `csrftoken` 時沿用它的值，所以兩個 cookie 的值相同，登出與登入測試帳號的 request 都通過 CSRF 檢查。
+- 在桌面 Chrome 用真實的 Google 帳號，從 `dev.taigu.tw` 登入與更換綁定的 Google 帳號時，Google 接受 dev 的 OAuth client 登記的 tunnel 網址，後端也帶著它換到了 token。Prod 的後端產生的授權網址把 redirect URI 換成 tunnel 網址時，Google 顯示 `redirect_uri_mismatch`。
 
-> 設計理由：其他裝置透過 ngrok 連進來，不在 Wi-Fi 下直接連開發者電腦的 IP，因為直接連的話，每台裝置都要另外安裝 mkcert 的 CA 並設定 `local.taigu.tw` 的 DNS，而且用行動網路的裝置連不到開發者電腦的 IP。
+> 設計理由：其他裝置透過 tunnel 連進來，不在 Wi-Fi 下直接連開發者本機的 IP，因為直接連的話，每台裝置都要另外安裝 mkcert 的 CA 並設定 `local.taigu.tw` 的 DNS，而且用行動網路的裝置連不到開發者本機的 IP。
 
-##### ngrok 網址沒有存取限制
+##### 用 Cloudflare Tunnel 開 Tunnel
 
-`make tunnel` 開出的 ngrok 網址前面不另外要求帳號密碼或 Google 登入，其他裝置打開網址後就能直接登入測試帳號。
+`make tunnel` 用 Cloudflare Tunnel 的 named tunnel，`cloudflared` service 只靠 `.env` 的 `TUNNEL_TOKEN` 啟動 tunnel。Tunnel 收到 request 之後轉給哪個服務，設定在 Cloudflare 的後台：開發者在後台把 `TUNNEL_HOST` 收到的 request 轉給 `https://reverse-proxy:443`，並打開 Disable TLS certificate verification，因為 cloudflared 不信任簽發 reverse proxy 憑證的 mkcert CA。每位開發者的 tunnel 與子網域都要在 Cloudflare 的後台建立，所以要由能管理 `taigu.tw` 的 Cloudflare 帳號來建。
 
-> 設計理由：這是專案負責人的決定，讓開發者在其他裝置上打開網址就能開始測試。代價是 tunnel 開著的期間，任何人拿到網址都能登入測試帳號，也連得到前端的 Vite dev server、`/design/` 的草稿，以及 `DEBUG` 開啟時 Django 的錯誤頁，所以開發者只在需要時執行 `make tunnel`，用完就執行 `make stop-tunnel` 關掉。網址每次都一樣，所以網址外流一次，之後每次開 tunnel 時都還有效。
+> 設計理由：Cloudflare Tunnel 每個方案都能用，不另外收費，Cloudflare 的文件也沒有寫傳輸額度，而且 `taigu.tw` 的 DNS 本來就由 Cloudflare 管理，子網域不用另外買。不用 ngrok 的免費方案，因為它有每月的傳輸額度，用完之後 tunnel 就不能用。不用 trycloudflare.com 的 quick tunnel，因為它的網址每次都不同，後端就沒辦法只多接受一個固定的子網域（見「後端只多接受 `TUNNEL_HOST` 這個子網域」）。不用 Tailscale Funnel，因為它有不公開、也不能調整的頻寬上限。
 
-##### ngrok 放在 Compose 裡
+##### Tunnel 網址沒有存取限制
 
-`make tunnel` 用 `compose.dev.yaml` 裡的 `ngrok` service，不用開發者本機安裝的 ngrok。
+打開 tunnel 網址之前，不用先輸入帳號密碼或用 Google 登入。子網域不加上隨機字串，可以用 `dev.taigu.tw` 這類常見的名稱。
 
-> 設計理由：Dev 環境的每個服務都在 Docker 裡，所以 ngrok 也放進 compose 之後，開發者不用另外安裝 ngrok，ngrok 的版本也跟其他 image 一樣固定在 compose 檔裡。
+> 設計理由：這是專案負責人的決定，讓開發者在其他裝置上打開網址就能開始測試。代價是 tunnel 開著的期間，知道網址的人都能登入測試帳號，也連得到前端的 Vite dev server、`/design/` 的草稿，以及 `DEBUG` 開啟時 Django 的錯誤頁，所以開發者只在需要時執行 `make tunnel`，用完就執行 `make stop-tunnel` 關掉。網址每次都一樣，而且 `dev.taigu.tw` 這類常見的子網域名稱，別人用子網域字典掃描 `taigu.tw` 就找得到，不必等網址外流。專案負責人接受這個代價。
 
-##### 後端只接受 `NGROK_URL` 的網域
+##### cloudflared 放在 Compose 裡
 
-`make tunnel` 一定要用 `.env` 的 `NGROK_URL` 指定網域，而 `ENV` 是 `dev` 時，後端的 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 只多接受這一個網域。
+`make tunnel` 用 `compose.dev.yaml` 裡的 `cloudflared` service 開啟 tunnel。
 
-> 設計理由：後端只接受開發者自己的網域，不接受 `ngrok-free.app` 與 `ngrok-free.dev` 底下的所有網址，因為那樣也會接受別人的 ngrok 網址。`NGROK_URL` 是必填，因為上面的實測顯示，要明確指定網域才拿得到固定的網址。依 ngrok 的文件，每個帳號都有一個固定的 dev domain，所以每個開發者都有網域可以填進 `NGROK_URL`。
+> 設計理由：Dev 環境的其他服務都在 Docker 裡，cloudflared 也放進 compose 之後，開發者就不用另外安裝 cloudflared，cloudflared 的版本也跟其他 image 一樣固定在 `compose.dev.yaml` 裡。
+
+##### 後端只多接受 `TUNNEL_HOST` 這個子網域
+
+`.env` 沒有設定 `TUNNEL_HOST` 時，`make tunnel` 不會開啟 tunnel。`ENV` 是 `dev` 時，後端在 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 裡只多加上 `TUNNEL_HOST` 這個子網域。
+
+> 設計理由：後端只多接受開發者自己的子網域，不接受 `taigu.tw` 底下的所有子網域，因為那樣的話，`taigu.tw` 底下其他網站的頁面也能通過 dev 後端的 CSRF origin 檢查。`TUNNEL_HOST` 是必填，因為子網域設定在 Cloudflare 的後台，`make tunnel` 從 `TUNNEL_TOKEN` 讀不出子網域。
+
+##### Dev 與 Prod 用不同的 OAuth Client
+
+Dev 的 `.env` 填的是 dev 專用的 OAuth client，這個 client 登記 `local.taigu.tw` 與每位開發者的 `TUNNEL_HOST` 的 redirect URI；prod 的 OAuth client 只登記 `taigu.tw` 的 redirect URI。
+
+> 設計理由：後端不檢查前端送來的 `redirect_uri`，只靠 Google 拒絕 OAuth client 沒有登記的網址。如果 prod 的 OAuth client 也登記了 tunnel 網址，能收到 tunnel 網址 request 的人，例如持有 `TUNNEL_TOKEN` 的人，就能向 prod 的後端要一個 redirect URI 是 tunnel 網址的授權網址，騙使用者用它登入 Google，再把 tunnel 網址收到的 code 送回 prod 的後端，以那位使用者的身分登入 prod。Dev 用自己的 OAuth client 之後，dev 收到的 code 只能用 dev 的 client secret 換 token，prod 的後端換不到。另一個做法是讓後端拒絕不屬於自己環境的 `redirect_uri`，但這樣 dev 與 prod 仍共用 OAuth client，每位開發者的 `.env` 都要放 prod 的 client secret，安全也改成取決於後端這段檢查有沒有寫對，所以沒有採用。
 
 ### Scheduler 執行的 Cron Job
 
@@ -143,7 +154,7 @@ Cloudflare Pages 用 `npm run build` build 前端（這是 Cloudflare Pages 上�
 
 這三個網址列在 `frontend/src/publicPages.ts`，prerender 依這份清單產生 HTML，`service-worker.ts` 也依這份清單讓 service worker 不用 app shell 回應這三個網址。
 
-> 設計理由：Prerender 用 Vite 的 SSR build 產生 HTML，不用 headless Chrome 擷取 build 出來的頁面。以前用 headless Chrome，是因為 Create React App 的 CSS module class name 與檔名帶有 hash，不 eject 就無法用另一個 bundler 產生一樣的結果；改用 Vite 之後，SSR build 與 client build 用同一份 Vite 設定，產生的 class name 與 asset 的網址都相同，而且 build 時不用安裝 Chrome。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
+> 設計理由：Prerender 用 Vite 的 SSR build 產生 HTML，不用 headless Chrome 擷取 build 出來的頁面，因為 SSR build 與 client build 用同一份 Vite 設定，產生的 class name 與 asset 的網址都相同，而且 build 時不用安裝 Chrome。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
 
 這三個頁面在 Node 裡 render，所以頁面與它們 import 的模組在載入與 render 時，都不能讀取 `window`、`localStorage`、IndexedDB 這類只有瀏覽器才有的 API，讀取時 `npm run build` 會失敗。
 
@@ -241,7 +252,7 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
 - 其他失敗時，畫面依 ACCT-R18 顯示，不畫出頁面。前端無法開始讀取帳號資料時，例如 service worker 沒有確認支援帳號資料隔離（見「Service Worker 的帳號資料隔離」），畫面跟讀取失敗時一樣依 ACCT-R18 顯示，只是使用者點「重試」時，前端重新載入整頁。
 
-> 設計理由：以前前端在每個頁面畫出來之後，才在各個頁面裡讀取帳號資料，所以未登入的使用者在換到歡迎頁之前，會先短暫看到沒有內容的頁面；改成由 layout route 的 loader 統一確認之後，新增的頁面只要放在這個 route 底下，就不會再出現這種情況。
+> 設計理由：由 layout route 的 loader 統一確認登入狀態，不在每個頁面畫出來之後才各自讀取帳號資料，因為各自讀取會讓未登入的使用者在換到歡迎頁之前，先短暫看到沒有內容的頁面。由 loader 統一確認時，新增的頁面只要放在這個 route 底下，就不會出現這種情況。
 
 整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 的 element（`LoginCheckLayout`）會把 `LoginCheckScreen` 疊在原本的頁面上。
 
@@ -256,9 +267,9 @@ ACCT-R18 的畫面要靠 service worker 與 precache 才會出現：瀏覽器清
 
 2026-11 在 macOS 的 Chrome 實測開發環境：前端經由跟前端同一個網域的 `https://local.taigu.tw/api/` 連到後端，只停掉 `api-server` 時，reverse proxy 約 3 秒後回 502，前端讀得到這個 response，所以畫面依 ACCT-R18.5 在約 3 秒後就顯示「無法連上 Taigu」，不會等 10 秒。
 
-#### 換頁時不再確認登入狀態
+#### 換頁時不重新確認登入狀態
 
-使用者在要登入才能使用的頁面之間切換時，前端不會再執行 layout route 的 loader。
+使用者在要登入才能使用的頁面之間切換時，前端不會重新執行 layout route 的 loader。
 
 > 設計理由：使用者已經在要登入才能使用的頁面裡時，頁面送出的 request 收到 401，前端就會依 ACCT-R5 處理登入失效，所以換頁時再執行 loader 只會讓每次換頁多等一次 request。
 
@@ -501,7 +512,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（見 FEE-R1）時，才用這個總和減掉手續費折讓的總和算出來。
 
-> 設計理由：以前淨手續費直接存在 Redux，每次新增、修改、刪除交易紀錄或手續費折讓時再修補這個值，結果算出來的值會跟紀錄對不上。改成讀取時才算之後，儀表板與費用與稅頁顯示的數字一定跟紀錄一致。
+> 設計理由：淨手續費不直接存在 Redux、再於每次新增、修改、刪除交易紀錄或手續費折讓時修補，因為修補出來的值會跟紀錄對不上。讀取時才算，儀表板與費用與稅頁顯示的數字一定跟紀錄一致。
 
 ### 安裝 Taigu
 
