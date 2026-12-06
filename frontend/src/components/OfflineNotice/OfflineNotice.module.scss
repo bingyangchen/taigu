@@ -44,10 +44,12 @@
       );
     }
 
-    // Level with the speed dial, on its left.
+    // Level with the speed dial, on its left, and shifted with it while an overlay
+    // locks the page's scroll.
     &.above_navigation_bar {
       inset-inline-end: calc(
-        var(--layout-speed-dial-inset-inline-end) + var(--layout-speed-dial-size) +
+        var(--layout-speed-dial-inset-inline-end) +
+          var(--removed-body-scroll-bar-size, 0px) + var(--layout-speed-dial-size) +
           var(--space-200)
       );
       inset-block-end: calc(

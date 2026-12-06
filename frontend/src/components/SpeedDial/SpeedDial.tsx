@@ -1,10 +1,12 @@
 import {
   type CSSProperties,
+  type FocusEvent,
   type MouseEvent,
   useCallback,
   useLayoutEffect,
   useRef,
 } from "react";
+import { RemoveScroll } from "react-remove-scroll";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { Tooltip } from "../../components";
@@ -31,7 +33,6 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   const isActive = location.hash === OPEN_HASH;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
-  const previousOverscrollRef = useRef<string | null>(null);
   const lastHashRef = useRef(location.hash);
 
   const latestRenderRef = useLatestRef({ isActive, location, navigate });
@@ -60,47 +61,23 @@ function NarrowSpeedDial({ defaultSid }: Props) {
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent): void => {
-      if (
-        event.key !== "Escape" ||
-        event.defaultPrevented ||
-        !latestRenderRef.current.isActive
-      ) {
-        return;
-      }
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       event.stopPropagation();
       triggerRef.current?.focus();
       hide();
     },
-    [hide, latestRenderRef],
+    [hide],
   );
 
-  const restoreOverscroll = useCallback((): void => {
-    window.removeEventListener("keydown", handleKeyDown, true);
-    if (previousOverscrollRef.current === null) return;
-    document.body.style.overscrollBehaviorY = previousOverscrollRef.current;
-    previousOverscrollRef.current = null;
-  }, [handleKeyDown]);
-
-  const syncOverscroll = useCallback((): void => {
-    if (latestRenderRef.current.isActive) {
-      previousOverscrollRef.current ??= document.body.style.overscrollBehaviorY;
-      document.body.style.overscrollBehaviorY = "contain";
-      window.addEventListener("keydown", handleKeyDown, true);
-    } else {
-      restoreOverscroll();
-    }
-  }, [handleKeyDown, latestRenderRef, restoreOverscroll]);
+  useLayoutEffect(() => {
+    if (!isActive) return;
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, [isActive, handleKeyDown]);
 
   useLayoutEffect(() => {
-    syncOverscroll();
-    return restoreOverscroll;
-  }, [syncOverscroll, restoreOverscroll]);
-
-  useLayoutEffect(() => {
-    const previousHash = lastHashRef.current;
     lastHashRef.current = location.hash;
-    if (previousHash !== location.hash) syncOverscroll();
     if (focusWasInOptions) triggerRef.current?.focus({ preventScroll: true });
   });
 
@@ -136,6 +113,14 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     );
   };
 
+  // Tabbing out of the open menu closes it, as a menu button's menu does, instead of
+  // focusing the page under the backdrop. A tap on the backdrop moves focus nowhere,
+  // so it leaves this to the backdrop's own click handler.
+  const handleBlur = (event: FocusEvent<HTMLDivElement>): void => {
+    const nextFocus = event.relatedTarget;
+    if (nextFocus instanceof Node && !event.currentTarget.contains(nextFocus)) hide();
+  };
+
   // Replaces the open menu's history entry, so Back from the page skips the menu.
   const makeNavigationHandler =
     (path: string) =>
@@ -145,8 +130,11 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     };
 
   return (
-    <>
-      <div className={`${styles.main} ${isActive ? styles.active : ""}`}>
+    <RemoveScroll enabled={isActive} allowPinchZoom className={styles.scroll_lock}>
+      <div
+        className={`${styles.main} ${isActive ? styles.active : ""}`}
+        onBlur={handleBlur}
+      >
         <Tooltip content="新增或搜尋" side="left">
           <button
             type="button"
@@ -180,6 +168,6 @@ function NarrowSpeedDial({ defaultSid }: Props) {
         </div>
       </div>
       <div className={styles.background} onClick={hide} />
-    </>
+    </RemoveScroll>
   );
 }

@@ -34,7 +34,6 @@ export default function CheckDeleteModal({
       title={title ?? "刪除"}
       description={description}
       manageHistory={!nested}
-      manageBodyScroll={!nested}
       visualLayer={nested ? "nested" : "base"}
       discardButtonProps={{
         children: "取消",

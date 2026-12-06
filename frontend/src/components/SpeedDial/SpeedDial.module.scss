@@ -8,6 +8,12 @@ $short-viewport-max-height: 450px;
 // when the menu opens, and the farthest one first when it closes.
 $option-stagger: 30ms;
 
+// The lock's wrapper stays out of the layout, since the pages place this component
+// inside their flex and grid containers.
+.scroll_lock {
+  display: contents;
+}
+
 .trigger {
   display: grid;
   place-items: center;
@@ -30,7 +36,11 @@ $option-stagger: 30ms;
 .main {
   position: fixed;
   bottom: calc(var(--layout-footer-height) + env(safe-area-inset-bottom) + 16px);
-  right: var(--layout-speed-dial-inset-inline-end);
+  // While an overlay locks the page's scroll, the body's scrollbar is gone, so the
+  // button would shift sideways by its width without this.
+  right: calc(
+    var(--layout-speed-dial-inset-inline-end) + var(--removed-body-scroll-bar-size, 0px)
+  );
   border: 0.1px solid var(--color-border-default);
   border-radius: var(--radius-pill);
   height: var(--layout-speed-dial-size);

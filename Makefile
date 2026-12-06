@@ -80,6 +80,14 @@ tunnel:
 stop-tunnel:
 	$(SHELL) ./scripts/dev/stop-tunnel.sh
 
+.PHONY: seed-test-account
+seed-test-account:
+	$(SHELL) ./scripts/dev/test-account-data.sh seed
+
+.PHONY: clear-test-account
+clear-test-account:
+	$(SHELL) ./scripts/dev/test-account-data.sh clear
+
 .PHONY: setup-dev
 setup-dev:
 	$(MAKE) install-git-hooks
