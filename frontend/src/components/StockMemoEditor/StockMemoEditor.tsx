@@ -14,10 +14,7 @@ interface Props {
   hideModal: () => void;
 }
 
-/**
- * Opening a saved note shows it without focusing the text box, so reading it does
- * not bring up the on-screen keyboard; the dialog itself takes focus instead.
- */
+/** Keeps the on-screen keyboard down while the user reads a saved note. */
 function focusDialogInsteadOfField(event: Event): void {
   event.preventDefault();
   if (event.target instanceof HTMLElement) event.target.focus({ preventScroll: true });
@@ -32,7 +29,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
   const [confirmation, setConfirmation] = useState<"discard" | "clear" | null>(null);
   const savedNote = defaultValue.trim();
   const note = value.trim();
-  const isDirty = note !== savedNote; // STOCK-R17
+  const isDirty = note !== savedNote;
   const hasSavedNote = savedNote !== "";
   const canSubmit = !isWaiting && isDirty;
 

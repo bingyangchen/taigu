@@ -8,7 +8,7 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // The oldest version of each browser the app supports, which are Vite's default build
-// target. Autoprefixer reads the same versions.
+// target.
 const browserToMinVersion = {
   chrome: "111",
   edge: "111",

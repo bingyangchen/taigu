@@ -184,7 +184,6 @@ function renderSheetWithField(): HTMLTextAreaElement {
     <MemoryRouter>
       <BottomSheet
         onClickBackground={() => {}}
-        // Keeps the field unfocused, as for a saved note, until the user taps it.
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <textarea aria-label="筆記" defaultValue="長期持有" />

@@ -1,4 +1,4 @@
-// For tests: a memory router like the app's, a data router, which `useBlocker` needs
+// A memory router that, like the app's, is a data router, which `useBlocker` needs
 // and `MemoryRouter` is not. Children render on every path and follow rerenders.
 
 import { act } from "@testing-library/react";
@@ -59,7 +59,6 @@ export async function pressBack(): Promise<void> {
   });
 }
 
-/** The path the TestRouter is on. */
 export function getCurrentPath(): string {
   if (!currentRouter) throw new Error("Render a TestRouter first");
   return currentRouter.state.location.pathname;

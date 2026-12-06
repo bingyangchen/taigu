@@ -44,7 +44,6 @@ interface Props {
   /** Replaces the default Escape handling, which runs the discard button. */
   onEscapeKeyDown?: (_event: KeyboardEvent) => void;
 
-  /** Replaces the default focus on opening, which goes to the first field or button. */
   onOpenAutoFocus?: (_event: Event) => void;
 
   staysOpenOnQuotaExceeded?: boolean;

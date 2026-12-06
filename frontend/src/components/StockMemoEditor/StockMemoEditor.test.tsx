@@ -71,7 +71,6 @@ function getTextbox(): HTMLElement {
   return screen.getByRole("textbox");
 }
 
-/** The sheet's backdrop, where a tap counts as outside the sheet. */
 function getBackdrop(): Element {
   const backdrop = Array.from(document.querySelectorAll('[data-state="open"]')).find(
     (element) => !element.hasAttribute("role"),

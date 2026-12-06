@@ -34,9 +34,8 @@ interface Ripple {
 }
 
 /**
- * Gives the sheet's first button focus without drawing its focus ring. A long press
- * opens the sheet without a click, so Safari would take this focus move for keyboard
- * focus and draw the ring. A browser that ignores `focusVisible` still draws it.
+ * A long press opens the sheet without a click, so Safari would take a plain `focus()`
+ * for keyboard focus and draw the focus ring.
  */
 function focusFirstButtonWithoutRing(event: Event): void {
   event.preventDefault();

@@ -165,10 +165,7 @@ export default function BottomSheet({
     );
   }, [latestRenderRef]);
 
-  /**
-   * Closes the sheet unless the caller blocks the user's own ways to close it.
-   * Returns whether the sheet stays open.
-   */
+  /** Returns whether the sheet stays open. */
   const requestClose = useCallback((): boolean => {
     const latestOnBlockedClose = latestRenderRef.current.onBlockedClose;
     if (latestOnBlockedClose) latestOnBlockedClose();
@@ -223,7 +220,6 @@ export default function BottomSheet({
       finishAfterPop();
       return;
     }
-    // A sheet that stays open needs its entry back, so the next Back reaches it first.
     const staysOpen = requestClose();
     if (staysOpen) pushHistoryEntry();
   }, [
@@ -247,7 +243,7 @@ export default function BottomSheet({
   // Safari scrolls the page when a tap focuses a field, to bring the field above the
   // keyboard, which moves the page behind the sheet although the sheet already rides
   // on the keyboard. Focusing the field here instead, with `preventScroll`, leaves the
-  // page in place; the caret still lands where the user tapped.
+  // page in place.
   const focusTappedFieldInPlace = (event: React.TouchEvent): void => {
     const field = event.target;
     const tapStart = tapStartRef.current;
@@ -276,9 +272,6 @@ export default function BottomSheet({
   const isTransitioning =
     touchState.touchDiffY === null && touchState.touchEndY !== null;
 
-  // iOS shrinks only the visible area for the keyboard, so the sheet's bottom edge
-  // follows that area instead of the page's. While the finger moves, the sheet follows
-  // the finger instead.
   const viewportAboveKeyboard = isTouchingAndMoving ? null : keyboardViewport;
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
@@ -407,7 +400,6 @@ export default function BottomSheet({
   );
 }
 
-/** The offset in `field`'s text where a tap at the point puts the caret. */
 function getCaretOffsetAt(
   field: HTMLTextAreaElement | HTMLInputElement,
   x: number,
