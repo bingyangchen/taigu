@@ -106,6 +106,9 @@
   }
 }
 
+// The 帳號 tab's icon, which only the bottom navigation bar shows. A circle looks
+// smaller than a square icon of the same width, so the avatar is 4px wider than the
+// bar's 22px icons, centered on the same 24px box (`.icon_inner` in Footer).
 .user_avatar {
-  width: 28px;
+  width: 26px;
 }

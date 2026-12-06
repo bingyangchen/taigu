@@ -240,14 +240,16 @@ function HandlingFee() {
                       deleteModal={makeDeleteModal(discount)}
                       editPath={`${Env.frontendRootPath}handling-fee/discounts/${discount.id}/edit`}
                     >
-                      <span className={styles.company}>
-                        {getDiscountTitle(discount.memo)}
-                      </span>
-                      <span className={styles.price}>
-                        <DollarSign />
-                        {discount.amount.toLocaleString()}
-                      </span>
-                      <span className={styles.date}>{discount.date}</span>
+                      <div className={styles.discount_row}>
+                        <span className={styles.discount_title}>
+                          {getDiscountTitle(discount.memo)}
+                        </span>
+                        <span className={styles.amount}>
+                          <DollarSign />
+                          {discount.amount.toLocaleString()}
+                        </span>
+                        <span className={styles.date}>{discount.date}</span>
+                      </div>
                     </ListRow>
                   ))}
                 <InfiniteScrollSentinel

@@ -158,6 +158,7 @@
     --layout-sidebar-width: 230px;
     --layout-sidebar-collapsed-width: 64px;
     --layout-speed-dial-clearance: 92px;
+    --layout-narrow-page-end-clearance: calc(var(--layout-footer-height) + env(safe-area-inset-bottom) + var(--layout-speed-dial-clearance));
     --layout-speed-dial-size: 60px;
     --layout-speed-dial-inset-inline-end: 24px;
     --layout-row-action-bar-space: 64px;
@@ -215,6 +216,10 @@
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
   }
+  input,
+  textarea {
+    user-select: text;
+  }
   ::placeholder {
     color: var(--color-text-tertiary);
     opacity: 1;
@@ -236,6 +241,12 @@
     body.main-page-gradient-scroll {
       background-color: var(--color-bg-shell-top);
     }
+    @supports (animation-timeline: scroll()) {
+      body.main-page-gradient-scroll {
+        animation: shell-color-follows-scroll auto linear both;
+        animation-timeline: scroll(root);
+      }
+    }
     body.main-page-white-shell-scroll {
       background-color: var(--color-bg-page);
     }
@@ -255,6 +266,11 @@
     body.settings-page-document-scroll #root {
       min-height: 100dvh;
       height: auto;
+    }
+  }
+  @keyframes shell-color-follows-scroll {
+    to {
+      background-color: var(--color-bg-shell-bottom);
     }
   }
   @media (width < 780px) {
@@ -459,7 +475,6 @@ body {
     background-color: var(--color-bg-frosted);
     box-shadow: var(--shadow-md);
     backdrop-filter: blur(10px) saturate(150%);
-    -webkit-backdrop-filter: blur(10px) saturate(150%);
   }
   .RoundButton_main.RoundButton_frosted:active:not(.RoundButton_disabled) {
     background-color: var(--color-bg-surface);
@@ -585,7 +600,6 @@ body {
   background-color: var(--color-bg-frosted);
   box-shadow: var(--shadow-md);
   backdrop-filter: blur(10px) saturate(150%);
-  -webkit-backdrop-filter: blur(10px) saturate(150%);
 }
 
 .SegmentedControl_sliding_background {
@@ -1761,7 +1775,6 @@ body {
   border-radius: 0;
   background-color: transparent;
   backdrop-filter: none;
-  -webkit-backdrop-filter: none;
   box-shadow: none;
   border: none;
 }
@@ -1807,7 +1820,7 @@ body {
 .BottomSheet_main {
   --border-radius: var(--radius-2xl);
   position: fixed;
-  bottom: 0;
+  bottom: env(keyboard-inset-height, 0);
   left: 0;
   display: flex;
   flex-direction: column;
@@ -1854,12 +1867,30 @@ body {
   padding-bottom: calc(var(--space-150) + env(safe-area-inset-bottom));
 }
 
+.BottomSheet_main.BottomSheet_keyboard_viewport {
+  bottom: auto;
+  transform: translateY(-100%);
+  animation: none;
+}
+.BottomSheet_main.BottomSheet_keyboard_viewport::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  background-color: var(--color-bg-surface);
+}
+.BottomSheet_main.BottomSheet_keyboard_viewport > .BottomSheet_body {
+  padding-bottom: var(--space-150);
+}
+
 @keyframes BottomSheet_flyin {
   from {
     bottom: -100%;
   }
   to {
-    bottom: 0;
+    bottom: env(keyboard-inset-height, 0);
   }
 }
 
@@ -2089,13 +2120,6 @@ body {
   outline: var(--focus-ring-width) solid var(--color-focus-ring);
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
-.BeautifulRow_main > .BeautifulRow_mask > .BeautifulRow_ripple {
-  position: absolute;
-  border-radius: var(--radius-circle);
-  transform: scale(0);
-  animation: BeautifulRow_ripple var(--duration-base) linear;
-  background-color: var(--color-bg-hover);
-}
 .BeautifulRow_main > .BeautifulRow_label {
   width: 55px;
   display: flex;
@@ -2120,10 +2144,4 @@ body {
   align-items: center;
   justify-content: center;
   color: transparent;
-}
-
-@keyframes BeautifulRow_ripple {
-  to {
-    transform: scale(2);
-  }
 }

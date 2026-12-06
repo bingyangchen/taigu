@@ -1,4 +1,16 @@
+@use "styles" as ds;
+
+// Off the radius scale, which stops at 20px: with the white on each side, the bar
+// reads as a separate panel, and its top corners look too tight at 20px. The outer
+// icons start about 37px from the edge, so this radius does not cut into them.
+$top-corner-radius: 28px;
+
 .main {
+  // The white on each side, so the outer icons sit nearly as far from the edge as from
+  // each other. Held sideways, the bar also clears the notch and the rounded corners.
+  --side-white-start: max(var(--space-150), env(safe-area-inset-left));
+  --side-white-end: max(var(--space-150), env(safe-area-inset-right));
+
   position: fixed;
   bottom: 0;
   left: 0;
@@ -8,16 +20,23 @@
   box-sizing: border-box;
   height: calc(var(--layout-footer-height) + env(safe-area-inset-bottom));
   width: 100%;
-  padding: var(--space-100) var(--space-075)
-    calc(var(--space-100) + env(safe-area-inset-bottom)) var(--space-075);
+
+  // Only the white on the sides and the safe area at the bottom, so each tab fills the
+  // bar's full height.
+  padding: 0 var(--side-white-end) env(safe-area-inset-bottom) var(--side-white-start);
 
   // Opaque, because under a see-through bar Safari fills the strip below its toolbar
   // with the page color from load time and never updates it.
   background-color: var(--color-bg-surface);
-  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+  border-radius: $top-corner-radius $top-corner-radius 0 0;
+
+  // Clips the outer tabs' hit areas to the rounded corners, so a tap on the page
+  // content beside a corner does not open a tab.
+  overflow: clip;
   box-shadow: var(--shadow-sm);
   z-index: var(--z-footer);
   & > .icon_outer {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -26,15 +45,87 @@
     flex: 1 1 0;
     min-width: 0;
     height: 100%;
-    color: var(--color-text-primary);
+    padding: var(--space-100) var(--space-050);
     font-size: var(--font-size-nav-bar);
     line-height: var(--line-height-tight);
+
+    // A long press does nothing, as on a native tab bar, instead of opening Safari's
+    // link menu; Main already blocks the context menu that other browsers open.
+    -webkit-touch-callout: none;
+
     &:not(.active) {
       color: var(--color-text-secondary);
     }
     &.active {
       color: var(--color-text-accent);
     }
+
+    // The outer tabs also take the white beside them, so no part of the bar is dead.
+    &:first-child::after,
+    &:last-child::after {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      content: "";
+    }
+    &:first-child::after {
+      right: 100%;
+      width: var(--side-white-start);
+    }
+    &:last-child::after {
+      left: 100%;
+      width: var(--side-white-end);
+    }
+
+    // Pressing, hovering with a mouse, and keyboard focus all mark this one rounded
+    // box, so the user sees exactly which tab the tap hit. It sits behind the icon and
+    // the label, which keep their color, since text never fades through opacity.
+    &::before {
+      position: absolute;
+      inset: var(--space-075);
+      border-radius: var(--radius-lg);
+      background-color: var(--color-bg-hover);
+      opacity: 0;
+      transition: opacity var(--duration-fast) var(--ease-standard);
+      content: "";
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    // Only links: the current tab is not one, so pressing it does nothing. On a
+    // subpage the highlighted tab is a link back to the tab's main page and shows the
+    // gray too. Its blue label keeps its color: ui-guidelines' 文字對比 leaves feedback
+    // colors that show only on press or hover out of the background.
+    &:is(a) {
+      @media (hover: hover) {
+        &:hover::before {
+          opacity: 1;
+        }
+      }
+
+      // Shows the moment a finger lands, so even a quick tap shows it. A tap that
+      // switches tabs replaces the link with the current tab at once, as a native tab
+      // bar does; a press the finger slides off fades out.
+      &:active::before {
+        opacity: 1;
+        transition: none;
+      }
+    }
+    &:focus-visible {
+      outline: none;
+      &::before {
+        @include ds.focus-ring-inset;
+        background-color: transparent;
+        opacity: 1;
+      }
+    }
+    & > .icon_inner,
+    & > .label {
+      // Positioned after the ::before, so they paint above it.
+      position: relative;
+    }
+    // Main sizes the 帳號 tab's avatar against this box, so change the two together.
     & > .icon_inner {
       display: flex;
       align-items: center;
@@ -42,6 +133,12 @@
       width: 24px;
       height: 24px;
       padding: 1px;
+
+      // A hairline, so a light photo does not bleed into the white bar.
+      & > img {
+        outline: 1px solid var(--color-border-default);
+        outline-offset: -1px;
+      }
     }
 
     // Enlarged text wraps within its column instead of running into the next one.

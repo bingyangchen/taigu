@@ -1,8 +1,8 @@
-import { NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import type { Subpage } from "../../types";
-import Env from "../../utils/env";
 import {
+  getMainTabAriaCurrent,
   getMainTabPath,
   isMainTabActive,
   mainTabNavigationState,
@@ -16,7 +16,7 @@ interface Props {
 export default function Footer({ subpages }: Props) {
   const location = useLocation();
   return (
-    <div className={styles.main}>
+    <nav className={styles.main} aria-label="主選單">
       {subpages.map((subpage, idx) => {
         const isHighlighted = isMainTabActive(location.pathname, subpage.path);
         return getMainTabPath(location) === subpage.path ? (
@@ -29,20 +29,20 @@ export default function Footer({ subpages }: Props) {
             <div className={styles.label}>{subpage.name}</div>
           </div>
         ) : (
-          <NavLink
+          <Link
             to={subpage.path}
             key={idx}
-            end={subpage.path === Env.frontendRootPath}
             className={`${styles.icon_outer} ${isHighlighted ? styles.active : ""}`}
+            aria-current={getMainTabAriaCurrent(location.pathname, subpage.path)}
             state={mainTabNavigationState}
           >
             <div className={styles.icon_inner}>
               {isHighlighted ? (subpage.icon_bold ?? subpage.icon) : subpage.icon}
             </div>
             <div className={styles.label}>{subpage.name}</div>
-          </NavLink>
+          </Link>
         );
       })}
-    </div>
+    </nav>
   );
 }
