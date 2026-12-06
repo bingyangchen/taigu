@@ -1,6 +1,11 @@
 @use "styles" as ds;
 
+$-body-max-width: 720px;
+
 .main {
+  // The header lines up with the column and the 16px padding inside it.
+  --page-header-max-width: #{$-body-max-width};
+  --page-header-gutter: var(--space-200);
   --page-header-solid-bg: var(--color-bg-subtle);
   display: flex;
   flex-direction: column;
@@ -10,7 +15,7 @@
   background-color: var(--color-bg-subtle);
   overflow: auto;
   & > .body {
-    width: min(100%, 720px);
+    width: min(100%, $-body-max-width);
   }
 
   @include ds.narrow-layout {

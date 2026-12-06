@@ -632,6 +632,7 @@ function Details() {
       : isWaitingHistoricalPrices && historicalChartDateCount === 0;
   const quoteDate = stockInfo?.date ? formatDateWithWeekday(stockInfo.date) : null;
   const isFavorite = favorites.includes(sid);
+  const hasStockSwitch = Boolean(stockListTab) && (!isNarrowLayout || canHover);
 
   const handleChartModeChange = (value: string): void => {
     dispatch(changeStockDetailChartMode(value as StockDetailChartMode));
@@ -779,12 +780,12 @@ function Details() {
     <>
       {activeModal}
       <PageHeader
-        className={styles.page_header}
+        className={`${styles.page_header} ${hasStockSwitch ? styles.with_stock_switch : ""}`}
         title={stockInfo?.name || sid}
         titleAddon={stockInfo?.name && <span className={styles.header_sid}>{sid}</span>}
         backHint="返回"
         onBack={goBack}
-        titleRevealTarget={companyNameRef}
+        titleRevealTargetRef={companyNameRef}
         actions={
           <>
             <RoundButton
@@ -820,7 +821,10 @@ function Details() {
           </>
         }
       />
-      <div className={styles.main} {...swipeHandlers}>
+      <div
+        className={`${styles.main} ${hasStockSwitch ? styles.with_stock_switch : ""}`}
+        {...swipeHandlers}
+      >
         {state.didStockInfoFail && (
           <div className={styles.inline_notice}>
             <span>資料暫時無法更新，畫面顯示的是最近一次取得的資訊。</span>
@@ -1022,7 +1026,7 @@ function Details() {
             state.switchDirection === "next" ? styles.active : ""
           }`}
         />
-        {stockListTab && (!isNarrowLayout || canHover) ? (
+        {hasStockSwitch ? (
           <>
             <div className={`${styles.stock_switch_control} ${styles.left}`}>
               <Tooltip content="上一檔">

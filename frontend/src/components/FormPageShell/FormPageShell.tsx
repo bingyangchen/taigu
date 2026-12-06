@@ -3,10 +3,8 @@ import React, { useRef, useState } from "react";
 import { Button } from "../../components";
 import type { Props as ButtonProps } from "../Button/Button";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
-import PageHeader from "../PageHeader/PageHeader";
+import PageHeader, { type BackHandler } from "../PageHeader/PageHeader";
 import styles from "./FormPageShell.module.scss";
-
-type BackHandler = (event: React.MouseEvent<HTMLButtonElement>) => void;
 
 interface Props {
   title: React.ReactNode;

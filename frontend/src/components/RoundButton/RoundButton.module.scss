@@ -44,16 +44,5 @@
         }
       }
     }
-
-    // Floats over scrolling content.
-    &.frosted {
-      border: 0.5px solid var(--color-border-subtle);
-      background-color: var(--color-bg-frosted);
-      box-shadow: var(--shadow-md);
-      backdrop-filter: blur(10px) saturate(150%);
-      &:active:not(.disabled) {
-        background-color: var(--color-bg-surface);
-      }
-    }
   }
 }

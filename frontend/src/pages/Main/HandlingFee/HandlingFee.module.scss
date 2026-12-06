@@ -31,7 +31,7 @@ $-content-max-width: 1400px;
   align-items: center;
   gap: var(--space-150);
   width: 100%;
-  min-height: calc(100dvh - var(--layout-page-header-height));
+  min-height: calc(100dvh - var(--layout-page-header-outer-height));
   padding: var(--space-100) var(--space-400) var(--space-400);
   container: handling-fee-page / inline-size;
   @include ds.narrow-layout {

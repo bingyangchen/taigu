@@ -5,28 +5,37 @@ $chart-skeleton-duration: 1.2s;
 // The stock switch buttons are 44px touch targets.
 $stock-switch-button-size: 44px;
 
-// Lines up with the content's cards, as .main sets their width and padding below.
+$-max-width: 760px;
+$-max-width-2xl: 1180px;
+$-padding-inline: var(--space-300);
+// Below lg the content area has no room beside the column for the stock switch
+// buttons, so the page keeps that room inside its own padding.
+$-padding-inline-with-stock-switch: calc(
+  #{$stock-switch-button-size} + 2 * var(--space-050)
+);
+
+// Lines up with the content's cards.
 .page_header {
-  --page-header-max-width: 760px;
-  --page-header-gutter: var(--space-300);
+  --page-header-max-width: #{$-max-width};
+  --page-header-gutter: #{$-padding-inline};
 
   @include ds.up(2xl) {
-    --page-header-max-width: 1180px;
+    --page-header-max-width: #{$-max-width-2xl};
   }
 
   @include ds.wide-layout {
     @include ds.down(lg) {
-      &:has(+ .main > .stock_switch_control) {
-        --page-header-gutter: calc(#{$stock-switch-button-size} + 2 * var(--space-050));
+      &.with_stock_switch {
+        --page-header-gutter: #{$-padding-inline-with-stock-switch};
       }
     }
   }
 }
 
 .main {
-  --detail-max-width: 760px;
+  --detail-max-width: #{$-max-width};
   // The stock switch controls are placed from this padding, like the content.
-  --detail-padding-inline: var(--space-300);
+  --detail-padding-inline: #{$-padding-inline};
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -41,7 +50,7 @@ $stock-switch-button-size: 44px;
   box-sizing: border-box;
   width: 100%;
   max-width: var(--detail-max-width);
-  min-height: calc(100% - var(--layout-page-header-height));
+  min-height: calc(100% - var(--layout-page-header-outer-height));
   padding: var(--space-100) var(--detail-padding-inline)
     var(--layout-speed-dial-clearance);
   margin: 0 auto;
@@ -59,7 +68,7 @@ $stock-switch-button-size: 44px;
   }
 
   @include ds.up(2xl) {
-    --detail-max-width: 1180px;
+    --detail-max-width: #{$-max-width-2xl};
     grid-template-columns: minmax(0, 68fr) minmax(300px, 32fr);
     grid-template-areas:
       "notice notice"
@@ -70,14 +79,10 @@ $stock-switch-button-size: 44px;
     gap: var(--space-300);
   }
 
-  // Below lg the content area has no room beside the column for the stock switch
-  // buttons, so the page keeps that room inside its own padding.
   @include ds.wide-layout {
     @include ds.down(lg) {
-      &:has(> .stock_switch_control) {
-        --detail-padding-inline: calc(
-          #{$stock-switch-button-size} + 2 * var(--space-050)
-        );
+      &.with_stock_switch {
+        --detail-padding-inline: #{$-padding-inline-with-stock-switch};
         padding-inline: var(--detail-padding-inline);
       }
     }
@@ -134,7 +139,7 @@ $stock-switch-button-size: 44px;
       min(
           77dvh,
           100dvh - var(--layout-footer-height) - env(safe-area-inset-bottom) - 40px
-        ) - var(--layout-page-header-height)
+        ) - var(--layout-page-header-outer-height)
     );
     padding: var(--space-050) 0 var(--space-075);
   }

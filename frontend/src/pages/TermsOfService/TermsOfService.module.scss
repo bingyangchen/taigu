@@ -1,13 +1,17 @@
-@use "styles" as ds;
+$-body-max-width: 720px;
+$-body-padding: var(--space-400);
 
 .main {
+  // The header lines up with the text column.
+  --page-header-max-width: #{$-body-max-width};
+  --page-header-gutter: #{$-body-padding};
   height: 100dvh;
   width: 100%;
   overflow: auto;
   & > .body {
-    max-width: 720px;
+    max-width: $-body-max-width;
     margin: 0 auto;
-    padding: var(--space-400);
+    padding: $-body-padding;
     padding-bottom: 15dvh;
     line-height: var(--line-height-relaxed);
     text-align: justify;

@@ -33,7 +33,7 @@ export default function LegalPageHeader({ title }: Props) {
       className={styles.main}
       title={title}
       leading={
-        <Link to={Env.frontendRootPath} className={styles.logo}>
+        <Link to={Env.frontendRootPath} className={styles.logo} aria-label="Taigu 首頁">
           <FullLogo size="m" />
         </Link>
       }

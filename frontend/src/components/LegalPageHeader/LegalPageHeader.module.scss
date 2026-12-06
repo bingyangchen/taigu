@@ -1,9 +1,6 @@
 @use "styles" as ds;
 
-// Lines up with the page's text column, 720px wide with 32px padding.
 .main {
-  --page-header-max-width: 720px;
-  --page-header-gutter: var(--space-400);
   // The legal pages have no background of their own, so the browser's white shows.
   --page-header-solid-bg: var(--color-bg-surface);
 }
@@ -15,7 +12,6 @@ $-logo-blank-start: 16px;
 .logo {
   display: flex;
   align-items: center;
-  min-height: 44px;
   margin-inline-start: calc(-1 * #{$-logo-blank-start});
 
   &:focus-visible {

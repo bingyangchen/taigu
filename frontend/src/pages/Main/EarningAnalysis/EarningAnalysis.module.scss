@@ -43,7 +43,7 @@ $-waterfall-bar-height-narrow: 14px;
   gap: var(--space-300);
   width: 100%;
   max-width: $-content-max-width;
-  min-height: calc(100% - var(--layout-page-header-height));
+  min-height: calc(100% - var(--layout-page-header-outer-height));
   margin: 0 auto;
   padding: var(--space-100) var(--space-400) var(--space-600);
   font-variant-numeric: tabular-nums;

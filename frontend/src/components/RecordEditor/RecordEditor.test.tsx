@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vi
 
 import stockInfo from "../../redux/slices/StockInfoSlice";
 import { mockNetworkStatus } from "../../testing/network";
+import { stubResizeObserver } from "../../testing/resizeObserver";
 import { getCurrentPath, pressBack, TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type {
@@ -1066,14 +1067,7 @@ describe("editing, leaving and adding another", () => {
 
   test("[REC-R13.10] keeps editing when the user goes Back from 捨棄變更？", async () => {
     // Back returns focus to the back button, whose tooltip measures itself.
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe(): void {}
-        unobserve(): void {}
-        disconnect(): void {}
-      },
-    );
+    stubResizeObserver();
     const { hideModal } = renderTradeEditor({ isNarrow: true });
     await user.type(field("成交單價"), "600");
     await user.click(screen.getByRole("button", { name: "返回" }));
@@ -1962,13 +1956,7 @@ describe("no network while editing", () => {
 
   beforeEach(() => {
     network = mockNetworkStatus();
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        observe(): void {}
-        disconnect(): void {}
-      },
-    );
+    stubResizeObserver();
     network.setOnline(true);
   });
 

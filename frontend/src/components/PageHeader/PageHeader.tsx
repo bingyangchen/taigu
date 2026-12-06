@@ -12,14 +12,16 @@ import * as Icons from "../../icons";
 import RoundButton from "../RoundButton/RoundButton";
 import styles from "./PageHeader.module.scss";
 
-// How far the page scrolls while the frosted background fades in, in CSS px.
+// How far the page scrolls while the header's background fades in, in CSS px.
 const FROST_SCROLL_DISTANCE = 48;
+
+export type BackHandler = (event: MouseEvent<HTMLButtonElement>) => void;
 
 type Leading =
   | {
       /** Where the back button goes, read out by screen readers and shown on hover. */
       backHint: string;
-      onBack: (event: MouseEvent<HTMLButtonElement>) => void;
+      onBack: BackHandler;
       leading?: never;
     }
   | {
@@ -41,9 +43,9 @@ type Props = Leading & {
    * The page's own large heading. The header shows its title only once this element
    * starts to slide under the header, and leaves the heading to screen readers.
    */
-  titleRevealTarget?: RefObject<HTMLElement | null>;
+  titleRevealTargetRef?: RefObject<HTMLElement | null>;
   /**
-   * The element whose scrolling turns the header frosted, for a header that is not
+   * The element whose scrolling fades in the header's background, for a header that is not
    * inside it; by default the nearest scrolling ancestor. Read on every scroll, so it
    * may be set after the header mounts.
    */
@@ -66,7 +68,7 @@ function PageHeader({
   titleAddon,
   actions,
   titleRef,
-  titleRevealTarget,
+  titleRevealTargetRef,
   scrollContainerRef,
   className,
 }: Props) {
@@ -91,20 +93,20 @@ function PageHeader({
       if (container !== paddedContainer) {
         releaseContainer();
         // An element that takes focus scrolls clear of the header, not under it.
-        container.style.scrollPaddingTop =
-          "calc(var(--layout-page-header-height) + env(safe-area-inset-top))";
+        container.style.scrollPaddingTop = "var(--layout-page-header-outer-height)";
         paddedContainer = container;
       }
       return container;
     };
     const update = (): void => {
-      // Reads first, then writes, so a scroll lays the page out once.
-      const scrollTop = Math.max(getContainer()?.scrollTop ?? 0, 0);
+      const container = getContainer();
+      // Reads before the writes below, so a scroll lays the page out once.
+      const scrollTop = Math.max(container?.scrollTop ?? 0, 0);
       // The heading renders after the header, so its ref is still empty on the first
       // run; the title waits for it then too.
-      const target = titleRevealTarget?.current;
+      const target = titleRevealTargetRef?.current;
       const isTitleHidden =
-        titleRevealTarget &&
+        titleRevealTargetRef &&
         (!target ||
           target.getBoundingClientRect().top >= header.getBoundingClientRect().bottom);
       header.style.setProperty(
@@ -114,17 +116,26 @@ function PageHeader({
       header.toggleAttribute("data-title-hidden", Boolean(isTitleHidden));
     };
 
-    update();
     // Scroll events do not bubble, but a capturing listener on the document hears the
-    // scrolling element's, whichever element that is.
-    document.addEventListener("scroll", update, { capture: true, passive: true });
+    // scrolling element's, whichever element that is. Only one that can move the page
+    // under the header matters, not a list or a chart scrolling inside the page.
+    const handleScroll = (event: Event): void => {
+      const { target } = event;
+      const canMovePage = scrollContainerRef
+        ? target === scrollContainerRef.current
+        : target === document || (target instanceof Node && target.contains(header));
+      if (canMovePage) update();
+    };
+
+    update();
+    document.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     window.addEventListener("resize", update);
     return () => {
-      document.removeEventListener("scroll", update, { capture: true });
+      document.removeEventListener("scroll", handleScroll, { capture: true });
       window.removeEventListener("resize", update);
       releaseContainer();
     };
-  }, [scrollContainerRef, titleRevealTarget]);
+  }, [scrollContainerRef, titleRevealTargetRef]);
 
   return (
     <header
@@ -146,7 +157,7 @@ function PageHeader({
         </div>
         <div
           className={styles.title}
-          aria-hidden={titleRevealTarget ? true : undefined}
+          aria-hidden={titleRevealTargetRef ? true : undefined}
         >
           <h1
             ref={titleRef}
