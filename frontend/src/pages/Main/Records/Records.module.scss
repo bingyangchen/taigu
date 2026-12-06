@@ -1,5 +1,5 @@
 @use "styles" as ds;
-@use "../list-row-layout" as row-layout;
+@use "../list-row-content" as row-content;
 
 .main {
   // On a wide screen the page keeps this gutter on each side, so the list is at most
@@ -72,7 +72,7 @@
       }
     }
     .record_row {
-      @include row-layout.row;
+      @include row-content.row;
     }
     .day_group + .day_group {
       border-top: 1px solid var(--color-border-subtle);
@@ -117,30 +117,30 @@
       font-weight: var(--font-weight-semibold);
     }
     .company {
-      @include row-layout.company;
+      @include row-content.company;
     }
     .sid {
-      @include row-layout.sid;
+      @include row-content.sid;
     }
     .company_name {
-      @include row-layout.company-name;
+      @include row-content.company-name;
     }
     .record_metrics {
-      @include row-layout.metrics;
+      @include row-content.metrics;
     }
     .record_type {
-      @include row-layout.trade-side-badge;
+      @include row-content.trade-side-badge;
       &.dividend {
         color: var(--color-text-success);
         background-color: var(--color-bg-success-subtle);
       }
     }
     .quantity {
-      @include row-layout.quantity;
+      @include row-content.quantity;
     }
     .price {
       grid-column: 3;
-      @include row-layout.price;
+      @include row-content.price;
     }
     .multiply {
       margin-right: var(--space-075);

@@ -28,8 +28,8 @@ export default function CheckDeleteModal({
     try {
       await onDelete();
     } catch {
-      // The API layer reports a failed request with a toast or the quota upsell, and
-      // the confirmation stays open so the user can try again.
+      // The API layer reports a failed request with a toast, and the confirmation
+      // stays open so the user can try again.
       return;
     }
     hideModal(e);
