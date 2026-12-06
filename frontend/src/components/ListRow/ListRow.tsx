@@ -144,9 +144,6 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
         <div id={contentId} className={styles.content}>
           {children}
         </div>
-        <span className={styles.action_bar_outer}>
-          <ListRowActionBar onClickDelete={handleClickDelete} />
-        </span>
         {isBottomSheetOpen && (
           <BottomSheet
             onClickBackground={() => setIsBottomSheetOpen(false)}
@@ -154,7 +151,6 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
           >
             {(closeBottomSheet) => (
               <ListRowActionBar
-                forMobile
                 onClickEdit={() => closeBottomSheet(openEditor)}
                 onClickDelete={() => closeBottomSheet(handleClickDelete)}
               />

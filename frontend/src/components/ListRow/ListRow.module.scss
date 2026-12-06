@@ -15,48 +15,18 @@ $ripple-duration: 500ms;
   &:not(:first-child) {
     border-top: 1px solid var(--color-border-subtle);
   }
-
-  // Room for the delete button, which shows only on hover.
-  @media (hover: hover) {
-    & > .content > :last-child {
-      margin-right: var(--space-800);
-    }
-  }
   &.active {
     background-color: var(--color-bg-accent-subtle);
   }
   @media (hover: hover) {
     &:hover {
       box-shadow: var(--shadow-sm);
-      & > .action_bar_outer {
-        opacity: 1;
-        pointer-events: auto;
-      }
     }
-  }
-
-  // Hidden by opacity rather than display, so keyboard users can tab to the button.
-  &:has(:focus-visible) > .action_bar_outer {
-    opacity: 1;
-    pointer-events: auto;
-  }
-  & > span {
-    display: flex;
   }
 
   // The row's own children stay its flex items.
   & > .content {
     display: contents;
-  }
-  & > .action_bar_outer {
-    position: absolute;
-    top: 50%;
-    right: 0;
-    opacity: 0;
-    pointer-events: none;
-    margin-right: var(--space-150);
-    transform: translateY(-50%);
-    z-index: 1;
   }
   & > .mask {
     position: absolute;

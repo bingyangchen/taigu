@@ -1,11 +1,6 @@
 @use "styles" as ds;
 
-.main {
-  display: flex;
-  align-items: center;
-}
-
-.tab_for_mobile {
+.tab {
   display: flex;
   align-items: center;
   gap: var(--space-200);

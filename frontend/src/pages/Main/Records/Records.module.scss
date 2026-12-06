@@ -138,14 +138,14 @@
       flex: 0 0 auto;
       color: var(--color-text-primary);
       font-size: var(--font-size-md);
-      font-weight: var(--font-weight-bold);
+      font-weight: var(--font-weight-medium);
       letter-spacing: 0;
     }
     .company_name {
       min-width: 0;
       overflow: hidden;
       color: var(--color-text-primary);
-      font-weight: var(--font-weight-medium);
+      font-weight: var(--font-weight-regular);
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -171,7 +171,7 @@
       padding: 0 var(--space-100);
       border-radius: var(--radius-pill);
       font-size: var(--font-size-xs);
-      font-weight: var(--font-weight-bold);
+      font-weight: var(--font-weight-medium);
       letter-spacing: 0;
       white-space: nowrap;
       &.buy {
@@ -189,7 +189,7 @@
     }
     .quantity {
       color: var(--color-text-primary);
-      font-weight: var(--font-weight-semibold);
+      font-weight: var(--font-weight-regular);
       text-align: right;
       white-space: nowrap;
 
@@ -204,7 +204,7 @@
       justify-content: flex-end;
       color: var(--color-text-primary);
       font-size: var(--font-size-md);
-      font-weight: var(--font-weight-bold);
+      font-weight: var(--font-weight-medium);
       letter-spacing: 0;
       white-space: nowrap;
     }

@@ -248,6 +248,21 @@ test("[REC-R11.2] opens the editor window from a row in the wide layout", async 
   expect(currentPath).toBe("/records");
 });
 
+test("shows no delete button on a row in the wide layout", async () => {
+  // The row keeps no room for a delete button; see the rationale under REC-R9.
+  renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
+  const row = listRow(/2330台積電買進/u);
+
+  await user.hover(row);
+  expect(screen.queryByRole("button", { name: /刪除/u })).not.toBeInTheDocument();
+
+  for (let presses = 0; presses < 10 && document.activeElement !== row; presses += 1) {
+    await user.tab();
+  }
+  expect(row).toHaveFocus();
+  expect(screen.queryByRole("button", { name: /刪除/u })).not.toBeInTheDocument();
+});
+
 test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", async () => {
   renderPages(
     "/records",
@@ -407,6 +422,29 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()[0]).toContain("520");
+});
+
+test("[PLAN-R12.1] opens the delete confirmation by long pressing a plan on a phone", async () => {
+  renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
+  const row = listRow(/2330/u);
+
+  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
+  act(() => {
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
+  });
+  fireEvent.touchEnd(row);
+  await user.click(await screen.findByText("刪除"));
+
+  const dialog = await screen.findByRole("dialog", { name: "刪除買賣計畫？" });
+  expect(
+    within(dialog).getByText("刪除後，這個目標價提醒不會再出現在買賣計畫中。"),
+  ).toBeInTheDocument();
+  expect(dialog).toHaveTextContent("買進");
+  expect(
+    within(dialog).getByRole("button", { name: "刪除買賣計畫" }),
+  ).toBeInTheDocument();
+  expect(sendRequest).not.toHaveBeenCalledWith("trade-plans/7", "delete");
+  expect(rowTexts()).toHaveLength(1);
 });
 
 test("[PLAN-R9.2] edits a plan on the edit page in the narrow layout", async () => {
