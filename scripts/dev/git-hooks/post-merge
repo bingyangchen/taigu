@@ -9,7 +9,7 @@ RESET='\033[0m'
 set -euo pipefail
 
 if [ ! -d ".git" ]; then
-    printf "${RED} ✗ Wrong directory: $(pwd).${RESET}\n" >&2
+    printf "${RED} ✗ Wrong directory: %s.${RESET}\n" "$(pwd)" >&2
     exit 1
 fi
 

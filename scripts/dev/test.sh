@@ -15,34 +15,40 @@ abort_with_usage() {
 }
 
 validate_check() {
-    local valid_check
-    for valid_check in "${CHECKS[@]}"; do
-        if [ "$1" == "$valid_check" ]; then
-            return
-        fi
+    if ! is_one_of "$1" "${CHECKS[@]}"; then
+        abort_with_usage "Unknown check: '$1'."
+    fi
+}
+
+mode=""
+
+# Padded with spaces so that should_run can match a whole name with " $1 ".
+listed=" "
+
+select_checks() {
+    local name
+    local -a names
+    if [ -n "$mode" ]; then
+        abort_with_usage "Give ONLY or SKIP, not both."
+    fi
+    mode="$1"
+
+    # `read` drops one trailing empty field, so the appended comma makes an empty name
+    # anywhere in the list, including at its end, reach validate_check.
+    IFS=',' read -ra names <<< "$2,"
+    for name in "${names[@]}"; do
+        name="${name// /}"
+        validate_check "$name"
+        listed="$listed$name "
     done
-    abort_with_usage "Unknown check: '$1'."
 }
 
 # Validate the arguments before running anything, so a typo fails at once instead of
 # after minutes of checks.
-mode=""
-listed=" "
 for argument in "$@"; do
     case "$argument" in
-        --only=?* | --skip=?*)
-            if [ -n "$mode" ]; then
-                abort_with_usage "Give ONLY or SKIP, not both."
-            fi
-            mode="${argument%%=*}"
-            mode="${mode#--}"
-            IFS=',' read -ra names <<< "${argument#*=}"
-            for name in "${names[@]}"; do
-                name="${name// /}"
-                validate_check "$name"
-                listed="$listed$name "
-            done
-            ;;
+        --only=*) select_checks only "${argument#--only=}" ;;
+        --skip=*) select_checks skip "${argument#--skip=}" ;;
         *) abort_with_usage "Unknown argument: '$argument'." ;;
     esac
 done
