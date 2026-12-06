@@ -44,12 +44,6 @@ export default {
     "scss/operator-no-newline-after": null,
     "value-keyword-case": ["lower", { ignoreProperties: ["/^\\$font-family/"] }],
 
-    // Safari before 18 needs the prefix.
-    "property-no-vendor-prefix": [
-      true,
-      { ignoreProperties: ["-webkit-backdrop-filter"] },
-    ],
-
     // CSS Modules' :export and :global.
     "selector-pseudo-class-no-unknown": [
       true,

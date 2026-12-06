@@ -1,16 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import {
-  MemoryRouter,
-  type NavigateFunction,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { expect, test, vi } from "vitest";
 
 import toastReducer from "../../../redux/slices/ToastSlice";
+import { pressBack, TestRouter } from "../../../testing/router";
 import { IssueReportEditor } from "./IssueReport";
 
 const user = userEvent.setup();
@@ -21,9 +17,9 @@ test("[ISSUE-R6.2] asks before Escape closes a report with content", async () =>
   const hideModal = vi.fn();
   render(
     <Provider store={configureStore({ reducer: { toast: toastReducer } })}>
-      <MemoryRouter>
+      <TestRouter>
         <IssueReportEditor hideModal={hideModal} />
-      </MemoryRouter>
+      </TestRouter>
     </Provider>,
   );
   await user.type(screen.getByRole("textbox"), "畫面一直轉圈");
@@ -39,11 +35,9 @@ test("[ISSUE-R6.2] asks before Escape closes a report with content", async () =>
   expect(hideModal).not.toHaveBeenCalled();
 });
 
-let navigate: NavigateFunction = () => {};
 let currentPath = "";
 
 function RouterCapture(): null {
-  navigate = useNavigate();
   currentPath = useLocation().pathname;
   return null;
 }
@@ -52,16 +46,16 @@ test("[ISSUE-R6.3] asks before Back closes a report with content", async () => {
   const hideModal = vi.fn();
   render(
     <Provider store={configureStore({ reducer: { toast: toastReducer } })}>
-      <MemoryRouter initialEntries={["/settings"]}>
+      <TestRouter initialEntries={["/settings"]}>
         <RouterCapture />
         <IssueReportEditor hideModal={hideModal} />
-      </MemoryRouter>
+      </TestRouter>
     </Provider>,
   );
   await user.type(screen.getByRole("textbox"), "畫面一直轉圈");
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    act(() => navigate(-1));
+    await pressBack();
     const confirmation = await screen.findByRole("dialog", { name: "捨棄變更？" });
     await user.click(within(confirmation).getByRole("button", { name: "繼續編輯" }));
 
@@ -72,5 +66,31 @@ test("[ISSUE-R6.3] asks before Back closes a report with content", async () => {
     expect(screen.getByRole("textbox")).toHaveValue("畫面一直轉圈");
   }
   expect(currentPath).toBe("/settings");
+  expect(hideModal).not.toHaveBeenCalled();
+});
+
+test("[ISSUE-R5.5] keeps editing when the user goes Back from 捨棄變更？", async () => {
+  const hideModal = vi.fn();
+  render(
+    <Provider store={configureStore({ reducer: { toast: toastReducer } })}>
+      <TestRouter initialEntries={["/settings", "/settings/issue-report"]}>
+        <RouterCapture />
+        <IssueReportEditor presentation="page" hideModal={hideModal} />
+      </TestRouter>
+    </Provider>,
+  );
+  await user.type(screen.getByRole("textbox"), "畫面一直轉圈");
+  await user.click(screen.getByRole("button", { name: "返回" }));
+  expect(screen.getByRole("dialog", { name: "捨棄變更？" })).toBeInTheDocument();
+
+  await pressBack();
+
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "捨棄變更？" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole("textbox")).toHaveValue("畫面一直轉圈");
+  expect(currentPath).toBe("/settings/issue-report");
   expect(hideModal).not.toHaveBeenCalled();
 });

@@ -1,12 +1,7 @@
 import { RefObject, useEffect } from "react";
 
 import { isTextField } from "./keyboard";
-
-// A finger moving less than this is a tap, not a scroll.
-const DRAG_MIN_DISTANCE = 10;
-
-// iOS moves the caret when the finger is held this long on a field before moving.
-const LONG_PRESS_MIN_DURATION = 500;
+import { DRAG_MIN_DISTANCE, LONG_PRESS_MIN_DURATION } from "./touch";
 
 function getFocusedTextField(container: HTMLElement): HTMLElement | null {
   const focused = document.activeElement;

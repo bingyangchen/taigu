@@ -10,6 +10,9 @@ import React, {
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { isTapOnClosedLayer } from "../../utils/modal";
+import { DRAG_MIN_DISTANCE, LONG_PRESS_MIN_DURATION } from "../../utils/touch";
+import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { useReturnFocusOnClose } from "../../utils/useReturnFocusOnClose";
 import styles from "./BottomSheet.module.scss";
@@ -25,7 +28,26 @@ interface Props {
    */
   children?: React.ReactNode | ((close: CloseBottomSheet) => React.ReactNode);
   onClickBackground: MouseEventHandler;
+
+  /**
+   * While given, the user's own ways to close the sheet (tapping outside it, swiping
+   * it down, Escape and Back) run this instead and leave the sheet open, such as for
+   * an editor that asks 「捨棄變更？」 first.
+   *
+   * `Modal` instead lets its close handler decide and pushes its history entry again
+   * if it is still open. The sheet cannot: a swipe slides it away before it closes,
+   * so it has to know before the swipe ends whether to slide back.
+   */
+  onBlockedClose?: () => void;
+
   canMaximize?: boolean;
+
+  /**
+   * Replaces the default focus on opening, which goes to the first field or button
+   * without scrolling the page. Use this rather than a field's `autoFocus`, which
+   * lets iOS scroll the page behind the sheet.
+   */
+  onOpenAutoFocus?: (_event: Event) => void;
 
   /** The sheet's name for screen readers, which they do not see on the sheet. */
   title?: string;
@@ -38,14 +60,25 @@ interface TouchState {
   isMaximized: boolean;
 }
 
+// How far below the top of the visible area a maximized sheet starts.
+const MAXIMIZED_TOP = 20;
+
 const MAXIMIZE_THRESHOLD = 100;
 const MINIMIZE_THRESHOLD = 100;
 const TRANSITION_DURATION = 150;
 
+// The share of the visible area that an unmaximized sheet takes at most.
+const MAX_HEIGHT_RATIO = 0.618;
+
+// The share of its own height that the sheet is swiped down by to close it.
+const CLOSE_SWIPE_RATIO = 0.382;
+
 export default function BottomSheet({
   children,
   onClickBackground,
+  onBlockedClose,
   canMaximize,
+  onOpenAutoFocus,
   title = "操作選單",
 }: Props) {
   const location = useLocation();
@@ -59,6 +92,7 @@ export default function BottomSheet({
   });
   const [initialMainHeight, setInitialMainHeight] = useState(0);
   const mainRef = useRef<HTMLDivElement>(null);
+  const tapStartRef = useRef<{ x: number; y: number; timeStamp: number } | null>(null);
   const isClosingRef = useRef(false);
 
   // Runs once the sheet has returned focus, so a dialog it opens records the sheet's
@@ -73,7 +107,13 @@ export default function BottomSheet({
   const historyEntryKeyRef = useRef<string | null>(null);
   const isPoppingHistoryEntryRef = useRef(false);
   const finishAfterPopRef = useRef<(() => void) | null>(null);
-  const latestRenderRef = useLatestRef({ location, navigate, onClickBackground });
+  const latestRenderRef = useLatestRef({
+    location,
+    navigate,
+    onClickBackground,
+    onBlockedClose,
+  });
+  const keyboardViewport = useKeyboardViewport(true);
 
   const setTimer = useCallback((callback: () => void, delay?: number): void => {
     timerIdsRef.current.push(setTimeout(callback, delay));
@@ -111,6 +151,28 @@ export default function BottomSheet({
     [latestRenderRef, popHistoryEntry],
   );
 
+  const pushHistoryEntry = useCallback((): void => {
+    const { location: latestLocation, navigate: latestNavigate } =
+      latestRenderRef.current;
+    keyBeforePushRef.current = latestLocation.key;
+    isPushingHistoryEntryRef.current = true;
+
+    // Main goes back again when two adjacent entries share a URL and state, which
+    // would pop this entry as soon as it lands on a URL that already ends in "#!".
+    latestNavigate(
+      { search: latestLocation.search, hash: "#!" },
+      { state: { bottomSheetHistoryEntry: true } },
+    );
+  }, [latestRenderRef]);
+
+  /** Returns whether the sheet stays open. */
+  const requestClose = useCallback((): boolean => {
+    const latestOnBlockedClose = latestRenderRef.current.onBlockedClose;
+    if (latestOnBlockedClose) latestOnBlockedClose();
+    else close();
+    return Boolean(latestOnBlockedClose);
+  }, [close, latestRenderRef]);
+
   /** Pops the sheet's entry when a caller unmounts the sheet without `close`. */
   const leaveOnUnmount = useCallback((): void => {
     isClosingRef.current = true;
@@ -128,22 +190,10 @@ export default function BottomSheet({
     // A remount, as under StrictMode, starts over after `leaveOnUnmount`.
     isClosingRef.current = false;
     timerIdsRef.current = [];
-    setTimer(() => {
-      const { location: latestLocation, navigate: latestNavigate } =
-        latestRenderRef.current;
-      keyBeforePushRef.current = latestLocation.key;
-      isPushingHistoryEntryRef.current = true;
-
-      // Main goes back again when two adjacent entries share a URL and state, which
-      // would pop this entry as soon as it lands on a URL that already ends in "#!".
-      latestNavigate(
-        { search: latestLocation.search, hash: "#!" },
-        { state: { bottomSheetHistoryEntry: true } },
-      );
-    });
+    setTimer(pushHistoryEntry);
     setInitialMainHeight(mainRef.current?.clientHeight ?? 0);
     return leaveOnUnmount;
-  }, [latestRenderRef, leaveOnUnmount, setTimer]);
+  }, [leaveOnUnmount, pushHistoryEntry, setTimer]);
 
   useLayoutEffect(() => {
     if (isPushingHistoryEntryRef.current) {
@@ -166,16 +216,70 @@ export default function BottomSheet({
     isPoppingHistoryEntryRef.current = false;
     const finishAfterPop = finishAfterPopRef.current;
     finishAfterPopRef.current = null;
-    if (finishAfterPop) finishAfterPop();
-    else close();
-  }, [location.hash, location.key, close, popHistoryEntry]);
+    if (finishAfterPop) {
+      finishAfterPop();
+      return;
+    }
+    const staysOpen = requestClose();
+    if (staysOpen) pushHistoryEntry();
+  }, [
+    location.hash,
+    location.key,
+    requestClose,
+    latestRenderRef,
+    popHistoryEntry,
+    pushHistoryEntry,
+  ]);
+
+  const recordTapStart = (event: React.TouchEvent): void => {
+    const touch = event.touches[0];
+    tapStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      timeStamp: event.timeStamp,
+    };
+  };
+
+  // Safari scrolls the page when a tap focuses a field, to bring the field above the
+  // keyboard, which moves the page behind the sheet although the sheet already rides
+  // on the keyboard. Focusing the field here instead, with `preventScroll`, leaves the
+  // page in place.
+  const focusTappedFieldInPlace = (event: React.TouchEvent): void => {
+    const field = event.target;
+    const tapStart = tapStartRef.current;
+    const touch = event.changedTouches[0];
+    if (
+      !(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) ||
+      // Only fields whose caret a tap places; a date field opens a picker instead, and
+      // a checkbox or a button has no caret.
+      field.selectionStart === null ||
+      field === document.activeElement ||
+      !tapStart ||
+      event.timeStamp - tapStart.timeStamp >= LONG_PRESS_MIN_DURATION ||
+      Math.hypot(touch.clientX - tapStart.x, touch.clientY - tapStart.y) >=
+        DRAG_MIN_DISTANCE
+    ) {
+      return;
+    }
+    event.preventDefault();
+    field.focus({ preventScroll: true });
+    const caretOffset = getCaretOffsetAt(field, touch.clientX, touch.clientY);
+    field.setSelectionRange(caretOffset, caretOffset);
+  };
 
   const isTouchingAndMoving =
     touchState.touchDiffY !== null && touchState.touchEndY !== null;
   const isTransitioning =
     touchState.touchDiffY === null && touchState.touchEndY !== null;
 
+  const viewportAboveKeyboard = isTouchingAndMoving ? null : keyboardViewport;
+
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
+    // Any touch on the sheet's top puts the keyboard away, a tap included
+    // (architecture.md, "Bottom Sheet").
+    if (keyboardViewport && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     const touch = e.touches[0];
     setTouchState((previous) => ({ ...previous, touchStartY: touch.clientY }));
   };
@@ -189,17 +293,19 @@ export default function BottomSheet({
   };
   const handleTouchEnd = (): void => {
     const touchDiffY = touchState.touchDiffY ?? 0;
+    const isSwipedToClose = touchDiffY > initialMainHeight * CLOSE_SWIPE_RATIO;
     const viewportHeight = getViewportHeight();
     let touchEndY: number | null = touchState.touchEndY;
     let isMaximized = touchState.isMaximized;
     if (!touchState.isMaximized) {
       if (canMaximize && -touchDiffY > MAXIMIZE_THRESHOLD) {
-        touchEndY = 20;
+        touchEndY = MAXIMIZED_TOP;
         isMaximized = true;
-      } else if (touchDiffY > initialMainHeight * 0.382) {
+      } else if (isSwipedToClose && !onBlockedClose) {
         touchEndY = viewportHeight;
         setTimer(() => close(), TRANSITION_DURATION);
       } else {
+        if (isSwipedToClose) onBlockedClose?.();
         touchEndY = viewportHeight - initialMainHeight;
         setTimer(
           () => setTouchState((previous) => ({ ...previous, touchEndY: null })),
@@ -218,7 +324,7 @@ export default function BottomSheet({
         TRANSITION_DURATION,
       );
     } else {
-      touchEndY = 20;
+      touchEndY = MAXIMIZED_TOP;
     }
     setTouchState((previous) => ({
       ...previous,
@@ -232,32 +338,48 @@ export default function BottomSheet({
     <Dialog.Root
       open
       onOpenChange={(open: boolean) => {
-        if (!open) close();
+        if (!open) requestClose();
       }}
     >
       <Dialog.Portal container={document.getElementById("modal-root") ?? undefined}>
-        <Dialog.Overlay className={styles.background} />
+        <Dialog.Overlay
+          className={styles.background}
+          style={
+            keyboardViewport
+              ? { top: keyboardViewport.offsetTop, height: keyboardViewport.height }
+              : undefined
+          }
+        />
         <Dialog.Content
+          onOpenAutoFocus={onOpenAutoFocus}
+          onTouchStartCapture={recordTapStart}
+          onTouchEndCapture={focusTappedFieldInPlace}
+          onPointerDownOutside={(event) => {
+            if (isTapOnClosedLayer(event)) event.preventDefault();
+          }}
           onCloseAutoFocus={(event) => {
             returnFocus(event);
             afterCloseRef.current?.();
           }}
           ref={mainRef}
-          className={styles.main}
+          className={`${styles.main} ${viewportAboveKeyboard ? styles.keyboard_viewport : ""}`}
           // Radix warns about a dialog without a description unless this is given.
           aria-describedby={undefined}
           style={{
-            top:
-              isTouchingAndMoving || isTransitioning
+            top: viewportAboveKeyboard
+              ? `${viewportAboveKeyboard.offsetTop + viewportAboveKeyboard.height}px`
+              : isTouchingAndMoving || isTransitioning
                 ? `${touchState.touchEndY}px`
                 : undefined,
             transitionDuration: isTouchingAndMoving
               ? "0ms"
               : `${TRANSITION_DURATION}ms`,
-            maxHeight:
-              touchState.isMaximized || isTouchingAndMoving || isTransitioning
+            maxHeight: viewportAboveKeyboard
+              ? `${viewportAboveKeyboard.height - MAXIMIZED_TOP}px`
+              : touchState.isMaximized || isTouchingAndMoving || isTransitioning
                 ? "unset"
-                : `${getViewportHeight() * 0.618}px`,
+                : // Android Chrome lays the keyboard over the page (see `index.tsx`).
+                  `min(${getViewportHeight() * MAX_HEIGHT_RATIO}px, calc(100dvh - env(keyboard-inset-height, 0px) - ${MAXIMIZED_TOP}px))`,
           }}
         >
           <VisuallyHidden.Root asChild>
@@ -276,6 +398,24 @@ export default function BottomSheet({
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+function getCaretOffsetAt(
+  field: HTMLTextAreaElement | HTMLInputElement,
+  x: number,
+  y: number,
+): number {
+  // Without `caretPositionFromPoint`, the end of the text is where typing most
+  // likely continues.
+  const caret = (
+    document as {
+      caretPositionFromPoint?: (
+        _x: number,
+        _y: number,
+      ) => { offsetNode: Node; offset: number } | null;
+    }
+  ).caretPositionFromPoint?.(x, y);
+  return caret?.offsetNode === field ? caret.offset : field.value.length;
 }
 
 function getViewportHeight(): number {

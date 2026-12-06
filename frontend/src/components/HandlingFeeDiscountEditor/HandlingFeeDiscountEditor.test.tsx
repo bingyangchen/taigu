@@ -3,9 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { HandlingFeeDiscount } from "../../types";
 import HandlingFeeDiscountEditor from "./HandlingFeeDiscountEditor";
@@ -76,13 +76,13 @@ function renderDiscountEditor({
   const hideModal = vi.fn();
   render(
     <Provider store={store}>
-      <MemoryRouter>
+      <TestRouter>
         <HandlingFeeDiscountEditor
           record={record}
           hideModal={hideModal}
           presentation={isNarrow ? "page" : "modal"}
         />
-      </MemoryRouter>
+      </TestRouter>
     </Provider>,
   );
   return { hideModal };

@@ -23,7 +23,6 @@
     border: 0.5px solid var(--color-border-subtle);
     background-color: var(--color-bg-muted);
     backdrop-filter: blur(10px) saturate(150%);
-    -webkit-backdrop-filter: blur(10px) saturate(150%);
     transition:
       transform var(--duration-base) var(--ease-standard),
       opacity var(--duration-base) var(--ease-standard);

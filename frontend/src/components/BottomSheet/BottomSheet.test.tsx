@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { useState } from "react";
 import {
@@ -7,7 +7,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import BottomSheet from "./BottomSheet";
 
@@ -71,6 +71,26 @@ test("removes its history entry when a caller closes it from a button", async ()
   await user.click(screen.getByRole("button", { name: "捨棄" }));
   await waitFor(() => expect(currentHash).toBe(""));
   expect(currentPathname).toBe("/market/2330");
+});
+
+/**
+ * Picking 「繼續編輯」 in a dialog over the sheet closes that dialog before Radix,
+ * which on touch waits for the click after a tap, decides whether the tap was outside
+ * the sheet. Taking it as outside would close the sheet or ask 「捨棄變更？」 again.
+ */
+test("stays open after a tap on a dialog that the tap closed", async () => {
+  await openSheet();
+  const buttonOfClosedDialog = document.createElement("button");
+  document.body.append(buttonOfClosedDialog);
+  fireEvent.pointerDown(buttonOfClosedDialog, { pointerType: "touch" });
+  buttonOfClosedDialog.remove();
+  fireEvent.click(document);
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  expect(screen.getByRole("button", { name: "捨棄" })).toBeInTheDocument();
+  expect(currentHash).toBe("#!");
 });
 
 test("Escape closes the sheet and removes its history entry", async () => {
@@ -148,4 +168,57 @@ test("returns focus to the sheet's opener after a dialog the sheet opened closes
     expect(screen.queryByRole("button", { name: "取消" })).not.toBeInTheDocument(),
   );
   await waitFor(() => expect(opener).toHaveFocus());
+});
+
+/** Real touch events carry both lists, which the sheet's scroll lock also reads. */
+function makeTouchInit(
+  clientX: number,
+  clientY: number,
+): { touches: Touch[]; changedTouches: Touch[] } {
+  const touch = { clientX, clientY } as Touch;
+  return { touches: [touch], changedTouches: [touch] };
+}
+
+function renderSheetWithField(): HTMLTextAreaElement {
+  render(
+    <MemoryRouter>
+      <BottomSheet
+        onClickBackground={() => {}}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <textarea aria-label="筆記" defaultValue="長期持有" />
+      </BottomSheet>
+    </MemoryRouter>,
+  );
+  return screen.getByRole("textbox", { name: "筆記" });
+}
+
+/**
+ * Safari scrolls the page to show a field that a tap focuses, which makes the page
+ * behind the sheet jump while the keyboard opens; a field focused with
+ * `preventScroll` leaves the page where it was.
+ */
+test("focuses a tapped field without scrolling the page", () => {
+  const field = renderSheetWithField();
+  const focus = vi.spyOn(field, "focus");
+
+  fireEvent.touchStart(field, makeTouchInit(40, 600));
+  const isDefaultKept = fireEvent.touchEnd(field, makeTouchInit(42, 602));
+
+  expect(isDefaultKept).toBe(false);
+  expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  expect(field).toHaveFocus();
+  // jsdom lacks `caretPositionFromPoint`, so the caret goes to the end of the text.
+  expect(field.selectionStart).toBe(field.value.length);
+});
+
+/** Dragging across the field scrolls or moves the sheet and must not open the keyboard. */
+test("leaves a dragged field unfocused", () => {
+  const field = renderSheetWithField();
+
+  fireEvent.touchStart(field, makeTouchInit(40, 600));
+  const isDefaultKept = fireEvent.touchEnd(field, makeTouchInit(40, 560));
+
+  expect(isDefaultKept).toBe(true);
+  expect(field).not.toHaveFocus();
 });

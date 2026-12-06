@@ -1,13 +1,20 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
-import React, { useCallback, useLayoutEffect, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  type BlockerFunction,
+  NavigationType,
+  useBlocker,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 
 import { Button, RoundButton } from "../../components";
 import * as Icons from "../../icons";
 import {
   type CloseActiveModalEvent,
   closeActiveModalEventName,
+  isTapOnClosedLayer,
 } from "../../utils/modal";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { useReturnFocusOnClose } from "../../utils/useReturnFocusOnClose";
@@ -25,11 +32,19 @@ interface Props {
   noFooter?: boolean;
   layout?: "compact" | "auto" | "fullScreen" | "editor";
   transparent?: boolean;
+
+  /**
+   * False for a confirmation opened over a layer that owns the history entry, such as
+   * an editor, or over a page. Back then answers the confirmation the way its
+   * discard button does and stays on that layer, instead of reaching it.
+   */
   manageHistory?: boolean;
   visualLayer?: "base" | "nested";
 
   /** Replaces the default Escape handling, which runs the discard button. */
   onEscapeKeyDown?: (_event: KeyboardEvent) => void;
+
+  onOpenAutoFocus?: (_event: Event) => void;
 
   staysOpenOnQuotaExceeded?: boolean;
 
@@ -63,6 +78,7 @@ export default function Modal(props: Props) {
     manageHistory,
     visualLayer,
     onEscapeKeyDown,
+    onOpenAutoFocus,
   } = props;
   const location = useLocation();
   const navigate = useNavigate();
@@ -74,6 +90,10 @@ export default function Modal(props: Props) {
 
   const isClosingFromGlobalEventRef = useRef(false);
   const isUnmountedRef = useRef(false);
+
+  // The submit action may leave the page itself, such as 「捨棄變更」 on an editor
+  // page going back to the page before it, so Back is no longer the user's from then on.
+  const isSubmittingRef = useRef(false);
 
   // The location this modal's history entry was pushed on top of. Back from the
   // entry lands on it again, even when another modal pushed its own entry above.
@@ -213,7 +233,13 @@ export default function Modal(props: Props) {
   }, [location, manageHistory, handleClickDiscard, restoreHistoryEntryIfStillOpen]);
 
   const handleClickSubmit = async (e: React.MouseEvent<Element>): Promise<void> => {
-    await submitButtonProps?.onClick?.(e as React.MouseEvent<HTMLButtonElement>);
+    isSubmittingRef.current = true;
+    try {
+      await submitButtonProps?.onClick?.(e as React.MouseEvent<HTMLButtonElement>);
+    } catch (error) {
+      isSubmittingRef.current = false;
+      throw error;
+    }
   };
   const handleEscapeKeyDown = (e: KeyboardEvent): void => {
     e.preventDefault();
@@ -225,7 +251,7 @@ export default function Modal(props: Props) {
   };
   const handleInteractOutside = (e: Event): void => {
     const isOnToast = e.target instanceof Element && e.target.closest("#toast-root");
-    if (silentBackground || isOnToast) {
+    if (silentBackground || isOnToast || isTapOnClosedLayer(e)) {
       e.preventDefault();
     }
   };
@@ -237,6 +263,14 @@ export default function Modal(props: Props) {
         if (!open) handleClickDiscard({} as React.MouseEvent<Element>).catch(() => {});
       }}
     >
+      {manageHistory === false && (
+        <DiscardOnBack
+          shouldIgnoreBack={() =>
+            isSubmittingRef.current || isClosingFromGlobalEventRef.current
+          }
+          onBack={() => handleClickDiscard({} as React.MouseEvent<Element>)}
+        />
+      )}
       <Dialog.Portal container={document.getElementById("modal-root") ?? undefined}>
         <Dialog.Overlay
           className={`${styles.background} ${
@@ -247,6 +281,7 @@ export default function Modal(props: Props) {
           className={`${styles.main} ${layoutToClassName[layout ?? "compact"]} ${
             transparent ? styles.transparent : ""
           } ${visualLayer === "nested" ? styles.nested : ""}`}
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={returnFocus}
           onEscapeKeyDown={handleEscapeKeyDown}
           onInteractOutside={handleInteractOutside}
@@ -300,4 +335,31 @@ export default function Modal(props: Props) {
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+/**
+ * Turns Back into the discard button without a history entry of the modal's own, so
+ * Back reaches the modal first even when the layer below it owns the entry. The
+ * router undoes the Back before any layer sees it.
+ */
+function DiscardOnBack({
+  shouldIgnoreBack,
+  onBack,
+}: {
+  shouldIgnoreBack: () => boolean;
+  onBack: () => Promise<void>;
+}): null {
+  const latestRef = useLatestRef({ shouldIgnoreBack, onBack });
+  const shouldBlock = useCallback<BlockerFunction>(
+    ({ historyAction }) =>
+      historyAction === NavigationType.Pop && !latestRef.current.shouldIgnoreBack(),
+    [latestRef],
+  );
+  const blocker = useBlocker(shouldBlock);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    blocker.reset();
+    latestRef.current.onBack().catch(() => {});
+  }, [blocker, latestRef]);
+  return null;
 }

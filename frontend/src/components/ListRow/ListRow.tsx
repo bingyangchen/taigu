@@ -16,6 +16,7 @@ import {
   TradeRecord,
 } from "../../types";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import { LONG_PRESS_MIN_DURATION } from "../../utils/touch";
 import styles from "./ListRow.module.scss";
 
 interface Props {
@@ -32,7 +33,16 @@ interface Ripple {
   top: number;
 }
 
-const LONG_PRESS_MS = 500;
+/**
+ * A long press opens the sheet without a click, so Safari would take a plain `focus()`
+ * for keyboard focus and draw the focus ring.
+ */
+function focusFirstButtonWithoutRing(event: Event): void {
+  event.preventDefault();
+  const firstButton = (event.target as HTMLElement).querySelector("button");
+  if (!firstButton) throw new Error("The list row's sheet has no button");
+  firstButton.focus({ preventScroll: true, focusVisible: false });
+}
 
 /** A list row that opens its editor when clicked (REC-R11) and offers deleting (REC-R9). */
 export default function ListRow({ children, editModal, deleteModal, editPath }: Props) {
@@ -62,7 +72,7 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
     timerRef.current = setTimeout(() => {
       hasLongPressedRef.current = true;
       if (isNarrowLayout) setIsBottomSheetOpen(true);
-    }, LONG_PRESS_MS);
+    }, LONG_PRESS_MIN_DURATION);
     if (ripple) {
       setRipple(null);
       return;
@@ -138,7 +148,10 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
           <ListRowActionBar onClickDelete={handleClickDelete} />
         </span>
         {isBottomSheetOpen && (
-          <BottomSheet onClickBackground={() => setIsBottomSheetOpen(false)}>
+          <BottomSheet
+            onClickBackground={() => setIsBottomSheetOpen(false)}
+            onOpenAutoFocus={focusFirstButtonWithoutRing}
+          >
             {(closeBottomSheet) => (
               <ListRowActionBar
                 forMobile

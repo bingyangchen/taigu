@@ -3,8 +3,19 @@
 import { fileURLToPath } from "node:url";
 
 import react from "@vitejs/plugin-react";
+import autoprefixer from "autoprefixer";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+
+// The oldest version of each browser the app supports, which are Vite's default build
+// target.
+const browserToMinVersion = {
+  chrome: "111",
+  edge: "111",
+  firefox: "114",
+  safari: "16.4",
+  ios: "16.4",
+};
 
 export default defineConfig({
   plugins: [
@@ -30,6 +41,20 @@ export default defineConfig({
     }),
   ],
   css: {
+    // The build's CSS minifier adds vendor prefixes, but the dev server does not
+    // minify, so without this Safari would ignore properties such as `user-select`
+    // during development.
+    postcss: {
+      plugins: [
+        autoprefixer({
+          overrideBrowserslist: Object.entries(browserToMinVersion).map(
+            ([browser, version]) =>
+              // Browserslist calls iOS Safari `ios_saf`.
+              `${browser === "ios" ? "ios_saf" : browser} >= ${version}`,
+          ),
+        }),
+      ],
+    },
     preprocessorOptions: {
       // Every stylesheet loads the design tokens with `@use "styles" as ds;`.
       scss: { loadPaths: [fileURLToPath(new URL("./src", import.meta.url))] },
@@ -38,7 +63,13 @@ export default defineConfig({
 
   // Module workers, the same as the dev server runs them.
   worker: { format: "es" },
-  build: { outDir: "build", sourcemap: false },
+  build: {
+    target: Object.entries(browserToMinVersion).map(
+      ([browser, version]) => `${browser}${version}`,
+    ),
+    outDir: "build",
+    sourcemap: false,
+  },
   server: {
     host: "0.0.0.0",
     port: 3000,
