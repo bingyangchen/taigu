@@ -80,25 +80,25 @@ function PageHeader({
     const header = headerRef.current;
     if (!header) return;
 
-    // The nearest scrolling ancestor, kept between scrolls.
-    let ancestorContainer: HTMLElement | null = null;
-    const releaseContainer = (): void => {
-      if (ancestorContainer) ancestorContainer.style.scrollPaddingTop = "";
-      ancestorContainer = null;
+    // The nearest scrolling ancestor, which holds the scroll padding below.
+    let attachedContainer: HTMLElement | null = null;
+    const detachFromScrollContainer = (): void => {
+      if (attachedContainer) attachedContainer.style.scrollPaddingTop = "";
+      attachedContainer = null;
     };
-    const findContainer = (): void => {
+    const attachToScrollContainer = (): void => {
       if (scrollContainerRef) return;
       const container = getScrollContainer(header);
-      if (container === ancestorContainer) return;
-      releaseContainer();
+      if (container === attachedContainer) return;
+      detachFromScrollContainer();
       // An element that takes focus scrolls clear of the header, not under it.
       container.style.scrollPaddingTop = "var(--layout-page-header-outer-height)";
-      ancestorContainer = container;
+      attachedContainer = container;
     };
     const update = (): void => {
       const container = scrollContainerRef
         ? scrollContainerRef.current
-        : ancestorContainer;
+        : attachedContainer;
       const scrollTop = Math.max(container?.scrollTop ?? 0, 0);
       // The heading renders after the header, so its ref is still empty on the first
       // run; the title waits for it then too.
@@ -128,22 +128,29 @@ function PageHeader({
       if (!(scroller instanceof HTMLElement) || !scroller.contains(header)) return;
       // The page may switch which ancestor scrolls after the header mounts, as the
       // narrow and the wide layout scroll different elements.
-      if (scroller !== ancestorContainer) findContainer();
+      if (scroller !== attachedContainer) attachToScrollContainer();
       update();
     };
+    // A page that switches its scrolling element with the layout does so from a media
+    // query listener, which runs after the resize event but before the next frame.
+    let resizeFrame = 0;
     const handleResize = (): void => {
-      findContainer();
-      update();
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(() => {
+        attachToScrollContainer();
+        update();
+      });
     };
 
-    findContainer();
+    attachToScrollContainer();
     update();
     document.addEventListener("scroll", handleScroll, { capture: true, passive: true });
     window.addEventListener("resize", handleResize);
     return () => {
       document.removeEventListener("scroll", handleScroll, { capture: true });
       window.removeEventListener("resize", handleResize);
-      releaseContainer();
+      cancelAnimationFrame(resizeFrame);
+      detachFromScrollContainer();
     };
   }, [scrollContainerRef, titleRevealTargetRef]);
 

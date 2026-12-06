@@ -17,13 +17,14 @@ interface Props {
 /** The header of a legal page, which a visitor may open without signing in. */
 export default function LegalPageHeader({ title, className }: Props) {
   const navigate = useNavigate();
+  const headerClassName = [styles.main, className].filter(Boolean).join(" ");
 
   // In the PWA the page opens on the same screen (PUB-R3), which has no other way back.
   const isPWA = useIsPWA();
   if (isPWA) {
     return (
       <PageHeader
-        className={`${styles.main} ${className ?? ""}`}
+        className={headerClassName}
         title={title}
         backHint="返回"
         onBack={() => navigate(-1)}
@@ -32,7 +33,7 @@ export default function LegalPageHeader({ title, className }: Props) {
   }
   return (
     <PageHeader
-      className={`${styles.main} ${className ?? ""}`}
+      className={headerClassName}
       title={title}
       leading={
         <Link to={Env.frontendRootPath} className={styles.logo} aria-label="Taigu 首頁">

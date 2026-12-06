@@ -34,7 +34,7 @@ function HeaderForSettings({ className }: Props) {
 
   return (
     <PageHeader
-      className={`${styles.main} ${className ?? ""}`}
+      className={[styles.main, className].filter(Boolean).join(" ")}
       title={headerTitle}
       backHint={isSubpage ? "回帳號與設定" : "回儀表板"}
       onBack={goToParentDirectory}
