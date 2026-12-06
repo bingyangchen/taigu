@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>底部導覽列的點擊範圍與狀態</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      body {
+        min-height: 100dvh;
+        background-color: var(--color-bg-subtle);
+        color: var(--color-text-primary);
+      }
+
+      .page {
+        width: min(100%, 960px);
+        margin: 0 auto;
+        padding: var(--space-400) var(--space-250) var(--space-800);
+      }
+
+      .page_title {
+        margin: 0 0 var(--space-100);
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-bold);
+      }
+
+      .page_lead {
+        margin: 0 0 var(--space-300);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-150) var(--space-300);
+        margin-bottom: var(--space-300);
+      }
+
+      .control {
+        display: flex;
+        align-items: center;
+        gap: var(--space-100);
+        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary);
+      }
+
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-075);
+        min-height: 44px;
+        font-size: var(--font-size-sm);
+        color: var(--color-text-primary);
+      }
+
+      .check input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--color-text-accent);
+      }
+
+      .version_switch {
+        display: none;
+        margin-bottom: var(--space-200);
+      }
+
+      .compare {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 390px));
+        justify-content: center;
+        gap: var(--space-400);
+      }
+
+      .column_title {
+        margin: 0 0 var(--space-100);
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .column_title small {
+        margin-left: var(--space-075);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+        font-weight: var(--font-weight-regular);
+      }
+
+      /* The bottom of a 390px-wide phone, as a PWA on a phone with a home indicator. */
+      .phone {
+        --safe-bottom: 34px;
+        position: relative;
+        height: 300px;
+        overflow: hidden;
+        border-radius: var(--radius-2xl);
+        background-color: var(--color-bg-page);
+        box-shadow: var(--shadow-md);
+      }
+
+      .rows {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--font-size-sm);
+      }
+
+      .row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: var(--space-150);
+        padding: var(--space-200) var(--space-250);
+      }
+
+      .row + .row {
+        border-top: 1px solid var(--color-border-subtle);
+      }
+
+      .row_title {
+        grid-column: 1 / -1;
+        font-weight: var(--font-weight-medium);
+      }
+
+      .row_date {
+        justify-self: end;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      .home_indicator {
+        position: absolute;
+        bottom: 8px;
+        left: 50%;
+        z-index: 3;
+        width: 134px;
+        height: 5px;
+        border-radius: var(--radius-pill);
+        background-color: var(--color-text-primary);
+        transform: translateX(-50%);
+      }
+
+      /* Footer.module.scss as it is on main. */
+      .footer {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        box-sizing: border-box;
+        width: 100%;
+        height: calc(var(--layout-footer-height) + var(--safe-bottom));
+        padding: var(--space-100) var(--space-075) calc(var(--space-100) + var(--safe-bottom))
+          var(--space-075);
+        background-color: var(--color-bg-surface);
+        border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+        box-shadow: var(--shadow-sm);
+      }
+
+      .item {
+        position: relative;
+        display: flex;
+        flex: 1 1 0;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-050);
+        min-width: 0;
+        height: 100%;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-nav-bar);
+        line-height: var(--line-height-tight);
+        text-decoration: none;
+        cursor: default;
+      }
+
+      .item.active {
+        color: var(--color-text-accent);
+      }
+
+      .icon_inner {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        padding: 1px;
+      }
+
+      .icon_inner > svg {
+        position: relative;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Main.module.scss's `.user_avatar`: 28px, wider than the 24px box. */
+      .avatar {
+        flex: none;
+        width: 28px;
+        aspect-ratio: 1;
+        overflow: hidden;
+        border-radius: var(--radius-circle);
+      }
+
+      .avatar.default {
+        background-color: var(--color-bg-subtle);
+        color: var(--color-icon-muted);
+      }
+
+      /* Stands in for a profile photo: a neutral picture, so it reads as neither selected
+         nor muted. */
+      .avatar.photo {
+        background-image: linear-gradient(
+          145deg,
+          var(--color-border-medium),
+          var(--color-text-secondary)
+        );
+      }
+
+      .avatar > svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .label {
+        max-width: 100%;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+
+      /* No focus style of its own on main: the browser's default ring. */
+      .current .item.is_focused {
+        outline: auto;
+      }
+
+      /* ---- Proposal ---- */
+
+      /* Decisions 1 and 5: the bar keeps 12px of white on each side, so the outer icons
+         sit nearly as far from the edge as from each other, and the bottom padding is
+         only the safe area. Each tab fills the bar's full height, and the outer tabs' hit areas
+         reach into the side white, so no part of the bar is dead. */
+      .proposed .footer {
+        padding: 0 var(--space-150) var(--safe-bottom);
+      }
+
+      .proposed .item {
+        padding: var(--space-100) var(--space-050);
+      }
+
+      .proposed .item:first-child::after,
+      .proposed .item:last-child::after {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: var(--space-150);
+        content: "";
+      }
+
+      .proposed .item:first-child::after {
+        right: 100%;
+      }
+
+      .proposed .item:last-child::after {
+        left: 100%;
+      }
+
+      /* Decision 2: a circle looks smaller than a square icon of the same width, so the
+         avatar draws at 26px, centered on the 24px box, while the other icons draw at
+         22px inside it. A photo gets a hairline so it does not bleed into the white
+         bar. */
+      .proposed .icon_inner {
+        padding: 0;
+      }
+
+      .proposed .icon_inner > svg {
+        width: 22px;
+        height: 22px;
+      }
+
+      .proposed .avatar {
+        width: 26px;
+      }
+
+      .proposed .avatar.photo {
+        box-shadow: inset 0 0 0 1px var(--color-border-default);
+      }
+
+      /* Decisions 3 and 4: pressing, hovering with a mouse, and keyboard focus all mark
+         the same rounded box inside the tab, so the user sees exactly what the tap hit.
+         The press shows the moment a finger lands, so even a quick tap shows it, and
+         fades out on release. The text keeps its color, since text never fades through
+         opacity. */
+      .proposed .item::before {
+        position: absolute;
+        inset: var(--space-075);
+        border-radius: var(--radius-lg);
+        background-color: var(--color-bg-hover);
+        opacity: 0;
+        transition: opacity var(--duration-fast) var(--ease-standard);
+        content: "";
+      }
+
+      @media (hover: hover) {
+        .proposed .item:not(.active):hover::before {
+          opacity: 1;
+        }
+      }
+
+      .proposed .item:not(.active):active::before,
+      .proposed .item.is_pressed::before {
+        opacity: 1;
+        transition: none;
+      }
+
+      .proposed .item:focus-visible,
+      .proposed .item.is_focused {
+        outline: none;
+      }
+
+      .proposed .item:focus-visible::before,
+      .proposed .item.is_focused::before {
+        outline: var(--focus-ring-width) solid var(--color-focus-ring);
+        outline-offset: calc(-1 * var(--focus-ring-width));
+        background-color: transparent;
+        opacity: 1;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .proposed .item::before {
+          transition: none;
+        }
+      }
+
+      /* "顯示可點範圍": each tab's own box, with its size under the phone. */
+      .show_targets .item {
+        background-color: var(--color-bg-accent-subtle);
+        box-shadow: inset 0 0 0 1px var(--color-text-accent);
+      }
+
+      /* The outer tabs' extensions into the side white, shaded like the tabs they belong
+         to, without a border between the two. */
+      .show_targets .proposed .item:first-child::after,
+      .show_targets .proposed .item:last-child::after {
+        background-color: var(--color-bg-accent-subtle);
+      }
+
+      .show_targets .proposed .item:first-child {
+        box-shadow:
+          inset 0 1px 0 var(--color-text-accent),
+          inset 0 -1px 0 var(--color-text-accent),
+          inset -1px 0 0 var(--color-text-accent);
+      }
+
+      .show_targets .proposed .item:last-child {
+        box-shadow:
+          inset 0 1px 0 var(--color-text-accent),
+          inset 0 -1px 0 var(--color-text-accent),
+          inset 1px 0 0 var(--color-text-accent);
+      }
+
+      .show_targets .proposed .item:first-child::after {
+        box-shadow:
+          inset 0 1px 0 var(--color-text-accent),
+          inset 0 -1px 0 var(--color-text-accent),
+          inset 1px 0 0 var(--color-text-accent);
+      }
+
+      .show_targets .proposed .item:last-child::after {
+        box-shadow:
+          inset 0 1px 0 var(--color-text-accent),
+          inset 0 -1px 0 var(--color-text-accent),
+          inset -1px 0 0 var(--color-text-accent);
+      }
+
+      .target_caption {
+        display: none;
+        margin: var(--space-100) 0 0;
+        color: var(--color-text-accent);
+        font-size: var(--font-size-sm);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .show_targets .target_caption {
+        display: block;
+      }
+
+      .notes {
+        margin: var(--space-200) 0 0;
+        padding-left: var(--space-250);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-relaxed, 1.6);
+      }
+
+      .notes li + li {
+        margin-top: var(--space-075);
+      }
+
+      .notes b {
+        color: var(--color-text-primary);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      @media (max-width: 599px) {
+        .page {
+          padding: var(--space-250) var(--space-200) var(--space-600);
+        }
+
+        .version_switch {
+          display: block;
+        }
+
+        .compare {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .compare[data-version="current"] .column.proposed_column,
+        .compare[data-version="proposed"] .column.current_column {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <h1 class="page_title">底部導覽列</h1>
+      <p class="page_lead">
+        窄版的底部導覽列，畫成加到主畫面的網頁 App 在有 Home 指示條的 iPhone 上的樣子。左邊是現在的樣子，右邊是建議的改法。
+      </p>
+
+      <div class="controls">
+        <div class="control">
+          <span id="stateLabel">狀態</span>
+          <div class="SegmentedControl_main SegmentedControl_subtle">
+            <div
+              role="tablist"
+              aria-labelledby="stateLabel"
+              class="SegmentedControl_list"
+              data-group="state"
+              style="--active-index: 0; --option-count: 3; --option-width: 96px"
+            >
+              <div class="SegmentedControl_sliding_background"></div>
+              <button type="button" role="tab" class="SegmentedControl_trigger" data-value="idle">一般</button>
+              <button type="button" role="tab" class="SegmentedControl_trigger" data-value="pressed">按住「市場」</button>
+              <button type="button" role="tab" class="SegmentedControl_trigger" data-value="focused">鍵盤焦點</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="control">
+          <span id="avatarLabel">頭像</span>
+          <div class="SegmentedControl_main SegmentedControl_subtle">
+            <div
+              role="tablist"
+              aria-labelledby="avatarLabel"
+              class="SegmentedControl_list"
+              data-group="avatar"
+              style="--active-index: 0; --option-count: 2; --option-width: 72px"
+            >
+              <div class="SegmentedControl_sliding_background"></div>
+              <button type="button" role="tab" class="SegmentedControl_trigger" data-value="default">預設</button>
+              <button type="button" role="tab" class="SegmentedControl_trigger" data-value="photo">照片</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="check"><input type="checkbox" id="showTargets" checked />顯示可點範圍</label>
+      </div>
+
+      <div class="version_switch">
+        <div class="SegmentedControl_main SegmentedControl_subtle">
+          <div
+            role="tablist"
+            aria-label="版本"
+            class="SegmentedControl_list"
+            data-group="version"
+            style="--active-index: 1; --option-count: 2; --option-width: 96px"
+          >
+            <div class="SegmentedControl_sliding_background"></div>
+            <button type="button" role="tab" class="SegmentedControl_trigger" data-value="current">目前</button>
+            <button type="button" role="tab" class="SegmentedControl_trigger" data-value="proposed">建議</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="compare show_targets" id="compare" data-version="proposed">
+        <section class="column current_column">
+          <h2 class="column_title">目前</h2>
+          <div class="phone current" data-phone></div>
+          <p class="target_caption"></p>
+          <ul class="notes">
+            <li>導覽列四周的 8px 與 6px 內距點了沒反應。</li>
+            <li>左右只留 6px，最外側的圖示離螢幕邊緣比圖示之間近一半，看起來擠在兩邊。</li>
+            <li>頭像 28px，看起來比其他圖示大。</li>
+            <li>按住分頁時畫面沒有變化。</li>
+            <li>鍵盤焦點用瀏覽器預設的框。</li>
+            <li>螢幕閱讀器不知道這一排是主選單。</li>
+          </ul>
+        </section>
+
+        <section class="column proposed_column">
+          <h2 class="column_title">建議<small>推薦 1 到 6 全部採用</small></h2>
+          <div class="phone proposed" data-phone></div>
+          <p class="target_caption"></p>
+          <ol class="notes">
+            <li><b>整條都能點：</b>上下的內距移進分頁裡，左右的留白點了也算最靠邊的分頁，整條導覽列沒有點了沒反應的地方。</li>
+            <li><b>頭像看起來跟圖示一樣大：</b>圓形看起來比同寬的方形小，所以頭像畫 26px，比其他 22px 的圖示大一點，看起來才一樣大。</li>
+            <li><b>按住有回饋：</b>手指一按下，整個分頁內側就出現淺灰的圓角底，放開後淡出，文字顏色不變。用滑鼠時，游標移上去也會出現。</li>
+            <li><b>焦點框一致：</b>用設計系統的藍色焦點框，跟按住的灰底畫在同一個圓角框上，不被相鄰的分頁蓋住。</li>
+            <li><b>左右多留白：</b>左右各留 12px，最外側的圖示離螢幕邊緣不再只有圖示之間的一半。</li>
+            <li><b>標成主選單：</b>螢幕閱讀器會把這一排唸成「主選單」，也能直接跳到這裡。</li>
+          </ol>
+        </section>
+      </div>
+    </main>
+
+    <template id="phoneTemplate">
+      <ul class="rows">
+        <li class="row"><span class="row_title">示範資料：手續費退款</span><span>$ 98</span><span class="row_date">2026-12-04</span></li>
+        <li class="row"><span class="row_title">示範資料：手續費退款</span><span>$ 838</span><span class="row_date">2026-11-26</span></li>
+        <li class="row"><span class="row_title">示範資料：手續費退款</span><span>$ 449</span><span class="row_date">2026-11-24</span></li>
+        <li class="row"><span class="row_title">示範資料：手續費退款</span><span>$ 75</span><span class="row_date">2026-11-23</span></li>
+      </ul>
+      <span class="home_indicator" aria-hidden="true"></span>
+    </template>
+
+    <script>
+      const PATHS = {
+        home: [
+          "M18.5,24H5.5c-3.032,0-5.5-2.468-5.5-5.5V9.886c0-1.83,.906-3.534,2.424-4.559L8.924,.941c1.867-1.262,4.284-1.262,6.153,0l6.499,4.386c1.518,1.024,2.424,2.729,2.424,4.559v8.614c0,3.032-2.468,5.5-5.5,5.5ZM12,2.997c-.486,0-.974,.144-1.397,.431L4.102,7.813c-.689,.466-1.102,1.24-1.102,2.072v8.614c0,1.379,1.121,2.5,2.5,2.5h13c1.379,0,2.5-1.121,2.5-2.5V9.886c0-.832-.412-1.606-1.102-2.072L13.398,3.428c-.425-.287-.912-.431-1.398-.431Z",
+        ],
+        market: [
+          "M23,22H5a3,3,0,0,1-3-3V1A1,1,0,0,0,0,1V19a5.006,5.006,0,0,0,5,5H23a1,1,0,0,0,0-2Z",
+          "M6,20a1,1,0,0,0,1-1V12a1,1,0,0,0-2,0v7A1,1,0,0,0,6,20Z",
+          "M10,10v9a1,1,0,0,0,2,0V10a1,1,0,0,0-2,0Z",
+          "M15,13v6a1,1,0,0,0,2,0V13a1,1,0,0,0-2,0Z",
+          "M20,9V19a1,1,0,0,0,2,0V9a1,1,0,0,0-2,0Z",
+        ],
+        records: [
+          "M12,0A11.972,11.972,0,0,0,4,3.073V1A1,1,0,0,0,2,1V4A3,3,0,0,0,5,7H8A1,1,0,0,0,8,5H5a.854.854,0,0,1-.1-.021A9.987,9.987,0,1,1,2,12a1,1,0,0,0-2,0A12,12,0,1,0,12,0Z",
+          "M12,6a1,1,0,0,0-1,1v5a1,1,0,0,0,.293.707l3,3a1,1,0,0,0,1.414-1.414L13,11.586V7A1,1,0,0,0,12,6Z",
+        ],
+        plans: [
+          "M1,24a1,1,0,0,0,.707-.293l6.619-6.619L9.574,18.38a5.169,5.169,0,0,0,3.605,1.614,3.991,3.991,0,0,0,1.339-.227,3.63,3.63,0,0,0,2.435-3.122,8.486,8.486,0,0,0-.222-3.027l-.214-1.042a1,1,0,0,1,.264-.943l1.587-1.588a.34.34,0,0,1,.236-.1.17.17,0,0,1,.167.065,3.077,3.077,0,0,0,3.971.432,3,3,0,0,0,.379-4.565L18.2.954a3.085,3.085,0,0,0-3.938-.4,3,3,0,0,0-.38,4.565l.076.076a.308.308,0,0,1,0,.434l-1.6,1.6a1,1,0,0,1-.954.261l-.817-.209a8.632,8.632,0,0,0-3.082-.233A3.863,3.863,0,0,0,4.25,9.634a4,4,0,0,0,.928,4.2l1.758,1.82L.293,22.293A1,1,0,0,0,1,24ZM6.135,10.3A1.856,1.856,0,0,1,7.713,9.036,6.7,6.7,0,0,1,8.406,9a6.622,6.622,0,0,1,1.681.217l.823.21a3.01,3.01,0,0,0,2.862-.785l1.6-1.6a2.31,2.31,0,0,0,0-3.262l-.076-.076a1,1,0,0,1,.134-1.528,1.084,1.084,0,0,1,1.356.19l4.924,4.924h0a1,1,0,0,1-.134,1.528,1.085,1.085,0,0,1-1.368-.2,2.212,2.212,0,0,0-1.584-.672,2.4,2.4,0,0,0-1.667.684l-1.586,1.587a3,3,0,0,0-.8,2.8l.219,1.058a6.646,6.646,0,0,1,.181,2.366,1.655,1.655,0,0,1-1.115,1.444,2.8,2.8,0,0,1-2.85-.9l-4.4-4.55A2.027,2.027,0,0,1,6.135,10.3Z",
+        ],
+      };
+
+      const TABS = [
+        { key: "home", name: "儀表板", active: true },
+        { key: "market", name: "市場" },
+        { key: "records", name: "歷史紀錄" },
+        { key: "plans", name: "買賣計畫" },
+        { key: "account", name: "帳號" },
+      ];
+
+      // ?state=pressed|focused&avatar=photo&version=current&targets=0
+      // opens the draft in that state.
+      const params = new URLSearchParams(location.search);
+      const state = {
+        state: params.get("state") ?? "idle",
+        avatar: params.get("avatar") ?? "default",
+        version: params.get("version") ?? "proposed",
+      };
+      if (params.get("targets") === "0") {
+        document.getElementById("showTargets").checked = false;
+        document.getElementById("compare").classList.remove("show_targets");
+      }
+
+      function icon(key) {
+        if (key === "account") {
+          if (state.avatar === "photo") return '<span class="avatar photo" aria-hidden="true"></span>';
+          return `<span class="avatar default" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="9.6" r="3.6" /><ellipse cx="12" cy="21.9" rx="6.9" ry="6" /></svg></span>`;
+        }
+        const body = PATHS[key].map((d) => `<path d="${d}" />`).join("");
+        return `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${body}</svg>`;
+      }
+
+      function renderFooter(phone) {
+        phone.querySelector(".footer")?.remove();
+        // Decision 6: only the proposal is a named navigation landmark.
+        const footer = document.createElement(phone.classList.contains("proposed") ? "nav" : "div");
+        footer.className = "footer";
+        if (footer.tagName === "NAV") footer.setAttribute("aria-label", "主選單");
+        footer.innerHTML = TABS.map((tab) => {
+          const active = Boolean(tab.active);
+          const classes = ["item"];
+          if (active) classes.push("active");
+          if (state.state === "pressed" && tab.key === "market") classes.push("is_pressed");
+          if (state.state === "focused" && tab.key === "records") classes.push("is_focused");
+          const tag = active ? "div" : "a";
+          const attrs = active ? 'aria-current="page"' : 'href="#"';
+          return `<${tag} class="${classes.join(" ")}" ${attrs}>
+            <div class="icon_inner">${icon(tab.key)}</div>
+            <div class="label">${tab.name}</div>
+          </${tag}>`;
+        }).join("");
+        phone.querySelector(".rows").after(footer);
+      }
+
+      // States each tab's tap area as it is on a 390px-wide phone, whatever width the
+      // mock is drawn at: the width scales with the phone, the height does not.
+      function measure() {
+        document.querySelectorAll("[data-phone]").forEach((phone) => {
+          const item = phone.querySelector(".item").getBoundingClientRect();
+          const scale = 390 / phone.getBoundingClientRect().width;
+          const width = Math.round(item.width * scale);
+          const height = Math.round(item.height);
+          // The proposal's outer tabs also take the side white (decision 1).
+          const edge = phone.classList.contains("proposed")
+            ? Math.round(phone.querySelector(".footer").getBoundingClientRect().left * -1 + phone.querySelector(".item").getBoundingClientRect().left) * scale
+            : 0;
+          phone.nextElementSibling.textContent = edge
+            ? `390px 寬的手機上，每個分頁可點範圍約 ${width} × ${height}px，最左、最右兩個連同旁邊的留白約 ${Math.round(width + edge)} × ${height}px`
+            : `390px 寬的手機上，每個分頁可點範圍約 ${width} × ${height}px`;
+        });
+      }
+
+      function render() {
+        document.querySelectorAll("[data-phone]").forEach((phone) => {
+          if (!phone.firstElementChild) {
+            phone.append(document.getElementById("phoneTemplate").content.cloneNode(true));
+          }
+          renderFooter(phone);
+        });
+        document.getElementById("compare").dataset.version = state.version;
+        requestAnimationFrame(measure);
+      }
+
+      document.querySelectorAll("[data-group]").forEach((list) => {
+        const triggers = [...list.querySelectorAll(".SegmentedControl_trigger")];
+        const select = (value) => {
+          triggers.forEach((trigger, index) => {
+            const active = trigger.dataset.value === value;
+            trigger.dataset.state = active ? "active" : "inactive";
+            trigger.setAttribute("aria-selected", String(active));
+            if (active) list.style.setProperty("--active-index", index);
+          });
+          state[list.dataset.group] = value;
+          render();
+        };
+        triggers.forEach((trigger) => trigger.addEventListener("click", () => select(trigger.dataset.value)));
+        select(state[list.dataset.group]);
+      });
+
+      document.getElementById("showTargets").addEventListener("change", (event) => {
+        document.getElementById("compare").classList.toggle("show_targets", event.target.checked);
+      });
+      document.addEventListener("click", (event) => {
+        if (event.target.closest(".item")) event.preventDefault();
+      });
+      window.addEventListener("resize", measure);
+    </script>
+  </body>
+</html>

@@ -125,6 +125,7 @@ function Main() {
     location.pathname === `${Env.frontendRootPath}market` ||
     location.pathname === `${Env.frontendRootPath}records` ||
     location.pathname === `${Env.frontendRootPath}plans` ||
+    Nav.isAtHandlingFeePage ||
     isDetailPage;
   const shouldShowHeader = isNarrowLayout && !isFullScreenPage && !hasOwnPageHeader;
 

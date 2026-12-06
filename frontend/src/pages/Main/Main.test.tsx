@@ -36,15 +36,17 @@ beforeAll(() => {
 
 beforeEach(() => window.localStorage.clear());
 
-function renderMain(viewport: Viewport) {
+function renderMain(viewport: Viewport, url = "/") {
   const viewportControl = mockViewport(viewport);
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/" element={<Main />}>
             <Route index element={<div>儀表板內容</div>} />
             <Route path="market" element={<div>市場內容</div>} />
+            <Route path="market/:sid" element={<div>個股內容</div>} />
+            <Route path="records" element={<div>歷史紀錄內容</div>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -59,12 +61,21 @@ function renderMain(viewport: Viewport) {
 const bottomNavigationBar = () => screen.queryByRole("link", { name: "帳號" });
 const sidebarSearch = () => screen.queryByRole("button", { name: "搜尋" });
 const collapseButton = () => screen.queryByRole("button", { name: /側邊欄/u });
+const mainMenu = () => within(screen.getByRole("navigation", { name: "主選單" }));
 
-// In the icon rail a tab's name is only its accessible name, not its visible text.
-function expectSidebarShowsIconsOnly(iconsOnly: boolean): void {
+const LAYOUTS = [
+  ["bottom navigation bar", PHONE_PORTRAIT],
+  ["sidebar", DESKTOP],
+] as const;
+
+// In the icon rail a tab shows its name in a tooltip once it takes focus.
+async function expectSidebarShowsIconsOnly(iconsOnly: boolean): Promise<void> {
   const marketTab = screen.getByRole("link", { name: "市場" });
-  if (iconsOnly) expect(marketTab).toHaveAttribute("aria-label", "市場");
-  else expect(marketTab).not.toHaveAttribute("aria-label");
+  act(() => marketTab.focus());
+  if (iconsOnly)
+    expect(await screen.findByRole("tooltip", { name: "市場" })).toBeVisible();
+  else expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  act(() => marketTab.blur());
 }
 
 test("[NAV-R2.1] shows the bottom navigation bar on a phone held upright", () => {
@@ -74,11 +85,11 @@ test("[NAV-R2.1] shows the bottom navigation bar on a phone held upright", () =>
   expect(sidebarSearch()).not.toBeInTheDocument();
 });
 
-test("[NAV-R2.2] shows the icon rail on a tablet held upright", () => {
+test("[NAV-R2.2] shows the icon rail on a tablet held upright", async () => {
   renderMain({ width: 768, height: 1024, canHover: false });
 
   expect(sidebarSearch()).toBeInTheDocument();
-  expectSidebarShowsIconsOnly(true);
+  await expectSidebarShowsIconsOnly(true);
   expect(collapseButton()).not.toBeInTheDocument();
   expect(bottomNavigationBar()).not.toBeInTheDocument();
 });
@@ -90,7 +101,7 @@ test("[NAV-R2.3] shows the bottom navigation bar on a phone held sideways", () =
   expect(sidebarSearch()).not.toBeInTheDocument();
 });
 
-test("[NAV-R2.4] switches the navigation where the width crosses 600px", () => {
+test("[NAV-R2.4] switches the navigation where the width crosses 600px", async () => {
   const { resize } = renderMain(DESKTOP);
 
   resize({ width: 599 });
@@ -100,10 +111,10 @@ test("[NAV-R2.4] switches the navigation where the width crosses 600px", () => {
   resize({ width: 600 });
   expect(bottomNavigationBar()).not.toBeInTheDocument();
   expect(sidebarSearch()).toBeInTheDocument();
-  expectSidebarShowsIconsOnly(true);
+  await expectSidebarShowsIconsOnly(true);
 });
 
-test("[NAV-R1.6] keeps the collapsed state out of the narrow layout", () => {
+test("[NAV-R1.6] keeps the collapsed state out of the narrow layout", async () => {
   window.localStorage.setItem("main-nav-collapsed", "1");
   const { resize } = renderMain(PHONE_PORTRAIT);
   expect(bottomNavigationBar()).toBeInTheDocument();
@@ -112,23 +123,61 @@ test("[NAV-R1.6] keeps the collapsed state out of the narrow layout", () => {
 
   resize(DESKTOP);
 
-  expectSidebarShowsIconsOnly(true);
+  await expectSidebarShowsIconsOnly(true);
   expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
 });
 
-test("[NAV-R1.7] shows the collapse button from 960px", () => {
+test("[NAV-R1.7] shows the collapse button from 960px", async () => {
   const { resize } = renderMain({ width: 960, height: 800 });
-  expectSidebarShowsIconsOnly(false);
+  await expectSidebarShowsIconsOnly(false);
 
   resize({ width: 959 });
-  expectSidebarShowsIconsOnly(true);
+  await expectSidebarShowsIconsOnly(true);
   expect(collapseButton()).not.toBeInTheDocument();
   expect(window.localStorage.getItem("main-nav-collapsed")).toBeNull();
 
   resize({ width: 960 });
-  expectSidebarShowsIconsOnly(false);
+  await expectSidebarShowsIconsOnly(false);
   expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
 });
+
+test.each(LAYOUTS)("labels the %s as the main menu", (_, viewport) => {
+  renderMain(viewport);
+  expect(mainMenu().getByRole("link", { name: "市場" })).toBeInTheDocument();
+});
+
+test.each(LAYOUTS)(
+  "marks the current tab in the %s as the current page",
+  (_, viewport) => {
+    renderMain(viewport, "/market");
+    expect(mainMenu().getByText("市場").closest("[aria-current]")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  },
+);
+
+test.each(LAYOUTS)(
+  "marks a tab's own page with a query in the %s as the current page",
+  (_, viewport) => {
+    renderMain(viewport, "/records?sid=2330");
+    expect(mainMenu().getByRole("link", { name: "歷史紀錄" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  },
+);
+
+test.each(LAYOUTS)(
+  "marks a subpage's tab in the %s as the current section, not the current page",
+  (_, viewport) => {
+    renderMain(viewport, "/market/2330");
+    expect(mainMenu().getByRole("link", { name: "市場" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+  },
+);
 
 test("[REC-R10.3] opens the add menu from the icon rail", async () => {
   renderMain({ width: 768, height: 1024, canHover: false });

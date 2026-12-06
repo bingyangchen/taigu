@@ -12,7 +12,8 @@ $color: (
   icon-warning: palette.$yellow-500,
   text-inverse: palette.$white,
   // Blue text on white and the page background. On a tinted or gray background, such
-  // as a selected item, blue text uses text-accent-strong.
+  // as a selected item, blue text uses text-accent-strong. A gray that shows only on
+  // press or hover does not count, as ui-guidelines' 文字對比 says.
   text-accent: palette.$blue-550,
   text-accent-strong: palette.$blue-600,
   // Only for text of 24px and up, whose contrast minimum is 3:1.

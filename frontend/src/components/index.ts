@@ -45,7 +45,6 @@ export { default as ScrollAwareFloatingControls } from "./ScrollAwareFloatingCon
 export { default as ScrollThresholdContainer } from "./ScrollThresholdContainer/ScrollThresholdContainer";
 export { default as SearchKeywordInput } from "./SearchKeywordInput/SearchKeywordInput";
 export { default as SegmentedControl } from "./SegmentedControl/SegmentedControl";
-export { default as SettingsSideBar } from "./SettingsSideBar/SettingsSideBar";
 export { default as SimpleCashInvestedLineChart } from "./SimpleCashInvestedLineChart/SimpleCashInvestedLineChart";
 export { default as Skeleton } from "./Skeleton/Skeleton";
 export { default as SkeletonOverlay } from "./Skeleton/SkeletonOverlay";
