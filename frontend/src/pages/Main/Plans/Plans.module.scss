@@ -1,4 +1,5 @@
 @use "styles" as ds;
+@use "../list-row-content" as row-content;
 
 .main {
   // On a wide screen the page keeps this gutter on each side, so the list is at most
@@ -71,26 +72,7 @@
       }
     }
     .plan_row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      column-gap: var(--space-300);
-      width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-      padding-right: var(--layout-row-action-bar-space);
-
-      @container (width < #{ds.$list-row-one-line-min-width}) {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--space-150);
-      }
-
-      // The delete button shows only on hover, so a touch screen keeps no room for it.
-      @media (hover: none) {
-        padding-right: 0;
-      }
+      @include row-content.row;
     }
     .identity {
       display: flex;
@@ -99,25 +81,13 @@
       min-width: 0;
     }
     .company {
-      display: flex;
-      align-items: baseline;
-      gap: var(--space-100);
-      min-width: 0;
+      @include row-content.company;
     }
     .sid {
-      flex: 0 0 auto;
-      color: var(--color-text-primary);
-      font-size: var(--font-size-md);
-      font-weight: var(--font-weight-bold);
-      letter-spacing: 0;
+      @include row-content.sid;
     }
     .company_name {
-      min-width: 0;
-      overflow: hidden;
-      color: var(--color-text-primary);
-      font-weight: var(--font-weight-medium);
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      @include row-content.company-name;
     }
     .plan_hint {
       color: var(--color-text-secondary);
@@ -126,48 +96,13 @@
       white-space: nowrap;
     }
     .plan_metrics {
-      display: grid;
-      grid-template-columns: auto minmax(72px, auto) minmax(92px, auto);
-      align-items: center;
-      justify-content: end;
-      gap: var(--space-200);
-
-      @container (width < #{ds.$list-row-one-line-min-width}) {
-        grid-template-columns: auto 1fr auto;
-        justify-content: stretch;
-        gap: var(--space-150);
-      }
+      @include row-content.metrics;
     }
     .plan_type {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 42px;
-      height: 26px;
-      padding: 0 var(--space-100);
-      border-radius: var(--radius-pill);
-      font-size: var(--font-size-xs);
-      font-weight: var(--font-weight-bold);
-      letter-spacing: 0;
-      white-space: nowrap;
-      &.buy {
-        color: var(--color-text-danger);
-        background-color: var(--color-bg-danger-subtle);
-      }
-      &.sell {
-        color: var(--color-text-accent-strong);
-        background-color: var(--color-bg-accent-subtle);
-      }
+      @include row-content.trade-side-badge;
     }
     .quantity {
-      color: var(--color-text-primary);
-      font-weight: var(--font-weight-semibold);
-      text-align: right;
-      white-space: nowrap;
-
-      @container (width < #{ds.$list-row-one-line-min-width}) {
-        text-align: left;
-      }
+      @include row-content.quantity;
     }
     .price_group {
       display: flex;
@@ -183,14 +118,7 @@
       letter-spacing: 0;
     }
     .price {
-      display: flex;
-      align-items: baseline;
-      justify-content: flex-end;
-      color: var(--color-text-primary);
-      font-size: var(--font-size-md);
-      font-weight: var(--font-weight-bold);
-      letter-spacing: 0;
-      white-space: nowrap;
+      @include row-content.price;
     }
   }
 }

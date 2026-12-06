@@ -1,0 +1,94 @@
+// The row content that the Records and Plans lists share, so both lists look alike.
+@use "styles" as ds;
+
+@mixin row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-300);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+
+  @container (width < #{ds.$list-row-one-line-min-width}) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-150);
+  }
+}
+
+@mixin company {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-100);
+  min-width: 0;
+}
+
+@mixin sid {
+  flex: 0 0 auto;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0;
+}
+
+@mixin company-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin metrics {
+  display: grid;
+  grid-template-columns: auto minmax(72px, auto) minmax(92px, auto);
+  align-items: center;
+  justify-content: end;
+  gap: var(--space-200);
+
+  @container (width < #{ds.$list-row-one-line-min-width}) {
+    grid-template-columns: auto 1fr auto;
+    justify-content: stretch;
+    gap: var(--space-150);
+  }
+}
+
+@mixin trade-side-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 26px;
+  padding: 0 var(--space-100);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0;
+  white-space: nowrap;
+  @include ds.trade-side-colors;
+}
+
+@mixin quantity {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-regular);
+  text-align: right;
+  white-space: nowrap;
+
+  @container (width < #{ds.$list-row-one-line-min-width}) {
+    text-align: left;
+  }
+}
+
+@mixin price {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0;
+  white-space: nowrap;
+}

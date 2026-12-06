@@ -9,6 +9,7 @@ import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
 import { store } from "../../redux/store";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
+import { stubWorker } from "../../testing/worker";
 import type { MarketIndex, TradeRecord } from "../../types";
 import Api from "../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../utils/session";
@@ -121,33 +122,20 @@ beforeAll(() => {
   Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
 
   // jsdom has no Worker; only the holdings matter to these tests.
-  vi.stubGlobal(
-    "Worker",
-    class {
-      public onmessage: ((event: { data: object }) => void) | null = null;
-      public postMessage(): void {
-        queueMicrotask(() =>
-          this.onmessage?.({
-            data: {
-              tradeRecords: hasHolding ? [HOLDING] : [],
-              sidTradeRecordsMap: hasHolding ? { "2330": [HOLDING] } : {},
-              stockWarehouse: hasHolding ? { "2330": Array(1000).fill(1000) } : {},
-              sidCashInvestedMap: hasHolding ? { "2330": 1_000_000 } : {},
-              sidHandlingFeeMap: hasHolding ? { "2330": 1425 } : {},
-              sidGainMap: {},
-              sidYearlyGainMap: {},
-              totalCashInvested: hasHolding ? 1_000_000 : 0,
-              grossHandlingFee: hasHolding ? 1425 : 0,
-              cashInvestedChartData: [],
-              tradeVolumeChartData: [],
-              averageCashInvested: 0,
-            },
-          }),
-        );
-      }
-      public terminate(): void {}
-    },
-  );
+  stubWorker(() => ({
+    tradeRecords: hasHolding ? [HOLDING] : [],
+    sidTradeRecordsMap: hasHolding ? { "2330": [HOLDING] } : {},
+    stockWarehouse: hasHolding ? { "2330": Array(1000).fill(1000) } : {},
+    sidCashInvestedMap: hasHolding ? { "2330": 1_000_000 } : {},
+    sidHandlingFeeMap: hasHolding ? { "2330": 1425 } : {},
+    sidGainMap: {},
+    sidYearlyGainMap: {},
+    totalCashInvested: hasHolding ? 1_000_000 : 0,
+    grossHandlingFee: hasHolding ? 1425 : 0,
+    cashInvestedChartData: [],
+    tradeVolumeChartData: [],
+    averageCashInvested: 0,
+  }));
   const toastRoot = document.createElement("div");
   toastRoot.id = "toast-root";
   document.body.append(toastRoot);

@@ -9,6 +9,7 @@ import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
+import { stubWorker } from "../../../testing/worker";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
 import Api from "../../../utils/api";
 import { getSidGains } from "../../../utils/capitalGain";
@@ -62,16 +63,7 @@ beforeAll(() => {
     public disconnect(): void {}
   };
   Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
-  vi.stubGlobal(
-    "Worker",
-    class {
-      public onmessage: ((event: { data: number[] }) => void) | null = null;
-      public postMessage(): void {
-        queueMicrotask(() => this.onmessage?.({ data: [] }));
-      }
-      public terminate(): void {}
-    },
-  );
+  stubWorker(() => []);
 });
 
 beforeEach(() => {
