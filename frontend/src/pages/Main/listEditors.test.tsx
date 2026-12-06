@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { TradePlanEditor } from "../../components";
@@ -18,6 +18,7 @@ import stockInfoReducer from "../../redux/slices/StockInfoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
+import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
   mockViewport,
@@ -151,7 +152,7 @@ function renderPages(
   mockViewport(viewport);
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={[path]}>
+      <TestRouter initialEntries={[path]}>
         <LocationCapture />
         <Routes>
           <Route path="/records" element={<Records />} />
@@ -172,7 +173,7 @@ function renderPages(
           />
         </Routes>
         {extra}
-      </MemoryRouter>
+      </TestRouter>
     </Provider>,
   );
 }
@@ -188,6 +189,15 @@ const rowTexts = (): string[] =>
   Array.from(document.querySelectorAll("[data-scroll-anchor]")).map((row) =>
     (row.textContent ?? "").replace(/\s/g, ""),
   );
+
+/** Holds a touch on the element for `duration`, then lifts it; returns `touchend`'s result. */
+function longPress(element: HTMLElement, duration = LONG_PRESS_MIN_DURATION): boolean {
+  fireEvent.touchStart(element, { touches: [{ clientX: 10, clientY: 10 }] });
+  act(() => {
+    vi.advanceTimersByTime(duration);
+  });
+  return fireEvent.touchEnd(element);
+}
 
 async function replaceValue(input: HTMLInputElement, value: string): Promise<void> {
   await user.clear(input);
@@ -217,6 +227,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 test("[REC-R11.1] opens the edit page from a row in the narrow layout", async () => {
@@ -256,6 +267,7 @@ test("shows no delete button on a row in the wide layout", async () => {
   await user.hover(row);
   expect(screen.queryByRole("button", { name: /刪除/u })).not.toBeInTheDocument();
 
+  // Tab past the page's controls before the list, such as the search box.
   for (let presses = 0; presses < 10 && document.activeElement !== row; presses += 1) {
     await user.tab();
   }
@@ -271,11 +283,7 @@ test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", a
   );
   const row = listRow(/2330台積電股利/u);
 
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-  fireEvent.touchEnd(row);
+  longPress(row);
   await user.click(await screen.findByText("刪除"));
 
   const dialog = await screen.findByRole("dialog", { name: "刪除現金股利？" });
@@ -289,6 +297,43 @@ test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", a
   expect(sendRequest).toHaveBeenCalledWith("cash-dividends/4", "delete");
 });
 
+test("[REC-R9.3] deletes a trade record from the editor window", async () => {
+  // jsdom has no Worker, and deleting recomputes the trade record state in one.
+  const initialTradeRecordState = configureStore({ reducer }).getState().tradeRecord;
+  vi.stubGlobal(
+    "Worker",
+    class {
+      public onmessage: ((event: { data: unknown }) => void) | null = null;
+      public postMessage(tradeRecords: TradeRecord[]): void {
+        queueMicrotask(() =>
+          this.onmessage?.({ data: { ...initialTradeRecordState, tradeRecords } }),
+        );
+      }
+      public terminate(): void {}
+    },
+  );
+  renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
+
+  await user.click(listRow(/2330台積電買進/u));
+  const editor = screen.getByRole("dialog");
+  await user.click(within(editor).getByRole("button", { name: "刪除交易紀錄" }));
+
+  const dialog = await screen.findByRole("dialog", { name: "刪除交易紀錄？" });
+  expect(
+    within(dialog).getByText(
+      "刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。",
+    ),
+  ).toBeInTheDocument();
+  expect(dialog).toHaveTextContent("買進");
+  expect(dialog).toHaveTextContent("1,000 股");
+  await user.click(within(dialog).getByRole("button", { name: "刪除交易紀錄" }));
+  await settle();
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(rowTexts()).toEqual([]);
+  expect(sendRequest).toHaveBeenCalledWith("trade-records/1", "delete");
+});
+
 test("focuses 編輯 without a focus ring when a long press opens the sheet", () => {
   // Safari takes focus moved without a click for keyboard focus, so the sheet would
   // open with a blue ring around 編輯.
@@ -300,11 +345,7 @@ test("focuses 編輯 without a focus ring when a long press opens the sheet", ()
   const focus = vi.spyOn(HTMLElement.prototype, "focus");
   const row = listRow(/2330台積電買進/u);
 
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-  fireEvent.touchEnd(row);
+  longPress(row);
 
   const editButton = screen.getByRole("button", { name: "編輯" });
   expect(editButton).toHaveFocus();
@@ -320,11 +361,7 @@ test("[REC-R11.3] opens the editor once for a long press on a tablet", () => {
   );
   const row = listRow(/2330台積電買進/u);
 
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(1000);
-  });
-  const touchEnd = fireEvent.touchEnd(row);
+  const touchEnd = longPress(row, 1000);
 
   // A canceled touchend keeps the browser from also sending a click.
   expect(touchEnd).toBe(false);
@@ -428,22 +465,21 @@ test("[PLAN-R12.1] opens the delete confirmation by long pressing a plan on a ph
   renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
   const row = listRow(/2330/u);
 
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-  fireEvent.touchEnd(row);
+  longPress(row);
   await user.click(await screen.findByText("刪除"));
 
   const dialog = await screen.findByRole("dialog", { name: "刪除買賣計畫？" });
   expect(
     within(dialog).getByText("刪除後，這個目標價提醒不會再出現在買賣計畫中。"),
   ).toBeInTheDocument();
-  expect(dialog).toHaveTextContent("買進");
+  expect(dialog).toHaveTextContent("2330 台積電");
+  expect(within(dialog).getByText("目標價").parentElement).toHaveTextContent("500");
+  expect(within(dialog).getByText("類型").parentElement).toHaveTextContent("買進");
+  expect(within(dialog).getByText("股數").parentElement).toHaveTextContent("1,000 股");
   expect(
     within(dialog).getByRole("button", { name: "刪除買賣計畫" }),
   ).toBeInTheDocument();
-  expect(sendRequest).not.toHaveBeenCalledWith("trade-plans/7", "delete");
+  expect(sendRequest.mock.calls.some(([, method]) => method === "delete")).toBe(false);
   expect(rowTexts()).toHaveLength(1);
 });
 
@@ -554,4 +590,27 @@ test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout",
     "put",
     expect.stringContaining('"amount":300'),
   );
+});
+
+test("[FEE-R10.1] deletes a discount from the editor window in the wide layout", async () => {
+  renderPages(
+    "/handling-fee",
+    DESKTOP,
+    makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
+  );
+
+  await user.click(listRow(/9 月退佣/u));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "刪除折讓紀錄" }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "刪除折讓紀錄？" });
+  await user.click(within(dialog).getByRole("button", { name: "刪除折讓紀錄" }));
+  await settle();
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByText("目前沒有折讓紀錄")).toBeInTheDocument();
+  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent(
+    "1,000",
+  );
+  expect(sendRequest).toHaveBeenCalledWith("handling-fee/discount/7", "delete");
 });

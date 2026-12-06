@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { BottomSheet, ListRowActionBar } from "../../components";
+import { BottomSheet, ListRowSheetActions } from "../../components";
 import {
   CashDividendRecord,
   HandlingFeeDiscount,
@@ -150,7 +150,7 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
             onOpenAutoFocus={focusFirstButtonWithoutRing}
           >
             {(closeBottomSheet) => (
-              <ListRowActionBar
+              <ListRowSheetActions
                 onClickEdit={() => closeBottomSheet(openEditor)}
                 onClickDelete={() => closeBottomSheet(handleClickDelete)}
               />

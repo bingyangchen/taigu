@@ -1,4 +1,5 @@
 @use "styles" as ds;
+@use "../list-row-cells" as cells;
 
 .main {
   // On a wide screen the page keeps this gutter on each side, so the list is at most
@@ -71,20 +72,7 @@
       }
     }
     .plan_row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      column-gap: var(--space-300);
-      width: 100%;
-      min-width: 0;
-      box-sizing: border-box;
-
-      @container (width < #{ds.$list-row-one-line-min-width}) {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--space-150);
-      }
+      @include cells.row;
     }
     .identity {
       display: flex;
@@ -93,25 +81,13 @@
       min-width: 0;
     }
     .company {
-      display: flex;
-      align-items: baseline;
-      gap: var(--space-100);
-      min-width: 0;
+      @include cells.company;
     }
     .sid {
-      flex: 0 0 auto;
-      color: var(--color-text-primary);
-      font-size: var(--font-size-md);
-      font-weight: var(--font-weight-medium);
-      letter-spacing: 0;
+      @include cells.sid;
     }
     .company_name {
-      min-width: 0;
-      overflow: hidden;
-      color: var(--color-text-primary);
-      font-weight: var(--font-weight-regular);
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      @include cells.company-name;
     }
     .plan_hint {
       color: var(--color-text-secondary);
@@ -120,48 +96,13 @@
       white-space: nowrap;
     }
     .plan_metrics {
-      display: grid;
-      grid-template-columns: auto minmax(72px, auto) minmax(92px, auto);
-      align-items: center;
-      justify-content: end;
-      gap: var(--space-200);
-
-      @container (width < #{ds.$list-row-one-line-min-width}) {
-        grid-template-columns: auto 1fr auto;
-        justify-content: stretch;
-        gap: var(--space-150);
-      }
+      @include cells.metrics;
     }
     .plan_type {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 42px;
-      height: 26px;
-      padding: 0 var(--space-100);
-      border-radius: var(--radius-pill);
-      font-size: var(--font-size-xs);
-      font-weight: var(--font-weight-medium);
-      letter-spacing: 0;
-      white-space: nowrap;
-      &.buy {
-        color: var(--color-text-danger);
-        background-color: var(--color-bg-danger-subtle);
-      }
-      &.sell {
-        color: var(--color-text-accent-strong);
-        background-color: var(--color-bg-accent-subtle);
-      }
+      @include cells.trade-side-badge;
     }
     .quantity {
-      color: var(--color-text-primary);
-      font-weight: var(--font-weight-regular);
-      text-align: right;
-      white-space: nowrap;
-
-      @container (width < #{ds.$list-row-one-line-min-width}) {
-        text-align: left;
-      }
+      @include cells.quantity;
     }
     .price_group {
       display: flex;
@@ -177,14 +118,7 @@
       letter-spacing: 0;
     }
     .price {
-      display: flex;
-      align-items: baseline;
-      justify-content: flex-end;
-      color: var(--color-text-primary);
-      font-size: var(--font-size-md);
-      font-weight: var(--font-weight-medium);
-      letter-spacing: 0;
-      white-space: nowrap;
+      @include cells.price;
     }
   }
 }
