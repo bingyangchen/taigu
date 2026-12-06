@@ -85,6 +85,15 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
 
   This command starts [ngrok](https://ngrok.com/) in a background container to give the running development server a public HTTPS URL, and prints the URL. Run `docker compose -f compose.dev.yaml logs -f ngrok` to see its log. It needs two values in `.env`: `NGROK_AUTHTOKEN`, which you can copy from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken), and `NGROK_URL`, the domain on the dashboard's Domains page without `https://`. The backend accepts requests only from that domain, so after changing `NGROK_URL`, run `make restart` before `make tunnel`. Open the URL on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入; Google sign-in does not work on that URL. Anyone with the URL can reach the development server while the tunnel runs.
 
+- Optional: Fill the Test Account With Data
+
+  ```bash
+  make seed-test-account
+  # To delete the data, run `make clear-test-account`
+  ```
+
+  This command replaces the user data of the account that 以測試帳號登入 signs in to with a fixed set: about a year of trade records, cash dividends, handling fee discounts, trade plans, favorites, and stock memos. The records, trade plans, and handling fee discounts are long enough to load more as you scroll. It prices the trades with the daily closes in the database, so the market data must cover the past year. `make clear-test-account` deletes the account's user data and keeps the account, its plan, and its trial.
+
 ### Validation
 
 Run `make test` to check spelling, formatting, lint, backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI when frontend files or the lint-and-test workflow change.

@@ -31,6 +31,7 @@ from main.account.cookies import (
     set_oauth_cookie,
 )
 from main.account.models import User
+from main.account.services.dev_test_account import get_or_create_dev_test_account
 from main.account.services.tokens import (
     InvalidRefreshTokenError,
     issue_token_pair,
@@ -71,10 +72,6 @@ GOOGLE_REQUEST_TIMEOUT_SECONDS = 10
 GOOGLE_LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。"
 GOOGLE_BINDING_FAILED_MESSAGE = "更換綁定的帳號失敗，請再試一次。"
 OPEN_SESSION_LAST_LOGIN_UPDATE_INTERVAL = timedelta(minutes=5)
-
-DEV_TEST_ACCOUNT_OAUTH_ID = "dev-test-account"
-DEV_TEST_ACCOUNT_EMAIL = "test@local.taigu.tw"
-DEV_TEST_ACCOUNT_USERNAME = "測試帳號"
 
 
 class TokenVerificationResult(BaseModel):
@@ -236,16 +233,7 @@ def dev_login(request: HttpRequest) -> JsonResponse:
 @csrf_protect
 @require_POST
 def _dev_login(request: HttpRequest) -> JsonResponse:
-    user, _ = User.objects.get_or_create(
-        oauth_org=OAuthOrganization.GOOGLE,
-        oauth_id=DEV_TEST_ACCOUNT_OAUTH_ID,
-        defaults={
-            "email": DEV_TEST_ACCOUNT_EMAIL,
-            "username": DEV_TEST_ACCOUNT_USERNAME,
-        },
-    )
-    ensure_billing_profile(user)
-    return _set_new_token_pair(JsonResponse({}), user)
+    return _set_new_token_pair(JsonResponse({}), get_or_create_dev_test_account())
 
 
 @require_POST
