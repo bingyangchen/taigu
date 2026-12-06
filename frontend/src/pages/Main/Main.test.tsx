@@ -60,11 +60,12 @@ const bottomNavigationBar = () => screen.queryByRole("link", { name: "帳號" })
 const sidebarSearch = () => screen.queryByRole("button", { name: "搜尋" });
 const collapseButton = () => screen.queryByRole("button", { name: /側邊欄/u });
 
-// In the icon rail a tab's name is only its accessible name, not its visible text.
+// In the icon rail a tab shows its name only in a tooltip, so the tab is a tooltip
+// trigger, which Radix marks with `data-state`.
 function expectSidebarShowsIconsOnly(iconsOnly: boolean): void {
   const marketTab = screen.getByRole("link", { name: "市場" });
-  if (iconsOnly) expect(marketTab).toHaveAttribute("aria-label", "市場");
-  else expect(marketTab).not.toHaveAttribute("aria-label");
+  if (iconsOnly) expect(marketTab).toHaveAttribute("data-state");
+  else expect(marketTab).not.toHaveAttribute("data-state");
 }
 
 test("[NAV-R2.1] shows the bottom navigation bar on a phone held upright", () => {

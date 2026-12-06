@@ -20,6 +20,18 @@ export function isMainTabActive(pathname: string, tabPath: string): boolean {
   return pathname === tabPath || pathname.startsWith(`${tabPath}/`);
 }
 
+/**
+ * What the tab of `tabPath` tells screen readers while `pathname` is open: `"page"` on
+ * the tab's own page, even with a query or a hash, and `"true"` on one of its subpages.
+ */
+export function getMainTabAriaCurrent(
+  pathname: string,
+  tabPath: string,
+): "page" | "true" | undefined {
+  if (!isMainTabActive(pathname, tabPath)) return undefined;
+  return (pathname.replace(/\/+$/u, "") || "/") === tabPath ? "page" : "true";
+}
+
 export function getMainTabPath(
   location: Pick<Location, "pathname" | "search" | "hash">,
 ): string | undefined {

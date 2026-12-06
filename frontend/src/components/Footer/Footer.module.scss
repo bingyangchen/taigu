@@ -95,8 +95,8 @@ $top-corner-radius: 28px;
 
     // Only links: the current tab is not one, so pressing it does nothing. On a
     // subpage the highlighted tab is a link back to the tab's main page and shows the
-    // gray too. Its blue label keeps its color, about 3.9:1 on the gray instead of 4:1,
-    // because the gray shows only while the finger or mouse is on it.
+    // gray too. Its blue label keeps its color: ui-guidelines' 文字對比 leaves feedback
+    // colors that show only on press or hover out of the background.
     &:is(a) {
       @media (hover: hover) {
         &:hover::before {

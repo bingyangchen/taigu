@@ -168,16 +168,7 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
       </div>
       <div className={styles.subpage_list}>
         {subpages.map((subpage, idx) => {
-          return (
-            <NavTab
-              page={subpage}
-              key={idx}
-              changeColor
-              restoreTabPosition
-              iconOnlyLabel={showsIconOnly ? subpage.name : undefined}
-              iconOnly={showsIconOnly}
-            />
-          );
+          return <NavTab page={subpage} key={idx} iconOnly={showsIconOnly} />;
         })}
         <WithTooltip content="新增" enabled={showsIconOnly}>
           <div
