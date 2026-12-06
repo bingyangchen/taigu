@@ -66,7 +66,7 @@ ipython:
 
 .PHONY: test
 test:
-	$(SHELL) ./scripts/dev/test.sh
+	$(SHELL) ./scripts/dev/test.sh $(if $(ONLY),'--only=$(ONLY)') $(if $(SKIP),'--skip=$(SKIP)')
 
 .PHONY: check-scenarios
 check-scenarios:
