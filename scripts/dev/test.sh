@@ -5,69 +5,72 @@ source "$(dirname "$(realpath "$0")")/../common.sh"
 
 # No require_triggered_by_make: the pre-push hook also runs this script, outside make.
 
-_CHECKS="codespell ruff prettier stylelint vitest pytest scenarios eslint"
+CHECKS=(codespell ruff prettier stylelint vitest pytest scenarios eslint)
 
-print_usage_error() {
-    printf "${RED} ✗ $1${RESET}\n" >&2
+abort_with_usage() {
+    printf "${RED} ✗ %s${RESET}\n" "$1" >&2
     printf "Usage: make test [ONLY=<checks>] [SKIP=<checks>]\n" >&2
-    printf "<checks> is a comma-separated list of: ${_CHECKS// /, }\n" >&2
+    printf "<checks> is a comma-separated list of: %s\n" "${CHECKS[*]}" >&2
     exit 1
 }
 
-# Prints the checks in a comma-separated list, one per line, after validating each.
-parse_check_list() {
-    local check
-    local -a checks
-    IFS=',' read -ra checks <<< "$1"
-    for check in "${checks[@]}"; do
-        check="${check// /}"
-        case " $_CHECKS " in
-            *" $check "*) printf "%s\n" "$check" ;;
-            *) print_usage_error "Unknown check: '$check'." ;;
-        esac
+validate_check() {
+    local valid_check
+    for valid_check in "${CHECKS[@]}"; do
+        if [ "$1" == "$valid_check" ]; then
+            return
+        fi
     done
+    abort_with_usage "Unknown check: '$1'."
 }
 
-only=""
-skip=""
+# Validate the arguments before running anything, so a typo fails at once instead of
+# after minutes of checks.
+mode=""
+listed=" "
 for argument in "$@"; do
     case "$argument" in
-        --only=?*) only="${argument#--only=}" ;;
-        --skip=?*) skip="${argument#--skip=}" ;;
-        *) print_usage_error "Unknown argument: '$argument'." ;;
+        --only=?* | --skip=?*)
+            if [ -n "$mode" ]; then
+                abort_with_usage "Give ONLY or SKIP, not both."
+            fi
+            mode="${argument%%=*}"
+            mode="${mode#--}"
+            IFS=',' read -ra names <<< "${argument#*=}"
+            for name in "${names[@]}"; do
+                name="${name// /}"
+                validate_check "$name"
+                listed="$listed$name "
+            done
+            ;;
+        *) abort_with_usage "Unknown argument: '$argument'." ;;
     esac
-done
-if [ -n "$only" ] && [ -n "$skip" ]; then
-    print_usage_error "Give ONLY or SKIP, not both."
-fi
-
-# Parse before running anything, so a typo fails at once instead of after minutes of checks.
-listed=""
-if [ -n "$only" ]; then
-    listed="$(parse_check_list "$only")"
-elif [ -n "$skip" ]; then
-    listed="$(parse_check_list "$skip")"
-fi
-selected=""
-skipped=""
-for check in $_CHECKS; do
-    is_listed=false
-    if printf "%s\n" "$listed" | grep -qx "$check"; then
-        is_listed=true
-    fi
-    if { [ -n "$only" ] && ! $is_listed; } || { [ -n "$skip" ] && $is_listed; }; then
-        skipped="$skipped $check"
-    else
-        selected="$selected $check"
-    fi
 done
 
 should_run() {
-    case "$selected " in
-        *" $1 "*) return 0 ;;
-        *) return 1 ;;
+    local is_listed=false
+    case "$listed" in
+        *" $1 "*) is_listed=true ;;
+    esac
+    case "$mode" in
+        only) $is_listed ;;
+        skip) ! $is_listed ;;
+        *) true ;;
     esac
 }
+
+selected=""
+skipped=""
+for check in "${CHECKS[@]}"; do
+    if should_run "$check"; then
+        selected="$selected $check"
+    else
+        skipped="$skipped $check"
+    fi
+done
+if [ -z "$selected" ]; then
+    abort_with_usage "SKIP leaves no check to run."
+fi
 
 load_env_vars
 check_env dev
@@ -136,5 +139,5 @@ if [ -z "$skipped" ]; then
     printf "${GREEN} ✔ All tests passed${RESET}\n"
 else
     skipped="${skipped# }"
-    printf "${GREEN} ✔ All selected checks passed${RESET} ${YELLOW}(skipped: ${skipped// /, })${RESET}\n"
+    printf "${GREEN} ✔ All selected checks passed${RESET} ${YELLOW}(skipped: %s)${RESET}\n" "${skipped// /, }"
 fi

@@ -61,7 +61,7 @@ clear_previous_line() {
 validate_service() {
     local service="${1:-}"
     if ! echo "${SERVICES[@]}" | grep -w "$service" >/dev/null; then
-        printf "${RED} ✗ Error: '$service' is not a valid service.\nMust be one of: ${SERVICES[*]}${RESET}\n" >&2
+        printf "${RED} ✗ Error: '%s' is not a valid service.\nMust be one of: %s${RESET}\n" "$service" "${SERVICES[*]}" >&2
         exit 1
     fi
 }
