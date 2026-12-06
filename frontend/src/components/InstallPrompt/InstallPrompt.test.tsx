@@ -1,11 +1,4 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import {
@@ -16,6 +9,7 @@ import {
 } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
+import { endAnimation } from "../../testing/animation";
 import {
   ANDROID_CHROME,
   DESKTOP_FIREFOX,
@@ -405,8 +399,7 @@ test("slides the prompt out before removing it", async () => {
   const prompt = queryPrompt();
   expect(prompt).toBeInTheDocument();
 
-  // jsdom has no AnimationEvent, so React listens for the prefixed event name.
-  fireEvent(prompt as HTMLElement, new Event("webkitAnimationEnd", { bubbles: true }));
+  endAnimation(prompt as HTMLElement);
   expect(queryPrompt()).not.toBeInTheDocument();
 });
 

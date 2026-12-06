@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { store } from "../../../redux/store";
+import { endRipples } from "../../../testing/animation";
 import {
   ANDROID_CHROME,
   IPAD_CHROME,
@@ -17,7 +18,6 @@ import {
   openInBrowser,
   sendInstallPromptEvent,
 } from "../../../testing/appInstall";
-import { endRipples } from "../../../testing/ripple";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import {
   listenForInstallPrompt,

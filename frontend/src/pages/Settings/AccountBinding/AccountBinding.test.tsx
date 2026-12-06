@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
 import { removeToast } from "../../../redux/slices/ToastSlice";
 import { store } from "../../../redux/store";
-import { endRipples } from "../../../testing/ripple";
+import { endRipples } from "../../../testing/animation";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { Account } from "../../../types";
 import Api, { ApiError, ConnectionError } from "../../../utils/api";

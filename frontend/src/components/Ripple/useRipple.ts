@@ -1,4 +1,4 @@
-import { type MouseEvent, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useRef, useState } from "react";
 
 import { REDUCED_MOTION_QUERY } from "../../utils/mediaQuery";
 
@@ -47,12 +47,12 @@ export function useRipple(): {
     setRipple({ diameter, left: originX - diameter / 2, top: originY - diameter / 2 });
   };
 
-  const endRipple = (): void => {
+  const endRipple = useCallback((): void => {
     const action = pendingActionRef.current;
     pendingActionRef.current = null;
     setRipple(null);
     action?.();
-  };
+  }, []);
 
   return { rippleProps: ripple && { ripple, onEnd: endRipple }, startRipple };
 }

@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { endRipples } from "../../testing/ripple";
+import { endRipples } from "../../testing/animation";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import BeautifulRow from "./BeautifulRow";
 
@@ -50,6 +50,18 @@ test("acts at once with reduced motion", async () => {
   render(<BeautifulRow onClick={onClick}>匯出交易紀錄</BeautifulRow>);
 
   await user.click(screen.getByRole("button", { name: "匯出交易紀錄" }));
+
+  expect(onClick).toHaveBeenCalledTimes(1);
+});
+
+test("acts when its ripple's animation is cancelled", async () => {
+  const onClick = vi.fn();
+  render(<BeautifulRow onClick={onClick}>匯出交易紀錄</BeautifulRow>);
+
+  await user.click(screen.getByRole("button", { name: "匯出交易紀錄" }));
+  const ripple = document.querySelector("[data-ripple]");
+  expect(ripple).toBeInTheDocument();
+  fireEvent(ripple as Element, new Event("animationcancel"));
 
   expect(onClick).toHaveBeenCalledTimes(1);
 });

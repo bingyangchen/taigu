@@ -20,7 +20,7 @@ import stockInfo, {
 } from "../../../redux/slices/StockInfoSlice";
 import router from "../../../router";
 import LocalDatabase from "../../../storage/localDatabase";
-import { endRipples } from "../../../testing/ripple";
+import { endRipples } from "../../../testing/animation";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import type { MarketId, MarketIndex } from "../../../types";
 import Api from "../../../utils/api";
@@ -296,6 +296,7 @@ test("leaves a modified click on the card to the browser and opens the page afte
   expect(reachesBrowser).toEqual([true, true, true, true]);
 
   // The card starts no ripple of its own, so the page itself stays on the dashboard.
+  expect(document.querySelector("[data-ripple]")).not.toBeInTheDocument();
   endRipples();
   expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
 

@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import Overview from "../../pages/Settings/Overview/Overview";
 import { store } from "../../redux/store";
-import { endRipples } from "../../testing/ripple";
+import { endRipples } from "../../testing/animation";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import HeaderForSettings from "./HeaderForSettings";
 
