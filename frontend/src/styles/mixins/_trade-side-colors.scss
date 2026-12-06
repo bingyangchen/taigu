@@ -1,0 +1,11 @@
+// Colors a label of a trade's side: buy in red, sell in blue.
+@mixin trade-side-colors {
+  &.buy {
+    color: var(--color-text-danger);
+    background-color: var(--color-bg-danger-subtle);
+  }
+  &.sell {
+    color: var(--color-text-accent-strong);
+    background-color: var(--color-bg-accent-subtle);
+  }
+}

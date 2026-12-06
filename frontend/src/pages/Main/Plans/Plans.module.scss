@@ -1,5 +1,5 @@
 @use "styles" as ds;
-@use "../list-row-cells" as cells;
+@use "../list-row-layout" as row-layout;
 
 .main {
   // On a wide screen the page keeps this gutter on each side, so the list is at most
@@ -72,7 +72,7 @@
       }
     }
     .plan_row {
-      @include cells.row;
+      @include row-layout.row;
     }
     .identity {
       display: flex;
@@ -81,13 +81,13 @@
       min-width: 0;
     }
     .company {
-      @include cells.company;
+      @include row-layout.company;
     }
     .sid {
-      @include cells.sid;
+      @include row-layout.sid;
     }
     .company_name {
-      @include cells.company-name;
+      @include row-layout.company-name;
     }
     .plan_hint {
       color: var(--color-text-secondary);
@@ -96,13 +96,13 @@
       white-space: nowrap;
     }
     .plan_metrics {
-      @include cells.metrics;
+      @include row-layout.metrics;
     }
     .plan_type {
-      @include cells.trade-side-badge;
+      @include row-layout.trade-side-badge;
     }
     .quantity {
-      @include cells.quantity;
+      @include row-layout.quantity;
     }
     .price_group {
       display: flex;
@@ -118,7 +118,7 @@
       letter-spacing: 0;
     }
     .price {
-      @include cells.price;
+      @include row-layout.price;
     }
   }
 }

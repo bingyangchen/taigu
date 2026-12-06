@@ -6,17 +6,16 @@ interface Props {
   onClickDelete: () => void;
 }
 
-/** The edit and delete actions in the bottom sheet that a long press on a list row opens. */
 export default function ListRowSheetActions({ onClickEdit, onClickDelete }: Props) {
   return (
     <>
-      <button type="button" className={styles.tab} onClick={onClickEdit}>
+      <button type="button" className={styles.action_button} onClick={onClickEdit}>
         <Icons.IconPencilSquare sideLength="18" />
         編輯
       </button>
       <button
         type="button"
-        className={`${styles.tab} ${styles.dangerous}`}
+        className={`${styles.action_button} ${styles.dangerous}`}
         onClick={onClickDelete}
       >
         <Icons.IconTrash sideLength="18" />

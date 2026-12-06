@@ -1,4 +1,4 @@
-// The cells that the history and plan lists share, so both rows look the same.
+// The row layout that the Records and Plans lists share, so both lists line up alike.
 @use "styles" as ds;
 
 @mixin row {
@@ -68,14 +68,7 @@
   font-weight: var(--font-weight-medium);
   letter-spacing: 0;
   white-space: nowrap;
-  &.buy {
-    color: var(--color-text-danger);
-    background-color: var(--color-bg-danger-subtle);
-  }
-  &.sell {
-    color: var(--color-text-accent-strong);
-    background-color: var(--color-bg-accent-subtle);
-  }
+  @include ds.trade-side-colors;
 }
 
 @mixin quantity {

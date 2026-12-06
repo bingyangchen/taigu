@@ -7,6 +7,7 @@ import { useAppSelector } from "../../redux/hooks";
 import { store } from "../../redux/store";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
+import { stubWorker } from "../../testing/worker";
 import type { TradeRecord } from "../../types";
 import Api from "../../utils/api";
 import Main from "./Main";
@@ -99,33 +100,20 @@ beforeAll(() => {
   Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
 
   // jsdom has no Worker; only the holdings matter to these tests.
-  vi.stubGlobal(
-    "Worker",
-    class {
-      public onmessage: ((event: { data: object }) => void) | null = null;
-      public postMessage(): void {
-        queueMicrotask(() =>
-          this.onmessage?.({
-            data: {
-              tradeRecords: [HOLDING],
-              sidTradeRecordsMap: { "2330": [HOLDING] },
-              stockWarehouse: { "2330": Array(1000).fill(1000) },
-              sidCashInvestedMap: { "2330": 1_000_000 },
-              sidHandlingFeeMap: { "2330": 1425 },
-              sidGainMap: {},
-              sidYearlyGainMap: {},
-              totalCashInvested: 1_000_000,
-              grossHandlingFee: 1425,
-              cashInvestedChartData: [],
-              tradeVolumeChartData: [],
-              averageCashInvested: 0,
-            },
-          }),
-        );
-      }
-      public terminate(): void {}
-    },
-  );
+  stubWorker(() => ({
+    tradeRecords: [HOLDING],
+    sidTradeRecordsMap: { "2330": [HOLDING] },
+    stockWarehouse: { "2330": Array(1000).fill(1000) },
+    sidCashInvestedMap: { "2330": 1_000_000 },
+    sidHandlingFeeMap: { "2330": 1425 },
+    sidGainMap: {},
+    sidYearlyGainMap: {},
+    totalCashInvested: 1_000_000,
+    grossHandlingFee: 1425,
+    cashInvestedChartData: [],
+    tradeVolumeChartData: [],
+    averageCashInvested: 0,
+  }));
   const toastRoot = document.createElement("div");
   toastRoot.id = "toast-root";
   document.body.append(toastRoot);

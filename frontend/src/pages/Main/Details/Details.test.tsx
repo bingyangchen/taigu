@@ -21,6 +21,7 @@ import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { mockNetworkStatus } from "../../../testing/network";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
+import { stubWorker } from "../../../testing/worker";
 import Api from "../../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../../utils/session";
 import Details from "./Details";
@@ -56,16 +57,7 @@ beforeAll(() => {
   Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
 
   // jsdom has no Worker; the inventory histogram does not matter here.
-  vi.stubGlobal(
-    "Worker",
-    class {
-      public onmessage: ((event: { data: number[] }) => void) | null = null;
-      public postMessage(): void {
-        queueMicrotask(() => this.onmessage?.({ data: [] }));
-      }
-      public terminate(): void {}
-    },
-  );
+  stubWorker(() => []);
 });
 
 beforeEach(() => {
