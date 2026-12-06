@@ -227,6 +227,32 @@ prefix: STOCK
 
 ### STOCK-R14 編輯個股筆記
 
+個股筆記的編輯器在以下狀態之間切換，各狀態的規則見這條需求、STOCK-R15 與 STOCK-R17：
+
+```mermaid
+stateDiagram-v2
+  state "沒有修改" as Clean
+  state "有修改" as Dirty
+  state "「捨棄變更？」確認視窗" as ConfirmDiscard
+  state "「清空筆記？」確認視窗" as ConfirmClear
+  state "儲存中" as Saving
+  [*] --> Clean: 點選筆記按鈕
+  Clean --> Dirty: 修改文字框
+  Dirty --> Clean: 文字框改回目前的個股筆記
+  Clean --> [*]: 關閉編輯器
+  Dirty --> ConfirmDiscard: 關閉編輯器
+  ConfirmDiscard --> Dirty: 繼續編輯
+  ConfirmDiscard --> [*]: 捨棄變更
+  Dirty --> ConfirmClear: 清空原有的筆記後點選儲存按鈕
+  ConfirmClear --> Dirty: 取消
+  ConfirmClear --> Saving: 清空筆記
+  Dirty --> Saving: 其他情況點選儲存按鈕
+  Saving --> [*]: 儲存成功
+  Saving --> Dirty: 儲存失敗
+```
+
+圖上的「有修改」與「沒有修改」依 STOCK-R17 的定義；「關閉編輯器」包括點選「捨棄」、按 Escape 鍵、按瀏覽器的上一頁，以及在窄版點選編輯器外面或把編輯器往下滑。
+
 個股詳情頁取得這家公司的資料後，使用者點選筆記按鈕開啟的編輯器顯示使用者在這檔股票目前的個股筆記，點選儲存按鈕後，前端把文字框的內容去掉前後的空白，後端把結果存成使用者在這檔股票的個股筆記，存好後畫面跳出「筆記已更新」的提示並關閉編輯器。編輯器沒有還沒儲存的修改（見 STOCK-R17）時，儲存按鈕停用。
 
 依 ui-guidelines.md 的「操作確認」在清空個股筆記前顯示的確認視窗，標題是「清空筆記？」，說明是「儲存後，這檔股票的筆記會被清空。」；使用者點「清空筆記」才儲存，點「取消」就回到編輯器，文字框維持空白。

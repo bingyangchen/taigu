@@ -50,9 +50,7 @@ async function openEditor({
   isNarrow?: boolean;
 }) {
   mockViewport(isNarrow ? PHONE_PORTRAIT : DESKTOP);
-  const store = configureStore({
-    reducer: { memo: memoReducer, toast: toastReducer },
-  });
+  const store = configureStore({ reducer: { memo: memoReducer, toast: toastReducer } });
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={["/market", "/market/2330"]} initialIndex={1}>
@@ -130,7 +128,9 @@ test("[STOCK-R14.5] keeps the note and the emptied editor when the user cancels 
   await user.click(await screen.findByRole("button", { name: "取消" }));
 
   await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "清空筆記？" })).not.toBeInTheDocument(),
+    expect(
+      screen.queryByRole("dialog", { name: "清空筆記？" }),
+    ).not.toBeInTheDocument(),
   );
   expect(isEditorOpen()).toBe(true);
   expect(getTextbox()).toHaveValue("");
@@ -172,7 +172,9 @@ test.each([
     await user.click(await screen.findByRole("button", { name: "繼續編輯" }));
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "捨棄變更？" })).not.toBeInTheDocument(),
+      expect(
+        screen.queryByRole("dialog", { name: "捨棄變更？" }),
+      ).not.toBeInTheDocument(),
     );
     expect(isEditorOpen()).toBe(true);
     expect(getTextbox()).toHaveValue("法說會後再加碼");
@@ -188,7 +190,9 @@ test("[STOCK-R17.4] asks again on every Back while the note has changes", async 
   expect(await screen.findByRole("dialog", { name: "捨棄變更？" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "繼續編輯" }));
   await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "捨棄變更？" })).not.toBeInTheDocument(),
+    expect(
+      screen.queryByRole("dialog", { name: "捨棄變更？" }),
+    ).not.toBeInTheDocument(),
   );
 
   // The sheet put its history entry back, so Back reaches it again.
@@ -206,8 +210,11 @@ test("[STOCK-R17.4] asks again on every Back while the note has changes", async 
 test.each([
   ["a saved note", "等法說會", false],
   ["no note yet", "", true],
-])("focuses the text box only when there is %s to write", async (_case, savedNote, shouldFocus) => {
-  await openEditor({ savedNote, isNarrow: true });
-  if (shouldFocus) expect(getTextbox()).toHaveFocus();
-  else expect(getTextbox()).not.toHaveFocus();
-});
+])(
+  "focuses the text box only when there is %s to write",
+  async (_case, savedNote, shouldFocus) => {
+    await openEditor({ savedNote, isNarrow: true });
+    if (shouldFocus) expect(getTextbox()).toHaveFocus();
+    else expect(getTextbox()).not.toHaveFocus();
+  },
+);

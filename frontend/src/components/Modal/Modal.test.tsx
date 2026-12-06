@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { useState } from "react";
 import { MemoryRouter, type NavigateFunction, useNavigate } from "react-router-dom";
@@ -77,6 +77,32 @@ test("Back closes only the modal on top of another modal", async () => {
   expect(screen.getByText("下層視窗")).toBeInTheDocument();
   act(() => navigate(-1));
   await waitFor(() => expect(screen.queryByText("下層視窗")).not.toBeInTheDocument());
+});
+
+/**
+ * Picking 「繼續編輯」 in a dialog over the modal closes that dialog before Radix,
+ * which on touch waits for the click after a tap, decides whether the tap was outside
+ * the modal. Taking it as outside would run the modal's discard button.
+ */
+test("stays open after a tap on a dialog that the tap closed", async () => {
+  render(
+    <MemoryRouter initialEntries={["/records"]}>
+      <StackedModals />
+    </MemoryRouter>,
+  );
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  const buttonOfClosedDialog = document.createElement("button");
+  document.body.append(buttonOfClosedDialog);
+  fireEvent.pointerDown(buttonOfClosedDialog, { pointerType: "touch" });
+  buttonOfClosedDialog.remove();
+  fireEvent.click(document);
+
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  expect(screen.getByText("下層視窗")).toBeInTheDocument();
 });
 
 test("closing every modal reports the history entries they leave", async () => {

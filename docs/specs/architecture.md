@@ -586,6 +586,17 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 - 編輯器的 `.body`（窄版編輯頁與可用寬度不到 960px 時的捲動區）或它的子元素大小改變時，前端把超出可捲範圍的 `scrollTop` 拉回範圍內（`frontend/src/utils/useClampScrollTop.ts`），因為 iOS 的 WebKit 在手指按著捲動區時不一定會自己拉回。2026-12 在 iOS 26.2 模擬器加到主畫面的網頁 App 裡實測，窄版的新增交易紀錄編輯頁打開「股票」的建議清單、往下捲到 `scrollTop` 是 359 之後，在清單外拖動讓鍵盤收起：可捲範圍先因為編輯頁變高縮成 133，接著 `StockPicker` 在欄位失去焦點 100ms 後收起清單，可捲範圍又縮成 0，`scrollTop` 卻一直停在 359，編輯頁不能再捲，畫面就卡在往上偏移的位置。可捲範圍一次就縮到 0 時，WebKit 會把 `scrollTop` 重設成 0，所以只有內容在手指按著時分兩次縮短才會卡住。等 WebKit 在這種情況會自己把 `scrollTop` 拉回範圍內，就可以拿掉這個 hook。
 - 日期欄位是 `type="date"` 的 input，前端在 `change` 事件的值是空字串時，把欄位恢復成原本的日期。2026-11 在 macOS 的 Chrome 158 實測，焦點在日期欄位時按 Backspace，Chrome 會清空年、月、日其中一格，並觸發值是空字串的 `change` 事件，恢復之後欄位仍是原本的日期；iOS Safari 與 Android Chrome 的日期選擇器的「清除」還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 
+### Bottom Sheet
+
+窄版的 bottom sheet（`frontend/src/components/BottomSheet/`）裡有文字框時，例如個股筆記的編輯器，前端依下面的實測處理螢幕鍵盤與觸控：
+
+- iOS 的鍵盤開著時（跟編輯頁一樣用 `useKeyboardViewport` 判斷），前端把 bottom sheet 的底部貼在 `visualViewport` 的底端，最大高度是 `visualViewport` 的高度減 20px。2026-12 在 iOS 26.2 模擬器的 Safari 實測，iPhone 17 Pro 的鍵盤開著時，`visualViewport` 的高度是 377，底端在 Safari 網址列的上緣；網址列、鍵盤上方的工具列與鍵盤都是半透明的，會透出 bottom sheet 下方的頁面，所以前端讓 bottom sheet 往下延伸一塊同色的背景，蓋住這塊區域。Android Chrome 的鍵盤蓋在頁面上（見「判斷螢幕鍵盤有沒有打開」），前端改用 `env(keyboard-inset-height)` 讓 bottom sheet 留在鍵盤上方，這項行為還沒有實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
+- 同一次實測中，使用者點 bottom sheet 裡的文字框時，Safari 在鍵盤彈出的同時把頁面往下捲 410px，要讓文字框露在鍵盤上方，bottom sheet 後面的頁面因此跳動，而 bottom sheet 本來就會貼在鍵盤上方，不需要這次捲動。Safari 決定捲動時不看文字框當下的位置：在 `focus` 事件裡把文字框移到畫面頂端，Safari 照樣捲動 410px。所以使用者點 bottom sheet 裡還沒取得焦點、有游標的欄位時，前端在 `touchend` 呼叫 `preventDefault()`，改用 `focus({ preventScroll: true })` 讓欄位取得焦點，再用 `document.caretPositionFromPoint` 把游標放在點的位置；不支援這個 API 的瀏覽器把游標放在文字最後。這樣做之後，鍵盤彈出時頁面與 `visualViewport` 都不捲動。長按與拖動仍由 Safari 處理。同樣的原因，bottom sheet 打開時要取得焦點的欄位不用 React 的 `autoFocus`，因為 `autoFocus` 呼叫的 `focus()` 也會讓 Safari 捲動頁面；Radix 的 Dialog 打開時讓第一個欄位取得焦點，用的就是 `preventScroll`。
+
+  > 設計理由：不等 Safari 捲動之後再把頁面捲回原位，因為頁面會先往下再往上，使用者看得到這次跳動。
+
+- Radix 的 Dialog 在觸控時，等手指離開之後的 `click` 事件才判斷這次點擊是不是在對話框外面。同一次實測中，在個股筆記的 bottom sheet 上方的「捨棄變更？」點「繼續編輯」時，確認視窗在 `click` 事件之前就關閉了，bottom sheet 把這次點擊當成點在自己外面，又顯示一次「捨棄變更？」。所以 bottom sheet 與 `Modal` 不把目標已經不在文件裡的點擊當成點在外面（`frontend/src/utils/modal.ts` 的 `isTapOnClosedLayer`）。
+
 ### Design Token
 
 前端的樣式從 `frontend/src/styles/` 取值。Token 分成原始色與用途 token 兩層，`tokens/_palette.scss` 的原始色只給 `tokens/` 用，元件只用用途 token。每一類 token 都以 Sass map 定義，`base/_root.scss` 把它們在 `:root` 輸出成 CSS custom properties，元件寫 `var(--color-text-secondary)` 讀取。

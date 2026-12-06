@@ -49,6 +49,14 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
     }
     await save();
   };
+  const confirmClear = async (): Promise<void> => {
+    try {
+      await save();
+    } catch {
+      // The request layer already showed the error; STOCK-R15 returns to the editor.
+      setConfirmation(null);
+    }
+  };
   const requestClose = (): void => {
     if (hasUnsavedChanges) setConfirmation("discard");
     else hideModal();
@@ -60,7 +68,6 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
       value={value}
       onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setValue(e.target.value)}
       placeholder="還沒有筆記，可以記下你的觀察或交易想法。"
-      autoFocus={!hasSavedNote}
     />
   );
   const onOpenAutoFocus = hasSavedNote ? focusDialogInsteadOfField : undefined;
@@ -85,7 +92,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
           variant: "dangerous",
           disabled: isWaiting,
           waiting: isWaiting,
-          onClick: save,
+          onClick: confirmClear,
         }}
         noX
         visualLayer="nested"

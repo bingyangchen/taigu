@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { isTapOnClosedLayer } from "../../utils/modal";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { useReturnFocusOnClose } from "../../utils/useReturnFocusOnClose";
@@ -36,7 +37,11 @@ interface Props {
 
   canMaximize?: boolean;
 
-  /** Replaces the default focus on opening, which goes to the first field or button. */
+  /**
+   * Replaces the default focus on opening, which goes to the first field or button
+   * without scrolling the page. Use this rather than a field's `autoFocus`, which
+   * lets iOS scroll the page behind the sheet.
+   */
   onOpenAutoFocus?: (_event: Event) => void;
 
   /** The sheet's name for screen readers, which they do not see on the sheet. */
@@ -57,6 +62,11 @@ const MAXIMIZE_THRESHOLD = 100;
 const MINIMIZE_THRESHOLD = 100;
 const TRANSITION_DURATION = 150;
 
+// A touch that lasts longer or moves farther is a long press or a drag, which Safari
+// handles itself.
+const TAP_MAX_DURATION = 500;
+const TAP_MAX_DISTANCE = 10;
+
 export default function BottomSheet({
   children,
   onClickBackground,
@@ -76,6 +86,7 @@ export default function BottomSheet({
   });
   const [initialMainHeight, setInitialMainHeight] = useState(0);
   const mainRef = useRef<HTMLDivElement>(null);
+  const tapStartRef = useRef<{ x: number; y: number; timeStamp: number } | null>(null);
   const isClosingRef = useRef(false);
 
   // Runs once the sheet has returned focus, so a dialog it opens records the sheet's
@@ -220,6 +231,41 @@ export default function BottomSheet({
     pushHistoryEntry,
   ]);
 
+  const handleTouchStartInSheet = (event: React.TouchEvent): void => {
+    const touch = event.touches[0];
+    tapStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      timeStamp: event.timeStamp,
+    };
+  };
+
+  // Safari scrolls the page when a tap focuses a field, to bring the field above the
+  // keyboard, which moves the page behind the sheet although the sheet already rides
+  // on the keyboard. Focusing the field here instead, with `preventScroll`, leaves the
+  // page in place; the caret still lands where the user tapped.
+  const focusTappedFieldInPlace = (event: React.TouchEvent): void => {
+    const field = event.target;
+    const tapStart = tapStartRef.current;
+    const touch = event.changedTouches[0];
+    if (
+      !(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) ||
+      // Only fields with a caret: a date field opens a picker, not the keyboard.
+      field.selectionStart === null ||
+      field === document.activeElement ||
+      !tapStart ||
+      event.timeStamp - tapStart.timeStamp > TAP_MAX_DURATION ||
+      Math.hypot(touch.clientX - tapStart.x, touch.clientY - tapStart.y) >
+        TAP_MAX_DISTANCE
+    ) {
+      return;
+    }
+    event.preventDefault();
+    field.focus({ preventScroll: true });
+    const caretOffset = getCaretOffsetAt(field, touch.clientX, touch.clientY);
+    field.setSelectionRange(caretOffset, caretOffset);
+  };
+
   const isTouchingAndMoving =
     touchState.touchDiffY !== null && touchState.touchEndY !== null;
   const isTransitioning =
@@ -306,6 +352,11 @@ export default function BottomSheet({
         />
         <Dialog.Content
           onOpenAutoFocus={onOpenAutoFocus}
+          onTouchStartCapture={handleTouchStartInSheet}
+          onTouchEndCapture={focusTappedFieldInPlace}
+          onPointerDownOutside={(event) => {
+            if (isTapOnClosedLayer(event)) event.preventDefault();
+          }}
           onCloseAutoFocus={(event) => {
             returnFocus(event);
             afterCloseRef.current?.();
@@ -340,18 +391,6 @@ export default function BottomSheet({
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
           />
-          <pre data-debug style={{ fontSize: 11, margin: 0, whiteSpace: "pre-wrap" }}>
-            {JSON.stringify({
-              kv: keyboardViewport,
-              vvH: window.visualViewport?.height,
-              vvTop: window.visualViewport?.offsetTop,
-              vvPage: window.visualViewport?.pageTop,
-              ih: window.innerHeight,
-              ch: document.documentElement.clientHeight,
-              sy: window.scrollY,
-              rect: mainRef.current?.getBoundingClientRect().bottom,
-            })}
-          </pre>
           <div className={styles.body}>
             {typeof children === "function" ? children(close) : children}
           </div>
@@ -359,6 +398,25 @@ export default function BottomSheet({
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+/** The offset in `field`'s text where a tap at the point puts the caret. */
+function getCaretOffsetAt(
+  field: HTMLTextAreaElement | HTMLInputElement,
+  x: number,
+  y: number,
+): number {
+  // Without `caretPositionFromPoint`, the end of the text is where typing most
+  // likely continues.
+  const caret = (
+    document as {
+      caretPositionFromPoint?: (
+        _x: number,
+        _y: number,
+      ) => { offsetNode: Node; offset: number } | null;
+    }
+  ).caretPositionFromPoint?.(x, y);
+  return caret?.offsetNode === field ? caret.offset : field.value.length;
 }
 
 function getViewportHeight(): number {

@@ -8,6 +8,7 @@ import * as Icons from "../../icons";
 import {
   type CloseActiveModalEvent,
   closeActiveModalEventName,
+  isTapOnClosedLayer,
 } from "../../utils/modal";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { useReturnFocusOnClose } from "../../utils/useReturnFocusOnClose";
@@ -229,7 +230,7 @@ export default function Modal(props: Props) {
   };
   const handleInteractOutside = (e: Event): void => {
     const isOnToast = e.target instanceof Element && e.target.closest("#toast-root");
-    if (silentBackground || isOnToast) {
+    if (silentBackground || isOnToast || isTapOnClosedLayer(e)) {
       e.preventDefault();
     }
   };
