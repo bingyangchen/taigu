@@ -275,7 +275,7 @@ test("[MKT-R13.2] all card content belongs to one keyboard-operable link", async
  * The card delays its own navigation for the ripple, so it must leave a click that
  * opens a new tab or window to the browser.
  */
-test("leaves a modified click on the card to the browser", async () => {
+test("leaves a modified click on the card to the browser and opens the page after a plain click's ripple", async () => {
   await showPage({ fromDashboard: true });
   const link = screen.getByRole("link", { name: /大盤指數/ });
 
