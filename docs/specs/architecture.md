@@ -60,7 +60,7 @@ Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因
 
 `make tunnel` 用 Cloudflare Tunnel 的 named tunnel，`cloudflared` service 只靠 `.env` 的 `TUNNEL_TOKEN` 啟動 tunnel。Tunnel 收到 request 之後轉給哪個服務，設定在 Cloudflare 的後台：開發者在後台把 `TUNNEL_HOST` 收到的 request 轉給 `https://reverse-proxy:443`，並打開 Disable TLS certificate verification，因為 cloudflared 不信任簽發 reverse proxy 憑證的 mkcert CA。每位開發者的 tunnel 與子網域都要在 Cloudflare 的後台建立，所以要由能管理 `taigu.tw` 的 Cloudflare 帳號來建。
 
-> 設計理由：Cloudflare Tunnel 每個方案都能用，不另外收費，Cloudflare 的文件也沒有寫傳輸額度，而且 `taigu.tw` 的 DNS 本來就由 Cloudflare 管理，子網域不用另外買。不用之前用的 ngrok 免費方案，因為它有每月的傳輸額度，用完之後 tunnel 就不能用。不用 trycloudflare.com 的 quick tunnel，因為它的網址每次都不同，後端就沒辦法只多接受一個固定的子網域（見「後端只多接受 `TUNNEL_HOST` 這個子網域」）。不用 Tailscale Funnel，因為它有不公開、也不能調整的頻寬上限。
+> 設計理由：Cloudflare Tunnel 每個方案都能用，不另外收費，Cloudflare 的文件也沒有寫傳輸額度，而且 `taigu.tw` 的 DNS 本來就由 Cloudflare 管理，子網域不用另外買。不用 ngrok 的免費方案，因為它有每月的傳輸額度，用完之後 tunnel 就不能用。不用 trycloudflare.com 的 quick tunnel，因為它的網址每次都不同，後端就沒辦法只多接受一個固定的子網域（見「後端只多接受 `TUNNEL_HOST` 這個子網域」）。不用 Tailscale Funnel，因為它有不公開、也不能調整的頻寬上限。
 
 ##### Tunnel 網址沒有存取限制
 
@@ -154,7 +154,7 @@ Cloudflare Pages 用 `npm run build` build 前端（這是 Cloudflare Pages 上�
 
 這三個網址列在 `frontend/src/publicPages.ts`，prerender 依這份清單產生 HTML，`service-worker.ts` 也依這份清單讓 service worker 不用 app shell 回應這三個網址。
 
-> 設計理由：Prerender 用 Vite 的 SSR build 產生 HTML，不用 headless Chrome 擷取 build 出來的頁面。以前用 headless Chrome，是因為 Create React App 的 CSS module class name 與檔名帶有 hash，不 eject 就無法用另一個 bundler 產生一樣的結果；改用 Vite 之後，SSR build 與 client build 用同一份 Vite 設定，產生的 class name 與 asset 的網址都相同，而且 build 時不用安裝 Chrome。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
+> 設計理由：Prerender 用 Vite 的 SSR build 產生 HTML，不用 headless Chrome 擷取 build 出來的頁面，因為 SSR build 與 client build 用同一份 Vite 設定，產生的 class name 與 asset 的網址都相同，而且 build 時不用安裝 Chrome。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
 
 這三個頁面在 Node 裡 render，所以頁面與它們 import 的模組在載入與 render 時，都不能讀取 `window`、`localStorage`、IndexedDB 這類只有瀏覽器才有的 API，讀取時 `npm run build` 會失敗。
 
@@ -252,7 +252,7 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
 - 其他失敗時，畫面依 ACCT-R18 顯示，不畫出頁面。前端無法開始讀取帳號資料時，例如 service worker 沒有確認支援帳號資料隔離（見「Service Worker 的帳號資料隔離」），畫面跟讀取失敗時一樣依 ACCT-R18 顯示，只是使用者點「重試」時，前端重新載入整頁。
 
-> 設計理由：以前前端在每個頁面畫出來之後，才在各個頁面裡讀取帳號資料，所以未登入的使用者在換到歡迎頁之前，會先短暫看到沒有內容的頁面；改成由 layout route 的 loader 統一確認之後，新增的頁面只要放在這個 route 底下，就不會再出現這種情況。
+> 設計理由：由 layout route 的 loader 統一確認登入狀態，不在每個頁面畫出來之後才各自讀取帳號資料，因為各自讀取會讓未登入的使用者在換到歡迎頁之前，先短暫看到沒有內容的頁面。由 loader 統一確認時，新增的頁面只要放在這個 route 底下，就不會出現這種情況。
 
 整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 的 element（`LoginCheckLayout`）會把 `LoginCheckScreen` 疊在原本的頁面上。
 
@@ -267,9 +267,9 @@ ACCT-R18 的畫面要靠 service worker 與 precache 才會出現：瀏覽器清
 
 2026-11 在 macOS 的 Chrome 實測開發環境：前端經由跟前端同一個網域的 `https://local.taigu.tw/api/` 連到後端，只停掉 `api-server` 時，reverse proxy 約 3 秒後回 502，前端讀得到這個 response，所以畫面依 ACCT-R18.5 在約 3 秒後就顯示「無法連上 Taigu」，不會等 10 秒。
 
-#### 換頁時不再確認登入狀態
+#### 換頁時不重新確認登入狀態
 
-使用者在要登入才能使用的頁面之間切換時，前端不會再執行 layout route 的 loader。
+使用者在要登入才能使用的頁面之間切換時，前端不會重新執行 layout route 的 loader。
 
 > 設計理由：使用者已經在要登入才能使用的頁面裡時，頁面送出的 request 收到 401，前端就會依 ACCT-R5 處理登入失效，所以換頁時再執行 loader 只會讓每次換頁多等一次 request。
 
@@ -512,7 +512,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（見 FEE-R1）時，才用這個總和減掉手續費折讓的總和算出來。
 
-> 設計理由：以前淨手續費直接存在 Redux，每次新增、修改、刪除交易紀錄或手續費折讓時再修補這個值，結果算出來的值會跟紀錄對不上。改成讀取時才算之後，儀表板與費用與稅頁顯示的數字一定跟紀錄一致。
+> 設計理由：淨手續費不直接存在 Redux、再於每次新增、修改、刪除交易紀錄或手續費折讓時修補，因為修補出來的值會跟紀錄對不上。讀取時才算，儀表板與費用與稅頁顯示的數字一定跟紀錄一致。
 
 ### 安裝 Taigu
 
