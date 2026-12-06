@@ -11,12 +11,14 @@ export interface RippleState {
 export interface RippleProps {
   ripple: RippleState;
   onEnd: () => void;
+  onCancel: () => void;
 }
 
 /**
  * A ripple from the point clicked that runs the click's action once its animation
  * ends, so the user sees the press before the screen changes. A click that arrives
- * while a ripple runs is dropped. `rippleProps` is null while no ripple runs.
+ * while a ripple runs is dropped, and so is the action of a ripple whose animation is
+ * cancelled. `rippleProps` is null while no ripple runs.
  */
 export function useRipple(): {
   rippleProps: RippleProps | null;
@@ -47,12 +49,23 @@ export function useRipple(): {
     setRipple({ diameter, left: originX - diameter / 2, top: originY - diameter / 2 });
   };
 
-  const endRipple = useCallback((): void => {
+  const clearRipple = useCallback((): (() => void) | null => {
     const action = pendingActionRef.current;
     pendingActionRef.current = null;
     setRipple(null);
-    action?.();
+    return action;
   }, []);
 
-  return { rippleProps: ripple && { ripple, onEnd: endRipple }, startRipple };
+  const endRipple = useCallback((): void => {
+    clearRipple()?.();
+  }, [clearRipple]);
+
+  const cancelRipple = useCallback((): void => {
+    clearRipple();
+  }, [clearRipple]);
+
+  return {
+    rippleProps: ripple && { ripple, onEnd: endRipple, onCancel: cancelRipple },
+    startRipple,
+  };
 }

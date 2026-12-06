@@ -54,14 +54,18 @@ test("acts at once with reduced motion", async () => {
   expect(onClick).toHaveBeenCalledTimes(1);
 });
 
-test("acts when its ripple's animation is cancelled", async () => {
+test("drops the click whose ripple is cancelled and takes the next one", async () => {
   const onClick = vi.fn();
   render(<BeautifulRow onClick={onClick}>匯出交易紀錄</BeautifulRow>);
+  const row = screen.getByRole("button", { name: "匯出交易紀錄" });
 
-  await user.click(screen.getByRole("button", { name: "匯出交易紀錄" }));
+  await user.click(row);
   const ripple = document.querySelector("[data-ripple]");
   expect(ripple).toBeInTheDocument();
   fireEvent(ripple as Element, new Event("animationcancel"));
+  expect(onClick).not.toHaveBeenCalled();
 
+  await user.click(row);
+  endRipples();
   expect(onClick).toHaveBeenCalledTimes(1);
 });
