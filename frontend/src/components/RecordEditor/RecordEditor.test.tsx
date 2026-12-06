@@ -10,11 +10,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
 import stockInfo from "../../redux/slices/StockInfoSlice";
 import { mockNetworkStatus } from "../../testing/network";
+import { pressBack, TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type {
   CashDividendRecord,
@@ -181,7 +181,7 @@ function renderEditor(element: React.ReactElement, options: RenderOptions = {}) 
   const store = makeStore(options);
   const utils = render(
     <Provider store={store}>
-      <MemoryRouter>{element}</MemoryRouter>
+      <TestRouter>{element}</TestRouter>
     </Provider>,
   );
   return { ...utils, store };
@@ -610,6 +610,23 @@ test("deleting from the editor does not submit the form", async () => {
   await user.click(screen.getByRole("button", { name: "刪除交易紀錄" }));
   expect(screen.getByText("刪除交易紀錄？")).toBeInTheDocument();
   expect(mockSaveTradeRecord).not.toHaveBeenCalled();
+});
+
+test("[REC-R9.5] cancels deleting from the editor when the user goes Back", async () => {
+  const record = trade("2330", "2024-03-01", 1000, 600);
+  const { hideModal } = renderTradeEditor({ record, trades: [record] });
+  advance(0); // The editor's window pushes its history entry on the next task.
+  await user.click(screen.getByRole("button", { name: "刪除交易紀錄" }));
+  expect(screen.getByText("刪除交易紀錄？")).toBeInTheDocument();
+
+  await pressBack();
+
+  await waitFor(() =>
+    expect(screen.queryByText("刪除交易紀錄？")).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole("dialog", { name: "編輯交易紀錄" })).toBeInTheDocument();
+  expect(hideModal).not.toHaveBeenCalled();
+  expect(sendRequest).not.toHaveBeenCalledWith(expect.any(String), "delete");
 });
 
 describe("default handling fee", () => {
@@ -1044,6 +1061,21 @@ describe("editing, leaving and adding another", () => {
     fireEvent.keyDown(stockInput(), { key: "Escape" });
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(screen.queryByText("捨棄變更？")).not.toBeInTheDocument();
+    expect(hideModal).not.toHaveBeenCalled();
+  });
+
+  test("[REC-R13.10] keeps editing when the user goes Back from 捨棄變更？", async () => {
+    const { hideModal } = renderTradeEditor({ isNarrow: true });
+    await user.type(field("成交單價"), "600");
+    await user.click(screen.getByRole("button", { name: "返回" }));
+    expect(screen.getByText("捨棄變更？")).toBeInTheDocument();
+
+    await pressBack();
+
+    await waitFor(() =>
+      expect(screen.queryByText("捨棄變更？")).not.toBeInTheDocument(),
+    );
+    expect(field("成交單價")).toHaveValue("600");
     expect(hideModal).not.toHaveBeenCalled();
   });
 

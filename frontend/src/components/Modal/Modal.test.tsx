@@ -1,9 +1,15 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { useState } from "react";
-import { MemoryRouter, type NavigateFunction, useNavigate } from "react-router-dom";
+import {
+  MemoryRouter,
+  type NavigateFunction,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { expect, test, vi } from "vitest";
 
+import { TestRouter } from "../../testing/router";
 import { requestCloseActiveModal } from "../../utils/modal";
 import Modal from "./Modal";
 
@@ -155,4 +161,35 @@ test("returns focus to the element that opened it when it closes", async () => {
 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(opener).toHaveFocus();
+});
+
+function PageWithConfirmation(): React.ReactElement {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  return (
+    <>
+      <p>{pathname}</p>
+      <Modal
+        title="捨棄變更？"
+        manageHistory={false}
+        visualLayer="nested"
+        discardButtonProps={{ children: "繼續編輯", onClick: () => {} }}
+        submitButtonProps={{ children: "捨棄變更", onClick: () => navigate(-1) }}
+      />
+    </>
+  );
+}
+
+/**
+ * A confirmation without a history entry of its own turns Back into its discard
+ * button, but 「捨棄變更」 on an editor page leaves by going back itself.
+ */
+test("lets its submit button go back", async () => {
+  render(
+    <TestRouter initialEntries={["/records", "/records/new"]}>
+      <PageWithConfirmation />
+    </TestRouter>,
+  );
+  await user.click(screen.getByRole("button", { name: "捨棄變更" }));
+  await waitFor(() => expect(screen.getByText("/records")).toBeInTheDocument());
 });

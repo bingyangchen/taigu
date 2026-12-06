@@ -57,9 +57,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
     if (!(await save())) setConfirmation(null);
   };
   const requestClose = (): void => {
-    // Back while 「清空筆記？」 is open cancels it, as Escape does (STOCK-R14).
-    if (confirmation === "clear") setConfirmation(null);
-    else if (isDirty) setConfirmation("discard");
+    if (isDirty) setConfirmation("discard");
     else hideModal();
   };
 

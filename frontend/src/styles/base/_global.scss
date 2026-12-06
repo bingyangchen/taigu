@@ -52,6 +52,13 @@ code {
   -webkit-tap-highlight-color: transparent;
 }
 
+// Safari applies `user-select: none` to text fields too, which takes away selecting,
+// copying, and pasting in them.
+input,
+textarea {
+  user-select: text;
+}
+
 // Every placeholder has a label, an icon, or a title that tells what the field is for,
 // so it is hint text. Firefox would otherwise also fade it with opacity.
 ::placeholder {

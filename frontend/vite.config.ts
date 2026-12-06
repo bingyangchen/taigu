@@ -3,6 +3,7 @@
 import { fileURLToPath } from "node:url";
 
 import react from "@vitejs/plugin-react";
+import autoprefixer from "autoprefixer";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -30,6 +31,22 @@ export default defineConfig({
     }),
   ],
   css: {
+    // The build's CSS minifier adds vendor prefixes, but the dev server does not
+    // minify, so without this Safari would ignore properties such as `user-select`
+    // during development. The list is Vite's default build target.
+    postcss: {
+      plugins: [
+        autoprefixer({
+          overrideBrowserslist: [
+            "chrome >= 111",
+            "edge >= 111",
+            "firefox >= 114",
+            "safari >= 16.4",
+            "ios_saf >= 16.4",
+          ],
+        }),
+      ],
+    },
     preprocessorOptions: {
       // Every stylesheet loads the design tokens with `@use "styles" as ds;`.
       scss: { loadPaths: [fileURLToPath(new URL("./src", import.meta.url))] },

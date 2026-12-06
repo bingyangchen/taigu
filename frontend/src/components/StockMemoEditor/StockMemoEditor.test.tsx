@@ -3,16 +3,12 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React, { useState } from "react";
 import { Provider } from "react-redux";
-import {
-  MemoryRouter,
-  type NavigateFunction,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import memoReducer from "../../redux/slices/MemoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
+import { pressBack, TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import Api from "../../utils/api";
 import StockMemoEditor from "./StockMemoEditor";
@@ -22,11 +18,9 @@ const user = userEvent.setup();
 vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 const sendRequest = vi.mocked(Api.sendRequest);
 
-let navigate: NavigateFunction = () => {};
 let pathname = "";
 
 function RouterCapture(): null {
-  navigate = useNavigate();
   pathname = useLocation().pathname;
   return null;
 }
@@ -60,9 +54,9 @@ async function openEditor({
   const store = configureStore({ reducer: { memo: memoReducer, toast: toastReducer } });
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={["/market", "/market/2330"]} initialIndex={1}>
+      <TestRouter initialEntries={["/market", "/market/2330"]} initialIndex={1}>
         <EditorOnStockPage savedNote={savedNote} />
-      </MemoryRouter>
+      </TestRouter>
     </Provider>,
   );
 
@@ -148,25 +142,35 @@ test("[STOCK-R14.5] keeps the note and the emptied editor when the user cancels 
   expect(sendRequest).not.toHaveBeenCalled();
 });
 
-test("[STOCK-R14.6] cancels clearing when the user goes Back", async () => {
-  await openEditor({ savedNote: "等法說會", isNarrow: true });
-  await user.clear(getTextbox());
-  await user.click(screen.getByRole("button", { name: "儲存筆記" }));
-  expect(await screen.findByRole("dialog", { name: "清空筆記？" })).toBeInTheDocument();
-
-  act(() => navigate(-1));
-
-  await waitFor(() =>
+test.each([
+  ["narrow", true],
+  ["wide", false],
+])(
+  "[STOCK-R14.6] cancels clearing when the user goes Back (%s)",
+  async (_layout, isNarrow) => {
+    await openEditor({ savedNote: "等法說會", isNarrow });
+    await user.clear(getTextbox());
+    await user.click(screen.getByRole("button", { name: "儲存筆記" }));
     expect(
-      screen.queryByRole("dialog", { name: "清空筆記？" }),
-    ).not.toBeInTheDocument(),
-  );
-  expect(screen.queryByRole("dialog", { name: "捨棄變更？" })).not.toBeInTheDocument();
-  expect(isEditorOpen()).toBe(true);
-  expect(getTextbox()).toHaveValue("");
-  expect(pathname).toBe("/market/2330");
-  expect(sendRequest).not.toHaveBeenCalled();
-});
+      await screen.findByRole("dialog", { name: "清空筆記？" }),
+    ).toBeInTheDocument();
+
+    await pressBack();
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "清空筆記？" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "捨棄變更？" }),
+    ).not.toBeInTheDocument();
+    expect(isEditorOpen()).toBe(true);
+    expect(getTextbox()).toHaveValue("");
+    expect(pathname).toBe("/market/2330");
+    expect(sendRequest).not.toHaveBeenCalled();
+  },
+);
 
 test("[STOCK-R15.1] keeps the editor and the text when saving fails", async () => {
   const { default: RealApi } =
@@ -240,7 +244,7 @@ test("[STOCK-R17.4] asks again on every Back while the note has changes", async 
   await user.clear(getTextbox());
   await user.type(getTextbox(), "法說會後再加碼");
 
-  act(() => navigate(-1));
+  await pressBack();
   expect(await screen.findByRole("dialog", { name: "捨棄變更？" })).toBeInTheDocument();
   expect(pathname).toBe("/market/2330");
   await user.click(screen.getByRole("button", { name: "繼續編輯" }));
@@ -254,13 +258,32 @@ test("[STOCK-R17.4] asks again on every Back while the note has changes", async 
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve));
   });
-  act(() => navigate(-1));
+  await pressBack();
   expect(await screen.findByRole("dialog", { name: "捨棄變更？" })).toBeInTheDocument();
   expect(pathname).toBe("/market/2330");
   expect(isEditorOpen()).toBe(true);
 
   // The confirmation hides the sheet from the accessibility tree while it is open.
   expect(screen.getByRole("textbox", { hidden: true })).toHaveValue("法說會後再加碼");
+});
+
+test("[STOCK-R17.5] keeps editing when the user goes Back from 捨棄變更？", async () => {
+  await openEditor({ savedNote: "等法說會", isNarrow: true });
+  await user.clear(getTextbox());
+  await user.type(getTextbox(), "法說會後再加碼");
+  await user.click(screen.getByRole("button", { name: "捨棄" }));
+  expect(await screen.findByRole("dialog", { name: "捨棄變更？" })).toBeInTheDocument();
+
+  await pressBack();
+
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "捨棄變更？" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(isEditorOpen()).toBe(true);
+  expect(getTextbox()).toHaveValue("法說會後再加碼");
+  expect(pathname).toBe("/market/2330");
 });
 
 /** Reading a saved note on a phone should not bring up the on-screen keyboard. */

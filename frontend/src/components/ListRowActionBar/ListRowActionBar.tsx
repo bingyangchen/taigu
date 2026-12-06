@@ -26,17 +26,18 @@ export default function ListRowActionBar({
 
   return forMobile ? (
     <>
-      <div className={styles.tab_for_mobile} onClick={handleClickEdit}>
+      <button type="button" className={styles.tab_for_mobile} onClick={handleClickEdit}>
         <Icons.IconPencilSquare sideLength="18" />
         編輯
-      </div>
-      <div
-        className={styles.tab_for_mobile + " " + styles.dangerous}
+      </button>
+      <button
+        type="button"
+        className={`${styles.tab_for_mobile} ${styles.dangerous}`}
         onClick={handleClickDelete}
       >
         <Icons.IconTrash sideLength="18" />
         刪除
-      </div>
+      </button>
     </>
   ) : (
     <span className={styles.main}>

@@ -10,7 +10,6 @@ import React, {
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { isTextField } from "../../utils/keyboard";
 import { isTapOnClosedLayer } from "../../utils/modal";
 import { DRAG_MIN_DISTANCE, LONG_PRESS_MIN_DURATION } from "../../utils/touch";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
@@ -166,11 +165,15 @@ export default function BottomSheet({
     );
   }, [latestRenderRef]);
 
-  /** Closes the sheet unless the caller blocks the user's own ways to close it. */
-  const requestClose = useCallback((): void => {
+  /**
+   * Closes the sheet unless the caller blocks the user's own ways to close it.
+   * Returns whether the sheet stays open.
+   */
+  const requestClose = useCallback((): boolean => {
     const latestOnBlockedClose = latestRenderRef.current.onBlockedClose;
     if (latestOnBlockedClose) latestOnBlockedClose();
     else close();
+    return Boolean(latestOnBlockedClose);
   }, [close, latestRenderRef]);
 
   /** Pops the sheet's entry when a caller unmounts the sheet without `close`. */
@@ -220,11 +223,8 @@ export default function BottomSheet({
       finishAfterPop();
       return;
     }
-    const isCloseBlocked = Boolean(latestRenderRef.current.onBlockedClose);
-    requestClose();
-
-    // The sheet stays open, so the next Back has to reach it first again.
-    if (isCloseBlocked) pushHistoryEntry();
+    // A sheet that stays open needs its entry back, so the next Back reaches it first.
+    if (requestClose()) pushHistoryEntry();
   }, [
     location.hash,
     location.key,
@@ -253,8 +253,8 @@ export default function BottomSheet({
     const touch = event.changedTouches[0];
     if (
       !(field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) ||
-      !isTextField(field) ||
-      // Only fields whose caret a tap places; a date field opens a picker instead.
+      // Only fields whose caret a tap places; a date field opens a picker instead, and
+      // a checkbox or a button has no caret.
       field.selectionStart === null ||
       field === document.activeElement ||
       !tapStart ||
@@ -276,12 +276,13 @@ export default function BottomSheet({
     touchState.touchDiffY === null && touchState.touchEndY !== null;
 
   // iOS shrinks only the visible area for the keyboard, so the sheet's bottom edge
-  // follows that area instead of the page's. A drag puts the keyboard away.
+  // follows that area instead of the page's. While the finger moves, the sheet follows
+  // the finger instead.
   const viewportAboveKeyboard = isTouchingAndMoving ? null : keyboardViewport;
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
-    // Dragging the sheet puts the keyboard away, as in native apps; the drag then
-    // runs in the coordinates of the sheet without the keyboard.
+    // Any touch on the sheet's top puts the keyboard away, a tap included
+    // (architecture.md, "Bottom Sheet").
     if (keyboardViewport && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }

@@ -123,6 +123,10 @@ flowchart LR
 
 > 設計理由：不加上 `@vitejs/plugin-legacy` 支援更舊的瀏覽器，因為它會另外產生附 polyfill 的 bundle，service worker 也要多 precache 這一份。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
 
+前端的 SCSS 只寫標準的 CSS 屬性，由 Autoprefixer 依同一組瀏覽器版本補上需要的前綴，例如 Safari 只認得 `-webkit-user-select`，不認得 `user-select`。設定寫在 `vite.config.ts` 的 `css.postcss`，瀏覽器清單要跟 Vite 的 build target 一起改。
+
+> 設計理由：`vite build` 壓縮 CSS 時也會補前綴，但 dev server 不壓縮 CSS，少了 Autoprefixer，在 iPhone 上開發時看到的畫面會跟正式站不同。2026-12 在 iOS 26.2 模擬器的 Safari 實測，dev server 的頁面在長按清單時會選取整頁的文字，正式站的 build 不會。不在 SCSS 裡手寫前綴，因為新寫的屬性漏了前綴時，stylelint 抓不到。
+
 ### Service Worker 的更新
 
 `vite-plugin-pwa` 把 `frontend/src/service-worker.ts` 另外 build 成 `/service-worker.js`，並把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，不過影片（`.mp4`）不進 precache，service worker 也不 cache 影片，一律向網路取得，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案；影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。瀏覽器只會用註冊時的網址與 scope 更新已經安裝的 service worker，所以 service worker 的網址要維持 `/service-worker.js`，scope 要維持 `/`。
@@ -595,9 +599,21 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
   > 設計理由：不等 Safari 捲動之後再把頁面捲回原位，因為頁面會先往下再往上，使用者看得到這次跳動。
 
-- 鍵盤開著時，使用者的手指一碰到 bottom sheet 的頂端，前端就讓有焦點的欄位失去焦點，收起鍵盤，跟原生 App 拖動 bottom sheet 時一樣；所以點一下頂端也會收起鍵盤。之後的拖動距離從鍵盤收起之後 bottom sheet 的位置開始算。
+- 鍵盤開著時，使用者的手指一碰到 bottom sheet 的頂端，前端就讓有焦點的欄位失去焦點，收起鍵盤，跟原生 App 拖動 bottom sheet 時一樣；所以點一下頂端也會收起鍵盤。拖動時 bottom sheet 的頂端跟著手指移動，不會先落到鍵盤收起之後的位置。
 
 - Radix 的 Dialog 在觸控時，等手指離開之後的 `click` 事件才判斷這次點擊是不是在對話框外面。同一次實測中，在個股筆記的 bottom sheet 上方的「捨棄變更？」點「繼續編輯」時，確認視窗在 `click` 事件之前就關閉了，bottom sheet 把這次點擊當成點在自己外面，又顯示一次「捨棄變更？」。所以 bottom sheet 與 `Modal` 不把目標已經不在文件裡的點擊當成點在外面（`frontend/src/utils/modal.ts` 的 `isTapOnClosedLayer`）。
+
+- 長按清單的一列打開的 bottom sheet，打開時用 `focus({ focusVisible: false })` 讓「編輯」取得焦點（`ListRow`）。Safari 在沒有點擊的情況下把焦點移到元素上時，會當成鍵盤操作，顯示焦點框；長按打開 bottom sheet 時沒有 `click` 事件，同一次實測中「編輯」因此出現一圈藍色焦點框。改用 `focusVisible: false` 之後就不再出現。不支援 `focusVisible` 的瀏覽器仍會顯示焦點框，但不影響操作。
+
+  > 設計理由：只在長按打開的 bottom sheet 這樣做，不改 bottom sheet 的預設，因為其他 bottom sheet 由點擊或鍵盤打開，瀏覽器本來就能判斷要不要顯示焦點框，用鍵盤打開時仍要顯示。
+
+### 確認視窗與上一頁
+
+視窗（`Modal`）與 bottom sheet 開啟時各自在瀏覽紀錄加上一筆，使用者按上一頁時離開這一筆，前端就照視窗的取消按鈕或 bottom sheet 的關閉處理；處理後視窗仍開著時（例如編輯器先問「捨棄變更？」），前端再加回這一筆，讓下一次按上一頁仍先回到這個視窗。
+
+開在編輯器、bottom sheet 或編輯頁上方的確認視窗（`manageHistory={false}` 的 `Modal`，例如「捨棄變更？」與從編輯器開啟的刪除確認）不另外加一筆，而是用 React Router 的 `useBlocker` 攔下上一頁：Router 先把網址退回原本的那一筆，前端再照確認視窗的取消按鈕處理，所以下面的編輯器或頁面不會收到這次上一頁。使用者按下確認視窗的送出按鈕之後就不再攔，因為「捨棄變更」在窄版的編輯頁會用上一頁回到開啟編輯頁之前的頁面。
+
+> 設計理由：確認視窗不另外加一筆瀏覽紀錄，因為它跟下面的編輯器同時關閉時（例如按「捨棄變更」），兩者都要退回自己加的那一筆，而編輯器關閉時網址還停在確認視窗的那一筆，只退得回一筆，瀏覽紀錄裡會留下一筆多的。`useBlocker` 只在 data router 裡能用，所以測試用 `frontend/src/testing/router.tsx` 的 `TestRouter`，不用 `MemoryRouter`。
 
 ### Design Token
 
