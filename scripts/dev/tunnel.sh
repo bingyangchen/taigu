@@ -39,7 +39,7 @@ for _ in $(seq 1 20); do
 
     # The cloudflared image has no shell or HTTP client, so another container reads /ready.
     # /ready only means cloudflared reached Cloudflare, so also wait for the configuration
-    # it logs to route TUNNEL_HOST, which the Cloudflare dashboard sets up.
+    # it logs to route TUNNEL_HOST.
     if "${compose[@]}" exec -T reverse-proxy wget -qO /dev/null http://cloudflared:2000/ready 2> /dev/null; then
         config_log_line=$("${compose[@]}" logs --no-log-prefix cloudflared | grep "Updated to new configuration" | tail -n 1 || true)
         if [[ "$config_log_line" == *"hostname\\\":\\\"${TUNNEL_HOST}\\\""* ]]; then
@@ -55,7 +55,6 @@ for _ in $(seq 1 20); do
     sleep 1
 done
 if [ "$is_ready" = false ]; then
-    # Stop cloudflared, so it cannot open the tunnel later while the developer thinks it failed.
     "${compose[@]}" logs --no-log-prefix --tail 20 cloudflared >&2
     "${compose[@]}" --progress quiet rm --stop --force cloudflared
     printf "${RED} ✗ The tunnel did not open for ${TUNNEL_HOST} in time, so cloudflared was stopped.${RESET}\n" >&2
