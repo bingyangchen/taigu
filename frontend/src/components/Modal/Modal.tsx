@@ -31,6 +31,9 @@ interface Props {
   /** Replaces the default Escape handling, which runs the discard button. */
   onEscapeKeyDown?: (_event: KeyboardEvent) => void;
 
+  /** Replaces the default focus on opening, which goes to the first field or button. */
+  onOpenAutoFocus?: (_event: Event) => void;
+
   staysOpenOnQuotaExceeded?: boolean;
 
   /**
@@ -63,6 +66,7 @@ export default function Modal(props: Props) {
     manageHistory,
     visualLayer,
     onEscapeKeyDown,
+    onOpenAutoFocus,
   } = props;
   const location = useLocation();
   const navigate = useNavigate();
@@ -247,6 +251,7 @@ export default function Modal(props: Props) {
           className={`${styles.main} ${layoutToClassName[layout ?? "compact"]} ${
             transparent ? styles.transparent : ""
           } ${visualLayer === "nested" ? styles.nested : ""}`}
+          onOpenAutoFocus={onOpenAutoFocus}
           onCloseAutoFocus={returnFocus}
           onEscapeKeyDown={handleEscapeKeyDown}
           onInteractOutside={handleInteractOutside}

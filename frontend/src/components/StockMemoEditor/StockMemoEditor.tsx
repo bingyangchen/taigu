@@ -1,16 +1,26 @@
-import { ChangeEvent, memo, MouseEvent, MouseEventHandler, useState } from "react";
+import { ChangeEvent, memo, useState } from "react";
 
 import { AutoResizeTextarea, BottomSheet, Button, Modal } from "../../components";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { updateOrCreateMemo } from "../../redux/slices/MemoSlice";
 import { pushToast } from "../../redux/slices/ToastSlice";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
 import styles from "./StockMemoEditor.module.scss";
 
 interface Props {
   sid: string;
   defaultValue: string;
-  hideModal: MouseEventHandler;
+  hideModal: () => void;
+}
+
+/**
+ * Opening a saved note shows it without focusing the text box, so reading it does
+ * not bring up the on-screen keyboard; the dialog itself takes focus instead.
+ */
+function focusDialogInsteadOfField(event: Event): void {
+  event.preventDefault();
+  if (event.target instanceof HTMLElement) event.target.focus();
 }
 
 function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
@@ -19,74 +29,134 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
   const isNarrowLayout = useIsNarrowLayout();
   const [initialSid] = useState(sid);
   const [value, setValue] = useState(defaultValue);
-  const canSubmit = !isWaiting;
+  const [confirmation, setConfirmation] = useState<"discard" | "clear" | null>(null);
+  const savedNote = defaultValue.trim();
+  const note = value.trim();
+  const hasUnsavedChanges = note !== savedNote; // STOCK-R17
+  const hasSavedNote = savedNote !== "";
+  const canSubmit = !isWaiting && hasUnsavedChanges;
 
-  const handleClickSubmit = async (e: MouseEvent): Promise<void> => {
-    if (!canSubmit) return;
-    await dispatch(
-      updateOrCreateMemo({ sid: initialSid, note: value.trim() }),
-    ).unwrap();
+  const save = async (): Promise<void> => {
+    await dispatch(updateOrCreateMemo({ sid: initialSid, note })).unwrap();
     dispatch(pushToast({ type: "success", text: "筆記已更新" }));
-    hideModal(e);
+    hideModal();
+  };
+  const handleClickSubmit = async (): Promise<void> => {
+    if (!canSubmit) return;
+    if (hasSavedNote && note === "") {
+      setConfirmation("clear");
+      return;
+    }
+    await save();
+  };
+  const requestClose = (): void => {
+    if (hasUnsavedChanges) setConfirmation("discard");
+    else hideModal();
   };
 
+  const submitLabel = hasSavedNote ? "儲存筆記" : "新增筆記";
   const memoTextarea = (
     <AutoResizeTextarea
       value={value}
       onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setValue(e.target.value)}
       placeholder="還沒有筆記，可以記下你的觀察或交易想法。"
-      autoFocus
+      autoFocus={!hasSavedNote}
     />
   );
+  const onOpenAutoFocus = hasSavedNote ? focusDialogInsteadOfField : undefined;
+
+  const confirmationModal =
+    confirmation === "discard" ? (
+      <DiscardChangesModal
+        onKeepEditing={() => setConfirmation(null)}
+        onDiscard={hideModal}
+      />
+    ) : confirmation === "clear" ? (
+      <Modal
+        title="清空筆記？"
+        description="儲存後，這檔股票的筆記會被清空。"
+        discardButtonProps={{
+          children: "取消",
+          variant: "transparent",
+          onClick: () => setConfirmation(null),
+        }}
+        submitButtonProps={{
+          children: "清空筆記",
+          variant: "dangerous",
+          disabled: isWaiting,
+          waiting: isWaiting,
+          onClick: save,
+        }}
+        noX
+        visualLayer="nested"
+        manageHistory={false}
+      />
+    ) : null;
 
   if (isNarrowLayout) {
     return (
-      <BottomSheet onClickBackground={hideModal} canMaximize>
-        <div className={styles.sheet_content}>
-          <div className={styles.sheet_header}>
-            <h2>筆記</h2>
+      <>
+        <BottomSheet
+          title="筆記"
+          onClickBackground={hideModal}
+          onBlockedClose={
+            hasUnsavedChanges ? () => setConfirmation("discard") : undefined
+          }
+          onOpenAutoFocus={onOpenAutoFocus}
+          canMaximize
+        >
+          <div className={styles.sheet_content}>
+            <div className={styles.sheet_header}>
+              <h2>筆記</h2>
+            </div>
+            <div className={styles.sheet_body}>{memoTextarea}</div>
+            <div className={styles.sheet_footer}>
+              <Button variant="transparent" size="action" onClick={requestClose}>
+                捨棄
+              </Button>
+              <Button
+                variant="primary_fill"
+                size="action"
+                disabled={!canSubmit}
+                waiting={isWaiting}
+                onClick={handleClickSubmit}
+              >
+                {submitLabel}
+              </Button>
+            </div>
           </div>
-          <div className={styles.sheet_body}>{memoTextarea}</div>
-          <div className={styles.sheet_footer}>
-            <Button variant="transparent" size="action" onClick={hideModal}>
-              捨棄
-            </Button>
-            <Button
-              variant="primary_fill"
-              size="action"
-              disabled={!canSubmit}
-              waiting={isWaiting}
-              onClick={handleClickSubmit}
-            >
-              {defaultValue ? "送出" : "新增筆記"}
-            </Button>
-          </div>
-        </div>
-      </BottomSheet>
+        </BottomSheet>
+        {confirmationModal}
+      </>
     );
   }
 
   return (
-    <Modal
-      title="筆記"
-      discardButtonProps={{
-        children: "捨棄",
-        variant: "transparent",
-        onClick: hideModal,
-      }}
-      submitButtonProps={{
-        children: defaultValue ? "送出" : "新增筆記",
-        variant: "primary",
-        disabled: !canSubmit,
-        waiting: isWaiting,
-        onClick: handleClickSubmit,
-      }}
-      layout="compact"
-      noX
-      silentBackground
-    >
-      {memoTextarea}
-    </Modal>
+    <>
+      <Modal
+        title="筆記"
+        discardButtonProps={{
+          children: "捨棄",
+          variant: "transparent",
+          onClick: requestClose,
+        }}
+        submitButtonProps={{
+          children: submitLabel,
+          variant: "primary",
+          disabled: !canSubmit,
+          waiting: isWaiting,
+          onClick: handleClickSubmit,
+        }}
+        layout="compact"
+        noX
+        silentBackground
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseByApp={hideModal}
+      >
+        {memoTextarea}
+      </Modal>
+      {confirmationModal}
+    </>
   );
 }
 
