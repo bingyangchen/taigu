@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vi
 
 import stockInfo from "../../redux/slices/StockInfoSlice";
 import { mockNetworkStatus } from "../../testing/network";
-import { pressBack, TestRouter } from "../../testing/router";
+import { getCurrentPath, pressBack, TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type {
   CashDividendRecord,
@@ -1075,6 +1075,7 @@ describe("editing, leaving and adding another", () => {
     await waitFor(() =>
       expect(screen.queryByText("捨棄變更？")).not.toBeInTheDocument(),
     );
+    expect(getCurrentPath()).toBe("/");
     expect(field("成交單價")).toHaveValue("600");
     expect(hideModal).not.toHaveBeenCalled();
   });

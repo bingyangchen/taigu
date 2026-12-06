@@ -224,7 +224,8 @@ export default function BottomSheet({
       return;
     }
     // A sheet that stays open needs its entry back, so the next Back reaches it first.
-    if (requestClose()) pushHistoryEntry();
+    const staysOpen = requestClose();
+    if (staysOpen) pushHistoryEntry();
   }, [
     location.hash,
     location.key,

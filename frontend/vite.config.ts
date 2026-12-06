@@ -7,6 +7,16 @@ import autoprefixer from "autoprefixer";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+// The oldest version of each browser the app supports, which are Vite's default build
+// target. Autoprefixer reads the same versions.
+const browserToMinVersion = {
+  chrome: "111",
+  edge: "111",
+  firefox: "114",
+  safari: "16.4",
+  ios: "16.4",
+};
+
 export default defineConfig({
   plugins: [
     react(),
@@ -33,17 +43,15 @@ export default defineConfig({
   css: {
     // The build's CSS minifier adds vendor prefixes, but the dev server does not
     // minify, so without this Safari would ignore properties such as `user-select`
-    // during development. The list is Vite's default build target.
+    // during development.
     postcss: {
       plugins: [
         autoprefixer({
-          overrideBrowserslist: [
-            "chrome >= 111",
-            "edge >= 111",
-            "firefox >= 114",
-            "safari >= 16.4",
-            "ios_saf >= 16.4",
-          ],
+          overrideBrowserslist: Object.entries(browserToMinVersion).map(
+            ([browser, version]) =>
+              // Browserslist calls iOS Safari `ios_saf`.
+              `${browser === "ios" ? "ios_saf" : browser} >= ${version}`,
+          ),
         }),
       ],
     },
@@ -55,7 +63,13 @@ export default defineConfig({
 
   // Module workers, the same as the dev server runs them.
   worker: { format: "es" },
-  build: { outDir: "build", sourcemap: false },
+  build: {
+    target: Object.entries(browserToMinVersion).map(
+      ([browser, version]) => `${browser}${version}`,
+    ),
+    outDir: "build",
+    sourcemap: false,
+  },
   server: {
     host: "0.0.0.0",
     port: 3000,

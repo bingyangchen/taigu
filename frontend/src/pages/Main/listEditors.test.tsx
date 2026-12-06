@@ -31,6 +31,7 @@ import type {
   TradeRecord,
 } from "../../types";
 import Api from "../../utils/api";
+import { LONG_PRESS_MIN_DURATION } from "../../utils/touch";
 import {
   HandlingFeeDiscountCreateRoute,
   HandlingFeeDiscountEditRoute,
@@ -257,7 +258,7 @@ test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", a
 
   fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
   act(() => {
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
   });
   fireEvent.touchEnd(row);
   await user.click(await screen.findByText("刪除"));
@@ -286,7 +287,7 @@ test("focuses 編輯 without a focus ring when a long press opens the sheet", ()
 
   fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
   act(() => {
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
   });
   fireEvent.touchEnd(row);
 
@@ -332,7 +333,7 @@ test("a long press that turns into a scroll opens nothing on a tablet", () => {
 
   fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
   act(() => {
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
   });
   fireEvent.touchMove(row, { touches: [{ clientX: 10, clientY: 80 }] });
   fireEvent.touchEnd(row);

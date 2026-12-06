@@ -2,7 +2,13 @@
 // and `MemoryRouter` is not. Children render on every path and follow rerenders.
 
 import { act } from "@testing-library/react";
-import React, { createContext, type ReactNode, useContext, useState } from "react";
+import React, {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 
 const ChildrenContext = createContext<ReactNode>(null);
@@ -28,7 +34,12 @@ export function TestRouter({
       initialIndex: initialIndex ?? initialEntries.length - 1,
     }),
   );
-  currentRouter = router;
+  useEffect(() => {
+    currentRouter = router;
+    return () => {
+      currentRouter = null;
+    };
+  }, [router]);
   return (
     <ChildrenContext.Provider value={children}>
       <RouterProvider router={router} />
@@ -46,4 +57,10 @@ export async function pressBack(): Promise<void> {
   await act(async () => {
     await router.navigate(-1);
   });
+}
+
+/** The path the TestRouter is on. */
+export function getCurrentPath(): string {
+  if (!currentRouter) throw new Error("Render a TestRouter first");
+  return currentRouter.state.location.pathname;
 }
