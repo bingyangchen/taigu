@@ -106,7 +106,9 @@
   }
 }
 
-// The bottom navigation bar sets --nav-avatar-size; the sidebar keeps 28px.
+// The 帳號 tab's icon, which only the bottom navigation bar shows. A circle looks
+// smaller than a square icon of the same width, so the avatar is 4px wider than the
+// bar's 22px icons, centered on the same 24px box.
 .user_avatar {
-  width: var(--nav-avatar-size, 28px);
+  width: 26px;
 }

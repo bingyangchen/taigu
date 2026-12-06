@@ -1,8 +1,8 @@
 @use "styles" as ds;
 
-// Off the radius scale, which stops at 20px. With the white on each side, the outer
-// icons start about 37px from the edge, so the top corners can be this round without
-// cutting into them.
+// Off the radius scale, which stops at 20px: with the white on each side, the bar
+// reads as a separate panel, and its top corners look too tight at 20px. The outer
+// icons start about 37px from the edge, so this radius does not cut into them.
 $top-corner-radius: 28px;
 
 .main {
@@ -29,6 +29,10 @@ $top-corner-radius: 28px;
   // with the page color from load time and never updates it.
   background-color: var(--color-bg-surface);
   border-radius: $top-corner-radius $top-corner-radius 0 0;
+
+  // Clips the outer tabs' hit areas to the rounded corners, so a tap on the page
+  // content beside a corner does not open a tab.
+  overflow: clip;
   box-shadow: var(--shadow-sm);
   z-index: var(--z-footer);
   & > .icon_outer {
@@ -50,10 +54,6 @@ $top-corner-radius: 28px;
     // link menu; Main already blocks the context menu that other browsers open.
     -webkit-touch-callout: none;
 
-    // A circle looks smaller than a square icon of the same width, so the avatar draws
-    // 4px wider than the 22px icons, centered on the same box. Main reads this for the
-    // avatar it passes in as the 帳號 tab's icon.
-    --nav-avatar-size: 26px;
     &:not(.active) {
       color: var(--color-text-secondary);
     }
@@ -79,8 +79,8 @@ $top-corner-radius: 28px;
     }
 
     // Pressing, hovering with a mouse, and keyboard focus all mark this one rounded
-    // box, so the user sees exactly which tab the tap hit. The text keeps its color,
-    // since text never fades through opacity.
+    // box, so the user sees exactly which tab the tap hit. It sits behind the icon and
+    // the label, which keep their color, since text never fades through opacity.
     &::before {
       position: absolute;
       inset: var(--space-075);
@@ -94,16 +94,18 @@ $top-corner-radius: 28px;
       }
     }
 
-    // Only links: the current tab is not one, so pressing it does nothing.
-    &:is(a) {
+    // Only the other tabs. The current tab is not a link, and on a subpage the
+    // highlighted tab keeps its accent label on white, as in the sidebar.
+    &:is(a):not(.active) {
       @media (hover: hover) {
         &:hover::before {
           opacity: 1;
         }
       }
 
-      // Shows the moment a finger lands, so even a quick tap that changes the page
-      // shows it, and fades out on release.
+      // Shows the moment a finger lands, so even a quick tap shows it. A tap that
+      // switches tabs replaces the link with the current tab at once, as a native tab
+      // bar does; a press the finger slides off fades out.
       &:active::before {
         opacity: 1;
         transition: none;
@@ -116,6 +118,11 @@ $top-corner-radius: 28px;
         background-color: transparent;
         opacity: 1;
       }
+    }
+    & > .icon_inner,
+    & > .label {
+      // Positioned after the ::before, so they paint above it.
+      position: relative;
     }
     & > .icon_inner {
       display: flex;
