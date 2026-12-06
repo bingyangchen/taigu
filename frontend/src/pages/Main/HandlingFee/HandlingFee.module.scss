@@ -5,37 +5,27 @@
 // the viewport's, because the sidebar beside it is either expanded or an icon rail.
 $two-column-min-width: 840px;
 
+$content-max-width: 1400px;
+
 .main {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-250);
+  gap: var(--space-150);
   width: 100%;
   min-height: 100dvh;
   padding: var(--space-400);
   container: handling-fee-page / inline-size;
   @include ds.narrow-layout {
-    gap: 6dvh;
+    gap: 0;
     padding: 0;
   }
-  & > .mobile_back_button_container {
-    position: fixed;
-    top: 0;
-    left: 0;
-    display: flex;
-    align-items: center;
-    height: var(--layout-header-height);
-    width: fit-content;
-    padding-left: var(--space-150);
-    margin-right: auto;
-    z-index: 3;
-    transition: top var(--duration-slow) var(--ease-standard);
-    &.scrolled {
-      top: 10px;
-      left: 10px;
-      height: auto;
-      padding-left: 0;
+  & > .page_header {
+    width: 100%;
+    max-width: $content-max-width;
+    @include ds.narrow-layout {
+      padding-inline: var(--space-100);
     }
   }
   & > .container {
@@ -46,22 +36,18 @@ $two-column-min-width: 840px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-250);
     width: 100%;
-    max-width: 1400px;
-    // Side by side, both blocks fill the viewport and the list scrolls on its own.
-    height: calc(100dvh - 2 * var(--space-400));
+    max-width: $content-max-width;
+    // Side by side, both blocks fill the viewport under the page header and the list
+    // scrolls on its own.
+    height: calc(
+      100dvh - 2 * var(--space-400) - var(--layout-header-height) - var(--space-150)
+    );
     @container handling-fee-page (width < #{$two-column-min-width}) {
       display: flex;
       flex-direction: column;
       gap: var(--space-250);
       max-width: 100%;
       height: auto;
-    }
-    & > .desktop_back_button_container {
-      position: absolute;
-      top: var(--space-200);
-      left: var(--space-150);
-      padding-left: var(--space-150);
-      z-index: 1;
     }
     & > .left_block {
       position: relative;

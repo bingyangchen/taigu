@@ -3,7 +3,6 @@ import styles from "./FullLogo.module.scss";
 
 interface Props {
   size: "s" | "m" | "l";
-  translateX?: number;
 }
 
 const sizeToClassName: Record<Props["size"], string> = {
@@ -12,12 +11,9 @@ const sizeToClassName: Record<Props["size"], string> = {
   l: styles.l,
 };
 
-export default function FullLogo({ size, translateX }: Props) {
+export default function FullLogo({ size }: Props) {
   return (
-    <div
-      className={`${styles.main} ${sizeToClassName[size]}`}
-      style={{ transform: `translateX(${translateX ?? 0}px)` }}
-    >
+    <div className={`${styles.main} ${sizeToClassName[size]}`}>
       <img className={styles.logo} src={logo} alt="" />
     </div>
   );

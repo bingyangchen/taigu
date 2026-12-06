@@ -112,7 +112,8 @@ function Main() {
   const isEarningAnalysisPage = Nav.isAtEarningAnalysisPage;
   // Pages under the dashboard that put their own back button and title at the top in
   // place of the header.
-  const hasOwnPageHeader = isDetailPage || isEarningAnalysisPage;
+  const hasOwnPageHeader =
+    isDetailPage || isEarningAnalysisPage || Nav.isAtHandlingFeePage;
   // 收益分析's card runs edge to edge in the narrow layout, so the page around it,
   // its header included, takes the surface color (white) too, unlike the page color
   // of the white mobile shell.
