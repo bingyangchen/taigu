@@ -1,0 +1,14 @@
+.main {
+  position: absolute;
+  border-radius: var(--radius-circle);
+  background-color: var(--color-bg-hover);
+  transform: scale(0);
+  animation: ripple var(--duration-base) linear;
+  pointer-events: none;
+}
+
+@keyframes ripple {
+  to {
+    transform: scale(2);
+  }
+}
