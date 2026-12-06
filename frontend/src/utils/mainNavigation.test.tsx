@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getMainTabAriaCurrent } from "./mainNavigation";
 
 describe("getMainTabAriaCurrent", () => {
-  it("marks the tab's own page, with or without a query", () => {
+  it("marks the tab's own page, with or without a trailing slash", () => {
     expect(getMainTabAriaCurrent("/records", "/records")).toBe("page");
     expect(getMainTabAriaCurrent("/records/", "/records")).toBe("page");
     expect(getMainTabAriaCurrent("/", "/")).toBe("page");

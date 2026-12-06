@@ -12,6 +12,10 @@ const dashboardSubpagePaths = [
   `${Env.frontendRootPath}market-index`,
 ];
 
+function withoutTrailingSlash(pathname: string): string {
+  return pathname.replace(/\/+$/u, "") || "/";
+}
+
 /** Whether the navigation highlights the tab of `tabPath` while `pathname` is open. */
 export function isMainTabActive(pathname: string, tabPath: string): boolean {
   if (tabPath === Env.frontendRootPath) {
@@ -29,7 +33,7 @@ export function getMainTabAriaCurrent(
   tabPath: string,
 ): "page" | "true" | undefined {
   if (!isMainTabActive(pathname, tabPath)) return undefined;
-  return (pathname.replace(/\/+$/u, "") || "/") === tabPath ? "page" : "true";
+  return withoutTrailingSlash(pathname) === tabPath ? "page" : "true";
 }
 
 export function getMainTabPath(
@@ -37,7 +41,7 @@ export function getMainTabPath(
 ): string | undefined {
   const { pathname, search, hash } = location;
   if (search || (hash && !["##", "#@", "#!"].includes(hash))) return undefined;
-  const tabPath = pathname.replace(/\/+$/u, "") || "/";
+  const tabPath = withoutTrailingSlash(pathname);
   return mainTabPaths.has(tabPath) ? tabPath : undefined;
 }
 
