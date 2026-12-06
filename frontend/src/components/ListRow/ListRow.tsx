@@ -8,7 +8,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 
-import { BottomSheet, ListRowActionBar } from "../../components";
+import { BottomSheet, ListRowSheetActions } from "../../components";
 import {
   CashDividendRecord,
   HandlingFeeDiscount,
@@ -144,17 +144,13 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
         <div id={contentId} className={styles.content}>
           {children}
         </div>
-        <span className={styles.action_bar_outer}>
-          <ListRowActionBar onClickDelete={handleClickDelete} />
-        </span>
         {isBottomSheetOpen && (
           <BottomSheet
             onClickBackground={() => setIsBottomSheetOpen(false)}
             onOpenAutoFocus={focusFirstButtonWithoutRing}
           >
             {(closeBottomSheet) => (
-              <ListRowActionBar
-                forMobile
+              <ListRowSheetActions
                 onClickEdit={() => closeBottomSheet(openEditor)}
                 onClickDelete={() => closeBottomSheet(handleClickDelete)}
               />

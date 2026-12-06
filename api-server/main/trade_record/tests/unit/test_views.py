@@ -527,7 +527,7 @@ class TestTradeRecordUpdateOrDeleteView:
         assert change_log.revision == 1
         assert change_log.operation == DataChangeLog.Operation.UPSERT
 
-    @pytest.mark.scenario("REC-R9.1", "REC-R9.3")
+    @pytest.mark.scenario("REC-R9.3")
     def test_update_or_delete_delete_method(
         self, request_factory: RequestFactory, user: User, trade_record: TradeRecord
     ) -> None:

@@ -1,3 +1,5 @@
+@use "styles" as ds;
+
 .main {
   display: flex;
   flex-direction: column;
@@ -77,13 +79,5 @@
     font-weight: var(--font-weight-bold);
   }
 
-  &.buy {
-    color: var(--color-text-danger);
-    background-color: var(--color-bg-danger-subtle);
-  }
-
-  &.sell {
-    color: var(--color-text-accent-strong);
-    background-color: var(--color-bg-accent-subtle);
-  }
+  @include ds.trade-side-colors;
 }

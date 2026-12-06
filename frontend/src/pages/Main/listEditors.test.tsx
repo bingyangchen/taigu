@@ -3,8 +3,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { Route, Routes, useLocation } from "react-router-dom";
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { TradePlanEditor } from "../../components";
 import accountReducer from "../../redux/slices/AccountSlice";
@@ -18,12 +18,14 @@ import stockInfoReducer from "../../redux/slices/StockInfoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
+import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
   mockViewport,
   PHONE_PORTRAIT,
   type Viewport,
 } from "../../testing/viewport";
+import { stubWorker } from "../../testing/worker";
 import type {
   CashDividendRecord,
   HandlingFeeDiscount,
@@ -45,12 +47,12 @@ import Records from "./Records/Records";
 // No delay between actions, so fake timers do not stall user-event.
 const user = userEvent.setup({ delay: null });
 
-vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 vi.mock("../../storage/localDatabase");
 vi.mock("./Details/Details", () => ({ default: () => null }));
 vi.mock("echarts-for-react", () => ({ default: () => null }));
 
-const sendRequest = Api.sendRequest as Mock;
+const sendRequestThroughFetch = Api.sendRequest;
+const sendRequest = vi.spyOn(Api, "sendRequest");
 
 const reducer = {
   settingsPage: settingsPageReducer,
@@ -151,7 +153,7 @@ function renderPages(
   mockViewport(viewport);
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={[path]}>
+      <TestRouter initialEntries={[path]}>
         <LocationCapture />
         <Routes>
           <Route path="/records" element={<Records />} />
@@ -172,7 +174,7 @@ function renderPages(
           />
         </Routes>
         {extra}
-      </MemoryRouter>
+      </TestRouter>
     </Provider>,
   );
 }
@@ -188,6 +190,33 @@ const rowTexts = (): string[] =>
   Array.from(document.querySelectorAll("[data-scroll-anchor]")).map((row) =>
     (row.textContent ?? "").replace(/\s/g, ""),
   );
+
+/** Holds a touch on the element for `duration`, then lifts it; returns `touchend`'s result. */
+function longPress(element: HTMLElement, duration = LONG_PRESS_MIN_DURATION): boolean {
+  fireEvent.touchStart(element, { touches: [{ clientX: 10, clientY: 10 }] });
+  act(() => {
+    vi.advanceTimersByTime(duration);
+  });
+  return fireEvent.touchEnd(element);
+}
+
+/**
+ * Sends the requests from here on through the real API layer to a backend it cannot
+ * reach (ACCT-R18's 「連不上後端」), so the layer reports the failure as it would.
+ */
+function cutOffBackend(store: ReturnType<typeof makeStore>): void {
+  Api.connectStore(store.dispatch);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }),
+  );
+  sendRequest.mockImplementation(sendRequestThroughFetch);
+}
+
+const toastTypes = (store: ReturnType<typeof makeStore>): string[] =>
+  store.getState().toast.toasts.map((toast) => toast.type);
 
 async function replaceValue(input: HTMLInputElement, value: string): Promise<void> {
   await user.clear(input);
@@ -217,6 +246,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 test("[REC-R11.1] opens the edit page from a row in the narrow layout", async () => {
@@ -248,6 +278,22 @@ test("[REC-R11.2] opens the editor window from a row in the wide layout", async 
   expect(currentPath).toBe("/records");
 });
 
+test("shows no delete button on a row in the wide layout", async () => {
+  // The row keeps no room for a delete button; see the rationale under REC-R9.
+  renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
+  const row = listRow(/2330台積電買進/u);
+
+  await user.hover(row);
+  expect(screen.queryByRole("button", { name: /刪除/u })).not.toBeInTheDocument();
+
+  // Tab past the page's controls before the list, such as the search box.
+  for (let presses = 0; presses < 10 && document.activeElement !== row; presses += 1) {
+    await user.tab();
+  }
+  expect(row).toHaveFocus();
+  expect(screen.queryByRole("button", { name: /刪除/u })).not.toBeInTheDocument();
+});
+
 test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", async () => {
   renderPages(
     "/records",
@@ -256,11 +302,7 @@ test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", a
   );
   const row = listRow(/2330台積電股利/u);
 
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-  fireEvent.touchEnd(row);
+  longPress(row);
   await user.click(await screen.findByText("刪除"));
 
   const dialog = await screen.findByRole("dialog", { name: "刪除現金股利？" });
@@ -274,6 +316,50 @@ test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", a
   expect(sendRequest).toHaveBeenCalledWith("cash-dividends/4", "delete");
 });
 
+test("[REC-R9.3] deletes a trade record from the editor window", async () => {
+  // jsdom has no Worker, and deleting recomputes the trade record state in one.
+  const initialTradeRecordState = configureStore({ reducer }).getState().tradeRecord;
+  stubWorker((tradeRecords) => ({ ...initialTradeRecordState, tradeRecords }));
+  renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
+
+  await user.click(listRow(/2330台積電買進/u));
+  const editor = screen.getByRole("dialog");
+  await user.click(within(editor).getByRole("button", { name: "刪除交易紀錄" }));
+
+  const dialog = await screen.findByRole("dialog", { name: "刪除交易紀錄？" });
+  expect(
+    within(dialog).getByText(
+      "刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。",
+    ),
+  ).toBeInTheDocument();
+  expect(dialog).toHaveTextContent("買進");
+  expect(dialog).toHaveTextContent("1,000 股");
+  await user.click(within(dialog).getByRole("button", { name: "刪除交易紀錄" }));
+  await settle();
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(rowTexts()).toEqual([]);
+  expect(sendRequest).toHaveBeenCalledWith("trade-records/1", "delete");
+});
+
+test("[REC-R9.4] keeps the confirmation open when deleting fails", async () => {
+  const store = makeStore({ tradeRecords: [tradeRecord2330] });
+  renderPages("/records", DESKTOP, store);
+
+  await user.click(listRow(/2330台積電買進/u));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "刪除交易紀錄" }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "刪除交易紀錄？" });
+  cutOffBackend(store);
+  await user.click(within(dialog).getByRole("button", { name: "刪除交易紀錄" }));
+  await settle();
+
+  expect(toastTypes(store)).toEqual(["error"]);
+  expect(screen.getByRole("dialog", { name: "刪除交易紀錄？" })).toBeInTheDocument();
+  expect(rowTexts()).toHaveLength(1);
+});
+
 test("focuses 編輯 without a focus ring when a long press opens the sheet", () => {
   // Safari takes focus moved without a click for keyboard focus, so the sheet would
   // open with a blue ring around 編輯.
@@ -285,11 +371,7 @@ test("focuses 編輯 without a focus ring when a long press opens the sheet", ()
   const focus = vi.spyOn(HTMLElement.prototype, "focus");
   const row = listRow(/2330台積電買進/u);
 
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-  fireEvent.touchEnd(row);
+  longPress(row);
 
   const editButton = screen.getByRole("button", { name: "編輯" });
   expect(editButton).toHaveFocus();
@@ -305,11 +387,7 @@ test("[REC-R11.3] opens the editor once for a long press on a tablet", () => {
   );
   const row = listRow(/2330台積電買進/u);
 
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(1000);
-  });
-  const touchEnd = fireEvent.touchEnd(row);
+  const touchEnd = longPress(row, 1000);
 
   // A canceled touchend keeps the browser from also sending a click.
   expect(touchEnd).toBe(false);
@@ -402,11 +480,69 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
 
   await user.click(listRow(/2330/u));
   await replaceValue(field("目標價"), "520");
+  expect(currentPath).toBe("/plans");
   await user.click(screen.getByRole("button", { name: "儲存變更" }));
   await settle();
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()[0]).toContain("520");
+});
+
+test("[PLAN-R12.1] opens the delete confirmation by long pressing a plan on a phone", async () => {
+  renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
+  const row = listRow(/2330/u);
+
+  longPress(row);
+  await user.click(await screen.findByText("刪除"));
+
+  const dialog = await screen.findByRole("dialog", { name: "刪除買賣計畫？" });
+  expect(
+    within(dialog).getByText("刪除後，這個目標價提醒不會再出現在買賣計畫中。"),
+  ).toBeInTheDocument();
+  expect(dialog).toHaveTextContent("2330 台積電");
+  expect(within(dialog).getByText("目標價").parentElement).toHaveTextContent("500");
+  expect(within(dialog).getByText("類型").parentElement).toHaveTextContent("買進");
+  expect(within(dialog).getByText("股數").parentElement).toHaveTextContent("1,000 股");
+  expect(
+    within(dialog).getByRole("button", { name: "刪除買賣計畫" }),
+  ).toBeInTheDocument();
+  expect(sendRequest.mock.calls.some(([, method]) => method === "delete")).toBe(false);
+  expect(rowTexts()).toHaveLength(1);
+});
+
+/** Opens 「刪除買賣計畫？」 from the editor window of the 2330 buy plan. */
+async function openPlanDeleteConfirmation(): Promise<HTMLElement> {
+  await user.click(listRow(/2330/u));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "刪除買賣計畫" }),
+  );
+  return screen.findByRole("dialog", { name: "刪除買賣計畫？" });
+}
+
+test("[PLAN-R12.2] deletes a plan from the editor window", async () => {
+  renderPages("/plans", DESKTOP, makeStore({ tradePlans: [buyPlan2330] }));
+
+  const dialog = await openPlanDeleteConfirmation();
+  await user.click(within(dialog).getByRole("button", { name: "刪除買賣計畫" }));
+  await settle();
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(rowTexts()).toEqual([]);
+  expect(sendRequest).toHaveBeenCalledWith("trade-plans/7", "delete");
+});
+
+test("[PLAN-R13.2] keeps the confirmation open when deleting fails", async () => {
+  const store = makeStore({ tradePlans: [buyPlan2330] });
+  renderPages("/plans", DESKTOP, store);
+
+  const dialog = await openPlanDeleteConfirmation();
+  cutOffBackend(store);
+  await user.click(within(dialog).getByRole("button", { name: "刪除買賣計畫" }));
+  await settle();
+
+  expect(toastTypes(store)).toEqual(["error"]);
+  expect(screen.getByRole("dialog", { name: "刪除買賣計畫？" })).toBeInTheDocument();
+  expect(rowTexts()).toHaveLength(1);
 });
 
 test("[PLAN-R9.2] edits a plan on the edit page in the narrow layout", async () => {
@@ -516,4 +652,46 @@ test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout",
     "put",
     expect.stringContaining('"amount":300'),
   );
+});
+
+test("[FEE-R10.1] deletes a discount from the editor window in the wide layout", async () => {
+  renderPages(
+    "/handling-fee",
+    DESKTOP,
+    makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
+  );
+
+  await user.click(listRow(/9 月退佣/u));
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "刪除折讓紀錄" }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "刪除折讓紀錄？" });
+  await user.click(within(dialog).getByRole("button", { name: "刪除折讓紀錄" }));
+  await settle();
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByText("目前沒有折讓紀錄")).toBeInTheDocument();
+  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent(
+    "1,000",
+  );
+  expect(sendRequest).toHaveBeenCalledWith("handling-fee/discount/7", "delete");
+});
+
+test("[FEE-R10.2] deletes a discount on the edit page in the narrow layout", async () => {
+  renderPages(
+    "/handling-fee",
+    PHONE_PORTRAIT,
+    makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
+  );
+
+  await user.click(listRow(/9 月退佣/u));
+  await user.click(screen.getByRole("button", { name: "刪除折讓紀錄" }));
+  const dialog = await screen.findByRole("dialog", { name: "刪除折讓紀錄？" });
+  await user.click(within(dialog).getByRole("button", { name: "刪除折讓紀錄" }));
+  await settle();
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(currentPath).toBe("/handling-fee");
+  expect(screen.getByText("目前沒有折讓紀錄")).toBeInTheDocument();
+  expect(sendRequest).toHaveBeenCalledWith("handling-fee/discount/7", "delete");
 });
