@@ -12,13 +12,15 @@ function HeaderForSettings() {
   const location = useLocation();
   const navigate = useNavigate();
 
+  let currentPath = location.pathname;
+  if (currentPath[currentPath.length - 1] === "/") {
+    currentPath = currentPath.slice(0, -1);
+  }
+  const parentDirectory = currentPath.substring(0, currentPath.lastIndexOf("/"));
+  const isSubpage = parentDirectory === `${Env.frontendRootPath}${settingsPagePath}`;
+
   const goToParentDirectory = (): void => {
-    let currentPath = location.pathname;
-    if (currentPath[currentPath.length - 1] === "/") {
-      currentPath = currentPath.slice(0, -1);
-    }
-    const parentDirectory = currentPath.substring(0, currentPath.lastIndexOf("/"));
-    if (parentDirectory === `${Env.frontendRootPath}${settingsPagePath}`) {
+    if (isSubpage) {
       returnToSettings({ location, navigate });
       return;
     }
@@ -29,7 +31,7 @@ function HeaderForSettings() {
     <PageHeader
       className={styles.main}
       title={headerTitle}
-      backHint="上一頁"
+      backHint={isSubpage ? "回帳號與設定" : "回儀表板"}
       onBack={goToParentDirectory}
     />
   );

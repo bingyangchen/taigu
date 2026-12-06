@@ -315,7 +315,7 @@
 2. 開啟 DevTools 的 Network 面板，在篩選欄輸入 `market`。
 3. 點選左側選單最上方的頭像（「查看帳號與設定」）。
 4. 停留在設定頁 1 分鐘。
-5. 點選設定頁左上角的返回按鈕（「回首頁」）。
+5. 點選設定頁左上角的返回按鈕（「回儀表板」）。
 
 預期：在設定頁的 1 分鐘裡沒有新的 `current-stock-info` 或 `market-index` 的 request；回到儀表板時立刻出現一筆 `current-stock-info` 與一筆 `market-index` 的 request。
 

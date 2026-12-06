@@ -31,6 +31,11 @@ $-waterfall-bar-height: var(--space-200);
 // Slimmer than the wide bar, so the row's two lines keep apart.
 $-waterfall-bar-height-narrow: 14px;
 
+.page_header {
+  --page-header-max-width: #{$-content-max-width};
+  --page-header-gutter: var(--space-400);
+}
+
 .main {
   position: relative;
   display: flex;
@@ -38,18 +43,13 @@ $-waterfall-bar-height-narrow: 14px;
   gap: var(--space-300);
   width: 100%;
   max-width: $-content-max-width;
-  min-height: 100%;
+  min-height: calc(100% - var(--layout-page-header-height));
   margin: 0 auto;
-  padding: var(--space-300) var(--space-400) var(--space-600);
+  padding: var(--space-100) var(--space-400) var(--space-600);
   font-variant-numeric: tabular-nums;
   @include ds.narrow-layout {
     gap: var(--space-250);
-    padding: 0 0 var(--layout-narrow-page-end-clearance);
-  }
-  & > .page_header {
-    @include ds.narrow-layout {
-      padding-inline: var(--space-100);
-    }
+    padding: var(--space-100) 0 var(--layout-narrow-page-end-clearance);
   }
   & > .notice {
     display: flex;

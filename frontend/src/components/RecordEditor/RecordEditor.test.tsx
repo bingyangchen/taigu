@@ -1065,6 +1065,15 @@ describe("editing, leaving and adding another", () => {
   });
 
   test("[REC-R13.10] keeps editing when the user goes Back from 捨棄變更？", async () => {
+    // Back returns focus to the back button, whose tooltip measures itself.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    );
     const { hideModal } = renderTradeEditor({ isNarrow: true });
     await user.type(field("成交單價"), "600");
     await user.click(screen.getByRole("button", { name: "返回" }));

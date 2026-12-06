@@ -5,6 +5,24 @@ $chart-skeleton-duration: 1.2s;
 // The stock switch buttons are 44px touch targets.
 $stock-switch-button-size: 44px;
 
+// Lines up with the content's cards, as .main sets their width and padding below.
+.page_header {
+  --page-header-max-width: 760px;
+  --page-header-gutter: var(--space-300);
+
+  @include ds.up(2xl) {
+    --page-header-max-width: 1180px;
+  }
+
+  @include ds.wide-layout {
+    @include ds.down(lg) {
+      &:has(+ .main > .stock_switch_control) {
+        --page-header-gutter: calc(#{$stock-switch-button-size} + 2 * var(--space-050));
+      }
+    }
+  }
+}
+
 .main {
   --detail-max-width: 760px;
   // The stock switch controls are placed from this padding, like the content.
@@ -23,8 +41,8 @@ $stock-switch-button-size: 44px;
   box-sizing: border-box;
   width: 100%;
   max-width: var(--detail-max-width);
-  min-height: 100%;
-  padding: var(--space-400) var(--detail-padding-inline)
+  min-height: calc(100% - var(--layout-page-header-height));
+  padding: var(--space-100) var(--detail-padding-inline)
     var(--layout-speed-dial-clearance);
   margin: 0 auto;
   color: var(--color-text-primary);
@@ -50,7 +68,6 @@ $stock-switch-button-size: 44px;
       "inventory inventory"
       "company company";
     gap: var(--space-300);
-    padding-top: var(--space-400);
   }
 
   // Below lg the content area has no room beside the column for the stock switch
@@ -113,11 +130,13 @@ $stock-switch-button-size: 44px;
   padding: var(--space-300) var(--space-400) var(--space-300);
 
   @include ds.narrow-layout {
-    min-height: min(
-      77dvh,
-      calc(100dvh - var(--layout-footer-height) - env(safe-area-inset-bottom) - 40px)
+    min-height: calc(
+      min(
+          77dvh,
+          100dvh - var(--layout-footer-height) - env(safe-area-inset-bottom) - 40px
+        ) - var(--layout-page-header-height)
     );
-    padding: calc(env(safe-area-inset-top) + var(--space-800)) 0 var(--space-075);
+    padding: var(--space-050) 0 var(--space-075);
   }
 }
 
@@ -165,57 +184,17 @@ $stock-switch-button-size: 44px;
   }
 }
 
-.hero_toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-150);
-  min-height: 36px;
+.header_sid {
+  font-size: var(--font-size-xs);
 }
 
-.toolbar_spacer {
-  flex: 1;
-}
+.favorite_active {
+  color: var(--color-text-danger);
+  animation: favorite-pop var(--duration-fast) var(--ease-standard);
 
-.toolbar_button,
-.icon_button,
-.mobile_favorite_button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-standard),
-    color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
-
-  @media (hover: hover) {
-    &:hover {
-      background: var(--color-bg-hover);
-      color: var(--color-text-primary);
-    }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
-
-  &.active {
-    color: var(--color-text-danger);
-    animation: favorite-pop var(--duration-fast) var(--ease-standard);
-  }
-
-  &:focus-visible {
-    @include ds.focus-ring;
-  }
-}
-
-// Not `.toolbar_button`: RoundButton already gives it this background and color,
-// along with its press and disabled states, which a rule here would override.
-.icon_button,
-.mobile_favorite_button {
-  background: transparent;
-  color: var(--color-text-secondary);
 }
 
 @keyframes favorite-pop {
@@ -737,79 +716,6 @@ $stock-switch-button-size: 44px;
 
   @include ds.narrow-layout {
     margin: var(--space-800) var(--space-200) 0;
-  }
-}
-
-.mobile_back_button_container {
-  position: fixed;
-  top: calc(env(safe-area-inset-top) + 12px);
-  left: 12px;
-  z-index: var(--z-header-raised);
-  transition: all var(--duration-base) var(--ease-standard);
-
-  & > * {
-    min-width: 44px;
-    width: 44px;
-    height: 44px;
-  }
-}
-
-.mobile_favorite_button {
-  position: fixed;
-  top: calc(env(safe-area-inset-top) + 12px);
-  right: 14px;
-  z-index: var(--z-header-raised);
-  min-width: 44px;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-circle);
-  color: var(--color-text-secondary);
-
-  &.scrolled {
-    background-color: var(--color-bg-frosted);
-    border-color: var(--color-border-subtle);
-    box-shadow: var(--shadow-md);
-    backdrop-filter: blur(10px) saturate(150%);
-  }
-}
-
-.stock_brief_info_container {
-  position: fixed;
-  top: calc(env(safe-area-inset-top) + 12px);
-  left: 50%;
-  z-index: var(--z-header);
-  display: flex;
-  align-items: center;
-  gap: var(--space-100);
-  height: 44px;
-  padding: 0 var(--space-200);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-pill);
-  background: var(--color-bg-frosted);
-  box-shadow: var(--shadow-md);
-  color: var(--color-text-primary);
-  opacity: 0;
-  pointer-events: none;
-  transform: translateX(-50%) scale(0.96);
-  transition:
-    opacity var(--duration-base) var(--ease-standard),
-    transform var(--duration-base) var(--ease-standard);
-  backdrop-filter: blur(10px) saturate(140%);
-
-  &.show {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateX(-50%) scale(1);
-  }
-
-  .company_name {
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-    white-space: nowrap;
-  }
-
-  .sid {
-    font-size: var(--font-size-xs);
   }
 }
 

@@ -155,14 +155,14 @@ function HandlingFee() {
       {activeModalName === "discountModal" && (
         <HandlingFeeDiscountEditor hideModal={() => setActiveModalName(null)} />
       )}
+      <PageHeader
+        className={styles.page_header}
+        title="費用與稅"
+        backHint="回儀表板"
+        onBack={returnToDashboard}
+      />
       <div className={styles.main}>
         <SpeedDial />
-        <PageHeader
-          className={styles.page_header}
-          title="費用與稅"
-          backHint="回儀表板"
-          onBack={returnToDashboard}
-        />
         <div className={styles.container}>
           <div className={styles.left_block}>
             <div className={styles.handling_fee_section}>

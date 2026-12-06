@@ -3,11 +3,15 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { useLocation } from "react-router-dom";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import toastReducer from "../../../redux/slices/ToastSlice";
 import { pressBack, TestRouter } from "../../../testing/router";
 import { IssueReportEditor } from "./IssueReport";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const user = userEvent.setup();
 
@@ -70,6 +74,15 @@ test("[ISSUE-R6.3] asks before Back closes a report with content", async () => {
 });
 
 test("[ISSUE-R5.5] keeps editing when the user goes Back from 捨棄變更？", async () => {
+  // Back returns focus to the back button, whose tooltip measures itself.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
   const hideModal = vi.fn();
   render(
     <Provider store={configureStore({ reducer: { toast: toastReducer } })}>
@@ -80,7 +93,7 @@ test("[ISSUE-R5.5] keeps editing when the user goes Back from 捨棄變更？", 
     </Provider>,
   );
   await user.type(screen.getByRole("textbox"), "畫面一直轉圈");
-  await user.click(screen.getByRole("button", { name: "返回" }));
+  await user.click(screen.getByRole("button", { name: "回帳號與設定" }));
   expect(screen.getByRole("dialog", { name: "捨棄變更？" })).toBeInTheDocument();
 
   await pressBack();

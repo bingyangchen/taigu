@@ -25,6 +25,8 @@
 
   &.white_mobile_shell,
   &.surface_mobile_shell {
+    --page-header-solid-bg: var(--mobile-shell-bg);
+
     @include ds.narrow-layout {
       background: var(--mobile-shell-bg);
 

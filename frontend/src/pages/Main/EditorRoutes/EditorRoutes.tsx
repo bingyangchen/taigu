@@ -27,14 +27,7 @@ function MissingEditorTarget({
 }) {
   const closeEditor = useCloseEditor(fallbackPath);
   return (
-    <FormPageShell
-      title={title}
-      discardButtonProps={{
-        children: "返回",
-        variant: "transparent",
-        onClick: closeEditor,
-      }}
-    >
+    <FormPageShell title={title} backHint="返回" onBack={closeEditor}>
       找不到這筆資料，可能已經被刪除或尚未載入完成。
     </FormPageShell>
   );

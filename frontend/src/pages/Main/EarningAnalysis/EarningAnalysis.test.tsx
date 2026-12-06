@@ -277,7 +277,7 @@ test("[PERF-R14.2] the stock page's back button keeps the kind and the year", as
   await user.click(yearColumn("2025"));
   await user.click(screen.getByRole("link", { name: /^台積電/ }));
   expect(router.state.location.pathname).toBe("/market/2330");
-  await user.click(await screen.findByRole("button", { name: "回列表" }));
+  await user.click(await screen.findByRole("button", { name: "返回" }));
 
   await waitFor(() => expect(router.state.location.pathname).toBe("/earning-analysis"));
   expect(await screen.findByRole("tab", { name: "資本利得" })).toHaveAttribute(
@@ -300,7 +300,7 @@ test("[PERF-R14.3] a reload on the stock page drops the kept kind and year", asy
   // empties it; the browser's history entries stay.
   localStorage.setItem(SESSION_VERSION_KEY, "reloaded");
   acceptCurrentSession();
-  await user.click(await screen.findByRole("button", { name: "回列表" }));
+  await user.click(await screen.findByRole("button", { name: "返回" }));
 
   await waitFor(() => expect(router.state.location.pathname).toBe("/earning-analysis"));
   expect(await screen.findByRole("tab", { name: "合計" })).toHaveAttribute(

@@ -1,33 +1,119 @@
+@use "styles" as ds;
+
+// The back button's icon; the wide layout pulls the button out by the space around
+// it, so the icon lines up with the content's edge.
+$-back-icon-size: 16px;
+$-button-size: 44px;
+
 .main {
-  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  // Clears the status bar in a PWA that draws under it; the frost reaches behind it.
+  padding-top: env(safe-area-inset-top);
+
+  // The background and its hairline fade in as the page scrolls under the header
+  // (--frost-progress, set from the scroll position): frosted in the wide layout, and
+  // in the narrow one the page's own background, --page-header-solid-bg. The hairline is a shadow, not a border, so the header stays
+  // exactly var(--layout-page-header-height) tall.
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: var(--frost-progress, 0);
+    background-color: var(--color-bg-frosted);
+    box-shadow: inset 0 -1px 0 var(--color-border-subtle);
+    backdrop-filter: blur(10px) saturate(150%);
+    pointer-events: none;
+
+    @include ds.narrow-layout {
+      background-color: var(--page-header-solid-bg, var(--color-bg-page));
+      backdrop-filter: none;
+    }
+  }
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-150);
-  min-height: var(--layout-header-height);
+  max-width: var(--page-header-max-width, none);
+  min-height: var(--layout-page-header-height);
+  margin-inline: auto;
+  padding-inline: var(--page-header-gutter, var(--space-300));
+
+  // The title sits in the middle of the screen whatever the two sides hold.
+  @include ds.narrow-layout {
+    grid-template-columns: minmax($-button-size, 1fr) minmax(0, auto) minmax(
+        $-button-size,
+        1fr
+      );
+    gap: var(--space-100);
+    max-width: none;
+    padding-inline: var(--space-200);
+  }
+}
+
+.leading,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-025);
+}
+
+.actions {
+  justify-content: flex-end;
+}
+
+.back,
+.actions > * {
+  min-width: $-button-size;
+  min-height: $-button-size;
 }
 
 .back {
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
+  @include ds.wide-layout {
+    margin-inline-start: calc(($-back-icon-size - $-button-size) / 2);
+  }
 }
 
 .title {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-025) var(--space-200);
+  align-items: center;
+  gap: var(--space-100);
   min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  white-space: nowrap;
+  transition:
+    opacity var(--duration-base) var(--ease-standard),
+    visibility var(--duration-base) var(--ease-standard);
+
+  @include ds.narrow-layout {
+    justify-content: center;
+  }
+
+  .main[data-title-hidden] & {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 .title_text {
-  display: flex;
-  align-items: center;
-  gap: var(--space-100);
-  & > h1 {
-    margin: 0;
-    font-size: var(--font-size-page-title);
-    font-weight: inherit;
+  overflow: hidden;
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+
+  &:focus:not(:focus-visible) {
+    outline: none;
   }
 }

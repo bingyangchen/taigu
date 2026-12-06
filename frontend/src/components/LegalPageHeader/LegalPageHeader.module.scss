@@ -1,0 +1,31 @@
+@use "styles" as ds;
+
+// Lines up with the page's text column, 720px wide with 32px padding.
+.main {
+  --page-header-max-width: 720px;
+  --page-header-gutter: var(--space-400);
+  // The legal pages have no background of their own, so the browser's white shows.
+  --page-header-solid-bg: var(--color-bg-surface);
+}
+
+// The logo image leaves this much empty space before the wordmark at size m; the
+// wordmark, not the image, lines up with the text.
+$-logo-blank-start: 16px;
+
+.logo {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-inline-start: calc(-1 * #{$-logo-blank-start});
+
+  &:focus-visible {
+    @include ds.focus-ring;
+  }
+
+  // The narrow header's padding is 16px, not the text's 32px.
+  @include ds.narrow-layout {
+    margin-inline-start: calc(
+      var(--space-400) - var(--space-200) - #{$-logo-blank-start}
+    );
+  }
+}

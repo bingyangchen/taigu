@@ -1,19 +1,26 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 
-import { Button, RoundButton } from "../../components";
-import * as Icons from "../../icons";
+import { Button } from "../../components";
 import type { Props as ButtonProps } from "../Button/Button";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
+import PageHeader from "../PageHeader/PageHeader";
 import styles from "./FormPageShell.module.scss";
+
+type BackHandler = (event: React.MouseEvent<HTMLButtonElement>) => void;
 
 interface Props {
   title: React.ReactNode;
   children: React.ReactNode;
+  /** Where the back button goes, read out by screen readers and shown on hover. */
+  backHint: string;
+  /** Runs once the user leaves, after confirming the discard when the form is dirty. */
+  onBack: BackHandler;
   submitButtonProps?: ButtonProps;
-  discardButtonProps?: ButtonProps;
   isDirty?: boolean;
   titleRef?: React.Ref<HTMLHeadingElement>;
   sectionRef?: React.Ref<HTMLElement>;
+  /** The element that scrolls the form, when it is not the shell's own body. */
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
   className?: string;
   bodyClassName?: string;
   style?: React.CSSProperties;
@@ -22,23 +29,26 @@ interface Props {
 export default function FormPageShell({
   title,
   children,
+  backHint,
+  onBack,
   submitButtonProps,
-  discardButtonProps,
   isDirty,
   titleRef,
   sectionRef,
+  scrollContainerRef,
   className,
   bodyClassName,
   style,
 }: Props) {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
 
-  const handleClickDiscard = (e: React.MouseEvent<HTMLButtonElement>): void => {
+  const handleClickBack: BackHandler = (event) => {
     if (isDirty) {
       setIsConfirmingDiscard(true);
       return;
     }
-    discardButtonProps?.onClick?.(e);
+    onBack(event);
   };
 
   return (
@@ -48,19 +58,15 @@ export default function FormPageShell({
         className={`${styles.main} ${className ?? ""}`}
         style={style}
       >
-        <header className={styles.header}>
-          <div className={styles.header_action}>
-            {discardButtonProps && (
-              <RoundButton aria-label="返回" size="l" onClick={handleClickDiscard}>
-                <Icons.IconChevronLeft sideLength="16" />
-              </RoundButton>
-            )}
-          </div>
-          <h1 ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
-            {title}
-          </h1>
-          <div className={styles.header_action}>
-            {submitButtonProps && (
+        <PageHeader
+          className={styles.header}
+          title={title}
+          titleRef={titleRef}
+          backHint={backHint}
+          onBack={handleClickBack}
+          scrollContainerRef={scrollContainerRef ?? bodyRef}
+          actions={
+            submitButtonProps && (
               <Button
                 variant="primary"
                 size="s"
@@ -72,19 +78,21 @@ export default function FormPageShell({
               >
                 {submitButtonProps.children}
               </Button>
-            )}
-          </div>
-        </header>
-        <div className={`${styles.body} ${bodyClassName ?? ""}`} data-page-scroll>
+            )
+          }
+        />
+        <div
+          ref={bodyRef}
+          className={`${styles.body} ${bodyClassName ?? ""}`}
+          data-page-scroll
+        >
           {children}
         </div>
       </section>
       {isConfirmingDiscard && (
         <DiscardChangesModal
           onKeepEditing={() => setIsConfirmingDiscard(false)}
-          onDiscard={(e: React.MouseEvent<HTMLButtonElement>) =>
-            discardButtonProps?.onClick?.(e)
-          }
+          onDiscard={onBack}
         />
       )}
     </>

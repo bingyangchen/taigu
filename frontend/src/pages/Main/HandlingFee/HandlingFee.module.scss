@@ -18,6 +18,12 @@ $-content-max-width: 1400px;
   }
 }
 
+// The content's width is its own, inside the page's padding.
+.page_header {
+  --page-header-max-width: calc(#{$-content-max-width} + 2 * var(--space-400));
+  --page-header-gutter: var(--space-400);
+}
+
 .main {
   position: relative;
   display: flex;
@@ -25,19 +31,12 @@ $-content-max-width: 1400px;
   align-items: center;
   gap: var(--space-150);
   width: 100%;
-  min-height: 100dvh;
-  padding: var(--space-400);
+  min-height: calc(100dvh - var(--layout-page-header-height));
+  padding: var(--space-100) var(--space-400) var(--space-400);
   container: handling-fee-page / inline-size;
   @include ds.narrow-layout {
     gap: 0;
     padding: 0 0 var(--layout-narrow-page-end-clearance);
-  }
-  & > .page_header {
-    width: 100%;
-    max-width: $-content-max-width;
-    @include ds.narrow-layout {
-      padding-inline: var(--space-100);
-    }
   }
   & > .container {
     position: relative;

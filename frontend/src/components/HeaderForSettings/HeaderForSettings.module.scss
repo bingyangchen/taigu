@@ -1,7 +1,7 @@
-// The settings pages' header stays at the top while the page scrolls.
+// Spans the settings page, so its frost reaches both sides of the screen, while its row
+// lines up with the page's 720px column and the 16px padding inside it.
 .main {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-header);
-  padding: 0 var(--space-150) 0 var(--space-100);
+  --page-header-max-width: 720px;
+  --page-header-gutter: var(--space-200);
+  align-self: stretch;
 }

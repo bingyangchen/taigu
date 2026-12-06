@@ -1,6 +1,7 @@
 @use "styles" as ds;
 
 .main {
+  --page-header-solid-bg: var(--color-bg-subtle);
   display: flex;
   flex-direction: column;
   align-items: center;
