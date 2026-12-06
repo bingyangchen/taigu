@@ -40,3 +40,13 @@ test("ignores clicks while waiting", async () => {
 
   expect(onClick).not.toHaveBeenCalled();
 });
+
+test("acts at once with reduced motion", async () => {
+  mockViewport({ ...DESKTOP, prefersReducedMotion: true });
+  const onClick = vi.fn();
+  render(<BeautifulRow onClick={onClick}>匯出交易紀錄</BeautifulRow>);
+
+  await user.click(screen.getByRole("button", { name: "匯出交易紀錄" }));
+
+  expect(onClick).toHaveBeenCalledTimes(1);
+});

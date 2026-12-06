@@ -290,12 +290,18 @@ test("leaves a modified click on the card to the browser", async () => {
   for (const modifier of ["metaKey", "ctrlKey", "shiftKey", "altKey"] as const) {
     fireEvent.click(link, { [modifier]: true });
   }
-  document.removeEventListener("click", recordAndCancel);
   expect(reachesBrowser).toEqual([true, true, true, true]);
 
   // The page itself stays on the dashboard after the card's ripple would have ended.
   await new Promise((resolve) => setTimeout(resolve, 300));
   expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
+
+  // A plain click stays the card's, which opens the page once its ripple ends.
+  fireEvent.click(link);
+  document.removeEventListener("click", recordAndCancel);
+  expect(reachesBrowser).toEqual([true, true, true, true, false]);
+  expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("tab", { name: "今日" })).toBeInTheDocument();
 });
 
 test("opens the details page at once from the card with reduced motion", async () => {

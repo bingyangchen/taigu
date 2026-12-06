@@ -15,8 +15,8 @@ const RIPPLE_DURATION = 250;
 
 /**
  * A ripple from the point clicked that runs the click's action once it ends, so the
- * user sees the press before the screen changes. A click while one is pending is
- * ignored, so a held key acts once.
+ * user sees the press before the screen changes. A click that arrives while a ripple
+ * runs is dropped.
  */
 export function useRipple(): {
   ripple: RippleState | null;
