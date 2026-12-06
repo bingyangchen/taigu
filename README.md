@@ -49,6 +49,7 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
   ```
 
   Fill in the values for the environment variables.
+  For `GOOGLE_CLIENT_ID`, `GOOGLE_PROJECT_ID`, and `GOOGLE_CLIENT_SECRET`, use the dev OAuth client, not the production one.
 
 - Step 2: Build the images for development
 
@@ -83,7 +84,12 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
   # To close the tunnel, run `make stop-tunnel`; `make stop` also closes it
   ```
 
-  This command starts [ngrok](https://ngrok.com/) in a background container to give the running development server a public HTTPS URL, and prints the URL. Run `docker compose -f compose.dev.yaml logs -f ngrok` to see its log. It needs two values in `.env`: `NGROK_AUTHTOKEN`, which you can copy from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken), and `NGROK_URL`, the domain on the dashboard's Domains page without `https://`. The backend accepts requests only from that domain, so after changing `NGROK_URL`, run `make restart` before `make tunnel`. Open the URL on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入; Google sign-in does not work on that URL. Anyone with the URL can reach the development server while the tunnel runs.
+  This command starts [cloudflared](https://developers.cloudflare.com/tunnel/) in a background container to connect the running development server to a Cloudflare Tunnel, and prints the tunnel's public HTTPS URL. Run `docker compose -f compose.dev.yaml logs -f cloudflared` to see its log. It needs two values in `.env`:
+
+  - `TUNNEL_TOKEN`: the token of your tunnel. Someone who manages `taigu.tw` on Cloudflare creates the tunnel under Networking > Tunnels; copy the token from the install command the dashboard shows. Each developer needs a tunnel of their own: cloudflared processes that run the same token share the tunnel's requests between them.
+  - `TUNNEL_HOST`: the tunnel's published application hostname, such as `dev.taigu.tw`, without `https://`. The route sends it to `https://reverse-proxy:443` with "Disable TLS certificate verification" turned on, because the development server's certificate comes from mkcert.
+
+  The backend accepts requests only from `TUNNEL_HOST`, so after changing it, run `make restart` before `make tunnel`. Open the URL on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入. Google sign-in works there once whoever manages the Google Cloud project adds `https://<TUNNEL_HOST>/login` and `https://<TUNNEL_HOST>/settings/account-binding` to the authorized redirect URIs of the dev OAuth client, the one whose ID and secret go in the development `.env`. Anyone with the URL can reach the development server while the tunnel runs.
 
 - Optional: Fill the Test Account With Data
 
