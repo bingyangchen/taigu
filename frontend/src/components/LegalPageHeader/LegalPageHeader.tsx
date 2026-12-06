@@ -10,10 +10,12 @@ import styles from "./LegalPageHeader.module.scss";
 
 interface Props {
   title: string;
+  /** Sets the row's alignment variables, as PageHeader's `className` describes. */
+  className?: string;
 }
 
 /** The header of a legal page, which a visitor may open without signing in. */
-export default function LegalPageHeader({ title }: Props) {
+export default function LegalPageHeader({ title, className }: Props) {
   const navigate = useNavigate();
 
   // In the PWA the page opens on the same screen (PUB-R3), which has no other way back.
@@ -21,7 +23,7 @@ export default function LegalPageHeader({ title }: Props) {
   if (isPWA) {
     return (
       <PageHeader
-        className={styles.main}
+        className={`${styles.main} ${className ?? ""}`}
         title={title}
         backHint="返回"
         onBack={() => navigate(-1)}
@@ -30,7 +32,7 @@ export default function LegalPageHeader({ title }: Props) {
   }
   return (
     <PageHeader
-      className={styles.main}
+      className={`${styles.main} ${className ?? ""}`}
       title={title}
       leading={
         <Link to={Env.frontendRootPath} className={styles.logo} aria-label="Taigu 首頁">

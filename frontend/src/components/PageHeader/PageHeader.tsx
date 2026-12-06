@@ -13,7 +13,7 @@ import RoundButton from "../RoundButton/RoundButton";
 import styles from "./PageHeader.module.scss";
 
 // How far the page scrolls while the header's background fades in, in CSS px.
-const FROST_SCROLL_DISTANCE = 48;
+const BACKGROUND_FADE_DISTANCE = 48;
 
 export type BackHandler = (event: MouseEvent<HTMLButtonElement>) => void;
 
@@ -80,38 +80,37 @@ function PageHeader({
     const header = headerRef.current;
     if (!header) return;
 
-    let paddedContainer: HTMLElement | null = null;
+    // The nearest scrolling ancestor, kept between scrolls.
+    let ancestorContainer: HTMLElement | null = null;
     const releaseContainer = (): void => {
-      if (paddedContainer) paddedContainer.style.scrollPaddingTop = "";
-      paddedContainer = null;
+      if (ancestorContainer) ancestorContainer.style.scrollPaddingTop = "";
+      ancestorContainer = null;
     };
-    // Found again on every update: which ancestor scrolls depends on the layout, which
-    // the page may switch after the header mounts.
-    const getContainer = (): HTMLElement | null => {
-      if (scrollContainerRef) return scrollContainerRef.current;
+    const findContainer = (): void => {
+      if (scrollContainerRef) return;
       const container = getScrollContainer(header);
-      if (container !== paddedContainer) {
-        releaseContainer();
-        // An element that takes focus scrolls clear of the header, not under it.
-        container.style.scrollPaddingTop = "var(--layout-page-header-outer-height)";
-        paddedContainer = container;
-      }
-      return container;
+      if (container === ancestorContainer) return;
+      releaseContainer();
+      // An element that takes focus scrolls clear of the header, not under it.
+      container.style.scrollPaddingTop = "var(--layout-page-header-outer-height)";
+      ancestorContainer = container;
     };
     const update = (): void => {
-      const container = getContainer();
-      // Reads before the writes below, so a scroll lays the page out once.
+      const container = scrollContainerRef
+        ? scrollContainerRef.current
+        : ancestorContainer;
       const scrollTop = Math.max(container?.scrollTop ?? 0, 0);
       // The heading renders after the header, so its ref is still empty on the first
       // run; the title waits for it then too.
       const target = titleRevealTargetRef?.current;
+      // Reads before the writes below, so a scroll lays the page out once.
       const isTitleHidden =
         titleRevealTargetRef &&
         (!target ||
           target.getBoundingClientRect().top >= header.getBoundingClientRect().bottom);
       header.style.setProperty(
-        "--frost-progress",
-        String(Math.min(scrollTop / FROST_SCROLL_DISTANCE, 1)),
+        "--background-progress",
+        String(Math.min(scrollTop / BACKGROUND_FADE_DISTANCE, 1)),
       );
       header.toggleAttribute("data-title-hidden", Boolean(isTitleHidden));
     };
@@ -121,18 +120,29 @@ function PageHeader({
     // under the header matters, not a list or a chart scrolling inside the page.
     const handleScroll = (event: Event): void => {
       const { target } = event;
-      const canMovePage = scrollContainerRef
-        ? target === scrollContainerRef.current
-        : target === document || (target instanceof Node && target.contains(header));
-      if (canMovePage) update();
+      if (scrollContainerRef) {
+        if (target === scrollContainerRef.current) update();
+        return;
+      }
+      const scroller = target === document ? document.scrollingElement : target;
+      if (!(scroller instanceof HTMLElement) || !scroller.contains(header)) return;
+      // The page may switch which ancestor scrolls after the header mounts, as the
+      // narrow and the wide layout scroll different elements.
+      if (scroller !== ancestorContainer) findContainer();
+      update();
+    };
+    const handleResize = (): void => {
+      findContainer();
+      update();
     };
 
+    findContainer();
     update();
     document.addEventListener("scroll", handleScroll, { capture: true, passive: true });
-    window.addEventListener("resize", update);
+    window.addEventListener("resize", handleResize);
     return () => {
       document.removeEventListener("scroll", handleScroll, { capture: true });
-      window.removeEventListener("resize", update);
+      window.removeEventListener("resize", handleResize);
       releaseContainer();
     };
   }, [scrollContainerRef, titleRevealTargetRef]);

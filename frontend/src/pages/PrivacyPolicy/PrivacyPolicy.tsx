@@ -2,7 +2,7 @@
 // this page in Node.
 import LegalPageHeader from "../../components/LegalPageHeader/LegalPageHeader";
 import PageMeta from "../../components/PageMeta/PageMeta";
-import styles from "./PrivacyPolicy.module.scss";
+import styles from "../legalPage.module.scss";
 
 export default function PrivacyPolicy() {
   return (
@@ -12,7 +12,7 @@ export default function PrivacyPolicy() {
         description="了解 Taigu 台股記帳如何蒐集、使用與保護你的帳號資料與投資紀錄。"
         canonicalPath="/privacy-policy"
       />
-      <LegalPageHeader title="隱私權政策" />
+      <LegalPageHeader className={styles.page_header} title="隱私權政策" />
       <div className={styles.body}>
         <div className={styles.effective_date}>最後更新日期：2026/11/28</div>
         <h2>適用範圍</h2>

@@ -2,7 +2,7 @@
 // this page in Node.
 import LegalPageHeader from "../../components/LegalPageHeader/LegalPageHeader";
 import PageMeta from "../../components/PageMeta/PageMeta";
-import styles from "./TermsOfService.module.scss";
+import styles from "../legalPage.module.scss";
 
 export default function TermsOfService() {
   return (
@@ -12,7 +12,7 @@ export default function TermsOfService() {
         description="使用 Taigu 台股記帳服務前，請詳閱本服務條款，了解你的權利與義務。"
         canonicalPath="/terms-of-service"
       />
-      <LegalPageHeader title="服務條款" />
+      <LegalPageHeader className={styles.page_header} title="服務條款" />
       <div className={styles.body}>
         <div className={styles.effective_date}>最後更新日期：2026/01/03</div>
         <h2>適用範圍</h2>

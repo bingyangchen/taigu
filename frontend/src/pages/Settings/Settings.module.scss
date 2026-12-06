@@ -2,10 +2,13 @@
 
 $-body-max-width: 720px;
 
-.main {
-  // The header lines up with the column and the 16px padding inside it.
+// The header lines up with the column and the padding inside it.
+.page_header {
   --page-header-max-width: #{$-body-max-width};
   --page-header-gutter: var(--space-200);
+}
+
+.main {
   --page-header-solid-bg: var(--color-bg-subtle);
   display: flex;
   flex-direction: column;

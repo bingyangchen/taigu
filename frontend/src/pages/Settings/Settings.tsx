@@ -141,7 +141,7 @@ function Settings() {
       <PageMeta title="帳號與設定 | Taigu" noindex />
       <ToastList />
       <OfflineNotice narrowPlacement="bottom" />
-      {!isSettingsEditorRoute && <HeaderForSettings />}
+      {!isSettingsEditorRoute && <HeaderForSettings className={styles.page_header} />}
       <div className={styles.body}>
         <Outlet />
       </div>
