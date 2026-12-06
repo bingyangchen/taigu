@@ -16,7 +16,7 @@ export default class Env {
   // A getter, so the prerender can import this module in Node, where `window` does
   // not exist.
   public static get backendUrl(): string {
-    // isLocalhost alone would send a page on `make tunnel`'s ngrok URL to prod.
+    // isLocalhost alone would send a page on `make tunnel`'s URL to prod.
     return import.meta.env.DEV || isLocalhost()
       ? `https://${window.location.hostname}/api/`
       : "https://api.taigu.tw/api/";

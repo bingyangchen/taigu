@@ -7,46 +7,47 @@ require_triggered_by_make
 load_env_vars
 check_env dev
 
-if [ -z "${NGROK_AUTHTOKEN:-}" ]; then
-    printf "${RED} ✗ NGROK_AUTHTOKEN is not set in .env. Copy it from https://dashboard.ngrok.com/get-started/your-authtoken.${RESET}\n" >&2
+if [ -z "${TUNNEL_TOKEN:-}" ]; then
+    printf "${RED} ✗ TUNNEL_TOKEN is not set in .env. Copy it from the tunnel's install command under Networking > Tunnels on https://dash.cloudflare.com.${RESET}\n" >&2
     exit 1
 fi
-if [[ ! "${NGROK_URL:-}" =~ ^[a-z0-9.-]+$ ]]; then
-    printf "${RED} ✗ Set NGROK_URL in .env to the domain on the Domains page of https://dashboard.ngrok.com, without https://.${RESET}\n" >&2
+if [[ ! "${TUNNEL_HOST:-}" =~ ^[a-z0-9.-]+$ ]]; then
+    printf "${RED} ✗ Set TUNNEL_HOST in .env to the tunnel's published application hostname, without https://.${RESET}\n" >&2
     exit 1
 fi
 if [ -z "$(docker compose -f compose.dev.yaml ps --status running --quiet reverse-proxy)" ]; then
     printf "${RED} ✗ The development server is not running. Run \`make start\` first.${RESET}\n" >&2
     exit 1
 fi
-if [ "$(docker compose -f compose.dev.yaml exec -T api-server printenv NGROK_URL || true)" != "$NGROK_URL" ]; then
-    printf "${RED} ✗ api-server was started with a different NGROK_URL. Run \`make restart\` first.${RESET}\n" >&2
+if [ "$(docker compose -f compose.dev.yaml exec -T api-server printenv TUNNEL_HOST || true)" != "$TUNNEL_HOST" ]; then
+    printf "${RED} ✗ api-server was started with a different TUNNEL_HOST. Run \`make restart\` first.${RESET}\n" >&2
     exit 1
 fi
 
-docker compose -f compose.dev.yaml --progress quiet up -d ngrok
+docker compose -f compose.dev.yaml --progress quiet up -d cloudflared
 
-url=""
+is_ready=false
 for _ in $(seq 1 20); do
-    if [ -z "$(docker compose -f compose.dev.yaml ps --status running --quiet ngrok)" ]; then
-        docker compose -f compose.dev.yaml logs --no-log-prefix --tail 20 ngrok >&2
-        printf "${RED} ✗ ngrok stopped before opening the tunnel.${RESET}\n" >&2
+    if [ -z "$(docker compose -f compose.dev.yaml ps --status running --quiet cloudflared)" ]; then
+        docker compose -f compose.dev.yaml logs --no-log-prefix --tail 20 cloudflared >&2
+        printf "${RED} ✗ cloudflared stopped before opening the tunnel.${RESET}\n" >&2
         exit 1
     fi
-    url=$(docker compose -f compose.dev.yaml exec -T ngrok wget -qO- http://127.0.0.1:4040/api/tunnels 2> /dev/null \
-        | grep -o '"public_url":"[^"]*"' | head -n 1 | cut -d '"' -f 4 || true)
-    if [ -n "$url" ]; then
+
+    # The cloudflared image has no shell or HTTP client, so another container reads /ready.
+    if docker compose -f compose.dev.yaml exec -T reverse-proxy wget -qO /dev/null http://cloudflared:2000/ready 2> /dev/null; then
+        is_ready=true
         break
     fi
     sleep 1
 done
-if [ -z "$url" ]; then
-    # Stop ngrok, so it cannot open the tunnel later while the developer thinks it failed.
-    docker compose -f compose.dev.yaml logs --no-log-prefix --tail 20 ngrok >&2
-    docker compose -f compose.dev.yaml --progress quiet rm --stop --force ngrok
-    printf "${RED} ✗ ngrok did not open the tunnel in time, so it was stopped.${RESET}\n" >&2
+if [ "$is_ready" = false ]; then
+    # Stop cloudflared, so it cannot open the tunnel later while the developer thinks it failed.
+    docker compose -f compose.dev.yaml logs --no-log-prefix --tail 20 cloudflared >&2
+    docker compose -f compose.dev.yaml --progress quiet rm --stop --force cloudflared
+    printf "${RED} ✗ cloudflared did not open the tunnel in time, so it was stopped.${RESET}\n" >&2
     exit 1
 fi
 
-printf "${GREEN} ✔ Tunnel open at ${url}${RESET}\n"
-printf "Run \`make stop-tunnel\` to close it; \`docker compose -f compose.dev.yaml logs -f ngrok\` shows its log.\n"
+printf "${GREEN} ✔ Tunnel open at https://${TUNNEL_HOST}${RESET}\n"
+printf "Run \`make stop-tunnel\` to close it; \`docker compose -f compose.dev.yaml logs -f cloudflared\` shows its log.\n"

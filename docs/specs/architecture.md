@@ -23,10 +23,10 @@ flowchart LR
 ```mermaid
 flowchart LR
   browser("瀏覽器") --> proxy
-  device("其他裝置") -->|tunnel 開著時| cloud("ngrok 的伺服器")
-  cloud --> ngrok
+  device("其他裝置") -->|tunnel 開著時| cloud("Cloudflare")
+  cloud --> cloudflared
   subgraph local ["開發者的本機"]
-    ngrok("ngrok") --> proxy
+    cloudflared("cloudflared") --> proxy
     proxy("reverse-proxy<br/>Nginx") -->|/api| api("api-server<br/>Django")
     proxy -->|/design/| design("design-server<br/>design/ 的草稿")
     proxy -->|其他路徑| frontend("前端的 dev server<br/>React、TypeScript")
@@ -41,39 +41,38 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 #### 從其他裝置連到 Dev 環境
 
-開發者執行 `make tunnel` 時，compose 的 `ngrok` service 替 dev 的 reverse proxy 開一個 ngrok 的公開 HTTPS 網址。手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個網址，再用登入頁上登入測試帳號的按鈕登入（見「Dev 環境的測試帳號登入」）。
+開發者執行 `make tunnel` 時，compose 的 `cloudflared` service 連上開發者在 Cloudflare 建好的 tunnel，Cloudflare 就把 `.env` 的 `TUNNEL_HOST` 這個 `taigu.tw` 子網域收到的 request 轉給 dev 的 reverse proxy。手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個網址，再用登入頁上登入測試帳號的按鈕登入（見「Dev 環境的測試帳號登入」）。
 
-在 ngrok 網址上，以下功能不能用：
+在 tunnel 網址上，以下功能不能用：
 
 - Google 登入，因為 Google 只接受 OAuth client 事先設定的 redirect URI。
 - 綠界付款，因為付款完成後，綠界把瀏覽器帶回 `local.taigu.tw` 底下的網址，其他裝置連不到這個網域。
 
-2026-12 實測 ngrok 3 的免費方案，行為如下：
+> 設計理由：其他裝置透過 tunnel 連進來，不在 Wi-Fi 下直接連開發者電腦的 IP，因為直接連的話，每台裝置都要另外安裝 mkcert 的 CA 並設定 `local.taigu.tw` 的 DNS，而且用行動網路的裝置連不到開發者電腦的 IP。
 
-- [ngrok 的文件](https://ngrok.com/docs/gateway/domains)寫的是，ngrok agent 不指定網址，或用 `--url https://` 時，會使用帳號固定的 dev domain（`*.ngrok-free.dev`）。但實測的帳號在這兩種情況下，拿到的都是每次不同的臨時網址，例如 `a850-1-161-45-118.ngrok-free.app`；只有用 `--url` 明確寫出 dev domain，ngrok 才會使用它。所以 `make tunnel` 從 `.env` 的 `NGROK_URL` 讀出網域，再傳給 ngrok。
-- ngrok 轉給 reverse proxy 的 request 保留原本的 `Host` header，所以 Django 讀到的 `Host` 是 ngrok 網址的網域。
-- ngrok 不驗證 reverse proxy 的憑證，所以 `local.taigu.tw` 的 mkcert 憑證不影響連線。
-- 瀏覽器第一次打開網址時，ngrok 會先顯示警告頁，使用者按下 Visit Site 之後，ngrok 把載入頁面的 request 與前端的 API request 都直接轉給 reverse proxy。
+##### 用 Cloudflare Tunnel 開 Tunnel
 
-> 設計理由：其他裝置透過 ngrok 連進來，不在 Wi-Fi 下直接連開發者電腦的 IP，因為直接連的話，每台裝置都要另外安裝 mkcert 的 CA 並設定 `local.taigu.tw` 的 DNS，而且用行動網路的裝置連不到開發者電腦的 IP。
+`make tunnel` 用 Cloudflare Tunnel 的 named tunnel。Tunnel 收到 request 之後轉給哪個服務，設定在 Cloudflare 的後台，repo 只用 `.env` 的 `TUNNEL_TOKEN` 啟動 tunnel，所以每位開發者的 tunnel 與子網域，都要由能管理 `taigu.tw` 的 Cloudflare 帳號建立。
 
-##### ngrok 網址沒有存取限制
+> 設計理由：Cloudflare Tunnel 每個方案都能用，不另外收費，Cloudflare 的文件也沒有寫傳輸額度，而且 `taigu.tw` 的 DNS 本來就由 Cloudflare 管理，子網域不用另外買。之前用的 ngrok 免費方案有每月的傳輸額度，用完之後 tunnel 就不能用。不用 trycloudflare.com 的 quick tunnel，因為它的網址每次都不同，後端就沒辦法只接受一個固定的網域（見「後端只接受 `TUNNEL_HOST` 的網域」）。不用 Tailscale Funnel，因為它有不公開、也不能調整的頻寬上限。
 
-`make tunnel` 開出的 ngrok 網址前面不另外要求帳號密碼或 Google 登入，其他裝置打開網址後就能直接登入測試帳號。
+##### Tunnel 網址沒有存取限制
+
+`make tunnel` 開出的網址前面不另外要求帳號密碼或 Google 登入，其他裝置打開網址後就能直接登入測試帳號。
 
 > 設計理由：這是專案負責人的決定，讓開發者在其他裝置上打開網址就能開始測試。代價是 tunnel 開著的期間，任何人拿到網址都能登入測試帳號，也連得到前端的 Vite dev server、`/design/` 的草稿，以及 `DEBUG` 開啟時 Django 的錯誤頁，所以開發者只在需要時執行 `make tunnel`，用完就執行 `make stop-tunnel` 關掉。網址每次都一樣，所以網址外流一次，之後每次開 tunnel 時都還有效。
 
-##### ngrok 放在 Compose 裡
+##### cloudflared 放在 Compose 裡
 
-`make tunnel` 用 `compose.dev.yaml` 裡的 `ngrok` service，不用開發者本機安裝的 ngrok。
+`make tunnel` 用 `compose.dev.yaml` 裡的 `cloudflared` service，不用開發者本機安裝的 cloudflared。
 
-> 設計理由：Dev 環境的每個服務都在 Docker 裡，所以 ngrok 也放進 compose 之後，開發者不用另外安裝 ngrok，ngrok 的版本也跟其他 image 一樣固定在 compose 檔裡。
+> 設計理由：Dev 環境的每個服務都在 Docker 裡，所以 cloudflared 也放進 compose 之後，開發者不用另外安裝 cloudflared，cloudflared 的版本也跟其他 image 一樣固定在 compose 檔裡。
 
-##### 後端只接受 `NGROK_URL` 的網域
+##### 後端只接受 `TUNNEL_HOST` 的網域
 
-`make tunnel` 一定要用 `.env` 的 `NGROK_URL` 指定網域，而 `ENV` 是 `dev` 時，後端的 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 只多接受這一個網域。
+`make tunnel` 一定要有 `.env` 的 `TUNNEL_HOST`，而 `ENV` 是 `dev` 時，後端的 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 只多接受這一個網域。
 
-> 設計理由：後端只接受開發者自己的網域，不接受 `ngrok-free.app` 與 `ngrok-free.dev` 底下的所有網址，因為那樣也會接受別人的 ngrok 網址。`NGROK_URL` 是必填，因為上面的實測顯示，要明確指定網域才拿得到固定的網址。依 ngrok 的文件，每個帳號都有一個固定的 dev domain，所以每個開發者都有網域可以填進 `NGROK_URL`。
+> 設計理由：後端只接受開發者自己的子網域，不接受 `taigu.tw` 底下的所有網域，因為那樣的話，`taigu.tw` 底下其他網站的頁面也能通過 dev 後端的 CSRF origin 檢查。`TUNNEL_HOST` 是必填，因為子網域設定在 Cloudflare 的後台，`make tunnel` 從 `TUNNEL_TOKEN` 讀不出網址。
 
 ### Scheduler 執行的 Cron Job
 
