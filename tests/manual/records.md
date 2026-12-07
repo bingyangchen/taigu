@@ -86,7 +86,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 5. 解除 API 封鎖。
 6. 按 Esc，在「捨棄變更？」確認視窗點「捨棄變更」，重新整理頁面，再開啟 `https://local.taigu.tw/records`。
 
-預期：第 4 步之後畫面出現錯誤提示，編輯器沒有關閉，填好的內容都還在；第 6 步的歷史紀錄頁顯示「目前沒有紀錄」。
+預期：第 4 步之後畫面出現錯誤提示，編輯器沒有關閉，填好的內容都還在；第 6 步的歷史紀錄頁沒有任何紀錄。
 
 ## REC-R5.2 金額是負數
 
@@ -109,7 +109,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 6. 重新整理頁面。
 
-預期：第 4 步印出 `{message: 'Deal price must be positive'}`，第 5 步印出 `{message: 'Handling fee must be positive'}`，重新整理後歷史紀錄頁仍顯示「目前沒有紀錄」。
+預期：第 4 步印出 `{message: 'Deal price must be positive'}`，第 5 步印出 `{message: 'Handling fee must be positive'}`，重新整理後歷史紀錄頁仍沒有任何紀錄。
 
 ## REC-R7.1 在寬版新增超過額度的紀錄
 
@@ -124,7 +124,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 7. 在搜尋框輸入「買進」。
 8. 執行「恢復試用期」的指令。
 
-預期：第 4 步之後畫面出現標題是「這個月的新增額度已用完」的 `PlanUpsellModal`；第 5 步之後編輯器的視窗仍然開著，2330 台積電、2024-03-01、1 張與 600 都還在；第 7 步的歷史紀錄頁顯示「目前沒有紀錄」。
+預期：第 4 步之後畫面出現標題是「這個月的新增額度已用完」的 `PlanUpsellModal`；第 5 步之後編輯器的視窗仍然開著，2330 台積電、2024-03-01、1 張與 600 都還在；第 7 步的歷史紀錄頁沒有任何紀錄。
 
 ## REC-R7.2 在窄版新增超過額度的紀錄
 
@@ -337,7 +337,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 6. 檢查確認視窗的標題是「捨棄變更？」，說明是「離開後，尚未送出的內容不會被儲存。」。
 7. 點選「捨棄變更」。
 
-預期：畫面回到歷史紀錄頁，頁面顯示「目前沒有紀錄」。
+預期：畫面回到歷史紀錄頁，頁面沒有任何紀錄。
 
 ## REC-R13.3 選擇繼續編輯
 

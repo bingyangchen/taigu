@@ -688,7 +688,7 @@ test("[FEE-R10.1] deletes a discount from the editor window in the wide layout",
   await settle();
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByText("目前沒有折讓紀錄")).toBeInTheDocument();
+  expect(rowTexts()).toEqual([]);
   expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent(
     "1,000",
   );
@@ -710,6 +710,6 @@ test("[FEE-R10.2] deletes a discount on the edit page in the narrow layout", asy
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(currentPath).toBe("/handling-fee");
-  expect(screen.getByText("目前沒有折讓紀錄")).toBeInTheDocument();
+  expect(rowTexts()).toEqual([]);
   expect(sendRequest).toHaveBeenCalledWith("handling-fee/discount/7", "delete");
 });
