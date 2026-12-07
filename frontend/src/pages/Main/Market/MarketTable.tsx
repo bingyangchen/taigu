@@ -231,7 +231,7 @@ export default function MarketTable({
         <p className={styles.table_note}>
           {hasRowWithoutPrice &&
             "「--」表示還沒有取得這檔股票的價格，價格更新後就會顯示。"}
-          {hasRowWithoutVolume && "成交量的「--」表示這檔股票最近一個交易日沒有成交。"}
+          {hasRowWithoutVolume && "成交量的「--」表示這檔股票目前還沒有成交。"}
         </p>
       )}
     </>

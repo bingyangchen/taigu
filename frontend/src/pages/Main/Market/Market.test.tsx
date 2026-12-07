@@ -445,7 +445,7 @@ test("explains a volume of -- for a favorite that has a price", async () => {
 
   expect(getTableCell("2330", "成交量（張）")).toHaveTextContent(/^--$/u);
   expect(
-    screen.getByText("成交量的「--」表示這檔股票最近一個交易日沒有成交。"),
+    screen.getByText("成交量的「--」表示這檔股票目前還沒有成交。"),
   ).toBeInTheDocument();
 });
 
