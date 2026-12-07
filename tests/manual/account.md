@@ -73,20 +73,6 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 預期：設定頁顯示這個 Google 帳號的頭像、名字與 Email。
 
-## ACCT-R2.2 再次登入時保留改過的名字
-
-後端的 test 沒有驗證再次登入時保留改過的名字，前端也沒有自動化 test。
-
-1. 用 Google 帳號登入。
-2. 開啟 `https://local.taigu.tw/settings/user-info`。
-3. 把名字改成「小明」。
-4. 點儲存按鈕。
-5. 登出。
-6. 用同一個 Google 帳號登入。
-7. 開啟 `https://local.taigu.tw/settings`。
-
-預期：設定頁顯示的名字是「小明」，不是 Google 帳號的名字。
-
 ## ACCT-R3.2 登入後換回原本開啟的網址
 
 前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
@@ -204,29 +190,6 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 - 瀏覽器沒有保留紀錄時，畫面換到儀表板。
 
 前端會清除使用過的紀錄。
-
-## ACCT-R3.10 複製分頁沿用原返回期限
-
-瀏覽器複製分頁的儲存行為需要手動確認。
-
-1. 登出。
-2. 開啟 `https://local.taigu.tw/records?sid=2330`。
-3. 確認畫面換到歡迎頁。
-4. 記下 Session Storage 裡 `pathAndQueryString` 的 `savedAt`。
-5. 用瀏覽器分頁選單的「複製」建立新分頁。
-6. 如果瀏覽器複製了紀錄，確認新分頁的 `savedAt` 不變。
-7. 在新分頁於原期限內完成 Google 登入。
-8. 重做步驟 1 到 6。
-9. 等最初記住網址滿 30 分鐘後，在新分頁完成 Google 登入。
-10. 記下實測的瀏覽器與版本。
-
-預期結果依瀏覽器是否複製紀錄及紀錄的時間判定：
-
-- 瀏覽器複製紀錄且未滿 30 分鐘時，畫面返回 `/records?sid=2330`。
-- 瀏覽器複製紀錄且已滿 30 分鐘時，畫面換到儀表板。
-- 瀏覽器沒有複製紀錄時，畫面換到儀表板。
-
-前端會清除使用過的紀錄，複製分頁不重新起算期限。
 
 ## ACCT-R5.1 閒置並關閉瀏覽器後再開啟
 
@@ -376,17 +339,6 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 12. 按 Enter。
 
 預期：滑鼠與鍵盤都能透過 Logo 在同一個瀏覽器分頁開啟歡迎頁，按上一頁能回到設定頁，使用者仍是登入狀態。
-
-## ACCT-R9.1 修改名字
-
-後端的 test 驗證了新的名字有存下來，畫面的部分在前端，前端沒有自動化 test。
-
-1. 用 Google 帳號登入。
-2. 開啟 `https://local.taigu.tw/settings/user-info`。
-3. 把名字改成「小明」。
-4. 點儲存按鈕。
-
-預期：畫面換到設定頁，顯示的名字是「小明」。
 
 ## ACCT-R9.2 修改頭像
 

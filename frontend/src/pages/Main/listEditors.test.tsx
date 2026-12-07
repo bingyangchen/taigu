@@ -586,6 +586,24 @@ async function settle(): Promise<void> {
   }
 }
 
+test("[FEE-R5.2] titles a discount without a memo 手續費折讓", () => {
+  renderPages(
+    "/handling-fee",
+    DESKTOP,
+    makeStore({
+      grossHandlingFee: 1000,
+      discounts: [
+        septemberDiscount,
+        { id: 8, date: "2026-10-21", amount: 300, memo: "" },
+      ],
+    }),
+  );
+
+  expect(rowTexts().sort()).toEqual(
+    ["9月退佣2002026-09-15", "手續費折讓3002026-10-21"].sort(),
+  );
+});
+
 test("[FEE-R7.1] adds a discount in the editor window in the wide layout", async () => {
   mockDiscountRequests();
   renderPages("/handling-fee", DESKTOP, makeStore({ grossHandlingFee: 1000 }));

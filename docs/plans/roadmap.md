@@ -136,7 +136,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 讓前端 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。
 
-- `tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R19.1、MKT-R21.1、FEE-R5.1、FEE-R10.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
+- `tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、FEE-R10.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
 
 ### 投資數字的計算修正
 

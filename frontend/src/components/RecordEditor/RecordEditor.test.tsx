@@ -539,7 +539,7 @@ describe("trade record fields", () => {
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(options.at(-1));
   });
 
-  test("[REC-R1.18] does not save while the search text is not chosen", async () => {
+  test("[MKT-R20.5] does not save while the search text is not chosen", async () => {
     renderTradeEditor();
     await user.type(stockInput(), "2330");
     await user.type(field("成交股數"), "1");
@@ -613,7 +613,7 @@ test("deleting from the editor does not submit the form", async () => {
   expect(mockSaveTradeRecord).not.toHaveBeenCalled();
 });
 
-test("[REC-R9.5] cancels deleting from the editor when the user goes Back", async () => {
+test("cancels deleting from the editor when the user goes Back", async () => {
   const record = trade("2330", "2024-03-01", 1000, 600);
   const { hideModal } = renderTradeEditor({ record, trades: [record] });
   advance(0); // The editor's window pushes its history entry on the next task.
@@ -1065,7 +1065,7 @@ describe("editing, leaving and adding another", () => {
     expect(hideModal).not.toHaveBeenCalled();
   });
 
-  test("[REC-R13.10] keeps editing when the user goes Back from 捨棄變更？", async () => {
+  test("keeps editing when the user goes Back from 捨棄變更？", async () => {
     // Back returns focus to the back button, whose tooltip measures itself.
     stubResizeObserver();
     const { hideModal } = renderTradeEditor({ isNarrow: true });
@@ -1282,7 +1282,7 @@ describe("stock suggestions", () => {
     expect(optionSids()).toEqual(["2454", "2317", "00878", "0050", "2330"]);
   });
 
-  test("[REC-R22.5] shows no list without records", async () => {
+  test("shows no list without records", async () => {
     renderTradeEditor();
     await user.click(stockInput());
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
@@ -1434,7 +1434,7 @@ describe("oversold sells", () => {
     expect(mockSaveTradeRecord).toHaveBeenCalledTimes(1);
   });
 
-  test("[REC-R24.12] flags the collapsed step", async () => {
+  test("flags the collapsed step", async () => {
     // The notice under the quantity is out of sight once its step collapses, and a
     // backfilled sell can leave the holdings line looking fine.
     renderTradeEditor({ trades: [trade("2330", "2026-11-20", 2000)], isNarrow: true });
@@ -1636,7 +1636,7 @@ describe("price limit", () => {
     expect(screen.queryByText(/今天的成交價應在/)).not.toBeInTheDocument();
   });
 
-  test("[REC-R25.5] accepts the lower limit", async () => {
+  test("accepts the lower limit", async () => {
     await typePrice("927", { stockInfo: quote(1045, 1030) });
     expect(screen.queryByText(/今天的成交價應在/)).not.toBeInTheDocument();
   });

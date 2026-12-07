@@ -272,7 +272,6 @@ class TestDailyUsage:
         assert days[0]["date"] == "2026-11-01"
         assert days[-1]["date"] == "2026-12-10"
 
-    @pytest.mark.scenario("ADMIN-R7.3")
     def test_ninety_days_start_on_recording_start(self) -> None:
         _record(_create_user("a"), date(2026, 9, 12))
 

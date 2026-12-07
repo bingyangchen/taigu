@@ -160,7 +160,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：列表列出 2330 與 2317，沒有 1301。
 
-## FAV-R7.1 搜尋不到自選股
+## FAV-R7.2 點選「清除搜尋」
 
 前端沒有自動化 test。
 
@@ -168,15 +168,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 4. 在搜尋框輸入「9999」。
-
-預期：列表的位置顯示「找不到符合的股票」與「清除搜尋」按鈕。
-
-## FAV-R7.2 點選「清除搜尋」
-
-前端沒有自動化 test。
-
-1. 完成 FAV-R7.1 的所有步驟。
-2. 點選「清除搜尋」。
+5. 點選「清除搜尋」。
 
 預期：搜尋框變成空白，列表列出 2330、2317、1301。
 

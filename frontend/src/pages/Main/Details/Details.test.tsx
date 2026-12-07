@@ -395,7 +395,7 @@ test("[STOCK-R6.2] summarizes a stock the user does not hold", async () => {
   expect(summaryValue("平均成本")).toHaveTextContent(/^--$/);
 });
 
-test("[STOCK-R6.4] rounds an average cost to two decimals", async () => {
+test("rounds an average cost to two decimals", async () => {
   await showStandardDetails("/market/2330", "intraday");
   // HOLD-R3 computes these from the scenario's buys: 1,000 shares at 500 and 2,000 at 505.5.
   putTradeRecordResults({

@@ -205,7 +205,7 @@ describe.each(
     expectQuote({ 150: 99, 155: 103 }, 0, 150, "11:30");
   });
 
-  test("[MKT-R22.4] selects the last quote after recorded data", () => {
+  test("selects the last quote after recorded data", () => {
     expectQuote({ 150: 99, 155: 103 }, 270, 155, "11:35");
   });
 

@@ -74,7 +74,7 @@ test("[ISSUE-R6.3] asks before Back closes a report with content", async () => {
   expect(hideModal).not.toHaveBeenCalled();
 });
 
-test("[ISSUE-R5.5] keeps editing when the user goes Back from 捨棄變更？", async () => {
+test("keeps editing when the user goes Back from 捨棄變更？", async () => {
   // Back returns focus to the back button, whose tooltip measures itself.
   stubResizeObserver();
   const hideModal = vi.fn();

@@ -144,32 +144,25 @@ test("[STOCK-R14.5] keeps the note and the emptied editor when the user cancels 
 test.each([
   ["narrow", true],
   ["wide", false],
-])(
-  "[STOCK-R14.6] cancels clearing when the user goes Back (%s)",
-  async (_layout, isNarrow) => {
-    await openEditor({ savedNote: "等法說會", isNarrow });
-    await user.clear(getTextbox());
-    await user.click(screen.getByRole("button", { name: "儲存筆記" }));
-    expect(
-      await screen.findByRole("dialog", { name: "清空筆記？" }),
-    ).toBeInTheDocument();
+])("cancels clearing when the user goes Back (%s)", async (_layout, isNarrow) => {
+  await openEditor({ savedNote: "等法說會", isNarrow });
+  await user.clear(getTextbox());
+  await user.click(screen.getByRole("button", { name: "儲存筆記" }));
+  expect(await screen.findByRole("dialog", { name: "清空筆記？" })).toBeInTheDocument();
 
-    await pressBack();
+  await pressBack();
 
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("dialog", { name: "清空筆記？" }),
-      ).not.toBeInTheDocument(),
-    );
+  await waitFor(() =>
     expect(
-      screen.queryByRole("dialog", { name: "捨棄變更？" }),
-    ).not.toBeInTheDocument();
-    expect(isEditorOpen()).toBe(true);
-    expect(getTextbox()).toHaveValue("");
-    expect(pathname).toBe("/market/2330");
-    expect(sendRequest).not.toHaveBeenCalled();
-  },
-);
+      screen.queryByRole("dialog", { name: "清空筆記？" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(screen.queryByRole("dialog", { name: "捨棄變更？" })).not.toBeInTheDocument();
+  expect(isEditorOpen()).toBe(true);
+  expect(getTextbox()).toHaveValue("");
+  expect(pathname).toBe("/market/2330");
+  expect(sendRequest).not.toHaveBeenCalled();
+});
 
 test("[STOCK-R15.1] keeps the editor and the text when saving fails", async () => {
   const { default: RealApi } =
@@ -266,7 +259,7 @@ test("[STOCK-R17.4] asks again on every Back while the note has changes", async 
   expect(screen.getByRole("textbox", { hidden: true })).toHaveValue("法說會後再加碼");
 });
 
-test("[STOCK-R17.5] keeps editing when the user goes Back from 捨棄變更？", async () => {
+test("keeps editing when the user goes Back from 捨棄變更？", async () => {
   await openEditor({ savedNote: "等法說會", isNarrow: true });
   await user.clear(getTextbox());
   await user.type(getTextbox(), "法說會後再加碼");

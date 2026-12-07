@@ -438,25 +438,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：搜尋框裡是 2317，列表只剩 2317 鴻海的兩列。
 
-## REC-R18.1 還沒有任何紀錄
-
-前端沒有自動化 test。
-
-1. 執行「清空紀錄」的指令。
-2. 開啟 `https://local.taigu.tw/records`。
-
-預期：頁面顯示「目前沒有紀錄」。
-
-## REC-R18.2 沒有紀錄符合關鍵字
-
-前端沒有自動化 test。
-
-1. 執行「建立範例紀錄」的指令。
-2. 開啟 `https://local.taigu.tw/records`。
-3. 在搜尋框輸入 9999。
-
-預期：頁面顯示「目前沒有紀錄」。
-
 ## REC-R19.1 在另一台裝置修改過紀錄
 
 後端回傳其他裝置的修改由 unit test 驗證，畫面上的結果要人工確認，因為前端沒有自動化 test。這一節用 Chrome 的一般視窗當裝置 A，用無痕視窗當裝置 B。

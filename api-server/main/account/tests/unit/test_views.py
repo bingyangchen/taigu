@@ -1096,7 +1096,6 @@ class TestUpdateView:
         request.user = user
         return request
 
-    @pytest.mark.scenario("ACCT-R9.1")
     def test_update_username_success(
         self, request_obj: HttpRequest, user: User
     ) -> None:
@@ -1328,13 +1327,15 @@ class TestLoginAccountFixes:
         assert profile.username == (name[:64] if name and name.strip() else "使用者")
         assert profile.avatar_url is None
 
-    @pytest.mark.scenario("ACCT-R15.5")
+    @pytest.mark.scenario("ACCT-R2.2")
+    @pytest.mark.parametrize("google_has_profile", [True, False])
     def test_existing_google_login_keeps_custom_profile(
-        self, google: FakeGoogle, user: User
+        self, google: FakeGoogle, user: User, google_has_profile: bool
     ) -> None:
         google.claims["sub"] = user.oauth_id
-        google.claims.pop("name")
-        google.claims.pop("picture")
+        if not google_has_profile:
+            google.claims.pop("name")
+            google.claims.pop("picture")
         state, cookie = _start_authorization(LOGIN_REDIRECT_URI)
         response = google_login(
             _make_callback_request(LOGIN_REDIRECT_URI, state, cookie)
