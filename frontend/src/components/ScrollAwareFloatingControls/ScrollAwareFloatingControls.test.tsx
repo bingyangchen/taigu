@@ -76,7 +76,7 @@ test.each([
     moveTo(scrollTop, true);
 
     expect(controls).toHaveClass(/hidden/);
-    expect(controls).toHaveClass(/no_transition/);
+    expect(controls).toHaveClass(/no_slide_transition/);
   },
 );
 

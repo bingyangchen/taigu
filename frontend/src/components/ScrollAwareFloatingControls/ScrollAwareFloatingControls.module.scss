@@ -17,13 +17,13 @@
     justify-content: center;
     align-self: center;
     width: calc(100% - 32px);
-    height: 48px;
+    height: var(--layout-search-box-height);
     margin: var(--space-150) var(--space-200) var(--space-200);
     padding: var(--space-100) var(--space-050);
-    border: 0.5px solid var(--color-border-subtle);
-    background-color: var(--color-bg-muted);
+    @include ds.hairline-quiet-field;
     backdrop-filter: blur(10px) saturate(150%);
     transition:
+      ds.$quiet-field-transition,
       transform var(--duration-base) var(--ease-standard),
       opacity var(--duration-base) var(--ease-standard);
     will-change: transform;
@@ -39,12 +39,12 @@
       pointer-events: none;
     }
 
-    &.no_transition {
-      transition: none;
+    &.no_slide_transition {
+      transition: ds.$quiet-field-transition;
     }
 
     @media (prefers-reduced-motion: reduce) {
-      transition: none;
+      transition: ds.$quiet-field-transition;
     }
   }
 
@@ -55,7 +55,7 @@
     position: sticky;
     top: var(--space-150);
     align-self: flex-start;
-    height: 48px;
+    height: var(--layout-search-box-height);
     margin: var(--space-150) 0;
     @include ds.expanding-search-box;
 
