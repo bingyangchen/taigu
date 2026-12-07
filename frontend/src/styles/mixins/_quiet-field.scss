@@ -3,6 +3,12 @@ $-transition: (
   border-color var(--duration-fast) var(--ease-standard)
 );
 
+// The focused look of a quiet field, for a field that keeps its own resting look.
+@mixin quiet-field-focused {
+  border-color: var(--color-border-medium);
+  background-color: var(--color-bg-frosted);
+}
+
 // A search field or select that sits on the segmented control's track colour and
 // takes the list's translucent background and a border only while focused.
 @mixin quiet-field {
@@ -11,8 +17,7 @@ $-transition: (
   transition: $-transition;
 
   &:focus-within {
-    border-color: var(--color-border-medium);
-    background-color: var(--color-bg-frosted);
+    @include quiet-field-focused;
   }
 }
 

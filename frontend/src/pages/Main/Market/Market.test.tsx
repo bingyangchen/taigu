@@ -10,6 +10,7 @@ import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { mockNetworkStatus } from "../../../testing/network";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
+import type { StockInfo } from "../../../types/stock";
 import Api from "../../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../../utils/session";
 import Market from "./Market";
@@ -19,22 +20,17 @@ vi.mock("../../../storage/localDatabase");
 
 const sendRequest = Api.sendRequest as Mock;
 
-interface StockQuote {
-  sid: string;
-  name: string;
-  close: number;
-  fluct_price: number;
-}
+type StockPrice = Pick<StockInfo, "sid" | "name" | "close" | "fluct_price">;
 
 // What the price endpoint answers; `null` makes it fail as if the backend were down.
-let sidToQuote: Record<string, StockQuote> | null;
+let sidToStockPrice: Record<string, StockPrice> | null;
 
-function makeQuote(
+function makeStockPrice(
   sid: string,
   name: string,
   close: number,
   fluctPrice = 0,
-): StockQuote {
+): StockPrice {
   return { sid, name, close, fluct_price: fluctPrice };
 }
 
@@ -51,11 +47,11 @@ beforeEach(() => {
   mockNetworkStatus().setOnline(true);
   store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   store.dispatch(changeMarketPageSubpage("holding"));
-  sidToQuote = { "2330": makeQuote("2330", "台積電", 600, 6) };
+  sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 600, 6) };
   sendRequest.mockReset().mockImplementation(async (endpoint: string) => {
     if (endpoint.startsWith("market/current-stock-info")) {
-      if (sidToQuote === null) throw new TypeError("Failed to fetch");
-      return sidToQuote;
+      if (sidToStockPrice === null) throw new TypeError("Failed to fetch");
+      return sidToStockPrice;
     }
     return { data: [] };
   });
@@ -121,10 +117,10 @@ test("keeps a holding under one lot in 股", async () => {
 
 test("[FAV-R4.1] switches the list to the favorites", async () => {
   mockViewport(PHONE_PORTRAIT);
-  sidToQuote = {
-    "2330": makeQuote("2330", "台積電", 600, 6),
-    "2317": makeQuote("2317", "鴻海", 200, -2),
-    "1301": makeQuote("1301", "台塑", 40, 0.5),
+  sidToStockPrice = {
+    "2330": makeStockPrice("2330", "台積電", 600, 6),
+    "2317": makeStockPrice("2317", "鴻海", 200, -2),
+    "1301": makeStockPrice("1301", "台塑", 40, 0.5),
   };
   for (const sid of ["2330", "2317", "1301"]) store.dispatch(fakeAddToFavorites(sid));
   await showHoldings(1000);
@@ -146,13 +142,13 @@ const retryButtonName = "重新整理關注的股票價格";
 // sets up.
 async function failFavoritePriceFetch(): Promise<void> {
   mockViewport(PHONE_PORTRAIT);
-  sidToQuote = { "2330": makeQuote("2330", "台積電", 1000) };
+  sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 1000) };
   store.dispatch(fakeAddToFavorites("2330"));
   await showHoldings(1000);
   await userEvent.click(screen.getByRole("tab", { name: "關注" }));
   expect(await screen.findByText("1,000")).toBeInTheDocument();
 
-  sidToQuote = null;
+  sidToStockPrice = null;
   await userEvent.click(screen.getByRole("tab", { name: "持股" }));
   await userEvent.click(screen.getByRole("tab", { name: "關注" }));
   await screen.findByRole("button", { name: retryButtonName });
@@ -165,7 +161,7 @@ test("[FAV-R12.1] keeps the last prices and shows the retry button", async () =>
 
 test("[FAV-R12.2] refetches when the retry button is pressed", async () => {
   await failFavoritePriceFetch();
-  sidToQuote = { "2330": makeQuote("2330", "台積電", 1010, 10) };
+  sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 1010, 10) };
 
   await userEvent.click(screen.getByRole("button", { name: retryButtonName }));
 
@@ -178,7 +174,7 @@ test("[FAV-R12.2] refetches when the retry button is pressed", async () => {
 test("[FAV-R12.3] hides the retry button after a scheduled refresh succeeds", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   await failFavoritePriceFetch();
-  sidToQuote = { "2330": makeQuote("2330", "台積電", 1010, 10) };
+  sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 1010, 10) };
 
   const refreshIntervalSeconds =
     store.getState().account.subscription.market_refresh_interval_seconds;

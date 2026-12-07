@@ -25,8 +25,14 @@
     backdrop-filter: blur(10px) saturate(150%);
     transition:
       transform var(--duration-base) var(--ease-standard),
-      opacity var(--duration-base) var(--ease-standard);
+      opacity var(--duration-base) var(--ease-standard),
+      background-color var(--duration-fast) var(--ease-standard),
+      border-color var(--duration-fast) var(--ease-standard);
     will-change: transform;
+
+    &:focus-within {
+      @include ds.quiet-field-focused;
+    }
 
     // The component sets `top`, since it also measures against it.
     &.detached {

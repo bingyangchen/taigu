@@ -284,8 +284,10 @@ test("[HOLD-R5.2] keeps the last holding price without a failure notice", async 
 
   failingEndpoint = "market/current-stock-info?sids=2330";
   stockClose = 610;
+  const requestsBefore = countRequests(failingEndpoint);
   await advance(30_000);
 
+  expect(countRequests(failingEndpoint)).toBeGreaterThan(requestsBefore);
   expect(screen.getByText("600")).toBeInTheDocument();
   expect(screen.queryByText("610")).not.toBeInTheDocument();
   expect(screen.queryByText("更新失敗")).not.toBeInTheDocument();

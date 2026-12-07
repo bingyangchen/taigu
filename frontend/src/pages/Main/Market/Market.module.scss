@@ -10,8 +10,10 @@ $summary-one-row-min-width: 640px;
 $retry-button-size: 32px;
 $touch-target-min-size: 44px;
 
-// The search field of the records and plans pages in the narrow layout: the quiet
-// field with a hairline border.
+// The height of the records and plans pages' search field.
+$control-height: 48px;
+
+// The look of the records and plans pages' search field in the narrow layout.
 @mixin -narrow-quiet-field {
   @include ds.quiet-field;
   border: 0.5px solid var(--color-border-subtle);
@@ -108,7 +110,7 @@ $touch-target-min-size: 44px;
   display: flex;
   align-items: center;
   min-width: 0;
-  height: 48px;
+  height: $control-height;
   border-radius: var(--radius-pill);
 
   @include ds.wide-layout {
@@ -147,7 +149,7 @@ $touch-target-min-size: 44px;
 .sort_menu {
   position: relative;
   flex: 0 0 auto;
-  height: 48px;
+  height: $control-height;
 
   // At the row's end, so the search box grows into the gap on focus without moving it.
   margin-inline-start: auto;
