@@ -19,6 +19,15 @@
 :root {
   @include -properties(color, color.$color);
   --opacity-frosted: #{color.$frosted-opacity};
+
+  // The gradient behind the main page. A sticky part of a frosted card repeats it, fixed
+  // to the viewport, under the card's frosted color, so the part looks like the card
+  // while hiding what scrolls under it.
+  --gradient-shell: linear-gradient(
+    180deg,
+    var(--color-bg-shell-top) 0%,
+    var(--color-bg-shell-bottom) 100%
+  );
   @include -properties(font-size, typography.$font-size);
   @include -properties(font-size, typography.$font-size-usage);
   @include -properties(font-size, typography.$font-size-fluid);

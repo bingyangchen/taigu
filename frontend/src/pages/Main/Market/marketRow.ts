@@ -1,5 +1,5 @@
 import { formatSignedRate, roundRate } from "../../../components/rateFormat";
-import { formatPerShareAmount } from "../../../components/stockPriceFormat";
+import { formatTrimmedStockPrice } from "../../../components/stockPriceFormat";
 import type { MarketStockValues } from "../../../utils/market";
 
 export type Tone = "up" | "down" | "neutral";
@@ -22,7 +22,7 @@ export const toneToChangeWord: Record<Tone, string> = {
 };
 
 export function formatClose(close: number | null): string {
-  return close === null ? "--" : formatPerShareAmount(close);
+  return close === null ? "--" : formatTrimmedStockPrice(close);
 }
 
 export function getPriceTone(fluctPrice: number): Tone {
@@ -50,5 +50,5 @@ export function formatVolume(quantity: number | null): string {
   const lots = quantity / 1000;
   return lots >= 10000
     ? `${(lots / 10000).toFixed(1)} 萬張`
-    : `${Math.round(lots).toLocaleString()} 張`;
+    : `${formatVolumeLots(quantity)} 張`;
 }

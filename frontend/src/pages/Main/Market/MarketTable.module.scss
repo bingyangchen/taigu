@@ -30,8 +30,8 @@ $sort-icon-size: 12px;
   // Stays in view while the rows scroll. Opaque, so the rows do not show through it,
   // yet the same color as the frosted card: the card's color over the page's gradient
   // fixed to the viewport. A backdrop-filter would only blur the rows, not hide them.
-  // Where fixed backgrounds are not supported, as on iPadOS, the header takes the
-  // gradient's top color, a shade off.
+  // A browser that ignores fixed backgrounds gives the header the gradient's top color,
+  // a shade off; architecture.md records that Safari on iPadOS 26.2 does not.
   thead th {
     position: sticky;
     top: 0;
@@ -40,7 +40,7 @@ $sort-icon-size: 12px;
     border-bottom-color: var(--color-border-default);
     background:
       linear-gradient(var(--color-bg-frosted) 0 0),
-      ds.shell-gradient() 0 0 / 100vw 100dvh no-repeat fixed;
+      var(--gradient-shell) 0 0 / 100vw 100dvh no-repeat fixed;
     color: var(--color-text-secondary);
     font-weight: var(--font-weight-medium);
 
@@ -199,6 +199,7 @@ th:first-child > .sort_button {
 
 .stock_link {
   display: block;
+
   // Long ETF names give way to the numbers rather than widening the table.
   max-width: 9em;
   overflow: hidden;

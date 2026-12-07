@@ -33,7 +33,7 @@ import Env from "../../../utils/env";
 import {
   getAllMarketSids,
   getStockName,
-  getVisibleMarketStocks,
+  makeVisibleMarketStocks,
   type MarketStockValues,
 } from "../../../utils/market";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
@@ -60,6 +60,7 @@ interface SortOption {
   /** The direction a click on the column's header sorts in, unless it is the sorted one. */
   firstDirection: SortDirection;
   directionToLabel: Record<SortDirection, string>;
+
   /** What the narrow menu shows for the first direction, where the full label is long. */
   shortLabel?: string;
 }
@@ -112,9 +113,12 @@ const TABLE_MIN_WIDTH_REM = 36;
 const makeSortOptionValue = ({ key, direction }: MarketSort): string =>
   `${key}:${direction}`;
 
-function parseSortValue(value: string): MarketSort {
+function parseSortOptionValue(value: string): MarketSort {
   const [key, direction] = value.split(":");
-  return { key: key as MarketSortKey, direction: direction as SortDirection };
+  if (!(key in sortKeyToOption) || (direction !== "asc" && direction !== "desc")) {
+    throw new Error(`Unknown sort option: ${value}`);
+  }
+  return { key: key as MarketSortKey, direction };
 }
 
 function getSortLabel({ key, direction }: MarketSort): string {
@@ -238,7 +242,7 @@ function Market() {
               isLoading={isLoading}
               sort={marketTabToSort[activeTab]}
               onSortChange={(key) => handleColumnSort(activeTab, key)}
-              getDetailPath={(sid) => getDetailPath(activeTab, sid)}
+              makeDetailPath={(sid) => makeDetailPath(activeTab, sid)}
             />
           ) : isLoading ? (
             renderSkeletonRows()
@@ -253,8 +257,8 @@ function Market() {
   const renderListRow = (activeTab: MarketTab, row: MarketRow): React.ReactNode => {
     const accessibleLabel =
       activeTab === "holding"
-        ? getHoldingAccessibleLabel(row)
-        : getFavoriteAccessibleLabel(row);
+        ? makeHoldingAccessibleLabel(row)
+        : makeFavoriteAccessibleLabel(row);
 
     return (
       <button
@@ -263,7 +267,7 @@ function Market() {
         data-scroll-anchor={`${activeTab}/${row.sid}`}
         className={styles.list_row}
         type="button"
-        onClick={() => navigate(getDetailPath(activeTab, row.sid))}
+        onClick={() => navigate(makeDetailPath(activeTab, row.sid))}
       >
         <div className={styles.row_line1}>
           <div className={styles.row_company}>
@@ -397,6 +401,7 @@ function Market() {
       key,
       direction: sortKeyToOption[key].firstDirection,
     }));
+
     // A sort chosen on the table that the menu lacks still shows as the menu's value.
     const isSortInMenu = menuSorts.some(
       (menuSort) => menuSort.key === sort.key && menuSort.direction === sort.direction,
@@ -411,7 +416,7 @@ function Market() {
             dispatch(
               changeMarketSort({
                 tab: activeTab,
-                sort: parseSortValue(event.target.value),
+                sort: parseSortOptionValue(event.target.value),
               }),
             )
           }
@@ -486,7 +491,7 @@ function Market() {
     return activeTab === "holding" ? "持股" : "關注";
   };
 
-  const getAccessibleChangeText = (row: MarketRow): string => {
+  const makeAccessibleChangeText = (row: MarketRow): string => {
     if (row.close === null) return "還沒有價格";
     if (row.fluctPrice === 0) return "今日持平";
     const change = `${toneToChangeWord[getPriceTone(row.fluctPrice)]} ${Math.abs(row.fluctPrice).toFixed(2)}`;
@@ -495,31 +500,39 @@ function Market() {
       : `${change}，${(row.absoluteChangeRate * 100).toFixed(2)}%`;
   };
 
-  const getAccessiblePriceText = (row: MarketRow): string => {
+  const makeAccessiblePriceText = (row: MarketRow): string => {
     return row.close === null ? "尚未取得價格" : `目前價格 ${formatClose(row.close)}`;
   };
 
-  const getHoldingAccessibleLabel = (row: MarketRow): string => {
+  // A stock without a price has no volume either, which its price text already says.
+  const makeAccessibleVolumeText = (row: MarketRow): string | null => {
+    if (row.volume !== null) return `成交量 ${formatVolume(row.volume)}`;
+    return row.close === null ? null : "目前還沒有成交";
+  };
+
+  const makeHoldingAccessibleLabel = (row: MarketRow): string => {
     return [
       `${row.name} ${row.sid}`,
-      getAccessiblePriceText(row),
-      getAccessibleChangeText(row),
+      makeAccessiblePriceText(row),
+      makeAccessibleChangeText(row),
       `庫存 ${formatHeldShares(row.shares)}`,
       `年化報酬率 ${formatXirr(row.xirr)}`,
     ].join("，");
   };
 
-  const getFavoriteAccessibleLabel = (row: MarketRow): string => {
+  const makeFavoriteAccessibleLabel = (row: MarketRow): string => {
     return [
       `${row.name} ${row.sid}`,
-      getAccessiblePriceText(row),
-      getAccessibleChangeText(row),
-      row.volume === null ? "尚未取得成交量" : `成交量 ${formatVolume(row.volume)}`,
-      ...(row.planText ? [row.planText] : []),
-    ].join("，");
+      makeAccessiblePriceText(row),
+      makeAccessibleChangeText(row),
+      makeAccessibleVolumeText(row),
+      row.planText,
+    ]
+      .filter((text) => text !== null)
+      .join("，");
   };
 
-  const getDetailPath = (activeTab: MarketTab, sid: string): string => {
+  const makeDetailPath = (activeTab: MarketTab, sid: string): string => {
     return `${Env.frontendRootPath}market/${activeTab}/${sid}`;
   };
 
@@ -559,10 +572,11 @@ function Market() {
   const activeTab = marketPageSubpageName;
   const allSids = getAllMarketSids(activeTab, stockWarehouse, favorites);
   const sort = marketTabToSort[activeTab];
+
   // Kept between renders that change none of these, since each holding's XIRR is costly.
   const visibleStocks = useMemo(
     () =>
-      getVisibleMarketStocks({
+      makeVisibleMarketStocks({
         tab: activeTab,
         searchText: marketSearchText,
         sort,

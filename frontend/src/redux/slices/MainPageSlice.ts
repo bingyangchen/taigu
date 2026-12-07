@@ -12,7 +12,8 @@ interface MainPageState {
   dashboardDaysToShow: number;
   stockDetailChartMode: StockDetailChartMode;
   marketPageSubpageName: MarketTab;
-  // Each tab keeps its own sort, since the tabs' tables have different columns (FAV-R5).
+
+  // Each tab keeps its own sort (FAV-R5).
   marketTabToSort: Record<MarketTab, MarketSort>;
   marketSearchText: string;
 }

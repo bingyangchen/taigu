@@ -14,7 +14,7 @@ import {
 } from "../intradayTrend";
 import { makeStockPriceAxisLayout } from "../stockPriceChart";
 import {
-  formatStockPriceAxisLabel,
+  formatTrimmedStockPrice,
   makeStockChangeTooltipLine,
   makeStockPriceTooltipLine,
 } from "../stockPriceFormat";
@@ -96,7 +96,7 @@ export function makeStockIntradayChartOption(
         margin: labelMargin,
         showMinLabel: false,
         showMaxLabel: false,
-        formatter: formatStockPriceAxisLabel,
+        formatter: formatTrimmedStockPrice,
       },
       axisLine: { show: false },
       axisTick: { show: false },

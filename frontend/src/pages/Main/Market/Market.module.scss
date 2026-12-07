@@ -12,12 +12,12 @@ $touch-target-min-size: 44px;
   display: flex;
   flex-direction: column;
   flex-grow: 1;
+
   // The content is as wide as the lists of 歷史紀錄 and 買賣計畫, with the same gutters.
   width: min(100%, calc(var(--layout-list-max-width) + 2 * var(--space-200)));
   min-height: 100%;
   margin: 0 auto;
-  padding: var(--layout-list-page-top-inset) var(--space-200)
-    calc(var(--space-1000) + var(--space-600));
+  padding: var(--layout-list-page-top-inset) var(--space-200) var(--space-150);
   color: var(--color-text-primary);
   letter-spacing: 0;
   container: market-page / inline-size;
@@ -25,7 +25,6 @@ $touch-target-min-size: 44px;
   // As on the 歷史紀錄 page, the page stays put and the list scrolls in its card.
   @include ds.wide-layout {
     height: 100dvh;
-    padding-bottom: var(--space-150);
   }
 
   @include ds.narrow-layout {

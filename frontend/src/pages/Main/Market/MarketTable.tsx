@@ -43,7 +43,7 @@ interface Props {
   isLoading: boolean;
   sort: MarketSort;
   onSortChange: (key: MarketSortKey) => void;
-  getDetailPath: (sid: string) => string;
+  makeDetailPath: (sid: string) => string;
 }
 
 export default function MarketTable({
@@ -52,7 +52,7 @@ export default function MarketTable({
   isLoading,
   sort,
   onSortChange,
-  getDetailPath,
+  makeDetailPath,
 }: Props) {
   const navigate = useNavigate();
   const columnKeys = tabToColumnKeys[tab];
@@ -108,7 +108,7 @@ export default function MarketTable({
             <div className={styles.stock_cell}>
               <Link
                 className={styles.stock_link}
-                to={getDetailPath(row.sid)}
+                to={makeDetailPath(row.sid)}
                 title={row.name}
               >
                 {row.name}
@@ -187,7 +187,7 @@ export default function MarketTable({
   ) => {
     if ((event.target as Element).closest("a, button")) return;
     if (window.getSelection()?.isCollapsed === false) return;
-    navigate(getDetailPath(sid));
+    navigate(makeDetailPath(sid));
   };
 
   const hasRowWithoutPrice = !isLoading && rows.some((row) => row.close === null);

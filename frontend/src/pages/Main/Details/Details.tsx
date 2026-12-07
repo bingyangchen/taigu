@@ -57,8 +57,8 @@ import { formatDateWithWeekday, getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
 import {
   calculateMarketValue,
-  getVisibleMarketSids,
   makeStockPriceHistory,
+  makeVisibleMarketSids,
 } from "../../../utils/market";
 import {
   CAN_HOVER_QUERY,
@@ -110,7 +110,7 @@ const selectNavigableSids = createSelector(
     sidTradeRecordsMap,
     cashDividendRecords,
   ) =>
-    getVisibleMarketSids({
+    makeVisibleMarketSids({
       tab,
       searchText,
       sort,

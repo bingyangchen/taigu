@@ -13,8 +13,8 @@ const withoutTrailingZerosFormat = new Intl.NumberFormat("zh-TW", {
   maximumFractionDigits: 2,
 });
 
-/** A price on a chart axis, without trailing zeros (ui-guidelines.md). */
-export function formatStockPriceAxisLabel(value: number): string {
+/** A stock price without trailing zeros, as in a list or on a chart axis (ui-guidelines.md). */
+export function formatTrimmedStockPrice(value: number): string {
   return withoutTrailingZerosFormat.format(value);
 }
 

@@ -21,7 +21,8 @@ import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { mockNetworkStatus } from "../../../testing/network";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
-import { stubWorker } from "../../../testing/worker";
+import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
+import type { ComputedTradeRecordState } from "../../../types";
 import Api from "../../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../../utils/session";
 import Details from "./Details";
@@ -246,39 +247,56 @@ interface TradeRecordResults {
   sidGainMap?: Record<string, number>;
 }
 
-// Stands in for the results the trade records worker computes. The store drops a
-// result whose request it never saw start, so the request starts first.
+// Stands in for the results the trade records worker computes.
 function putTradeRecordResults({
   sidCashInvestedMap = {},
   stockWarehouse = {},
   sidGainMap = {},
 }: TradeRecordResults): void {
+  putTradeRecordState({
+    tradeRecords: [],
+    sidTradeRecordsMap: {},
+    sidHandlingFeeMap: {},
+    sidGainMap,
+    sidYearlyGainMap: {},
+    sidCashInvestedMap,
+    stockWarehouse,
+    totalCashInvested: Object.values(sidCashInvestedMap).reduce(
+      (sum, amount) => sum + amount,
+      0,
+    ),
+    grossHandlingFee: 0,
+    cashInvestedChartData: [],
+    tradeVolumeChartData: [],
+    averageCashInvested: 0,
+  });
+}
+
+// The store drops a result whose request it never saw start, so the request starts first.
+function putTradeRecordState(state: ComputedTradeRecordState): void {
   act(() => {
     store.dispatch(fetchAllTradeRecords.pending("request", "1"));
-    store.dispatch(
-      fetchAllTradeRecords.fulfilled(
-        {
-          tradeRecords: [],
-          sidTradeRecordsMap: {},
-          sidHandlingFeeMap: {},
-          sidGainMap,
-          sidYearlyGainMap: {},
-          sidCashInvestedMap,
-          stockWarehouse,
-          totalCashInvested: Object.values(sidCashInvestedMap).reduce(
-            (sum, amount) => sum + amount,
-            0,
-          ),
-          grossHandlingFee: 0,
-          cashInvestedChartData: [],
-          tradeVolumeChartData: [],
-          averageCashInvested: 0,
-        },
-        "request",
-        "1",
-      ),
-    );
+    store.dispatch(fetchAllTradeRecords.fulfilled(state, "request", "1"));
   });
+}
+
+// Puts 2330's trade records, given in the order the user added them, through the trade
+// records worker's own code.
+async function putTradeRecordsOf2330(
+  records: { dealTime: string; price: number; shares: number; fee?: number }[],
+): Promise<void> {
+  const state = await computeTradeRecordState(
+    records.map(({ dealTime, price, shares, fee = 0 }, index) => ({
+      id: index + 1,
+      deal_time: dealTime,
+      sid: "2330",
+      company_name: "台積電",
+      deal_price: price,
+      deal_quantity: shares,
+      handling_fee: fee,
+    })),
+  );
+  putTradeRecordState(state);
 }
 
 function summaryValue(label: string): Element | null {
@@ -323,6 +341,47 @@ test("[STOCK-R6.1] summarizes a holding", async () => {
   expect(summaryValue("庫存")).toHaveTextContent(/^1張$/);
   expectDollars("平均成本", "500");
   expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
+});
+
+test("[HOLD-R2.1] takes a sale out of the earliest buys first", async () => {
+  await showStandardDetails("/market/holding/2330", "intraday");
+  await putTradeRecordsOf2330([
+    { dealTime: "2024-01-02", price: 100, shares: 1000 },
+    { dealTime: "2024-02-01", price: 120, shares: 1000 },
+    { dealTime: "2024-03-01", price: 130, shares: -1500 },
+  ]);
+  expect(summaryValue("庫存")).toHaveTextContent(/^500股$/);
+  expectDollars("現金投入", "60,000");
+  expectDollars("平均成本", "120");
+});
+
+test("[HOLD-R2.2] orders trades by their dates, not by when they were added", async () => {
+  await showStandardDetails("/market/holding/2330", "intraday");
+  await putTradeRecordsOf2330([
+    { dealTime: "2024-02-01", price: 120, shares: 1000 },
+    { dealTime: "2024-01-02", price: 100, shares: 1000 },
+    { dealTime: "2024-03-01", price: 130, shares: -1000 },
+  ]);
+  expectDollars("平均成本", "120");
+});
+
+test("[HOLD-R2.3] orders the buys of one day by when they were added", async () => {
+  await showStandardDetails("/market/holding/2330", "intraday");
+  await putTradeRecordsOf2330([
+    { dealTime: "2024-01-02", price: 100, shares: 1000 },
+    { dealTime: "2024-01-02", price: 110, shares: 1000 },
+    { dealTime: "2024-01-03", price: 120, shares: -1000 },
+  ]);
+  expectDollars("平均成本", "110");
+});
+
+test("[HOLD-R3.1] leaves the handling fee out of the cash invested", async () => {
+  await showStandardDetails("/market/holding/2330", "intraday");
+  await putTradeRecordsOf2330([
+    { dealTime: "2024-01-02", price: 100, shares: 1000, fee: 142 },
+  ]);
+  expectDollars("現金投入", "100,000");
+  expectDollars("平均成本", "100");
 });
 
 test("[STOCK-R6.2] summarizes a stock the user does not hold", async () => {

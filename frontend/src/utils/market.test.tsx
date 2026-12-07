@@ -4,9 +4,9 @@ import { expect, test } from "vitest";
 
 import type { MarketSort, StockInfo } from "../types";
 import {
-  getVisibleMarketSids,
   makeStockPriceHistory,
-  type MarketSidsContext,
+  makeVisibleMarketSids,
+  type MarketStocksContext,
 } from "./market";
 
 const DATE_TO_CLOSE = {
@@ -63,8 +63,8 @@ function makeStockInfo(
 
 function makeContext(
   sort: MarketSort,
-  overrides: Partial<MarketSidsContext> = {},
-): MarketSidsContext {
+  overrides: Partial<MarketStocksContext> = {},
+): MarketStocksContext {
   return {
     tab: "favorites",
     searchText: "",
@@ -79,7 +79,7 @@ function makeContext(
   };
 }
 
-const PRICED_FAVORITES: Partial<MarketSidsContext> = {
+const PRICED_FAVORITES: Partial<MarketStocksContext> = {
   favorites: ["2330", "2317", "0050"],
   sidStockInfoMap: {
     "2330": makeStockInfo("2330", "台積電", 1010, 10),
@@ -90,7 +90,7 @@ const PRICED_FAVORITES: Partial<MarketSidsContext> = {
 
 test("[FAV-R8.1] sorts by the size of today's move, largest first", () => {
   expect(
-    getVisibleMarketSids(
+    makeVisibleMarketSids(
       makeContext({ key: "fluct", direction: "desc" }, PRICED_FAVORITES),
     ),
   ).toEqual(["2317", "0050", "2330"]);
@@ -98,19 +98,19 @@ test("[FAV-R8.1] sorts by the size of today's move, largest first", () => {
 
 test("sorts by price in either direction", () => {
   expect(
-    getVisibleMarketSids(
+    makeVisibleMarketSids(
       makeContext({ key: "price", direction: "desc" }, PRICED_FAVORITES),
     ),
   ).toEqual(["2330", "0050", "2317"]);
   expect(
-    getVisibleMarketSids(
+    makeVisibleMarketSids(
       makeContext({ key: "price", direction: "asc" }, PRICED_FAVORITES),
     ),
   ).toEqual(["2317", "0050", "2330"]);
 });
 
 test("[FAV-R8.4] keeps a holding without a price last when market value is reversed", () => {
-  const holdings: Partial<MarketSidsContext> = {
+  const holdings: Partial<MarketStocksContext> = {
     tab: "holding",
     stockWarehouse: {
       "2330": Array<number>(500).fill(500),
@@ -123,19 +123,19 @@ test("[FAV-R8.4] keeps a holding without a price last when market value is rever
     },
   };
   expect(
-    getVisibleMarketSids(
-      makeContext({ key: "marketValue", direction: "asc" }, holdings),
+    makeVisibleMarketSids(
+      makeContext({ key: "marketValue", direction: "desc" }, holdings),
     ),
-  ).toEqual(["2317", "2330", "6789"]);
+  ).toEqual(["2330", "2317", "6789"]);
   expect(
-    getVisibleMarketSids(
+    makeVisibleMarketSids(
       makeContext({ key: "marketValue", direction: "asc" }, holdings),
     ),
   ).toEqual(["2317", "2330", "6789"]);
 });
 
 test("keeps stocks without a price or volume last in either direction", () => {
-  const context: Partial<MarketSidsContext> = {
+  const context: Partial<MarketStocksContext> = {
     favorites: ["9999", "2330", "2317"],
     sidStockInfoMap: {
       "2330": { ...makeStockInfo("2330", "台積電", 1000), quantity: 3_500_000 },
@@ -145,7 +145,7 @@ test("keeps stocks without a price or volume last in either direction", () => {
   for (const key of ["price", "fluct", "volume"] as const) {
     for (const direction of ["asc", "desc"] as const) {
       expect(
-        getVisibleMarketSids(makeContext({ key, direction }, context)).at(-1),
+        makeVisibleMarketSids(makeContext({ key, direction }, context)).at(-1),
       ).toBe("9999");
     }
   }
@@ -153,7 +153,7 @@ test("keeps stocks without a price or volume last in either direction", () => {
 
 test("sorts names by stroke count, and reverses them", () => {
   const names = ["鴻海", "台積電", "中華電", "聯發科", "台塑"];
-  const context: Partial<MarketSidsContext> = {
+  const context: Partial<MarketStocksContext> = {
     favorites: names,
     sidStockInfoMap: Object.fromEntries(
       names.map((name) => [name, makeStockInfo(name, name, 100)]),
@@ -161,16 +161,16 @@ test("sorts names by stroke count, and reverses them", () => {
   };
   const strokeOrder = ["中華電", "台塑", "台積電", "聯發科", "鴻海"];
   expect(
-    getVisibleMarketSids(makeContext({ key: "name", direction: "asc" }, context)),
+    makeVisibleMarketSids(makeContext({ key: "name", direction: "asc" }, context)),
   ).toEqual(strokeOrder);
   expect(
-    getVisibleMarketSids(makeContext({ key: "name", direction: "desc" }, context)),
+    makeVisibleMarketSids(makeContext({ key: "name", direction: "desc" }, context)),
   ).toEqual(strokeOrder.toReversed());
 });
 
 test("sorts only the stocks that match the search", () => {
   expect(
-    getVisibleMarketSids(
+    makeVisibleMarketSids(
       makeContext(
         { key: "price", direction: "asc" },
         { ...PRICED_FAVORITES, searchText: "台" },
@@ -181,14 +181,14 @@ test("sorts only the stocks that match the search", () => {
 
 test("leaves the favorites list in the store unsorted", () => {
   const favorites = ["2330", "2317", "0050"];
-  getVisibleMarketSids(
+  makeVisibleMarketSids(
     makeContext({ key: "price", direction: "asc" }, { ...PRICED_FAVORITES, favorites }),
   );
   expect(favorites).toEqual(["2330", "2317", "0050"]);
 });
 
 test("sorts a stock whose change has no percent last, as one without a price", () => {
-  const favorites: Partial<MarketSidsContext> = {
+  const favorites: Partial<MarketStocksContext> = {
     favorites: ["1101", "2330", "2317"],
     sidStockInfoMap: {
       // Newly listed: the whole price is the day's change, so there is no previous close.
@@ -199,13 +199,13 @@ test("sorts a stock whose change has no percent last, as one without a price", (
   };
   for (const direction of ["desc", "asc"] as const) {
     expect(
-      getVisibleMarketSids(makeContext({ key: "fluct", direction }, favorites)).at(-1),
+      makeVisibleMarketSids(makeContext({ key: "fluct", direction }, favorites)).at(-1),
     ).toBe("1101");
   }
 });
 
 test("gives a stock without a price no volume, so it sorts last by volume", () => {
-  const favorites: Partial<MarketSidsContext> = {
+  const favorites: Partial<MarketStocksContext> = {
     favorites: ["2454", "2330"],
     sidStockInfoMap: {
       "2454": { ...makeStockInfo("2454", "聯發科", 0), quantity: 5_000_000 },
@@ -213,6 +213,6 @@ test("gives a stock without a price no volume, so it sorts last by volume", () =
     },
   };
   expect(
-    getVisibleMarketSids(makeContext({ key: "volume", direction: "desc" }, favorites)),
+    makeVisibleMarketSids(makeContext({ key: "volume", direction: "desc" }, favorites)),
   ).toEqual(["2330", "2454"]);
 });

@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import {
   formatPerShareAmount,
   formatStockChange,
-  formatStockPriceAxisLabel,
+  formatTrimmedStockPrice,
 } from "./stockPriceFormat";
 
 test.each([
@@ -23,7 +23,7 @@ test.each([
 );
 
 test("leaves the trailing zeros out of an axis price", () => {
-  expect([2450, 23.5, 23.45].map(formatStockPriceAxisLabel)).toEqual([
+  expect([2450, 23.5, 23.45].map(formatTrimmedStockPrice)).toEqual([
     "2,450",
     "23.5",
     "23.45",
