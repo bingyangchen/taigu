@@ -10,7 +10,7 @@ $-body-max-width: 720px;
 
 .main {
   // On the page, not the header: the issue report's FormPageShell header shares it.
-  --page-header-solid-bg: var(--color-bg-subtle);
+  --page-header-bg: var(--color-bg-subtle);
   display: flex;
   flex-direction: column;
   align-items: center;

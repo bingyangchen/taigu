@@ -52,9 +52,9 @@ type Props = Leading & {
   scrollContainerRef?: RefObject<HTMLElement | null>;
   /**
    * In the wide layout, the row lines up with the page's content through
-   * `--page-header-max-width` and `--page-header-gutter`. In the narrow layout, the
-   * header turns the page's background color, `--page-header-solid-bg`, as the page
-   * scrolls under it.
+   * `--page-header-max-width` and `--page-header-gutter`. As the page scrolls under the
+   * header, the header takes the page's background color, `--page-header-bg`: solid in
+   * the narrow layout, frosted in the wide one.
    */
   className?: string;
 };

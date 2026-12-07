@@ -2,7 +2,7 @@
 
 .main {
   // The legal pages have no background of their own, so the browser's white shows.
-  --page-header-solid-bg: var(--color-bg-surface);
+  --page-header-bg: var(--color-bg-surface);
 }
 
 // The logo image leaves this much empty space before the wordmark at size m; the

@@ -5,6 +5,11 @@
   height: 100%;
   overflow: auto;
 
+  // The wide layout keeps the gradient behind the header, which sits at its top.
+  @include ds.wide-layout {
+    --page-header-bg: var(--color-bg-shell-top);
+  }
+
   // The narrow body's background goes through the same colors as the page scrolls
   // (`body.main-page-gradient-scroll` and `shell-color-follows-scroll` in
   // _global.scss), so change them together.
@@ -25,9 +30,8 @@
 
   &.white_mobile_shell,
   &.surface_mobile_shell {
-    --page-header-solid-bg: var(--mobile-shell-bg);
-
     @include ds.narrow-layout {
+      --page-header-bg: var(--mobile-shell-bg);
       background: var(--mobile-shell-bg);
 
       & > .body {
@@ -67,6 +71,7 @@
   }
 
   &.mobile_detail_shell {
+    --page-header-bg: var(--color-bg-page);
     background: var(--color-bg-page);
   }
 

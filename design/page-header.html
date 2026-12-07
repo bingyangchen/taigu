@@ -123,6 +123,8 @@
         width: 100%;
         height: 600px;
         border-radius: var(--radius-xl);
+        /* The header sits at the gradient's top. */
+        --page-bg: var(--color-bg-shell-top);
         background: linear-gradient(var(--color-bg-shell-top), var(--color-bg-shell-bottom));
       }
 
@@ -268,7 +270,8 @@
         inset: 0;
         z-index: -1;
         box-shadow: inset 0 -1px 0 var(--color-border-subtle);
-        background-color: var(--color-bg-frosted);
+        /* The page's own background, as translucent as --color-bg-frosted. */
+        background-color: color-mix(in srgb, var(--page-bg) 60%, transparent);
         backdrop-filter: blur(10px) saturate(150%);
         opacity: var(--frost-progress);
       }
@@ -357,6 +360,12 @@
         height: 22px;
       }
 
+      /* A centered chevron looks off to the side its arms open toward, so it moves
+         1px toward its point. */
+      .app_bar_start > .RoundButton_main svg {
+        translate: -1px 0;
+      }
+
       /*
        * Wide: the title sits right after the back button, at the start of the row,
        * which lines up with the content below; centered on a 1,000px row it would sit
@@ -373,12 +382,6 @@
 
         .app_bar_title {
           justify-content: flex-start;
-        }
-
-        /* Optical alignment: the back icon and the logo line up with the content's
-           left edge, not their boxes. */
-        .app_bar_start > .RoundButton_main {
-          margin-inline-start: calc((16px - 44px) / 2);
         }
       }
 
@@ -407,7 +410,7 @@
         }
       }
 
-      /* Narrow: the bar turns the page's own background instead of frosted. */
+      /* Narrow: the bar turns the page's own background, solid, not frosted. */
       @container device (width < 600px) {
         .app_bar::before {
           background-color: var(--page-bg);
