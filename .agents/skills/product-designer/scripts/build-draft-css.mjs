@@ -28,6 +28,8 @@ const COMPONENTS = [
   "StockPicker",
   "Modal",
   "FormPageShell",
+  "PageHeader",
+  "LiveIndicator",
   "DestructiveActionSection",
   "RecordEditor",
   "SearchKeywordInput",

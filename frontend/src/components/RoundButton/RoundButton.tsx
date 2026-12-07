@@ -9,7 +9,6 @@ interface Props {
   onMouseDown?: MouseEventHandler<HTMLButtonElement>;
   className?: string;
   size?: "m" | "l";
-  frosted?: boolean;
   disabled?: boolean;
   hint_text?: string;
   "aria-label"?: string;
@@ -21,7 +20,6 @@ export default function RoundButton({
   onMouseDown,
   className,
   size,
-  frosted,
   disabled,
   hint_text,
   "aria-label": ariaLabel,
@@ -33,7 +31,6 @@ export default function RoundButton({
       className={[
         styles.main,
         size === "l" && styles.l,
-        frosted && styles.frosted,
         disabled && styles.disabled,
         className,
       ]

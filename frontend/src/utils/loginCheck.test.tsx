@@ -15,6 +15,7 @@ import OfflineNotice from "../components/OfflineNotice/OfflineNotice";
 import { store } from "../redux/store";
 import myRouter from "../router";
 import { mockNetworkStatus } from "../testing/network";
+import { stubResizeObserver } from "../testing/resizeObserver";
 import Api, { ApiError, ConnectionError } from "./api";
 import { requireLogin } from "./loginCheck";
 import { consumeReturnUrl } from "./returnUrl";
@@ -116,13 +117,7 @@ function getPaths(routes: RouteObject[] | undefined): string[] {
 beforeEach(() => {
   vi.useFakeTimers();
   network = mockNetworkStatus();
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe(): void {}
-      disconnect(): void {}
-    },
-  );
+  stubResizeObserver();
   network.setOnline(true);
   sessionStorage.clear();
   sendRequest.mockReset();

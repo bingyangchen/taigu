@@ -1,7 +1,4 @@
-// The settings pages' header stays at the top while the page scrolls.
+// Spans the settings page, so its background reaches both sides of the screen.
 .main {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-header);
-  padding: 0 var(--space-150) 0 var(--space-100);
+  align-self: stretch;
 }

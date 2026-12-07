@@ -18,13 +18,11 @@ import {
   HandlingFeeDiscountEditor,
   InfiniteScrollSentinel,
   ListRow,
-  RoundButton,
-  ScrollThresholdContainer,
+  PageHeader,
   SegmentedControl,
   SpeedDial,
 } from "../../../components";
 import { formatMoney } from "../../../components/moneyFormat";
-import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { deleteDiscount } from "../../../redux/slices/HandlingFeeDiscountSlice";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
@@ -157,36 +155,15 @@ function HandlingFee() {
       {activeModalName === "discountModal" && (
         <HandlingFeeDiscountEditor hideModal={() => setActiveModalName(null)} />
       )}
+      <PageHeader
+        className={styles.page_header}
+        title="費用與稅"
+        backHint="回儀表板"
+        onBack={returnToDashboard}
+      />
       <div className={styles.main}>
         <SpeedDial />
-        {isNarrowLayout && (
-          <ScrollThresholdContainer>
-            {(isScrolled) => (
-              <div
-                className={`${styles.mobile_back_button_container} ${
-                  isScrolled ? styles.scrolled : ""
-                }`}
-              >
-                <RoundButton
-                  onClick={returnToDashboard}
-                  size="l"
-                  frosted={isScrolled}
-                  hint_text="回儀表板"
-                >
-                  <Icons.IconChevronLeft sideLength="16" />
-                </RoundButton>
-              </div>
-            )}
-          </ScrollThresholdContainer>
-        )}
         <div className={styles.container}>
-          {!isNarrowLayout && (
-            <div className={styles.desktop_back_button_container}>
-              <RoundButton onClick={returnToDashboard} size="l" hint_text="回儀表板">
-                <Icons.IconChevronLeft sideLength="16" />
-              </RoundButton>
-            </div>
-          )}
           <div className={styles.left_block}>
             <div className={styles.handling_fee_section}>
               <div className={styles.title}>累積費用與稅</div>
@@ -317,6 +294,8 @@ function makeHandlingFeeChartOption(
       axisLabel: {
         color: COLORS.textSecondary,
         fontSize: FONT_SIZES.chartTick,
+        // A short viewport makes the chart short enough for the labels to collide.
+        hideOverlap: true,
         formatter: (value: number) => {
           if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
           if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;

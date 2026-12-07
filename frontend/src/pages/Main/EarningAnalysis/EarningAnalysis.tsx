@@ -221,30 +221,34 @@ function EarningAnalysis() {
   };
 
   return (
-    <div className={styles.main}>
-      <SpeedDial />
+    <>
       <PageHeader
         className={styles.page_header}
         title="收益分析"
         backHint="回儀表板"
         onBack={returnToDashboard}
       />
-      {companyNames.failed && (
-        <p className={styles.notice}>
-          <Icons.IconInfoCircle sideLength="14" />
-          暫時取不到公司名稱，先以股票代號顯示。
-        </p>
-      )}
-      <section className={styles.card} aria-label="收益分析" aria-busy={isLoading}>
-        {renderContent()}
-      </section>
-      {activeModalName === "createTradeRecord" && (
-        <TradeRecordEditor hideModal={() => setActiveModalName(null)} />
-      )}
-      {activeModalName === "createCashDividend" && (
-        <CashDividendRecordEditor hideModal={() => setActiveModalName(null)} />
-      )}
-    </div>
+      <div className={styles.main}>
+        <SpeedDial />
+        {companyNames.failed && (
+          <p className={styles.notice}>
+            <Icons.IconInfoCircle sideLength="14" />
+            暫時取不到公司名稱，先以股票代號顯示。
+          </p>
+        )}
+        <section className={styles.card} aria-label="收益分析" aria-busy={isLoading}>
+          <div className={styles.card_scroller} data-page-scroll>
+            <div className={styles.card_content}>{renderContent()}</div>
+          </div>
+        </section>
+        {activeModalName === "createTradeRecord" && (
+          <TradeRecordEditor hideModal={() => setActiveModalName(null)} />
+        )}
+        {activeModalName === "createCashDividend" && (
+          <CashDividendRecordEditor hideModal={() => setActiveModalName(null)} />
+        )}
+      </div>
+    </>
   );
 }
 

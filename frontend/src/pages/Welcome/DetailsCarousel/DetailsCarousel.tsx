@@ -292,7 +292,7 @@ export default function DetailsCarousel({ labelledBy }: { labelledBy: string }) 
             disabled={currentIndex === stops.length - 1}
             onClick={() => handleArrowClick("next")}
           >
-            <Icons.IconChevronRight sideLength="14" />
+            <Icons.IconChevronRight sideLength="14" centered />
           </Button>
         </Tooltip>
       </div>

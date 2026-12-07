@@ -7,18 +7,25 @@ import { returnToSettings, settingsPagePath } from "../../utils/router";
 import PageHeader from "../PageHeader/PageHeader";
 import styles from "./HeaderForSettings.module.scss";
 
-function HeaderForSettings() {
+interface Props {
+  /** Sets the row's alignment variables, as PageHeader's `className` describes. */
+  className?: string;
+}
+
+function HeaderForSettings({ className }: Props) {
   const headerTitle = useAppSelector((state) => state.settingsPage.headerTitle);
   const location = useLocation();
   const navigate = useNavigate();
 
+  let currentPath = location.pathname;
+  if (currentPath[currentPath.length - 1] === "/") {
+    currentPath = currentPath.slice(0, -1);
+  }
+  const parentDirectory = currentPath.substring(0, currentPath.lastIndexOf("/"));
+  const isSubpage = parentDirectory === `${Env.frontendRootPath}${settingsPagePath}`;
+
   const goToParentDirectory = (): void => {
-    let currentPath = location.pathname;
-    if (currentPath[currentPath.length - 1] === "/") {
-      currentPath = currentPath.slice(0, -1);
-    }
-    const parentDirectory = currentPath.substring(0, currentPath.lastIndexOf("/"));
-    if (parentDirectory === `${Env.frontendRootPath}${settingsPagePath}`) {
+    if (isSubpage) {
       returnToSettings({ location, navigate });
       return;
     }
@@ -27,9 +34,9 @@ function HeaderForSettings() {
 
   return (
     <PageHeader
-      className={styles.main}
+      className={[styles.main, className].filter(Boolean).join(" ")}
       title={headerTitle}
-      backHint="上一頁"
+      backHint={isSubpage ? "回帳號與設定" : "回儀表板"}
       onBack={goToParentDirectory}
     />
   );

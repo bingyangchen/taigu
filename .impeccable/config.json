@@ -65,6 +65,15 @@
         ],
         "createdAt": "2026-12-06T08:30:04.771Z",
         "reason": "agent: the tracking comes from the app's own base body style in design/shared/components.css, which the draft must mirror; not set by the draft"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "design/page-header.html"
+        ],
+        "createdAt": "2026-12-06T13:46:15.751Z",
+        "reason": "ui-guidelines.md 文字對比 sets 3:1 for secondary text at 14-16px; the flagged pairs are --color-text-secondary at 4.1:1 and 3.7:1"
       }
     ]
   }

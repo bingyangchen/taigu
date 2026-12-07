@@ -1,6 +1,8 @@
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import React, {
+  createContext,
   forwardRef,
+  useContext,
   useId,
   useImperativeHandle,
   useLayoutEffect,
@@ -547,6 +549,12 @@ export function RecordSavedView({
   );
 }
 
+// The editor's body is what scrolls the edit page, so the page's header reads its
+// scroll position; EditorBody fills this in when it renders inside the page.
+const PageBodyRefContext = createContext<React.RefObject<HTMLDivElement | null> | null>(
+  null,
+);
+
 interface RecordEditorFrameProps {
   presentation: "modal" | "page";
   title: string;
@@ -577,6 +585,7 @@ export function RecordEditorFrame({
 }: RecordEditorFrameProps): React.ReactElement {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
   const pageRef = useRef<HTMLElement>(null);
+  const pageBodyRef = useRef<HTMLDivElement>(null);
   useDismissKeyboardOnDrag(pageRef, presentation === "page" && isCollapsible);
 
   // Fixing the page to the visible area undoes the browser's own scroll to the
@@ -600,7 +609,9 @@ export function RecordEditorFrame({
         titleRef={titleRef}
         sectionRef={pageRef}
         isDirty={isDirty}
-        discardButtonProps={{ children: "返回", onClick: onClose }}
+        backHint="返回"
+        onBack={onClose}
+        scrollContainerRef={pageBodyRef}
         className={`${isCollapsible ? styles.narrow_page : ""} ${
           keyboardViewport ? styles.keyboard_viewport : ""
         }`}
@@ -611,7 +622,7 @@ export function RecordEditorFrame({
             : undefined
         }
       >
-        {children}
+        <PageBodyRefContext value={pageBodyRef}>{children}</PageBodyRefContext>
       </FormPageShell>
     );
   }
@@ -666,7 +677,9 @@ export function EditorBody({
   steps: React.ReactNode;
   summary: React.ReactNode;
 }): React.ReactElement {
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const pageBodyRef = useContext(PageBodyRefContext);
+  const ownBodyRef = useRef<HTMLDivElement>(null);
+  const bodyRef = pageBodyRef ?? ownBodyRef;
   useClampScrollTop(bodyRef);
   return (
     <div

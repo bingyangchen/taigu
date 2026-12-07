@@ -8,9 +8,9 @@ import {
   HistoricalPriceLineChart,
   InventoryHistogram,
   Modal,
+  PageHeader,
   PercentSign,
   RoundButton,
-  ScrollThresholdContainer,
   SegmentedControl,
   Skeleton,
   SkeletonOverlay,
@@ -254,7 +254,7 @@ function Details() {
   const dispatch = useAppDispatch();
   const [state, setState, runAfterCommitCallbacks] =
     useMergedState<DetailsState>(INITIAL_STATE);
-  const mainRef = useRef<HTMLDivElement>(null);
+  const companyNameRef = useRef<HTMLHeadingElement>(null);
   const priceChartRef = useRef<HTMLDivElement>(null);
   const inventoryHistogramRef = useRef<HTMLDivElement>(null);
 
@@ -632,6 +632,7 @@ function Details() {
       : isWaitingHistoricalPrices && historicalChartDateCount === 0;
   const quoteDate = stockInfo?.date ? formatDateWithWeekday(stockInfo.date) : null;
   const isFavorite = favorites.includes(sid);
+  const hasStockSwitch = Boolean(stockListTab) && (!isNarrowLayout || canHover);
 
   const handleChartModeChange = (value: string): void => {
     dispatch(changeStockDetailChartMode(value as StockDetailChartMode));
@@ -647,19 +648,8 @@ function Details() {
       />
     </div>
   );
-  const returnToList = (): void => {
+  const goBack = (): void => {
     navigateBack({ location, navigate }, `${Env.frontendRootPath}market`);
-  };
-  const handleScrollToTop = (): void => {
-    let element: HTMLElement | null = mainRef.current;
-    while (element?.parentElement) {
-      element = element.parentElement;
-      if (element.scrollHeight > element.clientHeight) {
-        element.scrollTo({ top: 0, behavior: "smooth" });
-        return;
-      }
-    }
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const changeFavStatus = (): void => {
     if (isFavorite) {
@@ -732,7 +722,7 @@ function Details() {
                       size="l"
                       onClick={() => setState({ activeMaterialFact: m })}
                     >
-                      <Icons.IconChevronRight />
+                      <Icons.IconChevronRight centered />
                     </RoundButton>
                   </div>
                 </div>
@@ -789,56 +779,52 @@ function Details() {
   return (
     <>
       {activeModal}
-      <div className={styles.main} ref={mainRef} {...swipeHandlers}>
-        {isNarrowLayout && (
-          <ScrollThresholdContainer>
-            {(isScrolled) => (
-              <div className={styles.mobile_back_button_container}>
+      <PageHeader
+        className={`${styles.page_header} ${hasStockSwitch ? styles.with_stock_switch : ""}`}
+        title={stockInfo?.name || sid}
+        titleAddon={stockInfo?.name && <span className={styles.header_sid}>{sid}</span>}
+        backHint="返回"
+        onBack={goBack}
+        titleRevealTargetRef={companyNameRef}
+        actions={
+          <>
+            <RoundButton
+              size="l"
+              className={isFavorite ? styles.favorite_active : undefined}
+              hint_text={isFavorite ? "取消關注" : "加入關注"}
+              onClick={changeFavStatus}
+            >
+              {isFavorite ? (
+                <Icons.IconHeartFill sideLength="18" />
+              ) : (
+                <Icons.IconHeart sideLength="18" />
+              )}
+            </RoundButton>
+            {!isNarrowLayout && (
+              <>
                 <RoundButton
-                  onClick={returnToList}
                   size="l"
-                  frosted={isScrolled}
-                  hint_text="回列表"
-                  aria-label="回列表"
+                  hint_text="公司資訊"
+                  onClick={() => setState({ activeModalName: "companyInfo" })}
                 >
-                  <Icons.IconChevronLeft sideLength="16" />
+                  <Icons.IconBriefcase sideLength="18" />
                 </RoundButton>
-              </div>
+                <RoundButton
+                  size="l"
+                  hint_text="編輯筆記"
+                  onClick={() => setState({ activeModalName: "updateOrCreateNote" })}
+                >
+                  <Icons.IconMemo sideLength="18" />
+                </RoundButton>
+              </>
             )}
-          </ScrollThresholdContainer>
-        )}
-        {isNarrowLayout && (
-          <ScrollThresholdContainer>
-            {(isScrolled) => (
-              <button
-                type="button"
-                className={`${styles.mobile_favorite_button} ${
-                  isScrolled ? styles.scrolled : ""
-                } ${isFavorite ? styles.active : ""}`}
-                onClick={changeFavStatus}
-                aria-label={isFavorite ? "取消關注" : "加入關注"}
-              >
-                {isFavorite ? (
-                  <Icons.IconHeartFill sideLength="20" />
-                ) : (
-                  <Icons.IconHeart sideLength="20" />
-                )}
-              </button>
-            )}
-          </ScrollThresholdContainer>
-        )}
-        {isNarrowLayout && stockInfo && (
-          <ScrollThresholdContainer
-            className={styles.stock_brief_info_container}
-            scrolledClassName={styles.show}
-            onClick={handleScrollToTop}
-            role="button"
-            tabIndex={0}
-          >
-            <div className={styles.company_name}>{stockInfo.name}</div>
-            <div className={styles.sid}>{sid}</div>
-          </ScrollThresholdContainer>
-        )}
+          </>
+        }
+      />
+      <div
+        className={`${styles.main} ${hasStockSwitch ? styles.with_stock_switch : ""}`}
+        {...swipeHandlers}
+      >
         {state.didStockInfoFail && (
           <div className={styles.inline_notice}>
             <span>資料暫時無法更新，畫面顯示的是最近一次取得的資訊。</span>
@@ -848,60 +834,11 @@ function Details() {
           </div>
         )}
         <section className={`${styles.block} ${styles.hero_block}`}>
-          <div className={styles.hero_toolbar}>
-            {!isNarrowLayout && (
-              <RoundButton
-                onClick={returnToList}
-                className={styles.toolbar_button}
-                hint_text="回列表"
-                aria-label="回列表"
-              >
-                <Icons.IconChevronLeft sideLength="17" />
-              </RoundButton>
-            )}
-            <div className={styles.toolbar_spacer} />
-            {!isNarrowLayout && (
-              <button
-                type="button"
-                className={`${styles.icon_button} ${isFavorite ? styles.active : ""}`}
-                onClick={changeFavStatus}
-                aria-label={isFavorite ? "取消關注" : "加入關注"}
-              >
-                {isFavorite ? (
-                  <Icons.IconHeartFill sideLength="18" />
-                ) : (
-                  <Icons.IconHeart sideLength="18" />
-                )}
-              </button>
-            )}
-            {!isNarrowLayout && (
-              <>
-                <button
-                  type="button"
-                  className={styles.icon_button}
-                  aria-label="公司資訊"
-                  onClick={() => {
-                    setState({ activeModalName: "companyInfo" });
-                  }}
-                >
-                  <Icons.IconBriefcase sideLength="18" />
-                </button>
-                <button
-                  type="button"
-                  className={styles.icon_button}
-                  aria-label="編輯筆記"
-                  onClick={() => {
-                    setState({ activeModalName: "updateOrCreateNote" });
-                  }}
-                >
-                  <Icons.IconMemo sideLength="18" />
-                </button>
-              </>
-            )}
-          </div>
           <div className={styles.stock_info}>
             <div className={styles.stock_heading}>
-              <h1 className={styles.company_name}>{stockInfo?.name || sid}</h1>
+              <h1 ref={companyNameRef} className={styles.company_name}>
+                {stockInfo?.name || sid}
+              </h1>
               <div className={styles.sid}>{sid}</div>
             </div>
             {stockInfo ? (
@@ -1089,7 +1026,7 @@ function Details() {
             state.switchDirection === "next" ? styles.active : ""
           }`}
         />
-        {stockListTab && (!isNarrowLayout || canHover) ? (
+        {hasStockSwitch ? (
           <>
             <div className={`${styles.stock_switch_control} ${styles.left}`}>
               <Tooltip content="上一檔">
@@ -1116,7 +1053,7 @@ function Details() {
                   onClick={() => switchToStock(nextStockSid)}
                 >
                   <span aria-hidden="true">
-                    <Icons.IconChevronRight sideLength="18" />
+                    <Icons.IconChevronRight sideLength="18" centered />
                   </span>
                 </button>
               </Tooltip>

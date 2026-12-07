@@ -53,7 +53,7 @@ test("Back on the settings page leaves it after returning from a subpage", async
   await user.click(screen.getByRole("button", { name: "資料控制" }));
   endRipples();
 
-  await user.click(await screen.findByRole("button", { name: "上一頁" }));
+  await user.click(await screen.findByRole("button", { name: "回帳號與設定" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));
 
   await goBackInBrowser();
@@ -65,7 +65,7 @@ test("a subpage opened directly returns to the settings page in its place", asyn
   const router = renderSettings();
   const historyLength = window.history.length;
 
-  await user.click(screen.getByRole("button", { name: "上一頁" }));
+  await user.click(screen.getByRole("button", { name: "回帳號與設定" }));
 
   expect(router.state.location.pathname).toBe("/settings");
   expect(window.history.length).toBe(historyLength);
