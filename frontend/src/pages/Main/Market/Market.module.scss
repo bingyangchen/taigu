@@ -74,6 +74,7 @@ $touch-target-min-size: 44px;
   align-items: center;
   gap: 0 var(--space-075);
   padding-inline: var(--space-200);
+
   // Set here rather than on the strong, so a tone class on the strong overrides it.
   color: var(--color-text-primary);
 

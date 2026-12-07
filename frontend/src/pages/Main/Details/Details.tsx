@@ -72,6 +72,7 @@ import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import { useMergedState } from "../../../utils/useMergedState";
 import Util from "../../../utils/util";
+import { formatVolumeLots } from "../Market/marketRow";
 import styles from "./Details.module.scss";
 
 const CHART_MODE_TO_DAYS: Record<Exclude<StockDetailChartMode, "intraday">, number> = {
@@ -550,9 +551,7 @@ function Details() {
     fluctPrice,
     (stockInfo?.close ?? 0) - fluctPrice,
   );
-  const tradeVolumeText = Math.round(
-    (stockInfo?.quantity || 0) / 1000,
-  ).toLocaleString();
+  const tradeVolumeText = formatVolumeLots(stockInfo?.quantity ?? 0);
   const inventoryLength = inventory?.length ?? 0;
   const averageCostText: React.ReactNode =
     !hasInventory || inventoryLength === 0 ? (

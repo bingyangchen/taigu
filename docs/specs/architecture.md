@@ -462,7 +462,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
   - Safari 不理會 `index.html` 的 `user-scalable=0`，仍可以雙指縮放，放大期間版面不在窄版與寬版之間切換；加到主畫面的網頁 App 則不能雙指縮放。
   - 在 Safari 長按清單的一列約 1 秒，畫面只出現這一列紀錄的編輯器視窗，沒有出現 bottom sheet、文字選取或系統選單。前端在長按後的 `touchend` 呼叫 `preventDefault()`，所以不論瀏覽器之後送不送 click，前端都只開啟一次編輯器視窗。
   - 在網頁 App 裡點設定頁的「隱私權政策」，畫面在同一個 App 裡換到隱私權政策頁，按返回按鈕之後畫面回到設定頁。
-- 寬版市場頁的表格捲動時，表頭停在卡片頂端。表頭的背景是卡片的半透明顏色疊在頁面漸層上，漸層用 `background-attachment: fixed` 固定在可用畫面上，所以表頭不透明，顏色又跟同一個高度的卡片一樣。2026-12 在 iOS 26.2 模擬器的 iPad Pro 11 吋（M5）實測，Safari 有套用 `fixed`：捲動卡片前後，表頭與下方卡片的顏色在 RGB 上都只差 1。不套用 `fixed` 的瀏覽器會把漸層頂端的顏色畫在表頭，表頭的顏色會跟卡片差一點。
+- 寬版市場頁的表格捲動時，表頭停在卡片頂端。表頭的背景是卡片的半透明顏色疊在頁面漸層上，漸層用 `background-attachment: fixed` 固定在可用畫面上，所以表頭不透明，顏色又跟同一個高度的卡片一樣。2026-12 在 iOS 26.2 模擬器的 iPad Pro 11 吋（M5）實測，Safari 有套用 `fixed`：把漸層暫時換成由紅到藍，表頭量到的顏色是 RGB (224, 153, 184)，跟下方卡片的 (221, 153, 187) 連續，而不套用 `fixed` 時表頭會是漸層頂端的紅色疊上卡片的顏色，也就是 (255, 153, 153)。不套用 `fixed` 的瀏覽器上，表頭的顏色會跟卡片差一點。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。
   - `shouldUseSurfaceMobileShell` 成立時加上 `main-page-surface-shell-scroll`，背景是 `--color-bg-surface`。

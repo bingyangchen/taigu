@@ -1,4 +1,5 @@
 @use "sass:color";
+@use "sass:map";
 @use "sass:math";
 @use "sass:string";
 @use "palette";
@@ -77,6 +78,15 @@ $color: (
   chart-muted: palette.$slate-400,
   chart-incomplete-area: rgba(palette.$slate-800, 0.05),
   chart-inactive: palette.$slate-300,
+);
+
+// The gradient behind the main page.
+$gradient: (
+  shell: linear-gradient(
+      180deg,
+      map.get($color, bg-shell-top) 0%,
+      map.get($color, bg-shell-bottom) 100%
+    ),
 );
 
 @function -hex-byte($value) {

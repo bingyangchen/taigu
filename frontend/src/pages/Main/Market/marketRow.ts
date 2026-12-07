@@ -1,6 +1,7 @@
 import { formatSignedRate, roundRate } from "../../../components/rateFormat";
 import { formatTrimmedStockPrice } from "../../../components/stockPriceFormat";
 import type { MarketStockValues } from "../../../utils/market";
+import { SHARES_PER_LOT } from "../../../utils/recordEditor";
 
 export type Tone = "up" | "down" | "neutral";
 
@@ -41,14 +42,17 @@ export function formatXirr(xirr: number | null): string {
 
 /** The volume in lots without the unit, as the table's 成交量（張） column shows it. */
 export function formatVolumeLots(quantity: number | null): string {
-  return quantity === null ? "--" : Math.round(quantity / 1000).toLocaleString();
+  return quantity === null
+    ? "--"
+    : Math.round(quantity / SHARES_PER_LOT).toLocaleString();
 }
 
 /** The volume with its unit, as "3,500 張" or "2.5 萬張", for the two-line rows. */
 export function formatVolume(quantity: number | null): string {
   if (quantity === null) return "--";
-  const lots = quantity / 1000;
+  const lots = quantity / SHARES_PER_LOT;
   return lots >= 10000
-    ? `${(lots / 10000).toFixed(1)} 萬張`
+    ? // Rounded in whole thousands of lots, since toFixed would round 3.55 down.
+      `${(Math.round(lots / 1000) / 10).toFixed(1)} 萬張`
     : `${formatVolumeLots(quantity)} 張`;
 }

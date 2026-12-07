@@ -115,7 +115,10 @@ const makeSortOptionValue = ({ key, direction }: MarketSort): string =>
 
 function parseSortOptionValue(value: string): MarketSort {
   const [key, direction] = value.split(":");
-  if (!(key in sortKeyToOption) || (direction !== "asc" && direction !== "desc")) {
+  if (
+    !Object.hasOwn(sortKeyToOption, key) ||
+    (direction !== "asc" && direction !== "desc")
+  ) {
     throw new Error(`Unknown sort option: ${value}`);
   }
   return { key: key as MarketSortKey, direction };
@@ -644,6 +647,7 @@ function Market() {
             onChange={(keyword) => dispatch(changeMarketSearchText(keyword))}
           />
         </div>
+
         {/* The table's column headers sort it, so the menu would repeat them. */}
         {!isTableLayout && renderSortMenu(activeTab)}
       </section>

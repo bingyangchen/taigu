@@ -2,7 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import type { MarketSort, StockInfo } from "../types";
+import type { MarketSort, StockInfo, TradeRecord } from "../types";
 import {
   makeStockPriceHistory,
   makeVisibleMarketSids,
@@ -73,7 +73,6 @@ function makeContext(
     favorites: [],
     sidStockInfoMap: {},
     sidTradeRecordsMap: {},
-    sidCashInvestedMap: {},
     cashDividendRecords: [],
     ...overrides,
   };
@@ -132,6 +131,51 @@ test("[FAV-R8.4] keeps a holding without a price last when market value is rever
       makeContext({ key: "marketValue", direction: "asc" }, holdings),
     ),
   ).toEqual(["2317", "2330", "6789"]);
+});
+
+// Two buys a year ago, since a stock needs at least two trade records for a return rate.
+function makeYearOldBuys(sid: string, shares: number, price: number): TradeRecord[] {
+  const date = new Date();
+  date.setDate(date.getDate() - 365);
+  const dealTime = [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+  return [1, 2].map((id) => ({
+    id,
+    deal_time: dealTime,
+    sid,
+    company_name: sid,
+    deal_price: price,
+    deal_quantity: shares / 2,
+    handling_fee: 0,
+  }));
+}
+
+test("sorts holdings by their annualized returns", () => {
+  // 2317 is worth more, so the order differs from the default sort by market value.
+  const holdings: Partial<MarketStocksContext> = {
+    tab: "holding",
+    stockWarehouse: {
+      "2330": Array<number>(1000).fill(500),
+      "2317": Array<number>(10000).fill(200),
+    },
+    sidTradeRecordsMap: {
+      "2330": makeYearOldBuys("2330", 1000, 500),
+      "2317": makeYearOldBuys("2317", 10000, 200),
+    },
+    sidStockInfoMap: {
+      "2330": makeStockInfo("2330", "台積電", 600),
+      "2317": makeStockInfo("2317", "鴻海", 190),
+    },
+  };
+  expect(
+    makeVisibleMarketSids(makeContext({ key: "xirr", direction: "desc" }, holdings)),
+  ).toEqual(["2330", "2317"]);
+  expect(
+    makeVisibleMarketSids(makeContext({ key: "xirr", direction: "asc" }, holdings)),
+  ).toEqual(["2317", "2330"]);
 });
 
 test("keeps stocks without a price or volume last in either direction", () => {

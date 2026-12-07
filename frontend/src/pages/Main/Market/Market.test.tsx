@@ -104,7 +104,7 @@ async function showHoldings(
     store.dispatch(fetchAllTradeRecords.pending("request", "1"));
     store.dispatch(
       fetchAllTradeRecords.fulfilled(
-        makeHoldings(heldShares, averageCost, tradeRecords),
+        makeTradeRecordState(heldShares, averageCost, tradeRecords),
         "request",
         "1",
       ),
@@ -112,7 +112,7 @@ async function showHoldings(
   });
 }
 
-function makeHoldings(
+function makeTradeRecordState(
   heldShares: number,
   averageCost = 500,
   tradeRecords: TradeRecord[] = [],
@@ -394,6 +394,24 @@ test("[FAV-R10.4] lists a favorite's numbers in two lines on the narrow layout",
   );
 });
 
+test("[FAV-R10.6] rounds a volume of 10,000 lots or more to 0.1 萬張 on the two-line rows", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  await showFavorites(makeStockPrice("2330", "台積電", 1000, 0, 35_500_000));
+
+  expect(screen.getByRole("button", { name: /^台積電 2330/u })).toHaveTextContent(
+    "成交量 3.6 萬張",
+  );
+});
+
+test("[FAV-R10.7] writes exactly 10,000 lots as 1.0 萬張 on the two-line rows", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  await showFavorites(makeStockPrice("2330", "台積電", 1000, 0, 10_000_000));
+
+  expect(screen.getByRole("button", { name: /^台積電 2330/u })).toHaveTextContent(
+    "成交量 1.0 萬張",
+  );
+});
+
 test("[FAV-R8.3] sorts by the clicked header, and reverses on a second click", async () => {
   mockTableLayout();
   await showFavorites(
@@ -474,7 +492,7 @@ async function reloadMarket(favoriteSids: string[], heldShares: number): Promise
   await act(async () => {
     newStore.dispatch(fetchTradeRecords.pending("request", "1"));
     newStore.dispatch(
-      fetchTradeRecords.fulfilled(makeHoldings(heldShares), "request", "1"),
+      fetchTradeRecords.fulfilled(makeTradeRecordState(heldShares), "request", "1"),
     );
   });
 }
