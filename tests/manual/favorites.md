@@ -261,8 +261,9 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 市場頁依內容的實際寬度決定用表格或兩行清單，jsdom 沒有版面，所以要在真實瀏覽器確認。
 
-1. 確認帳號至少有一檔持股；沒有的話，到 `https://local.taigu.tw/records/trade/new` 新增一筆 2330 的買進交易紀錄，檢查完再刪掉。
-2. 以寬版開啟 `https://local.taigu.tw/market`，可用畫面是 1280 × 800。
+1. 確認帳號至少有一檔持股；如果沒有，到 `https://local.taigu.tw/records/trade/new` 新增一筆 2330 的買進交易紀錄。
+2. 以寬版開啟 `https://local.taigu.tw/market`。
+3. 如果第 1 步新增了交易紀錄，檢查完後刪掉那筆交易紀錄。
 
 預期：「持股」分頁以表格列出持股，表頭是「股票」「價格／漲跌」「庫存」「平均成本」「市值」「年化報酬率」；搜尋框旁沒有排序選單。
 
@@ -270,19 +271,23 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 市場頁依內容的實際寬度決定用表格或兩行清單，jsdom 沒有版面，所以要在真實瀏覽器確認。
 
-1. 確認帳號至少有一檔持股；沒有的話，照 FAV-R14.1 的第 1 步新增。
+1. 確認帳號至少有一檔持股；如果沒有，照 FAV-R14.1 的第 1 步新增。
 2. 在 Chrome DevTools 開啟 device toolbar，在 Dimensions 選「Responsive」並輸入 800 × 800。
 3. 開啟 `https://local.taigu.tw/market`。
+4. 如果第 1 步新增了交易紀錄，檢查完後刪掉那筆交易紀錄。
 
 預期：左側的側邊欄只有圖示，「持股」分頁以兩行清單列出持股，沒有表頭；搜尋框旁有排序選單。
 
 ## FAV-R14.3 使用者放大了文字
 
-表格的最小寬度要跟著瀏覽器的文字大小設定變化，jsdom 沒有版面，所以要在真實瀏覽器確認。
+表格的最小寬度要跟著瀏覽器的字型大小設定變化，jsdom 沒有版面，所以要在真實瀏覽器確認。
 
-1. 確認帳號至少有一檔持股；沒有的話，照 FAV-R14.1 的第 1 步新增。
+1. 確認帳號至少有一檔持股；如果沒有，照 FAV-R14.1 的第 1 步新增。
 2. 在 Chrome 的 `chrome://settings/fonts` 把「字型大小」設成 20。
-3. 以寬版開啟 `https://local.taigu.tw/market`，在 Chrome DevTools 的 device toolbar 選「Responsive」並輸入 1000 × 800。如果左側的側邊欄只有圖示，點側邊欄的展開按鈕把它展開。
-4. 檢查完後，把「字型大小」改回 16。
+3. 在 Chrome DevTools 開啟 device toolbar，在 Dimensions 選「Responsive」並輸入 1000 × 800。
+4. 開啟 `https://local.taigu.tw/market`。
+5. 如果左側的側邊欄只有圖示，點選側邊欄的展開按鈕。
+6. 把「字型大小」改回 16。
+7. 如果第 1 步新增了交易紀錄，刪掉那筆交易紀錄。
 
-預期：第 3 步的「持股」分頁以兩行清單列出持股，搜尋框旁有排序選單；同樣的視窗大小在字型大小是 16 時以表格列出。
+預期：第 5 步之後，「持股」分頁以兩行清單列出持股，搜尋框旁有排序選單；第 6 步之後，「持股」分頁以表格列出持股。
