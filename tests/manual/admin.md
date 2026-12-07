@@ -162,13 +162,13 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 ## ADMIN-R4.4 收合側邊欄
 
-版面與滑鼠指到時的提示沒有自動化 test。
+版面沒有自動化 test。
 
 1. 把登入的帳號設成 superuser，建立測試用的問題回報。
 2. 在桌面瀏覽器上開啟 `https://local.taigu.tw/admin/issue-reports`，如果側邊欄是收合的，先點側邊欄頂端的按鈕展開。
-3. 點側邊欄頂端的收合按鈕，再把滑鼠移到「訂閱」的圖示上。
+3. 點側邊欄頂端的收合按鈕。
 
-預期：側邊欄只剩圖示，「問題回報」圖示的右上角顯示未處理的則數；滑鼠指到的圖示旁顯示「訂閱」。
+預期：側邊欄只剩圖示，「問題回報」圖示的右上角顯示未處理的則數。
 
 ## ADMIN-R4.5 再次開啟後台時維持收合
 
@@ -296,19 +296,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：活躍人數的圖從最左邊的點到第 29 個點的背景是灰色的，圖例有「資料不完整」；指到最左邊的點時顯示「30 天的區間早於使用紀錄開始」，指到第 30 個點時沒有這句話。
 
-## ADMIN-R7.7 還沒有任何使用紀錄
-
-沒有資料時的畫面沒有自動化 test。
-
-1. 把登入的帳號設成 superuser。
-2. 開啟 `https://local.taigu.tw/admin/usage`，改寫 `https://local.taigu.tw/api/admin/usage` 的回應：
-
-   ```json
-   {"recording_started_on": null, "days": [], "retention": [], "summary": {"yesterday": "2026-12-09", "compared_with": "2026-12-02", "dau": null, "wau": null, "mau": null, "registered": {"value": 412, "change": 15}}}
-   ```
-
-預期：活躍人數與新註冊人數兩張圖的位置都只顯示「還沒有使用紀錄。」。
-
 ## ADMIN-R8.9 進行中的格子
 
 哪些格子進行中由 unit test 驗證，這裡檢查表格的畫面。
@@ -341,14 +328,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
    ```
 
 預期：「2026/11/30 週」的註冊人數是 0 人，三格都顯示「–」。
-
-## ADMIN-R8.16 沒有可以列出的註冊週
-
-沒有資料時的畫面沒有自動化 test。
-
-1. 照 ADMIN-R6.5 的步驟改寫 `https://local.taigu.tw/api/admin/usage` 的回應。
-
-預期：留存表的位置只顯示「還沒有可以統計的註冊週。」。
 
 ## ADMIN-R9.7 進行中與已結算
 
@@ -385,19 +364,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：「2026/08」那一列的試用人數與付款人數都是 0 人，轉換率與狀態都顯示「–」。
 
-## ADMIN-R9.13 沒有試用的使用者
-
-沒有資料時的畫面沒有自動化 test。
-
-1. 把登入的帳號設成 superuser。
-2. 開啟 `https://local.taigu.tw/admin/subscriptions`，改寫 `https://local.taigu.tw/api/admin/subscriptions` 的回應：
-
-   ```json
-   {"statuses": {"trialing": 0, "auto_renewing": 0, "auto_renewal_stopped": 0, "unsubscribed": 3}, "whitelisted": 0, "trial_conversions": [], "monthly_payments": []}
-   ```
-
-預期：試用轉付費表的位置只顯示「還沒有試用的使用者。」；目前的訂閱狀態的未訂閱是 3 人，其他狀態都是 0 人。
-
 ## ADMIN-R11.2 沒有付款成功的月份
 
 每個月的筆數與金額由 unit test 驗證，這裡檢查長條圖的畫面。
@@ -417,14 +383,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 3. 把滑鼠移到每月付款的長條圖上 26/10 與 26/12 的位置。
 
 預期：長條圖畫出 26/09 到 26/12，26/10 沒有長條，指到時顯示「2026/10」與「0 筆，0 元」；26/12 的長條顏色比其他月份淡，指到時顯示「2026/12（進行中）」與「2 筆，130 元」。
-
-## ADMIN-R11.5 還沒有任何付款成功
-
-沒有資料時的畫面沒有自動化 test。
-
-1. 照 ADMIN-R9.13 的步驟改寫 `https://local.taigu.tw/api/admin/subscriptions` 的回應。
-
-預期：每月付款的長條圖的位置只顯示「還沒有付款成功的紀錄。」。
 
 ## ADMIN-R12.1 開啟時只列未處理的回報
 
@@ -498,19 +456,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：顯示完整的「一」到「四」4 行，下面是「顯示 User-Agent」。
 
-## ADMIN-R12.11 沒有未處理的回報
-
-沒有資料時的畫面沒有自動化 test。
-
-1. 把登入的帳號設成 superuser。
-2. 開啟 `https://local.taigu.tw/admin/issue-reports`，改寫 `https://local.taigu.tw/api/admin/issue-reports?filter=unhandled` 的回應：
-
-   ```json
-   {"reports": [], "next_cursor": null}
-   ```
-
-預期：畫面顯示「沒有未處理的問題回報。」。
-
 ## ADMIN-R12.12 剛好 5 行的內容
 
 是否超過 4 行依瀏覽器的排版判斷，沒有自動化 test。
@@ -552,16 +497,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：步驟 4 之後畫面出現錯誤提示「無法更新這則問題回報，請稍後再試。」，`u6` 那則問題回報仍在列表裡，勾選按鈕仍是空心的圓圈，導覽的數字跟步驟 2 相同。
 
-## ADMIN-R13.5 指到勾選按鈕
-
-滑鼠指到時的提示沒有自動化 test。
-
-1. 把登入的帳號設成 superuser，建立測試用的問題回報。
-2. 在桌面瀏覽器上開啟 `https://local.taigu.tw/admin/issue-reports`，點「全部」。
-3. 把滑鼠移到 `u6@taigu-check.test` 那則問題回報的勾選按鈕上，再移到 `handled@taigu-check.test` 那則的勾選按鈕上。
-
-預期：`u6` 那則顯示「標記為已處理」，`handled` 那則顯示「改回未處理」。
-
 ## ADMIN-R13.6 回應之前再點一次
 
 處理中的按鈕狀態沒有自動化 test。
@@ -593,7 +528,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from datetime import datetime, UTC; from main.issue_report.models import IssueReport; print('restored:', IssueReport.objects.filter(handled_at=datetime(2000, 1, 1, tzinfo=UTC)).update(handled_at=None))"
    ```
 
-預期：步驟 4 之後畫面出現提示「已標記為已處理。」，列表的位置顯示「沒有未處理的問題回報。」，導覽的「問題回報」旁邊不再顯示則數。
+預期：步驟 4 之後畫面出現提示「已標記為已處理。」，「未處理」的列表沒有任何問題回報，導覽的「問題回報」旁邊不再顯示則數。
 
 ## ADMIN-R14.1 連不上後端時開啟使用情況頁
 

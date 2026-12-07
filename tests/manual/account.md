@@ -6,8 +6,8 @@ ACCT-R11.1、ACCT-R12.2、ACCT-R12.5、ACCT-R12.6、ACCT-R13.2 與 ACCT-R14.2 �
 
 步驟裡的下面這些說法代表固定的操作：
 
-- 「以寬版」或「在桌面瀏覽器上」：用不開 DevTools device toolbar 的 Chrome，可用畫面是 1280 × 800，可以在 Console 執行 `[innerWidth, innerHeight]` 確認大小。
-- 「以窄版」或「在行動裝置上」：在 DevTools 開啟 device toolbar（Toggle device toolbar），在 Dimensions 選「Responsive」並輸入 390 × 844，或選 iPhone 14 Pro 這類手機。前端依可用畫面的大小切換版面，不看 user agent，所以切換之後版面立刻跟著換，不用重新整理頁面。
+- 「以寬版」：用不開 DevTools device toolbar 的 Chrome，可用畫面是 1280 × 800，可以在 Console 執行 `[innerWidth, innerHeight]` 確認大小。
+- 「以窄版」：在 DevTools 開啟 device toolbar（Toggle device toolbar），在 Dimensions 選「Responsive」並輸入 390 × 844，或選 iPhone 14 Pro 這類手機。前端依可用畫面的大小切換版面，不看 user agent，所以切換之後版面立刻跟著換，不用重新整理頁面。
 - 「登出」：開啟 `https://local.taigu.tw/settings`，點「登出」，再點確認視窗裡的「登出」。
 - 「用 Google 帳號登入」：開啟 `https://local.taigu.tw/login`，點 Google 登入按鈕，在 Google 的畫面選擇帳號並同意授權。
 - 「刪除 access token 的 cookie」：在 DevTools 的 Application > Cookies > `https://local.taigu.tw` 刪除 `__Host-access_token`。這個 cookie 原本在 15 分鐘後過期，所以刪除它等於閒置超過 15 分鐘。
@@ -75,7 +75,7 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 ## ACCT-R2.2 再次登入時保留改過的名字
 
-後端的 test 沒有驗證再次登入時保留改過的名字，前端也沒有自動化 test。
+後端的 test 驗證了再次登入時，後端不會覆蓋使用者改過的名字；設定頁顯示的名字沒有自動化 test。
 
 1. 用 Google 帳號登入。
 2. 開啟 `https://local.taigu.tw/settings/user-info`。
@@ -86,15 +86,6 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 7. 開啟 `https://local.taigu.tw/settings`。
 
 預期：設定頁顯示的名字是「小明」，不是 Google 帳號的名字。
-
-## ACCT-R3.1 未登入時開啟要登入才能使用的頁面
-
-前端的自動化 test 用 mock 的後端回應，需要手動確認後端實際回 401 時的結果。
-
-1. 如果已登入，登出。
-2. 開啟 `https://local.taigu.tw/settings`。
-
-預期：畫面換到歡迎頁 `/welcome`。
 
 ## ACCT-R3.2 登入後換回原本開啟的網址
 
@@ -214,29 +205,6 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 前端會清除使用過的紀錄。
 
-## ACCT-R3.10 複製分頁沿用原返回期限
-
-瀏覽器複製分頁的儲存行為需要手動確認。
-
-1. 登出。
-2. 開啟 `https://local.taigu.tw/records?sid=2330`。
-3. 確認畫面換到歡迎頁。
-4. 記下 Session Storage 裡 `pathAndQueryString` 的 `savedAt`。
-5. 用瀏覽器分頁選單的「複製」建立新分頁。
-6. 如果瀏覽器複製了紀錄，確認新分頁的 `savedAt` 不變。
-7. 在新分頁於原期限內完成 Google 登入。
-8. 重做步驟 1 到 6。
-9. 等最初記住網址滿 30 分鐘後，在新分頁完成 Google 登入。
-10. 記下實測的瀏覽器與版本。
-
-預期結果依瀏覽器是否複製紀錄及紀錄的時間判定：
-
-- 瀏覽器複製紀錄且未滿 30 分鐘時，畫面返回 `/records?sid=2330`。
-- 瀏覽器複製紀錄且已滿 30 分鐘時，畫面換到儀表板。
-- 瀏覽器沒有複製紀錄時，畫面換到儀表板。
-
-前端會清除使用過的紀錄，複製分頁不重新起算期限。
-
 ## ACCT-R5.1 閒置並關閉瀏覽器後再開啟
 
 後端的 test 只驗證更新登入 cookie，瀏覽器自動維持登入狀態的部分在前端，前端沒有自動化 test。
@@ -252,36 +220,20 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 ## ACCT-R5.2 登入滿 30 天
 
-後端的 test 驗證了原到期時間與拒絕更新 access token，前端的換頁與資料清除需要手動確認。
+登入到期後前端清除 IndexedDB 裡的帳號資料，以及重新登入後回到原本的頁面，沒有自動化 test。
 
 1. 如果已登入，登出。
-2. 執行下面的指令，讓這個帳號在本機其他瀏覽器的登入都失效：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from django.utils import timezone; from main.account.models import RefreshToken; RefreshToken.objects.filter(user__email='<Email>').update(revoked_at=timezone.now())"
-   ```
-
-3. 用 Google 帳號登入。
-4. 執行下面的指令，記下印出的到期時間，這個時間大約是現在的 30 天後：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import RefreshToken; print(list(RefreshToken.objects.filter(user__email='<Email>', revoked_at__isnull=True).values_list('expires_at', flat=True)))"
-   ```
-
-5. 刪除 access token 的 cookie。
-6. 重新整理頁面。
-7. 再執行一次步驟 4 的指令。
-8. 確認印出的到期時間只有一個，而且跟步驟 4 記下的時間相同。
-9. 執行下面的指令，把到期時間改到 1 秒前：
+2. 用 Google 帳號登入。
+3. 執行下面的指令，把到期時間改到 1 秒前：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from datetime import timedelta; from django.utils import timezone; from main.account.models import RefreshToken; RefreshToken.objects.filter(user__email='<Email>', revoked_at__isnull=True).update(expires_at=timezone.now() - timedelta(seconds=1))"
    ```
 
-10. 刪除 access token 的 cookie。
-11. 開啟 `https://local.taigu.tw/records`。
-12. 確認畫面換到歡迎頁 `/welcome`。
-13. 用 Google 帳號登入。
+4. 刪除 access token 的 cookie。
+5. 開啟 `https://local.taigu.tw/records`。
+6. 確認畫面換到歡迎頁 `/welcome`。
+7. 用 Google 帳號登入。
 
 預期：舊帳號資料依 ACCT-R17 清除，畫面換到歡迎頁 `/welcome`；在原分頁於 30 分鐘內重新登入後，畫面換回 `/records`。
 
@@ -318,34 +270,21 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 ## ACCT-R7.1 登出
 
-後端的 test 驗證了登出作廢 refresh token，畫面與瀏覽器資料清除需要手動確認。
+登出後的換頁與瀏覽器資料清除沒有自動化 test。
 
 1. 如果已登入，登出。
-2. 執行下面的指令，讓這個帳號在本機其他瀏覽器的登入都失效：
+2. 用 Google 帳號登入。
+3. 如果歷史紀錄頁 `/records` 沒有任何交易紀錄，新增一筆交易紀錄。
+4. 開啟 `https://local.taigu.tw/`。
+5. 在 DevTools 的 Application > IndexedDB > `taigu` > `tradeRecords` 確認有交易紀錄。
+6. 開啟 `https://local.taigu.tw/settings`。
+7. 點「登出」。
+8. 點確認視窗裡的「登出」。
+9. 確認畫面換到登入頁 `/login`。
+10. 在 DevTools 重新整理 IndexedDB 的 `tradeRecords`。
+11. 開啟 `https://local.taigu.tw/`。
 
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from django.utils import timezone; from main.account.models import RefreshToken; RefreshToken.objects.filter(user__email='<Email>').update(revoked_at=timezone.now())"
-   ```
-
-3. 用 Google 帳號登入。
-4. 如果歷史紀錄頁 `/records` 沒有任何交易紀錄，新增一筆交易紀錄。
-5. 開啟 `https://local.taigu.tw/`。
-6. 在 DevTools 的 Application > IndexedDB > `taigu` > `tradeRecords` 確認有交易紀錄。
-7. 執行下面的指令，確認印出 `1`：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import RefreshToken; print(RefreshToken.objects.filter(user__email='<Email>', revoked_at__isnull=True).count())"
-   ```
-
-8. 開啟 `https://local.taigu.tw/settings`。
-9. 點「登出」。
-10. 點確認視窗裡的「登出」。
-11. 確認畫面換到登入頁 `/login`。
-12. 再執行一次步驟 7 的指令。
-13. 在 DevTools 重新整理 IndexedDB 的 `tradeRecords`。
-14. 開啟 `https://local.taigu.tw/`。
-
-預期：登出後畫面換到登入頁 `/login`；步驟 12 印出 `0`，這次登入發出過的 refresh token 都失效；`tradeRecords` 沒有任何資料；步驟 14 開啟儀表板時畫面換到歡迎頁 `/welcome`。
+預期：登出後畫面換到登入頁 `/login`；`tradeRecords` 沒有任何資料；步驟 11 開啟儀表板時畫面換到歡迎頁 `/welcome`。
 
 ## ACCT-R7.2 取消登出
 
@@ -415,17 +354,6 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 預期：滑鼠與鍵盤都能透過 Logo 在同一個瀏覽器分頁開啟歡迎頁，按上一頁能回到設定頁，使用者仍是登入狀態。
 
-## ACCT-R9.1 修改名字
-
-後端的 test 驗證了新的名字有存下來，畫面的部分在前端，前端沒有自動化 test。
-
-1. 用 Google 帳號登入。
-2. 開啟 `https://local.taigu.tw/settings/user-info`。
-3. 把名字改成「小明」。
-4. 點儲存按鈕。
-
-預期：畫面換到設定頁，顯示的名字是「小明」。
-
 ## ACCT-R9.2 修改頭像
 
 後端的 test 驗證了新的頭像網址有存下來，畫面的部分在前端，前端沒有自動化 test。
@@ -440,19 +368,15 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 ## ACCT-R9.3 清空頭像位置
 
-後端的 test 驗證了頭像網址已清除，前端的 unit test 在 jsdom 裡驗證導覽顯示預設的人像圖示；真實瀏覽器裡的設定頁、側邊欄與底部導覽列要人工確認。
+儲存後換到設定頁、設定頁顯示預設人像圖示的部分沒有自動化 test。
 
 1. 用 Google 帳號登入。
 2. 開啟 `https://local.taigu.tw/settings/user-info`。
 3. 如果「頭像位置」是空白，在「頭像位置」輸入 `https://www.gravatar.com/avatar/205e460b479e2e5b48aec07710c08d50?s=128`，點儲存按鈕，再開啟 `https://local.taigu.tw/settings/user-info`。
 4. 清空「頭像位置」。
 5. 點儲存按鈕。
-6. 確認畫面換到設定頁，頭像顯示預設的人像圖示。
-7. 以寬版開啟 `https://local.taigu.tw/`。
-8. 確認側邊欄最上方的頭像是預設的人像圖示。
-9. 以窄版開啟 `https://local.taigu.tw/`。
 
-預期：設定頁、寬版的側邊欄與窄版的底部導覽列都顯示預設的人像圖示。
+預期：畫面換到設定頁，設定頁的頭像顯示預設的人像圖示。
 
 ## ACCT-R9.4 頭像位置不是 http 或 https 網址
 
@@ -483,37 +407,31 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 ## ACCT-R9.6 名字只有空白
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+畫面顯示的提示、留在原頁面與保留輸入在前端，前端沒有自動化 test。
 
 1. 開啟 `https://local.taigu.tw/settings/user-info`。
-2. 記下原本的名字與頭像。
-3. 把頭像位置改成另一個合法的 https 網址。
-4. 在名字欄位輸入三個空白。
-5. 點儲存按鈕。
-6. 確認輸入保留。
-7. 在另一分頁開啟設定頁。
-8. 核對名字與頭像是否仍與步驟 2 記下的資料相同。
+2. 把頭像位置改成另一個合法的 https 網址。
+3. 在名字欄位輸入三個空白。
+4. 點儲存按鈕。
+5. 確認輸入保留。
 
-預期：顯示「名字需為 1 到 64 個字。」，留在原頁面並保留輸入，名字與頭像都沒有儲存。
+預期：顯示「名字需為 1 到 64 個字。」，留在原頁面並保留輸入。
 
 ## ACCT-R9.7 名字超過 64 個字
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+畫面顯示的提示、留在原頁面與保留輸入在前端，前端沒有自動化 test。
 
 1. 開啟 `https://local.taigu.tw/settings/user-info`。
-2. 記下原本的名字與頭像。
-3. 在名字欄位輸入 65 個「字」或 65 個 😀。
-4. 清空「頭像位置」或輸入符合限制的網址。
-5. 點儲存按鈕。
-6. 確認輸入保留。
-7. 在另一分頁開啟設定頁。
-8. 核對名字與頭像是否仍與步驟 2 記下的資料相同。
+2. 在名字欄位輸入 65 個「字」或 65 個 😀。
+3. 清空「頭像位置」或輸入符合限制的網址。
+4. 點儲存按鈕。
+5. 確認輸入保留。
 
-預期：顯示「名字需為 1 到 64 個字。」，留在原頁面並保留輸入，名字與頭像都沒有儲存。
+預期：顯示「名字需為 1 到 64 個字。」，留在原頁面並保留輸入。
 
 ## ACCT-R9.8 名字長度的上下限
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+前端接受這兩個名字、儲存後在設定頁顯示完整名字的部分，前端沒有自動化 test。
 
 1. 開啟 `https://local.taigu.tw/settings/user-info`。
 2. 在名字欄位輸入 1 個字。
@@ -521,7 +439,6 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 4. 再次開啟頭像與名字頁。
 5. 在名字欄位輸入 64 個 😀。
 6. 點儲存按鈕。
-7. 確認前端與後端都以 Unicode code point 計算長度。
 
 預期：兩次都成功儲存，設定頁分別顯示完整的名字。
 
@@ -605,51 +522,22 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 預期：更換綁定的 Google 帳號後畫面顯示「成功綁定」，綁定的帳號顯示第二個 Google 帳號的 Email；設定頁的名字與頭像換成第二個 Google 帳號的名字與頭像，不再是「小明」；用第二個 Google 帳號登入後進到同一個帳號，設定頁顯示的名字是「綁定帳號測試」。檢查完之後，可以照步驟 7 到 10 把綁定的 Google 帳號換回第一個 Google 帳號，在步驟 10 改選第一個 Google 帳號。
 
-## ACCT-R11.2 選了已經綁定其他 Taigu 帳號的 Google 帳號
-
-前端的自動化 test 用 mock 的後端回應，需要手動確認真的 Google 授權之後，後端實際回傳的提示，以及帳號資料與 refresh token 的 cookie 沒有改變。
-
-1. 用第二個 Google 帳號第一次登入 Taigu，建立帳號。
-2. 登出。
-3. 用第一個 Google 帳號登入。
-4. 開啟 `https://local.taigu.tw/settings/account-binding`。
-5. 開始更換綁定的帳號。
-6. 在 Google 的畫面選擇第二個 Google 帳號並同意授權。
-7. 檢查網址已移除 Google 帶回的參數。
-8. 確認原本的 Email 與 refresh token 的 cookie 沒有改變。
-
-預期：顯示「這個 Google 帳號已綁定其他 Taigu 帳號，請選擇其他帳號。」，帳號資料與原本的 refresh token 不變，網址不再帶有 Google 帶回的參數。
-
 ## ACCT-R11.3 選到目前綁定的 Google 帳號
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+提醒 toast 的外觀與網址的變化在前端，前端沒有自動化 test。
 
 1. 用 Google 帳號登入。
-2. 在頭像與名字頁設定自訂名字與頭像。
-3. 記下 refresh token 的 cookie。
-4. 開啟帳號綁定頁。
-5. 開始更換綁定的帳號。
-6. 在 Google 的畫面選擇目前已綁定的 Google 帳號。
-7. 確認顯示預期的提示。
-8. 確認網址已移除 Google 帶回的參數。
-9. 核對自訂資料與 refresh token 的 cookie 沒有改變。
+2. 開啟帳號綁定頁。
+3. 開始更換綁定的帳號。
+4. 在 Google 的畫面選擇目前已綁定的 Google 帳號。
+5. 確認顯示預期的提示。
+6. 確認網址已移除 Google 帶回的參數。
 
-預期：以淺黃色底、左側是資訊圖示（圓圈裡的 i）的提醒 toast 顯示「目前已綁定這個 Google 帳號，無需更換。」，名字與頭像不被 Google 資料覆蓋，原本的 refresh token 與登入期限不變，網址不再帶有 Google 帶回的參數。
-
-## ACCT-R11.6 更換綁定的 Google 帳號不影響其他瀏覽器
-
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
-
-1. 用同一個 Taigu 帳號分別登入 Chrome 與訪客視窗。
-2. 在 Chrome 把綁定的 Google 帳號換成尚未綁定的第二個 Google 帳號。
-3. 在訪客視窗刪除 access token 的 cookie。
-4. 在訪客視窗重新開啟歷史紀錄頁。
-
-預期：訪客視窗中的前端成功更新 access token 並讀取資料，使用者不必重新登入。
+預期：以淺黃色底、左側是資訊圖示（圓圈裡的 i）的提醒 toast 顯示「目前已綁定這個 Google 帳號，無需更換。」，網址不再帶有 Google 帶回的參數。
 
 ## ACCT-R12.1 開啟別人傳來的登入連結
 
-後端的 test 驗證了沒有對應 cookie 的授權結果會被拒絕，錯誤提示與網址的變化在前端，前端沒有自動化 test。
+錯誤提示與網址的變化在前端，前端沒有自動化 test。
 
 1. 開啟訪客視窗。
 2. 在訪客視窗開啟 DevTools 的 Network 面板。
@@ -663,13 +551,12 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 10. 如果原本的 Chrome 已登入，登出。
 11. 在原本的 Chrome 開啟步驟 8 複製的網址。
 12. 確認畫面的狀態。
-13. 開啟 `https://local.taigu.tw/`。
 
-預期：步驟 12 的畫面留在登入頁，網址不再帶有 `code` 與 `state`，並顯示錯誤提示「登入失敗，請重新登入。」；步驟 13 的畫面換到歡迎頁 `/welcome`。
+預期：畫面留在登入頁，網址不再帶有 `code` 與 `state`，並顯示錯誤提示「登入失敗，請重新登入。」。
 
 ## ACCT-R12.2 開啟別人更換綁定的 Google 帳號時取得的連結
 
-後端的 test 驗證了沒有對應 cookie 的授權結果會被拒絕，錯誤提示與網址的變化在前端，前端沒有自動化 test。
+帳號綁定頁顯示的 Email、錯誤提示與網址的變化在前端，前端沒有自動化 test。
 
 1. 在原本的 Chrome 用 Google 帳號登入。
 2. 開啟 `https://local.taigu.tw/settings/account-binding`。
@@ -685,25 +572,20 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 12. 關閉訪客視窗。
 13. 在原本的 Chrome 開啟步驟 11 複製的網址。
 14. 確認畫面的狀態。
-15. 登出。
-16. 在原分頁於 30 分鐘內，用步驟 1 的 Google 帳號登入。
-17. 開啟 `https://local.taigu.tw/settings/account-binding`。
 
-預期：步驟 14 的帳號綁定頁仍顯示步驟 3 記下的 Email，網址不再帶有 `code` 與 `state`，並顯示錯誤提示「更換綁定的帳號失敗，請再試一次。」；步驟 17 的帳號綁定頁也顯示步驟 3 記下的 Email。
+預期：帳號綁定頁仍顯示步驟 3 記下的 Email，網址不再帶有 `code` 與 `state`，並顯示錯誤提示「更換綁定的帳號失敗，請再試一次。」。
 
 ## ACCT-R12.3 開始登入超過 10 分鐘才回到 Taigu
 
-後端的 test 驗證了開始超過 10 分鐘的授權會被拒絕，瀏覽器保存 cookie 的時間與畫面的變化要在瀏覽器上確認。
+瀏覽器保存 OAuth cookie 的時間與畫面的變化要在真實的瀏覽器上確認。
 
 1. 如果已登入，登出。
 2. 開啟 `https://local.taigu.tw/login`。
 3. 點 Google 登入按鈕。
 4. 在 Google 的畫面等 11 分鐘。
 5. 選擇帳號並同意授權。
-6. 確認畫面的狀態。
-7. 開啟 `https://local.taigu.tw/`。
 
-預期：步驟 6 的畫面回到登入頁，並顯示錯誤提示「登入失敗，請重新登入。」；步驟 7 的畫面換到歡迎頁 `/welcome`。
+預期：畫面回到登入頁，並顯示錯誤提示「登入失敗，請重新登入。」。
 
 ## ACCT-R12.4 同一個瀏覽器先後開始兩次登入
 
@@ -768,7 +650,7 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 ## ACCT-R13.1 登入時 Google 不接受授權結果
 
-後端的 test 驗證了 Google 不接受授權結果時的回應，錯誤提示與網址的變化在前端，前端沒有自動化 test。
+錯誤提示與網址的變化在前端，前端沒有自動化 test。
 
 1. 如果已登入，登出。
 2. 開啟 DevTools 的 Network 面板。
@@ -781,10 +663,8 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 9. 把網址裡 `code=` 後面的值的最後一個字元換成別的字元，`state` 不改。
 10. 取消擋下 request。
 11. 在同一個分頁開啟步驟 9 改過的網址。
-12. 確認畫面的狀態。
-13. 開啟 `https://local.taigu.tw/`。
 
-預期：步驟 12 的畫面留在登入頁，網址不再帶有 `code` 與 `state`，並顯示錯誤提示「登入失敗，請重新登入。」；步驟 13 的畫面換到歡迎頁 `/welcome`。
+預期：畫面留在登入頁，網址不再帶有 `code` 與 `state`，並顯示錯誤提示「登入失敗，請重新登入。」。
 
 ## ACCT-R13.2 更換綁定的 Google 帳號時 Google 不接受授權結果
 
@@ -890,20 +770,19 @@ Google 帶回的錯誤只由前端處理，前端沒有自動化 test。
 
 ## ACCT-R15.4 Google 沒有提供頭像
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+頭像網址是空值時設定頁與導覽列顯示的圖示，前端沒有自動化 test。
 
-1. 執行帳號的 unit test。
-2. 確認新帳號登入與更換綁定的 Google 帳號在 `picture` 缺少或是空字串時都成功。
-3. 用本機測試帳號登入。
-4. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import User; User.objects.filter(email='<Email>').update(avatar_url=None)"`。
-5. 重新整理設定頁。
-6. 查看桌面導覽列與行動版導覽列。
+1. 用 Google 帳號登入。
+2. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import User; User.objects.filter(email='<Email>').update(avatar_url=None)"`。
+3. 以寬版開啟 `https://local.taigu.tw/settings`。
+4. 確認設定頁與側邊欄最上方的頭像是預設的人像圖示。
+5. 以窄版查看底部導覽列。
 
-預期：操作成功，顯示預設人像圖示。
+預期：設定頁、寬版的側邊欄與窄版的底部導覽列都顯示預設的人像圖示。
 
 ## ACCT-R16.1 缺少 CSRF Token 後恢復
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+前端取得新 CSRF token 後重送的部分沒有自動化 test。
 
 1. 用 Google 帳號登入。
 2. 開啟頭像與名字頁。
@@ -911,13 +790,12 @@ Google 帶回的錯誤只由前端處理，前端沒有自動化 test。
 4. 只刪除 `csrftoken` cookie。
 5. 點儲存按鈕。
 6. 檢查 Network 面板，確認第一次修改回 403，接著 `account/csrf-token` 回 200，最後重送一次修改成功。
-7. 確認只有最後一次 request 修改資料。
 
-預期：名字成功儲存，使用者維持登入；原本失敗的 request 沒有修改資料。
+預期：前端自動取得新 CSRF token 並重送一次，名字成功儲存，使用者維持登入。
 
 ## ACCT-R16.2 CSRF Token 不一致後恢復
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+前端取得新 CSRF token 後重送的部分沒有自動化 test。
 
 1. 用 Google 帳號登入。
 2. 開啟頭像與名字頁。
@@ -940,9 +818,8 @@ window.fetch = (input, options) => {
 
 6. 點儲存按鈕。
 7. 檢查 Network 面板，確認前端取得新 CSRF token 後只重送一次。
-8. 確認資料只修改一次。
 
-預期：名字只修改一次，使用者維持登入。
+預期：前端取得新 CSRF token 後只重送一次，名字成功儲存，使用者維持登入。
 
 ## ACCT-R16.3 來源檢查失敗
 
@@ -1005,16 +882,15 @@ window.fetch = (input, options) => {
 
 ## ACCT-R16.7 登出時恢復 CSRF
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+前端取得新 CSRF token 後重送登出，以及登出後清除瀏覽器資料與換頁的部分沒有自動化 test。
 
 1. 用 Google 帳號登入。
 2. 只刪除 `csrftoken` cookie。
 3. 在設定頁登出。
 4. 檢查 Network 面板，確認第一次登出回 403，前端取得 CSRF token 後重送成功。
-5. 確認 refresh token 在後端已作廢。
-6. 確認畫面換到登入頁。
+5. 開啟 `/`。
 
-預期：依 ACCT-R7 完成登出，refresh token 已失效。
+預期：前端自動取得 CSRF token 並重送登出，畫面換到登入頁 `/login`，DevTools 的 Application > IndexedDB > `taigu` > `tradeRecords` 沒有任何資料；第 5 步畫面換到歡迎頁 `/welcome`。
 
 ## ACCT-R16.8 CSRF 恢復後確認登入已失效
 
@@ -1048,7 +924,7 @@ window.fetch = (input, options) => {
 
 ## ACCT-R16.10 Google 登入時恢復 CSRF
 
-前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。
+前端取得新 CSRF token 後重送 Google 登入的部分沒有自動化 test。
 
 1. 在 DevTools 的 Sources 開啟 `Login.tsx`。
 2. 在送出 `loginWithGoogle` 之前設定 breakpoint。
@@ -1056,9 +932,8 @@ window.fetch = (input, options) => {
 4. 在 Application 刪除 `csrftoken` cookie。
 5. 繼續執行 callback。
 6. 檢查第一次 `google-login` 回 403，取得 token 後重送同一份 `code` 與 `state`。
-7. 確認登入成功，且第一次 request 沒有消耗 OAuth cookie。
 
-預期：完成登入，CSRF 失敗的 request 沒有消耗這次 Google 授權。
+預期：前端自動用同一份 `code` 與 `state` 重送，並完成登入。
 
 ## ACCT-R17.1 主動登出後換另一個帳號登入
 
@@ -1126,7 +1001,7 @@ window.fetch = (input, options) => {
 
 ## ACCT-R18.19 使用中途沒有網路時送出
 
-`[ACCT-R18.19]` 的 test 檢查編輯頁維持開啟、填好的內容都還在，但錯誤提示與「沒有網路連線」的提示有沒有互相蓋住，要在實際的版面上確認。
+`[ACCT-R18.19]` 的 test 沒有檢查錯誤提示有沒有出現、跟「沒有網路連線」的提示有沒有互相蓋住，也沒有檢查歷史紀錄頁有沒有多出紀錄；提示的位置要在實際的版面上確認。
 
 1. 以窄版開啟 `https://local.taigu.tw/records/trade/new`。
 2. 「股票」選 2330 台積電，「成交股數」填 1，「成交單價」填 600。
@@ -1138,4 +1013,4 @@ window.fetch = (input, options) => {
 8. 開啟 `https://local.taigu.tw/records`。
 9. 以寬版重做步驟 1 到 8。
 
-預期：步驟 5 之後畫面出現錯誤提示，「沒有網路連線」的提示也仍然看得到，兩者不互相蓋住，「沒有網路連線」的提示也沒有蓋住「新增買進紀錄」按鈕；編輯頁維持開啟，填好的內容都還在；步驟 8 的歷史紀錄頁沒有多出這筆紀錄。
+預期：步驟 5 之後畫面出現錯誤提示，「沒有網路連線」的提示也仍然看得到，兩者不互相蓋住，「沒有網路連線」的提示也沒有蓋住「新增買進紀錄」按鈕；步驟 8 的歷史紀錄頁沒有多出這筆紀錄。

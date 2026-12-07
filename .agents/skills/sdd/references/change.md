@@ -28,7 +28,7 @@ A change is made in one session. The user agrees to what it does before any code
    - If a later step needs this text and you no longer have it word for word, such as after the conversation was compacted, write the "問題", "做法", and "Spec 變更" out again and get the user's agreement again.
 4. If the change will touch anything under `docs/specs/`, edit the specs on this branch first, so they read as they will once the change merges: requirements, scenarios, rationales, glossary rows, diagrams, and `architecture.md` sections, following `references/spec-conventions.md`.
    - Records of behavior you test or of mechanisms the code adds are the exception: write them once they exist. The spec review in step 7 covers them.
-   - Write a rationale only if a future agent reading the text would plausibly propose the rejected option again. It ends with its last reason, because no plan holds the full discussion.
+   - Write a rationale only where "Rationales" in `references/spec-conventions.md` calls for one. It ends with its last reason, because no plan holds the full discussion.
    - When the branch renames or removes a scenario, rename or remove every test mark and `tests/manual/` section that names it.
 
    If this step edited anything, run the spec review (see `references/review.md`); otherwise the spec review in step 7 covers the later edits. Its inputs are the agreed "問題", "做法", and "Spec 變更", word for word, the branch's changes under `docs/specs/`, and the draft that the "做法" names, if any. Handle the findings as "Handling Findings" in `references/review.md` describes for a change.

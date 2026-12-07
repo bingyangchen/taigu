@@ -68,12 +68,6 @@ Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因
 
 > 設計理由：這是專案負責人的決定，讓開發者在其他裝置上打開網址就能開始測試。代價是 tunnel 開著的期間，知道網址的人都能登入測試帳號，也連得到前端的 Vite dev server、`/design/` 的草稿，以及 `DEBUG` 開啟時 Django 的錯誤頁，所以開發者只在需要時執行 `make tunnel`，用完就執行 `make stop-tunnel` 關掉。網址每次都一樣，而且 `dev.taigu.tw` 這類常見的子網域名稱，別人用子網域字典掃描 `taigu.tw` 就找得到，不必等網址外流。專案負責人接受這個代價。
 
-##### cloudflared 放在 Compose 裡
-
-`make tunnel` 用 `compose.dev.yaml` 裡的 `cloudflared` service 開啟 tunnel。
-
-> 設計理由：Dev 環境的其他服務都在 Docker 裡，cloudflared 也放進 compose 之後，開發者就不用另外安裝 cloudflared，cloudflared 的版本也跟其他 image 一樣固定在 `compose.dev.yaml` 裡。
-
 ##### 後端只多接受 `TUNNEL_HOST` 這個子網域
 
 `.env` 沒有設定 `TUNNEL_HOST` 時，`make tunnel` 不會開啟 tunnel。`ENV` 是 `dev` 時，後端在 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 裡只多加上 `TUNNEL_HOST` 這個子網域。
@@ -251,8 +245,6 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 - 讀到帳號資料時，畫出頁面。
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
 - 其他失敗時，畫面依 ACCT-R18 顯示，不畫出頁面。前端無法開始讀取帳號資料時，例如 service worker 沒有確認支援帳號資料隔離（見「Service Worker 的帳號資料隔離」），畫面跟讀取失敗時一樣依 ACCT-R18 顯示，只是使用者點「重試」時，前端重新載入整頁。
-
-> 設計理由：由 layout route 的 loader 統一確認登入狀態，不在每個頁面畫出來之後才各自讀取帳號資料，因為各自讀取會讓未登入的使用者在換到歡迎頁之前，先短暫看到沒有內容的頁面。由 loader 統一確認時，新增的頁面只要放在這個 route 底下，就不會出現這種情況。
 
 整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 的 element（`LoginCheckLayout`）會把 `LoginCheckScreen` 疊在原本的頁面上。
 
@@ -513,8 +505,6 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（見 FEE-R1）時，才用這個總和減掉手續費折讓的總和算出來。
 
-> 設計理由：淨手續費不直接存在 Redux、再於每次新增、修改、刪除交易紀錄或手續費折讓時修補，因為修補出來的值會跟紀錄對不上。讀取時才算，儀表板與費用與稅頁顯示的數字一定跟紀錄一致。
-
 ### 安裝 Taigu
 
 前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件，並用這個事件的 `prompt()` 叫出安裝視窗。
@@ -637,15 +627,15 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 `tokens.module.scss` 用 `:export` 把同一份 map 交給 TypeScript，ECharts 的選項與 SVG 圖示的顏色都從 `styles/tokens.ts` 讀取。
 
+> 設計理由：Token 以 Sass map 定義，從同一份 map 輸出 CSS custom properties 與給 TypeScript 的值，透明色在 Sass 裡算成固定的值。不直接手寫 CSS custom properties、用 `color-mix()` 組出透明色，因為 TypeScript 用 `getComputedStyle` 讀到的是還沒算出結果的 `color-mix(...)` 字串，ECharts 無法使用，而且公開頁面的 prerender 在 Node 裡執行，沒有 `getComputedStyle`。不用 Style Dictionary 從 DTCG 格式的 JSON 產生 token，因為那要多一個 build 步驟與 dependency，而 `main` 上只有網頁一個平台。斷點只留在 Sass，因為 media query 裡不能用 `var()`。完整討論見 [0011](../plans/archive/0011-design-system.md)。
+
 每個 SCSS 檔用 `@use "styles" as ds;` 載入 `styles/`，`ds` 只提供 CSS custom properties 做不到的部分：斷點的 `ds.down()`、`ds.up()`、`ds.breakpoint()`，窄版與寬版（見 ui-guidelines.md 的「版面」）的 `ds.narrow-layout` 與 `ds.wide-layout`，以及 `styles/mixins/` 裡的 mixin，例如 focus ring 與只讓 screen reader 讀到內容的 `ds.visually-hidden`。TypeScript 的 media query 由 `utils/mediaQuery.ts` 從同一組值產生，所以跟 SCSS 在同一個像素切換；元件用 `useIsNarrowLayout()` 判斷窄版。
+
+> 設計理由：元件不透過 Sass function（例如 `ds.color(text-secondary)`）取值，因為 devtools 裡看到的 SCSS 寫法會跟輸出的 CSS 不同，設計稿也不能照抄元件的寫法。完整討論見 [0011](../plans/archive/0011-design-system.md)。
 
 窄版的分界跟斷點表分開定義，寫在 `tokens/_breakpoints.scss` 的 `$narrow-layout-width` 與 `$narrow-layout-height`，斷點表只用在頁面依寬度調整內容的排列。
 
 > 設計理由：窄版的判斷同時比較可用寬度與可用高度，而斷點表的 `ds.down()` 與 `ds.up()` 只比較寬度，所以窄版的分界不放進斷點表。
-
-> 設計理由：Token 以 Sass map 定義，從同一份 map 輸出 CSS custom properties 與給 TypeScript 的值，透明色在 Sass 裡算成固定的值。不直接手寫 CSS custom properties、用 `color-mix()` 組出透明色，因為 TypeScript 用 `getComputedStyle` 讀到的是還沒算出結果的 `color-mix(...)` 字串，ECharts 無法使用，而且公開頁面的 prerender 在 Node 裡執行，沒有 `getComputedStyle`。不用 Style Dictionary 從 DTCG 格式的 JSON 產生 token，因為那要多一個 build 步驟與 dependency，而 `main` 上只有網頁一個平台。斷點只留在 Sass，因為 media query 裡不能用 `var()`。完整討論見 [0011](../plans/archive/0011-design-system.md)。
-
-> 設計理由：元件不透過 Sass function（例如 `ds.color(text-secondary)`）取值，因為 devtools 裡看到的 SCSS 寫法會跟輸出的 CSS 不同，設計稿也不能照抄元件的寫法。完整討論見 [0011](../plans/archive/0011-design-system.md)。
 
 #### CSS 的分層
 
@@ -687,8 +677,6 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 Stylelint 不檢查 `calc()`、`clamp()` 這類函式裡的值，所以函式裡寫死的長度由 code review 檢查。
 
 字級、字重、行高、圓角與間距可以用元件自己定義的 Sass 變數，並在變數宣告的上一行用註解寫明為什麼不用 scale 上的值；code review 時檢查這個理由。
-
-> 設計理由：用 stylelint 擋下，不靠 code review，因為計劃 0011 重整之前統計到的 62 個寫死的顏色與二十幾種字級，都是在 code review 時沒有被擋下來的。完整討論見 [0011](../plans/archive/0011-design-system.md)。
 
 ## 付款與額度
 
@@ -782,8 +770,6 @@ sequenceDiagram
 > 設計理由：不是 superuser 時回 404，讓一般使用者看到的結果跟網址不存在時相同，看不出 Taigu 有後台。完整討論見 [0004](../plans/archive/0004-admin-console.md)。
 
 使用者是不是 superuser，記在 `User` 從 Django 的 `AbstractUser` 繼承的 `is_superuser` 欄位，開發者用 management command `superuser` 設定 superuser（見 ADMIN-R2）。`me` 的回應帶有 `is_superuser`，前端用它決定要不要顯示後台的入口與頁面。
-
-> 設計理由：Superuser 不另外開資料表，也不用 Django admin，因為 `is_superuser` 已經在 `User` 上，後端也沒有啟用 Django admin（見「白名單」一節）。完整討論見 [0004](../plans/archive/0004-admin-console.md)。
 
 前端的後台頁面用 lazy load 載入，所以一般使用者開啟其他頁面時不會載入或執行後台的程式碼；不過 service worker 照常 precache 後台的 chunk。
 

@@ -4,13 +4,13 @@
 
 1. 如果服務還沒啟動，執行 `make start`。下一步停掉 scheduler 之後，全部檢查完之前不要再執行 `make start`，因為它會把 scheduler 重新啟動。
 2. 執行 `docker compose -f compose.dev.yaml stop scheduler`，避免 scheduler 在檢查途中蓋掉手動設定的價格。
-3. 執行下面的指令，把 2330、2317、1301、0050、2412、3008 的行情備份到 `api-server` container 的 `/tmp/favorites_backup.json`（全部檢查完之前不要重建 `api-server` container）：
+3. 執行下面的指令，把 2330、2317、1301、2412、3008 的行情備份到 `api-server` container 的 `/tmp/favorites_backup.json`（全部檢查完之前不要重建 `api-server` container）：
 
    ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "import json; from main.market.models import StockInfo; json.dump(list(StockInfo.objects.filter(company_id__in=['2330', '2317', '1301', '0050', '2412', '3008']).values('company_id', 'close_price', 'fluct_price', 'quantity')), open('/tmp/favorites_backup.json', 'w'))"
+   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "import json; from main.market.models import StockInfo; json.dump(list(StockInfo.objects.filter(company_id__in=['2330', '2317', '1301', '2412', '3008']).values('company_id', 'close_price', 'fluct_price', 'quantity')), open('/tmp/favorites_backup.json', 'w'))"
    ```
 
-4. 在電腦上的 Chrome 用 Google 帳號登入 `https://local.taigu.tw`。沒有特別寫的段落都以寬版操作，也就是不開 DevTools 的 device toolbar，可用畫面是 1280 × 800，可以在 Console 執行 `[innerWidth, innerHeight]` 確認大小。段落寫「以窄版」時，在 Chrome DevTools 開啟 device toolbar（Toggle device toolbar），在 Dimensions 選「Responsive」並輸入 390 × 844，或選 iPhone 14 Pro 這類手機。前端依可用畫面的大小切換版面，不看 user agent，所以切換之後版面立刻跟著換，不用重新整理頁面。
+4. 在電腦上的 Chrome 用 Google 帳號登入 `https://local.taigu.tw`。沒有特別寫的段落都以寬版操作，也就是不開 DevTools 的 device toolbar，可用畫面是 1280 × 800，可以在 Console 執行 `[innerWidth, innerHeight]` 確認大小。前端依可用畫面的大小切換版面，不看 user agent，所以切換之後版面立刻跟著換，不用重新整理頁面。
 5. 執行下面的「改回 Standard 試用期」指令，讓帳號處在 Standard 試用期。
 6. 全部檢查完後，執行下面的指令還原備份的行情：
 
@@ -125,7 +125,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 ## FAV-R3.1 額度用完時在還沒更新的畫面再加入一次
 
-後端的 test 只驗證重複加入不會多一筆，沒有在額度用完時驗證，而且另一個瀏覽器分頁的愛心變化要在前端確認，前端沒有自動化 test。
+額度用完時後端接受重複加入、不多存一筆的部分由 test 驗證，還沒更新的畫面上愛心的變化要在前端確認，而前端沒有自動化 test。
 
 1. 執行「改成 Free 方案」指令。
 2. 執行「填滿自選股的額度」指令，把 `[:10]` 換成 `[:9]`。
@@ -134,12 +134,9 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 5. 在第一個瀏覽器分頁點選空心愛心，讓自選股達到 10 檔。
 6. 切換到第二個瀏覽器分頁。
 7. 點選仍是空心的愛心。
-8. 重新整理第二個瀏覽器分頁。
-9. 點選側邊欄的「市場」。
-10. 點選「關注」。
-11. 執行「改回 Standard 試用期」指令。
+8. 執行「改回 Standard 試用期」指令。
 
-預期：第 7 步之後愛心變成實心，畫面沒有出現 `PlanUpsellModal` 視窗；第 10 步的列表只有一列 2330。
+預期：第 7 步之後愛心變成實心，畫面沒有出現 `PlanUpsellModal` 視窗。
 
 ## FAV-R6.1 用股票名稱搜尋自選股
 
@@ -163,7 +160,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：列表列出 2330 與 2317，沒有 1301。
 
-## FAV-R7.1 搜尋不到自選股
+## FAV-R7.2 點選「清除搜尋」
 
 前端沒有自動化 test。
 
@@ -171,15 +168,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 4. 在搜尋框輸入「9999」。
-
-預期：列表的位置顯示「找不到符合的股票」與「清除搜尋」按鈕。
-
-## FAV-R7.2 點選「清除搜尋」
-
-前端沒有自動化 test。
-
-1. 完成 FAV-R7.1 的所有步驟。
-2. 點選「清除搜尋」。
+5. 點選「清除搜尋」。
 
 預期：搜尋框變成空白，列表列出 2330、2317、1301。
 
@@ -218,7 +207,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 
-預期：列表的位置顯示「到個股詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。」、「搜尋股票」與「查看持股」；上方的「關注檔數」、「今日上漲」與「今日下跌」都是 0。
+預期：列表的位置顯示「搜尋股票」與「查看持股」兩個按鈕；上方的「關注檔數」、「今日上漲」與「今日下跌」都是 0。
 
 ## FAV-R14.1 寬版的視窗夠寬
 

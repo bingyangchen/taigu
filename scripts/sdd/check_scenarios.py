@@ -1,4 +1,5 @@
-"""Checks that every scenario in docs/specs/ has a test or a section in tests/manual/.
+"""Checks that every requirement in docs/specs/ has a scenario, and every scenario a test
+or a section in tests/manual/.
 
 A plan's branch changes the specs before the code, so with --allow-untested-scenarios,
 as in `make test`, the pre-push hook, and on a draft PR, a scenario with neither is only a warning.
@@ -198,7 +199,8 @@ def _parse_scenarios(
 ) -> list[_ScenarioMention]:
     scenarios: list[_ScenarioMention] = []
     requirement_id: str | None = None
-    requirement_ids: set[str] = set()
+    requirement_id_to_line: dict[str, int] = {}
+    requirement_ids_with_scenarios: set[str] = set()
     lines = [
         (line_number, text)
         for line_number, text in _parse_lines_outside_code(spec, problems)
@@ -208,11 +210,12 @@ def _parse_scenarios(
         heading = _REQUIREMENT_HEADING.match(text)
         if heading is not None:
             requirement_id = heading.group(1)
-            if requirement_id in requirement_ids:
+            if requirement_id in requirement_id_to_line:
                 problems.append(
                     Problem(spec.path, line_number, f"{requirement_id} is already used")
                 )
-            requirement_ids.add(requirement_id)
+            else:
+                requirement_id_to_line[requirement_id] = line_number
             continue
         if text.startswith(("## ", "### ")):
             requirement_id = None
@@ -249,6 +252,7 @@ def _parse_scenarios(
                 )
             )
         else:
+            requirement_ids_with_scenarios.add(requirement_id)
             scenarios.append(
                 _ScenarioMention(
                     spec.path,
@@ -257,6 +261,11 @@ def _parse_scenarios(
                     scenario_line.group(2),
                 )
             )
+    problems.extend(
+        Problem(spec.path, line, f"{requirement} has no scenario")
+        for requirement, line in requirement_id_to_line.items()
+        if requirement not in requirement_ids_with_scenarios
+    )
     return scenarios
 
 
@@ -437,7 +446,7 @@ def main() -> int:
         sys.stderr.write(f"{problem.path}:{problem.line}: {problem.message}\n")
     if report.problems:
         sys.stderr.write(
-            f'{len(report.problems)} problem(s). The rules are in .agents/skills/sdd/references/spec-conventions.md.\n'
+            f"{len(report.problems)} problem(s). The rules are in .agents/skills/sdd/references/spec-conventions.md.\n"
         )
         return 1
     for warning in report.warnings:

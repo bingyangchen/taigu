@@ -78,14 +78,14 @@ async function expectSidebarShowsIconsOnly(iconsOnly: boolean): Promise<void> {
   act(() => marketTab.blur());
 }
 
-test("[NAV-R2.1] shows the bottom navigation bar on a phone held upright", () => {
+test("shows the bottom navigation bar on a phone held upright", () => {
   renderMain(PHONE_PORTRAIT);
 
   expect(bottomNavigationBar()).toBeInTheDocument();
   expect(sidebarSearch()).not.toBeInTheDocument();
 });
 
-test("[NAV-R2.2] shows the icon rail on a tablet held upright", async () => {
+test("shows the icon rail on a tablet held upright", async () => {
   renderMain({ width: 768, height: 1024, canHover: false });
 
   expect(sidebarSearch()).toBeInTheDocument();

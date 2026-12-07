@@ -230,6 +230,26 @@ def test_reads_requirement_headings_without_a_name_and_reports_a_used_requiremen
     assert "already used" in report.problems[0].message
 
 
+def test_reports_a_requirement_without_a_scenario() -> None:
+    spec = _make_spec(
+        [
+            "### DEMO-R1 新增交易紀錄",
+            "- DEMO-R1.1 新增買進紀錄",
+            "  - 前提：使用者已經登入",
+            "### DEMO-R2 刪除交易紀錄",
+            "",
+            "使用者可以刪除交易紀錄。",
+        ]
+    )
+
+    report = check_scenarios(
+        specs=[spec], tests=[_make_test_file(['scenario("DEMO-R1.1")'])], manuals=[]
+    )
+
+    assert _make_locations(report.problems) == [(_SPEC_PATH, 7)]
+    assert report.problems[0].message == "DEMO-R2 has no scenario"
+
+
 @pytest.mark.parametrize(
     "fence_lines",
     [
@@ -242,8 +262,6 @@ def test_ignores_scenario_lines_in_code_blocks(fence_lines: list[str]) -> None:
     *opening_lines, closing_line = fence_lines
     spec = _make_spec(
         [
-            "### DEMO-R1 新增交易紀錄",
-            "",
             *opening_lines,
             "- DEMO-R1.1 範例",
             "  - 前提：使用者已經登入",
@@ -260,8 +278,6 @@ def test_ignores_scenario_lines_in_code_blocks(fence_lines: list[str]) -> None:
 def test_reports_a_code_block_that_never_closes() -> None:
     spec = _make_spec(
         [
-            "### DEMO-R1 新增交易紀錄",
-            "",
             "```markdown",
             "- DEMO-R1.1 範例",
             "  - 前提：使用者已經登入",
@@ -270,7 +286,7 @@ def test_reports_a_code_block_that_never_closes() -> None:
 
     report = check_scenarios(specs=[spec], tests=[], manuals=[])
 
-    assert _make_locations(report.problems) == [(_SPEC_PATH, 6)]
+    assert _make_locations(report.problems) == [(_SPEC_PATH, 4)]
     assert "never closes" in report.problems[0].message
 
 

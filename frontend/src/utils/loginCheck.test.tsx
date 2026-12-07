@@ -199,7 +199,7 @@ describe("before the page is drawn", () => {
     expect(screen.queryByText("儀表板")).not.toBeInTheDocument();
   });
 
-  test("[ACCT-R18.2] continues once the network is back", async () => {
+  test("continues once the network is back", async () => {
     network.setOnline(false);
     let respond: (account: typeof ACCOUNT) => void = () => {};
     sendRequest.mockReturnValue(new Promise((resolve) => (respond = resolve)));

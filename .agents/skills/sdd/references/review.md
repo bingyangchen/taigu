@@ -34,7 +34,7 @@ The procedures run two kinds of review, each in a sub-agent that does not share 
 Handle each finding that holds by the first of these cases that applies. Where the procedures differ, the case says so.
 
 - A finding that asks the specs to gain a rule or scenario that `references/spec-conventions.md` keeps out of a spec, whatever its label, adds nothing: list it to the user in one line and set it aside. A finding about such text already in the specs is Too Detailed instead, below.
-- Too Detailed: remove the text or scenario from the specs on the branch, together with every test mark and `tests/manual/` section that names a removed scenario, and list each removal to the user in one line. A pre-existing Too Detailed finding stays on `main` as it is; list it to the user in one line.
+- Too Detailed: remove the text, scenario, or rationale from the specs on the branch, together with every test mark and `tests/manual/` section that names a removed scenario, and list each removal to the user in one line. A pre-existing Too Detailed finding stays on `main` as it is; list it to the user in one line.
 - In a backfill:
   - A finding that the spec does not match `main`: fix the spec text.
   - A finding that shows `main` behaves wrongly, including a pre-existing problem about the capability's own behavior: handle it as step 4 of `references/backfill.md` does.
@@ -83,7 +83,7 @@ Checklist:
 - No requirement conflicts with the scope or non-goals in `product.md`, with a rule in `ui-guidelines.md`, or with a constraint recorded in `architecture.md`, such as tested behavior of a browser or an outside service.
 - Every scenario's 結果 can be judged as met or not met.
 - Every boundary of a rule that the changes add or alter has its own scenario when `references/spec-conventions.md` asks for one.
-- The changes hold no rule or scenario that `references/spec-conventions.md` keeps out of a spec.
+- The changes hold no rule or scenario that `references/spec-conventions.md` keeps out of a spec, and no rationale that its "Rationales" section says not to write.
 - The changes have every diagram that `references/spec-conventions.md` asks for, and each diagram agrees with the rules it summarizes.
 - When the inputs include drafts, each draft shows every state that the rules describe for its screen, and nothing in it contradicts a rule.
 
@@ -107,7 +107,7 @@ The labels are:
 
 - Too Detailed
 
-  A rule or scenario that `references/spec-conventions.md` keeps out of a spec.
+  A rule or scenario that `references/spec-conventions.md` keeps out of a spec, or a rationale that its "Rationales" section says not to write.
 
 - Needs a Diagram
 

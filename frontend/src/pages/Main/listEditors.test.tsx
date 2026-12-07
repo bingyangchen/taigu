@@ -586,6 +586,24 @@ async function settle(): Promise<void> {
   }
 }
 
+test("[FEE-R5.2] titles a discount without a memo 手續費折讓", () => {
+  renderPages(
+    "/handling-fee",
+    DESKTOP,
+    makeStore({
+      grossHandlingFee: 1000,
+      discounts: [
+        septemberDiscount,
+        { id: 8, date: "2026-10-21", amount: 300, memo: "" },
+      ],
+    }),
+  );
+
+  expect(rowTexts().sort()).toEqual(
+    ["9月退佣2002026-09-15", "手續費折讓3002026-10-21"].sort(),
+  );
+});
+
 test("[FEE-R7.1] adds a discount in the editor window in the wide layout", async () => {
   mockDiscountRequests();
   renderPages("/handling-fee", DESKTOP, makeStore({ grossHandlingFee: 1000 }));
@@ -670,7 +688,7 @@ test("[FEE-R10.1] deletes a discount from the editor window in the wide layout",
   await settle();
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByText("目前沒有折讓紀錄")).toBeInTheDocument();
+  expect(rowTexts()).toEqual([]);
   expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent(
     "1,000",
   );
@@ -692,6 +710,6 @@ test("[FEE-R10.2] deletes a discount on the edit page in the narrow layout", asy
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(currentPath).toBe("/handling-fee");
-  expect(screen.getByText("目前沒有折讓紀錄")).toBeInTheDocument();
+  expect(rowTexts()).toEqual([]);
   expect(sendRequest).toHaveBeenCalledWith("handling-fee/discount/7", "delete");
 });
