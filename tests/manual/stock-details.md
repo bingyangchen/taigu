@@ -347,7 +347,7 @@
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "import json; from main.market.models import Company; Company.objects.filter(pk='2330').update(business=json.load(open('/tmp/stock_details_backup.json'))['business_2330'])"
    ```
 
-預期：步驟 3 的「公司與重大消息」區塊顯示「目前沒有公司業務摘要。」。
+預期：步驟 3 的「公司與重大消息」區塊沒有主要經營業務的內容。
 
 ## STOCK-R12.1 公司發布新的重大消息
 

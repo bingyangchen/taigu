@@ -90,7 +90,7 @@
   }
 }
 
-// The content scrolls on its own beside the sidebar, which NAV-R1 keeps in place.
+// The content scrolls on its own, so the sidebar beside it stays in place.
 @include ds.wide-layout {
   @include ds.up(lg) {
     .main {

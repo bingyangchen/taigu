@@ -329,14 +329,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：「2026/11/30 週」的註冊人數是 0 人，三格都顯示「–」。
 
-## ADMIN-R8.16 沒有可以列出的註冊週
-
-沒有資料時的畫面沒有自動化 test。
-
-1. 照 ADMIN-R6.5 的步驟改寫 `https://local.taigu.tw/api/admin/usage` 的回應。
-
-預期：留存表的位置只顯示「還沒有可以統計的註冊週。」。
-
 ## ADMIN-R9.7 進行中與已結算
 
 狀態與結算日由 unit test 驗證，這裡檢查表格的畫面。
@@ -536,7 +528,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from datetime import datetime, UTC; from main.issue_report.models import IssueReport; print('restored:', IssueReport.objects.filter(handled_at=datetime(2000, 1, 1, tzinfo=UTC)).update(handled_at=None))"
    ```
 
-預期：步驟 4 之後畫面出現提示「已標記為已處理。」，列表的位置顯示「沒有未處理的問題回報。」，導覽的「問題回報」旁邊不再顯示則數。
+預期：步驟 4 之後畫面出現提示「已標記為已處理。」，「未處理」的列表沒有任何問題回報，導覽的「問題回報」旁邊不再顯示則數。
 
 ## ADMIN-R14.1 連不上後端時開啟使用情況頁
 

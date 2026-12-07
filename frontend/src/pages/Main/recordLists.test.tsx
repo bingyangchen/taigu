@@ -6,6 +6,7 @@ import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
+import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { CashDividendRecord, TradePlan, TradeRecord } from "../../types";
 import Api from "../../utils/api";
@@ -291,6 +292,10 @@ test("[PLAN-R2.3] shows a plan's stock, side, quantity and price in its row", ()
   const rows = container.querySelectorAll("[data-scroll-anchor]");
   expect(rows).toHaveLength(1);
   expect(rows[0]).toHaveTextContent("2330台積電買賣計畫買進1,000 股目標價570");
+  // DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked
+  // as the DollarSign element right before the price.
+  const price = within(rows[0] as HTMLElement).getByText("570");
+  expect(price.firstElementChild).toHaveClass(dollarSignStyles.main);
 });
 
 test("[PLAN-R4.1] filters buy plans by 買", async () => {

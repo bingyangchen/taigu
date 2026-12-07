@@ -207,7 +207,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 2. 開啟 `https://local.taigu.tw/market`。
 3. 點選「關注」。
 
-預期：列表的位置顯示「到個股詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。」、「搜尋股票」與「查看持股」；上方的「關注檔數」、「今日上漲」與「今日下跌」都是 0。
+預期：列表的位置顯示「搜尋股票」與「查看持股」兩個按鈕；上方的「關注檔數」、「今日上漲」與「今日下跌」都是 0。
 
 ## FAV-R14.1 寬版的視窗夠寬
 
