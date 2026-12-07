@@ -1,8 +1,5 @@
 @use "styles" as ds;
 
-// Narrower than this, three market signals no longer fit in one row.
-$three-signal-min-width: 360px;
-
 // Narrower than this, the tab row no longer fits beside the counts.
 $summary-one-row-min-width: 640px;
 
@@ -15,13 +12,20 @@ $touch-target-min-size: 44px;
   display: flex;
   flex-direction: column;
   flex-grow: 1;
-  width: min(100%, 1120px);
+
+  // The content is as wide as the lists of 歷史紀錄 and 買賣計畫, with the same gutters.
+  width: min(100%, calc(var(--layout-list-max-width) + 2 * var(--space-200)));
   min-height: 100%;
   margin: 0 auto;
-  padding: var(--space-400) var(--space-400) calc(var(--space-1000) + var(--space-600));
+  padding: var(--layout-list-page-top-inset) var(--space-200) var(--space-150);
   color: var(--color-text-primary);
   letter-spacing: 0;
   container: market-page / inline-size;
+
+  // As on the 歷史紀錄 page, the page stays put and the list scrolls in its card.
+  @include ds.wide-layout {
+    height: 100dvh;
+  }
 
   @include ds.narrow-layout {
     width: 100%;
@@ -34,18 +38,13 @@ $touch-target-min-size: 44px;
   @include ds.visually-hidden;
 }
 
-// A page header rather than a card, so the stock cards are the only raised surfaces.
+// A page header rather than a card, so the list's card is the only raised surface.
 // The tabs lead it because they switch the counts beside them as well as the list.
 .summary_panel {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-300);
-  padding: var(--space-100) 0 var(--space-050);
-
-  @include ds.narrow-layout {
-    padding: 0;
-  }
 }
 
 .tab_row {
@@ -55,34 +54,40 @@ $touch-target-min-size: 44px;
   gap: var(--space-150);
 }
 
-// On the segmented control's track colour, the same quiet layer as the controls.
+// Drawn like the subtle segmented control, so the counts read as the same kind of
+// control as the tabs. Like the control's options, the counts are set apart by space
+// alone: a divider lighter than the track reads as a gap in it.
 .metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(86px, max-content));
-  padding: var(--space-150) 0;
-  border-radius: var(--radius-xl);
+  display: flex;
+  align-items: center;
+  min-height: var(--layout-subtle-segmented-control-height);
+  padding: var(--space-050);
+  border-radius: var(--radius-pill);
   background-color: var(--color-bg-muted);
 }
 
+// Where enlarged text leaves no room for a label and its number on one line, as on a
+// phone, the number wraps under its label instead of running out of the pill.
 .metric {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-050);
-  min-width: 0;
-  padding: 0 var(--space-250);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-075);
+  padding-inline: var(--space-200);
+
   // Set here rather than on the strong, so a tone class on the strong overrides it.
   color: var(--color-text-primary);
 
   span {
     color: var(--color-text-secondary);
     font-size: var(--font-size-xs);
-    line-height: var(--line-height-snug);
+    white-space: nowrap;
   }
 
   strong {
-    font-size: var(--font-size-xl);
+    font-size: var(--font-size-lg);
     font-weight: var(--font-weight-bold);
-    line-height: var(--line-height-snug);
+    line-height: var(--line-height-tight);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -237,251 +242,46 @@ $touch-target-min-size: 44px;
 }
 
 .stock_list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  align-items: stretch;
-  gap: var(--space-200);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   margin-top: var(--space-200);
+}
+
+// Fills the rest of the window, or hugs the rows when they are fewer. Frosted, as
+// the lists of the 歷史紀錄 and 買賣計畫 pages are.
+.list_card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 
   @include ds.wide-layout {
-    > * {
-      max-width: 420px;
-    }
+    border-radius: var(--radius-2xl);
+    background-color: var(--color-bg-frosted);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.list_scroller {
+  @include ds.wide-layout {
+    // Only a little below the last row, since the card hugs a short list and a
+    // row-high gap there would read as a missing row.
+    padding-bottom: var(--space-100);
+    @include ds.card-scroller(var(--radius-2xl));
   }
 
   @include ds.narrow-layout {
     display: flex;
     flex-direction: column;
-    gap: 0;
-    padding-bottom: calc(
-      var(--space-1000) + var(--space-800) + var(--layout-footer-height) +
-        env(safe-area-inset-bottom)
-    );
   }
-}
-
-.stock_card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 142px;
-  padding: var(--space-200);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--color-bg-frosted);
-  box-shadow: var(--shadow-md);
-  color: var(--color-text-primary);
-  font: inherit;
-  letter-spacing: 0;
-  text-align: left;
-  transition:
-    box-shadow var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard);
-
-  &:focus-visible {
-    @include ds.focus-ring;
-  }
-
-  &:active {
-    transform: scale(0.99);
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      box-shadow: var(--shadow-lg);
-      transform: translateY(-2px);
-    }
-  }
-
-  @include ds.narrow-layout {
-    min-height: 136px;
-    padding: var(--space-200);
-    border-radius: var(--radius-xl);
-  }
-}
-
-.card_top_row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-150);
-  min-width: 0;
-}
-
-.company,
-.price_block {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.company {
-  gap: var(--space-025);
-
-  strong {
-    overflow: hidden;
-    color: var(--color-text-primary);
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-bold);
-    line-height: var(--line-height-snug);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  span {
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-xs);
-    line-height: var(--line-height-snug);
-  }
-}
-
-.price_block {
-  align-items: flex-end;
-  flex: 0 0 auto;
-  gap: var(--space-025);
-  max-width: 44%;
-
-  strong {
-    color: var(--color-text-primary);
-    font-size: var(--font-size-2xl);
-    font-weight: var(--font-weight-bold);
-    line-height: var(--line-height-tight);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  span {
-    overflow: hidden;
-    max-width: 100%;
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-semibold);
-    line-height: var(--line-height-tight);
-    font-variant-numeric: tabular-nums;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.holding_chips {
-  display: grid;
-  // Set here rather than on the strong, so a tone class on the strong overrides it.
-  color: var(--color-text-primary);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-100);
-  margin-top: var(--space-200);
-
-  div {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-050);
-    min-width: 0;
-    padding: var(--space-100) var(--space-150);
-    border-radius: var(--radius-lg);
-    background: var(--color-bg-hover);
-  }
-
-  span {
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-2xs);
-    line-height: var(--line-height-normal);
-  }
-
-  strong {
-    overflow: hidden;
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-bold);
-    line-height: var(--line-height-tight);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  @include ds.narrow-layout {
-    div {
-      background: var(--color-bg-hover);
-    }
-  }
-
-  @media (width < #{$three-signal-min-width}) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-
-    div:last-child {
-      grid-column: 1 / -1;
-    }
-  }
-}
-
-.market_signals {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-150);
-  min-height: 32px;
-  margin-top: var(--space-200);
-  padding: 0;
-
-  span,
-  strong {
-    overflow: hidden;
-    font-size: var(--font-size-sm);
-    line-height: var(--line-height-tight);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  span {
-    color: var(--color-text-secondary);
-  }
-
-  strong {
-    flex: 0 1 auto;
-    color: var(--color-text-primary);
-    font-weight: var(--font-weight-bold);
-  }
-}
-
-.volume_text {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.plan_chip {
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  padding: var(--space-050) var(--space-100);
-  border-radius: var(--radius-pill);
-  background: var(--color-bg-accent-subtle);
-  color: var(--color-text-primary);
 }
 
 .up {
   color: var(--color-price-up);
-
-  .price_block span {
-    color: var(--color-price-up);
-  }
 }
 
 .down {
   color: var(--color-price-down);
-
-  .price_block span {
-    color: var(--color-price-down);
-  }
-}
-
-.text_up {
-  color: var(--color-price-up);
-}
-
-.text_down {
-  color: var(--color-price-down);
-}
-
-.text_neutral {
-  color: var(--color-text-primary);
 }
 
 .neutral {
@@ -491,8 +291,7 @@ $touch-target-min-size: 44px;
 // No card, like the search page's empty state: only the primary button has
 // colour, so the next step is what the eye lands on.
 .empty_state {
-  grid-column: 1 / -1;
-  justify-self: center;
+  align-self: center;
   display: flex;
   align-items: center;
   flex-direction: column;
@@ -578,41 +377,19 @@ $touch-target-min-size: 44px;
   }
 }
 
-.skeleton_card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-200);
-  width: 100%;
-  padding: var(--space-200);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-  background: var(--color-bg-surface);
-}
-
-.holding_skeleton {
-  height: 142px;
-}
-
-.favorite_skeleton {
-  height: 108px;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .stock_card,
   .primary_action,
   .secondary_action {
     transition: opacity var(--duration-fast) var(--ease-standard);
   }
 
-  .stock_card:hover,
-  .stock_card:active,
   .primary_action:active,
   .secondary_action:active {
     transform: none;
   }
 }
 
-.mobile_stock_row {
+.list_row {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -642,10 +419,22 @@ $touch-target-min-size: 44px;
   &:focus-visible {
     @include ds.focus-ring-inset;
   }
+
+  // In the wide layout's card, where the table did not fit, the text keeps the
+  // table's inset from the card's edge.
+  @include ds.wide-layout {
+    padding-inline: var(--space-250);
+
+    @media (hover: hover) {
+      &:not(.skeleton_row):hover {
+        background: var(--color-bg-hover);
+      }
+    }
+  }
 }
 
-.mobile_row_line1,
-.mobile_row_line2 {
+.row_line1,
+.row_line2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -656,23 +445,23 @@ $touch-target-min-size: 44px;
 // Each line is as tall as the text it stands in for, so the list does not move when
 // the rows arrive.
 .skeleton_row {
-  .mobile_row_line1 {
+  .row_line1 {
     min-height: calc(var(--font-size-md) * var(--line-height-snug));
   }
 
-  .mobile_row_line2 {
+  .row_line2 {
     min-height: calc(var(--font-size-data) * var(--line-height-snug));
   }
 }
 
-.mobile_company_info {
+.row_company {
   display: flex;
   align-items: baseline;
   gap: var(--space-075);
   min-width: 0;
 }
 
-.mobile_stock_name {
+.row_stock_name {
   overflow: hidden;
   color: var(--color-text-primary);
   font-size: var(--font-size-md);
@@ -682,13 +471,13 @@ $touch-target-min-size: 44px;
   white-space: nowrap;
 }
 
-.mobile_stock_sid {
+.row_stock_sid {
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium);
 }
 
-.mobile_close_price {
+.row_close_price {
   color: var(--color-text-primary);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-bold);
@@ -696,7 +485,7 @@ $touch-target-min-size: 44px;
   font-variant-numeric: tabular-nums;
 }
 
-.mobile_holding_summary {
+.row_summary {
   min-width: 0;
   overflow: hidden;
   color: var(--color-text-secondary);
@@ -709,23 +498,23 @@ $touch-target-min-size: 44px;
   white-space: nowrap;
 }
 
-.mobile_dot {
+.row_dot {
   margin-inline: var(--space-050);
   color: var(--color-text-tertiary);
   font-weight: var(--font-weight-bold);
 }
 
-.mobile_return_value {
+.row_return_value {
   font-weight: var(--font-weight-medium);
   font-variant-numeric: tabular-nums;
 }
 
-.mobile_plan_text {
+.row_plan_text {
   color: var(--color-text-accent);
   font-weight: var(--font-weight-medium);
 }
 
-.mobile_change {
+.row_change {
   flex: none;
   font-size: var(--font-size-data);
   font-weight: var(--font-weight-semibold);
@@ -740,8 +529,11 @@ $touch-target-min-size: 44px;
     gap: var(--space-200);
   }
 
-  .metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  // Equal thirds of the full-width row.
+  .metric {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-inline: var(--space-100);
   }
 
   .search_box {

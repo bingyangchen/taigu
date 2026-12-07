@@ -39,6 +39,7 @@ export { default as IconPlus } from "./IconPlus";
 export { default as IconShare } from "./IconShare";
 export { default as IconShieldCheck } from "./IconShieldCheck";
 export { default as IconSidebar } from "./IconSidebar";
+export { default as IconSortArrows } from "./IconSortArrows";
 export { default as IconStar } from "./IconStar";
 export { default as IconTermsInfo } from "./IconTermsInfo";
 export { default as IconThumbtack } from "./IconThumbtack";

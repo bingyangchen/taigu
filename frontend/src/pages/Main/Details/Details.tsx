@@ -25,7 +25,10 @@ import {
   buildStockIntradayChartData,
   hasStockIntradayPlottedData,
 } from "../../../components/StockIntradayLineChart/stockIntradayChartData";
-import { formatStockChange } from "../../../components/stockPriceFormat";
+import {
+  formatPerShareAmount,
+  formatStockChange,
+} from "../../../components/stockPriceFormat";
 import Tooltip from "../../../components/Tooltip/Tooltip";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
@@ -54,8 +57,8 @@ import { formatDateWithWeekday, getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
 import {
   calculateMarketValue,
-  getVisibleMarketSids,
   makeStockPriceHistory,
+  makeVisibleMarketSids,
 } from "../../../utils/market";
 import {
   CAN_HOVER_QUERY,
@@ -69,6 +72,7 @@ import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import { useMergedState } from "../../../utils/useMergedState";
 import Util from "../../../utils/util";
+import { formatVolumeLots } from "../Market/marketRow";
 import styles from "./Details.module.scss";
 
 const CHART_MODE_TO_DAYS: Record<Exclude<StockDetailChartMode, "intraday">, number> = {
@@ -88,7 +92,7 @@ const selectNavigableSids = createSelector(
   [
     (_state: RootState, tab: MarketTab) => tab,
     (_state: RootState, _tab: MarketTab, searchText: string) => searchText,
-    (state: RootState) => state.mainPage.marketSortKey,
+    (state: RootState, tab: MarketTab) => state.mainPage.marketTabToSort[tab],
     (state: RootState) => state.tradeRecord.stockWarehouse,
     (state: RootState) => state.memo.favorites,
     (state: RootState) => state.stockInfo.sidStockInfoMap,
@@ -100,17 +104,17 @@ const selectNavigableSids = createSelector(
   (
     tab,
     searchText,
-    sortKey,
+    sort,
     stockWarehouse,
     favorites,
     sidStockInfoMap,
     sidTradeRecordsMap,
     cashDividendRecords,
   ) =>
-    getVisibleMarketSids({
+    makeVisibleMarketSids({
       tab,
       searchText,
-      sortKey,
+      sort,
       stockWarehouse,
       favorites,
       sidStockInfoMap,
@@ -127,8 +131,11 @@ function getAdjacentStockSid(
   offset: -1 | 1,
 ): string | undefined {
   if (!stockListTab) return undefined;
-  const { marketSearchText, marketSortKey } = rootState.mainPage;
-  const xirrDate = marketSortKey === "xirr" ? new Date().toDateString() : undefined;
+  const { marketSearchText, marketTabToSort } = rootState.mainPage;
+  const xirrDate =
+    marketTabToSort[stockListTab].key === "xirr"
+      ? new Date().toDateString()
+      : undefined;
   let sids = selectNavigableSids(rootState, stockListTab, marketSearchText, xirrDate);
   let index = sids.indexOf(sid);
   if (index < 0 && marketSearchText.trim()) {
@@ -544,17 +551,15 @@ function Details() {
     fluctPrice,
     (stockInfo?.close ?? 0) - fluctPrice,
   );
-  const tradeVolumeText = Math.round(
-    (stockInfo?.quantity || 0) / 1000,
-  ).toLocaleString();
+  const tradeVolumeText = formatVolumeLots(stockInfo?.quantity ?? 0);
   const inventoryLength = inventory?.length ?? 0;
   const averageCostText: React.ReactNode =
     !hasInventory || inventoryLength === 0 ? (
-      "-"
+      "--"
     ) : (
       <>
         <DollarSign />
-        {((cashInvested ?? 0) / inventoryLength).toFixed(2)}
+        {formatPerShareAmount((cashInvested ?? 0) / inventoryLength)}
       </>
     );
   // The colors follow the shown, rounded values, so a value shown as 0 stays neutral.

@@ -107,7 +107,7 @@ $-waterfall-bar-height-narrow: 14px;
 
 .card_scroller {
   @include ds.wide-layout {
-    @include ds.card-scroller(var(--content-gutter), var(--radius-2xl));
+    @include ds.card-scroller(var(--radius-2xl));
 
     // A row reached with Tab scrolls in far enough to show its focus ring.
     scroll-padding-block: calc(var(--focus-ring-width) + var(--focus-ring-offset));

@@ -22,7 +22,7 @@ export const quantityUnitToLabel: Record<QuantityUnit, string> = {
 
 export const MAX_PRICE_DECIMALS = 4;
 
-const SHARES_PER_LOT = 1000;
+export const SHARES_PER_LOT = 1000;
 const MAX_LOT_DECIMALS = 3;
 
 const PRICE_LIMIT_RATIO = 0.1;
