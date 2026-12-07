@@ -1,9 +1,11 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { changeMarketPageSubpage } from "../../../redux/slices/MainPageSlice";
+import { fakeAddToFavorites } from "../../../redux/slices/MemoSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { mockNetworkStatus } from "../../../testing/network";
@@ -93,4 +95,30 @@ test("keeps a holding under one lot in 股", async () => {
   mockViewport(PHONE_PORTRAIT);
   await showHoldings(999);
   expect(screen.getByText("庫存 999 股")).toBeInTheDocument();
+});
+
+test("[FAV-R4.1] switches the list to the favorites", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  sendRequest.mockImplementation(async (endpoint: string) => {
+    if (endpoint.startsWith("market/current-stock-info")) {
+      return {
+        "2330": { sid: "2330", name: "台積電", close: 600, fluct_price: 6 },
+        "2317": { sid: "2317", name: "鴻海", close: 200, fluct_price: -2 },
+        "1301": { sid: "1301", name: "台塑", close: 40, fluct_price: 0.5 },
+      };
+    }
+    return { data: [] };
+  });
+  for (const sid of ["2330", "2317", "1301"]) store.dispatch(fakeAddToFavorites(sid));
+  await showHoldings(1000);
+
+  await userEvent.click(screen.getByRole("tab", { name: "關注" }));
+
+  expect(screen.getByRole("tab", { name: "關注" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  for (const name of ["台積電", "鴻海", "台塑"]) {
+    expect(await screen.findByText(name)).toBeInTheDocument();
+  }
 });

@@ -109,6 +109,12 @@ const queryLight = (subject: "指數" | "價格", interval = "30 秒"): HTMLElem
     (_, element) => element?.textContent === `盤中，${subject}每 ${interval}更新`,
   );
 
+function expectBesideMarketTabs(light: HTMLElement | null): void {
+  expect(light?.parentElement).toContainElement(
+    screen.getByRole("tablist", { name: "市場資料分類" }),
+  );
+}
+
 function getDot(light: HTMLElement | null): Element | null {
   return light?.querySelector('[aria-hidden="true"]') ?? null;
 }
@@ -183,13 +189,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test("[MKT-R24.1] lights both the index card and the holdings header during the session", async () => {
+test("[MKT-R24.1] lights both the index card and the market tabs during the session", async () => {
   await renderPage("/");
   expect(getDot(queryLight("指數"))).toHaveClass(/breathing/);
   cleanup();
 
   await renderPage("/market");
   expect(screen.getByRole("heading", { name: "持股" })).toBeInTheDocument();
+  expectBesideMarketTabs(queryLight("價格"));
   expect(getDot(queryLight("價格"))).toHaveClass(/breathing/);
 });
 
@@ -264,7 +271,7 @@ test("[MKT-R24.6] lights each place by its own prices", async () => {
   await user.click(screen.getByRole("tab", { name: "關注" }));
   await advance(0);
   expect(screen.getByRole("heading", { name: "關注" })).toBeInTheDocument();
-  expect(queryLight("價格")).toBeInTheDocument();
+  expectBesideMarketTabs(queryLight("價格"));
 });
 
 test("[MKT-R24.7] keeps the light off on an empty 關注 tab", async () => {

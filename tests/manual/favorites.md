@@ -141,16 +141,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：第 7 步之後愛心變成實心，畫面沒有出現 `PlanUpsellModal` 視窗；第 10 步的列表只有一列 2330。
 
-## FAV-R4.1 切換到「關注」分頁
-
-前端沒有自動化 test。
-
-1. 執行「設定自選股」指令，證券代號用 2330、2317、1301。
-2. 開啟 `https://local.taigu.tw/market`。
-3. 點選「關注」。
-
-預期：標題變成「關注」，列表列出 2330、2317、1301。
-
 ## FAV-R5.1 切換分頁時保留搜尋文字與排序方式
 
 前端沒有自動化 test。
