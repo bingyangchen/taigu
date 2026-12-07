@@ -17,7 +17,7 @@ $quiet-field-transition: (
 }
 
 // For a field in the narrow layout, where a hairline border keeps it apart from the
-// list behind it.
+// list behind it even at rest, unlike the quiet field's focus-only border.
 @mixin hairline-quiet-field {
   @include quiet-field;
   border: 0.5px solid var(--color-border-subtle);

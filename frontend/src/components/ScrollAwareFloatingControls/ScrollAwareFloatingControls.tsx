@@ -66,7 +66,7 @@ function ScrollAwareFloatingControls({ children, className = "" }: Props) {
         ref={controlsRef}
         className={`${styles.main} ${className} ${isDetached ? styles.detached : ""} ${
           isDetached && appearance.placement === "hidden" ? styles.hidden : ""
-        } ${isNarrowLayout && !appearance.shouldAnimate ? styles.no_transition : ""}`}
+        } ${isNarrowLayout && !appearance.shouldAnimate ? styles.no_slide_transition : ""}`}
         style={isDetached ? { top: STUCK_TOP } : undefined}
       >
         {children}
