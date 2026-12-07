@@ -64,6 +64,7 @@ let favorites: string[];
 let hasHolding: boolean;
 let indexDate: string;
 let failingEndpoint: string | null;
+let stockClose: number;
 let cachedEndpoint: string | null;
 
 function makeQuotes(): MarketIndex {
@@ -158,6 +159,7 @@ beforeEach(() => {
   indexDate = TODAY;
   failingEndpoint = null;
   cachedEndpoint = null;
+  stockClose = 100;
   sendRequest.mockReset().mockImplementation(async (endpoint: string, ...rest) => {
     if (failingEndpoint && endpoint.startsWith(failingEndpoint)) {
       throw new TypeError("Failed to fetch");
@@ -176,7 +178,7 @@ beforeEach(() => {
         sids
           .split(",")
           .filter(Boolean)
-          .map((sid) => [sid, { sid, name: sid, close: 100, fluct_price: 1 }]),
+          .map((sid) => [sid, { sid, name: sid, close: stockClose, fluct_price: 1 }]),
       );
     }
     if (endpoint === "market/market-index") return makeQuotes();
@@ -272,6 +274,22 @@ test("[MKT-R24.6] lights each place by its own prices", async () => {
   await advance(0);
   expect(screen.getByRole("heading", { name: "關注" })).toBeInTheDocument();
   expectBesideMarketTabs(queryLight("價格"));
+});
+
+test("[HOLD-R5.2] keeps the last holding price without a failure notice", async () => {
+  stockClose = 600;
+  mockViewport(PHONE_PORTRAIT);
+  await renderPage("/market");
+  expect(screen.getByText("600")).toBeInTheDocument();
+
+  failingEndpoint = "market/current-stock-info?sids=2330";
+  stockClose = 610;
+  await advance(30_000);
+
+  expect(screen.getByText("600")).toBeInTheDocument();
+  expect(screen.queryByText("610")).not.toBeInTheDocument();
+  expect(screen.queryByText("更新失敗")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /重新整理/ })).not.toBeInTheDocument();
 });
 
 test("[MKT-R24.7] keeps the light off on an empty 關注 tab", async () => {

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import {
   LiveIndicator,
+  RoundButton,
   SearchKeywordInput,
   SegmentedControl,
   Skeleton,
@@ -405,13 +406,13 @@ function Market() {
     return (
       <div className={styles.update_failure}>
         <span title="暫時無法取得最新價格，已保留上次資料。">更新失敗</span>
-        <button
-          aria-label="重新整理關注的股票價格"
-          type="button"
+        <RoundButton
+          className={styles.retry_button}
+          hint_text="重新整理關注的股票價格"
           onClick={fetchFavoriteStockInfo}
         >
           ↻
-        </button>
+        </RoundButton>
       </div>
     );
   };
@@ -624,7 +625,7 @@ function Market() {
     >
       <h1 className={styles.page_title}>{getTitle(activeTab)}</h1>
       <section className={styles.summary_panel}>
-        <div className={styles.tabs}>
+        <div className={styles.tab_row}>
           <SegmentedControl
             label="市場資料分類"
             optionWidth="80px"
@@ -641,7 +642,7 @@ function Market() {
         <div className={styles.metrics}>{renderMetrics(activeTab)}</div>
       </section>
 
-      <section className={styles.control_bar} aria-label="市場控制列">
+      <section className={styles.control_bar} aria-label="搜尋與排序">
         <div className={styles.search_box}>
           <SearchKeywordInput
             aria-label="搜尋股票"

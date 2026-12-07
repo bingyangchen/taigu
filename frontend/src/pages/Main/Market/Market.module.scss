@@ -3,8 +3,19 @@
 // Narrower than this, three market signals no longer fit in one row.
 $three-signal-min-width: 360px;
 
-// Narrower than this, the tabs and the light no longer fit beside the counts.
-$one-row-controls-min-width: 640px;
+// Narrower than this, the tab row no longer fits beside the counts.
+$summary-one-row-min-width: 640px;
+
+// The retry button is smaller than a touch target, so its hit area reaches past it.
+$retry-button-size: 32px;
+$touch-target-min-size: 44px;
+
+// The search field of the records and plans pages in the narrow layout: the quiet
+// field with a hairline border.
+@mixin -narrow-quiet-field {
+  @include ds.quiet-field;
+  border: 0.5px solid var(--color-border-subtle);
+}
 
 .main {
   position: relative;
@@ -44,7 +55,7 @@ $one-row-controls-min-width: 640px;
   }
 }
 
-.tabs {
+.tab_row {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
@@ -97,6 +108,7 @@ $one-row-controls-min-width: 640px;
   display: flex;
   align-items: center;
   min-width: 0;
+  height: 48px;
   border-radius: var(--radius-pill);
 
   @include ds.wide-layout {
@@ -104,7 +116,6 @@ $one-row-controls-min-width: 640px;
     // the extra width, rather than pushing the sort menu out of the row.
     flex: 0 1 auto;
     min-width: var(--layout-search-box-width);
-    height: 48px;
     @include ds.expanding-search-box;
 
     &:has(input:not(:placeholder-shown)) {
@@ -114,48 +125,21 @@ $one-row-controls-min-width: 640px;
 
   @include ds.narrow-layout {
     flex: 1 1 auto;
-    height: 48px;
-    border: 0.5px solid var(--color-border-subtle);
-    background: var(--color-bg-muted);
-
-    &:focus-within {
-      @include ds.focus-ring;
-    }
+    @include -narrow-quiet-field;
   }
 }
 
-.update_failure button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
+.retry_button {
+  flex: 0 0 $retry-button-size;
+  width: $retry-button-size;
+  height: $retry-button-size;
+  padding: 0;
 
-  &:focus-visible {
-    @include ds.focus-ring;
-  }
-
-  // Touch screens need a 44px target; it reaches past the button without making the
-  // tabs row taller.
   @media (any-pointer: coarse) {
     &::after {
       position: absolute;
-      inset: -6px;
+      inset: calc(($retry-button-size - $touch-target-min-size) / 2);
       content: "";
-    }
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      color: var(--color-text-primary);
-      background: var(--color-bg-hover);
     }
   }
 }
@@ -163,6 +147,7 @@ $one-row-controls-min-width: 640px;
 .sort_menu {
   position: relative;
   flex: 0 0 auto;
+  height: 48px;
 
   // At the row's end, so the search box grows into the gap on focus without moving it.
   margin-inline-start: auto;
@@ -182,8 +167,6 @@ $one-row-controls-min-width: 640px;
   }
 
   @include ds.wide-layout {
-    height: 48px;
-
     select {
       @include ds.quiet-field;
     }
@@ -206,18 +189,12 @@ $one-row-controls-min-width: 640px;
     // The label sets the width, so a long label such as 年化報酬率 stays clear of the
     // chevron.
     min-width: 92px;
-    height: 48px;
 
     select {
       position: absolute;
       inset: 0;
-      border: 0.5px solid var(--color-border-subtle);
-      background: var(--color-bg-muted);
+      @include -narrow-quiet-field;
       color: transparent;
-    }
-
-    select:focus-visible {
-      @include ds.focus-ring;
     }
   }
 }
@@ -647,9 +624,8 @@ $one-row-controls-min-width: 640px;
   flex-direction: column;
   width: 100%;
 
-  // The same optical inset as `.summary_copy`, so the row text lines up with the
-  // page title while the dividers keep the edges of the controls above. The 20px
-  // vertical padding is well above the 6px gap between the two lines, so each
+  // An optical inset for the text, while the dividers keep the edges of the controls
+  // above. The vertical padding is well above the gap between the two lines, so each
   // row's lines read as one stock.
   padding: var(--space-250) var(--space-100);
   border: 0;
@@ -764,7 +740,7 @@ $one-row-controls-min-width: 640px;
   font-variant-numeric: tabular-nums;
 }
 
-@container market-page (width < #{$one-row-controls-min-width}) {
+@container market-page (width < #{$summary-one-row-min-width}) {
   .summary_panel {
     align-items: stretch;
     flex-direction: column;
