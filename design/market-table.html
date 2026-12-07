@@ -1242,7 +1242,7 @@
         const hasRowWithoutVolume = loaded && cols.some(([key]) => key === "volume") && list.some((row) => row[2] > 0 && row[7] <= 0);
         const note =
           hasRowWithoutPrice || hasRowWithoutVolume
-            ? `<p class="table_note">${hasRowWithoutPrice ? "「--」表示還沒有取得這檔股票的價格，價格更新後就會顯示。" : ""}${hasRowWithoutVolume ? "成交量的「--」表示今天還沒有這檔股票的成交量。" : ""}</p>`
+            ? `<p class="table_note">${hasRowWithoutPrice ? "「--」表示還沒有取得這檔股票的價格，價格更新後就會顯示。" : ""}${hasRowWithoutVolume ? "成交量的「--」表示這檔股票最近一個交易日沒有成交。" : ""}</p>`
             : "";
         return `<div class="table_surface"><table class="stock_table"><caption class="visually_hidden">${state.tab === "holding" ? "持股" : "關注的股票"}</caption>${header()}<tbody>${body}</tbody></table>${note}</div>`;
       }

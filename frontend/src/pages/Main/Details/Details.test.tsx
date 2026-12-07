@@ -299,6 +299,12 @@ test("[STOCK-R2.3] writes a flat change without an arrow", async () => {
   expect(screen.getByText("0.00 (0.00%)")).toBeInTheDocument();
 });
 
+test("[STOCK-R2.4] writes no change percent without a previous close", async () => {
+  price = 0;
+  await showStandardDetails("/market/1101", "intraday");
+  expect(screen.getByText("0.00 (--)")).toBeInTheDocument();
+});
+
 test("[STOCK-R6.1] summarizes a holding", async () => {
   price = 600;
   await showStandardDetails("/market/2330", "intraday");
