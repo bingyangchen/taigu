@@ -1261,7 +1261,7 @@
                 ? `庫存 ${shares(count)} · 年化報酬率 <strong class="${close > 0 && xirr !== null ? tone(xirr) : ""}">${close > 0 ? percent(xirr) : "--"}</strong>`
                 : plan
                   ? `<span class="mobile_plan">計畫：${plan}</span>`
-                  : `成交量 ${lots > 0 ? volume(lots) : "--"} 張`;
+                  : lots > 0 ? `成交量 ${volume(lots)} 張` : "成交量 --";
             return `<a class="mobile_stock_row" href="#${sid}"><div class="mobile_line"><div class="mobile_company"><strong>${name}</strong><span>${sid}</span></div><strong class="mobile_price">${close > 0 ? n(close) : "--"}</strong></div><div class="mobile_line"><span class="mobile_summary">${summary}</span><span class="mobile_change ${tone(fluct)}">${change(row)}</span></div></a>`;
           })
           .join("")}</div>`;
