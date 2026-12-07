@@ -164,6 +164,7 @@
     --layout-speed-dial-size: 60px;
     --layout-speed-dial-inset-inline-end: 24px;
     --layout-list-max-width: 780px;
+    --layout-subtle-segmented-control-height: 52px;
     --layout-search-box-height: 48px;
     --layout-search-box-width: 280px;
     --layout-toast-width: 360px;
@@ -571,7 +572,7 @@ body {
 
 .SegmentedControl_subtle .SegmentedControl_list {
   width: calc(var(--option-count) * var(--option-width) + 2 * var(--space-050));
-  height: calc(44px + 2 * var(--space-050));
+  height: var(--layout-subtle-segmented-control-height);
   padding: var(--space-050);
   background-color: var(--color-bg-muted);
 }

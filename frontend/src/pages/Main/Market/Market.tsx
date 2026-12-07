@@ -82,10 +82,6 @@ const sortKeyToOption: Record<MarketSortKey, SortOption> = {
     firstDirection: "desc",
     directionToLabel: { desc: "庫存多到少", asc: "庫存少到多" },
   },
-  averageCost: {
-    firstDirection: "desc",
-    directionToLabel: { desc: "平均成本高到低", asc: "平均成本低到高" },
-  },
   marketValue: {
     firstDirection: "desc",
     directionToLabel: { desc: "市值高到低", asc: "市值低到高" },
@@ -111,7 +107,7 @@ const tabToMenuSortKeys: Record<MarketTab, MarketSortKey[]> = {
 
 // Below this content width the table's columns no longer fit (FAV-R14). In rem, so
 // enlarged text needs more room, as the columns' text does.
-const TABLE_MIN_WIDTH_REM = 43;
+const TABLE_MIN_WIDTH_REM = 36;
 
 const makeSortOptionValue = ({ key, direction }: MarketSort): string =>
   `${key}:${direction}`;
@@ -132,9 +128,6 @@ const planDistanceThreshold = 0.05;
 
 function Market() {
   const isWaitingTradeRecords = useAppSelector((state) => state.tradeRecord.isWaiting);
-  const sidCashInvestedMap = useAppSelector(
-    (state) => state.tradeRecord.sidCashInvestedMap,
-  );
   const sidTradeRecordsMap = useAppSelector(
     (state) => state.tradeRecord.sidTradeRecordsMap,
   );
@@ -207,14 +200,15 @@ function Market() {
     );
   };
 
-  const makeMarketRow = (stock: MarketStockValues): MarketRow => {
+  const makeMarketRow = (stock: MarketStockValues, tab: MarketTab): MarketRow => {
     const { sid, close, fluctPrice } = stock;
     return {
       ...stock,
       name: getStockName(sid, sidStockInfoMap, sidTradeRecordsMap),
       changeText:
         close === null ? "--" : formatStockChange(fluctPrice, close - fluctPrice),
-      planText: makeNearestPlanText(sid, close),
+      // Only the 關注 tab shows how far a stock is from its plans (PLAN-R14).
+      planText: tab === "favorites" ? makeNearestPlanText(sid, close) : null,
     };
   };
 
@@ -231,7 +225,9 @@ function Market() {
     if (!isLoading && visibleStocks.length === 0) {
       return renderNoSearchResults();
     }
-    const rows = isLoading ? [] : visibleStocks.map(makeMarketRow);
+    const rows = isLoading
+      ? []
+      : visibleStocks.map((stock) => makeMarketRow(stock, activeTab));
     return (
       <div className={styles.list_card}>
         <div className={styles.list_scroller} data-page-scroll>
@@ -574,7 +570,6 @@ function Market() {
         favorites,
         sidStockInfoMap,
         sidTradeRecordsMap,
-        sidCashInvestedMap,
         cashDividendRecords,
       }),
     [
@@ -585,7 +580,6 @@ function Market() {
       favorites,
       sidStockInfoMap,
       sidTradeRecordsMap,
-      sidCashInvestedMap,
       cashDividendRecords,
     ],
   );

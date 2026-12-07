@@ -4,7 +4,6 @@ export type MarketSortKey =
   | "price"
   | "fluct"
   | "shares"
-  | "averageCost"
   | "marketValue"
   | "xirr"
   | "volume";

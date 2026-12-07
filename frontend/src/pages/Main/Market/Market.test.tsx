@@ -257,7 +257,7 @@ async function showFavorites(...stockPrices: StockPrice[]): Promise<void> {
 test("[HOLD-R6.1] lists a holding's numbers in the table's columns", async () => {
   showTable();
   sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 600, 6) };
-  await showHoldings(500, 120);
+  await showHoldings(500);
   await fetchHoldingPrices();
 
   expect(within(getTableCell("2330", "股票")).getByRole("link")).toHaveTextContent(
@@ -268,12 +268,13 @@ test("[HOLD-R6.1] lists a holding's numbers in the table's columns", async () =>
     within(getTableCell("2330", "漲跌")).getByText("▲6.00 (1.01%)"),
   ).toBeInTheDocument();
   expect(getTableCell("2330", "庫存")).toHaveTextContent("500 股");
-  expect(getTableCell("2330", "平均成本")).toHaveTextContent(/^120$/u);
   expect(getTableCell("2330", "市值")).toHaveTextContent(/^300,000$/u);
   expect(getTableCell("2330", "年化報酬率")).toHaveTextContent(/%$/u);
-  expect(
-    within(screen.getByRole("table")).queryByRole("columnheader", { name: /成交量/u }),
-  ).not.toBeInTheDocument();
+  for (const name of [/成交量/u, /平均成本/u]) {
+    expect(
+      within(screen.getByRole("table")).queryByRole("columnheader", { name }),
+    ).not.toBeInTheDocument();
+  }
 });
 
 test("[HOLD-R6.2] shows -- for a holding without a price", async () => {
@@ -423,13 +424,13 @@ test("[FAV-R8.5] offers a sort chosen on the table in the menu of the two-line r
   const viewport = mockViewport(DESKTOP);
   layout.hasRoomForTable = true;
   await showHoldings(1000);
-  await userEvent.click(await screen.findByRole("button", { name: "平均成本" }));
+  await userEvent.click(await screen.findByRole("button", { name: "庫存" }));
 
   layout.hasRoomForTable = false;
   act(() => viewport.resize(PHONE_PORTRAIT));
 
   expect(screen.getByRole("combobox", { name: "排序股票" })).toHaveDisplayValue(
-    "平均成本高到低",
+    "庫存多到少",
   );
 });
 
@@ -447,33 +448,30 @@ function makeTradePlan(
   };
 }
 
-async function showHoldingWithPlans(
+async function showFavoriteWithPlans(
   close: number,
   ...tradePlans: TradePlan[]
 ): Promise<HTMLTableCellElement> {
   showTable();
-  sidToStockPrice =
-    close > 0 ? { "2330": makeStockPrice("2330", "台積電", close) } : {};
   // The store ignores a request's result unless it saw the request start.
   store.dispatch(fetchAllTradePlans.pending("plans"));
   store.dispatch(fetchAllTradePlans.fulfilled(tradePlans, "plans"));
-  await showHoldings(1000);
-  await fetchHoldingPrices();
+  await showFavorites(makeStockPrice("2330", "台積電", close));
   return getTableCell("2330", "股票");
 }
 
 test("[PLAN-R14.1] shows the distance to a plan exactly 5% away", async () => {
-  const stockCell = await showHoldingWithPlans(100, makeTradePlan("buy", 95));
+  const stockCell = await showFavoriteWithPlans(100, makeTradePlan("buy", 95));
   expect(stockCell).toHaveTextContent("距買進價 5.0%");
 });
 
 test("[PLAN-R14.2] hides the distance to a plan more than 5% away", async () => {
-  const stockCell = await showHoldingWithPlans(100, makeTradePlan("buy", 94));
+  const stockCell = await showFavoriteWithPlans(100, makeTradePlan("buy", 94));
   expect(stockCell).not.toHaveTextContent(/距(買進|賣出)價/u);
 });
 
 test("[PLAN-R14.3] shows the nearest of several plans", async () => {
-  const stockCell = await showHoldingWithPlans(
+  const stockCell = await showFavoriteWithPlans(
     100,
     makeTradePlan("buy", 97),
     makeTradePlan("sell", 102),
@@ -482,7 +480,7 @@ test("[PLAN-R14.3] shows the nearest of several plans", async () => {
 });
 
 test("[PLAN-R14.4] hides the distance while the stock has no price", async () => {
-  const stockCell = await showHoldingWithPlans(0, makeTradePlan("buy", 100));
+  const stockCell = await showFavoriteWithPlans(0, makeTradePlan("buy", 100));
   expect(stockCell).not.toHaveTextContent(/距(買進|賣出)價/u);
 });
 
@@ -497,13 +495,19 @@ test("[PLAN-R14.5] shows the distance to a plan in place of the volume on the na
   expect(row).not.toHaveTextContent("成交量");
 });
 
-test("[PLAN-R14.6] shows no distance to a plan on the narrow holdings", async () => {
-  mockViewport(PHONE_PORTRAIT);
+test("[PLAN-R14.6] shows no distance to a plan on the holdings", async () => {
+  const viewport = mockViewport(DESKTOP);
+  layout.hasRoomForTable = true;
   sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 100) };
   store.dispatch(fetchAllTradePlans.pending("plans"));
   store.dispatch(fetchAllTradePlans.fulfilled([makeTradePlan("buy", 97)], "plans"));
   await showHoldings(1000);
   await fetchHoldingPrices();
+
+  expect(getTableCell("2330", "股票")).not.toHaveTextContent(/距(買進|賣出)價/u);
+
+  layout.hasRoomForTable = false;
+  act(() => viewport.resize(PHONE_PORTRAIT));
 
   expect(screen.getByRole("button", { name: /^台積電 2330/u })).not.toHaveTextContent(
     /距(買進|賣出)價/u,

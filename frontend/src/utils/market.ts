@@ -47,7 +47,6 @@ export interface MarketSidsContext {
   favorites: string[];
   sidStockInfoMap: { [sid: string]: StockInfo | undefined };
   sidTradeRecordsMap: { [sid: string]: TradeRecord[] };
-  sidCashInvestedMap: { [sid: string]: number };
   cashDividendRecords: CashDividendRecord[];
 }
 
@@ -72,15 +71,6 @@ export function getStockName(
 /** The stock's price, or null while it has none, where the market page shows "--". */
 export function getClose(stockInfo: StockInfo | undefined): number | null {
   return stockInfo && stockInfo.close > 0 ? stockInfo.close : null;
-}
-
-export function getAverageCost(
-  sid: string,
-  stockWarehouse: StockWarehouse,
-  sidCashInvestedMap: MarketSidsContext["sidCashInvestedMap"],
-): number {
-  const inventory = stockWarehouse[sid]?.length ?? 0;
-  return inventory > 0 ? (sidCashInvestedMap[sid] ?? 0) / inventory : 0;
 }
 
 export function getStockXirr(
@@ -108,7 +98,6 @@ export interface MarketStockValues {
   /** The size of the day's change as a share of the previous close. */
   absoluteChangeRate: number | null;
   shares: number;
-  averageCost: number;
   marketValue: number | null;
   /** Only on the 持股 tab, the only one that shows it. */
   xirr: number | null;
@@ -131,11 +120,6 @@ export function makeMarketStockValues(
     absoluteChangeRate:
       previousClose === 0 ? null : Math.abs(fluctPrice / previousClose),
     shares,
-    averageCost: getAverageCost(
-      sid,
-      context.stockWarehouse,
-      context.sidCashInvestedMap,
-    ),
     marketValue: close === null ? null : close * shares,
     xirr:
       context.tab === "holding" && close !== null
@@ -161,7 +145,6 @@ const sortKeyToValue: Record<
   price: (values) => values.close,
   fluct: (values) => values.absoluteChangeRate,
   shares: (values) => values.shares,
-  averageCost: (values) => values.averageCost,
   marketValue: (values) => values.marketValue,
   xirr: (values) => values.xirr,
   volume: (values) => values.volume,

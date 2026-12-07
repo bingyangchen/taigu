@@ -243,14 +243,14 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 2. 以寬版開啟 `https://local.taigu.tw/market`。
 3. 如果第 1 步新增了交易紀錄，檢查完後刪掉那筆交易紀錄。
 
-預期：「持股」分頁以表格列出持股，表頭是「股票」「價格／漲跌」「庫存」「平均成本」「市值」「年化報酬率」；搜尋框旁沒有排序選單。
+預期：「持股」分頁以表格列出持股，表頭是「股票」「價格／漲跌」「庫存」「市值」「年化報酬率」；搜尋框旁沒有排序選單。
 
 ## FAV-R14.2 寬版的視窗不夠寬
 
 市場頁依內容的實際寬度決定用表格或兩行清單，jsdom 沒有版面，所以要在真實瀏覽器確認。
 
 1. 確認帳號至少有一檔持股；如果沒有，照 FAV-R14.1 的第 1 步新增。
-2. 在 Chrome DevTools 開啟 device toolbar，在 Dimensions 選「Responsive」並輸入 800 × 800。
+2. 在 Chrome DevTools 開啟 device toolbar，在 Dimensions 選「Responsive」並輸入 640 × 800。
 3. 開啟 `https://local.taigu.tw/market`。
 4. 如果第 1 步新增了交易紀錄，檢查完後刪掉那筆交易紀錄。
 

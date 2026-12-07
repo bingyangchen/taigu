@@ -96,7 +96,6 @@ const selectNavigableSids = createSelector(
     (state: RootState) => state.memo.favorites,
     (state: RootState) => state.stockInfo.sidStockInfoMap,
     (state: RootState) => state.tradeRecord.sidTradeRecordsMap,
-    (state: RootState) => state.tradeRecord.sidCashInvestedMap,
     (state: RootState) => state.cashDividend.cashDividendRecords,
     (_state: RootState, _tab: MarketTab, _searchText: string, xirrDate?: string) =>
       xirrDate,
@@ -109,7 +108,6 @@ const selectNavigableSids = createSelector(
     favorites,
     sidStockInfoMap,
     sidTradeRecordsMap,
-    sidCashInvestedMap,
     cashDividendRecords,
   ) =>
     getVisibleMarketSids({
@@ -120,7 +118,6 @@ const selectNavigableSids = createSelector(
       favorites,
       sidStockInfoMap,
       sidTradeRecordsMap,
-      sidCashInvestedMap,
       cashDividendRecords,
     }),
   { memoizeOptions: { maxSize: 2 } },

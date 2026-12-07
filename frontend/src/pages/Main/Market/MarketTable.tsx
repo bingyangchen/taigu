@@ -3,7 +3,6 @@ import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Skeleton } from "../../../components";
-import { formatPerShareAmount } from "../../../components/stockPriceFormat";
 import * as Icons from "../../../icons";
 import type { MarketSort, MarketSortKey, MarketTab } from "../../../types";
 import { formatHeldShares } from "../../../utils/recordEditor";
@@ -19,17 +18,10 @@ import {
 } from "./marketRow";
 import styles from "./MarketTable.module.scss";
 
-type ColumnKey =
-  | "stock"
-  | "price"
-  | "shares"
-  | "averageCost"
-  | "marketValue"
-  | "xirr"
-  | "volume";
+type ColumnKey = "stock" | "price" | "shares" | "marketValue" | "xirr" | "volume";
 
 const tabToColumnKeys: Record<MarketTab, ColumnKey[]> = {
-  holding: ["stock", "price", "shares", "averageCost", "marketValue", "xirr"],
+  holding: ["stock", "price", "shares", "marketValue", "xirr"],
   favorites: ["stock", "price", "volume"],
 };
 
@@ -40,7 +32,6 @@ const columnKeyToHeader: Record<
 > = {
   stock: { sortKey: "name", label: "股票" },
   shares: { sortKey: "shares", label: "庫存" },
-  averageCost: { sortKey: "averageCost", label: "平均成本" },
   marketValue: { sortKey: "marketValue", label: "市值" },
   xirr: { sortKey: "xirr", label: "年化報酬率" },
   volume: { sortKey: "volume", label: "成交量（張）" },
@@ -149,8 +140,6 @@ export default function MarketTable({
       }
       case "shares":
         return <td key={columnKey}>{formatHeldShares(row.shares)}</td>;
-      case "averageCost":
-        return <td key={columnKey}>{formatPerShareAmount(row.averageCost)}</td>;
       case "marketValue":
         return (
           <td key={columnKey}>

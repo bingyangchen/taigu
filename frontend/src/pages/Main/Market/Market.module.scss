@@ -44,10 +44,10 @@ $touch-target-min-size: 44px;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-300);
-  padding: var(--space-100) 0 var(--space-050);
+  padding-top: var(--space-100);
 
   @include ds.narrow-layout {
-    padding: 0;
+    padding-top: 0;
   }
 }
 
@@ -58,34 +58,39 @@ $touch-target-min-size: 44px;
   gap: var(--space-150);
 }
 
-// On the segmented control's track colour, the same quiet layer as the controls.
+// Drawn like the subtle segmented control, so the counts read as the same kind of
+// control as the tabs. Like the control's options, the counts are set apart by space
+// alone: a divider lighter than the track reads as a gap in it.
 .metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(86px, max-content));
-  padding: var(--space-150) 0;
-  border-radius: var(--radius-xl);
+  display: flex;
+  align-items: center;
+  min-height: var(--layout-subtle-segmented-control-height);
+  padding: var(--space-050);
+  border-radius: var(--radius-pill);
   background-color: var(--color-bg-muted);
 }
 
+// Where enlarged text leaves no room for a label and its number on one line, as on a
+// phone, the number wraps under its label instead of running out of the pill.
 .metric {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-050);
-  min-width: 0;
-  padding: 0 var(--space-250);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-075);
+  padding-inline: var(--space-200);
   // Set here rather than on the strong, so a tone class on the strong overrides it.
   color: var(--color-text-primary);
 
   span {
     color: var(--color-text-secondary);
     font-size: var(--font-size-xs);
-    line-height: var(--line-height-snug);
+    white-space: nowrap;
   }
 
   strong {
-    font-size: var(--font-size-xl);
+    font-size: var(--font-size-lg);
     font-weight: var(--font-weight-bold);
-    line-height: var(--line-height-snug);
+    line-height: var(--line-height-tight);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -527,8 +532,11 @@ $touch-target-min-size: 44px;
     gap: var(--space-200);
   }
 
-  .metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  // Equal thirds of the full-width row.
+  .metric {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-inline: var(--space-100);
   }
 
   .search_box {
