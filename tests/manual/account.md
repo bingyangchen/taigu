@@ -73,6 +73,20 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 預期：設定頁顯示這個 Google 帳號的頭像、名字與 Email。
 
+## ACCT-R2.2 再次登入時保留改過的名字
+
+後端的 test 驗證再次登入時不會覆蓋存下的名字；設定頁顯示的名字沒有自動化 test。
+
+1. 用 Google 帳號登入。
+2. 開啟 `https://local.taigu.tw/settings/user-info`。
+3. 把名字改成「小明」。
+4. 點儲存按鈕。
+5. 登出。
+6. 用同一個 Google 帳號登入。
+7. 開啟 `https://local.taigu.tw/settings`。
+
+預期：設定頁顯示的名字是「小明」，不是 Google 帳號的名字。
+
 ## ACCT-R3.2 登入後換回原本開啟的網址
 
 前端沒有自動化 test，需要確認瀏覽器、頁面與儲存資料的實際結果。

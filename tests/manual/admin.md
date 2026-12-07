@@ -162,13 +162,13 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 ## ADMIN-R4.4 收合側邊欄
 
-版面與滑鼠指到時的提示沒有自動化 test。
+版面沒有自動化 test。
 
 1. 把登入的帳號設成 superuser，建立測試用的問題回報。
 2. 在桌面瀏覽器上開啟 `https://local.taigu.tw/admin/issue-reports`，如果側邊欄是收合的，先點側邊欄頂端的按鈕展開。
-3. 點側邊欄頂端的收合按鈕，再把滑鼠移到「訂閱」的圖示上。
+3. 點側邊欄頂端的收合按鈕。
 
-預期：側邊欄只剩圖示，「問題回報」圖示的右上角顯示未處理的則數；滑鼠指到的圖示旁顯示「訂閱」。
+預期：側邊欄只剩圖示，「問題回報」圖示的右上角顯示未處理的則數。
 
 ## ADMIN-R4.5 再次開啟後台時維持收合
 
