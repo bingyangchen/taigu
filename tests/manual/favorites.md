@@ -261,7 +261,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 表格的最小寬度要跟著瀏覽器的字型大小設定變化，jsdom 沒有版面，所以要在真實瀏覽器確認。
 
 1. 確認帳號至少有一檔持股；如果沒有，照 FAV-R14.1 的第 1 步新增。
-2. 在 Chrome 的 `chrome://settings/fonts` 把「字型大小」設成 20。
+2. 在 Chrome 的 `chrome://settings/fonts` 把「字型大小」設成 24。
 3. 在 Chrome DevTools 開啟 device toolbar，在 Dimensions 選「Responsive」並輸入 1000 × 800。
 4. 開啟 `https://local.taigu.tw/market`。
 5. 如果左側的側邊欄只有圖示，點選側邊欄的展開按鈕。

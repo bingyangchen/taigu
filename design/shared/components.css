@@ -164,6 +164,7 @@
     --layout-speed-dial-size: 60px;
     --layout-speed-dial-inset-inline-end: 24px;
     --layout-list-max-width: 780px;
+    --layout-list-page-top-inset: 40px;
     --layout-subtle-segmented-control-height: 52px;
     --layout-search-box-height: 48px;
     --layout-search-box-width: 280px;

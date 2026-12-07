@@ -32,9 +32,12 @@ $layout: (
   // distance from $layout-below-sm.
   speed-dial-size: $-speed-dial-size,
   speed-dial-inset-inline-end: 24px,
-  // The widest a record list grows on a wide screen, so a row stays easy to read
-  // across.
+  // The widest a list, such as the records or the market page's stocks, grows on a
+  // wide screen, so a row stays easy to read across.
   list-max-width: 780px,
+  // On a wide screen, the space above the first control of the market, records, and
+  // trade plans pages, so switching between them leaves the controls in place.
+  list-page-top-inset: map.get(spacing.$space, "500"),
   // The subtle SegmentedControl: a 44px option inside the track's padding. Controls
   // that share its row, such as the market page's counts, take its height.
   subtle-segmented-control-height: 44px + 2 * map.get(spacing.$space, "050"),

@@ -12,10 +12,12 @@ $touch-target-min-size: 44px;
   display: flex;
   flex-direction: column;
   flex-grow: 1;
-  width: min(100%, 1120px);
+  // The content is as wide as the lists of 歷史紀錄 and 買賣計畫, with the same gutters.
+  width: min(100%, calc(var(--layout-list-max-width) + 2 * var(--space-200)));
   min-height: 100%;
   margin: 0 auto;
-  padding: var(--space-400) var(--space-400) calc(var(--space-1000) + var(--space-600));
+  padding: var(--layout-list-page-top-inset) var(--space-200)
+    calc(var(--space-1000) + var(--space-600));
   color: var(--color-text-primary);
   letter-spacing: 0;
   container: market-page / inline-size;
@@ -44,11 +46,6 @@ $touch-target-min-size: 44px;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-300);
-  padding-top: var(--space-100);
-
-  @include ds.narrow-layout {
-    padding-top: 0;
-  }
 }
 
 .tab_row {

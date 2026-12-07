@@ -56,7 +56,8 @@
     top: var(--space-150);
     align-self: flex-start;
     height: var(--layout-search-box-height);
-    margin: var(--space-150) 0;
+    // Spaced like the market page's controls, so switching pages leaves them in place.
+    margin: var(--layout-list-page-top-inset) 0 var(--space-200);
     @include ds.expanding-search-box;
 
     &:has(input:not(:placeholder-shown)) {
