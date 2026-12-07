@@ -2,19 +2,9 @@
 
 .content {
   max-width: min(260px, calc(100vw - 32px));
-  border-radius: var(--radius-sm);
-  padding-block: var(--space-075);
-  @include ds.centered-letter-spacing(var(--space-100));
-  background-color: var(--color-bg-inverse);
-  color: var(--color-text-inverse);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-snug);
+  @include ds.tooltip-box;
   z-index: var(--z-popover);
   animation: fadein var(--duration-fast) var(--ease-standard);
-}
-
-.arrow {
-  fill: var(--color-bg-inverse);
 }
 
 @keyframes fadein {
