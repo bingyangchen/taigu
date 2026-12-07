@@ -1,0 +1,1364 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>市場頁寬版的表格｜Taigu 設計稿</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+
+      body {
+        min-height: 100dvh;
+        background: linear-gradient(
+          180deg,
+          var(--color-bg-shell-top) 0%,
+          var(--color-bg-shell-bottom) 100%
+        );
+        background-attachment: fixed;
+        color: var(--color-text-primary);
+      }
+
+      .shell {
+        display: flex;
+        min-height: 100dvh;
+      }
+
+      /* Stand-in for MainSideBar; only its width matters to this draft. */
+      .sidebar {
+        position: sticky;
+        top: 0;
+        flex: 0 0 var(--layout-sidebar-width);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-050);
+        height: 100dvh;
+        padding: var(--space-200) var(--space-100);
+        border-right: 1px solid var(--color-border-subtle);
+        background: var(--color-bg-surface);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-nav-sidebar);
+      }
+
+      .sidebar span {
+        padding: var(--space-150);
+        border-radius: var(--radius-lg);
+      }
+
+      .sidebar span[aria-current] {
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      /* Below 960px the real sidebar is NAV-R2's 64px icon rail. */
+      @media (width < 960px) {
+        .sidebar {
+          flex-basis: var(--layout-sidebar-collapsed-width);
+          align-items: center;
+          font-size: 0;
+        }
+
+        .sidebar span {
+          width: 40px;
+          height: 40px;
+          padding: 0;
+        }
+
+        .sidebar span::before {
+          display: block;
+          width: 20px;
+          height: 20px;
+          margin: 10px;
+          border-radius: var(--radius-sm);
+          background: var(--color-icon-muted);
+          content: "";
+        }
+
+        .sidebar span[aria-current]::before {
+          background: var(--color-text-accent-strong);
+        }
+      }
+
+      /* Stand-ins for the narrow layout's header (HeaderForMain) and bottom bar (Footer). */
+      .narrow_header,
+      .bottom_nav {
+        display: none;
+      }
+
+      .content {
+        flex: 1;
+        min-width: 0;
+      }
+
+      /* As on main: Market.module.scss `.main`. */
+      .main {
+        container: market-page / inline-size;
+        width: min(100%, 1120px);
+        margin: 0 auto;
+        padding: var(--space-400) var(--space-400) var(--space-1000);
+        letter-spacing: 0;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      .visually_hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      /* Unchanged from main: the tabs and the counts. */
+      .summary_panel {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-300);
+        padding: var(--space-100) 0 var(--space-050);
+      }
+
+      .tab_row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-150);
+      }
+
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(86px, max-content));
+        padding: var(--space-150) 0;
+        border-radius: var(--radius-xl);
+        background-color: var(--color-bg-muted);
+      }
+
+      .metric {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-050);
+        padding: 0 var(--space-250);
+      }
+
+      .metric span {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+        line-height: var(--line-height-snug);
+      }
+
+      .metric strong {
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-bold);
+        line-height: var(--line-height-snug);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .update_failure {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-050);
+      }
+
+      .update_failure span {
+        display: inline-flex;
+        align-items: center;
+        min-height: 32px;
+        padding: 0 var(--space-150);
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-warning-subtle);
+        font-size: var(--font-size-xs);
+        white-space: nowrap;
+      }
+
+      .update_failure .RoundButton_main {
+        width: 32px;
+        height: 32px;
+      }
+
+      /* Unchanged from main: the search box and the sort menu. */
+      .control_bar {
+        display: flex;
+        align-items: center;
+        gap: var(--space-150);
+        margin-top: var(--space-200);
+      }
+
+      .search_box {
+        display: flex;
+        align-items: center;
+        width: var(--layout-search-box-width);
+        height: var(--layout-search-box-height);
+        border: 1px solid transparent;
+        border-radius: var(--radius-pill);
+        background-color: var(--color-bg-muted);
+        transition:
+          background-color var(--duration-fast) var(--ease-standard),
+          border-color var(--duration-fast) var(--ease-standard),
+          width var(--duration-base) var(--ease-out);
+      }
+
+      .search_box:focus-within {
+        width: var(--layout-search-box-focused-width);
+        border-color: var(--color-border-medium);
+        background-color: var(--color-bg-frosted);
+      }
+
+      .search_box svg {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        fill: currentColor;
+      }
+
+      .sort_menu {
+        position: relative;
+        height: var(--layout-search-box-height);
+        margin-inline-start: auto;
+      }
+
+      .sort_menu select {
+        height: 100%;
+        padding: 0 var(--space-400) 0 var(--space-200);
+        border: 1px solid transparent;
+        border-radius: var(--radius-pill);
+        appearance: none;
+        background-color: var(--color-bg-muted);
+        color: var(--color-text-primary);
+        cursor: pointer;
+        font: inherit;
+        font-size: var(--font-size-sm);
+        outline: 0;
+      }
+
+      .sort_menu select:focus-visible {
+        border-color: var(--color-border-medium);
+        background-color: var(--color-bg-frosted);
+      }
+
+      .sort_label {
+        display: none;
+      }
+
+      .sort_menu::after {
+        position: absolute;
+        top: 50%;
+        right: 13px;
+        width: 6px;
+        height: 6px;
+        border-right: 1.5px solid var(--color-text-secondary);
+        border-bottom: 1.5px solid var(--color-text-secondary);
+        content: "";
+        pointer-events: none;
+        transform: translateY(-65%) rotate(45deg);
+      }
+
+      /*
+       * The new part. One surface holds the whole list, on the near-white neutral
+       * ground that ui-guidelines gives tables, with no shadow: the list is page
+       * content, not something floating above it.
+       */
+      /*
+       * As the lists of 歷史紀錄 and 買賣計畫: in the wide layout the page stays put and
+       * the list scrolls inside a card that fills the rest of the window, or hugs the
+       * rows when they are fewer. The card holds the table, or the two-line rows where
+       * the table does not fit. White rather than those lists' frosted card, because
+       * ui-guidelines gives tables a white or near-white neutral ground, and the
+       * sticky header needs an opaque one to hide the rows scrolling under it.
+       */
+      @media (width >= 600px) and (height >= 480px) {
+        .main {
+          display: flex;
+          flex-direction: column;
+          height: 100dvh;
+          padding-bottom: var(--space-150);
+        }
+
+        .main > .stock_list {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+        }
+
+        .list_card {
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          margin-top: var(--space-200);
+          border-radius: var(--radius-2xl);
+          background-color: var(--color-bg-surface);
+          box-shadow: var(--shadow-sm);
+        }
+
+        /*
+         * The card-scroller mixin of main (styles/mixins/_card-scroller.scss), with
+         * the page's side padding as the gutter: the scroller reaches into the
+         * padding, so the scrollbar sits beside the card and the wheel works there
+         * too, and a mask rounds the rows to the card's corners.
+         */
+        .list_scroller {
+          --gutter: var(--space-400);
+          --radius: var(--radius-2xl);
+          --corner: radial-gradient(
+            closest-side,
+            var(--color-mask-opaque) calc(100% - 0.5px),
+            transparent
+          );
+          display: grid;
+          grid-template-columns: 100cqi;
+          margin-inline: calc(-1 * var(--gutter));
+          padding-inline-start: var(--gutter);
+          /*
+           * Less than the --space-600 of the Records list: the card hugs a short list,
+           * and a gap the height of a row under the last one reads as a missing row.
+           */
+          padding-bottom: var(--space-100);
+          overflow: hidden auto;
+          mask:
+            linear-gradient(var(--color-mask-opaque) 0 0) right / min(var(--gutter), 20px) 100%
+              no-repeat,
+            linear-gradient(var(--color-mask-opaque) 0 0) center / calc(100% - 2 * var(--gutter))
+              calc(100% - 2 * var(--radius)) no-repeat,
+            linear-gradient(var(--color-mask-opaque) 0 0) center /
+              calc(100% - 2 * var(--gutter) - 2 * var(--radius)) 100% no-repeat,
+            var(--corner) left var(--gutter) top 0 / calc(2 * var(--radius)) calc(2 * var(--radius))
+              no-repeat,
+            var(--corner) right var(--gutter) top 0 / calc(2 * var(--radius))
+              calc(2 * var(--radius)) no-repeat,
+            var(--corner) left var(--gutter) bottom 0 / calc(2 * var(--radius))
+              calc(2 * var(--radius)) no-repeat,
+            var(--corner) right var(--gutter) bottom 0 / calc(2 * var(--radius))
+              calc(2 * var(--radius)) no-repeat;
+        }
+
+        /* The two-line rows inside the card keep the card's inner edge. */
+        .list_card .mobile_list {
+          margin-top: 0;
+        }
+
+        .list_card .mobile_stock_row {
+          padding-inline: var(--space-250);
+        }
+      }
+
+      .stock_table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: var(--font-size-data);
+        line-height: var(--line-height-snug);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stock_table th,
+      .stock_table td {
+        padding: var(--space-150);
+        border-bottom: 1px solid var(--color-border-subtle);
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      /*
+       * Every column sizes to its content and the spare width is shared out evenly,
+       * so the gaps between columns stay alike at any width.
+       */
+      .stock_table tr > :first-child {
+        padding-left: var(--space-250);
+        text-align: left;
+      }
+
+      .stock_table tr > :last-child {
+        padding-right: var(--space-250);
+      }
+
+      /* ui-guidelines: a table's header stays in view while its rows scroll. */
+      .stock_table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding-block: var(--space-100);
+        border-bottom-color: var(--color-border-default);
+        background: var(--color-bg-surface);
+        color: var(--color-text-secondary);
+        font-weight: var(--font-weight-medium);
+      }
+
+      /*
+       * Every column header sorts the list by that column; clicking the sorted
+       * column again reverses the order. The icon hangs in the cell padding beside
+       * the label rather than widening the column, before the label where numbers
+       * are right-aligned so labels stay flush with them.
+       */
+      .sort_button {
+        --icon-size: 12px;
+        /*
+         * How far the icon side of the hover background, focus ring and hit area
+         * reaches past the button, so they take in the icon that hangs outside it.
+         */
+        --icon-reach: var(--icon-size);
+        position: relative;
+        isolation: isolate;
+        display: inline-flex;
+        align-items: center;
+        margin: calc(-1 * var(--space-050)) calc(-1 * var(--space-075));
+        padding: var(--space-050) var(--space-075);
+        border: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        white-space: nowrap;
+        transition: color var(--duration-fast) var(--ease-standard);
+      }
+
+      /* The hover background and focus ring, drawn around the label and its icon. */
+      .sort_button::before {
+        position: absolute;
+        z-index: -1;
+        inset: 0 0 0 calc(-1 * var(--icon-reach));
+        border-radius: var(--radius-sm);
+        content: "";
+        transition: background-color var(--duration-fast) var(--ease-standard);
+      }
+
+      /* The hit area fills the header row: 32px for a mouse, 44px where touch is possible. */
+      .sort_button::after {
+        position: absolute;
+        inset: calc(-1 * var(--space-100)) calc(-1 * var(--space-050)) calc(-1 * var(--space-100))
+          calc(-1 * var(--icon-reach) - var(--space-050));
+        content: "";
+      }
+
+      .sort_button[data-sort="name"]::before,
+      .sort_button[data-sort="fluct"]::before {
+        inset: 0 calc(-1 * var(--icon-reach)) 0 0;
+      }
+
+      .sort_button[data-sort="name"]::after,
+      .sort_button[data-sort="fluct"]::after {
+        inset-inline: calc(-1 * var(--space-050)) calc(-1 * var(--icon-reach) - var(--space-050));
+      }
+
+      @media (any-pointer: coarse) {
+        .sort_button::after {
+          inset-block: calc(-1 * var(--space-150));
+        }
+      }
+
+      .sort_button:focus-visible {
+        outline: none;
+      }
+
+      /*
+       * An icon after the label can reach into the next header cell's padding; lift
+       * the cell so the next one's opaque background does not cover its hover
+       * background or focus ring.
+       */
+      .stock_table thead th:has(.sort_button:hover, .sort_button:focus-visible) {
+        z-index: 2;
+      }
+
+      .sort_button:focus-visible::before {
+        outline: var(--focus-ring-width) solid var(--color-focus-ring);
+      }
+
+      @media (hover: hover) {
+        .sort_button:hover {
+          color: var(--color-text-primary);
+        }
+
+        .sort_button:hover::before {
+          background-color: var(--color-bg-hover);
+        }
+      }
+
+      .sort_button svg {
+        position: absolute;
+        top: 50%;
+        right: calc(100% - var(--space-050));
+        width: var(--icon-size);
+        height: var(--icon-size);
+        fill: currentColor;
+        transform: translateY(-50%);
+      }
+
+      /* After the label where it is the last thing in its run of text. */
+      .sort_button[data-sort="name"] svg,
+      .sort_button[data-sort="fluct"] svg {
+        right: auto;
+        left: calc(100% - var(--space-050));
+      }
+
+      /*
+       * Every column keeps the same up-down icon, quiet so the header row stays calm;
+       * the sorted column darkens the half that points the way it is sorted.
+       */
+      .sort_button svg path {
+        fill: var(--color-icon-muted);
+      }
+
+      .sort_button[data-sorted="asc"] .sort_up,
+      .sort_button[data-sorted="desc"] .sort_down {
+        fill: currentColor;
+      }
+
+      .sort_button[data-sorted] {
+        color: var(--color-text-primary);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .header_pair {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-100);
+      }
+
+      .header_pair > span {
+        color: var(--color-text-tertiary);
+      }
+
+      .stock_table tbody th {
+        font-weight: inherit;
+      }
+
+      .stock_table tbody tr:last-child > * {
+        border-bottom: 0;
+      }
+
+      .stock_table tbody tr {
+        position: relative;
+        cursor: pointer;
+        transition: background-color var(--duration-fast) var(--ease-standard);
+      }
+
+      @media (hover: hover) {
+        .stock_table tbody tr:hover {
+          background-color: var(--color-bg-hover);
+        }
+      }
+
+      .stock_table tbody tr:has(.stock_link:focus-visible) {
+        outline: var(--focus-ring-width) solid var(--color-focus-ring);
+        outline-offset: calc(-1 * var(--focus-ring-width));
+      }
+
+      .stock_cell {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-025);
+      }
+
+      .stock_link,
+      .price_cell strong {
+        font-size: var(--font-size-md);
+        line-height: var(--line-height-snug);
+      }
+
+      /* Tab reaches each row through its name; a click anywhere on the row opens it too. */
+      .stock_link {
+        display: block;
+        max-width: 9em;
+        overflow: hidden;
+        color: var(--color-text-primary);
+        font-weight: var(--font-weight-bold);
+        text-decoration: none;
+        text-overflow: ellipsis;
+        outline: 0;
+      }
+
+      .stock_meta {
+        display: flex;
+        gap: var(--space-100);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      /* The wide cards' plan chip on main, sized down to the meta line. */
+      .plan_hint {
+        padding: 0 var(--space-075);
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-primary);
+        font-weight: var(--font-weight-medium);
+      }
+
+      .table_note {
+        margin: 0;
+        padding: var(--space-150) var(--space-250);
+        border-top: 1px solid var(--color-border-subtle);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      /* Price over change, the same pair as the narrow rows, so both layouts read alike. */
+      .price_cell {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: var(--space-025);
+      }
+
+      .price_cell strong {
+        font-weight: var(--font-weight-bold);
+      }
+
+      .price_cell span {
+        font-size: var(--font-size-caption);
+        font-weight: var(--font-weight-semibold);
+        line-height: var(--line-height-snug);
+      }
+
+      .up {
+        color: var(--color-price-up);
+      }
+
+      .down {
+        color: var(--color-price-down);
+      }
+
+
+      /* As tall as a loaded two-line cell, so the rows do not move when data arrives. */
+      .skeleton_cell {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: var(--space-075);
+        min-height: calc(
+          (var(--font-size-md) + var(--font-size-caption)) * var(--line-height-snug) +
+            var(--space-025)
+        );
+      }
+
+      .stock_table td .Skeleton_skeleton {
+        margin-inline-start: auto;
+      }
+
+      .stock_table td:first-child .Skeleton_skeleton {
+        margin-inline-start: 0;
+      }
+
+      .skeleton_cell {
+        align-items: flex-end;
+      }
+
+      .stock_table td:first-child .skeleton_cell {
+        align-items: flex-start;
+      }
+
+      /* Unchanged from main: the empty states have no card. */
+      .empty_state {
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        gap: var(--space-150);
+        width: min(100%, 420px);
+        margin: 0 auto;
+        padding: var(--space-1000) var(--space-300) var(--space-600);
+        text-align: center;
+      }
+
+      .empty_state > svg {
+        width: 32px;
+        height: 32px;
+        margin-bottom: var(--space-100);
+        fill: var(--color-text-tertiary);
+      }
+
+      .empty_state h2 {
+        margin: 0;
+        font-size: var(--font-size-lg);
+        font-weight: var(--font-weight-bold);
+        line-height: var(--line-height-snug);
+      }
+
+      .empty_state p {
+        max-width: 340px;
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-normal);
+      }
+
+      .empty_actions {
+        display: flex;
+        gap: var(--space-100);
+        margin-top: var(--space-050);
+      }
+
+      .primary_action,
+      .secondary_action {
+        min-height: 44px;
+        padding: 0 var(--space-250);
+        border: 0;
+        border-radius: var(--radius-pill);
+        cursor: pointer;
+        font: inherit;
+        font-size: var(--font-size-sm);
+      }
+
+      .primary_action {
+        background: var(--color-bg-accent);
+        color: var(--color-text-inverse);
+      }
+
+      .secondary_action {
+        background: transparent;
+        color: var(--color-text-secondary);
+      }
+
+      /* Unchanged from main: the narrow layout keeps its two-line rows. */
+      .mobile_list {
+        margin-top: var(--space-200);
+      }
+
+      /*
+       * Where the table no longer fits, for example a 600px window beside the icon
+       * rail or enlarged text, the list falls back to the narrow layout's rows rather
+       * than clipping columns or scrolling sideways, and the sort menu comes back
+       * because there are no column headers to click. In rem, so enlarged text
+       * switches it too. The narrow layout always keeps its rows, as on main, even on
+       * a phone turned sideways, where the headers would be too small to tap.
+       */
+      .mobile_list {
+        display: block;
+      }
+
+      .table_surface {
+        display: none;
+      }
+
+      @media (width >= 600px) and (height >= 480px) {
+        @container market-page (width >= 43rem) {
+          .table_surface {
+            display: block;
+          }
+
+          .mobile_list {
+            display: none;
+          }
+
+          /* Where the table shows, its column headers sort it, so the menu would repeat them. */
+          .sort_menu {
+            display: none;
+          }
+        }
+      }
+
+      .mobile_stock_row {
+        color: inherit;
+        text-decoration: none;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-075);
+        padding: var(--space-250) var(--space-100);
+        border-bottom: 1px solid var(--color-border-subtle);
+      }
+
+      .mobile_stock_row:last-child {
+        border-bottom: 0;
+      }
+
+      .mobile_line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-100);
+      }
+
+      .mobile_company {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-075);
+        min-width: 0;
+      }
+
+      .mobile_company strong,
+      .mobile_price {
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-bold);
+        line-height: var(--line-height-snug);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .mobile_company span {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+        font-weight: var(--font-weight-medium);
+      }
+
+      .mobile_summary {
+        overflow: hidden;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .mobile_plan {
+        color: var(--color-text-accent);
+        font-weight: var(--font-weight-medium);
+      }
+
+      .mobile_summary strong {
+        font-weight: var(--font-weight-medium);
+      }
+
+      .mobile_change {
+        flex: none;
+        font-size: var(--font-size-data);
+        font-weight: var(--font-weight-semibold);
+        font-variant-numeric: tabular-nums;
+      }
+
+      @media (width < 600px), (height < 480px) {
+        /*
+         * As on main: the narrow market page drops the gradient for the flat page
+         * color (Main.tsx `shouldUseWhiteMobileShell`), the header included.
+         */
+        body {
+          background: var(--color-bg-page);
+        }
+
+        .sidebar {
+          display: none;
+        }
+
+        .narrow_header {
+          display: flex;
+          align-items: center;
+          height: var(--layout-header-height);
+          padding: 0 var(--space-300);
+          font-size: var(--font-size-md);
+          font-weight: var(--font-weight-bold);
+          letter-spacing: 0.08em;
+        }
+
+        .main {
+          padding: var(--space-200) var(--space-200) var(--layout-narrow-page-end-clearance);
+        }
+
+        .summary_panel {
+          flex-direction: column;
+          align-items: stretch;
+          gap: var(--space-200);
+          padding: 0;
+        }
+
+        .metrics {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .search_box,
+        .search_box:focus-within {
+          flex: 1 1 auto;
+          width: auto;
+          border: 0.5px solid var(--color-border-subtle);
+        }
+
+        .sort_menu {
+          min-width: 92px;
+          margin-inline-start: 0;
+        }
+
+        .sort_menu select {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          border: 0.5px solid var(--color-border-subtle);
+          color: transparent;
+        }
+
+        .sort_label {
+          position: relative;
+          display: flex;
+          align-items: center;
+          height: 100%;
+          padding: 0 var(--space-400) 0 var(--space-200);
+          font-size: var(--font-size-sm);
+          font-weight: var(--font-weight-bold);
+          pointer-events: none;
+          white-space: nowrap;
+        }
+
+        .bottom_nav {
+          position: fixed;
+          inset: auto 0 0;
+          z-index: var(--z-footer);
+          display: flex;
+          justify-content: space-around;
+          height: var(--layout-footer-height);
+          padding-top: var(--space-100);
+          border-radius: 28px 28px 0 0;
+          background: var(--color-bg-surface);
+          box-shadow: var(--shadow-sm);
+          color: var(--color-text-secondary);
+          font-size: var(--font-size-nav-bar);
+        }
+
+        .bottom_nav span[aria-current] {
+          color: var(--color-text-accent-strong);
+        }
+      }
+
+      .demo {
+        position: fixed;
+        right: var(--space-200);
+        bottom: var(--space-200);
+        z-index: 10;
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-050);
+        max-width: 360px;
+        padding: var(--space-150);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-lg);
+        background: var(--color-bg-surface);
+        box-shadow: var(--shadow-md);
+        font-size: var(--font-size-xs);
+      }
+
+      .demo[hidden] {
+        display: none;
+      }
+
+      .demo label {
+        padding: var(--space-050) var(--space-100);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-pill);
+        cursor: pointer;
+      }
+
+      .demo input {
+        position: absolute;
+        opacity: 0;
+      }
+
+      .demo label:has(input:checked) {
+        border-color: var(--color-bg-accent);
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      .demo label:has(input:focus-visible) {
+        outline: 2px solid var(--color-bg-accent);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <nav class="sidebar" aria-label="主選單">
+        <span>儀表板</span>
+        <span aria-current="page">市場</span>
+        <span>歷史紀錄</span>
+        <span>買賣計畫</span>
+        <span>新增</span>
+        <span>搜尋</span>
+      </nav>
+      <div class="content">
+        <header class="narrow_header">TAIGU</header>
+        <main class="main">
+          <h1 class="visually_hidden" id="pageTitle">持股</h1>
+          <section class="summary_panel">
+            <div class="tab_row">
+              <div class="SegmentedControl_main SegmentedControl_subtle">
+                <div
+                  class="SegmentedControl_list"
+                  id="tabs"
+                  role="tablist"
+                  aria-label="市場資料分類"
+                  style="--option-count: 2; --option-width: 80px; --active-index: 0"
+                >
+                  <div class="SegmentedControl_sliding_background"></div>
+                  <button class="SegmentedControl_trigger" type="button" role="tab" data-tab="holding" data-state="active">持股</button>
+                  <button class="SegmentedControl_trigger" type="button" role="tab" data-tab="favorites">關注</button>
+                </div>
+              </div>
+              <span class="LiveIndicator_main" id="live">
+                <span class="LiveIndicator_dot LiveIndicator_breathing" aria-hidden="true"></span>盤中<span class="LiveIndicator_detail">，價格每 30 秒更新</span>
+              </span>
+              <div class="update_failure" id="failure" hidden>
+                <span title="暫時無法取得最新價格，已保留上次資料。">更新失敗</span>
+                <button class="RoundButton_main" type="button" title="重新整理關注的股票價格">↻</button>
+              </div>
+            </div>
+            <div class="metrics" id="metrics"></div>
+          </section>
+
+          <section class="control_bar" aria-label="搜尋與排序">
+            <div class="search_box">
+              <div class="SearchKeywordInput_main SearchKeywordInput_m">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z" />
+                </svg>
+                <input id="search" aria-label="搜尋股票" placeholder="輸入證券代號或名稱" />
+              </div>
+            </div>
+            <div class="sort_menu">
+              <select id="sort" aria-label="排序股票">
+                <option value="marketValue">市值高到低</option>
+                <option value="xirr">年化報酬率高到低</option>
+                <option value="fluct">今日漲跌幅</option>
+                <option value="name">名稱</option>
+              </select>
+              <span class="sort_label" id="sortLabel">市值</span>
+            </div>
+          </section>
+
+          <div class="visually_hidden" role="status" id="listStatus"></div>
+          <section class="stock_list" id="list"></section>
+        </main>
+      </div>
+    </div>
+    <nav class="bottom_nav" aria-label="主選單（窄版）">
+      <span>儀表板</span>
+      <span aria-current="page">市場</span>
+      <span>紀錄</span>
+      <span>計畫</span>
+      <span>帳號</span>
+    </nav>
+
+    <form class="demo" aria-label="設計稿狀態">
+      <label><input type="radio" name="state" value="default" checked />有資料</label>
+      <label><input type="radio" name="state" value="loading" />載入中</label>
+      <label><input type="radio" name="state" value="empty" />還沒有股票</label>
+      <label><input type="radio" name="state" value="failed" />關注更新失敗</label>
+      <label><input type="radio" name="state" value="noplan" />沒有計畫提示</label>
+      <label><input type="radio" name="state" value="noprice" />有股票還沒有價格</label>
+    </form>
+
+    <script>
+      // [name, sid, close (0 = no price yet), fluct, shares, cost basis per share, xirr %, volume in lots, plan]
+      const holdings = [
+        ["台積電", "2330", 2167.5, -92.5, 951, 2275.28, 9.76, 19_000, "距買進價 1.5%"],
+        ["聯發科", "2454", 3757.5, -92.5, 428, 2895.07, 87.85, 7_315, null],
+        ["國泰金", "2882", 93.55, -3.05, 15_172, 89.1, 14.58, 13_000, "距買進價 1.7%"],
+        ["元大台灣50", "0050", 92.18, -4.22, 13_000, 101.82, 9.94, 153_000, "距買進價 0.5%"],
+        ["富邦金", "2881", 127.75, -2.75, 8_000, 109.24, 44.24, 9_770, null],
+        ["台達電", "2308", 1082.5, -117.5, 924, 1470.3, -40.45, 14_000, "距買進價 0.7%"],
+        ["元大高股息", "0056", 46.42, -1.8, 19_000, 44.83, 37.18, 55_000, "距買進價 2.6%"],
+        ["兆豐金", "2886", 46.73, -0.72, 13_526, 43.88, 24.64, 14_000, null],
+        ["中華電", "2412", 165.75, 4.75, 2_000, 121.5, 8.31, 9_744, null],
+        ["大立光", "3008", 4095, -330, 50, 2810, 21.07, 1_234, "距賣出價 4.6%"],
+        ["國泰永續高股息", "00878", 28.48, -0.78, 30_000, 21.06, 12.4, 54_000, "距買進價 1.6%"],
+        ["聯電", "2303", 88.8, 1.4, 3_443, 54.2, 29.9, 61_000, null],
+      ];
+      // Shown with the 「有股票還沒有價格」 demo state: a long name, and a stock whose price has not arrived.
+      const edgeHoldings = [
+        ["富邦台灣中小型高股息成長", "00993A", 10.42, 0.08, 5_000, 10.05, 6.12, 21_000, null],
+        ["群聯", "8299", 0, 0, 120, 1032.5, null, 0, null],
+      ];
+      const favoriteSids = ["2330", "2454", "2882", "0050", "2881", "2308", "0056", "2886", "2412", "3008", "00878", "2303", "2317", "2891", "1301", "2603", "6505", "1216", "2002", "3711"];
+      const extraFavorites = {
+        2317: ["鴻海", "2317", 228.5, -6.5, 0, 0, 0, 98_000, null],
+        2891: ["中信金", "2891", 52.3, -0.9, 0, 0, 0, 41_000, null],
+        1301: ["台塑", "1301", 41.15, -0.35, 0, 0, 0, 12_000, null],
+        2603: ["長榮", "2603", 198, -7.5, 0, 0, 0, 36_000, "距買進價 3.2%"],
+        6505: ["台塑化", "6505", 47.9, -0.6, 0, 0, 0, 3_100, null],
+        1216: ["統一", "1216", 77.4, -1.1, 0, 0, 0, 8_400, null],
+        2002: ["中鋼", "2002", 19.85, -0.25, 0, 0, 0, 47_000, null],
+        3711: ["日月光投控", "3711", 241.5, -9, 0, 0, 0, 18_000, null],
+      };
+
+      const state = { tab: "holding", view: "default", search: "", sort: "marketValue", dir: "desc" };
+      // Each sort key, the direction its first click uses, and the menu's labels for
+      // both directions. 今日漲跌幅 sorts by the size of the move, up or down alike.
+      const sorts = {
+        name: { first: "asc", asc: "名稱", desc: "名稱筆畫多到少", short: "名稱" },
+        price: { first: "desc", desc: "價格高到低", asc: "價格低到高" },
+        fluct: { first: "desc", desc: "今日漲跌幅", asc: "今日漲跌幅小到大", short: "漲跌幅" },
+        shares: { first: "desc", desc: "庫存多到少", asc: "庫存少到多" },
+        cost: { first: "desc", desc: "平均成本高到低", asc: "平均成本低到高" },
+        marketValue: { first: "desc", desc: "市值高到低", asc: "市值低到高", short: "市值" },
+        xirr: { first: "desc", desc: "年化報酬率高到低", asc: "年化報酬率低到高", short: "年化報酬率" },
+        volume: { first: "desc", desc: "成交量大到小", asc: "成交量小到大" },
+      };
+      // The four sorts the menu always offers, as on main.
+      const menuSorts = ["marketValue", "xirr", "fluct", "name"];
+      const icons = {
+        sort: `<svg viewBox="0 0 12 12" aria-hidden="true"><path class="sort_up" d="M6 1.5 9 5H3z"/><path class="sort_down" d="M6 10.5 3 7h6z"/></svg>`,
+      };
+
+      const n = (value, digits) =>
+        value.toLocaleString("en-US", digits === undefined ? {} : { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      // ui-guidelines: a per-share amount shows at most two decimals and drops trailing zeros.
+      const perShare = (value) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+      const tone = (value) => (value > 0 ? "up" : value < 0 ? "down" : "");
+      const shares = (count) => (count % 1000 === 0 ? `${n(count / 1000)} 張` : count > 1000 ? `${n(count / 1000, 3)} 張` : `${n(count)} 股`);
+      const volume = (lots) => (lots >= 10_000 ? `${n(lots / 10_000, 1)} 萬` : n(lots));
+      const fluctRate = ([, , close, fluct]) => (close > 0 ? Math.abs(fluct) / (close - fluct) : 0);
+      const change = (row) => {
+        const [, , close, fluct] = row;
+        if (close <= 0) return "--";
+        const mark = fluct > 0 ? "▲" : fluct < 0 ? "▼" : "";
+        const word = fluct > 0 ? "上漲" : fluct < 0 ? "下跌" : "持平";
+        return `<span class="visually_hidden">${word}</span><span aria-hidden="true">${mark}</span>${n(Math.abs(fluct), 2)} (${n(fluctRate(row) * 100, 2)}%)`;
+      };
+      const percent = (value) => (value === null ? "--" : `${value > 0 ? "+" : ""}${n(value, 2)}%`);
+      const sourceRows = () => {
+        const base = state.tab === "holding" ? holdings : favoriteSids.map((sid) => holdings.find((h) => h[1] === sid) ?? extraFavorites[sid]);
+        return state.tab === "holding" && state.view === "noprice" ? [...base, ...edgeHoldings] : base;
+      };
+
+      function rows() {
+        const keyword = state.search.trim().toLowerCase();
+        const list = sourceRows()
+          .filter(([name, sid]) => !keyword || name.toLowerCase().includes(keyword) || sid.toLowerCase().includes(keyword))
+          .map((row) => (state.view === "noplan" ? [...row.slice(0, 8), null] : row));
+        const collator = new Intl.Collator("zh-Hant-TW-u-co-stroke");
+        // A stock without a price has no price-based value and stays last either way.
+        const value = {
+          name: (r) => r[0],
+          price: (r) => (r[2] > 0 ? r[2] : null),
+          fluct: (r) => (r[2] > 0 ? fluctRate(r) : null),
+          shares: (r) => r[4],
+          cost: (r) => r[5],
+          marketValue: (r) => (r[2] > 0 ? r[2] * r[4] : null),
+          xirr: (r) => (r[2] > 0 ? r[6] : null),
+          volume: (r) => (r[2] > 0 ? r[7] : null),
+        }[state.sort];
+        const sign = state.dir === "asc" ? 1 : -1;
+        return list.sort((a, b) => {
+          const left = value(a);
+          const right = value(b);
+          if (left === null || right === null) return (left === null) - (right === null);
+          return sign * (typeof left === "string" ? collator.compare(left, right) : left - right);
+        });
+      }
+
+      function columns() {
+        const common = [
+          ["stock", "股票"],
+          ["price", "價格／漲跌"],
+        ];
+        return state.tab === "holding"
+          ? [...common, ["shares", "庫存"], ["cost", "平均成本"], ["marketValue", "市值"], ["xirr", "年化報酬率"]]
+          : [...common, ["volume", "成交量（張）"]];
+      }
+
+      function cell(key, row) {
+        const [name, sid, close, , count, cost, xirr, lots, plan] = row;
+        const hasPrice = close > 0;
+        switch (key) {
+          case "stock":
+            return `<th scope="row"><div class="stock_cell"><a class="stock_link" href="#${sid}" title="${name}">${name}</a><span class="stock_meta"><span>${sid}</span>${plan ? `<span class="plan_hint">${plan}</span>` : ""}</span></div></th>`;
+          case "price":
+            return `<td><div class="price_cell"><strong>${hasPrice ? n(close) : "--"}</strong><span class="${tone(row[3])}">${change(row)}</span></div></td>`;
+          case "shares":
+            return `<td>${shares(count)}</td>`;
+          case "cost":
+            return `<td>${perShare(cost)}</td>`;
+          case "marketValue":
+            return `<td>${hasPrice ? n(Math.round(close * count)) : "--"}</td>`;
+          case "xirr":
+            return `<td class="${hasPrice && xirr !== null ? tone(xirr) : ""}">${hasPrice ? percent(xirr) : "--"}</td>`;
+          case "volume":
+            return `<td>${hasPrice ? volume(lots) : "--"}</td>`;
+        }
+      }
+
+      function sortButton(key, label) {
+        const sorted = state.sort === key;
+        const hint = key === "fluct" ? ` title="依今日漲跌幅的大小排序"` : "";
+        return `<button class="sort_button" type="button" data-sort="${key}"${sorted ? ` data-sorted="${state.dir}"` : ""}${hint}>${icons.sort}${label}</button>`;
+      }
+
+      // aria-sort only where the order is plainly ascending or descending.
+      const ariaSort = (key) =>
+        state.sort === key && key !== "fluct" ? ` aria-sort="${state.dir === "asc" ? "ascending" : "descending"}"` : "";
+
+      function header() {
+        return `<thead><tr>${columns()
+          .map(([key, label]) => {
+            if (key === "stock") return `<th scope="col"${ariaSort("name")}>${sortButton("name", label)}</th>`;
+            if (key === "price")
+              return `<th scope="col"${ariaSort("price")}><span class="header_pair">${sortButton("price", "價格")}<span aria-hidden="true">／</span>${sortButton("fluct", "漲跌")}</span></th>`;
+            return `<th scope="col"${ariaSort(key)}>${sortButton(key, label)}</th>`;
+          })
+          .join("")}</tr></thead>`;
+      }
+
+      // The menu offers the four sorts of main; a sort set from the table that is not
+      // one of them shows as an extra first option, so the menu never names the wrong order.
+      function syncMenu() {
+        const select = document.getElementById("sort");
+        const current = `${state.sort}:${state.dir}`;
+        const options = menuSorts.map((key) => [`${key}:${sorts[key].first}`, sorts[key][sorts[key].first]]);
+        if (!options.some(([value]) => value === current)) options.unshift([current, sorts[state.sort][state.dir]]);
+        select.innerHTML = options.map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
+        select.value = current;
+        const isFirst = state.dir === sorts[state.sort].first;
+        document.getElementById("sortLabel").textContent = isFirst && sorts[state.sort].short ? sorts[state.sort].short : sorts[state.sort][state.dir];
+      }
+
+      function emptyState() {
+        const holding = state.tab === "holding";
+        return `<div class="empty_state">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${holding ? "M19 5h-3V4a3 3 0 0 0-3-3h-2a3 3 0 0 0-3 3v1H5a5 5 0 0 0-5 5v9a5 5 0 0 0 5 5h14a5 5 0 0 0 5-5v-9a5 5 0 0 0-5-5ZM10 4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1h-4Zm12 15a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3v-5h20Zm0-7H2v-2a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3Z" : "M17.5 1.917a6.4 6.4 0 0 0-5.5 3.3 6.4 6.4 0 0 0-5.5-3.3A6.8 6.8 0 0 0 0 8.967c0 4.547 4.786 9.513 8.8 12.88a4.974 4.974 0 0 0 6.4 0c4.014-3.367 8.8-8.333 8.8-12.88a6.8 6.8 0 0 0-6.5-7.05Zm-3.585 18.4a2.973 2.973 0 0 1-3.83 0C4.947 16.006 2 11.87 2 8.967a4.8 4.8 0 0 1 4.5-5.05 4.8 4.8 0 0 1 4.5 5.05 1 1 0 0 0 2 0 4.8 4.8 0 0 1 4.5-5.05 4.8 4.8 0 0 1 4.5 5.05c0 2.903-2.947 7.039-8.085 11.346Z"}"/></svg>
+          <h2>${holding ? "還沒有持股" : "還沒有關注的股票"}</h2>
+          <p>${holding ? "新增第一筆交易紀錄後，這裡會自動整理你的庫存、成本與年化報酬率。" : "到個股詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。"}</p>
+          <div class="empty_actions">
+            <button class="primary_action" type="button">${holding ? "新增交易紀錄" : "搜尋股票"}</button>
+            <button class="secondary_action" type="button">${holding ? "查看交易紀錄" : "查看持股"}</button>
+          </div>
+        </div>`;
+      }
+
+      function noResults() {
+        return `<div class="empty_state">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/></svg>
+          <h2>找不到符合的股票</h2>
+          <p>請確認證券代號或名稱是否正確，或清除搜尋條件。</p>
+          <div class="empty_actions"><button class="primary_action" type="button" id="clear">清除搜尋</button></div>
+        </div>`;
+      }
+
+      function table(list) {
+        const cols = columns();
+        const body =
+          state.view === "loading"
+            ? Array.from({ length: 6 }, () =>
+                `<tr>${cols
+                  .map(([key]) =>
+                    key === "stock" || key === "price"
+                      ? `<td><div class="skeleton_cell"><span class="Skeleton_skeleton" style="width: ${key === "stock" ? 72 : 64}px; height: 16px"></span><span class="Skeleton_skeleton" style="width: ${key === "stock" ? 40 : 88}px; height: 12px"></span></div></td>`
+                      : `<td><span class="Skeleton_skeleton" style="width: 56px; height: 14px"></span></td>`,
+                  )
+                  .join("")}</tr>`,
+              ).join("")
+            : list.map((row) => `<tr data-sid="${row[1]}">${cols.map(([key]) => cell(key, row)).join("")}</tr>`).join("");
+        const note = list.some((row) => row[2] <= 0) && state.view !== "loading"
+          ? `<p class="table_note">「--」表示還沒有取得這檔股票的價格，價格更新後就會顯示。</p>`
+          : "";
+        return `<div class="table_surface"><table class="stock_table"><caption class="visually_hidden">${state.tab === "holding" ? "持股" : "關注的股票"}</caption>${header()}<tbody>${body}</tbody></table>${note}</div>`;
+      }
+
+      function mobileList(list) {
+        if (state.view === "loading") {
+          return `<div class="mobile_list">${Array.from({ length: 6 }, () =>
+            `<div class="mobile_stock_row"><div class="mobile_line"><span class="Skeleton_skeleton" style="width: 40%; height: 16px"></span><span class="Skeleton_skeleton" style="width: 22%; height: 16px"></span></div><div class="mobile_line"><span class="Skeleton_skeleton" style="width: 48%; height: 14px"></span><span class="Skeleton_skeleton" style="width: 30%; height: 14px"></span></div></div>`,
+          ).join("")}</div>`;
+        }
+        return `<div class="mobile_list">${list
+          .map((row) => {
+            const [name, sid, close, fluct, count, , xirr, lots, plan] = row;
+            const summary =
+              state.tab === "holding"
+                ? `庫存 ${shares(count)} · 年化報酬率 <strong class="${close > 0 && xirr !== null ? tone(xirr) : ""}">${close > 0 ? percent(xirr) : "--"}</strong>`
+                : plan
+                  ? `<span class="mobile_plan">計畫：${plan}</span>`
+                  : `成交量 ${close > 0 ? volume(lots) : "--"} 張`;
+            return `<a class="mobile_stock_row" href="#${sid}"><div class="mobile_line"><div class="mobile_company"><strong>${name}</strong><span>${sid}</span></div><strong class="mobile_price">${close > 0 ? n(close) : "--"}</strong></div><div class="mobile_line"><span class="mobile_summary">${summary}</span><span class="mobile_change ${tone(fluct)}">${change(row)}</span></div></a>`;
+          })
+          .join("")}</div>`;
+      }
+
+      function render() {
+        const holding = state.tab === "holding";
+        document.getElementById("pageTitle").textContent = holding ? "持股" : "關注";
+        const tabs = document.getElementById("tabs");
+        tabs.style.setProperty("--active-index", holding ? 0 : 1);
+        tabs.querySelectorAll("button").forEach((button) => {
+          const active = button.dataset.tab === state.tab;
+          button.dataset.state = active ? "active" : "inactive";
+          button.setAttribute("aria-selected", active);
+        });
+
+        const empty = state.view === "empty";
+        const source = empty ? [] : sourceRows();
+        const up = source.filter((r) => r[2] > 0 && r[3] > 0).length;
+        const down = source.filter((r) => r[2] > 0 && r[3] < 0).length;
+        document.getElementById("metrics").innerHTML = [
+          [holding ? "持股檔數" : "關注檔數", source.length, ""],
+          ["今日上漲", up, "up"],
+          ["今日下跌", down, "down"],
+        ]
+          .map(([label, value, cls]) => `<div class="metric"><span>${label}</span><strong class="${cls}">${value}</strong></div>`)
+          .join("");
+
+        const failed = state.view === "failed" && !holding;
+        document.getElementById("failure").hidden = !failed;
+        document.getElementById("live").hidden = failed || empty || state.view === "loading";
+
+        syncMenu();
+        const list = rows();
+        const target = document.getElementById("list");
+        if (empty) target.innerHTML = emptyState();
+        else if (state.view !== "loading" && list.length === 0) target.innerHTML = noResults();
+        else target.innerHTML = `<div class="list_card"><div class="list_scroller" data-page-scroll>${table(list)}${mobileList(list)}</div></div>`;
+        // Announces only what a search changed, not every price refresh.
+        document.getElementById("listStatus").textContent =
+          state.search.trim() && !empty ? `顯示 ${list.length} 檔` : "";
+        document.getElementById("clear")?.addEventListener("click", () => {
+          state.search = "";
+          document.getElementById("search").value = "";
+          render();
+        });
+      }
+
+      document.getElementById("tabs").addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        state.tab = button.dataset.tab;
+        render();
+      });
+      document.getElementById("search").addEventListener("input", (event) => {
+        state.search = event.target.value;
+        render();
+      });
+      document.getElementById("sort").addEventListener("change", (event) => {
+        [state.sort, state.dir] = event.target.value.split(":");
+        render();
+      });
+      // The whole row opens the stock, except right after the user selected text in it,
+      // so figures stay selectable and copyable. Keyboard users reach the name link.
+      document.getElementById("list").addEventListener("click", (event) => {
+        const sortTarget = event.target.closest(".sort_button");
+        if (sortTarget) {
+          const key = sortTarget.dataset.sort;
+          state.dir = state.sort === key ? (state.dir === "asc" ? "desc" : "asc") : sorts[key].first;
+          state.sort = key;
+          render();
+          document.querySelector(`.sort_button[data-sort="${key}"]`)?.focus();
+          return;
+        }
+        if (event.target.closest("a")) {
+          event.preventDefault();
+          return;
+        }
+        const row = event.target.closest("tr[data-sid]");
+        if (!row || String(window.getSelection()).length > 0) return;
+        row.querySelector(".stock_link").focus();
+      });
+      document.querySelector(".demo").addEventListener("change", (event) => {
+        state.view = event.target.value;
+        if (state.view === "failed") state.tab = "favorites";
+        if (state.view === "noprice") state.tab = "holding";
+        render();
+      });
+
+      const params = new URLSearchParams(location.search);
+      if (params.has("tab")) state.tab = params.get("tab");
+      if (params.has("state")) {
+        state.view = params.get("state");
+        const input = document.querySelector(`.demo input[value="${state.view}"]`);
+        if (input) input.checked = true;
+      }
+      if (params.has("sort")) {
+        state.sort = params.get("sort");
+        state.dir = params.get("dir") ?? sorts[state.sort].first;
+      }
+      if (params.has("search")) {
+        state.search = params.get("search");
+        document.getElementById("search").value = state.search;
+      }
+      if (params.has("nodemo")) document.querySelector(".demo").hidden = true;
+      render();
+      if (params.has("scroll")) document.querySelector(".list_scroller")?.scrollBy(0, Number(params.get("scroll")));
+    </script>
+  </body>
+</html>

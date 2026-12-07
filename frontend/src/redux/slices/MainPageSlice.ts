@@ -1,7 +1,7 @@
 import type { PayloadAction } from "@reduxjs/toolkit";
 import { createSlice } from "@reduxjs/toolkit";
 
-import type { MarketSortKey, MarketTab } from "../../types";
+import type { MarketSort, MarketTab } from "../../types";
 
 export type StockDetailChartMode = "intraday" | "1M" | "1Q" | "1Y";
 
@@ -12,7 +12,8 @@ interface MainPageState {
   dashboardDaysToShow: number;
   stockDetailChartMode: StockDetailChartMode;
   marketPageSubpageName: MarketTab;
-  marketSortKey: MarketSortKey;
+  // Each tab keeps its own sort, since the tabs' tables have different columns (FAV-R5).
+  marketTabToSort: Record<MarketTab, MarketSort>;
   marketSearchText: string;
 }
 
@@ -23,7 +24,10 @@ const initialState: MainPageState = {
   dashboardDaysToShow: 30,
   stockDetailChartMode: "intraday",
   marketPageSubpageName: "holding",
-  marketSortKey: "marketValue",
+  marketTabToSort: {
+    holding: { key: "marketValue", direction: "desc" },
+    favorites: { key: "fluct", direction: "desc" },
+  },
   marketSearchText: "",
 };
 
@@ -50,8 +54,11 @@ export const mainPageSlice = createSlice({
     changeMarketPageSubpage(state, action: PayloadAction<MarketTab>) {
       state.marketPageSubpageName = action.payload;
     },
-    changeMarketSortKey(state, action: PayloadAction<MarketSortKey>) {
-      state.marketSortKey = action.payload;
+    changeMarketSort(
+      state,
+      action: PayloadAction<{ tab: MarketTab; sort: MarketSort }>,
+    ) {
+      state.marketTabToSort[action.payload.tab] = action.payload.sort;
     },
     changeMarketSearchText(state, action: PayloadAction<string>) {
       state.marketSearchText = action.payload;
@@ -65,7 +72,7 @@ export const {
   changeDashboardDaysToShow,
   changeStockDetailChartMode,
   changeMarketPageSubpage,
-  changeMarketSortKey,
+  changeMarketSort,
   changeMarketSearchText,
 } = mainPageSlice.actions;
 export default mainPageSlice.reducer;

@@ -9,13 +9,18 @@ export function formatStockPrice(value: number): string {
   return stockPriceFormat.format(value);
 }
 
-const stockPriceAxisLabelFormat = new Intl.NumberFormat("zh-TW", {
+const withoutTrailingZerosFormat = new Intl.NumberFormat("zh-TW", {
   maximumFractionDigits: 2,
 });
 
 /** A price on a chart axis, without trailing zeros (ui-guidelines.md). */
 export function formatStockPriceAxisLabel(value: number): string {
-  return stockPriceAxisLabelFormat.format(value);
+  return withoutTrailingZerosFormat.format(value);
+}
+
+/** A computed per-share amount such as an average cost, without trailing zeros (ui-guidelines.md). */
+export function formatPerShareAmount(value: number): string {
+  return withoutTrailingZerosFormat.format(value);
 }
 
 function getDirection(change: number): string {

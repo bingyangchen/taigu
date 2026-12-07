@@ -88,11 +88,12 @@ const selectNavigableSids = createSelector(
   [
     (_state: RootState, tab: MarketTab) => tab,
     (_state: RootState, _tab: MarketTab, searchText: string) => searchText,
-    (state: RootState) => state.mainPage.marketSortKey,
+    (state: RootState, tab: MarketTab) => state.mainPage.marketTabToSort[tab],
     (state: RootState) => state.tradeRecord.stockWarehouse,
     (state: RootState) => state.memo.favorites,
     (state: RootState) => state.stockInfo.sidStockInfoMap,
     (state: RootState) => state.tradeRecord.sidTradeRecordsMap,
+    (state: RootState) => state.tradeRecord.sidCashInvestedMap,
     (state: RootState) => state.cashDividend.cashDividendRecords,
     (_state: RootState, _tab: MarketTab, _searchText: string, xirrDate?: string) =>
       xirrDate,
@@ -100,21 +101,23 @@ const selectNavigableSids = createSelector(
   (
     tab,
     searchText,
-    sortKey,
+    sort,
     stockWarehouse,
     favorites,
     sidStockInfoMap,
     sidTradeRecordsMap,
+    sidCashInvestedMap,
     cashDividendRecords,
   ) =>
     getVisibleMarketSids({
       tab,
       searchText,
-      sortKey,
+      sort,
       stockWarehouse,
       favorites,
       sidStockInfoMap,
       sidTradeRecordsMap,
+      sidCashInvestedMap,
       cashDividendRecords,
     }),
   { memoizeOptions: { maxSize: 2 } },
@@ -127,8 +130,9 @@ function getAdjacentStockSid(
   offset: -1 | 1,
 ): string | undefined {
   if (!stockListTab) return undefined;
-  const { marketSearchText, marketSortKey } = rootState.mainPage;
-  const xirrDate = marketSortKey === "xirr" ? new Date().toDateString() : undefined;
+  const { marketSearchText, marketTabToSort } = rootState.mainPage;
+  const xirrDate =
+    marketTabToSort[stockListTab].key === "xirr" ? new Date().toDateString() : undefined;
   let sids = selectNavigableSids(rootState, stockListTab, marketSearchText, xirrDate);
   let index = sids.indexOf(sid);
   if (index < 0 && marketSearchText.trim()) {
