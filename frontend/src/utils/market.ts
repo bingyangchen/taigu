@@ -159,7 +159,8 @@ export function getVisibleMarketSids(context: MarketSidsContext): string[] {
   ).filter((sid) => {
     if (!keyword) return true;
     return (
-      sid.toLowerCase().includes(keyword) || getName(sid).toLowerCase().includes(keyword)
+      sid.toLowerCase().includes(keyword) ||
+      getName(sid).toLowerCase().includes(keyword)
     );
   });
 

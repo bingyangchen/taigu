@@ -9,56 +9,125 @@ import {
   Skeleton,
   SpeedDial,
 } from "../../../components";
-import { formatSignedRate, roundRate } from "../../../components/rateFormat";
 import { formatStockChange } from "../../../components/stockPriceFormat";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import {
   changeMarketPageSubpage,
   changeMarketSearchText,
-  changeMarketSortKey,
+  changeMarketSort,
   updateHeaderTitle,
 } from "../../../redux/slices/MainPageSlice";
 import {
   fetchStockInfo,
   type PriceRefreshStatus,
 } from "../../../redux/slices/StockInfoSlice";
-import type { MarketSortKey, MarketTab, StockInfo } from "../../../types";
+import type {
+  MarketSort,
+  MarketSortKey,
+  MarketTab,
+  SortDirection,
+} from "../../../types";
 import Env from "../../../utils/env";
 import {
   getAbsoluteFluctPercent,
   getAllMarketSids,
+  getAverageCost,
+  getClose,
   getStockName,
   getStockXirr,
   getVisibleMarketSids,
+  getVolume,
 } from "../../../utils/market";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import { useMarketRefreshAfterRestore } from "../../../utils/network";
 import { formatHeldShares } from "../../../utils/recordEditor";
 import { useIsInTradingSession } from "../../../utils/tradingSession";
+import { useIsWidthAtLeast } from "../../../utils/useIsWidthAtLeast";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import styles from "./Market.module.scss";
+import {
+  formatVolume,
+  formatXirr,
+  getPriceTone,
+  getReturnTone,
+  type MarketRow,
+  type Tone,
+} from "./marketRow";
+import MarketTable from "./MarketTable";
 
-const sortLabels: Record<MarketSortKey, string> = {
-  marketValue: "市值高到低",
-  xirr: "年化報酬率高到低",
-  fluct: "今日漲跌幅",
-  name: "名稱",
+interface SortOption {
+  /** The direction a click on the column's header sorts in, unless it is the sorted one. */
+  firstDirection: SortDirection;
+  directionToLabel: Record<SortDirection, string>;
+  /** What the narrow menu shows for the first direction, where the full label is long. */
+  shortLabel?: string;
+}
+
+const sortKeyToOption: Record<MarketSortKey, SortOption> = {
+  name: {
+    firstDirection: "asc",
+    directionToLabel: { asc: "名稱", desc: "名稱筆畫多到少" },
+  },
+  price: {
+    firstDirection: "desc",
+    directionToLabel: { desc: "價格高到低", asc: "價格低到高" },
+  },
+  fluct: {
+    firstDirection: "desc",
+    directionToLabel: { desc: "今日漲跌幅", asc: "今日漲跌幅小到大" },
+    shortLabel: "漲跌幅",
+  },
+  shares: {
+    firstDirection: "desc",
+    directionToLabel: { desc: "庫存多到少", asc: "庫存少到多" },
+  },
+  averageCost: {
+    firstDirection: "desc",
+    directionToLabel: { desc: "平均成本高到低", asc: "平均成本低到高" },
+  },
+  marketValue: {
+    firstDirection: "desc",
+    directionToLabel: { desc: "市值高到低", asc: "市值低到高" },
+    shortLabel: "市值",
+  },
+  xirr: {
+    firstDirection: "desc",
+    directionToLabel: { desc: "年化報酬率高到低", asc: "年化報酬率低到高" },
+    shortLabel: "年化報酬率",
+  },
+  volume: {
+    firstDirection: "desc",
+    directionToLabel: { desc: "成交量大到小", asc: "成交量小到大" },
+    shortLabel: "成交量",
+  },
 };
 
-const shortSortLabels: Record<MarketSortKey, string> = {
-  marketValue: "市值",
-  xirr: "年化報酬率",
-  fluct: "漲跌幅",
-  name: "名稱",
+// The sorts the menu of the two-line rows offers on each tab (FAV-R8).
+const tabToMenuSortKeys: Record<MarketTab, MarketSortKey[]> = {
+  holding: ["marketValue", "xirr", "fluct", "name"],
+  favorites: ["fluct", "volume", "name"],
 };
+
+// Below this content width the table's columns no longer fit (FAV-R14). In rem, so
+// enlarged text needs more room, as the columns' text does.
+const TABLE_MIN_WIDTH_REM = 43;
+
+const toSortValue = ({ key, direction }: MarketSort): string => `${key}:${direction}`;
+
+function parseSortValue(value: string): MarketSort {
+  const [key, direction] = value.split(":");
+  return { key: key as MarketSortKey, direction: direction as SortDirection };
+}
+
+function getSortLabel({ key, direction }: MarketSort): string {
+  const option = sortKeyToOption[key];
+  return direction === option.firstDirection && option.shortLabel
+    ? option.shortLabel
+    : option.directionToLabel[direction];
+}
 
 const planDistanceThreshold = 0.05;
-
-function getReturnTone(xirr: number): "up" | "down" | "neutral" {
-  const shownXirr = roundRate(xirr);
-  return shownXirr > 0 ? "up" : shownXirr < 0 ? "down" : "neutral";
-}
 
 function Market() {
   const isWaitingTradeRecords = useAppSelector((state) => state.tradeRecord.isWaiting);
@@ -77,13 +146,15 @@ function Market() {
     (state) => state.mainPage.marketPageSubpageName,
   );
   const marketSearchText = useAppSelector((state) => state.mainPage.marketSearchText);
-  const marketSortKey = useAppSelector((state) => state.mainPage.marketSortKey);
+  const marketTabToSort = useAppSelector((state) => state.mainPage.marketTabToSort);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
   const tradePlans = useAppSelector((state) => state.tradePlan.tradePlans);
   const subscription = useAppSelector((state) => state.account.subscription);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const isNarrowLayout = useIsNarrowLayout();
+  const mainRef = useRef<HTMLDivElement>(null);
+  const hasRoomForTable = useIsWidthAtLeast(mainRef, TABLE_MIN_WIDTH_REM);
   const holdingPriceStatus = useAppSelector(
     (state) => state.stockInfo.holdingPriceStatus,
   );
@@ -125,7 +196,7 @@ function Market() {
   const renderMetric = (
     label: string,
     value: string,
-    tone: "up" | "down" | "neutral" = "neutral",
+    tone: Tone = "neutral",
   ): React.ReactNode => {
     return (
       <div className={styles.metric}>
@@ -135,182 +206,128 @@ function Market() {
     );
   };
 
+  const makeMarketRow = (activeTab: MarketTab, sid: string): MarketRow => {
+    const stockInfo = sidStockInfoMap[sid];
+    const close = getClose(stockInfo);
+    const fluctPrice = stockInfo?.fluct_price ?? 0;
+    const shares = stockWarehouse[sid]?.length ?? 0;
+    return {
+      sid,
+      name: getStockName(sid, sidStockInfoMap, sidTradeRecordsMap),
+      close,
+      fluctPrice,
+      changeText:
+        close === null ? "--" : formatStockChange(fluctPrice, close - fluctPrice),
+      shares,
+      averageCost: getAverageCost(sid, stockWarehouse, sidCashInvestedMap),
+      marketValue: close === null ? null : close * shares,
+      xirr:
+        activeTab === "holding" && close !== null
+          ? getStockXirr(
+              sid,
+              stockInfo,
+              stockWarehouse,
+              sidTradeRecordsMap,
+              cashDividendRecords,
+            )
+          : null,
+      volume: getVolume(stockInfo),
+      planText: getNearestPlanText(sid, close),
+    };
+  };
+
   const renderStockList = (
     activeTab: MarketTab,
     allSids: string[],
     visibleSids: string[],
+    isLoading: boolean,
+    isTable: boolean,
   ): React.ReactNode => {
-    if (allSids.length === 0) {
+    if (!isLoading && allSids.length === 0) {
       return renderEmptyState(activeTab);
     }
-    if (visibleSids.length === 0) {
+    if (!isLoading && visibleSids.length === 0) {
       return renderNoSearchResults();
     }
-    return visibleSids.map((sid) => renderStockCard(activeTab, sid));
-  };
-
-  const renderStockCard = (activeTab: MarketTab, sid: string): React.ReactNode => {
-    const stockInfo = sidStockInfoMap[sid];
-    const stockName = stockInfo?.name ?? getFallbackStockName(sid);
-    const fluctPrice = stockInfo?.fluct_price ?? 0;
-    const close = stockInfo?.close ?? 0;
-    const changeText =
-      close > 0 ? formatStockChange(fluctPrice, close - fluctPrice) : "--";
-    const tone = fluctPrice > 0 ? "up" : fluctPrice < 0 ? "down" : "neutral";
-    const accessibleLabel =
-      activeTab === "holding"
-        ? getHoldingAccessibleLabel(sid, stockInfo)
-        : getFavoriteAccessibleLabel(sid, stockInfo);
-
-    if (isNarrowLayout) {
-      return renderMobileStockRow(
-        activeTab,
-        sid,
-        stockInfo,
-        stockName,
-        close,
-        changeText,
-        tone,
-        accessibleLabel,
-      );
-    }
-
+    const rows = isLoading
+      ? []
+      : visibleSids.map((sid) => makeMarketRow(activeTab, sid));
     return (
-      <button
-        key={sid}
-        aria-label={accessibleLabel}
-        data-scroll-anchor={`${activeTab}/${sid}`}
-        className={`${styles.stock_card} ${styles[tone]}`}
-        type="button"
-        onClick={() => navigateToDetail(activeTab, sid)}
-      >
-        <div className={styles.card_top_row}>
-          <div className={styles.company}>
-            <strong>{stockName}</strong>
-            <span>{sid}</span>
-          </div>
-          <div className={styles.price_block}>
-            <strong>{close > 0 ? close.toLocaleString() : "--"}</strong>
-            <span>{changeText}</span>
-          </div>
+      <div className={styles.list_card}>
+        <div className={styles.list_scroller} data-page-scroll>
+          {isTable ? (
+            <MarketTable
+              tab={activeTab}
+              rows={rows}
+              isLoading={isLoading}
+              sort={marketTabToSort[activeTab]}
+              onSortChange={(key) => handleColumnSort(activeTab, key)}
+              getDetailPath={(sid) => getDetailPath(activeTab, sid)}
+            />
+          ) : isLoading ? (
+            renderSkeletonRows()
+          ) : (
+            rows.map((row) => renderListRow(activeTab, row))
+          )}
         </div>
-        {activeTab === "holding" && renderHoldingChips(sid, stockInfo)}
-        {renderMarketSignals(sid, stockInfo)}
-      </button>
+      </div>
     );
   };
 
-  const renderMobileStockRow = (
-    activeTab: MarketTab,
-    sid: string,
-    stockInfo: StockInfo | undefined,
-    stockName: string,
-    close: number,
-    changeText: string,
-    tone: "up" | "down" | "neutral",
-    accessibleLabel: string,
-  ): React.ReactNode => {
-    const planText = getNearestPlanText(sid, stockInfo);
-
-    let inventory = 0;
-    let xirr = 0;
-    let returnTone: "up" | "down" | "neutral" = "neutral";
-    if (activeTab === "holding") {
-      const inventoryCosts = stockWarehouse[sid] ?? [];
-      inventory = inventoryCosts.length;
-      xirr = getHoldingXirr(sid, stockInfo);
-      returnTone = getReturnTone(xirr);
-    }
-
-    const volumeText = stockInfo?.quantity ? formatVolume(stockInfo.quantity) : "--";
+  const renderListRow = (activeTab: MarketTab, row: MarketRow): React.ReactNode => {
+    const accessibleLabel =
+      activeTab === "holding"
+        ? getHoldingAccessibleLabel(row)
+        : getFavoriteAccessibleLabel(row);
 
     return (
       <button
-        key={sid}
+        key={row.sid}
         aria-label={accessibleLabel}
-        data-scroll-anchor={`${activeTab}/${sid}`}
-        className={styles.mobile_stock_row}
+        data-scroll-anchor={`${activeTab}/${row.sid}`}
+        className={styles.list_row}
         type="button"
-        onClick={() => navigateToDetail(activeTab, sid)}
+        onClick={() => navigate(getDetailPath(activeTab, row.sid))}
       >
-        <div className={styles.mobile_row_line1}>
-          <div className={styles.mobile_company_info}>
-            <strong className={styles.mobile_stock_name}>{stockName}</strong>
-            <span className={styles.mobile_stock_sid}>{sid}</span>
+        <div className={styles.row_line1}>
+          <div className={styles.row_company}>
+            <strong className={styles.row_stock_name}>{row.name}</strong>
+            <span className={styles.row_stock_sid}>{row.sid}</span>
           </div>
-          <strong className={styles.mobile_close_price}>
-            {close > 0 ? close.toLocaleString() : "--"}
+          <strong className={styles.row_close_price}>
+            {row.close === null ? "--" : row.close.toLocaleString()}
           </strong>
         </div>
 
-        <div className={styles.mobile_row_line2}>
+        <div className={styles.row_line2}>
           {activeTab === "holding" ? (
-            <div className={styles.mobile_holding_summary}>
-              <span>庫存 {formatHeldShares(inventory)}</span>
-              <span className={styles.mobile_dot}>·</span>
+            <div className={styles.row_summary}>
+              <span>庫存 {formatHeldShares(row.shares)}</span>
+              <span className={styles.row_dot}>·</span>
               <span>年化報酬率 </span>
               <strong
-                className={`${styles.mobile_return_value} ${styles["text_" + returnTone]}`}
+                className={`${styles.row_return_value} ${styles["text_" + getReturnTone(row.xirr)]}`}
               >
-                {formatPercent(xirr)}
+                {formatXirr(row.xirr)}
               </strong>
             </div>
           ) : (
-            <div className={styles.mobile_holding_summary}>
-              {planText ? (
-                <span className={styles.mobile_plan_text}>計畫：{planText}</span>
+            <div className={styles.row_summary}>
+              {row.planText ? (
+                <span className={styles.row_plan_text}>計畫：{row.planText}</span>
               ) : (
-                <span>成交量 {volumeText}</span>
+                <span>成交量 {formatVolume(row.volume)}</span>
               )}
             </div>
           )}
 
-          <span className={`${styles.mobile_change} ${styles["text_" + tone]}`}>
-            {changeText}
+          <span
+            className={`${styles.row_change} ${styles["text_" + getPriceTone(row.fluctPrice)]}`}
+          >
+            {row.changeText}
           </span>
         </div>
       </button>
-    );
-  };
-
-  const renderHoldingChips = (
-    sid: string,
-    stockInfo: StockInfo | undefined,
-  ): React.ReactNode => {
-    const inventoryCosts = stockWarehouse[sid] ?? [];
-    const inventory = inventoryCosts.length;
-    const averageCost = inventory > 0 ? (sidCashInvestedMap[sid] ?? 0) / inventory : 0;
-    const xirr = getHoldingXirr(sid, stockInfo);
-    const returnTone = getReturnTone(xirr);
-
-    return (
-      <div className={styles.holding_chips}>
-        <div>
-          <span>庫存</span>
-          <strong>{formatHeldShares(inventory)}</strong>
-        </div>
-        <div>
-          <span>平均成本</span>
-          <strong>${averageCost.toFixed(2)}</strong>
-        </div>
-        <div>
-          <span>年化報酬率</span>
-          <strong className={styles[returnTone]}>{formatPercent(xirr)}</strong>
-        </div>
-      </div>
-    );
-  };
-
-  const renderMarketSignals = (
-    sid: string,
-    stockInfo: StockInfo | undefined,
-  ): React.ReactNode => {
-    const planText = getNearestPlanText(sid, stockInfo);
-    return (
-      <div className={styles.market_signals}>
-        <span className={styles.volume_text}>{getVolumeText(stockInfo)}</span>
-        {planText && <strong className={styles.plan_chip}>{planText}</strong>}
-      </div>
     );
   };
 
@@ -367,34 +384,17 @@ function Market() {
     );
   };
 
-  const renderSkeletonCards = (activeTab: MarketTab): React.ReactNode => {
-    if (isNarrowLayout) {
-      return Array.from({ length: 6 }).map((_, index) => (
-        <div
-          key={index}
-          className={`${styles.mobile_stock_row} ${styles.skeleton_row}`}
-        >
-          <div className={styles.mobile_row_line1}>
-            <Skeleton width="40%" height={16} />
-            <Skeleton width="22%" height={16} />
-          </div>
-          <div className={styles.mobile_row_line2}>
-            <Skeleton width="48%" height={14} />
-            <Skeleton width="30%" height={14} />
-          </div>
-        </div>
-      ));
-    }
+  const renderSkeletonRows = (): React.ReactNode => {
     return Array.from({ length: 6 }).map((_, index) => (
-      <div
-        key={index}
-        className={`${styles.skeleton_card} ${
-          activeTab === "holding" ? styles.holding_skeleton : styles.favorite_skeleton
-        }`}
-      >
-        <Skeleton width="54%" height={14} />
-        <Skeleton width="82%" height={14} />
-        <Skeleton width="36%" height={14} />
+      <div key={index} className={`${styles.list_row} ${styles.skeleton_row}`}>
+        <div className={styles.row_line1}>
+          <Skeleton width="40%" height={16} />
+          <Skeleton width="22%" height={16} />
+        </div>
+        <div className={styles.row_line2}>
+          <Skeleton width="48%" height={14} />
+          <Skeleton width="30%" height={14} />
+        </div>
       </div>
     ));
   };
@@ -417,21 +417,54 @@ function Market() {
     );
   };
 
-  const getMarketSidsContext = (activeTab: MarketTab) => {
-    return {
-      tab: activeTab,
-      searchText: marketSearchText,
-      sortKey: marketSortKey,
-      stockWarehouse: stockWarehouse,
-      favorites: favorites,
-      sidStockInfoMap: sidStockInfoMap,
-      sidTradeRecordsMap: sidTradeRecordsMap,
-      cashDividendRecords: cashDividendRecords,
-    };
+  const renderSortMenu = (activeTab: MarketTab): React.ReactNode => {
+    const sort = marketTabToSort[activeTab];
+    const menuSorts = tabToMenuSortKeys[activeTab].map((key) => ({
+      key,
+      direction: sortKeyToOption[key].firstDirection,
+    }));
+    // A sort chosen on the table that the menu lacks still shows as the menu's value.
+    const isSortInMenu = menuSorts.some(
+      (menuSort) => menuSort.key === sort.key && menuSort.direction === sort.direction,
+    );
+    const options = isSortInMenu ? menuSorts : [sort, ...menuSorts];
+    return (
+      <div className={styles.sort_menu}>
+        <select
+          aria-label="排序股票"
+          value={toSortValue(sort)}
+          onChange={(event) =>
+            dispatch(
+              changeMarketSort({
+                tab: activeTab,
+                sort: parseSortValue(event.target.value),
+              }),
+            )
+          }
+        >
+          {options.map((option) => (
+            <option key={toSortValue(option)} value={toSortValue(option)}>
+              {sortKeyToOption[option.key].directionToLabel[option.direction]}
+            </option>
+          ))}
+        </select>
+        <span className={styles.sort_label}>{getSortLabel(sort)}</span>
+      </div>
+    );
   };
 
   const getVisibleSids = (activeTab: MarketTab): string[] => {
-    return getVisibleMarketSids(getMarketSidsContext(activeTab));
+    return getVisibleMarketSids({
+      tab: activeTab,
+      searchText: marketSearchText,
+      sort: marketTabToSort[activeTab],
+      stockWarehouse,
+      favorites,
+      sidStockInfoMap,
+      sidTradeRecordsMap,
+      sidCashInvestedMap,
+      cashDividendRecords,
+    });
   };
 
   const fetchFavoriteStockInfo = async (): Promise<void> => {
@@ -458,35 +491,27 @@ function Market() {
     dispatch(changeMarketSearchText(""));
   };
 
-  const handleSortChange = (event: React.ChangeEvent<HTMLSelectElement>): void => {
-    dispatch(changeMarketSortKey(event.target.value as MarketSortKey));
+  // A click on the sorted column's header reverses it; on another, it sorts by that
+  // column in the column's own first direction (FAV-R8).
+  const handleColumnSort = (activeTab: MarketTab, key: MarketSortKey): void => {
+    const sort = marketTabToSort[activeTab];
+    const direction =
+      sort.key === key
+        ? sort.direction === "asc"
+          ? "desc"
+          : "asc"
+        : sortKeyToOption[key].firstDirection;
+    dispatch(changeMarketSort({ tab: activeTab, sort: { key, direction } }));
   };
 
-  const getFallbackStockName = (sid: string): string => {
-    return getStockName(sid, sidStockInfoMap, sidTradeRecordsMap);
-  };
-
-  const getHoldingXirr = (sid: string, stockInfo: StockInfo | undefined): number => {
-    return getStockXirr(
-      sid,
-      stockInfo,
-      stockWarehouse,
-      sidTradeRecordsMap,
-      cashDividendRecords,
-    );
-  };
-
-  const getNearestPlanText = (
-    sid: string,
-    stockInfo: StockInfo | undefined,
-  ): string | null => {
-    if (!stockInfo?.close) return null;
+  const getNearestPlanText = (sid: string, close: number | null): string | null => {
+    if (close === null) return null;
     const plans = tradePlans.filter((plan) => plan.sid === sid);
     if (plans.length === 0) return null;
     const nearestPlan = plans
       .map((plan) => ({
         plan,
-        distance: Math.abs((plan.target_price - stockInfo.close) / stockInfo.close),
+        distance: Math.abs((plan.target_price - close) / close),
       }))
       .sort((left, right) => left.distance - right.distance)[0];
     if (nearestPlan.distance > planDistanceThreshold) return null;
@@ -498,74 +523,42 @@ function Market() {
     return activeTab === "holding" ? "持股" : "關注";
   };
 
-  const getAccessibleChangeText = (stockInfo: StockInfo | undefined): string => {
-    if (!stockInfo || stockInfo.close <= 0) return "還沒有價格";
-    if (stockInfo.fluct_price === 0) return "今日持平";
-    const direction = stockInfo.fluct_price > 0 ? "上漲" : "下跌";
-    const percent = getAbsoluteFluctPercent(stockInfo);
-    return `${direction} ${Math.abs(stockInfo.fluct_price).toFixed(2)}，${(
-      percent * 100
-    ).toFixed(2)}%`;
+  const getAccessibleChangeText = (row: MarketRow): string => {
+    if (row.close === null) return "還沒有價格";
+    if (row.fluctPrice === 0) return "今日持平";
+    const direction = row.fluctPrice > 0 ? "上漲" : "下跌";
+    const percent = getAbsoluteFluctPercent(sidStockInfoMap[row.sid]);
+    return `${direction} ${Math.abs(row.fluctPrice).toFixed(2)}，${(percent * 100).toFixed(2)}%`;
   };
 
-  const getHoldingAccessibleLabel = (
-    sid: string,
-    stockInfo: StockInfo | undefined,
-  ): string => {
-    const inventoryCosts = stockWarehouse[sid] ?? [];
-    const inventory = inventoryCosts.length;
-    const averageCost = inventory > 0 ? (sidCashInvestedMap[sid] ?? 0) / inventory : 0;
-    const xirr = getHoldingXirr(sid, stockInfo);
-    const priceText = stockInfo?.close
-      ? `目前價格 ${stockInfo.close.toLocaleString()}`
-      : "尚未取得價格";
-    const planText = getNearestPlanText(sid, stockInfo);
-    return `${getFallbackStockName(sid)} ${sid}，${priceText}，${getAccessibleChangeText(
-      stockInfo,
-    )}，庫存 ${formatHeldShares(inventory)}，平均成本 ${averageCost.toFixed(
-      2,
-    )}，年化報酬率 ${formatPercent(xirr)}，${getVolumeText(
-      stockInfo,
-    )}${planText ? `，${planText}` : ""}，${stockInfo ? "可查看詳情" : "尚未取得價格"}`;
+  const getAccessiblePriceText = (row: MarketRow): string => {
+    return row.close === null
+      ? "尚未取得價格"
+      : `目前價格 ${row.close.toLocaleString()}`;
   };
 
-  const getFavoriteAccessibleLabel = (
-    sid: string,
-    stockInfo: StockInfo | undefined,
-  ): string => {
-    const priceText = stockInfo?.close
-      ? `目前價格 ${stockInfo.close.toLocaleString()}`
-      : "尚未取得價格";
-    const volumeText = stockInfo?.quantity
-      ? getVolumeText(stockInfo)
-      : "尚未取得成交量";
-    const planText = getNearestPlanText(sid, stockInfo);
-    return `${getFallbackStockName(sid)} ${sid}，${priceText}，${getAccessibleChangeText(
-      stockInfo,
-    )}，${volumeText}${planText ? `，${planText}` : ""}`;
+  const getHoldingAccessibleLabel = (row: MarketRow): string => {
+    return [
+      `${row.name} ${row.sid}`,
+      getAccessiblePriceText(row),
+      getAccessibleChangeText(row),
+      `庫存 ${formatHeldShares(row.shares)}`,
+      `年化報酬率 ${formatXirr(row.xirr)}`,
+    ].join("，");
   };
 
-  const formatPercent = (value: number): string => {
-    if (!Number.isFinite(value)) return "-";
-    return `${formatSignedRate(value)}%`;
+  const getFavoriteAccessibleLabel = (row: MarketRow): string => {
+    return [
+      `${row.name} ${row.sid}`,
+      getAccessiblePriceText(row),
+      getAccessibleChangeText(row),
+      row.volume === null ? "尚未取得成交量" : `成交量 ${formatVolume(row.volume)}`,
+      ...(row.planText ? [row.planText] : []),
+    ].join("，");
   };
 
-  const formatVolume = (quantity: number): string => {
-    const lots = quantity >= 1000 ? quantity / 1000 : quantity;
-    if (lots >= 10000) {
-      return `${(lots / 10000).toFixed(1)} 萬張`;
-    }
-    return `${Math.round(lots).toLocaleString()} 張`;
-  };
-
-  const getVolumeText = (stockInfo: StockInfo | undefined): string => {
-    return stockInfo?.quantity
-      ? `成交量 ${formatVolume(stockInfo.quantity)}`
-      : "成交量 --";
-  };
-
-  const navigateToDetail = (activeTab: MarketTab, sid: string): void => {
-    navigate(`${Env.frontendRootPath}market/${activeTab}/${sid}`);
+  const getDetailPath = (activeTab: MarketTab, sid: string): string => {
+    return `${Env.frontendRootPath}market/${activeTab}/${sid}`;
   };
 
   // The refresh timer is set up once, so it reads the tab and the favorites of the
@@ -604,6 +597,7 @@ function Market() {
   const activeTab = marketPageSubpageName;
   const allSids = getAllMarketSids(activeTab, stockWarehouse, favorites);
   const visibleSids = getVisibleSids(activeTab);
+  const isTable = !isNarrowLayout && hasRoomForTable;
   const isLive =
     isInTradingSession &&
     allSids.length > 0 &&
@@ -614,14 +608,13 @@ function Market() {
       isRefreshingFavorites &&
       allSids.length > 0 &&
       visibleSids.every((sid) => !(sid in sidStockInfoMap)));
+  const searchKeyword = marketSearchText.trim();
 
   return (
     <div
+      ref={mainRef}
       className={styles.main}
-      data-scroll-view-key={JSON.stringify([
-        activeTab,
-        marketSearchText.trim().toLowerCase(),
-      ])}
+      data-scroll-view-key={JSON.stringify([activeTab, searchKeyword.toLowerCase()])}
     >
       <h1 className={styles.page_title}>{getTitle(activeTab)}</h1>
       <section className={styles.summary_panel}>
@@ -651,26 +644,18 @@ function Market() {
             onChange={(keyword) => dispatch(changeMarketSearchText(keyword))}
           />
         </div>
-        <div className={styles.sort_menu}>
-          <select
-            aria-label="排序股票"
-            value={marketSortKey}
-            onChange={handleSortChange}
-          >
-            {(Object.keys(sortLabels) as MarketSortKey[]).map((sortKey) => (
-              <option key={sortKey} value={sortKey}>
-                {sortLabels[sortKey]}
-              </option>
-            ))}
-          </select>
-          <span className={styles.sort_label}>{shortSortLabels[marketSortKey]}</span>
-        </div>
+        {/* The table's column headers sort it, so the menu would repeat them. */}
+        {!isTable && renderSortMenu(activeTab)}
       </section>
 
-      <section className={styles.stock_list} aria-live="polite">
-        {isLoading
-          ? renderSkeletonCards(activeTab)
-          : renderStockList(activeTab, allSids, visibleSids)}
+      {/* Announces what a search leaves, rather than every price refresh of the list. */}
+      <div className={styles.visually_hidden} aria-live="polite">
+        {searchKeyword && !isLoading && allSids.length > 0
+          ? `顯示 ${visibleSids.length} 檔`
+          : ""}
+      </div>
+      <section className={styles.stock_list} aria-label={getTitle(activeTab)}>
+        {renderStockList(activeTab, allSids, visibleSids, isLoading, isTable)}
       </section>
       <SpeedDial />
     </div>

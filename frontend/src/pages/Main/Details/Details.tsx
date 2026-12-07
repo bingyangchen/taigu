@@ -132,7 +132,9 @@ function getAdjacentStockSid(
   if (!stockListTab) return undefined;
   const { marketSearchText, marketTabToSort } = rootState.mainPage;
   const xirrDate =
-    marketTabToSort[stockListTab].key === "xirr" ? new Date().toDateString() : undefined;
+    marketTabToSort[stockListTab].key === "xirr"
+      ? new Date().toDateString()
+      : undefined;
   let sids = selectNavigableSids(rootState, stockListTab, marketSearchText, xirrDate);
   let index = sids.indexOf(sid);
   if (index < 0 && marketSearchText.trim()) {

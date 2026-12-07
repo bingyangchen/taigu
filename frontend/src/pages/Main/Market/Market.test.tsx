@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
@@ -6,11 +6,14 @@ import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "v
 
 import { changeMarketPageSubpage } from "../../../redux/slices/MainPageSlice";
 import { fakeAddToFavorites } from "../../../redux/slices/MemoSlice";
+import { fetchHoldingStockInfo } from "../../../redux/slices/StockInfoSlice";
+import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { mockNetworkStatus } from "../../../testing/network";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { StockInfo } from "../../../types/stock";
+import type { TradePlan } from "../../../types/trade";
 import Api from "../../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../../utils/session";
 import Market from "./Market";
@@ -18,9 +21,18 @@ import Market from "./Market";
 vi.mock("../../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 vi.mock("../../../storage/localDatabase");
 
+// jsdom has no layout, so the tests choose whether the page has room for the table.
+const layout = vi.hoisted(() => ({ hasRoomForTable: false }));
+vi.mock("../../../utils/useIsWidthAtLeast", () => ({
+  useIsWidthAtLeast: () => layout.hasRoomForTable,
+}));
+
 const sendRequest = Api.sendRequest as Mock;
 
-type StockPrice = Pick<StockInfo, "sid" | "name" | "close" | "fluct_price">;
+type StockPrice = Pick<
+  StockInfo,
+  "sid" | "name" | "close" | "fluct_price" | "quantity"
+>;
 
 // What the price endpoint answers; `null` makes it fail as if the backend were down.
 let sidToStockPrice: Record<string, StockPrice> | null;
@@ -30,8 +42,9 @@ function makeStockPrice(
   name: string,
   close: number,
   fluctPrice = 0,
+  quantity = 0,
 ): StockPrice {
-  return { sid, name, close, fluct_price: fluctPrice };
+  return { sid, name, close, fluct_price: fluctPrice, quantity };
 }
 
 beforeAll(() => {
@@ -47,6 +60,7 @@ beforeEach(() => {
   mockNetworkStatus().setOnline(true);
   store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   store.dispatch(changeMarketPageSubpage("holding"));
+  layout.hasRoomForTable = false;
   sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 600, 6) };
   sendRequest.mockReset().mockImplementation(async (endpoint: string) => {
     if (endpoint.startsWith("market/current-stock-info")) {
@@ -64,7 +78,7 @@ afterEach(() => {
 
 // The worker that turns trade records into holdings is not part of these tests, so
 // the holdings it would compute go straight into the store.
-async function showHoldings(heldShares: number): Promise<void> {
+async function showHoldings(heldShares: number, averageCost = 500): Promise<void> {
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={["/market"]}>
@@ -82,9 +96,9 @@ async function showHoldings(heldShares: number): Promise<void> {
           sidHandlingFeeMap: {},
           sidGainMap: {},
           sidYearlyGainMap: {},
-          sidCashInvestedMap: { "2330": heldShares * 500 },
-          stockWarehouse: { "2330": Array<number>(heldShares).fill(500) },
-          totalCashInvested: heldShares * 500,
+          sidCashInvestedMap: { "2330": heldShares * averageCost },
+          stockWarehouse: { "2330": Array<number>(heldShares).fill(averageCost) },
+          totalCashInvested: heldShares * averageCost,
           grossHandlingFee: 0,
           cashInvestedChartData: [],
           tradeVolumeChartData: [],
@@ -104,9 +118,9 @@ test("[HOLD-R10.1] shows exactly one lot as 1 張", async () => {
 });
 
 test("[HOLD-R10.2] shows a holding that is not whole lots in 張 with decimals", async () => {
-  mockViewport(DESKTOP);
+  mockViewport(PHONE_PORTRAIT);
   await showHoldings(1234);
-  expect(screen.getByText("庫存").nextElementSibling).toHaveTextContent("1.234 張");
+  expect(screen.getByText("庫存 1.234 張")).toBeInTheDocument();
 });
 
 test("keeps a holding under one lot in 股", async () => {
@@ -184,4 +198,243 @@ test("[FAV-R12.3] hides the retry button after a scheduled refresh succeeds", as
   expect(
     screen.queryByRole("button", { name: retryButtonName }),
   ).not.toBeInTheDocument();
+});
+
+// Main fetches the holdings' prices, so the tests of the 持股 tab fetch them here.
+async function fetchHoldingPrices(): Promise<void> {
+  await act(async () => {
+    await store.dispatch(fetchHoldingStockInfo(["2330"]));
+  });
+}
+
+function showTable(): void {
+  mockViewport(DESKTOP);
+  layout.hasRoomForTable = true;
+}
+
+function getTableRow(sid: string): HTMLTableRowElement {
+  const row = within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .find((tableRow) => tableRow.querySelector(`a[href$="/${sid}"]`));
+  if (!(row instanceof HTMLTableRowElement)) throw new Error(`No table row for ${sid}`);
+  return row;
+}
+
+// The cell of the column whose header contains `header`; 價格 and 漲跌 share one cell.
+function getTableCell(sid: string, header: string): HTMLTableCellElement {
+  const headers = within(screen.getByRole("table")).getAllByRole("columnheader");
+  const columnIndex = headers.findIndex((cell) => cell.textContent?.includes(header));
+  if (columnIndex === -1) throw new Error(`No column ${header}`);
+  return getTableRow(sid).cells[columnIndex];
+}
+
+function getTableStockNames(): (string | null)[] {
+  return within(screen.getByRole("table"))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+}
+
+function getListStockNames(tabTitle: string): string[] {
+  return within(screen.getByRole("region", { name: tabTitle }))
+    .getAllByRole("button")
+    .map((row) => row.getAttribute("aria-label")?.split(" ")[0] ?? "");
+}
+
+async function showFavorites(...stockPrices: StockPrice[]): Promise<void> {
+  sidToStockPrice = Object.fromEntries(stockPrices.map((price) => [price.sid, price]));
+  for (const { sid } of stockPrices) store.dispatch(fakeAddToFavorites(sid));
+  await showHoldings(1000);
+  await userEvent.click(screen.getByRole("tab", { name: "關注" }));
+  await screen.findByText(stockPrices[0].name);
+}
+
+test("[HOLD-R6.1] lists a holding's numbers in the table's columns", async () => {
+  showTable();
+  sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 600, 6) };
+  await showHoldings(500, 120);
+  await fetchHoldingPrices();
+
+  expect(within(getTableCell("2330", "股票")).getByRole("link")).toHaveTextContent(
+    "台積電",
+  );
+  expect(within(getTableCell("2330", "價格")).getByText("600")).toBeInTheDocument();
+  expect(
+    within(getTableCell("2330", "漲跌")).getByText("▲6.00 (1.01%)"),
+  ).toBeInTheDocument();
+  expect(getTableCell("2330", "庫存")).toHaveTextContent("500 股");
+  expect(getTableCell("2330", "平均成本")).toHaveTextContent(/^120$/u);
+  expect(getTableCell("2330", "市值")).toHaveTextContent(/^300,000$/u);
+  expect(getTableCell("2330", "年化報酬率")).toHaveTextContent(/%$/u);
+  expect(
+    within(screen.getByRole("table")).queryByRole("columnheader", { name: /成交量/u }),
+  ).not.toBeInTheDocument();
+});
+
+test("[HOLD-R6.2] shows -- for a holding without a price", async () => {
+  showTable();
+  sidToStockPrice = {};
+  await showHoldings(500, 120);
+  await screen.findByRole("table");
+
+  const priceCell = getTableCell("2330", "價格");
+  expect(within(priceCell).getAllByText("--")).toHaveLength(2);
+  expect(getTableCell("2330", "市值")).toHaveTextContent(/^--$/u);
+  expect(getTableCell("2330", "年化報酬率")).toHaveTextContent(/^--$/u);
+});
+
+test("[FAV-R10.1] lists a favorite's price, change and volume in lots", async () => {
+  showTable();
+  await showFavorites(makeStockPrice("2330", "台積電", 1010, 10, 3_500_000));
+
+  expect(getTableCell("2330", "股票")).toHaveTextContent("台積電2330");
+  expect(within(getTableCell("2330", "價格")).getByText("1,010")).toBeInTheDocument();
+  expect(
+    within(getTableCell("2330", "漲跌")).getByText("▲10.00 (1.00%)"),
+  ).toBeInTheDocument();
+  expect(getTableCell("2330", "成交量（張）")).toHaveTextContent(/^3,500$/u);
+});
+
+test("[FAV-R10.2] shows -- for a favorite without a price or volume", async () => {
+  showTable();
+  await showFavorites(makeStockPrice("3008", "大立光", 0, 0, 0));
+
+  expect(within(getTableCell("3008", "價格")).getAllByText("--")).toHaveLength(2);
+  expect(getTableCell("3008", "成交量（張）")).toHaveTextContent(/^--$/u);
+});
+
+test("[FAV-R8.3] sorts by the clicked header, and reverses on a second click", async () => {
+  showTable();
+  await showFavorites(
+    makeStockPrice("0050", "元大台灣50", 180),
+    makeStockPrice("2330", "台積電", 1000),
+    makeStockPrice("2317", "鴻海", 200),
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "價格" }));
+  expect(getTableStockNames()).toEqual(["台積電", "鴻海", "元大台灣50"]);
+  expect(screen.getByRole("columnheader", { name: /價格/u })).toHaveAttribute(
+    "aria-sort",
+    "descending",
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "價格" }));
+  expect(getTableStockNames()).toEqual(["元大台灣50", "鴻海", "台積電"]);
+});
+
+test("hides the sort menu while the table lists the stocks", async () => {
+  showTable();
+  await showHoldings(1000);
+  await screen.findByRole("table");
+  expect(screen.queryByRole("combobox", { name: "排序股票" })).not.toBeInTheDocument();
+});
+
+// The favorites of FAV-R5.1: 台積電 moved the most today, then 鴻海, then 台塑.
+const FAV_R5_PRICES = [
+  makeStockPrice("2330", "台積電", 970, -30),
+  makeStockPrice("2317", "鴻海", 204, 4),
+  makeStockPrice("1301", "台塑", 40.4, 0.4),
+];
+
+test("[FAV-R5.1] keeps the search but not the sort when switching tabs", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  sidToStockPrice = Object.fromEntries(
+    FAV_R5_PRICES.map((price) => [price.sid, price]),
+  );
+  for (const { sid } of FAV_R5_PRICES) store.dispatch(fakeAddToFavorites(sid));
+  await showHoldings(1000);
+  await userEvent.type(screen.getByRole("textbox", { name: "搜尋股票" }), "台");
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: "排序股票" }),
+    "名稱",
+  );
+
+  await userEvent.click(screen.getByRole("tab", { name: "關注" }));
+
+  expect(screen.getByRole("textbox", { name: "搜尋股票" })).toHaveValue("台");
+  expect(screen.getByRole("combobox", { name: "排序股票" })).toHaveDisplayValue(
+    "今日漲跌幅",
+  );
+  await screen.findByText("台塑");
+  expect(getListStockNames("關注")).toEqual(["台積電", "台塑"]);
+});
+
+test("[FAV-R5.3] keeps a tab's sort when switching back to it", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  await showHoldings(1000);
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: "排序股票" }),
+    "名稱",
+  );
+  await userEvent.click(screen.getByRole("tab", { name: "關注" }));
+
+  await userEvent.click(screen.getByRole("tab", { name: "持股" }));
+
+  expect(screen.getByRole("combobox", { name: "排序股票" })).toHaveDisplayValue("名稱");
+});
+
+test("offers a sort chosen on the table in the menu of the two-line rows", async () => {
+  const viewport = mockViewport(DESKTOP);
+  layout.hasRoomForTable = true;
+  await showHoldings(1000);
+  await userEvent.click(await screen.findByRole("button", { name: "平均成本" }));
+
+  layout.hasRoomForTable = false;
+  act(() => viewport.resize(PHONE_PORTRAIT));
+
+  expect(screen.getByRole("combobox", { name: "排序股票" })).toHaveDisplayValue(
+    "平均成本高到低",
+  );
+});
+
+function makeTradePlan(
+  planType: TradePlan["plan_type"],
+  targetPrice: number,
+): TradePlan {
+  return {
+    id: `${planType}-${targetPrice}`,
+    sid: "2330",
+    company_name: "台積電",
+    plan_type: planType,
+    target_price: targetPrice,
+    target_quantity: 1000,
+  };
+}
+
+async function showHoldingWithPlans(
+  close: number,
+  ...tradePlans: TradePlan[]
+): Promise<HTMLTableCellElement> {
+  showTable();
+  sidToStockPrice =
+    close > 0 ? { "2330": makeStockPrice("2330", "台積電", close) } : {};
+  // The store ignores a request's result unless it saw the request start.
+  store.dispatch(fetchAllTradePlans.pending("plans"));
+  store.dispatch(fetchAllTradePlans.fulfilled(tradePlans, "plans"));
+  await showHoldings(1000);
+  await fetchHoldingPrices();
+  return getTableCell("2330", "股票");
+}
+
+test("[PLAN-R14.1] shows the distance to a plan exactly 5% away", async () => {
+  const stockCell = await showHoldingWithPlans(100, makeTradePlan("buy", 95));
+  expect(stockCell).toHaveTextContent("距買進價 5.0%");
+});
+
+test("[PLAN-R14.2] hides the distance to a plan more than 5% away", async () => {
+  const stockCell = await showHoldingWithPlans(100, makeTradePlan("buy", 94));
+  expect(stockCell).not.toHaveTextContent(/距(買進|賣出)價/u);
+});
+
+test("[PLAN-R14.3] shows the nearest of several plans", async () => {
+  const stockCell = await showHoldingWithPlans(
+    100,
+    makeTradePlan("buy", 97),
+    makeTradePlan("sell", 102),
+  );
+  expect(stockCell).toHaveTextContent("距賣出價 2.0%");
+});
+
+test("[PLAN-R14.4] hides the distance while the stock has no price", async () => {
+  const stockCell = await showHoldingWithPlans(0, makeTradePlan("buy", 100));
+  expect(stockCell).not.toHaveTextContent(/距(買進|賣出)價/u);
 });

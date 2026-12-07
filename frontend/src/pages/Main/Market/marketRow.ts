@@ -34,16 +34,14 @@ export function formatXirr(xirr: number | null): string {
 
 /** The volume in lots without the unit, as the table's 成交量（張） column shows it. */
 export function formatVolumeLots(quantity: number | null): string {
-  if (quantity === null) return "--";
-  const lots = quantity >= 1000 ? quantity / 1000 : quantity;
-  return lots >= 10000
-    ? `${(lots / 10000).toFixed(1)} 萬`
-    : Math.round(lots).toLocaleString();
+  return quantity === null ? "--" : Math.round(quantity / 1000).toLocaleString();
 }
 
-/** The volume with its unit, as "3,500 張" or "2.5 萬張". */
+/** The volume with its unit, as "3,500 張" or "2.5 萬張", for the two-line rows. */
 export function formatVolume(quantity: number | null): string {
-  const lotsText = formatVolumeLots(quantity);
-  if (quantity === null) return lotsText;
-  return lotsText.endsWith("萬") ? `${lotsText}張` : `${lotsText} 張`;
+  if (quantity === null) return "--";
+  const lots = quantity / 1000;
+  return lots >= 10000
+    ? `${(lots / 10000).toFixed(1)} 萬張`
+    : `${Math.round(lots).toLocaleString()} 張`;
 }

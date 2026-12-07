@@ -1,0 +1,290 @@
+@use "styles" as ds;
+
+$sort-icon-size: 12px;
+
+.visually_hidden {
+  @include ds.visually-hidden;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--font-size-data);
+  line-height: var(--line-height-snug);
+  font-variant-numeric: tabular-nums;
+
+  th,
+  td {
+    padding: var(--space-150);
+    border-bottom: 1px solid var(--color-border-subtle);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  tr > :first-child {
+    padding-left: var(--space-250);
+    text-align: left;
+  }
+
+  tr > :last-child {
+    padding-right: var(--space-250);
+  }
+
+  // Stays in view while the rows scroll, opaque so the rows do not show through it.
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: var(--space-100);
+    border-bottom-color: var(--color-border-default);
+    background: var(--color-bg-surface);
+    color: var(--color-text-secondary);
+    font-weight: var(--font-weight-medium);
+
+    // An icon after its label can reach into the next header's padding; lifting the
+    // header keeps the next one's background off its hover background and focus ring.
+    &:has(.sort_button:hover, .sort_button:focus-visible) {
+      z-index: 2;
+    }
+  }
+
+  tbody th {
+    font-weight: inherit;
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+
+  tbody tr:not(.skeleton_row) {
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-standard);
+
+    @media (hover: hover) {
+      &:hover {
+        background-color: var(--color-bg-hover);
+      }
+    }
+
+    &:has(.stock_link:focus-visible) {
+      @include ds.focus-ring-inset;
+    }
+  }
+}
+
+// The icon hangs in the cell padding beside the label rather than widening the
+// column: before the label where the column's numbers are right-aligned, so the
+// label stays flush with them, and after it where the label ends its run of text.
+.sort_button {
+  // How far the hover background, focus ring and hit area reach past the button on
+  // the icon's side, so they take in the icon.
+  --icon-reach: #{$sort-icon-size};
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  margin: calc(-1 * var(--space-050)) calc(-1 * var(--space-075));
+  padding: var(--space-050) var(--space-075);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease-standard);
+
+  // The hover background and focus ring.
+  &::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 calc(-1 * var(--icon-reach));
+    border-radius: var(--radius-sm);
+    content: "";
+    transition: background-color var(--duration-fast) var(--ease-standard);
+  }
+
+  // The hit area fills the header row: 32px for a mouse, 44px where touch is possible.
+  &::after {
+    position: absolute;
+    inset: calc(-1 * var(--space-100)) calc(-1 * var(--space-050))
+      calc(-1 * var(--space-100)) calc(-1 * var(--icon-reach) - var(--space-050));
+    content: "";
+  }
+
+  @media (any-pointer: coarse) {
+    &::after {
+      inset-block: calc(-1 * var(--space-150));
+    }
+  }
+
+  &:focus-visible {
+    outline: 0;
+
+    &::before {
+      @include ds.focus-ring($offset: 0);
+    }
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-text-primary);
+
+      &::before {
+        background-color: var(--color-bg-hover);
+      }
+    }
+  }
+
+  svg {
+    position: absolute;
+    top: 50%;
+    right: calc(100% - var(--space-050));
+    transform: translateY(-50%);
+
+    path {
+      fill: var(--color-icon-muted);
+    }
+  }
+
+  // The sorted column darkens the half of the icon that points the way it is sorted.
+  &[data-sorted] {
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &[data-sorted="asc"] path[data-sort-arrow="asc"],
+  &[data-sorted="desc"] path[data-sort-arrow="desc"] {
+    fill: var(--color-text-primary);
+  }
+}
+
+// The stock's name ends its run of text, and 漲跌 ends the pair, so their icons follow them.
+.header_pair .sort_button:last-child,
+th:first-child > .sort_button {
+  &::before {
+    inset: 0 calc(-1 * var(--icon-reach)) 0 0;
+  }
+
+  &::after {
+    inset-inline: calc(-1 * var(--space-050))
+      calc(-1 * var(--icon-reach) - var(--space-050));
+  }
+
+  svg {
+    right: auto;
+    left: calc(100% - var(--space-050));
+  }
+}
+
+.header_pair {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+
+  > span {
+    color: var(--color-text-tertiary);
+  }
+}
+
+.stock_cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-025);
+}
+
+.stock_link {
+  display: block;
+  // Long ETF names give way to the numbers rather than widening the table.
+  max-width: 9em;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  outline: 0;
+}
+
+.stock_meta {
+  display: flex;
+  gap: var(--space-100);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.plan_hint {
+  padding: 0 var(--space-075);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-accent-subtle);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+// Price over change, the same pair as the two-line rows, so both lists read alike.
+.price_cell {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: var(--space-025);
+
+  strong {
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-bold);
+  }
+
+  > span {
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+  }
+}
+
+.up {
+  color: var(--color-price-up);
+}
+
+.down {
+  color: var(--color-price-down);
+}
+
+.table_note {
+  margin: 0;
+  padding: var(--space-150) var(--space-250);
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.skeleton_row td > span {
+  display: block;
+  margin-inline-start: auto;
+}
+
+.skeleton_row td:first-child > span {
+  margin-inline-start: 0;
+}
+
+// As tall as a loaded two-line cell, so the rows do not move when the data arrives.
+.skeleton_cell {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-075);
+  min-height: calc(
+    (var(--font-size-md) + var(--font-size-caption)) * var(--line-height-snug) +
+      var(--space-025)
+  );
+
+  td:first-child > & {
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table tbody tr,
+  .sort_button,
+  .sort_button::before {
+    transition: none;
+  }
+}
