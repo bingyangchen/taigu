@@ -2,7 +2,11 @@
 
 import { expect, test } from "vitest";
 
-import { formatStockChange, formatStockPriceAxisLabel } from "./stockPriceFormat";
+import {
+  formatPerShareAmount,
+  formatStockChange,
+  formatStockPriceAxisLabel,
+} from "./stockPriceFormat";
 
 test.each([
   { change: 6, previousClose: 594, expected: "▲6.00 (1.01%)" },
@@ -23,4 +27,12 @@ test("leaves the trailing zeros out of an axis price", () => {
     "23.5",
     "23.45",
   ]);
+});
+
+test.each([
+  { value: 120, expected: "120" },
+  { value: 110.5, expected: "110.5" },
+  { value: 2275.284, expected: "2,275.28" },
+])("shows the per-share amount $value as $expected", ({ value, expected }) => {
+  expect(formatPerShareAmount(value)).toBe(expected);
 });

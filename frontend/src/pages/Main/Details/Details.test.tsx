@@ -306,7 +306,7 @@ test("[STOCK-R6.1] summarizes a holding", async () => {
   expectDollars("市值", "600,000");
   // The unit is a separate element with no space before it.
   expect(summaryValue("庫存")).toHaveTextContent(/^1張$/);
-  expectDollars("平均成本", "500.00");
+  expectDollars("平均成本", "500");
   expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
 });
 
@@ -318,7 +318,7 @@ test("[STOCK-R6.2] summarizes a stock the user does not hold", async () => {
   expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
   // The unit is a separate element with no space before it.
   expect(summaryValue("庫存")).toHaveTextContent(/^0股$/);
-  expect(summaryValue("平均成本")).toHaveTextContent(/^-$/);
+  expect(summaryValue("平均成本")).toHaveTextContent(/^--$/);
 });
 
 test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {

@@ -372,7 +372,7 @@ test("[FAV-R5.3] keeps a tab's sort when switching back to it", async () => {
   expect(screen.getByRole("combobox", { name: "排序股票" })).toHaveDisplayValue("名稱");
 });
 
-test("offers a sort chosen on the table in the menu of the two-line rows", async () => {
+test("[FAV-R8.5] offers a sort chosen on the table in the menu of the two-line rows", async () => {
   const viewport = mockViewport(DESKTOP);
   layout.hasRoomForTable = true;
   await showHoldings(1000);
@@ -449,7 +449,7 @@ test("explains a volume of -- for a favorite that has a price", async () => {
   ).toBeInTheDocument();
 });
 
-test("writes a volume of 10,000 lots or more in full", async () => {
+test("[FAV-R10.5] writes a volume of 10,000 lots or more in full", async () => {
   showTable();
   await showFavorites(makeStockPrice("2330", "台積電", 1000, 0, 36_000_000));
   expect(getTableCell("2330", "成交量（張）")).toHaveTextContent(/^36,000$/u);

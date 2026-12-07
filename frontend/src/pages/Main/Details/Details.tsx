@@ -25,7 +25,10 @@ import {
   buildStockIntradayChartData,
   hasStockIntradayPlottedData,
 } from "../../../components/StockIntradayLineChart/stockIntradayChartData";
-import { formatStockChange } from "../../../components/stockPriceFormat";
+import {
+  formatPerShareAmount,
+  formatStockChange,
+} from "../../../components/stockPriceFormat";
 import Tooltip from "../../../components/Tooltip/Tooltip";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
@@ -556,11 +559,11 @@ function Details() {
   const inventoryLength = inventory?.length ?? 0;
   const averageCostText: React.ReactNode =
     !hasInventory || inventoryLength === 0 ? (
-      "-"
+      "--"
     ) : (
       <>
         <DollarSign />
-        {((cashInvested ?? 0) / inventoryLength).toFixed(2)}
+        {formatPerShareAmount((cashInvested ?? 0) / inventoryLength)}
       </>
     );
   // The colors follow the shown, rounded values, so a value shown as 0 stays neutral.
