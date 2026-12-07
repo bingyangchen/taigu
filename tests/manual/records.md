@@ -250,7 +250,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 2. 以寬版在觸控裝置上開啟 `https://local.taigu.tw/records`。
 3. 點 2024-03-01 那筆交易紀錄。
 
-預期：歷史紀錄頁上方出現標題是「編輯交易紀錄」的編輯器視窗，網址的路徑仍是 `/records`。
+預期：歷史紀錄頁上方出現標題是「編輯交易紀錄」的編輯器視窗，「買賣別」是「買進」，「股票」是 2330 台積電，網址的路徑仍是 `/records`。
 
 ## REC-R11.3 在寬版的觸控裝置上長按一列
 

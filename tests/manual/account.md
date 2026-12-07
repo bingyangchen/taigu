@@ -243,7 +243,7 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 ## ACCT-R5.2 登入滿 30 天
 
-登入到期後前端清除帳號資料與換頁的部分沒有自動化 test。
+登入到期後前端清除 IndexedDB 裡的帳號資料，以及重新登入後回到原本的頁面，沒有自動化 test。
 
 1. 如果已登入，登出。
 2. 用 Google 帳號登入。
@@ -916,14 +916,15 @@ window.fetch = (input, options) => {
 
 ## ACCT-R16.7 登出時恢復 CSRF
 
-前端取得新 CSRF token 後重送登出與換頁的部分沒有自動化 test。
+前端取得新 CSRF token 後重送登出，以及登出後清除瀏覽器資料與換頁的部分沒有自動化 test。
 
 1. 用 Google 帳號登入。
 2. 只刪除 `csrftoken` cookie。
 3. 在設定頁登出。
 4. 檢查 Network 面板，確認第一次登出回 403，前端取得 CSRF token 後重送成功。
+5. 開啟 `/`。
 
-預期：前端自動取得 CSRF token 並重送登出，畫面換到登入頁 `/login`。
+預期：前端自動取得 CSRF token 並重送登出，畫面換到登入頁 `/login`，DevTools 的 Application > IndexedDB > `taigu` > `tradeRecords` 沒有任何資料；第 5 步畫面換到歡迎頁 `/welcome`。
 
 ## ACCT-R16.8 CSRF 恢復後確認登入已失效
 
