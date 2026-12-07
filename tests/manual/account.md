@@ -75,7 +75,7 @@ window.mockTaiguCsrf = (code, limit = Infinity) => {
 
 ## ACCT-R2.2 再次登入時保留改過的名字
 
-後端的 test 驗證再次登入時不會覆蓋存下的名字；設定頁顯示的名字沒有自動化 test。
+後端的 test 驗證了再次登入時，後端不會覆蓋使用者改過的名字；設定頁顯示的名字沒有自動化 test。
 
 1. 用 Google 帳號登入。
 2. 開啟 `https://local.taigu.tw/settings/user-info`。
