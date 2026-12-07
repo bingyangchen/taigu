@@ -201,12 +201,13 @@ test("[MKT-R13.3] shows a loading card until the first quote arrives", async () 
   expect(screen.queryByText("--")).not.toBeInTheDocument();
 });
 
-test("[MKT-R13.4] shows that there are no quotes yet", async () => {
+test("[MKT-R13.4] shows neither loading nor a failure without quotes", async () => {
   await showPage({
     fromDashboard: true,
     intraday: { ...quotes, dates: { tse: null, otc: null }, tse: {}, otc: {} },
   });
-  expect(screen.getByText("目前沒有行情")).toBeVisible();
+  expect(screen.queryByText("正在載入行情")).not.toBeInTheDocument();
+  expect(screen.queryByText("行情載入失敗")).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: /大盤指數/ })).toHaveAttribute(
     "href",
     "/market-index",

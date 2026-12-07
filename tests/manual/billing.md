@@ -914,16 +914,14 @@ connection.cursor().execute('ALTER TABLE trade_plan_paused RENAME TO trade_plan'
 
 ## BILL-R23.3 綠界沒有終止定期扣款
 
-前端沒有自動化 test，`test_ecpay_failure_keeps_auto_renewal` 只驗證後端的回應。「建立已付款的訂閱」指令在 `ORDER` 是空字串時建立的訂閱沒有真的在綠界建立，所以後端請綠界終止定期扣款時，綠界回傳這份訂單不存在。
+`test_ecpay_failure_keeps_auto_renewal` 已驗證後端回傳的錯誤訊息與訂閱仍是自動續訂中；前端沒有自動化 test，確認視窗不關閉並顯示錯誤訊息要人工確認。「建立已付款的訂閱」指令在 `ORDER` 是空字串時建立的訂閱沒有真的在綠界建立，所以後端請綠界終止定期扣款時，綠界回傳這份訂單不存在。
 
 1. 執行「建立已付款的訂閱」指令，`ORDER` 設成空字串，`PERIOD_ENDS_IN_HOURS` 設成 `480`。
 2. 開啟方案頁。
 3. 點「訂閱管理」區塊的「停止自動續訂」。
 4. 點確認視窗裡的「停止自動續訂」。
-5. 點「保留自動續訂」。
-6. 重新整理方案頁。
 
-預期：第 4 步之後確認視窗沒有關閉，並顯示「綠界暫時無法處理，請稍後再試。」；重新整理之後，「目前方案」區塊仍顯示「下次扣款日」，「訂閱管理」區塊仍有「停止自動續訂」按鈕。
+預期：確認視窗沒有關閉，並顯示「綠界暫時無法處理，請稍後再試。」。
 
 ## BILL-R23.6 白名單上的使用者在自動續訂中
 
@@ -1003,7 +1001,7 @@ connection.cursor().execute('ALTER TABLE trade_plan_paused RENAME TO trade_plan'
 
 ## BILL-R23.13 請綠界終止定期扣款時連線逾時
 
-前端沒有自動化 test，`test_ecpay_timeout_keeps_auto_renewal` 只驗證後端的回應。這一節讓 `api-server` 的 container 把綠界的網域解析到不會回應的位址，後端連線綠界時就會逾時。
+`test_ecpay_timeout_keeps_auto_renewal` 已驗證後端回傳的錯誤訊息與訂閱仍是自動續訂中；前端沒有自動化 test，確認視窗不關閉並顯示錯誤訊息要人工確認。這一節讓 `api-server` 的 container 把綠界的網域解析到不會回應的位址，後端連線綠界時就會逾時。
 
 1. 執行「建立綠界測試訂單」的步驟，取得「綠界測試訂單編號」；已經有的話沿用。
 2. 執行「建立已付款的訂閱」指令，`ORDER` 填「綠界測試訂單編號」，`PERIOD_ENDS_IN_HOURS` 設成 `480`。
@@ -1021,9 +1019,7 @@ connection.cursor().execute('ALTER TABLE trade_plan_paused RENAME TO trade_plan'
    docker compose -f compose.dev.yaml exec api-server sh -c "sed '/10.255.255.1 payment-stage.ecpay.com.tw/d' /etc/hosts > /tmp/hosts && cat /tmp/hosts > /etc/hosts"
    ```
 
-7. 點「保留自動續訂」，再重新整理方案頁。
-
-預期：第 5 步之後確認視窗沒有關閉，並顯示「綠界暫時無法處理，請稍後再試。」；重新整理之後，「目前方案」區塊仍顯示「下次扣款日」，「訂閱管理」區塊仍有「停止自動續訂」按鈕。
+預期：第 5 步之後確認視窗沒有關閉，並顯示「綠界暫時無法處理，請稍後再試。」。
 
 ## BILL-R23.15 白名單上的使用者在等待期內停止自動續訂，這一期沒有扣款成功
 

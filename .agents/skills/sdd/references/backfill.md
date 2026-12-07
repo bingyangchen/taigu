@@ -15,7 +15,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Everything `product.md`, `architecture.md`, and `ui-guidelines.md` say about it.
 3. Copy `templates/spec.md` to `docs/specs/<capability>.md` and describe what the code on `main` does, as the user sees it, including errors, quota limits, and the differences between the Free and Standard plans.
    - Pick a prefix that no spec has used, number the requirements from R1, and number each requirement's scenarios from 1.
-   - Write a rationale only for a decision whose reason the user gives you or a commit message or merged PR records (see `references/spec-conventions.md` for its form).
+   - Write a rationale only for a decision whose reason the user gives you or a commit message or merged PR records, and only where "Rationales" in `references/spec-conventions.md` calls for one; that section also gives its form.
 4. Wherever `main` behaves in a way that looks wrong, such as contradicting `product.md`, `ui-guidelines.md`, or another rule of the capability, do not write that behavior as a rule. List each case to the user with your recommendation, and act on the user's decision for each:
    - Fix it first with a change (see `references/change.md`), then rebase this branch onto `main` after the fix merges and describe the fixed behavior.
    - Leave the case out of the spec and record it in `roadmap.md` for a later plan (see `references/roadmap-conventions.md`).

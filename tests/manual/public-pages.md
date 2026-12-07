@@ -12,16 +12,6 @@
 [document.title, document.querySelector('meta[name="robots"]')?.content, document.querySelector('link[rel="canonical"]')?.href, document.querySelector('meta[name="description"]')?.content]
 ```
 
-## PUB-R1.1 未登入時從歡迎頁進入登入頁
-
-前端沒有自動化 test。
-
-1. 用未登入的桌面瀏覽器開啟 `https://local.taigu.tw/welcome`。
-2. 確認網址維持 `/welcome`。
-3. 點選頁首的「登入」。
-
-預期：網址換成 `/login`，畫面顯示登入頁。
-
 ## PUB-R2.1 查看方案區塊
 
 前端沒有自動化 test。

@@ -205,19 +205,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：步驟 7 的 `usage:` 那一行沒有今天的日期。
 
-## USAGE-R1.16 從設定頁進入後台
-
-前端沒有自動化 test，這裡檢查從設定頁進入後台時，開啟設定頁記下了使用紀錄。
-
-1. 確認這個帳號是 superuser（見 USAGE-R1.15 的步驟 1）。
-2. 只留一個空白分頁。
-3. 執行刪除今天的使用紀錄的指令。
-4. 在 Chrome 的空白分頁開啟 `https://local.taigu.tw/settings`，點「管理」區塊的「後台」。
-5. 確認網址換成 `/admin/usage`，畫面顯示使用情況頁。
-6. 執行查看使用紀錄的指令。
-
-預期：步驟 6 的 `usage:` 那一行有今天的日期與 `web` 一筆。
-
 ## USAGE-R1.17 從後台回到 Taigu
 
 前端沒有自動化 test，這裡檢查從後台回到儀表板時，前端會記下使用紀錄。

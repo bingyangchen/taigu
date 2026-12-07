@@ -297,7 +297,7 @@ test("[PLAN-R7.2] estimates the sell fee", async () => {
   expect(summaryRow("預估費用與稅")).toBe("預估費用與稅442元");
 });
 
-test("[PLAN-R7.3] estimates at least 1 for the fee", async () => {
+test("estimates at least 1 for the fee", async () => {
   renderPlanEditor();
   await setUnit("股");
   await user.type(field("目標股數"), "10");

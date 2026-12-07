@@ -13,7 +13,7 @@ describe("main sidebar state", () => {
     expect(isMainNavCollapsedInStorage()).toBe(false);
   });
 
-  test("[NAV-R1.2, NAV-R1.3] toggles collapse state for mouse and keyboard actions", () => {
+  test("[NAV-R1.2] toggles collapse state for mouse and keyboard actions", () => {
     expect(toggleMainNavCollapsed(false)).toBe(true);
     expect(toggleMainNavCollapsed(true)).toBe(false);
   });

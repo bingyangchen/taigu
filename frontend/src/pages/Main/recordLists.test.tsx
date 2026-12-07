@@ -6,6 +6,7 @@ import { Provider } from "react-redux";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
+import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { CashDividendRecord, TradePlan, TradeRecord } from "../../types";
 import Api from "../../utils/api";
@@ -272,6 +273,29 @@ test("[REC-R27.7] rounds each odd-lot deal amount before summing", () => {
   });
   renderWithStore(<Records />, store);
   expect(readDayGroups()[0].header).toBe("2026-11-26（四）淨買進22費用與稅2");
+});
+
+test("[PLAN-R2.3] shows a plan's stock, side, quantity and price in its row", () => {
+  const store = makeStore({
+    tradePlans: [
+      {
+        id: "1",
+        sid: "2330",
+        company_name: "台積電",
+        plan_type: "buy",
+        target_price: 570,
+        target_quantity: 1000,
+      },
+    ],
+  });
+  const { container } = renderWithStore(<Plans />, store);
+  const rows = container.querySelectorAll("[data-scroll-anchor]");
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toHaveTextContent("2330台積電買賣計畫買進1,000 股目標價570");
+  // DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked
+  // as the DollarSign element right before the price.
+  const price = within(rows[0] as HTMLElement).getByText("570");
+  expect(price.firstElementChild).toHaveClass(dollarSignStyles.main);
 });
 
 test("[PLAN-R4.1] filters buy plans by 買", async () => {
