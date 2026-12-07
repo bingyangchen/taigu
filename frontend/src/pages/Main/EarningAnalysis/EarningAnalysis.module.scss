@@ -37,8 +37,8 @@ $-waterfall-bar-height-narrow: 14px;
 }
 
 .main {
-  // The content keeps this gutter on each side, so it is at most the content width
-  // and centered.
+  // The content keeps this gutter on each side, so the content is at most
+  // $-content-max-width less its padding, and centered.
   --content-gutter: max(
     var(--space-400),
     calc((100cqi - #{$-content-max-width}) / 2 + var(--space-400))
@@ -48,9 +48,10 @@ $-waterfall-bar-height-narrow: 14px;
   flex-direction: column;
   gap: var(--space-300);
   width: 100%;
+
   // The wide page fits the screen under the header, so only the card scrolls, as the
   // lists on the other pages do.
-  height: calc(100% - var(--layout-page-header-outer-height));
+  height: calc(100dvh - var(--layout-page-header-outer-height));
   padding: var(--space-100) 0 var(--space-400);
   container-type: inline-size;
   font-variant-numeric: tabular-nums;
@@ -107,6 +108,9 @@ $-waterfall-bar-height-narrow: 14px;
 .card_scroller {
   @include ds.wide-layout {
     @include ds.card-scroller(var(--content-gutter), var(--radius-2xl));
+
+    // A row reached with Tab scrolls in far enough to show its focus ring.
+    scroll-padding-block: calc(var(--focus-ring-width) + var(--focus-ring-offset));
   }
 }
 

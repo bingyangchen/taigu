@@ -71,6 +71,7 @@
   }
 
   &.mobile_detail_shell {
+    // Its own color in the wide layout too, in place of the gradient's.
     --page-header-bg: var(--color-bg-page);
     background: var(--color-bg-page);
   }

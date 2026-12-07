@@ -1,7 +1,5 @@
 @use "letter-spacing" as *;
 
-// The box of a tooltip, shared by the Tooltip component and the speed dial's option
-// labels so they look alike.
 @mixin tooltip-box {
   border-radius: var(--radius-sm);
   padding-block: var(--space-075);

@@ -36,13 +36,12 @@ $-button-size: 44px;
   }
 
   &::after {
-    --background-opacity: 0.6;
     z-index: -2;
-    opacity: calc(var(--background-progress, 0) * var(--background-opacity));
+    opacity: calc(var(--background-progress, 0) * var(--opacity-frosted));
     background-color: var(--page-header-bg, var(--color-bg-page));
 
     @include ds.narrow-layout {
-      --background-opacity: 1;
+      opacity: var(--background-progress, 0);
     }
   }
 }
@@ -84,12 +83,6 @@ $-button-size: 44px;
 .actions > * {
   min-width: $-button-size;
   min-height: $-button-size;
-}
-
-// A centered chevron looks off to the side its arms open toward, so it moves 1px
-// toward its point to look centered in the button.
-.back svg {
-  translate: -1px 0;
 }
 
 .title {

@@ -10,6 +10,12 @@
   background-color: var(--color-bg-surface);
   user-select: none;
 
+  // The header sits on this white panel in the wide layout; the narrow panel is
+  // transparent, so the header takes the page's color from outside.
+  @include ds.wide-layout {
+    --page-header-bg: var(--color-bg-surface);
+  }
+
   @include ds.narrow-layout {
     background-color: transparent;
   }

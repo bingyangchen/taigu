@@ -722,7 +722,7 @@ function Details() {
                       size="l"
                       onClick={() => setState({ activeMaterialFact: m })}
                     >
-                      <Icons.IconChevronRight />
+                      <Icons.IconChevronRight centered />
                     </RoundButton>
                   </div>
                 </div>
@@ -1053,7 +1053,7 @@ function Details() {
                   onClick={() => switchToStock(nextStockSid)}
                 >
                   <span aria-hidden="true">
-                    <Icons.IconChevronRight sideLength="18" />
+                    <Icons.IconChevronRight sideLength="18" centered />
                   </span>
                 </button>
               </Tooltip>
