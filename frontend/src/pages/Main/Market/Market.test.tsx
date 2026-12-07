@@ -438,3 +438,13 @@ test("[PLAN-R14.4] hides the distance while the stock has no price", async () =>
   const stockCell = await showHoldingWithPlans(0, makeTradePlan("buy", 100));
   expect(stockCell).not.toHaveTextContent(/距(買進|賣出)價/u);
 });
+
+test("explains a volume of -- for a favorite that has a price", async () => {
+  showTable();
+  await showFavorites(makeStockPrice("2330", "台積電", 1000, 0, 0));
+
+  expect(getTableCell("2330", "成交量（張）")).toHaveTextContent(/^--$/u);
+  expect(
+    screen.getByText("成交量的「--」表示今天還沒有這檔股票的成交量。"),
+  ).toBeInTheDocument();
+});

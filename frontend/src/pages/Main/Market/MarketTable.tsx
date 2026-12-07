@@ -199,6 +199,10 @@ export default function MarketTable({
   };
 
   const hasRowWithoutPrice = !isLoading && rows.some((row) => row.close === null);
+  const hasRowWithoutVolume =
+    !isLoading &&
+    columnKeys.includes("volume") &&
+    rows.some((row) => row.close !== null && row.volume === null);
 
   return (
     <>
@@ -223,9 +227,11 @@ export default function MarketTable({
               ))}
         </tbody>
       </table>
-      {hasRowWithoutPrice && (
+      {(hasRowWithoutPrice || hasRowWithoutVolume) && (
         <p className={styles.table_note}>
-          「--」表示還沒有取得這檔股票的價格，價格更新後就會顯示。
+          {hasRowWithoutPrice &&
+            "「--」表示還沒有取得這檔股票的價格，價格更新後就會顯示。"}
+          {hasRowWithoutVolume && "成交量的「--」表示今天還沒有這檔股票的成交量。"}
         </p>
       )}
     </>

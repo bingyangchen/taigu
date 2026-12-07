@@ -275,3 +275,14 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 3. 開啟 `https://local.taigu.tw/market`。
 
 預期：左側的側邊欄只有圖示，「持股」分頁以兩行清單列出持股，沒有表頭；搜尋框旁有排序選單。
+
+## FAV-R14.3 使用者放大了文字
+
+表格的最小寬度要跟著瀏覽器的文字大小設定變化，jsdom 沒有版面，所以要在真實瀏覽器確認。
+
+1. 確認帳號至少有一檔持股；沒有的話，照 FAV-R14.1 的第 1 步新增。
+2. 在 Chrome 的 `chrome://settings/fonts` 把「字型大小」設成 20。
+3. 以寬版開啟 `https://local.taigu.tw/market`，在 Chrome DevTools 的 device toolbar 選「Responsive」並輸入 1000 × 800。
+4. 檢查完後，把「字型大小」改回 16。
+
+預期：第 3 步的「持股」分頁以兩行清單列出持股，搜尋框旁有排序選單；同樣的視窗大小在字型大小是 16 時以表格列出。
