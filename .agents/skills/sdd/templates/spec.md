@@ -19,4 +19,4 @@ prefix: PREFIX
   - 動作：
   - 結果：
 
-> 設計理由：<寫選擇的理由，以及每個放棄的做法為什麼不採用。>完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。<沒有 plan 的設計理由，例如 backfill 寫的，省略「完整討論見」這一句。>
+> 設計理由：<只在 sdd skill 的 `references/spec-conventions.md`「Rationales」要求時才寫，大家第一個會想到的做法不寫。寫選擇的理由，以及每個放棄的做法為什麼不採用。>完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。<沒有 plan 的設計理由，例如 backfill 寫的，省略「完整討論見」這一句。>

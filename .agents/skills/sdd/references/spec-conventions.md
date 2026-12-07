@@ -55,6 +55,11 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
 ## Rationales
 
+- Write a rationale only where a future agent reading the text would plausibly propose a rejected option again, or take the choice for a mistake and fix it. Every rationale is one more paragraph that a reader goes through to find the decisions that matter. So write none in either of these cases:
+  - The choice is what anyone would think of first, such as disabling a button while its request runs, computing a derived value when it is read instead of storing it, following a framework's default, or reusing another editor's layout so the two stay consistent.
+  - No rejected option is clearly better than the choice, such as a shared axis for two indexes whose values differ by two orders of magnitude.
+
+  A choice that departs from a 預設 rule of `ui-guidelines.md` always gets a rationale, because that file requires the capability's spec to record the exception and its reason.
 - Write the reason for the chosen option and, for each rejected option, the facts that rule it out, so a future agent does not propose it again. Leave out what mattered only while deciding: the option-by-option comparison, research notes, and anything the reader can infer from the choice itself. Behavior trade-offs go in the capability spec; technical trade-offs go in `architecture.md`.
 - Write every rationale, in capability specs and `architecture.md` alike, as a blockquote that starts with `> 設計理由：`, so readers recognize it at a glance and one grep finds them all. A rationale that comes from a plan ends with `完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。`; a rationale recorded without a plan, such as one that a change or a backfill writes, ends with its last reason. Each rationale covers one decision and follows the paragraph, table, or heading it explains, so the reader knows what it is about before reading it. Never stack rationales back to back: when several would end up adjacent, give each its own subsection under a heading that names what it explains.
 

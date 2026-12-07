@@ -126,8 +126,6 @@ prefix: PUB
   - 動作：用不執行 JavaScript 的 client 抓取首頁 `/`。
   - 結果：回傳的 HTML 的頁面標題與分享預覽的標題都是歡迎頁的標題（以「Taigu | 台股記帳」開頭），canonical 網址與分享預覽的網址都是 `https://taigu.tw/welcome`，頁面上的文字只有「Taigu 需要啟用 JavaScript 才能運作，請在瀏覽器設定中開啟。」。
 
-> 設計理由：公開頁面的網址直接回傳整頁內容，因為 LINE、Facebook 抓取分享預覽的爬蟲與部分搜尋引擎不執行 JavaScript，所以網址如果只回傳空白的 HTML、再由 JavaScript 產生內容，這些爬蟲讀到的每個網址都是空白的頁面。
-
 ### PUB-R8 分享預覽的圖片與結構化資料
 
 每個網址回傳的 HTML 都讓分享預覽使用同一張封面圖 `https://taigu.tw/cover.jpg`（1200×900 像素），網站名稱是 Taigu，並帶有兩段 schema.org 的結構化資料：`WebApplication` 列出 Free（價格 0）與 Standard（價格 65）兩個方案，幣別都是 TWD，`Organization` 列出名稱 Taigu、標誌 `https://taigu.tw/logo-l.png` 與聯絡信箱 `taigu.tw@gmail.com`。
@@ -136,8 +134,6 @@ prefix: PUB
   - 前提：無。
   - 動作：用不執行 JavaScript 的 client 抓取首頁 `/`。
   - 結果：回傳的 HTML 的 `og:image` 是 `https://taigu.tw/cover.jpg`，`og:image:width` 是 1200，`og:image:height` 是 900，`og:site_name` 是 Taigu；`@type` 是 `WebApplication` 的結構化資料在 `offers` 列出 `name` 是 Free、`price` 是 0 與 `name` 是 Standard、`price` 是 65 的兩個方案，`priceCurrency` 都是 TWD；`@type` 是 `Organization` 的結構化資料的 `name` 是 Taigu，`logo` 是 `https://taigu.tw/logo-l.png`，`email` 是 `taigu.tw@gmail.com`。
-
-> 設計理由：每個方案都寫出幣別 TWD，因為 Google 要求價格與幣別一起出現，少了幣別，整段結構化資料對 Google 的複合式搜尋結果（rich results）都無效。
 
 ### PUB-R9 robots.txt 擋下的路徑
 

@@ -72,8 +72,6 @@ Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因
 
 `make tunnel` 用 `compose.dev.yaml` 裡的 `cloudflared` service 開啟 tunnel。
 
-> 設計理由：Dev 環境的其他服務都在 Docker 裡，cloudflared 也放進 compose 之後，開發者就不用另外安裝 cloudflared，cloudflared 的版本也跟其他 image 一樣固定在 `compose.dev.yaml` 裡。
-
 ##### 後端只多接受 `TUNNEL_HOST` 這個子網域
 
 `.env` 沒有設定 `TUNNEL_HOST` 時，`make tunnel` 不會開啟 tunnel。`ENV` 是 `dev` 時，後端在 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 裡只多加上 `TUNNEL_HOST` 這個子網域。
@@ -252,8 +250,6 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
 - 其他失敗時，畫面依 ACCT-R18 顯示，不畫出頁面。前端無法開始讀取帳號資料時，例如 service worker 沒有確認支援帳號資料隔離（見「Service Worker 的帳號資料隔離」），畫面跟讀取失敗時一樣依 ACCT-R18 顯示，只是使用者點「重試」時，前端重新載入整頁。
 
-> 設計理由：由 layout route 的 loader 統一確認登入狀態，不在每個頁面畫出來之後才各自讀取帳號資料，因為各自讀取會讓未登入的使用者在換到歡迎頁之前，先短暫看到沒有內容的頁面。由 loader 統一確認時，新增的頁面只要放在這個 route 底下，就不會出現這種情況。
-
 整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 的 element（`LoginCheckLayout`）會把 `LoginCheckScreen` 疊在原本的頁面上。
 
 前端依 `Api` 在 `fetch` 本身失敗時丟出的 `ConnectionError` 判斷 ACCT-R18 的「連不上後端」，後端回了表示錯誤的 status code 時不算。
@@ -271,8 +267,6 @@ ACCT-R18 的畫面要靠 service worker 與 precache 才會出現：瀏覽器清
 
 使用者在要登入才能使用的頁面之間切換時，前端不會重新執行 layout route 的 loader。
 
-> 設計理由：使用者已經在要登入才能使用的頁面裡時，頁面送出的 request 收到 401，前端就會依 ACCT-R5 處理登入失效，所以換頁時再執行 loader 只會讓每次換頁多等一次 request。
-
 #### 頁面使用 Loader 讀到的帳號資料
 
 前台（`Main`）或後台掛載時，store 裡已經有帳號資料的話，前端直接使用這份資料，例如前台用它讀取交易紀錄，後台用它判斷使用者是不是 superuser。接著前端在背景重新讀取一次帳號資料，不過在後台，只有使用者是 superuser 時才重新讀取。
@@ -282,8 +276,6 @@ ACCT-R18 的畫面要靠 service worker 與 precache 才會出現：瀏覽器清
 #### 換到歡迎頁時不重新載入整頁
 
 前端在 loader 確認未登入時，用 React Router 換到歡迎頁，不重新載入整頁。不過前端在頁面畫出來之後才確認登入已失效時（ACCT-R5），會重新載入整頁，換到歡迎頁。
-
-> 設計理由：前端在 loader 確認未登入時不必重新載入整頁，因為這時頁面還沒讀取任何帳號資料，而且前端清除帳號資料時，Redux store 也會回到初始狀態。
 
 ### 跨分頁清除帳號資料
 
@@ -513,8 +505,6 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（見 FEE-R1）時，才用這個總和減掉手續費折讓的總和算出來。
 
-> 設計理由：淨手續費不直接存在 Redux、再於每次新增、修改、刪除交易紀錄或手續費折讓時修補，因為修補出來的值會跟紀錄對不上。讀取時才算，儀表板與費用與稅頁顯示的數字一定跟紀錄一致。
-
 ### 安裝 Taigu
 
 前端只在一處接收瀏覽器的 `beforeinstallprompt` 事件，安裝提示、設定頁與歡迎頁共用這個事件，並用這個事件的 `prompt()` 叫出安裝視窗。
@@ -688,8 +678,6 @@ Stylelint 不檢查 `calc()`、`clamp()` 這類函式裡的值，所以函式裡
 
 字級、字重、行高、圓角與間距可以用元件自己定義的 Sass 變數，並在變數宣告的上一行用註解寫明為什麼不用 scale 上的值；code review 時檢查這個理由。
 
-> 設計理由：用 stylelint 擋下，不靠 code review，因為計劃 0011 重整之前統計到的 62 個寫死的顏色與二十幾種字級，都是在 code review 時沒有被擋下來的。完整討論見 [0011](../plans/archive/0011-design-system.md)。
-
 ## 付款與額度
 
 - 綠界（ECPay）用 server 對 server 的通知，把第一次付款的結果送到 `ReturnURL`，把之後每期扣款的結果送到 `PeriodReturnURL`，後端回 `1|OK` 表示收到。後端對 `ReturnURL` 回 `0|ERROR` 時，綠界會在 5 到 15 分鐘後再送一次，當天共送 4 次（[綠界文件 2878](https://developers.ecpay.com.tw/2878/)）；`PeriodReturnURL` 每期只送一次通知（[綠界文件 5631](https://developers.ecpay.com.tw/5631/)），文件沒有寫到重送。
@@ -782,8 +770,6 @@ sequenceDiagram
 > 設計理由：不是 superuser 時回 404，讓一般使用者看到的結果跟網址不存在時相同，看不出 Taigu 有後台。完整討論見 [0004](../plans/archive/0004-admin-console.md)。
 
 使用者是不是 superuser，記在 `User` 從 Django 的 `AbstractUser` 繼承的 `is_superuser` 欄位，開發者用 management command `superuser` 設定 superuser（見 ADMIN-R2）。`me` 的回應帶有 `is_superuser`，前端用它決定要不要顯示後台的入口與頁面。
-
-> 設計理由：Superuser 不另外開資料表，也不用 Django admin，因為 `is_superuser` 已經在 `User` 上，後端也沒有啟用 Django admin（見「白名單」一節）。完整討論見 [0004](../plans/archive/0004-admin-console.md)。
 
 前端的後台頁面用 lazy load 載入，所以一般使用者開啟其他頁面時不會載入或執行後台的程式碼；不過 service worker 照常 precache 後台的 chunk。
 
