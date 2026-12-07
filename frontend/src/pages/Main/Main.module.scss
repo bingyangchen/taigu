@@ -13,11 +13,7 @@
   // The narrow body's background goes through the same colors as the page scrolls
   // (`body.main-page-gradient-scroll` and `shell-color-follows-scroll` in
   // _global.scss), so change them together.
-  background: linear-gradient(
-    180deg,
-    var(--color-bg-shell-top) 0%,
-    var(--color-bg-shell-bottom) 100%
-  );
+  background: var(--gradient-shell);
 
   // Narrow pages that drop the gradient for one flat color.
   &.white_mobile_shell {

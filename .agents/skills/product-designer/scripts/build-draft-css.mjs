@@ -37,6 +37,7 @@ const COMPONENTS = [
   "ToastList",
   "BeautifulBlock",
   "BeautifulRow",
+  "Skeleton",
 ];
 
 // The base styles keep the page from scrolling because the app scrolls inside its

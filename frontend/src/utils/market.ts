@@ -1,5 +1,6 @@
 import type {
   CashDividendRecord,
+  MarketSort,
   MarketSortKey,
   MarketTab,
   StockInfo,
@@ -38,10 +39,10 @@ export const getTotalMarketValue = (
   return result;
 };
 
-export interface MarketSidsContext {
+export interface MarketStocksContext {
   tab: MarketTab;
   searchText: string;
-  sortKey: MarketSortKey;
+  sort: MarketSort;
   stockWarehouse: StockWarehouse;
   favorites: string[];
   sidStockInfoMap: { [sid: string]: StockInfo | undefined };
@@ -59,19 +60,24 @@ export function getAllMarketSids(
 
 export function getStockName(
   sid: string,
-  sidStockInfoMap: MarketSidsContext["sidStockInfoMap"],
-  sidTradeRecordsMap: MarketSidsContext["sidTradeRecordsMap"],
+  sidStockInfoMap: MarketStocksContext["sidStockInfoMap"],
+  sidTradeRecordsMap: MarketStocksContext["sidTradeRecordsMap"],
 ): string {
   return (
     sidStockInfoMap[sid]?.name ?? sidTradeRecordsMap[sid]?.[0]?.company_name ?? sid
   );
 }
 
+/** The stock's price, or null while it has none, where the market page shows "--". */
+export function getClose(stockInfo: StockInfo | undefined): number | null {
+  return stockInfo && stockInfo.close > 0 ? stockInfo.close : null;
+}
+
 export function getStockXirr(
   sid: string,
   stockInfo: StockInfo | undefined,
   stockWarehouse: StockWarehouse,
-  sidTradeRecordsMap: MarketSidsContext["sidTradeRecordsMap"],
+  sidTradeRecordsMap: MarketStocksContext["sidTradeRecordsMap"],
   cashDividendRecords: CashDividendRecord[],
 ): number {
   const inventoryCosts = stockWarehouse[sid] ?? [];
@@ -84,82 +90,119 @@ export function getStockXirr(
   );
 }
 
-export function getAbsoluteFluctPercent(stockInfo: StockInfo | undefined): number {
-  if (!stockInfo || stockInfo.fluct_price === 0) return 0;
-  const previousClose = stockInfo.close - stockInfo.fluct_price;
-  if (previousClose === 0) return 0;
-  return Math.abs(stockInfo.fluct_price / previousClose);
+/** The numbers the market page shows for one stock, each null where it shows "--". */
+export interface MarketStockValues {
+  sid: string;
+  close: number | null;
+  fluctPrice: number;
+
+  /** The size of the day's change as a share of the previous close. */
+  absoluteChangeRate: number | null;
+  shares: number;
+  marketValue: number | null;
+
+  /** Only on the 持股 tab, the only one that shows it. */
+  xirr: number | null;
+  volume: number | null;
 }
 
-function compareMarketSids(
-  leftSid: string,
-  rightSid: string,
-  context: MarketSidsContext,
-): number {
-  if (context.sortKey === "name") {
-    return getStockName(
-      leftSid,
-      context.sidStockInfoMap,
-      context.sidTradeRecordsMap,
-    ).localeCompare(
-      getStockName(rightSid, context.sidStockInfoMap, context.sidTradeRecordsMap),
-      "zh-Hant",
-    );
-  }
-  if (context.sortKey === "fluct") {
-    return (
-      getAbsoluteFluctPercent(context.sidStockInfoMap[rightSid]) -
-      getAbsoluteFluctPercent(context.sidStockInfoMap[leftSid])
-    );
-  }
-  return (
-    calculateMarketValue(
-      context.sidStockInfoMap[rightSid],
-      context.stockWarehouse[rightSid] ?? [],
-    ) -
-    calculateMarketValue(
-      context.sidStockInfoMap[leftSid],
-      context.stockWarehouse[leftSid] ?? [],
-    )
-  );
+function makeMarketStockValues(
+  sid: string,
+  context: MarketStocksContext,
+  includesXirr: boolean,
+): MarketStockValues {
+  const stockInfo = context.sidStockInfoMap[sid];
+  const close = getClose(stockInfo);
+  const fluctPrice = stockInfo?.fluct_price ?? 0;
+  const previousClose = close === null ? 0 : close - fluctPrice;
+  const shares = context.stockWarehouse[sid]?.length ?? 0;
+  return {
+    sid,
+    close,
+    fluctPrice,
+    absoluteChangeRate:
+      previousClose === 0 ? null : Math.abs(fluctPrice / previousClose),
+    shares,
+    marketValue: close === null ? null : close * shares,
+    xirr:
+      includesXirr && context.tab === "holding" && close !== null
+        ? getStockXirr(
+            sid,
+            stockInfo,
+            context.stockWarehouse,
+            context.sidTradeRecordsMap,
+            context.cashDividendRecords,
+          )
+        : null,
+    // A stock with no price shows no volume either (FAV-R10).
+    volume: close !== null && stockInfo?.quantity ? stockInfo.quantity : null,
+  };
 }
 
-export function getVisibleMarketSids(context: MarketSidsContext): string[] {
+const stockNameCollator = new Intl.Collator("zh-Hant");
+
+const sortKeyToValue: Record<
+  Exclude<MarketSortKey, "name">,
+  (values: MarketStockValues) => number | null
+> = {
+  price: (values) => values.close,
+  fluct: (values) => values.absoluteChangeRate,
+  shares: (values) => values.shares,
+  marketValue: (values) => values.marketValue,
+  xirr: (values) => values.xirr,
+  volume: (values) => values.volume,
+};
+
+/**
+ * The values of the stocks the market page lists, in its order (FAV-R8). Without
+ * `includesXirr`, each holding's XIRR, which is costly, is null.
+ */
+export function makeVisibleMarketStocks(
+  context: MarketStocksContext,
+  includesXirr = true,
+): MarketStockValues[] {
   const keyword = context.searchText.trim().toLowerCase();
-  const visibleSids = getAllMarketSids(
+  const getName = (sid: string): string =>
+    getStockName(sid, context.sidStockInfoMap, context.sidTradeRecordsMap);
+  const visibleStocks = getAllMarketSids(
     context.tab,
     context.stockWarehouse,
     context.favorites,
-  ).filter((sid) => {
-    if (!keyword) return true;
-    const name = getStockName(
-      sid,
-      context.sidStockInfoMap,
-      context.sidTradeRecordsMap,
-    ).toLowerCase();
-    return sid.toLowerCase().includes(keyword) || name.includes(keyword);
-  });
+  )
+    .filter((sid) => {
+      if (!keyword) return true;
+      return (
+        sid.toLowerCase().includes(keyword) ||
+        getName(sid).toLowerCase().includes(keyword)
+      );
+    })
+    .map((sid) => makeMarketStockValues(sid, context, includesXirr));
 
-  if (context.sortKey === "xirr") {
-    const xirrBySid = Object.fromEntries(
-      visibleSids.map((sid) => [
-        sid,
-        getStockXirr(
-          sid,
-          context.sidStockInfoMap[sid],
-          context.stockWarehouse,
-          context.sidTradeRecordsMap,
-          context.cashDividendRecords,
-        ),
-      ]),
-    );
-    return visibleSids.sort(
-      (leftSid, rightSid) => xirrBySid[rightSid] - xirrBySid[leftSid],
+  const { key, direction } = context.sort;
+  const sign = direction === "asc" ? 1 : -1;
+  if (key === "name") {
+    return visibleStocks.sort(
+      (left, right) =>
+        sign * stockNameCollator.compare(getName(left.sid), getName(right.sid)),
     );
   }
+  const getSortValue = sortKeyToValue[key];
+  return visibleStocks.sort((leftStock, rightStock) => {
+    const left = getSortValue(leftStock);
+    const right = getSortValue(rightStock);
 
-  return visibleSids.sort((leftSid, rightSid) =>
-    compareMarketSids(leftSid, rightSid, context),
+    // A stock whose sorted column shows "--" goes last in either direction (FAV-R8).
+    if (left === null || right === null) {
+      return Number(left === null) - Number(right === null);
+    }
+    return sign * (left - right);
+  });
+}
+
+/** The stocks in the market page's order, computing XIRR only to sort by it. */
+export function makeVisibleMarketSids(context: MarketStocksContext): string[] {
+  return makeVisibleMarketStocks(context, context.sort.key === "xirr").map(
+    (stock) => stock.sid,
   );
 }
 

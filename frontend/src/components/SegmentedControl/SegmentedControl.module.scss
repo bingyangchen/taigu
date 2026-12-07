@@ -23,9 +23,8 @@
 .subtle .list {
   // The selected option sits inside a ring of the track, so its edge stays
   // visible on a white page.
-  // The track's padding plus a 44px option.
   width: calc(var(--option-count) * var(--option-width) + 2 * var(--space-050));
-  height: calc(44px + 2 * var(--space-050));
+  height: var(--layout-subtle-segmented-control-height);
   padding: var(--space-050);
   background-color: var(--color-bg-muted);
 }

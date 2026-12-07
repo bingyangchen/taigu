@@ -63,7 +63,7 @@
     .list_scroller {
       @include ds.wide-layout {
         padding-bottom: var(--space-600);
-        @include ds.card-scroller(var(--list-gutter), var(--radius-2xl));
+        @include ds.card-scroller(var(--radius-2xl));
       }
       @include ds.narrow-layout {
         display: flex;
