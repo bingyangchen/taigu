@@ -508,7 +508,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
   > 設計理由：還原捲動位置時，頁面從前一頁的捲動位置直接跳到這一頁的位置，如果 `ScrollAwareFloatingControls` 把這次跳躍算成捲動，或沿用跳躍之前搜尋框的狀態，搜尋框收起或浮出就會取決於使用者在前一頁捲得多深。不在換頁時重設 `ScrollAwareFloatingControls` 記下的捲動位置，因為 `Main` 要等這一頁的內容載入之後才還原捲動位置，換頁時就重設的話，之後還原時的跳躍仍會被當成捲動。
 
-- 市場頁依名稱排序（見 FAV-R8）時用 `Intl.Collator("zh-Hant")` 比較名稱。CLDR 對 zh-Hant 預設的排序是依筆畫，2026-12 在 Node 22（ICU 76.1）、macOS 版 Chrome 158 與 macOS 的 JavaScriptCore（Safari 的 JavaScript 引擎）實測，「中華電、台塑、台積電、聯發科、鴻海」都依這個順序排列。
+- 市場頁依名稱排序（見 FAV-R8）時用 `Intl.Collator("zh-Hant")` 比較名稱。CLDR 對 zh-Hant 預設的排序是依筆畫，2026-12 在 Node 22（ICU 76.1）、macOS 版 Chrome 158、macOS 的 JavaScriptCore（Safari 的 JavaScript 引擎）與 iOS 26.2 模擬器的 Safari 實測，「中華電、台塑、台積電、聯發科、鴻海」都依這個順序排列；Android 版 Chrome 與 Firefox 沒有實測。
 
 Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（見 FEE-R1）時，才用這個總和減掉手續費折讓的總和算出來。
 

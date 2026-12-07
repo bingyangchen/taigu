@@ -448,3 +448,9 @@ test("explains a volume of -- for a favorite that has a price", async () => {
     screen.getByText("成交量的「--」表示今天還沒有這檔股票的成交量。"),
   ).toBeInTheDocument();
 });
+
+test("writes a volume of 10,000 lots or more in full", async () => {
+  showTable();
+  await showFavorites(makeStockPrice("2330", "台積電", 1000, 0, 36_000_000));
+  expect(getTableCell("2330", "成交量（張）")).toHaveTextContent(/^36,000$/u);
+});
