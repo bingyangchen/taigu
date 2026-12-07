@@ -3,9 +3,12 @@
 // Narrower than this, three market signals no longer fit in one row.
 $three-signal-min-width: 360px;
 
-// Narrower than this, the tabs, search box and sort menu no longer fit in one row,
-// nor the page title beside the counts.
-$one-row-controls-min-width: 640px;
+// Narrower than this, the tab row no longer fits beside the counts.
+$summary-one-row-min-width: 640px;
+
+// The retry button is smaller than a touch target, so its hit area reaches past it.
+$retry-button-size: 32px;
+$touch-target-min-size: 44px;
 
 .main {
   position: relative;
@@ -26,7 +29,13 @@ $one-row-controls-min-width: 640px;
   }
 }
 
+// The page's only heading, for screen readers: the tabs already show it on screen.
+.page_title {
+  @include ds.visually-hidden;
+}
+
 // A page header rather than a card, so the stock cards are the only raised surfaces.
+// The tabs lead it because they switch the counts beside them as well as the list.
 .summary_panel {
   display: flex;
   align-items: center;
@@ -39,38 +48,11 @@ $one-row-controls-min-width: 640px;
   }
 }
 
-.summary_title {
+.tab_row {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: var(--space-100);
-}
-
-.summary_copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-075);
-  min-width: 0;
-
-  // Optical alignment: the rounded controls and cards below look inset from their
-  // box edge, so text flush with that edge would look like it sticks out.
-  padding-left: var(--space-100);
-
-  h1 {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: var(--font-size-2xl);
-    font-weight: var(--font-weight-bold);
-    line-height: var(--line-height-tight);
-    letter-spacing: 0;
-  }
-
-  p {
-    margin: 0;
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-sm);
-    line-height: var(--line-height-normal);
-    letter-spacing: 0;
-  }
+  gap: var(--space-150);
 }
 
 // On the segmented control's track colour, the same quiet layer as the controls.
@@ -111,34 +93,15 @@ $one-row-controls-min-width: 640px;
   z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-200);
-  min-height: 56px;
-  margin-top: var(--space-250);
-
-  @include ds.narrow-layout {
-    min-height: auto;
-  }
-}
-
-.segmented_wrapper {
-  display: flex;
-  flex: 0 0 auto;
-}
-
-.search_sort_row {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: flex-end;
   gap: var(--space-150);
-  min-width: 0;
+  margin-top: var(--space-200);
 }
 
 .search_box {
   display: flex;
   align-items: center;
   min-width: 0;
+  height: var(--layout-search-box-height);
   border-radius: var(--radius-pill);
 
   @include ds.wide-layout {
@@ -146,7 +109,6 @@ $one-row-controls-min-width: 640px;
     // the extra width, rather than pushing the sort menu out of the row.
     flex: 0 1 auto;
     min-width: var(--layout-search-box-width);
-    height: 52px;
     @include ds.expanding-search-box;
 
     &:has(input:not(:placeholder-shown)) {
@@ -156,37 +118,21 @@ $one-row-controls-min-width: 640px;
 
   @include ds.narrow-layout {
     flex: 1 1 auto;
-    height: 44px;
-    border: 1px solid var(--color-border-subtle);
-    background: var(--color-bg-frosted);
-
-    &:focus-within {
-      @include ds.focus-ring;
-    }
+    @include ds.hairline-quiet-field;
   }
 }
 
-.update_failure button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-text-secondary);
-  cursor: pointer;
+.retry_button {
+  flex: 0 0 $retry-button-size;
+  width: $retry-button-size;
+  height: $retry-button-size;
+  padding: 0;
 
-  &:focus-visible {
-    @include ds.focus-ring;
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      color: var(--color-text-primary);
-      background: var(--color-bg-hover);
+  @media (any-pointer: coarse) {
+    &::after {
+      position: absolute;
+      inset: calc(($retry-button-size - $touch-target-min-size) / 2);
+      content: "";
     }
   }
 }
@@ -194,6 +140,10 @@ $one-row-controls-min-width: 640px;
 .sort_menu {
   position: relative;
   flex: 0 0 auto;
+  height: var(--layout-search-box-height);
+
+  // At the row's end, so the search box grows into the gap on focus without moving it.
+  margin-inline-start: auto;
 
   select {
     width: 100%;
@@ -210,8 +160,6 @@ $one-row-controls-min-width: 640px;
   }
 
   @include ds.wide-layout {
-    height: 52px;
-
     select {
       @include ds.quiet-field;
     }
@@ -234,18 +182,12 @@ $one-row-controls-min-width: 640px;
     // The label sets the width, so a long label such as 年化報酬率 stays clear of the
     // chevron.
     min-width: 92px;
-    height: 44px;
 
     select {
       position: absolute;
       inset: 0;
-      border: 1px solid var(--color-border-subtle);
-      background: var(--color-bg-frosted);
+      @include ds.hairline-quiet-field;
       color: transparent;
-    }
-
-    select:focus-visible {
-      @include ds.focus-ring;
     }
   }
 }
@@ -675,9 +617,10 @@ $one-row-controls-min-width: 640px;
   flex-direction: column;
   width: 100%;
 
-  // The same optical inset as `.summary_copy`, so the row text lines up with the
-  // page title while the dividers keep the edges of the controls above.
-  padding: var(--space-200) var(--space-100);
+  // An optical inset for the text, while the dividers keep the edges of the controls
+  // above. The vertical padding is well above the gap between the two lines, so each
+  // row's lines read as one stock.
+  padding: var(--space-250) var(--space-100);
   border: 0;
   border-bottom: 1px solid var(--color-border-subtle);
   background: transparent;
@@ -790,26 +733,15 @@ $one-row-controls-min-width: 640px;
   font-variant-numeric: tabular-nums;
 }
 
-@container market-page (width < #{$one-row-controls-min-width}) {
+@container market-page (width < #{$summary-one-row-min-width}) {
   .summary_panel {
     align-items: stretch;
     flex-direction: column;
-    gap: var(--space-250);
+    gap: var(--space-200);
   }
 
   .metrics {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .control_bar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-150);
-  }
-
-  .search_sort_row {
-    justify-content: stretch;
-    width: 100%;
   }
 
   .search_box {

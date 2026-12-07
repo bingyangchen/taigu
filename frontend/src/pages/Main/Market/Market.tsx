@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import {
   LiveIndicator,
+  RoundButton,
   SearchKeywordInput,
   SegmentedControl,
   Skeleton,
@@ -405,13 +406,13 @@ function Market() {
     return (
       <div className={styles.update_failure}>
         <span title="暫時無法取得最新價格，已保留上次資料。">更新失敗</span>
-        <button
-          aria-label="重新整理關注的股票價格"
-          type="button"
+        <RoundButton
+          className={styles.retry_button}
+          hint_text="重新整理關注的股票價格"
           onClick={fetchFavoriteStockInfo}
         >
           ↻
-        </button>
+        </RoundButton>
       </div>
     );
   };
@@ -491,12 +492,6 @@ function Market() {
     if (nearestPlan.distance > planDistanceThreshold) return null;
     const planType = nearestPlan.plan.plan_type === "buy" ? "買進價" : "賣出價";
     return `距${planType} ${(nearestPlan.distance * 100).toFixed(1)}%`;
-  };
-
-  const getSubtitle = (activeTab: MarketTab): string => {
-    return activeTab === "holding"
-      ? "追蹤你的持股現況、年化報酬率與最新價格。"
-      : "觀察你關注的股票，等待適合的進場時機。";
   };
 
   const getTitle = (activeTab: MarketTab): string => {
@@ -628,19 +623,9 @@ function Market() {
         marketSearchText.trim().toLowerCase(),
       ])}
     >
+      <h1 className={styles.page_title}>{getTitle(activeTab)}</h1>
       <section className={styles.summary_panel}>
-        <div className={styles.summary_copy}>
-          <div className={styles.summary_title}>
-            <h1>{getTitle(activeTab)}</h1>
-            {isLive && <LiveIndicator subject="價格" />}
-          </div>
-          <p>{getSubtitle(activeTab)}</p>
-        </div>
-        <div className={styles.metrics}>{renderMetrics(activeTab)}</div>
-      </section>
-
-      <section className={styles.control_bar} aria-label="市場控制列">
-        <div className={styles.segmented_wrapper}>
+        <div className={styles.tab_row}>
           <SegmentedControl
             label="市場資料分類"
             optionWidth="80px"
@@ -651,31 +636,34 @@ function Market() {
             value={activeTab}
             onChange={handleSubpageChange}
           />
-        </div>
-        <div className={styles.search_sort_row}>
-          <div className={styles.search_box}>
-            <SearchKeywordInput
-              aria-label="搜尋股票"
-              placeholder="輸入證券代號或名稱"
-              keyword={marketSearchText}
-              onChange={(keyword) => dispatch(changeMarketSearchText(keyword))}
-            />
-          </div>
+          {isLive && <LiveIndicator subject="價格" />}
           {renderUpdateFailure()}
-          <div className={styles.sort_menu}>
-            <select
-              aria-label="排序股票"
-              value={marketSortKey}
-              onChange={handleSortChange}
-            >
-              {(Object.keys(sortLabels) as MarketSortKey[]).map((sortKey) => (
-                <option key={sortKey} value={sortKey}>
-                  {sortLabels[sortKey]}
-                </option>
-              ))}
-            </select>
-            <span className={styles.sort_label}>{shortSortLabels[marketSortKey]}</span>
-          </div>
+        </div>
+        <div className={styles.metrics}>{renderMetrics(activeTab)}</div>
+      </section>
+
+      <section className={styles.control_bar} aria-label="搜尋與排序">
+        <div className={styles.search_box}>
+          <SearchKeywordInput
+            aria-label="搜尋股票"
+            placeholder="輸入證券代號或名稱"
+            keyword={marketSearchText}
+            onChange={(keyword) => dispatch(changeMarketSearchText(keyword))}
+          />
+        </div>
+        <div className={styles.sort_menu}>
+          <select
+            aria-label="排序股票"
+            value={marketSortKey}
+            onChange={handleSortChange}
+          >
+            {(Object.keys(sortLabels) as MarketSortKey[]).map((sortKey) => (
+              <option key={sortKey} value={sortKey}>
+                {sortLabels[sortKey]}
+              </option>
+            ))}
+          </select>
+          <span className={styles.sort_label}>{shortSortLabels[marketSortKey]}</span>
         </div>
       </section>
 

@@ -64,6 +64,7 @@ let favorites: string[];
 let hasHolding: boolean;
 let indexDate: string;
 let failingEndpoint: string | null;
+let stockClose: number;
 let cachedEndpoint: string | null;
 
 function makeQuotes(): MarketIndex {
@@ -109,6 +110,12 @@ const queryLight = (subject: "指數" | "價格", interval = "30 秒"): HTMLElem
     (_, element) => element?.textContent === `盤中，${subject}每 ${interval}更新`,
   );
 
+function expectBesideMarketTabs(light: HTMLElement | null): void {
+  expect(light?.parentElement).toContainElement(
+    screen.getByRole("tablist", { name: "市場資料分類" }),
+  );
+}
+
 function getDot(light: HTMLElement | null): Element | null {
   return light?.querySelector('[aria-hidden="true"]') ?? null;
 }
@@ -152,6 +159,7 @@ beforeEach(() => {
   indexDate = TODAY;
   failingEndpoint = null;
   cachedEndpoint = null;
+  stockClose = 100;
   sendRequest.mockReset().mockImplementation(async (endpoint: string, ...rest) => {
     if (failingEndpoint && endpoint.startsWith(failingEndpoint)) {
       throw new TypeError("Failed to fetch");
@@ -170,7 +178,7 @@ beforeEach(() => {
         sids
           .split(",")
           .filter(Boolean)
-          .map((sid) => [sid, { sid, name: sid, close: 100, fluct_price: 1 }]),
+          .map((sid) => [sid, { sid, name: sid, close: stockClose, fluct_price: 1 }]),
       );
     }
     if (endpoint === "market/market-index") return makeQuotes();
@@ -183,13 +191,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-test("[MKT-R24.1] lights both the index card and the holdings header during the session", async () => {
+test("[MKT-R24.1] lights both the index card and the market tabs during the session", async () => {
   await renderPage("/");
   expect(getDot(queryLight("指數"))).toHaveClass(/breathing/);
   cleanup();
 
   await renderPage("/market");
   expect(screen.getByRole("heading", { name: "持股" })).toBeInTheDocument();
+  expectBesideMarketTabs(queryLight("價格"));
   expect(getDot(queryLight("價格"))).toHaveClass(/breathing/);
 });
 
@@ -264,7 +273,25 @@ test("[MKT-R24.6] lights each place by its own prices", async () => {
   await user.click(screen.getByRole("tab", { name: "關注" }));
   await advance(0);
   expect(screen.getByRole("heading", { name: "關注" })).toBeInTheDocument();
-  expect(queryLight("價格")).toBeInTheDocument();
+  expectBesideMarketTabs(queryLight("價格"));
+});
+
+test("[HOLD-R5.2] keeps the last holding price without a failure notice", async () => {
+  stockClose = 600;
+  mockViewport(PHONE_PORTRAIT);
+  await renderPage("/market");
+  expect(screen.getByText("600")).toBeInTheDocument();
+
+  failingEndpoint = "market/current-stock-info?sids=2330";
+  stockClose = 610;
+  const requestsBefore = countRequests(failingEndpoint);
+  await advance(30_000);
+
+  expect(countRequests(failingEndpoint)).toBeGreaterThan(requestsBefore);
+  expect(screen.getByText("600")).toBeInTheDocument();
+  expect(screen.queryByText("610")).not.toBeInTheDocument();
+  expect(screen.queryByText("更新失敗")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /重新整理/ })).not.toBeInTheDocument();
 });
 
 test("[MKT-R24.7] keeps the light off on an empty 關注 tab", async () => {
