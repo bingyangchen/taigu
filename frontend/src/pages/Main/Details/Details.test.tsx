@@ -321,6 +321,18 @@ test("[STOCK-R6.2] summarizes a stock the user does not hold", async () => {
   expect(summaryValue("平均成本")).toHaveTextContent(/^--$/);
 });
 
+test("[STOCK-R6.4] rounds an average cost to two decimals", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  // HOLD-R3 computes these from the scenario's buys: 1,000 shares at 500 and 2,000 at 505.5.
+  putTradeRecordResults({
+    sidCashInvestedMap: { "2330": 1_511_000 },
+    stockWarehouse: {
+      "2330": [...Array<number>(1000).fill(500), ...Array<number>(2000).fill(505.5)],
+    },
+  });
+  expectDollars("平均成本", "503.67");
+});
+
 test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar sign", async () => {
   await showStandardDetails("/market/2330", "intraday");
   // PERF-R11 computes these gains from the scenario's trades: (503 - 500) × 1,000 and

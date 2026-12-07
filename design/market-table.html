@@ -1052,6 +1052,11 @@
         ["富邦台灣中小型高股息成長", "00993A", 10.42, 0.08, 5_000, 10.05, 6.12, 21_000, null],
         ["群聯", "8299", 0, 0, 120, 1032.5, null, 0, null],
       ];
+      // The same state on 「關注」: a stock whose price has not arrived, and one that has a price but no trade today.
+      const edgeFavorites = [
+        ["主動統一台股增長", "00981A", 0, 0, 0, 0, null, 0, null],
+        ["中化生", "1762", 38.2, 0, 0, 0, 0, 0, null],
+      ];
       const favoriteSids = ["2330", "2454", "2882", "0050", "2881", "2308", "0056", "2886", "2412", "3008", "00878", "2303", "2317", "2891", "1301", "2603", "6505", "1216", "2002", "3711"];
       const extraFavorites = {
         2317: ["鴻海", "2317", 228.5, -6.5, 0, 0, 0, 98_000, null],
@@ -1101,7 +1106,8 @@
       const percent = (value) => (value === null ? "--" : `${value > 0 ? "+" : ""}${n(value, 2)}%`);
       const sourceRows = () => {
         const base = state.tab === "holding" ? holdings : favoriteSids.map((sid) => holdings.find((h) => h[1] === sid) ?? extraFavorites[sid]);
-        return state.tab === "holding" && state.view === "noprice" ? [...base, ...edgeHoldings] : base;
+        if (state.view !== "noprice") return base;
+        return [...base, ...(state.tab === "holding" ? edgeHoldings : edgeFavorites)];
       };
 
       function rows() {
@@ -1110,7 +1116,7 @@
           .filter(([name, sid]) => !keyword || name.toLowerCase().includes(keyword) || sid.toLowerCase().includes(keyword))
           .map((row) => (state.view === "noplan" ? [...row.slice(0, 8), null] : row));
         const collator = new Intl.Collator("zh-Hant-TW-u-co-stroke");
-        // A stock without a price has no price-based value and stays last either way.
+        // A value shown as "--" has no sort value and stays last either way.
         const value = {
           name: (r) => r[0],
           price: (r) => (r[2] > 0 ? r[2] : null),
@@ -1119,7 +1125,7 @@
           cost: (r) => r[5],
           marketValue: (r) => (r[2] > 0 ? r[2] * r[4] : null),
           xirr: (r) => (r[2] > 0 ? r[6] : null),
-          volume: (r) => (r[2] > 0 ? r[7] : null),
+          volume: (r) => (r[2] > 0 && r[7] > 0 ? r[7] : null),
         }[state.sort];
         const sign = state.dir === "asc" ? 1 : -1;
         return list.sort((a, b) => {
