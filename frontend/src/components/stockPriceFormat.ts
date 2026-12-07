@@ -33,13 +33,9 @@ function formatChangePercent(change: number, previousPrice: number): string {
     : `${Math.abs((change / previousPrice) * 100).toFixed(2)}%`;
 }
 
-function formatChangeWithPercent(change: number, previousPrice: number): string {
-  return `${getDirection(change)}${formatStockPrice(Math.abs(change))} (${formatChangePercent(change, previousPrice)})`;
-}
-
-/** The change of a price from the previous close, as "▲2.50 (0.12%)", or "-" when flat. */
+/** The change of a price from the previous close, as "▲2.50 (0.12%)", or "0.00 (0.00%)" when flat. */
 export function formatStockChange(change: number, previousClose: number): string {
-  return change === 0 ? "-" : formatChangeWithPercent(change, previousClose);
+  return `${getDirection(change)}${formatStockPrice(Math.abs(change))} (${formatChangePercent(change, previousClose)})`;
 }
 
 export function makeStockPriceTooltipLine(price: number): string {
@@ -53,9 +49,5 @@ export function makeStockChangeTooltipLine(
 ): string {
   if (previousPrice === null) return makeChangeTooltipLine(label, null, NO_CHANGE_TEXT);
   const change = Math.round((price - previousPrice) * 100) / 100;
-  return makeChangeTooltipLine(
-    label,
-    change,
-    formatChangeWithPercent(change, previousPrice),
-  );
+  return makeChangeTooltipLine(label, change, formatStockChange(change, previousPrice));
 }

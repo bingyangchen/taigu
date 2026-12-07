@@ -71,7 +71,7 @@ beforeEach(() => {
     if (endpoint.startsWith("market/current-stock-info")) {
       if (!network.isOnline()) throw new TypeError("Failed to fetch");
       const sid = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";
-      return { [sid]: { sid, name: sid, close: price } };
+      return { [sid]: { sid, name: sid, close: price, fluct_price: 0 } };
     }
     if (endpoint.startsWith("market/intraday-prices")) return { date: null };
     if (endpoint.startsWith("market/historical-prices")) {
@@ -293,6 +293,11 @@ function expectDollars(label: string, amount: string): void {
   expect(value?.firstElementChild?.nextSibling?.textContent).toBe(amount);
   expect(value?.textContent).toBe(amount);
 }
+
+test("[STOCK-R2.3] writes a flat change without an arrow", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  expect(screen.getByText("0.00 (0.00%)")).toBeInTheDocument();
+});
 
 test("[STOCK-R6.1] summarizes a holding", async () => {
   price = 600;
