@@ -1,6 +1,16 @@
 @use "styles" as ds;
 
+$-body-max-width: 720px;
+
+// The header lines up with the column and the padding inside it.
+.page_header {
+  --page-header-max-width: #{$-body-max-width};
+  --page-header-gutter: var(--space-200);
+}
+
 .main {
+  // On the page, not the header: the issue report's FormPageShell header shares it.
+  --page-header-bg: var(--color-bg-subtle);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -9,7 +19,7 @@
   background-color: var(--color-bg-subtle);
   overflow: auto;
   & > .body {
-    width: min(100%, 720px);
+    width: min(100%, $-body-max-width);
   }
 
   @include ds.narrow-layout {

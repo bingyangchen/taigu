@@ -161,7 +161,6 @@
     --layout-narrow-page-end-clearance: calc(var(--layout-footer-height) + env(safe-area-inset-bottom) + var(--layout-speed-dial-clearance));
     --layout-speed-dial-size: 60px;
     --layout-speed-dial-inset-inline-end: 24px;
-    --layout-row-action-bar-space: 64px;
     --layout-list-max-width: 780px;
     --layout-search-box-width: 280px;
     --layout-toast-width: 360px;
@@ -1143,6 +1142,99 @@ body {
   min-height: 44px;
   padding: var(--space-100) var(--space-075);
   font-weight: var(--font-weight-semibold);
+}
+
+/* PageHeader/PageHeader.module.scss (classes prefixed with PageHeader_) */
+.PageHeader_main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-150);
+  min-height: var(--layout-header-height);
+}
+
+.PageHeader_back {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.PageHeader_title {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-025) var(--space-200);
+  min-width: 0;
+}
+
+.PageHeader_title_text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+.PageHeader_title_text > h1 {
+  margin: 0;
+  font-size: var(--font-size-page-title);
+  font-weight: inherit;
+}
+
+/* LiveIndicator/LiveIndicator.module.scss (classes prefixed with LiveIndicator_) */
+.LiveIndicator_main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-075);
+  color: var(--color-text-accent);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+.LiveIndicator_dot {
+  position: relative;
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: var(--radius-circle);
+  background-color: var(--color-bg-accent);
+}
+
+.LiveIndicator_breathing::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-circle);
+  background-color: var(--color-bg-accent);
+  content: "";
+  animation: LiveIndicator_liveIndicatorBreathe 2.4s var(--ease-in-out) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .LiveIndicator_breathing::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@keyframes LiveIndicator_liveIndicatorBreathe {
+  0% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  70%, 100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+.LiveIndicator_detail {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* DestructiveActionSection/DestructiveActionSection.module.scss (classes prefixed with DestructiveActionSection_) */

@@ -75,7 +75,8 @@ export function IssueReportEditor({
     return (
       <FormPageShell
         title="問題回報"
-        discardButtonProps={discardButtonProps}
+        backHint="回帳號與設定"
+        onBack={hideModal}
         isDirty={isDirty}
         submitButtonProps={submitButtonProps}
       >

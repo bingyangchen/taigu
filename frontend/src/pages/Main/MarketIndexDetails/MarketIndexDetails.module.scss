@@ -4,17 +4,23 @@
 // values in one row.
 $quote-grid-max-width: 1160px;
 
-.main {
-  box-sizing: border-box;
-  max-inline-size: 1320px;
-  min-inline-size: 0;
-  margin-inline: auto;
-  padding: var(--space-400);
-  color: var(--color-text-primary);
+$-content-max-width: 1320px;
+
+.page_header {
+  --page-header-max-width: #{$-content-max-width};
+  --page-header-gutter: var(--space-400);
 }
 
-.heading {
-  margin-block-end: var(--space-150);
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  box-sizing: border-box;
+  max-inline-size: $-content-max-width;
+  min-inline-size: 0;
+  margin-inline: auto;
+  padding: var(--space-100) var(--space-400) var(--space-400);
+  color: var(--color-text-primary);
 }
 
 .surface {
@@ -198,12 +204,8 @@ $quote-grid-max-width: 1160px;
 
 @include ds.narrow-layout {
   .main {
-    padding: 0 var(--space-200) var(--layout-narrow-page-end-clearance);
-  }
-
-  .heading {
-    margin-block-end: var(--space-050);
-    margin-inline-start: calc(-1 * var(--space-100));
+    gap: var(--space-050);
+    padding: var(--space-050) var(--space-200) var(--layout-narrow-page-end-clearance);
   }
 
   .surface {

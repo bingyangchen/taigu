@@ -1,20 +1,10 @@
-import { Link, useNavigate } from "react-router-dom";
-
 // Not through ../../components, which loads the store: src/prerender.tsx renders
 // this page in Node.
-import FullLogo from "../../components/FullLogo/FullLogo";
+import LegalPageHeader from "../../components/LegalPageHeader/LegalPageHeader";
 import PageMeta from "../../components/PageMeta/PageMeta";
-import RoundButton from "../../components/RoundButton/RoundButton";
-import * as Icons from "../../icons";
-import Env from "../../utils/env";
-import { useIsPWA } from "../../utils/mediaQuery";
-import styles from "./PrivacyPolicy.module.scss";
+import styles from "../legalPage.module.scss";
 
 export default function PrivacyPolicy() {
-  const navigate = useNavigate();
-
-  // In the PWA the page opens on the same screen (PUB-R3), which has no other way back.
-  const isPWA = useIsPWA();
   return (
     <div className={styles.main}>
       <PageMeta
@@ -22,17 +12,7 @@ export default function PrivacyPolicy() {
         description="了解 Taigu 台股記帳如何蒐集、使用與保護你的帳號資料與投資紀錄。"
         canonicalPath="/privacy-policy"
       />
-      <div className={styles.header}>
-        {isPWA && (
-          <RoundButton size="l" hint_text="上一頁" onClick={() => navigate(-1)}>
-            <Icons.IconChevronLeft sideLength="16" />
-          </RoundButton>
-        )}
-        <Link to={Env.frontendRootPath}>
-          <FullLogo size="m" />
-        </Link>
-        <h1>隱私權政策</h1>
-      </div>
+      <LegalPageHeader className={styles.page_header} title="隱私權政策" />
       <div className={styles.body}>
         <div className={styles.effective_date}>最後更新日期：2026/11/28</div>
         <h2>適用範圍</h2>

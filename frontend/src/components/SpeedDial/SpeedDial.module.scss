@@ -130,18 +130,12 @@ $option-stagger: 30ms;
         position: absolute;
         top: 50%;
 
-        // The same gap as the tip of the trigger tooltip's arrow (`sideOffset` in
-        // Tooltip.tsx).
+        // The same gap as the trigger's tooltip (`sideOffset` in Tooltip.tsx).
         right: calc(100% + var(--space-100));
         transform: translateY(-50%);
         opacity: 0;
         width: max-content;
-        padding-block: var(--space-050);
-        @include ds.centered-letter-spacing(var(--space-150));
-        background-color: var(--color-bg-inverse);
-        color: var(--color-text-inverse);
-        font-size: var(--font-size-xs);
-        border-radius: var(--radius-sm);
+        @include ds.tooltip-box;
       }
       @media (hover: hover) {
         &:hover {

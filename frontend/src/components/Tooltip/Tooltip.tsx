@@ -21,7 +21,6 @@ export default function Tooltip({
         <RadixTooltip.Portal>
           <RadixTooltip.Content className={styles.content} side={side} sideOffset={8}>
             {content}
-            <RadixTooltip.Arrow className={styles.arrow} />
           </RadixTooltip.Content>
         </RadixTooltip.Portal>
       </RadixTooltip.Root>

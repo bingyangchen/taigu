@@ -4,6 +4,11 @@
 @use "palette";
 
 // Translucent colors are computed here, because ECharts cannot read color-mix().
+
+// The opacity of bg-frosted, also output as --opacity-frosted for a frosted layer in
+// another color.
+$frosted-opacity: 0.6;
+
 $color: (
   text-primary: palette.$slate-800,
   text-secondary: palette.$slate-500,
@@ -25,7 +30,7 @@ $color: (
   bg-surface: palette.$white,
   bg-subtle: palette.$slate-100,
   bg-muted: rgba(palette.$slate-800, 0.05),
-  bg-frosted: rgba(palette.$white, 0.6),
+  bg-frosted: rgba(palette.$white, $frosted-opacity),
   bg-frosted-text: rgba(palette.$white, 0.9),
   bg-hover: rgba(palette.$slate-800, 0.05),
   bg-backdrop: rgba(palette.$black, 0.45),

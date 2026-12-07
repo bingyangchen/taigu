@@ -18,6 +18,7 @@
 // would override the font size the user sets in the browser.
 :root {
   @include -properties(color, color.$color);
+  --opacity-frosted: #{color.$frosted-opacity};
   @include -properties(font-size, typography.$font-size);
   @include -properties(font-size, typography.$font-size-usage);
   @include -properties(font-size, typography.$font-size-fluid);

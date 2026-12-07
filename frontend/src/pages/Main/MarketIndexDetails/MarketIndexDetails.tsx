@@ -235,56 +235,56 @@ export default function MarketIndexDetails() {
   }
 
   return (
-    <div className={styles.main}>
+    <>
       <PageHeader
-        className={styles.heading}
+        className={styles.page_header}
         title="大盤指數"
         backHint="回儀表板"
         onBack={returnToDashboard}
         titleAddon={isLive && <LiveIndicator subject="指數" />}
-        aside={
-          sharedDate && (
-            <time className={styles.shared_date} dateTime={sharedDate}>
-              {formatMarketIndexDate(quotes.tse)}
-            </time>
-          )
-        }
       />
-      <SpeedDial />
-      <div className={styles.surface}>
-        <div className={styles.toolbar}>
-          <SegmentedControl
-            label="兩個指數的走勢區間"
-            optionWidth="var(--range-option-width)"
-            options={CHART_RANGES}
-            value={range.value}
-            onChange={(value) => setRange(getChartRange(value))}
-          />
-        </div>
-        {isSharedIntradayError && (
-          <div className={styles.shared_error}>
-            <span role="status">
-              {status === "retrying" ? "正在載入盤中走勢" : "盤中行情載入失敗"}
-            </span>
-            <RetryButton
-              isRetrying={status === "retrying"}
-              onRetry={() => dispatch(fetchRealtimeMarketIndex())}
+      <div className={styles.main}>
+        {sharedDate && (
+          <time className={styles.shared_date} dateTime={sharedDate}>
+            {formatMarketIndexDate(quotes.tse)}
+          </time>
+        )}
+        <SpeedDial />
+        <div className={styles.surface}>
+          <div className={styles.toolbar}>
+            <SegmentedControl
+              label="兩個指數的走勢區間"
+              optionWidth="var(--range-option-width)"
+              options={CHART_RANGES}
+              value={range.value}
+              onChange={(value) => setRange(getChartRange(value))}
             />
           </div>
-        )}
-        <div className={styles.markets}>
-          {MARKET_IDS.map((market) => (
-            <MarketChart
-              key={market}
-              market={market}
-              historyLimit={range.historyLimit}
-              quote={quotes[market]}
-              sharedDate={sharedDate}
-              isSharedIntradayError={isSharedIntradayError}
-            />
-          ))}
+          {isSharedIntradayError && (
+            <div className={styles.shared_error}>
+              <span role="status">
+                {status === "retrying" ? "正在載入盤中走勢" : "盤中行情載入失敗"}
+              </span>
+              <RetryButton
+                isRetrying={status === "retrying"}
+                onRetry={() => dispatch(fetchRealtimeMarketIndex())}
+              />
+            </div>
+          )}
+          <div className={styles.markets}>
+            {MARKET_IDS.map((market) => (
+              <MarketChart
+                key={market}
+                market={market}
+                historyLimit={range.historyLimit}
+                quote={quotes[market]}
+                sharedDate={sharedDate}
+                isSharedIntradayError={isSharedIntradayError}
+              />
+            ))}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

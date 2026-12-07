@@ -1,0 +1,1198 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>統一的頁面標題列</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <style>
+      body {
+        min-height: 100dvh;
+        background-color: var(--color-bg-subtle);
+        color: var(--color-text-primary);
+      }
+
+      .page {
+        width: min(100%, 1280px);
+        margin: 0 auto;
+        padding: var(--space-400) var(--space-250) var(--space-800);
+      }
+
+      .page_title {
+        margin: 0 0 var(--space-100);
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-bold);
+      }
+
+      .page_lead {
+        max-width: 46em;
+        margin: 0 0 var(--space-300);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-150) var(--space-300);
+        margin-bottom: var(--space-300);
+      }
+
+      .control {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-100);
+        max-width: 100%;
+        font-size: var(--font-size-sm);
+        color: var(--color-text-secondary);
+      }
+
+      /* Five screens are wider than a phone, so the picker scrolls sideways there. */
+      .control_scroll {
+        max-width: 100%;
+        overflow-x: auto;
+      }
+
+      .control[hidden] {
+        display: none;
+      }
+
+      .section_title {
+        margin: var(--space-400) 0 var(--space-150);
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .section_note {
+        margin: 0 0 var(--space-200);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .phones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-300);
+      }
+
+      .phone_figure {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-100);
+        width: min(390px, 100%);
+        margin: 0;
+      }
+
+      .phone_figure figcaption {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      /* ---------- Device frames ---------- */
+
+      /*
+       * The frames switch between the narrow and the wide layout with container queries
+       * at 600px, the width ui-guidelines.md 「版面」 names, so both layouts show on one
+       * page side by side.
+       */
+      .device {
+        /* Proposal (the change's 做法): a new layout token for the page header, 60px:
+           the 44px buttons with 8px above and below, as tall as FormPageShell's header
+           today. Capped at a quarter of the screen like the other layout heights, for
+           short landscape screens. */
+        --page-header-height: min(3.75rem, 25dvh);
+        position: relative;
+        overflow: hidden;
+        container: device / inline-size;
+        --page-bg: var(--color-bg-page);
+        border: 1px solid var(--color-border-default);
+        background-color: var(--page-bg);
+        box-shadow: var(--shadow-md);
+      }
+
+      .device.phone {
+        width: 100%;
+        height: 720px;
+        border-radius: var(--radius-2xl);
+      }
+
+      .device.desktop {
+        display: flex;
+        width: 100%;
+        height: 600px;
+        border-radius: var(--radius-xl);
+        /* The header sits at the gradient's top. */
+        --page-bg: var(--color-bg-shell-top);
+        background: linear-gradient(var(--color-bg-shell-top), var(--color-bg-shell-bottom));
+      }
+
+      .device.surface {
+        --page-bg: var(--color-bg-surface);
+        background: var(--page-bg);
+      }
+
+      .device.subtle {
+        --page-bg: var(--color-bg-subtle);
+        background: var(--page-bg);
+      }
+
+      .scroller {
+        position: relative;
+        flex: 1;
+        height: 100%;
+        min-width: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .device.phone .scroller {
+        padding-bottom: var(--layout-footer-height);
+      }
+
+      .device.phone.no_nav .scroller {
+        padding-bottom: 0;
+      }
+
+      /* A rough copy of MainSideBar, only so the wide frame reads as the app. */
+      .sidebar {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        gap: var(--space-050);
+        width: var(--layout-sidebar-width);
+        padding: var(--space-200) var(--space-100);
+        border-right: 1px solid var(--color-border-subtle);
+        background-color: var(--color-bg-surface);
+      }
+
+      .sidebar_logo {
+        display: flex;
+        align-items: center;
+        height: 48px;
+        padding: 0 var(--space-150);
+        margin-bottom: var(--space-100);
+      }
+
+      .sidebar_logo img {
+        height: 18px;
+      }
+
+      .sidebar_item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-150);
+        min-height: 48px;
+        padding: 0 var(--space-150);
+        border-radius: var(--radius-lg);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-nav-sidebar);
+      }
+
+      .sidebar_item.active {
+        background-color: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent);
+      }
+
+      /* A rough copy of Footer, only so the narrow frame reads as the app. */
+      .bottom_nav {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: var(--z-footer);
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        height: var(--layout-footer-height);
+        border-top: 1px solid var(--color-border-subtle);
+        border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+        background-color: var(--color-bg-surface);
+      }
+
+      .bottom_nav_item {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-050);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-nav-bar);
+      }
+
+      .bottom_nav_item.active {
+        color: var(--color-text-accent);
+      }
+
+      .avatar {
+        width: 22px;
+        height: 22px;
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-circle);
+        background-color: var(--color-bg-subtle);
+      }
+
+      .no_wide_note {
+        display: grid;
+        place-items: center;
+        width: 100%;
+        padding: var(--space-400);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        text-align: center;
+      }
+
+      /* ---------- Proposal: the one page header ---------- */
+
+      /*
+       * Proposal (the change's 做法): one page header for every page that has a back
+       * button and a title. FormPageShell's look: the back button on the left, the
+       * title in secondary text at the body size, room for actions on the right; as
+       * tall as the app's header. It sticks to the top. At the top of the page its
+       * background is clear; as content scrolls under it, the frost and the hairline
+       * fade in with the scroll distance, fully in after the first 48px, and fade out
+       * the same way when the user scrolls back. Following the finger instead of a
+       * timer, the change never pops on the first pixel of a scroll.
+       */
+      .app_bar {
+        --frost-progress: 0;
+        position: sticky;
+        top: 0;
+        z-index: var(--z-header);
+      }
+
+      /* The frost sits on its own layer so its opacity can follow the scroll. The
+         hairline is a shadow, not a border, so the bar stays exactly as tall as the
+         app's header. */
+      .app_bar::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        box-shadow: inset 0 -1px 0 var(--color-border-subtle);
+        /* The page's own background, as translucent as --color-bg-frosted. */
+        background-color: color-mix(in srgb, var(--page-bg) 60%, transparent);
+        backdrop-filter: blur(10px) saturate(150%);
+        opacity: var(--frost-progress);
+      }
+
+      /*
+       * Narrow: the title is centered between the two sides, whatever their widths, so
+       * it sits in the middle of the screen as on iOS.
+       */
+      .app_bar_row {
+        display: grid;
+        grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr);
+        align-items: center;
+        gap: var(--space-100);
+        min-height: var(--page-header-height);
+        /* The buttons' boxes line up with the cards' edges: the page's side padding. */
+        padding: 0 var(--space-200);
+      }
+
+      .app_bar_start,
+      .app_bar_end {
+        display: flex;
+        align-items: center;
+        gap: var(--space-025);
+      }
+
+      .app_bar_end {
+        justify-content: flex-end;
+      }
+
+      /*
+       * Proposal (the change's 做法): every button in the bar takes one 44 × 44px box,
+       * the touch minimum, whatever its icon size; RoundButton's l size alone gives
+       * 40px for a 16px icon and 42px for an 18px one.
+       */
+      .app_bar .RoundButton_main {
+        width: 44px;
+        height: 44px;
+        padding: 0;
+      }
+
+      .app_bar_title {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-100);
+        min-width: 0;
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-regular);
+        white-space: nowrap;
+        transition: opacity var(--duration-base) var(--ease-standard);
+      }
+
+      .app_bar_title_text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .app_bar_title_meta {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      /* Pages whose content opens with the title in large type show it only once that
+         title has scrolled under the header. */
+      .app_bar[data-reveal="true"]:not(.is_revealed) .app_bar_title {
+        opacity: 0;
+      }
+
+      .app_bar_logo {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 var(--space-100);
+      }
+
+      /* As large as the legal page's logo today: on the wide legal page it is the only
+         brand mark, with no sidebar beside it. */
+      /* The wordmark, not the link's padding, lines up with the text below. */
+      .app_bar_start > .app_bar_logo {
+        margin-inline-start: calc(-1 * var(--space-100));
+      }
+
+      .app_bar_logo img {
+        height: 22px;
+      }
+
+      /* A centered chevron looks off to the side its arms open toward, so it moves
+         1px toward its point. */
+      .app_bar_start > .RoundButton_main svg {
+        translate: -1px 0;
+      }
+
+      /*
+       * Wide: the title sits right after the back button, at the start of the row,
+       * which lines up with the content below; centered on a 1,000px row it would sit
+       * far from the button that it belongs with.
+       */
+      @container device (width >= 600px) {
+        .app_bar_row {
+          grid-template-columns: auto minmax(0, 1fr) auto;
+          gap: var(--space-150);
+          max-width: var(--content-max-width);
+          margin: 0 auto;
+          padding: 0 var(--space-300);
+        }
+
+        .app_bar_title {
+          justify-content: flex-start;
+        }
+      }
+
+      /* Focus that moves back up stays clear of the sticky bar. */
+      .scroller {
+        scroll-padding-top: var(--page-header-height);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .app_bar_title {
+          transition: none;
+        }
+      }
+
+      /* ---------- Current headers ---------- */
+
+      .current_header_row {
+        max-width: var(--content-max-width);
+        margin: 0 auto;
+        padding: var(--space-300) var(--space-300) 0;
+      }
+
+      @container device (width < 600px) {
+        .current_header_row {
+          padding: 0 var(--space-100);
+        }
+      }
+
+      /* Narrow: the bar turns the page's own background, solid, not frosted. */
+      @container device (width < 600px) {
+        .app_bar::before {
+          background-color: var(--page-bg);
+          backdrop-filter: none;
+        }
+      }
+
+      .page_header_date {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .current_float {
+        position: absolute;
+        top: var(--space-150);
+        z-index: var(--z-header-raised);
+        transition: opacity var(--duration-base) var(--ease-standard);
+      }
+
+      .current_float.start {
+        left: var(--space-150);
+      }
+
+      .current_float.end {
+        right: var(--space-150);
+      }
+
+      .current_pill {
+        left: 50%;
+        display: flex;
+        align-items: center;
+        gap: var(--space-100);
+        height: 44px;
+        padding: 0 var(--space-200);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-frosted);
+        box-shadow: var(--shadow-md);
+        backdrop-filter: blur(10px) saturate(150%);
+        font-size: var(--font-size-sm);
+        transform: translateX(-50%);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .current_pill.show {
+        opacity: 1;
+      }
+
+      .current_pill_sid {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      .legal_header {
+        position: sticky;
+        top: 0;
+        z-index: var(--z-header);
+        display: flex;
+        align-items: center;
+        padding: var(--space-200) var(--space-250);
+        border-bottom: 1px solid var(--color-border-subtle);
+        background-color: var(--color-bg-surface);
+      }
+
+      .legal_header img {
+        height: 22px;
+      }
+
+      .legal_header h1 {
+        margin: 0;
+        padding: 0 var(--space-150);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-regular);
+      }
+
+      .hero_toolbar {
+        display: flex;
+        align-items: center;
+        gap: var(--space-050);
+        margin-bottom: var(--space-150);
+      }
+
+      .hero_toolbar_spacer {
+        flex: 1;
+      }
+
+      /* ---------- Mock content ---------- */
+
+      .content {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-250);
+        max-width: var(--content-max-width);
+        margin: 0 auto;
+        padding: var(--space-100) var(--space-300) var(--space-600);
+      }
+
+      @container device (width < 600px) {
+        .content {
+          padding: var(--space-100) var(--space-200) var(--space-500);
+        }
+      }
+
+      .settings_content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        max-width: var(--content-max-width);
+        margin: 0 auto;
+        padding: 0 var(--space-200) var(--space-600);
+      }
+
+      .settings_row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-200);
+        color: var(--color-text-primary);
+      }
+
+      .settings_row.danger {
+        color: var(--color-text-danger);
+      }
+
+      .settings_user .avatar {
+        width: 45px;
+        height: 45px;
+      }
+
+      .settings_user_name {
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-bold);
+      }
+
+      .settings_email {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-025);
+      }
+
+      .settings_email > span:last-child {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      /* Today's settings header: PageHeader made sticky, with no background. */
+      .current_settings_header {
+        position: sticky;
+        top: 0;
+        z-index: var(--z-header);
+        max-width: var(--content-max-width);
+        margin: 0 auto;
+        padding: 0 var(--space-150) 0 var(--space-100);
+      }
+
+      .card {
+        padding: var(--space-250);
+        border-radius: var(--radius-2xl);
+        background-color: var(--color-bg-surface);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .label {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .big_number {
+        margin: var(--space-050) 0 var(--space-100);
+        font-size: var(--font-size-display-number);
+        font-weight: var(--font-weight-semibold);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .gain {
+        color: var(--color-text-gain);
+      }
+
+      .sub_numbers {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-050) var(--space-250);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .rows {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-150);
+        padding: var(--space-150) 0;
+        border-bottom: 1px solid var(--color-border-subtle);
+        font-size: var(--font-size-data);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .row:last-child {
+        border-bottom: none;
+      }
+
+      .row_sid {
+        margin-left: var(--space-075);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      .chart {
+        display: block;
+        width: 100%;
+        height: 160px;
+        color: var(--color-chart-accent, var(--color-text-accent));
+      }
+
+      .data_time {
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      .market_cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: var(--space-200);
+      }
+
+      .stock_name {
+        display: flex;
+        align-items: baseline;
+        gap: var(--space-100);
+        margin: 0;
+        font-size: var(--font-size-3xl);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      .stock_name_sid {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-regular);
+      }
+
+      .form {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-200);
+      }
+
+      .legal_body {
+        max-width: 46em;
+        margin: 0 auto;
+        padding: var(--space-200) var(--space-300) var(--space-600);
+        font-size: var(--font-size-body);
+        line-height: var(--line-height-relaxed, 1.7);
+      }
+
+      .legal_body h2 {
+        margin: var(--space-300) 0 var(--space-100);
+        font-size: var(--font-size-lg);
+      }
+
+      .legal_body p {
+        margin: 0 0 var(--space-150);
+        color: var(--color-text-primary);
+      }
+
+      .wide_hint {
+        display: none;
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+      }
+
+      /* A phone has no room for the wide frame and its sidebar. */
+      @media (width < 760px) {
+        .device.desktop {
+          display: none;
+        }
+
+        .wide_hint {
+          display: block;
+        }
+      }
+
+      .decisions {
+        max-width: 52em;
+        margin: 0;
+        padding-left: var(--space-250);
+        font-size: var(--font-size-sm);
+        line-height: 1.7;
+      }
+
+      .decisions li + li {
+        margin-top: var(--space-100);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <h1 class="page_title">統一的頁面標題列</h1>
+      <p class="page_lead">
+        把收益分析、大盤指數、費用與稅、帳號與設定及其子頁、編輯頁、問題回報、個股詳情與法律頁的「返回鍵＋頁名」換成同一種標題列。每個框都能捲動，往上滑就能看到標題列從透明變成霧面。
+      </p>
+
+      <div class="controls">
+        <div class="control">
+          <span id="screenLabel">畫面</span>
+          <div class="control_scroll">
+            <div class="SegmentedControl_main SegmentedControl_subtle">
+              <div
+                role="tablist"
+                aria-labelledby="screenLabel"
+                class="SegmentedControl_list"
+                data-group="screen"
+                style="--active-index: 0; --option-count: 6; --option-width: 88px"
+              >
+                <div class="SegmentedControl_sliding_background"></div>
+                <button type="button" role="tab" class="SegmentedControl_trigger" data-value="earning">收益分析</button>
+                <button type="button" role="tab" class="SegmentedControl_trigger" data-value="index">大盤指數</button>
+                <button type="button" role="tab" class="SegmentedControl_trigger" data-value="details">個股詳情</button>
+                <button type="button" role="tab" class="SegmentedControl_trigger" data-value="editor">新增紀錄</button>
+                <button type="button" role="tab" class="SegmentedControl_trigger" data-value="legal">隱私權政策</button>
+                <button type="button" role="tab" class="SegmentedControl_trigger" data-value="settings">帳號與設定</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="control" id="openedInControl" hidden>
+          <span id="openedInLabel">開啟方式</span>
+          <div class="SegmentedControl_main SegmentedControl_subtle">
+            <div
+              role="tablist"
+              aria-labelledby="openedInLabel"
+              class="SegmentedControl_list"
+              data-group="openedIn"
+              style="--active-index: 0; --option-count: 2; --option-width: 112px"
+            >
+              <div class="SegmentedControl_sliding_background"></div>
+              <button type="button" role="tab" class="SegmentedControl_trigger" data-value="browser">瀏覽器</button>
+              <button type="button" role="tab" class="SegmentedControl_trigger" data-value="pwa">主畫面的 App</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="control">
+          <span id="versionLabel">版本</span>
+          <div class="SegmentedControl_main SegmentedControl_subtle">
+            <div
+              role="tablist"
+              aria-labelledby="versionLabel"
+              class="SegmentedControl_list"
+              data-group="version"
+              style="--active-index: 1; --option-count: 2; --option-width: 80px"
+            >
+              <div class="SegmentedControl_sliding_background"></div>
+              <button type="button" role="tab" class="SegmentedControl_trigger" data-value="current">目前</button>
+              <button type="button" role="tab" class="SegmentedControl_trigger" data-value="proposed">建議</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="section_title">窄版</h2>
+      <div class="phones">
+        <figure class="phone_figure">
+          <div class="device phone" id="phoneTop"></div>
+          <figcaption>在頁面頂端</figcaption>
+        </figure>
+        <figure class="phone_figure">
+          <div class="device phone" id="phoneScrolled"></div>
+          <figcaption>往上滑之後</figcaption>
+        </figure>
+      </div>
+
+      <h2 class="section_title">寬版</h2>
+      <p class="wide_hint">在寬度 760px 以上的螢幕開啟這份草稿，才看得到寬版。</p>
+      <div class="device desktop" id="desktop"></div>
+
+      <h2 class="section_title">設計決定</h2>
+      <ol class="decisions">
+        <li>標題列固定在頂端，寬版與窄版都一樣。頁面在頂端時背景透明，往上捲時霧面與下緣的細線跟著捲動的距離慢慢浮現，捲過 48px 才完全變成霧面；捲回頂端時照原路淡出。變化跟著手指走，不是一碰到捲動就在 0.2 秒內整個換掉。</li>
+        <li>樣子沿用編輯頁的標題列：返回鍵在左，頁名用次要文字的顏色與內文字級，右側放這頁的操作。高度是 60px，44px 的按鈕上下各留 8px，窄版的按鈕外框對齊底下卡片的左右緣，比現在的 65px 矮 5px，跟編輯頁現在的標題列一樣高。窄版從儀表板點進子頁時，頂部的列會從 65px 變成 60px，但兩頁的內容本來就整個換掉，iOS 從分頁進到子頁時標題列也會變矮。標題列上的按鈕一律是 44 × 44px，達到觸控的最小範圍，現在的返回鍵只有 40px。</li>
+        <li>窄版的頁名置中；寬版的頁名緊接在返回鍵右邊，跟底下的內容對齊。</li>
+        <li>個股詳情頁的內容一開頭就是大字的股票名稱，所以標題列一開始不寫頁名，股票名稱捲到標題列底下之後才出現。關注鈕放在標題列右側；寬版的公司資訊與筆記也一起移上來，主卡片不再有自己的工具列。</li>
+        <li>大盤指數的盤中燈接在頁名後面；行情日期從標題列移到內容的第一行，因為窄版的標題列放不下第二段文字。</li>
+        <li>返回鍵的名稱由標題列決定：會回到固定頁面的寫出目的地，例如「回儀表板」；回到上一頁的一律叫「返回」。個股詳情頁現在叫「回列表」，但它也會從搜尋、儀表板與歷史紀錄開啟，所以改成「返回」。</li>
+        <li>法律頁在瀏覽器裡沒有返回鍵（PUB-R3），左側改放連到首頁的 Taigu logo；在主畫面的 App 裡是返回鍵。法律頁沒有側邊欄，寬版的頁名同樣接在左側之後。</li>
+        <li>加到主畫面的 App 裡，標題列上方再留出瀏海的安全區，霧面背景一路延伸到螢幕頂端，這份草稿沒有畫出瀏海。</li>
+        <li>帳號與設定及它的子頁（頭像與名字、帳號綁定、付款與方案、資料控制）用同一種標題列。現在的標題列固定在頂端卻沒有背景，往上捲時列表會從頁名底下穿過；改成霧面後不再重疊。帳號與設定的返回鍵回到儀表板，叫「回儀表板」；子頁的返回鍵一律回到帳號與設定，叫「回帳號與設定」。</li>
+        <li>寬版的新增紀錄開成視窗，視窗有自己的標題，不在這次的範圍；問題回報頁在寬版用同一種標題列。</li>
+      </ol>
+    </main>
+
+    <script>
+      const ICONS = {
+        back: '<path d="M16.752,23.994,6.879,14.121a3,3,0,0,1,0-4.242L16.746.012,18.16,1.426,8.293,11.293a1,1,0,0,0,0,1.414l9.873,9.873Z" />',
+        heart:
+          '<path d="M17.5.917a6.4,6.4,0,0,0-5.5,3.3A6.4,6.4,0,0,0,6.5.917,6.8,6.8,0,0,0,0,7.967c0,6.775,10.956,14.6,11.422,14.932l.578.409.578-.409C13.044,22.569,24,14.742,24,7.967A6.8,6.8,0,0,0,17.5.917ZM12,20.846c-3.253-2.43-10-8.4-10-12.879a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,7.967h2a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,7.967C22,12.448,15.253,18.416,12,20.846Z" />',
+        briefcase:
+          '<path d="M19,4H17.9A5.009,5.009,0,0,0,13,0H11A5.009,5.009,0,0,0,6.1,4H5A5.006,5.006,0,0,0,0,9V19a5.006,5.006,0,0,0,5,5H19a5.006,5.006,0,0,0,5-5V9A5.006,5.006,0,0,0,19,4ZM11,2h2a3,3,0,0,1,2.816,2H8.184A3,3,0,0,1,11,2ZM5,6H19a3,3,0,0,1,3,3v3H2V9A3,3,0,0,1,5,6ZM19,22H5a3,3,0,0,1-3-3V14h9v1a1,1,0,0,0,2,0V14h9v5A3,3,0,0,1,19,22Z" />',
+        memo: '<path d="m16,0h-8C5.243,0,3,2.243,3,5v14c0,2.757,2.243,5,5,5h8c2.757,0,5-2.243,5-5V5c0-2.757-2.243-5-5-5Zm3,19c0,1.654-1.346,3-3,3h-8c-1.654,0-3-1.346-3-3V5c0-1.654,1.346-3,3-3h8c1.654,0,3,1.346,3,3v14Zm-2-13c0,.553-.447,1-1,1h-8c-.553,0-1-.447-1-1s.447-1,1-1h8c.553,0,1,.447,1,1Zm0,5c0,.553-.447,1-1,1h-8c-.553,0-1-.447-1-1s.447-1,1-1h8c.553,0,1,.447,1,1Zm-4,5c0,.553-.447,1-1,1h-4c-.553,0-1-.447-1-1s.447-1,1-1h4c.553,0,1,.447,1,1Z" />',
+        home: '<path d="M19,24H5c-2.757,0-5-2.243-5-5V9.724c0-1.665,.824-3.215,2.204-4.145L9.203,.855c1.699-1.146,3.895-1.146,5.594,0l7,4.724c1.379,.93,2.203,2.479,2.203,4.145v9.276c0,2.757-2.243,5-5,5ZM12,1.997c-.584,0-1.168,.172-1.678,.517L3.322,7.237c-.828,.558-1.322,1.487-1.322,2.486v9.276c0,1.654,1.346,3,3,3h14c1.654,0,3-1.346,3-3V9.724c0-.999-.494-1.929-1.321-2.486L13.678,2.514c-.51-.345-1.094-.517-1.678-.517Z" />',
+        market:
+          '<path d="M23,22H5a3,3,0,0,1-3-3V1A1,1,0,0,0,0,1V19a5.006,5.006,0,0,0,5,5H23a1,1,0,0,0,0-2Z" /><path d="M6,20a1,1,0,0,0,1-1V12a1,1,0,0,0-2,0v7A1,1,0,0,0,6,20Z" /><path d="M10,10v9a1,1,0,0,0,2,0V10a1,1,0,0,0-2,0Z" /><path d="M15,13v6a1,1,0,0,0,2,0V13a1,1,0,0,0-2,0Z" /><path d="M20,9V19a1,1,0,0,0,2,0V9a1,1,0,0,0-2,0Z" /><path d="M6,9a1,1,0,0,0,.707-.293l3.586-3.586a1.025,1.025,0,0,1,1.414,0l2.172,2.172a3,3,0,0,0,4.242,0l5.586-5.586A1,1,0,0,0,22.293.293L16.707,5.878a1,1,0,0,1-1.414,0L13.121,3.707a3,3,0,0,0-4.242,0L5.293,7.293A1,1,0,0,0,6,9Z" />',
+        history:
+          '<path d="M12,0A11.972,11.972,0,0,0,4,3.073V1A1,1,0,0,0,2,1V4A3,3,0,0,0,5,7H8A1,1,0,0,0,8,5H5a.854.854,0,0,1-.1-.021A9.987,9.987,0,1,1,2,12a1,1,0,0,0-2,0A12,12,0,1,0,12,0Z" /><path d="M12,6a1,1,0,0,0-1,1v5a1,1,0,0,0,.293.707l3,3a1,1,0,0,0,1.414-1.414L13,11.586V7A1,1,0,0,0,12,6Z" />',
+        plan: '<path d="M1,24a1,1,0,0,0,.707-.293l6.619-6.619L9.574,18.38a5.169,5.169,0,0,0,3.605,1.614,3.991,3.991,0,0,0,1.339-.227,3.63,3.63,0,0,0,2.435-3.122,8.486,8.486,0,0,0-.222-3.027l-.214-1.042a1,1,0,0,1,.264-.943l1.587-1.588a.34.34,0,0,1,.236-.1.17.17,0,0,1,.167.065,3.077,3.077,0,0,0,3.971.432,3,3,0,0,0,.379-4.565L18.2.954a3.085,3.085,0,0,0-3.938-.4,3,3,0,0,0-.38,4.565l.076.076a.308.308,0,0,1,0,.434l-1.6,1.6a1,1,0,0,1-.954.261l-.817-.209a8.632,8.632,0,0,0-3.082-.233A3.863,3.863,0,0,0,4.25,9.634a4,4,0,0,0,.928,4.2l1.758,1.82L.293,22.293A1,1,0,0,0,1,24ZM6.135,10.3A1.856,1.856,0,0,1,7.713,9.036,6.7,6.7,0,0,1,8.406,9a6.622,6.622,0,0,1,1.681.217l.823.21a3.01,3.01,0,0,0,2.862-.785l1.6-1.6a2.31,2.31,0,0,0,0-3.262l-.076-.076a1,1,0,0,1,.134-1.528,1.084,1.084,0,0,1,1.356.19l4.924,4.924h0a1,1,0,0,1-.134,1.528,1.085,1.085,0,0,1-1.368-.2,2.212,2.212,0,0,0-1.584-.672,2.4,2.4,0,0,0-1.667.684l-1.586,1.587a3,3,0,0,0-.8,2.8l.219,1.058a6.646,6.646,0,0,1,.181,2.366,1.655,1.655,0,0,1-1.115,1.444,2.8,2.8,0,0,1-2.85-.9l-4.4-4.55A2.027,2.027,0,0,1,6.135,10.3Z" />',
+        chevronRight: '<path d="M7.412,24,6,22.588l9.881-9.881a1,1,0,0,0,0-1.414L6.017,1.431,7.431.017l9.862,9.862a3,3,0,0,1,0,4.242Z" />',
+        database: '<path d="m22.696 19.134-.974-.562c.166-.497.278-1.019.278-1.572s-.111-1.075-.278-1.572l.974-.562c.478-.276.642-.888.366-1.366s-.887-.643-1.366-.366l-.973.562c-.705-.794-1.644-1.375-2.723-1.594v-1.101c0-.552-.448-1-1-1s-1 .448-1 1v1.101c-1.079.22-2.018.801-2.723 1.594l-.973-.562c-.48-.277-1.09-.111-1.366.366-.276.479-.112 1.09.366 1.366l.974.562c-.166.497-.278 1.019-.278 1.572s.111 1.075.278 1.572l-.974.562c-.478.276-.642.888-.366 1.366.278.482.896.639 1.366.366l.973-.562c.705.794 1.644 1.375 2.723 1.594v1.101c0 .553.448 1 1 1s1-.447 1-1v-1.101c1.079-.22 2.018-.801 2.723-1.594l.973.562c.47.273 1.088.116 1.366-.366.276-.479.112-1.09-.366-1.366zm-5.696.866c-1.654 0-3-1.346-3-3s1.346-3 3-3 3 1.346 3 3-1.346 3-3 3zm-7.086 1.939c-.457.039-.93.061-1.414.061-4.206 0-6.5-1.463-6.5-2.214v-2.328c1.426.886 3.515 1.458 5.969 1.534h.031c.538 0 .982-.428.999-.97.017-.552-.417-1.013-.969-1.03-3.736-.114-6.031-1.528-6.031-2.492v-2.042c1.426.886 3.515 1.458 5.969 1.534h.031c.538 0 .982-.428.999-.97.017-.552-.417-1.013-.969-1.03-3.736-.115-6.031-1.529-6.031-2.493v-2.041c1.535.954 3.835 1.541 6.5 1.541s4.965-.588 6.5-1.541v.041c0 .552.448 1 1 1s1-.448 1-1v-3c.002-2.564-3.652-4.499-8.498-4.499s-8.5 1.935-8.5 4.5v15.286c0 2.767 4.276 4.214 8.5 4.214.53 0 1.064-.022 1.586-.068.55-.048.958-.532.91-1.082-.048-.551-.53-.97-1.083-.91zm-1.414-19.939c3.968 0 6.5 1.48 6.5 2.5s-2.532 2.5-6.5 2.5-6.5-1.48-6.5-2.5 2.532-2.5 6.5-2.5z" />',
+        download: '<path d="M9.84 18.16Q10.72 19.04 12 19.04Q13.28 19.04 14.16 18.16L17.36 14.88Q17.6 14.64 17.6 14.24Q17.6 13.84 17.32 13.56Q17.04 13.28 16.64 13.24Q16.24 13.2 15.92 13.52L12.96 16.4L13.04 0.96Q13.04 0.56 12.72 0.28Q12.4 0 12 0Q11.6 0 11.28 0.28Q10.96 0.56 10.96 0.96V16.4L8.08 13.52Q7.76 13.2 7.36 13.2Q6.96 13.2 6.68 13.48Q6.4 13.76 6.4 14.2Q6.4 14.64 6.64 14.88ZM23.04 16Q22.56 16 22.28 16.28Q22 16.56 22 17.04V20.96Q22 21.44 21.72 21.72Q21.44 22 21.04 22H3.04Q2.56 22 2.28 21.72Q2 21.44 2 20.96V16.96Q2 16.56 1.72 16.28Q1.44 16 1.04 16Q0.56 16 0.28 16.28Q0 16.56 0 17.04V20.96Q0 22.24 0.88 23.12Q1.76 24 2.96 24H21.04Q22.24 24 23.12 23.12Q24 22.24 24 20.96V16.96Q24 16.56 23.72 16.28Q23.44 16 23.04 16Z" />',
+        envelope: '<path d="M19,1H5A5.006,5.006,0,0,0,0,6V18a5.006,5.006,0,0,0,5,5H19a5.006,5.006,0,0,0,5-5V6A5.006,5.006,0,0,0,19,1ZM5,3H19a3,3,0,0,1,2.78,1.887l-7.658,7.659a3.007,3.007,0,0,1-4.244,0L2.22,4.887A3,3,0,0,1,5,3ZM19,21H5a3,3,0,0,1-3-3V7.5L8.464,13.96a5.007,5.007,0,0,0,7.072,0L22,7.5V18A3,3,0,0,1,19,21Z" />',
+        exclamation: '<path d="M24,24H12C5.383,24,0,18.617,0,12S5.383,0,12,0s12,5.383,12,12v12ZM12,2C6.486,2,2,6.486,2,12s4.486,10,10,10h10V12c0-5.514-4.486-10-10-10Zm1,3h-2V15h2V5Zm0,12h-2v2h2v-2Z" />',
+        exit: '<path d="M22.829,9.172,18.95,5.293a1,1,0,0,0-1.414,1.414l3.879,3.879a2.057,2.057,0,0,1,.3.39c-.015,0-.027-.008-.042-.008h0L5.989,11a1,1,0,0,0,0,2h0l15.678-.032c.028,0,.051-.014.078-.016a2,2,0,0,1-.334.462l-3.879,3.879a1,1,0,1,0,1.414,1.414l3.879-3.879a4,4,0,0,0,0-5.656Z" /> <path d="M7,22H5a3,3,0,0,1-3-3V5A3,3,0,0,1,5,2H7A1,1,0,0,0,7,0H5A5.006,5.006,0,0,0,0,5V19a5.006,5.006,0,0,0,5,5H7a1,1,0,0,0,0-2Z" />',
+        incognito: '<path d="M16.5,17a3.5,3.5,0,0,0-3.235,2.174,4.685,4.685,0,0,0-2.53,0,3.494,3.494,0,1,0,.193,2.033A3.52,3.52,0,0,1,12,21a3.514,3.514,0,0,1,1.072.207A3.5,3.5,0,1,0,16.5,17Zm-9,5A1.5,1.5,0,1,1,9,20.5,1.5,1.5,0,0,1,7.5,22Zm9,0A1.5,1.5,0,1,1,18,20.5,1.5,1.5,0,0,1,16.5,22ZM19.975,8.675C19.709.612,15.3.026,15.105.006A.924.924,0,0,0,15,0a4.509,4.509,0,0,0-2.416.818,1.018,1.018,0,0,1-1.167,0A4.514,4.514,0,0,0,9,0,.924.924,0,0,0,8.9.006c-.194.02-4.6.606-4.87,8.669C2.693,9.122,0,10.243,0,12c0,3.69,6.194,4,12,4s12-.31,12-4C24,10.243,21.307,9.122,19.975,8.675ZM9.055,2.005a2.632,2.632,0,0,1,1.215.452,3.026,3.026,0,0,0,3.461,0,2.64,2.64,0,0,1,1.206-.452c.445.106,2.909.964,3.056,6.858A13.207,13.207,0,0,1,12,10,13.217,13.217,0,0,1,6.007,8.864C6.155,2.92,8.658,2.1,9.055,2.005ZM12,14C3.735,14,2,12.912,1.988,12.082a6.04,6.04,0,0,1,2.86-1.574A14.557,14.557,0,0,0,12,12a14.557,14.557,0,0,0,7.152-1.492A6.829,6.829,0,0,1,22,12C22,12.912,20.265,14,12,14Z" />',
+        terms: '<path d="M10,23c0,.552-.448,1-1,1H5c-2.757,0-5-2.243-5-5V5C0,2.243,2.243,0,5,0H13c2.757,0,5,2.243,5,5v2c0,.552-.448,1-1,1s-1-.448-1-1v-2c0-1.654-1.346-3-3-3H5c-1.654,0-3,1.346-3,3v14c0,1.654,1.346,3,3,3h4c.552,0,1,.448,1,1ZM14,6c0-.552-.448-1-1-1H5c-.552,0-1,.448-1,1s.448,1,1,1H13c.552,0,1-.448,1-1ZM5,15c-.552,0-1,.448-1,1s.448,1,1,1h2c.552,0,1-.448,1-1s-.448-1-1-1h-2Zm19,2c0,3.86-3.14,7-7,7s-7-3.14-7-7,3.14-7,7-7,7,3.14,7,7Zm-2,0c0-2.757-2.243-5-5-5s-5,2.243-5,5,2.243,5,5,5,5-2.243,5-5Zm-5-4c-.828,0-1.5,.672-1.5,1.5s.672,1.5,1.5,1.5,1.5-.672,1.5-1.5-.672-1.5-1.5-1.5Zm0,4c-.552,0-1,.448-1,1v2c0,.552,.448,1,1,1s1-.448,1-1v-2c0-.552-.448-1-1-1Zm-7-6c0-.552-.448-1-1-1H5c-.552,0-1,.448-1,1s.448,1,1,1h4c.552,0,1-.448,1-1Z" />',
+      };
+      const LOGO_SRC = "/src/assets/logo-no-bg.png";
+
+      function icon(name, size = 16) {
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+      }
+
+      function roundButton(iconName, label, { size = 16, frosted = false } = {}) {
+        return `<button type="button" class="RoundButton_main RoundButton_l${frosted ? " RoundButton_frosted" : ""}" aria-label="${label}" title="${label}">${icon(iconName, size)}</button>`;
+      }
+
+      function logoLink() {
+        return `<a class="app_bar_logo" href="#" aria-label="Taigu 首頁"><img src="${LOGO_SRC}" alt="" /></a>`;
+      }
+
+      function liveIndicator() {
+        return '<span class="LiveIndicator_main"><span class="LiveIndicator_dot LiveIndicator_breathing" aria-hidden="true"></span>盤中</span>';
+      }
+
+      // ---------- Mock content ----------
+
+      const EARNING_ROWS = [
+        ["長榮", "2603", "+$346,523"],
+        ["國泰永續高股息", "00878", "+$259,710"],
+        ["元大高股息", "0056", "+$211,720"],
+        ["元大台灣50", "0050", "+$205,350"],
+        ["大立光", "3008", "+$203,300"],
+        ["台積電", "2330", "+$187,600"],
+        ["聯發科", "2454", "+$142,800"],
+        ["鴻海", "2317", "+$98,460"],
+        ["中華電", "2412", "+$61,200"],
+        ["富邦金", "2881", "+$48,930"],
+      ];
+
+      function earningContent() {
+        return `
+          <section class="card">
+            <div class="label">實現損益</div>
+            <div class="big_number gain">+$1,865,448</div>
+            <div class="sub_numbers"><span>資本利得 +$1,585,366</span><span>現金股利 +$280,082</span></div>
+          </section>
+          <section class="card rows">
+            ${EARNING_ROWS.map(
+              ([name, sid, amount]) =>
+                `<div class="row"><span>${name}<span class="row_sid">${sid}</span></span><span class="gain">${amount}</span></div>`,
+            ).join("")}
+          </section>`;
+      }
+
+      function lineChart() {
+        return `<svg class="chart" viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" points="0,70 20,64 40,68 60,55 80,58 100,46 120,50 140,38 160,42 180,30 200,36 220,24 240,28 260,18 280,22 300,12" /></svg>`;
+      }
+
+      function indexContent(variant) {
+        return `
+          ${variant === "proposed" ? '<p class="data_time">行情日期 <time datetime="2026-12-05">2026/12/05</time></p>' : ""}
+          <div class="market_cards">
+            <section class="card"><div class="label">加權指數</div><div class="big_number">23,456.78</div><div class="sub_numbers gain">▲123.45（+0.53%）</div></section>
+            <section class="card"><div class="label">櫃買指數</div><div class="big_number">261.37</div><div class="sub_numbers gain">▲1.82（+0.70%）</div></section>
+          </div>
+          <section class="card">${lineChart()}</section>
+          <section class="card">${lineChart()}</section>`;
+      }
+
+      function detailsContent(variant, layout) {
+        const toolbar =
+          variant === "current" && layout === "wide"
+            ? `<div class="hero_toolbar">${roundButton("back", "回列表")}<span class="hero_toolbar_spacer"></span>${roundButton("heart", "加入關注", { size: 18 })}${roundButton("briefcase", "公司資訊", { size: 18 })}${roundButton("memo", "編輯筆記", { size: 18 })}</div>`
+            : "";
+        return `
+          <section class="card" data-stock-name-card>
+            ${toolbar}
+            <h2 class="stock_name" data-stock-name>台積電<span class="stock_name_sid">2330</span></h2>
+            <div class="big_number">1,085</div>
+            <div class="sub_numbers gain">▲15（+1.40%）・12/05 13:30</div>
+            ${lineChart()}
+          </section>
+          <section class="card">
+            <div class="label">我的持股</div>
+            <div class="rows">
+              <div class="row"><span>持有股數</span><span>3,000 股</span></div>
+              <div class="row"><span>平均成本</span><span>$812.40</span></div>
+              <div class="row"><span>未實現損益</span><span class="gain">+$817,800</span></div>
+            </div>
+          </section>
+          <section class="card">
+            <div class="label">交易紀錄</div>
+            <div class="rows">
+              ${["2026-11-20 買進 1,000 股", "2026-08-04 買進 1,000 股", "2026-03-15 買進 1,000 股", "2025-12-02 賣出 500 股", "2025-09-18 買進 500 股"]
+                .map((text) => `<div class="row"><span>${text}</span></div>`)
+                .join("")}
+            </div>
+          </section>`;
+      }
+
+      function editorContent() {
+        const field = (legend, value) =>
+          `<fieldset class="LabeledInput_main"><legend>${legend}</legend><input aria-label="${legend}" value="${value}" /></fieldset>`;
+        return `
+          <div class="form">
+            ${field("股票", "2330 台積電")}
+            ${field("交易日期", "2026-12-05")}
+            ${field("成交單價", "1,085")}
+            ${field("成交股數", "1,000")}
+            ${field("手續費", "1,546")}
+            ${field("證交稅", "0")}
+            <button type="button" class="Button_main Button_primary_fill Button_l"><span class="Button_content">新增交易紀錄</span></button>
+          </div>`;
+      }
+
+      function legalBody() {
+        const sections = [
+          ["適用範圍", "本隱私權政策適用於您使用 Taigu 時，所涉及的個人資料蒐集、運用與保護。"],
+          ["個人資料之蒐集", "我們會蒐集您登入時提供的帳號資料，以及您在 Taigu 記下的交易紀錄、現金股利與買賣計畫。"],
+          ["個人資料之運用", "這些資料只用來提供記帳、統計與分析功能，不會出售給第三方。"],
+          ["資料保存期間", "您刪除帳號後，我們會在法令允許的期間內刪除您的資料。"],
+          ["Cookie 之使用", "我們使用必要的 Cookie 維持您的登入狀態。"],
+          ["資料之安全", "我們以加密連線傳輸您的資料，並限制能存取資料的人員。"],
+          ["您的權利", "您可以隨時在「資料控制」匯出或刪除您在 Taigu 的資料。"],
+          ["第三方服務", "登入使用 Google 帳號，付款由綠界科技處理，我們不會取得您的信用卡號碼。"],
+          ["政策修訂", "本政策修訂時，我們會在網站上公告修訂後的內容。"],
+          ["聯絡我們", "對本政策有任何疑問，請透過「回報問題」與我們聯絡。"],
+        ];
+        return `<div class="legal_body"><p class="label">最後更新日期：2026/11/28</p>${sections
+          .map(([title, text]) => `<h2>${title}</h2><p>${text}</p>`)
+          .join("")}</div>`;
+      }
+
+      function settingsRow(inner) {
+        return `<div class="BeautifulRow_main BeautifulRow_reactive"><button type="button" class="BeautifulRow_mask"></button><div class="BeautifulRow_value">${inner}</div><div class="BeautifulRow_tail_mark">${icon("chevronRight", 13)}</div></div>`;
+      }
+
+      function settingsBlock(title, rows) {
+        return `<section class="BeautifulBlock_main">${title ? `<h2 class="BeautifulBlock_title">${title}</h2>` : ""}<div class="BeautifulBlock_content">${rows.join("")}</div></section>`;
+      }
+
+      function settingsContent() {
+        const row = (iconName, text, extra = "") =>
+          settingsRow(`<div class="settings_row ${extra}">${icon(iconName)}${text}</div>`);
+        return `<div class="settings_content">
+          ${settingsBlock("帳號", [
+            settingsRow('<div class="settings_row settings_user"><span class="avatar"></span><span class="settings_user_name">示範帳號</span></div>'),
+            row("envelope", '<span class="settings_email"><span>Email</span><span>demo@example.com</span></span>'),
+            row("database", "資料控制"),
+          ])}
+          ${settingsBlock("付款與方案", [
+            `<div class="BeautifulRow_main BeautifulRow_reactive"><button type="button" class="BeautifulRow_mask"></button><div class="BeautifulRow_label">目前方案</div><div class="BeautifulRow_value">Standard</div><div class="BeautifulRow_tail_mark">${icon("chevronRight", 13)}</div></div>`,
+          ])}
+          ${settingsBlock("關於", [
+            row("download", "安裝 Taigu"),
+            row("incognito", "隱私權政策"),
+            row("terms", "服務條款"),
+            row("exclamation", "問題回報"),
+          ])}
+          ${settingsBlock("", [row("exit", "登出", "danger")])}
+        </div>`;
+      }
+
+      // ---------- Screens ----------
+
+      const SCREENS = {
+        earning: { title: "收益分析", back: "回儀表板", nav: "home", content: earningContent },
+        index: { title: "大盤指數", back: "回儀表板", nav: "home", addon: liveIndicator(), content: indexContent },
+        details: { title: "台積電", meta: "2330", back: "返回", nav: "market", reveal: true, content: detailsContent },
+        editor: { title: "新增交易紀錄", back: "返回", nav: null, surface: true, noWide: true, content: editorContent },
+        legal: { title: "隱私權政策", back: "返回", nav: null, surface: true, noSidebar: true, content: legalBody },
+        settings: { title: "帳號與設定", back: "回儀表板", nav: null, subtle: true, noSidebar: true, content: settingsContent },
+      };
+
+      // ?screen=details&version=current&openedIn=pwa opens the draft on that combination.
+      const params = new URLSearchParams(location.search);
+      const state = {
+        screen: params.get("screen") ?? "earning",
+        openedIn: params.get("openedIn") ?? "browser",
+        version: params.get("version") ?? "proposed",
+      };
+
+      function proposedBar(screen, layout) {
+        const start =
+          state.screen === "legal" && state.openedIn === "browser" ? logoLink() : roundButton("back", screen.back);
+        let end = "";
+        if (state.screen === "details") {
+          end =
+            roundButton("heart", "加入關注", { size: 18 }) +
+            (layout === "wide"
+              ? roundButton("briefcase", "公司資訊", { size: 18 }) + roundButton("memo", "編輯筆記", { size: 18 })
+              : "");
+        }
+        const title = `<span class="app_bar_title_text">${screen.title}</span>${screen.meta ? `<span class="app_bar_title_meta"> ${screen.meta}</span>` : ""}${screen.addon ?? ""}`;
+        return `
+          <header class="app_bar" data-reveal="${Boolean(screen.reveal)}">
+            <div class="app_bar_row">
+              <div class="app_bar_start">${start}</div>
+              <h1 class="app_bar_title">${title}</h1>
+              <div class="app_bar_end">${end}</div>
+            </div>
+          </header>`;
+      }
+
+      function currentHeader(screen, layout) {
+        if (state.screen === "earning" || state.screen === "index") {
+          const aside = state.screen === "index" ? '<time class="page_header_date">行情日期 2026/12/05</time>' : "";
+          return `
+            <div class="current_header_row">
+              <header class="PageHeader_main">
+                <button type="button" class="RoundButton_main RoundButton_l PageHeader_back" aria-label="${screen.back}">${icon("back")}</button>
+                <div class="PageHeader_title"><div class="PageHeader_title_text"><h1>${screen.title}</h1>${screen.addon ?? ""}</div>${aside}</div>
+              </header>
+            </div>`;
+        }
+        if (state.screen === "editor") {
+          return `
+            <header class="FormPageShell_header">
+              <div class="FormPageShell_header_action">${roundButton("back", "返回")}</div>
+              <h1>${screen.title}</h1>
+              <div class="FormPageShell_header_action"></div>
+            </header>`;
+        }
+        if (state.screen === "settings") {
+          return `
+            <div class="current_settings_header">
+              <header class="PageHeader_main">
+                <button type="button" class="RoundButton_main RoundButton_l PageHeader_back" aria-label="上一頁">${icon("back")}</button>
+                <div class="PageHeader_title"><div class="PageHeader_title_text"><h1>${screen.title}</h1></div></div>
+              </header>
+            </div>`;
+        }
+        if (state.screen === "legal") {
+          const back = state.openedIn === "pwa" ? roundButton("back", "上一頁") : "";
+          return `<div class="legal_header">${back}<img src="${LOGO_SRC}" alt="Taigu" /><h1>${screen.title}</h1></div>`;
+        }
+        return "";
+      }
+
+      // Details puts its narrow back and favorite buttons, and the name that shows once
+      // the name scrolls away, over the page instead of in a header.
+      function currentOverlays(layout) {
+        if (state.version !== "current" || state.screen !== "details" || layout !== "narrow") return "";
+        return `
+          <div class="current_float start" data-frost-on-scroll>${roundButton("back", "回列表")}</div>
+          <div class="current_float end" data-frost-on-scroll>${roundButton("heart", "加入關注", { size: 20 })}</div>
+          <div class="current_float current_pill" data-pill><span>台積電</span><span class="current_pill_sid">2330</span></div>`;
+      }
+
+      function bottomNav(active) {
+        const items = [
+          ["home", "儀表板"],
+          ["market", "市場"],
+          ["history", "歷史紀錄"],
+          ["plan", "買賣計畫"],
+        ];
+        return `<nav class="bottom_nav" aria-label="主選單">${items
+          .map(([name, label]) => `<span class="bottom_nav_item${name === active ? " active" : ""}">${icon(name, 22)}${label}</span>`)
+          .join("")}<span class="bottom_nav_item"><span class="avatar"></span>帳號</span></nav>`;
+      }
+
+      function sidebar(active) {
+        const items = [
+          ["home", "儀表板"],
+          ["market", "市場"],
+          ["history", "歷史紀錄"],
+          ["plan", "買賣計畫"],
+        ];
+        return `<aside class="sidebar"><div class="sidebar_logo"><img src="${LOGO_SRC}" alt="Taigu" /></div>${items
+          .map(([name, label]) => `<span class="sidebar_item${name === active ? " active" : ""}">${icon(name, 18)}${label}</span>`)
+          .join("")}</aside>`;
+      }
+
+      function renderDevice(element, layout) {
+        const screen = SCREENS[state.screen];
+        element.classList.toggle("surface", Boolean(screen.surface));
+        element.classList.toggle("subtle", Boolean(screen.subtle));
+        element.classList.toggle("no_nav", !screen.nav);
+        // Each page's own content width, so the header lines up with the content under it.
+        const contentMaxWidth = { index: "1320px", legal: "46em", settings: "720px" }[state.screen] ?? "1120px";
+        element.style.setProperty("--content-max-width", contentMaxWidth);
+        if (layout === "wide" && screen.noWide) {
+          element.innerHTML =
+            '<div class="no_wide_note">寬版的新增紀錄開成視窗，視窗有自己的標題，不在這次的範圍。</div>';
+          return;
+        }
+        const header = state.version === "proposed" ? proposedBar(screen, layout) : currentHeader(screen, layout);
+        const body =
+          state.screen === "editor"
+            ? `<div class="content">${screen.content(state.version, layout)}</div>`
+            : state.screen === "legal" || state.screen === "settings"
+              ? screen.content()
+              : `<div class="content"${
+                  state.version === "current" && state.screen === "details" && layout === "narrow"
+                    ? ' style="padding-top: var(--space-800)"'
+                    : ""
+                }>${screen.content(state.version, layout)}</div>`;
+        const scroller = `<div class="scroller">${header}${body}</div>`;
+        if (layout === "narrow") {
+          element.innerHTML = scroller + currentOverlays(layout) + (screen.nav ? bottomNav(screen.nav) : "");
+        } else {
+          element.innerHTML = (screen.noSidebar ? "" : sidebar(screen.nav)) + scroller;
+        }
+        const scrollerElement = element.querySelector(".scroller");
+        scrollerElement.addEventListener("scroll", () => updateScrollState(element));
+        updateScrollState(element);
+      }
+
+      function updateScrollState(element) {
+        const scrollerElement = element.querySelector(".scroller");
+        if (!scrollerElement) return;
+        const scrollTop = scrollerElement.scrollTop;
+        const bar = element.querySelector(".app_bar");
+        if (bar) {
+          // The frost follows the scroll distance over the first 48px.
+          bar.style.setProperty("--frost-progress", String(Math.min(scrollTop / 48, 1)));
+          const name = element.querySelector("[data-stock-name]");
+          if (name) {
+            // Show the title as soon as the name starts to slide under the bar, so the
+            // bar never covers the name while its own title slot is empty.
+            const isNameUnderBar =
+              name.getBoundingClientRect().top < bar.getBoundingClientRect().bottom;
+            bar.classList.toggle("is_revealed", isNameUnderBar);
+          }
+        }
+        element.querySelectorAll("[data-frost-on-scroll] .RoundButton_main").forEach((button) => {
+          button.classList.toggle("RoundButton_frosted", scrollTop > 120);
+        });
+        element.querySelector("[data-pill]")?.classList.toggle("show", scrollTop > 120);
+      }
+
+      function render() {
+        document.getElementById("openedInControl").hidden = state.screen !== "legal";
+        renderDevice(document.getElementById("phoneTop"), "narrow");
+        renderDevice(document.getElementById("phoneScrolled"), "narrow");
+        renderDevice(document.getElementById("desktop"), "wide");
+        const scrolled = document.querySelector("#phoneScrolled .scroller");
+        scrolled.scrollTop = 220;
+        updateScrollState(document.getElementById("phoneScrolled"));
+      }
+
+      document.querySelectorAll("[data-group]").forEach((list) => {
+        const triggers = [...list.querySelectorAll(".SegmentedControl_trigger")];
+        const select = (index) => {
+          triggers.forEach((trigger, i) => {
+            const selected = i === index;
+            trigger.setAttribute("aria-selected", selected);
+            trigger.dataset.state = selected ? "active" : "inactive";
+            trigger.tabIndex = selected ? 0 : -1;
+          });
+          list.style.setProperty("--active-index", index);
+        };
+        const initial = triggers.findIndex((trigger) => trigger.dataset.value === state[list.dataset.group]);
+        select(initial);
+        triggers.forEach((trigger, index) => {
+          trigger.addEventListener("click", () => {
+            select(index);
+            state[list.dataset.group] = trigger.dataset.value;
+            render();
+          });
+        });
+      });
+
+      render();
+    </script>
+  </body>
+</html>
