@@ -15,9 +15,7 @@ $touch-target-min-size: 44px;
   width: min(100%, 1120px);
   min-height: 100%;
   margin: 0 auto;
-  --page-padding-inline: var(--space-400);
-  padding: var(--space-400) var(--page-padding-inline)
-    calc(var(--space-1000) + var(--space-600));
+  padding: var(--space-400) var(--space-400) calc(var(--space-1000) + var(--space-600));
   color: var(--color-text-primary);
   letter-spacing: 0;
   container: market-page / inline-size;
@@ -246,21 +244,6 @@ $touch-target-min-size: 44px;
   flex-direction: column;
   min-height: 0;
   margin-top: var(--space-200);
-
-  // The list's scroller reaches into the page's side padding, so the scrollbar sits
-  // beside the card and the wheel scrolls the list over the padding too.
-  @include ds.wide-layout {
-    --list-gutter: var(--page-padding-inline);
-    margin-inline: calc(-1 * var(--list-gutter));
-    container-type: inline-size;
-  }
-
-  @include ds.narrow-layout {
-    padding-bottom: calc(
-      var(--space-1000) + var(--space-800) + var(--layout-footer-height) +
-        env(safe-area-inset-bottom)
-    );
-  }
 }
 
 // Fills the rest of the window, or hugs the rows when they are fewer. Frosted, as
@@ -271,7 +254,6 @@ $touch-target-min-size: 44px;
   min-height: 0;
 
   @include ds.wide-layout {
-    margin-inline: var(--list-gutter);
     border-radius: var(--radius-2xl);
     background-color: var(--color-bg-frosted);
     box-shadow: var(--shadow-sm);
@@ -283,7 +265,7 @@ $touch-target-min-size: 44px;
     // Only a little below the last row, since the card hugs a short list and a
     // row-high gap there would read as a missing row.
     padding-bottom: var(--space-100);
-    @include ds.card-scroller(var(--list-gutter), var(--radius-2xl));
+    @include ds.card-scroller(var(--radius-2xl));
   }
 
   @include ds.narrow-layout {

@@ -196,7 +196,7 @@ $-content-max-width: 1400px;
         border-radius: var(--radius-2xl);
         box-shadow: var(--shadow-sm);
         padding-bottom: var(--space-600);
-        overflow: auto;
+        @include ds.card-scroller(var(--radius-2xl));
         @include -content-height {
           overflow: visible;
         }

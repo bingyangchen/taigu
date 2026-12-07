@@ -292,45 +292,18 @@
           box-shadow: var(--shadow-sm);
         }
 
-        /*
-         * The card-scroller mixin of main (styles/mixins/_card-scroller.scss), with
-         * the page's side padding as the gutter: the scroller reaches into the
-         * padding, so the scrollbar sits beside the card and the wheel works there
-         * too, and a mask rounds the rows to the card's corners.
-         */
+        /* The card-scroller mixin of main (styles/mixins/_card-scroller.scss). */
         .list_scroller {
-          --gutter: var(--space-400);
-          --radius: var(--radius-2xl);
-          --corner: radial-gradient(
-            closest-side,
-            var(--color-mask-opaque) calc(100% - 0.5px),
-            transparent
-          );
-          display: grid;
-          grid-template-columns: 100cqi;
-          margin-inline: calc(-1 * var(--gutter));
-          padding-inline-start: var(--gutter);
+          position: relative;
           /*
            * Less than the --space-600 of the Records list: the card hugs a short list,
            * and a gap the height of a row under the last one reads as a missing row.
            */
           padding-bottom: var(--space-100);
           overflow: hidden auto;
-          mask:
-            linear-gradient(var(--color-mask-opaque) 0 0) right / min(var(--gutter), 20px) 100%
-              no-repeat,
-            linear-gradient(var(--color-mask-opaque) 0 0) center / calc(100% - 2 * var(--gutter))
-              calc(100% - 2 * var(--radius)) no-repeat,
-            linear-gradient(var(--color-mask-opaque) 0 0) center /
-              calc(100% - 2 * var(--gutter) - 2 * var(--radius)) 100% no-repeat,
-            var(--corner) left var(--gutter) top 0 / calc(2 * var(--radius)) calc(2 * var(--radius))
-              no-repeat,
-            var(--corner) right var(--gutter) top 0 / calc(2 * var(--radius))
-              calc(2 * var(--radius)) no-repeat,
-            var(--corner) left var(--gutter) bottom 0 / calc(2 * var(--radius))
-              calc(2 * var(--radius)) no-repeat,
-            var(--corner) right var(--gutter) bottom 0 / calc(2 * var(--radius))
-              calc(2 * var(--radius)) no-repeat;
+          border-radius: var(--radius-2xl);
+          scrollbar-gutter: stable;
+          scrollbar-width: thin;
         }
 
         /* The two-line rows inside the card keep the card's inner edge. */

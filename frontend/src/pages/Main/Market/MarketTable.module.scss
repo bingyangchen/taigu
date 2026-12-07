@@ -29,10 +29,9 @@ $sort-icon-size: 12px;
 
   // Stays in view while the rows scroll. Opaque, so the rows do not show through it,
   // yet the same color as the frosted card: the card's color over the page's gradient
-  // fixed to the viewport. A backdrop-filter would not blur the rows, since the
-  // scroller's mask makes the scroller the backdrop root. Where fixed backgrounds are
-  // not supported, as on iPadOS, the header takes the gradient's top color, a shade
-  // off.
+  // fixed to the viewport. A backdrop-filter would only blur the rows, not hide them.
+  // Where fixed backgrounds are not supported, as on iPadOS, the header takes the
+  // gradient's top color, a shade off.
   thead th {
     position: sticky;
     top: 0;
