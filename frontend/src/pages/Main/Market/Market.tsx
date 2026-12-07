@@ -636,6 +636,7 @@ function Market() {
             onChange={handleSubpageChange}
           />
           {isLive && <LiveIndicator subject="價格" />}
+          {renderUpdateFailure()}
         </div>
         <div className={styles.metrics}>{renderMetrics(activeTab)}</div>
       </section>
@@ -649,7 +650,6 @@ function Market() {
             onChange={(keyword) => dispatch(changeMarketSearchText(keyword))}
           />
         </div>
-        {renderUpdateFailure()}
         <div className={styles.sort_menu}>
           <select
             aria-label="排序股票"

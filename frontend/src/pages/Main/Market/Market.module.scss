@@ -125,6 +125,7 @@ $one-row-controls-min-width: 640px;
 }
 
 .update_failure button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -139,6 +140,16 @@ $one-row-controls-min-width: 640px;
 
   &:focus-visible {
     @include ds.focus-ring;
+  }
+
+  // Touch screens need a 44px target; it reaches past the button without making the
+  // tabs row taller.
+  @media (any-pointer: coarse) {
+    &::after {
+      position: absolute;
+      inset: -6px;
+      content: "";
+    }
   }
 
   @media (hover: hover) {

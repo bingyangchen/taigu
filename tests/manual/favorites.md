@@ -319,7 +319,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 7. 點選「持股」。
 8. 點選「關注」。
 
-預期：第 8 步之後，控制列顯示 ↻，2330 那一列仍顯示 1,000。
+預期：第 8 步之後，畫面顯示 ↻，2330 那一列仍顯示 1,000。
 
 ## FAV-R12.2 點選重新整理按鈕
 
@@ -343,7 +343,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 3. 開啟 `https://local.taigu.tw/`，等儀表板載入完成。
 4. 點選側邊欄的「市場」，再點選「關注」。
 5. 封鎖 API。
-6. 點選「持股」，再點選「關注」，確認控制列出現 ↻。
+6. 點選「持股」，再點選「關注」，確認畫面出現 ↻。
 7. 執行「設定價格」指令，把 2330 設成 `close_price=1010, fluct_price=10`。
 8. 解除 API 封鎖。
 9. 不點選 ↻，停在「關注」分頁等 30 秒。
