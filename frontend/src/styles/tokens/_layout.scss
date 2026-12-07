@@ -35,6 +35,8 @@ $layout: (
   // The widest a record list grows on a wide screen, so a row stays easy to read
   // across.
   list-max-width: 780px,
+  // A search box, and a select that shares its row.
+  search-box-height: 48px,
   search-box-width: 280px,
   // The toast list and ACCT-R18's notice, which share a corner in the wide layout.
   toast-width: 360px,

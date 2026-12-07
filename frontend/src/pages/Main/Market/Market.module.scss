@@ -10,15 +10,6 @@ $summary-one-row-min-width: 640px;
 $retry-button-size: 32px;
 $touch-target-min-size: 44px;
 
-// The height of the records and plans pages' search field.
-$control-height: 48px;
-
-// The look of the records and plans pages' search field in the narrow layout.
-@mixin -narrow-quiet-field {
-  @include ds.quiet-field;
-  border: 0.5px solid var(--color-border-subtle);
-}
-
 .main {
   position: relative;
   display: flex;
@@ -110,7 +101,7 @@ $control-height: 48px;
   display: flex;
   align-items: center;
   min-width: 0;
-  height: $control-height;
+  height: var(--layout-search-box-height);
   border-radius: var(--radius-pill);
 
   @include ds.wide-layout {
@@ -127,7 +118,7 @@ $control-height: 48px;
 
   @include ds.narrow-layout {
     flex: 1 1 auto;
-    @include -narrow-quiet-field;
+    @include ds.hairline-quiet-field;
   }
 }
 
@@ -149,7 +140,7 @@ $control-height: 48px;
 .sort_menu {
   position: relative;
   flex: 0 0 auto;
-  height: $control-height;
+  height: var(--layout-search-box-height);
 
   // At the row's end, so the search box grows into the gap on focus without moving it.
   margin-inline-start: auto;
@@ -195,7 +186,7 @@ $control-height: 48px;
     select {
       position: absolute;
       inset: 0;
-      @include -narrow-quiet-field;
+      @include ds.hairline-quiet-field;
       color: transparent;
     }
   }

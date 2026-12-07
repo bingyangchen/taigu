@@ -17,22 +17,16 @@
     justify-content: center;
     align-self: center;
     width: calc(100% - 32px);
-    height: 48px;
+    height: var(--layout-search-box-height);
     margin: var(--space-150) var(--space-200) var(--space-200);
     padding: var(--space-100) var(--space-050);
-    border: 0.5px solid var(--color-border-subtle);
-    background-color: var(--color-bg-muted);
+    @include ds.hairline-quiet-field;
     backdrop-filter: blur(10px) saturate(150%);
     transition:
+      ds.$quiet-field-transition,
       transform var(--duration-base) var(--ease-standard),
-      opacity var(--duration-base) var(--ease-standard),
-      background-color var(--duration-fast) var(--ease-standard),
-      border-color var(--duration-fast) var(--ease-standard);
+      opacity var(--duration-base) var(--ease-standard);
     will-change: transform;
-
-    &:focus-within {
-      @include ds.quiet-field-focused;
-    }
 
     // The component sets `top`, since it also measures against it.
     &.detached {
@@ -46,11 +40,11 @@
     }
 
     &.no_transition {
-      transition: none;
+      transition: ds.$quiet-field-transition;
     }
 
     @media (prefers-reduced-motion: reduce) {
-      transition: none;
+      transition: ds.$quiet-field-transition;
     }
   }
 
@@ -61,7 +55,7 @@
     position: sticky;
     top: var(--space-150);
     align-self: flex-start;
-    height: 48px;
+    height: var(--layout-search-box-height);
     margin: var(--space-150) 0;
     @include ds.expanding-search-box;
 

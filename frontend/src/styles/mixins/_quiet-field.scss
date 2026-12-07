@@ -1,24 +1,26 @@
-$-transition: (
+$quiet-field-transition: (
   background-color var(--duration-fast) var(--ease-standard),
   border-color var(--duration-fast) var(--ease-standard)
 );
-
-// The focused look of a quiet field, for a field that keeps its own resting look.
-@mixin quiet-field-focused {
-  border-color: var(--color-border-medium);
-  background-color: var(--color-bg-frosted);
-}
 
 // A search field or select that sits on the segmented control's track colour and
 // takes the list's translucent background and a border only while focused.
 @mixin quiet-field {
   border: 1px solid transparent;
   background-color: var(--color-bg-muted);
-  transition: $-transition;
+  transition: $quiet-field-transition;
 
   &:focus-within {
-    @include quiet-field-focused;
+    border-color: var(--color-border-medium);
+    background-color: var(--color-bg-frosted);
   }
+}
+
+// For a field in the narrow layout, where a hairline border keeps it apart from the
+// list behind it.
+@mixin hairline-quiet-field {
+  @include quiet-field;
+  border: 0.5px solid var(--color-border-subtle);
 }
 
 // For a search box in the wide layout.
@@ -26,7 +28,7 @@ $-transition: (
   @include quiet-field;
   width: var(--layout-search-box-width);
   transition:
-    $-transition,
+    $quiet-field-transition,
     width var(--duration-base) var(--ease-out);
 
   &:focus-within {
@@ -34,6 +36,6 @@ $-transition: (
   }
 
   @media (prefers-reduced-motion: reduce) {
-    transition: $-transition;
+    transition: $quiet-field-transition;
   }
 }
