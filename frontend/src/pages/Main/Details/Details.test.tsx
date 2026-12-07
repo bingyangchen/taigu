@@ -296,7 +296,11 @@ function expectDollars(label: string, amount: string): void {
 
 test("[STOCK-R2.3] writes a flat change without an arrow", async () => {
   await showStandardDetails("/market/2330", "intraday");
-  expect(screen.getByText("0.00 (0.00%)")).toBeInTheDocument();
+  const change = screen.getByText("0.00 (0.00%)");
+  // The price sits right before the line of the change, its $ drawn by DollarSign.
+  const price = change.parentElement?.previousElementSibling;
+  expect(price?.firstElementChild).toHaveClass(dollarSignStyles.main);
+  expect(price?.textContent).toBe("23.45");
 });
 
 test("[STOCK-R2.4] writes no change percent without a previous close", async () => {

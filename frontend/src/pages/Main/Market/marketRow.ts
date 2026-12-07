@@ -1,21 +1,28 @@
 import { formatSignedRate, roundRate } from "../../../components/rateFormat";
+import { formatPerShareAmount } from "../../../components/stockPriceFormat";
+import type { MarketStockValues } from "../../../utils/market";
 
 export type Tone = "up" | "down" | "neutral";
 
 /** What the market page shows for one stock, in the table or in a two-line row. */
-export interface MarketRow {
-  sid: string;
+export interface MarketRow extends MarketStockValues {
   name: string;
-  /** Null while the stock has no price, where the page shows "--". */
-  close: number | null;
-  fluctPrice: number;
   changeText: string;
-  shares: number;
-  averageCost: number;
-  marketValue: number | null;
-  xirr: number | null;
-  volume: number | null;
   planText: string | null;
+}
+
+/** How many placeholder rows the list or the table shows while it loads. */
+export const SKELETON_ROW_COUNT = 6;
+
+/** The word a screen reader hears before a change, whose arrow it does not read. */
+export const toneToChangeWord: Record<Tone, string> = {
+  up: "上漲",
+  down: "下跌",
+  neutral: "",
+};
+
+export function formatClose(close: number | null): string {
+  return close === null ? "--" : formatPerShareAmount(close);
 }
 
 export function getPriceTone(fluctPrice: number): Tone {

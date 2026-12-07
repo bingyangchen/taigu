@@ -1,7 +1,7 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { changeMarketPageSubpage } from "../../../redux/slices/MainPageSlice";
@@ -76,6 +76,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// Where a click on a row leads, since the detail page is not part of these tests.
+function CurrentPath() {
+  return <output aria-label="網址">{useLocation().pathname}</output>;
+}
+
 // The worker that turns trade records into holdings is not part of these tests, so
 // the holdings it would compute go straight into the store.
 async function showHoldings(heldShares: number, averageCost = 500): Promise<void> {
@@ -83,6 +88,7 @@ async function showHoldings(heldShares: number, averageCost = 500): Promise<void
     <Provider store={store}>
       <MemoryRouter initialEntries={["/market"]}>
         <Market />
+        <CurrentPath />
       </MemoryRouter>
     </Provider>,
   );
@@ -294,12 +300,53 @@ test("[FAV-R10.1] lists a favorite's price, change and volume in lots", async ()
   expect(getTableCell("2330", "成交量（張）")).toHaveTextContent(/^3,500$/u);
 });
 
+test("[HOLD-R6.3] opens a holding's details from its row", async () => {
+  showTable();
+  await showHoldings(100);
+  await fetchHoldingPrices();
+
+  await userEvent.click(getTableCell("2330", "庫存"));
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(
+    /^\/market\/holding\/2330$/u,
+  );
+});
+
+test("[HOLD-R6.4] lists a holding's numbers in two lines on the narrow layout", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  await showHoldings(500, 120);
+  await fetchHoldingPrices();
+
+  const row = screen.getByRole("button", { name: /^台積電 2330/u });
+  expect(row).toHaveTextContent(
+    /^台積電2330600庫存 500 股·年化報酬率 [+-]?[\d,.]+%▲6\.00 \(1\.01%\)$/u,
+  );
+});
+
 test("[FAV-R10.2] shows -- for a favorite without a price or volume", async () => {
   showTable();
   await showFavorites(makeStockPrice("3008", "大立光", 0, 0, 0));
 
   expect(within(getTableCell("3008", "價格")).getAllByText("--")).toHaveLength(2);
   expect(getTableCell("3008", "成交量（張）")).toHaveTextContent(/^--$/u);
+});
+
+test("[FAV-R10.3] opens a favorite's details from its row", async () => {
+  showTable();
+  await showFavorites(makeStockPrice("2330", "台積電", 1010, 10, 3_500_000));
+
+  await userEvent.click(getTableCell("2330", "成交量（張）"));
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(
+    /^\/market\/favorites\/2330$/u,
+  );
+});
+
+test("[FAV-R10.4] lists a favorite's numbers in two lines on the narrow layout", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  await showFavorites(makeStockPrice("2330", "台積電", 1010, 10, 3_500_000));
+
+  expect(screen.getByRole("button", { name: /^台積電 2330/u })).toHaveTextContent(
+    /^台積電23301,010成交量 3,500 張▲10\.00 \(1\.00%\)$/u,
+  );
 });
 
 test("[FAV-R8.3] sorts by the clicked header, and reverses on a second click", async () => {
@@ -437,6 +484,30 @@ test("[PLAN-R14.3] shows the nearest of several plans", async () => {
 test("[PLAN-R14.4] hides the distance while the stock has no price", async () => {
   const stockCell = await showHoldingWithPlans(0, makeTradePlan("buy", 100));
   expect(stockCell).not.toHaveTextContent(/距(買進|賣出)價/u);
+});
+
+test("[PLAN-R14.5] shows the distance to a plan in place of the volume on the narrow favorites", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  store.dispatch(fetchAllTradePlans.pending("plans"));
+  store.dispatch(fetchAllTradePlans.fulfilled([makeTradePlan("buy", 97)], "plans"));
+  await showFavorites(makeStockPrice("2330", "台積電", 100, 0, 3_500_000));
+
+  const row = screen.getByRole("button", { name: /^台積電 2330/u });
+  expect(row).toHaveTextContent("計畫：距買進價 3.0%");
+  expect(row).not.toHaveTextContent("成交量");
+});
+
+test("[PLAN-R14.6] shows no distance to a plan on the narrow holdings", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 100) };
+  store.dispatch(fetchAllTradePlans.pending("plans"));
+  store.dispatch(fetchAllTradePlans.fulfilled([makeTradePlan("buy", 97)], "plans"));
+  await showHoldings(1000);
+  await fetchHoldingPrices();
+
+  expect(screen.getByRole("button", { name: /^台積電 2330/u })).not.toHaveTextContent(
+    /距(買進|賣出)價/u,
+  );
 });
 
 test("explains a volume of -- for a favorite that has a price", async () => {

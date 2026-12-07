@@ -15,7 +15,9 @@ $touch-target-min-size: 44px;
   width: min(100%, 1120px);
   min-height: 100%;
   margin: 0 auto;
-  padding: var(--space-400) var(--space-400) calc(var(--space-1000) + var(--space-600));
+  --page-padding-inline: var(--space-400);
+  padding: var(--space-400) var(--page-padding-inline)
+    calc(var(--space-1000) + var(--space-600));
   color: var(--color-text-primary);
   letter-spacing: 0;
   container: market-page / inline-size;
@@ -34,10 +36,6 @@ $touch-target-min-size: 44px;
 
 // The page's only heading, for screen readers: the tabs already show it on screen.
 .page_title {
-  @include ds.visually-hidden;
-}
-
-.visually_hidden {
   @include ds.visually-hidden;
 }
 
@@ -252,7 +250,7 @@ $touch-target-min-size: 44px;
   // The list's scroller reaches into the page's side padding, so the scrollbar sits
   // beside the card and the wheel scrolls the list over the padding too.
   @include ds.wide-layout {
-    --list-gutter: var(--space-400);
+    --list-gutter: var(--page-padding-inline);
     margin-inline: calc(-1 * var(--list-gutter));
     container-type: inline-size;
   }
@@ -265,9 +263,8 @@ $touch-target-min-size: 44px;
   }
 }
 
-// Fills the rest of the window, or hugs the rows when they are fewer. White rather
-// than the frosted card of the 歷史紀錄 list, as ui-guidelines gives tables, so the
-// table's sticky header can hide the rows scrolling under it.
+// Fills the rest of the window, or hugs the rows when they are fewer. Frosted, as
+// the lists of the 歷史紀錄 and 買賣計畫 pages are.
 .list_card {
   display: flex;
   flex-direction: column;
@@ -276,7 +273,7 @@ $touch-target-min-size: 44px;
   @include ds.wide-layout {
     margin-inline: var(--list-gutter);
     border-radius: var(--radius-2xl);
-    background-color: var(--color-bg-surface);
+    background-color: var(--color-bg-frosted);
     box-shadow: var(--shadow-sm);
   }
 }
@@ -301,18 +298,6 @@ $touch-target-min-size: 44px;
 
 .down {
   color: var(--color-price-down);
-}
-
-.text_up {
-  color: var(--color-price-up);
-}
-
-.text_down {
-  color: var(--color-price-down);
-}
-
-.text_neutral {
-  color: var(--color-text-primary);
 }
 
 .neutral {

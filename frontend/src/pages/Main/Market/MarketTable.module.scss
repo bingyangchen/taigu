@@ -2,10 +2,6 @@
 
 $sort-icon-size: 12px;
 
-.visually_hidden {
-  @include ds.visually-hidden;
-}
-
 .table {
   width: 100%;
   border-collapse: separate;
@@ -31,14 +27,21 @@ $sort-icon-size: 12px;
     padding-right: var(--space-250);
   }
 
-  // Stays in view while the rows scroll, opaque so the rows do not show through it.
+  // Stays in view while the rows scroll. Opaque, so the rows do not show through it,
+  // yet the same color as the frosted card: the card's color over the page's gradient
+  // fixed to the viewport. A backdrop-filter would not blur the rows, since the
+  // scroller's mask makes the scroller the backdrop root. Where fixed backgrounds are
+  // not supported, as on iPadOS, the header takes the gradient's top color, a shade
+  // off.
   thead th {
     position: sticky;
     top: 0;
     z-index: 1;
     padding-block: var(--space-150);
     border-bottom-color: var(--color-border-default);
-    background: var(--color-bg-surface);
+    background:
+      linear-gradient(var(--color-bg-frosted) 0 0),
+      ds.shell-gradient() 0 0 / 100vw 100dvh no-repeat fixed;
     color: var(--color-text-secondary);
     font-weight: var(--font-weight-medium);
 
@@ -139,6 +142,8 @@ $sort-icon-size: 12px;
   svg {
     position: absolute;
     top: 50%;
+    width: $sort-icon-size;
+    height: $sort-icon-size;
     right: calc(100% - var(--space-050));
     transform: translateY(-50%);
 

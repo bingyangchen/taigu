@@ -1,4 +1,5 @@
-import React, { memo, useLayoutEffect, useRef, useState } from "react";
+import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
+import React, { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -30,14 +31,10 @@ import type {
 } from "../../../types";
 import Env from "../../../utils/env";
 import {
-  getAbsoluteFluctPercent,
   getAllMarketSids,
-  getAverageCost,
-  getClose,
   getStockName,
-  getStockXirr,
-  getVisibleMarketSids,
-  getVolume,
+  getVisibleMarketStocks,
+  type MarketStockValues,
 } from "../../../utils/market";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import { useMarketRefreshAfterRestore } from "../../../utils/network";
@@ -47,12 +44,15 @@ import { useIsWidthAtLeast } from "../../../utils/useIsWidthAtLeast";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import styles from "./Market.module.scss";
 import {
+  formatClose,
   formatVolume,
   formatXirr,
   getPriceTone,
   getReturnTone,
   type MarketRow,
+  SKELETON_ROW_COUNT,
   type Tone,
+  toneToChangeWord,
 } from "./marketRow";
 import MarketTable from "./MarketTable";
 
@@ -113,7 +113,8 @@ const tabToMenuSortKeys: Record<MarketTab, MarketSortKey[]> = {
 // enlarged text needs more room, as the columns' text does.
 const TABLE_MIN_WIDTH_REM = 43;
 
-const toSortValue = ({ key, direction }: MarketSort): string => `${key}:${direction}`;
+const makeSortOptionValue = ({ key, direction }: MarketSort): string =>
+  `${key}:${direction}`;
 
 function parseSortValue(value: string): MarketSort {
   const [key, direction] = value.split(":");
@@ -206,56 +207,35 @@ function Market() {
     );
   };
 
-  const makeMarketRow = (activeTab: MarketTab, sid: string): MarketRow => {
-    const stockInfo = sidStockInfoMap[sid];
-    const close = getClose(stockInfo);
-    const fluctPrice = stockInfo?.fluct_price ?? 0;
-    const shares = stockWarehouse[sid]?.length ?? 0;
+  const makeMarketRow = (stock: MarketStockValues): MarketRow => {
+    const { sid, close, fluctPrice } = stock;
     return {
-      sid,
+      ...stock,
       name: getStockName(sid, sidStockInfoMap, sidTradeRecordsMap),
-      close,
-      fluctPrice,
       changeText:
         close === null ? "--" : formatStockChange(fluctPrice, close - fluctPrice),
-      shares,
-      averageCost: getAverageCost(sid, stockWarehouse, sidCashInvestedMap),
-      marketValue: close === null ? null : close * shares,
-      xirr:
-        activeTab === "holding" && close !== null
-          ? getStockXirr(
-              sid,
-              stockInfo,
-              stockWarehouse,
-              sidTradeRecordsMap,
-              cashDividendRecords,
-            )
-          : null,
-      volume: getVolume(stockInfo),
-      planText: getNearestPlanText(sid, close),
+      planText: makeNearestPlanText(sid, close),
     };
   };
 
   const renderStockList = (
     activeTab: MarketTab,
     allSids: string[],
-    visibleSids: string[],
+    visibleStocks: MarketStockValues[],
     isLoading: boolean,
-    isTable: boolean,
+    isTableLayout: boolean,
   ): React.ReactNode => {
     if (!isLoading && allSids.length === 0) {
       return renderEmptyState(activeTab);
     }
-    if (!isLoading && visibleSids.length === 0) {
+    if (!isLoading && visibleStocks.length === 0) {
       return renderNoSearchResults();
     }
-    const rows = isLoading
-      ? []
-      : visibleSids.map((sid) => makeMarketRow(activeTab, sid));
+    const rows = isLoading ? [] : visibleStocks.map(makeMarketRow);
     return (
       <div className={styles.list_card}>
         <div className={styles.list_scroller} data-page-scroll>
-          {isTable ? (
+          {isTableLayout ? (
             <MarketTable
               tab={activeTab}
               rows={rows}
@@ -294,9 +274,7 @@ function Market() {
             <strong className={styles.row_stock_name}>{row.name}</strong>
             <span className={styles.row_stock_sid}>{row.sid}</span>
           </div>
-          <strong className={styles.row_close_price}>
-            {row.close === null ? "--" : row.close.toLocaleString()}
-          </strong>
+          <strong className={styles.row_close_price}>{formatClose(row.close)}</strong>
         </div>
 
         <div className={styles.row_line2}>
@@ -306,7 +284,7 @@ function Market() {
               <span className={styles.row_dot}>·</span>
               <span>年化報酬率 </span>
               <strong
-                className={`${styles.row_return_value} ${styles["text_" + getReturnTone(row.xirr)]}`}
+                className={`${styles.row_return_value} ${styles[getReturnTone(row.xirr)]}`}
               >
                 {formatXirr(row.xirr)}
               </strong>
@@ -322,7 +300,7 @@ function Market() {
           )}
 
           <span
-            className={`${styles.row_change} ${styles["text_" + getPriceTone(row.fluctPrice)]}`}
+            className={`${styles.row_change} ${styles[getPriceTone(row.fluctPrice)]}`}
           >
             {row.changeText}
           </span>
@@ -385,7 +363,7 @@ function Market() {
   };
 
   const renderSkeletonRows = (): React.ReactNode => {
-    return Array.from({ length: 6 }).map((_, index) => (
+    return Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
       <div key={index} className={`${styles.list_row} ${styles.skeleton_row}`}>
         <div className={styles.row_line1}>
           <Skeleton width="40%" height={16} />
@@ -432,7 +410,7 @@ function Market() {
       <div className={styles.sort_menu}>
         <select
           aria-label="排序股票"
-          value={toSortValue(sort)}
+          value={makeSortOptionValue(sort)}
           onChange={(event) =>
             dispatch(
               changeMarketSort({
@@ -443,7 +421,10 @@ function Market() {
           }
         >
           {options.map((option) => (
-            <option key={toSortValue(option)} value={toSortValue(option)}>
+            <option
+              key={makeSortOptionValue(option)}
+              value={makeSortOptionValue(option)}
+            >
               {sortKeyToOption[option.key].directionToLabel[option.direction]}
             </option>
           ))}
@@ -451,20 +432,6 @@ function Market() {
         <span className={styles.sort_label}>{getSortLabel(sort)}</span>
       </div>
     );
-  };
-
-  const getVisibleSids = (activeTab: MarketTab): string[] => {
-    return getVisibleMarketSids({
-      tab: activeTab,
-      searchText: marketSearchText,
-      sort: marketTabToSort[activeTab],
-      stockWarehouse,
-      favorites,
-      sidStockInfoMap,
-      sidTradeRecordsMap,
-      sidCashInvestedMap,
-      cashDividendRecords,
-    });
   };
 
   const fetchFavoriteStockInfo = async (): Promise<void> => {
@@ -504,7 +471,7 @@ function Market() {
     dispatch(changeMarketSort({ tab: activeTab, sort: { key, direction } }));
   };
 
-  const getNearestPlanText = (sid: string, close: number | null): string | null => {
+  const makeNearestPlanText = (sid: string, close: number | null): string | null => {
     if (close === null) return null;
     const plans = tradePlans.filter((plan) => plan.sid === sid);
     if (plans.length === 0) return null;
@@ -526,15 +493,14 @@ function Market() {
   const getAccessibleChangeText = (row: MarketRow): string => {
     if (row.close === null) return "還沒有價格";
     if (row.fluctPrice === 0) return "今日持平";
-    const direction = row.fluctPrice > 0 ? "上漲" : "下跌";
-    const percent = getAbsoluteFluctPercent(sidStockInfoMap[row.sid]);
-    return `${direction} ${Math.abs(row.fluctPrice).toFixed(2)}，${(percent * 100).toFixed(2)}%`;
+    const change = `${toneToChangeWord[getPriceTone(row.fluctPrice)]} ${Math.abs(row.fluctPrice).toFixed(2)}`;
+    return row.absoluteChangeRate === null
+      ? change
+      : `${change}，${(row.absoluteChangeRate * 100).toFixed(2)}%`;
   };
 
   const getAccessiblePriceText = (row: MarketRow): string => {
-    return row.close === null
-      ? "尚未取得價格"
-      : `目前價格 ${row.close.toLocaleString()}`;
+    return row.close === null ? "尚未取得價格" : `目前價格 ${formatClose(row.close)}`;
   };
 
   const getHoldingAccessibleLabel = (row: MarketRow): string => {
@@ -596,8 +562,34 @@ function Market() {
 
   const activeTab = marketPageSubpageName;
   const allSids = getAllMarketSids(activeTab, stockWarehouse, favorites);
-  const visibleSids = getVisibleSids(activeTab);
-  const isTable = !isNarrowLayout && hasRoomForTable;
+  const sort = marketTabToSort[activeTab];
+  // Kept between renders that change none of these, since each holding's XIRR is costly.
+  const visibleStocks = useMemo(
+    () =>
+      getVisibleMarketStocks({
+        tab: activeTab,
+        searchText: marketSearchText,
+        sort,
+        stockWarehouse,
+        favorites,
+        sidStockInfoMap,
+        sidTradeRecordsMap,
+        sidCashInvestedMap,
+        cashDividendRecords,
+      }),
+    [
+      activeTab,
+      marketSearchText,
+      sort,
+      stockWarehouse,
+      favorites,
+      sidStockInfoMap,
+      sidTradeRecordsMap,
+      sidCashInvestedMap,
+      cashDividendRecords,
+    ],
+  );
+  const isTableLayout = !isNarrowLayout && hasRoomForTable;
   const isLive =
     isInTradingSession &&
     allSids.length > 0 &&
@@ -607,7 +599,7 @@ function Market() {
     (activeTab === "favorites" &&
       isRefreshingFavorites &&
       allSids.length > 0 &&
-      visibleSids.every((sid) => !(sid in sidStockInfoMap)));
+      visibleStocks.every((stock) => !(stock.sid in sidStockInfoMap)));
   const searchKeyword = marketSearchText.trim();
 
   return (
@@ -645,17 +637,17 @@ function Market() {
           />
         </div>
         {/* The table's column headers sort it, so the menu would repeat them. */}
-        {!isTable && renderSortMenu(activeTab)}
+        {!isTableLayout && renderSortMenu(activeTab)}
       </section>
 
       {/* Announces what a search leaves, rather than every price refresh of the list. */}
-      <div className={styles.visually_hidden} aria-live="polite">
+      <VisuallyHidden.Root aria-live="polite">
         {searchKeyword && !isLoading && allSids.length > 0
-          ? `顯示 ${visibleSids.length} 檔`
+          ? `顯示 ${visibleStocks.length} 檔`
           : ""}
-      </div>
+      </VisuallyHidden.Root>
       <section className={styles.stock_list} aria-label={getTitle(activeTab)}>
-        {renderStockList(activeTab, allSids, visibleSids, isLoading, isTable)}
+        {renderStockList(activeTab, allSids, visibleStocks, isLoading, isTableLayout)}
       </section>
       <SpeedDial />
     </div>

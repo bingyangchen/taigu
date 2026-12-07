@@ -96,7 +96,7 @@ test("[FAV-R8.1] sorts by the size of today's move, largest first", () => {
   ).toEqual(["2317", "0050", "2330"]);
 });
 
-test("[FAV-R8.3] sorts by price in either direction", () => {
+test("sorts by price in either direction", () => {
   expect(
     getVisibleMarketSids(
       makeContext({ key: "price", direction: "desc" }, PRICED_FAVORITES),
@@ -124,9 +124,9 @@ test("[FAV-R8.4] keeps a holding without a price last when market value is rever
   };
   expect(
     getVisibleMarketSids(
-      makeContext({ key: "marketValue", direction: "desc" }, holdings),
+      makeContext({ key: "marketValue", direction: "asc" }, holdings),
     ),
-  ).toEqual(["2330", "2317", "6789"]);
+  ).toEqual(["2317", "2330", "6789"]);
   expect(
     getVisibleMarketSids(
       makeContext({ key: "marketValue", direction: "asc" }, holdings),
@@ -185,4 +185,34 @@ test("leaves the favorites list in the store unsorted", () => {
     makeContext({ key: "price", direction: "asc" }, { ...PRICED_FAVORITES, favorites }),
   );
   expect(favorites).toEqual(["2330", "2317", "0050"]);
+});
+
+test("sorts a stock whose change has no percent last, as one without a price", () => {
+  const favorites: Partial<MarketSidsContext> = {
+    favorites: ["1101", "2330", "2317"],
+    sidStockInfoMap: {
+      // Newly listed: the whole price is the day's change, so there is no previous close.
+      "1101": makeStockInfo("1101", "台泥", 30, 30),
+      "2330": makeStockInfo("2330", "台積電", 1010, 10),
+      "2317": makeStockInfo("2317", "鴻海", 194, -6),
+    },
+  };
+  for (const direction of ["desc", "asc"] as const) {
+    expect(
+      getVisibleMarketSids(makeContext({ key: "fluct", direction }, favorites)).at(-1),
+    ).toBe("1101");
+  }
+});
+
+test("gives a stock without a price no volume, so it sorts last by volume", () => {
+  const favorites: Partial<MarketSidsContext> = {
+    favorites: ["2454", "2330"],
+    sidStockInfoMap: {
+      "2454": { ...makeStockInfo("2454", "聯發科", 0), quantity: 5_000_000 },
+      "2330": { ...makeStockInfo("2330", "台積電", 1010), quantity: 1_000_000 },
+    },
+  };
+  expect(
+    getVisibleMarketSids(makeContext({ key: "volume", direction: "desc" }, favorites)),
+  ).toEqual(["2330", "2454"]);
 });

@@ -74,11 +74,6 @@ export function getClose(stockInfo: StockInfo | undefined): number | null {
   return stockInfo && stockInfo.close > 0 ? stockInfo.close : null;
 }
 
-/** The day's volume, or null where the market page shows "--". */
-export function getVolume(stockInfo: StockInfo | undefined): number | null {
-  return stockInfo?.quantity ? stockInfo.quantity : null;
-}
-
 export function getAverageCost(
   sid: string,
   stockWarehouse: StockWarehouse,
@@ -105,88 +100,116 @@ export function getStockXirr(
   );
 }
 
-export function getAbsoluteFluctPercent(stockInfo: StockInfo | undefined): number {
-  if (!stockInfo || stockInfo.fluct_price === 0) return 0;
-  const previousClose = stockInfo.close - stockInfo.fluct_price;
-  if (previousClose === 0) return 0;
-  return Math.abs(stockInfo.fluct_price / previousClose);
+/** The numbers the market page shows for one stock, each null where it shows "--". */
+export interface MarketStockValues {
+  sid: string;
+  close: number | null;
+  fluctPrice: number;
+  /** The size of the day's change as a share of the previous close. */
+  absoluteChangeRate: number | null;
+  shares: number;
+  averageCost: number;
+  marketValue: number | null;
+  /** Only on the 持股 tab, the only one that shows it. */
+  xirr: number | null;
+  volume: number | null;
 }
 
-const stockNameCollator = new Intl.Collator("zh-Hant");
-
-/** The number a sort compares, or null where its column shows "--" (FAV-R8). */
-function getNumericSortValue(
+export function makeMarketStockValues(
   sid: string,
-  key: Exclude<MarketSortKey, "name">,
   context: MarketSidsContext,
-): number | null {
+): MarketStockValues {
   const stockInfo = context.sidStockInfoMap[sid];
   const close = getClose(stockInfo);
-  switch (key) {
-    case "price":
-      return close;
-    case "fluct":
-      return close === null ? null : getAbsoluteFluctPercent(stockInfo);
-    case "shares":
-      return context.stockWarehouse[sid]?.length ?? 0;
-    case "averageCost":
-      return getAverageCost(sid, context.stockWarehouse, context.sidCashInvestedMap);
-    case "marketValue":
-      return close === null ? null : close * (context.stockWarehouse[sid]?.length ?? 0);
-    case "xirr":
-      return close === null
-        ? null
-        : getStockXirr(
+  const fluctPrice = stockInfo?.fluct_price ?? 0;
+  const previousClose = close === null ? 0 : close - fluctPrice;
+  const shares = context.stockWarehouse[sid]?.length ?? 0;
+  return {
+    sid,
+    close,
+    fluctPrice,
+    absoluteChangeRate:
+      previousClose === 0 ? null : Math.abs(fluctPrice / previousClose),
+    shares,
+    averageCost: getAverageCost(
+      sid,
+      context.stockWarehouse,
+      context.sidCashInvestedMap,
+    ),
+    marketValue: close === null ? null : close * shares,
+    xirr:
+      context.tab === "holding" && close !== null
+        ? getStockXirr(
             sid,
             stockInfo,
             context.stockWarehouse,
             context.sidTradeRecordsMap,
             context.cashDividendRecords,
-          );
-    case "volume":
-      return getVolume(stockInfo);
-  }
+          )
+        : null,
+    // A stock with no price shows no volume either (FAV-R10).
+    volume: close !== null && stockInfo?.quantity ? stockInfo.quantity : null,
+  };
 }
 
-export function getVisibleMarketSids(context: MarketSidsContext): string[] {
+const stockNameCollator = new Intl.Collator("zh-Hant");
+
+const sortKeyToValue: Record<
+  Exclude<MarketSortKey, "name">,
+  (values: MarketStockValues) => number | null
+> = {
+  price: (values) => values.close,
+  fluct: (values) => values.absoluteChangeRate,
+  shares: (values) => values.shares,
+  averageCost: (values) => values.averageCost,
+  marketValue: (values) => values.marketValue,
+  xirr: (values) => values.xirr,
+  volume: (values) => values.volume,
+};
+
+/** The values of the stocks the market page lists, in its order (FAV-R8). */
+export function getVisibleMarketStocks(
+  context: MarketSidsContext,
+): MarketStockValues[] {
   const keyword = context.searchText.trim().toLowerCase();
   const getName = (sid: string): string =>
     getStockName(sid, context.sidStockInfoMap, context.sidTradeRecordsMap);
-  const visibleSids = getAllMarketSids(
+  const visibleStocks = getAllMarketSids(
     context.tab,
     context.stockWarehouse,
     context.favorites,
-  ).filter((sid) => {
-    if (!keyword) return true;
-    return (
-      sid.toLowerCase().includes(keyword) ||
-      getName(sid).toLowerCase().includes(keyword)
-    );
-  });
+  )
+    .filter((sid) => {
+      if (!keyword) return true;
+      return (
+        sid.toLowerCase().includes(keyword) ||
+        getName(sid).toLowerCase().includes(keyword)
+      );
+    })
+    .map((sid) => makeMarketStockValues(sid, context));
 
   const { key, direction } = context.sort;
   const sign = direction === "asc" ? 1 : -1;
   if (key === "name") {
-    return visibleSids.sort(
-      (leftSid, rightSid) =>
-        sign * stockNameCollator.compare(getName(leftSid), getName(rightSid)),
+    return visibleStocks.sort(
+      (left, right) =>
+        sign * stockNameCollator.compare(getName(left.sid), getName(right.sid)),
     );
   }
-
-  // Computed once per stock rather than in the comparator, which compares each stock
-  // several times, since a XIRR is costly.
-  const sidToValue = new Map(
-    visibleSids.map((sid) => [sid, getNumericSortValue(sid, key, context)]),
-  );
-  return visibleSids.sort((leftSid, rightSid) => {
-    const left = sidToValue.get(leftSid) ?? null;
-    const right = sidToValue.get(rightSid) ?? null;
+  const getSortValue = sortKeyToValue[key];
+  return visibleStocks.sort((leftStock, rightStock) => {
+    const left = getSortValue(leftStock);
+    const right = getSortValue(rightStock);
     // A stock whose sorted column shows "--" goes last in either direction (FAV-R8).
     if (left === null || right === null) {
       return Number(left === null) - Number(right === null);
     }
     return sign * (left - right);
   });
+}
+
+export function getVisibleMarketSids(context: MarketSidsContext): string[] {
+  return getVisibleMarketStocks(context).map((stock) => stock.sid);
 }
 
 /**

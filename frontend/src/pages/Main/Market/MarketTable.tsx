@@ -1,3 +1,4 @@
+import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -7,11 +8,14 @@ import * as Icons from "../../../icons";
 import type { MarketSort, MarketSortKey, MarketTab } from "../../../types";
 import { formatHeldShares } from "../../../utils/recordEditor";
 import {
+  formatClose,
   formatVolumeLots,
   formatXirr,
   getPriceTone,
   getReturnTone,
   type MarketRow,
+  SKELETON_ROW_COUNT,
+  toneToChangeWord,
 } from "./marketRow";
 import styles from "./MarketTable.module.scss";
 
@@ -42,10 +46,6 @@ const columnKeyToHeader: Record<
   volume: { sortKey: "volume", label: "成交量（張）" },
 };
 
-const SKELETON_ROW_COUNT = 6;
-
-const toneToWord = { up: "上漲", down: "下跌", neutral: "" } as const;
-
 interface Props {
   tab: MarketTab;
   rows: MarketRow[];
@@ -68,8 +68,11 @@ export default function MarketTable({
 
   // 漲跌 sorts by the size of the move, which is neither ascending nor descending in
   // the signed values the column shows.
-  const getAriaSort = (key: MarketSortKey): "ascending" | "descending" | undefined => {
-    if (sort.key !== key || key === "fluct") return undefined;
+  const getAriaSort = (
+    keys: MarketSortKey[],
+  ): "ascending" | "descending" | "other" | undefined => {
+    if (!keys.includes(sort.key)) return undefined;
+    if (sort.key === "fluct") return "other";
     return sort.direction === "asc" ? "ascending" : "descending";
   };
 
@@ -81,7 +84,7 @@ export default function MarketTable({
       title={key === "fluct" ? "依今日漲跌幅的大小排序" : undefined}
       onClick={() => onSortChange(key)}
     >
-      <Icons.IconSortArrows sideLength="12" />
+      <Icons.IconSortArrows />
       {label}
     </button>
   );
@@ -89,7 +92,7 @@ export default function MarketTable({
   const renderHeaderCell = (columnKey: ColumnKey): React.ReactNode => {
     if (columnKey === "price") {
       return (
-        <th key={columnKey} scope="col" aria-sort={getAriaSort("price")}>
+        <th key={columnKey} scope="col" aria-sort={getAriaSort(["price", "fluct"])}>
           <span className={styles.header_pair}>
             {renderSortButton("price", "價格")}
             <span aria-hidden="true">／</span>
@@ -100,7 +103,7 @@ export default function MarketTable({
     }
     const { sortKey, label } = columnKeyToHeader[columnKey];
     return (
-      <th key={columnKey} scope="col" aria-sort={getAriaSort(sortKey)}>
+      <th key={columnKey} scope="col" aria-sort={getAriaSort([sortKey])}>
         {renderSortButton(sortKey, label)}
       </th>
     );
@@ -133,10 +136,10 @@ export default function MarketTable({
         return (
           <td key={columnKey}>
             <div className={styles.price_cell}>
-              <strong>{row.close === null ? "--" : row.close.toLocaleString()}</strong>
+              <strong>{formatClose(row.close)}</strong>
               <span className={styles[tone]}>
-                {row.close !== null && toneToWord[tone] && (
-                  <span className={styles.visually_hidden}>{toneToWord[tone]}</span>
+                {row.close !== null && toneToChangeWord[tone] && (
+                  <VisuallyHidden.Root>{toneToChangeWord[tone]}</VisuallyHidden.Root>
                 )}
                 {row.changeText}
               </span>
@@ -207,9 +210,9 @@ export default function MarketTable({
   return (
     <>
       <table className={styles.table}>
-        <caption className={styles.visually_hidden}>
-          {tab === "holding" ? "持股" : "關注的股票"}
-        </caption>
+        <VisuallyHidden.Root asChild>
+          <caption>{tab === "holding" ? "持股" : "關注的股票"}</caption>
+        </VisuallyHidden.Root>
         <thead>
           <tr>{columnKeys.map(renderHeaderCell)}</tr>
         </thead>

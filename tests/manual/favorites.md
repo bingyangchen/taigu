@@ -210,28 +210,6 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 
 預期：列表只列出 2412；上方的「關注檔數」是 5，「今日上漲」是 2，「今日下跌」是 1。
 
-## FAV-R10.3 點選一檔自選股
-
-前端沒有自動化 test。
-
-1. 執行「設定自選股」指令，證券代號用 2330。
-2. 開啟 `https://local.taigu.tw/market`。
-3. 點選「關注」。
-4. 點選 2330 那一列。
-
-預期：畫面顯示 2330 的個股詳情頁，網址是 `https://local.taigu.tw/market/favorites/2330`。
-
-## FAV-R10.4 在窄版的一列
-
-窄版的列表要在真實瀏覽器的可用畫面下確認，前端沒有自動化 test。
-
-1. 執行「設定自選股」指令，證券代號用 2330。
-2. 執行「設定價格」指令，把 2330 設成 `close_price=1010, fluct_price=10, quantity=3500000`。
-3. 以窄版開啟 `https://local.taigu.tw/market`。
-4. 點選「關注」。
-
-預期：2330 那一列顯示台積電、2330、1,010、「▲10.00 (1.00%)」與「成交量 3,500 張」。
-
 ## FAV-R11.1 切換到「關注」分頁時取得新價格
 
 前端沒有自動化 test。

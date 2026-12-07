@@ -266,9 +266,7 @@
        * As the lists of 歷史紀錄 and 買賣計畫: in the wide layout the page stays put and
        * the list scrolls inside a card that fills the rest of the window, or hugs the
        * rows when they are fewer. The card holds the table, or the two-line rows where
-       * the table does not fit. White rather than those lists' frosted card, because
-       * ui-guidelines gives tables a white or near-white neutral ground, and the
-       * sticky header needs an opaque one to hide the rows scrolling under it.
+       * the table does not fit, and is frosted as those lists' cards are.
        */
       @media (width >= 600px) and (height >= 480px) {
         .main {
@@ -290,7 +288,7 @@
           min-height: 0;
           margin-top: var(--space-200);
           border-radius: var(--radius-2xl);
-          background-color: var(--color-bg-surface);
+          background-color: var(--color-bg-frosted);
           box-shadow: var(--shadow-sm);
         }
 
@@ -375,14 +373,25 @@
         padding-right: var(--space-250);
       }
 
-      /* ui-guidelines: a table's header stays in view while its rows scroll. */
+      /*
+       * ui-guidelines: a table's header stays in view while its rows scroll. Opaque,
+       * so the rows do not show through it, yet the color of the frosted card: the
+       * card's color over the page's gradient fixed to the viewport.
+       */
       .stock_table thead th {
         position: sticky;
         top: 0;
         z-index: 1;
         padding-block: var(--space-150);
         border-bottom-color: var(--color-border-default);
-        background: var(--color-bg-surface);
+        background:
+          linear-gradient(var(--color-bg-frosted) 0 0),
+          linear-gradient(
+              180deg,
+              var(--color-bg-shell-top) 0%,
+              var(--color-bg-shell-bottom) 100%
+            )
+            0 0 / 100vw 100dvh no-repeat fixed;
         color: var(--color-text-secondary);
         font-weight: var(--font-weight-medium);
       }
