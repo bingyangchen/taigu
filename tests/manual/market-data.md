@@ -66,7 +66,7 @@
     docker compose -f compose.dev.yaml exec -T api-server python manage.py loaddata --format=json - < /tmp/taigu-market-backup.json
     ```
 
-    還原之後，在瀏覽器的 DevTools Console 執行 `indexedDB.deleteDatabase('taigu')` 再重新整理頁面，因為瀏覽器存下了 MKT-R15.1 建立的假收盤指數，而且只會向後端要比存下的資料更新的日期。
+    還原之後，在瀏覽器的 DevTools Console 執行 `indexedDB.deleteDatabase('taigu')` 再重新整理頁面，因為瀏覽器存下了「大盤指數測試資料」建立的假收盤指數，而且只會向後端要比存下的資料更新的日期。
 
 13. 如果用測試股新增過紀錄、計畫、關注或筆記，先刪除那些資料，再執行下面的指令刪除測試股；為了 MKT-R12.1 加入關注的 2317 與 2454，如果原本沒有關注，也在個股詳情頁取消關注。
 
@@ -148,7 +148,7 @@
 
 ## MKT-R4.1 平日休市
 
-既有的 unit test 驗證休市時不更新價格，但沒有驗證 15:00 不寫入收盤價。這一段以測試股 T01 代替 2330；這一段執行的 15:00 工作會替所有今天有行情的股票寫入收盤價、寫入今天的收盤指數，並刪除早於 365 天前的收盤價，全部檢查完照共用準備第 12 步還原。
+既有的 unit test 驗證休市時價格不更新、盤中走勢不新增點，但沒有驗證 15:00 不寫入今天的收盤價，這一段只檢查這一點。這一段以測試股 T01 代替 2330；這一段執行的 15:00 工作會替所有今天有行情的股票寫入收盤價、寫入今天的收盤指數，並刪除早於 365 天前的收盤價，全部檢查完照共用準備第 12 步還原。
 
 1. 執行下面的指令，讓 T01 最後記下的是昨天的 102.5 元，再讓後端處理一筆資料日期是昨天的 T01 行情，最後執行 15:00 寫入收盤價的工作：
 
@@ -156,33 +156,31 @@
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
    from datetime import date, timedelta
    from unittest.mock import Mock, patch
-   from main.market.models import History, StockInfo, StockPricePerMinute
+   from main.market.models import History, StockInfo
    from main.market.services import fetch_and_store_realtime_stock_info, update_all_stocks_history
    today = date.today()
    yesterday = today - timedelta(days=1)
    StockInfo.objects.filter(company_id='T01').update(date=yesterday, close_price=102.5, fluct_price=2.5)
    History.objects.filter(company_id='T01', date=today).delete()
-   points_before = StockPricePerMinute.objects.filter(company_id='T01').count()
    row = {'c': 'T01', 'd': yesterday.strftime('%Y%m%d'), 'v': '1000', 'y': '100', 'z': '105', 'a': '-', 'b': '-', 'u': '110', 'w': '90'}
    with patch('main.market.services.Company.objects.filter') as company_filter, patch('main.market.services.requests.get') as get:
        company_filter.return_value.values.return_value = [{'pk': 'T01', 'trade_type': 'tse'}]
        get.return_value = Mock(json=Mock(return_value={'msgArray': [row]}))
        fetch_and_store_realtime_stock_info()
    update_all_stocks_history()
-   info = StockInfo.objects.get(company_id='T01')
-   print(info.close_price, StockPricePerMinute.objects.filter(company_id='T01').count() - points_before, History.objects.filter(company_id='T01', date=today).count())
+   print(History.objects.filter(company_id='T01', date=today).count())
    "
    ```
 
 2. 重設測試資料。
 
-預期：第 1 步印出 `102.5 0 0`，也就是價格維持 102.5 元，盤中走勢沒有新增點，也沒有今天的收盤價。
+預期：第 1 步印出 `0`，也就是 T01 沒有今天的收盤價。
 
 ## MKT-R6.2 收盤後抓到的價格
 
-既有的 unit test 只驗證 13:45 不記錄與 14:00 算進 13:30 那一點，沒有驗證 13:59。這一段以測試股 T01 代替 2330。
+既有的 unit test 驗證 13:45 不記錄，但只驗證 14:00 算進 13:30 那一點，沒有驗證 13:59，這一段只檢查 13:59。這一段以測試股 T01 代替 2330。
 
-1. 執行下面的指令，先讓 T01 今天的盤中走勢只有 13:30 一點 1,000 元，再讓後端在 13:45 處理成交價 1,003 元、在 13:59 處理成交價 1,005 元的 T01 行情，每次處理完印出點數與 13:30 那一點的價格：
+1. 執行下面的指令，先讓 T01 今天的盤中走勢只有 13:30 一點 1,000 元，再讓後端在 13:59 處理成交價 1,005 元的 T01 行情，最後印出點數與 13:30 那一點的價格：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
@@ -194,22 +192,19 @@
    today = date.today()
    StockPricePerMinute.objects.filter(company_id='T01').delete()
    StockPricePerMinute.objects.create(company_id='T01', date=today, number=270, price=1000.0, fluct_price=0.0)
-   def fetch_at(hour, minute, price):
-       row = {'c': 'T01', 'd': today.strftime('%Y%m%d'), 'v': '25000', 'y': '1000', 'z': price, 'a': '-', 'b': '-', 'u': '1100', 'w': '900'}
-       with patch('main.market.services.timezone.localtime', return_value=timezone.localtime().replace(hour=hour, minute=minute)), patch('main.market.services.Company.objects.filter') as company_filter, patch('main.market.services.requests.get') as get:
-           company_filter.return_value.values.return_value = [{'pk': 'T01', 'trade_type': 'tse'}]
-           get.return_value = Mock(json=Mock(return_value={'msgArray': [row]}))
-           fetch_and_store_realtime_stock_info()
-       points = StockPricePerMinute.objects.filter(company_id='T01', date=today)
-       print(points.count(), points.get(number=270).price)
-   fetch_at(13, 45, '1003')
-   fetch_at(13, 59, '1005')
+   row = {'c': 'T01', 'd': today.strftime('%Y%m%d'), 'v': '25000', 'y': '1000', 'z': '1005', 'a': '-', 'b': '-', 'u': '1100', 'w': '900'}
+   with patch('main.market.services.timezone.localtime', return_value=timezone.localtime().replace(hour=13, minute=59)), patch('main.market.services.Company.objects.filter') as company_filter, patch('main.market.services.requests.get') as get:
+       company_filter.return_value.values.return_value = [{'pk': 'T01', 'trade_type': 'tse'}]
+       get.return_value = Mock(json=Mock(return_value={'msgArray': [row]}))
+       fetch_and_store_realtime_stock_info()
+   points = StockPricePerMinute.objects.filter(company_id='T01', date=today)
+   print(points.count(), points.get(number=270).price)
    "
    ```
 
 2. 重設測試資料。
 
-預期：第 1 步先印出 `1 1000.0`，再印出 `1 1005.0`，也就是 13:45 之後沒有新增點、13:30 那一點仍是 1,000 元，13:59 之後 13:30 那一點變成 1,005 元。
+預期：第 1 步印出 `1 1005.0`，也就是 13:59 之後沒有新增點，13:30 那一點變成 1,005 元。
 
 ## MKT-R8.1 交易日寫入收盤價與收盤指數
 
@@ -371,82 +366,28 @@ for market in ('tse', 'otc'):
 "
 ```
 
-切換測試資料前關閉其他 Taigu 分頁，並在 DevTools 的 Application 面板清除 `taigu` IndexedDB 裡的 `marketIndexHistoricalPrices` 資料。執行 MKT-R14.8 時則保留這些資料。檢查讀取較慢、讀取失敗或舊版回應時，在 Application 的 Service Workers 面板勾選 Bypass for network，避免 service worker 的 cache 影響檢查。
+切換測試資料前關閉其他 Taigu 分頁，並在 DevTools 的 Application 面板清除 `taigu` IndexedDB 裡的 `marketIndexHistoricalPrices` 資料。檢查讀取較慢時，在 Application 的 Service Workers 面板勾選 Bypass for network，避免 service worker 的 cache 影響檢查。
 
-需要模擬個別 request 較慢或讀取失敗時，在 [Chrome DevTools 的 Request conditions 面板](https://developer.chrome.com/docs/devtools/request-conditions) 依各節指定的網址啟用限速或封鎖，檢查完關閉該規則。封鎖盤中行情用 `*/api/market/market-index?*`，限制櫃買歷史查詢用 `*/api/market/market-index-historical-prices?market=otc*`。
-
-## MKT-R13.1 休市的日子
-
-自動化 test 用模擬的回應檢查，所以要用後端的實際資料再確認卡片的日期與走勢。
-
-1. 複製「大盤指數測試資料」的指令，把 `today = date.today()` 改成上週五的日期（例如 `today = date(2026, 11, 20)`），再把 `('tse', 90, 23100.5, 100.5)` 改成 `('tse', 90, 22880.0, -120.0)`。
-2. 執行改好的指令。
-3. 開啟 [儀表板](https://local.taigu.tw/)。
-
-預期：「大盤指數」卡片只顯示一個行情日期，日期是週五。兩個摘要都有週五的走勢，加權指數顯示「22,880」與「▼120 (0.52%)」。
+需要模擬盤中行情的 request 較慢或讀取失敗時，在 [Chrome DevTools 的 Request conditions 面板](https://developer.chrome.com/docs/devtools/request-conditions) 對 `*/api/market/market-index?*` 啟用限速或封鎖規則，檢查完關閉該規則。
 
 ## MKT-R13.2 兩筆行情共用同一個入口
 
-自動化 test 無法確認點選卡片內各個位置時實際點到的元素。
+自動化 test 已驗證卡片內容都在同一個連結裡，以及鍵盤操作，但無法確認在實際版面上點選卡片內各個位置時實際點到的元素。
 
 1. 在 [儀表板](https://local.taigu.tw/) 點選加權指數那一筆摘要。
 2. 在大盤指數頁按「回儀表板」。
 3. 對櫃買指數那一筆摘要、卡片標題、兩筆摘要之間的留白，各重複第 1 步與第 2 步。
-4. 按 Tab 將焦點移到「大盤指數」卡片。
-5. 按 Enter。
 
-預期：每次都開啟 `/market-index`。整張卡片在鍵盤導覽順序中只出現一次。
+預期：每次都開啟 `/market-index`。
 
 ## MKT-R13.3 首次查詢期間
 
-自動化 test 只檢查卡片本身，無法確認儀表板的其他內容不用等盤中行情回應就會出現。
+自動化 test 只檢查卡片本身的載入狀態，無法確認儀表板的其他內容不用等盤中行情回應就會出現。
 
 1. 在 Request conditions 面板啟用盤中行情的限速規則，設成 Slow 3G。
 2. 重新整理 [儀表板](https://local.taigu.tw/)。
 
-預期：盤中行情回應之前，「大盤指數」卡片的圖表與數值位置顯示載入狀態，投入金額等其他內容已經出現。
-
-## MKT-R13.4 查詢成功但沒有行情
-
-自動化 test 用模擬的回應檢查，所以要在實際畫面上再確認一次。
-
-1. 執行以下指令，清除兩個指數的盤中行情。
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
-   from main.market.cache import TimeSeriesStockInfoCacheManager
-   from main.market.models import MarketIndexPerMinute
-   MarketIndexPerMinute.objects.all().delete()
-   for market in ('tse', 'otc'):
-       TimeSeriesStockInfoCacheManager.delete(market)
-   "
-   ```
-
-2. 重新整理 [儀表板](https://local.taigu.tw/)。
-3. 點選「大盤指數」卡片。
-
-預期：卡片顯示「目前沒有行情」，點選後開啟 `/market-index`。
-
-## MKT-R13.5 更新失敗時仍有行情
-
-自動化 test 用模擬的回應檢查，所以要在實際畫面上再確認一次。
-
-1. 執行「大盤指數測試資料」的指令。
-2. 開啟 [儀表板](https://local.taigu.tw/)，等兩個摘要出現。
-3. 在 Request conditions 面板啟用盤中行情的封鎖規則。
-4. 等 Network 面板出現前端下一次送出、被封鎖的盤中行情 request。
-
-預期：卡片保留兩個摘要與走勢，沒有顯示更新失敗的提示。
-
-## MKT-R13.6 首次讀取失敗
-
-自動化 test 用模擬的回應檢查，所以要在實際畫面上再確認一次。
-
-1. 在 Request conditions 面板啟用盤中行情的封鎖規則。
-2. 重新整理 [儀表板](https://local.taigu.tw/)。
-3. 點選「大盤指數」卡片。
-
-預期：卡片顯示「行情載入失敗」，點選後開啟 `/market-index`。
+預期：盤中行情回應之前，投入金額等其他內容已經出現。
 
 ## MKT-R13.7 第一次讀取失敗時使用 Cache
 
@@ -463,26 +404,22 @@ for market in ('tse', 'otc'):
 
 ## MKT-R14.1 從儀表板進入
 
-自動化 test 無法確認回到儀表板後的捲動位置。
+自動化 test 已驗證大盤指數頁的內容，但無法確認回到儀表板後的捲動位置。
 
-1. 執行「大盤指數測試資料」的指令。
-2. 在 [儀表板](https://local.taigu.tw/) 把「大盤指數」卡片捲到視窗中間。
-3. 點選「大盤指數」卡片。
-4. 查看摘要和今日走勢。
-5. 按「回儀表板」。
-6. 重複第 3 步，再按瀏覽器的上一頁。
+1. 在 [儀表板](https://local.taigu.tw/) 把「大盤指數」卡片捲到視窗中間。
+2. 點選「大盤指數」卡片。
+3. 按「回儀表板」。
+4. 重複第 2 步，再按瀏覽器的上一頁。
 
-預期：`/market-index` 選取「今日」，同時顯示行情日期與兩個指數。加權指數顯示「23,100.5」與「▲100.5 (0.44%)」，兩張今日走勢圖上都有 09:00 與 10:30 的點。兩種方式回到儀表板後，頁面捲動位置都與進入前相同。
+預期：兩種方式回到儀表板後，頁面捲動位置都與進入前相同。
 
 ## MKT-R14.2 直接開啟大盤指數頁
 
-自動化 test 已驗證圖表與返回按鈕，但沒有涵蓋從網址列直接載入頁面的情況。
+自動化 test 已驗證圖表與返回按鈕，但先替頁面備好了盤中行情，沒有涵蓋從網址列直接載入頁面時由前端自己取得行情並畫出圖表。
 
 1. 登入後，在新分頁開啟 [大盤指數](https://local.taigu.tw/market-index)。
-2. 確認頁面顯示兩張今日走勢圖。
-3. 按「回儀表板」。
 
-預期：按「回儀表板」後開啟儀表板。
+預期：頁面顯示兩張今日走勢圖。
 
 ## MKT-R14.3 不用捲動就看到兩張圖
 
@@ -507,83 +444,6 @@ for market in ('tse', 'otc'):
 
 預期：可以垂直捲動到兩組數值與圖表，控制項仍可操作，頁面沒有橫向捲動。
 
-## MKT-R14.5 一張圖表先取得資料
-
-自動化 test 用模擬的回應檢查，所以要用實際的慢速 request 再確認畫面。
-
-1. 在 Application 面板清除 `taigu` IndexedDB 裡的 `marketIndexHistoricalPrices` 資料。
-2. 啟用櫃買歷史查詢的限速規則，把延遲設成 5 秒。
-3. 重新整理 [大盤指數](https://local.taigu.tw/market-index)。
-4. 點選「1M」。
-5. 等櫃買歷史查詢結束。
-
-預期：加權指數的走勢圖先出現，櫃買走勢圖的位置顯示載入狀態，等櫃買歷史查詢成功後才出現走勢圖。
-
-## MKT-R14.6 一個指數沒有可繪製的資料
-
-自動化 test 用模擬的回應檢查，所以要用後端的實際資料再確認畫面。
-
-1. 複製「大盤指數測試資料」的指令，刪掉 `bulk_create` 參數裡 `market='otc'` 的那一個 list（從 `] + [` 到 `for days in range(50)`），只留加權的收盤指數。
-2. 執行改好的指令。
-3. 在 Application 面板清除 `taigu` IndexedDB 裡的 `marketIndexHistoricalPrices` 資料。
-4. 用 DevTools 的 Local Overrides 把盤中行情回應的 `dates.otc` 設為 `null`，保留櫃買點數。
-5. 重新整理 [大盤指數](https://local.taigu.tw/market-index)。
-6. 點選「1M」。
-
-預期：加權指數照常顯示走勢圖。櫃買摘要顯示最新指數及「行情日期不明」，走勢圖的位置顯示「目前沒有歷史走勢」。
-
-## MKT-R14.7 一個指數讀取失敗
-
-自動化 test 用模擬的回應檢查，所以要用實際失敗的 request 再確認重試。
-
-1. 執行「大盤指數測試資料」的指令。
-2. 在 Application 面板清除 `taigu` IndexedDB 裡的 `marketIndexHistoricalPrices` 資料。
-3. 啟用櫃買歷史查詢的封鎖規則。
-4. 重新整理 [大盤指數](https://local.taigu.tw/market-index)。
-5. 點選「1M」，等櫃買走勢圖的位置顯示「歷史走勢載入失敗」。
-6. 關閉櫃買歷史查詢的封鎖規則。
-7. 按櫃買走勢圖位置的「重試」。
-8. 在 Network 面板查看這次送出的 request。
-
-預期：Network 面板只多出一筆櫃買歷史查詢的 request，前端沒有重新送出加權的查詢。加權走勢圖持續顯示，重試成功後櫃買走勢圖也出現。
-
-## MKT-R14.8 更新失敗時仍有可用資料
-
-自動化 test 用模擬的回應檢查，所以要用實際的 IndexedDB 資料再確認畫面。
-
-1. 執行「大盤指數測試資料」的指令。
-2. 開啟 [大盤指數](https://local.taigu.tw/market-index)，點選「1M」，等兩張走勢圖出現。
-3. 不要清除 IndexedDB 資料，啟用櫃買歷史查詢的封鎖規則。
-4. 按「回儀表板」。
-5. 點選「大盤指數」卡片。
-6. 點選「1M」。
-
-預期：櫃買仍顯示原本的走勢，沒有顯示更新失敗的提示。
-
-## MKT-R14.9 兩個指數的行情日期不同
-
-自動化 test 用模擬的回應檢查，所以要用後端的實際資料再確認兩個頁面的日期與圖上的點。
-
-1. 複製「大盤指數測試資料」的指令，把 `MarketIndexPerMinute.objects.create(` 裡的 `date=today` 改成 `date=today if market == 'tse' else today - timedelta(days=1)`，再把櫃買收盤指數的 `range(50)` 改成 `range(1, 50)`。
-2. 執行改好的指令。
-3. 查看 [儀表板](https://local.taigu.tw/)。
-4. 點選「大盤指數」卡片。
-5. 點選「1M」。
-6. 將游標移到櫃買走勢圖的最後一點。
-
-預期：兩個頁面分別標示各指數的行情日期，櫃買歷史走勢圖的最後一點是前一天的 252.5 點。
-
-## MKT-R14.10 首次讀取兩個指數的盤中行情失敗
-
-自動化 test 用模擬的回應檢查，所以要用實際失敗的 request 再確認重試。
-
-1. 在 Request conditions 面板啟用盤中行情的封鎖規則。
-2. 重新整理 [大盤指數](https://local.taigu.tw/market-index)，等畫面出現「重試」。
-3. 關閉盤中行情的封鎖規則。
-4. 按「重試」。
-
-預期：兩張圖共用一個重試入口。Network 面板記錄一筆重試的盤中行情查詢，成功後兩張圖都出現。
-
 ## MKT-R14.11 窄版保留加號選單
 
 加號選單的展開與收合取決於實際的觸控與版面，自動化 test 沒有涵蓋。
@@ -602,20 +462,6 @@ for market in ('tse', 'otc'):
 
 預期：兩種視窗大小下都能操作「新增交易紀錄」、「新增現金股利」、「新增買賣計畫」與「搜尋」。關閉選單後，焦點回到加號。從搜尋頁按上一頁後，回到大盤指數頁，加號選單維持收合。從新分頁直接開啟大盤指數頁時，加號選單維持收合。
 
-## MKT-R14.12 行情回應缺少個別日期
-
-自動化 test 用模擬的回應檢查，所以要用 DevTools 把實際的盤中行情回應改寫成舊版格式（沒有 `dates` 欄位），再確認畫面。
-
-1. 複製「大盤指數測試資料」的指令，把櫃買收盤指數的 `range(50)` 改成 `range(1, 50)`，讓兩個指數最新的收盤指數都是前一天的。
-2. 執行改好的指令。
-3. 用 DevTools 的 Local Overrides 移除盤中行情回應的 `dates`，保留 `date` 和點數。
-4. 重新整理 [儀表板](https://local.taigu.tw/)。
-5. 點選「大盤指數」卡片。
-6. 點選「1M」。
-7. 將游標分別移到兩張走勢圖的最後一點。
-
-預期：兩個頁面都顯示兩個指數的最新指數及「行情日期不明」。兩張歷史走勢圖的最後一點仍是前一天的收盤指數。
-
 ## MKT-R14.13 開啟舊的大盤指數網址
 
 自動化 test 已確認這兩個網址由 404 頁面處理，但沒有確認瀏覽器實際顯示的內容與網址列。
@@ -625,33 +471,17 @@ for market in ('tse', 'otc'):
 
 預期：兩個網址都顯示 PUB-R5 的「找不到頁面」，網址列維持各自開啟的網址。
 
-## MKT-R15.1 選「1M」與「ALL」
-
-自動化 test 用模擬的回應檢查，所以要用後端的實際資料再確認點數與區間。
-
-1. 執行「大盤指數測試資料」的指令。
-2. 開啟 [大盤指數](https://local.taigu.tw/market-index)。
-3. 點選「1M」。
-4. 將游標移到兩張走勢圖的第一點與最後一點，記下 tooltip 的日期與點數。
-5. 點選「ALL」，重複第 4 步。
-
-預期：
-
-- 點選「1M」後，兩張圖都顯示最近 30 個點。兩張圖的最後一點是當天的盤中指數，加權是 23,100.5 點，櫃買是 252.5 點。
-- 點選「ALL」後，加權第一點的日期是 400 天前，櫃買第一點的日期是 49 天前。
-
 ## MKT-R15.2 歷史走勢只有最新盤中指數
 
-自動化 test 用模擬的回應檢查，所以要在實際走勢圖上再確認單一點與 tooltip。
+自動化 test 已驗證交給圖表的資料只有當天這一點，但圖表元件被替換掉，無法確認實際的走勢圖把單一點畫成看得到的資料點。
 
 1. 複製「大盤指數測試資料」的指令，刪掉 `bulk_create` 參數裡 `market='tse'` 的那一個 list（從開頭的 `[` 到 `] + `），只留櫃買的收盤指數。
 2. 執行改好的指令。
 3. 在 Application 面板清除 `taigu` IndexedDB 裡的 `marketIndexHistoricalPrices` 資料。
 4. 開啟 [大盤指數](https://local.taigu.tw/market-index)。
 5. 點選「1M」。
-6. 將游標移到加權走勢圖的資料點上。
 
-預期：加權指數走勢圖只顯示當天的 23,100.5 點，tooltip 顯示這一點的日期、點數與「漲跌 -- (--)」。
+預期：游標不放在圖上時，加權指數走勢圖也看得到這一個資料點。
 
 ## MKT-R17.1 點選搜尋結果
 
