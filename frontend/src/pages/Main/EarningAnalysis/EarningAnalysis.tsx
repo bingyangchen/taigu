@@ -237,7 +237,9 @@ function EarningAnalysis() {
           </p>
         )}
         <section className={styles.card} aria-label="收益分析" aria-busy={isLoading}>
-          {renderContent()}
+          <div className={styles.card_scroller} data-page-scroll>
+            <div className={styles.card_content}>{renderContent()}</div>
+          </div>
         </section>
         {activeModalName === "createTradeRecord" && (
           <TradeRecordEditor hideModal={() => setActiveModalName(null)} />

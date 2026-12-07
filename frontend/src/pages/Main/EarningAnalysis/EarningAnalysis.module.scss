@@ -37,28 +37,38 @@ $-waterfall-bar-height-narrow: 14px;
 }
 
 .main {
+  // The content keeps this gutter on each side, so it is at most the content width
+  // and centered.
+  --content-gutter: max(
+    var(--space-400),
+    calc((100cqi - #{$-content-max-width}) / 2 + var(--space-400))
+  );
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-300);
   width: 100%;
-  max-width: $-content-max-width;
-  min-height: calc(100% - var(--layout-page-header-outer-height));
-  margin: 0 auto;
-  padding: var(--space-100) var(--space-400) var(--space-600);
+  // The wide page fits the screen under the header, so only the card scrolls, as the
+  // lists on the other pages do.
+  height: calc(100% - var(--layout-page-header-outer-height));
+  padding: var(--space-100) 0 var(--space-400);
+  container-type: inline-size;
   font-variant-numeric: tabular-nums;
   @include ds.narrow-layout {
     gap: var(--space-250);
+    height: auto;
+    min-height: calc(100% - var(--layout-page-header-outer-height));
     padding: var(--space-100) 0 var(--layout-narrow-page-end-clearance);
   }
   & > .notice {
     display: flex;
     align-items: center;
     gap: var(--space-075);
-    margin: 0;
+    margin: 0 var(--content-gutter);
     color: var(--color-text-secondary);
     font-size: var(--font-size-caption);
     @include ds.narrow-layout {
+      margin: 0;
       padding-inline: var(--space-250);
     }
     & > svg {
@@ -73,12 +83,12 @@ $-waterfall-bar-height-narrow: 14px;
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-150);
-  padding: var(--space-300);
+  min-height: 0;
+  margin-inline: var(--content-gutter);
   border-radius: var(--radius-2xl);
   background: var(--color-bg-surface);
   @include ds.narrow-layout {
-    padding: var(--space-200) var(--space-150);
+    margin-inline: 0;
     border-radius: 0;
   }
   h2,
@@ -91,6 +101,22 @@ $-waterfall-bar-height-narrow: 14px;
   }
   ol {
     list-style: none;
+  }
+}
+
+.card_scroller {
+  @include ds.wide-layout {
+    @include ds.card-scroller(var(--content-gutter), var(--radius-2xl));
+  }
+}
+
+.card_content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  padding: var(--space-300);
+  @include ds.narrow-layout {
+    padding: var(--space-200) var(--space-150);
   }
 }
 
