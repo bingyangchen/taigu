@@ -335,11 +335,12 @@ connection.cursor().execute('ALTER TABLE trade_plan_paused RENAME TO trade_plan'
 1. 執行「設定訂閱狀態」指令，`STATE` 設成 `'unsubscribed'`。
 2. 執行「準備資料」指令，`TRADE_RECORDS` 設成 20。
 3. 開啟 `https://local.taigu.tw/records`。
-4. 點其中一筆交易紀錄的「刪除」按鈕。
-5. 在「刪除交易紀錄？」視窗點「刪除交易紀錄」。
-6. 新增交易紀錄。
+4. 點其中一筆交易紀錄。
+5. 等漣漪跑完、編輯器開啟之後，點「其他操作」區塊的「刪除交易紀錄」。
+6. 在「刪除交易紀錄？」視窗點「刪除交易紀錄」。
+7. 新增交易紀錄。
 
-預期：第 6 步之後畫面沒有出現升級提示視窗，歷史紀錄頁列出 20 筆交易紀錄。
+預期：第 7 步之後畫面沒有出現升級提示視窗，歷史紀錄頁列出 20 筆交易紀錄。
 
 ## BILL-R5.1 本月已有 10 筆買賣計畫
 
@@ -396,7 +397,7 @@ connection.cursor().execute('ALTER TABLE trade_plan_paused RENAME TO trade_plan'
 1. 執行「設定訂閱狀態」指令，`STATE` 設成 `'unsubscribed'`。
 2. 執行「準備資料」指令，`HOLDINGS` 設成 10，`TRADE_RECORDS` 設成 1。
 3. 開啟 `https://local.taigu.tw/records`。
-4. 點其中一筆 2330 交易紀錄的「編輯」按鈕。
+4. 點其中一筆 2330 交易紀錄，等漣漪跑完、編輯器開啟。
 5. 點編輯器裡股票欄位的「更換」。
 6. 在「輸入證券代號或名稱」輸入 2603 並選擇這檔股票。
 7. 點「儲存變更」。
