@@ -400,6 +400,19 @@ test("[FAV-R10.3] opens a favorite's details from its row", async () => {
   );
 });
 
+test("[FAV-R10.3] opens a favorite's details from its two-line row once the ripple ends", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  await showFavorites(makeStockPrice("2330", "台積電", 1010, 10, 3_500_000));
+
+  await userEvent.click(screen.getByRole("button", { name: /^台積電 2330/u }));
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(/^\/market$/u);
+
+  endRipples();
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(
+    /^\/market\/favorites\/2330$/u,
+  );
+});
+
 test("[FAV-R10.4] lists a favorite's numbers in two lines on the narrow layout", async () => {
   mockViewport(PHONE_PORTRAIT);
   await showFavorites(makeStockPrice("2330", "台積電", 1010, 10, 3_500_000));
