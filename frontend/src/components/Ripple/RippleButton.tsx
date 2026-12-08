@@ -1,7 +1,6 @@
 import { type MouseEvent, type ReactNode } from "react";
 
 import Ripple from "./Ripple";
-import styles from "./Ripple.module.scss";
 import { useRipple } from "./useRipple";
 
 interface Props {
@@ -26,11 +25,7 @@ export default function RippleButton({ onClick, children, ...buttonProps }: Prop
   return (
     <button {...buttonProps} type="button" onClick={handleClick}>
       {children}
-      {rippleProps && (
-        <span className={styles.clip}>
-          <Ripple {...rippleProps} />
-        </span>
-      )}
+      {rippleProps && <Ripple {...rippleProps} />}
     </button>
   );
 }

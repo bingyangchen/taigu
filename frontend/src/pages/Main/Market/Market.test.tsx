@@ -10,6 +10,7 @@ import { fetchHoldingStockInfo } from "../../../redux/slices/StockInfoSlice";
 import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
+import { endRipples } from "../../../testing/animation";
 import { mockNetworkStatus } from "../../../testing/network";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { StockInfo } from "../../../types/stock";
@@ -351,6 +352,20 @@ test("[HOLD-R6.3] opens a holding's details from its row", async () => {
   await fetchHoldingPrices();
 
   await userEvent.click(getTableCell("2330", "庫存"));
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(
+    /^\/market\/holding\/2330$/u,
+  );
+});
+
+test("[HOLD-R6.3] opens a holding's details from its two-line row once the ripple ends", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  await showHoldings(100);
+  await fetchHoldingPrices();
+
+  await userEvent.click(screen.getByRole("button", { name: /^台積電 2330/u }));
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(/^\/market$/u);
+
+  endRipples();
   expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(
     /^\/market\/holding\/2330$/u,
   );

@@ -1,5 +1,8 @@
 @use "styles" as ds;
 
+// The narrow page's side gutters, which the list reaches past to the screen's edges.
+$narrow-page-gutter: var(--space-200);
+
 // Narrower than this, the tab row no longer fits beside the counts.
 $summary-one-row-min-width: 640px;
 
@@ -29,7 +32,8 @@ $touch-target-min-size: 44px;
 
   @include ds.narrow-layout {
     width: 100%;
-    padding: var(--space-200) var(--space-200) var(--layout-narrow-page-end-clearance);
+    padding: var(--space-200) $narrow-page-gutter
+      var(--layout-narrow-page-end-clearance);
   }
 }
 
@@ -258,7 +262,7 @@ $touch-target-min-size: 44px;
   // Reaches past the page's gutters to the screen's edges, so every row opens its
   // stock from edge to edge.
   @include ds.narrow-layout {
-    margin-inline: calc(-1 * var(--space-200));
+    margin-inline: calc(-1 * $narrow-page-gutter);
   }
 
   @include ds.wide-layout {
@@ -413,7 +417,11 @@ $touch-target-min-size: 44px;
   transition: background var(--duration-fast) var(--ease-standard);
   gap: var(--space-075);
 
-  // The divider.
+  // The divider, under the padding rather than over it, as a border would be.
+  &:not(:last-child) {
+    padding-bottom: calc(var(--space-250) + 1px);
+  }
+
   &:not(:last-child)::after {
     position: absolute;
     right: 0;
@@ -431,10 +439,10 @@ $touch-target-min-size: 44px;
   // The row reaches the screen's edges, while its divider keeps the edges of the
   // controls above, and its text an optical inset within them.
   @include ds.narrow-layout {
-    padding-inline: calc(var(--space-200) + var(--space-100));
+    padding-inline: calc($narrow-page-gutter + var(--space-100));
 
     &:not(:last-child)::after {
-      inset-inline: var(--space-200);
+      inset-inline: $narrow-page-gutter;
     }
   }
 
