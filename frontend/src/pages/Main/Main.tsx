@@ -387,7 +387,6 @@ function Main() {
       });
     };
 
-    oncontextmenu = (e) => e.preventDefault();
     latest.syncDocumentScrollMode();
     mainElement?.addEventListener("scroll", handleScroll);
     contentElement?.addEventListener("scroll", handleScroll);
@@ -561,6 +560,10 @@ function Main() {
         isFullScreenPage ? styles.mobile_editor_shell : ""
       } ${isDetailPage ? styles.mobile_detail_shell : ""}`}
       ref={mainRef}
+      // Like the long-press callout that Main.module.scss turns off for Safari, the
+      // menu that other browsers open on a right click or a long press stays out of
+      // the app.
+      onContextMenu={(e) => e.preventDefault()}
     >
       <PageMeta title="Taigu | 台股記帳" noindex />
       <ToastList>{installPrompt}</ToastList>

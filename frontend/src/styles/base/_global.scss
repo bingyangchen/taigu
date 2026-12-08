@@ -46,11 +46,6 @@ code {
 *::after {
   box-sizing: border-box;
   user-select: none;
-
-  // A long press on a link or an image does nothing, as in a native app, instead of
-  // opening Safari's link preview or image menu; Main already blocks the context menu
-  // that other browsers open.
-  -webkit-touch-callout: none;
   -webkit-user-drag: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
