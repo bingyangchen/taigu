@@ -4,6 +4,7 @@ import * as echarts from "echarts";
 import { describe, expect, test } from "vitest";
 
 import { COLORS } from "../styles/tokens";
+import { renderSsrChart } from "../testing/ssrChart";
 import { makeMarketIndexIntradayChartOption } from "./MarketIndexIntradayLineChart/MarketIndexIntradayLineChart";
 import { makeStockIntradayChartOption } from "./StockIntradayLineChart/StockIntradayLineChart";
 
@@ -17,24 +18,7 @@ interface PointedDot {
   quotePixel: number[];
 }
 
-// Renders an option the way the app does, without animation, for `inspect` to read.
-function withRenderedChart<T>(
-  option: echarts.EChartsOption,
-  inspect: (chart: echarts.ECharts) => T,
-): T {
-  const chart = echarts.init(null, null, {
-    renderer: "svg",
-    ssr: true,
-    width: 800,
-    height: 400,
-  });
-  try {
-    chart.setOption({ ...option, animation: false });
-    return inspect(chart);
-  } finally {
-    chart.dispose();
-  }
-}
+const CHART_SIZE = { width: 800, height: 400 };
 
 // ECharts draws each dot as a path moved into place by a transform.
 function findDots(chart: echarts.ECharts): Omit<PointedDot, "quotePixel">[] {
@@ -91,7 +75,7 @@ test.each([null, 0])(
       false,
     );
     if (!option) throw new Error("Expected an intraday chart");
-    withRenderedChart(option, (chart) => {
+    renderSsrChart(option, CHART_SIZE, (chart) => {
       const [x, y] = chart.convertToPixel({ gridIndex: 0 }, [150, 99]);
       chart.dispatchAction({ type: "updateAxisPointer", x, y });
       const { series } = option;
@@ -148,7 +132,7 @@ describe.each(
     const formatter = tooltip.formatter;
     if (typeof formatter !== "function")
       throw new Error("Expected a tooltip formatter");
-    return withRenderedChart(option, (chart) => {
+    return renderSsrChart(option, CHART_SIZE, (chart) => {
       let selectedMinute: number | undefined;
       let tooltipText: string | undefined;
       chart.on("updateAxisPointer", (event: { axesInfo: { value: number }[] }) => {
