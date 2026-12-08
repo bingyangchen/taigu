@@ -1,11 +1,15 @@
 import type { EChartsOption } from "echarts";
 import { useMemo } from "react";
 
-import { COLORS } from "../../styles/tokens";
 import { formatIndexPoints } from "../../utils/marketIndex";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import AccessibleChart from "../AccessibleChart/AccessibleChart";
-import { makeTooltipTitle } from "../chartTooltip";
+import {
+  getPointedSymbolSize,
+  LINE_AXIS_POINTER,
+  makePointedDotSeries,
+  makeTooltipTitle,
+} from "../chartTooltip";
 import { makeDateAxisLabel } from "../dateAxisLabel";
 import {
   getMarketIndexAxisPadding,
@@ -80,36 +84,36 @@ export function makeMarketIndexHistoricalChartOption(
       axisTick: { show: false },
       splitLine: { showMaxLine: false, lineStyle: MARKET_INDEX_SPLIT_LINE_STYLE },
     },
-    series: {
-      type: "line",
-      data: values,
-      lineStyle: { width: 2, color: lineColor, join: "round" },
-      itemStyle: { color: lineColor },
-      symbol: "circle",
-      symbolSize: isNarrowLayout ? 5 : 8,
-      showSymbol: values.length === 1,
-      emphasis: { itemStyle: { color: lineColor, borderColor: lineColor } },
-      areaStyle: {
-        color: {
-          type: "linear",
-          x: 0,
-          y: 0,
-          x2: 0,
-          y2: 1,
-          colorStops: [
-            { offset: 0, color: areaGradient.start },
-            { offset: 1, color: areaGradient.end },
-          ],
+    series: [
+      {
+        type: "line",
+        data: values,
+        lineStyle: { width: 2, color: lineColor, join: "round" },
+        itemStyle: { color: lineColor },
+        symbol: "circle",
+        symbolSize: getPointedSymbolSize(isNarrowLayout),
+        showSymbol: values.length === 1,
+        areaStyle: {
+          color: {
+            type: "linear",
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: areaGradient.start },
+              { offset: 1, color: areaGradient.end },
+            ],
+          },
         },
+        tooltip: { show: false },
       },
-    },
+      makePointedDotSeries(values, isNarrowLayout, lineColor),
+    ],
     tooltip: {
       ...MARKET_INDEX_TOOLTIP_STYLE,
       trigger: "axis",
-      axisPointer: {
-        type: "line",
-        lineStyle: { color: COLORS.borderDefault, width: 1 },
-      },
+      axisPointer: LINE_AXIS_POINTER,
       formatter: (params: unknown) => {
         if (!Array.isArray(params) || params.length === 0) return "";
         const [{ name, value, dataIndex }] = params;

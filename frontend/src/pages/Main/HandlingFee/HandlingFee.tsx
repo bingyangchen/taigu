@@ -1,5 +1,4 @@
 import type { EChartsOption } from "echarts";
-import ReactECharts from "echarts-for-react";
 import React, {
   memo,
   MouseEventHandler,
@@ -12,6 +11,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   Button,
+  Chart,
   CheckDeleteModal,
   DeletePreview,
   DollarSign,
@@ -80,7 +80,7 @@ function HandlingFee() {
   // every step of the animation above.
   const handlingFeeChart = useMemo(
     () => (
-      <ReactECharts
+      <Chart
         option={makeHandlingFeeChartOption(
           tradeRecords,
           handlingFeeDiscountRecords,
