@@ -454,6 +454,10 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
   - Safari 不理會 `index.html` 的 `user-scalable=0`，仍可以雙指縮放，放大期間版面不在窄版與寬版之間切換；加到主畫面的網頁 App 則不能雙指縮放。
   - 在 Safari 長按清單的一列約 1 秒，畫面只出現這一列紀錄的編輯器視窗，沒有出現 bottom sheet、文字選取或系統選單。前端在長按後的 `touchend` 呼叫 `preventDefault()`，所以不論瀏覽器之後送不送 click，前端都只開啟一次編輯器視窗。
   - 在網頁 App 裡點設定頁的「隱私權政策」，畫面在同一個 App 裡換到隱私權政策頁，按返回按鈕之後畫面回到設定頁。
+- 全域樣式（`frontend/src/styles/base/_global.scss`）替所有元素設定 `-webkit-touch-callout: none`，讓 Safari 在使用者長按連結或圖片時不顯示預覽與選單；其他瀏覽器的右鍵選單由 `Main` 擋掉 `contextmenu` 事件處理。2026-12 在 iOS 26.2 模擬器的 iPad mini（A17 Pro）的 Safari 實測：
+  - 沒有這條樣式時，長按儀表板的「費用與稅(-)」卡片，Safari 顯示費用與稅頁的預覽，以及「Open in Background」「Copy Link」等選項。
+  - 有這條樣式時，長按這張卡片與「大盤指數」卡片都不顯示預覽與選單，點一下仍會換頁。
+  - 有這條樣式時，點文字欄位裡的游標仍會出現「Paste」「Select」等編輯選項，長按歷史紀錄頁的一列，畫面仍會出現這筆紀錄的「編輯」與「刪除」。
 - 寬版市場頁的表格捲動時，表頭停在卡片頂端。表頭的背景是卡片的半透明顏色疊在頁面漸層上，漸層用 `background-attachment: fixed` 固定在可用畫面上，所以表頭不透明，顏色又跟同一個高度的卡片一樣。2026-12 在 iOS 26.2 模擬器的 iPad Pro 11 吋（M5）實測，Safari 有套用 `fixed`：把漸層暫時換成由紅到藍，表頭量到的顏色是 RGB (224, 153, 184)，跟下方卡片的 (221, 153, 187) 連續，而不套用 `fixed` 時表頭會是漸層頂端的紅色疊上卡片的顏色，也就是 (255, 153, 153)。不套用 `fixed` 的瀏覽器上，表頭的顏色會跟卡片差一點。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。

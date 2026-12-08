@@ -40,8 +40,6 @@ $ripple-duration: 500ms;
     border: none;
     background: none;
     cursor: pointer;
-    -webkit-touch-callout: none;
-    user-select: none;
     &:focus-visible {
       @include ds.focus-ring-inset;
     }
