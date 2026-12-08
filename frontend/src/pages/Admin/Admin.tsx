@@ -25,6 +25,7 @@ import Api from "../../utils/api";
 import Env from "../../utils/env";
 import { makeWidthBelowQuery, useMediaQuery } from "../../utils/mediaQuery";
 import { adminPagePath } from "../../utils/router";
+import { useAppPageMenus } from "../../utils/useAppPageMenus";
 import NotFound from "../NotFound/NotFound";
 import { isNotFound, LostAccessContext } from "./access";
 import styles from "./Admin.module.scss";
@@ -173,6 +174,7 @@ function AdminShell({
   const isNarrow = useMediaQuery(NARROW_MEDIA_QUERY);
   const [isCollapsed, setIsCollapsed] = useState(isNavCollapsedInStorage);
   const showsIconOnly = isCollapsed && !isNarrow;
+  const handleContextMenu = useAppPageMenus();
 
   useEffect(() => {
     contentRef.current?.scrollTo(0, 0);
@@ -198,7 +200,10 @@ function AdminShell({
   const collapseLabel = isCollapsed ? "展開側邊欄" : "收合側邊欄";
 
   return (
-    <div className={`${styles.shell} ${isCollapsed ? styles.collapsed : ""}`}>
+    <div
+      className={`${styles.shell} ${isCollapsed ? styles.collapsed : ""}`}
+      onContextMenu={handleContextMenu}
+    >
       <PageMeta title="後台 | Taigu" noindex />
       <ToastList />
       <nav className={styles.nav} aria-label="後台">
