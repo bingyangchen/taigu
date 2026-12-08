@@ -457,14 +457,13 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - App 的頁面，也就是 `Main`、設定頁與管理後台，不出現瀏覽器的連結與圖片選單：使用者在 Safari 長按這些頁面與從頁面開啟的彈窗、bottom sheet、toast 裡的連結與圖片，例如儀表板的卡片、導覽列與安裝提示的 App 圖示，不會出現預覽與選單；其他瀏覽器在這些地方按右鍵或長按時也不開啟選單。可以選取的文字，例如文字欄位與綁定帳號頁的 email，仍有複製與貼上的選單。歡迎頁、登入頁、法律頁面與找不到頁面不在 app 裡，保留瀏覽器原本的選單。
 
   > 設計理由：只在 app 的頁面關掉選單，因為 app 裡的連結是卡片、導覽列這類操作介面，跟原生 App 一樣，使用者長按或按右鍵時預期的不是瀏覽器的連結選單，要在新分頁開啟仍可以用 Cmd 或 Ctrl 點擊；歡迎頁與法律頁面上的連結是一般的網頁連結，訪客可能想用選單複製網址或 email。
-- 前端用 `body` 上的 `app-page` class 設定 `-webkit-touch-callout: none` 來關掉 Safari 的選單，頁面的根元素則取消 `contextmenu` 事件，但事件目標的 `user-select` 不是 `none` 時不取消。彈窗、bottom sheet 與 toast 畫在 `#root` 外面，所以會繼承 `body` 的樣式，它們的事件也經過 React portal 傳到頁面的根元素。
+- App 的頁面開著時，前端用 `body` 上的 `app-page` class 設定 `-webkit-touch-callout: none` 來關掉 Safari 的選單，並在 `document` 上取消 `contextmenu` 事件，但事件目標的 `user-select` 不是 `none` 時不取消。彈窗、bottom sheet 與 toast 畫在 `#root` 外面，但仍在 `body` 裡，所以會繼承 `body` 的樣式，它們的事件也會傳到 `document`。
 
-  > 設計理由：樣式設在 `body` 的 class 上，而不是個別元件或頁面的根元素上，因為 app 裡每個連結都要關掉選單，各自設定會漏掉之後新增的連結，而畫在 `#root` 外面的元素不會繼承頁面根元素的樣式。
+  > 設計理由：樣式與事件都設在 `body` 與 `document` 這一層，而不是個別元件或頁面的根元素上，因為 app 裡每個連結都要關掉選單，各自設定會漏掉之後新增的連結，而畫在 `#root` 外面的元素不會繼承頁面根元素的樣式；管理後台的離線提示、載入中與載入失敗畫面也不在後台頁面的根元素裡。
 - 2026-12 的實測結果如下：
   - 在 iOS 26.2 模擬器的 iPad mini（A17 Pro）的 Safari，沒有 `-webkit-touch-callout: none` 時，長按儀表板的「費用與稅(-)」卡片，Safari 顯示費用與稅頁的預覽，以及「Open in Background」「Copy Link」等選項。
   - 同一台 iPad mini 有這條樣式時，長按這張卡片、側邊圖示列的「市場」與設定頁的 Google 圖示都不顯示預覽與選單；把 Safari 的頁面縮放調大、讓版面變成窄版後，長按底部導覽列的「市場」也一樣。長按「大盤指數」卡片約 1.5 秒後放開，畫面仍停在儀表板，點一下才會換到大盤指數頁。長按歡迎頁的「查看方案」，Safari 仍顯示預覽與選單。
-  - 在 iOS 26.2 模擬器的 iPhone 17 Pro 的 Safari，長按儀表板的「大盤指數」卡片與安裝提示的 App 圖示，都不顯示預覽與選單；長按綁定帳號頁的 email 會選取文字並出現「Copy」等選項；點問題回報頁文字欄位裡的游標會出現「Paste」「AutoFill」，跟文字欄位另外設回 `-webkit-touch-callout: default` 時一樣。
-  - 在桌面版 Chrome 對儀表板卡片與新增紀錄彈窗送出 `contextmenu` 事件，事件被取消；對彈窗裡的文字欄位與綁定帳號頁的 email 送出，事件不被取消。
+  - 在 iOS 26.2 模擬器的 iPhone 17 Pro 的 Safari，長按儀表板的「大盤指數」卡片與安裝提示的 App 圖示，都不顯示預覽與選單；長按綁定帳號頁的 email 會選取文字並出現「Copy」等選項；點問題回報頁文字欄位裡的游標會出現「Paste」「AutoFill」，跟文字欄位另外設回 `-webkit-touch-callout: default` 時一樣；在同一個欄位輸入文字後全選，會出現「Cut」「Copy」「Paste」等選項。
 - 寬版市場頁的表格捲動時，表頭停在卡片頂端。表頭的背景是卡片的半透明顏色疊在頁面漸層上，漸層用 `background-attachment: fixed` 固定在可用畫面上，所以表頭不透明，顏色又跟同一個高度的卡片一樣。2026-12 在 iOS 26.2 模擬器的 iPad Pro 11 吋（M5）實測，Safari 有套用 `fixed`：把漸層暫時換成由紅到藍，表頭量到的顏色是 RGB (224, 153, 184)，跟下方卡片的 (221, 153, 187) 連續，而不套用 `fixed` 時表頭會是漸層頂端的紅色疊上卡片的顏色，也就是 (255, 153, 153)。不套用 `fixed` 的瀏覽器上，表頭的顏色會跟卡片差一點。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。

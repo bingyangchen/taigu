@@ -127,14 +127,24 @@ export default function Admin(): React.ReactElement {
 
   const denyAccess = useCallback((): void => setAccess("denied"), []);
 
-  if (access === "checking") return withOfflineNotice(<LoadingScreen />);
+  if (access === "checking") {
+    return withOfflineNotice(
+      <>
+        <AppPageMenus />
+        <LoadingScreen />
+      </>,
+    );
+  }
   // ACCT-R18 leaves the 404 page out.
   if (access === "denied") return <NotFound />;
   if (access === "failed") {
     return withOfflineNotice(
-      <main className={styles.access_failure}>
-        <LoadFailure onRetry={checkAccess} />
-      </main>,
+      <>
+        <AppPageMenus />
+        <main className={styles.access_failure}>
+          <LoadFailure onRetry={checkAccess} />
+        </main>
+      </>,
     );
   }
   return withOfflineNotice(
@@ -164,6 +174,12 @@ function withOfflineNotice(page: React.ReactElement): React.ReactElement {
   );
 }
 
+/** Keeps the browser's menus out of an admin screen that has no AdminShell. */
+function AppPageMenus(): null {
+  useAppPageMenus();
+  return null;
+}
+
 function AdminShell({
   unhandledCount,
 }: {
@@ -174,7 +190,7 @@ function AdminShell({
   const isNarrow = useMediaQuery(NARROW_MEDIA_QUERY);
   const [isCollapsed, setIsCollapsed] = useState(isNavCollapsedInStorage);
   const showsIconOnly = isCollapsed && !isNarrow;
-  const handleContextMenu = useAppPageMenus();
+  useAppPageMenus();
 
   useEffect(() => {
     contentRef.current?.scrollTo(0, 0);
@@ -200,10 +216,7 @@ function AdminShell({
   const collapseLabel = isCollapsed ? "展開側邊欄" : "收合側邊欄";
 
   return (
-    <div
-      className={`${styles.shell} ${isCollapsed ? styles.collapsed : ""}`}
-      onContextMenu={handleContextMenu}
-    >
+    <div className={`${styles.shell} ${isCollapsed ? styles.collapsed : ""}`}>
       <PageMeta title="後台 | Taigu" noindex />
       <ToastList />
       <nav className={styles.nav} aria-label="後台">

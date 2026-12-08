@@ -71,7 +71,7 @@ function Settings() {
       ? captureOverviewPosition()
       : null;
 
-  const handleContextMenu = useAppPageMenus();
+  useAppPageMenus();
 
   // Before the effect below restores the overview's position in the container it sets.
   useLayoutEffect(() => {
@@ -137,7 +137,6 @@ function Settings() {
   return (
     <main
       ref={mainRef}
-      onContextMenu={handleContextMenu}
       className={`${styles.main} ${
         isSettingsEditorRoute ? styles.mobile_editor_shell : ""
       }`}

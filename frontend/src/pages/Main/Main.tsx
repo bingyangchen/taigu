@@ -101,7 +101,7 @@ function Main() {
     useState<AddOrSearchModalName | null>(null);
 
   const isNarrowLayout = useIsNarrowLayout();
-  const handleContextMenu = useAppPageMenus();
+  useAppPageMenus();
   const isFullScreenPage = isFullScreenPagePath(location.pathname);
   // Kept between renders so the memoized ToastList skips Main's other updates.
   const installPrompt = useMemo(
@@ -562,7 +562,6 @@ function Main() {
         isFullScreenPage ? styles.mobile_editor_shell : ""
       } ${isDetailPage ? styles.mobile_detail_shell : ""}`}
       ref={mainRef}
-      onContextMenu={handleContextMenu}
     >
       <PageMeta title="Taigu | 台股記帳" noindex />
       <ToastList>{installPrompt}</ToastList>

@@ -25,9 +25,9 @@ afterEach(() => {
 });
 
 function AppPage() {
-  const handleContextMenu = useAppPageMenus();
+  useAppPageMenus();
   return (
-    <main onContextMenu={handleContextMenu}>
+    <main>
       <a href="/handling-fee">費用與稅</a>
       <span className="selectable">user@example.com</span>
       {createPortal(
@@ -41,11 +41,12 @@ function AppPage() {
   );
 }
 
-test("puts the class on body only while the page is mounted", () => {
+test("puts the class on body and cancels menus only while the page is mounted", () => {
   const { unmount } = render(<AppPage />);
   expect(document.body.classList.contains(APP_PAGE_BODY_CLASS)).toBe(true);
   unmount();
   expect(document.body.classList.contains(APP_PAGE_BODY_CLASS)).toBe(false);
+  expect(fireEvent.contextMenu(modalRoot)).toBe(true);
 });
 
 test("cancels the context menu on the page and its portals, except on selectable text", () => {
@@ -53,6 +54,7 @@ test("cancels the context menu on the page and its portals, except on selectable
 
   // fireEvent returns false when a handler cancels the event.
   expect(fireEvent.contextMenu(screen.getByRole("link"))).toBe(false);
+  expect(fireEvent.contextMenu(modalRoot)).toBe(false);
   expect(fireEvent.contextMenu(screen.getByRole("button"))).toBe(false);
   expect(fireEvent.contextMenu(screen.getByText("user@example.com"))).toBe(true);
   expect(fireEvent.contextMenu(screen.getByRole("textbox"))).toBe(true);
