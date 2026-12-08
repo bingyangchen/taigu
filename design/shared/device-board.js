@@ -252,10 +252,13 @@
 
   function start() {
     applyStateFromUrl();
-    if (!params.has("bare")) runBoard();
+    if (params.has("bare")) {
+      runBare();
+    } else {
+      runBoard();
+    }
   }
 
-  if (params.has("bare")) runBare();
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start);
   } else {

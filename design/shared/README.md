@@ -22,7 +22,7 @@ A draft that uses it:
 - Loads the script in `<head>`, after `components.css`: `<script src="shared/device-board.js"></script>`. To show only some devices, list them: `<script src="shared/device-board.js" data-devices="phone laptop"></script>`. The devices are `phone` (手機 390×844), `tablet` (平板直立 768×1024), and `laptop` (筆電 1280×800), which the board shows by default, and `phone-landscape` (手機橫放 844×390), which it shows only when listed.
 - Puts its state and variant toggles in one element with the `data-draft-controls` attribute, as a direct child of `<body>`. The board shows that element above the frames and hides it inside them.
 - Keeps every toggle's state in `data-*` attributes of `<body>`, such as `data-state="empty"` or `data-variant="b"`, with the defaults written in the markup. The board copies these attributes into every frame whenever they change.
-- Renders from those attributes: CSS selectors such as `[data-state="empty"] .list`, or for script `DeviceBoard.onStateChange(render)`, called from a script in `<body>`, which calls `render` now and after every change.
+- Renders from those attributes: CSS selectors such as `[data-state="empty"] .list`, or for script `DeviceBoard.onStateChange(render)`, called from a script in `<body>`, which calls `render` now and after every change. The toggles draw their own selected look from the attributes too, so a state set from the URL shows on them.
 
 URL parameters:
 
