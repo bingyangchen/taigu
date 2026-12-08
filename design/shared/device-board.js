@@ -1,7 +1,4 @@
-// Shows a draft as a device board: one frame per device at the device's real
-// CSS size, so a desktop window shows every layout without devtools. The
-// draft's toggle bar stays above the frames and drives all of them. See
-// README.md in this folder for how a draft uses it.
+// Shows a draft as a device board; see README.md in this folder.
 (() => {
   const DEVICES = {
     phone: { label: "手機", width: 390, height: 844 },
@@ -13,14 +10,15 @@
   const MESSAGE_TYPE = "device-board-state";
 
   const script = document.currentScript;
-  const root = document.documentElement;
   const params = new URLSearchParams(location.search);
 
-  // file:// pages have the opaque origin "null", which postMessage cannot
-  // target, so only they fall back to "*".
-  const targetOrigin = location.origin === "null" ? "*" : location.origin;
+  // Chrome gives every file:// page an opaque origin that no target origin
+  // matches, so a draft opened from disk can only post with "*". The frames
+  // accept a message only from their parent window.
+  const targetOrigin = location.protocol === "file:" ? "*" : location.origin;
 
   const stateListeners = [];
+  let isObservingState = false;
 
   function isStateAttribute(name) {
     return name.startsWith("data-");
@@ -28,33 +26,42 @@
 
   function getState() {
     return Object.fromEntries(
-      [...root.attributes]
+      [...document.body.attributes]
         .filter((attribute) => isStateAttribute(attribute.name))
         .map((attribute) => [attribute.name, attribute.value]),
     );
   }
 
   function setState(state) {
-    for (const attribute of [...root.attributes]) {
+    const body = document.body;
+    for (const attribute of [...body.attributes]) {
       if (isStateAttribute(attribute.name) && !(attribute.name in state)) {
-        root.removeAttribute(attribute.name);
+        body.removeAttribute(attribute.name);
       }
     }
     for (const [name, value] of Object.entries(state)) {
-      if (root.getAttribute(name) !== value) root.setAttribute(name, value);
+      if (body.getAttribute(name) !== value) body.setAttribute(name, value);
     }
   }
 
-  new MutationObserver((mutations) => {
-    if (mutations.some((mutation) => isStateAttribute(mutation.attributeName))) {
-      for (const listener of stateListeners) listener();
-    }
-  }).observe(root, { attributes: true });
+  // The script runs in <head>, before <body> exists, so the observer starts
+  // at the first moment the body is there: a draft's onStateChange call or
+  // DOMContentLoaded, whichever comes first.
+  function observeState() {
+    if (isObservingState) return;
+    isObservingState = true;
+    new MutationObserver((mutations) => {
+      if (mutations.some((mutation) => isStateAttribute(mutation.attributeName))) {
+        for (const listener of stateListeners) listener();
+      }
+    }).observe(document.body, { attributes: true });
+  }
 
   window.DeviceBoard = {
     // Calls the listener now and after every change to the data-* attributes
-    // of <html>, whether the draft's own toggles or the board made it.
+    // of <body>, whether the draft's own toggles or the board made it.
     onStateChange(listener) {
+      observeState();
       stateListeners.push(listener);
       listener();
     },
@@ -66,10 +73,10 @@
     document.head.append(style);
   }
 
-  function runInFrame() {
-    root.classList.add("device_board_in_frame");
+  function runBare() {
+    document.documentElement.classList.add("device_board_bare");
     addStyle(`
-      .device_board_in_frame [data-draft-controls] {
+      .device_board_bare [data-draft-controls] {
         display: none !important;
       }
     `);
@@ -97,18 +104,24 @@
 
   function runBoard() {
     const deviceIds = getDeviceIds();
-    root.classList.add("device_board_page");
+    document.documentElement.classList.add("device_board_page");
 
     // The board replaces the draft's own screen on this page, so its rules
-    // override whatever layout the draft gives <body>.
+    // override whatever layout the draft gives <body>. The stable scrollbar
+    // gutter keeps the board's width, which the frames are fitted to, from
+    // changing when their new sizes add or remove the page's scrollbar.
     addStyle(`
+      .device_board_page {
+        scrollbar-gutter: stable;
+      }
+
       .device_board_page body {
         display: block !important;
         height: auto !important;
         min-height: 100dvh;
         margin: 0 !important;
         padding: var(--space-400) !important;
-        overflow: auto !important;
+        overflow: visible !important;
         background: var(--color-bg-subtle) !important;
       }
 
@@ -143,10 +156,9 @@
 
       .device_board_viewport {
         overflow: hidden;
+        border: 1px solid var(--color-border-default);
         border-radius: var(--radius-lg);
-        box-shadow:
-          0 0 0 1px var(--color-border-default),
-          var(--shadow-sm);
+        box-shadow: var(--shadow-sm);
       }
 
       .device_board_viewport iframe {
@@ -163,7 +175,7 @@
       const device = DEVICES[id];
       const url = new URL(location.href);
       url.searchParams.delete("device");
-      url.searchParams.set("frame", id);
+      url.searchParams.set("bare", "");
 
       const figure = document.createElement("figure");
       figure.className = "device_board_device";
@@ -215,16 +227,16 @@
     }
 
     document.body.append(board);
-    new ResizeObserver(fitFrames).observe(board);
+    fitFrames();
+    window.addEventListener("resize", fitFrames);
+    observeState();
     stateListeners.push(() => {
       for (const { iframe } of frames) postState(iframe);
     });
   }
 
-  // ?frame opened on its own, outside a board, is the plain screen with its
-  // toggles, for screenshots at any window size.
-  if (params.has("frame")) {
-    if (window.parent !== window) runInFrame();
+  if (params.has("bare")) {
+    runBare();
   } else if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", runBoard);
   } else {

@@ -68,16 +68,16 @@ Never judge a design you have not seen. Screenshot the draft's device board with
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
   --window-size=1440,2000 --virtual-time-budget=5000 \
-  --screenshot=<scratchpad>/<feature-name>-board.png "https://local.taigu.tw/design/<feature-name>.html"
+  --screenshot=<scratchpad>/<feature-name>-board.png "file://$PWD/design/<feature-name>.html"
 ```
 
-A 1440px window fits the phone and tablet frames in one row and the laptop frame at 1:1 below them. The phone frame (390×844) shows the narrow layout, the tablet frame (768×1024) the wide layout with the icon rail, the laptop frame (1280×800) the wide layout with the expanded sidebar, and the phone-landscape frame (844×390), when listed, the narrow layout on a short screen; for an admin screen, the phone and tablet frames show the navigation at the top. Then screenshot the edges that no frame covers, with the `?frame` parameter, which shows the plain screen at the window's size. Only the width of these screenshots matters: headless Chrome's page is about 90px shorter than the window.
+A 1440px window fits the phone and tablet frames in one row and the laptop frame at 1:1 below them. The phone frame (390×844) shows the narrow layout, the tablet frame (768×1024) the wide layout with the icon rail, the laptop frame (1280×800) the wide layout with the expanded sidebar, and the phone-landscape frame (844×390), when listed, the narrow layout on a short screen; for an admin screen, the phone and tablet frames show the navigation at the top. Then screenshot the edges that no frame covers, with the `?bare` parameter, which shows the plain screen at the window's size. Only the width of these screenshots matters: headless Chrome's page is about 90px shorter than the window.
 
 - `600,900`: the narrowest wide layout, where the icon rail leaves the least room for content (536px).
 - `960,900`: where the sidebar expands to 230px and leaves about 730px for content.
 - `800,900`, for an admin screen in place of the two wide edges above: just above the 780px point, where the 216px admin sidebar leaves about 580px for content.
 
-A frame keeps its device's height and scrolls inside, so to see a frame's content below the fold, screenshot `?frame` at that frame's width with a taller window. The real app requires login, so when you need to see an existing screen you cannot render, ask the user for a screenshot instead of guessing.
+A frame keeps its device's height and scrolls inside, so to see a frame's content below the fold, screenshot `?bare` at that frame's width with a taller window. The real app requires login, so when you need to see an existing screen you cannot render, ask the user for a screenshot instead of guessing.
 
 Before you show a draft to the user, and again after every redesign, use the `impeccable` skill's `context`, `critique`, and `polish` workflows against the rendered draft. Run `context` once per session, then follow the current references for `critique` and `polish`. Fix what they find before checking the list below. If the `impeccable` skill is unavailable, tell the user that this review was skipped.
 
