@@ -5,8 +5,3 @@ declare module "echarts-stat" {
   const ecStat: { transform: { histogram: any } };
   export default ecStat;
 }
-
-// TypeScript's DOM types do not have this option yet.
-interface FocusOptions {
-  focusVisible?: boolean;
-}

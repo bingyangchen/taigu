@@ -448,11 +448,11 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
   > 設計理由：可用畫面跨到窄版時側邊欄會消失，所以這些視窗如果放在 `MainSideBar` 裡，就會跟著關掉，使用者填好的內容也一起丟掉。
 
+- 2026-12 在 iOS 26.2 模擬器的 iPhone 17 Pro 實測，Safari 與加到主畫面的網頁 App 橫放時都是窄版。
 - 2026-11 在 iOS 26.2 模擬器的 iPad mini（A17 Pro）實測的結果如下：
   - iPad 直立時，Safari 的版面是寬版、顯示圖示列；橫放時顯示展開的側邊欄。
   - iPad 橫放時，螢幕鍵盤蓋住一半以上的畫面，版面仍是寬版，因為鍵盤彈出時 layout viewport 的高度不變。
   - Safari 不理會 `index.html` 的 `user-scalable=0`，仍可以雙指縮放，放大期間版面不在窄版與寬版之間切換；加到主畫面的網頁 App 則不能雙指縮放。
-  - 在 Safari 長按清單的一列約 1 秒，畫面只出現這一列紀錄的編輯器視窗，沒有出現 bottom sheet、文字選取或系統選單。前端在長按後的 `touchend` 呼叫 `preventDefault()`，所以不論瀏覽器之後送不送 click，前端都只開啟一次編輯器視窗。
   - 在網頁 App 裡點設定頁的「隱私權政策」，畫面在同一個 App 裡換到隱私權政策頁，按返回按鈕之後畫面回到設定頁。
 - App 的頁面，也就是 `Main`、設定頁與管理後台，依以下規則顯示瀏覽器的選單：
   - 使用者在 Safari 長按這些頁面裡的連結與圖片時，不會出現預覽與選單。從頁面開啟的視窗、bottom sheet 與 toast 裡的連結與圖片也一樣，例如儀表板的卡片、導覽列的項目與安裝提示的 App 圖示。
@@ -626,9 +626,18 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 - Radix 的 Dialog 在觸控時，等手指離開之後的 `click` 事件才判斷這次點擊是不是在 Dialog 外面。同一次實測中，在個股筆記的 bottom sheet 上方的「捨棄變更？」確認視窗點「繼續編輯」時，確認視窗在 `click` 事件之前就關閉了，bottom sheet 把這次點擊當成點在自己外面，又顯示一次「捨棄變更？」。所以 `click` 事件的 target 已經不在 DOM 裡時，bottom sheet 與 `Modal` 不把這次點擊當成點在外面（`frontend/src/utils/modal.ts` 的 `isTapOnClosedLayer`）。
 
-- 使用者長按清單的一列打開 bottom sheet 時，前端用 `focus({ focusVisible: false })` 讓 bottom sheet 裡的「編輯」取得焦點（`ListRow`）。前端在沒有點擊的情況下把焦點移到元素上時，Safari 會當成鍵盤操作，顯示焦點框；長按打開 bottom sheet 時沒有 `click` 事件，同一次實測中「編輯」因此出現一圈藍色焦點框。改用 `focusVisible: false` 之後就不再出現。不支援 `focusVisible` 的瀏覽器仍會顯示焦點框，但不影響操作。
+- 視窗（`Modal`）或 bottom sheet 關閉時，前端把焦點還給打開之前有焦點的元素（`frontend/src/utils/useReturnFocusOnClose.ts`），規則如下：
+  - 這個元素有一部分看得到時，前端用 `focus({ preventScroll: true })`，頁面不捲動。
 
-  > 設計理由：只在長按打開的 bottom sheet 這樣做，不改 bottom sheet 的預設，因為其他 bottom sheet 由點擊或鍵盤打開，瀏覽器本來就能判斷要不要顯示焦點框，用鍵盤打開時仍要顯示。
+    前端判斷這個元素看不看得到時，同時看 viewport 的上下範圍，以及每一層裁切這個元素的捲動容器（例如寬版買賣計畫頁的列表）的上下範圍。
+
+    2026-12 在 iOS 26.2 模擬器的 Safari 實測，從交易紀錄的編輯頁返回歷史紀錄頁之後，有焦點的是比螢幕高的內容區；這時打開 bottom sheet（當時長按一列會打開 bottom sheet），再點 bottom sheet 外面關閉，焦點回到內容區時 Safari 把頁面往下捲了 65px，列表因此往上移。前端加上 `preventScroll` 之後，Safari 不再捲動頁面。
+
+  - 這個元素整個看不到時，前端不加 `preventScroll`，讓瀏覽器把頁面捲到這個元素。
+
+    例如使用者在寬版的編輯器視窗改了買賣計畫的目標價，這筆計畫的那一列重新排序之後，被排到列表的捲動範圍以外。
+
+  > 設計理由：這個元素整個看不到時，前端仍讓瀏覽器捲動，因為用鍵盤操作的使用者要看得到焦點在哪裡（ui-guidelines.md 的「焦點位置清楚可見」），瀏覽器不捲動的話，焦點會停在畫面外的元素上。
 
 ### 確認視窗與上一頁
 

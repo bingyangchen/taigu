@@ -1,5 +1,8 @@
 @use "styles" as ds;
 
+// The narrow page's side gutters, which the list reaches past to the screen's edges.
+$narrow-page-gutter: var(--space-200);
+
 // Narrower than this, the tab row no longer fits beside the counts.
 $summary-one-row-min-width: 640px;
 
@@ -29,7 +32,8 @@ $touch-target-min-size: 44px;
 
   @include ds.narrow-layout {
     width: 100%;
-    padding: var(--space-200) var(--space-200) var(--layout-narrow-page-end-clearance);
+    padding: var(--space-200) $narrow-page-gutter
+      var(--layout-narrow-page-end-clearance);
   }
 }
 
@@ -255,6 +259,12 @@ $touch-target-min-size: 44px;
   flex-direction: column;
   min-height: 0;
 
+  // Reaches past the page's gutters to the screen's edges, so every row opens its
+  // stock from edge to edge.
+  @include ds.narrow-layout {
+    margin-inline: calc(-1 * $narrow-page-gutter);
+  }
+
   @include ds.wide-layout {
     border-radius: var(--radius-2xl);
     background-color: var(--color-bg-frosted);
@@ -390,16 +400,15 @@ $touch-target-min-size: 44px;
 }
 
 .list_row {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
 
-  // An optical inset for the text, while the dividers keep the edges of the controls
-  // above. The vertical padding is well above the gap between the two lines, so each
-  // row's lines read as one stock.
-  padding: var(--space-250) var(--space-100);
+  // The vertical padding is well above the gap between the two lines, so each row's
+  // lines read as one stock.
+  padding-block: var(--space-250);
   border: 0;
-  border-bottom: 1px solid var(--color-border-subtle);
   background: transparent;
   color: var(--color-text-primary);
   font: inherit;
@@ -408,16 +417,33 @@ $touch-target-min-size: 44px;
   transition: background var(--duration-fast) var(--ease-standard);
   gap: var(--space-075);
 
-  &:last-child {
-    border-bottom: 0;
+  // The divider, under the padding rather than over it, as a border would be.
+  &:not(:last-child) {
+    padding-bottom: calc(var(--space-250) + 1px);
   }
 
-  &:active {
-    background: var(--color-bg-hover);
+  &:not(:last-child)::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+    background-color: var(--color-border-subtle);
+    content: "";
   }
 
   &:focus-visible {
     @include ds.focus-ring-inset;
+  }
+
+  // The row reaches the screen's edges, while its divider keeps the edges of the
+  // controls above, and its text an optical inset within them.
+  @include ds.narrow-layout {
+    padding-inline: calc($narrow-page-gutter + var(--space-100));
+
+    &:not(:last-child)::after {
+      inset-inline: $narrow-page-gutter;
+    }
   }
 
   // In the wide layout's card, where the table did not fit, the text keeps the

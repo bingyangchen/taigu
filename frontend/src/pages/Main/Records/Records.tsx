@@ -9,8 +9,6 @@ import { useSearchParams } from "react-router-dom";
 
 import {
   CashDividendRecordEditor,
-  CheckDeleteModal,
-  DeletePreview,
   DollarSign,
   InfiniteScrollSentinel,
   ListRow,
@@ -20,9 +18,7 @@ import {
   TradeRecordEditor,
 } from "../../../components";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
-import { deleteRecord as deleteCashDividendRecord } from "../../../redux/slices/CashDividendRecordSlice";
 import { updateHeaderTitle } from "../../../redux/slices/MainPageSlice";
-import { deleteRecord as deleteTradeRecord } from "../../../redux/slices/TradeRecordSlice";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
 import { getWeekdayName } from "../../../utils/date";
 import Env from "../../../utils/env";
@@ -38,11 +34,9 @@ import styles from "./Records.module.scss";
 
 function Records() {
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
-  const isWaitingTradeRecord = useAppSelector((state) => state.tradeRecord.isWaiting);
   const cashDividendRecords = useAppSelector(
     (state) => state.cashDividend.cashDividendRecords,
   );
-  const isWaitingCashDividend = useAppSelector((state) => state.cashDividend.isWaiting);
   const dispatch = useAppDispatch();
   const dayHeadingIdPrefix = useId();
   const [searchParams] = useSearchParams();
@@ -80,16 +74,6 @@ function Records() {
 
   const handleLoadMore = (): void => setNumberToShow((count) => count * 2);
 
-  const makeDeleteHandler =
-    (record: TradeRecord | CashDividendRecord): (() => Promise<void>) =>
-    async (): Promise<void> => {
-      if (Util.isTradeRecord(record)) {
-        await dispatch(deleteTradeRecord(record.id)).unwrap();
-      } else {
-        await dispatch(deleteCashDividendRecord(record.id)).unwrap();
-      }
-    };
-
   const makeEditModal = (
     record: TradeRecord | CashDividendRecord,
   ): ((_hideModal: MouseEventHandler) => React.ReactNode) => {
@@ -102,70 +86,6 @@ function Records() {
     };
     EditModalComponent.displayName = "EditModalComponent";
     return EditModalComponent;
-  };
-
-  const makeDeleteModal = (
-    record: TradeRecord | CashDividendRecord,
-  ): ((_hideModal: MouseEventHandler) => React.ReactNode) => {
-    const DeleteModalComponent = (hideModal: MouseEventHandler) => {
-      return (
-        <CheckDeleteModal
-          hideModal={hideModal}
-          title={Util.isTradeRecord(record) ? "刪除交易紀錄？" : "刪除現金股利？"}
-          description={
-            Util.isTradeRecord(record)
-              ? "刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。"
-              : "刪除後，這筆現金股利不會再計入收益分析。"
-          }
-          submitLabel={Util.isTradeRecord(record) ? "刪除交易紀錄" : "刪除現金股利"}
-          isWaiting={
-            Util.isTradeRecord(record) ? isWaitingTradeRecord : isWaitingCashDividend
-          }
-          onDelete={makeDeleteHandler(record)}
-        >
-          <DeletePreview
-            title={`${record.sid} ${record.company_name}`}
-            meta={record.deal_time}
-            details={
-              Util.isTradeRecord(record)
-                ? [
-                    {
-                      label: "成交單價",
-                      value: (
-                        <>
-                          <DollarSign />
-                          {record.deal_price.toLocaleString()}
-                        </>
-                      ),
-                    },
-                    {
-                      label: "類型",
-                      value: getRecordTypeLabel(record),
-                      tone: getTradeSide(record),
-                    },
-                    {
-                      label: "股數",
-                      value: `${Math.abs(record.deal_quantity).toLocaleString()} 股`,
-                    },
-                  ]
-                : [
-                    {
-                      label: "入帳金額",
-                      value: (
-                        <>
-                          <DollarSign />
-                          {record.cash_dividend.toLocaleString()}
-                        </>
-                      ),
-                    },
-                  ]
-            }
-          />
-        </CheckDeleteModal>
-      );
-    };
-    DeleteModalComponent.displayName = "DeleteModalComponent";
-    return DeleteModalComponent;
   };
 
   return (
@@ -207,9 +127,7 @@ function Records() {
                         key={`${
                           Util.isTradeRecord(record) ? "trade" : "cash-dividend"
                         }-${record.id}`}
-                        target={record}
                         editModal={makeEditModal(record)}
-                        deleteModal={makeDeleteModal(record)}
                         editPath={getEditPath(record)}
                       >
                         <div className={styles.record_row}>

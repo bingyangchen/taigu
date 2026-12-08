@@ -2,7 +2,6 @@ import { type MouseEvent } from "react";
 import { Link, type LinkProps, useNavigate } from "react-router-dom";
 
 import Ripple from "./Ripple";
-import styles from "./Ripple.module.scss";
 import { useRipple } from "./useRipple";
 
 // Props that change how the link navigates, such as `replace` or `target`, are left
@@ -31,11 +30,7 @@ export default function RippleLink({ to, state, children, ...linkProps }: Props)
   return (
     <Link {...linkProps} to={to} state={state} onClick={handleClick}>
       {children}
-      {rippleProps && (
-        <span className={styles.clip}>
-          <Ripple {...rippleProps} />
-        </span>
-      )}
+      {rippleProps && <Ripple {...rippleProps} />}
     </Link>
   );
 }
