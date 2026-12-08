@@ -10,6 +10,7 @@ import {
   Skeleton,
   SpeedDial,
 } from "../../../components";
+import RippleButton from "../../../components/Ripple/RippleButton";
 import { formatStockChange } from "../../../components/stockPriceFormat";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
@@ -264,12 +265,11 @@ function Market() {
         : makeFavoriteAccessibleLabel(row);
 
     return (
-      <button
+      <RippleButton
         key={row.sid}
         aria-label={accessibleLabel}
         data-scroll-anchor={`${activeTab}/${row.sid}`}
         className={styles.list_row}
-        type="button"
         onClick={() => navigate(makeDetailPath(activeTab, row.sid))}
       >
         <div className={styles.row_line1}>
@@ -308,7 +308,7 @@ function Market() {
             {row.changeText}
           </span>
         </div>
-      </button>
+      </RippleButton>
     );
   };
 
