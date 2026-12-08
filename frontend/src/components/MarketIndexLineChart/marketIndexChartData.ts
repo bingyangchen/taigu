@@ -2,6 +2,7 @@ import { COLORS, FONT_SIZES, SPACE } from "../../styles/tokens";
 import { formatIndexChange, getChangePercent } from "../../utils/marketIndex";
 import { makeChangeTooltipLine, NO_CHANGE_TEXT } from "../chartTooltip";
 import {
+  COLOR_WITHOUT_PREVIOUS_CLOSE,
   type IntradayTrendSegment,
   splitIntradayDataAtPreviousClose,
 } from "../intradayTrend";
@@ -106,6 +107,6 @@ export function splitMarketIndexDataIntoColoredSegments(
   data: [number, number | null][],
   prevClosePrice: number | null,
 ): IntradayTrendSegment[] {
-  if (prevClosePrice === null) return [{ data, color: COLORS.chartAccent }];
+  if (prevClosePrice === null) return [{ data, color: COLOR_WITHOUT_PREVIOUS_CLOSE }];
   return splitIntradayDataAtPreviousClose(data, prevClosePrice);
 }

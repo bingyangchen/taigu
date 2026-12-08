@@ -1,6 +1,6 @@
 import type { EChartsOption } from "echarts";
-import ReactECharts from "echarts-for-react";
 
+import Chart from "../Chart/Chart";
 import styles from "./AccessibleChart.module.scss";
 
 interface Props {
@@ -11,7 +11,7 @@ interface Props {
 export default function AccessibleChart({ label, option }: Props) {
   return (
     <div aria-label={label} className={styles.chart} role="img">
-      <ReactECharts
+      <Chart
         option={option}
         style={{ height: "100%", width: "100%" }}
         notMerge={true}

@@ -14,6 +14,9 @@
   // (`body.main-page-gradient-scroll` and `shell-color-follows-scroll` in
   // _global.scss), so change them together.
   background: var(--gradient-shell);
+  @include ds.narrow-layout {
+    background: var(--gradient-shell-narrow);
+  }
 
   // Narrow pages that drop the gradient for one flat color.
   &.white_mobile_shell {

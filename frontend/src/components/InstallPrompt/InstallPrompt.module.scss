@@ -2,10 +2,12 @@
 @use "styles" as ds;
 
 // The toast's neutral look, with the app icon, the text, 「安裝」 and the close button
-// in one row.
+// in one row. Its corners are rounder than a toast's because it is about twice as tall
+// and its app icon's corners would otherwise look rounder than its own.
 .main {
   grid-template-columns: auto 1fr auto auto;
   align-items: center;
+  border-radius: var(--radius-2xl);
 
   // The swipe that closes the prompt; buttons inside still take taps.
   touch-action: none;

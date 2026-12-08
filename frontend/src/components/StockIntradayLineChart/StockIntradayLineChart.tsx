@@ -1,11 +1,11 @@
 import type { EChartsOption } from "echarts";
-import ReactECharts from "echarts-for-react";
 import { memo } from "react";
 
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
 import { formatMarketMinute } from "../../utils/marketIndex";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
-import { makeTooltipTitle } from "../chartTooltip";
+import Chart from "../Chart/Chart";
+import { LINE_AXIS_POINTER, makeTooltipTitle } from "../chartTooltip";
 import { makeIntradayTooltipSeries } from "../intradayTooltip";
 import {
   makePreviousCloseAreaStyle,
@@ -36,11 +36,7 @@ function StockIntradayLineChart({ data, prevClosePrice }: Props) {
   if (!option) return null;
 
   return (
-    <ReactECharts
-      option={option}
-      style={{ height: "100%", width: "100%" }}
-      notMerge={true}
-    />
+    <Chart option={option} style={{ height: "100%", width: "100%" }} notMerge={true} />
   );
 }
 
@@ -114,7 +110,7 @@ export function makeStockIntradayChartOption(
         z: 2,
         tooltip: { show: false },
       })),
-      makeIntradayTooltipSeries(data),
+      makeIntradayTooltipSeries(data, prevClosePrice, isNarrowLayout),
       {
         type: "line",
         data: [],
@@ -131,11 +127,7 @@ export function makeStockIntradayChartOption(
     ],
     tooltip: {
       trigger: "axis",
-      axisPointer: {
-        type: "line",
-        snap: true,
-        lineStyle: { color: COLORS.borderDefault, width: 1 },
-      },
+      axisPointer: { ...LINE_AXIS_POINTER, snap: true },
       backgroundColor: COLORS.bgSurface,
       textStyle: { color: COLORS.textPrimary, fontSize: FONT_SIZES.xs },
       formatter: (params: unknown) => {

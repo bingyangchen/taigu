@@ -1,8 +1,7 @@
 import type { EChartsOption, LineSeriesOption } from "echarts";
-import ReactECharts from "echarts-for-react";
 import React, { useState } from "react";
 
-import { SegmentedControl, Skeleton } from "../../../components";
+import { Chart, SegmentedControl, Skeleton } from "../../../components";
 import type {
   DailyUsage,
   DailyUsageRange,
@@ -175,7 +174,7 @@ function DailyChart({
     return <StateMessage>還沒有使用紀錄。</StateMessage>;
   }
   return (
-    <ReactECharts
+    <Chart
       style={{ width: "100%", height }}
       option={makeOption(daily.data.days)}
       notMerge

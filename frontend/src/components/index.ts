@@ -5,6 +5,7 @@ export { default as BeautifulRow } from "./BeautifulRow/BeautifulRow";
 export { default as BottomSheet } from "./BottomSheet/BottomSheet";
 export { default as Button } from "./Button/Button";
 export { default as CashDividendRecordEditor } from "./CashDividendRecordEditor/CashDividendRecordEditor";
+export { default as Chart } from "./Chart/Chart";
 export { default as CheckDeleteModal } from "./CheckDeleteModal/CheckDeleteModal";
 export { default as DeletePreview } from "./DeletePreview/DeletePreview";
 export { default as DestructiveActionSection } from "./DestructiveActionSection/DestructiveActionSection";

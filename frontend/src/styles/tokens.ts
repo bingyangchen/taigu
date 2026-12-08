@@ -45,6 +45,7 @@ export const COLORS = {
   chartAccentWash: getColor("chart-accent-wash"),
   chartCategories: getChartCategoryColors(),
   chartMuted: getColor("chart-muted"),
+  chartAxisPointer: getColor("chart-axis-pointer"),
   chartInactive: getColor("chart-inactive"),
   chartIncompleteArea: getColor("chart-incomplete-area"),
 };

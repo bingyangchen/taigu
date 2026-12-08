@@ -1,7 +1,6 @@
 import type { EChartsOption } from "echarts";
 import { useMemo } from "react";
 
-import { COLORS } from "../../styles/tokens";
 import {
   formatIndexPoints,
   formatMarketMinute,
@@ -9,7 +8,7 @@ import {
 } from "../../utils/marketIndex";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import AccessibleChart from "../AccessibleChart/AccessibleChart";
-import { makeTooltipTitle } from "../chartTooltip";
+import { LINE_AXIS_POINTER, makeTooltipTitle } from "../chartTooltip";
 import { makeIntradayTooltipSeries } from "../intradayTooltip";
 import {
   makePreviousCloseAreaStyle,
@@ -112,7 +111,10 @@ export function makeMarketIndexIntradayChartOption(
           : { areaStyle: makePreviousCloseAreaStyle(segment, prevClosePrice) }),
         tooltip: { show: false },
       })),
-      { ...makeIntradayTooltipSeries(data), id: TOOLTIP_SERIES_ID },
+      {
+        ...makeIntradayTooltipSeries(data, prevClosePrice, isNarrowLayout),
+        id: TOOLTIP_SERIES_ID,
+      },
       ...(prevClosePrice === null
         ? []
         : [
@@ -133,11 +135,7 @@ export function makeMarketIndexIntradayChartOption(
     tooltip: {
       ...MARKET_INDEX_TOOLTIP_STYLE,
       trigger: "axis",
-      axisPointer: {
-        type: "line",
-        snap: true,
-        lineStyle: { color: COLORS.borderDefault, width: 1 },
-      },
+      axisPointer: { ...LINE_AXIS_POINTER, snap: true },
       formatter: (params: unknown) => {
         if (!Array.isArray(params)) return "";
         const point = params.find((param) => param.seriesId === TOOLTIP_SERIES_ID);

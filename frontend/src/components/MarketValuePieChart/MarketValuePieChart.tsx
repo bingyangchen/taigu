@@ -1,7 +1,7 @@
 import type { EChartsOption } from "echarts";
-import ReactECharts from "echarts-for-react";
 
 import { COLORS } from "../../styles/tokens";
+import Chart from "../Chart/Chart";
 
 interface Props {
   sidMarketValueMap: { [sid: string]: number };
@@ -16,7 +16,7 @@ export default function MarketValuePieChart({
     return null;
   }
   return (
-    <ReactECharts
+    <Chart
       option={makeMarketValuePieChartOption(sidMarketValueMap, totalMarketValue)}
       style={{ height: "100%", width: "100%" }}
     />

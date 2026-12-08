@@ -89,7 +89,7 @@ a {
   // @supports, a browser that has no scroll timelines would run the animation on time
   // and stop at the bottom color.
   body.main-page-gradient-scroll {
-    background-color: var(--color-bg-shell-top);
+    background-color: var(--color-bg-shell-narrow-top);
 
     @supports (animation-timeline: scroll()) {
       animation: shell-color-follows-scroll auto linear both;
@@ -125,7 +125,7 @@ a {
 
 @keyframes shell-color-follows-scroll {
   to {
-    background-color: var(--color-bg-shell-bottom);
+    background-color: var(--color-bg-shell-narrow-bottom);
   }
 }
 

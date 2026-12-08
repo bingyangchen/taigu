@@ -5,6 +5,7 @@ import * as echarts from "echarts";
 import { describe, expect, test } from "vitest";
 
 import { SPACE } from "../styles/tokens";
+import { renderSsrChart } from "../testing/ssrChart";
 import { makeHistoricalPriceChartOption } from "./HistoricalPriceLineChart/HistoricalPriceLineChart";
 import { makeMarketIndexHistoricalChartOption } from "./MarketIndexHistoricalLineChart/MarketIndexHistoricalLineChart";
 import { makeMarketIndexIntradayChartOption } from "./MarketIndexIntradayLineChart/MarketIndexIntradayLineChart";
@@ -78,18 +79,7 @@ function render<T>(
   read: (chart: echarts.ECharts) => T,
   width = PHONE_CHART_WIDTH,
 ): T {
-  const chart = echarts.init(null, null, {
-    renderer: "svg",
-    ssr: true,
-    width,
-    height: 240,
-  });
-  try {
-    chart.setOption({ ...option, animation: false });
-    return read(chart);
-  } finally {
-    chart.dispose();
-  }
+  return renderSsrChart(option, { width, height: 240 }, read);
 }
 
 interface Label {

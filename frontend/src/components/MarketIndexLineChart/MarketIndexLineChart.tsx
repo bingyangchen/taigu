@@ -1,7 +1,7 @@
 import type { EChartsOption } from "echarts";
-import ReactECharts from "echarts-for-react";
 
 import { MARKET_CLOSE_MINUTE } from "../../utils/marketIndex";
+import Chart from "../Chart/Chart";
 import { makePreviousCloseAreaStyle } from "../intradayTrend";
 import {
   getChartPreviousClose,
@@ -21,7 +21,7 @@ interface Props {
 export default function MarketIndexLineChart(props: Props) {
   return (
     props.data.length > 0 && (
-      <ReactECharts
+      <Chart
         option={makeMarketIndexLineChartOption(props)}
         style={{ height: "100%", width: "100%" }}
         notMerge={true}

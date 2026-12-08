@@ -46,6 +46,11 @@ $color: (
   bg-warning-subtle: #fff7e5,
   bg-shell-top: #d1eeff,
   bg-shell-bottom: #feedff,
+  // The narrow layout's lighter shell: bg-shell-top with 70% white and bg-shell-bottom
+  // with 30% white, by OKLCH lightness and chroma. The top's hue turns from 233° to
+  // 255°, because bg-shell-top's hue looks green this pale.
+  bg-shell-narrow-top: #f3f9ff,
+  bg-shell-narrow-bottom: #fef2ff,
   border-default: palette.$slate-200,
   border-subtle: palette.$slate-100,
   border-medium: palette.$slate-300,
@@ -76,6 +81,8 @@ $color: (
   chart-category-8: #9a60b4,
   chart-category-9: #ea7ccc,
   chart-muted: palette.$slate-400,
+  // ECharts' default axis pointer gray, kept so the line charts' pointer lines match.
+  chart-axis-pointer: #b7b9be,
   chart-incomplete-area: rgba(palette.$slate-800, 0.05),
   chart-inactive: palette.$slate-300,
 );
@@ -86,6 +93,11 @@ $gradient: (
       180deg,
       map.get($color, bg-shell-top) 0%,
       map.get($color, bg-shell-bottom) 100%
+    ),
+  shell-narrow: linear-gradient(
+      180deg,
+      map.get($color, bg-shell-narrow-top) 0%,
+      map.get($color, bg-shell-narrow-bottom) 100%
     ),
 );
 
