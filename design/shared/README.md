@@ -12,3 +12,21 @@ To draw a shared component, copy the DOM that the component's `.tsx` renders and
 
 - Classes from a component's `.module.scss` file are prefixed with the component's name, such as `Button_main Button_primary_fill Button_l`, `LabeledInput_main`, and `SegmentedControl_trigger`.
 - A state class that the component toggles from JavaScript, such as `LabeledInput_focused`, is toggled by the draft's own script.
+
+# Device Board
+
+`device-board.js` shows a draft as a device board: one frame per device, each at the device's real CSS size, so a desktop window shows the phone, tablet, and laptop layouts side by side without the browser's devtools. Each frame loads the draft itself, so the draft's media queries switch the layout inside each frame. Frames show at 1:1 and wrap to the next row; a frame wider than the window shrinks to fit and its caption shows the scale.
+
+A draft that uses it:
+
+- Loads the script in `<head>`, after `components.css`: `<script src="shared/device-board.js"></script>`. To show only some devices, list them: `<script src="shared/device-board.js" data-devices="phone laptop"></script>`. The devices are `phone` (手機 390×844), `tablet` (平板直立 768×1024), and `laptop` (筆電 1280×800), which the board shows by default, and `phone-landscape` (手機橫放 844×390), which it shows only when listed.
+- Puts its state and variant toggles in one element with the `data-draft-controls` attribute, as a direct child of `<body>`. The board shows that element above the frames and hides it inside them.
+- Keeps every toggle's state in `data-*` attributes of `<html>`, such as `data-state="empty"` or `data-variant="b"`, with the defaults written in the markup. The board copies these attributes into every frame whenever they change.
+- Renders from those attributes: CSS selectors such as `[data-state="empty"] .list`, or for script `DeviceBoard.onStateChange(render)`, which calls `render` now and after every change.
+
+Open the draft through `https://local.taigu.tw/design/<feature-name>.html`. Chrome does not deliver messages between `file://` pages, so a draft opened from disk shows the frames but its toggles do not reach them.
+
+URL parameters:
+
+- `?device=phone,laptop` shows only the devices listed.
+- `?frame` shows the plain screen without the board, sized to the window, for a screenshot at a width no device frame has.
