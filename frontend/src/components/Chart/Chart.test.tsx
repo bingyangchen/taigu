@@ -2,16 +2,17 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import Chart from "./Chart";
+import { leaveChart } from "./leaveChart";
+
+// leaveChart.test.tsx checks what leaving does to a real chart.
+vi.mock("./leaveChart", () => ({ leaveChart: vi.fn() }));
 
 type Handler = () => void;
 
 // Stands in for the ECharts instance that echarts-for-react hands to onChartReady.
 function makeFakeInstance(dom: HTMLElement) {
   const eventToHandlers = new Map<string, Set<Handler>>();
-  const zrHandler = { dispatch: vi.fn() };
   return {
-    zrHandler,
-    getZr: () => ({ handler: zrHandler }),
     getDom: () => dom,
     isDisposed: () => false,
     on: (event: string, handler: Handler) => {
@@ -58,6 +59,7 @@ vi.mock("echarts-for-react", async () => {
 
 beforeEach(() => {
   instance = null;
+  vi.mocked(leaveChart).mockClear();
 });
 
 function renderChartWithOutside() {
@@ -72,16 +74,13 @@ function renderChartWithOutside() {
   return { chart: instance, onChartReady };
 }
 
-test("tells ECharts the cursor left when the user presses outside a shown tooltip", () => {
+test("leaves the chart when the user presses outside a shown tooltip", () => {
   // A touch never leaves the chart, so without this the tooltip, axis pointer and
   // highlighted point stay after a tap.
   const { chart } = renderChartWithOutside();
   chart.emit("showTip");
   fireEvent.pointerDown(screen.getByRole("button", { name: "outside" }));
-  expect(chart.zrHandler.dispatch).toHaveBeenLastCalledWith(
-    "mouseout",
-    expect.any(Event),
-  );
+  expect(leaveChart).toHaveBeenCalledExactlyOnceWith(chart, expect.any(Event));
 });
 
 test("leaves the tooltip to ECharts when the press is on the chart", () => {
@@ -89,7 +88,7 @@ test("leaves the tooltip to ECharts when the press is on the chart", () => {
   const { chart } = renderChartWithOutside();
   chart.emit("showTip");
   fireEvent.pointerDown(screen.getByTestId("canvas"));
-  expect(chart.zrHandler.dispatch).not.toHaveBeenCalled();
+  expect(leaveChart).not.toHaveBeenCalled();
 });
 
 test("does nothing on a press outside while no tooltip is shown", () => {
@@ -100,7 +99,7 @@ test("does nothing on a press outside while no tooltip is shown", () => {
   chart.emit("showTip");
   chart.emit("hideTip");
   fireEvent.pointerDown(outside);
-  expect(chart.zrHandler.dispatch).not.toHaveBeenCalled();
+  expect(leaveChart).not.toHaveBeenCalled();
 });
 
 test("still calls the caller's onChartReady", () => {

@@ -45,6 +45,18 @@ export function makePreviousCloseAreaStyle(
 }
 
 /**
+ * The color of the segment a quote sits in: red above the previous close, green at
+ * or below it, and the accent color when a market index has no previous close.
+ */
+export function getIntradayQuoteColor(
+  price: number,
+  prevClosePrice: number | null,
+): string {
+  if (prevClosePrice === null) return COLORS.chartAccent;
+  return price > prevClosePrice ? COLORS.chartUp : COLORS.chartDown;
+}
+
+/**
  * Splits an intraday line into red segments above the previous close and green
  * ones at or below it. Where the line crosses the previous close, both segments end
  * at the interpolated crossing point, even when minutes without a quote lie between
@@ -65,7 +77,7 @@ export function splitIntradayDataAtPreviousClose(
       segment.push(point);
       continue;
     }
-    const pointColor = price > prevClosePrice ? COLORS.chartUp : COLORS.chartDown;
+    const pointColor = getIntradayQuoteColor(price, prevClosePrice);
     if (color !== null && lastQuote !== null && pointColor !== color) {
       // The colors differ only when the two quotes sit on opposite sides of the
       // previous close or one of them is on it, so the crossing lies between them,

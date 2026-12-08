@@ -112,7 +112,7 @@ export function makeMarketIndexIntradayChartOption(
         tooltip: { show: false },
       })),
       {
-        ...makeIntradayTooltipSeries(data, segments, isNarrowLayout),
+        ...makeIntradayTooltipSeries(data, prevClosePrice, isNarrowLayout),
         id: TOOLTIP_SERIES_ID,
       },
       ...(prevClosePrice === null

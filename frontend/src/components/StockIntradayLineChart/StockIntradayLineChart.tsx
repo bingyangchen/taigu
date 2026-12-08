@@ -110,7 +110,7 @@ export function makeStockIntradayChartOption(
         z: 2,
         tooltip: { show: false },
       })),
-      makeIntradayTooltipSeries(data, segments, isNarrowLayout),
+      makeIntradayTooltipSeries(data, prevClosePrice, isNarrowLayout),
       {
         type: "line",
         data: [],
