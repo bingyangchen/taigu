@@ -449,6 +449,94 @@ test("a touch that scrolls at once shows no ripple", () => {
   expect(document.querySelector("[data-ripple]")).toBeNull();
 });
 
+test("a diagonal move past the drag distance is a scroll", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  // Each axis moves less than the drag distance, but the finger moves more.
+  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
+  fireEvent.touchMove(row, { touches: [{ clientX: 18, clientY: 18 }] });
+  act(() => {
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
+  });
+
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+  expect(screen.queryByRole("button", { name: "編輯" })).not.toBeInTheDocument();
+});
+
+test("a touch the browser cancels neither ripples nor opens the sheet", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  pressUntilRipple(row);
+  fireEvent.touchCancel(row);
+  act(() => {
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
+  });
+
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+  expect(screen.queryByRole("button", { name: "編輯" })).not.toBeInTheDocument();
+});
+
+test("a touch with no click, as one that stops a scroll, leaves no ripple", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  // Released after the press ripple starts.
+  pressUntilRipple(row);
+  fireEvent.touchEnd(row);
+  act(() => {
+    vi.advanceTimersByTime(PRESS_FEEDBACK_DELAY);
+  });
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+
+  // Released before it starts.
+  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
+  fireEvent.touchEnd(row);
+  act(() => {
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
+  });
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+
+  // The next tap still shows its ripple before the editor opens.
+  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
+  fireEvent.touchEnd(row);
+  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
+  expect(document.querySelectorAll("[data-ripple]")).toHaveLength(1);
+  expect(currentPath).toBe("/records");
+  endRipples();
+  expect(currentPath).toBe("/records/trade/1/edit");
+});
+
+test("with reduced motion, a touch shows no ripple and a tap opens the editor at once", () => {
+  renderPages(
+    "/records",
+    { ...PHONE_PORTRAIT, prefersReducedMotion: true },
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  pressUntilRipple(row);
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+  fireEvent.touchEnd(row);
+  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
+
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+  expect(currentPath).toBe("/records/trade/1/edit");
+});
+
 test("a long press from a trembling finger still opens the sheet", () => {
   renderPages(
     "/records",

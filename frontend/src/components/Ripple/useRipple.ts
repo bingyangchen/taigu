@@ -1,4 +1,5 @@
 import {
+  type AnimationEvent,
   type MouseEvent,
   type TouchEvent,
   useCallback,
@@ -25,6 +26,7 @@ export interface RippleState {
 
 export interface RippleProps {
   ripple: RippleState;
+  onStart: (_e: AnimationEvent) => void;
   onEnd: () => void;
   onCancel: () => void;
 }
@@ -83,13 +85,15 @@ function fillingRippleFrom(
  * then gets its own ripple, as on any other control. A click after then takes over
  * the press ripple instead of starting a second one, and the ripple finishes as fast
  * as a click's would; if the ripple has already ended, the click acts at once.
- * `cancelPress` drops a touch that turned into a scroll or a long press, so no ripple
- * starts for it and no click takes it over later.
+ * `releasePress` goes on touchend: a touch that the browser sends no click for, such
+ * as a tap that stops a scroll, then shows no ripple. `cancelPress` drops a touch that
+ * turned into a scroll or a long press, or that the browser cancelled.
  */
 export function useRipple(): {
   rippleProps: RippleProps | null;
   startRipple: (_e: MouseEvent<HTMLElement>, _action: () => void) => void;
   pressRipple: (_e: TouchEvent<HTMLElement>, _fillsAt: number) => void;
+  releasePress: () => void;
   cancelPress: () => void;
 } {
   const [ripple, setRipple] = useState<RippleState | null>(null);
@@ -102,17 +106,29 @@ export function useRipple(): {
 
   const pressRipple = (e: TouchEvent<HTMLElement>, fillsAt: number): void => {
     if (ripple || window.matchMedia(REDUCED_MOTION_QUERY).matches) return;
+    hasPressedRef.current = false;
     clearTimeout(pressTimerRef.current);
     const target = e.currentTarget;
     const { clientX, clientY } = e.touches[0];
     pressTimerRef.current = setTimeout(() => {
       pressTimerRef.current = undefined;
       hasPressedRef.current = true;
+      // The ripple's animationstart corrects this once the animation runs.
       pressedAtRef.current = performance.now();
       setRipple(
         fillingRippleFrom(target, clientX, clientY, fillsAt - PRESS_FEEDBACK_DELAY),
       );
     }, PRESS_FEEDBACK_DELAY);
+  };
+
+  const releasePress = (): void => {
+    // A release before the press ripple starts leaves the click its own ripple.
+    clearTimeout(pressTimerRef.current);
+    pressTimerRef.current = undefined;
+    if (!hasPressedRef.current) return;
+    // The browser sends the click right after touchend, and the click takes the
+    // ripple over. A touch it sends no click for drops the ripple.
+    pressTimerRef.current = setTimeout(cancelPress, PRESS_FEEDBACK_DELAY);
   };
 
   const cancelPress = (): void => {
@@ -144,7 +160,9 @@ export function useRipple(): {
       }
       pendingActionRef.current = action;
       const elapsed = e.timeStamp - pressedAtRef.current;
-      const takenOverAt = ripple.duration ? Math.min(elapsed / ripple.duration, 1) : 1;
+      const takenOverAt = ripple.duration
+        ? Math.min(Math.max(elapsed / ripple.duration, 0), 1)
+        : 1;
       setRipple({ ...ripple, takenOverAt });
       return;
     }
@@ -166,6 +184,10 @@ export function useRipple(): {
     );
   };
 
+  const handleStart = useCallback((e: AnimationEvent): void => {
+    pressedAtRef.current = e.timeStamp;
+  }, []);
+
   const clearRipple = useCallback((): (() => void) | null => {
     const action = pendingActionRef.current;
     pendingActionRef.current = null;
@@ -182,9 +204,15 @@ export function useRipple(): {
   }, [clearRipple]);
 
   return {
-    rippleProps: ripple && { ripple, onEnd: endRipple, onCancel: cancelRipple },
+    rippleProps: ripple && {
+      ripple,
+      onStart: handleStart,
+      onEnd: endRipple,
+      onCancel: cancelRipple,
+    },
     startRipple,
     pressRipple,
+    releasePress,
     cancelPress,
   };
 }

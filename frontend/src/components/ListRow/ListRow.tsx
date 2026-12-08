@@ -47,7 +47,8 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
   const isNarrowLayout = useIsNarrowLayout();
   const contentId = useId();
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
-  const { rippleProps, startRipple, pressRipple, cancelPress } = useRipple();
+  const { rippleProps, startRipple, pressRipple, releasePress, cancelPress } =
+    useRipple();
   const [activeModalName, setActiveModalName] = useState<"edit" | "checkDelete" | null>(
     null,
   );
@@ -83,7 +84,10 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
   };
   const handleTouchEnd = (e: TouchEvent): void => {
     clearTimeout(timerRef.current);
-    if (!hasLongPressedRef.current) return;
+    if (!hasLongPressedRef.current) {
+      releasePress();
+      return;
+    }
     cancelPress();
 
     // A long press opens the bottom sheet in the narrow layout and acts as a tap in
@@ -99,12 +103,14 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
   const handleTouchMove = (e: TouchEvent): void => {
     const touch = e.touches[0];
     const start = touchStartRef.current;
-    if (
-      Math.abs(touch.clientX - start.x) < DRAG_MIN_DISTANCE &&
-      Math.abs(touch.clientY - start.y) < DRAG_MIN_DISTANCE
-    ) {
-      return;
-    }
+    const distance = Math.hypot(touch.clientX - start.x, touch.clientY - start.y);
+    if (distance < DRAG_MIN_DISTANCE) return;
+    dropTouch();
+  };
+
+  // A touch the browser cancels, as for a system gesture, neither presses nor opens
+  // the sheet.
+  const dropTouch = (): void => {
     clearTimeout(timerRef.current);
     hasLongPressedRef.current = false;
     cancelPress();
@@ -132,6 +138,7 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           onTouchMove={handleTouchMove}
+          onTouchCancel={dropTouch}
         >
           {rippleProps && <Ripple {...rippleProps} />}
         </button>

@@ -26,12 +26,13 @@ function circleStyle(ripple: RippleState): CSSProperties {
  * Draws a ripple from `useRipple`, clipped to its parent's box and rounded corners.
  * Its parent must be positioned.
  */
-export default function Ripple({ ripple, onEnd, onCancel }: RippleProps) {
+export default function Ripple({ ripple, onStart, onEnd, onCancel }: RippleProps) {
   return (
     <span className={styles.clip}>
       <Circle
         key={ripple.takenOverAt === undefined ? "own" : "taken-over"}
         ripple={ripple}
+        onStart={onStart}
         onEnd={onEnd}
         onCancel={onCancel}
       />
@@ -39,7 +40,7 @@ export default function Ripple({ ripple, onEnd, onCancel }: RippleProps) {
   );
 }
 
-function Circle({ ripple, onEnd, onCancel }: RippleProps) {
+function Circle({ ripple, onStart, onEnd, onCancel }: RippleProps) {
   const ref = useRef<HTMLSpanElement>(null);
 
   // An animation cancelled before it ends, as when an ancestor stops being displayed,
@@ -58,6 +59,7 @@ function Circle({ ripple, onEnd, onCancel }: RippleProps) {
       aria-hidden="true"
       data-ripple
       style={circleStyle(ripple)}
+      onAnimationStart={onStart}
       onAnimationEnd={onEnd}
     />
   );
