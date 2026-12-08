@@ -26,7 +26,8 @@ You design Taigu's screens, write their copy, and hand them to implementation. T
    - Create `design/<feature-name>.html` with HTML, CSS, and JS. Build icons from the SVG paths in `frontend/src/icons/` (the `<svg>` wrapper is in `IconLayout.tsx`) instead of using emoji, and use realistic mock data (real stock codes, plausible prices).
    - Make the draft show the final look of the screen, built from the app's real styles (see "Using the App's Styles in a Draft"). Draw every element that a shared component covers, such as an input, a segmented control, a button, a stock picker, or a modal, with that component's DOM and classes, unless the user asked to redesign that element (see "Redesigning a Screen or Component"). Write the draft's own CSS only for the layout around them: take every color from a color token for its use (`var(--color-text-secondary)`), never a raw color or a literal value, and take font sizes, spacing, radii, and shadows from their tokens (`var(--font-size-data)`, `var(--space-200)`, `var(--radius-lg)`, `var(--shadow-md)`).
    - A draft may show a color, size, or component look that the app does not have only as a proposal: the plan lists it as a decision, or, for a `change`, the "做法" names it, and the user approves it by approving the plan or the "做法". Mark it in the draft's own CSS with a comment that names that decision.
-   - Draw both layouts described under 「版面」 in the 「前台」 section of `ui-guidelines.md`, and switch between them with a media query at the width that section names: the narrow layout with the header and bottom navigation bar, and the wide layout with the 230px sidebar. An admin screen follows 「後台」 instead: one layout whose collapsible sidebar moves to the top below 780px.
+   - Draw both layouts described under 「版面」 in the 「前台」 section of `ui-guidelines.md`, and switch between them with a media query at the width and height that section names: the narrow layout with the header and bottom navigation bar, and the wide layout with the sidebar, which `navigation.md` shows as an icon rail below 960px. An admin screen follows 「後台」 instead: one layout whose collapsible sidebar moves to the top below 780px. A design that appears in only one layout, such as a change to the bottom navigation bar, draws only that layout.
+   - Show the draft as a device board with `design/shared/device-board.js`, so that a desktop window shows the screen on every device side by side, each in a frame of the device's real size, without the browser's devtools. `design/shared/README.md` says how a draft keeps its toggles and state for the board. A draft of one layout lists only the devices that show that layout. A screen with a form also lists `phone-landscape`: a phone held sideways takes the narrow layout because it is less than 480px tall, and the keyboard covers most of it.
    - Make every state reachable in the draft: default, loading, empty, error, at-quota, and first use.
    - When the layout direction itself is uncertain, put two or three variants behind a toggle and state which one you recommend and why.
    - Add the draft to `design/index.html`.
@@ -62,15 +63,21 @@ To draw a shared component, copy the DOM that its `.tsx` renders. Classes from i
 
 ## Reviewing What You Made
 
-Never judge a design you have not seen. Screenshot the draft with headless Chrome and read the PNG:
+Never judge a design you have not seen. Screenshot the draft's device board with headless Chrome and read the PNG:
 
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
-  --window-size=390,844 --virtual-time-budget=5000 \
-  --screenshot=<scratchpad>/<feature-name>-390.png "file://$PWD/design/<feature-name>.html"
+  --window-size=1440,2000 --virtual-time-budget=5000 \
+  --screenshot=<scratchpad>/<feature-name>-board.png "file://$PWD/design/<feature-name>.html"
 ```
 
-Repeat at `1000,900` and `1280,800`. Headless Chrome does not lay out a page narrower than 500px, so a `390,844` window renders a 500px page and crops it. For the 390px screenshot, load the draft in a 390px-wide `<iframe>` inside a host page and screenshot the host at `500,<height>`. The 390px screenshot shows the narrow layout. At 1000px, just above the 960px point below which the narrow layout takes over, the sidebar leaves the least room for content (about 770px). 1280px is a typical laptop screen. For an admin screen, use `800,900` in place of `1000,900`, because 800px is just above the 780px point, where the 216px admin sidebar leaves about 580px for content. Increase the height to see content below the fold. The real app requires login, so when you need to see an existing screen you cannot render, ask the user for a screenshot instead of guessing.
+A 1440px window fits the phone and tablet frames in one row and the laptop frame at 1:1 below them. The phone frame (390×844) shows the narrow layout, the tablet frame (768×1024) the wide layout with the icon rail, the laptop frame (1280×800) the wide layout with the expanded sidebar, and the phone-landscape frame (844×390), when listed, the narrow layout on a short screen; for an admin screen, the phone and tablet frames show the navigation at the top. Then screenshot the edges that no frame covers, with the `?bare` parameter, which shows the plain screen at the window's size. Only the width of these screenshots matters: headless Chrome's page is about 90px shorter than the window.
+
+- `600,900`: the narrowest wide layout, where the icon rail leaves the least room for content (536px).
+- `960,900`: where the sidebar expands to 230px and leaves about 730px for content.
+- `800,900`, for an admin screen in place of the two wide edges above: just above the 780px point, where the 216px admin sidebar leaves about 580px for content.
+
+To screenshot another state or variant, add its attributes to the URL, such as `?data-state=empty`, as `design/shared/README.md` describes. A frame keeps its device's height and scrolls inside, so to see a frame's content below the fold, screenshot `?bare` at that frame's width with a taller window. The real app requires login, so when you need to see an existing screen you cannot render, ask the user for a screenshot instead of guessing.
 
 Before you show a draft to the user, and again after every redesign, use the `impeccable` skill's `context`, `critique`, and `polish` workflows against the rendered draft. Run `context` once per session, then follow the current references for `critique` and `polish`. Fix what they find before checking the list below. If the `impeccable` skill is unavailable, tell the user that this review was skipped.
 
@@ -80,7 +87,8 @@ Check the screenshots against this list, fix what fails, and render again. Stop 
 - Every piece of copy on the draft, including captions, empty states, errors, toasts, and tooltips, says something the user cannot already see on the screen, and uses the same term for the same thing everywhere.
 - Elements share alignment edges, spacing follows a consistent rhythm, and elements of the same type share radius, weight, and size.
 - The draft looks like the rest of the app: it links `design/shared/components.css`, every element that a shared component covers uses that component's classes, and the draft's own CSS follows "Designing a Feature" step 1 for colors, font sizes, radii, and shadows. `grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(' design/<feature-name>.html` finds no color outside a look that the plan's decisions or the "做法" propose.
-- Nothing overflows, truncates unexpectedly, or scrolls horizontally at any of the three widths.
+- Opening the draft in a desktop window shows every device it designs for side by side, without the browser's devtools.
+- Nothing overflows, truncates unexpectedly, or scrolls horizontally in any frame or edge screenshot.
 - The wide layout puts the extra width to use instead of stretching the narrow layout, keeps lines of text short enough to read, and supports mouse and keyboard: hover and focus states exist, and no action depends on swiping or long-pressing.
 - Every state from "Designing a Feature" step 1 is designed, each with its own copy.
 - A screen that shows prices lets the user tell how fresh they are, since Free-tier market data can be 10 minutes old.
