@@ -467,11 +467,12 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - 2026-12 實測長按與按右鍵時出現的選單，結果如下：
   - 在 iOS 26.2 模擬器的 iPad mini（A17 Pro）的 Safari，沒有 `-webkit-touch-callout: none` 時，長按儀表板的「費用與稅(-)」卡片，Safari 顯示費用與稅頁的預覽，以及「Open in Background」「Copy Link」等選項。
   - 同一台 iPad mini 有這條樣式時，長按這張卡片、圖示列的「市場」與設定頁的 Google 圖示，Safari 都不顯示預覽與選單；把 Safari 的頁面縮放調大、讓版面變成窄版後，長按底部導覽列的「市場」也一樣。長按「大盤指數」卡片約 1.5 秒後放開，畫面仍停在儀表板，點一下才會換到大盤指數頁。長按歡迎頁的「查看方案」，Safari 仍顯示預覽與選單。
-  - 在 iOS 26.2 模擬器的 iPhone 17 Pro 實測 Safari，結果如下：
+  - 在 iOS 26.2 模擬器的 iPhone 17 Pro 實測，結果如下：
     - 長按儀表板的「大盤指數」卡片與安裝提示的 App 圖示，Safari 都不顯示預覽與選單。
     - 長按綁定帳號頁的 email，Safari 會選取文字並出現「Copy」等選項。
     - 點問題回報頁的文字欄位裡的游標，Safari 會出現「Paste」「AutoFill」，跟文字欄位另外設回 `-webkit-touch-callout: default` 時一樣。
     - 在同一個欄位輸入文字後全選，Safari 會出現「Cut」「Copy」「Paste」等選項。
+    - 在加到主畫面的網頁 App 長按「大盤指數」卡片約 1.5 秒後放開，畫面換到大盤指數頁，沒有留下預覽或選單。
 - 寬版市場頁的表格捲動時，表頭停在卡片頂端。表頭的背景是卡片的半透明顏色疊在頁面漸層上，漸層用 `background-attachment: fixed` 固定在可用畫面上，所以表頭不透明，顏色又跟同一個高度的卡片一樣。2026-12 在 iOS 26.2 模擬器的 iPad Pro 11 吋（M5）實測，Safari 有套用 `fixed`：把漸層暫時換成由紅到藍，表頭量到的顏色是 RGB (224, 153, 184)，跟下方卡片的 (221, 153, 187) 連續，而不套用 `fixed` 時表頭會是漸層頂端的紅色疊上卡片的顏色，也就是 (255, 153, 153)。不套用 `fixed` 的瀏覽器上，表頭的顏色會跟卡片差一點。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。
