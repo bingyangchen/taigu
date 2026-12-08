@@ -39,7 +39,9 @@
       transform: translateY(-50%);
       display: flex;
       align-items: center;
-      color: var(--color-icon-muted);
+
+      // The gray of the 大盤指數 card's 「查看走勢」.
+      color: var(--color-text-secondary);
       transition: color var(--duration-fast) var(--ease-standard);
     }
     @media (hover: hover) {
@@ -47,19 +49,9 @@
         box-shadow: var(--shadow-md);
         background-color: var(--color-bg-surface);
         & > .chevron {
-          color: var(--color-text-secondary);
+          color: var(--color-text-primary);
         }
       }
     }
   }
-}
-
-// Clips the ripple to the card's rounded corners, without clipping the card's shadow
-// or focus ring.
-.ripple_clip {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
 }
