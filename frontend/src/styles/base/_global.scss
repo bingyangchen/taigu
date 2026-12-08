@@ -59,6 +59,14 @@ textarea {
   user-select: text;
 }
 
+// See `useAppPageMenus`: on an app page, such as Main, Settings, or the admin console,
+// a long press on a link or an image does nothing, as in a native app, instead of
+// opening Safari's preview. Selectable text still shows its Copy menu. Pages outside
+// the app, such as the welcome and legal pages, keep the preview.
+body.app-page {
+  -webkit-touch-callout: none;
+}
+
 // Every placeholder has a label, an icon, or a title that tells what the field is for,
 // so it is hint text. Firefox would otherwise also fade it with opacity.
 ::placeholder {

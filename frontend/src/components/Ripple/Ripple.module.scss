@@ -12,3 +12,13 @@
     transform: scale(2);
   }
 }
+
+// Clips the ripple to its parent's rounded corners, without clipping the parent's own
+// content, shadow, or focus ring.
+.clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}

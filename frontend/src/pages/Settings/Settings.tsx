@@ -13,6 +13,7 @@ import Env from "../../utils/env";
 import { getMainTabPath, isSameUrlHistoryTraversal } from "../../utils/mainNavigation";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { settingsPagePath } from "../../utils/router";
+import { useAppPageMenus } from "../../utils/useAppPageMenus";
 import { useLatestRef } from "../../utils/useLatestRef";
 import Util from "../../utils/util";
 import { captureViewPosition, getViewHistory } from "../Main/viewHistory";
@@ -69,6 +70,8 @@ function Settings() {
     committedLocation.key !== location.key && getMainTabPath(committedLocation)
       ? captureOverviewPosition()
       : null;
+
+  useAppPageMenus();
 
   // Before the effect below restores the overview's position in the container it sets.
   useLayoutEffect(() => {

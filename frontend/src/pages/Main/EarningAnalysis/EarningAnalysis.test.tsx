@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "v
 import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
+import { endRipples } from "../../../testing/animation";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import { stubWorker } from "../../../testing/worker";
@@ -208,8 +209,14 @@ function renderApp(path: string): ReturnType<typeof createBrowserRouter> {
 /** Opens the page from the dashboard, so the page has an entry to go back to. */
 async function openFromDashboard(): Promise<ReturnType<typeof createBrowserRouter>> {
   const router = renderApp("/");
-  await user.click(screen.getByRole("button", { name: /^實現損益/ }));
+  await clickDashboardCard();
   return router;
+}
+
+/** Clicks the dashboard's 實現損益 card, which opens the page once its ripple ends. */
+async function clickDashboardCard(): Promise<void> {
+  await user.click(await screen.findByRole("link", { name: /^實現損益/ }));
+  endRipples();
 }
 
 const kindTab = (name: string): HTMLElement => screen.getByRole("tab", { name });
@@ -258,7 +265,7 @@ test("[PERF-R14.1] the card opens the page on 合計 with every year", async () 
 
   await user.click(screen.getByRole("button", { name: "回儀表板" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/"));
-  await user.click(await screen.findByRole("button", { name: /^實現損益/ }));
+  await clickDashboardCard();
 
   expect(router.state.location.pathname).toBe("/earning-analysis");
   expect(await screen.findByRole("tab", { name: "合計" })).toHaveAttribute(

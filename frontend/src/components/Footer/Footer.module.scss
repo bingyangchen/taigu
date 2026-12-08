@@ -49,10 +49,6 @@ $top-corner-radius: 28px;
     font-size: var(--font-size-nav-bar);
     line-height: var(--line-height-tight);
 
-    // A long press does nothing, as on a native tab bar, instead of opening Safari's
-    // link menu; Main already blocks the context menu that other browsers open.
-    -webkit-touch-callout: none;
-
     &:not(.active) {
       color: var(--color-text-secondary);
     }

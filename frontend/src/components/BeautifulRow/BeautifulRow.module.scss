@@ -14,7 +14,7 @@
   }
   @media (hover: hover) {
     &.reactive:hover {
-      background-color: var(--color-bg-hover);
+      box-shadow: var(--shadow-sm);
       & > .tail_mark {
         color: var(--color-text-secondary);
       }
@@ -28,6 +28,7 @@
     height: 100%;
     overflow: hidden;
     border: none;
+    border-radius: inherit;
     padding: 0;
     margin: 0;
     background: transparent;
@@ -37,7 +38,7 @@
       cursor: default;
     }
 
-    // The block around the rows clips their overflow.
+    // An outer ring would cross into the neighboring rows.
     &:focus-visible {
       @include ds.focus-ring-inset;
     }

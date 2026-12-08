@@ -53,16 +53,6 @@ $market-separation: min(2cqi, var(--space-250));
   }
 }
 
-// Clips the ripple to the card's rounded corners, without clipping the card's own
-// content or focus ring.
-.ripple_clip {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
 .header {
   display: flex;
   flex-wrap: wrap;
