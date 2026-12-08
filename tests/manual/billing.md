@@ -335,7 +335,7 @@ connection.cursor().execute('ALTER TABLE trade_plan_paused RENAME TO trade_plan'
 1. 執行「設定訂閱狀態」指令，`STATE` 設成 `'unsubscribed'`。
 2. 執行「準備資料」指令，`TRADE_RECORDS` 設成 20。
 3. 開啟 `https://local.taigu.tw/records`。
-4. 點其中一筆交易紀錄的「刪除」按鈕。
+4. 點其中一筆交易紀錄，等漣漪跑完、開啟編輯器之後，點「其他操作」區塊的「刪除交易紀錄」。
 5. 在「刪除交易紀錄？」視窗點「刪除交易紀錄」。
 6. 新增交易紀錄。
 

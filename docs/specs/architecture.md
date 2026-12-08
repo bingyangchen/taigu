@@ -627,8 +627,10 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 - Radix 的 Dialog 在觸控時，等手指離開之後的 `click` 事件才判斷這次點擊是不是在 Dialog 外面。同一次實測中，在個股筆記的 bottom sheet 上方的「捨棄變更？」確認視窗點「繼續編輯」時，確認視窗在 `click` 事件之前就關閉了，bottom sheet 把這次點擊當成點在自己外面，又顯示一次「捨棄變更？」。所以 `click` 事件的 target 已經不在 DOM 裡時，bottom sheet 與 `Modal` 不把這次點擊當成點在外面（`frontend/src/utils/modal.ts` 的 `isTapOnClosedLayer`）。
 
 - 視窗（`Modal`）或 bottom sheet 關閉時，前端把焦點還給打開之前有焦點的元素（`frontend/src/utils/useReturnFocusOnClose.ts`），規則如下：
-  - 這個元素有一部分在畫面上時，前端用 `focus({ preventScroll: true })`，頁面不捲動。2026-12 在 iOS 26.2 模擬器的 Safari 實測，從交易紀錄的編輯頁返回歷史紀錄頁之後，有焦點的是比螢幕高的內容區；這時打開 bottom sheet（當時長按一列會打開 bottom sheet），再點 bottom sheet 外面關閉，焦點回到內容區時 Safari 把頁面往下捲了 65px，列表因此往上移。加上 `preventScroll` 之後頁面不再捲動。
-  - 這個元素整個不在畫面上時，例如使用者在編輯器視窗改了日期，那一列被排到畫面外，前端不加 `preventScroll`，讓瀏覽器把頁面捲到這個元素，用鍵盤操作的使用者才看得到焦點在哪裡。
+  - 這個元素有一部分看得到時，前端用 `focus({ preventScroll: true })`，頁面不捲動。看不看得到同時以視窗與裁切這個元素的每一層捲動容器判斷，例如寬版歷史紀錄頁的列表。2026-12 在 iOS 26.2 模擬器的 Safari 實測，從交易紀錄的編輯頁返回歷史紀錄頁之後，有焦點的是比螢幕高的內容區；這時打開 bottom sheet（當時長按一列會打開 bottom sheet），再點 bottom sheet 外面關閉，焦點回到內容區時 Safari 把頁面往下捲了 65px，列表因此往上移。加上 `preventScroll` 之後頁面不再捲動。
+  - 這個元素整個看不到時，例如使用者在編輯器視窗改了日期，那一列被排到列表捲動範圍以外，前端不加 `preventScroll`，讓瀏覽器把頁面捲到這個元素。
+
+  > 設計理由：元素整個看不到時仍讓瀏覽器捲動，因為用鍵盤操作的使用者要看得到焦點在哪裡（ui-guidelines.md 的「焦點位置清楚可見」），不捲動的話焦點會停在看不到的那一列。
 
 ### 確認視窗與上一頁
 

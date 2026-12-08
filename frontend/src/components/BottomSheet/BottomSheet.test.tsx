@@ -215,6 +215,32 @@ test("scrolls the sheet's opener into view when it is off screen", async () => {
   expect(focus.mock.calls[openerCall]).toEqual([{ preventScroll: false }]);
 });
 
+test("scrolls the sheet's opener into view when its scrolled list hides it", async () => {
+  render(
+    <MemoryRouter initialEntries={["/records"]}>
+      <SheetThatOpensAnotherSheet />
+    </MemoryRouter>,
+  );
+  const opener = screen.getByRole("button", { name: "開啟選單" });
+  const list = opener.parentElement as HTMLElement;
+  list.style.overflowY = "auto";
+  // The opener is in the window but above the part of the list that shows.
+  vi.spyOn(list, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: 300, width: 390, height: 400 }),
+  );
+  vi.spyOn(opener, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: 100, width: 390, height: 60 }),
+  );
+  await user.click(opener);
+  await user.click(await screen.findByRole("button", { name: "刪除" }));
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  await user.click(await screen.findByRole("button", { name: "取消" }));
+
+  await waitFor(() => expect(opener).toHaveFocus());
+  const openerCall = focus.mock.contexts.lastIndexOf(opener);
+  expect(focus.mock.calls[openerCall]).toEqual([{ preventScroll: false }]);
+});
+
 /** Real touch events carry both lists, which the sheet's scroll lock also reads. */
 function makeTouchInit(
   clientX: number,

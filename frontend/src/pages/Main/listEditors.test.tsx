@@ -497,6 +497,21 @@ test("[PLAN-R12.2] deletes a plan from the editor window", async () => {
   expect(sendRequest).toHaveBeenCalledWith("trade-plans/7", "delete");
 });
 
+test("[PLAN-R12.3] deletes a plan on the edit page in the narrow layout", async () => {
+  renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
+
+  await openFromRow(/2330/u);
+  await user.click(screen.getByRole("button", { name: "刪除買賣計畫" }));
+  const dialog = await screen.findByRole("dialog", { name: "刪除買賣計畫？" });
+  await user.click(within(dialog).getByRole("button", { name: "刪除買賣計畫" }));
+  await settle();
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(currentPath).toBe("/plans");
+  expect(rowTexts()).toEqual([]);
+  expect(sendRequest).toHaveBeenCalledWith("trade-plans/7", "delete");
+});
+
 test("[PLAN-R13.2] keeps the confirmation open when deleting fails", async () => {
   const store = makeStore({ tradePlans: [buyPlan2330] });
   renderPages("/plans", DESKTOP, store);
