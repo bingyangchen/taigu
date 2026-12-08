@@ -2,8 +2,6 @@ import React, { memo, MouseEventHandler, useLayoutEffect, useState } from "react
 import { useSearchParams } from "react-router-dom";
 
 import {
-  CheckDeleteModal,
-  DeletePreview,
   DollarSign,
   InfiniteScrollSentinel,
   ListRow,
@@ -14,7 +12,6 @@ import {
 } from "../../../components";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { updateHeaderTitle } from "../../../redux/slices/MainPageSlice";
-import { deletePlan } from "../../../redux/slices/TradePlanSlice";
 import type { TradePlan } from "../../../types";
 import Env from "../../../utils/env";
 import { tradeSideToLabel } from "../../../utils/recordEditor";
@@ -23,7 +20,6 @@ import styles from "./Plans.module.scss";
 
 function Plans() {
   const tradePlans = useAppSelector((state) => state.tradePlan.tradePlans);
-  const isWaitingTradePlan = useAppSelector((state) => state.tradePlan.isWaiting);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
@@ -76,48 +72,6 @@ function Plans() {
     return EditModalComponent;
   };
 
-  const makeDeleteModal = (
-    plan: TradePlan,
-  ): ((_hideModal: MouseEventHandler) => React.ReactNode) => {
-    const DeleteModalComponent = (hideModal: MouseEventHandler) => {
-      return (
-        <CheckDeleteModal
-          hideModal={hideModal}
-          title="刪除買賣計畫？"
-          description="刪除後，這個目標價提醒不會再出現在買賣計畫中。"
-          submitLabel="刪除買賣計畫"
-          isWaiting={isWaitingTradePlan}
-          onDelete={async () => {
-            await dispatch(deletePlan(plan.id)).unwrap();
-          }}
-        >
-          <DeletePreview
-            title={`${plan.sid} ${plan.company_name}`}
-            details={[
-              {
-                label: "目標價",
-                value: (
-                  <>
-                    <DollarSign />
-                    {plan.target_price.toLocaleString()}
-                  </>
-                ),
-              },
-              {
-                label: "類型",
-                value: tradeSideToLabel[plan.plan_type],
-                tone: plan.plan_type === "buy" ? "buy" : "sell",
-              },
-              { label: "股數", value: `${plan.target_quantity.toLocaleString()} 股` },
-            ]}
-          />
-        </CheckDeleteModal>
-      );
-    };
-    DeleteModalComponent.displayName = "DeleteModalComponent";
-    return DeleteModalComponent;
-  };
-
   return (
     <div className={styles.main}>
       <ScrollAwareFloatingControls className={styles.search_controls}>
@@ -136,9 +90,7 @@ function Plans() {
               return (
                 <ListRow
                   key={plan.id}
-                  target={plan}
                   editModal={makeEditModal(plan)}
-                  deleteModal={makeDeleteModal(plan)}
                   editPath={`${Env.frontendRootPath}plans/${plan.id}/edit`}
                 >
                   <div className={styles.plan_row}>

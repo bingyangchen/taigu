@@ -12,8 +12,6 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   Button,
   Chart,
-  CheckDeleteModal,
-  DeletePreview,
   DollarSign,
   HandlingFeeDiscountEditor,
   InfiniteScrollSentinel,
@@ -23,8 +21,7 @@ import {
   SpeedDial,
 } from "../../../components";
 import { formatMoney } from "../../../components/moneyFormat";
-import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
-import { deleteDiscount } from "../../../redux/slices/HandlingFeeDiscountSlice";
+import { useAppSelector } from "../../../redux/hooks";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
 import { COLORS, FONT_SIZES } from "../../../styles/tokens";
 import type { HandlingFeeDiscount, TradeRecord } from "../../../types";
@@ -43,10 +40,6 @@ function HandlingFee() {
   const handlingFeeDiscountRecords = useAppSelector(
     (state) => state.handlingFeeDiscount.handlingFeeDiscountRecords,
   );
-  const isWaitingDiscount = useAppSelector(
-    (state) => state.handlingFeeDiscount.isWaiting,
-  );
-  const dispatch = useAppDispatch();
   const location = useLocation();
   const navigate = useNavigate();
   const isNarrowLayout = useIsNarrowLayout();
@@ -113,43 +106,6 @@ function HandlingFee() {
     return EditModalComponent;
   };
 
-  const makeDeleteModal = (
-    discount: HandlingFeeDiscount,
-  ): ((_hideModal: MouseEventHandler) => React.ReactNode) => {
-    const DeleteModalComponent = (hideModal: MouseEventHandler) => {
-      return (
-        <CheckDeleteModal
-          hideModal={hideModal}
-          title="刪除折讓紀錄？"
-          description="刪除後，這筆折讓不會再計入費用與稅的分析。"
-          submitLabel="刪除折讓紀錄"
-          isWaiting={isWaitingDiscount}
-          onDelete={async () => {
-            await dispatch(deleteDiscount(discount.id)).unwrap();
-          }}
-        >
-          <DeletePreview
-            title={getDiscountTitle(discount.memo)}
-            meta={discount.date}
-            details={[
-              {
-                label: "折讓金額",
-                value: (
-                  <>
-                    <DollarSign />
-                    {discount.amount.toLocaleString()}
-                  </>
-                ),
-              },
-            ]}
-          />
-        </CheckDeleteModal>
-      );
-    };
-    DeleteModalComponent.displayName = "DeleteModalComponent";
-    return DeleteModalComponent;
-  };
-
   return (
     <>
       {activeModalName === "discountModal" && (
@@ -212,9 +168,7 @@ function HandlingFee() {
                   .map((discount: HandlingFeeDiscount) => (
                     <ListRow
                       key={discount.id}
-                      target={discount}
                       editModal={makeEditModal(discount)}
-                      deleteModal={makeDeleteModal(discount)}
                       editPath={`${Env.frontendRootPath}handling-fee/discounts/${discount.id}/edit`}
                     >
                       <div className={styles.discount_row}>

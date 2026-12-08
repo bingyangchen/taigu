@@ -3,7 +3,10 @@ import { useEffect, useRef } from "react";
 import styles from "./Ripple.module.scss";
 import type { RippleProps } from "./useRipple";
 
-/** Draws a ripple from `useRipple`. Its parent positions it and clips its overflow. */
+/**
+ * Draws a ripple from `useRipple`, clipped to its parent's box and rounded corners.
+ * Its parent must be positioned.
+ */
 export default function Ripple({ ripple, onEnd, onCancel }: RippleProps) {
   const ref = useRef<HTMLSpanElement>(null);
 
@@ -17,18 +20,20 @@ export default function Ripple({ ripple, onEnd, onCancel }: RippleProps) {
   }, [onCancel]);
 
   return (
-    <span
-      ref={ref}
-      className={styles.main}
-      aria-hidden="true"
-      data-ripple
-      style={{
-        width: `${ripple.diameter}px`,
-        height: `${ripple.diameter}px`,
-        left: `${ripple.left}px`,
-        top: `${ripple.top}px`,
-      }}
-      onAnimationEnd={onEnd}
-    />
+    <span className={styles.clip}>
+      <span
+        ref={ref}
+        className={styles.main}
+        aria-hidden="true"
+        data-ripple
+        style={{
+          width: `${ripple.diameter}px`,
+          height: `${ripple.diameter}px`,
+          left: `${ripple.left}px`,
+          top: `${ripple.top}px`,
+        }}
+        onAnimationEnd={onEnd}
+      />
+    </span>
   );
 }

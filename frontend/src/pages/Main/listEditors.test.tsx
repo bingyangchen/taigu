@@ -18,6 +18,7 @@ import stockInfoReducer from "../../redux/slices/StockInfoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
+import { endRipples } from "../../testing/animation";
 import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
@@ -33,8 +34,8 @@ import type {
   TradeRecord,
 } from "../../types";
 import Api from "../../utils/api";
-import { LONG_PRESS_MIN_DURATION } from "../../utils/touch";
 import {
+  CashDividendRecordEditRoute,
   HandlingFeeDiscountCreateRoute,
   HandlingFeeDiscountEditRoute,
   TradePlanEditRoute,
@@ -161,6 +162,10 @@ function renderPages(
             path="/records/trade/:recordId/edit"
             element={<TradeRecordEditRoute />}
           />
+          <Route
+            path="/records/cash-dividend/:recordId/edit"
+            element={<CashDividendRecordEditRoute />}
+          />
           <Route path="/plans" element={<Plans />} />
           <Route path="/plans/:planId/edit" element={<TradePlanEditRoute />} />
           <Route path="/handling-fee" element={<HandlingFee />} />
@@ -186,19 +191,16 @@ const step = (title: string): HTMLElement =>
 const summaryOf = (title: string): string =>
   within(step(title)).getByRole("button", { expanded: false }).textContent ?? "";
 const listRow = (name: RegExp): HTMLElement => screen.getByRole("button", { name });
+
+// A row opens its editor once its ripple ends.
+async function openFromRow(name: RegExp): Promise<void> {
+  await user.click(listRow(name));
+  endRipples();
+}
 const rowTexts = (): string[] =>
   Array.from(document.querySelectorAll("[data-scroll-anchor]")).map((row) =>
     (row.textContent ?? "").replace(/\s/g, ""),
   );
-
-/** Holds a touch on the element for `duration`, then lifts it; returns `touchend`'s result. */
-function longPress(element: HTMLElement, duration = LONG_PRESS_MIN_DURATION): boolean {
-  fireEvent.touchStart(element, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(duration);
-  });
-  return fireEvent.touchEnd(element);
-}
 
 /**
  * Sends the requests from here on through the real API layer to a backend it cannot
@@ -256,7 +258,7 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
     makeStore({ tradeRecords: [tradeRecord2330] }),
   );
 
-  await user.click(listRow(/2330台積電買進/u));
+  await openFromRow(/2330台積電買進/u);
 
   expect(currentPath).toBe("/records/trade/1/edit");
   expect(screen.getByRole("heading", { name: "編輯交易紀錄" })).toBeInTheDocument();
@@ -268,7 +270,7 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
 test("[REC-R11.2] opens the editor window from a row in the wide layout", async () => {
   renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
 
-  await user.click(listRow(/2330台積電買進/u));
+  await openFromRow(/2330台積電買進/u);
 
   const dialog = screen.getByRole("dialog");
   expect(
@@ -294,24 +296,23 @@ test("shows no delete button on a row in the wide layout", async () => {
   expect(screen.queryByRole("button", { name: /刪除/u })).not.toBeInTheDocument();
 });
 
-test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", async () => {
+test("[REC-R9.2] deletes a cash dividend on the edit page in the narrow layout", async () => {
   renderPages(
     "/records",
     PHONE_PORTRAIT,
     makeStore({ cashDividendRecords: [cashDividend2330] }),
   );
-  const row = listRow(/2330台積電股利/u);
 
-  longPress(row);
-  await user.click(await screen.findByText("刪除"));
-
+  await openFromRow(/2330台積電股利/u);
+  expect(currentPath).toBe("/records/cash-dividend/4/edit");
+  await user.click(screen.getByRole("button", { name: "刪除現金股利" }));
   const dialog = await screen.findByRole("dialog", { name: "刪除現金股利？" });
   expect(within(dialog).getByText("入帳金額").parentElement).toHaveTextContent("1,500");
   await user.click(within(dialog).getByRole("button", { name: "刪除現金股利" }));
+  await settle();
 
-  expect(
-    screen.queryByRole("dialog", { name: "刪除現金股利？" }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(currentPath).toBe("/records");
   expect(rowTexts()).toEqual([]);
   expect(sendRequest).toHaveBeenCalledWith("cash-dividends/4", "delete");
 });
@@ -322,7 +323,7 @@ test("[REC-R9.3] deletes a trade record from the editor window", async () => {
   stubWorker((tradeRecords) => ({ ...initialTradeRecordState, tradeRecords }));
   renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
 
-  await user.click(listRow(/2330台積電買進/u));
+  await openFromRow(/2330台積電買進/u);
   const editor = screen.getByRole("dialog");
   await user.click(within(editor).getByRole("button", { name: "刪除交易紀錄" }));
 
@@ -346,7 +347,7 @@ test("[REC-R9.4] keeps the confirmation open when deleting fails", async () => {
   const store = makeStore({ tradeRecords: [tradeRecord2330] });
   renderPages("/records", DESKTOP, store);
 
-  await user.click(listRow(/2330台積電買進/u));
+  await openFromRow(/2330台積電買進/u);
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: "刪除交易紀錄" }),
   );
@@ -360,63 +361,32 @@ test("[REC-R9.4] keeps the confirmation open when deleting fails", async () => {
   expect(rowTexts()).toHaveLength(1);
 });
 
-test("focuses 編輯 without a focus ring when a long press opens the sheet", () => {
-  // Safari takes focus moved without a click for keyboard focus, so the sheet would
-  // open with a blue ring around 編輯.
+test("a tap shows its ripple before the editor opens", () => {
   renderPages(
     "/records",
     PHONE_PORTRAIT,
     makeStore({ tradeRecords: [tradeRecord2330] }),
   );
-  const focus = vi.spyOn(HTMLElement.prototype, "focus");
-  const row = listRow(/2330台積電買進/u);
 
-  longPress(row);
+  fireEvent.click(listRow(/2330台積電買進/u), { detail: 1, clientX: 10, clientY: 10 });
 
-  const editButton = screen.getByRole("button", { name: "編輯" });
-  expect(editButton).toHaveFocus();
-  expect(focus.mock.contexts.at(-1)).toBe(editButton);
-  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false });
+  expect(document.querySelectorAll("[data-ripple]")).toHaveLength(1);
+  expect(currentPath).toBe("/records");
+  endRipples();
+  expect(currentPath).toBe("/records/trade/1/edit");
 });
 
-test("[REC-R11.3] opens the editor once for a long press on a tablet", () => {
+test("with reduced motion, a tap opens the editor at once without a ripple", () => {
   renderPages(
     "/records",
-    { width: 768, height: 1024, canHover: false },
+    { ...PHONE_PORTRAIT, prefersReducedMotion: true },
     makeStore({ tradeRecords: [tradeRecord2330] }),
   );
-  const row = listRow(/2330台積電買進/u);
 
-  const touchEnd = longPress(row, 1000);
+  fireEvent.click(listRow(/2330台積電買進/u), { detail: 1, clientX: 10, clientY: 10 });
 
-  // A canceled touchend keeps the browser from also sending a click.
-  expect(touchEnd).toBe(false);
-  const dialogs = screen.getAllByRole("dialog");
-  expect(dialogs).toHaveLength(1);
-  expect(
-    within(dialogs[0]).getByRole("heading", { name: "編輯交易紀錄" }),
-  ).toBeInTheDocument();
-  expect(screen.queryByText("編輯", { exact: true })).not.toBeInTheDocument();
-  expect(screen.queryByText("刪除", { exact: true })).not.toBeInTheDocument();
-});
-
-test("a long press that turns into a scroll opens nothing on a tablet", () => {
-  // Without this, lifting the finger after scrolling the list would open an editor.
-  renderPages(
-    "/records",
-    { width: 768, height: 1024, canHover: false },
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-  fireEvent.touchMove(row, { touches: [{ clientX: 10, clientY: 80 }] });
-  fireEvent.touchEnd(row);
-
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+  expect(currentPath).toBe("/records/trade/1/edit");
 });
 
 test("[PLAN-R5.1] adds a plan from the editor window in the wide layout", async () => {
@@ -478,7 +448,7 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   );
   renderPages("/plans", DESKTOP, makeStore({ tradePlans: [buyPlan2330] }));
 
-  await user.click(listRow(/2330/u));
+  await openFromRow(/2330/u);
   await replaceValue(field("目標價"), "520");
   expect(currentPath).toBe("/plans");
   await user.click(screen.getByRole("button", { name: "儲存變更" }));
@@ -488,14 +458,20 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   expect(rowTexts()[0]).toContain("520");
 });
 
-test("[PLAN-R12.1] opens the delete confirmation by long pressing a plan on a phone", async () => {
-  renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
-  const row = listRow(/2330/u);
+/** Opens 「刪除買賣計畫？」 from the editor window of the 2330 buy plan. */
+async function openPlanDeleteConfirmation(): Promise<HTMLElement> {
+  await openFromRow(/2330/u);
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "刪除買賣計畫" }),
+  );
+  return screen.findByRole("dialog", { name: "刪除買賣計畫？" });
+}
 
-  longPress(row);
-  await user.click(await screen.findByText("刪除"));
+test("[PLAN-R12.1] opens the delete confirmation from the editor", async () => {
+  renderPages("/plans", DESKTOP, makeStore({ tradePlans: [buyPlan2330] }));
 
-  const dialog = await screen.findByRole("dialog", { name: "刪除買賣計畫？" });
+  const dialog = await openPlanDeleteConfirmation();
+
   expect(
     within(dialog).getByText("刪除後，這個目標價提醒不會再出現在買賣計畫中。"),
   ).toBeInTheDocument();
@@ -510,15 +486,6 @@ test("[PLAN-R12.1] opens the delete confirmation by long pressing a plan on a ph
   expect(rowTexts()).toHaveLength(1);
 });
 
-/** Opens 「刪除買賣計畫？」 from the editor window of the 2330 buy plan. */
-async function openPlanDeleteConfirmation(): Promise<HTMLElement> {
-  await user.click(listRow(/2330/u));
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", { name: "刪除買賣計畫" }),
-  );
-  return screen.findByRole("dialog", { name: "刪除買賣計畫？" });
-}
-
 test("[PLAN-R12.2] deletes a plan from the editor window", async () => {
   renderPages("/plans", DESKTOP, makeStore({ tradePlans: [buyPlan2330] }));
 
@@ -527,6 +494,22 @@ test("[PLAN-R12.2] deletes a plan from the editor window", async () => {
   await settle();
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(rowTexts()).toEqual([]);
+  expect(sendRequest).toHaveBeenCalledWith("trade-plans/7", "delete");
+});
+
+test("[PLAN-R12.3] deletes a plan on the edit page in the narrow layout", async () => {
+  renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
+
+  await openFromRow(/2330/u);
+  expect(currentPath).toBe("/plans/7/edit");
+  await user.click(screen.getByRole("button", { name: "刪除買賣計畫" }));
+  const dialog = await screen.findByRole("dialog", { name: "刪除買賣計畫？" });
+  await user.click(within(dialog).getByRole("button", { name: "刪除買賣計畫" }));
+  await settle();
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(currentPath).toBe("/plans");
   expect(rowTexts()).toEqual([]);
   expect(sendRequest).toHaveBeenCalledWith("trade-plans/7", "delete");
 });
@@ -553,7 +536,7 @@ test("[PLAN-R9.2] edits a plan on the edit page in the narrow layout", async () 
   );
   renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
 
-  await user.click(listRow(/2330/u));
+  await openFromRow(/2330/u);
   expect(currentPath).toBe("/plans/7/edit");
   await user.click(within(step("目標")).getByRole("button", { expanded: false }));
   await replaceValue(field("目標價"), "520");
@@ -652,7 +635,7 @@ test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout",
     makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
   );
 
-  await user.click(listRow(/9 月退佣/u));
+  await openFromRow(/9 月退佣/u);
   expect(currentPath).toBe("/handling-fee/discounts/7/edit");
   expect(summaryOf("折讓日期")).toContain("9/15（二）");
   expect(summaryOf("金額與備註")).toContain("200");
@@ -679,7 +662,7 @@ test("[FEE-R10.1] deletes a discount from the editor window in the wide layout",
     makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
   );
 
-  await user.click(listRow(/9 月退佣/u));
+  await openFromRow(/9 月退佣/u);
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: "刪除折讓紀錄" }),
   );
@@ -702,7 +685,8 @@ test("[FEE-R10.2] deletes a discount on the edit page in the narrow layout", asy
     makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
   );
 
-  await user.click(listRow(/9 月退佣/u));
+  await openFromRow(/9 月退佣/u);
+  expect(currentPath).toBe("/handling-fee/discounts/7/edit");
   await user.click(screen.getByRole("button", { name: "刪除折讓紀錄" }));
   const dialog = await screen.findByRole("dialog", { name: "刪除折讓紀錄？" });
   await user.click(within(dialog).getByRole("button", { name: "刪除折讓紀錄" }));
