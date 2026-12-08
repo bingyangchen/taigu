@@ -18,6 +18,7 @@ import stockInfoReducer from "../../redux/slices/StockInfoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
+import { endRipples } from "../../testing/animation";
 import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
@@ -33,7 +34,7 @@ import type {
   TradeRecord,
 } from "../../types";
 import Api from "../../utils/api";
-import { LONG_PRESS_MIN_DURATION } from "../../utils/touch";
+import { LONG_PRESS_MIN_DURATION, PRESS_FEEDBACK_DELAY } from "../../utils/touch";
 import {
   HandlingFeeDiscountCreateRoute,
   HandlingFeeDiscountEditRoute,
@@ -186,6 +187,12 @@ const step = (title: string): HTMLElement =>
 const summaryOf = (title: string): string =>
   within(step(title)).getByRole("button", { expanded: false }).textContent ?? "";
 const listRow = (name: RegExp): HTMLElement => screen.getByRole("button", { name });
+
+// A row opens its editor once its ripple ends.
+async function openFromRow(name: RegExp): Promise<void> {
+  await user.click(listRow(name));
+  endRipples();
+}
 const rowTexts = (): string[] =>
   Array.from(document.querySelectorAll("[data-scroll-anchor]")).map((row) =>
     (row.textContent ?? "").replace(/\s/g, ""),
@@ -256,7 +263,7 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
     makeStore({ tradeRecords: [tradeRecord2330] }),
   );
 
-  await user.click(listRow(/2330台積電買進/u));
+  await openFromRow(/2330台積電買進/u);
 
   expect(currentPath).toBe("/records/trade/1/edit");
   expect(screen.getByRole("heading", { name: "編輯交易紀錄" })).toBeInTheDocument();
@@ -268,7 +275,7 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
 test("[REC-R11.2] opens the editor window from a row in the wide layout", async () => {
   renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
 
-  await user.click(listRow(/2330台積電買進/u));
+  await openFromRow(/2330台積電買進/u);
 
   const dialog = screen.getByRole("dialog");
   expect(
@@ -322,7 +329,7 @@ test("[REC-R9.3] deletes a trade record from the editor window", async () => {
   stubWorker((tradeRecords) => ({ ...initialTradeRecordState, tradeRecords }));
   renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
 
-  await user.click(listRow(/2330台積電買進/u));
+  await openFromRow(/2330台積電買進/u);
   const editor = screen.getByRole("dialog");
   await user.click(within(editor).getByRole("button", { name: "刪除交易紀錄" }));
 
@@ -346,7 +353,7 @@ test("[REC-R9.4] keeps the confirmation open when deleting fails", async () => {
   const store = makeStore({ tradeRecords: [tradeRecord2330] });
   renderPages("/records", DESKTOP, store);
 
-  await user.click(listRow(/2330台積電買進/u));
+  await openFromRow(/2330台積電買進/u);
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: "刪除交易紀錄" }),
   );
@@ -377,6 +384,152 @@ test("focuses 編輯 without a focus ring when a long press opens the sheet", ()
   expect(editButton).toHaveFocus();
   expect(focus.mock.contexts.at(-1)).toBe(editButton);
   expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false });
+});
+
+/** Holds a touch on the element until its press ripple starts. */
+function pressUntilRipple(element: HTMLElement, clientX = 10, clientY = 10): void {
+  fireEvent.touchStart(element, { touches: [{ clientX, clientY }] });
+  act(() => {
+    vi.advanceTimersByTime(PRESS_FEEDBACK_DELAY);
+  });
+}
+
+test("a long press's ripple fills the row just as the sheet opens", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+  vi.spyOn(row, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: 100, width: 300, height: 80 }),
+  );
+
+  pressUntilRipple(row, 10, 110);
+
+  // The animation doubles the ripple, so this width reaches the farthest corner.
+  const ripple = document.querySelector<HTMLElement>("[data-ripple]");
+  const farthestCorner = Math.hypot(300 - 10, 80 - 10);
+  expect(ripple?.style.width).toBe(`${farthestCorner}px`);
+  expect(ripple?.style.left).toBe(`${10 - farthestCorner / 2}px`);
+  expect(ripple?.style.top).toBe(`${10 - farthestCorner / 2}px`);
+  expect(ripple?.style.animationDuration).toBe(
+    `${LONG_PRESS_MIN_DURATION - PRESS_FEEDBACK_DELAY}ms`,
+  );
+});
+
+test("a touch that turns into a scroll drops its ripple", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  pressUntilRipple(row);
+  fireEvent.touchMove(row, { touches: [{ clientX: 10, clientY: 80 }] });
+
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+});
+
+test("a touch that scrolls at once shows no ripple", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
+  fireEvent.touchMove(row, { touches: [{ clientX: 10, clientY: 80 }] });
+  act(() => {
+    vi.advanceTimersByTime(PRESS_FEEDBACK_DELAY);
+  });
+
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+});
+
+test("a long press from a trembling finger still opens the sheet", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
+  fireEvent.touchMove(row, { touches: [{ clientX: 13, clientY: 14 }] });
+  act(() => {
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
+  });
+
+  expect(document.querySelector("[data-ripple]")).not.toBeNull();
+  expect(screen.getByRole("button", { name: "編輯" })).toBeInTheDocument();
+});
+
+test("a quick tap shows a click's own ripple, as the market page does", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+  fireEvent.touchEnd(row);
+  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
+  act(() => {
+    vi.advanceTimersByTime(PRESS_FEEDBACK_DELAY);
+  });
+
+  const ripples = document.querySelectorAll<HTMLElement>("[data-ripple]");
+  expect(ripples).toHaveLength(1);
+  expect(ripples[0].style.animationDuration).toBe("");
+  expect(currentPath).toBe("/records");
+  endRipples();
+  expect(currentPath).toBe("/records/trade/1/edit");
+});
+
+test("a slow tap takes over the press ripple and opens the editor once it ends", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  pressUntilRipple(row);
+  fireEvent.touchEnd(row);
+  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
+
+  // The ripple grows the rest of the way as fast as a click's own ripple.
+  const ripples = document.querySelectorAll<HTMLElement>("[data-ripple]");
+  expect(ripples).toHaveLength(1);
+  expect(ripples[0].style.getPropertyValue("--ripple-start-scale")).not.toBe("");
+  expect(ripples[0].style.animationDuration).toMatch(
+    /^calc\(var\(--duration-base\) \* /,
+  );
+  expect(currentPath).toBe("/records");
+  endRipples();
+  expect(currentPath).toBe("/records/trade/1/edit");
+});
+
+test("a tap held past its ripple opens the editor at once", () => {
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  pressUntilRipple(row);
+  endRipples();
+  fireEvent.touchEnd(row);
+  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
+
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+  expect(currentPath).toBe("/records/trade/1/edit");
 });
 
 test("[REC-R11.3] opens the editor once for a long press on a tablet", () => {
@@ -478,7 +631,7 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   );
   renderPages("/plans", DESKTOP, makeStore({ tradePlans: [buyPlan2330] }));
 
-  await user.click(listRow(/2330/u));
+  await openFromRow(/2330/u);
   await replaceValue(field("目標價"), "520");
   expect(currentPath).toBe("/plans");
   await user.click(screen.getByRole("button", { name: "儲存變更" }));
@@ -512,7 +665,7 @@ test("[PLAN-R12.1] opens the delete confirmation by long pressing a plan on a ph
 
 /** Opens 「刪除買賣計畫？」 from the editor window of the 2330 buy plan. */
 async function openPlanDeleteConfirmation(): Promise<HTMLElement> {
-  await user.click(listRow(/2330/u));
+  await openFromRow(/2330/u);
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: "刪除買賣計畫" }),
   );
@@ -553,7 +706,7 @@ test("[PLAN-R9.2] edits a plan on the edit page in the narrow layout", async () 
   );
   renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
 
-  await user.click(listRow(/2330/u));
+  await openFromRow(/2330/u);
   expect(currentPath).toBe("/plans/7/edit");
   await user.click(within(step("目標")).getByRole("button", { expanded: false }));
   await replaceValue(field("目標價"), "520");
@@ -652,7 +805,7 @@ test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout",
     makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
   );
 
-  await user.click(listRow(/9 月退佣/u));
+  await openFromRow(/9 月退佣/u);
   expect(currentPath).toBe("/handling-fee/discounts/7/edit");
   expect(summaryOf("折讓日期")).toContain("9/15（二）");
   expect(summaryOf("金額與備註")).toContain("200");
@@ -679,7 +832,7 @@ test("[FEE-R10.1] deletes a discount from the editor window in the wide layout",
     makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
   );
 
-  await user.click(listRow(/9 月退佣/u));
+  await openFromRow(/9 月退佣/u);
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: "刪除折讓紀錄" }),
   );
@@ -702,7 +855,7 @@ test("[FEE-R10.2] deletes a discount on the edit page in the narrow layout", asy
     makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
   );
 
-  await user.click(listRow(/9 月退佣/u));
+  await openFromRow(/9 月退佣/u);
   await user.click(screen.getByRole("button", { name: "刪除折讓紀錄" }));
   const dialog = await screen.findByRole("dialog", { name: "刪除折讓紀錄？" });
   await user.click(within(dialog).getByRole("button", { name: "刪除折讓紀錄" }));

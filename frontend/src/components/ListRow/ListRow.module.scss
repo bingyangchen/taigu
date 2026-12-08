@@ -1,7 +1,5 @@
 @use "styles" as ds;
 
-$ripple-duration: 500ms;
-
 .main {
   position: relative;
   display: flex;
@@ -34,7 +32,6 @@ $ripple-duration: 500ms;
     left: 0;
     width: 100%;
     height: 100%;
-    overflow: hidden;
     margin: 0;
     padding: 0;
     border: none;
@@ -43,18 +40,5 @@ $ripple-duration: 500ms;
     &:focus-visible {
       @include ds.focus-ring-inset;
     }
-    & > .ripple {
-      position: absolute;
-      border-radius: var(--radius-circle);
-      transform: scale(0);
-      animation: ripple $ripple-duration linear;
-      background-color: var(--color-bg-hover);
-    }
-  }
-}
-
-@keyframes ripple {
-  to {
-    transform: scale(2);
   }
 }

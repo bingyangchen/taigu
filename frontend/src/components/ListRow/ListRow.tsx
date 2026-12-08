@@ -1,4 +1,5 @@
 import {
+  type MouseEvent,
   MouseEventHandler,
   ReactNode,
   TouchEvent,
@@ -16,7 +17,9 @@ import {
   TradeRecord,
 } from "../../types";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
-import { LONG_PRESS_MIN_DURATION } from "../../utils/touch";
+import { DRAG_MIN_DISTANCE, LONG_PRESS_MIN_DURATION } from "../../utils/touch";
+import Ripple from "../Ripple/Ripple";
+import { useRipple } from "../Ripple/useRipple";
 import styles from "./ListRow.module.scss";
 
 interface Props {
@@ -25,12 +28,6 @@ interface Props {
   editModal: ((_hideModal: MouseEventHandler) => ReactNode) | null;
   deleteModal: ((_hideModal: MouseEventHandler) => ReactNode) | null;
   editPath: string;
-}
-
-interface Ripple {
-  diameter: number;
-  left: number;
-  top: number;
 }
 
 /**
@@ -50,12 +47,13 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
   const isNarrowLayout = useIsNarrowLayout();
   const contentId = useId();
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
-  const [ripple, setRipple] = useState<Ripple | null>(null);
+  const { rippleProps, startRipple, pressRipple, cancelPress } = useRipple();
   const [activeModalName, setActiveModalName] = useState<"edit" | "checkDelete" | null>(
     null,
   );
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hasLongPressedRef = useRef(false);
+  const touchStartRef = useRef({ x: 0, y: 0 });
 
   const hideModal = (): void => setActiveModalName(null);
   const openEditor = (): void => {
@@ -67,30 +65,26 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
   };
   const handleClickDelete = (): void => setActiveModalName("checkDelete");
 
-  const handleTouchStart = (e: TouchEvent): void => {
+  // A click shows its ripple before the editor opens, as the other lists do.
+  const handleClick = (e: MouseEvent<HTMLButtonElement>): void => {
+    startRipple(e, openEditor);
+  };
+
+  // A press ripple fills the row just as the long press acts.
+  const handleTouchStart = (e: TouchEvent<HTMLButtonElement>): void => {
+    pressRipple(e, LONG_PRESS_MIN_DURATION);
+    const touch = e.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
     hasLongPressedRef.current = false;
     timerRef.current = setTimeout(() => {
       hasLongPressedRef.current = true;
       if (isNarrowLayout) setIsBottomSheetOpen(true);
     }, LONG_PRESS_MIN_DURATION);
-    if (ripple) {
-      setRipple(null);
-      return;
-    }
-    const mask = e.currentTarget as HTMLElement;
-    const diameter = Math.max(mask.clientWidth, mask.clientHeight);
-    const touch = e.touches[0];
-    const maskRect = mask.getBoundingClientRect();
-    setRipple({
-      diameter,
-      left: touch.clientX - maskRect.left - diameter / 2,
-      top: touch.clientY - maskRect.top - diameter / 2,
-    });
   };
   const handleTouchEnd = (e: TouchEvent): void => {
-    setRipple(null);
     clearTimeout(timerRef.current);
     if (!hasLongPressedRef.current) return;
+    cancelPress();
 
     // A long press opens the bottom sheet in the narrow layout and acts as a tap in
     // the wide one. Whether the browser still sends a click after a long press
@@ -100,10 +94,20 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
     if (!isNarrowLayout) openEditor();
   };
 
-  // A touch that moves is a scroll, even after the long press time has passed.
-  const handleTouchMove = (): void => {
+  // A touch that moves is a scroll, even after the long press time has passed. A
+  // finger that only trembles still presses.
+  const handleTouchMove = (e: TouchEvent): void => {
+    const touch = e.touches[0];
+    const start = touchStartRef.current;
+    if (
+      Math.abs(touch.clientX - start.x) < DRAG_MIN_DISTANCE &&
+      Math.abs(touch.clientY - start.y) < DRAG_MIN_DISTANCE
+    ) {
+      return;
+    }
     clearTimeout(timerRef.current);
     hasLongPressedRef.current = false;
+    cancelPress();
   };
 
   let activeModal: ReactNode = null;
@@ -124,22 +128,12 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
           type="button"
           className={styles.mask}
           aria-labelledby={contentId}
-          onClick={openEditor}
+          onClick={handleClick}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           onTouchMove={handleTouchMove}
         >
-          {ripple && (
-            <span
-              className={styles.ripple}
-              style={{
-                width: `${ripple.diameter}px`,
-                height: `${ripple.diameter}px`,
-                left: `${ripple.left}px`,
-                top: `${ripple.top}px`,
-              }}
-            />
-          )}
+          {rippleProps && <Ripple {...rippleProps} />}
         </button>
         <div id={contentId} className={styles.content}>
           {children}

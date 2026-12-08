@@ -8,6 +8,9 @@
 }
 
 @keyframes ripple {
+  from {
+    transform: scale(var(--ripple-start-scale, 0));
+  }
   to {
     transform: scale(2);
   }

@@ -16,7 +16,9 @@ export function useReturnFocusOnClose(): (event: Event) => void {
   return useCallback(
     (event: Event) => {
       event.preventDefault();
-      if (opener?.isConnected) opener.focus();
+      // iOS Safari scrolls the page to an element taller than the screen when it takes
+      // focus, which would move the list behind the dialog.
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     },
     [opener],
   );

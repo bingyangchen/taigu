@@ -170,6 +170,27 @@ test("returns focus to the sheet's opener after a dialog the sheet opened closes
   await waitFor(() => expect(opener).toHaveFocus());
 });
 
+/**
+ * iOS Safari scrolls the page to an opener taller than the screen when it takes focus,
+ * so the list behind a closed sheet would move.
+ */
+test("returns focus to the sheet's opener without scrolling the page", async () => {
+  render(
+    <MemoryRouter initialEntries={["/records"]}>
+      <SheetThatOpensAnotherSheet />
+    </MemoryRouter>,
+  );
+  const opener = screen.getByRole("button", { name: "開啟選單" });
+  await user.click(opener);
+  await user.click(await screen.findByRole("button", { name: "刪除" }));
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  await user.click(await screen.findByRole("button", { name: "取消" }));
+
+  await waitFor(() => expect(opener).toHaveFocus());
+  const openerCall = focus.mock.contexts.lastIndexOf(opener);
+  expect(focus.mock.calls[openerCall]).toEqual([{ preventScroll: true }]);
+});
+
 /** Real touch events carry both lists, which the sheet's scroll lock also reads. */
 function makeTouchInit(
   clientX: number,
