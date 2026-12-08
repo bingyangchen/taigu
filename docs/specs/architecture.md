@@ -623,7 +623,9 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 ### 圖表
 
-前端的 ECharts 圖表一律透過 `Chart`（`frontend/src/components/Chart/`）render，不直接使用 `echarts-for-react`。圖表顯示 tooltip 時，使用者在圖表以外的地方按下（`pointerdown`），`Chart` 就對這張圖表送出游標移出圖表的事件（zrender 的 `mouseout`），收起 tooltip、指示線與點到的資料點標記；在圖表上按下時，仍由 ECharts 改顯示按到的那一點。ECharts 在游標移出圖表時才收起這些東西，觸控沒有移出這個動作，點圖表以外的地方時，事件也不會送到圖表，所以沒有 `Chart` 時，觸控叫出的 tooltip 會一直留在畫面上。`Chart` 不用 ECharts 的 `hideTip` action，因為它只收起 tooltip，指示線與資料點標記會留著。2026-12 在 iOS 26.2 模擬器 iPhone 17 Pro 的 Safari 實測，在儀表板點投入金額的折線圖，叫出 tooltip 之後點下方時間區間切換列左右的空白處，tooltip、指示線與資料點標記都收起。
+前端的 ECharts 圖表一律透過 `Chart`（`frontend/src/components/Chart/`）render，不直接使用 `echarts-for-react`。圖表顯示 tooltip 時，使用者在圖表以外的地方按下（`pointerdown`），`Chart` 就對這張圖表送出游標移到圖表外、再移出圖表的事件（zrender 的 `mousemove` 與 `mouseout`），收起 tooltip、指示線與點到的資料點標記，長條與扇形也恢復原狀；在圖表上按下時，仍由 ECharts 改顯示按到的那一點。ECharts 在游標移出圖表時才收起這些東西，觸控沒有移出這個動作，點圖表以外的地方時，事件也不會送到圖表，所以沒有 `Chart` 時，觸控叫出的 tooltip 會一直留在畫面上。2026-12 在 iOS 26.2 模擬器 iPhone 17 Pro 的 Safari 實測，在儀表板點投入金額的折線圖，叫出 tooltip 之後點下方時間區間切換列左右的空白處，tooltip、指示線與資料點標記都收起。
+
+> 設計理由：`Chart` 不用 ECharts 的 `hideTip` action，因為它只收起 tooltip，指示線與資料點標記會留著。`Chart` 也不只送 `mouseout`，因為 zrender 收到 `mouseout` 後仍記得游標停在哪個元件上，使用者再點同一塊扇形時，tooltip 會出現，扇形卻不會放大；先送一次落在圖表外的 `mousemove`，zrender 才會忘掉這個元件。
 
 ### Design Token
 

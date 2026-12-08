@@ -78,7 +78,7 @@ test("tells ECharts the cursor left when the user presses outside a shown toolti
   const { chart } = renderChartWithOutside();
   chart.emit("showTip");
   fireEvent.pointerDown(screen.getByRole("button", { name: "outside" }));
-  expect(chart.zrHandler.dispatch).toHaveBeenCalledExactlyOnceWith(
+  expect(chart.zrHandler.dispatch).toHaveBeenLastCalledWith(
     "mouseout",
     expect.any(Event),
   );

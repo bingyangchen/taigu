@@ -2,6 +2,8 @@ import type { ECharts } from "echarts";
 import ReactECharts from "echarts-for-react";
 import { type ComponentProps, useEffect, useState } from "react";
 
+import { leaveChart } from "./leaveChart";
+
 /**
  * The one way the frontend renders an ECharts chart. A press outside the chart clears
  * what a press on it left: the tooltip, the axis pointer and the highlighted data
@@ -26,9 +28,7 @@ export default function Chart({
     const handlePointerDown = (event: PointerEvent): void => {
       if (!isTooltipShown || chart.isDisposed()) return;
       if (event.target instanceof Node && chart.getDom().contains(event.target)) return;
-      // The hideTip action would close the tooltip alone, so tell ECharts that the
-      // cursor left, as a mouse leaving the chart does.
-      chart.getZr().handler.dispatch("mouseout", event);
+      leaveChart(chart, event);
     };
     chart.on("showTip", handleShowTip);
     chart.on("hideTip", handleHideTip);

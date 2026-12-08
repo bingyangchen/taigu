@@ -259,9 +259,11 @@ describe.each(
     expectQuote({ 150: 99, 151: 103 }, 151, 151, "11:31");
   });
 
-  test("[MKT-R22.7] colors the dot on a quote at the previous close green", () => {
-    // The quote ends the green segment and starts the red one.
+  test("colors the dot on a quote at the previous close green", () => {
+    // Rising from the previous close, the quote ends the green segment and starts the
+    // red one; falling to it, the red segment ends at the crossing on that minute.
     expectQuote({ 150: 100, 151: 103 }, 150, 150, "11:30");
+    expectQuote({ 150: 103, 151: 100 }, 151, 151, "11:31");
   });
 
   test("[MKT-R22.5] selects the only quote throughout the chart", () => {

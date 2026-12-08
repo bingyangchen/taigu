@@ -13,21 +13,17 @@ export function makeIntradayTooltipSeries(
   segments: IntradayTrendSegment[],
   isNarrowLayout: boolean,
 ): LineSeriesOption {
-  const minuteToColor = new Map<number, string>();
+  // Each quote sits in exactly one segment as the same array, while the points where
+  // the line crosses the previous close are new arrays, so the lookup goes by identity.
+  const quoteToColor = new Map<[number, number | null], string>();
   for (const segment of segments) {
-    for (const [minute, price] of segment.data) {
-      // A quote on the previous close also starts the next segment, but its own price
-      // gives it the color of the segment it ends.
-      if (price !== null && !minuteToColor.has(minute)) {
-        minuteToColor.set(minute, segment.color);
-      }
-    }
+    for (const point of segment.data) quoteToColor.set(point, segment.color);
   }
   return makePointedDotSeries(
     data
       .filter((point): point is [number, number] => point[1] !== null)
       .map((point) => {
-        const color = minuteToColor.get(point[0]);
+        const color = quoteToColor.get(point);
         return { value: point, itemStyle: { color, borderColor: color } };
       }),
     isNarrowLayout,
