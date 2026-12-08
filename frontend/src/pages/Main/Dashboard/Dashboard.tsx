@@ -193,16 +193,10 @@ function Dashboard() {
           {formatSignedRate(tradeRecords.length > 0 ? xirr : 0)}
           <PercentSign />
         </SummaryCard>
-        <SummaryCard
-          title="實現損益"
-          onClick={() => navigate(`${Env.frontendRootPath}earning-analysis`)}
-        >
+        <SummaryCard title="實現損益" to={`${Env.frontendRootPath}earning-analysis`}>
           {formatMoney(Math.round(totalEarning), { signed: true })}
         </SummaryCard>
-        <SummaryCard
-          title="費用與稅(-)"
-          onClick={() => navigate(`${Env.frontendRootPath}handling-fee`)}
-        >
+        <SummaryCard title="費用與稅(-)" to={`${Env.frontendRootPath}handling-fee`}>
           {formatMoney(netHandlingFee)}
         </SummaryCard>
       </div>

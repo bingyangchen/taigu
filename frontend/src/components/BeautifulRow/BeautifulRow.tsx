@@ -85,7 +85,7 @@ export default function BeautifulRow({
 
 function renderLines(text: string): React.ReactNode {
   return text.split("\n").map((line, index) => (
-    <div key={index} className={styles.s}>
+    <div key={index} className={styles.string}>
       {line || " "}
     </div>
   ));

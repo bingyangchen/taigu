@@ -25,6 +25,7 @@ import Api from "../../utils/api";
 import Env from "../../utils/env";
 import { makeWidthBelowQuery, useMediaQuery } from "../../utils/mediaQuery";
 import { adminPagePath } from "../../utils/router";
+import { useAppPageMenus } from "../../utils/useAppPageMenus";
 import NotFound from "../NotFound/NotFound";
 import { isNotFound, LostAccessContext } from "./access";
 import styles from "./Admin.module.scss";
@@ -126,14 +127,24 @@ export default function Admin(): React.ReactElement {
 
   const denyAccess = useCallback((): void => setAccess("denied"), []);
 
-  if (access === "checking") return withOfflineNotice(<LoadingScreen />);
+  if (access === "checking") {
+    return withOfflineNotice(
+      <>
+        <AppPageMenus />
+        <LoadingScreen />
+      </>,
+    );
+  }
   // ACCT-R18 leaves the 404 page out.
   if (access === "denied") return <NotFound />;
   if (access === "failed") {
     return withOfflineNotice(
-      <main className={styles.access_failure}>
-        <LoadFailure onRetry={checkAccess} />
-      </main>,
+      <>
+        <AppPageMenus />
+        <main className={styles.access_failure}>
+          <LoadFailure onRetry={checkAccess} />
+        </main>
+      </>,
     );
   }
   return withOfflineNotice(
@@ -163,6 +174,12 @@ function withOfflineNotice(page: React.ReactElement): React.ReactElement {
   );
 }
 
+/** Keeps the browser's menus out of an admin screen that has no AdminShell. */
+function AppPageMenus(): null {
+  useAppPageMenus();
+  return null;
+}
+
 function AdminShell({
   unhandledCount,
 }: {
@@ -173,6 +190,7 @@ function AdminShell({
   const isNarrow = useMediaQuery(NARROW_MEDIA_QUERY);
   const [isCollapsed, setIsCollapsed] = useState(isNavCollapsedInStorage);
   const showsIconOnly = isCollapsed && !isNarrow;
+  useAppPageMenus();
 
   useEffect(() => {
     contentRef.current?.scrollTo(0, 0);

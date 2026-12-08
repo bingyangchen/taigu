@@ -39,6 +39,7 @@ import {
 } from "../../utils/mediaQuery";
 import Nav from "../../utils/nav";
 import { useMarketRefreshAfterRestore } from "../../utils/network";
+import { useAppPageMenus } from "../../utils/useAppPageMenus";
 import { useLatestRef } from "../../utils/useLatestRef";
 import Util from "../../utils/util";
 import styles from "./Main.module.scss";
@@ -100,6 +101,7 @@ function Main() {
     useState<AddOrSearchModalName | null>(null);
 
   const isNarrowLayout = useIsNarrowLayout();
+  useAppPageMenus();
   const isFullScreenPage = isFullScreenPagePath(location.pathname);
   // Kept between renders so the memoized ToastList skips Main's other updates.
   const installPrompt = useMemo(
@@ -387,7 +389,6 @@ function Main() {
       });
     };
 
-    oncontextmenu = (e) => e.preventDefault();
     latest.syncDocumentScrollMode();
     mainElement?.addEventListener("scroll", handleScroll);
     contentElement?.addEventListener("scroll", handleScroll);

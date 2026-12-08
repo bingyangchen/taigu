@@ -1,39 +1,31 @@
-import React, { KeyboardEvent } from "react";
+import React from "react";
 
 import * as Icons from "../../icons";
+import RippleLink from "../Ripple/RippleLink";
 import styles from "./SummaryCard.module.scss";
 
 interface Props {
   title: string;
   children: React.ReactNode;
-  onClick?: () => void;
+
+  // The page the card opens. Without it, the card only shows its figure.
+  to?: string;
 }
 
-export default function SummaryCard({ title, children, onClick }: Props) {
-  const isClickable = !!onClick;
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      onClick?.();
-    }
-  };
-
-  return (
-    <div
-      className={`${styles.summary_card} ${isClickable ? styles.clickable : ""}`}
-      onClick={onClick}
-      role={isClickable ? "button" : undefined}
-      tabIndex={isClickable ? 0 : undefined}
-      onKeyDown={isClickable ? handleKeyDown : undefined}
-    >
+export default function SummaryCard({ title, children, to }: Props) {
+  const content = (
+    <>
       <div className={styles.title}>{title}</div>
       <div className={styles.price}>{children}</div>
-      {isClickable && (
-        <div className={styles.chevron}>
-          <Icons.IconChevronRight sideLength="12" />
-        </div>
-      )}
-    </div>
+    </>
+  );
+  if (!to) return <div className={styles.summary_card}>{content}</div>;
+  return (
+    <RippleLink className={`${styles.summary_card} ${styles.linked}`} to={to}>
+      {content}
+      <div className={styles.chevron} aria-hidden="true">
+        <Icons.IconChevronRight sideLength="12" />
+      </div>
+    </RippleLink>
   );
 }

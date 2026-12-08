@@ -1,5 +1,4 @@
-import { memo, type MouseEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { memo } from "react";
 
 import { IconChevronRight } from "../../icons";
 import { useAppSelector } from "../../redux/hooks";
@@ -18,8 +17,7 @@ import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import LiveIndicator from "../LiveIndicator/LiveIndicator";
 import { useIsMarketIndexLive } from "../LiveIndicator/useIsMarketIndexLive";
 import MarketIndexLineChart from "../MarketIndexLineChart/MarketIndexLineChart";
-import Ripple from "../Ripple/Ripple";
-import { useRipple } from "../Ripple/useRipple";
+import RippleLink from "../Ripple/RippleLink";
 import Skeleton from "../Skeleton/Skeleton";
 import styles from "./MarketIndexSummary.module.scss";
 
@@ -50,26 +48,12 @@ function MarketIndexSummary() {
   const isNarrowLayout = useIsNarrowLayout();
   const baselineColor = isNarrowLayout ? COLORS.borderMedium : COLORS.borderDefault;
 
-  const navigate = useNavigate();
-  const { rippleProps, startRipple } = useRipple();
-  const detailsPath = `${Env.frontendRootPath}market-index`;
-  const detailsState = { fromDashboard: true };
-
-  // Like a BeautifulRow, the card shows its ripple before it opens the details page.
-  const handleClick = (e: MouseEvent<HTMLAnchorElement>): void => {
-    // A click that opens the link in a new tab or window stays the browser's.
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    startRipple(e, () => navigate(detailsPath, { state: detailsState }));
-  };
-
   return (
-    <Link
+    <RippleLink
       className={styles.card}
-      to={detailsPath}
-      state={detailsState}
+      to={`${Env.frontendRootPath}market-index`}
+      state={{ fromDashboard: true }}
       data-scroll-anchor="market-index"
-      onClick={handleClick}
     >
       <div className={styles.header}>
         <div className={styles.heading}>
@@ -146,12 +130,7 @@ function MarketIndexSummary() {
           );
         })}
       </div>
-      {rippleProps && (
-        <span className={styles.ripple_clip}>
-          <Ripple {...rippleProps} />
-        </span>
-      )}
-    </Link>
+    </RippleLink>
   );
 }
 
