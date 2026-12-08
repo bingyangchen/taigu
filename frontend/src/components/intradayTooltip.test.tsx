@@ -17,8 +17,27 @@ interface PointedDot {
   quotePixel: number[];
 }
 
+// Renders an option the way the app does, without animation, for `inspect` to read.
+function withRenderedChart<T>(
+  option: echarts.EChartsOption,
+  inspect: (chart: echarts.ECharts) => T,
+): T {
+  const chart = echarts.init(null, null, {
+    renderer: "svg",
+    ssr: true,
+    width: 800,
+    height: 400,
+  });
+  try {
+    chart.setOption({ ...option, animation: false });
+    return inspect(chart);
+  } finally {
+    chart.dispose();
+  }
+}
+
 // ECharts draws each dot as a path moved into place by a transform.
-function findDots(chart: echarts.ECharts): { x: number; y: number; color: string }[] {
+function findDots(chart: echarts.ECharts): Omit<PointedDot, "quotePixel">[] {
   return [
     ...chart
       .renderToSVGString()
@@ -72,14 +91,7 @@ test.each([null, 0])(
       false,
     );
     if (!option) throw new Error("Expected an intraday chart");
-    const chart = echarts.init(null, null, {
-      renderer: "svg",
-      ssr: true,
-      width: 800,
-      height: 400,
-    });
-    try {
-      chart.setOption({ ...option, animation: false });
+    withRenderedChart(option, (chart) => {
       const [x, y] = chart.convertToPixel({ gridIndex: 0 }, [150, 99]);
       chart.dispatchAction({ type: "updateAxisPointer", x, y });
       const { series } = option;
@@ -91,9 +103,7 @@ test.each([null, 0])(
       expect(findDots(chart).map((dot) => dot.color)).toEqual([
         lineColor.toLowerCase(),
       ]);
-    } finally {
-      chart.dispose();
-    }
+    });
   },
 );
 
@@ -138,14 +148,7 @@ describe.each(
     const formatter = tooltip.formatter;
     if (typeof formatter !== "function")
       throw new Error("Expected a tooltip formatter");
-    const chart = echarts.init(null, null, {
-      renderer: "svg",
-      ssr: true,
-      width: 800,
-      height: 400,
-    });
-    try {
-      chart.setOption({ ...option, animation: false });
+    return withRenderedChart(option, (chart) => {
       let selectedMinute: number | undefined;
       let tooltipText: string | undefined;
       chart.on("updateAxisPointer", (event: { axesInfo: { value: number }[] }) => {
@@ -231,9 +234,7 @@ describe.each(
         ]),
       }));
       return { minute: selectedMinute, tooltip: tooltipText, dots };
-    } finally {
-      chart.dispose();
-    }
+    });
   }
 
   function expectQuote(
