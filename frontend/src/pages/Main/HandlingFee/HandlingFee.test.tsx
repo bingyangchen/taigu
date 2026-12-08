@@ -99,7 +99,6 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
     );
   });
 
-  window.history.replaceState(null, "", "/");
   const router = createBrowserRouter([
     { path: "/", element: <Dashboard /> },
     { path: "/handling-fee", element: <HandlingFee /> },

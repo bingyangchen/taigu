@@ -5,7 +5,13 @@ import Ripple from "./Ripple";
 import styles from "./Ripple.module.scss";
 import { useRipple } from "./useRipple";
 
-type Props = Omit<LinkProps, "onClick" | "to"> & { to: string };
+// Props that change how the link navigates, such as `replace` or `target`, are left
+// out, because the click navigates on its own once the ripple ends. Attributes that
+// only describe the link, such as an `aria-label`, can be added.
+type Props = Pick<LinkProps, "className" | "state" | "children"> & {
+  to: string;
+  "data-scroll-anchor"?: string;
+};
 
 /**
  * A link that, like a BeautifulRow, shows its ripple before it opens the page. Its
