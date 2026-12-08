@@ -18,11 +18,11 @@ Play two people during a run, and say in each issue which one found it:
 
 ## Setting Up
 
-1. Use the production site, `https://taigu.tw`, with the production test account and no other account. Never enter a password or any other credential: the user signs the test account in, and whenever the session ends, stop and ask the user to sign in again. After every new sign-in, open the settings page again: go on if the 名字 and Email match the account the user confirmed in step 3, and otherwise stop and ask the user.
+1. Use the production site, `https://taigu.tw`, with the production test account and no other account. Never enter a password or any other credential: the user signs the test account in, and whenever the session ends, stop and ask the user to sign in again. After every new sign-in, open the settings page again: go on if the Email matches the account the user confirmed in step 3, and otherwise stop and ask the user. Compare the Email only, because you may change the 名字 while trying 頭像與名字頁.
 2. Use a browser in which the test account is signed in and which is separate from the browser where the user uses their own Taigu account, such as the Claude desktop app's built-in browser. Never act in a browser where another Taigu account is signed in. A private window counts as separate. Private windows of one browser may share a session, so when the test account is signed in to a private window, tell the user, in the message of step 3 or, when step 3 asks nothing, in a message of its own, not to sign in to Taigu in another private window of that browser until the run ends.
 3. Before doing anything else, open the settings page and read which account is signed in. Then ask the user, in one message, to confirm two things, unless the user's request already says both:
    - That the account the page shows, named by its 名字 and Email, is the test account. Give these only in the conversation, never in an issue or a comment.
-   - That you may, on taigu.tw with that account, save, edit, and delete records, dividends, trade plans, handling fee discounts, favorites, and memos, download the exports on 資料控制頁, and click through to the ECPay payment page.
+   - That you may, on taigu.tw with that account, save, edit, and delete records, dividends, trade plans, handling fee discounts, favorites, and memos, change the 名字 and 頭像 and save them back, send one test 問題回報, download the exports on 資料控制頁, and click through to the ECPay payment page.
 
    Go on only after the user confirms both. During the run, ask again only when the signed-in account differs from the confirmed one, or for another browser or device, such as the iOS Simulator.
 
@@ -31,15 +31,18 @@ Play two people during a run, and say in each issue which one found it:
 
 The test account's data stays from run to run. The heavy user builds it up: record trades, dividends, trade plans, and memos through the screens as a real user would, and let the history grow across runs. Make what you write recognizable as test data, such as a memo that starts with 「測試」. Delete only what you created to try a feature, and never delete the history that earlier runs built.
 
+Three features change what the developer, the account, or the browser shows, so try them this way:
+
+- 問題回報: send at most one per run, with a single click on the send button, and start its text with 「測試：」 followed by a sentence saying it was sent while trying the feature, so that the developer can mark it handled. Try the accidents from "Exploring" on this editor, such as a double click or a lost network, only up to the point before anything is sent. Report your real feedback on GitHub, not here.
+- 頭像與名字頁: write down the current 名字 and 頭像位置 before you change them, and save them back before the run ends. Then open the page again and check that both fields match what you wrote down, character for character; if they do not, save them again.
+- 「不再顯示」 on the install prompt: no screen brings the prompt back, so after trying it, remove only the `install-prompt-off` key from the site's `localStorage` with the browser's JavaScript tool, and check that a new tab shows the prompt again. Never clear the site's data as a whole, because that also signs the test account out.
+
 These actions reach real people or real money, or change the test account itself, so never complete them. Where one has screens before its final step, try those screens, then cancel or leave:
 
 - Paying: stop the subscription flow at the ECPay payment page and enter no card details.
 - Confirming 停止自動續訂: it ends a real recurring charge at ECPay.
-- Sending 問題回報 from the settings page: it lands in the developer's inbox.
 - Changing the bound Google account on 帳號綁定頁: look at the page, but do not start the change. Google may skip its account chooser and return at once with whatever Google account the browser holds, and the test account would then take that Google account over.
-- Saving a new 名字 or 頭像: the user identifies the test account by them.
 - Signing out: you cannot sign back in, so the run would stop.
-- Choosing 「不再顯示」 on the install prompt: no screen can bring the prompt back, so later runs would never see it.
 - An install button, such as 「安裝」 or 「安裝 Taigu」 on the welcome page, the install prompt, or the settings page, in a browser where it opens the browser's own install dialog, such as Chrome on a computer: the dialog adds an app to the user's computer, and you may not be able to see or cancel it. Look at the button without clicking it there. In Safari on iPhone or iPad, such as in the iOS Simulator, and in Chrome on iPhone, the same button opens Taigu's own step-by-step guide instead and installs nothing, so try it there.
 - Anything that loads the site heavily, such as rapid repeated requests.
 
@@ -169,4 +172,5 @@ Report to the user in their language, in this order:
 1. The issues you opened, each with its title, labels, and link.
 2. The issues you commented on or reacted to, each with what you added and a link.
 3. What you skipped, each with the reason: listed in the roadmap, handled by an open pull request, already changed on `main`, covered with nothing to add, a rejected alternative with no new reason, or below the quality bar.
-4. What you did not reach, such as a capability, the Free quotas, the empty states, first-visit states, or the signed-out pages, and why.
+4. Whether you sent a test 問題回報 and when, and whether the 名字 and 頭像位置 match the ones you wrote down. If they do not, give the original values here, in the conversation only, so that the user can restore them.
+5. What you did not reach, such as a capability, the Free quotas, the empty states, first-visit states, or the signed-out pages, and why.
