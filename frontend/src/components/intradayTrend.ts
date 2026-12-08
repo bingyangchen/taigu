@@ -49,7 +49,7 @@ export const COLOR_WITHOUT_PREVIOUS_CLOSE = COLORS.chartAccent;
 
 /**
  * The color of the segment a quote sits in: red above the previous close, green at
- * or below it.
+ * or below it, and `COLOR_WITHOUT_PREVIOUS_CLOSE` without one.
  */
 export function getIntradayQuoteColor(
   price: number,

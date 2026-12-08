@@ -17,6 +17,17 @@ interface PointedDot {
   quotePixel: number[];
 }
 
+// ECharts draws each dot as a path moved into place by a transform.
+function findDots(chart: echarts.ECharts): { x: number; y: number; color: string }[] {
+  return [
+    ...chart
+      .renderToSVGString()
+      .matchAll(
+        /<path\b[^>]*\btransform="matrix\([\d.-]+,0,0,[\d.-]+,([\d.-]+),([\d.-]+)\)"[^>]*\bfill="(#[0-9a-f]+)"[^>]*>/g,
+      ),
+  ].map(([, x, y, color]) => ({ x: Number(x), y: Number(y), color }));
+}
+
 function buildData(prices: Record<number, number>): [number, number | null][] {
   return Array.from({ length: 271 }, (_, minute) => [minute, prices[minute] ?? null]);
 }
@@ -71,14 +82,15 @@ test.each([null, 0])(
       chart.setOption({ ...option, animation: false });
       const [x, y] = chart.convertToPixel({ gridIndex: 0 }, [150, 99]);
       chart.dispatchAction({ type: "updateAxisPointer", x, y });
-      const dotColors = [
-        ...chart
-          .renderToSVGString()
-          .matchAll(
-            /<path\b[^>]*\btransform="matrix\([^)]*\)"[^>]*\bfill="(#[0-9a-f]+)"[^>]*>/g,
-          ),
-      ].map(([, color]) => color);
-      expect(dotColors).toEqual([COLORS.chartAccent.toLowerCase()]);
+      const { series } = option;
+      if (!Array.isArray(series) || series[0].type !== "line") {
+        throw new Error("Expected the line series first");
+      }
+      const lineColor = series[0].lineStyle?.color;
+      if (typeof lineColor !== "string") throw new Error("Expected a line color");
+      expect(findDots(chart).map((dot) => dot.color)).toEqual([
+        lineColor.toLowerCase(),
+      ]);
     } finally {
       chart.dispose();
     }
@@ -211,16 +223,8 @@ describe.each(
           );
         }),
       ).toBe(true);
-      const dots = [
-        ...chart
-          .renderToSVGString()
-          .matchAll(
-            /<path\b[^>]*\btransform="matrix\([\d.-]+,0,0,[\d.-]+,([\d.-]+),([\d.-]+)\)"[^>]*\bfill="(#[0-9a-f]+)"[^>]*>/g,
-          ),
-      ].map(([, dotX, dotY, color]) => ({
-        x: Number(dotX),
-        y: Number(dotY),
-        color,
+      const dots = findDots(chart).map((dot) => ({
+        ...dot,
         quotePixel: chart.convertToPixel({ gridIndex: 0 }, [
           selectedMinute as number,
           prices[selectedMinute as number],
