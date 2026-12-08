@@ -44,15 +44,18 @@ export function makePreviousCloseAreaStyle(
   };
 }
 
+// A market index without a previous close draws its whole line in one color.
+export const COLOR_WITHOUT_PREVIOUS_CLOSE = COLORS.chartAccent;
+
 /**
  * The color of the segment a quote sits in: red above the previous close, green at
- * or below it, and the accent color when a market index has no previous close.
+ * or below it.
  */
 export function getIntradayQuoteColor(
   price: number,
   prevClosePrice: number | null,
 ): string {
-  if (prevClosePrice === null) return COLORS.chartAccent;
+  if (prevClosePrice === null) return COLOR_WITHOUT_PREVIOUS_CLOSE;
   return price > prevClosePrice ? COLORS.chartUp : COLORS.chartDown;
 }
 

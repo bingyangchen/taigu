@@ -52,6 +52,39 @@ test.each([
   },
 );
 
+test.each([null, 0])(
+  "colors the dot like the line on a market index with a %s previous close",
+  (prevClosePrice) => {
+    const option = makeMarketIndexIntradayChartOption(
+      buildData({ 150: 99, 155: 103 }),
+      prevClosePrice,
+      false,
+    );
+    if (!option) throw new Error("Expected an intraday chart");
+    const chart = echarts.init(null, null, {
+      renderer: "svg",
+      ssr: true,
+      width: 800,
+      height: 400,
+    });
+    try {
+      chart.setOption({ ...option, animation: false });
+      const [x, y] = chart.convertToPixel({ gridIndex: 0 }, [150, 99]);
+      chart.dispatchAction({ type: "updateAxisPointer", x, y });
+      const dotColors = [
+        ...chart
+          .renderToSVGString()
+          .matchAll(
+            /<path\b[^>]*\btransform="matrix\([^)]*\)"[^>]*\bfill="(#[0-9a-f]+)"[^>]*>/g,
+          ),
+      ].map(([, color]) => color);
+      expect(dotColors).toEqual([COLORS.chartAccent.toLowerCase()]);
+    } finally {
+      chart.dispose();
+    }
+  },
+);
+
 describe.each(
   [false, true].flatMap((isNarrowLayout) => [
     {
@@ -260,8 +293,8 @@ describe.each(
   });
 
   test("colors the dot on a quote at the previous close green", () => {
-    // Rising from the previous close, the quote ends the green segment and starts the
-    // red one; falling to it, the red segment ends at the crossing on that minute.
+    // A quote on the previous close takes the green of the segments at or below it,
+    // whether the line rises from it or falls to it.
     expectQuote({ 150: 100, 151: 103 }, 150, 150, "11:30");
     expectQuote({ 150: 103, 151: 100 }, 151, 151, "11:31");
   });
