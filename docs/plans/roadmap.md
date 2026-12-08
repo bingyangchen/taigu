@@ -284,9 +284,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
   - 使用者的手指碰到 bottom sheet 的頂端時，前端收起鍵盤。目標是鍵盤收起。
 - 前端在日期欄位被清空時恢復原本的日期，這項行為還沒在 iOS Safari、iOS 的 PWA 與 Android Chrome 上實測。目標是在這三個平台上，日期欄位不會被清空，並把實測的行為記進 architecture.md。
 - 依可用空間切換版面之後，下面這些行為只在 iPad 模擬器與桌面 Chrome 實測過（見 architecture.md 的「前端」）。目標是在實機上確認下面這些行為，並把結果記進 architecture.md：
-  - iPhone 的 Safari 與網頁 App 橫放時是窄版，長按清單的一列時沒有文字選取或系統選單。
-
-    實測時也記下放開之後瀏覽器有沒有送出 click。
   - Android Chrome 與 Android 的 PWA 在鍵盤彈出時，不會從寬版切換成窄版。
   - 訪客在 LINE 這類 App 內建的瀏覽器點歡迎頁的法律頁面連結，看完之後能回到歡迎頁。
 
