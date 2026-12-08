@@ -18,15 +18,15 @@ Play two people during a run, and say in each issue which one found it:
 
 ## Setting Up
 
-1. Use the production site, `https://taigu.tw`, with the production test account and no other account. Never enter a password or any other credential: the user signs the test account in, and whenever the session ends, stop and ask the user to sign in again.
+1. Use the production site, `https://taigu.tw`, with the production test account and no other account. Never enter a password or any other credential: the user signs the test account in, and whenever the session ends, stop and ask the user to sign in again. After every new sign-in, open the settings page again: go on if the 名字 and Email match the account the user confirmed in step 3, and otherwise stop and ask the user.
 2. Use a browser in which the test account is signed in and which is separate from the browser where the user uses their own Taigu account, such as the Claude desktop app's built-in browser. Never act in a browser where another Taigu account is signed in.
 3. Before doing anything else, open the settings page and read which account is signed in. Then ask the user, in one message, to confirm two things, unless the user's request already says both:
-   - That the account the page shows, named by its 名字 only, is the test account.
+   - That the account the page shows, named by its 名字 and Email, is the test account. Give these only in the conversation, never in an issue or a comment.
    - That you may, on taigu.tw with that account, save, edit, and delete records, dividends, trade plans, handling fee discounts, favorites, and memos, download the exports on 資料控制頁, and click through to the ECPay payment page.
 
-   Go on only after the user confirms both, and do not ask again during the run.
+   Go on only after the user confirms both. During the run, ask again only when the signed-in account differs from the confirmed one, or for another browser or device, such as the iOS Simulator.
 
-4. If the account has no records, trade plans, or favorites yet, the newcomer goes first, signed in, before the heavy user adds anything: this is the only time the empty states can be seen.
+4. Each kind of data, such as trade records, cash dividends, trade plans, handling fee discounts, favorites, and stock memos, shows an empty state only until its first item exists. Before the heavy user adds the first item of a kind, the newcomer looks at that kind's empty state, signed in: this is the only time it can be seen.
 5. Note which plan the account is on, as the settings page shows it. If it is on the Free plan, also explore what happens at each quota; otherwise list the quotas under "not reached" in your report.
 
 The test account's data stays from run to run. The heavy user builds it up: record trades, dividends, trade plans, and memos through the screens as a real user would, and let the history grow across runs. Make what you write recognizable as test data, such as a memo that starts with 「測試」. Delete only what you created to try a feature, and never delete the history that earlier runs built.
@@ -36,7 +36,7 @@ These actions reach real people or real money, or change the test account itself
 - Paying: stop the subscription flow at the ECPay payment page and enter no card details.
 - Confirming 停止自動續訂: it ends a real recurring charge at ECPay.
 - Sending 問題回報 from the settings page: it lands in the developer's inbox.
-- Changing the bound Google account on 帳號綁定頁: stop at Google's account chooser and choose no account, because the test account would take over whichever Google account you pick.
+- Changing the bound Google account on 帳號綁定頁: look at the page, but do not start the change. Google may skip its account chooser and return at once with whatever Google account the browser holds, and the test account would then take that Google account over.
 - Saving a new 名字 or 頭像: the user identifies the test account by them.
 - Signing out: you cannot sign back in, so the run would stop.
 - Anything that loads the site heavily, such as rapid repeated requests.
@@ -51,10 +51,10 @@ Explore the way a user does, from the screen alone. Do not read the code, the sp
 - Do real tasks, not clicks for their own sake: record a week of trades, correct a wrong price, find out how much a stock has earned, plan a purchase, compare handling fees between months. Each task is a story that a finding can point back to.
 - Try what users do by accident: empty fields, very long text, a date in the future, the back button in the middle of an edit, a double click on a submit button, switching layouts with an editor open, losing the network, using Taigu in two tabs at once.
 - Watch the browser console and failed network requests. An error there often explains a symptom on the screen.
-- For the newcomer, also use Taigu signed out, in a private window or another browser profile that no account is signed in to: the welcome page, the plan introduction, the legal pages, a page that does not exist, and the login page up to the point where Google asks for an account. Choose no account there. If no such window is available, list it under "not reached".
+- For the newcomer, also use Taigu signed out, in a private window that holds no Google or Taigu session: the welcome page, the plan introduction, the legal pages, a page that does not exist, and the login page up to Google's sign-in page. Enter nothing on Google's page. If Google returns to Taigu without showing a page of its own, stop and tell the user, because a sign-in may have happened. Never use another browser profile for this: it may hold the user's own Google session, and clicking the sign-in button would then sign in to the user's own account or create a new one. If no private window is available, list the signed-out pages under "not reached".
 - Once the test account has data, the newcomer cannot see an empty account. Judge first-use screens from the copy and the states you can reach, and list the empty states you could not see under "not reached".
-- The test account's browser remembers earlier choices, such as a dismissed install prompt and recent stock searches, so first-visit states may not appear there. Look for them in the signed-out window where they can appear, and list the rest under "not reached".
-- If an iOS Simulator is available, also use Safari in it for touch gestures, the on-screen keyboard, and adding Taigu to the home screen. Use it signed out, or signed in only after the account there passes the same check as step 3 of "Setting Up".
+- Taigu remembers some choices in the browser across runs, such as 「不再顯示」 on the install prompt, a collapsed sidebar, the quantity unit in the record editor, and sort orders. Try each such choice, then set it back as it was, so that later runs still see the defaults a first-time user sees. Closing the install prompt without 「不再顯示」 hides it only in that tab; open a new tab to see it again.
+- If an iOS Simulator is available, also use Safari in it for touch gestures, the on-screen keyboard, and adding Taigu to the home screen. Use it signed out without starting a sign-in, or signed in only after the user confirms the account there as step 3 of "Setting Up" describes.
 - Skip `/admin`, which only developers use.
 
 For each finding, write down at once the page, the layout, the steps from a known starting point, what you expected, and what happened. A finding you cannot retrace is not worth an issue.
@@ -84,7 +84,7 @@ Before filing a pain point or a wish, read the 設計理由 near the rule it is 
 Before opening an issue, check whether someone already reported it or is already fixing it:
 
 1. List every issue, open and closed, with `gh issue list --state all --limit 1000 --json number,title,state,stateReason,labels,url`, and read the titles.
-2. Search the titles, bodies, and comments with `gh issue list --state all --search "<terms>" --json number,title,state,stateReason,labels,url`. GitHub's search handles Chinese poorly, so run several searches with short terms, such as the page name, the button name, and the symptom, and never rely on one search alone.
+2. Search the titles, bodies, and comments with `gh issue list --state all --limit 1000 --search "<terms>" --json number,title,state,stateReason,labels,url`. GitHub's search handles Chinese poorly, so run several searches with short terms, such as the page name, the button name, and the symptom, and never rely on one search alone.
 3. Read each candidate with `gh issue view <number> --comments` before deciding that it matches.
 4. Read the 「已知問題」 and 「功能願景」 sections of `docs/plans/roadmap.md` on `origin/main`.
 5. List the open pull requests with `gh pr list --state open --limit 200 --json number,title,body,url`, and read the ones whose title or body touches the same page or symptom, including the plans and specs on their branches (`gh pr diff <number>`).
