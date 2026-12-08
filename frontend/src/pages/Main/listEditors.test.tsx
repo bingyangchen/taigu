@@ -18,7 +18,7 @@ import stockInfoReducer from "../../redux/slices/StockInfoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
-import { endRipples, startAnimation } from "../../testing/animation";
+import { endRipples } from "../../testing/animation";
 import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
@@ -34,8 +34,8 @@ import type {
   TradeRecord,
 } from "../../types";
 import Api from "../../utils/api";
-import { LONG_PRESS_MIN_DURATION, PRESS_FEEDBACK_DELAY } from "../../utils/touch";
 import {
+  CashDividendRecordEditRoute,
   HandlingFeeDiscountCreateRoute,
   HandlingFeeDiscountEditRoute,
   TradePlanEditRoute,
@@ -162,6 +162,10 @@ function renderPages(
             path="/records/trade/:recordId/edit"
             element={<TradeRecordEditRoute />}
           />
+          <Route
+            path="/records/cash-dividend/:recordId/edit"
+            element={<CashDividendRecordEditRoute />}
+          />
           <Route path="/plans" element={<Plans />} />
           <Route path="/plans/:planId/edit" element={<TradePlanEditRoute />} />
           <Route path="/handling-fee" element={<HandlingFee />} />
@@ -197,15 +201,6 @@ const rowTexts = (): string[] =>
   Array.from(document.querySelectorAll("[data-scroll-anchor]")).map((row) =>
     (row.textContent ?? "").replace(/\s/g, ""),
   );
-
-/** Holds a touch on the element for `duration`, then lifts it; returns `touchend`'s result. */
-function longPress(element: HTMLElement, duration = LONG_PRESS_MIN_DURATION): boolean {
-  fireEvent.touchStart(element, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(duration);
-  });
-  return fireEvent.touchEnd(element);
-}
 
 /**
  * Sends the requests from here on through the real API layer to a backend it cannot
@@ -301,24 +296,22 @@ test("shows no delete button on a row in the wide layout", async () => {
   expect(screen.queryByRole("button", { name: /刪除/u })).not.toBeInTheDocument();
 });
 
-test("[REC-R9.2] deletes a cash dividend by long pressing its row on a phone", async () => {
+test("[REC-R9.2] deletes a cash dividend on the edit page in the narrow layout", async () => {
   renderPages(
     "/records",
     PHONE_PORTRAIT,
     makeStore({ cashDividendRecords: [cashDividend2330] }),
   );
-  const row = listRow(/2330台積電股利/u);
 
-  longPress(row);
-  await user.click(await screen.findByText("刪除"));
-
+  await openFromRow(/2330台積電股利/u);
+  await user.click(screen.getByRole("button", { name: "刪除現金股利" }));
   const dialog = await screen.findByRole("dialog", { name: "刪除現金股利？" });
   expect(within(dialog).getByText("入帳金額").parentElement).toHaveTextContent("1,500");
   await user.click(within(dialog).getByRole("button", { name: "刪除現金股利" }));
+  await settle();
 
-  expect(
-    screen.queryByRole("dialog", { name: "刪除現金股利？" }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(currentPath).toBe("/records");
   expect(rowTexts()).toEqual([]);
   expect(sendRequest).toHaveBeenCalledWith("cash-dividends/4", "delete");
 });
@@ -367,328 +360,32 @@ test("[REC-R9.4] keeps the confirmation open when deleting fails", async () => {
   expect(rowTexts()).toHaveLength(1);
 });
 
-test("focuses 編輯 without a focus ring when a long press opens the sheet", () => {
-  // Safari takes focus moved without a click for keyboard focus, so the sheet would
-  // open with a blue ring around 編輯.
+test("a tap shows its ripple before the editor opens", () => {
   renderPages(
     "/records",
     PHONE_PORTRAIT,
     makeStore({ tradeRecords: [tradeRecord2330] }),
   );
-  const focus = vi.spyOn(HTMLElement.prototype, "focus");
-  const row = listRow(/2330台積電買進/u);
 
-  longPress(row);
+  fireEvent.click(listRow(/2330台積電買進/u), { detail: 1, clientX: 10, clientY: 10 });
 
-  const editButton = screen.getByRole("button", { name: "編輯" });
-  expect(editButton).toHaveFocus();
-  expect(focus.mock.contexts.at(-1)).toBe(editButton);
-  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false });
-});
-
-/** Holds a touch on the element until its press ripple starts. */
-function pressUntilRipple(element: HTMLElement, clientX = 10, clientY = 10): void {
-  fireEvent.touchStart(element, { touches: [{ clientX, clientY }] });
-  act(() => {
-    vi.advanceTimersByTime(PRESS_FEEDBACK_DELAY);
-  });
-}
-
-test("a long press's ripple fills the row just as the sheet opens", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-  vi.spyOn(row, "getBoundingClientRect").mockReturnValue(
-    DOMRect.fromRect({ x: 0, y: 100, width: 300, height: 80 }),
-  );
-
-  pressUntilRipple(row, 10, 110);
-
-  // The animation doubles the ripple, so this width reaches the farthest corner.
-  const ripple = document.querySelector<HTMLElement>("[data-ripple]");
-  const farthestCorner = Math.hypot(300 - 10, 80 - 10);
-  expect(ripple?.style.width).toBe(`${farthestCorner}px`);
-  expect(ripple?.style.left).toBe(`${10 - farthestCorner / 2}px`);
-  expect(ripple?.style.top).toBe(`${10 - farthestCorner / 2}px`);
-  expect(ripple?.style.animationDuration).toBe(
-    `${LONG_PRESS_MIN_DURATION - PRESS_FEEDBACK_DELAY}ms`,
-  );
-});
-
-test("a touch that turns into a scroll drops its ripple", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  pressUntilRipple(row);
-  fireEvent.touchMove(row, { touches: [{ clientX: 10, clientY: 80 }] });
-
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-});
-
-test("a touch that scrolls at once shows no ripple", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  fireEvent.touchMove(row, { touches: [{ clientX: 10, clientY: 80 }] });
-  act(() => {
-    vi.advanceTimersByTime(PRESS_FEEDBACK_DELAY);
-  });
-
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-});
-
-test("a diagonal move past the drag distance is a scroll", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  // Each axis moves less than the drag distance, but the finger moves more.
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  fireEvent.touchMove(row, { touches: [{ clientX: 18, clientY: 18 }] });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-  expect(screen.queryByRole("button", { name: "編輯" })).not.toBeInTheDocument();
-});
-
-test("a second finger on the row starts no long press", () => {
-  // A pinch that starts on a row would otherwise open the sheet halfway through.
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  fireEvent.touchStart(row, {
-    touches: [
-      { clientX: 10, clientY: 10 },
-      { clientX: 60, clientY: 60 },
-    ],
-  });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-  expect(screen.queryByRole("button", { name: "編輯" })).not.toBeInTheDocument();
-});
-
-test("a touch the browser cancels neither ripples nor opens the sheet", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  pressUntilRipple(row);
-  fireEvent.touchCancel(row);
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-  expect(screen.queryByRole("button", { name: "編輯" })).not.toBeInTheDocument();
-});
-
-test("a touch with no click, as one that stops a scroll, leaves no ripple", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  // Released after the press ripple starts.
-  pressUntilRipple(row);
-  fireEvent.touchEnd(row);
-  act(() => {
-    vi.advanceTimersByTime(PRESS_FEEDBACK_DELAY);
-  });
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-
-  // Released before it starts.
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  fireEvent.touchEnd(row);
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-
-  // The next tap still shows its ripple before the editor opens.
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  fireEvent.touchEnd(row);
-  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
   expect(document.querySelectorAll("[data-ripple]")).toHaveLength(1);
   expect(currentPath).toBe("/records");
   endRipples();
   expect(currentPath).toBe("/records/trade/1/edit");
 });
 
-test("with reduced motion, a touch shows no ripple and a tap opens the editor at once", () => {
+test("with reduced motion, a tap opens the editor at once without a ripple", () => {
   renderPages(
     "/records",
     { ...PHONE_PORTRAIT, prefersReducedMotion: true },
     makeStore({ tradeRecords: [tradeRecord2330] }),
   );
-  const row = listRow(/2330台積電買進/u);
 
-  pressUntilRipple(row);
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-  fireEvent.touchEnd(row);
-  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
+  fireEvent.click(listRow(/2330台積電買進/u), { detail: 1, clientX: 10, clientY: 10 });
 
   expect(document.querySelector("[data-ripple]")).toBeNull();
   expect(currentPath).toBe("/records/trade/1/edit");
-});
-
-test("a long press from a trembling finger still opens the sheet", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  // The finger moves exactly the drag distance.
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  fireEvent.touchMove(row, { touches: [{ clientX: 16, clientY: 18 }] });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-
-  expect(document.querySelector("[data-ripple]")).not.toBeNull();
-  expect(screen.getByRole("button", { name: "編輯" })).toBeInTheDocument();
-});
-
-test("a quick tap shows a click's own ripple, as the market page does", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-  fireEvent.touchEnd(row);
-  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
-  act(() => {
-    vi.advanceTimersByTime(PRESS_FEEDBACK_DELAY);
-  });
-
-  const ripples = document.querySelectorAll<HTMLElement>("[data-ripple]");
-  expect(ripples).toHaveLength(1);
-  expect(ripples[0].style.animationDuration).toBe("");
-  expect(currentPath).toBe("/records");
-  endRipples();
-  expect(currentPath).toBe("/records/trade/1/edit");
-});
-
-test("a slow tap takes over the press ripple and opens the editor once it ends", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  pressUntilRipple(row);
-  const pressRippleElement = document.querySelector<HTMLElement>("[data-ripple]");
-  if (!pressRippleElement) throw new Error("No press ripple");
-  startAnimation(pressRippleElement);
-  // A quarter of the way to filling the row.
-  act(() => {
-    vi.advanceTimersByTime((LONG_PRESS_MIN_DURATION - PRESS_FEEDBACK_DELAY) / 4);
-  });
-  fireEvent.touchEnd(row);
-  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
-
-  // The ripple grows the rest of the way, from the size it reached, as fast as a
-  // click's own ripple.
-  const ripples = document.querySelectorAll<HTMLElement>("[data-ripple]");
-  expect(ripples).toHaveLength(1);
-  expect(ripples[0].style.getPropertyValue("--ripple-start-scale")).toBe("0.5");
-  expect(ripples[0].style.animationDuration).toBe("calc(var(--duration-base) * 0.75)");
-  expect(currentPath).toBe("/records");
-  endRipples();
-  expect(currentPath).toBe("/records/trade/1/edit");
-});
-
-test("a tap held past its ripple opens the editor at once", () => {
-  renderPages(
-    "/records",
-    PHONE_PORTRAIT,
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  pressUntilRipple(row);
-  endRipples();
-  fireEvent.touchEnd(row);
-  fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
-
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-  expect(currentPath).toBe("/records/trade/1/edit");
-});
-
-test("[REC-R11.3] opens the editor once for a long press on a tablet", () => {
-  renderPages(
-    "/records",
-    { width: 768, height: 1024, canHover: false },
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  const touchEnd = longPress(row, 1000);
-
-  // A canceled touchend keeps the browser from also sending a click.
-  expect(touchEnd).toBe(false);
-  const dialogs = screen.getAllByRole("dialog");
-  expect(dialogs).toHaveLength(1);
-  expect(
-    within(dialogs[0]).getByRole("heading", { name: "編輯交易紀錄" }),
-  ).toBeInTheDocument();
-  expect(screen.queryByText("編輯", { exact: true })).not.toBeInTheDocument();
-  expect(screen.queryByText("刪除", { exact: true })).not.toBeInTheDocument();
-});
-
-test("a long press that turns into a scroll opens nothing on a tablet", () => {
-  // Without this, lifting the finger after scrolling the list would open an editor.
-  renderPages(
-    "/records",
-    { width: 768, height: 1024, canHover: false },
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-  const row = listRow(/2330台積電買進/u);
-
-  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  act(() => {
-    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
-  });
-  fireEvent.touchMove(row, { touches: [{ clientX: 10, clientY: 80 }] });
-  fireEvent.touchEnd(row);
-
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
 test("[PLAN-R5.1] adds a plan from the editor window in the wide layout", async () => {
@@ -760,14 +457,20 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   expect(rowTexts()[0]).toContain("520");
 });
 
-test("[PLAN-R12.1] opens the delete confirmation by long pressing a plan on a phone", async () => {
-  renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
-  const row = listRow(/2330/u);
+/** Opens 「刪除買賣計畫？」 from the editor window of the 2330 buy plan. */
+async function openPlanDeleteConfirmation(): Promise<HTMLElement> {
+  await openFromRow(/2330/u);
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "刪除買賣計畫" }),
+  );
+  return screen.findByRole("dialog", { name: "刪除買賣計畫？" });
+}
 
-  longPress(row);
-  await user.click(await screen.findByText("刪除"));
+test("[PLAN-R12.1] opens the delete confirmation from the editor", async () => {
+  renderPages("/plans", DESKTOP, makeStore({ tradePlans: [buyPlan2330] }));
 
-  const dialog = await screen.findByRole("dialog", { name: "刪除買賣計畫？" });
+  const dialog = await openPlanDeleteConfirmation();
+
   expect(
     within(dialog).getByText("刪除後，這個目標價提醒不會再出現在買賣計畫中。"),
   ).toBeInTheDocument();
@@ -781,15 +484,6 @@ test("[PLAN-R12.1] opens the delete confirmation by long pressing a plan on a ph
   expect(sendRequest.mock.calls.some(([, method]) => method === "delete")).toBe(false);
   expect(rowTexts()).toHaveLength(1);
 });
-
-/** Opens 「刪除買賣計畫？」 from the editor window of the 2330 buy plan. */
-async function openPlanDeleteConfirmation(): Promise<HTMLElement> {
-  await openFromRow(/2330/u);
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", { name: "刪除買賣計畫" }),
-  );
-  return screen.findByRole("dialog", { name: "刪除買賣計畫？" });
-}
 
 test("[PLAN-R12.2] deletes a plan from the editor window", async () => {
   renderPages("/plans", DESKTOP, makeStore({ tradePlans: [buyPlan2330] }));

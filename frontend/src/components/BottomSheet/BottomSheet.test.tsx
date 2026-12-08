@@ -181,6 +181,9 @@ test("returns focus to the sheet's opener without scrolling the page", async () 
     </MemoryRouter>,
   );
   const opener = screen.getByRole("button", { name: "開啟選單" });
+  vi.spyOn(opener, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: -200, width: 390, height: 2000 }),
+  );
   await user.click(opener);
   await user.click(await screen.findByRole("button", { name: "刪除" }));
   const focus = vi.spyOn(HTMLElement.prototype, "focus");
@@ -189,6 +192,27 @@ test("returns focus to the sheet's opener without scrolling the page", async () 
   await waitFor(() => expect(opener).toHaveFocus());
   const openerCall = focus.mock.contexts.lastIndexOf(opener);
   expect(focus.mock.calls[openerCall]).toEqual([{ preventScroll: true }]);
+});
+
+/** A keyboard user sees where focus went, even when the opener has moved off screen. */
+test("scrolls the sheet's opener into view when it is off screen", async () => {
+  render(
+    <MemoryRouter initialEntries={["/records"]}>
+      <SheetThatOpensAnotherSheet />
+    </MemoryRouter>,
+  );
+  const opener = screen.getByRole("button", { name: "開啟選單" });
+  vi.spyOn(opener, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: window.innerHeight + 100, width: 390, height: 60 }),
+  );
+  await user.click(opener);
+  await user.click(await screen.findByRole("button", { name: "刪除" }));
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  await user.click(await screen.findByRole("button", { name: "取消" }));
+
+  await waitFor(() => expect(opener).toHaveFocus());
+  const openerCall = focus.mock.contexts.lastIndexOf(opener);
+  expect(focus.mock.calls[openerCall]).toEqual([{ preventScroll: false }]);
 });
 
 /** Real touch events carry both lists, which the sheet's scroll lock also reads. */

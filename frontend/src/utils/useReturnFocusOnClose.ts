@@ -16,9 +16,13 @@ export function useReturnFocusOnClose(): (event: Event) => void {
   return useCallback(
     (event: Event) => {
       event.preventDefault();
+      if (!opener?.isConnected) return;
       // iOS Safari scrolls the page to an element taller than the screen when it takes
-      // focus, which would move the list behind the dialog.
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      // focus, which would move the list behind the dialog. An opener that is off
+      // screen, as a list row that an edit moved, still scrolls into view.
+      const rect = opener.getBoundingClientRect();
+      const isOnScreen = rect.bottom > 0 && rect.top < window.innerHeight;
+      opener.focus({ preventScroll: isOnScreen });
     },
     [opener],
   );

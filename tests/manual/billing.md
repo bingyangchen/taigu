@@ -396,7 +396,7 @@ connection.cursor().execute('ALTER TABLE trade_plan_paused RENAME TO trade_plan'
 1. 執行「設定訂閱狀態」指令，`STATE` 設成 `'unsubscribed'`。
 2. 執行「準備資料」指令，`HOLDINGS` 設成 10，`TRADE_RECORDS` 設成 1。
 3. 開啟 `https://local.taigu.tw/records`。
-4. 點其中一筆 2330 交易紀錄的「編輯」按鈕。
+4. 點其中一筆 2330 交易紀錄，等漣漪跑完、開啟編輯器。
 5. 點編輯器裡股票欄位的「更換」。
 6. 在「輸入證券代號或名稱」輸入 2603 並選擇這檔股票。
 7. 點「儲存變更」。

@@ -10,12 +10,6 @@ export function endAnimation(element: Element): void {
   fireEvent(element, new Event("animationend", { bubbles: true }));
 }
 
-/** Starts an element's CSS animation as the browser does; see `endAnimation`. */
-export function startAnimation(element: Element): void {
-  fireEvent(element, new Event("webkitAnimationStart", { bubbles: true }));
-  fireEvent(element, new Event("animationstart", { bubbles: true }));
-}
-
 /** Ends every running ripple, which acts once its animation ends. */
 export function endRipples(): void {
   document.querySelectorAll("[data-ripple]").forEach(endAnimation);
