@@ -37,6 +37,9 @@
     border: none;
     background: none;
     cursor: pointer;
+    // On a zoomed-in page iOS waits to see whether a tap is a double tap, which would
+    // delay the click until after the press ripple is dropped.
+    touch-action: manipulation;
     &:focus-visible {
       @include ds.focus-ring-inset;
     }

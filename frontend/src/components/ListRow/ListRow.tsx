@@ -3,6 +3,7 @@ import {
   MouseEventHandler,
   ReactNode,
   TouchEvent,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -71,8 +72,24 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
     startRipple(e, openEditor);
   };
 
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  // A touch that scrolls, pinches, or that the browser cancels, as for a system
+  // gesture, neither presses nor opens the sheet.
+  const dropTouch = (): void => {
+    clearTimeout(timerRef.current);
+    hasLongPressedRef.current = false;
+    cancelPress();
+  };
+
   // A press ripple fills the row just as the long press acts.
   const handleTouchStart = (e: TouchEvent<HTMLButtonElement>): void => {
+    // A second finger starts a pinch, not a press.
+    if (e.touches.length > 1) {
+      dropTouch();
+      return;
+    }
+    clearTimeout(timerRef.current);
     pressRipple(e, LONG_PRESS_MIN_DURATION);
     const touch = e.touches[0];
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
@@ -104,16 +121,8 @@ export default function ListRow({ children, editModal, deleteModal, editPath }: 
     const touch = e.touches[0];
     const start = touchStartRef.current;
     const distance = Math.hypot(touch.clientX - start.x, touch.clientY - start.y);
-    if (distance < DRAG_MIN_DISTANCE) return;
+    if (distance <= DRAG_MIN_DISTANCE) return;
     dropTouch();
-  };
-
-  // A touch the browser cancels, as for a system gesture, neither presses nor opens
-  // the sheet.
-  const dropTouch = (): void => {
-    clearTimeout(timerRef.current);
-    hasLongPressedRef.current = false;
-    cancelPress();
   };
 
   let activeModal: ReactNode = null;

@@ -18,7 +18,7 @@ import stockInfoReducer from "../../redux/slices/StockInfoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
-import { endRipples } from "../../testing/animation";
+import { endRipples, startAnimation } from "../../testing/animation";
 import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
@@ -468,6 +468,30 @@ test("a diagonal move past the drag distance is a scroll", () => {
   expect(screen.queryByRole("button", { name: "編輯" })).not.toBeInTheDocument();
 });
 
+test("a second finger on the row starts no long press", () => {
+  // A pinch that starts on a row would otherwise open the sheet halfway through.
+  renderPages(
+    "/records",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecord2330] }),
+  );
+  const row = listRow(/2330台積電買進/u);
+
+  fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
+  fireEvent.touchStart(row, {
+    touches: [
+      { clientX: 10, clientY: 10 },
+      { clientX: 60, clientY: 60 },
+    ],
+  });
+  act(() => {
+    vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
+  });
+
+  expect(document.querySelector("[data-ripple]")).toBeNull();
+  expect(screen.queryByRole("button", { name: "編輯" })).not.toBeInTheDocument();
+});
+
 test("a touch the browser cancels neither ripples nor opens the sheet", () => {
   renderPages(
     "/records",
@@ -545,8 +569,9 @@ test("a long press from a trembling finger still opens the sheet", () => {
   );
   const row = listRow(/2330台積電買進/u);
 
+  // The finger moves exactly the drag distance.
   fireEvent.touchStart(row, { touches: [{ clientX: 10, clientY: 10 }] });
-  fireEvent.touchMove(row, { touches: [{ clientX: 13, clientY: 14 }] });
+  fireEvent.touchMove(row, { touches: [{ clientX: 16, clientY: 18 }] });
   act(() => {
     vi.advanceTimersByTime(LONG_PRESS_MIN_DURATION);
   });
@@ -588,16 +613,22 @@ test("a slow tap takes over the press ripple and opens the editor once it ends",
   const row = listRow(/2330台積電買進/u);
 
   pressUntilRipple(row);
+  const pressRippleElement = document.querySelector<HTMLElement>("[data-ripple]");
+  if (!pressRippleElement) throw new Error("No press ripple");
+  startAnimation(pressRippleElement);
+  // A quarter of the way to filling the row.
+  act(() => {
+    vi.advanceTimersByTime((LONG_PRESS_MIN_DURATION - PRESS_FEEDBACK_DELAY) / 4);
+  });
   fireEvent.touchEnd(row);
   fireEvent.click(row, { detail: 1, clientX: 10, clientY: 10 });
 
-  // The ripple grows the rest of the way as fast as a click's own ripple.
+  // The ripple grows the rest of the way, from the size it reached, as fast as a
+  // click's own ripple.
   const ripples = document.querySelectorAll<HTMLElement>("[data-ripple]");
   expect(ripples).toHaveLength(1);
-  expect(ripples[0].style.getPropertyValue("--ripple-start-scale")).not.toBe("");
-  expect(ripples[0].style.animationDuration).toMatch(
-    /^calc\(var\(--duration-base\) \* /,
-  );
+  expect(ripples[0].style.getPropertyValue("--ripple-start-scale")).toBe("0.5");
+  expect(ripples[0].style.animationDuration).toBe("calc(var(--duration-base) * 0.75)");
   expect(currentPath).toBe("/records");
   endRipples();
   expect(currentPath).toBe("/records/trade/1/edit");
