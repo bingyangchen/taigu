@@ -57,6 +57,18 @@ code {
 input,
 textarea {
   user-select: text;
+  // Keeps the edit menu in text fields under `body.main-page` below.
+  -webkit-touch-callout: default;
+}
+
+// While Main is on screen, a long press on a link, such as a dashboard card or a
+// navigation tab, does nothing, as in a native app, instead of opening Safari's link
+// preview. The class is on body, not on Main's element, so that modals, bottom sheets,
+// and toasts, which render outside #root, get it too. Pages without Main, such as the
+// welcome, legal, and settings pages, keep the preview, so a visitor can still copy a
+// link or an email address.
+body.main-page {
+  -webkit-touch-callout: none;
 }
 
 // Every placeholder has a label, an icon, or a title that tells what the field is for,

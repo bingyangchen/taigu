@@ -474,6 +474,11 @@ function Main() {
   useMarketRefreshAfterRestore(() => restartMarketRefreshRef.current?.());
 
   useLayoutEffect(() => {
+    document.body.classList.add("main-page");
+    return () => document.body.classList.remove("main-page");
+  }, []);
+
+  useLayoutEffect(() => {
     const previousLocation = committed.location;
 
     // Also when the layout switches between narrow and wide.
@@ -560,10 +565,14 @@ function Main() {
         isFullScreenPage ? styles.mobile_editor_shell : ""
       } ${isDetailPage ? styles.mobile_detail_shell : ""}`}
       ref={mainRef}
-      // Like the long-press callout that Main.module.scss turns off for Safari, the
+      // Like the long-press callout that `body.main-page` turns off for Safari, the
       // menu that other browsers open on a right click or a long press stays out of
-      // the app.
-      onContextMenu={(e) => e.preventDefault()}
+      // the app, including its modals, whose events bubble here through the portal.
+      // Text fields keep it for pasting and spelling suggestions.
+      onContextMenu={(e) => {
+        if (e.target instanceof Element && e.target.closest("input, textarea")) return;
+        e.preventDefault();
+      }}
     >
       <PageMeta title="Taigu | 台股記帳" noindex />
       <ToastList>{installPrompt}</ToastList>

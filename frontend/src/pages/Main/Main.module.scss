@@ -5,12 +5,6 @@
   height: 100%;
   overflow: auto;
 
-  // A long press on a link, such as a dashboard card or a bottom navigation tab, does
-  // nothing, as in a native app, instead of opening Safari's link preview. Every
-  // element inside inherits it. Pages outside the app, such as the welcome and legal
-  // pages, keep the preview, so a visitor can still copy a link or an email address.
-  -webkit-touch-callout: none;
-
   // The wide layout keeps the gradient behind the header, which sits at its top.
   @include ds.wide-layout {
     --page-header-bg: var(--color-bg-shell-top);
