@@ -20,15 +20,25 @@ Play two people during a run, and say in each issue which one found it:
 
 1. Use the production site, `https://taigu.tw`, with the production test account and no other account. Never enter a password or any other credential: the user signs the test account in, and whenever the session ends, stop and ask the user to sign in again.
 2. Use a browser in which the test account is signed in and which is separate from the browser where the user uses their own Taigu account, such as the Claude desktop app's built-in browser. Never act in a browser where another Taigu account is signed in.
-3. Before doing anything else, open the settings page and read which account is signed in. Unless the user's request already says that this browser is signed in to the test account, tell the user the account name the page shows and ask whether it is the test account. Go on only after the user confirms.
-4. Note which plan the account is on, as the settings page shows it. If it is on the Free plan, also explore what happens at each quota; otherwise list the quotas under "not reached" in your report.
+3. Before doing anything else, open the settings page and read which account is signed in. Then ask the user, in one message, to confirm two things, unless the user's request already says both:
+   - That the account the page shows, named by its 名字 only, is the test account.
+   - That you may, on taigu.tw with that account, save, edit, and delete records, dividends, trade plans, handling fee discounts, favorites, and memos, download the exports on 資料控制頁, and click through to the ECPay payment page.
+
+   Go on only after the user confirms both, and do not ask again during the run.
+
+4. If the account has no records, trade plans, or favorites yet, the newcomer goes first, signed in, before the heavy user adds anything: this is the only time the empty states can be seen.
+5. Note which plan the account is on, as the settings page shows it. If it is on the Free plan, also explore what happens at each quota; otherwise list the quotas under "not reached" in your report.
 
 The test account's data stays from run to run. The heavy user builds it up: record trades, dividends, trade plans, and memos through the screens as a real user would, and let the history grow across runs. Make what you write recognizable as test data, such as a memo that starts with 「測試」. Delete only what you created to try a feature, and never delete the history that earlier runs built.
 
-These actions reach real people or real money, so never do them:
+These actions reach real people or real money, or change the test account itself, so never complete them. Where one has screens before its final step, try those screens, then cancel or leave:
 
 - Paying: stop the subscription flow at the ECPay payment page and enter no card details.
-- Sending 問題回報 from the settings page: it lands in the developer's inbox. Open the editor to try it, then leave without sending.
+- Confirming 停止自動續訂: it ends a real recurring charge at ECPay.
+- Sending 問題回報 from the settings page: it lands in the developer's inbox.
+- Changing the bound Google account on 帳號綁定頁: stop at Google's account chooser and choose no account, because the test account would take over whichever Google account you pick.
+- Saving a new 名字 or 頭像: the user identifies the test account by them.
+- Signing out: you cannot sign back in, so the run would stop.
 - Anything that loads the site heavily, such as rapid repeated requests.
 
 The test account's activity counts in the usage statistics of the production back office like any other user's. That is expected; do not try to avoid it.
@@ -37,13 +47,14 @@ The test account's activity counts in the usage statistics of the production bac
 
 Explore the way a user does, from the screen alone. Do not read the code, the specs, or the roadmap while exploring: what you know from them is what a user does not, and it hides the problems a user meets.
 
-- Reach every page through the app's own navigation, in both layouts: the narrow layout (with the bottom navigation bar) and the wide layout (with the sidebar). Resize the window to switch; the narrow layout starts below a width of 600px. Do not type URLs into the address bar.
+- Reach every page through the app's own navigation, in both layouts: the narrow layout (with the bottom navigation bar) and the wide layout (with the sidebar). Resize the window to switch: the layout is narrow when the window is under 600px wide or under 480px tall. Type a URL into the address bar only to open `https://taigu.tw` and, for the newcomer, a page that does not exist.
 - Do real tasks, not clicks for their own sake: record a week of trades, correct a wrong price, find out how much a stock has earned, plan a purchase, compare handling fees between months. Each task is a story that a finding can point back to.
 - Try what users do by accident: empty fields, very long text, a date in the future, the back button in the middle of an edit, a double click on a submit button, switching layouts with an editor open, losing the network, using Taigu in two tabs at once.
 - Watch the browser console and failed network requests. An error there often explains a symptom on the screen.
 - For the newcomer, also use Taigu signed out, in a private window or another browser profile that no account is signed in to: the welcome page, the plan introduction, the legal pages, a page that does not exist, and the login page up to the point where Google asks for an account. Choose no account there. If no such window is available, list it under "not reached".
-- The test account already has data, so the newcomer cannot see an empty account. Judge first-use screens from the copy and the states you can reach, and list the empty states under "not reached".
-- If an iOS Simulator is available, also use Safari in it for touch gestures, the on-screen keyboard, and adding Taigu to the home screen, signed out or with the test account if the user has signed it in there.
+- Once the test account has data, the newcomer cannot see an empty account. Judge first-use screens from the copy and the states you can reach, and list the empty states you could not see under "not reached".
+- The test account's browser remembers earlier choices, such as a dismissed install prompt and recent stock searches, so first-visit states may not appear there. Look for them in the signed-out window where they can appear, and list the rest under "not reached".
+- If an iOS Simulator is available, also use Safari in it for touch gestures, the on-screen keyboard, and adding Taigu to the home screen. Use it signed out, or signed in only after the account there passes the same check as step 3 of "Setting Up".
 - Skip `/admin`, which only developers use.
 
 For each finding, write down at once the page, the layout, the steps from a known starting point, what you expected, and what happened. A finding you cannot retrace is not worth an issue.
@@ -52,7 +63,7 @@ For each finding, write down at once the page, the layout, the steps from a know
 
 Once you have finished exploring, and only then, read the repository, always as `main` has it: run `git fetch origin main` and read each file with `git show origin/main:<path>`, because your working tree may be on another branch or behind. Read `.agents/skills/sdd/references/document-model.md` first; it says what each document under `docs/` holds and which spec describes each capability.
 
-Then check coverage: compare the pages you reached with the capability map in `docs/specs/architecture.md` (「能力與網址對照」). For each capability you missed, go back and find it through the app's navigation, not by its URL. A capability that was hard to find is itself a finding for the newcomer.
+Then check coverage: compare the pages you reached with the capability map in `docs/specs/architecture.md` (「能力與網址對照」), leaving out the capabilities that have no page for users, such as the back office and usage statistics. For each capability you missed, go back and find it through the app's navigation, not by its URL. A capability that was hard to find is itself a finding for the newcomer.
 
 Production may run an older version than `main`. If `main` already behaves differently from what you saw, such as a fix that has not been deployed yet, drop the finding and list it under "skipped".
 
@@ -72,18 +83,19 @@ Before filing a pain point or a wish, read the 設計理由 near the rule it is 
 
 Before opening an issue, check whether someone already reported it or is already fixing it:
 
-1. List every issue, open and closed, with `gh issue list --state all --limit 1000 --json number,title,state,stateReason,labels,url`, and read the titles. If the list returns 1,000 issues, search past it with `--search`. GitHub's search handles Chinese poorly, so search with several short terms, such as the page name, the button name, and the symptom, and never rely on one search alone.
-2. Read each candidate with `gh issue view <number> --comments` before deciding that it matches.
-3. Read the 「已知問題」 and 「功能願景」 sections of `docs/plans/roadmap.md` on `origin/main`.
-4. List the open pull requests with `gh pr list --state open --json number,title,body,url`, and read the ones whose title or body touches the same page or symptom, including the plans and specs on their branches (`gh pr diff <number>`).
+1. List every issue, open and closed, with `gh issue list --state all --limit 1000 --json number,title,state,stateReason,labels,url`, and read the titles.
+2. Search the titles, bodies, and comments with `gh issue list --state all --search "<terms>" --json number,title,state,stateReason,labels,url`. GitHub's search handles Chinese poorly, so run several searches with short terms, such as the page name, the button name, and the symptom, and never rely on one search alone.
+3. Read each candidate with `gh issue view <number> --comments` before deciding that it matches.
+4. Read the 「已知問題」 and 「功能願景」 sections of `docs/plans/roadmap.md` on `origin/main`.
+5. List the open pull requests with `gh pr list --state open --limit 200 --json number,title,body,url`, and read the ones whose title or body touches the same page or symptom, including the plans and specs on their branches (`gh pr diff <number>`).
 
 Then act on the first case that applies:
 
 - The roadmap already lists it, or an open pull request fixes or plans it: open no issue, and name it under "skipped" in your report.
 - An open issue covers it, and you have something it lacks, such as another way to reproduce it, another layout or device, another consequence, or an idea that extends it: comment on that issue (see "Commenting on an Issue").
 - An open issue covers it, and you have nothing to add: react with 👍 (`gh api -X POST repos/{owner}/{repo}/issues/<number>/reactions -f content=+1`). Never comment only to agree.
-- A closed issue covers it, and was closed as a duplicate (`stateReason` is `DUPLICATE`): follow its discussion to the issue it duplicates, and apply these cases to that issue.
-- A closed issue covers it, and the team decided not to do it (`stateReason` is `NOT_PLANNED`, or the discussion says so): open nothing unless you have a reason that the issue's discussion did not weigh; then comment on the closed issue with that reason.
+- A closed issue covers it, and was closed as a duplicate (`stateReason` is `DUPLICATE`, or it has the `duplicate` label): follow its discussion to the issue it duplicates, and apply these cases to that issue.
+- A closed issue covers it, and the team decided not to do it (`stateReason` is `NOT_PLANNED`, it has the `wontfix` or `invalid` label, or the discussion says so): open nothing unless you have a reason that the issue's discussion did not weigh; then comment on the closed issue with that reason.
 - A closed issue covers it, and was fixed (`stateReason` is `COMPLETED`, or the discussion says so), but it happens again: open a new issue, and say in its first paragraph that it came back, linking the old issue.
 - Nothing covers it: open a new issue.
 
@@ -155,4 +167,4 @@ Report to the user in their language, in this order:
 1. The issues you opened, each with its title, labels, and link.
 2. The issues you commented on or reacted to, each with what you added and a link.
 3. What you skipped, each with the reason: listed in the roadmap, handled by an open pull request, already changed on `main`, covered with nothing to add, a rejected alternative with no new reason, or below the quality bar.
-4. What you did not reach, such as a capability, the Free quotas, the empty states, or the signed-out pages, and why.
+4. What you did not reach, such as a capability, the Free quotas, the empty states, first-visit states, or the signed-out pages, and why.
