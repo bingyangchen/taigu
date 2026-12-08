@@ -143,9 +143,9 @@ Write the body to a file that `mktemp` creates outside the repository, then open
 - Pain point: 「我想做的事」, 「卡住的地方」, 「可能的方向」.
 - Wish: 「使用情境」, 「為什麼現在做不到」, 「想像中的樣子」.
 
-Every body ends with these sections:
+A body ends with these sections when they apply:
 
-- 「環境」: the layout (窄版 or 寬版), the browser and window size or device, whether you were signed in and on which plan, and the date.
+- 「環境」, only with the details that the finding depends on or that someone needs to reproduce it: the layout (窄版 or 寬版), the browser and window size or device, and whether you were signed in and on which plan. A bug usually needs the layout and the browser or device; a quota problem needs the plan; a wish or a pain point that does not depend on the screen, the device, or the plan usually needs none, so leave the section out. When the finding depends on the date, such as a weekend or the start of a month, give the date in the steps or in what happened, not here.
 - 「技術細節」, only when you have a console error or a failing request with its status, with personal data removed.
 
 Keep 「可能的方向」 and 「想像中的樣子」 to the outcome the user needs. Do not design the screen or prescribe the code.
