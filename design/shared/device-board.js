@@ -45,9 +45,12 @@
   }
 
   // The script runs in <head>, before <body> exists, so the observer starts
-  // at the first moment the body is there: a draft's onStateChange call or
-  // DOMContentLoaded, whichever comes first.
+  // on the first onStateChange call or when the board starts, whichever
+  // comes first.
   function observeState() {
+    if (!document.body) {
+      throw new Error("Call DeviceBoard.onStateChange from a script in <body>");
+    }
     if (isObservingState) return;
     isObservingState = true;
     new MutationObserver((mutations) => {
@@ -156,9 +159,13 @@
 
       .device_board_viewport {
         overflow: hidden;
-        border: 1px solid var(--color-border-default);
         border-radius: var(--radius-lg);
-        box-shadow: var(--shadow-sm);
+
+        /* A ring instead of a border, which would take 2px from the device's
+           size inside the border-box viewport. */
+        box-shadow:
+          0 0 0 1px var(--color-border-default),
+          var(--shadow-sm);
       }
 
       .device_board_viewport iframe {
@@ -235,11 +242,23 @@
     });
   }
 
-  if (params.has("bare")) {
-    runBare();
-  } else if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", runBoard);
+  // data-* URL parameters set the starting state, so a headless screenshot
+  // can show any state without clicking the toggles.
+  function applyStateFromUrl() {
+    for (const [name, value] of params) {
+      if (isStateAttribute(name)) document.body.setAttribute(name, value);
+    }
+  }
+
+  function start() {
+    applyStateFromUrl();
+    if (!params.has("bare")) runBoard();
+  }
+
+  if (params.has("bare")) runBare();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
   } else {
-    runBoard();
+    start();
   }
 })();

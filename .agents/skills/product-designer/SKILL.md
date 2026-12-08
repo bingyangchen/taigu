@@ -77,7 +77,7 @@ A 1440px window fits the phone and tablet frames in one row and the laptop frame
 - `960,900`: where the sidebar expands to 230px and leaves about 730px for content.
 - `800,900`, for an admin screen in place of the two wide edges above: just above the 780px point, where the 216px admin sidebar leaves about 580px for content.
 
-A frame keeps its device's height and scrolls inside, so to see a frame's content below the fold, screenshot `?bare` at that frame's width with a taller window. The real app requires login, so when you need to see an existing screen you cannot render, ask the user for a screenshot instead of guessing.
+To screenshot another state or variant, add its attributes to the URL, such as `?data-state=empty`, as `design/shared/README.md` describes. A frame keeps its device's height and scrolls inside, so to see a frame's content below the fold, screenshot `?bare` at that frame's width with a taller window. The real app requires login, so when you need to see an existing screen you cannot render, ask the user for a screenshot instead of guessing.
 
 Before you show a draft to the user, and again after every redesign, use the `impeccable` skill's `context`, `critique`, and `polish` workflows against the rendered draft. Run `context` once per session, then follow the current references for `critique` and `polish`. Fix what they find before checking the list below. If the `impeccable` skill is unavailable, tell the user that this review was skipped.
 
