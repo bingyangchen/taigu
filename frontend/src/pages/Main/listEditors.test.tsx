@@ -304,6 +304,7 @@ test("[REC-R9.2] deletes a cash dividend on the edit page in the narrow layout",
   );
 
   await openFromRow(/2330台積電股利/u);
+  expect(currentPath).toBe("/records/cash-dividend/4/edit");
   await user.click(screen.getByRole("button", { name: "刪除現金股利" }));
   const dialog = await screen.findByRole("dialog", { name: "刪除現金股利？" });
   expect(within(dialog).getByText("入帳金額").parentElement).toHaveTextContent("1,500");
@@ -501,6 +502,7 @@ test("[PLAN-R12.3] deletes a plan on the edit page in the narrow layout", async 
   renderPages("/plans", PHONE_PORTRAIT, makeStore({ tradePlans: [buyPlan2330] }));
 
   await openFromRow(/2330/u);
+  expect(currentPath).toBe("/plans/7/edit");
   await user.click(screen.getByRole("button", { name: "刪除買賣計畫" }));
   const dialog = await screen.findByRole("dialog", { name: "刪除買賣計畫？" });
   await user.click(within(dialog).getByRole("button", { name: "刪除買賣計畫" }));
@@ -684,6 +686,7 @@ test("[FEE-R10.2] deletes a discount on the edit page in the narrow layout", asy
   );
 
   await openFromRow(/9 月退佣/u);
+  expect(currentPath).toBe("/handling-fee/discounts/7/edit");
   await user.click(screen.getByRole("button", { name: "刪除折讓紀錄" }));
   const dialog = await screen.findByRole("dialog", { name: "刪除折讓紀錄？" });
   await user.click(within(dialog).getByRole("button", { name: "刪除折讓紀錄" }));
