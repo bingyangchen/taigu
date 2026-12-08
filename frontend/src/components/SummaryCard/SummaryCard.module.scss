@@ -1,7 +1,5 @@
 @use "styles" as ds;
 
-$chevron-float-duration: 2s;
-
 .summary_card {
   display: flex;
   align-items: center;
@@ -11,7 +9,6 @@ $chevron-float-duration: 2s;
   background-color: var(--color-bg-frosted);
   box-shadow: var(--shadow-sm);
   border-radius: var(--radius-2xl);
-  transition: all var(--duration-fast) var(--ease-standard);
   @include ds.narrow-layout {
     margin: 0 var(--space-250);
   }
@@ -25,9 +22,16 @@ $chevron-float-duration: 2s;
     font-size: var(--font-size-lg);
     font-weight: var(--font-weight-bold);
   }
-  &.clickable {
-    cursor: pointer;
+  &.linked {
     position: relative;
+    color: var(--color-text-primary);
+    text-decoration: none;
+    transition-property: box-shadow, background-color;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-standard);
+    &:focus-visible {
+      @include ds.focus-ring;
+    }
     & > .chevron {
       position: absolute;
       right: 9px;
@@ -36,29 +40,26 @@ $chevron-float-duration: 2s;
       display: flex;
       align-items: center;
       color: var(--color-icon-muted);
-      transition: all var(--duration-fast) var(--ease-standard);
-      animation: chevronFloat $chevron-float-duration var(--ease-in-out) infinite;
+      transition: color var(--duration-fast) var(--ease-standard);
     }
     @media (hover: hover) {
       &:hover {
         box-shadow: var(--shadow-md);
         background-color: var(--color-bg-surface);
         & > .chevron {
-          transform: translateY(-50%) translateX(2px);
-          color: var(--color-text-accent);
-          animation-play-state: paused;
+          color: var(--color-text-secondary);
         }
       }
     }
   }
 }
 
-@keyframes chevronFloat {
-  0%,
-  100% {
-    transform: translateY(-50%) translateX(0);
-  }
-  50% {
-    transform: translateY(-50%) translateX(-3px);
-  }
+// Clips the ripple to the card's rounded corners, without clipping the card's shadow
+// or focus ring.
+.ripple_clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
