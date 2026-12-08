@@ -33,9 +33,9 @@ The test account's data stays from run to run. The heavy user builds it up: reco
 
 Three features change what the developer, the account, or the browser shows, so try them this way:
 
-- 問題回報: send at most one per run, with a single click on the send button, and start its text with 「測試：」 followed by a sentence saying it was sent while trying the feature, so that the developer can mark it handled. Try the accidents from "Exploring" on this editor, such as a double click or a lost network, only up to the point before anything is sent. Report your real feedback on GitHub, not here.
-- 頭像與名字頁: write down the current 名字 and 頭像位置 before you change them, and save them back before the run ends. Then open the page again and check that both fields match what you wrote down, character for character; if they do not, save them again.
-- 「不再顯示」 on the install prompt: no screen brings the prompt back, so after trying it, remove only the `install-prompt-off` key from the site's `localStorage` with the browser's JavaScript tool, and check that a new tab shows the prompt again. Never clear the site's data as a whole, because that also signs the test account out.
+- 問題回報: send at most one per run, and start its text with 「測試：」 followed by a sentence saying it was sent while trying the feature, so that the developer can mark it handled. Click the send button once; do not try a double click on it. To try a lost network, click send only after the screen shows that the network is down, and let the send that succeeds after the network returns be the one report. Report your real feedback on GitHub, not here.
+- 頭像與名字頁: try changing them only in a browser where you can read a field's full value, such as through the page's accessibility tree, not in the iOS Simulator. Before changing them, give the user the current 名字 and 頭像位置 in the conversation, so that the user can restore them if the run stops. Right after trying the page, save them back, open the page again, and check that both fields match the values you gave, character for character; if they do not, save them again.
+- 「不再顯示」 on the install prompt: no screen brings the prompt back, so choose it only in a browser where you can run JavaScript on the page, not in the iOS Simulator. After trying it, remove only the `install-prompt-off` key from the site's `localStorage` with the browser's JavaScript tool, and check that a new tab shows the prompt again. Never clear the site's data as a whole, because that also signs the test account out.
 
 These actions reach real people or real money, or change the test account itself, so never complete them. Where one has screens before its final step, try those screens, then cancel or leave:
 
@@ -167,10 +167,10 @@ Drop a finding that does not meet the bar, and list it under "skipped" in your r
 
 ## Ending a Run
 
-Report to the user in their language, in this order:
+Report to the user in their language, in this order, also when the run stops before it is done, such as when the user does not sign in again:
 
 1. The issues you opened, each with its title, labels, and link.
 2. The issues you commented on or reacted to, each with what you added and a link.
 3. What you skipped, each with the reason: listed in the roadmap, handled by an open pull request, already changed on `main`, covered with nothing to add, a rejected alternative with no new reason, or below the quality bar.
-4. Whether you sent a test 問題回報 and when, and whether the 名字 and 頭像位置 match the ones you wrote down. If they do not, give the original values here, in the conversation only, so that the user can restore them.
+4. Whether you sent a test 問題回報 and when, whether the 名字 and 頭像位置 match the values you gave the user, and whether the install prompt shows again after you chose 「不再顯示」.
 5. What you did not reach, such as a capability, the Free quotas, the empty states, first-visit states, or the signed-out pages, and why.
