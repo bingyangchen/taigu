@@ -1,9 +1,9 @@
 import type { EChartsOption } from "echarts";
 import * as echarts from "echarts";
-import ReactECharts from "echarts-for-react";
 import * as ecStat from "echarts-stat";
 
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
+import Chart from "../Chart/Chart";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 echarts.registerTransform((ecStat as any).transform.histogram);
@@ -14,7 +14,7 @@ interface Props {
 
 export default function InventoryHistogram({ prices }: Props) {
   return (
-    <ReactECharts
+    <Chart
       option={makeInventoryHistogramOption(prices)}
       style={{ height: "100%", width: "100%" }}
       notMerge={true}

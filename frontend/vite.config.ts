@@ -95,6 +95,10 @@ export default defineConfig({
     // module's :export block, so tests would read empty tokens without it.
     css: { include: [/src\/styles\/tokens\.module\.scss$/] },
 
+    // The cache keys a module on its own source, so a changed token in a Sass partial
+    // would leave tests reading the tokens.module.scss compiled before the change.
+    fsModuleCache: false,
+
     // The files scripts/sdd/frontend_scenarios.cjs counts as tests, so every scenario
     // a test claims also runs.
     include: [

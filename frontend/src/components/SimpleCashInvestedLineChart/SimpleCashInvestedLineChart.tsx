@@ -1,11 +1,12 @@
 import type { ECharts } from "echarts";
 import type { CallbackDataParams, EChartsOption } from "echarts/types/dist/shared";
-import ReactECharts from "echarts-for-react";
 import { memo, useLayoutEffect, useRef } from "react";
 
 import { useAppSelector } from "../../redux/hooks";
 import { COLORS, FONT_SIZES, TRANSPARENT_ALPHA } from "../../styles/tokens";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import Chart from "../Chart/Chart";
+import { LINE_AXIS_POINTER, makePointedDotSeries } from "../chartTooltip";
 import { formatAxisTick } from "../moneyFormat";
 
 interface Props {
@@ -63,7 +64,7 @@ function SimpleCashInvestedLineChart({ dates, values }: Props) {
 
   if (!hasChartData) return null;
   return (
-    <ReactECharts
+    <Chart
       option={makeCashInvestedChartOption(dates, values, isNarrowLayout)}
       style={{ height: "100%", width: "100%" }}
       onChartReady={handleChartReady}
@@ -142,8 +143,7 @@ function makeCashInvestedChartOption(
         type: "line",
         data: values,
         smooth: false,
-        symbolSize: isNarrowLayout ? 5 : 8,
-        showSymbol: false,
+        symbol: "none",
         sampling: "lttb",
         lineStyle: { color: COLORS.chartAccent, width: 3, join: "round" },
         areaStyle: {
@@ -159,11 +159,13 @@ function makeCashInvestedChartOption(
             ],
           },
         },
+        tooltip: { show: false },
       },
+      makePointedDotSeries(values, isNarrowLayout, COLORS.chartAccent),
     ],
     tooltip: {
       trigger: "axis",
-      axisPointer: { type: "line" },
+      axisPointer: LINE_AXIS_POINTER,
       formatter: (params: CallbackDataParams | CallbackDataParams[]) => {
         if (!Array.isArray(params) || params.length === 0) {
           return "";

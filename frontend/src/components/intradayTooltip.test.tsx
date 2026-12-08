@@ -3,11 +3,19 @@
 import * as echarts from "echarts";
 import { describe, expect, test } from "vitest";
 
+import { COLORS } from "../styles/tokens";
 import { makeMarketIndexIntradayChartOption } from "./MarketIndexIntradayLineChart/MarketIndexIntradayLineChart";
 import { makeStockIntradayChartOption } from "./StockIntradayLineChart/StockIntradayLineChart";
 
 // ECharts aligns one-pixel strokes to half-pixel coordinates.
 const POINTER_PIXEL_TOLERANCE = 1;
+
+interface PointedDot {
+  x: number;
+  y: number;
+  color: string;
+  quotePixel: number[];
+}
 
 function buildData(prices: Record<number, number>): [number, number | null][] {
   return Array.from({ length: 271 }, (_, minute) => [minute, prices[minute] ?? null]);
@@ -75,7 +83,7 @@ describe.each(
   function getSelectedQuote(
     prices: Record<number, number>,
     minute: number,
-  ): { minute: number; tooltip: string } {
+  ): { minute: number; tooltip: string; dots: PointedDot[] } {
     const option = makeOption({ data: buildData(prices), prevClosePrice: 100 });
     if (!option) throw new Error("Expected an intraday chart");
     const { series, tooltip } = option;
@@ -101,7 +109,12 @@ describe.each(
       chart.on("showTip", (event: { seriesIndex: number; dataIndex: number }) => {
         const selectedSeries = series[event.seriesIndex];
         if (selectedSeries.type !== "line") throw new Error("Expected a line series");
-        const point = selectedSeries.data?.[event.dataIndex];
+        const item = selectedSeries.data?.[event.dataIndex];
+        // Each quote carries its dot's color, so ECharts passes the quote as value.
+        const point =
+          item !== null && typeof item === "object" && "value" in item
+            ? item.value
+            : item;
         if (!Array.isArray(point)) throw new Error("Expected a recorded quote");
         const content = formatter(
           [
@@ -113,7 +126,7 @@ describe.each(
               seriesId: selectedSeries.id as string | undefined,
               name: "",
               dataIndex: event.dataIndex,
-              data: point,
+              data: item,
               value: point,
               $vars: [],
             },
@@ -165,7 +178,22 @@ describe.each(
           );
         }),
       ).toBe(true);
-      return { minute: selectedMinute, tooltip: tooltipText };
+      const dots = [
+        ...chart
+          .renderToSVGString()
+          .matchAll(
+            /<path\b[^>]*\btransform="matrix\([\d.-]+,0,0,[\d.-]+,([\d.-]+),([\d.-]+)\)"[^>]*\bfill="(#[0-9a-f]+)"[^>]*>/g,
+          ),
+      ].map(([, dotX, dotY, color]) => ({
+        x: Number(dotX),
+        y: Number(dotY),
+        color,
+        quotePixel: chart.convertToPixel({ gridIndex: 0 }, [
+          selectedMinute as number,
+          prices[selectedMinute as number],
+        ]),
+      }));
+      return { minute: selectedMinute, tooltip: tooltipText, dots };
     } finally {
       chart.dispose();
     }
@@ -183,6 +211,23 @@ describe.each(
     expect(quote.tooltip).toContain(expectedTime);
     expect(quote.tooltip).toContain(expectedPrice(price));
     expect(quote.tooltip).toContain("較昨收");
+    expectDotOnQuote(quote.dots, price > 100 ? COLORS.chartUp : COLORS.chartDown);
+  }
+
+  // The line draws a dot, in its segment's color, on the quote the tooltip shows and
+  // nowhere else. A market index chart with one quote always shows that quote's dot
+  // too, at the same place.
+  function expectDotOnQuote(dots: PointedDot[], color: string): void {
+    expect(dots.length).toBeGreaterThan(0);
+    for (const dot of dots) {
+      expect(dot.color).toBe(color.toLowerCase());
+      expect(Math.abs(dot.x - dot.quotePixel[0])).toBeLessThanOrEqual(
+        POINTER_PIXEL_TOLERANCE,
+      );
+      expect(Math.abs(dot.y - dot.quotePixel[1])).toBeLessThanOrEqual(
+        POINTER_PIXEL_TOLERANCE,
+      );
+    }
   }
 
   test("[MKT-R22.1] selects actual quotes across missing minutes", () => {
@@ -211,6 +256,12 @@ describe.each(
 
   test("[MKT-R22.6] does not select the interpolated red/green intersection", () => {
     expectQuote({ 150: 99, 151: 103 }, 150.25, 150, "11:30");
+    expectQuote({ 150: 99, 151: 103 }, 151, 151, "11:31");
+  });
+
+  test("[MKT-R22.7] colors the dot on a quote at the previous close green", () => {
+    // The quote ends the green segment and starts the red one.
+    expectQuote({ 150: 100, 151: 103 }, 150, 150, "11:30");
   });
 
   test("[MKT-R22.5] selects the only quote throughout the chart", () => {

@@ -1,8 +1,7 @@
 import type { EChartsOption } from "echarts";
-import ReactECharts from "echarts-for-react";
 import React, { useEffect, useRef, useState } from "react";
 
-import { Skeleton } from "../../../components";
+import { Chart, Skeleton } from "../../../components";
 import type {
   MonthlyPayment,
   SubscriptionsResponse,
@@ -185,7 +184,7 @@ function PaymentChart({
   }
   return (
     <div ref={containerRef}>
-      <ReactECharts
+      <Chart
         style={{ width: "100%", height: PAYMENT_CHART_HEIGHT }}
         option={makePaymentChartOption(payments, width >= PAYMENT_LABEL_MIN_WIDTH)}
         notMerge
