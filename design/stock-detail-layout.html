@@ -569,15 +569,15 @@
        * stays away when there are none (STOCK-R5).
        */
       [data-state="loading"] .chart_caption,
-      [data-state="no-closes"]:not([data-range="intraday"]) .chart_caption {
+      [data-state="no-closes"] .chart_caption {
         visibility: hidden;
       }
 
-      [data-state="no-closes"]:not([data-range="intraday"]) .chart_empty.no_closes {
+      [data-state="no-closes"] .chart_empty.no_closes {
         display: flex;
       }
 
-      [data-state="no-closes"]:not([data-range="intraday"]) .chart svg {
+      [data-state="no-closes"] .chart svg {
         visibility: hidden;
       }
 
@@ -848,7 +848,9 @@
       [data-state="failed"] .inventory,
       [data-state="failed"] .company_summary,
       [data-state="failed"] .fact_list,
-      [data-state="no-closes"] .quote_date {
+      [data-state="no-closes"] .volume,
+      [data-state="loading"] .company_more,
+      [data-state="failed"] .company_more {
         display: none !important;
       }
 
@@ -1539,8 +1541,7 @@
           <button type="button" data-value="loading">載入中</button>
           <button type="button" data-value="stale">更新失敗</button>
           <button type="button" data-value="chart-empty">盤中還沒成交</button>
-          <button type="button" data-value="no-price">還沒有價格</button>
-          <button type="button" data-value="no-closes">沒有收盤價</button>
+          <button type="button" data-value="no-closes">剛加入、還沒有行情</button>
           <button type="button" data-value="failed">紀錄與公司資料載入失敗</button>
         </div>
       </div>
@@ -1608,7 +1609,7 @@
                 <div class="skeleton price_skeleton"></div>
                 <div class="price_meta">
                   <span class="change down">▼27.50 (1.29%)</span>
-                  <span>成交 10,309 張</span>
+                  <span class="volume">成交 10,309 張</span>
                 </div>
                 <div class="quote_date">行情日期 <time datetime="2026-12-09">2026/12/09 (三)</time></div>
                 <div class="mobile_text_actions">
@@ -1656,7 +1657,7 @@
             <section class="block company" aria-labelledby="companyTitle">
               <div class="section_header">
                 <h2 class="section_title" id="companyTitle">公司與重大消息</h2>
-                <button class="text_button" type="button">完整資料</button>
+                <button class="text_button company_more" type="button">完整資料</button>
               </div>
               <p class="company_summary">依客戶之訂單與其提供之產品設計說明，以從事製造與銷售積體電路以及其他晶圓半導體裝置。提供前述產品之封裝與測試服務、積體電路之電腦輔助設計技術服務。提供製造光罩及其設計服務。</p>
               <div class="fact_list" data-facts></div>
@@ -2042,7 +2043,7 @@
 
         const { entry, state } = body.dataset;
         // A stock with no closes yet was just listed, so it has no quote either.
-        const hasPrice = state !== "no-price" && state !== "no-closes";
+        const hasPrice = state !== "no-closes";
         const isLast = entry === "holding-last";
         document.querySelector("[data-stock-position]").textContent = isLast ? "12 / 12" : "2 / 12";
         const next = document.querySelector("[data-step-next]");
@@ -2062,9 +2063,10 @@
         const recordCount = { yes: "24 筆", sold: "24 筆", dividend: "2 筆", no: "尚無紀錄" }[holding];
         const planCount = holding === "yes" || holding === "sold" ? "5 個" : "尚無計畫";
         const skeleton = `<span class="skeleton count_skeleton"></span>`;
-        const countFor = (count) => (state === "loading" ? skeleton : state === "failed" ? "--" : count);
-        document.querySelector("[data-record-count]").innerHTML = countFor(recordCount);
-        document.querySelector("[data-plan-count]").innerHTML = countFor(planCount);
+        // The failed state covers the records and the company data; the plans still load.
+        document.querySelector("[data-record-count]").innerHTML =
+          state === "loading" ? skeleton : state === "failed" ? "無法取得" : recordCount;
+        document.querySelector("[data-plan-count]").innerHTML = state === "loading" ? skeleton : planCount;
         document.querySelector("[data-current-record-count]").textContent = hasRecords ? "" : "尚無紀錄";
 
         drawLineChart(document.querySelector("[data-chart]"), range);
