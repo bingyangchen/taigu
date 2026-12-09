@@ -811,7 +811,7 @@ test("[STOCK-R5.6] shows the range change beside the range options", async () =>
   expect(rangeCaption(heroBlock())).toHaveTextContent("▲2.00 (10.00%)");
 
   await selectChartRange("今日");
-  // Every range change ends with its percentage in parentheses.
+  // This range change has a percentage, so any 「%」 left means it is still shown.
   expect(rangeCaption(heroBlock())).not.toHaveTextContent(/%/);
 });
 
