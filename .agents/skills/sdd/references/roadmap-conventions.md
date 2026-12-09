@@ -11,8 +11,8 @@
 The roadmap holds only work that is not done, so every dependency it records is between such work:
 
 - Each stage of a feature waits for the stage before it in the list, unless its line says it waits for another earlier stage or for none, such as `這個階段只要等年繳方案完成。` or `這個階段不用等其他階段。`.
-- A stage or subsection that waits for work in another subsection says so in one sentence that links that subsection, such as `要等[訂閱流程修正](#訂閱流程修正)完成。`.
-- While a stage waits directly for two or more stages of its feature, a Mermaid graph before the stage list states the dependencies between the feature's stages, in place of the list order and their lines.
+- A stage or subsection that waits for work in another subsection says so in one sentence that links that subsection, such as `要等[訂閱流程修正](#訂閱流程修正)完成。` or `要等[後台](#後台)的依平台分開的統計完成。`.
+- A feature has a Mermaid graph before its stage list only while one of its stages waits directly for two or more of its stages. The graph then states the dependencies between the feature's stages, in place of the list order and their lines.
 
 ````markdown
 ```mermaid
@@ -30,7 +30,7 @@ flowchart TD
 
 ## Vision, Known Issues, and Technical Improvements
 
-A subsection whose list would hold one stage, issue, or improvement skips the list and writes it in the same paragraph as the opening sentence.
+A subsection whose list would hold one stage, issue, or improvement skips the list and writes it, with its plan links, in the same paragraph as the opening sentence.
 
 - A vision subsection states the goal and scope of the feature's remaining stages, then lists them in order. It follows these rules:
   - A stage with one plan links it from the stage name, and a stage with several plans names each one after the stage name, as in `年繳方案（[plan 0005](archive/0005-annual-billing.md)、[plan 0006](archive/0006-annual-billing-refund.md)）`.
@@ -46,4 +46,4 @@ A subsection whose list would hold one stage, issue, or improvement skips the li
 The roadmap on `main` changes only when the work merges: a plan or a change in an open PR updates `roadmap.md` on its own branch. A plan updates it in the plan stage, together with the specs, so the user approves the roadmap edits with the plan; a change updates it together with its code.
 
 - A plan's branch, as step 6 of `references/plan.md` requires, adds the stages and the subsection that its feature still needs once the plan is done, if the roadmap lacks them. If the plan delivers part of a stage, the branch links the plan from that stage at its archive path `archive/NNNN-slug.md`, because the implementation archives the plan in the same PR.
-- Every PR, a plan, a change, or a trivial one, removes the issues it fixed, the improvements it finished, and the stages it finished, and removes each subsection that no work remains in. It then makes the list order, the graphs, and the dependency sentences state correctly what the remaining work waits for.
+- Every PR, a plan, a change, or a trivial one, removes the work it finished, whether issues, improvements, stages, or the part of a stage it delivered, and removes each subsection that no work remains in. It then makes the list order, the graphs, and the dependency sentences state correctly what the remaining work waits for.
