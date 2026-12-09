@@ -1,6 +1,6 @@
 # Roadmap
 
-<!-- 圖、功能願景與已知問題的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
+<!-- 圖、功能願景、已知問題與技術改善的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
 
 ## 總覽
 
@@ -297,7 +297,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### 後端套件管理改用 uv
 
-後端的 Docker build 目前先用 Poetry 匯出套件清單，再交給 pip 安裝。改用 uv 與 `uv.lock` 管理開發及正式環境的依賴，同步更新本機開發文件。完成後，兩種 image 都能依 lockfile 安裝套件，後端與 scheduler 能正常啟動，CI 的後端測試也能通過。
+讓後端的開發與正式環境改用 uv 與 `uv.lock` 管理依賴。後端的 Docker build 目前先用 Poetry 匯出套件清單，再交給 pip 安裝，改用 uv 時要同步更新本機開發文件。完成後，兩種 image 都能依 lockfile 安裝套件，後端與 scheduler 能正常啟動，CI 的後端測試也能通過。
 
 ### 後端效能分析工具
 
@@ -305,9 +305,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### 手動檢查改成前端 Unit Test
 
-讓前端 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。
-
-`tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
+讓前端 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。`tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
 
 ### API 與 Spec 整理
 
