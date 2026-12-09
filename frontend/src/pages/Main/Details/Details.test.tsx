@@ -811,7 +811,9 @@ test("[STOCK-R5.6] shows the range change beside the range options", async () =>
   expect(rangeCaption(heroBlock())).toHaveTextContent("▲2.00 (10.00%)");
 
   await selectChartRange("今日");
-  expect(rangeCaption(heroBlock())).not.toHaveTextContent("▲2.00 (10.00%)");
+  expect(
+    rangeCaption(heroBlock())?.querySelector(`.${detailsStyles.price_fluctuation}`),
+  ).toBeNull();
 });
 
 test("[STOCK-R5.7] shows no range change without closes", async () => {
