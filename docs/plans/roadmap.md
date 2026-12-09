@@ -1,55 +1,6 @@
 # Roadmap
 
-<!-- 圖、功能願景、已知問題與技術改善的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
-
-## 總覽
-
-```mermaid
-flowchart TD
-  oauth_state_check("驗證 OAuth state<br/>已完成"):::done
-  standard_whitelist("Standard 白名單<br/>已完成"):::done
-  login_account_fixes("登入與帳號修正<br/>已完成"):::done
-  billing_fixes("訂閱流程修正<br/>已完成"):::done
-  renewal_retry("扣款失敗的寬限期與重試<br/>未規劃"):::unplanned
-  account_deletion("帳號刪除<br/>未規劃"):::unplanned
-  billing_edge_case_fixes("訂閱流程少見情況的修正<br/>未規劃"):::unplanned
-  calculation_fixes("投資數字的計算修正<br/>未規劃"):::unplanned
-  market_data_fixes("行情與重大消息修正<br/>未規劃"):::unplanned
-  data_fixes("資料驗證與資料處理修正<br/>未規劃"):::unplanned
-  ui_feedback_fixes("介面回饋與導覽修正<br/>未規劃"):::unplanned
-  copy_fixes("介面文案與數字格式修正<br/>未規劃"):::unplanned
-  backend_uv_migration("後端套件管理改用 uv<br/>未規劃"):::unplanned
-  frontend_vite_migration("前端改用 Vite 與 React 19<br/>已完成"):::done
-  backend_profiling("後端效能分析工具<br/>未規劃"):::unplanned
-  worktree_pre_push("在 git worktree 跑 pre-push 測試<br/>未規劃"):::unplanned
-  manual_check_automation("手動檢查改成前端 unit test<br/>未規劃"):::unplanned
-  api_cleanup("API 整理<br/>未規劃"):::unplanned
-  design_system("重整前端的 Design System<br/>已完成"):::done
-  trade_fee_fixes("手續費與證交稅修正<br/>未規劃"):::unplanned
-  pull_to_refresh("下拉更新資料<br/>未規劃"):::unplanned
-  record_editor_redesign("記帳編輯器重新設計<br/>已完成"):::done
-  market_index_overview("大盤指數總覽<br/>已完成"):::done
-  frontend_layout_fixes("前台版面修正<br/>已完成"):::done
-  offline_screen("沒有網路時的畫面<br/>已完成"):::done
-  records_daily_summary("歷史紀錄的每日小計<br/>已完成"):::done
-  earning_analysis_redesign("收益分析頁重新設計<br/>已完成"):::done
-  pwa_install_prompt("安裝 Taigu 的提示<br/>已完成"):::done
-  stock_detail_layout("個股詳情頁的版面與按鈕<br/>已完成"):::done
-  usage_recording("記錄使用情況<br/>已完成"):::done
-  admin_console("後台<br/>已完成"):::done
-  issue_report_notification("問題回報通知<br/>未規劃"):::unplanned
-  per_platform_stats("依平台分開的統計<br/>未規劃"):::unplanned
-  mobile_app("Mobile App<br/>未規劃"):::unplanned
-  usage_recording --> admin_console
-  usage_recording --> mobile_app
-  admin_console --> issue_report_notification
-  admin_console --> per_platform_stats
-  billing_fixes --> renewal_retry
-  billing_fixes --> account_deletion
-  billing_fixes --> billing_edge_case_fixes
-  classDef done fill:#4f726280,stroke:#4f726280
-  classDef unplanned fill:none,stroke:#9a978f,stroke-dasharray:3 3
-```
+<!-- 功能願景、已知問題、技術改善與依賴關係的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
 
 ## 功能願景
 
@@ -59,11 +10,9 @@ flowchart TD
 
 ### 後台
 
-讓開發者在只有自己能使用的後台，看到有多少使用者在使用 Taigu、新使用者會不會持續使用、試用後有多少使用者付費訂閱，並處理使用者的問題回報。
+讓開發者在有新的問題回報時收到通知，並在後台依網頁與 PWA 分開看活躍人數。
 
-1. [記錄使用情況](archive/0003-usage-recording.md)：記下使用者使用 Taigu 的日期與平台，以及送出問題回報時的平台與 User-Agent，讓後台上線時已經有資料可以統計。
-2. [後台](archive/0004-admin-console.md)：加上後台的權限檢查，做出統計活躍、留存與試用轉付費的畫面，以及問題回報的列表。
-3. 問題回報通知：後端收到新的問題回報時通知開發者，並讓每則問題回報有自己的網址。開發者在討論 plan 0003 與 0004 時已經決定下面這些事：
+1. 問題回報通知：後端收到新的問題回報時通知開發者，並讓每則問題回報有自己的網址。開發者在討論 plan 0003 與 0004 時已經決定下面這些事：
    - 後端收到每則新的問題回報時，都在背景透過 Telegram bot 送一次通知給開發者，失敗時只記 log。
    - Telegram 的通知裡有回報內容的前 100 個字、使用者的 email、平台，以及這則回報在後台的連結。
    - 每則問題回報的網址是 `/admin/issue-reports/<id>`，頁面只顯示這則問題回報，用的是問題回報列表的同一種卡片，而且預設展開。
@@ -71,7 +20,7 @@ flowchart TD
 
    隱私權政策寫明問題回報保存到帳號刪除為止，但 Telegram 上的通知不會在帳號刪除時一起刪除，所以寫這個階段的 plan 時，要決定帳號刪除時怎麼處理這些通知，或是改寫「個人資料之保存期間」的條文。
 
-4. 依平台分開的統計：後台的活躍人數依網頁與 PWA 分開顯示。開發「記錄使用情況」時，開發者只在 macOS 的桌面 Chrome 分頁實測過瀏覽器的行為（見 architecture.md 的「使用統計」），所以後台依平台分開統計之前，要先在實機上確認下面這些事，並把結果寫進 architecture.md：
+2. 依平台分開的統計：後台的活躍人數依網頁與 PWA 分開顯示。這個階段不用等其他階段。開發「記錄使用情況」時，開發者只在 macOS 的桌面 Chrome 分頁實測過瀏覽器的行為（見 architecture.md 的「使用統計」），所以後台依平台分開統計之前，要先在實機上確認下面這些事，並把結果寫進 architecture.md：
 
    - iOS Safari 安裝的 PWA、Android Chrome 安裝的 PWA 與桌面 Chrome 安裝的 PWA 都記成 PWA。
    - 下面這些情況，Taigu 回到畫面上時都會記下使用紀錄：
@@ -116,7 +65,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ## 已知問題
 
-這一節的每個小節列的，都是 `main` 已經有的行為裡發現的問題。已有 plan 的修正方式見該 plan，其餘等寫 plan 或 change 時再決定。
+這一節的每個小節列的，都是 `main` 已經有的行為裡發現的問題。修正方式在寫 plan 或 change 時再決定。
 
 ### 在 Git Worktree 跑 `pre-push` 測試
 
@@ -150,12 +99,9 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - 交易日期在未來的交易紀錄會算進投入金額，但投入金額走勢圖只畫到今天，所以走勢圖的最後一點跟投入金額對不上，最早一筆交易紀錄在未來時，走勢圖是空的。編輯器已經擋下晚於今天的交易日期（REC-R1），但不經過編輯器送出時後端仍接受，既有的紀錄裡也可能有。目標是走勢圖與投入金額一致，後端要不要擋下未來的交易日期、既有的這種紀錄怎麼處理，在 plan 裡決定。
 - 直接開啟個股詳情頁時，現金股利紀錄如果比交易紀錄晚載入完成，年化報酬率不會重算，所以沒有計入現金股利。目標是所有紀錄都載入之後再算。
 
-### 手續費與證交稅修正
+### 手續費修正
 
-讓交易紀錄的預設手續費照實際的規則計算。
-
-- 試算的證交稅依證券類型與當沖決定，已經在 [plan 0015](archive/0015-securities-tax-rates.md) 完成。
-- 預設手續費最低 1 元，但多數券商的整股交易最低收 20 元。目標是 1,000 股以上的預設手續費最低 20 元，零股最低 1 元。費率維持 0.1425%，不提供手續費折數的設定，券商退還的手續費照舊記成手續費折讓。
+讓交易紀錄的預設手續費照實際的規則計算。預設手續費最低 1 元，但多數券商的整股交易最低收 20 元。目標是 1,000 股以上的預設手續費最低 20 元，零股最低 1 元。費率維持 0.1425%，Taigu 不提供手續費折數的設定，使用者照舊把券商退還的手續費記成手續費折讓。
 
 ### 行情與重大消息修正
 
@@ -276,7 +222,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 讓介面上的說法跟實際的行為一致，數字與文案照 ui-guidelines.md 的「漲跌」「數字」與「文案」顯示。
 
-- 「關注」「帳號」與「年化報酬率」這些概念在每個畫面都用同一個詞，已經在 [plan 0016](archive/0016-ui-terminology.md) 完成。
 - 歡迎頁的文案有下面這些地方與實際的功能、試用期不一致。目標是歡迎頁的文案與實際的功能、試用期一致。
   - 歡迎頁寫試用一個月，實際的試用期是 31 天。
   - Standard 方案卡片的「開始免費試用」對每位訪客都顯示，但登入狀態到期後回到歡迎頁的使用者已經用過試用期。
@@ -295,7 +240,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ## 技術改善
 
-這一節的每個小節列的，都是不增加功能、也不修正錯誤行為的技術工作。已有 plan 的做法見該 plan，其餘等寫 plan 或 change 時再決定。
+這一節的每個小節列的，都是不增加功能、也不修正錯誤行為的技術工作。做法在寫 plan 或 change 時再決定。
 
 ### 後端套件管理改用 uv
 
