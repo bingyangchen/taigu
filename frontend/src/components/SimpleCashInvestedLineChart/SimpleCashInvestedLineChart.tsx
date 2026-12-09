@@ -7,10 +7,11 @@ import { COLORS, FONT_SIZES, TRANSPARENT_ALPHA } from "../../styles/tokens";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import Chart from "../Chart/Chart";
 import { LINE_AXIS_POINTER, makePointedDotSeries } from "../chartTooltip";
+import { makeDateAxisLabel } from "../dateAxisLabel";
 import { formatAxisTick } from "../moneyFormat";
 
 interface Props {
-  dates: Date[];
+  dates: string[];
   values: number[];
 }
 
@@ -83,8 +84,8 @@ function clearResizeTracking(resizeTracking: ResizeTracking): void {
   }
 }
 
-function makeCashInvestedChartOption(
-  dates: Date[],
+export function makeCashInvestedChartOption(
+  dates: string[],
   values: number[],
   isNarrowLayout: boolean,
 ): EChartsOption {
@@ -104,19 +105,13 @@ function makeCashInvestedChartOption(
     },
     xAxis: {
       type: "category",
-      data: dates.map(formatDate),
+      data: dates,
       boundaryGap: false,
       axisLabel: {
         color: COLORS.textSecondary,
         fontSize: FONT_SIZES.chartTick,
-        showMinLabel: false,
-        showMaxLabel: true,
+        ...makeDateAxisLabel(dates, isNarrowLayout),
         hideOverlap: true,
-        formatter: (value: string) => {
-          const date = new Date(value);
-          if (values.length > 30) return `${date.getMonth() + 1}月`;
-          return `${date.getDate()}日`;
-        },
       },
       axisLine: { show: false },
       axisTick: { show: false },
@@ -179,11 +174,4 @@ function makeCashInvestedChartOption(
     animationDurationUpdate: 0,
     animationDuration: 500,
   };
-}
-
-function formatDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }

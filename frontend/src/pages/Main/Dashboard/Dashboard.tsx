@@ -17,7 +17,6 @@ import { formatSignedRate } from "../../../components/rateFormat";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { changeDashboardDaysToShow } from "../../../redux/slices/MainPageSlice";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
-import { dateStringToDate } from "../../../utils/date";
 import Env from "../../../utils/env";
 import { getSidMarketValueMap, getTotalMarketValue } from "../../../utils/market";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
@@ -70,7 +69,7 @@ function Dashboard() {
   // make ECharts redraw them on every frame.
   const cashInvestedLineChart = useMemo(() => {
     const allData = cashInvestedChartData.map((row) => ({
-      date: dateStringToDate(row[0] as string),
+      date: row[0] as string,
       value: row[1] as number,
     }));
     const filteredData = allData.slice(-Math.min(dashboardDaysToShow, allData.length));

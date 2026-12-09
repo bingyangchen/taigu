@@ -104,7 +104,7 @@ function getLabels(option: EChartsOption | null, width = PHONE_CHART_WIDTH): Lab
 
 function getTimeAxisLabels(labels: Label[]): Label[] {
   return labels
-    .filter(({ text }) => /^\d\d[:/]\d\d$/.test(text))
+    .filter(({ text }) => /^(\d\d:\d\d|\d{1,2}\/\d{1,2})$/.test(text))
     .sort((a, b) => a.x - b.x);
 }
 
@@ -146,37 +146,22 @@ describe.each(CHARTS)("$name chart", ({ firstPoint, lastPoint, makeOption }) => 
   });
 });
 
-describe.each(
-  CHARTS.filter(({ name }) => name.startsWith("market index")).flatMap((chart) =>
-    [320, PHONE_CHART_WIDTH].map((width) => ({ ...chart, width })),
-  ),
-)(
-  "$name chart's first axis label at $width px",
-  ({ firstPoint, makeOption, width }) => {
+describe.each([320, PHONE_CHART_WIDTH])(
+  "market index intraday chart's first axis label at %i px",
+  (width) => {
     test("lines up with the page padding in the narrow layout", () => {
-      const [first] = getTimeAxisLabels(getLabels(makeOption(true), width));
-      const firstLabel =
-        typeof firstPoint === "number"
-          ? "09:00"
-          : firstPoint.slice(5).replace("-", "/");
-      expect(first).toEqual({ text: firstLabel, anchor: "start", x: SPACE["200"] });
+      const [first] = getTimeAxisLabels(
+        getLabels(
+          makeMarketIndexIntradayChartOption(buildIntradayData(), 102, true),
+          width,
+        ),
+      );
+      expect(first).toEqual({ text: "09:00", anchor: "start", x: SPACE["200"] });
     });
   },
 );
 
-test("hides a date label that would crowd the inset first label", () => {
-  // 10/08 would sit less than SPACE["300"] after the first label.
-  const labels = getTimeAxisLabels(
-    getLabels(
-      makeMarketIndexHistoricalChartOption(DATES, VALUES, PREVIOUS_VALUES, true),
-    ),
-  ).map(({ text }) => text);
-  expect(labels[0]).toBe("10/01");
-  expect(labels).not.toContain("10/08");
-  expect(labels.length).toBeGreaterThan(2);
-});
-
-test("leaves out the stock chart's first date when every date is labeled in the narrow layout", () => {
+test("leaves out the stock chart's first date when every date is labeled", () => {
   const dates = DATES.slice(0, 3);
   const values = VALUES.slice(0, 3);
   const labels = getTimeAxisLabels(
@@ -193,7 +178,7 @@ test("leaves out the stock chart's first date when every date is labeled in the 
       ),
     ),
   ).map(({ text }) => text);
-  expect(labels).toEqual(["10/02", "10/03"]);
+  expect(labels).toEqual(["10/2", "10/3"]);
 });
 
 test("labels the stock chart's lone date in the narrow layout", () => {
@@ -211,7 +196,7 @@ test("labels the stock chart's lone date in the narrow layout", () => {
       ),
     ),
   ).map(({ text }) => text);
-  expect(labels).toEqual(["10/01"]);
+  expect(labels).toEqual(["10/1"]);
 });
 
 test("aligns the market index chart's lone date label with its point", () => {
@@ -225,6 +210,6 @@ test("aligns the market index chart's lone date label with its point", () => {
     chart.convertToPixel({ xAxisIndex: 0 }, DATES[0]),
   );
   expect(getTimeAxisLabels(getLabels(option))).toEqual([
-    { text: "10/01", anchor: "start", x: point },
+    { text: "10/1", anchor: "middle", x: point },
   ]);
 });

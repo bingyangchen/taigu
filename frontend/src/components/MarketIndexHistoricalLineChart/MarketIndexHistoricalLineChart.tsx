@@ -15,7 +15,6 @@ import {
   getMarketIndexAxisPadding,
   makeIndexChangeTooltipLine,
   makeMarketIndexGrid,
-  makeMarketIndexXAxisLabel,
   MARKET_INDEX_AXIS_LABEL_STYLE,
   MARKET_INDEX_SPLIT_LINE_STYLE,
   MARKET_INDEX_TOOLTIP_STYLE,
@@ -40,7 +39,6 @@ export function makeMarketIndexHistoricalChartOption(
   const minValue = Math.min(...values);
   const maxValue = Math.max(...values);
   const padding = getMarketIndexAxisPadding(minValue, maxValue);
-  const dateAxisLabel = makeDateAxisLabel(dates);
   return {
     animation: false,
     backgroundColor: "transparent",
@@ -51,15 +49,7 @@ export function makeMarketIndexHistoricalChartOption(
       boundaryGap: !isNarrowLayout,
       axisLabel: {
         ...MARKET_INDEX_AXIS_LABEL_STYLE,
-        showMinLabel: true,
-        showMaxLabel: true,
-        alignMinLabel: "left",
-        interval: dateAxisLabel.interval,
-        // ECharts centers a lone point, and its label with it.
-        ...makeMarketIndexXAxisLabel(
-          dateAxisLabel.formatter,
-          isNarrowLayout && dates.length > 1,
-        ),
+        ...makeDateAxisLabel(dates, isNarrowLayout),
         hideOverlap: true,
       },
       axisLine: { show: false },

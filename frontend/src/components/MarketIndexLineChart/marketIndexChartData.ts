@@ -36,9 +36,9 @@ export function makeIndexChangeTooltipLine(
 
 const MIN_AXIS_LABEL_RICH_KEY = "min";
 
-// The first time or date label starts at the plot's left edge (alignMinLabel), so the
-// plot needs no room on its left for it; the right inset fits point labels such as
-// "23,100.5".
+// The intraday chart's first time label starts at the plot's left edge (alignMinLabel),
+// and makeDateAxisLabel keeps date labels clear of that edge, so the plot needs no room
+// on its left; the right inset fits point labels such as "23,100.5".
 export function makeMarketIndexGrid(isNarrowLayout: boolean) {
   return {
     left: isNarrowLayout ? 0 : 6,
