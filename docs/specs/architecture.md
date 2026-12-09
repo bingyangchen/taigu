@@ -144,7 +144,7 @@ flowchart LR
 
 字型檔（`.woff2`）也不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成 118 個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
 
-> 設計理由：不把字型檔放進 precache，因為 precache 會在安裝 service worker 時下載全部 118 個字型檔，共約 17 MB，`unicode-range` 只下載用到的字的作用就沒了。後台的 chunk 為了避免舊版頁面載入失敗而留在 precache（見「後台」），字型檔不必，因為字型套件升版之後，舊版頁面要的舊字型檔即使已經不在 Cloudflare Pages 上，結果也只是那些字改用系統字型顯示。
+> 設計理由：不把字型檔放進 precache，因為 precache 會在安裝 service worker 時下載全部 118 個字型檔，共約 17 MB，瀏覽器就不能再依 `unicode-range` 只下載頁面用到的字型檔。後台的 chunk 為了避免舊版頁面載入失敗而留在 precache（見「後台」），但字型檔不必留在 precache，因為字型套件升版之後，舊版頁面要求的舊字型檔即使已經不在 Cloudflare Pages 上，也只是這些舊字型檔涵蓋的字改用系統字型顯示。
 
 ### 公開頁面的 Prerender
 
@@ -659,7 +659,14 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 > 設計理由：`Chart` 不用 ECharts 的 `hideTip` action，因為 `hideTip` 只收起 tooltip，指示線與資料點標記會留著。`Chart` 也不只送 `mouseout`，因為 zrender 收到 `mouseout` 後，不會清掉它記錄的游標所在元件，使用者再點同一塊扇形時，tooltip 會出現，扇形卻不會放大；先送一次落在圖表外的 `mousemove`，zrender 才會清掉這筆紀錄。
 
-ECharts 在 canvas 上畫文字，不套用頁面的 CSS `font-family`，所以 `Chart` 從 `body` 讀出 `font-family`，透過 theme 的 `textStyle.fontFamily` 交給 ECharts，圖表的文字與 tooltip 才會跟頁面用同一套字型（見 `ui-guidelines.md` 的「Design Token、共用元件與圖示」）。圖表先畫好、字型檔才下載完成時，canvas 上的文字會一直是後備的系統字型，所以 `Chart` 在 `document.fonts` 發出 `loadingdone` 時呼叫 `resize()` 重畫圖表。2026-12 在 macOS 的 Chrome 實測，用沒有任何 cache 的瀏覽器設定檔開啟儀表板，並讓每個字型檔延遲 4 秒才回應：圖表在字型檔下載完成前就畫好，沒有重畫時，投入金額折線圖的刻度（包括「日」與「M」）一直是系統字型；有重畫時，字型檔下載完成後刻度換成 Chiron GoRound TC，跟字型檔進了 HTTP cache 之後重新載入時畫出的圖相同。同月在 iOS 26.2 模擬器的 iPhone 17 Pro 上，用 Safari 第一次開啟改用這套字型的儀表板，頁面文字與投入金額折線圖的刻度都是 Chiron GoRound TC。
+ECharts 在 canvas 上畫文字，不套用頁面的 CSS `font-family`，所以 `Chart` 從 `body` 讀出 `font-family`，透過 theme 的 `textStyle.fontFamily` 交給 ECharts，圖表的文字與 tooltip 才會跟頁面用同一套字型（見 `ui-guidelines.md` 的「Design Token、共用元件與圖示」）。圖表先畫好、字型檔才下載完成時，canvas 上的文字會一直是後備的系統字型，所以 `Chart` 在 `document.fonts` 發出 `loadingdone` 時呼叫 `resize()` 重畫圖表。
+
+2026-12 在 macOS 的 Chrome 實測時，用沒有任何 cache 的瀏覽器設定檔開啟儀表板，並讓每個字型檔延遲 4 秒才回應，圖表都在字型檔下載完成前就畫好，結果如下：
+
+- 拿掉 `Chart` 在 `loadingdone` 時重畫圖表的處理時，投入金額折線圖的刻度（包括「日」與「M」）一直是系統字型。
+- 保留這個處理時，字型檔下載完成後，刻度換成 Chiron GoRound TC，跟字型檔存進 HTTP cache 之後重新載入時畫出的刻度相同。
+
+同月在 iOS 26.2 模擬器的 iPhone 17 Pro 上，用 Safari 第一次開啟改用這套字型的儀表板，頁面文字與投入金額折線圖的刻度都是 Chiron GoRound TC。
 
 ### Design Token
 

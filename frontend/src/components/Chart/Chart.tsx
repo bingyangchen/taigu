@@ -8,12 +8,13 @@ import { leaveChart } from "./leaveChart";
  * The one way the frontend renders an ECharts chart. A press outside the chart clears
  * what a press on it left: the tooltip, the axis pointer and the highlighted data
  * point. ECharts clears them when the cursor leaves the chart, and a touch never
- * leaves, so after a tap they would stay until the next tap on the chart.
+ * leaves, so after a tap they would stay until the next tap on the chart. The chart's
+ * text takes the page's font, so callers cannot pass a theme.
  */
 export default function Chart({
   onChartReady,
   ...props
-}: ComponentProps<typeof ReactECharts>) {
+}: Omit<ComponentProps<typeof ReactECharts>, "theme">) {
   const [chart, setChart] = useState<ECharts | null>(null);
 
   // ECharts draws on a canvas, which does not take the page's CSS font.

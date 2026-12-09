@@ -33,7 +33,7 @@
 
 ### Design Token、共用元件與圖示
 
-- **預設**：介面文字使用 Taigu 自帶的 Chiron GoRound TC，中文與英數都用這套，不依賴裝置的系統字型，讓各裝置顯示同一種字型；`font-family` 的設定以 `frontend/src/styles/tokens/_typography.scss` 為準。程式碼片段（`code`）使用等寬字型，不在此限。
+- **預設**：介面文字的中文與英數都使用 Taigu 自帶的 Chiron GoRound TC，讓各裝置顯示同一種字型；`font-family` 的設定以 `frontend/src/styles/tokens/_typography.scss` 為準。不過程式碼片段（`code`）使用等寬字型。
 - **預設**：顏色一律以 `frontend/src/styles/` 的用途 token 為來源。
 - **預設**：多個畫面共用的字級、間距、圓角、陰影、動畫、疊放層級、版面尺寸與斷點，以 `frontend/src/styles/` 的 token 為來源。
 - **預設**：只有一個畫面或元件用到的尺寸與動畫，寫在那個畫面或元件自己的檔案；只有後台用到的值，寫在 `frontend/src/pages/Admin/`。

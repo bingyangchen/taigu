@@ -60,14 +60,15 @@ registerRoute(
 
 // Font files are not precached (architecture.md「Service Worker 的更新」). Their
 // names carry a content hash, so a cached file never goes stale. The limit is above
-// the font's 118 files, so after an upgrade the old version's files age out
-// without evicting the current ones.
+// the font's file count (118 at version 5.3.2), so after an upgrade the old
+// version's files age out without evicting the current ones.
 const FONT_CACHE_NAME = "fonts";
 registerRoute(
   ({ url }) => url.origin === self.location.origin && url.pathname.endsWith(".woff2"),
   new CacheFirst({
     cacheName: FONT_CACHE_NAME,
-    plugins: [new ExpirationPlugin({ maxEntries: 150 })],
+    // A dropped font file is downloaded again when a page needs it.
+    plugins: [new ExpirationPlugin({ maxEntries: 150, purgeOnQuotaError: true })],
   }),
 );
 

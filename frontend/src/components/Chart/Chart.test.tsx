@@ -70,6 +70,7 @@ Object.defineProperty(document, "fonts", { value: fonts });
 beforeEach(() => {
   instance = null;
   renderedTheme = null;
+  document.body.style.fontFamily = "";
   vi.mocked(leaveChart).mockClear();
 });
 
@@ -126,7 +127,6 @@ test("draws the chart's text in the page's font", () => {
   expect(renderedTheme).toEqual({
     textStyle: { fontFamily: '"Chiron GoRound TC Variable", sans-serif' },
   });
-  document.body.style.fontFamily = "";
 });
 
 test("redraws the chart when the page finishes loading font files", () => {
