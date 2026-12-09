@@ -10,11 +10,11 @@ A plan belongs to one stage of a feature, or to one known-issue or technical-imp
 
 ## Dependencies
 
-The roadmap records only what work that is not done waits for:
+The roadmap holds only work that is not done, so every dependency it records is between such work:
 
-- Each stage of a feature that is not done waits for the closest stage before it in the list that is not done, unless its line says it does not wait for that stage, such as `這個階段不用等問題回報通知完成。`.
+- Each stage of a feature waits for the stage before it in the list, unless its line says it waits for another earlier stage or for none, such as `這個階段不用等問題回報通知完成。`.
 - A stage or subsection that waits for work in another subsection says so in one sentence that links that subsection, such as `要等[訂閱流程修正](#訂閱流程修正)完成。`.
-- While a stage that is not done waits directly for two or more stages of its feature that are not done, a Mermaid graph before the stage list states the dependencies between the feature's stages, in place of their lines.
+- While a stage waits directly for two or more stages of its feature, a Mermaid graph before the stage list states the dependencies between the feature's stages, in place of their lines.
 
 ````markdown
 ```mermaid
@@ -27,19 +27,18 @@ flowchart TD
 ```
 ````
 
-- Use `flowchart TD`, with one rounded node, `("...")`, per stage that is not done, labeled with the stage name alone and given a snake_case ID that names the stage.
+- Use `flowchart TD`, with one rounded node, `("...")`, per stage, labeled with the stage name alone and given a snake_case ID that names the stage.
 - `A --> B` means B depends on A. Draw only direct dependencies: leave out `A --> C` when another path already leads from A to C.
 
 ## Vision, Known Issues, and Technical Improvements
 
 - A vision subsection states the feature's goal and scope, then lists its stages in order. It follows these rules:
   - Link every plan of each stage: a stage with one plan links its name, and a stage with several plans names each one after the stage name, as in `年繳方案（[plan 0005](archive/0005-annual-billing.md)、[plan 0006](archive/0006-annual-billing-refund.md)）`.
-  - Mark a stage whose work is done with `（已完成）` after its name and plan links, and keep its line until the subsection is removed.
   - If the feature has only one stage, skip the list: describe the stage in the same paragraph and put its plan link there.
   - Keep it at the level of goals and stages; details belong in the stage's plan when it is written.
   - Decisions the user has already made for an unplanned stage may be recorded in that stage's line, one sentence each, so they survive until the stage's plan is written.
   - An issue that a plan leaves for a later stage goes in that stage's line, as a short paragraph stating the situation and what the stage must decide.
-  - Remove the subsection when every stage is done.
+  - Remove a stage when its work is done, and the subsection when no stage remains.
 - A known-issue subsection states in one sentence what its fixes achieve, then lists each issue as a short paragraph stating the situation and the intended result. It follows these rules:
   - A spec gap on `main`, or a wrong behavior that a backfill left out of a spec, that the user decided to fix later goes in the most related subsection of "已知問題"; if none fits, add a subsection.
   - Remove the subsection when its work is done.
@@ -52,5 +51,5 @@ flowchart TD
 
 The roadmap on `main` changes only when the work merges: a plan or a change in an open PR updates `roadmap.md` on its own branch. A plan updates it in the plan stage, together with the specs, so the user approves the roadmap edits with the plan; a change updates it together with its code.
 
-- A plan's branch, as step 6 of `references/plan.md` requires, links the plan at its archive path `archive/NNNN-slug.md` from the stage or subsection it belongs to, because the implementation archives the plan in the same PR. It adds that stage or subsection if the roadmap lacks it and the subsection will still hold work that is not done once the plan is done. In a known-issue or technical-improvement subsection of its own, it replaces the issues it fixed or the improvements it finished with a sentence that summarizes the work and links the archived plan, instead of removing them.
-- Every PR, a plan, a change, or a trivial one, removes the issues it fixed and the improvements it finished, marks each stage it finished `（已完成）`, and removes each subsection whose work is all done. It removes the work it finished from every graph and dependency sentence.
+- A plan's branch, as step 6 of `references/plan.md` requires, adds the stages and the subsection that its feature still needs once the plan is done, if the roadmap lacks them. If the plan delivers part of a stage, the branch links the plan from that stage at its archive path `archive/NNNN-slug.md`, because the implementation archives the plan in the same PR.
+- Every PR, a plan, a change, or a trivial one, removes the issues it fixed, the improvements it finished, and the stages it finished, and removes each subsection that no work remains in. It removes the work it finished from every graph and dependency sentence.
