@@ -1,3 +1,4 @@
+import "@fontsource-variable/chiron-goround-tc";
 import "./styles/base/index.scss";
 
 import ReactDOM from "react-dom/client";
