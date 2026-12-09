@@ -54,6 +54,7 @@ import {
   fetchSingleStockIntradayPrices,
 } from "../../../redux/slices/StockInfoSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
+import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import type { RootState } from "../../../redux/store";
 import { store } from "../../../redux/store";
@@ -165,8 +166,6 @@ function getNavigableSids(
 
 interface DetailsState {
   activeModalName: "updateOrCreateNote" | "createTradeRecord" | null;
-  marketValue: number;
-  xirr: number;
   inventoryHistogram: React.ReactElement | null;
   switchDirection: SwitchDirection | null;
   activeMaterialFact: MaterialFact | null;
@@ -179,8 +178,6 @@ interface DetailsState {
 
 const INITIAL_STATE: DetailsState = {
   activeModalName: null,
-  marketValue: 0,
-  xirr: 0,
   inventoryHistogram: null,
   switchDirection: null,
   activeMaterialFact: null,
@@ -319,6 +316,22 @@ function Details() {
   const stockDetailChartMode = useAppSelector(
     (rootState) => rootState.mainPage.stockDetailChartMode,
   );
+  // Derived from the store on every render, so a stock opened or switched to while
+  // its price is already known never shows a market value of 0 in the meantime.
+  const marketValue = useMemo(
+    () => calculateMarketValue(stockInfo, inventory || []),
+    [stockInfo, inventory],
+  );
+  const xirr = useMemo(
+    () =>
+      Util.calculateXIRR(
+        tradeRecords ?? [],
+        [],
+        cashDividendRecords.filter((record) => record.sid === sid),
+        marketValue,
+      ),
+    [tradeRecords, cashDividendRecords, sid, marketValue],
+  );
   const stockPriceHistory = useMemo(
     () =>
       stockDetailChartMode === "intraday"
@@ -342,6 +355,7 @@ function Details() {
   const isTwoColumnLayout =
     useMediaQuery(makeWidthAtLeastQuery("2xl")) && !isNarrowLayout;
   const companyNameRef = useRef<HTMLHeadingElement>(null);
+  const materialFactListRef = useRef<HTMLDivElement>(null);
   const priceChartRef = useRef<HTMLDivElement>(null);
   const inventoryHistogramRef = useRef<HTMLDivElement>(null);
 
@@ -359,25 +373,6 @@ function Details() {
   // Not the store's request status: MKT-R12 fetches the closes again on every stay.
   const historicalPricesFetchedSidRef = useRef<string | null>(null);
   const isUnmountedRef = useRef(false);
-
-  const calculateXirr = (): number => {
-    const latest = latestRenderRef.current;
-    return Util.calculateXIRR(
-      latest.tradeRecords ?? [],
-      [],
-      latest.cashDividendRecords.filter((record) => record.sid === latest.sid),
-      latest.state.marketValue,
-    );
-  };
-
-  const updateMarketValue = (): void => {
-    const latest = latestRenderRef.current;
-    const marketValue = calculateMarketValue(latest.stockInfo, latest.inventory || []);
-    if (marketValue === latest.state.marketValue) return;
-    setState({ marketValue }, () =>
-      setState({ xirr: latestRenderRef.current.calculateXirr() }),
-    );
-  };
 
   const fetchChartPrices = (chartSid: string): void => {
     if (latestRenderRef.current.stockDetailChartMode === "intraday") {
@@ -439,7 +434,6 @@ function Details() {
       .then(() => {
         if (isStale()) return;
         setState({ didStockInfoFail: false });
-        latestRenderRef.current.updateMarketValue();
       })
       .catch(() => {
         if (!isStale()) setState({ didStockInfoFail: true });
@@ -536,8 +530,6 @@ function Details() {
     stockDetailChartMode,
     subscription,
     state,
-    calculateXirr,
-    updateMarketValue,
     fetchChartPrices,
     startFetchStockInfoTimer,
     loadStockDetail,
@@ -563,8 +555,6 @@ function Details() {
     isWaitingTradeRecord,
     tradeRecords,
     stockDetailChartMode,
-    inventory,
-    stockInfo,
   });
   useLayoutEffect(() => {
     const previous = lastCommitRef.current;
@@ -573,8 +563,6 @@ function Details() {
       isWaitingTradeRecord,
       tradeRecords,
       stockDetailChartMode,
-      inventory,
-      stockInfo,
     };
 
     if (
@@ -583,10 +571,7 @@ function Details() {
     ) {
       const updateInventoryHistogram = async (): Promise<void> => {
         const prices = await calculateInventoryHistogramChartData(sid);
-        setState({
-          inventoryHistogram: <InventoryHistogram prices={prices} />,
-          xirr: latestRenderRef.current.calculateXirr(),
-        });
+        setState({ inventoryHistogram: <InventoryHistogram prices={prices} /> });
       };
       void updateInventoryHistogram();
     }
@@ -602,8 +587,6 @@ function Details() {
           areAllMaterialFactsShown: false,
           didStockInfoFail: false,
           inventoryHistogram: null,
-          marketValue: 0,
-          xirr: 0,
         },
         () => {
           const latest = latestRenderRef.current;
@@ -613,9 +596,6 @@ function Details() {
       return;
     }
     if (previous.stockDetailChartMode !== stockDetailChartMode) fetchChartPrices(sid);
-    if (previous.inventory !== inventory || previous.stockInfo !== stockInfo) {
-      updateMarketValue();
-    }
   });
 
   // A class component runs its setState callbacks after componentDidUpdate, so this
@@ -645,7 +625,7 @@ function Details() {
   const shownGain = Math.round(
     (realizedGain ?? 0) + (sidTotalCashDividendMap[sid] || 0),
   );
-  const shownXirr = roundRate(state.xirr);
+  const shownXirr = roundRate(xirr);
   const heldShares = splitHeldShares(inventoryLength);
   const summaryRows: { label: string; value: React.ReactNode; tone?: Tone }[] = [
     {
@@ -653,7 +633,7 @@ function Details() {
       value: (
         <>
           <DollarSign />
-          {Math.round(state.marketValue).toLocaleString()}
+          {Math.round(marketValue).toLocaleString()}
         </>
       ),
     },
@@ -695,8 +675,7 @@ function Details() {
 
   // STOCK-R6: the unrealized gain of a holding, "--" until the stock has a price.
   const close = getClose(stockInfo);
-  const unrealizedGain =
-    close === null ? null : state.marketValue - (cashInvested ?? 0);
+  const unrealizedGain = close === null ? null : marketValue - (cashInvested ?? 0);
   const shownUnrealizedGain =
     unrealizedGain === null ? null : Math.round(unrealizedGain);
   const unrealizedRate =
@@ -782,6 +761,9 @@ function Details() {
     if (didTradeRecordsFail && accountId)
       void dispatch(fetchAllTradeRecords(accountId));
     if (didCashDividendsFail) void dispatch(fetchAllCashDividendRecords());
+  };
+  const retryTradePlans = (): void => {
+    void dispatch(fetchAllTradePlans());
   };
   const retryCompanyInfo = (): void => {
     void dispatch(fetchCompanyInfo(sid));
@@ -1047,6 +1029,10 @@ function Details() {
           <Icons.IconChevronRight sideLength="14" />
         </RippleLink>
       </div>
+      {/* A failed record load offers its retry in the summary; the plans, which only
+          this block shows, offer theirs here. */}
+      {tradePlansStatus === "failed" &&
+        renderLoadError("無法取得你的買賣計畫。", retryTradePlans)}
       {/* STOCK-R8: the narrow layout adds a record from the speed dial instead. */}
       {!isNarrowLayout && recordsStatus === "ready" && hasAnyRecord && (
         <Button
@@ -1108,7 +1094,7 @@ function Details() {
           {companyInfo?.business || "目前沒有公司業務摘要。"}
         </p>
         {shownMaterialFacts.length > 0 ? (
-          <div className={styles.material_fact_list}>
+          <div ref={materialFactListRef} className={styles.material_fact_list}>
             {shownMaterialFacts.map((materialFact, idx) => (
               <RippleButton
                 className={styles.material_fact_row}
@@ -1131,7 +1117,15 @@ function Details() {
             <button
               type="button"
               className={`${styles.text_button} ${styles.show_all_facts}`}
-              onClick={() => setState({ areAllMaterialFactsShown: true })}
+              onClick={() =>
+                // The button leaves with the click, so focus moves to the first fact it
+                // revealed instead of falling back to the page.
+                setState({ areAllMaterialFactsShown: true }, () => {
+                  const firstRevealed =
+                    materialFactListRef.current?.children[RECENT_MATERIAL_FACT_COUNT];
+                  if (firstRevealed instanceof HTMLElement) firstRevealed.focus();
+                })
+              }
             >
               顯示全部 {sortedMaterialFacts.length} 則
             </button>

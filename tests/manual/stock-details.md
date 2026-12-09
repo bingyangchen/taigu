@@ -58,45 +58,6 @@
 
 10. 還原後執行 `docker compose -f compose.dev.yaml start scheduler`。
 
-## STOCK-R1.1 三種網址
-
-前端沒有自動化 test。
-
-1. 開啟 `https://local.taigu.tw/market/2330`。
-2. 開啟 `https://local.taigu.tw/market/holding/2330`。
-3. 開啟 `https://local.taigu.tw/market/favorites/2330`。
-
-預期：三個網址都顯示台積電（2330）的個股詳情頁，內容相同。
-
-## STOCK-R2.1 價格高於昨收價
-
-前端沒有自動化 test。
-
-1. 執行：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from django.utils import timezone; from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=23.45, fluct_price=0.45, quantity=1235000, date=timezone.localdate())"
-   ```
-
-2. 開啟 `https://local.taigu.tw/market/2330`。
-3. 分別點選走勢圖的「今日」與「1M」。
-
-預期：頁面開頭顯示「台積電」「2330」、價格「$23.45」、「▲0.45 (1.96%)」、「成交 1,235 張」與「行情日期 <今天的日期與星期，格式像 2026/10/21 (三)>」；步驟 3 選兩個區間時，都顯示這個行情日期。
-
-## STOCK-R2.2 價格低於昨收價
-
-前端沒有自動化 test。
-
-1. 執行：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=23.45, fluct_price=-0.45)"
-   ```
-
-2. 開啟 `https://local.taigu.tw/market/2330`。
-
-預期：頁面開頭顯示價格「$23.45」與「▼0.45 (1.88%)」。
-
 ## STOCK-R3.1 自動更新失敗
 
 前端沒有自動化 test。
@@ -396,56 +357,6 @@
 
 預期：步驟 2 的區塊仍列出「29 天前的重大消息」。
 
-## STOCK-R14.1 新增個股筆記
-
-後端存下個股筆記的部分由 test 驗證，畫面與去掉空白的部分在前端，前端沒有自動化 test。
-
-1. 開啟 `https://local.taigu.tw/market/1102`。
-2. 點選「筆記」區塊的「寫筆記」。
-3. 輸入兩個空白、「等法說會」與兩個空白。
-4. 點選儲存按鈕。
-5. 執行以下指令，印出後端存下的 1102 個股筆記：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.stock_memo.models import StockMemo; print(repr(StockMemo.objects.get(owner__email='<email>', company_id='1102').note))"
-   ```
-
-6. 執行以下指令，刪除這個段落新增的 1102 個股筆記：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.stock_memo.models import StockMemo; StockMemo.objects.filter(owner__email='<email>', company_id='1102').delete()"
-   ```
-
-預期：步驟 4 之後畫面跳出「筆記已更新」的提示，編輯器關閉；步驟 5 印出 `'等法說會'`，前後沒有空白。
-
-## STOCK-R14.2 修改個股筆記
-
-前端沒有自動化 test，也沒有 test 驗證後端修改既有的個股筆記。
-
-1. 照 STOCK-R14.1 的步驟 1 到步驟 4，把 1102 的個股筆記存成「等法說會」。
-2. 點選「筆記」區塊的「編輯」。
-3. 確認文字框顯示「等法說會」。
-4. 把文字框的內容改成「法說會後再加碼」。
-5. 點選儲存按鈕。
-6. 再次點選「筆記」區塊的「編輯」。
-7. 照 STOCK-R14.1 的步驟 6 刪除這個段落新增的 1102 個股筆記。
-
-預期：步驟 5 之後畫面跳出「筆記已更新」的提示，編輯器關閉；步驟 6 的文字框顯示「法說會後再加碼」。
-
-## STOCK-R14.3 清空個股筆記
-
-前端的 test 沒有在清空之後再次開啟編輯器，所以要人工確認這時文字框是空的。
-
-1. 照 STOCK-R14.1 的步驟 1 到步驟 4，把 1102 的個股筆記存成「等法說會」。
-2. 點選「筆記」區塊的「編輯」。
-3. 刪除文字框裡的全部文字。
-4. 點選儲存按鈕。
-5. 點選確認視窗的「清空筆記」。
-6. 再次點選「筆記」區塊的「編輯」。
-7. 照 STOCK-R14.1 的步驟 6 刪除這個段落新增的 1102 個股筆記。
-
-預期：步驟 6 的文字框是空的。
-
 ## STOCK-R16.1 換到下一檔
 
 滑動要在模擬觸控的真實瀏覽器裡操作，前端沒有自動化 test。
@@ -482,17 +393,6 @@
 5. 在 `https://local.taigu.tw/records` 刪除步驟 1 新增的三筆交易紀錄。
 
 預期：步驟 4 的畫面仍是步驟 2 點選的那檔股票的個股詳情頁，網址沒有改變。
-
-## STOCK-R16.3 切換後返回
-
-前端沒有自動化 test。
-
-1. 照 STOCK-R16.1 的步驟 1 到步驟 7，從「持股」分頁開啟台泥並切換到亞泥。
-2. 點選左上角的返回按鈕。
-3. 確認畫面的內容。
-4. 在 `https://local.taigu.tw/records` 刪除步驟 1 新增的三筆交易紀錄。
-
-預期：步驟 3 的畫面是市場頁的「持股」分頁。
 
 ## STOCK-R16.4 在寬版的觸控裝置上切換
 

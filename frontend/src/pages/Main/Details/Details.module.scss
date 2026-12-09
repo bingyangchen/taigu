@@ -320,8 +320,12 @@ $-padding-inline: var(--space-300);
   align-items: baseline;
   gap: var(--space-075);
   min-width: 0;
+  // One line is kept while the closes load, so the chart below does not move down
+  // when the range change arrives.
+  min-height: calc(var(--font-size-sm) * var(--line-height-normal));
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
 
   @include ds.narrow-layout {
     margin: var(--space-250) 0 var(--space-100);
@@ -379,20 +383,6 @@ $-padding-inline: var(--space-300);
   }
   50% {
     opacity: 0.9;
-  }
-}
-
-.historical_price_chart_overlay {
-  inset: 10px 8px 24px 0;
-  animation: skeleton-fade var(--duration-fast) var(--ease-out) both;
-}
-
-@keyframes skeleton-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 0.85;
   }
 }
 
@@ -827,7 +817,7 @@ $-padding-inline: var(--space-300);
   width: 44px;
   height: 88px;
   opacity: 0;
-  // The hint only shows a swipe; it must not catch clicks meant for the arrows below.
+  // The hint only shows a swipe; it must not catch a click meant for the page.
   pointer-events: none;
   transform: translateY(-50%);
   transition:

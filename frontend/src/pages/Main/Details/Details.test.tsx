@@ -1,15 +1,23 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import {
-  MemoryRouter,
   type NavigateFunction,
   Route,
   Routes,
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  type Mock,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import OfflineNotice from "../../../components/OfflineNotice/OfflineNotice";
@@ -19,13 +27,14 @@ import {
   changeStockDetailChartMode,
   type StockDetailChartMode,
 } from "../../../redux/slices/MainPageSlice";
-import { updateOrCreateMemo } from "../../../redux/slices/MemoSlice";
 import { fetchSingleStockInfo } from "../../../redux/slices/StockInfoSlice";
 import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
 import { mockNetworkStatus } from "../../../testing/network";
+import { TestRouter } from "../../../testing/router";
+import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import {
   DESKTOP,
   mockViewport,
@@ -62,6 +71,8 @@ const sendRequest = Api.sendRequest as Mock;
 // null: the endpoint leaves the stock out, as it does for a stock with no price yet.
 let price: number | null = 23.45;
 let quoteDate: string | undefined;
+let priceChange = 0;
+let tradedShares = 0;
 let closes: { date: string; price: number }[] = [];
 let canFetchClosePrices = true;
 let companyInfoOf: (sid: string) => CompanyInfo | Promise<CompanyInfo> | undefined;
@@ -95,6 +106,8 @@ beforeEach(() => {
   store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   price = 23.45;
   quoteDate = undefined;
+  priceChange = 0;
+  tradedShares = 0;
   closes = [];
   canFetchClosePrices = true;
   companyInfoOf = () => undefined;
@@ -110,7 +123,8 @@ beforeEach(() => {
           sid,
           name: STOCK_NAMES[sid] ?? sid,
           close: price,
-          fluct_price: 0,
+          fluct_price: priceChange,
+          quantity: tradedShares,
           date: quoteDate,
         },
       };
@@ -145,13 +159,14 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
 
 test("[ACCT-R18.16] shows the new price 2 seconds after the network is back", async () => {
   mockViewport(DESKTOP);
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={["/market/2330"]}>
+      <TestRouter initialEntries={["/market/2330"]}>
         <Routes>
           <Route
             path="/market/:sid"
@@ -163,7 +178,7 @@ test("[ACCT-R18.16] shows the new price 2 seconds after the network is back", as
             }
           />
         </Routes>
-      </MemoryRouter>
+      </TestRouter>
     </Provider>,
   );
   await advance(0);
@@ -197,15 +212,16 @@ function LocationDisplay() {
 function renderDetails(path: string): void {
   render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={[path]}>
+      <TestRouter initialEntries={[path]}>
         <CaptureNavigate />
         <LocationDisplay />
         <Routes>
           <Route path="/market/:sid" element={<Details />} />
           <Route path="/market/holding/:sid" element={<Details />} />
+          <Route path="/market/favorites/:sid" element={<Details />} />
           <Route path="*" element={null} />
         </Routes>
-      </MemoryRouter>
+      </TestRouter>
     </Provider>,
   );
 }
@@ -421,6 +437,56 @@ function expectDollars(label: string, amount: string): void {
   expect(value?.textContent).toBe(amount);
 }
 
+function heroBlock(name = "台積電"): HTMLElement {
+  return screen.getByRole("region", { name });
+}
+
+test("[STOCK-R1.1] shows the same details at all three addresses", async () => {
+  const heroTexts: string[] = [];
+  for (const path of [
+    "/market/2330",
+    "/market/holding/2330",
+    "/market/favorites/2330",
+  ]) {
+    await showStandardDetails(path, "intraday");
+    heroTexts.push(heroBlock().textContent ?? "");
+    cleanup();
+  }
+  expect(heroTexts[0]).toContain("台積電");
+  expect(heroTexts[0]).toContain("23.45");
+  expect(new Set(heroTexts).size).toBe(1);
+});
+
+test("[STOCK-R2.1] writes a rise with an up arrow", async () => {
+  priceChange = 0.45;
+  tradedShares = 1_235_000;
+  quoteDate = "2026-10-21";
+  switchToTimeZoneWestOfUtc();
+  await showStandardDetails("/market/2330", "intraday");
+  const hero = heroBlock();
+  expect(within(hero).getByRole("heading", { name: "台積電" })).toBeInTheDocument();
+  expect(hero).toHaveTextContent("2330");
+  expect(hero).toHaveTextContent("23.45");
+  expect(hero).toHaveTextContent("▲0.45 (1.96%)");
+  expect(hero).toHaveTextContent("成交 1,235 張");
+  expect(hero).toHaveTextContent("行情日期 2026/10/21 (三)");
+  await selectChartRange("1M，最近一個月");
+  expect(heroBlock()).toHaveTextContent("行情日期 2026/10/21 (三)");
+});
+
+test("[STOCK-R2.2] writes a fall with a down arrow", async () => {
+  priceChange = -0.45;
+  await showStandardDetails("/market/2330", "intraday");
+  expect(heroBlock()).toHaveTextContent("23.45");
+  expect(heroBlock()).toHaveTextContent("▼0.45 (1.88%)");
+});
+
+test("writes a four-digit price with a thousands separator", async () => {
+  price = 1085;
+  await showStandardDetails("/market/2330", "intraday");
+  expect(heroBlock()).toHaveTextContent("1,085");
+});
+
 test("[STOCK-R2.3] writes a flat change without an arrow", async () => {
   await showStandardDetails("/market/2330", "intraday");
   const change = screen.getByText("0.00 (0.00%)");
@@ -450,6 +516,26 @@ test("[STOCK-R6.1] summarizes a holding", async () => {
   expect(summaryValue("庫存")).toHaveTextContent(/^1張$/);
   expectDollars("平均成本", "500");
   expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
+  expect(summaryValue("未實現損益")).toHaveTextContent(/^\+\$100,000\+20\.00%$/);
+});
+
+test("keeps the summary of a known price while the price request is pending", async () => {
+  price = 600;
+  await showStandardDetails("/market/holding/2330", "intraday");
+  putTradeRecordResults({
+    sidCashInvestedMap: { "2330": 500_000 },
+    stockWarehouse: { "2330": Array<number>(1000).fill(500) },
+  });
+  const answer = sendRequest.getMockImplementation();
+  sendRequest.mockImplementation((endpoint: string) =>
+    endpoint.startsWith("market/current-stock-info")
+      ? new Promise(() => {})
+      : answer?.(endpoint),
+  );
+
+  await switchToStock("2317");
+  await switchToStock("2330");
+  expectDollars("市值", "600,000");
   expect(summaryValue("未實現損益")).toHaveTextContent(/^\+\$100,000\+20\.00%$/);
 });
 
@@ -735,6 +821,27 @@ test("[STOCK-R8.6] says the record count failed to load", async () => {
   expect(within(records).queryByRole("button", { name: "新增交易紀錄" })).toBeNull();
 });
 
+test("loads the trade plans again after they fail", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  act(() => {
+    store.dispatch(fetchAllTradePlans.pending("plans"));
+    store.dispatch(fetchAllTradePlans.rejected(new Error("Failed to fetch"), "plans"));
+  });
+  expect(linkRow("買賣計畫")).toHaveTextContent("無法取得");
+  const answer = sendRequest.getMockImplementation();
+  sendRequest.mockImplementation(async (endpoint: string, ...rest: unknown[]) =>
+    endpoint === "trade-plans"
+      ? { data: [makePlan("2330", "1")] }
+      : answer?.(endpoint, ...rest),
+  );
+  const records = screen.getByRole("region", { name: "紀錄與計畫" });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(within(records).getByRole("button", { name: "重試" }));
+  await advance(0);
+  expect(linkRow("買賣計畫")).toHaveTextContent("1 個");
+  expect(within(records).queryByRole("button", { name: "重試" })).toBeNull();
+});
+
 function makeCompanyInfo(sid: string, materialFacts: MaterialFact[], note = "") {
   return {
     sid,
@@ -785,6 +892,17 @@ test("[STOCK-R9.2] says the company data failed to load", async () => {
   expect(listedFactTitles()).toEqual([]);
 });
 
+test("moves focus to the first fact 顯示全部 reveals", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(5));
+  await showStandardDetails("/market/6488", "intraday");
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(
+    within(companyBlock()).getByRole("button", { name: "顯示全部 5 則" }),
+  );
+  const facts = within(companyBlock()).getAllByRole("button", { name: /重大消息$/ });
+  expect(facts[3]).toHaveFocus();
+});
+
 test("[STOCK-R10.1] lists every material fact after 顯示全部", async () => {
   companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(5));
   await showStandardDetails("/market/6488", "intraday");
@@ -819,23 +937,25 @@ test("[STOCK-R10.2] opens one material fact", async () => {
   expect(factWindow).toHaveTextContent("2026/10/20 14:30:00");
   expect(within(factWindow).getByText("第一行說明")).toBeInTheDocument();
   expect(within(factWindow).getByText("第二行說明")).toBeInTheDocument();
-  vi.unstubAllEnvs();
 });
 
 test("[STOCK-R10.3] keeps every material fact after the note is saved", async () => {
   companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(5));
   await showStandardDetails("/market/6488", "intraday");
-  act(() => {
-    store.dispatch(
-      updateOrCreateMemo.fulfilled(
-        { sid: "6488", company_name: "環球晶", business: "", note: "等法說會" },
-        "memo",
-        { sid: "6488", note: "等法說會" },
-      ),
-    );
-  });
-  expect(listedFactTitles()).toEqual(["10 月 20 日", "10 月 19 日", "10 月 18 日"]);
+  sendRequest.mockImplementationOnce(async () => ({
+    sid: "6488",
+    company_name: "環球晶",
+    business: "",
+    note: "等法說會",
+  }));
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(within(noteBlock()).getByRole("button", { name: "寫筆記" }));
+  const editor = screen.getByRole("dialog");
+  await user.type(within(editor).getByRole("textbox"), "等法說會");
+  await user.click(within(editor).getByRole("button", { name: "新增筆記" }));
+  await advance(0);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(listedFactTitles()).toEqual(["10 月 20 日", "10 月 19 日", "10 月 18 日"]);
   await user.click(
     within(companyBlock()).getByRole("button", { name: "顯示全部 5 則" }),
   );
@@ -902,9 +1022,124 @@ test("[STOCK-R16.8] shows the stock's place and disables 下一檔 on the last o
   expect(within(header).getByRole("button", { name: "上一檔" })).toBeEnabled();
 });
 
+test("[STOCK-R16.3] goes back to the market page after switching", async () => {
+  price = 100;
+  await Promise.all(
+    ["2330", "2454", "2317"].map((sid) => store.dispatch(fetchSingleStockInfo(sid))),
+  );
+  mockViewport(DESKTOP);
+  await store.dispatch(fetchAccountInfo());
+  store.dispatch(changeStockDetailChartMode("intraday"));
+  render(
+    <Provider store={store}>
+      <TestRouter initialEntries={["/market", "/market/holding/2330"]}>
+        <LocationDisplay />
+        <Routes>
+          <Route path="/market/holding/:sid" element={<Details />} />
+          <Route path="*" element={null} />
+        </Routes>
+      </TestRouter>
+    </Provider>,
+  );
+  await advance(0);
+  putTradeRecordResults({
+    stockWarehouse: {
+      "2330": Array<number>(3000).fill(100),
+      "2454": Array<number>(2000).fill(100),
+      "2317": Array<number>(1000).fill(100),
+    },
+  });
+  // The memory router keeps its history apart from the browser's, whose index tells
+  // the back button that a page comes before this one.
+  const historyState = vi
+    .spyOn(window.history, "state", "get")
+    .mockReturnValue({ idx: 1 });
+  onTestFinished(() => historyState.mockRestore());
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const header = screen.getByRole("banner");
+  await user.click(within(header).getByRole("button", { name: "下一檔" }));
+  expect(screen.getByTestId("location")).toHaveTextContent(/^\/market\/holding\/2454$/);
+  await user.click(within(header).getByRole("button", { name: "返回" }));
+  await advance(0);
+  expect(screen.getByTestId("location")).toHaveTextContent(/^\/market$/);
+});
+
 function noteBlock(): HTMLElement {
   return screen.getByRole("region", { name: "筆記" });
 }
+
+// Answers the note's save with the note the request sends, as the server does.
+function echoSavedNote(): void {
+  const answer = sendRequest.getMockImplementation();
+  sendRequest.mockImplementation(
+    async (endpoint: string, method?: string, body?: string) =>
+      endpoint.startsWith("stock-memo/") && method === "post"
+        ? { company_name: "台積電", business: "", ...JSON.parse(body ?? "{}") }
+        : answer?.(endpoint, method, body),
+  );
+}
+
+function toastTexts(): string[] {
+  return store.getState().toast.toasts.map((toast) => toast.text);
+}
+
+async function saveNoteThroughEditor(
+  user: ReturnType<typeof userEvent.setup>,
+  openLabel: string,
+  note: string,
+  saveLabel: string,
+): Promise<void> {
+  await user.click(within(noteBlock()).getByRole("button", { name: openLabel }));
+  const field = within(screen.getByRole("dialog")).getByRole("textbox");
+  await user.clear(field);
+  if (note) await user.type(field, note);
+  await user.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: saveLabel }),
+  );
+  await advance(0);
+}
+
+test("[STOCK-R14.1] saves a new note without its surrounding spaces", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  echoSavedNote();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await saveNoteThroughEditor(user, "寫筆記", "  等法說會  ", "新增筆記");
+  expect(sendRequest).toHaveBeenCalledWith(
+    "stock-memo/2330",
+    "post",
+    JSON.stringify({ sid: "2330", note: "等法說會" }),
+  );
+  expect(toastTexts()).toContain("筆記已更新");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("[STOCK-R14.2] shows the changed note when the editor opens again", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, [], "等法說會");
+  await showStandardDetails("/market/2330", "intraday");
+  echoSavedNote();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await saveNoteThroughEditor(user, "編輯", "法說會後再加碼", "儲存筆記");
+  expect(toastTexts()).toContain("筆記已更新");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await user.click(within(noteBlock()).getByRole("button", { name: "編輯" }));
+  expect(within(screen.getByRole("dialog")).getByRole("textbox")).toHaveValue(
+    "法說會後再加碼",
+  );
+});
+
+test("[STOCK-R14.3] opens an empty editor after the note is cleared", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, [], "等法說會");
+  await showStandardDetails("/market/2330", "intraday");
+  echoSavedNote();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await saveNoteThroughEditor(user, "編輯", "", "儲存筆記");
+  expect(screen.getByRole("dialog", { name: "清空筆記？" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "清空筆記" }));
+  await advance(0);
+  expect(toastTexts()).toContain("筆記已更新");
+  await user.click(within(noteBlock()).getByRole("button", { name: "寫筆記" }));
+  expect(within(screen.getByRole("dialog")).getByRole("textbox")).toHaveValue("");
+});
 
 test("[STOCK-R18.1] shows the note", async () => {
   companyInfoOf = (sid) => makeCompanyInfo(sid, [], "等法說會");
