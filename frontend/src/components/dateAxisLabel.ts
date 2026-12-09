@@ -72,17 +72,18 @@ function makeIndexToLabel(
 
   const lastIndex = calendarDates.length - 1;
   const gapAtCap = lastIndex / maxLabels;
-  // Dates missing from the data, such as weekends in trading data, can put boundaries on
-  // neighboring points. On the narrowest chart of each layout, three quarters of the gap
-  // at the cap is the widest label plus 3px, so labels this far apart do not overlap.
-  const minGap = (gapAtCap * 3) / 4;
-  // A label is centered on its point, and in the narrow layout the chart's left edge is
-  // the screen edge. On the narrowest chart of each layout, which is the market index
-  // chart, half the gap at the cap is half of a day label ("11/16" is 30px at 11px) plus
-  // 7px, and a third of it is half of a month or year label ("2026" is 26px) plus 1px.
-  const leftClearance =
-    step.unit === "day" || step.unit === "week" ? gapAtCap / 2 : gapAtCap / 3;
-  let previousLabelIndex = leftClearance - minGap;
+  // Dates missing from the data, such as weekends or a holiday closure in trading data,
+  // can put boundaries close together, and a label is centered on its point, where in the
+  // narrow layout the chart's left edge is the screen edge. Both distances are fractions
+  // of the gap at the cap, sized for the widest label of the step on the narrowest chart,
+  // the narrow market index chart, where that gap is 43px:
+  // - Day labels ("11/16") are 30px at 11px, so labels 3/4 of the gap apart are 3px
+  //   clear, and a label 1/2 of the gap from the edge is 7px clear.
+  // - Month and year labels ("2026") are 26px, so labels 2/3 of the gap apart are 2px
+  //   clear, and a label 1/3 of the gap from the edge is 1px clear.
+  const isDayLabel = step.unit === "day" || step.unit === "week";
+  const minGap = gapAtCap * (isDayLabel ? 3 / 4 : 2 / 3);
+  let previousLabelIndex = gapAtCap * (isDayLabel ? 1 / 2 : 1 / 3) - minGap;
   const indexToLabel = new Map<number, string>();
   for (const index of boundaryIndexes) {
     if (index - previousLabelIndex < minGap) continue;

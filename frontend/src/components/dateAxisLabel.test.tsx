@@ -170,8 +170,38 @@ test("keeps labels of trading data off neighboring points", () => {
   const dates = makeDailyDates("2026-11-26", "2026-12-09").filter(
     (date) => !isWeekend(date),
   );
-  const labeledIndexes = getLabels(dates, true).map(([date]) => dates.indexOf(date));
-  for (let index = 1; index < labeledIndexes.length; index++) {
-    expect(labeledIndexes[index] - labeledIndexes[index - 1]).toBeGreaterThan(1);
-  }
+  expect(getLabels(dates, true)).toEqual([
+    ["2026-11-27", "11/27"],
+    ["2026-12-01", "12/1"],
+    ["2026-12-03", "12/3"],
+    ["2026-12-07", "12/7"],
+    ["2026-12-09", "12/9"],
+  ]);
+});
+
+test("labels 8 days every other day whatever day they start on", () => {
+  expect(getLabels(makeDailyDates("2026-12-05", "2026-12-12"), true)).toEqual([
+    ["2026-12-06", "12/6"],
+    ["2026-12-08", "12/8"],
+    ["2026-12-10", "12/10"],
+    ["2026-12-12", "12/12"],
+  ]);
+});
+
+test("keeps a month label after a holiday closure in trading data", () => {
+  const closedDates = new Set([
+    ...makeDailyDates("2026-02-12", "2026-02-20"),
+    "2026-02-27",
+  ]);
+  const dates = makeDailyDates("2025-11-03", "2026-12-09").filter(
+    (date) => !isWeekend(date) && !closedDates.has(date),
+  );
+  expect(getLabels(dates, true).map(([, label]) => label)).toEqual([
+    "2026",
+    "3月",
+    "5月",
+    "7月",
+    "9月",
+    "11月",
+  ]);
 });

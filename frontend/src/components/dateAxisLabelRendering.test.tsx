@@ -65,31 +65,35 @@ interface DrawnLabel {
   right: number;
 }
 
-// Reads the bounds ECharts gives each date label, which sit below the plot. A price
-// label at the bottom of the price axis can sit as low.
+// Reads the bounds ECharts gives each date label, which sit below the plot. Price labels
+// are hidden, since the lowest one can sit as low.
 function getDrawnDateLabels(option: EChartsOption, width: number): DrawnLabel[] {
-  return renderSsrChart(option, { width, height: CHART_HEIGHT }, (chart) =>
-    chart
-      .getZr()
-      .storage.getDisplayList()
-      // ECharts draws each line of a label's text as a TSpan.
-      .filter((element) => element.type === "tspan")
-      .map((element) => {
-        const bounds = element.getBoundingRect().clone();
-        bounds.applyTransform(element.getComputedTransform());
-        return { text: String((element.style as { text: unknown }).text), bounds };
-      })
-      .filter(
-        ({ text, bounds }) =>
-          bounds.y > CHART_HEIGHT - 30 &&
-          /^(\d{1,2}\/\d{1,2}|\d{1,2}月|\d{4})$/.test(text),
-      )
-      .map(({ text, bounds }) => ({
-        text,
-        left: bounds.x,
-        right: bounds.x + bounds.width,
-      }))
-      .sort((a, b) => a.left - b.left),
+  const yAxes = Array.isArray(option.yAxis) ? option.yAxis : [option.yAxis];
+  const optionWithoutPriceLabels = {
+    ...option,
+    yAxis: yAxes.map((yAxis) => ({ ...yAxis, axisLabel: { show: false } })),
+  } as EChartsOption;
+  return renderSsrChart(
+    optionWithoutPriceLabels,
+    { width, height: CHART_HEIGHT },
+    (chart) =>
+      chart
+        .getZr()
+        .storage.getDisplayList()
+        // ECharts draws each line of a label's text as a TSpan.
+        .filter((element) => element.type === "tspan")
+        .map((element) => {
+          const bounds = element.getBoundingRect().clone();
+          bounds.applyTransform(element.getComputedTransform());
+          return { text: String((element.style as { text: unknown }).text), bounds };
+        })
+        .filter(({ bounds }) => bounds.y > CHART_HEIGHT - 30)
+        .map(({ text, bounds }) => ({
+          text,
+          left: bounds.x,
+          right: bounds.x + bounds.width,
+        }))
+        .sort((a, b) => a.left - b.left),
   );
 }
 
@@ -105,7 +109,7 @@ describe.each(
       2922,
     ].flatMap((dayCount) =>
       [true, false].flatMap((isNarrowLayout) =>
-        // The stock and market index charts get trading days only.
+        // Weekdays only stand in for trading data.
         [false, true].map((isWeekdaysOnly) => ({
           ...chart,
           dayCount,
