@@ -3,8 +3,8 @@
 // draft in design/ renders with the app's real styles instead of copies.
 //
 // Runs inside the frontend dev image, which has `sass` installed; see the
-// product-designer skill for the command. Expects frontend/src at /app/src and
-// design/ at /design.
+// product-designer skill for the command. Expects frontend/ at /app and design/
+// at /design.
 
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -15,6 +15,8 @@ const sass = require("sass");
 
 const SRC_DIR = "/app/src";
 const OUT_FILE = "/design/shared/components.css";
+const LOCK_FILE = "/app/package-lock.json";
+const FONT_PACKAGE = "@fontsource-variable/chiron-goround-tc";
 
 // The components a draft may render. A component's `<Name>.module.scss` is a CSS
 // module, whose classes become `<Name>_<class>`, the frontend's dev class name
@@ -48,6 +50,14 @@ body {
   overflow: auto;
 }
 `;
+
+// The frontend bundles its font from node_modules, which design-server cannot
+// reach, so drafts load the same version from jsDelivr, which serves npm packages.
+function makeFontImport() {
+  const lock = JSON.parse(readFileSync(LOCK_FILE, "utf8"));
+  const { version } = lock.packages[`node_modules/${FONT_PACKAGE}`];
+  return `@import url("https://cdn.jsdelivr.net/npm/${FONT_PACKAGE}@${version}/index.css");`;
+}
 
 function compileFile(file) {
   return sass.compile(file, { style: "expanded", loadPaths: [SRC_DIR] }).css;
@@ -140,5 +150,5 @@ const body = sections
   .join("\n\n");
 
 mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-writeFileSync(OUT_FILE, `${header}\n\n${body}\n`);
+writeFileSync(OUT_FILE, `${header}\n\n${makeFontImport()}\n\n${body}\n`);
 console.log(`Wrote ${OUT_FILE}`);
