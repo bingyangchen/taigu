@@ -139,6 +139,10 @@ function makeMarketStockValues(
   };
 }
 
+// CLDR sorts zh-Hant by stroke count by default. Node 22 (ICU 76.1), macOS Chrome 158,
+// macOS JavaScriptCore and Safari on the iOS 26.2 simulator all put 「中華電、台塑、
+// 台積電、聯發科、鴻海」 in that order; Android Chrome and Firefox are
+// untested.
 const stockNameCollator = new Intl.Collator("zh-Hant");
 
 const sortKeyToValue: Record<

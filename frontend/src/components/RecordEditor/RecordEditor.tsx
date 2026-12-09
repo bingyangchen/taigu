@@ -153,7 +153,10 @@ export const EditorDateField = forwardRef<EditorDateFieldHandle, EditorDateField
           describedBy={notice ? messageId : undefined}
           onChange={(date) => {
             // A date picker's clear button empties the field; React then puts the
-            // controlled value back, so the date is never empty.
+            // controlled value back, so the date is never empty. On macOS Chrome 158,
+            // Backspace on the focused field also cleared one of its
+            // year, month, and day parts and fired `change` with "", and the field
+            // still showed the original date afterward.
             if (date !== "") onChange(date);
           }}
         />
@@ -591,7 +594,12 @@ export function RecordEditorFrame({
   // Fixing the page to the visible area undoes the browser's own scroll to the
   // focused field, and the keyboard layout changes the summary's height. Only a new
   // height calls for this: `offsetTop` changes on every frame while the page pans,
-  // and scrolling the field back then would fight the user.
+  // and scrolling the field back then would fight the user. On the iOS 26.2 simulator,
+  // the editor pages kept their primary button above the keyboard and
+  // their focused field and stock list clear of the summary, in Safari and, except
+  // the handling fee discount page, in the home-screen web app. The test covered
+  // picking a stock, expanding a collapsed section, Safari's next-field arrows, and
+  // Zhuyin input in the stock field.
   const keyboardViewportHeight = keyboardViewport?.height;
   useLayoutEffect(() => {
     if (keyboardViewportHeight === undefined) return;

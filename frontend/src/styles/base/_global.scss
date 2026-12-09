@@ -62,7 +62,12 @@ textarea {
 // See `useAppPageMenus`: on an app page, such as Main, Settings, or the admin console,
 // a long press on a link or an image does nothing, as in a native app, instead of
 // opening Safari's preview. Selectable text still shows its Copy menu. Pages outside
-// the app, such as the welcome and legal pages, keep the preview.
+// the app, such as the welcome and legal pages, keep the preview. Checked
+// on the iOS 26.2 simulator: without this rule, a long press on a dashboard card in
+// iPad mini Safari showed the linked page's preview and its menu; with it, cards,
+// navigation tabs, and the install prompt's icon showed none, a released long press on
+// a card in the home-screen web app still opened the card's page, and text fields kept
+// their Paste, Cut, and Copy menus.
 body.app-page {
   -webkit-touch-callout: none;
 }

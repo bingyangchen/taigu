@@ -96,7 +96,9 @@ function Main() {
   const stopRestoringPositionRef = useRef<(() => void) | null>(null);
 
   // In Main rather than the sidebar, so an editor opened from the sidebar stays open
-  // when the sidebar goes away in the narrow layout.
+  // when the sidebar goes away in the narrow layout. On macOS Chrome, a cash
+  // dividend editor opened at 768 × 1024 kept its entered amount after the window
+  // shrank to 390 × 844.
   const [activeSideBarModalName, setActiveSideBarModalName] =
     useState<AddOrSearchModalName | null>(null);
 
@@ -152,7 +154,11 @@ function Main() {
     const container = getScrollContainer();
     if (!container) return;
     // An iOS rubber-band bounce past the bottom reports a scroll position beyond the
-    // end, and its way back would read as scrolling up.
+    // end, and its way back would read as scrolling up and float the search box out.
+    // On the iOS 26.2 simulator's iPhone 17 Pro, Safari's narrow dashboard
+    // could scroll to 723, a fast fling bounced `window.scrollY` up to 1136, and
+    // `clientHeight` matched `innerHeight` at the top and at the bottom, so the
+    // maximum from `clientHeight` is the real one.
     const top = Math.min(getScrollTop(container), getMaxScrollTop(container));
     if (top === lastDispatchedScrollTopRef.current) return;
     lastDispatchedScrollTopRef.current = top;

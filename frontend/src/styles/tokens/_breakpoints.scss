@@ -30,7 +30,11 @@ $breakpoints: (
 }
 
 // The narrow and wide layouts of ui-guidelines.md's 「版面」. A viewport narrower or
-// shorter than these gets the narrow layout.
+// shorter than these gets the narrow layout. On the iOS 26.2 simulator, an iPhone 17
+// Pro in landscape got the narrow layout in Safari and in the home-screen web app,
+// and an iPad mini kept the wide layout when its keyboard covered half the
+// landscape screen, because the layout viewport keeps its height, and while Safari
+// was pinch-zoomed.
 $narrow-layout-width: 600px;
 $narrow-layout-height: 480px;
 

@@ -17,7 +17,7 @@ A change is made in one session. The user agrees to what it does before any code
    - Any edit to the rule of a requirement or a scenario belongs in the "Spec 變更", even when the code already behaves as the new text says. When a spec and the code disagree, the "問題" states the mismatch, and the user confirms which side is intended: if the code, the change edits the spec; if the spec, the change is a bug fix that restores it.
    - Spec edits that alter no behavior need no agreement, such as:
      - A diagram or a rationale.
-     - A record in `architecture.md` of tested behavior or of a mechanism the code already has.
+     - A record of tested behavior, or a record in `architecture.md` of a mechanism the code already has.
      - Removing a rule or scenario that `references/spec-conventions.md` keeps out of a spec.
      - A scenario for a boundary of an agreed rule that `references/spec-conventions.md` asks a scenario for.
      - Renumbering the IDs the branch added, as `references/spec-conventions.md` requires.

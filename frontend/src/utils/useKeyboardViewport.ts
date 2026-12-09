@@ -22,6 +22,9 @@ export function useKeyboardViewport(isEnabled: boolean): KeyboardViewport | null
       // Not `window.innerHeight`: Safari on the iOS 26.2 simulator scrolls the
       // document past its end to reveal a focused field and shrinks `innerHeight`
       // by that distance, while `clientHeight` keeps the layout viewport's height.
+      // After the trade record editor moved focus to a field under the
+      // keyboard, `innerHeight` fell from 714 to 538 with the visual viewport at 404,
+      // 134px apart and under KEYBOARD_MIN_HEIGHT, while `clientHeight` stayed 714.
       const isKeyboardOpen =
         visualViewport.scale <= UNZOOMED_MAX_SCALE &&
         document.documentElement.clientHeight - visualViewport.height >=

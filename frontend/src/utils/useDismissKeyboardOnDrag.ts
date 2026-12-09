@@ -12,10 +12,19 @@ function getFocusedTextField(container: HTMLElement): HTMLElement | null {
  * While a text field inside `containerRef` has the focus, closes the on-screen
  * keyboard once the user drags the page, the way a native list does.
  *
+ * iOS leaves the keyboard open during a drag: on the iOS 26.2 simulator's home-screen
+ * web app, the page scrolled above the keyboard and carried the bottom
+ * navigation bar and the speed dial up with it. Hiding those bars while the keyboard
+ * is open would still leave the page scrolling above the keyboard, and iOS supports
+ * neither the viewport's `interactive-widget` nor the VirtualKeyboard API that could
+ * keep the layout clear of it.
+ *
  * A drag is left alone when it starts after a long press on the focused field, which
  * moves the caret, or on another part of the element marked `data-keyboard-field`
  * that holds the focused field, such as its clear button or its suggestion list,
- * which closes when the field loses the focus.
+ * which closes when the field loses the focus. On the iOS 26.2 simulator's Safari,
+ * a drag on the trade record editor's 「最近記過」 list scrolled the list and
+ * kept the keyboard, and a drag after a long press on 「成交股數」 kept the keyboard.
  */
 export function useDismissKeyboardOnDrag(
   containerRef: RefObject<HTMLElement | null>,

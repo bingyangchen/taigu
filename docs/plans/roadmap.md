@@ -140,7 +140,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - 綠界在扣款日的哪個時段扣款，還沒有實測。如果綠界的扣款排在隔天 03:40 之後，到期處理會在扣款之前判定這一期沒有扣款成功並終止定期扣款。目標是實測扣款的時段，必要時把判定的時間往後移。
 - 綠界每期的扣款日從第一次授權的日期起算，還是從結帳建立的時間（`MerchantTradeDate`）起算，還沒有實測。兩者不在同一天時（例如在 23:59 開啟付款頁、00:01 付款），本期的結束日會比扣款日早或晚一天。目標是實測之後，必要時改用綠界通知裡的付款時間或結帳建立的時間推算本期，這會改到 BILL-R14。
 - 第二期以後 `PeriodReturnURL` 送來的 `TotalSuccessTimes` 是不是跟查詢的結果一樣算進第一次扣款，還沒有實測。不一樣的話，後端從查詢結果與從通知記下的同一次扣款會對不上，本期可能延後兩次。目標是實測，必要時改用兩邊都有的扣款編號對應。
-- 從綠界的付款頁按上一頁、瀏覽器從 bfcache 還原方案頁的情況，還沒有在真的瀏覽器實測（見 architecture.md 的「從綠界付款頁回到方案頁」）。目標是在桌面與手機的瀏覽器上實測，確認 BILL-R17.2 的結果。
+- 從綠界的付款頁按上一頁、瀏覽器從 bfcache 還原方案頁的情況，還沒有在真的瀏覽器實測（前端的處理見 `frontend/src/pages/Settings/CurrentPlan/CurrentPlan.tsx` 的 `pageshow` listener）。目標是在桌面與手機的瀏覽器上實測，確認 BILL-R17.2 的結果。
 - 等待期內方案頁還顯示「停止自動續訂」時，訂閱可能已經變成未訂閱，例如凌晨的到期處理照 BILL-R22 結束了訂閱，或使用者在另一個分頁停止了自動續訂。使用者這時再按停止，後端照 BILL-R23 拒絕，確認視窗顯示後端的英文訊息而且不關閉，方案頁也停在舊的內容。目標是確認視窗關閉，方案頁更新成目前的狀態，並說明自動續訂已經結束。
 - 使用者付款之後被綠界帶回方案頁時，如果後端還沒處理付款成功的通知，方案頁仍顯示試用中或 Free 方案，以及「方案選擇」，後端之後收到通知時，方案頁也不會自己更新。使用者以為付款沒成功、再付一次的話，會照 BILL-R27 被多扣一筆。綠界帶回瀏覽器與送出 `ReturnURL` 通知的先後還沒有實測。目標是付款成功的使用者回到方案頁之後，不用自己重新整理，方案頁就會在後端記下付款之後顯示自動續訂中。
 - 後端沒有收到第一次付款的通知（`ReturnURL`）時，例如後端停機、綠界當天重送的通知也都沒收到，使用者已經付了款，訂閱卻仍是試用中或未訂閱，綠界之後照樣每期扣款；使用者照 BILL-R17 再付款一次的話，會同時有兩份定期扣款，後端照 BILL-R27 也不會終止第一份定期扣款。目標是後端最後一定會知道這筆付款，做法例如讓每天的到期處理向綠界查詢還沒完成的結帳。
@@ -208,13 +208,13 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
   交易紀錄、現金股利紀錄、買賣計畫、手續費折讓與問題回報的編輯頁有很多相似但不完全相同的行為，例如什麼時候出現「捨棄變更？」確認視窗、找不到要編輯的資料時顯示什麼、離開後回到哪一頁，以及儲存失敗時是否保留輸入的內容，spec 在每個能力各寫一次。修這一項時，一併決定要不要把這些行為整理成一條共用的規則，例如寫進 ui-guidelines.md，各能力的 spec 只寫自己的編輯頁不同的地方。
 - 編輯交易紀錄、現金股利紀錄、買賣計畫或手續費折讓儲存成功，以及刪除紀錄、買賣計畫或手續費折讓成功之後，都不顯示成功的 toast，不符合 ui-guidelines.md 成功後顯示 toast 的預設。目標是決定這些操作要不要顯示 toast，不顯示的話在 spec 記下理由。
-- 下面這些行為還沒在 Android Chrome 上實測。目標是在 Android Chrome 上確認下面這些行為，並把實測的行為記進 architecture.md：
-  - 鍵盤彈出時，前端把窄版的編輯頁固定在 `visualViewport` 的範圍內（見 architecture.md 的「交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器」），這項行為只在 iOS 26.2 模擬器的 Safari 與 PWA 實測過。目標是鍵盤彈出時主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住。
-  - 窄版的 bottom sheet 在 Android Chrome 改用 `keyboard-inset-height` 貼在鍵盤上方（見 architecture.md 的「Bottom Sheet」）。目標是 bottom sheet 的底部貼在鍵盤上方。
+- 下面這些行為還沒在 Android Chrome 上實測。目標是在 Android Chrome 上確認下面這些行為，並把實測的行為記在各自程式碼的註解裡：
+  - 鍵盤彈出時，前端把窄版的編輯頁固定在 `visualViewport` 的範圍內（見 `frontend/src/utils/useKeyboardViewport.ts`），這項行為只在 iOS 26.2 模擬器的 Safari 與 PWA 實測過。目標是鍵盤彈出時主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住。
+  - 窄版的 bottom sheet 在 Android Chrome 改用 `keyboard-inset-height` 貼在鍵盤上方（見 `frontend/src/components/BottomSheet/BottomSheet.tsx`）。目標是 bottom sheet 的底部貼在鍵盤上方。
   - 使用者點 bottom sheet 裡的欄位時，前端自己讓欄位取得焦點，並把游標放在點的位置。目標是游標出現在點的位置，頁面不跳動。
   - 使用者的手指碰到 bottom sheet 的頂端時，前端收起鍵盤。目標是鍵盤收起。
-- 前端在日期欄位被清空時恢復原本的日期，這項行為還沒在 iOS Safari、iOS 的 PWA 與 Android Chrome 上實測。目標是在這三個平台上，日期欄位不會被清空，並把實測的行為記進 architecture.md。
-- 依可用空間切換版面之後，下面這些行為只在 iPad 模擬器與桌面 Chrome 實測過（見 architecture.md 的「前端」）。目標是在實機上確認下面這些行為，並把結果記進 architecture.md：
+- 前端在日期欄位被清空時恢復原本的日期，這項行為還沒在 iOS Safari、iOS 的 PWA 與 Android Chrome 上實測。目標是在這三個平台上，日期欄位不會被清空，並把實測的行為記在 `RecordEditor.tsx` 日期欄位的註解裡。
+- 依可用空間切換版面之後，下面這些行為只在 iPad 模擬器與桌面 Chrome 實測過（見 `frontend/src/styles/tokens/_breakpoints.scss` 的註解）。目標是在實機上確認下面這些行為，並把結果記在同一段註解裡：
   - Android Chrome 與 Android 的 PWA 在鍵盤彈出時，不會從寬版切換成窄版。
   - 訪客在 LINE 這類 App 內建的瀏覽器點歡迎頁的法律頁面連結，看完之後能回到歡迎頁。
 
@@ -253,6 +253,10 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 ### 手動檢查改成前端 Unit Test
 
 讓前端 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。`tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
+
+### 外部服務的 Integration Test
+
+讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析證交所與櫃買中心的收盤行情 API、證交所的國際證券辨識號碼查詢頁面，以及綠界定期扣款的查詢與終止，這些服務的回應格式與 error code 目前只記在程式碼的註解裡，例如休市日證交所的回應沒有 `tables`、終止已經終止的定期扣款時綠界回 `RtnCode` `90100149`，而 `tests/integration/` 只有 `market` 的一個檔案。目標是替這些行為補上 `tests/integration/` 的 test。寫 change 時要決定綠界的 test 用哪個 stage 環境的測試特店，以及要先建立哪些定期扣款才能重複執行。
 
 ### API 整理
 

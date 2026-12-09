@@ -71,9 +71,10 @@ export default function OfflineNotice({
     () => getOfflineDelayLeft(pageDrawnAt) === 0,
   );
 
-  // On iOS the on-screen keyboard carries elements fixed to the bottom up above it,
-  // where the notice would cover the field being typed in (see architecture.md). The
-  // overlap check in place() is not enough alone (ACCT-R18's rationale).
+  // On iOS the on-screen keyboard carries elements fixed to the bottom up above it
+  // (iOS 26.2 simulator's home-screen web app), where the notice would cover
+  // the field being typed in. The overlap check in place() is not enough alone
+  // (ACCT-R18's rationale).
   const isKeyboardOpen = useKeyboardViewport(!isOnline) !== null;
   const isOverLoadingScreen = useIsLoadingScreenShown();
   const isShown = !isOnline && hasBeenOfflineLongEnough && !isKeyboardOpen;

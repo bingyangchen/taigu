@@ -31,7 +31,9 @@ $sort-icon-size: 12px;
   // yet the same color as the frosted card: the card's color over the page's gradient
   // fixed to the viewport. A backdrop-filter would only blur the rows, not hide them.
   // A browser that ignores fixed backgrounds gives the header the gradient's top color,
-  // a shade off; architecture.md records that Safari on iPadOS 26.2 does not.
+  // a shade off. Safari on the iOS 26.2 simulator's iPad Pro 11-inch applied `fixed`:
+  // with a red-to-blue test gradient, the header's color continued the card's
+  // below it instead of showing the gradient's red top.
   thead th {
     position: sticky;
     top: 0;

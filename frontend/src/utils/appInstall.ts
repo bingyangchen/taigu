@@ -29,11 +29,16 @@ const DIRECT_INSTALL: InstallMethod = { kind: "direct" };
 // not clear it, because it belongs to the browser, not the account.
 const PROMPT_OFF_STORAGE_KEY = "install-prompt-off";
 // Set in sessionStorage once the user closes the prompt, so it holds for this tab
-// across reloads, and a new tab starts without it (INSTALL-R2).
+// across reloads, and a new tab starts without it (INSTALL-R2). Safari on the iOS 26.2
+// simulator kept it when it reloaded a tab whose WebContent process had
+// ended, as Safari ends it to drop a background tab from memory, but cleared it when
+// Safari itself restarted and restored the tab.
 const PROMPT_CLOSED_STORAGE_KEY = "install-prompt-closed";
 
 // Tokens of the iOS browsers and in-app browsers that send a Safari-like User-Agent
-// but cannot follow the Safari or Chrome steps (architecture.md「安裝 Taigu」).
+// but cannot follow the Safari or Chrome steps. Brave, SFSafariViewController in other
+// apps, and other browsers that send Safari's User-Agent unchanged cannot be told
+// apart from Safari, so they get Safari's steps (INSTALL-R1).
 // Instagram and KakaoTalk may put a space before the version instead of a slash.
 const OTHER_IOS_BROWSER_PATTERN =
   /\b(?:FxiOS|EdgiOS|OPiOS|OPT|GSA|Line|DuckDuckGo|YaBrowser|MicroMessenger|FBAV|FBIOS|FBAN)\/|\b(?:Instagram|KAKAOTALK)[ /]/u;
@@ -64,6 +69,8 @@ export function listenForInstallPrompt(): void {
     deferredPrompt = event as BeforeInstallPromptEvent;
     notify();
   });
+  // Also covers an install from Chrome's own address bar while Taigu's prompt shows,
+  // after which the saved event can no longer prompt.
   window.addEventListener("appinstalled", () => {
     deferredPrompt = null;
     notify();
@@ -91,14 +98,17 @@ function parseStepGuide(
     device = "ipad";
   } else if (/\bMacintosh\b/u.test(userAgent) && maxTouchPoints > 1) {
     // iPadOS Safari sends the Mac User-Agent by default, and so does iPhone Safari on
-    // a desktop site; a Mac has no touch screen.
+    // a desktop site; a Mac has no touch screen. On the iOS 26.2 simulator,
+    // iPhone 17 Safari on a desktop site sent the Mac User-Agent with
+    // `maxTouchPoints` 5 and its screen still 402 × 874.
     device = screenShortSide >= MIN_IPAD_SCREEN_SIDE ? "ipad" : "iphone";
   } else {
     return null;
   }
   if (OTHER_IOS_BROWSER_PATTERN.test(userAgent)) return null;
   if (/\bCriOS\//u.test(userAgent)) {
-    // Chrome's steps are checked on a real iPhone, not on an iPad (architecture.md「安裝 Taigu」).
+    // No steps for Chrome on an iPad (INSTALL-R1's rationale). Chrome on a desktop
+    // site sends `CriOS/` too and gets the iPhone steps.
     return device === "iphone" ? { device, browser: "chrome" } : null;
   }
 
@@ -144,8 +154,12 @@ export function useInstallMethod(): InstallMethod {
  * install stops, unless the browser sends `beforeinstallprompt` again, as Chrome does
  * once the user cancels the dialog.
  *
- * This does not use `navigator.install()`: Chrome sends no new event after the user
- * cancels the dialog it opens (architecture.md「安裝 Taigu」).
+ * This does not use `navigator.install()`: on macOS Chrome 158, Chrome
+ * sent no new `beforeinstallprompt` after the user cancelled the dialog that
+ * `navigator.install()` opened, so the install buttons never came back. Its presence
+ * does not tell whether Taigu can be installed either: with Taigu already installed,
+ * Chrome sends no `beforeinstallprompt`, and `navigator.install()` opens a dialog to
+ * pick the app to open with, whose promise never settles.
  */
 export async function promptDirectInstall(): Promise<void> {
   const event = deferredPrompt;

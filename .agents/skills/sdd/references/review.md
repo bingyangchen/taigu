@@ -41,8 +41,8 @@ Handle each finding that holds by the first of these cases that applies. Where t
 - Needs a Diagram, unless pre-existing: draw the diagram in the spec on the branch, and check it against the rules it summarizes.
 - A rare Wrong Behavior finding: only rare findings whose result loses the user's data, gets an amount wrong, or breaks access control are reported, so ask the user about each one like an open question, stating that result.
 - A finding that depends on untested behavior of a browser or an outside service: add no rule or scenario, and handle it by the procedure:
-  - In a plan, state in "做法要點" the result the implementation must reach, and that the implementation records the tested behavior in `architecture.md`.
-  - In an implementation or a change, test the behavior now and record it in `architecture.md`.
+  - In a plan, state in "做法要點" the result the implementation must reach, and that the implementation records the tested behavior where `references/spec-conventions.md` places it.
+  - In an implementation or a change, test the behavior now and record it where `references/spec-conventions.md` places it.
   - In a backfill, ask the user how to settle it, because testing an outside service such as ECPay may need the user's account or a real payment.
 - A pre-existing problem: ask the user about each, like an open question, with one of these recommendations:
   - Fold it into this work, when it lies in a requirement the work already rewrites and the fix is small.
@@ -80,7 +80,7 @@ Checklist:
 - For each situation that the changes touch, applying at once every rule that handles it gives a single result, and every scenario's 結果 follows from its requirement's rule.
 - No changed text restates a rule that another requirement states; it cites that requirement by ID instead.
 - Spec text outside the requirements, such as definitions and flowcharts, agrees with the requirements.
-- No requirement conflicts with the scope or non-goals in `product.md`, with a rule in `ui-guidelines.md`, or with a constraint recorded in `architecture.md`, such as tested behavior of a browser or an outside service.
+- No requirement conflicts with the scope or non-goals in `product.md`, with a rule in `ui-guidelines.md`, or with a constraint or tested behavior that `architecture.md` or a code comment records.
 - Every scenario's 結果 can be judged as met or not met.
 - Every boundary of a rule that the changes add or alter has its own scenario when `references/spec-conventions.md` asks for one.
 - The changes hold no rule or scenario that `references/spec-conventions.md` keeps out of a spec, and no rationale that its "Rationales" section says not to write.
@@ -115,7 +115,7 @@ The labels are:
 
 Do not report a rare Wrong Behavior finding unless its result loses the user's data, gets an amount wrong, or breaks access control.
 
-When a finding's result depends on behavior of a browser or an outside service, such as ECPay, the market data source, or Google sign-in, that `architecture.md` does not record, the sub-agent says so and suggests the result to aim for, not a new rule or scenario.
+When a finding's result depends on behavior of a browser or an outside service, such as ECPay, the market data source, or Google sign-in, that neither `architecture.md` nor a code comment beside the code records, the sub-agent says so and suggests the result to aim for, not a new rule or scenario.
 
 ## Code Review
 

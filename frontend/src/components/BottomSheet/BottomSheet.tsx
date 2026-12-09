@@ -243,7 +243,10 @@ export default function BottomSheet({
   // Safari scrolls the page when a tap focuses a field, to bring the field above the
   // keyboard, which moves the page behind the sheet although the sheet already rides
   // on the keyboard. Focusing the field here instead, with `preventScroll`, leaves the
-  // page in place.
+  // page in place. Safari on the iOS 26.2 simulator scrolled the
+  // same distance even after a `focus` handler moved the field to the top of the
+  // screen, so the scroll does not depend on where the field is, and scrolling the
+  // page back afterward would let the user see it jump.
   const focusTappedFieldInPlace = (event: React.TouchEvent): void => {
     const field = event.target;
     const tapStart = tapStartRef.current;
@@ -275,8 +278,8 @@ export default function BottomSheet({
   const viewportAboveKeyboard = isTouchingAndMoving ? null : keyboardViewport;
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
-    // Any touch on the sheet's top puts the keyboard away, a tap included
-    // (architecture.md, "Bottom Sheet").
+    // Any touch on the sheet's top puts the keyboard away, a tap included, as dragging
+    // a native sheet does. Checked on the iOS 26.2 simulator's Safari.
     if (keyboardViewport && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
