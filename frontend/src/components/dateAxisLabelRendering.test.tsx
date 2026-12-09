@@ -4,6 +4,7 @@ import type { EChartsOption } from "echarts";
 import { describe, expect, test } from "vitest";
 
 import { renderSsrChart } from "../testing/ssrChart";
+import { getDateStringList } from "../utils/date";
 import { makeDateAxisLabel } from "./dateAxisLabel";
 import { makeHistoricalPriceChartOption } from "./HistoricalPriceLineChart/HistoricalPriceLineChart";
 import { makeMarketIndexHistoricalChartOption } from "./MarketIndexHistoricalLineChart/MarketIndexHistoricalLineChart";
@@ -14,10 +15,9 @@ const CHART_HEIGHT = 240;
 const NARROW_CHART_WIDTH = 320;
 const WIDE_CHART_WIDTH = 480;
 
+// The last `dayCount` days up to 2026-12-09.
 function makeDailyDates(dayCount: number): string[] {
-  return Array.from({ length: dayCount }, (_, index) =>
-    new Date(Date.UTC(2026, 11, 9 - dayCount + 1 + index)).toISOString().slice(0, 10),
-  );
+  return getDateStringList(new Date(2026, 11, 10 - dayCount), new Date(2026, 11, 9));
 }
 
 const DATE_CHARTS: {
@@ -90,7 +90,7 @@ function getDrawnDateLabels(option: EChartsOption, width: number): DrawnLabel[] 
 
 describe.each(
   DATE_CHARTS.flatMap((chart) =>
-    [30, 91, 365, 731, 2922].flatMap((dayCount) =>
+    [8, 13, 30, 91, 365, 731, 2922].flatMap((dayCount) =>
       [true, false].map((isNarrowLayout) => ({ ...chart, dayCount, isNarrowLayout })),
     ),
   ),

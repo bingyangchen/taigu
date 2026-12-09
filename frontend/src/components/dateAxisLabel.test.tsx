@@ -2,19 +2,11 @@
 
 import { describe, expect, test } from "vitest";
 
+import { dateStringToDate, getDateStringList } from "../utils/date";
 import { makeDateAxisLabel } from "./dateAxisLabel";
 
 function makeDailyDates(firstDate: string, lastDate: string): string[] {
-  const dates: string[] = [];
-  const last = new Date(`${lastDate}T00:00:00Z`);
-  for (
-    const date = new Date(`${firstDate}T00:00:00Z`);
-    date <= last;
-    date.setUTCDate(date.getUTCDate() + 1)
-  ) {
-    dates.push(date.toISOString().slice(0, 10));
-  }
-  return dates;
+  return getDateStringList(dateStringToDate(firstDate), dateStringToDate(lastDate));
 }
 
 // Returns each labeled date with its label, in axis order.
@@ -66,8 +58,8 @@ describe.each([true, false])("isNarrowLayout: %s", (isNarrowLayout) => {
 });
 
 test("labels two years every three months in the wide layout", () => {
+  // 2025-01-01 is too close to the left edge to keep its label.
   expect(getLabels(makeDailyDates("2024-12-10", "2026-12-09"), false)).toEqual([
-    ["2025-01-01", "2025"],
     ["2025-04-01", "4月"],
     ["2025-07-01", "7月"],
     ["2025-10-01", "10月"],
@@ -106,6 +98,16 @@ test("labels eight years by year in the wide layout and every two years in the n
   ]);
 });
 
+test("labels 8 days every other day in the narrow layout", () => {
+  // Every day would be 7 labels, over the cap, and every Monday only one.
+  expect(getLabels(makeDailyDates("2026-12-02", "2026-12-09"), true)).toEqual([
+    ["2026-12-03", "12/3"],
+    ["2026-12-05", "12/5"],
+    ["2026-12-07", "12/7"],
+    ["2026-12-09", "12/9"],
+  ]);
+});
+
 test("labels a few days by day", () => {
   expect(getLabels(makeDailyDates("2026-12-06", "2026-12-09"), true)).toEqual([
     ["2026-12-07", "12/7"],
@@ -123,13 +125,13 @@ test("puts a label on the first trading day of a period", () => {
   expect(getLabels(dates, true)).toContainEqual(["2026-03-02", "3月"]);
 });
 
-test("leaves out a boundary next to the label before it", () => {
+test("leaves out a boundary next to the label before it in the wide layout", () => {
   // The data misses the week of 2026-11-16, so the Mondays before and after that week
   // would label neighboring points.
   const dates = makeDailyDates("2026-10-12", "2026-12-09").filter(
     (date) => date <= "2026-11-09" || date >= "2026-11-24",
   );
-  const labels = getLabels(dates, true).map(([date]) => date);
+  const labels = getLabels(dates, false).map(([date]) => date);
   expect(labels).toContain("2026-11-09");
   expect(labels).not.toContain("2026-11-24");
 });
@@ -141,4 +143,26 @@ test("leaves out a boundary next to the left edge", () => {
     "2026-11-23",
     "11/23",
   ]);
+});
+
+test("labels 91 trading days by month in the narrow layout", () => {
+  // Dates missing from the data leave fewer weekly labels than the cap after spacing,
+  // but the step still follows the boundaries the whole span has.
+  const dates = makeDailyDates("2026-09-10", "2026-12-09").filter((date) => {
+    const weekday = dateStringToDate(date).getDay();
+    return weekday !== 0 && weekday !== 6;
+  });
+  expect(getLabels(dates, true).map(([, label]) => label)).toEqual([
+    "10月",
+    "11月",
+    "12月",
+  ]);
+});
+
+test("keeps a six-month step when spacing would let a finer step fit", () => {
+  expect(
+    getLabels(makeDailyDates("2024-11-15", "2026-12-09"), true).map(
+      ([, label]) => label,
+    ),
+  ).toEqual(["2025", "7月", "2026", "7月"]);
 });

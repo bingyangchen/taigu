@@ -1,3 +1,5 @@
+import { dateStringToDate, getDaysBetween } from "../utils/date";
+
 type CalendarUnit = "day" | "week" | "month" | "year";
 
 interface TickStep {
@@ -5,10 +7,12 @@ interface TickStep {
   count: number;
 }
 
-// From finest to coarsest. Month and year steps count from January and from year 0,
-// so a 3-month step marks January, April, July, and October.
+// From finest to coarsest. Each step counts from a fixed start, so the dates it marks
+// do not depend on where the axis starts: a 2-day step counts from 1970-01-01, and a
+// 3-month step marks January, April, July, and October.
 const TICK_STEPS: TickStep[] = [
   { unit: "day", count: 1 },
+  { unit: "day", count: 2 },
   { unit: "week", count: 1 },
   { unit: "month", count: 1 },
   { unit: "month", count: 2 },
@@ -21,7 +25,6 @@ const TICK_STEPS: TickStep[] = [
 
 const NARROW_LAYOUT_MAX_LABELS = 6;
 const WIDE_LAYOUT_MAX_LABELS = 9;
-const MILLISECONDS_PER_DAY = 86400000;
 
 interface CalendarDate {
   year: number;
@@ -58,40 +61,42 @@ function makeIndexToLabel(
   }
 
   const maxLabels = isNarrowLayout ? NARROW_LAYOUT_MAX_LABELS : WIDE_LAYOUT_MAX_LABELS;
-  let indexToLabel = new Map<number, string>();
-  for (const step of TICK_STEPS) {
-    indexToLabel = makeStepLabels(calendarDates, step, maxLabels);
-    if (indexToLabel.size <= maxLabels) break;
-  }
-  return indexToLabel;
-}
+  const step =
+    TICK_STEPS.find(
+      (candidate) => getBoundaryIndexes(calendarDates, candidate).length <= maxLabels,
+    ) ?? TICK_STEPS[TICK_STEPS.length - 1];
+  const boundaryIndexes = getBoundaryIndexes(calendarDates, step);
 
-function makeStepLabels(
-  calendarDates: CalendarDate[],
-  step: TickStep,
-  maxLabels: number,
-): Map<number, string> {
   const lastIndex = calendarDates.length - 1;
   const gapAtCap = lastIndex / maxLabels;
   // A label sits at least half the gap at the cap after the one before it, since dates
   // missing from the data can put two boundaries on neighboring points.
   const minGap = gapAtCap / 2;
   // A label is centered on its point, and in the narrow layout the chart's left edge is
-  // the screen edge. Within a quarter of the gap at the cap, about half a label's width
-  // on the narrowest chart of each layout, the first label would be cut off.
-  let previousLabelIndex = gapAtCap / 4 - minGap;
+  // the screen edge. On the narrowest chart of each layout, a third of the gap at the cap
+  // is about half of the widest label ("11/16" is 30px at 11px) plus a few pixels.
+  let previousLabelIndex = gapAtCap / 3 - minGap;
   const indexToLabel = new Map<number, string>();
-  for (let index = 1; index <= lastIndex; index++) {
-    const calendarDate = calendarDates[index];
-    if (
-      index - previousLabelIndex >= minGap &&
-      getPeriodKey(calendarDate, step) !== getPeriodKey(calendarDates[index - 1], step)
-    ) {
-      indexToLabel.set(index, formatLabel(calendarDate, step.unit));
-      previousLabelIndex = index;
-    }
+  for (const index of boundaryIndexes) {
+    if (index - previousLabelIndex < minGap) continue;
+    indexToLabel.set(index, formatLabel(calendarDates[index], step.unit));
+    previousLabelIndex = index;
   }
   return indexToLabel;
+}
+
+// The first point is never a boundary: a label centered on it would be cut off.
+function getBoundaryIndexes(calendarDates: CalendarDate[], step: TickStep): number[] {
+  const boundaryIndexes: number[] = [];
+  for (let index = 1; index < calendarDates.length; index++) {
+    if (
+      getPeriodKey(calendarDates[index], step) !==
+      getPeriodKey(calendarDates[index - 1], step)
+    ) {
+      boundaryIndexes.push(index);
+    }
+  }
+  return boundaryIndexes;
 }
 
 function getPeriodKey(calendarDate: CalendarDate, step: TickStep): number {
@@ -120,11 +125,11 @@ function formatDayLabel(calendarDate: CalendarDate): string {
 }
 
 function parseCalendarDate(dateString: string): CalendarDate {
-  const [year, month, day] = dateString.split("-").map(Number);
+  const date = dateStringToDate(dateString);
   return {
-    year,
-    month: month - 1,
-    day,
-    dayNumber: Date.UTC(year, month - 1, day) / MILLISECONDS_PER_DAY,
+    year: date.getFullYear(),
+    month: date.getMonth(),
+    day: date.getDate(),
+    dayNumber: getDaysBetween("1970-01-01", dateString),
   };
 }

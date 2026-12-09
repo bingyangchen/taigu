@@ -52,8 +52,8 @@ export function makeMarketIndexGrid(isNarrowLayout: boolean) {
 // When the first label sits at the screen edge, it is inset by the page padding to line
 // up with the page's text. The padding around every label makes hideOverlap hide one
 // that comes within SPACE["300"] of another.
-export function makeMarketIndexXAxisLabel<T>(
-  formatLabel: (value: T) => string,
+export function makeMarketIndexXAxisLabel(
+  formatLabel: (minute: number) => string,
   isFirstLabelAtScreenEdge: boolean,
 ) {
   if (!isFirstLabelAtScreenEdge) return { formatter: formatLabel };
@@ -63,10 +63,10 @@ export function makeMarketIndexXAxisLabel<T>(
     // A label's bounds include its padding only when it has a background, and
     // hideOverlap compares those bounds.
     backgroundColor: "transparent",
-    formatter: (value: T, index: number) =>
+    formatter: (minute: number, index: number) =>
       index === 0
-        ? `{${MIN_AXIS_LABEL_RICH_KEY}|${formatLabel(value)}}`
-        : formatLabel(value),
+        ? `{${MIN_AXIS_LABEL_RICH_KEY}|${formatLabel(minute)}}`
+        : formatLabel(minute),
     rich: {
       [MIN_AXIS_LABEL_RICH_KEY]: { padding: [0, 0, 0, SPACE["200"] - sidePadding] },
     },
