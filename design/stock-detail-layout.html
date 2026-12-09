@@ -1021,6 +1021,20 @@
         display: block;
       }
 
+      /* Narrow shows the fact in a bottom sheet, as the company info does on main. */
+      @media (width < 600px), (height < 480px) {
+        .fact_dialog .Modal_main {
+          top: auto;
+          bottom: 0;
+          left: 0;
+          width: 100%;
+          min-width: 0;
+          max-width: none;
+          border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+          transform: none;
+        }
+      }
+
       .fact_dialog_header {
         display: flex;
         align-items: center;
@@ -1819,8 +1833,8 @@
           <button class="text_button" type="button" data-fact-dialog-close>關閉</button>
         </div>
         <div class="fact_dialog_body">
-          <strong>本公司限制員工權利新股收回註銷完成實收資本額變更登記事宜</strong>
-          <time datetime="2026-11-26T14:30:00+08:00">2026/11/26 14:30:00</time>
+          <strong data-fact-window-title>本公司限制員工權利新股收回註銷完成實收資本額變更登記事宜</strong>
+          <time data-fact-window-time>2026/11/26 14:30:00</time>
           <p>1.事實發生日：115/11/26<br />2.公司名稱：台灣積體電路製造股份有限公司</p>
         </div>
       </div>
@@ -2171,7 +2185,10 @@
 
       // A fact opens its own window now that the company-info window is gone (STOCK-R10).
       document.querySelector("[data-facts]").addEventListener("click", (event) => {
-        if (event.target.closest(".fact") && document.body.dataset.variant === "proposed") {
+        const fact = event.target.closest(".fact");
+        if (fact && document.body.dataset.variant === "proposed") {
+          document.querySelector("[data-fact-window-title]").textContent = fact.querySelector("strong").textContent;
+          document.querySelector("[data-fact-window-time]").textContent = `${fact.querySelector("time").textContent} 14:30:00`;
           document.body.dataset.factWindow = "open";
         }
       });
