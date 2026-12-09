@@ -23,6 +23,7 @@ flowchart TD
   backend_profiling("後端效能分析工具<br/>未規劃"):::unplanned
   worktree_pre_push("在 git worktree 跑 pre-push 測試<br/>未規劃"):::unplanned
   manual_check_automation("手動檢查改成前端 unit test<br/>未規劃"):::unplanned
+  api_spec_cleanup("API 與 spec 整理<br/>未規劃"):::unplanned
   design_system("重整前端的 Design System<br/>已完成"):::done
   trade_fee_fixes("手續費與證交稅修正<br/>未規劃"):::unplanned
   pull_to_refresh("下拉更新資料<br/>未規劃"):::unplanned
@@ -117,14 +118,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 這一節的每個小節列的，都是 `main` 已經有的行為裡發現的問題。已有 plan 的修正方式見該 plan，其餘等寫 plan 或 change 時再決定。
 
-### 後端套件管理改用 uv
-
-後端的 Docker build 目前先用 Poetry 匯出套件清單，再交給 pip 安裝。改用 uv 與 `uv.lock` 管理開發及正式環境的依賴，同步更新本機開發文件。完成後，兩種 image 都能依 lockfile 安裝套件，後端與 scheduler 能正常啟動，CI 的後端測試也能通過。
-
-### 後端效能分析工具
-
-讓開發者在本機 Docker 環境按需執行 profiling，找出 API request 與 cron job 耗時最多的呼叫路徑。先各選一個 API endpoint 與 cron job，確認可以重複收集並解讀結果，並記下操作方式。
-
 ### 在 Git Worktree 跑 `pre-push` 測試
 
 讓開發者在 git worktree 裡 push 時，pre-push hook 也會跑完測試，不必加 `--no-verify` 跳過。
@@ -132,12 +125,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - `scripts/dev/git-hooks/pre-push` 用 `.git` 是不是目錄來確認自己在 repo 的根目錄執行，不過 git worktree 的 `.git` 是一個檔案，所以在 worktree 裡 push 時，hook 會印出「Wrong directory」並擋下 push。目標是 hook 在 repo 的根目錄與 worktree 的根目錄都會執行 `scripts/dev/test.sh`。
 - `scripts/dev/test.sh` 從 `.env` 讀取 `ENV` 與 `DOCKER_USERNAME`，而 `.env` 不在版本控制裡，所以新建的 worktree 沒有這個檔案，`check_env dev` 會擋下測試。目標是開發者不必先手動複製 `.env`，在 worktree 裡也能跑測試。
 - `compose.dev.yaml` 沒有設定 project name，所以 Docker Compose 用目錄名稱當 project name，在 worktree 裡跑 `scripts/dev/test.sh` 時會另外啟動一組 db 與 redis。這兩個 service 會綁定主機的 5433 與 6380 port，所以主 checkout 的開發環境執行中時，port 已經被占用，worktree 裡的測試可能起不來，這一點還沒實測。目標是主 checkout 的開發環境執行中時，worktree 裡也能跑測試，而且好幾個 worktree 可以同時跑測試。
-
-### 手動檢查改成前端 Unit Test
-
-讓前端 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。
-
-- `tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
 
 ### 投資數字的計算修正
 
@@ -174,7 +161,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 讓行情與重大消息依時更新，不會因為單一股票的資料問題整批漏掉。
 
-- 大盤指數的盤中行情 API 暫時保留共用的 `date` 欄位給舊版前端，新版前端從 `dates` 讀取各指數的日期。等新版前端上線，確認受支援的網頁與 PWA 版本，以及預定用於回滾的前端版本都已改讀 `dates`，再移除 `date`。寫 plan 時要說明怎麼驗證仍開著的舊分頁與已安裝的 PWA 已更新。
 - 直接開啟或重新整理市場頁、個股詳情頁時，Standard 使用者在「關注」分頁的價格，以及個股詳情頁的價格與盤中走勢，都要每 10 分鐘才更新一次，要換到其他頁面再回來才變成 30 秒。目標是一律依方案決定間隔。
 - 證交所的重大消息資料裡有創新板公司，後端的 cron job 沒辦法把這些公司加進股票清單，所以每小時整批上市公司的重大消息都存不進去，使用者因此看不到任何上市公司的重大消息。目標是加不進股票清單的公司直接跳過，其他公司的重大消息照常存下來。
 - 上櫃轉上市的股票，後端的 cron job 仍然用原本的市場去抓價格，所以價格從此不再更新。目標是股票換市場時更新它的市場。
@@ -231,7 +217,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - 一台裝置同步紀錄時，如果帳號還沒有任何變更紀錄（例如新帳號第一次使用），之後超過 90 天沒有開啟 Taigu，再開啟時會漏掉這段期間在其他裝置做的變更。目標是這台裝置上次同步的時間早於變更紀錄保留的 90 天時，一律重新下載全部紀錄。
 - 匯出的交易紀錄是一個陣列，現金股利紀錄卻包在 `data` 欄位裡。目標是兩個檔案的格式一致。
 - 「關注」分頁依今日漲跌幅等方式排序時，數值相同的自選股（例如都是平盤）沒有固定的順序。目標是有固定的順序，例如依加入的時間。
-- 後端收到不合法的 request 時一律回 400，沒有區分格式錯誤（例如日期格式不對、缺少必填欄位）與內容不符合規則（例如金額不是正數、證券代號不存在）。目標是在 plan 裡決定要不要把內容不符合規則的情況改成回 422；決定要改的話，在 `architecture.md` 寫下 400 與 422 的分界，整個 API 一起改，前端也照新的 status code 處理。
 
 ### 介面回饋與導覽修正
 
@@ -274,7 +259,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - 有還沒存的內容時，下面這些操作會直接丟掉內容或結束編輯。目標是有還沒存的內容時一律先確認。
   - 在編輯頁按瀏覽器的上一頁、Android 的返回鍵或 iOS 的返回手勢時，還沒存的內容會直接丟掉。目前只有按編輯頁自己的返回按鈕，以及關閉交易紀錄、現金股利紀錄、買賣計畫、手續費折讓、問題回報與個股筆記的編輯器視窗時，畫面才會先顯示「捨棄變更？」確認視窗。REC-R13 與照它處理的 FEE-R11、PLAN-R11 也沒有規定窄版的編輯頁遇到這些操作時要不要先問。
   - 頭像與名字頁按「捨棄」時完全不問。
-- 交易紀錄、現金股利紀錄、買賣計畫、手續費折讓與問題回報的編輯頁有很多相似但不完全相同的行為，例如什麼時候出現「捨棄變更？」確認視窗、找不到要編輯的資料時顯示什麼、離開後回到哪一頁，以及儲存失敗時是否保留輸入的內容，spec 在每個能力各寫一次。寫這個階段的 plan 時，決定要不要把這些行為整理成一條共用的規則，例如寫進 ui-guidelines.md，各能力的 spec 只寫自己的編輯頁不同的地方。
 - 編輯交易紀錄、現金股利紀錄、買賣計畫或手續費折讓儲存成功，以及刪除紀錄、買賣計畫或手續費折讓成功之後，都不顯示成功的 toast，不符合 ui-guidelines.md 成功後顯示 toast 的預設。目標是決定這些操作要不要顯示 toast，不顯示的話在 spec 記下理由。
 - 下面這些行為還沒在 Android Chrome 上實測。目標是在 Android Chrome 上確認下面這些行為，並把實測的行為記進 architecture.md：
   - 鍵盤彈出時，前端把窄版的編輯頁固定在 `visualViewport` 的範圍內（見 architecture.md 的「交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器」），這項行為只在 iOS 26.2 模擬器的 Safari 與 PWA 實測過。目標是鍵盤彈出時主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住。
@@ -306,3 +290,29 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - 數字格式不一致：搜尋結果的價格沒有千分位符號，個股詳情頁正的實現損益與年化報酬率沒有 + 號，圖表的 tooltip 用半形冒號、市值沒有四捨五入。目標是照 ui-guidelines.md 的規則顯示。
 - 負數的彙總金額剛好是 .5 元時，前台用 `Math.round` 往較大的整數進位，例如 -2.5 元顯示成 -$2、-0.5 元顯示成 $0；中文的「四捨五入」一般依絕對值，-2.5 是 -3。ui-guidelines.md 的「彙總金額四捨五入到整數」也沒寫負數的情況。目標是全站的彙總金額用同一個依絕對值的四捨五入，並寫進 ui-guidelines.md。
 - 費用與稅頁的圖表略過沒有紀錄的月份，月份標籤也沒寫年份，所以 1Y、5Y 與 ALL 可能出現兩個「3月」。目標是看得出每個長條是哪一年的哪個月。
+
+## 技術改善
+
+這一節的每個小節列的，都是不增加功能、也不修正錯誤行為的技術工作。已有 plan 的做法見該 plan，其餘等寫 plan 或 change 時再決定。
+
+### 後端套件管理改用 uv
+
+後端的 Docker build 目前先用 Poetry 匯出套件清單，再交給 pip 安裝。改用 uv 與 `uv.lock` 管理開發及正式環境的依賴，同步更新本機開發文件。完成後，兩種 image 都能依 lockfile 安裝套件，後端與 scheduler 能正常啟動，CI 的後端測試也能通過。
+
+### 後端效能分析工具
+
+讓開發者在本機 Docker 環境按需執行 profiling，找出 API request 與 cron job 耗時最多的呼叫路徑。先各選一個 API endpoint 與 cron job，確認可以重複收集並解讀結果，並記下操作方式。
+
+### 手動檢查改成前端 Unit Test
+
+讓前端 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。
+
+`tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
+
+### API 與 Spec 整理
+
+讓 API 與 spec 的寫法一致，並移除只為了相容舊版前端而留下的欄位。
+
+- 大盤指數的盤中行情 API 暫時保留共用的 `date` 欄位給舊版前端，新版前端從 `dates` 讀取各指數的日期。等新版前端上線，確認受支援的網頁與 PWA 版本，以及預定用於回滾的前端版本都已改讀 `dates`，再移除 `date`。寫 plan 時要說明怎麼驗證仍開著的舊分頁與已安裝的 PWA 已更新。
+- 後端收到不合法的 request 時一律回 400，沒有區分格式錯誤（例如日期格式不對、缺少必填欄位）與內容不符合規則（例如金額不是正數、證券代號不存在）。目標是在 plan 裡決定要不要把內容不符合規則的情況改成回 422；決定要改的話，在 `architecture.md` 寫下 400 與 422 的分界，整個 API 一起改，前端也照新的 status code 處理。
+- 交易紀錄、現金股利紀錄、買賣計畫、手續費折讓與問題回報的編輯頁有很多相似但不完全相同的行為，例如什麼時候出現「捨棄變更？」確認視窗、找不到要編輯的資料時顯示什麼、離開後回到哪一頁，以及儲存失敗時是否保留輸入的內容，spec 在每個能力各寫一次。寫 plan 時，決定要不要把這些行為整理成一條共用的規則，例如寫進 ui-guidelines.md，各能力的 spec 只寫自己的編輯頁不同的地方。

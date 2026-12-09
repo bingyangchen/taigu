@@ -1,6 +1,11 @@
 # Roadmap Conventions
 
-`roadmap.md` has three sections: "總覽" holds one Mermaid graph for the whole project; "功能願景" holds one subsection per unfinished feature that adds capabilities; "已知問題" holds one subsection per unfinished node that only fixes behavior `main` already has, such as spec gaps, wrong behaviors, and screens or copy that break `ui-guidelines.md`.
+`roadmap.md` has four sections:
+
+- "總覽" holds one Mermaid graph for the whole project.
+- "功能願景" holds one subsection per unfinished feature that adds capabilities.
+- "已知問題" holds one subsection per unfinished node that only fixes behavior `main` already has, such as spec gaps, wrong behaviors, and screens or copy that break `ui-guidelines.md`.
+- "技術改善" holds one subsection per unfinished node that neither adds a capability nor fixes a wrong behavior, such as dev tooling, tests, dependencies, API design, and refactors of the code or the specs.
 
 ````markdown
 ```mermaid
@@ -29,7 +34,7 @@ flowchart TD
 - Keep `done` nodes until their feature is collapsed.
 - If the graph becomes hard to read, collapse each finished feature into one node in a trivial PR. The collapsed node takes over every edge between the feature's nodes and nodes outside the feature.
 
-## Vision and Known Issues
+## Vision, Known Issues, and Technical Improvements
 
 - A vision subsection states the feature's goal and scope, then lists its stages in order. It follows these rules:
   - Link every plan of each stage: a stage with one plan links its name, and a stage with several plans names each one after the stage name, as in `年繳方案（[plan 0005](archive/0005-annual-billing.md)、[plan 0006](archive/0006-annual-billing-refund.md)）`.
@@ -41,6 +46,7 @@ flowchart TD
 - A known-issue subsection states in one sentence what its fixes achieve, then lists each issue as a short paragraph stating the situation and the intended result. It follows these rules:
   - A spec gap on `main`, or a wrong behavior that a backfill left out of a spec, that the user decided to fix later goes in the most related `unplanned` subsection of "已知問題"; if none fits, add an `unplanned` node and its subsection.
   - Remove the subsection when the node's work is done.
+- A technical-improvement subsection states in one sentence what its improvements achieve, then lists each improvement as a short paragraph stating the current situation and the intended result. If the node has only one improvement, skip the list. It follows the known-issue rules above, and every rule below about the issues of a known-issue subsection applies to the improvements of a technical-improvement subsection too: work that is neither a capability nor a fix, that the user decided to do later, goes in the most related `unplanned` technical-improvement subsection, and a PR that finishes an improvement removes it.
 - When a stage is renamed, split, or removed, update every reference to its name in `docs/specs/` in the same PR.
 
 ## Updating the Roadmap for a Plan or a Change
