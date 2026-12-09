@@ -11,8 +11,8 @@
 The roadmap holds only work that is not done, so every dependency it records is between such work:
 
 - Each stage of a feature waits for the stage before it in the list, unless its line says it waits for another earlier stage or for none, such as `這個階段只要等年繳方案完成。` or `這個階段不用等其他階段。`.
-- A stage or subsection that waits for work in another subsection says so in one sentence that links that subsection, such as `要等[訂閱流程修正](#訂閱流程修正)完成。` or `要等[後台](#後台)的依平台分開的統計完成。`.
-- A feature has a Mermaid graph before its stage list only while one of its stages waits directly for two or more of its stages. The graph then states the dependencies between the feature's stages, in place of the list order and their lines.
+- Work that waits for work in another subsection says so in one sentence that links that subsection, such as `要等[訂閱流程修正](#訂閱流程修正)完成。` or `要等[後台](#後台)的依平台分開的統計完成。`.
+- A feature has a Mermaid graph before its stage list only while one of its stages waits directly for two or more of its stages. The graph then states the dependencies between the feature's stages, in place of the list order and the exceptions on the stage lines.
 
 ````markdown
 ```mermaid
