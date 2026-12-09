@@ -88,7 +88,7 @@ Then act on the first case that applies:
 - An open issue covers it, and you have nothing to add: react with 👍 (`gh api -X POST repos/{owner}/{repo}/issues/<number>/reactions -f content=+1`). Never comment only to agree.
 - A closed issue covers it, and was closed as a duplicate (`stateReason` is `DUPLICATE`, or it has the `duplicate` label): follow its discussion to the issue it duplicates, and apply these cases to that issue.
 - A closed issue covers it, and the team decided not to do it (`stateReason` is `NOT_PLANNED`, it has the `wontfix` or `invalid` label, or the discussion says so): open nothing unless you have a reason that the issue's discussion did not weigh; then comment on the closed issue with that reason.
-- A closed issue covers it, and was fixed (`stateReason` is `COMPLETED`, or the discussion says so), but it happens again: comment on the closed issue that you still meet it, with your steps and environment (see "Commenting on an Issue").
+- A closed issue covers it, and was fixed (`stateReason` is `COMPLETED`, or the discussion says so), but it happens again: open a new issue, and say in its first paragraph that it came back, linking the old issue.
 - Nothing covers it: open a new issue.
 
 ## Labels
