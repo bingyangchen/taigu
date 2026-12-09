@@ -25,7 +25,7 @@ Every piece of work takes one of four paths. Choose by what the work needs, not 
 
 - **Plan**: one session writes a plan and the spec changes on a branch, the user approves them before any code exists, and a later session that did not write the plan implements them in the same PR. Read `references/plan.md`, and `references/implement.md` for the implementation.
 - **Change**: one session does the whole work. The user agrees to the problem, its cause, the approach, and any spec changes, stated in words, before any code or spec text is written; the same session then edits the specs and the code, and independent reviews check both before the PR opens. Read `references/change.md`.
-- **Trivial**: an edit that meets the definition in "Trivial Edits" below. No plan, no review, and no PR template; open a PR once the user instructs a push. If the edit fixes an issue that the roadmap's "已知問題" lists, the same PR updates the roadmap as `references/roadmap-conventions.md` describes.
+- **Trivial**: an edit that meets the definition in "Trivial Edits" below. No plan, no review, and no PR template; open a PR once the user instructs a push. If the edit fixes an issue that the roadmap's "已知問題" lists, or finishes an improvement that its "技術改善" lists, the same PR updates the roadmap as `references/roadmap-conventions.md` describes.
 - **Backfill**: writing the spec of a capability that `main` already implements, without changing its behavior. Read `references/backfill.md`.
 
 ### Plan or Change
