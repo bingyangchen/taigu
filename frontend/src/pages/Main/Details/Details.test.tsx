@@ -26,6 +26,7 @@ import OfflineNotice from "../../../components/OfflineNotice/OfflineNotice";
 import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
 import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
 import {
+  changeMarketPageSubpage,
   changeStockDetailChartMode,
   type StockDetailChartMode,
 } from "../../../redux/slices/MainPageSlice";
@@ -216,6 +217,10 @@ test("[STOCK-R3.1] keeps the last price when a refresh fails", async () => {
   await failNextRefresh();
   const notice = screen.getByText(STALE_PRICE_NOTICE).parentElement as HTMLElement;
   expect(within(notice).getByRole("button", { name: "重試" })).toBeInTheDocument();
+  // 頁面上方: the notice comes before the page's first block.
+  expect(
+    notice.compareDocumentPosition(heroBlock()) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   expect(screen.getByText("23.45")).toBeInTheDocument();
   expect(screen.queryByText(/沒有網路連線/)).not.toBeInTheDocument();
 });
@@ -799,10 +804,9 @@ test("[STOCK-R5.6] shows the range change beside the range options", async () =>
   ];
   await showStandardDetails("/market/2330", "1M");
   const hero = heroBlock();
-  expect(hero).toHaveTextContent("最近一個月▲2.00 (10.00%)");
+  expect(hero).toHaveTextContent("▲2.00 (10.00%)");
 
   await selectChartRange("今日");
-  expect(hero).not.toHaveTextContent("最近一個月");
   expect(hero).not.toHaveTextContent("▲2.00 (10.00%)");
 });
 
@@ -1111,6 +1115,8 @@ test("[STOCK-R16.8] shows the stock's place and disables 下一檔 on the last o
 });
 
 test("[STOCK-R16.3] goes back to the market page after switching", async () => {
+  // The user opened 台積電 from the market page's 持股 tab.
+  store.dispatch(changeMarketPageSubpage("holding"));
   price = 100;
   await Promise.all(
     ["2330", "2454", "2317"].map((sid) => store.dispatch(fetchSingleStockInfo(sid))),

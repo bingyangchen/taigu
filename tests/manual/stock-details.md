@@ -2,7 +2,7 @@
 
 1. 如果服務還沒啟動，執行 `make start`。下一步停掉 scheduler 之後，全部檢查完之前不要再執行 `make start`，因為它會把 scheduler 重新啟動。
 2. 執行 `docker compose -f compose.dev.yaml stop scheduler`，讓 scheduler 不會在檢查途中改掉用 Django shell 準備的行情與重大消息。
-3. 用試用期或 Standard 方案的 Google 帳號登入 `https://local.taigu.tw`。這種帳號從其他頁面進入個股詳情頁時，個股詳情頁每 30 秒重新抓一次行情；直接用網址開啟個股詳情頁時，間隔是 600 秒（這是 roadmap.md 記錄的已知問題）。下文指令裡的 `<email>` 都換成這個 Google 帳號的 email。
+3. 用試用期或 Standard 方案的 Google 帳號登入 `https://local.taigu.tw`。下文指令裡的 `<email>` 都換成這個 Google 帳號的 email。
 4. 執行以下指令，確認登入的帳號沒有測試股票 1101（台泥）、1102（亞泥）、1216（統一）的任何資料：
 
    ```bash
@@ -19,13 +19,13 @@
    ```
 
 5. 如果某檔測試股票印出的數字不全是 0，換一檔印出全是 0 的股票，並把下文所有段落裡的那個證券代號一起換掉。
-6. 執行以下指令，把 2330 與三檔測試股票的行情，以及 2330 的主要經營業務備份到 `api-server` container 的 `/tmp/stock_details_backup.json`（全部檢查完之前不要重建 `api-server` container）：
+6. 執行以下指令，把三檔測試股票的行情，以及 2330 的主要經營業務備份到 `api-server` container 的 `/tmp/stock_details_backup.json`（全部檢查完之前不要重建 `api-server` container）：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
    import json
    from main.market.models import Company, StockInfo
-   backup = {'stock_info': list(StockInfo.objects.filter(company_id__in=['2330', '1101', '1102', '1216']).values('company_id', 'close_price', 'fluct_price', 'quantity')), 'business_2330': Company.objects.get(pk='2330').business}
+   backup = {'stock_info': list(StockInfo.objects.filter(company_id__in=['1101', '1102', '1216']).values('company_id', 'close_price', 'fluct_price', 'quantity')), 'business_2330': Company.objects.get(pk='2330').business}
    json.dump(backup, open('/tmp/stock_details_backup.json', 'w'), ensure_ascii=False)
    "
    ```
