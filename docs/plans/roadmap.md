@@ -23,7 +23,7 @@ flowchart TD
   backend_profiling("後端效能分析工具<br/>未規劃"):::unplanned
   worktree_pre_push("在 git worktree 跑 pre-push 測試<br/>未規劃"):::unplanned
   manual_check_automation("手動檢查改成前端 unit test<br/>未規劃"):::unplanned
-  api_spec_cleanup("API 與 spec 整理<br/>未規劃"):::unplanned
+  api_cleanup("API 整理<br/>未規劃"):::unplanned
   design_system("重整前端的 Design System<br/>已完成"):::done
   trade_fee_fixes("手續費與證交稅修正<br/>未規劃"):::unplanned
   pull_to_refresh("下拉更新資料<br/>未規劃"):::unplanned
@@ -259,6 +259,8 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - 有還沒存的內容時，下面這些操作會直接丟掉內容或結束編輯。目標是有還沒存的內容時一律先確認。
   - 在編輯頁按瀏覽器的上一頁、Android 的返回鍵或 iOS 的返回手勢時，還沒存的內容會直接丟掉。目前只有按編輯頁自己的返回按鈕，以及關閉交易紀錄、現金股利紀錄、買賣計畫、手續費折讓、問題回報與個股筆記的編輯器視窗時，畫面才會先顯示「捨棄變更？」確認視窗。REC-R13 與照它處理的 FEE-R11、PLAN-R11 也沒有規定窄版的編輯頁遇到這些操作時要不要先問。
   - 頭像與名字頁按「捨棄」時完全不問。
+
+  交易紀錄、現金股利紀錄、買賣計畫、手續費折讓與問題回報的編輯頁有很多相似但不完全相同的行為，例如什麼時候出現「捨棄變更？」確認視窗、找不到要編輯的資料時顯示什麼、離開後回到哪一頁，以及儲存失敗時是否保留輸入的內容，spec 在每個能力各寫一次。修這一項時，一併決定要不要把這些行為整理成一條共用的規則，例如寫進 ui-guidelines.md，各能力的 spec 只寫自己的編輯頁不同的地方。
 - 編輯交易紀錄、現金股利紀錄、買賣計畫或手續費折讓儲存成功，以及刪除紀錄、買賣計畫或手續費折讓成功之後，都不顯示成功的 toast，不符合 ui-guidelines.md 成功後顯示 toast 的預設。目標是決定這些操作要不要顯示 toast，不顯示的話在 spec 記下理由。
 - 下面這些行為還沒在 Android Chrome 上實測。目標是在 Android Chrome 上確認下面這些行為，並把實測的行為記進 architecture.md：
   - 鍵盤彈出時，前端把窄版的編輯頁固定在 `visualViewport` 的範圍內（見 architecture.md 的「交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器」），這項行為只在 iOS 26.2 模擬器的 Safari 與 PWA 實測過。目標是鍵盤彈出時主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住。
@@ -307,10 +309,9 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 讓前端 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。`tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
 
-### API 與 Spec 整理
+### API 整理
 
-讓 API 與 spec 的寫法一致，並移除只為了相容舊版前端而留下的欄位。
+讓 API 回應的 status code 有明確的分界，並移除只為了相容舊版前端而留下的欄位。
 
 - 大盤指數的盤中行情 API 暫時保留共用的 `date` 欄位給舊版前端，新版前端從 `dates` 讀取各指數的日期。等新版前端上線，確認受支援的網頁與 PWA 版本，以及預定用於回滾的前端版本都已改讀 `dates`，再移除 `date`。寫 plan 時要說明怎麼驗證仍開著的舊分頁與已安裝的 PWA 已更新。
 - 後端收到不合法的 request 時一律回 400，沒有區分格式錯誤（例如日期格式不對、缺少必填欄位）與內容不符合規則（例如金額不是正數、證券代號不存在）。目標是在 plan 裡決定要不要把內容不符合規則的情況改成回 422；決定要改的話，在 `architecture.md` 寫下 400 與 422 的分界，整個 API 一起改，前端也照新的 status code 處理。
-- 交易紀錄、現金股利紀錄、買賣計畫、手續費折讓與問題回報的編輯頁有很多相似但不完全相同的行為，例如什麼時候出現「捨棄變更？」確認視窗、找不到要編輯的資料時顯示什麼、離開後回到哪一頁，以及儲存失敗時是否保留輸入的內容，spec 在每個能力各寫一次。寫 plan 時，決定要不要把這些行為整理成一條共用的規則，例如寫進 ui-guidelines.md，各能力的 spec 只寫自己的編輯頁不同的地方。
