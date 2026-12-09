@@ -659,7 +659,7 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 > 設計理由：`Chart` 不用 ECharts 的 `hideTip` action，因為 `hideTip` 只收起 tooltip，指示線與資料點標記會留著。`Chart` 也不只送 `mouseout`，因為 zrender 收到 `mouseout` 後，不會清掉它記錄的游標所在元件，使用者再點同一塊扇形時，tooltip 會出現，扇形卻不會放大；先送一次落在圖表外的 `mousemove`，zrender 才會清掉這筆紀錄。
 
-ECharts 在 canvas 上畫文字，不套用頁面的 CSS `font-family`，所以 `Chart` 從 `body` 讀出 `font-family`，透過 theme 的 `textStyle.fontFamily` 交給 ECharts，圖表的文字與 tooltip 才會跟頁面用同一套字型（見 `ui-guidelines.md` 的「Design Token、共用元件與圖示」）。2026-12 在 macOS 的 Chrome 實測，用沒有任何快取的瀏覽器設定檔第一次開啟儀表板與個股頁，投入金額折線圖與盤中走勢圖的刻度（包括「日」）已經是 Chiron GoRound TC，跟字型檔進了 HTTP cache 之後重新載入時畫出的圖相同。
+ECharts 在 canvas 上畫文字，不套用頁面的 CSS `font-family`，所以 `Chart` 從 `body` 讀出 `font-family`，透過 theme 的 `textStyle.fontFamily` 交給 ECharts，圖表的文字與 tooltip 才會跟頁面用同一套字型（見 `ui-guidelines.md` 的「Design Token、共用元件與圖示」）。圖表先畫好、字型檔才下載完成時，canvas 上的文字會一直是後備的系統字型，所以 `Chart` 在 `document.fonts` 發出 `loadingdone` 時呼叫 `resize()` 重畫圖表。2026-12 在 macOS 的 Chrome 實測，用沒有任何 cache 的瀏覽器設定檔開啟儀表板，並讓每個字型檔延遲 4 秒才回應：圖表在字型檔下載完成前就畫好，沒有重畫時，投入金額折線圖的刻度（包括「日」與「M」）一直是系統字型；有重畫時，字型檔下載完成後刻度換成 Chiron GoRound TC，跟字型檔進了 HTTP cache 之後重新載入時畫出的圖相同。同月在 iOS 26.2 模擬器的 iPhone 17 Pro 上，用 Safari 第一次開啟改用這套字型的儀表板，頁面文字與投入金額折線圖的刻度都是 Chiron GoRound TC。
 
 ### Design Token
 

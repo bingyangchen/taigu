@@ -15,6 +15,7 @@ function makeFakeInstance(dom: HTMLElement) {
   return {
     getDom: () => dom,
     isDisposed: () => false,
+    resize: vi.fn(),
     on: (event: string, handler: Handler) => {
       const handlers = eventToHandlers.get(event) ?? new Set<Handler>();
       handlers.add(handler);
@@ -30,16 +31,20 @@ function makeFakeInstance(dom: HTMLElement) {
 }
 
 let instance: ReturnType<typeof makeFakeInstance> | null = null;
+let renderedTheme: unknown = null;
 
 vi.mock("echarts-for-react", async () => {
   const { useEffect, useRef } = await import("react");
   return {
     default: function FakeReactECharts({
       onChartReady,
+      theme,
     }: {
       onChartReady: (chart: unknown) => void;
+      theme: unknown;
     }) {
       const domRef = useRef<HTMLDivElement>(null);
+      renderedTheme = theme;
 
       // Like echarts-for-react, calls onChartReady once, when the chart starts.
       const onChartReadyRef = useRef(onChartReady);
@@ -57,8 +62,14 @@ vi.mock("echarts-for-react", async () => {
   };
 });
 
+// jsdom has no FontFaceSet; a bare event target stands in for document.fonts. Vitest
+// gives each test file its own jsdom, so the stand-in needs no cleanup.
+const fonts = new EventTarget();
+Object.defineProperty(document, "fonts", { value: fonts });
+
 beforeEach(() => {
   instance = null;
+  renderedTheme = null;
   vi.mocked(leaveChart).mockClear();
 });
 
@@ -105,4 +116,22 @@ test("does nothing on a press outside while no tooltip is shown", () => {
 test("still calls the caller's onChartReady", () => {
   const { chart, onChartReady } = renderChartWithOutside();
   expect(onChartReady).toHaveBeenCalledWith(chart);
+});
+
+test("draws the chart's text in the page's font", () => {
+  // A canvas does not take the page's CSS font, so without this every device shows
+  // chart text in its own system font.
+  document.body.style.fontFamily = '"Chiron GoRound TC Variable", sans-serif';
+  renderChartWithOutside();
+  expect(renderedTheme).toEqual({
+    textStyle: { fontFamily: '"Chiron GoRound TC Variable", sans-serif' },
+  });
+  document.body.style.fontFamily = "";
+});
+
+test("redraws the chart when the page finishes loading font files", () => {
+  // Canvas text drawn before its font file arrives would keep the fallback font.
+  const { chart } = renderChartWithOutside();
+  fonts.dispatchEvent(new Event("loadingdone"));
+  expect(chart.resize).toHaveBeenCalledOnce();
 });

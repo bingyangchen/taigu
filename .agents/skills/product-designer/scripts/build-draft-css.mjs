@@ -49,6 +49,15 @@ body {
 }
 `;
 
+// The frontend bundles its font from node_modules, which design-server cannot
+// reach, so drafts load the same version from jsDelivr, which serves npm packages.
+function makeFontImport() {
+  const lock = JSON.parse(readFileSync("/app/package-lock.json", "utf8"));
+  const name = "@fontsource-variable/chiron-goround-tc";
+  const { version } = lock.packages[`node_modules/${name}`];
+  return `@import url("https://cdn.jsdelivr.net/npm/${name}@${version}/index.css");`;
+}
+
 function compileFile(file) {
   return sass.compile(file, { style: "expanded", loadPaths: [SRC_DIR] }).css;
 }
@@ -140,5 +149,5 @@ const body = sections
   .join("\n\n");
 
 mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-writeFileSync(OUT_FILE, `${header}\n\n${body}\n`);
+writeFileSync(OUT_FILE, `${header}\n\n${makeFontImport()}\n\n${body}\n`);
 console.log(`Wrote ${OUT_FILE}`);

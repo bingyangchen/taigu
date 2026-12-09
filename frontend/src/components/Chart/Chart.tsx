@@ -22,6 +22,17 @@ export default function Chart({
     [],
   );
 
+  // Canvas text drawn before its font file arrives keeps the fallback font, so the
+  // chart redraws whenever the page finishes loading font files.
+  useEffect(() => {
+    if (!chart) return;
+    const handleLoadingDone = (): void => {
+      if (!chart.isDisposed()) chart.resize();
+    };
+    document.fonts.addEventListener("loadingdone", handleLoadingDone);
+    return () => document.fonts.removeEventListener("loadingdone", handleLoadingDone);
+  }, [chart]);
+
   useEffect(() => {
     if (!chart) return;
     let isTooltipShown = false;
