@@ -12,6 +12,11 @@ interface Props {
   prices: number[];
 }
 
+const AXIS_NAME_TEXT_STYLE = {
+  color: COLORS.textSecondary,
+  fontSize: FONT_SIZES.chartTick,
+};
+
 export default function InventoryHistogram({ prices }: Props) {
   return (
     <Chart
@@ -26,13 +31,24 @@ function makeInventoryHistogramOption(prices: number[]): EChartsOption {
   if (prices.length === 0) return {};
   return {
     backgroundColor: "transparent",
-    grid: { left: 42, top: 8, right: 12, bottom: 26, containLabel: false },
+    // Room above for the y axis's name and below the tick labels for the x axis's.
+    grid: { left: 42, top: 28, right: 12, bottom: 44, containLabel: false },
     dataset: [
       { source: prices.map((price) => [price]) },
       { transform: { type: "ecStat:histogram", config: { method: "sturges" } } },
     ],
+    // ui-guidelines.md: a chart names its units on its axes.
     xAxis: {
       type: "category",
+      name: "買進價格（元）",
+      nameLocation: "end",
+      nameGap: 0,
+      nameTextStyle: {
+        ...AXIS_NAME_TEXT_STYLE,
+        align: "right",
+        verticalAlign: "top",
+        padding: [24, 0, 0, 0],
+      },
       axisLabel: {
         color: COLORS.textSecondary,
         fontSize: FONT_SIZES.chartTick,
@@ -44,6 +60,10 @@ function makeInventoryHistogramOption(prices: number[]): EChartsOption {
     },
     yAxis: {
       type: "value",
+      name: "股數",
+      nameLocation: "end",
+      nameGap: 12,
+      nameTextStyle: { ...AXIS_NAME_TEXT_STYLE, align: "right" },
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: false },
@@ -61,7 +81,9 @@ function makeInventoryHistogramOption(prices: number[]): EChartsOption {
         type: "bar",
         datasetIndex: 1,
         itemStyle: { color: COLORS.chartAccentSoft, borderRadius: [3, 3, 0, 0] },
-        barWidth: "100%",
+        // A gap, not a border in the card's color, keeps the bins apart: the gap shows
+        // whatever is behind the chart, which on the narrow layout is not the card.
+        barCategoryGap: 2,
       },
     ],
     tooltip: {

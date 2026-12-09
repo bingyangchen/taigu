@@ -24,12 +24,15 @@ export type TradeRecordState = {
   tradeVolumeChartData: (string | number)[][];
   averageCashInvested: number;
   hasLoaded: boolean;
+
+  /** Whether the last request for all the records failed. */
+  didLoadFail: boolean;
   isWaiting: boolean;
 };
 
 export type ComputedTradeRecordState = Omit<
   TradeRecordState,
-  "isWaiting" | "hasLoaded"
+  "isWaiting" | "hasLoaded" | "didLoadFail"
 >;
 
 export type CashDividendRecord = {

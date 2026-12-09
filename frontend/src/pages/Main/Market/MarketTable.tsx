@@ -1,8 +1,10 @@
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
-import React from "react";
+import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Skeleton } from "../../../components";
+import Ripple from "../../../components/Ripple/Ripple";
+import { useRipple } from "../../../components/Ripple/useRipple";
 import * as Icons from "../../../icons";
 import type { MarketSort, MarketSortKey, MarketTab } from "../../../types";
 import { formatHeldShares } from "../../../utils/recordEditor";
@@ -55,6 +57,9 @@ export default function MarketTable({
   makeDetailPath,
 }: Props) {
   const navigate = useNavigate();
+  const { rippleProps, startRipple } = useRipple();
+  // The row whose ripple runs: the table keeps one ripple, drawn in that row.
+  const [rippleSid, setRippleSid] = useState<string | null>(null);
   const columnKeys = tabToColumnKeys[tab];
 
   // 漲跌 sorts by the size of the move, which is neither ascending nor descending in
@@ -110,9 +115,24 @@ export default function MarketTable({
                 className={styles.stock_link}
                 to={makeDetailPath(row.sid)}
                 title={row.name}
+                onClick={(event) => {
+                  // A plain click is left to the row, which shows its ripple first; a
+                  // click that opens a new tab or window stays the browser's.
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return;
+                  }
+                  event.preventDefault();
+                }}
               >
                 {row.name}
               </Link>
+              {rippleSid === row.sid && rippleProps && <Ripple {...rippleProps} />}
               <span className={styles.stock_meta}>
                 <span>{row.sid}</span>
                 {row.planText && (
@@ -179,15 +199,18 @@ export default function MarketTable({
       </tr>
     ));
 
-  // The whole row opens the stock, except right after the user selected text in it,
-  // so its numbers stay selectable. Keyboard users reach each row through its link.
+  // The whole row opens the stock once its ripple ends, except right after the user
+  // selected text in it, so its numbers stay selectable. Keyboard users reach each row
+  // through its link, whose plain click is handed to the row by preventing its default.
   const handleRowClick = (
     event: React.MouseEvent<HTMLTableRowElement>,
     sid: string,
   ) => {
-    if ((event.target as Element).closest("a, button")) return;
-    if (window.getSelection()?.isCollapsed === false) return;
-    navigate(makeDetailPath(sid));
+    const control = (event.target as Element).closest("a, button");
+    if (control && !event.defaultPrevented) return;
+    if (!control && window.getSelection()?.isCollapsed === false) return;
+    setRippleSid(sid);
+    startRipple(event, () => navigate(makeDetailPath(sid)));
   };
 
   const hasRowWithoutPrice = !isLoading && rows.some((row) => row.close === null);

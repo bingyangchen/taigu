@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   Button,
@@ -18,6 +18,7 @@ import {
   TradeRecordEditor,
 } from "../../../components";
 import { formatAxisTick, formatMoney } from "../../../components/moneyFormat";
+import RippleLink from "../../../components/Ripple/RippleLink";
 import * as Icons from "../../../icons";
 import { useAppSelector } from "../../../redux/hooks";
 import type { EarningKind } from "../../../types";
@@ -603,7 +604,7 @@ function Waterfall({
           const name = companyNames[step.sid];
           return (
             <li key={step.sid}>
-              <Link
+              <RippleLink
                 className={styles.waterfall_link}
                 to={`${Env.frontendRootPath}market/${step.sid}`}
               >
@@ -628,7 +629,7 @@ function Waterfall({
                 <span className={`${styles.amount} ${signClass(step.amount)}`}>
                   {formatMoney(step.amount, { signed: true })}
                 </span>
-              </Link>
+              </RippleLink>
             </li>
           );
         })}

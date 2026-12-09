@@ -11,6 +11,9 @@ interface CashDividendRecordState {
   cashDividendRecords: CashDividendRecord[];
   sidTotalCashDividendMap: { [sid: string]: number };
   hasLoaded: boolean;
+
+  /** Whether the last request for all the records failed. */
+  didLoadFail: boolean;
   isWaiting: boolean;
 }
 
@@ -18,6 +21,7 @@ const initialState: CashDividendRecordState = {
   cashDividendRecords: [],
   sidTotalCashDividendMap: {},
   hasLoaded: false,
+  didLoadFail: false,
   isWaiting: false,
 };
 
@@ -72,6 +76,7 @@ export const cashDividendRecordSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchAllCashDividendRecords.pending, (state) => {
+        state.didLoadFail = false;
         state.isWaiting = true;
       })
       .addCase(fetchAllCashDividendRecords.fulfilled, (state, action) => {
@@ -85,6 +90,7 @@ export const cashDividendRecordSlice = createSlice({
         state.isWaiting = false;
       })
       .addCase(fetchAllCashDividendRecords.rejected, (state) => {
+        state.didLoadFail = true;
         state.isWaiting = false;
       })
 

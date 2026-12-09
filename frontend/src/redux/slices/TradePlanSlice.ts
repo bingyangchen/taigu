@@ -9,10 +9,19 @@ import Api from "../../utils/api";
 
 interface TradePlanState {
   tradePlans: TradePlan[];
+  hasLoaded: boolean;
+
+  /** Whether the last request for all the plans failed. */
+  didLoadFail: boolean;
   isWaiting: boolean;
 }
 
-const initialState: TradePlanState = { tradePlans: [], isWaiting: false };
+const initialState: TradePlanState = {
+  tradePlans: [],
+  hasLoaded: false,
+  didLoadFail: false,
+  isWaiting: false,
+};
 
 export const fetchAllTradePlans = createAsyncThunk(
   "tradePlan/fetchAllTradePlans",
@@ -61,13 +70,16 @@ export const tradePlanSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchAllTradePlans.pending, (state) => {
+        state.didLoadFail = false;
         state.isWaiting = true;
       })
       .addCase(fetchAllTradePlans.fulfilled, (state, action) => {
         state.tradePlans = action.payload;
+        state.hasLoaded = true;
         state.isWaiting = false;
       })
       .addCase(fetchAllTradePlans.rejected, (state) => {
+        state.didLoadFail = true;
         state.isWaiting = false;
       })
 

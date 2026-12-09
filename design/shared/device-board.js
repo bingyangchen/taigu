@@ -1,11 +1,13 @@
 // Shows a draft as a device board; see README.md in this folder.
 (() => {
   const DEVICES = {
-    phone: { label: "手機", width: 390, height: 844 },
-    tablet: { label: "平板直立", width: 768, height: 1024 },
-    laptop: { label: "筆電", width: 1280, height: 800 },
-    "phone-landscape": { label: "手機橫放", width: 844, height: 390 },
+    phone: { label: "手機", width: 390, height: 844, input: "touch" },
+    tablet: { label: "平板直立", width: 768, height: 1024, input: "touch" },
+    laptop: { label: "筆電", width: 1280, height: 800, input: "mouse" },
+    "phone-landscape": { label: "手機橫放", width: 844, height: 390, input: "touch" },
+    "laptop-short": { label: "筆電矮視窗", width: 1280, height: 450, input: "mouse" },
   };
+  const INPUTS = ["touch", "mouse"];
   const DEFAULT_DEVICE_IDS = ["phone", "tablet", "laptop"];
   const MESSAGE_TYPE = "device-board-state";
 
@@ -16,6 +18,19 @@
   // matches, so a draft opened from disk can only post with "*". The frames
   // accept a message only from their parent window.
   const targetOrigin = location.protocol === "file:" ? "*" : location.origin;
+
+  // Drafts style touch and mouse from data-input on <html>, never from the
+  // hover or pointer media features: every frame on a desktop board would
+  // otherwise report a mouse. The board gives each frame its device's input;
+  // a page opened on its own reports the input of the device it runs on.
+  // Set here in <head> so the first paint already has it.
+  const requestedInput = params.get("input");
+  if (requestedInput !== null && !INPUTS.includes(requestedInput)) {
+    throw new Error(`Unknown input "${requestedInput}"; use one of: ${INPUTS.join(", ")}`);
+  }
+  document.documentElement.dataset.input =
+    requestedInput ??
+    (matchMedia("(hover: hover) and (pointer: fine)").matches ? "mouse" : "touch");
 
   const stateListeners = [];
   let isObservingState = false;
@@ -183,6 +198,7 @@
       const url = new URL(location.href);
       url.searchParams.delete("device");
       url.searchParams.set("bare", "");
+      url.searchParams.set("input", device.input);
 
       const figure = document.createElement("figure");
       figure.className = "device_board_device";
@@ -193,7 +209,7 @@
       name.className = "device_board_name";
       name.textContent = device.label;
       const size = document.createElement("span");
-      size.textContent = `${device.width}×${device.height}`;
+      size.textContent = `${device.width}×${device.height}・${device.input === "touch" ? "觸控" : "滑鼠"}`;
       const scaleNote = document.createElement("span");
       caption.append(name, size, scaleNote);
 

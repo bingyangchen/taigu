@@ -283,6 +283,8 @@ test("[PERF-R14.2] the stock page's back button keeps the kind and the year", as
   await pickKind("資本利得");
   await user.click(yearColumn("2025"));
   await user.click(screen.getByRole("link", { name: /^台積電/ }));
+  // The row shows its ripple before it opens the stock.
+  act(() => endRipples());
   expect(router.state.location.pathname).toBe("/market/2330");
   await user.click(await screen.findByRole("button", { name: "返回" }));
 
@@ -302,6 +304,8 @@ test("[PERF-R14.3] a reload on the stock page drops the kept kind and year", asy
   await pickKind("資本利得");
   await user.click(yearColumn("2025"));
   await user.click(screen.getByRole("link", { name: /^台積電/ }));
+  // The row shows its ripple before it opens the stock.
+  act(() => endRipples());
   expect(router.state.location.pathname).toBe("/market/2330");
   // A reload starts a document whose view history is empty, as a new account session
   // empties it; the browser's history entries stay.
@@ -384,7 +388,9 @@ test("[PERF-R15.4] a row opens its stock page", async () => {
   const router = renderApp("/earning-analysis");
 
   await user.click(await screen.findByRole("link", { name: /^鴻海/ }));
+  expect(router.state.location.pathname).toBe("/earning-analysis");
 
+  act(() => endRipples());
   expect(router.state.location.pathname).toBe("/market/2317");
 });
 

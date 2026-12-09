@@ -9,14 +9,21 @@ import type {
 import Api from "../../utils/api";
 import type { RootState } from "../store";
 
+export type CompanyInfoRequestStatus = "loading" | "succeeded" | "failed";
+
 interface MemoState {
   sidCompanyInfoMap: { [sid: string]: CompanyInfo };
+
+  // The last company info request of each stock, so a page tells a company with no
+  // data from one whose data has not arrived or failed to arrive (STOCK-R9).
+  sidCompanyInfoStatusMap: { [sid: string]: CompanyInfoRequestStatus };
   favorites: string[];
   isWaiting: boolean;
 }
 
 const initialState: MemoState = {
   sidCompanyInfoMap: {},
+  sidCompanyInfoStatusMap: {},
   favorites: [],
   isWaiting: false,
 };
@@ -97,7 +104,8 @@ export const memoSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchCompanyInfo.pending, (state) => {
+      .addCase(fetchCompanyInfo.pending, (state, action) => {
+        state.sidCompanyInfoStatusMap[action.meta.arg] = "loading";
         state.isWaiting = true;
       })
       .addCase(fetchCompanyInfo.fulfilled, (state, action) => {
@@ -105,9 +113,11 @@ export const memoSlice = createSlice({
         if (companyInfo !== undefined) {
           state.sidCompanyInfoMap[companyInfo.sid] = companyInfo;
         }
+        state.sidCompanyInfoStatusMap[action.meta.arg] = "succeeded";
         state.isWaiting = false;
       })
-      .addCase(fetchCompanyInfo.rejected, (state) => {
+      .addCase(fetchCompanyInfo.rejected, (state, action) => {
+        state.sidCompanyInfoStatusMap[action.meta.arg] = "failed";
         state.isWaiting = false;
       })
 

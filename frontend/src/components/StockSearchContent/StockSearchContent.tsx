@@ -15,6 +15,8 @@ import { assertCurrentSession, getDocumentSessionVersion } from "../../utils/ses
 import { useScrollIntoViewAfterCommit } from "../../utils/useScrollIntoViewAfterCommit";
 import Util from "../../utils/util";
 import DollarSign from "../DollarSign/DollarSign";
+import Ripple from "../Ripple/Ripple";
+import { useRipple } from "../Ripple/useRipple";
 import RoundButton from "../RoundButton/RoundButton";
 import SearchKeywordInput from "../SearchKeywordInput/SearchKeywordInput";
 import { formatStockChange } from "../stockPriceFormat";
@@ -121,6 +123,11 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
     stockSearch.loadCachedItems();
   }, [stockSearch]);
 
+  // A clicked row shows its ripple before it opens the stock; the list keeps one
+  // ripple, drawn in that row. A row picked with Enter opens at once.
+  const { rippleProps, startRipple } = useRipple();
+  const [rippleSid, setRippleSid] = useState<string | null>(null);
+
   const selectStock = (sid: string): void => {
     stockSearchCache.add(sid);
     onSelectStock(sid);
@@ -194,8 +201,12 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
                 setHighlightedIndex(index);
               }
             }}
-            onClick={() => selectStock(stockInfo.sid)}
+            onClick={(event) => {
+              setRippleSid(stockInfo.sid);
+              startRipple(event, () => selectStock(stockInfo.sid));
+            }}
           >
+            {rippleSid === stockInfo.sid && rippleProps && <Ripple {...rippleProps} />}
             <div className={styles.company}>
               <div className={styles.name}>{stockInfo.name}</div>
               <div className={styles.sid}>{stockInfo.sid}</div>

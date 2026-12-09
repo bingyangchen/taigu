@@ -26,6 +26,7 @@ const initialState: TradeRecordState = {
   tradeVolumeChartData: [],
   averageCashInvested: 0,
   hasLoaded: false,
+  didLoadFail: false,
   isWaiting: false,
 };
 
@@ -113,6 +114,7 @@ export const tradeRecordSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchAllTradeRecords.pending, (state) => {
+        state.didLoadFail = false;
         state.isWaiting = true;
       })
       .addCase(fetchAllTradeRecords.fulfilled, (state, action) => {
@@ -132,6 +134,7 @@ export const tradeRecordSlice = createSlice({
         state.isWaiting = false;
       })
       .addCase(fetchAllTradeRecords.rejected, (state) => {
+        state.didLoadFail = true;
         state.isWaiting = false;
       })
 
