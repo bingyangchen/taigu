@@ -311,7 +311,8 @@
       }
 
       [data-holding="no"] .inventory,
-      [data-holding="sold"] .inventory {
+      [data-holding="sold"] .inventory,
+      [data-holding="dividend"] .inventory {
         display: none;
       }
 
@@ -753,6 +754,45 @@
         color: var(--color-text-secondary);
         font-size: var(--font-size-sm);
         line-height: var(--line-height-relaxed);
+      }
+
+      /*
+       * Until the records and the company data load, the summary, the counts and the
+       * note show a skeleton, never the "no record" or "no note" copy (STOCK-R6,
+       * STOCK-R8, STOCK-R18).
+       */
+      .summary_skeleton,
+      .note_skeleton {
+        display: none;
+        height: 96px;
+        margin-top: var(--space-200);
+      }
+
+      .count_skeleton {
+        display: inline-block;
+        width: 3em;
+        height: 1em;
+        vertical-align: middle;
+      }
+
+      [data-state="loading"] .summary_skeleton,
+      [data-state="loading"] .note_skeleton {
+        display: block;
+      }
+
+      [data-state="loading"] .summary_lead,
+      [data-state="loading"] .summary_rows,
+      [data-state="loading"] .summary_empty,
+      [data-state="loading"] .note_text,
+      [data-state="loading"] .note_empty,
+      [data-state="loading"] [data-note-button],
+      [data-state="loading"] .add_record {
+        display: none !important;
+      }
+
+      /* Opened from search, the page has no list to step through (STOCK-R16). */
+      [data-entry="search"] .stock_stepper {
+        display: none !important;
       }
 
       [data-note="yes"] .note_empty,
@@ -1397,7 +1437,7 @@
       }
     </style>
   </head>
-  <body data-variant="proposed" data-holding="yes" data-note="yes" data-range="1Y" data-state="default">
+  <body data-variant="proposed" data-entry="holding-mid" data-holding="yes" data-note="yes" data-range="1Y" data-state="default">
     <div class="controls" data-draft-controls>
       <h1>個股詳情頁的排版與按鈕</h1>
       <div class="controls_row">
@@ -1410,7 +1450,14 @@
           <span>持股</span>
           <button type="button" data-value="yes">持有中</button>
           <button type="button" data-value="sold">已全部賣出</button>
+          <button type="button" data-value="dividend">只有股利</button>
           <button type="button" data-value="no">從沒交易過</button>
+        </div>
+        <div class="toggle_group" data-toggle="entry">
+          <span>開啟方式</span>
+          <button type="button" data-value="holding-mid">持股列表中間</button>
+          <button type="button" data-value="holding-last">持股列表最後一檔</button>
+          <button type="button" data-value="search">從搜尋</button>
         </div>
         <div class="toggle_group" data-toggle="note">
           <span>筆記</span>
@@ -1430,6 +1477,7 @@
           <button type="button" data-value="loading">載入中</button>
           <button type="button" data-value="stale">更新失敗</button>
           <button type="button" data-value="chart-empty">盤中還沒成交</button>
+          <button type="button" data-value="no-price">還沒有價格</button>
         </div>
       </div>
       <ol class="change_notes">
@@ -1458,11 +1506,11 @@
           <div class="header_title" aria-hidden="true">台積電</div>
           <div class="header_actions">
             <div class="stock_stepper" role="group" aria-label="切換持股">
-              <button class="RoundButton_main" type="button" aria-label="上一檔" title="上一檔">
+              <button class="RoundButton_main" type="button" aria-label="上一檔" title="上一檔" data-step-prev>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.752,23.994,6.879,14.121a3,3,0,0,1,0-4.242L16.746.012,18.16,1.426,8.293,11.293a1,1,0,0,0,0,1.414l9.873,9.873Z" /></svg>
               </button>
-              <span class="stock_position"><span class="visually_hidden">持股第 </span>2 / 12</span>
-              <button class="RoundButton_main" type="button" aria-label="下一檔" title="下一檔">
+              <span class="stock_position"><span class="visually_hidden">持股第 </span><span data-stock-position></span></span>
+              <button class="RoundButton_main" type="button" aria-label="下一檔" title="下一檔" data-step-next>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.412,24,6,22.588l9.881-9.881a1,1,0,0,0,0-1.414L6.017,1.431,7.431.017l9.862,9.862a3,3,0,0,1,0,4.242Z" /></svg>
               </button>
             </div>
@@ -1552,9 +1600,10 @@
               <div class="section_header"><h2 class="section_title" id="summaryTitle">投資摘要</h2></div>
               <div class="summary_lead">
                 <div class="summary_lead_label">未實現損益</div>
-                <div class="summary_lead_value down">-$164,312<span class="summary_lead_rate">-7.59%</span></div>
+                <div class="summary_lead_value" data-lead-value></div>
               </div>
               <div class="summary_rows" data-summary-rows></div>
+              <div class="skeleton summary_skeleton"></div>
               <div class="summary_empty">
                 <span>你還沒有這檔股票的交易紀錄。</span>
                 <button class="Button_main Button_primary_fill Button_l" type="button"><span class="Button_content">新增交易紀錄</span></button>
@@ -1569,6 +1618,7 @@
               <p class="note_text">等 1 月法說會看毛利率。
 跌破 2,000 再重新評估要不要加碼。</p>
               <p class="note_empty">還沒有筆記，可以記下你的觀察或交易想法。</p>
+              <div class="skeleton note_skeleton"></div>
             </section>
 
             <section class="block records" aria-labelledby="recordsTitle">
@@ -1586,12 +1636,12 @@
               <div class="link_list">
                 <a class="link_row" href="#">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,0A11.972,11.972,0,0,0,4,3.073V1A1,1,0,0,0,2,1V4A3,3,0,0,0,5,7H8A1,1,0,0,0,8,5H5a.854.854,0,0,1-.1-.021A9.987,9.987,0,1,1,2,12a1,1,0,0,0-2,0A12,12,0,1,0,12,0Z" /><path d="M12,6a1,1,0,0,0-1,1v5a1,1,0,0,0,.293.707l3,3a1,1,0,0,0,1.414-1.414L13,11.586V7A1,1,0,0,0,12,6Z" /></svg>
-                  <span>交易紀錄</span><span class="link_count" data-record-count></span>
+                  <span>歷史紀錄</span><span class="link_count" data-record-count></span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.412,24,6,22.588l9.881-9.881a1,1,0,0,0,0-1.414L6.017,1.431,7.431.017l9.862,9.862a3,3,0,0,1,0,4.242Z" /></svg>
                 </a>
                 <a class="link_row" href="#">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1,24a1,1,0,0,0,.707-.293l6.619-6.619L9.574,18.38a5.169,5.169,0,0,0,3.605,1.614,3.991,3.991,0,0,0,1.339-.227,3.63,3.63,0,0,0,2.435-3.122,8.486,8.486,0,0,0-.222-3.027l-.214-1.042a1,1,0,0,1,.264-.943l1.587-1.588a.34.34,0,0,1,.236-.1.17.17,0,0,1,.167.065,3.077,3.077,0,0,0,3.971.432,3,3,0,0,0,.379-4.565L18.2.954a3.085,3.085,0,0,0-3.938-.4,3,3,0,0,0-.38,4.565l.076.076a.308.308,0,0,1,0,.434l-1.6,1.6a1,1,0,0,1-.954.261l-.817-.209a8.632,8.632,0,0,0-3.082-.233A3.863,3.863,0,0,0,4.25,9.634a4,4,0,0,0,.928,4.2l1.758,1.82L.293,22.293A1,1,0,0,0,1,24ZM6.135,10.3A1.856,1.856,0,0,1,7.713,9.036,6.7,6.7,0,0,1,8.406,9a6.622,6.622,0,0,1,1.681.217l.823.21a3.01,3.01,0,0,0,2.862-.785l1.6-1.6a2.31,2.31,0,0,0,0-3.262l-.076-.076a1,1,0,0,1,.134-1.528,1.084,1.084,0,0,1,1.356.19l4.924,4.924h0a1,1,0,0,1-.134,1.528,1.085,1.085,0,0,1-1.368-.2,2.212,2.212,0,0,0-1.584-.672,2.4,2.4,0,0,0-1.667.684l-1.586,1.587a3,3,0,0,0-.8,2.8l.219,1.058a6.646,6.646,0,0,1,.181,2.366,1.655,1.655,0,0,1-1.115,1.444,2.8,2.8,0,0,1-2.85-.9l-4.4-4.55A2.027,2.027,0,0,1,6.135,10.3Z" /></svg>
-                  <span>買賣計畫</span><span class="link_count">5 個</span>
+                  <span>買賣計畫</span><span class="link_count" data-plan-count></span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.412,24,6,22.588l9.881-9.881a1,1,0,0,0,0-1.414L6.017,1.431,7.431.017l9.862,9.862a3,3,0,0,1,0,4.242Z" /></svg>
                 </a>
               </div>
@@ -1823,21 +1873,33 @@
         svgElement("text", { x: plot.right, y: height - 4, class: "axis_name", "text-anchor": "end" }, svg).textContent = "買進價格（元）";
       }
 
-      function renderSummary(isProposed, holding) {
+      function renderSummary(isProposed, holding, hasPrice) {
         const isHolding = holding === "yes";
-        const rows = holding === "sold"
+        document.querySelector("[data-lead-value]").innerHTML = hasPrice
+          ? `<span class="down">-$164,312</span><span class="summary_lead_rate down">-7.59%</span>`
+          : `--<span class="summary_lead_rate">--</span>`;
+        const rows = holding === "dividend"
+          ? [
+              ["現金投入", "$", "0"],
+              ["市值", "$", "0"],
+              ["庫存", "", "0", "股"],
+              ["平均成本", "", "--"],
+              ["實現損益", "", "+$3,450", "", "up"],
+              ["年化報酬率", "", "--"],
+            ]
+          : holding === "sold"
           ? [
               ["現金投入", "$", "0"],
               ["市值", "$", "0"],
               ["庫存", "", "0", "股"],
               ["平均成本", "", "--"],
               ["實現損益", "", "+$48,620", "", "up"],
-              ["年化報酬率", "", "+9.41", "%", "up"],
+              ["年化報酬率", "", "--"],
             ]
           : isHolding
           ? [
               ["現金投入", "$", formatNumber(2163790)],
-              ["市值", "$", formatNumber(1999478)],
+              ["市值", "$", hasPrice ? formatNumber(1999478) : "0"],
               ["庫存", "", "951", "股"],
               ["平均成本", "$", "2,275.28"],
               ["實現損益", "", "+$197,265", "", "up"],
@@ -1906,12 +1968,29 @@
           caption.innerHTML = `<span>最近 ${RANGE_DAYS[range]} 天</span><span class="change ${change.tone}">${change.text}</span>`;
         }
 
-        renderSummary(isProposed, holding);
+        const { entry, state } = body.dataset;
+        const hasPrice = state !== "no-price";
+        const isLast = entry === "holding-last";
+        document.querySelector("[data-stock-position]").textContent = isLast ? "12 / 12" : "2 / 12";
+        const next = document.querySelector("[data-step-next]");
+        next.disabled = isLast;
+        next.classList.toggle("RoundButton_disabled", isLast);
+
+        const changeElement = document.querySelector(".price_meta .change");
+        changeElement.className = `change ${hasPrice ? "down" : ""}`;
+        changeElement.textContent = hasPrice ? "▼27.50 (1.29%)" : "0.00 (--)";
+        if (!hasPrice) document.querySelector("[data-price]").textContent = "0";
+
+        renderSummary(isProposed, holding, hasPrice);
         renderFacts(isProposed);
 
         document.querySelector("[data-note-button]").textContent = note === "yes" ? "編輯" : "寫筆記";
         const hasRecords = holding !== "no";
-        document.querySelector("[data-record-count]").textContent = hasRecords ? "24 筆" : "尚無紀錄";
+        const recordCount = { yes: "24 筆", sold: "24 筆", dividend: "2 筆", no: "尚無紀錄" }[holding];
+        const planCount = holding === "yes" || holding === "sold" ? "5 個" : "尚無計畫";
+        const skeleton = `<span class="skeleton count_skeleton"></span>`;
+        document.querySelector("[data-record-count]").innerHTML = state === "loading" ? skeleton : recordCount;
+        document.querySelector("[data-plan-count]").innerHTML = state === "loading" ? skeleton : planCount;
         document.querySelector("[data-current-record-count]").textContent = hasRecords ? "" : "尚無紀錄";
 
         drawLineChart(document.querySelector("[data-chart]"), range);
