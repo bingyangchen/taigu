@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>個股詳情頁的排版與按鈕｜Taigu 設計稿</title>
     <link rel="stylesheet" href="shared/components.css" />
-    <script src="shared/device-board.js"></script>
+    <script src="shared/device-board.js" data-devices="phone tablet laptop laptop-short"></script>
     <style>
       html,
       body {
@@ -359,7 +359,7 @@
         cursor: pointer;
       }
 
-      @media (hover: hover) {
+      :root[data-input="mouse"] {
         .text_button:hover {
           background: var(--color-bg-accent-subtle);
           color: var(--color-text-accent-strong);
@@ -964,7 +964,7 @@
         content: "";
       }
 
-      @media (hover: hover) {
+      :root[data-input="mouse"] {
         .link_row:hover {
           background: var(--color-bg-accent-subtle);
         }
@@ -1321,10 +1321,8 @@
          * stepper stays out of it and the user switches stocks by swiping, as today.
          * A mouse cannot swipe, so a short window used with one keeps the stepper.
          */
-        @media not ((hover: hover) and (pointer: fine)) {
-          .stock_stepper {
-            display: none;
-          }
+        :root[data-input="touch"] .stock_stepper {
+          display: none;
         }
 
         .main {
