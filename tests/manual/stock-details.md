@@ -58,69 +58,6 @@
 
 10. 還原後執行 `docker compose -f compose.dev.yaml start scheduler`。
 
-## STOCK-R3.1 自動更新失敗
-
-前端沒有自動化 test。
-
-1. 執行：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=23.45, fluct_price=0.45)"
-   ```
-
-2. 開啟 `https://local.taigu.tw`。
-3. 點選左側選單的「搜尋」。
-4. 輸入「2330」。
-5. 點選搜尋結果裡的台積電。
-6. 確認價格是「$23.45」。
-7. 在 Chrome DevTools 的「Network request blocking」面板加入 `*current-stock-info*`。
-8. 勾選「Enable network request blocking」。
-9. 等待 30 秒。
-
-預期：頁面上方顯示「資料暫時無法更新，畫面顯示的是最近一次取得的資訊。」與重試按鈕，價格仍是「$23.45」；畫面沒有出現「沒有網路連線」的提示。
-
-## STOCK-R3.2 重試成功
-
-前端沒有自動化 test。
-
-1. 照 STOCK-R3.1 的步驟，讓頁面上方顯示更新失敗的提示。
-2. 執行：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=23.55, fluct_price=0.55)"
-   ```
-
-3. 在「Network request blocking」面板取消勾選「Enable network request blocking」。
-4. 在下一次自動更新之前（30 秒內），點選重試按鈕。
-
-預期：提示消失，價格換成「$23.55」。
-
-## STOCK-R3.3 之後的自動更新成功
-
-前端沒有自動化 test。
-
-1. 照 STOCK-R3.1 的步驟，讓頁面上方顯示更新失敗的提示。
-2. 執行：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=23.55, fluct_price=0.55)"
-   ```
-
-3. 在「Network request blocking」面板取消勾選「Enable network request blocking」。
-4. 不點選重試按鈕，等待 30 秒。
-
-預期：提示消失，價格換成「$23.55」。
-
-## STOCK-R3.4 重試仍然失敗
-
-前端沒有自動化 test。
-
-1. 照 STOCK-R3.1 的步驟，讓頁面上方顯示更新失敗的提示，「Network request blocking」維持啟用。
-2. 點選重試按鈕。
-3. 在「Network request blocking」面板取消勾選「Enable network request blocking」。
-
-預期：第 2 步之後提示仍然顯示，價格仍是「$23.45」。
-
 ## STOCK-R4.1 非交易日
 
 前端沒有自動化 test。

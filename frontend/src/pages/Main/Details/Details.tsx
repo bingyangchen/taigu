@@ -316,8 +316,6 @@ function Details() {
   const stockDetailChartMode = useAppSelector(
     (rootState) => rootState.mainPage.stockDetailChartMode,
   );
-  // Derived from the store on every render, so a stock opened or switched to while
-  // its price is already known never shows a market value of 0 in the meantime.
   const marketValue = useMemo(
     () => calculateMarketValue(stockInfo, inventory || []),
     [stockInfo, inventory],

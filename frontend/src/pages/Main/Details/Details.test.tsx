@@ -1,7 +1,9 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
 import { Provider } from "react-redux";
 import {
+  matchRoutes,
   type NavigateFunction,
   Route,
   Routes,
@@ -31,6 +33,7 @@ import { fetchSingleStockInfo } from "../../../redux/slices/StockInfoSlice";
 import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
+import appRouter from "../../../router";
 import { endRipples } from "../../../testing/animation";
 import { mockNetworkStatus } from "../../../testing/network";
 import { TestRouter } from "../../../testing/router";
@@ -53,6 +56,7 @@ import type {
 import Api from "../../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../../utils/session";
 import Details from "./Details";
+import detailsStyles from "./Details.module.scss";
 
 vi.mock("../../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 vi.mock("../../../storage/localDatabase");
@@ -75,6 +79,7 @@ let priceChange = 0;
 let tradedShares = 0;
 let closes: { date: string; price: number }[] = [];
 let canFetchClosePrices = true;
+let canReachPrices = true;
 let companyInfoOf: (sid: string) => CompanyInfo | Promise<CompanyInfo> | undefined;
 
 const STOCK_NAMES: Record<string, string> = {
@@ -110,12 +115,14 @@ beforeEach(() => {
   tradedShares = 0;
   closes = [];
   canFetchClosePrices = true;
+  canReachPrices = true;
   companyInfoOf = () => undefined;
   network = mockNetworkStatus();
   network.setOnline(true);
   sendRequest.mockReset().mockImplementation(async (endpoint: string) => {
     if (endpoint.startsWith("market/current-stock-info")) {
-      if (!network.isOnline()) throw new TypeError("Failed to fetch");
+      if (!network.isOnline() || !canReachPrices)
+        throw new TypeError("Failed to fetch");
       const sid = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";
       if (price === null) return {};
       return {
@@ -160,6 +167,85 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
+});
+
+const STALE_PRICE_NOTICE = "資料暫時無法更新，畫面顯示的是最近一次取得的資訊。";
+
+// 2330's page for a Standard user, whose price refreshes every 30 seconds, with the
+// app's offline notice beside it.
+async function showRefreshingDetails(): Promise<void> {
+  mockViewport(DESKTOP);
+  await store.dispatch(fetchAccountInfo());
+  store.dispatch(changeStockDetailChartMode("intraday"));
+  render(
+    <Provider store={store}>
+      <TestRouter initialEntries={["/market/2330"]}>
+        <Routes>
+          <Route
+            path="/market/:sid"
+            element={
+              <>
+                <Details />
+                <OfflineNotice narrowPlacement="aboveNavigationBar" />
+              </>
+            }
+          />
+        </Routes>
+      </TestRouter>
+    </Provider>,
+  );
+  await advance(0);
+  expect(screen.getByText("23.45")).toBeInTheDocument();
+}
+
+// The server stops answering while the device stays online, and the next refresh fails.
+async function failNextRefresh(): Promise<void> {
+  canReachPrices = false;
+  await advance(30_000);
+}
+
+async function clickRetryPrice(): Promise<void> {
+  const notice = screen.getByText(STALE_PRICE_NOTICE).parentElement as HTMLElement;
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(within(notice).getByRole("button", { name: "重試" }));
+  await advance(0);
+}
+
+test("[STOCK-R3.1] keeps the last price when a refresh fails", async () => {
+  await showRefreshingDetails();
+  await failNextRefresh();
+  const notice = screen.getByText(STALE_PRICE_NOTICE).parentElement as HTMLElement;
+  expect(within(notice).getByRole("button", { name: "重試" })).toBeInTheDocument();
+  expect(screen.getByText("23.45")).toBeInTheDocument();
+  expect(screen.queryByText(/沒有網路連線/)).not.toBeInTheDocument();
+});
+
+test("[STOCK-R3.2] removes the notice when the retry succeeds", async () => {
+  await showRefreshingDetails();
+  await failNextRefresh();
+  canReachPrices = true;
+  price = 23.55;
+  await clickRetryPrice();
+  expect(screen.queryByText(STALE_PRICE_NOTICE)).not.toBeInTheDocument();
+  expect(screen.getByText("23.55")).toBeInTheDocument();
+});
+
+test("[STOCK-R3.3] removes the notice when a later refresh succeeds", async () => {
+  await showRefreshingDetails();
+  await failNextRefresh();
+  canReachPrices = true;
+  price = 23.55;
+  await advance(30_000);
+  expect(screen.queryByText(STALE_PRICE_NOTICE)).not.toBeInTheDocument();
+  expect(screen.getByText("23.55")).toBeInTheDocument();
+});
+
+test("[STOCK-R3.4] keeps the notice when the retry fails too", async () => {
+  await showRefreshingDetails();
+  await failNextRefresh();
+  await clickRetryPrice();
+  expect(screen.getByText(STALE_PRICE_NOTICE)).toBeInTheDocument();
+  expect(screen.getByText("23.45")).toBeInTheDocument();
 });
 
 test("[ACCT-R18.16] shows the new price 2 seconds after the network is back", async () => {
@@ -437,24 +523,30 @@ function expectDollars(label: string, amount: string): void {
   expect(value?.textContent).toBe(amount);
 }
 
-function heroBlock(name = "台積電"): HTMLElement {
-  return screen.getByRole("region", { name });
+function heroBlock(): HTMLElement {
+  return screen.getByRole("region", { name: "台積電" });
 }
 
 test("[STOCK-R1.1] shows the same details at all three addresses", async () => {
-  const heroTexts: string[] = [];
+  const pageTexts: string[] = [];
   for (const path of [
     "/market/2330",
     "/market/holding/2330",
     "/market/favorites/2330",
   ]) {
+    const route = matchRoutes(appRouter.routes, path)?.at(-1)?.route;
+    expect((route?.element as ReactElement | undefined)?.type).toBe(Details);
     await showStandardDetails(path, "intraday");
-    heroTexts.push(heroBlock().textContent ?? "");
+    expect(heroBlock()).toHaveTextContent("台積電");
+    pageTexts.push(
+      screen
+        .getAllByRole("region")
+        .map((region) => region.textContent)
+        .join("|"),
+    );
     cleanup();
   }
-  expect(heroTexts[0]).toContain("台積電");
-  expect(heroTexts[0]).toContain("23.45");
-  expect(new Set(heroTexts).size).toBe(1);
+  expect(new Set(pageTexts).size).toBe(1);
 });
 
 test("[STOCK-R2.1] writes a rise with an up arrow", async () => {
@@ -706,7 +798,7 @@ test("[STOCK-R5.6] shows the range change beside the range options", async () =>
     { date: "2026-10-23", price: 22 },
   ];
   await showStandardDetails("/market/2330", "1M");
-  const hero = screen.getByRole("region", { name: "台積電" });
+  const hero = heroBlock();
   expect(hero).toHaveTextContent("最近一個月▲2.00 (10.00%)");
 
   await selectChartRange("今日");
@@ -718,9 +810,10 @@ test("[STOCK-R5.7] shows no range change without closes", async () => {
   vi.setSystemTime(new Date("2026-10-24T10:00:00+08:00"));
   price = null;
   await showStandardDetails("/market/1101", "1M");
-  expect(screen.getByRole("region", { name: "1101" })).not.toHaveTextContent(
-    "最近一個月",
-  );
+  const caption = screen
+    .getByRole("region", { name: "1101" })
+    .querySelector(`.${detailsStyles.chart_caption}`);
+  expect(caption).toBeEmptyDOMElement();
 });
 
 async function clickLink(name: string): Promise<void> {
@@ -942,12 +1035,7 @@ test("[STOCK-R10.2] opens one material fact", async () => {
 test("[STOCK-R10.3] keeps every material fact after the note is saved", async () => {
   companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(5));
   await showStandardDetails("/market/6488", "intraday");
-  sendRequest.mockImplementationOnce(async () => ({
-    sid: "6488",
-    company_name: "環球晶",
-    business: "",
-    note: "等法說會",
-  }));
+  echoSavedNote();
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   await user.click(within(noteBlock()).getByRole("button", { name: "寫筆記" }));
   const editor = screen.getByRole("dialog");
@@ -1062,10 +1150,20 @@ test("[STOCK-R16.3] goes back to the market page after switching", async () => {
   await user.click(within(header).getByRole("button", { name: "返回" }));
   await advance(0);
   expect(screen.getByTestId("location")).toHaveTextContent(/^\/market$/);
+  // The market page opens on the tab the store remembers, which switching left alone.
+  expect(store.getState().mainPage.marketPageSubpageName).toBe("holding");
 });
 
 function noteBlock(): HTMLElement {
   return screen.getByRole("region", { name: "筆記" });
+}
+
+function echoNote(request: { sid: string; note: string }) {
+  return {
+    company_name: STOCK_NAMES[request.sid] ?? request.sid,
+    business: "",
+    ...request,
+  };
 }
 
 // Answers the note's save with the note the request sends, as the server does.
@@ -1074,7 +1172,7 @@ function echoSavedNote(): void {
   sendRequest.mockImplementation(
     async (endpoint: string, method?: string, body?: string) =>
       endpoint.startsWith("stock-memo/") && method === "post"
-        ? { company_name: "台積電", business: "", ...JSON.parse(body ?? "{}") }
+        ? echoNote(JSON.parse(body ?? "{}") as { sid: string; note: string })
         : answer?.(endpoint, method, body),
   );
 }
