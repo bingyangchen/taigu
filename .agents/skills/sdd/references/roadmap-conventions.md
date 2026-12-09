@@ -1,6 +1,11 @@
 # Roadmap Conventions
 
-`roadmap.md` has three sections: "總覽" holds one Mermaid graph for the whole project; "功能願景" holds one subsection per unfinished feature that adds capabilities; "已知問題" holds one subsection per unfinished node that only fixes behavior `main` already has, such as spec gaps, wrong behaviors, and screens or copy that break `ui-guidelines.md`.
+`roadmap.md` has four sections:
+
+- "總覽" holds one Mermaid graph for the whole project.
+- "功能願景" holds one subsection per unfinished feature that adds capabilities.
+- "已知問題" holds one subsection per unfinished node that only fixes behavior `main` already has, such as spec gaps, wrong behaviors, and screens or copy that break `ui-guidelines.md`.
+- "技術改善" holds one subsection per unfinished node that neither adds a capability nor fixes a wrong behavior, such as dev tooling, tests, dependencies, API design, and refactors of the code or the specs.
 
 ````markdown
 ```mermaid
@@ -29,7 +34,7 @@ flowchart TD
 - Keep `done` nodes until their feature is collapsed.
 - If the graph becomes hard to read, collapse each finished feature into one node in a trivial PR. The collapsed node takes over every edge between the feature's nodes and nodes outside the feature.
 
-## Vision and Known Issues
+## Vision, Known Issues, and Technical Improvements
 
 - A vision subsection states the feature's goal and scope, then lists its stages in order. It follows these rules:
   - Link every plan of each stage: a stage with one plan links its name, and a stage with several plans names each one after the stage name, as in `年繳方案（[plan 0005](archive/0005-annual-billing.md)、[plan 0006](archive/0006-annual-billing-refund.md)）`.
@@ -41,6 +46,9 @@ flowchart TD
 - A known-issue subsection states in one sentence what its fixes achieve, then lists each issue as a short paragraph stating the situation and the intended result. It follows these rules:
   - A spec gap on `main`, or a wrong behavior that a backfill left out of a spec, that the user decided to fix later goes in the most related `unplanned` subsection of "已知問題"; if none fits, add an `unplanned` node and its subsection.
   - Remove the subsection when the node's work is done.
+- A technical-improvement subsection states in one sentence what its improvements achieve, then lists each improvement as a short paragraph stating the current situation and the intended result. If the node has only one improvement, skip the list: write the goal sentence and the improvement as one paragraph. It follows these rules:
+  - Work that neither adds a capability nor fixes a wrong behavior, that the user decided to do later, goes in the most related `unplanned` subsection of "技術改善"; if none fits, add an `unplanned` node and its subsection.
+  - Remove the subsection when the node's work is done.
 - When a stage is renamed, split, or removed, update every reference to its name in `docs/specs/` in the same PR.
 
 ## Updating the Roadmap for a Plan or a Change
@@ -51,9 +59,9 @@ The roadmap on `main` changes only when the work merges: a plan or a change in a
   - Adds the plan to the node that its `roadmap` field names, adding the node if it does not exist, and links the plan at its archive path `archive/NNNN-slug.md` from the node's subsection, because the implementation archives the plan in the same PR.
   - Adds edges from `depends_on`, except those "The Graph" leaves out.
   - Marks the node `已完成` if the plan finishes the stage.
-  - In a known-issue subsection of its own node, replaces the issues it fixed with a sentence that summarizes the fix and links the archived plan. If no issue remains, it marks the node `已完成` and removes the subsection instead.
-  - Removes the issues it fixed from other nodes' known-issue subsections.
-- Any other PR, a change or a trivial one, removes each issue it fixed from the known-issue subsections. When it removes the last issue of a subsection, the node's work is done:
+  - In a known-issue or technical-improvement subsection of its own node, replaces the issues it fixed or the improvements it finished with a sentence that summarizes the work and links the archived plan. If no issue or improvement remains, it marks the node `已完成` and removes the subsection instead.
+  - Removes the issues it fixed and the improvements it finished from other nodes' known-issue and technical-improvement subsections.
+- Any other PR, a change or a trivial one, removes each issue it fixed and each improvement it finished from the known-issue and technical-improvement subsections. When it removes the last issue or improvement of a subsection, the node's work is done:
   - If the subsection links a plan whose `roadmap` field names this node, mark the node `已完成` and remove the subsection.
   - Otherwise, remove the node and its subsection.
 - When removing a node, re-link the edges before and after it.
