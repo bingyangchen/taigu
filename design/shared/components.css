@@ -4,6 +4,8 @@
  * describes.
  */
 
+@import url("https://cdn.jsdelivr.net/npm/@fontsource-variable/chiron-goround-tc@5.3.2/index.css");
+
 /* Design tokens and base styles from frontend/src/styles/base/ */
 @layer base, primitives;
 @layer base {
@@ -39,6 +41,8 @@
     --color-bg-warning-subtle: #fff7e5;
     --color-bg-shell-top: #d1eeff;
     --color-bg-shell-bottom: #feedff;
+    --color-bg-shell-narrow-top: #f3f9ff;
+    --color-bg-shell-narrow-bottom: #fef2ff;
     --color-border-default: #dde4ee;
     --color-border-subtle: #f1f4f8;
     --color-border-medium: #c3ccd8;
@@ -69,10 +73,12 @@
     --color-chart-category-8: #9a60b4;
     --color-chart-category-9: #ea7ccc;
     --color-chart-muted: #9aa5b4;
+    --color-chart-axis-pointer: #b7b9be;
     --color-chart-incomplete-area: rgba(39, 49, 61, 0.05);
     --color-chart-inactive: #c3ccd8;
     --opacity-frosted: 0.6;
     --gradient-shell: linear-gradient(180deg, #d1eeff 0%, #feedff 100%);
+    --gradient-shell-narrow: linear-gradient(180deg, #f3f9ff 0%, #fef2ff 100%);
     --font-size-2xs: 0.6875rem;
     --font-size-xs: 0.75rem;
     --font-size-sm: 0.875rem;
@@ -188,7 +194,7 @@
     height: 100dvh;
     width: 100vw;
     overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+    font-family: "Chiron GoRound TC Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
     color: var(--color-text-primary);
     font-size: var(--font-size-body);
     letter-spacing: var(--letter-spacing-base);
@@ -225,6 +231,9 @@
   textarea {
     user-select: text;
   }
+  body.app-page {
+    -webkit-touch-callout: none;
+  }
   ::placeholder {
     color: var(--color-text-tertiary);
     opacity: 1;
@@ -244,7 +253,7 @@
       overflow: auto;
     }
     body.main-page-gradient-scroll {
-      background-color: var(--color-bg-shell-top);
+      background-color: var(--color-bg-shell-narrow-top);
     }
     @supports (animation-timeline: scroll()) {
       body.main-page-gradient-scroll {
@@ -275,7 +284,7 @@
   }
   @keyframes shell-color-follows-scroll {
     to {
-      background-color: var(--color-bg-shell-bottom);
+      background-color: var(--color-bg-shell-narrow-bottom);
     }
   }
   @media (width < 780px) {
@@ -2203,7 +2212,6 @@ body {
   width: min(100%, 720px);
   height: fit-content;
   margin: var(--space-200) 0;
-  overflow-x: hidden;
 }
 .BeautifulBlock_main > .BeautifulBlock_title {
   font-size: var(--font-size-xs);
@@ -2215,7 +2223,17 @@ body {
 .BeautifulBlock_main > .BeautifulBlock_content {
   background-color: var(--color-bg-surface);
   border-radius: var(--radius-2xl);
+}
+.BeautifulBlock_main > .BeautifulBlock_content > :first-child, .BeautifulBlock_main > .BeautifulBlock_content > :last-child {
   overflow: hidden;
+}
+.BeautifulBlock_main > .BeautifulBlock_content > :first-child {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+.BeautifulBlock_main > .BeautifulBlock_content > :last-child {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
 }
 
 /* BeautifulRow/BeautifulRow.module.scss (classes prefixed with BeautifulRow_) */
@@ -2234,7 +2252,7 @@ body {
 }
 @media (hover: hover) {
   .BeautifulRow_main.BeautifulRow_reactive:hover {
-    background-color: var(--color-bg-hover);
+    box-shadow: var(--shadow-sm);
   }
   .BeautifulRow_main.BeautifulRow_reactive:hover > .BeautifulRow_tail_mark {
     color: var(--color-text-secondary);
@@ -2246,8 +2264,8 @@ body {
   left: 0;
   width: 100%;
   height: 100%;
-  overflow: hidden;
   border: none;
+  border-radius: inherit;
   padding: 0;
   margin: 0;
   background: transparent;

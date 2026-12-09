@@ -1,6 +1,6 @@
 import type { ECharts } from "echarts";
 import ReactECharts from "echarts-for-react";
-import { type ComponentProps, useEffect, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useState } from "react";
 
 import { leaveChart } from "./leaveChart";
 
@@ -8,13 +8,31 @@ import { leaveChart } from "./leaveChart";
  * The one way the frontend renders an ECharts chart. A press outside the chart clears
  * what a press on it left: the tooltip, the axis pointer and the highlighted data
  * point. ECharts clears them when the cursor leaves the chart, and a touch never
- * leaves, so after a tap they would stay until the next tap on the chart.
+ * leaves, so after a tap they would stay until the next tap on the chart. The chart's
+ * text takes the page's font, so callers cannot pass a theme.
  */
 export default function Chart({
   onChartReady,
   ...props
-}: ComponentProps<typeof ReactECharts>) {
+}: Omit<ComponentProps<typeof ReactECharts>, "theme">) {
   const [chart, setChart] = useState<ECharts | null>(null);
+
+  // ECharts draws on a canvas, which does not take the page's CSS font.
+  const theme = useMemo(
+    () => ({ textStyle: { fontFamily: getComputedStyle(document.body).fontFamily } }),
+    [],
+  );
+
+  // Canvas text drawn before its font file arrives keeps the fallback font, so the
+  // chart redraws whenever the page finishes loading font files.
+  useEffect(() => {
+    if (!chart) return;
+    const handleLoadingDone = (): void => {
+      if (!chart.isDisposed()) chart.resize();
+    };
+    document.fonts.addEventListener("loadingdone", handleLoadingDone);
+    return () => document.fonts.removeEventListener("loadingdone", handleLoadingDone);
+  }, [chart]);
 
   useEffect(() => {
     if (!chart) return;
@@ -47,6 +65,7 @@ export default function Chart({
   return (
     <ReactECharts
       {...props}
+      theme={theme}
       onChartReady={(instance) => {
         setChart(instance);
         onChartReady?.(instance);
