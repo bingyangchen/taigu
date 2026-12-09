@@ -564,8 +564,20 @@
         display: none;
       }
 
-      /* The range change needs the closes, so it waits for them like the chart. */
-      [data-state="loading"] .chart_caption .change {
+      /*
+       * The range caption needs the closes, so it waits for them like the chart, and
+       * stays away when there are none (STOCK-R5).
+       */
+      [data-state="loading"] .chart_caption,
+      [data-state="no-closes"]:not([data-range="intraday"]) .chart_caption {
+        visibility: hidden;
+      }
+
+      [data-state="no-closes"]:not([data-range="intraday"]) .chart_empty.no_closes {
+        display: flex;
+      }
+
+      [data-state="no-closes"]:not([data-range="intraday"]) .chart svg {
         visibility: hidden;
       }
 
@@ -619,7 +631,7 @@
         font-weight: var(--font-weight-regular);
       }
 
-      [data-state="chart-empty"][data-range="intraday"] .chart_empty {
+      [data-state="chart-empty"][data-range="intraday"] .chart_empty:not(.no_closes) {
         display: flex;
       }
 
@@ -776,8 +788,21 @@
       }
 
       [data-state="loading"] .summary_skeleton,
-      [data-state="loading"] .note_skeleton {
+      [data-state="loading"] .note_skeleton,
+      [data-state="loading"] .company_skeleton {
         display: block;
+      }
+
+      .company_skeleton {
+        display: none;
+        height: 160px;
+      }
+
+      /* Whether the stock is a holding is unknown until the records load (STOCK-R7). */
+      [data-state="loading"] .inventory,
+      [data-state="loading"] .company_summary,
+      [data-state="loading"] .fact_list {
+        display: none !important;
       }
 
       [data-state="loading"] .summary_lead,
@@ -1478,6 +1503,7 @@
           <button type="button" data-value="stale">更新失敗</button>
           <button type="button" data-value="chart-empty">盤中還沒成交</button>
           <button type="button" data-value="no-price">還沒有價格</button>
+          <button type="button" data-value="no-closes">沒有收盤價</button>
         </div>
       </div>
       <ol class="change_notes">
@@ -1577,6 +1603,10 @@
                   <div>盤中尚未有成交資料</div>
                   <span>開盤後會顯示今日走勢。</span>
                 </div>
+                <div class="chart_empty no_closes">
+                  <div>還沒有收盤價</div>
+                  <span>第一個交易日收盤後會顯示走勢。</span>
+                </div>
               </div>
             </section>
 
@@ -1592,6 +1622,7 @@
               </div>
               <p class="company_summary">依客戶之訂單與其提供之產品設計說明，以從事製造與銷售積體電路以及其他晶圓半導體裝置。提供前述產品之封裝與測試服務、積體電路之電腦輔助設計技術服務。提供製造光罩及其設計服務。</p>
               <div class="fact_list" data-facts></div>
+              <div class="skeleton company_skeleton"></div>
             </section>
           </div>
 
@@ -1894,7 +1925,7 @@
               ["庫存", "", "0", "股"],
               ["平均成本", "", "--"],
               ["實現損益", "", "+$48,620", "", "up"],
-              ["年化報酬率", "", "--"],
+              ["年化報酬率", "", "+9.41", "%", "up"],
             ]
           : isHolding
           ? [
