@@ -78,6 +78,7 @@ $page-header-height: calc(56px + env(safe-area-inset-top));
   overflow: auto;
 
   & > .row {
+    position: relative;
     display: flex;
     justify-content: space-between;
     gap: var(--space-150);

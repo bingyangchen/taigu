@@ -346,12 +346,30 @@ test("[FAV-R10.1] lists a favorite's price, change and volume in lots", async ()
   expect(getTableCell("2330", "成交量（張）")).toHaveTextContent(/^3,500$/u);
 });
 
-test("[HOLD-R6.3] opens a holding's details from its row", async () => {
+test("[HOLD-R6.3] opens a holding's details from its row once the ripple ends", async () => {
   mockTableLayout();
   await showHoldings(100);
   await fetchHoldingPrices();
 
   await userEvent.click(getTableCell("2330", "庫存"));
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(/^\/market$/u);
+
+  endRipples();
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(
+    /^\/market\/holding\/2330$/u,
+  );
+});
+
+test("[HOLD-R6.3] opens a holding's details from its name once the ripple ends", async () => {
+  mockTableLayout();
+  await showHoldings(100);
+  await fetchHoldingPrices();
+
+  await userEvent.click(screen.getByRole("link", { name: "台積電" }));
+  expect(document.querySelectorAll("[data-ripple]")).toHaveLength(1);
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(/^\/market$/u);
+
+  endRipples();
   expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(
     /^\/market\/holding\/2330$/u,
   );
@@ -390,11 +408,14 @@ test("[FAV-R10.2] shows -- for a favorite without a price or volume", async () =
   expect(getTableCell("3008", "成交量（張）")).toHaveTextContent(/^--$/u);
 });
 
-test("[FAV-R10.3] opens a favorite's details from its row", async () => {
+test("[FAV-R10.3] opens a favorite's details from its row once the ripple ends", async () => {
   mockTableLayout();
   await showFavorites(makeStockPrice("2330", "台積電", 1010, 10, 3_500_000));
 
   await userEvent.click(getTableCell("2330", "成交量（張）"));
+  expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(/^\/market$/u);
+
+  endRipples();
   expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(
     /^\/market\/favorites\/2330$/u,
   );

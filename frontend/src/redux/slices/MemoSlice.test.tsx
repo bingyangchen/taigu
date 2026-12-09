@@ -8,7 +8,7 @@ vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 
 const sendRequest = Api.sendRequest as Mock;
 
-test("[STOCK-R10.3] keeps the material facts when the memo is saved", () => {
+test("keeps the material facts when the memo is saved", () => {
   const materialFacts = [
     { date_time: "2026-11-20T08:00:00", title: "法說會", description: "第三季法說會" },
   ];

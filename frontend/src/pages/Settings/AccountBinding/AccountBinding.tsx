@@ -12,6 +12,7 @@ import {
   LoadingIcon,
   Modal,
 } from "../../../components";
+import RippleButton from "../../../components/Ripple/RippleButton";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { changeAccountBinding } from "../../../redux/slices/AccountSlice";
@@ -94,14 +95,13 @@ function AccountBinding() {
       {activeModalName === "changeBinding" &&
         (isNarrowLayout ? (
           <BottomSheet onClickBackground={() => setActiveModalName(null)}>
-            <button
-              type="button"
+            <RippleButton
               className={styles.bottom_sheet_row}
-              onClick={handleClickGoogleLogin}
+              onClick={() => void handleClickGoogleLogin()}
             >
               <img className={styles.google_logo} src={googleLogo} alt="" />
               綁定 Google 帳號
-            </button>
+            </RippleButton>
           </BottomSheet>
         ) : (
           <Modal

@@ -59,7 +59,7 @@ $font-size-usage-narrow: (
 $font-size-fluid: (
   page-title: clamp(1.1rem, 1rem + 0.3vw, 1.3rem),
   display-number: clamp(1.9rem, 1.8rem + 0.7vw, 2.3rem),
-  display-number-lg: clamp(2.5rem, 2.3rem + 0.9vw, 3rem),
+  display-number-lg: clamp(2.5rem, 2.3rem + 0.9vw, 2.75rem),
   // 0.2rem larger than display-number below about 870px wide, then the steeper term
   // takes over and reaches 3rem at about 1420px.
   display-number-hero: clamp(2.1rem, max(2rem + 0.7vw, 1.4rem + 1.8vw), 3rem),

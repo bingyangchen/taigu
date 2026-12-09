@@ -45,8 +45,9 @@ const TILES: Tile[] = [
   {
     title: "公司資訊與重大消息",
     description: "主要經營業務與公開資訊觀測站的重大訊息，點進每檔股票就看得到。",
-    screen: SCREENS.companyInfo,
-    alt: "台積電的公司資訊：主要經營業務與兩則重大消息",
+    screen: SCREENS.company,
+    alt: "台積電的「公司與重大消息」區塊：主要經營業務與兩則重大消息",
+    showsBottom: true,
   },
   {
     title: "個股筆記",

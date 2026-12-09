@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
+import { endRipples } from "../../testing/animation";
+import { DESKTOP, mockViewport } from "../../testing/viewport";
 import Api from "../../utils/api";
 import StockSearchContent from "./StockSearchContent";
 
@@ -75,6 +77,18 @@ describe("dialog", () => {
     expect(highlightedSid()).toBe("2330");
     await user.keyboard("{Enter}");
     expect(onSelectStock).toHaveBeenCalledWith("2330");
+  });
+
+  test("opens a clicked result once its ripple ends", async () => {
+    mockViewport(DESKTOP);
+    const { onSelectStock } = renderSearch("dialog");
+    await search("233");
+    await user.click(screen.getByRole("option", { name: /精英/ }));
+    expect(document.querySelectorAll("[data-ripple]")).toHaveLength(1);
+    expect(onSelectStock).not.toHaveBeenCalled();
+
+    act(() => endRipples());
+    expect(onSelectStock).toHaveBeenCalledWith("2331");
   });
 
   test("moves the highlight with the arrow keys and wraps around", async () => {
