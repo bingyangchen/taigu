@@ -1,55 +1,6 @@
 # Roadmap
 
-<!-- 圖、功能願景、已知問題與技術改善的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
-
-## 總覽
-
-```mermaid
-flowchart TD
-  oauth_state_check("驗證 OAuth state<br/>已完成"):::done
-  standard_whitelist("Standard 白名單<br/>已完成"):::done
-  login_account_fixes("登入與帳號修正<br/>已完成"):::done
-  billing_fixes("訂閱流程修正<br/>已完成"):::done
-  renewal_retry("扣款失敗的寬限期與重試<br/>未規劃"):::unplanned
-  account_deletion("帳號刪除<br/>未規劃"):::unplanned
-  billing_edge_case_fixes("訂閱流程少見情況的修正<br/>未規劃"):::unplanned
-  calculation_fixes("投資數字的計算修正<br/>未規劃"):::unplanned
-  market_data_fixes("行情與重大消息修正<br/>未規劃"):::unplanned
-  data_fixes("資料驗證與資料處理修正<br/>未規劃"):::unplanned
-  ui_feedback_fixes("介面回饋與導覽修正<br/>未規劃"):::unplanned
-  copy_fixes("介面文案與數字格式修正<br/>未規劃"):::unplanned
-  backend_uv_migration("後端套件管理改用 uv<br/>未規劃"):::unplanned
-  frontend_vite_migration("前端改用 Vite 與 React 19<br/>已完成"):::done
-  backend_profiling("後端效能分析工具<br/>未規劃"):::unplanned
-  worktree_pre_push("在 git worktree 跑 pre-push 測試<br/>未規劃"):::unplanned
-  manual_check_automation("手動檢查改成前端 unit test<br/>未規劃"):::unplanned
-  api_cleanup("API 整理<br/>未規劃"):::unplanned
-  design_system("重整前端的 Design System<br/>已完成"):::done
-  trade_fee_fixes("手續費與證交稅修正<br/>未規劃"):::unplanned
-  pull_to_refresh("下拉更新資料<br/>未規劃"):::unplanned
-  record_editor_redesign("記帳編輯器重新設計<br/>已完成"):::done
-  market_index_overview("大盤指數總覽<br/>已完成"):::done
-  frontend_layout_fixes("前台版面修正<br/>已完成"):::done
-  offline_screen("沒有網路時的畫面<br/>已完成"):::done
-  records_daily_summary("歷史紀錄的每日小計<br/>已完成"):::done
-  earning_analysis_redesign("收益分析頁重新設計<br/>已完成"):::done
-  pwa_install_prompt("安裝 Taigu 的提示<br/>已完成"):::done
-  stock_detail_layout("個股詳情頁的版面與按鈕<br/>已完成"):::done
-  usage_recording("記錄使用情況<br/>已完成"):::done
-  admin_console("後台<br/>已完成"):::done
-  issue_report_notification("問題回報通知<br/>未規劃"):::unplanned
-  per_platform_stats("依平台分開的統計<br/>未規劃"):::unplanned
-  mobile_app("Mobile App<br/>未規劃"):::unplanned
-  usage_recording --> admin_console
-  usage_recording --> mobile_app
-  admin_console --> issue_report_notification
-  admin_console --> per_platform_stats
-  billing_fixes --> renewal_retry
-  billing_fixes --> account_deletion
-  billing_fixes --> billing_edge_case_fixes
-  classDef done fill:#4f726280,stroke:#4f726280
-  classDef unplanned fill:none,stroke:#9a978f,stroke-dasharray:3 3
-```
+<!-- 功能願景、已知問題、技術改善與依賴關係的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
 
 ## 功能願景
 
@@ -61,8 +12,21 @@ flowchart TD
 
 讓開發者在只有自己能使用的後台，看到有多少使用者在使用 Taigu、新使用者會不會持續使用、試用後有多少使用者付費訂閱，並處理使用者的問題回報。
 
-1. [記錄使用情況](archive/0003-usage-recording.md)：記下使用者使用 Taigu 的日期與平台，以及送出問題回報時的平台與 User-Agent，讓後台上線時已經有資料可以統計。
-2. [後台](archive/0004-admin-console.md)：加上後台的權限檢查，做出統計活躍、留存與試用轉付費的畫面，以及問題回報的列表。
+```mermaid
+flowchart TD
+  usage_recording("記錄使用情況<br/>已完成"):::done
+  admin_console("後台<br/>已完成"):::done
+  issue_report_notification("問題回報通知<br/>未規劃"):::unplanned
+  per_platform_stats("依平台分開的統計<br/>未規劃"):::unplanned
+  usage_recording --> admin_console
+  admin_console --> issue_report_notification
+  admin_console --> per_platform_stats
+  classDef done fill:#4f726280,stroke:#4f726280
+  classDef unplanned fill:none,stroke:#9a978f,stroke-dasharray:3 3
+```
+
+1. [記錄使用情況](archive/0003-usage-recording.md)（已完成）：記下使用者使用 Taigu 的日期與平台，以及送出問題回報時的平台與 User-Agent，讓後台上線時已經有資料可以統計。
+2. [後台](archive/0004-admin-console.md)（已完成）：加上後台的權限檢查，做出統計活躍、留存與試用轉付費的畫面，以及問題回報的列表。
 3. 問題回報通知：後端收到新的問題回報時通知開發者，並讓每則問題回報有自己的網址。開發者在討論 plan 0003 與 0004 時已經決定下面這些事：
    - 後端收到每則新的問題回報時，都在背景透過 Telegram bot 送一次通知給開發者，失敗時只記 log。
    - Telegram 的通知裡有回報內容的前 100 個字、使用者的 email、平台，以及這則回報在後台的連結。

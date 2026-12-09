@@ -9,7 +9,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
 <!-- prettier-ignore -->
 | Status | Where it is represented |
 | --- | --- |
-| `unplanned` | A roadmap node only; no plan file exists |
+| `unplanned` | A roadmap stage or subsection only; no plan file exists |
 | `draft` | `status: draft` in the plan file on the plan's branch; the PR, if open, is a GitHub draft |
 | `approved` | `status: approved` in the plan file on the plan's branch. The commit that sets it is the approval commit, which the PR body links. Implementation commits after it do not change the status |
 | `done` | An archived plan file with `status: done`, which reaches `main` when the PR merges |
@@ -31,7 +31,6 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
    - The frontmatter:
      - `specs` lists every spec file the branch changes.
      - `depends_on` lists plan IDs that must be `done` first.
-     - `roadmap` names the roadmap node the plan belongs to, an existing node's ID or a new snake_case ID for the node the plan adds in step 6 (see `references/roadmap-conventions.md`).
    - "目標" states, in one paragraph, what users or the system can do once the plan is done. Leave how screens look and the details of rules to "範圍" and the specs, because step 9 uses this paragraph as the PR body, where those details would duplicate the rules.
    - "範圍" lists what the implementation will do and what the plan deliberately leaves out. It does not list what this branch already contains when the plan is approved, such as the spec edits, the drafts, the roadmap edits, and edits to skills.
    - If the plan includes a change that the `product-designer` skill drafts (a significant feature, UI change, or layout change), make the draft as that skill describes, add it to this branch, and list it in "設計稿". The draft shows the layout, the states, and the copy, but every rule that `references/spec-conventions.md` lets a spec hold still goes in the specs, because tests and reviews check the specs; the draft alone settles the other details of the screen. Keep the draft and the specs consistent.
@@ -41,7 +40,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
      - What the implementation needs that only this conversation records and that the specs do not hold, such as a constraint the user stated, or behavior of a library, a browser, or an outside service that you tested while planning.
      - Each legal page that the plan makes outdated, with the new text, as `SKILL.md` requires.
    - "還沒定案的問題" holds each question that comes up after step 4. It must read 「無」 before asking the user to approve: ask the user each question there, and write each answer into the specs or the section of the plan it belongs to.
-6. Edit the specs on this branch so they read as they will once the plan is done: requirements, scenarios, rationales, glossary rows, diagrams, and `architecture.md` sections, following `references/spec-conventions.md`. Update `roadmap.md` on this branch too, as "Updating the Roadmap for a Plan or a Change" in `references/roadmap-conventions.md` describes, so the plan leaves no roadmap edit to the implementation.
+6. Edit the specs on this branch so they read as they will once the plan is done: requirements, scenarios, rationales, glossary rows, diagrams, and `architecture.md` sections, following `references/spec-conventions.md`. Update `roadmap.md` on this branch too, linking the plan from the stage or subsection it belongs to, as "Updating the Roadmap for a Plan or a Change" in `references/roadmap-conventions.md` describes, so the plan leaves no roadmap edit to the implementation.
    - Write a decision's rationale into the spec or `architecture.md` next to the rule it explains only where "Rationales" in `references/spec-conventions.md` calls for one; the plan's "決策" keeps every decision either way. Its link to the archived plan opens only after the implementation archives the plan.
    - Leave the code, the tests, and the steps in `tests/manual/` to the implementation, which also updates the steps and the tests' assertions.
    - Tests and `tests/manual/` sections that name an existing scenario are the one exception, because the scenario check matches them to the specs and would stop the branch from being pushed:

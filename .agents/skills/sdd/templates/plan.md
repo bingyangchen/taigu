@@ -4,7 +4,6 @@ title: slug
 status: draft
 specs: []
 depends_on: []
-roadmap: <節點的 ID>
 ---
 
 # NNNN <標題>
