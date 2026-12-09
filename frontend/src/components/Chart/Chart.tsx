@@ -1,6 +1,6 @@
 import type { ECharts } from "echarts";
 import ReactECharts from "echarts-for-react";
-import { type ComponentProps, useEffect, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useState } from "react";
 
 import { leaveChart } from "./leaveChart";
 
@@ -15,6 +15,12 @@ export default function Chart({
   ...props
 }: ComponentProps<typeof ReactECharts>) {
   const [chart, setChart] = useState<ECharts | null>(null);
+
+  // ECharts draws on a canvas, which does not take the page's CSS font.
+  const theme = useMemo(
+    () => ({ textStyle: { fontFamily: getComputedStyle(document.body).fontFamily } }),
+    [],
+  );
 
   useEffect(() => {
     if (!chart) return;
@@ -47,6 +53,7 @@ export default function Chart({
   return (
     <ReactECharts
       {...props}
+      theme={theme}
       onChartReady={(instance) => {
         setChart(instance);
         onChartReady?.(instance);

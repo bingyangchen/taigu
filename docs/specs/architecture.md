@@ -144,7 +144,7 @@ flowchart LR
 
 字型檔（`.woff2`）也不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成 118 個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
 
-> 設計理由：不把字型檔放進 precache，因為 precache 會在安裝 service worker 時下載全部 118 個字型檔，共約 17 MB，`unicode-range` 只下載用到的字的作用就沒了。
+> 設計理由：不把字型檔放進 precache，因為 precache 會在安裝 service worker 時下載全部 118 個字型檔，共約 17 MB，`unicode-range` 只下載用到的字的作用就沒了。後台的 chunk 為了避免舊版頁面載入失敗而留在 precache（見「後台」），字型檔不必，因為字型套件升版之後，舊版頁面要的舊字型檔即使已經不在 Cloudflare Pages 上，結果也只是那些字改用系統字型顯示。
 
 ### 公開頁面的 Prerender
 
@@ -658,6 +658,8 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 前端的 ECharts 圖表一律透過 `Chart`（`frontend/src/components/Chart/`）render，不直接使用 `echarts-for-react`。圖表顯示 tooltip 時，使用者在圖表以外的地方按下（`pointerdown`），`Chart` 就對這張圖表的 zrender 依序送出落在圖表外的 `mousemove` 與 `mouseout`，ECharts 收到這兩個事件後，收起 tooltip、指示線與點到的資料點標記，長條與扇形也恢復原狀。不過使用者在圖表上按下時，`Chart` 不送這兩個事件，由 ECharts 改顯示按到的那一點。ECharts 在游標移出圖表時才收起 tooltip、指示線與資料點標記，觸控沒有移出這個動作，使用者按下圖表以外的地方時，瀏覽器也不會把這次的 pointer 事件送到圖表，所以沒有 `Chart` 時，觸控叫出的 tooltip 會一直留在畫面上。2026-12 在 iOS 26.2 模擬器的 iPhone 17 Pro 上，用 Safari 實測，在儀表板點投入金額的折線圖，叫出 tooltip 之後點下方時間區間切換列左側的空白處，tooltip、指示線與資料點標記都收起；點市值圓餅的一塊、點圖表以外的地方，再點同一塊，tooltip 出現，扇形也再次放大。
 
 > 設計理由：`Chart` 不用 ECharts 的 `hideTip` action，因為 `hideTip` 只收起 tooltip，指示線與資料點標記會留著。`Chart` 也不只送 `mouseout`，因為 zrender 收到 `mouseout` 後，不會清掉它記錄的游標所在元件，使用者再點同一塊扇形時，tooltip 會出現，扇形卻不會放大；先送一次落在圖表外的 `mousemove`，zrender 才會清掉這筆紀錄。
+
+ECharts 在 canvas 上畫文字，不套用頁面的 CSS `font-family`，所以 `Chart` 從 `body` 讀出 `font-family`，透過 theme 的 `textStyle.fontFamily` 交給 ECharts，圖表的文字與 tooltip 才會跟頁面用同一套字型（見 `ui-guidelines.md` 的「Design Token、共用元件與圖示」）。2026-12 在 macOS 的 Chrome 實測，用沒有任何快取的瀏覽器設定檔第一次開啟儀表板與個股頁，投入金額折線圖與盤中走勢圖的刻度（包括「日」）已經是 Chiron GoRound TC，跟字型檔進了 HTTP cache 之後重新載入時畫出的圖相同。
 
 ### Design Token
 
