@@ -217,7 +217,7 @@ test("[STOCK-R3.1] keeps the last price when a refresh fails", async () => {
   await failNextRefresh();
   const notice = screen.getByText(STALE_PRICE_NOTICE).parentElement as HTMLElement;
   expect(within(notice).getByRole("button", { name: "重試" })).toBeInTheDocument();
-  // 頁面上方: the notice comes before the page's first block.
+  // The spec's 頁面上方 (top of the page): the notice comes before the first block.
   expect(
     notice.compareDocumentPosition(heroBlock()) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
@@ -532,6 +532,11 @@ function heroBlock(): HTMLElement {
   return screen.getByRole("region", { name: "台積電" });
 }
 
+// The line beside the range options, where STOCK-R5 shows the range change.
+function rangeCaption(hero: HTMLElement): Element | null {
+  return hero.querySelector(`.${detailsStyles.chart_caption}`);
+}
+
 test("[STOCK-R1.1] shows the same details at all three addresses", async () => {
   const pageTexts: string[] = [];
   for (const path of [
@@ -803,21 +808,19 @@ test("[STOCK-R5.6] shows the range change beside the range options", async () =>
     { date: "2026-10-23", price: 22 },
   ];
   await showStandardDetails("/market/2330", "1M");
-  const hero = heroBlock();
-  expect(hero).toHaveTextContent("▲2.00 (10.00%)");
+  expect(rangeCaption(heroBlock())).toHaveTextContent("▲2.00 (10.00%)");
 
   await selectChartRange("今日");
-  expect(hero).not.toHaveTextContent("▲2.00 (10.00%)");
+  expect(rangeCaption(heroBlock())).not.toHaveTextContent("▲2.00 (10.00%)");
 });
 
 test("[STOCK-R5.7] shows no range change without closes", async () => {
   vi.setSystemTime(new Date("2026-10-24T10:00:00+08:00"));
   price = null;
   await showStandardDetails("/market/1101", "1M");
-  const caption = screen
-    .getByRole("region", { name: "1101" })
-    .querySelector(`.${detailsStyles.chart_caption}`);
-  expect(caption).toBeEmptyDOMElement();
+  expect(
+    rangeCaption(screen.getByRole("region", { name: "1101" })),
+  ).toBeEmptyDOMElement();
 });
 
 async function clickLink(name: string): Promise<void> {
