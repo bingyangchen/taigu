@@ -1,7 +1,7 @@
 ---
 id: "0019"
 title: stock-detail-layout
-status: draft
+status: approved
 specs:
   - docs/specs/stock-details.md
   - docs/specs/product.md
