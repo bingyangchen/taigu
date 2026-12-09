@@ -36,9 +36,9 @@ export function makeIndexChangeTooltipLine(
 
 const MIN_AXIS_LABEL_RICH_KEY = "min";
 
-// The first time or date label starts at the plot's left edge (alignMinLabel), so the
-// plot needs no room on its left for it; the right inset fits point labels such as
-// "23,100.5".
+// The intraday chart's first time label starts at the plot's left edge (alignMinLabel),
+// and makeDateAxisLabel keeps date labels clear of that edge, so the plot needs no room
+// on its left; the right inset fits point labels such as "23,100.5".
 export function makeMarketIndexGrid(isNarrowLayout: boolean) {
   return {
     left: isNarrowLayout ? 0 : 6,
@@ -52,8 +52,8 @@ export function makeMarketIndexGrid(isNarrowLayout: boolean) {
 // When the first label sits at the screen edge, it is inset by the page padding to line
 // up with the page's text. The padding around every label makes hideOverlap hide one
 // that comes within SPACE["300"] of another.
-export function makeMarketIndexXAxisLabel<T>(
-  formatLabel: (value: T) => string,
+export function makeMarketIndexXAxisLabel(
+  formatLabel: (minute: number) => string,
   isFirstLabelAtScreenEdge: boolean,
 ) {
   if (!isFirstLabelAtScreenEdge) return { formatter: formatLabel };
@@ -63,10 +63,10 @@ export function makeMarketIndexXAxisLabel<T>(
     // A label's bounds include its padding only when it has a background, and
     // hideOverlap compares those bounds.
     backgroundColor: "transparent",
-    formatter: (value: T, index: number) =>
+    formatter: (minute: number, index: number) =>
       index === 0
-        ? `{${MIN_AXIS_LABEL_RICH_KEY}|${formatLabel(value)}}`
-        : formatLabel(value),
+        ? `{${MIN_AXIS_LABEL_RICH_KEY}|${formatLabel(minute)}}`
+        : formatLabel(minute),
     rich: {
       [MIN_AXIS_LABEL_RICH_KEY]: { padding: [0, 0, 0, SPACE["200"] - sidePadding] },
     },
