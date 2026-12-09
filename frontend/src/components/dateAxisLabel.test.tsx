@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "vitest";
 
-import { dateStringToDate, getDateStringList } from "../utils/date";
+import { dateStringToDate, getDateStringList, isWeekend } from "../utils/date";
 import { makeDateAxisLabel } from "./dateAxisLabel";
 
 function makeDailyDates(firstDate: string, lastDate: string): string[] {
@@ -118,10 +118,9 @@ test("labels a few days by day", () => {
 
 test("puts a label on the first trading day of a period", () => {
   // Market closing data skips weekends: 2026-03-01 is a Sunday.
-  const dates = makeDailyDates("2025-12-10", "2026-12-09").filter((date) => {
-    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-    return weekday !== 0 && weekday !== 6;
-  });
+  const dates = makeDailyDates("2025-12-10", "2026-12-09").filter(
+    (date) => !isWeekend(date),
+  );
   expect(getLabels(dates, true)).toContainEqual(["2026-03-02", "3月"]);
 });
 
@@ -145,13 +144,12 @@ test("leaves out a boundary next to the left edge", () => {
   ]);
 });
 
-test("labels 91 trading days by month in the narrow layout", () => {
+test("labels 91 days of trading data by month in the narrow layout", () => {
   // Dates missing from the data leave fewer weekly labels than the cap after spacing,
   // but the step still follows the boundaries the whole span has.
-  const dates = makeDailyDates("2026-09-10", "2026-12-09").filter((date) => {
-    const weekday = dateStringToDate(date).getDay();
-    return weekday !== 0 && weekday !== 6;
-  });
+  const dates = makeDailyDates("2026-09-10", "2026-12-09").filter(
+    (date) => !isWeekend(date),
+  );
   expect(getLabels(dates, true).map(([, label]) => label)).toEqual([
     "10月",
     "11月",
@@ -165,4 +163,15 @@ test("keeps a six-month step when spacing would let a finer step fit", () => {
       ([, label]) => label,
     ),
   ).toEqual(["2025", "7月", "2026", "7月"]);
+});
+
+test("keeps labels of trading data off neighboring points", () => {
+  // Friday, Monday, and Tuesday each start a new 2-day period.
+  const dates = makeDailyDates("2026-11-26", "2026-12-09").filter(
+    (date) => !isWeekend(date),
+  );
+  const labeledIndexes = getLabels(dates, true).map(([date]) => dates.indexOf(date));
+  for (let index = 1; index < labeledIndexes.length; index++) {
+    expect(labeledIndexes[index] - labeledIndexes[index - 1]).toBeGreaterThan(1);
+  }
 });

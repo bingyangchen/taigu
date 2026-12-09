@@ -4,7 +4,7 @@ import type { EChartsOption } from "echarts";
 import { describe, expect, test } from "vitest";
 
 import { renderSsrChart } from "../testing/ssrChart";
-import { getDateStringList } from "../utils/date";
+import { getDateStringList, isWeekend } from "../utils/date";
 import { makeDateAxisLabel } from "./dateAxisLabel";
 import { makeHistoricalPriceChartOption } from "./HistoricalPriceLineChart/HistoricalPriceLineChart";
 import { makeMarketIndexHistoricalChartOption } from "./MarketIndexHistoricalLineChart/MarketIndexHistoricalLineChart";
@@ -65,7 +65,8 @@ interface DrawnLabel {
   right: number;
 }
 
-// Reads the bounds ECharts gives each x-axis label, which sit below the plot.
+// Reads the bounds ECharts gives each date label, which sit below the plot. A price
+// label at the bottom of the price axis can sit as low.
 function getDrawnDateLabels(option: EChartsOption, width: number): DrawnLabel[] {
   return renderSsrChart(option, { width, height: CHART_HEIGHT }, (chart) =>
     chart
@@ -78,7 +79,11 @@ function getDrawnDateLabels(option: EChartsOption, width: number): DrawnLabel[] 
         bounds.applyTransform(element.getComputedTransform());
         return { text: String((element.style as { text: unknown }).text), bounds };
       })
-      .filter(({ bounds }) => bounds.y > CHART_HEIGHT - 30)
+      .filter(
+        ({ text, bounds }) =>
+          bounds.y > CHART_HEIGHT - 30 &&
+          /^(\d{1,2}\/\d{1,2}|\d{1,2}月|\d{4})$/.test(text),
+      )
       .map(({ text, bounds }) => ({
         text,
         left: bounds.x,
@@ -90,15 +95,33 @@ function getDrawnDateLabels(option: EChartsOption, width: number): DrawnLabel[] 
 
 describe.each(
   DATE_CHARTS.flatMap((chart) =>
-    [8, 13, 30, 91, 365, 731, 2922].flatMap((dayCount) =>
-      [true, false].map((isNarrowLayout) => ({ ...chart, dayCount, isNarrowLayout })),
+    [
+      // Up to 20 days, every day step, 2-day step, and week step meets weekends.
+      ...Array.from({ length: 19 }, (_, offset) => offset + 2),
+      30,
+      91,
+      365,
+      731,
+      2922,
+    ].flatMap((dayCount) =>
+      [true, false].flatMap((isNarrowLayout) =>
+        // The stock and market index charts get trading days only.
+        [false, true].map((isWeekdaysOnly) => ({
+          ...chart,
+          dayCount,
+          isNarrowLayout,
+          isWeekdaysOnly,
+        })),
+      ),
     ),
   ),
 )(
-  "$name chart of $dayCount days, isNarrowLayout: $isNarrowLayout",
-  ({ makeOption, dayCount, isNarrowLayout }) => {
+  "$name chart of $dayCount days, isNarrowLayout: $isNarrowLayout, isWeekdaysOnly: $isWeekdaysOnly",
+  ({ makeOption, dayCount, isNarrowLayout, isWeekdaysOnly }) => {
     test("draws every date label it picks inside the chart", () => {
-      const dates = makeDailyDates(dayCount);
+      const dates = makeDailyDates(dayCount).filter(
+        (date) => !isWeekdaysOnly || !isWeekend(date),
+      );
       const width = isNarrowLayout ? NARROW_CHART_WIDTH : WIDE_CHART_WIDTH;
       const { interval, formatter } = makeDateAxisLabel(dates, isNarrowLayout);
       const pickedLabels = dates.flatMap((date, index) =>

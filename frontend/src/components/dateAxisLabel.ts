@@ -7,9 +7,11 @@ interface TickStep {
   count: number;
 }
 
-// From finest to coarsest. Each step counts from a fixed start, so the dates it marks
-// do not depend on where the axis starts: a 2-day step counts from 1970-01-01, and a
-// 3-month step marks January, April, July, and October.
+// From finest to coarsest. Week, month, and year steps count from a fixed start, so the
+// dates they mark do not depend on where the axis starts: a 3-month step marks January,
+// April, July, and October. Day steps count data points back from the last one instead,
+// so the latest date gets a label, and on trading data a 2-day step marks every other
+// trading day rather than putting Friday and Monday on neighboring points.
 const TICK_STEPS: TickStep[] = [
   { unit: "day", count: 1 },
   { unit: "day", count: 2 },
@@ -37,8 +39,9 @@ interface CalendarDate {
 
 /**
  * Labels a category axis of `dates` (YYYY-MM-DD, ascending) at calendar boundaries:
- * each label sits on the first date of a new day, week (from Monday), month, or year
- * period, using the finest period that keeps the label count within the layout's cap.
+ * each label sits on a date, every other date, or the first date of a new week (from
+ * Monday), month, or year period, using the finest step that keeps the label count
+ * within the layout's cap.
  * Day and week labels read "11/16", month labels "12月", and a label in January or of
  * a year period reads the year, so a span longer than a year shows which year is which.
  */
@@ -69,13 +72,17 @@ function makeIndexToLabel(
 
   const lastIndex = calendarDates.length - 1;
   const gapAtCap = lastIndex / maxLabels;
-  // A label sits at least half the gap at the cap after the one before it, since dates
-  // missing from the data can put two boundaries on neighboring points.
-  const minGap = gapAtCap / 2;
+  // Dates missing from the data, such as weekends in trading data, can put boundaries on
+  // neighboring points. On the narrowest chart of each layout, three quarters of the gap
+  // at the cap is the widest label plus 3px, so labels this far apart do not overlap.
+  const minGap = (gapAtCap * 3) / 4;
   // A label is centered on its point, and in the narrow layout the chart's left edge is
-  // the screen edge. On the narrowest chart of each layout, a third of the gap at the cap
-  // is about half of the widest label ("11/16" is 30px at 11px) plus a few pixels.
-  let previousLabelIndex = gapAtCap / 3 - minGap;
+  // the screen edge. On the narrowest chart of each layout, which is the market index
+  // chart, half the gap at the cap is half of a day label ("11/16" is 30px at 11px) plus
+  // 7px, and a third of it is half of a month or year label ("2026" is 26px) plus 1px.
+  const leftClearance =
+    step.unit === "day" || step.unit === "week" ? gapAtCap / 2 : gapAtCap / 3;
+  let previousLabelIndex = leftClearance - minGap;
   const indexToLabel = new Map<number, string>();
   for (const index of boundaryIndexes) {
     if (index - previousLabelIndex < minGap) continue;
@@ -88,10 +95,11 @@ function makeIndexToLabel(
 // The first point is never a boundary: a label centered on it would be cut off.
 function getBoundaryIndexes(calendarDates: CalendarDate[], step: TickStep): number[] {
   const boundaryIndexes: number[] = [];
+  const lastIndex = calendarDates.length - 1;
   for (let index = 1; index < calendarDates.length; index++) {
     if (
-      getPeriodKey(calendarDates[index], step) !==
-      getPeriodKey(calendarDates[index - 1], step)
+      getPeriodKey(calendarDates[index], lastIndex - index, step) !==
+      getPeriodKey(calendarDates[index - 1], lastIndex - index + 1, step)
     ) {
       boundaryIndexes.push(index);
     }
@@ -99,10 +107,15 @@ function getBoundaryIndexes(calendarDates: CalendarDate[], step: TickStep): numb
   return boundaryIndexes;
 }
 
-function getPeriodKey(calendarDate: CalendarDate, step: TickStep): number {
+function getPeriodKey(
+  calendarDate: CalendarDate,
+  pointsFromLast: number,
+  step: TickStep,
+): number {
   switch (step.unit) {
     case "day":
-      return Math.floor(calendarDate.dayNumber / step.count);
+      // A period starts on the last point and on every `step.count`th point before it.
+      return Math.ceil(pointsFromLast / step.count);
     case "week":
       // Adding 3 makes Monday, 1970-01-05 (day 4), the first day of week 1.
       return Math.floor((calendarDate.dayNumber + 3) / (7 * step.count));
