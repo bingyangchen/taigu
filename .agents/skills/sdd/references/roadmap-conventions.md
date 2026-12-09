@@ -12,7 +12,7 @@ A plan belongs to one stage of a feature, or to one known-issue or technical-imp
 
 The roadmap records only what work that is not done waits for:
 
-- Each stage of a feature that is not done waits for the closest stage before it in the list that is not done, unless its line names what it waits for instead, such as `這個階段不用等問題回報通知完成。`.
+- Each stage of a feature that is not done waits for the closest stage before it in the list that is not done, unless its line says it does not wait for that stage, such as `這個階段不用等問題回報通知完成。`.
 - A stage or subsection that waits for work in another subsection says so in one sentence that links that subsection, such as `要等[訂閱流程修正](#訂閱流程修正)完成。`.
 - While a stage that is not done waits directly for two or more stages of its feature that are not done, a Mermaid graph before the stage list states the dependencies between the feature's stages, in place of their lines.
 
@@ -52,5 +52,5 @@ flowchart TD
 
 The roadmap on `main` changes only when the work merges: a plan or a change in an open PR updates `roadmap.md` on its own branch. A plan updates it in the plan stage, together with the specs, so the user approves the roadmap edits with the plan; a change updates it together with its code.
 
-- A plan's branch, as step 6 of `references/plan.md` requires, links the plan at its archive path `archive/NNNN-slug.md` from the stage or subsection it belongs to, because the implementation archives the plan in the same PR. It adds that stage or subsection if the roadmap lacks it and the plan leaves part of its work undone. In a known-issue or technical-improvement subsection of its own, it replaces the issues it fixed or the improvements it finished with a sentence that summarizes the work and links the archived plan, instead of removing them.
+- A plan's branch, as step 6 of `references/plan.md` requires, links the plan at its archive path `archive/NNNN-slug.md` from the stage or subsection it belongs to, because the implementation archives the plan in the same PR. It adds that stage or subsection if the roadmap lacks it and the subsection will still hold work that is not done once the plan is done. In a known-issue or technical-improvement subsection of its own, it replaces the issues it fixed or the improvements it finished with a sentence that summarizes the work and links the archived plan, instead of removing them.
 - Every PR, a plan, a change, or a trivial one, removes the issues it fixed and the improvements it finished, marks each stage it finished `（已完成）`, and removes each subsection whose work is all done. It removes the work it finished from every graph and dependency sentence.
