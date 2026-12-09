@@ -1021,51 +1021,46 @@
         display: block;
       }
 
-      /* Narrow shows the fact in a bottom sheet, as the company info does on main. */
+      .fact_dialog_narrow {
+        display: none;
+      }
+
       @media (width < 600px), (height < 480px) {
-        .fact_dialog .Modal_main {
-          top: auto;
-          bottom: 0;
-          left: 0;
-          width: 100%;
-          min-width: 0;
-          max-width: none;
-          border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
-          transform: none;
+        .fact_dialog_wide {
+          display: none;
+        }
+
+        .fact_dialog_narrow {
+          display: block;
         }
       }
 
-      .fact_dialog_header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-200);
-        padding: var(--space-250) var(--space-300) 0;
-      }
-
-      .fact_dialog_body {
+      /* As on main: .material_fact_outer in Details.module.scss. */
+      .fact_outer {
         display: flex;
         flex-direction: column;
-        gap: var(--space-100);
-        padding: var(--space-200) var(--space-300) var(--space-300);
+        gap: var(--space-150);
+        min-width: min(660px, 76vw);
+        /* Main leaves no space under the text in the wide Modal, which has no footer. */
+        padding-bottom: var(--space-250);
+        color: var(--color-text-primary);
         user-select: text;
       }
 
-      .fact_dialog_body strong {
-        font-size: var(--font-size-md);
+      .fact_outer.mobile {
+        min-width: 0;
+        padding: 0 var(--space-200) var(--space-250);
+      }
+
+      .fact_outer_title {
+        font-size: var(--font-size-lg);
         font-weight: var(--font-weight-semibold);
-        line-height: var(--line-height-snug);
+        letter-spacing: 0;
       }
 
-      .fact_dialog_body time {
+      .fact_outer_time {
         color: var(--color-text-secondary);
-        font-size: var(--font-size-data);
-      }
-
-      .fact_dialog_body p {
-        margin: var(--space-100) 0 0;
         font-size: var(--font-size-sm);
-        line-height: var(--line-height-relaxed);
       }
 
       .facts_more {
@@ -1825,17 +1820,41 @@
       <span>帳號</span>
     </nav>
 
+    <!-- The fact window: Modal on wide, BottomSheet on narrow, as the company info is on main (STOCK-R10). -->
     <div class="fact_dialog" data-fact-dialog>
-      <div class="Modal_background"></div>
-      <div class="Modal_main Modal_auto" role="dialog" aria-modal="true" aria-labelledby="factDialogTitle">
-        <div class="fact_dialog_header">
-          <h2 class="section_title" id="factDialogTitle">重大消息</h2>
-          <button class="text_button" type="button" data-fact-dialog-close>關閉</button>
+      <div class="fact_dialog_wide">
+        <div class="Modal_background" data-fact-dialog-close></div>
+        <div class="Modal_main Modal_auto" role="dialog" aria-modal="true" aria-labelledby="factDialogTitle">
+          <div class="Modal_header">
+            <div class="Modal_header_title" id="factDialogTitle">重大消息</div>
+            <button class="RoundButton_main RoundButton_l" type="button" aria-label="關閉" data-fact-dialog-close><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.707.293h0a1,1,0,0,0-1.414,0L12,10.586,1.707.293a1,1,0,0,0-1.414,0h0a1,1,0,0,0,0,1.414L10.586,12,.293,22.293a1,1,0,0,0,0,1.414h0a1,1,0,0,0,1.414,0L12,13.414,22.293,23.707a1,1,0,0,0,1.414,0h0a1,1,0,0,0,0-1.414L13.414,12,23.707,1.707A1,1,0,0,0,23.707.293Z" /></svg></button>
+          </div>
+          <div class="Modal_body">
+            <div class="fact_outer">
+              <div class="fact_outer_title" data-fact-window-title>本公司限制員工權利新股收回註銷完成實收資本額變更登記事宜</div>
+              <div class="fact_outer_time" data-fact-window-time>2026/11/26 14:30:00</div>
+              <div>
+                <div>1.事實發生日：115/11/26</div>
+                <div>2.公司名稱：台灣積體電路製造股份有限公司</div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="fact_dialog_body">
-          <strong data-fact-window-title>本公司限制員工權利新股收回註銷完成實收資本額變更登記事宜</strong>
-          <time data-fact-window-time>2026/11/26 14:30:00</time>
-          <p>1.事實發生日：115/11/26<br />2.公司名稱：台灣積體電路製造股份有限公司</p>
+      </div>
+      <div class="fact_dialog_narrow">
+        <div class="BottomSheet_background" data-fact-dialog-close></div>
+        <div class="BottomSheet_main" role="dialog" aria-modal="true" aria-label="重大消息">
+          <div class="BottomSheet_header"></div>
+          <div class="BottomSheet_body">
+            <div class="fact_outer mobile">
+              <div class="fact_outer_title" data-fact-window-title>本公司限制員工權利新股收回註銷完成實收資本額變更登記事宜</div>
+              <div class="fact_outer_time" data-fact-window-time>2026/11/26 14:30:00</div>
+              <div>
+                <div>1.事實發生日：115/11/26</div>
+                <div>2.公司名稱：台灣積體電路製造股份有限公司</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -2187,13 +2206,17 @@
       document.querySelector("[data-facts]").addEventListener("click", (event) => {
         const fact = event.target.closest(".fact");
         if (fact && document.body.dataset.variant === "proposed") {
-          document.querySelector("[data-fact-window-title]").textContent = fact.querySelector("strong").textContent;
-          document.querySelector("[data-fact-window-time]").textContent = `${fact.querySelector("time").textContent} 14:30:00`;
+          for (const title of document.querySelectorAll("[data-fact-window-title]")) {
+            title.textContent = fact.querySelector("strong").textContent;
+          }
+          for (const time of document.querySelectorAll("[data-fact-window-time]")) {
+            time.textContent = `${fact.querySelector("time").textContent} 14:30:00`;
+          }
           document.body.dataset.factWindow = "open";
         }
       });
       document.querySelector("[data-fact-dialog]").addEventListener("click", (event) => {
-        if (event.target.closest("[data-fact-dialog-close]") || event.target.matches(".Modal_background")) {
+        if (event.target.closest("[data-fact-dialog-close]")) {
           delete document.body.dataset.factWindow;
         }
       });
