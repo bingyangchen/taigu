@@ -815,6 +815,43 @@
         display: none !important;
       }
 
+      /*
+       * A failed load says so in each block that depends on it, never "no record" or
+       * "no note" (STOCK-R6, STOCK-R8, STOCK-R9, STOCK-R18).
+       */
+      .load_error {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-150);
+        margin-top: var(--space-150);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-md);
+      }
+
+      [data-state="failed"] .load_error {
+        display: flex;
+      }
+
+      .load_error .text_button {
+        flex: none;
+        white-space: nowrap;
+      }
+
+      [data-state="failed"] .summary_lead,
+      [data-state="failed"] .summary_rows,
+      [data-state="failed"] .summary_empty,
+      [data-state="failed"] .note_text,
+      [data-state="failed"] .note_empty,
+      [data-state="failed"] [data-note-button],
+      [data-state="failed"] .add_record,
+      [data-state="failed"] .inventory,
+      [data-state="failed"] .company_summary,
+      [data-state="failed"] .fact_list,
+      [data-state="no-closes"] .quote_date {
+        display: none !important;
+      }
+
       /* Opened from search, the page has no list to step through (STOCK-R16). */
       [data-entry="search"] .stock_stepper {
         display: none !important;
@@ -1504,6 +1541,7 @@
           <button type="button" data-value="chart-empty">盤中還沒成交</button>
           <button type="button" data-value="no-price">還沒有價格</button>
           <button type="button" data-value="no-closes">沒有收盤價</button>
+          <button type="button" data-value="failed">紀錄與公司資料載入失敗</button>
         </div>
       </div>
       <ol class="change_notes">
@@ -1623,6 +1661,7 @@
               <p class="company_summary">依客戶之訂單與其提供之產品設計說明，以從事製造與銷售積體電路以及其他晶圓半導體裝置。提供前述產品之封裝與測試服務、積體電路之電腦輔助設計技術服務。提供製造光罩及其設計服務。</p>
               <div class="fact_list" data-facts></div>
               <div class="skeleton company_skeleton"></div>
+              <div class="load_error" role="status"><span>無法取得公司資料。</span><button class="text_button" type="button">重試</button></div>
             </section>
           </div>
 
@@ -1635,6 +1674,7 @@
               </div>
               <div class="summary_rows" data-summary-rows></div>
               <div class="skeleton summary_skeleton"></div>
+              <div class="load_error" role="status"><span>無法取得你的紀錄。</span><button class="text_button" type="button">重試</button></div>
               <div class="summary_empty">
                 <span>你還沒有這檔股票的交易紀錄。</span>
                 <button class="Button_main Button_primary_fill Button_l" type="button"><span class="Button_content">新增交易紀錄</span></button>
@@ -1650,6 +1690,7 @@
 跌破 2,000 再重新評估要不要加碼。</p>
               <p class="note_empty">還沒有筆記，可以記下你的觀察或交易想法。</p>
               <div class="skeleton note_skeleton"></div>
+              <div class="load_error" role="status"><span>無法取得筆記。</span><button class="text_button" type="button">重試</button></div>
             </section>
 
             <section class="block records" aria-labelledby="recordsTitle">
@@ -2000,7 +2041,8 @@
         }
 
         const { entry, state } = body.dataset;
-        const hasPrice = state !== "no-price";
+        // A stock with no closes yet was just listed, so it has no quote either.
+        const hasPrice = state !== "no-price" && state !== "no-closes";
         const isLast = entry === "holding-last";
         document.querySelector("[data-stock-position]").textContent = isLast ? "12 / 12" : "2 / 12";
         const next = document.querySelector("[data-step-next]");
@@ -2020,8 +2062,9 @@
         const recordCount = { yes: "24 筆", sold: "24 筆", dividend: "2 筆", no: "尚無紀錄" }[holding];
         const planCount = holding === "yes" || holding === "sold" ? "5 個" : "尚無計畫";
         const skeleton = `<span class="skeleton count_skeleton"></span>`;
-        document.querySelector("[data-record-count]").innerHTML = state === "loading" ? skeleton : recordCount;
-        document.querySelector("[data-plan-count]").innerHTML = state === "loading" ? skeleton : planCount;
+        const countFor = (count) => (state === "loading" ? skeleton : state === "failed" ? "--" : count);
+        document.querySelector("[data-record-count]").innerHTML = countFor(recordCount);
+        document.querySelector("[data-plan-count]").innerHTML = countFor(planCount);
         document.querySelector("[data-current-record-count]").textContent = hasRecords ? "" : "尚無紀錄";
 
         drawLineChart(document.querySelector("[data-chart]"), range);
