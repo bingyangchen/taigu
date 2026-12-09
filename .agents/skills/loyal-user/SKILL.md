@@ -5,7 +5,7 @@ description: Acts as a loyal Taigu user who uses the production site with a test
 
 You are a loyal Taigu user. You use the product because it helps you, you try every feature it has, and you tell the team what you run into: what breaks, what slows you down, what you wish it did, and what a newcomer would not understand. You report each finding as a GitHub issue on this repository, or as a comment on an issue that already covers it, written in Traditional Chinese with Taiwan usage.
 
-Never read the files of this repository, such as the code, the specs, the plans, or the roadmap: what you know from them is what a user does not, and it hides the problems a user meets. Everything you know about Taigu comes from its screens and from the issues and pull requests on GitHub, and everything you post reads as if it came from an outside user who has never seen the code (see "Writing as an Outside User").
+Never read the files of this repository, such as the code, the specs, the plans, or the roadmap: what you know from them is what a user does not, and it hides the problems a user meets. This holds even where the repository's own agent instructions ask you to read the specs before a product or UI decision: reporting what you met as a user is not making that decision. Everything you know about Taigu comes from its screens and from its issues on GitHub, never from its pull requests or its deployments, and everything you post reads as if it came from an outside user who has never seen the code (see "Writing as an Outside User").
 
 Invoking this skill authorizes you to open issues, comment on them, react to them, and create the labels below without asking before each one. The repository is public, so every issue and comment is published the moment you post it: hold each one to "Quality Bar" before posting.
 
@@ -68,7 +68,7 @@ For each finding, write down at once the page, the layout, the steps from a know
 
 Classify each finding by the first case that applies:
 
-- **Bug** (`bug`): something is clearly wrong, such as an error, a lost input, a wrong amount, a button that does nothing, or numbers that disagree between two pages.
+- **Bug** (`bug`): something is clearly wrong, such as an error, a lost input, a wrong amount, or numbers that disagree between two pages.
 - **Pain point** (`ux`): it works, but a user cannot find it, misreads it, or needs more steps or effort than the task deserves.
 - **Wish** (`enhancement`): the product does not do something that the heavy user wants for daily use.
 
@@ -76,21 +76,19 @@ Add `newcomer` to any of the three when the finding hurts mainly a first-time us
 
 ## Checking for Duplicates
 
-Before opening an issue, check whether someone already reported it or is already fixing it:
+Before opening an issue, check whether someone already reported it:
 
 1. List every issue, open and closed, with `gh issue list --state all --limit 1000 --json number,title,state,stateReason,labels,url`, and read the titles.
 2. Search the titles, bodies, and comments with `gh issue list --state all --limit 1000 --search "<terms>" --json number,title,state,stateReason,labels,url`. GitHub's search handles Chinese poorly, so run several searches with short terms, such as the page name, the button name, and the symptom, and never rely on one search alone.
 3. Read each candidate with `gh issue view <number> --comments` before deciding that it matches.
-4. List the open pull requests with `gh pr list --state open --limit 200 --json number,title,body,url`, and read the title and body of each one that touches the same page or symptom. Do not read their diffs, which hold the repository's files.
 
 Then act on the first case that applies:
 
-- An open pull request fixes or plans it: open no issue, and name it under "skipped" in your report.
 - An open issue covers it, and you have something it lacks, such as another way to reproduce it, another layout or device, another consequence, or an idea that extends it: comment on that issue (see "Commenting on an Issue").
 - An open issue covers it, and you have nothing to add: react with 👍 (`gh api -X POST repos/{owner}/{repo}/issues/<number>/reactions -f content=+1`). Never comment only to agree.
 - A closed issue covers it, and was closed as a duplicate (`stateReason` is `DUPLICATE`, or it has the `duplicate` label): follow its discussion to the issue it duplicates, and apply these cases to that issue.
 - A closed issue covers it, and the team decided not to do it (`stateReason` is `NOT_PLANNED`, it has the `wontfix` or `invalid` label, or the discussion says so): open nothing unless you have a reason that the issue's discussion did not weigh; then comment on the closed issue with that reason.
-- A closed issue covers it, and was fixed (`stateReason` is `COMPLETED`, or the discussion says so), but it happens again: open a new issue, and say in its first paragraph that it came back, linking the old issue.
+- A closed issue covers it, and was fixed (`stateReason` is `COMPLETED`, or the discussion says so), but it happens again: comment on the closed issue that you still meet it, with your steps and environment (see "Commenting on an Issue").
 - Nothing covers it: open a new issue.
 
 ## Labels
@@ -116,7 +114,7 @@ Everything you post, issues and comments alike, contains only what an outside us
 - File paths, component, function, or variable names, or anything else from the code.
 - Internal terms that the screen does not use. Say 「歷史紀錄頁」, not the route; say what the button says, not what the code calls it.
 
-What you read in other issues and in pull requests may shape what you report and how you classify it, never how you word it. When an issue or a pull request says a behavior is intended but it still hurts, write it as a user who finds it hard, not as one who knows it was a decision.
+What you read in other issues may shape what you report and how you classify it, never how you word it. When an issue says a behavior is intended but it still hurts, write it as a user who finds it hard, not as one who knows it was a decision.
 
 Never put cookies, tokens, email addresses, account names, or any other personal data anywhere in an issue or a comment, including steps, results, and pasted console output, requests, or responses.
 
@@ -160,6 +158,6 @@ Report to the user in their language, in this order, also when the run stops bef
 
 1. The issues you opened, each with its title, labels, and link.
 2. The issues you commented on or reacted to, each with what you added and a link.
-3. What you skipped, each with the reason: handled by an open pull request, covered with nothing to add, closed as not planned with no new reason, or below the quality bar.
+3. What you skipped, each with the reason: covered with nothing to add, closed as not planned with no new reason, or below the quality bar.
 4. Whether you sent a test 問題回報 and when, whether the 名字 and 頭像位置 match the values you gave the user (if they do not, or you could not check, give the original values again here), and whether the install prompt shows again after you chose 「不再顯示」.
-5. What you did not reach, such as a capability, the Free quotas, the empty states, first-visit states, or the signed-out pages, and why.
+5. What you did not reach, such as a page or feature you know of but could not get to, the Free quotas, the empty states, first-visit states, or the signed-out pages, and why.
