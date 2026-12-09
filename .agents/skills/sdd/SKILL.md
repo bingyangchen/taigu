@@ -89,7 +89,7 @@ An edit is trivial when it meets both of these:
 - It changes no behavior and no rule in any document.
 - A reader can confirm from the diff alone that it is right.
 
-Examples: typos, punctuation, formatter output, comment-only edits, links, the roadmap's text and graph, and drafts in `design/` that no plan lists. A PR that another rule of this skill calls a trivial PR, such as recording an issue in `roadmap.md` while working on `main` or collapsing finished features, is trivial too. Every other edit that does not meet both is not trivial; choose its path as "Plan or Change" describes. When you cannot tell whether an edit is trivial, treat it as not trivial, and choose between a plan and a change as "Plan or Change" describes. When you treat an edit as trivial, state in your report why it meets both.
+Examples: typos, punctuation, formatter output, comment-only edits, links, the roadmap's text and graphs, and drafts in `design/` that no plan lists. A PR that another rule of this skill calls a trivial PR, such as recording an issue in `roadmap.md` while working on `main`, is trivial too. Every other edit that does not meet both is not trivial; choose its path as "Plan or Change" describes. When you cannot tell whether an edit is trivial, treat it as not trivial, and choose between a plan and a change as "Plan or Change" describes. When you treat an edit as trivial, state in your report why it meets both.
 
 ## Settling Open Questions
 
