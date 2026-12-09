@@ -60,6 +60,8 @@ $sort-icon-size: 12px;
   }
 
   tbody tr:not(.skeleton_row) {
+    // Positioned, so the ripple drawn in its first cell covers the whole row.
+    position: relative;
     cursor: pointer;
     transition: background-color var(--duration-fast) var(--ease-standard);
 

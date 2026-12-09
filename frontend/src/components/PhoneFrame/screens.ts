@@ -1,4 +1,4 @@
-import companyInfo from "../../assets/welcome/company-info.webp";
+import company from "../../assets/welcome/company.webp";
 import dashboard from "../../assets/welcome/dashboard.webp";
 import dividends from "../../assets/welcome/dividends.webp";
 import handlingFee from "../../assets/welcome/handling-fee.webp";
@@ -29,7 +29,7 @@ const GRADIENT_TOP = "#d1eeff";
 const PAGE_TOP = "#f6f9fc";
 
 export const SCREENS = {
-  companyInfo: { src: companyInfo, topColor: "#87898a", bottomColor: "#ffffff" },
+  company: { src: company, topColor: PAGE_TOP, bottomColor: "#ffffff" },
   dashboard: { src: dashboard, topColor: GRADIENT_TOP, bottomColor: "#f5f8ff" },
   dividends: { src: dividends, topColor: GRADIENT_TOP, bottomColor: "#fff7ff" },
   handlingFee: { src: handlingFee, topColor: GRADIENT_TOP, bottomColor: "#fdfcff" },

@@ -2,17 +2,9 @@
 
 $chart-skeleton-duration: 1.2s;
 
-// The stock switch buttons are 44px touch targets.
-$stock-switch-button-size: 44px;
-
 $-max-width: 760px;
 $-max-width-2xl: 1180px;
 $-padding-inline: var(--space-300);
-// Below lg the content area has no room beside the column for the stock switch
-// buttons, so the page keeps that room inside its own padding.
-$-padding-inline-with-stock-switch: calc(
-  #{$stock-switch-button-size} + 2 * var(--space-050)
-);
 
 // Lines up with the content's cards.
 .page_header {
@@ -22,37 +14,18 @@ $-padding-inline-with-stock-switch: calc(
   @include ds.up(2xl) {
     --page-header-max-width: #{$-max-width-2xl};
   }
-
-  @include ds.wide-layout {
-    @include ds.down(lg) {
-      &.with_stock_switch {
-        --page-header-gutter: #{$-padding-inline-with-stock-switch};
-      }
-    }
-  }
 }
 
 .main {
-  --detail-max-width: #{$-max-width};
-  // The stock switch controls are placed from this padding, like the content.
-  --detail-padding-inline: #{$-padding-inline};
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "notice"
-    "hero"
-    "summary"
-    "inventory"
-    "actions"
-    "company";
+  display: flex;
+  flex-direction: column;
   gap: var(--space-250);
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--detail-max-width);
+  max-width: $-max-width;
   min-height: calc(100% - var(--layout-page-header-outer-height));
-  padding: var(--space-100) var(--detail-padding-inline)
-    var(--layout-speed-dial-clearance);
+  padding: var(--space-100) $-padding-inline var(--layout-speed-dial-clearance);
   margin: 0 auto;
   color: var(--color-text-primary);
   font-variant-numeric: tabular-nums;
@@ -67,41 +40,36 @@ $-padding-inline-with-stock-switch: calc(
     background: var(--color-bg-page);
   }
 
-  @include ds.up(2xl) {
-    --detail-max-width: #{$-max-width-2xl};
-    grid-template-columns: minmax(0, 68fr) minmax(300px, 32fr);
-    grid-template-areas:
-      "notice notice"
-      "hero summary"
-      "hero actions"
-      "inventory inventory"
-      "company company";
+  // STOCK-R16's plan: the left column holds the stock, the right one the user's own
+  // numbers, records and note; each column flows on its own.
+  &.two_columns {
+    display: grid;
+    grid-template-columns: minmax(0, 68fr) minmax(320px, 32fr);
+    align-items: start;
     gap: var(--space-300);
-  }
-
-  @include ds.wide-layout {
-    @include ds.down(lg) {
-      &.with_stock_switch {
-        --detail-padding-inline: #{$-padding-inline-with-stock-switch};
-        padding-inline: var(--detail-padding-inline);
-      }
-    }
+    max-width: $-max-width-2xl;
   }
 
   @include ds.narrow-layout {
-    --detail-padding-inline: 0px;
-    display: flex;
-    flex-direction: column;
-    gap: 5dvh;
+    gap: var(--space-500);
     max-width: none;
-    padding: 0 var(--detail-padding-inline) var(--layout-narrow-page-end-clearance);
+    padding: 0 0 var(--layout-narrow-page-end-clearance);
     background: var(--color-bg-page);
   }
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+  min-width: 0;
 }
 
 .block {
   position: relative;
   box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-300);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-xl);
   background: var(--color-bg-frosted);
@@ -110,6 +78,7 @@ $-padding-inline-with-stock-switch: calc(
 
   @include ds.narrow-layout {
     width: 100%;
+    padding: 0 var(--space-200);
     border: none;
     border-radius: 0;
     background: transparent;
@@ -130,63 +99,35 @@ $-padding-inline-with-stock-switch: calc(
 }
 
 .hero_block {
-  grid-area: hero;
-  min-height: 490px;
-  padding: var(--space-300) var(--space-400) var(--space-300);
+  display: grid;
+  grid-template-areas:
+    "info info"
+    "caption range"
+    "chart chart";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
 
   @include ds.narrow-layout {
-    min-height: calc(
-      min(
-          77dvh,
-          100dvh - var(--layout-footer-height) - env(safe-area-inset-bottom) - 40px
-        ) - var(--layout-page-header-outer-height)
-    );
+    grid-template-areas:
+      "info"
+      "caption"
+      "chart"
+      "range";
+    grid-template-columns: minmax(0, 1fr);
     padding: var(--space-050) 0 var(--space-075);
   }
 }
 
 .summary_block {
-  grid-area: summary;
-  padding: var(--space-300) var(--space-300) var(--space-250);
   // Starts just before the sections below, which wait var(--duration-fast).
   animation-delay: calc(var(--duration-fast) / 2);
-
-  @include ds.narrow-layout {
-    padding: 0 var(--space-200);
-  }
 }
 
-.inventory_block {
-  grid-area: inventory;
-  height: 340px;
-  padding: var(--space-300) var(--space-300) var(--space-300);
-  animation-delay: var(--duration-fast);
-
-  @include ds.narrow-layout {
-    height: auto;
-    padding: 0 var(--space-200);
-  }
-}
-
-.action_block {
-  grid-area: actions;
-  align-self: start;
-  padding: var(--space-300);
-  animation-delay: var(--duration-fast);
-
-  @include ds.narrow-layout {
-    padding: 0 var(--space-200);
-  }
-}
-
+.inventory_block,
+.action_block,
+.note_block,
 .company_block {
-  grid-area: company;
-  padding: var(--space-300) var(--space-300);
   animation-delay: var(--duration-fast);
-
-  @include ds.narrow-layout {
-    padding: 0 var(--space-200);
-  }
 }
 
 .header_sid {
@@ -214,16 +155,96 @@ $-padding-inline-with-stock-switch: calc(
   }
 }
 
+// STOCK-R16: the previous and next stock, with the stock's place in the list.
+.stock_stepper {
+  display: flex;
+  align-items: center;
+  margin-right: var(--space-050);
+}
+
+// 44px targets: the header is used by touch as well as by mouse.
+.stepper_button {
+  width: 44px;
+  height: 44px;
+
+  // Only an enabled button darkens: this class sits outside RoundButton's layer, so
+  // a plain color here would hide the lighter color of a disabled one.
+  &:not(:disabled) {
+    color: var(--color-text-primary);
+  }
+}
+
+.stock_position {
+  min-width: 3.2em;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.visually_hidden {
+  @include ds.visually-hidden;
+}
+
+.inline_notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-150);
+  box-sizing: border-box;
+  width: calc(100% - 2 * #{$-padding-inline});
+  max-width: calc(#{$-max-width} - 2 * #{$-padding-inline});
+  margin: var(--space-100) auto 0;
+  padding: var(--space-050) var(--space-050) var(--space-050) var(--space-200);
+  border: 1px solid var(--color-border-warning);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-warning-subtle);
+  color: var(--color-text-warning);
+  font-size: var(--font-size-sm);
+
+  @include ds.up(2xl) {
+    max-width: calc(#{$-max-width-2xl} - 2 * #{$-padding-inline});
+  }
+
+  // A 44px target, in the stronger accent: the plain accent on the warning
+  // background is under the 4:1 floor.
+  button {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 var(--space-150);
+    border: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-text-accent-strong);
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
+    cursor: pointer;
+
+    &:focus-visible {
+      @include ds.focus-ring;
+    }
+  }
+
+  @include ds.narrow-layout {
+    width: calc(100% - 2 * var(--space-200));
+    max-width: none;
+    margin: 0 auto var(--space-200);
+  }
+}
+
 .stock_info {
+  grid-area: info;
   display: flex;
   flex-direction: column;
   gap: var(--space-150);
   margin-top: var(--space-100);
 
   @include ds.narrow-layout {
-    align-items: center;
-    text-align: center;
-    margin-top: 0;
+    // The same gap as the side gutter, so the name does not sit against the header.
+    margin-top: var(--space-200);
+    padding: 0 var(--space-200);
   }
 }
 
@@ -243,14 +264,9 @@ $-padding-inline-with-stock-switch: calc(
 }
 
 .sid {
-  width: fit-content;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   letter-spacing: 0;
-
-  @include ds.narrow-layout {
-    width: auto;
-  }
 }
 
 .price {
@@ -265,10 +281,6 @@ $-padding-inline-with-stock-switch: calc(
   line-height: var(--line-height-tight);
   font-weight: var(--font-weight-bold);
   letter-spacing: 0;
-
-  @include ds.narrow-layout {
-    justify-content: center;
-  }
 }
 
 .price_skeleton {
@@ -280,32 +292,15 @@ $-padding-inline-with-stock-switch: calc(
 
 .price_meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-150);
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-
-  @include ds.narrow-layout {
-    justify-content: center;
-    flex-wrap: wrap;
-    margin-top: var(--space-025);
-  }
 }
 
 .price_fluctuation {
   font-weight: var(--font-weight-semibold);
-
-  &.red {
-    color: var(--color-price-up);
-  }
-
-  &.green {
-    color: var(--color-price-down);
-  }
-
-  &.gray {
-    color: var(--color-text-secondary);
-  }
 }
 
 .trade_quantity {
@@ -316,35 +311,43 @@ $-padding-inline-with-stock-switch: calc(
   margin-top: var(--space-050);
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
+}
+
+.chart_caption {
+  grid-area: caption;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-075);
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
 
   @include ds.narrow-layout {
-    text-align: center;
+    margin: var(--space-250) 0 var(--space-100);
+    padding: 0 var(--space-200);
   }
 }
 
 .chart_controls {
-  display: flex;
-  justify-content: flex-end;
-  width: 100%;
-  margin-top: var(--space-200);
-  margin-bottom: var(--space-100);
+  grid-area: range;
+  justify-self: end;
+  margin: var(--space-200) 0 var(--space-100);
 
   @include ds.narrow-layout {
-    justify-content: center;
-    padding: 0 var(--space-250);
+    justify-self: center;
+    margin: var(--space-100) 0 0;
   }
 }
 
 .historical_price_chart_container {
+  grid-area: chart;
   position: relative;
   height: 286px;
-  margin-top: 0;
   overflow: hidden;
 
   @include ds.narrow-layout {
-    width: 100%;
     height: clamp(238px, 31dvh, 280px);
-    margin-top: 0;
   }
 }
 
@@ -416,174 +419,16 @@ $-padding-inline-with-stock-switch: calc(
   align-items: center;
   justify-content: space-between;
   gap: var(--space-200);
-  margin-bottom: var(--space-200);
+  min-height: 44px;
+  margin: calc(-1 * var(--space-150)) 0 var(--space-100);
 }
 
 .section_title {
+  margin: 0;
   color: var(--color-text-primary);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
   letter-spacing: 0;
-
-  @include ds.narrow-layout {
-    padding: 0 var(--space-025);
-  }
-}
-
-.investment_info {
-  display: flex;
-  flex-direction: column;
-}
-
-.summary_row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  min-height: 56px;
-  gap: var(--space-250);
-  border-bottom: 1px solid var(--color-border-default);
-
-  &:last-child {
-    border-bottom: none;
-  }
-
-  @include ds.narrow-layout {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    min-height: 80px;
-    gap: var(--space-100);
-    padding: 0 var(--space-200);
-    border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-lg);
-    background: var(--color-bg-frosted);
-  }
-}
-
-.upper {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  letter-spacing: 0;
-}
-
-.lower {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: var(--space-025);
-  color: var(--color-text-primary);
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-tight);
-  font-weight: var(--font-weight-semibold);
-  white-space: nowrap;
-
-  &.red {
-    color: var(--color-price-up);
-  }
-
-  &.green {
-    color: var(--color-price-down);
-  }
-
-  &.gray {
-    color: var(--color-text-secondary);
-  }
-
-  @include ds.narrow-layout {
-    justify-content: flex-start;
-  }
-}
-
-.summary_unit {
-  // Same spacing as the 「%」 that PercentSign puts after a rate.
-  margin-left: var(--space-025);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-2xs);
-  font-weight: var(--font-weight-regular);
-}
-
-.summary_block .section_title,
-.action_block .section_title {
-  margin-bottom: var(--space-200);
-}
-
-@include ds.narrow-layout {
-  .summary_block .investment_info {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-150);
-  }
-}
-
-.inventory_histogram_container {
-  height: 270px;
-
-  @include ds.narrow-layout {
-    height: 260px;
-  }
-}
-
-.action_list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-150);
-
-  @include ds.narrow-layout {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.action_button {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  align-items: center;
-  min-height: 48px;
-  gap: var(--space-150);
-  box-sizing: border-box;
-  padding: 0 var(--space-200);
-  border: 1px solid var(--color-border-default);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-page);
-  color: var(--color-text-primary);
-  text-decoration: none;
-  font-size: var(--font-size-sm);
-  transition: background-color var(--duration-fast) var(--ease-standard);
-
-  em {
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-xs);
-    font-style: normal;
-    white-space: nowrap;
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      background: var(--color-bg-accent-subtle);
-    }
-  }
-
-  &:focus-visible {
-    @include ds.focus-ring;
-  }
-
-  @include ds.narrow-layout {
-    display: flex;
-    justify-content: center;
-    min-height: 52px;
-    padding: 0 var(--space-150);
-
-    em {
-      display: none;
-    }
-  }
-}
-
-.company_summary {
-  color: var(--color-text-primary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-relaxed);
 }
 
 .text_button {
@@ -612,14 +457,279 @@ $-padding-inline-with-stock-switch: calc(
   }
 }
 
-.material_fact_preview_list {
+// The header's text button lines up its text, not its hover background, with the
+// block's edge.
+.section_header .text_button {
+  margin-right: calc(-1 * var(--space-150));
+}
+
+// Until the data a block needs arrives, it shows a placeholder, never the copy for no
+// data (STOCK-R6, STOCK-R8, STOCK-R9, STOCK-R18).
+.block_skeleton {
+  display: block;
+  height: 96px;
+  margin-top: var(--space-100);
+  border-radius: var(--radius-lg);
+}
+
+.company_skeleton {
+  display: block;
+  height: 160px;
+  border-radius: var(--radius-lg);
+}
+
+.count_skeleton {
+  display: inline-block;
+  width: 3em;
+  height: 1em;
+  vertical-align: middle;
+}
+
+.load_error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-150);
+  margin-top: var(--space-050);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+
+  .text_button {
+    flex: none;
+    margin-right: calc(-1 * var(--space-150));
+    white-space: nowrap;
+  }
+}
+
+// ───────────── Investment summary ─────────────
+
+.summary_lead {
+  padding-bottom: var(--space-200);
+  border-bottom: 1px solid var(--color-border-default);
+
+  @include ds.narrow-layout {
+    padding-bottom: var(--space-150);
+  }
+}
+
+.summary_lead_label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.summary_lead_value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-100);
+  margin-top: var(--space-075);
+  // A fixed size, not the fluid display number: the price is this page's most
+  // important figure, and the gain beside it in the wide layout must not compete.
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.summary_lead_rate {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.investment_info {
   display: flex;
   flex-direction: column;
+
+  // In the one-column wide layout the numbers use the width as three columns,
+  // instead of label-and-value rows far apart; the narrow layout takes two.
+  .main:not(.two_columns) & {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--space-300);
+
+    @include ds.narrow-layout {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+.summary_row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-250);
+  min-height: 56px;
+  border-bottom: 1px solid var(--color-border-default);
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  .main:not(.two_columns) & {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--space-050);
+    min-height: 72px;
+
+    &:nth-last-child(-n + 3) {
+      border-bottom: none;
+    }
+
+    @include ds.narrow-layout {
+      min-height: 64px;
+
+      &:nth-last-child(3) {
+        border-bottom: 1px solid var(--color-border-default);
+      }
+    }
+  }
+}
+
+.upper {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0;
+}
+
+.lower {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
   gap: var(--space-025);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+
+  .main:not(.two_columns) & {
+    justify-content: flex-start;
+  }
+}
+
+.summary_unit {
+  // Same spacing as the 「%」 that PercentSign puts after a rate.
+  margin-left: var(--space-025);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-regular);
+}
+
+.summary_empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-150) var(--space-200);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+// ───────────── Inventory histogram ─────────────
+
+.inventory_histogram_container {
+  height: 260px;
+}
+
+// ───────────── Records and plans ─────────────
+
+.link_list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(-1 * var(--space-100));
+}
+
+.link_row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 14px;
+  align-items: center;
+  gap: var(--space-150);
+  min-height: 52px;
+  padding: 0 var(--space-100);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+
+  // last-of-type, so the ripple appended after the chevron does not unstyle it.
+  & > svg:last-of-type {
+    color: var(--color-text-secondary);
+  }
+
+  // The divider lines up with the text, not with the row's hover background.
+  & + &::before {
+    position: absolute;
+    inset: 0 var(--space-100) auto;
+    border-top: 1px solid var(--color-border-default);
+    content: "";
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-bg-hover);
+    }
+  }
+
+  &:focus-visible {
+    @include ds.focus-ring;
+  }
+}
+
+.link_count {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.add_record {
+  width: 100%;
+  margin-top: var(--space-200);
+}
+
+// ───────────── Note ─────────────
+
+// The page shows up to four lines; the editor shows the whole note.
+.note_text {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.note_empty {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+}
+
+// ───────────── Company and material facts ─────────────
+
+.company_summary {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+}
+
+.material_fact_list {
+  display: flex;
+  flex-direction: column;
   margin-top: var(--space-250);
 }
 
-.material_fact_preview {
+.material_fact_row {
+  position: relative;
   display: grid;
   grid-template-columns: 86px minmax(0, 1fr) 16px;
   align-items: center;
@@ -631,56 +741,42 @@ $-padding-inline-with-stock-switch: calc(
   border-top: 1px solid var(--color-border-default);
   background: transparent;
   color: inherit;
+  font: inherit;
   text-align: left;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-standard);
 
   @media (hover: hover) {
     &:hover {
-      background: var(--color-bg-accent-subtle);
+      background: var(--color-bg-hover);
     }
   }
 
   &:focus-visible {
     @include ds.focus-ring;
-    background: var(--color-bg-accent-subtle);
+    background: var(--color-bg-hover);
   }
 
-  span {
+  time {
     color: var(--color-text-secondary);
     font-size: var(--font-size-data);
+    white-space: nowrap;
   }
 
-  strong {
-    overflow: hidden;
-    color: var(--color-text-primary);
-    font-size: var(--font-size-data);
-    font-weight: var(--font-weight-medium);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  svg {
+    color: var(--color-text-secondary);
   }
 
   @include ds.narrow-layout {
     grid-template-columns: minmax(0, 1fr) 18px;
     grid-template-rows: auto auto;
-    min-height: 62px;
     gap: var(--space-050) var(--space-150);
+    min-height: 62px;
     padding: var(--space-100) var(--space-025);
 
-    span {
+    time {
       grid-column: 1;
       grid-row: 1;
-    }
-
-    strong {
-      grid-column: 1;
-      grid-row: 2;
-      display: -webkit-box;
-      line-height: var(--line-height-snug);
-      white-space: normal;
-      line-clamp: 2;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
     }
 
     svg {
@@ -691,138 +787,37 @@ $-padding-inline-with-stock-switch: calc(
   }
 }
 
+// The regular weight: every title in medium stresses none of them and outweighs the
+// business summary above; the date's secondary color already sets the title apart.
+.material_fact_title {
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-data);
+  font-weight: var(--font-weight-regular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @include ds.narrow-layout {
+    display: -webkit-box;
+    grid-column: 1;
+    grid-row: 2;
+    line-height: var(--line-height-snug);
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+.show_all_facts {
+  margin-top: var(--space-150);
+  margin-left: calc(-1 * var(--space-150) + var(--space-050));
+}
+
 .empty_company_message {
   padding-top: var(--space-150);
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
-}
-
-.inline_notice {
-  grid-area: notice;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-150);
-  padding: var(--space-150) var(--space-200);
-  border: 1px solid var(--color-border-warning);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg-warning-subtle);
-  color: var(--color-text-warning);
-  font-size: var(--font-size-sm);
-
-  button {
-    border: none;
-    background: transparent;
-    color: var(--color-text-accent);
-    font: inherit;
-    font-weight: var(--font-weight-semibold);
-    cursor: pointer;
-  }
-
-  @include ds.narrow-layout {
-    margin: var(--space-800) var(--space-200) 0;
-  }
-}
-
-.mobile_text_actions {
-  display: flex;
-  justify-content: center;
-  gap: var(--space-150);
-  margin-top: var(--space-200);
-
-  button {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    gap: var(--space-075);
-    padding: 0 var(--space-200);
-    border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-pill);
-    background: var(--color-bg-page);
-    color: var(--color-text-secondary);
-    font: inherit;
-    font-size: var(--font-size-sm);
-
-    &:focus-visible {
-      @include ds.focus-ring;
-    }
-  }
-}
-
-.stock_switch_control {
-  // Each control is a full-height strip pinned to one side of the page, and its
-  // button sticks to the middle of the screen. Safari ignores `justify-self` when it
-  // places a fixed box by its static position, which stacked both buttons on the left.
-  position: absolute;
-  inset-block: 0;
-  margin-inline: calc(var(--space-050) - var(--space-300));
-  z-index: 2;
-  pointer-events: none;
-
-  @include ds.wide-layout {
-    @include ds.down(lg) {
-      margin-inline: calc(-1 * (#{$stock-switch-button-size} + var(--space-050)));
-    }
-  }
-
-  & > button {
-    position: sticky;
-    top: calc(50dvh - #{$stock-switch-button-size} / 2);
-    display: grid;
-    place-items: center;
-    pointer-events: auto;
-    width: $stock-switch-button-size;
-    height: $stock-switch-button-size;
-    padding: 0;
-    border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-circle);
-    background: var(--color-bg-surface);
-    color: var(--color-text-primary);
-    cursor: pointer;
-
-    &[aria-disabled="true"] {
-      color: var(--color-text-secondary);
-      background: var(--color-bg-subtle);
-      cursor: default;
-    }
-
-    @media (hover: hover) {
-      &:hover:not([aria-disabled="true"]) {
-        background: var(--color-bg-page);
-      }
-    }
-
-    &:focus-visible {
-      @include ds.focus-ring;
-    }
-  }
-
-  svg {
-    display: block;
-  }
-
-  &.left {
-    left: var(--detail-padding-inline);
-  }
-
-  &.right {
-    right: var(--detail-padding-inline);
-  }
-
-  @container main-content (width > 0) {
-    margin-inline: calc(
-      -1 *
-        clamp(
-          var(--space-300) - var(--space-050),
-          var(--space-300) - var(--space-050) + (100cqw - var(--detail-max-width)) / 2,
-          #{$stock-switch-button-size} + var(--space-050)
-        )
-    );
-  }
-
-  @include ds.narrow-layout {
-    margin-inline: var(--space-050);
-  }
 }
 
 .switch_hint_icon_for_mobile {
@@ -889,72 +884,13 @@ $-padding-inline-with-stock-switch: calc(
   }
 }
 
-.company_info_outer {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-100);
-  min-width: min(660px, 76vw);
-  padding: var(--space-025) var(--space-050);
-
-  &.mobile {
-    min-width: 0;
-    padding: 0 var(--space-200) var(--space-250);
-  }
-
-  & > .title {
-    margin-top: var(--space-100);
-    color: var(--color-text-primary);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: 0;
-  }
-
-  & > .content {
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-sm);
-    line-height: var(--line-height-relaxed);
-    text-align: justify;
-  }
-}
-
-.material_fact_list {
-  display: flex;
-  flex-direction: column;
-  margin-top: var(--space-050);
-}
-
-.brief_material_fact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 36px;
-  align-items: center;
-  gap: var(--space-150);
-  min-height: 56px;
-  border-top: 1px solid var(--color-border-default);
-
-  & > .left {
-    min-width: 0;
-
-    & > .title {
-      overflow: hidden;
-      color: var(--color-text-primary);
-      font-size: var(--font-size-sm);
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      letter-spacing: 0;
-    }
-
-    & > .date {
-      margin-top: var(--space-050);
-      color: var(--color-text-secondary);
-      font-size: var(--font-size-xs);
-    }
-  }
-}
-
 .material_fact_outer {
   display: flex;
   flex-direction: column;
   gap: var(--space-150);
   min-width: min(660px, 76vw);
+  // The wide Modal has no footer, so the text keeps its own space at the bottom.
+  padding-bottom: var(--space-250);
   color: var(--color-text-primary);
 
   &.mobile {
@@ -972,4 +908,23 @@ $-padding-inline-with-stock-switch: calc(
     color: var(--color-text-secondary);
     font-size: var(--font-size-sm);
   }
+
+  // Filings run to many lines, so they get the reading line height of the business
+  // summary.
+  & > .description {
+    line-height: var(--line-height-relaxed);
+  }
+}
+
+// Tones come last so they override the base color of the value they mark.
+.red {
+  color: var(--color-price-up);
+}
+
+.green {
+  color: var(--color-price-down);
+}
+
+.gray {
+  color: var(--color-text-secondary);
 }

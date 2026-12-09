@@ -30,7 +30,7 @@
    "
    ```
 
-7. 執行以下指令，確認股票清單上有環球晶（6488）而且有行情；STOCK-R9、R10、R12、R13 都用這檔股票。指令印出 `True True` 才繼續，否則先在交易日的盤中啟動 scheduler，讓後端的 cron job 抓到 6488 的行情，或換一檔股票清單上有行情的上櫃股票，並把下文段落裡的 6488 一起換掉：
+7. 執行以下指令，確認股票清單上有環球晶（6488）而且有行情；STOCK-R12、R13 都用這檔股票。指令印出 `True True` 才繼續，否則先在交易日的盤中啟動 scheduler，讓後端的 cron job 抓到 6488 的行情，或換一檔股票清單上有行情的上櫃股票，並把下文段落裡的 6488 一起換掉：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
@@ -245,90 +245,6 @@
 
 預期：最左邊有高度的長條是 500 元附近的區間、數量 1,000 股，最右邊有高度的長條是 550 元附近的區間、數量 500 股。
 
-## STOCK-R8.1 查看交易紀錄
-
-前端沒有自動化 test。
-
-1. 開啟 `https://local.taigu.tw/market/2330`。
-2. 點選「紀錄與計畫」區塊的「查看交易紀錄」。
-
-預期：畫面換到網址為 `/records?sid=2330` 的歷史紀錄頁。
-
-## STOCK-R8.2 查看買賣計畫
-
-前端沒有自動化 test。
-
-1. 開啟 `https://local.taigu.tw/market/2330`。
-2. 點選「紀錄與計畫」區塊的「查看買賣計畫」。
-
-預期：畫面換到網址為 `/plans?sid=2330` 的買賣計畫頁。
-
-## STOCK-R9.1 有 5 則重大消息
-
-前端沒有自動化 test。
-
-1. 執行以下指令，印出一檔有主要經營業務、但沒有任何重大消息的股票：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import Company; print(Company.objects.filter(material_facts__isnull=True, stock_info__isnull=False).exclude(business='').values_list('pk', 'name').first())"
-   ```
-
-2. 把下面指令裡的 `<證券代號>` 換成步驟 1 印出的證券代號，執行指令，替這檔股票準備 1 到 5 天前 14:30 各 1 則重大消息，標題的數字是幾天前：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
-   from datetime import datetime, time, timedelta, timezone
-   from main.market.models import MaterialFact
-   taipei = timezone(timedelta(hours=8))
-   today = datetime.now(taipei).date()
-   for days_ago in range(1, 6):
-       MaterialFact.objects.create(company_id='<證券代號>', date_time=datetime.combine(today - timedelta(days=days_ago), time(14, 30), tzinfo=taipei), title=f'測試重大消息 {days_ago}', description='第一行說明\n第二行說明')
-   "
-   ```
-
-3. 開啟 `https://local.taigu.tw/market/<證券代號>`。
-4. 確認「公司與重大消息」區塊的內容。
-5. 把下面指令裡的 `<證券代號>` 換成同一個證券代號，執行指令，刪除步驟 2 新增的重大消息：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import MaterialFact; MaterialFact.objects.filter(company_id='<證券代號>', title__startswith='測試重大消息').delete()"
-   ```
-
-預期：步驟 4 的「公司與重大消息」區塊顯示這家公司的主要經營業務，下面由上到下列出「測試重大消息 1」「測試重大消息 2」「測試重大消息 3」。
-
-## STOCK-R10.1 顯示全部重大消息
-
-前端沒有自動化 test。
-
-1. 照 STOCK-R9.1 的步驟 1 到步驟 3，替一檔沒有重大消息的股票準備 5 則重大消息，並開啟它的個股詳情頁。
-2. 點選「公司與重大消息」區塊的「完整資料」。
-3. 確認公司資訊的內容。
-4. 照 STOCK-R9.1 的步驟 5 刪除準備的重大消息。
-
-預期：步驟 3 的公司資訊，「證券代號」是這檔股票的證券代號，「公司簡稱」是它的公司名稱，「主要經營業務」是它的主要經營業務，下面由上到下列出「測試重大消息 1」到「測試重大消息 5」的標題與日期。
-
-## STOCK-R10.2 查看一則重大消息
-
-前端沒有自動化 test。
-
-1. 照 STOCK-R9.1 的步驟 1 到步驟 3，替一檔沒有重大消息的股票準備 5 則重大消息，並開啟它的個股詳情頁。
-2. 點選「公司與重大消息」區塊裡的「測試重大消息 1」。
-3. 確認公司資訊的內容。
-4. 照 STOCK-R9.1 的步驟 5 刪除準備的重大消息。
-
-預期：步驟 2 之後畫面開啟公司資訊，步驟 3 確認的內容是「測試重大消息 1」、昨天的「年-月-日 14:30:00」，以及分成兩行的「第一行說明」與「第二行說明」。
-
-## STOCK-R10.3 儲存個股筆記後顯示全部重大消息
-
-`[STOCK-R10.3]` 的 test 只驗證儲存後前端保留的公司資料仍有重大消息，畫面要人工確認。
-
-1. 照 STOCK-R9.1 的步驟 1 到步驟 3，替一檔沒有重大消息的股票準備 5 則重大消息，並開啟它的個股詳情頁。
-2. 點選頁面上方的「編輯筆記」圖示，輸入「等法說會」，點選儲存按鈕。
-3. 點選「公司與重大消息」區塊的「完整資料」。
-4. 照 STOCK-R9.1 的步驟 5 刪除準備的重大消息，並照 STOCK-R14.1 的步驟 6 的指令，把指令裡的 1102 換成這檔股票的證券代號，刪除這個段落新增的個股筆記。
-
-預期：步驟 2 之後畫面跳出「筆記已更新」的提示，頁面沒有換成錯誤畫面，「公司與重大消息」區塊仍列出「測試重大消息 1」到「測試重大消息 3」；步驟 3 的公司資訊由上到下列出「測試重大消息 1」到「測試重大消息 5」。
-
 ## STOCK-R11.1 取不到主要經營業務
 
 後端存下空白主要經營業務的部分由 test 驗證，畫面的部分前端沒有自動化 test。
@@ -372,15 +288,15 @@
    ```
 
 2. 開啟 `https://local.taigu.tw/market/6488`。
-3. 點選「完整資料」。
-4. 確認公司資訊的內容。
+3. 「公司與重大消息」區塊有「顯示全部」時點選它。
+4. 確認區塊列出的重大消息。
 5. 執行以下指令，刪除這個段落存下的測試重大消息：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import MaterialFact; MaterialFact.objects.filter(company_id='6488', title__startswith='測試重大消息').delete()"
    ```
 
-預期：步驟 1 印出 `['測試重大消息']`，步驟 4 的公司資訊列出「測試重大消息」。
+預期：步驟 1 印出 `['測試重大消息']`，步驟 4 的區塊列出「測試重大消息」。
 
 ## STOCK-R12.2 再次抓到同一則重大消息
 
@@ -406,11 +322,11 @@
    ```
 
 2. 開啟 `https://local.taigu.tw/market/6488`。
-3. 點選「完整資料」。
-4. 確認公司資訊的內容。
+3. 「公司與重大消息」區塊有「顯示全部」時點選它。
+4. 確認區塊列出的重大消息。
 5. 照 STOCK-R12.1 的步驟 5 刪除測試重大消息。
 
-預期：步驟 1 只印出 `['測試重大消息（修改後）']`，步驟 4 的公司資訊只列出一次這則重大消息，標題是「測試重大消息（修改後）」。
+預期：步驟 1 只印出 `['測試重大消息（修改後）']`，步驟 4 的區塊只列出一次這則重大消息，標題是「測試重大消息（修改後）」。
 
 ## STOCK-R12.3 證交所的資料抓取失敗
 
@@ -460,32 +376,32 @@
 
 2. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py update_material_facts`。
 3. 開啟 `https://local.taigu.tw/market/6488`。
-4. 點選「完整資料」。
-5. 確認公司資訊的內容。
+4. 「公司與重大消息」區塊有「顯示全部」時點選它。
+5. 確認區塊列出的重大消息。
 6. 執行以下指令，刪除步驟 1 新增、還留著的測試重大消息：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import MaterialFact; MaterialFact.objects.filter(company_id='6488', title__in=['31 天前的重大消息', '29 天前的重大消息']).delete()"
    ```
 
-預期：步驟 5 的公司資訊沒有列出「31 天前的重大消息」。
+預期：步驟 5 的區塊沒有列出「31 天前的重大消息」。
 
 ## STOCK-R13.2 29 天以內
 
 現有的 test 沒有驗證重大消息的保留期間。
 
-1. 照 STOCK-R13.1 的步驟 1 到步驟 4，新增測試重大消息、抓取一次並開啟環球晶的公司資訊。
-2. 確認公司資訊的內容。
+1. 照 STOCK-R13.1 的步驟 1 到步驟 4，新增測試重大消息、抓取一次、開啟環球晶的個股詳情頁並列出全部重大消息。
+2. 確認區塊列出的重大消息。
 3. 照 STOCK-R13.1 的步驟 6 刪除還留著的測試重大消息。
 
-預期：步驟 2 的公司資訊仍列出「29 天前的重大消息」。
+預期：步驟 2 的區塊仍列出「29 天前的重大消息」。
 
 ## STOCK-R14.1 新增個股筆記
 
 後端存下個股筆記的部分由 test 驗證，畫面與去掉空白的部分在前端，前端沒有自動化 test。
 
 1. 開啟 `https://local.taigu.tw/market/1102`。
-2. 點選頁面上方的「編輯筆記」圖示。
+2. 點選「筆記」區塊的「寫筆記」。
 3. 輸入兩個空白、「等法說會」與兩個空白。
 4. 點選儲存按鈕。
 5. 執行以下指令，印出後端存下的 1102 個股筆記：
@@ -507,11 +423,11 @@
 前端沒有自動化 test，也沒有 test 驗證後端修改既有的個股筆記。
 
 1. 照 STOCK-R14.1 的步驟 1 到步驟 4，把 1102 的個股筆記存成「等法說會」。
-2. 點選頁面上方的「編輯筆記」圖示。
+2. 點選「筆記」區塊的「編輯」。
 3. 確認文字框顯示「等法說會」。
 4. 把文字框的內容改成「法說會後再加碼」。
 5. 點選儲存按鈕。
-6. 再次點選頁面上方的「編輯筆記」圖示。
+6. 再次點選「筆記」區塊的「編輯」。
 7. 照 STOCK-R14.1 的步驟 6 刪除這個段落新增的 1102 個股筆記。
 
 預期：步驟 5 之後畫面跳出「筆記已更新」的提示，編輯器關閉；步驟 6 的文字框顯示「法說會後再加碼」。
@@ -521,11 +437,11 @@
 前端的 test 沒有在清空之後再次開啟編輯器，所以要人工確認這時文字框是空的。
 
 1. 照 STOCK-R14.1 的步驟 1 到步驟 4，把 1102 的個股筆記存成「等法說會」。
-2. 點選頁面上方的「編輯筆記」圖示。
+2. 點選「筆記」區塊的「編輯」。
 3. 刪除文字框裡的全部文字。
 4. 點選儲存按鈕。
 5. 點選確認視窗的「清空筆記」。
-6. 再次點選頁面上方的「編輯筆記」圖示。
+6. 再次點選「筆記」區塊的「編輯」。
 7. 照 STOCK-R14.1 的步驟 6 刪除這個段落新增的 1102 個股筆記。
 
 預期：步驟 6 的文字框是空的。
@@ -580,33 +496,18 @@
 
 ## STOCK-R16.4 在寬版的觸控裝置上切換
 
-滑動與箭頭要在模擬觸控的真實瀏覽器裡操作，前端沒有自動化 test。
+滑動要在模擬觸控的真實瀏覽器裡操作，前端沒有自動化 test。
 
 1. 照 STOCK-R16.1 的步驟 1 與步驟 2 準備持股。
 2. 以寬版在觸控裝置上開啟 `https://local.taigu.tw/market`。
 3. 點選「持股」分頁，再點選台泥。
 4. 在走勢圖與「庫存分佈」的圖以外的地方向左滑動 100px 後放開。
 5. 確認畫面的網址。
-6. 點選頁面左側的箭頭。
+6. 點選頁首的「上一檔」。
 7. 確認畫面的網址。
 8. 在 `https://local.taigu.tw/records` 刪除步驟 1 新增的三筆交易紀錄。
 
-預期：步驟 4 之前頁面的左右兩側都有箭頭；步驟 5 的畫面是網址為 `/market/holding/1102` 的亞泥個股詳情頁；步驟 7 的畫面是網址為 `/market/holding/1101` 的台泥個股詳情頁。
-
-## STOCK-R16.5 在窄版用滑鼠切換
-
-窄版的頁面在能用滑鼠移入的裝置上顯示的箭頭，要在真實瀏覽器裡確認，前端沒有自動化 test。
-
-1. 照 STOCK-R16.1 的步驟 1 與步驟 2 準備持股。
-2. 不開 device toolbar，把桌面瀏覽器的視窗調整到可用畫面是 1280 × 450。可以把 DevTools 停靠在視窗下方來降低高度。
-3. 在 Console 執行 `[innerWidth, innerHeight, matchMedia('(hover: hover)').matches]`，確認印出 `[1280, 450, true]`。
-4. 開啟 `https://local.taigu.tw/market`，確認畫面有底部導覽列，沒有側邊欄。
-5. 點選「持股」分頁，再點選台泥。
-6. 用滑鼠點選頁面右側的箭頭。
-7. 確認畫面的網址。
-8. 在 `https://local.taigu.tw/records` 刪除步驟 1 新增的三筆交易紀錄。
-
-預期：步驟 6 之前頁面的右側有箭頭；步驟 7 的畫面是網址為 `/market/holding/1102` 的亞泥個股詳情頁。
+預期：步驟 5 的畫面是網址為 `/market/holding/1102` 的亞泥個股詳情頁；步驟 7 的畫面是網址為 `/market/holding/1101` 的台泥個股詳情頁。
 
 ## STOCK-R16.6 在走勢圖上滑動
 

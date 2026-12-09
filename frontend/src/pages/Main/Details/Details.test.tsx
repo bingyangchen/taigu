@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import {
@@ -6,6 +6,7 @@ import {
   type NavigateFunction,
   Route,
   Routes,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
@@ -13,16 +14,33 @@ import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "v
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import OfflineNotice from "../../../components/OfflineNotice/OfflineNotice";
 import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
+import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
 import {
   changeStockDetailChartMode,
   type StockDetailChartMode,
 } from "../../../redux/slices/MainPageSlice";
+import { updateOrCreateMemo } from "../../../redux/slices/MemoSlice";
+import { fetchSingleStockInfo } from "../../../redux/slices/StockInfoSlice";
+import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
+import { endRipples } from "../../../testing/animation";
 import { mockNetworkStatus } from "../../../testing/network";
-import { DESKTOP, mockViewport } from "../../../testing/viewport";
+import {
+  DESKTOP,
+  mockViewport,
+  PHONE_PORTRAIT,
+  type Viewport,
+} from "../../../testing/viewport";
 import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
-import type { ComputedTradeRecordState } from "../../../types";
+import type {
+  CashDividendRecord,
+  CompanyInfo,
+  ComputedTradeRecordState,
+  MaterialFact,
+  TradePlan,
+  TradeRecord,
+} from "../../../types";
 import Api from "../../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../../utils/session";
 import Details from "./Details";
@@ -41,8 +59,19 @@ vi.mock("../../../components/InventoryHistogram/InventoryHistogram", () => ({
 }));
 
 const sendRequest = Api.sendRequest as Mock;
-let price = 23.45;
+// null: the endpoint leaves the stock out, as it does for a stock with no price yet.
+let price: number | null = 23.45;
+let quoteDate: string | undefined;
+let closes: { date: string; price: number }[] = [];
 let canFetchClosePrices = true;
+let companyInfoOf: (sid: string) => CompanyInfo | Promise<CompanyInfo> | undefined;
+
+const STOCK_NAMES: Record<string, string> = {
+  "2330": "台積電",
+  "2454": "聯發科",
+  "2317": "鴻海",
+  "6488": "環球晶",
+};
 let network: ReturnType<typeof mockNetworkStatus>;
 
 async function advance(milliseconds: number): Promise<void> {
@@ -65,19 +94,40 @@ beforeEach(() => {
   vi.useFakeTimers();
   store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   price = 23.45;
+  quoteDate = undefined;
+  closes = [];
   canFetchClosePrices = true;
+  companyInfoOf = () => undefined;
   network = mockNetworkStatus();
   network.setOnline(true);
   sendRequest.mockReset().mockImplementation(async (endpoint: string) => {
     if (endpoint.startsWith("market/current-stock-info")) {
       if (!network.isOnline()) throw new TypeError("Failed to fetch");
       const sid = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";
-      return { [sid]: { sid, name: sid, close: price, fluct_price: 0 } };
+      if (price === null) return {};
+      return {
+        [sid]: {
+          sid,
+          name: STOCK_NAMES[sid] ?? sid,
+          close: price,
+          fluct_price: 0,
+          date: quoteDate,
+        },
+      };
     }
     if (endpoint.startsWith("market/intraday-prices")) return { date: null };
+    if (endpoint.startsWith("market/company-names")) {
+      const sids = decodeURIComponent(endpoint.split("sids=")[1] ?? "").split(",");
+      return Object.fromEntries(sids.map((sid) => [sid, STOCK_NAMES[sid] ?? sid]));
+    }
     if (endpoint.startsWith("market/historical-prices")) {
       if (!canFetchClosePrices) throw new TypeError("Failed to fetch");
-      return { data: [] };
+      return { data: closes };
+    }
+    if (endpoint.startsWith("stock-memo/company-info")) {
+      const sid = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";
+      const companyInfo = await companyInfoOf(sid);
+      return companyInfo ? { [sid]: companyInfo } : {};
     }
     if (endpoint === "account/me") {
       return {
@@ -139,25 +189,37 @@ function CaptureNavigate() {
   return null;
 }
 
-async function showStandardDetails(
-  path: string,
-  chartMode: StockDetailChartMode,
-): Promise<void> {
-  mockViewport(DESKTOP);
-  await store.dispatch(fetchAccountInfo());
-  store.dispatch(changeStockDetailChartMode(chartMode));
-  sendRequest.mockClear();
+function LocationDisplay() {
+  const location = useLocation();
+  return <div data-testid="location">{location.pathname + location.search}</div>;
+}
+
+function renderDetails(path: string): void {
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[path]}>
         <CaptureNavigate />
+        <LocationDisplay />
         <Routes>
           <Route path="/market/:sid" element={<Details />} />
           <Route path="/market/holding/:sid" element={<Details />} />
+          <Route path="*" element={null} />
         </Routes>
       </MemoryRouter>
     </Provider>,
   );
+}
+
+async function showStandardDetails(
+  path: string,
+  chartMode: StockDetailChartMode,
+  viewport: Viewport = DESKTOP,
+): Promise<void> {
+  mockViewport(viewport);
+  await store.dispatch(fetchAccountInfo());
+  store.dispatch(changeStockDetailChartMode(chartMode));
+  sendRequest.mockClear();
+  renderDetails(path);
   await advance(0);
 }
 
@@ -204,7 +266,7 @@ test("[MKT-R12.3] fetches closes once and refreshes only the price", async () =>
 
   await advance(60_000);
   expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 1 });
-  await selectChartRange("1Y，最近 365 天");
+  await selectChartRange("1Y，最近一年");
   expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 1 });
 });
 
@@ -212,7 +274,7 @@ test("[MKT-R12.4] fetches what each selected range draws", async () => {
   await showStandardDetails("/market/2330", "intraday");
   expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 1, closes: 0 });
 
-  await selectChartRange("1M，最近 30 天");
+  await selectChartRange("1M，最近一個月");
   expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 1, closes: 1 });
   await selectChartRange("今日");
   expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 2, closes: 1 });
@@ -247,15 +309,38 @@ interface TradeRecordResults {
   sidGainMap?: Record<string, number>;
 }
 
-// Stands in for the results the trade records worker computes.
+function makeTradeRecord(sid: string, id = 1): TradeRecord {
+  return {
+    id,
+    deal_time: "2024-01-02",
+    sid,
+    company_name: STOCK_NAMES[sid] ?? sid,
+    deal_price: 500,
+    deal_quantity: 1000,
+    handling_fee: 0,
+  };
+}
+
+// Stands in for the results the trade records worker computes. Each stock with a
+// result gets one trade record, since the summary lists numbers only for a stock with
+// records (STOCK-R6); the cash dividend records load too, with none.
 function putTradeRecordResults({
   sidCashInvestedMap = {},
   stockWarehouse = {},
   sidGainMap = {},
 }: TradeRecordResults): void {
+  const sids = new Set([
+    ...Object.keys(sidCashInvestedMap),
+    ...Object.keys(stockWarehouse),
+    ...Object.keys(sidGainMap),
+  ]);
+  const sidTradeRecordsMap = Object.fromEntries(
+    [...sids].map((sid) => [sid, [makeTradeRecord(sid)]]),
+  );
+  putCashDividendRecords([]);
   putTradeRecordState({
-    tradeRecords: [],
-    sidTradeRecordsMap: {},
+    tradeRecords: Object.values(sidTradeRecordsMap).flat(),
+    sidTradeRecordsMap,
     sidHandlingFeeMap: {},
     sidGainMap,
     sidYearlyGainMap: {},
@@ -280,6 +365,29 @@ function putTradeRecordState(state: ComputedTradeRecordState): void {
   });
 }
 
+function failTradeRecords(): void {
+  act(() => {
+    store.dispatch(fetchAllTradeRecords.pending("request", "1"));
+    store.dispatch(
+      fetchAllTradeRecords.rejected(new Error("Failed to fetch"), "request", "1"),
+    );
+  });
+}
+
+function putCashDividendRecords(records: CashDividendRecord[]): void {
+  act(() => {
+    store.dispatch(fetchAllCashDividendRecords.pending("dividends"));
+    store.dispatch(fetchAllCashDividendRecords.fulfilled(records, "dividends"));
+  });
+}
+
+function putTradePlans(plans: TradePlan[]): void {
+  act(() => {
+    store.dispatch(fetchAllTradePlans.pending("plans"));
+    store.dispatch(fetchAllTradePlans.fulfilled(plans, "plans"));
+  });
+}
+
 // Puts 2330's trade records, given in the order the user added them, through the trade
 // records worker's own code.
 async function putTradeRecordsOf2330(
@@ -296,6 +404,7 @@ async function putTradeRecordsOf2330(
       handling_fee: fee,
     })),
   );
+  putCashDividendRecords([]);
   putTradeRecordState(state);
 }
 
@@ -341,6 +450,7 @@ test("[STOCK-R6.1] summarizes a holding", async () => {
   expect(summaryValue("庫存")).toHaveTextContent(/^1張$/);
   expectDollars("平均成本", "500");
   expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
+  expect(summaryValue("未實現損益")).toHaveTextContent(/^\+\$100,000\+20\.00%$/);
 });
 
 test("[HOLD-R2.1] takes a sale out of the earliest buys first", async () => {
@@ -384,15 +494,28 @@ test("[HOLD-R3.1] leaves the handling fee out of the cash invested", async () =>
   expectDollars("平均成本", "100");
 });
 
-test("[STOCK-R6.2] summarizes a stock the user does not hold", async () => {
-  await showStandardDetails("/market/2454", "intraday");
+test("[STOCK-R6.2] offers a new trade record for a stock with no records", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  renderDetails("/market/2454");
+  await advance(0);
   putTradeRecordResults({});
-  expectDollars("現金投入", "0");
-  expectDollars("市值", "0");
-  expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
-  // The unit is a separate element with no space before it.
-  expect(summaryValue("庫存")).toHaveTextContent(/^0股$/);
-  expect(summaryValue("平均成本")).toHaveTextContent(/^--$/);
+  const summary = screen.getByRole("region", { name: "投資摘要" });
+  for (const label of [
+    "現金投入",
+    "市值",
+    "庫存",
+    "平均成本",
+    "實現損益",
+    "年化報酬率",
+  ]) {
+    expect(within(summary).queryByText(label)).not.toBeInTheDocument();
+  }
+
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(within(summary).getByRole("button", { name: "新增交易紀錄" }));
+  expect(screen.getByTestId("location")).toHaveTextContent(
+    "/records/trade/new?sid=2454",
+  );
 });
 
 test("rounds an average cost to two decimals", async () => {
@@ -413,7 +536,416 @@ test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar si
   // (99 - 100) × 1,000.
   putTradeRecordResults({ sidGainMap: { "2330": 3000, "2317": -1000 } });
   expect(screen.getByText("實現損益").nextElementSibling).toHaveTextContent("+$3,000");
+  expectSoldOut();
 
   await switchToStock("2317");
   expect(screen.getByText("實現損益").nextElementSibling).toHaveTextContent("-$1,000");
+  expectSoldOut();
+});
+
+function expectSoldOut(): void {
+  expect(summaryValue("庫存")).toHaveTextContent(/^0股$/);
+  expect(summaryValue("平均成本")).toHaveTextContent(/^--$/);
+  expect(screen.queryByText("未實現損益")).not.toBeInTheDocument();
+}
+
+test("[STOCK-R6.4] writes -- for the unrealized gain of a holding with no price", async () => {
+  price = 0;
+  await showStandardDetails("/market/2330", "intraday");
+  putTradeRecordResults({
+    sidCashInvestedMap: { "2330": 300_000 },
+    stockWarehouse: { "2330": Array<number>(500).fill(600) },
+  });
+  expect(summaryValue("未實現損益")).toHaveTextContent(/^----$/);
+});
+
+test("[STOCK-R6.5] writes -- for the unrealized rate when nothing was invested", async () => {
+  price = 600;
+  await showStandardDetails("/market/2330", "intraday");
+  putTradeRecordResults({
+    sidCashInvestedMap: { "2330": 0 },
+    stockWarehouse: { "2330": Array<number>(1000).fill(0) },
+  });
+  expect(summaryValue("未實現損益")).toHaveTextContent(/^\+\$600,000--$/);
+});
+
+const SUMMARY_LABELS = [
+  "未實現損益",
+  "市值",
+  "現金投入",
+  "庫存",
+  "平均成本",
+  "實現損益",
+  "年化報酬率",
+];
+
+test("[STOCK-R6.6] shows no numbers before the records load", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  putCashDividendRecords([]);
+  act(() => {
+    store.dispatch(fetchAllTradeRecords.pending("request", "1"));
+  });
+  const summary = screen.getByRole("region", { name: "投資摘要" });
+  for (const label of SUMMARY_LABELS) {
+    expect(within(summary).queryByText(label)).not.toBeInTheDocument();
+  }
+  expect(
+    within(summary).queryByText(/還沒有這檔股票的交易紀錄/),
+  ).not.toBeInTheDocument();
+  expect(within(summary).queryByRole("button", { name: "新增交易紀錄" })).toBeNull();
+});
+
+test("[STOCK-R6.7] says the records failed to load", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  putCashDividendRecords([]);
+  failTradeRecords();
+  const summary = screen.getByRole("region", { name: "投資摘要" });
+  expect(summary).toHaveTextContent("無法取得你的紀錄。");
+  for (const label of SUMMARY_LABELS) {
+    expect(within(summary).queryByText(label)).not.toBeInTheDocument();
+  }
+  expect(
+    within(summary).queryByText(/還沒有這檔股票的交易紀錄/),
+  ).not.toBeInTheDocument();
+  expect(within(summary).queryByRole("button", { name: "新增交易紀錄" })).toBeNull();
+});
+
+test("[STOCK-R5.6] shows the range change beside the range options", async () => {
+  vi.setSystemTime(new Date("2026-10-24T10:00:00+08:00"));
+  price = 22;
+  quoteDate = "2026-10-23";
+  closes = [
+    { date: "2026-10-21", price: 20 },
+    { date: "2026-10-22", price: 20.5 },
+    { date: "2026-10-23", price: 22 },
+  ];
+  await showStandardDetails("/market/2330", "1M");
+  const hero = screen.getByRole("region", { name: "台積電" });
+  expect(hero).toHaveTextContent("最近一個月▲2.00 (10.00%)");
+
+  await selectChartRange("今日");
+  expect(hero).not.toHaveTextContent("最近一個月");
+  expect(hero).not.toHaveTextContent("▲2.00 (10.00%)");
+});
+
+test("[STOCK-R5.7] shows no range change without closes", async () => {
+  vi.setSystemTime(new Date("2026-10-24T10:00:00+08:00"));
+  price = null;
+  await showStandardDetails("/market/1101", "1M");
+  expect(screen.getByRole("region", { name: "1101" })).not.toHaveTextContent(
+    "最近一個月",
+  );
+});
+
+async function clickLink(name: string): Promise<void> {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(screen.getByRole("link", { name: new RegExp(`^${name}`) }));
+  // The row shows its ripple before it opens the page.
+  act(() => endRipples());
+}
+
+test("[STOCK-R8.1] opens the stock's records", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  await clickLink("歷史紀錄");
+  expect(screen.getByTestId("location")).toHaveTextContent(/^\/records\?sid=2330$/);
+});
+
+test("[STOCK-R8.2] opens the stock's trade plans", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  await clickLink("買賣計畫");
+  expect(screen.getByTestId("location")).toHaveTextContent(/^\/plans\?sid=2330$/);
+});
+
+function makePlan(sid: string, id: string): TradePlan {
+  return {
+    id,
+    sid,
+    company_name: STOCK_NAMES[sid] ?? sid,
+    plan_type: "buy",
+    target_price: 500,
+    target_quantity: 1000,
+  };
+}
+
+function makeDividend(sid: string, id: number): CashDividendRecord {
+  return {
+    id,
+    deal_time: "2024-07-01",
+    sid,
+    company_name: STOCK_NAMES[sid] ?? sid,
+    cash_dividend: 1000,
+  };
+}
+
+function linkRow(name: string): HTMLElement {
+  return screen.getByRole("link", { name: new RegExp(`^${name}`) });
+}
+
+test("[STOCK-R8.3] counts the stock's records and plans", async () => {
+  await showStandardDetails("/market/holding/2330", "intraday");
+  const records = [1, 2, 3].map((id) => makeTradeRecord("2330", id));
+  putCashDividendRecords([makeDividend("2330", 1)]);
+  putTradeRecordState({ ...(await computeTradeRecordState(records)) });
+  putTradePlans([makePlan("2330", "1"), makePlan("2330", "2")]);
+  expect(linkRow("歷史紀錄")).toHaveTextContent("4 筆");
+  expect(linkRow("買賣計畫")).toHaveTextContent("2 個");
+
+  await switchToStock("2454");
+  expect(linkRow("歷史紀錄")).toHaveTextContent("尚無紀錄");
+  expect(linkRow("買賣計畫")).toHaveTextContent("尚無計畫");
+});
+
+test("[STOCK-R8.4] adds a trade record of the stock in the wide layout", async () => {
+  price = 600;
+  await showStandardDetails("/market/2330", "intraday");
+  putTradeRecordResults({
+    sidCashInvestedMap: { "2330": 500_000 },
+    stockWarehouse: { "2330": Array<number>(1000).fill(500) },
+  });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  const records = screen.getByRole("region", { name: "紀錄與計畫" });
+  await user.click(within(records).getByRole("button", { name: "新增交易紀錄" }));
+  const editor = screen.getByRole("dialog", { name: "新增交易紀錄" });
+  await advance(0);
+  expect(
+    within(editor).getByRole("button", { name: /^已選股票：台積電，證券代號 2330。/ }),
+  ).toBeVisible();
+});
+
+test("[STOCK-R8.5] shows no counts before the records and plans load", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  putTradeRecordState(
+    await computeTradeRecordState([1, 2, 3].map((id) => makeTradeRecord("2330", id))),
+  );
+  expect(linkRow("歷史紀錄")).not.toHaveTextContent(/3 筆|尚無紀錄/);
+  expect(linkRow("買賣計畫")).not.toHaveTextContent("尚無計畫");
+  const records = screen.getByRole("region", { name: "紀錄與計畫" });
+  expect(within(records).queryByRole("button", { name: "新增交易紀錄" })).toBeNull();
+});
+
+test("[STOCK-R8.6] says the record count failed to load", async () => {
+  await showStandardDetails("/market/2330", "intraday");
+  putTradePlans([makePlan("2330", "1"), makePlan("2330", "2")]);
+  putCashDividendRecords([]);
+  failTradeRecords();
+  expect(linkRow("歷史紀錄")).toHaveTextContent("無法取得");
+  expect(linkRow("歷史紀錄")).not.toHaveTextContent("尚無紀錄");
+  expect(linkRow("買賣計畫")).toHaveTextContent("2 個");
+  const records = screen.getByRole("region", { name: "紀錄與計畫" });
+  expect(within(records).queryByRole("button", { name: "新增交易紀錄" })).toBeNull();
+});
+
+function makeCompanyInfo(sid: string, materialFacts: MaterialFact[], note = "") {
+  return {
+    sid,
+    company_name: STOCK_NAMES[sid] ?? sid,
+    business: `${STOCK_NAMES[sid] ?? sid}的主要經營業務`,
+    note,
+    material_facts: materialFacts,
+  };
+}
+
+// One fact a day at 14:30 Taiwan time, from October 16 to `lastDay`, newest last.
+function makeFacts(count: number, lastDay = 20): MaterialFact[] {
+  return Array.from({ length: count }, (_, index) => {
+    const day = lastDay - count + 1 + index;
+    return {
+      date_time: `2026-10-${day}T14:30:00+08:00`,
+      title: `10 月 ${day} 日的重大消息`,
+      description: "第一行說明\n第二行說明",
+    };
+  });
+}
+
+function companyBlock(): HTMLElement {
+  return screen.getByRole("region", { name: "公司與重大消息" });
+}
+
+function listedFactTitles(): string[] {
+  return within(companyBlock())
+    .queryAllByRole("button", { name: /重大消息$/ })
+    .map((button) => button.textContent?.match(/10 月 \d+ 日/)?.[0] ?? "");
+}
+
+test("[STOCK-R9.1] lists the business and the newest three material facts", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(5));
+  await showStandardDetails("/market/6488", "intraday");
+  expect(companyBlock()).toHaveTextContent("環球晶的主要經營業務");
+  expect(listedFactTitles()).toEqual(["10 月 20 日", "10 月 19 日", "10 月 18 日"]);
+});
+
+test("[STOCK-R9.2] says the company data failed to load", async () => {
+  companyInfoOf = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  await showStandardDetails("/market/2330", "intraday");
+  expect(companyBlock()).toHaveTextContent("無法取得公司資料。");
+  expect(companyBlock()).not.toHaveTextContent("主要經營業務");
+  expect(companyBlock()).not.toHaveTextContent("目前沒有");
+  expect(listedFactTitles()).toEqual([]);
+});
+
+test("[STOCK-R10.1] lists every material fact after 顯示全部", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(5));
+  await showStandardDetails("/market/6488", "intraday");
+  expect(listedFactTitles()).toEqual(["10 月 20 日", "10 月 19 日", "10 月 18 日"]);
+
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(
+    within(companyBlock()).getByRole("button", { name: "顯示全部 5 則" }),
+  );
+  expect(listedFactTitles()).toEqual([
+    "10 月 20 日",
+    "10 月 19 日",
+    "10 月 18 日",
+    "10 月 17 日",
+    "10 月 16 日",
+  ]);
+  expect(within(companyBlock()).queryByRole("button", { name: /顯示全部/ })).toBeNull();
+});
+
+test("[STOCK-R10.2] opens one material fact", async () => {
+  vi.stubEnv("TZ", "Asia/Taipei");
+  companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(1));
+  await showStandardDetails("/market/6488", "intraday");
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(
+    within(companyBlock()).getByRole("button", { name: /10 月 20 日的重大消息/ }),
+  );
+  // The row shows its ripple before it opens the window.
+  act(() => endRipples());
+  const factWindow = screen.getByRole("dialog", { name: "重大消息" });
+  expect(factWindow).toHaveTextContent("10 月 20 日的重大消息");
+  expect(factWindow).toHaveTextContent("2026/10/20 14:30:00");
+  expect(within(factWindow).getByText("第一行說明")).toBeInTheDocument();
+  expect(within(factWindow).getByText("第二行說明")).toBeInTheDocument();
+  vi.unstubAllEnvs();
+});
+
+test("[STOCK-R10.3] keeps every material fact after the note is saved", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(5));
+  await showStandardDetails("/market/6488", "intraday");
+  act(() => {
+    store.dispatch(
+      updateOrCreateMemo.fulfilled(
+        { sid: "6488", company_name: "環球晶", business: "", note: "等法說會" },
+        "memo",
+        { sid: "6488", note: "等法說會" },
+      ),
+    );
+  });
+  expect(listedFactTitles()).toEqual(["10 月 20 日", "10 月 19 日", "10 月 18 日"]);
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(
+    within(companyBlock()).getByRole("button", { name: "顯示全部 5 則" }),
+  );
+  expect(listedFactTitles()).toHaveLength(5);
+});
+
+test("[STOCK-R10.4] has no 顯示全部 for three material facts", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(3));
+  await showStandardDetails("/market/6488", "intraday");
+  expect(listedFactTitles()).toHaveLength(3);
+  expect(within(companyBlock()).queryByRole("button", { name: /顯示全部/ })).toBeNull();
+});
+
+test("[STOCK-R10.5] lists the newest three again on the next stock", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(6));
+  await showStandardDetails("/market/holding/6488", "intraday");
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(
+    within(companyBlock()).getByRole("button", { name: "顯示全部 6 則" }),
+  );
+  expect(listedFactTitles()).toHaveLength(6);
+
+  await switchToStock("2330");
+  expect(listedFactTitles()).toHaveLength(3);
+  expect(
+    within(companyBlock()).getByRole("button", { name: "顯示全部 6 則" }),
+  ).toBeVisible();
+});
+
+// The 持股 tab lists by market value, high to low: 台積電, 聯發科, 鴻海.
+async function showHolding(path: string, viewport?: Viewport): Promise<void> {
+  price = 100;
+  await Promise.all(
+    ["2330", "2454", "2317"].map((sid) => store.dispatch(fetchSingleStockInfo(sid))),
+  );
+  await showStandardDetails(path, "intraday", viewport);
+  putTradeRecordResults({
+    stockWarehouse: {
+      "2330": Array<number>(3000).fill(100),
+      "2454": Array<number>(2000).fill(100),
+      "2317": Array<number>(1000).fill(100),
+    },
+  });
+}
+
+test("[STOCK-R16.5] switches with the mouse in the narrow layout", async () => {
+  await showHolding("/market/holding/2330", {
+    width: 1280,
+    height: 450,
+    canHover: true,
+  });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(
+    within(screen.getByRole("banner")).getByRole("button", { name: "下一檔" }),
+  );
+  expect(screen.getByTestId("location")).toHaveTextContent(/^\/market\/holding\/2454$/);
+});
+
+test("[STOCK-R16.8] shows the stock's place and disables 下一檔 on the last one", async () => {
+  await showHolding("/market/holding/2317");
+  const header = screen.getByRole("banner");
+  expect(header).toHaveTextContent("3 / 3");
+  expect(within(header).getByRole("button", { name: "下一檔" })).toBeDisabled();
+  expect(within(header).getByRole("button", { name: "上一檔" })).toBeEnabled();
+});
+
+function noteBlock(): HTMLElement {
+  return screen.getByRole("region", { name: "筆記" });
+}
+
+test("[STOCK-R18.1] shows the note", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, [], "等法說會");
+  await showStandardDetails("/market/2330", "intraday");
+  expect(noteBlock()).toHaveTextContent("等法說會");
+});
+
+test("[STOCK-R18.2] shows the saved note", async () => {
+  companyInfoOf = (sid) => makeCompanyInfo(sid, [], "等法說會");
+  await showStandardDetails("/market/2330", "intraday");
+  sendRequest.mockImplementationOnce(async () => ({
+    sid: "2330",
+    company_name: "台積電",
+    business: "",
+    note: "法說會後再加碼",
+  }));
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(within(noteBlock()).getByRole("button", { name: "編輯" }));
+  const editor = screen.getByRole("dialog");
+  const field = within(editor).getByRole("textbox");
+  await user.clear(field);
+  await user.type(field, "法說會後再加碼");
+  await user.click(within(editor).getByRole("button", { name: /儲存/ }));
+  await advance(0);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(noteBlock()).toHaveTextContent("法說會後再加碼");
+});
+
+test("[STOCK-R18.3] offers no editing before the company data arrives", async () => {
+  companyInfoOf = () => new Promise<CompanyInfo>(() => {});
+  await showStandardDetails("/market/2330", "intraday");
+  expect(noteBlock()).not.toHaveTextContent("還沒有筆記");
+  expect(within(noteBlock()).queryByRole("button", { name: /寫筆記|編輯/ })).toBeNull();
+});
+
+test("[STOCK-R18.4] says the note failed to load", async () => {
+  companyInfoOf = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  await showStandardDetails("/market/2330", "intraday");
+  expect(noteBlock()).toHaveTextContent("無法取得筆記。");
+  expect(noteBlock()).not.toHaveTextContent("還沒有筆記");
+  expect(within(noteBlock()).queryByRole("button", { name: "寫筆記" })).toBeNull();
 });
