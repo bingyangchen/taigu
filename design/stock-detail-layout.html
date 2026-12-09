@@ -577,6 +577,15 @@
         display: flex;
       }
 
+      /* 今日 still waits for the first open, as on any morning before trading. */
+      [data-state="no-closes"][data-range="intraday"] .chart_empty.no_closes {
+        display: none;
+      }
+
+      [data-state="no-closes"][data-range="intraday"] .chart_empty:not(.no_closes) {
+        display: flex;
+      }
+
       [data-state="no-closes"] .chart svg {
         visibility: hidden;
       }
@@ -848,7 +857,6 @@
       [data-state="failed"] .inventory,
       [data-state="failed"] .company_summary,
       [data-state="failed"] .fact_list,
-      [data-state="no-closes"] .volume,
       [data-state="loading"] .company_more,
       [data-state="failed"] .company_more {
         display: none !important;
@@ -2054,6 +2062,8 @@
         changeElement.className = `change ${hasPrice ? "down" : ""}`;
         changeElement.textContent = hasPrice ? "▼27.50 (1.29%)" : "0.00 (--)";
         if (!hasPrice) document.querySelector("[data-price]").textContent = "0";
+        // A just-listed stock reads 0 for every quote field until its first quote (STOCK-R2.4).
+        document.querySelector(".volume").textContent = hasPrice ? "成交 10,309 張" : "成交 0 張";
 
         renderSummary(isProposed, holding, hasPrice);
         renderFacts(isProposed);
