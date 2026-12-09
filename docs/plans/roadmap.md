@@ -12,19 +12,6 @@
 
 讓開發者在只有自己能使用的後台，看到有多少使用者在使用 Taigu、新使用者會不會持續使用、試用後有多少使用者付費訂閱，並處理使用者的問題回報。
 
-```mermaid
-flowchart TD
-  usage_recording("記錄使用情況<br/>已完成"):::done
-  admin_console("後台<br/>已完成"):::done
-  issue_report_notification("問題回報通知<br/>未規劃"):::unplanned
-  per_platform_stats("依平台分開的統計<br/>未規劃"):::unplanned
-  usage_recording --> admin_console
-  admin_console --> issue_report_notification
-  admin_console --> per_platform_stats
-  classDef done fill:#4f726280,stroke:#4f726280
-  classDef unplanned fill:none,stroke:#9a978f,stroke-dasharray:3 3
-```
-
 1. [記錄使用情況](archive/0003-usage-recording.md)（已完成）：記下使用者使用 Taigu 的日期與平台，以及送出問題回報時的平台與 User-Agent，讓後台上線時已經有資料可以統計。
 2. [後台](archive/0004-admin-console.md)（已完成）：加上後台的權限檢查，做出統計活躍、留存與試用轉付費的畫面，以及問題回報的列表。
 3. 問題回報通知：後端收到新的問題回報時通知開發者，並讓每則問題回報有自己的網址。開發者在討論 plan 0003 與 0004 時已經決定下面這些事：
@@ -35,7 +22,7 @@ flowchart TD
 
    隱私權政策寫明問題回報保存到帳號刪除為止，但 Telegram 上的通知不會在帳號刪除時一起刪除，所以寫這個階段的 plan 時，要決定帳號刪除時怎麼處理這些通知，或是改寫「個人資料之保存期間」的條文。
 
-4. 依平台分開的統計：後台的活躍人數依網頁與 PWA 分開顯示。開發「記錄使用情況」時，開發者只在 macOS 的桌面 Chrome 分頁實測過瀏覽器的行為（見 architecture.md 的「使用統計」），所以後台依平台分開統計之前，要先在實機上確認下面這些事，並把結果寫進 architecture.md：
+4. 依平台分開的統計：後台的活躍人數依網頁與 PWA 分開顯示。這個階段不用等問題回報通知完成。開發「記錄使用情況」時，開發者只在 macOS 的桌面 Chrome 分頁實測過瀏覽器的行為（見 architecture.md 的「使用統計」），所以後台依平台分開統計之前，要先在實機上確認下面這些事，並把結果寫進 architecture.md：
 
    - iOS Safari 安裝的 PWA、Android Chrome 安裝的 PWA 與桌面 Chrome 安裝的 PWA 都記成 PWA。
    - 下面這些情況，Taigu 回到畫面上時都會記下使用紀錄：

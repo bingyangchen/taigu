@@ -10,37 +10,25 @@ A plan belongs to one stage of a feature, or to one known-issue or technical-imp
 
 ## Dependencies
 
-The roadmap records only dependencies on work that is not done, and only where a reader needs them:
+The roadmap records only what work that is not done waits for:
 
-- The stages of a feature are a numbered list, which means each stage depends on the one before it.
-- When a feature's stages do not form one chain, such as when a stage depends on several stages, or several stages depend only on the same stage, draw one Mermaid graph in the feature's subsection, before the list. Draw nothing for a feature whose stages form one chain.
-- When a subsection or stage depends on another subsection or a stage of another feature, write one sentence in the dependent one that names what it waits for and links its subsection, such as `要等[訂閱流程修正](#訂閱流程修正)完成。`. When the work it waits for is done, remove the sentence.
-
-A stage graph looks like this:
+- Each stage of a feature that is not done waits for the closest stage before it in the list that is not done, unless its line names what it waits for instead, such as `這個階段不用等問題回報通知完成。`.
+- A stage or subsection that waits for work in another subsection says so in one sentence that links that subsection, such as `要等[訂閱流程修正](#訂閱流程修正)完成。`.
+- While a stage that is not done waits directly for two or more stages of its feature that are not done, a Mermaid graph before the stage list states the dependencies between the feature's stages, in place of their lines.
 
 ````markdown
 ```mermaid
 flowchart TD
-  usage_recording("記錄使用情況<br/>已完成"):::done
-  admin_console("後台<br/>已完成"):::done
-  issue_report_notification("問題回報通知<br/>未規劃"):::unplanned
-  per_platform_stats("依平台分開的統計<br/>未規劃"):::unplanned
-  usage_recording --> admin_console
-  admin_console --> issue_report_notification
-  admin_console --> per_platform_stats
-  classDef done fill:#4f726280,stroke:#4f726280
-  classDef unplanned fill:none,stroke:#9a978f,stroke-dasharray:3 3
+  annual_billing("年繳方案")
+  billing_history("付款紀錄頁")
+  annual_billing_refund("年繳方案的退款")
+  annual_billing --> annual_billing_refund
+  billing_history --> annual_billing_refund
 ```
 ````
 
-- Use `flowchart TD`, with one node per stage of the feature and nothing else.
-- Node IDs are snake_case names of the stages.
-- Use rounded nodes, `("...")`, never square `["..."]`.
-- Labels read `<stage name><br/><status>`: the status as text as well as color, `已完成` or `未規劃`. Labels carry no plan numbers; the stage list links each plan.
-- Copy the two `classDef` lines above verbatim; do not change colors or add classes. They are tuned for both GitHub light and dark themes; the `done` fill is half-transparent so it shows as a muted green on either background, and its stroke matches its fill.
-- `A --> B` means B depends on A.
-- Draw only direct dependencies: leave out `A --> C` when another path already leads from A to C, as in `A --> B --> C`. After any change to the graph, remove the edges this rule leaves out.
-- Keep the graph in step with the stage list. When the stages come to form one chain, remove the graph.
+- Use `flowchart TD`, with one rounded node, `("...")`, per stage that is not done, labeled with the stage name alone and given a snake_case ID that names the stage.
+- `A --> B` means B depends on A. Draw only direct dependencies: leave out `A --> C` when another path already leads from A to C.
 
 ## Vision, Known Issues, and Technical Improvements
 
@@ -64,11 +52,5 @@ flowchart TD
 
 The roadmap on `main` changes only when the work merges: a plan or a change in an open PR updates `roadmap.md` on its own branch. A plan updates it in the plan stage, together with the specs, so the user approves the roadmap edits with the plan; a change updates it together with its code.
 
-- A plan's branch, as step 6 of `references/plan.md` requires, does the following:
-  - Links the plan, at its archive path `archive/NNNN-slug.md`, from the stage or subsection it belongs to, adding the stage or subsection if it does not exist, because the implementation archives the plan in the same PR.
-  - Records each dependency in `depends_on` on work that is not done, as "Dependencies" describes.
-  - If the plan finishes its stage, marks the stage `（已完成）`, and updates the feature's graph if it has one. If that was the feature's last stage, removes the subsection instead.
-  - In a known-issue or technical-improvement subsection of its own, replaces the issues it fixed or the improvements it finished with a sentence that summarizes the work and links the archived plan. If no issue or improvement remains, it removes the subsection instead.
-  - Removes the issues it fixed and the improvements it finished from other known-issue and technical-improvement subsections.
-- Any other PR, a change or a trivial one, removes each issue it fixed and each improvement it finished from the known-issue and technical-improvement subsections, and removes a subsection when its last issue or improvement is gone.
-- When a stage or subsection is done or removed, remove the dependency sentences that link it.
+- A plan's branch, as step 6 of `references/plan.md` requires, links the plan at its archive path `archive/NNNN-slug.md` from the stage or subsection it belongs to, because the implementation archives the plan in the same PR. It adds that stage or subsection if the roadmap lacks it and the plan leaves part of its work undone. In a known-issue or technical-improvement subsection of its own, it replaces the issues it fixed or the improvements it finished with a sentence that summarizes the work and links the archived plan, instead of removing them.
+- Every PR, a plan, a change, or a trivial one, removes the issues it fixed and the improvements it finished, marks each stage it finished `（已完成）`, and removes each subsection whose work is all done. It removes the work it finished from every graph and dependency sentence.
