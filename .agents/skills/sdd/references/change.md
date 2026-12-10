@@ -21,7 +21,7 @@ A change is made in one session. The user agrees to what it does before any code
      - Removing a rule or scenario that `references/spec-conventions.md` keeps out of a spec.
      - A scenario for a boundary of an agreed rule that `references/spec-conventions.md` asks a scenario for.
      - Renumbering the IDs the branch added, as `references/spec-conventions.md` requires.
-   - A constraint that the change adds to or alters in `architecture.md`, such as a rule that every write goes through one service, goes in the "做法" for the user to agree to.
+   - A constraint that the change adds or alters where `references/spec-conventions.md` places it, such as a rule that every write goes through one service, goes in the "做法" for the user to agree to.
    - For a bug fix in a capability that has no spec yet, the "問題" states the behavior the fix restores, which the user's agreement confirms as intended.
    - If the change alters a screen in a way that the `product-designer` skill drafts, make the draft first and name it in the "做法"; the user's agreement approves it too.
    - If the change makes a legal page outdated, the "做法" names the page and gives the new text, as `SKILL.md` requires.
