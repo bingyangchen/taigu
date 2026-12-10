@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from datetime import timezone as stdlib_timezone
 from threading import BoundedSemaphore, Condition
 from time import monotonic, sleep
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 import requests
 import urllib3
@@ -30,7 +30,7 @@ from main.market.models import (
 logger = logging.getLogger(__name__)
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-MARKET_INDICES = ("t00", "o00")
+_INDEX_ID_TO_MARKET = {"t00": TradeType.TSE, "o00": TradeType.OTC}
 _HISTORY_RETENTION = timedelta(days=365)
 _MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 
@@ -68,9 +68,9 @@ def fetch_and_store_realtime_stock_info() -> None:
     query_set = Company.objects.filter(trade_type__isnull=False).values(
         "pk", "trade_type"
     )
-    symbols = [f"tse_{MARKET_INDICES[0]}.tw", f"otc_{MARKET_INDICES[1]}.tw"] + [
-        f"{x['trade_type']}_{x['pk']}.tw" for x in query_set
-    ]
+    symbols = [
+        f"{market}_{index_id}.tw" for index_id, market in _INDEX_ID_TO_MARKET.items()
+    ] + [f"{x['trade_type']}_{x['pk']}.tw" for x in query_set]
     batches = [symbols[i : i + batch_size] for i in range(0, len(symbols), batch_size)]
     batch_count = len(batches)
     logger.info(f"# of threads: {batch_count}")
@@ -206,12 +206,12 @@ def _fetch_and_store_realtime_stock_batch(
                     # means the market has not opened today.
                     if today == date_ and price:
                         fluct_price = round(price - yesterday_price, 2)
-                        if company_id in MARKET_INDICES:
+                        if (market := _INDEX_ID_TO_MARKET.get(company_id)) is not None:
                             if minutes_after_opening is not None:
                                 _store_market_index_per_minute(
-                                    index_id=company_id,
+                                    market=market,
                                     date_=date_,
-                                    number=minutes_after_opening,
+                                    minutes_after_opening=minutes_after_opening,
                                     price=price,
                                     fluct_price=fluct_price,
                                 )
@@ -256,8 +256,7 @@ def _get_minutes_after_opening(now: datetime) -> int | None:
     if minutes_after_opening < 0:
         return None
 
-    # Every fetch after the close updates the 13:30 point, so the point ends up
-    # holding the closing values that TWSE publishes after 13:30 (MKT-R5, MKT-R6).
+    # Every fetch after 13:30 updates the 13:30 point (MKT-R5, MKT-R6).
     return min(minutes_after_opening, _MARKET_CLOSE_MINUTE)
 
 
@@ -290,24 +289,29 @@ def _bulk_store_stock_price_per_minute(
 
 
 def _store_market_index_per_minute(
-    index_id: Literal["t00", "o00"],
+    market: str,
     date_: date,
-    number: int,
+    minutes_after_opening: int,
     price: float,
     fluct_price: float,
 ) -> None:
-    market_id = TradeType.TSE if index_id == "t00" else TradeType.OTC
     with transaction.atomic():
-        MarketIndexPerMinute.objects.filter(market=market_id).exclude(
-            date=date_
-        ).delete()
-        MarketIndexPerMinute.objects.update_or_create(
-            market=market_id,
-            date=date_,
-            number=number,
-            defaults={"price": price, "fluct_price": fluct_price},
+        MarketIndexPerMinute.objects.filter(market=market).exclude(date=date_).delete()
+        MarketIndexPerMinute.objects.bulk_create(
+            [
+                MarketIndexPerMinute(
+                    market=market,
+                    date=date_,
+                    number=minutes_after_opening,
+                    price=price,
+                    fluct_price=fluct_price,
+                )
+            ],
+            update_conflicts=True,
+            update_fields=["price", "fluct_price"],
+            unique_fields=["market", "date", "number"],
         )
-    TimeSeriesStockInfoCacheManager.delete(market_id)
+    TimeSeriesStockInfoCacheManager.delete(market)
 
 
 def update_company_list() -> None:

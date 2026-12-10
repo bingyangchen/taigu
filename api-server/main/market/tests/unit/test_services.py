@@ -118,9 +118,9 @@ class TestFetchAndStoreRealtimeStockInfo:
         mock_logger.info.assert_any_call("All realtime stock info updated!")
 
         mock_store_market.assert_called_once_with(
-            index_id="t00",
+            market=TradeType.TSE,
             date_=date(2023, 12, 1),
-            number=90,
+            minutes_after_opening=90,
             price=15050.0,
             fluct_price=50.0,
         )
@@ -484,15 +484,12 @@ class TestFetchAndStoreRealtimeStockInfo:
 
 @pytest.mark.django_db
 class TestStoreMarketIndexPerMinute:
-    @pytest.mark.scenario("MKT-R5.1")
-    @pytest.mark.parametrize(
-        ("index_id", "market"), [("t00", TradeType.TSE), ("o00", TradeType.OTC)]
-    )
+    @pytest.mark.parametrize("market", [TradeType.TSE, TradeType.OTC])
     @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete")
     def test_stores_point_and_invalidates_cache(
-        self, mock_delete_cache: Mock, index_id: str, market: str
+        self, mock_delete_cache: Mock, market: str
     ) -> None:
-        _store_market_index_per_minute(index_id, date(2023, 12, 1), 90, 15000.0, 50.0)
+        _store_market_index_per_minute(market, date(2023, 12, 1), 90, 15000.0, 50.0)
 
         assert list(
             MarketIndexPerMinute.objects.filter(market=market).values_list(
@@ -505,8 +502,12 @@ class TestStoreMarketIndexPerMinute:
     def test_later_value_replaces_point(self, mock_delete_cache: Mock) -> None:
         """The 13:30 point must take each later value, or it keeps one from before
         the close."""
-        _store_market_index_per_minute("t00", date(2023, 12, 1), 270, 15000.0, 50.0)
-        _store_market_index_per_minute("t00", date(2023, 12, 1), 270, 15020.0, 70.0)
+        _store_market_index_per_minute(
+            TradeType.TSE, date(2023, 12, 1), 270, 15000.0, 50.0
+        )
+        _store_market_index_per_minute(
+            TradeType.TSE, date(2023, 12, 1), 270, 15020.0, 70.0
+        )
 
         assert list(
             MarketIndexPerMinute.objects.values_list("number", "price", "fluct_price")
@@ -532,7 +533,9 @@ class TestStoreMarketIndexPerMinute:
             fluct_price=1.0,
         )
 
-        _store_market_index_per_minute("t00", date(2023, 12, 1), 0, 15000.0, 50.0)
+        _store_market_index_per_minute(
+            TradeType.TSE, date(2023, 12, 1), 0, 15000.0, 50.0
+        )
 
         assert list(
             MarketIndexPerMinute.objects.order_by("market").values_list(
@@ -559,10 +562,7 @@ def _make_realtime_quote(symbol: str, price: float, yesterday_price: float) -> d
 
 
 @pytest.mark.django_db(transaction=True)
-class TestClosingPoint:
-    """Each fetch after 13:30 updates the 13:30 point, so the point holds the close
-    once any fetch after TWSE publishes it succeeds."""
-
+class TestFetchStoresIntradayPoints:
     @staticmethod
     def _fetch_at(hour: int, minute: int, quotes: list[dict]) -> None:
         received_at = datetime(
@@ -577,8 +577,20 @@ class TestClosingPoint:
         ):
             fetch_and_store_realtime_stock_info()
 
+    @pytest.mark.scenario("MKT-R5.1")
+    def test_index_fetched_at_minute_adds_point(self) -> None:
+        self._fetch_at(10, 30, [_make_realtime_quote("t00", 15000.0, 14950.0)])
+
+        assert list(
+            MarketIndexPerMinute.objects.filter(market=TradeType.TSE).values_list(
+                "number", "price"
+            )
+        ) == [(90, 15000.0)]
+
     @pytest.mark.scenario("MKT-R5.2")
     def test_index_fetched_after_close_updates_closing_point(self) -> None:
+        """Each fetch after 13:30 updates the 13:30 point, so the point holds the
+        close once any fetch after TWSE publishes it succeeds."""
         self._fetch_at(13, 30, [_make_realtime_quote("t00", 15000.0, 14950.0)])
         self._fetch_at(13, 45, [_make_realtime_quote("t00", 15020.0, 14950.0)])
 
@@ -590,6 +602,8 @@ class TestClosingPoint:
 
     @pytest.mark.scenario("MKT-R6.2")
     def test_stock_price_fetched_after_close_updates_closing_point(self) -> None:
+        """A failed fetch after 13:30 must not leave the 13:30 point at a price from
+        before the close, so every later fetch updates it."""
         company = Company.objects.create(
             stock_id="2330", name="台積電", trade_type=TradeType.TSE, business="半導體"
         )
