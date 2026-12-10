@@ -16,7 +16,7 @@ Every change to spec'd behavior reaches `main` in one PR together with the spec 
 | `references/change.md` | Recommending or making a change |
 | `references/backfill.md` | Writing the spec of a capability that has none |
 | `references/review.md` | Running a review that a procedure names, and handling its findings |
-| `references/spec-conventions.md` | Writing or editing anything in `docs/specs/` or `tests/manual/`, a code comment that records any technical decision, constraint, mechanism, or tested behavior, or a test that names a scenario |
+| `references/spec-conventions.md` | Writing or editing anything in `docs/specs/` or `tests/manual/`, a code comment that records a technical decision, constraint, or mechanism that code must keep, or tested behavior, or a test that names a scenario |
 | `references/roadmap-conventions.md` | Editing `docs/plans/roadmap.md` |
 
 ## Choosing a Path
