@@ -22,7 +22,11 @@ import router from "../../../router";
 import LocalDatabase from "../../../storage/localDatabase";
 import { endRipples } from "../../../testing/animation";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
-import type { MarketId, MarketIndex } from "../../../types";
+import type {
+  MarketId,
+  MarketIndex,
+  MarketIndexHistoricalPricesSyncResponse,
+} from "../../../types";
 import Api from "../../../utils/api";
 import MarketIndexDetails from "./MarketIndexDetails";
 
@@ -91,8 +95,9 @@ const quotes: MarketIndex = {
   otc: { 0: 249, 90: 252.5, yesterday_price: 250, last_fluct_price: 2.5 },
 };
 
-// The API always sends last_revision; mockQuotes fills it in when a test leaves it out.
-type History = { data: { date: string; price: number }[]; last_revision?: number };
+// mockQuotes fills in last_revision when a test leaves it out.
+type History = Pick<MarketIndexHistoricalPricesSyncResponse, "data"> &
+  Partial<Pick<MarketIndexHistoricalPricesSyncResponse, "last_revision">>;
 
 const sendRequest = vi.mocked(Api.sendRequest);
 const readHistoryCache = vi.mocked(LocalDatabase.getMarketIndexHistoricalPrices);

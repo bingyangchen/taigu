@@ -250,6 +250,7 @@ export const stockInfoSlice = createSlice({
       action: PayloadAction<{ market: MarketId; prices: { [date: string]: number } }>,
     ) => {
       const { market, prices } = action.payload;
+
       // The cache wins, because another tab may have synced a corrected close
       // into it, and the sync that follows sends anything newer than the cache.
       state.marketIndexHistoricalPricesMap[market] = {

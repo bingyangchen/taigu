@@ -183,8 +183,9 @@ class MarketIndexHistory(CreateUpdateDateModel):
     market = CharField(max_length=4, choices=TradeType.CHOICES)
     date = DateField(db_index=True)
     close_price = FloatField()
-    # The database default lets the previous release, which writes no revision,
-    # keep storing closes between the migration and the restart of a deploy.
+
+    # The database default gives a revision to closes that a release which writes
+    # no revision inserts while it still runs after the migration.
     revision = PositiveBigIntegerField(db_index=True, db_default=NowInMicroseconds())
 
     class Meta:

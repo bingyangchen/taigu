@@ -477,6 +477,7 @@ def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
                 f"LOCK TABLE {MarketIndexHistory._meta.db_table} "
                 "IN SHARE ROW EXCLUSIVE MODE"
             )
+
         # The write time keeps revisions growing after the database is restored
         # from a backup, so a client whose revision was taken before the restore
         # still receives later writes. The next number after the largest one

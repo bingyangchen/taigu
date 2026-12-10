@@ -387,9 +387,8 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
   - `frontend/src/workers/histogramChartWorker.ts`：個股詳情頁的「庫存分佈」（STOCK-R7），從交易紀錄另外算一次庫存。
   - `api-server/main/billing/services/entitlements.py`：後端為了 BILL-R6 的持股檔數額度，判斷哪些股票是持股。
 - 交易紀錄存在瀏覽器的 IndexedDB。後端用 `DataChangeLog` 記錄使用者每次新增、修改或刪除交易紀錄，前端記下最後同步到的 revision，之後只向後端要這個 revision 之後變動的紀錄。
-- 大盤指數的歷史收盤指數也存在 IndexedDB，前端記下每個指數同步到的 revision，之後只向後端要這個 revision 之後寫入的收盤指數，所以後端改正過去的收盤指數（`correct_market_indices_history`）之後，前端下次同步時也會拿到改正後的收盤指數，更新 cache。這套同步方式另有以下規則：
-  - 後端寫入 `MarketIndexHistory` 都經過 `_store_market_index_closes`，這個函式把同一批收盤指數的 `revision` 設成資料庫時鐘的微秒數，資料庫時鐘比目前最大的 revision 還小時，例如主機的時鐘往回調，改設成目前最大的 revision 加 1。因為 revision 跟著時間增加，資料庫從備份還原之後，新寫入的收盤指數的 revision 仍然比還原前前端記下的 revision 大，前端不會漏掉。
-  - `_store_market_index_closes` 在寫入前先鎖住整張表，讓寫入依 revision 的順序 commit，因為前端同步到某個 revision 之後只會再要比它大的 revision，較小的 revision 如果比較晚 commit，前端就收不到這批收盤指數。
+- 大盤指數的歷史收盤指數也存在 IndexedDB，前端記下每個指數同步到的 revision，之後只向後端要這個 revision 之後寫入的收盤指數。這套同步方式另有以下規則：
+  - 後端寫入 `MarketIndexHistory` 都要經過 `_store_market_index_closes`，由這個函式給每一批收盤指數新的 revision。
   - 後端不刪除收盤指數（MKT-R9），所以不用像交易紀錄那樣記錄刪除。之後如果要刪除收盤指數，要先改掉這套同步方式，否則前端的 cache 會一直留著被刪除的收盤指數。
 - 歷史收盤指數使用交易所日期。舊版曾依瀏覽器時區換算日期，寫入 IndexedDB。新版使用新的 key 前綴，從後端重新取得資料，讓新舊版分頁可各自讀寫歷史行情。IndexedDB 無法讀寫時，前端仍可使用後端回應。
 - 大盤指數頁會並行查詢加權指數與櫃買指數的歷史收盤指數，並分別記錄查詢狀態。歷史查詢每秒補回 2 筆 rate limit 額度，單一帳號最多累積 4 筆，讓兩個分頁可以各查兩個市場。
