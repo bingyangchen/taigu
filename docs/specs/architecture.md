@@ -583,6 +583,6 @@ sequenceDiagram
 
   > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
-- `StockInfo` 一檔股票一列，存最近一個交易日的行情。盤中每分鐘的 cron job 更新這一列，所以盤中的 `close_price` 是最新的成交價，不是收盤價。`update_company_list` 替新加入的股票建立的那一列，`close_price` 是 0，代表這檔股票還沒有價格（見 FAV-R10）。
-- `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，寫入新一天的資料時刪掉同一檔股票或同一個市場較早日期的資料。`number` 是那一筆在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
+- `StockInfo` 一檔股票最多一列，存最近一個交易日的行情。盤中每分鐘的 cron job 更新這一列，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。一檔股票還沒有價格（FAV-R10）時有兩種存法：`update_company_list` 替新加入的股票先建立一列 `close_price` 是 0 的資料，`update_material_facts` 建立的股票則要等每分鐘的 cron job 第一次取得行情才有這一列。
+- `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 是那一筆在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
 - `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增，刪除也記一筆 `operation` 是 `delete` 的紀錄。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。
