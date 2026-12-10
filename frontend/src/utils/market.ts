@@ -209,7 +209,8 @@ export function makeVisibleMarketSids(context: MarketStocksContext): string[] {
   );
 }
 
-export type HistoryRange = "1M" | "1Q" | "1Y";
+export const HISTORY_RANGES = ["1M", "1Q", "1Y"] as const;
+export type HistoryRange = (typeof HISTORY_RANGES)[number];
 
 export const HISTORY_RANGE_TO_DAYS: Record<HistoryRange, number> = {
   "1M": 30,
@@ -217,9 +218,8 @@ export const HISTORY_RANGE_TO_DAYS: Record<HistoryRange, number> = {
   "1Y": 365,
 };
 
-// The chips abbreviate the range, so the text beside them spells it out. Month words
-// read naturally where a day count such as 91 would not, and the windows above are
-// within a day or two of them.
+// Month words read naturally where a day count such as 91 would not, and the windows
+// above are within a day or two of them.
 export const HISTORY_RANGE_TO_NAME: Record<HistoryRange, string> = {
   "1M": "最近一個月",
   "1Q": "最近三個月",
@@ -233,12 +233,11 @@ export const HISTORY_RANGE_TO_NAME: Record<HistoryRange, string> = {
  * earlier value exists (STOCK-R5, MKT-R15).
  */
 export function makeDailyHistory(
-  dateToValue: Record<string, number> | undefined,
+  dateToValue: Record<string, number> = {},
   days: number,
   today: string,
 ): { dates: string[]; values: number[]; previousValues: (number | null)[] } {
-  const values = dateToValue ?? {};
-  const allDates = Object.keys(values).sort();
+  const allDates = Object.keys(dateToValue).sort();
   let start = 0;
   if (Number.isFinite(days)) {
     const firstDay = dateStringToDate(today);
@@ -249,9 +248,9 @@ export function makeDailyHistory(
   const dates = start === -1 ? [] : allDates.slice(start);
   return {
     dates,
-    values: dates.map((date) => values[date]),
+    values: dates.map((date) => dateToValue[date]),
     previousValues: dates.map((_, index) =>
-      start + index > 0 ? values[allDates[start + index - 1]] : null,
+      start + index > 0 ? dateToValue[allDates[start + index - 1]] : null,
     ),
   };
 }

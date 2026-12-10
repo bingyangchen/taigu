@@ -2,8 +2,9 @@ import type { PayloadAction } from "@reduxjs/toolkit";
 import { createSlice } from "@reduxjs/toolkit";
 
 import type { MarketSort, MarketTab } from "../../types";
+import type { HistoryRange } from "../../utils/market";
 
-export type StockDetailChartMode = "intraday" | "1M" | "1Q" | "1Y";
+export type StockDetailChartMode = "intraday" | HistoryRange;
 
 interface MainPageState {
   headerTitle: string | null;

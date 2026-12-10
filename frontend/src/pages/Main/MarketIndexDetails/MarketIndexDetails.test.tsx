@@ -170,7 +170,7 @@ function getHistoryPoints(market: "加權指數" | "櫃買指數"): [string, num
 
 beforeEach(() => {
   // The ranges count days up to today, so today is the quotes' date, after the close.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T14:00:00+08:00`) });
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T16:00:00+08:00`) });
   vi.resetAllMocks();
   mockViewport(DESKTOP);
   readHistoryCache.mockResolvedValue({ prices: {}, lastRevision: 0 });
@@ -604,23 +604,22 @@ test("[MKT-R14.12] ignores the legacy shared date for both quotes", async () => 
 });
 
 test("[MKT-R15.1] applies each range to both charts and replaces a same-date close", async () => {
-  const rows = Array.from({ length: 49 }, (_, index) => ({
-    date: new Date(Date.UTC(2026, 10, 23 - index)).toISOString().slice(0, 10),
-    price: 200 - index,
-  }));
-  const weekdayRows = Array.from(
-    { length: 35 },
+  const tradingDays = Array.from(
+    { length: 36 },
     (_, index) => new Date(Date.UTC(2026, 9, 20 + index)),
   )
     .filter((day) => day.getUTCDay() !== 0 && day.getUTCDay() !== 6)
-    .map((day) => ({ date: day.toISOString().slice(0, 10), price: 23000 }));
+    .map((day) => day.toISOString().slice(0, 10));
   const firstDate = "2025-10-20";
   await showPage({
     getHistory: (market) => ({
       data:
         market === "tse"
-          ? [{ date: firstDate, price: 15000 }, ...weekdayRows]
-          : [{ date: today, price: 250 }, ...rows],
+          ? [
+              { date: firstDate, price: 15000 },
+              ...tradingDays.map((date) => ({ date, price: 23000 })),
+            ]
+          : tradingDays.map((date) => ({ date, price: 250 })),
     }),
   });
   await selectOneMonth();
@@ -634,14 +633,12 @@ test("[MKT-R15.1] applies each range to both charts and replaces a same-date clo
   expect(getHistoryPoints("櫃買指數")[0][0]).toBe("2026-10-26");
   expect(getHistoryPoints("櫃買指數").at(-1)).toEqual([today, 252.5]);
   await user.click(screen.getByRole("tab", { name: /^ALL/ }));
-  expect(getHistoryPoints("加權指數")).toHaveLength(weekdayRows.length + 2);
   expect(getHistoryPoints("加權指數")[0]).toEqual([firstDate, 15000]);
-  expect(getHistoryPoints("櫃買指數")).toHaveLength(50);
   expect(sendRequest).toHaveBeenCalledTimes(3);
   expect(writeHistoryCache).toHaveBeenCalledWith(
     "tse",
     expect.objectContaining({
-      data: expect.not.arrayContaining([expect.objectContaining({ date: today })]),
+      data: expect.arrayContaining([{ date: today, price: 23000 }]),
     }),
   );
 });

@@ -60,13 +60,14 @@ import type { RootState } from "../../../redux/store";
 import { store } from "../../../redux/store";
 import { COLORS } from "../../../styles/tokens";
 import type { MarketTab, MaterialFact } from "../../../types";
-import { formatDateWithWeekday, getTodayDateString } from "../../../utils/date";
+import { formatDateWithWeekday } from "../../../utils/date";
 import Env from "../../../utils/env";
 import {
   calculateMarketValue,
   getClose,
   HISTORY_RANGE_TO_DAYS,
   HISTORY_RANGE_TO_NAME,
+  HISTORY_RANGES,
   makeDailyHistory,
   makeVisibleMarketSids,
 } from "../../../utils/market";
@@ -80,6 +81,7 @@ import { useMarketRefreshAfterRestore } from "../../../utils/network";
 import { splitHeldShares } from "../../../utils/recordEditor";
 import { navigateBack } from "../../../utils/router";
 import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
+import { getTaiwanDate } from "../../../utils/tradingSession";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import { useMergedState } from "../../../utils/useMergedState";
 import Util from "../../../utils/util";
@@ -88,7 +90,7 @@ import styles from "./Details.module.scss";
 
 const CHART_MODE_OPTIONS: SegmentedControlOption[] = [
   { label: "今日", value: "intraday" },
-  ...(["1M", "1Q", "1Y"] as const).map((range) => ({
+  ...HISTORY_RANGES.map((range) => ({
     label: range,
     value: range,
     ariaLabel: `${range}，${HISTORY_RANGE_TO_NAME[range]}`,
@@ -320,6 +322,7 @@ function Details() {
       ),
     [tradeRecords, cashDividendRecords, sid, marketValue],
   );
+  const today = getTaiwanDate(new Date());
   const stockPriceHistory = useMemo(
     () =>
       stockDetailChartMode === "intraday"
@@ -327,9 +330,9 @@ function Details() {
         : makeDailyHistory(
             historicalPrices?.daily,
             HISTORY_RANGE_TO_DAYS[stockDetailChartMode],
-            getTodayDateString(),
+            today,
           ),
-    [historicalPrices, stockDetailChartMode],
+    [historicalPrices, stockDetailChartMode, today],
   );
   const isWaitingIntradayPrices = intradayPricesStatus === "loading";
   const isWaitingHistoricalPrices = historicalPricesStatus === "loading";

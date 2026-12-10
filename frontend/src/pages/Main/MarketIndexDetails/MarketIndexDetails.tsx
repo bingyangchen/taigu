@@ -19,9 +19,12 @@ import {
   type MarketIndexQueryStatus,
 } from "../../../redux/slices/StockInfoSlice";
 import type { MarketId } from "../../../types";
-import { getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
-import { HISTORY_RANGE_TO_DAYS, HISTORY_RANGE_TO_NAME } from "../../../utils/market";
+import {
+  HISTORY_RANGE_TO_DAYS,
+  HISTORY_RANGE_TO_NAME,
+  HISTORY_RANGES,
+} from "../../../utils/market";
 import {
   formatIndexChange,
   formatIndexPoints,
@@ -34,6 +37,7 @@ import {
   type MarketIndexQuote,
 } from "../../../utils/marketIndex";
 import { navigateBack } from "../../../utils/router";
+import { getTaiwanDate } from "../../../utils/tradingSession";
 import styles from "./MarketIndexDetails.module.scss";
 
 interface ChartRange extends SegmentedControlOption {
@@ -44,7 +48,7 @@ interface ChartRange extends SegmentedControlOption {
 
 const CHART_RANGES: ChartRange[] = [
   { label: "今日", value: "intraday", historyDays: null },
-  ...(["1M", "1Q", "1Y"] as const).map((range) => ({
+  ...HISTORY_RANGES.map((range) => ({
     label: range,
     value: range,
     ariaLabel: `${range}，${HISTORY_RANGE_TO_NAME[range]}`,
@@ -134,17 +138,13 @@ function MarketChart({
   const intradayStatus = useAppSelector(
     (state) => state.stockInfo.marketIndexRealtimeStatus,
   );
+  const today = getTaiwanDate(new Date());
   const history = useMemo(
     () =>
       historyDays === null
         ? null
-        : makeMarketIndexHistory(
-            closingPrices,
-            quote,
-            historyDays,
-            getTodayDateString(),
-          ),
-    [closingPrices, quote, historyDays],
+        : makeMarketIndexHistory(closingPrices, quote, historyDays, today),
+    [closingPrices, quote, historyDays, today],
   );
   const isHistorical = history !== null;
   const status = isHistorical ? historicalStatus : intradayStatus;
