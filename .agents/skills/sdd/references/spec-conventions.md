@@ -1,6 +1,6 @@
 # Spec Conventions
 
-These conventions cover the capability specs, `architecture.md`, the code comments that record a decision, constraint, or mechanism that code must keep, or the tested behavior it rests on, the tests that name scenarios, and `tests/manual/`. The requirement format is in `templates/spec.md`.
+These conventions cover the capability specs, `architecture.md`, the code comments that record a technical decision or tested behavior, the tests that name scenarios, and `tests/manual/`. The requirement format is in `templates/spec.md`.
 
 ## Files and IDs
 
