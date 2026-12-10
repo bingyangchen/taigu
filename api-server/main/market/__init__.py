@@ -70,6 +70,11 @@ class ThirdPartyApi:
         TradeType.TSE: "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX",
         TradeType.OTC: "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes",
     }
+    market_index_by_month = {  # Every closing index of a month
+        TradeType.TSE: "https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST",
+        # The page on TPEx's new website blocks clients other than browsers.
+        TradeType.OTC: "https://www.tpex.org.tw/web/stock/iNdex_info/inxh/Inx_result.php",
+    }
     material_fact = {
         TradeType.TSE: "https://openapi.twse.com.tw/v1/opendata/t187ap04_L",
         TradeType.OTC: "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O",

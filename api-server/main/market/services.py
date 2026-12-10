@@ -436,6 +436,91 @@ def update_market_indices_history() -> None:
     )
 
 
+def correct_market_indices_history(since: date) -> None:
+    """Replace the closing indices from `since` to today with the ones TWSE and
+    TPEx publish after the market closes.
+
+    Fetches every month before writing anything, so a failed request leaves the
+    stored closing indices as they were.
+    """
+    today = timezone.localdate()
+    corrected_closes = []
+    month = since.replace(day=1)
+    while month <= today:
+        for market_id, fetch_month_closes in _MARKET_ID_TO_INDEX_CLOSES_FETCHER.items():
+            corrected_closes.extend(
+                MarketIndexHistory(market=market_id, date=day, close_price=close)
+                for day, close in fetch_month_closes(month).items()
+                if since <= day <= today
+            )
+            sleep(_BACKFILL_REQUEST_INTERVAL_SECONDS)
+        month = (month + timedelta(days=31)).replace(day=1)
+    MarketIndexHistory.objects.bulk_create(
+        corrected_closes,
+        update_conflicts=True,
+        update_fields=["close_price"],
+        unique_fields=["market", "date"],
+    )
+
+
+def _fetch_taiex_closes(month: date) -> dict[date, float]:
+    """Return the TAIEX close of each trading day in the month of `month`."""
+    response = requests.get(
+        ThirdPartyApi.market_index_by_month[TradeType.TSE],
+        params={"date": month.strftime("%Y%m%d"), "response": "json"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    payload: dict = response.json()
+    if "data" not in payload:
+        if _TWSE_NO_DATA_MESSAGE in payload.get("stat", ""):
+            return {}
+        raise ValueError(f"Unexpected response: {payload}")
+    fields: list[str] = payload["fields"]
+    date_index = fields.index("日期")
+    close_index = fields.index("收盤指數")
+    return {
+        roc_date_string_to_date(row[date_index].replace("/", "")): float(
+            row[close_index].replace(",", "")
+        )
+        for row in payload["data"]
+    }
+
+
+def _fetch_tpex_index_closes(month: date) -> dict[date, float]:
+    """Return the TPEx index close of each trading day in the month of `month`."""
+    response = requests.get(
+        ThirdPartyApi.market_index_by_month[TradeType.OTC],
+        params={
+            "l": "zh-tw",
+            "d": f"{month.year - 1911}/{month.month:02d}",
+            "o": "json",
+        },
+        timeout=20,
+    )
+    response.raise_for_status()
+    payload: dict = response.json()
+    try:
+        [table] = payload["tables"]
+    except (KeyError, ValueError) as e:
+        raise ValueError(f"Unexpected response: {payload}") from e
+    fields: list[str] = table["fields"]
+    date_index = fields.index("日期")
+    close_index = fields.index("收市")
+    return {
+        datetime.strptime(row[date_index], "%Y/%m/%d").date(): float(
+            row[close_index].replace(",", "")
+        )
+        for row in table["data"]
+    }
+
+
+_MARKET_ID_TO_INDEX_CLOSES_FETCHER = {
+    TradeType.TSE: _fetch_taiex_closes,
+    TradeType.OTC: _fetch_tpex_index_closes,
+}
+
+
 def update_all_stocks_history() -> None:
     today = timezone.localdate()
     to_create_batch = [
