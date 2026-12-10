@@ -407,8 +407,7 @@ def _parse_security_list(html: str) -> list[tuple[str, str]]:
 
     The list groups securities by 有價證券別, and a row with a single cell names the
     group below it. A security's first cell holds its code and its name, separated
-    by a full-width space. The listed and OTC lists had about 57,000 rows
-    together, most of them warrants.
+    by a full-width space.
     """
     result = []
     category = ""

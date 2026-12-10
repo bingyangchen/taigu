@@ -426,7 +426,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
   > 設計理由：可用畫面跨到窄版時側邊欄會消失，所以這些視窗如果放在 `MainSideBar` 裡，就會跟著關掉，使用者填好的內容也一起丟掉。
 
-- `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，這時螢幕鍵盤蓋在頁面上，`visualViewport` 的高度不會變，所以要避開鍵盤的地方在這些瀏覽器改用鍵盤的位置：安裝提示讀 `navigator.virtualKeyboard.boundingRect`，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。
+- `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，這時螢幕鍵盤蓋在頁面上，`visualViewport` 的高度不會變，所以安裝提示在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect`，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。只讀 `visualViewport` 的 `useKeyboardViewport` 在這些瀏覽器判斷不到鍵盤，所以窄版編輯頁固定在鍵盤上方的處理，以及 ACCT-R18 在鍵盤開著時收起提示，在這些瀏覽器都不會作用。
 - App 的頁面，也就是 `Main`、設定頁與管理後台，依以下規則顯示瀏覽器的選單：
   - 使用者在 Safari 長按這些頁面裡的連結與圖片時，不會出現預覽與選單。從頁面開啟的視窗、bottom sheet 與 toast 裡的連結與圖片也一樣，例如儀表板的卡片、導覽列的項目與安裝提示的 App 圖示。
   - 使用者在其他瀏覽器按右鍵或長按這些連結與圖片時，也不會出現選單。
@@ -489,7 +489,7 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
   > 設計理由：稅率表放在前端的程式碼，不放在資料庫，也不由後端計算。預設手續費是使用者在編輯器裡打字時同步算出來的試算值，後端不計算也不驗證手續費，放在後端就得每改一個欄位問一次後端，或把規則再傳給前端；稅率表只在修法時才改，改了要有測試、經過 review 再上線，放在資料庫反而要另做管理介面。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
-- 在窄版的編輯頁與搜尋框，使用者拖動頁面時，`frontend/src/utils/useDismissKeyboardOnDrag.ts` 讓有焦點的欄位失去焦點，收起鍵盤。不過從加了 `data-keyboard-field` 的元素裡、欄位以外的地方開始的拖動不收起鍵盤：`StockPicker` 把這個屬性加在包住欄位與清單的元素上，因為欄位失去焦點時清單會關掉，使用者就不能捲動清單找股票；`SearchKeywordInput` 加在包住搜尋框與清除按鈕的元素上。
+- 在搜尋框與窄版的編輯頁，使用者拖動頁面時，`frontend/src/utils/useDismissKeyboardOnDrag.ts` 讓有焦點的欄位失去焦點，收起鍵盤。不過從加了 `data-keyboard-field` 的元素裡、欄位以外的地方開始的拖動不收起鍵盤：`StockPicker` 把這個屬性加在包住欄位與清單的元素上，因為欄位失去焦點時清單會關掉，使用者就不能捲動清單找股票；`SearchKeywordInput` 加在包住搜尋框與清除按鈕的元素上。
 - 成交股數上次用的單位存在 localStorage 的 `record_editor_quantity_unit`，不過這個單位是這個瀏覽器的設定、不是帳號資料，所以登出時不清除。
 - 後端回額度不足時，前端先關掉最先開啟、而且沒有設定 `staysOpenOnQuotaExceeded` 的視窗，再顯示 `PlanUpsellModal`（見 BILL-R9）；交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器視窗都設定了 `staysOpenOnQuotaExceeded`（REC-R7、PLAN-R5；手續費折讓不受額度限制，見 FEE-R13）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗再換頁，編輯器這時不顯示「捨棄變更？」。
 
@@ -499,9 +499,9 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 前端不替開在編輯器、bottom sheet 或編輯頁上方的確認視窗（`manageHistory={false}` 的 `Modal`，例如「捨棄變更？」與從編輯器開啟的刪除確認）另外加一筆，而是用 React Router 的 `useBlocker` 攔下上一頁：Router 先把網址退回原本的那一筆，前端再照確認視窗的取消按鈕處理，所以下面的編輯器或頁面不會收到這次上一頁。使用者按下確認視窗的送出按鈕之後，前端就不再攔，因為在窄版的編輯頁選「捨棄變更」時，前端會用上一頁回到開啟編輯頁之前的頁面。`useBlocker` 只在 data router 裡能用，所以測試要用 `frontend/src/testing/router.tsx` 的 `TestRouter`，不能用 `MemoryRouter`。
 
-前端在 Router 初始化之前，用 `replaceState` 從網址拿掉視窗加上的 `##`、加號選單的 `#@` 與底部操作選單的 `#!`，保留路徑、查詢參數、history state 與其他網址片段，而且只在初始化時拿掉，不影響操作中開啟的視窗與選單。因為瀏覽器重新載入頁面時（例如從綠界的付款頁按上一頁回到方案頁），網址還帶著這些片段，下一個開啟的視窗再加上 `##` 時，新的瀏覽紀錄跟目前的網址相同，設定頁會從這筆重複的紀錄往回退，視窗一開啟就關閉。
-
 > 設計理由：前端不替確認視窗另外加一筆瀏覽紀錄，因為如果加了，確認視窗跟下面的編輯器同時關閉時（例如使用者按「捨棄變更」），兩者都要退回自己加的那一筆，但編輯器關閉時網址還停在確認視窗加的那一筆，前端只退得回一筆，瀏覽紀錄裡會多留一筆。
+
+前端在 Router 初始化之前，用 `replaceState` 從網址拿掉視窗加上的 `##`、加號選單的 `#@` 與底部操作選單的 `#!`，保留路徑、查詢參數、history state 與其他網址片段，而且只在初始化時拿掉，不影響操作中開啟的視窗與選單。因為瀏覽器重新載入頁面時（例如從綠界的付款頁按上一頁回到方案頁），網址還帶著這些片段，下一個開啟的視窗再加上 `##` 時，新的瀏覽紀錄跟目前的網址相同，設定頁與 `Main` 會從這筆重複的紀錄往回退，視窗一開啟就關閉。
 
 ### 圖表
 

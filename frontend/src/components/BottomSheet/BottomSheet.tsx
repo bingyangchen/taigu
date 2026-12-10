@@ -279,7 +279,7 @@ export default function BottomSheet({
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
     // Any touch on the sheet's top puts the keyboard away, a tap included, as dragging
-    // a native sheet does. Checked on the iOS 26.2 simulator's Safari.
+    // a native sheet does.
     if (keyboardViewport && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }

@@ -22,9 +22,7 @@ function getFocusedTextField(container: HTMLElement): HTMLElement | null {
  * A drag is left alone when it starts after a long press on the focused field, which
  * moves the caret, or on another part of the element marked `data-keyboard-field`
  * that holds the focused field, such as its clear button or its suggestion list,
- * which closes when the field loses the focus. On the iOS 26.2 simulator's Safari,
- * a drag on the trade record editor's 「最近記過」 list scrolled the list and
- * kept the keyboard, and a drag after a long press on 「成交股數」 kept the keyboard.
+ * which closes when the field loses the focus.
  */
 export function useDismissKeyboardOnDrag(
   containerRef: RefObject<HTMLElement | null>,

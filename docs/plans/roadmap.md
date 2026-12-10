@@ -20,7 +20,7 @@
 
    隱私權政策寫明問題回報保存到帳號刪除為止，但 Telegram 上的通知不會在帳號刪除時一起刪除，所以寫這個階段的 plan 時，要決定帳號刪除時怎麼處理這些通知，或是改寫「個人資料之保存期間」的條文。
 
-2. 依平台分開的統計：後台的活躍人數依網頁與 PWA 分開顯示。這個階段不用等其他階段。開發「記錄使用情況」時，開發者只在 macOS 的桌面 Chrome 分頁實測過瀏覽器的行為（見 architecture.md 的「使用統計」），所以後台依平台分開統計之前，要先在實機上確認下面這些事，並把結果寫進 architecture.md：
+2. 依平台分開的統計：後台的活躍人數依網頁與 PWA 分開顯示。這個階段不用等其他階段。開發「記錄使用情況」時，開發者只在 macOS 的桌面 Chrome 分頁實測過瀏覽器的行為（見 architecture.md 的「使用統計」），所以後台依平台分開統計之前，要先在實機上確認下面這些事：
 
    - iOS Safari 安裝的 PWA、Android Chrome 安裝的 PWA 與桌面 Chrome 安裝的 PWA 都記成 PWA。
    - 下面這些情況，Taigu 回到畫面上時都會記下使用紀錄：
@@ -208,13 +208,14 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
   交易紀錄、現金股利紀錄、買賣計畫、手續費折讓與問題回報的編輯頁有很多相似但不完全相同的行為，例如什麼時候出現「捨棄變更？」確認視窗、找不到要編輯的資料時顯示什麼、離開後回到哪一頁，以及儲存失敗時是否保留輸入的內容，spec 在每個能力各寫一次。修這一項時，一併決定要不要把這些行為整理成一條共用的規則，例如寫進 ui-guidelines.md，各能力的 spec 只寫自己的編輯頁不同的地方。
 - 編輯交易紀錄、現金股利紀錄、買賣計畫或手續費折讓儲存成功，以及刪除紀錄、買賣計畫或手續費折讓成功之後，都不顯示成功的 toast，不符合 ui-guidelines.md 成功後顯示 toast 的預設。目標是決定這些操作要不要顯示 toast，不顯示的話在 spec 記下理由。
-- 下面這些行為還沒在 Android Chrome 上實測。目標是在 Android Chrome 上確認下面這些行為，並把實測的行為記在各自程式碼的註解裡：
-  - 鍵盤彈出時，前端把窄版的編輯頁固定在 `visualViewport` 的範圍內（見 `frontend/src/utils/useKeyboardViewport.ts`），這項行為只在 iOS 26.2 模擬器的 Safari 與 PWA 實測過。目標是鍵盤彈出時主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住。
+- 下面這些行為還沒在 Android Chrome 上實測。目標是在 Android Chrome 上確認下面這些行為：
+  - 鍵盤彈出時，前端把窄版的編輯頁固定在 `visualViewport` 的範圍內（見 `frontend/src/components/RecordEditor/RecordEditor.tsx`），但 `frontend/src/index.tsx` 設了 `overlaysContent`，Android Chrome 的 `visualViewport` 不隨鍵盤改變，`useKeyboardViewport` 判斷不到鍵盤，所以這項處理預期不會作用，ACCT-R18 在鍵盤開著時收起提示也一樣。目標是鍵盤彈出時主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住，沒有網路的提示也不蓋住輸入中的欄位。
   - 窄版的 bottom sheet 在 Android Chrome 改用 `keyboard-inset-height` 貼在鍵盤上方（見 `frontend/src/components/BottomSheet/BottomSheet.tsx`）。目標是 bottom sheet 的底部貼在鍵盤上方。
   - 使用者點 bottom sheet 裡的欄位時，前端自己讓欄位取得焦點，並把游標放在點的位置。目標是游標出現在點的位置，頁面不跳動。
   - 使用者的手指碰到 bottom sheet 的頂端時，前端收起鍵盤。目標是鍵盤收起。
-- 前端在日期欄位被清空時恢復原本的日期，這項行為還沒在 iOS Safari、iOS 的 PWA 與 Android Chrome 上實測。目標是在這三個平台上，日期欄位不會被清空，並把實測的行為記在 `RecordEditor.tsx` 日期欄位的註解裡。
-- 依可用空間切換版面之後，下面這些行為只在 iPad 模擬器與桌面 Chrome 實測過（見 `frontend/src/styles/tokens/_breakpoints.scss` 的註解）。目標是在實機上確認下面這些行為，並把結果記在同一段註解裡：
+  - 依股票名稱排序時（FAV-R8），前端用 `Intl.Collator` 依筆畫排序（見 `frontend/src/utils/market.ts`），Firefox 也還沒實測。目標是名稱依筆畫由少到多排列。
+- 前端在日期欄位被清空時恢復原本的日期，這項行為還沒在 iOS Safari、iOS 的 PWA 與 Android Chrome 上實測。目標是在這三個平台上，日期欄位不會被清空（見 `RecordEditor.tsx` 日期欄位的註解）。
+- 依可用空間切換版面之後，下面這些行為只在 iPad 模擬器與桌面 Chrome 實測過（見 `frontend/src/styles/tokens/_breakpoints.scss` 的註解）。目標是在實機上確認下面這些行為：
   - Android Chrome 與 Android 的 PWA 在鍵盤彈出時，不會從寬版切換成窄版。
   - 訪客在 LINE 這類 App 內建的瀏覽器點歡迎頁的法律頁面連結，看完之後能回到歡迎頁。
 
@@ -256,7 +257,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### 外部服務的 Integration Test
 
-讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析證交所與櫃買中心的收盤行情 API、證交所的國際證券辨識號碼查詢頁面，以及綠界定期扣款的查詢與終止，這些服務的回應格式與 error code 目前只記在程式碼的註解裡，例如休市日證交所的回應沒有 `tables`、終止已經終止的定期扣款時綠界回 `RtnCode` `90100149`，而 `tests/integration/` 只有 `market` 的一個檔案。目標是替這些行為補上 `tests/integration/` 的 test。寫 change 時要決定綠界的 test 用哪個 stage 環境的測試特店，以及要先建立哪些定期扣款才能重複執行。
+讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析證交所與櫃買中心的收盤行情 API、證交所的國際證券辨識號碼查詢頁面，以及綠界定期扣款的查詢與終止，這些服務的回應格式與 error code 目前只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`、終止已經終止的定期扣款時綠界回 `RtnCode` `90100149`，而 `tests/integration/` 只有 `market` 的一個檔案。目標是替這些行為補上 `tests/integration/` 的 test。寫 change 時要決定綠界的 test 用哪個 stage 環境的測試特店，以及要先建立哪些定期扣款才能重複執行。
 
 ### API 整理
 

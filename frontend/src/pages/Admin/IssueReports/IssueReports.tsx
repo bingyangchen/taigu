@@ -230,9 +230,7 @@ function ReportItem({
 
     // Whether the body exceeds 4 lines depends on the width it wraps at, so it is
     // measured on the rendered text, clamped to 4 lines; 1px of slack absorbs
-    // rounding. On macOS Chrome 156 (headless), `scrollHeight` exceeded
-    // `clientHeight` for 5 lines, 10 lines, and 600 characters without a line break at
-    // 390px, and equaled it for exactly 4 short lines. Other browsers are untested.
+    // rounding.
     const measure = (): void =>
       setIsTruncated(body.scrollHeight > body.clientHeight + 1);
     measure();
