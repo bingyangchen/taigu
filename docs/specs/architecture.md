@@ -63,7 +63,7 @@ Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因
 
 ##### 後端只多接受 `TUNNEL_HOST` 這個子網域
 
-`.env` 沒有設定 `TUNNEL_HOST` 時，`make tunnel` 不會開啟 tunnel。`ENV` 是 `dev` 時，後端在 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 裡只多加上 `TUNNEL_HOST` 這個子網域，因為 cloudflared 轉給 reverse proxy 的 request 保留原本的 `Host` header（用 cloudflared 2026.12.0 實測），後端讀到的 `Host` header 就是 `TUNNEL_HOST`。
+`.env` 沒有設定 `TUNNEL_HOST` 時，`make tunnel` 不會開啟 tunnel。`ENV` 是 `dev` 時，後端在 `ALLOWED_HOSTS` 與 `CSRF_TRUSTED_ORIGINS` 裡只多加上 `TUNNEL_HOST` 這個子網域。後端要加上這個子網域，是因為 cloudflared 轉給 reverse proxy 的 request 保留原本的 `Host` header（用 cloudflared 2026.12.0 實測），所以後端讀到的 `Host` header 是 `TUNNEL_HOST`。
 
 > 設計理由：後端只多接受開發者自己的子網域，不接受 `taigu.tw` 底下的所有子網域，因為那樣的話，`taigu.tw` 底下其他網站的頁面也能通過 dev 後端的 CSRF origin 檢查。`TUNNEL_HOST` 是必填，因為子網域設定在 Cloudflare 的後台，`make tunnel` 從 `TUNNEL_TOKEN` 讀不出子網域。
 
@@ -71,7 +71,7 @@ Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因
 
 Dev 的 `.env` 填的是 dev 專用的 OAuth client，這個 client 登記 `local.taigu.tw` 與每位開發者的 `TUNNEL_HOST` 的 redirect URI；prod 的 OAuth client 只登記 `taigu.tw` 的 redirect URI。
 
-> 設計理由：後端不檢查前端送來的 `redirect_uri`，只靠 Google 拒絕 OAuth client 沒有登記的網址。如果 prod 的 OAuth client 也登記了 tunnel 網址，能收到 tunnel 網址 request 的人，例如持有 `TUNNEL_TOKEN` 的人，就能向 prod 的後端要一個 redirect URI 是 tunnel 網址的授權網址，騙使用者用它登入 Google，再把 tunnel 網址收到的 code 送回 prod 的後端，以那位使用者的身分登入 prod。Dev 用自己的 OAuth client 之後，dev 收到的 code 只能用 dev 的 client secret 換 token，prod 的後端換不到；實測時，prod 的後端產生的授權網址把 redirect URI 換成 tunnel 網址時，Google 顯示 `redirect_uri_mismatch`。另一個做法是讓後端拒絕不屬於自己環境的 `redirect_uri`，但這樣 dev 與 prod 仍共用 OAuth client，每位開發者的 `.env` 都要放 prod 的 client secret，安全也改成取決於後端這段檢查有沒有寫對，所以沒有採用。
+> 設計理由：後端不檢查前端送來的 `redirect_uri`，只靠 Google 拒絕 OAuth client 沒有登記的網址。如果 prod 的 OAuth client 也登記了 tunnel 網址，能收到 tunnel 網址 request 的人，例如持有 `TUNNEL_TOKEN` 的人，就能向 prod 的後端要一個 redirect URI 是 tunnel 網址的授權網址，騙使用者用它登入 Google，再把 tunnel 網址收到的 code 送回 prod 的後端，以那位使用者的身分登入 prod。Dev 用自己的 OAuth client 之後，dev 收到的 code 只能用 dev 的 client secret 換 token，prod 的後端換不到；實測時，開發者把 prod 的後端產生的授權網址裡的 redirect URI 換成 tunnel 網址，Google 顯示 `redirect_uri_mismatch`。另一個做法是讓後端拒絕不屬於自己環境的 `redirect_uri`，但這樣 dev 與 prod 仍共用 OAuth client，每位開發者的 `.env` 都要放 prod 的 client secret，安全也改成取決於後端這段檢查有沒有寫對，所以沒有採用。
 
 ### Scheduler 執行的 Cron Job
 
@@ -91,7 +91,7 @@ scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
-資料來源是證交所的國際證券辨識號碼查詢：後端把股票加進股票清單時，從單一證券的查詢頁讀出證券類型，`backfill_security_types` 則一次下載「本國上市證券」與「本國上櫃證券」兩份一覽表。
+資料來源是證交所的國際證券辨識號碼查詢，後端把股票加進股票清單時，從單一證券的查詢頁讀出證券類型。
 
 股票清單上既有的股票由 `backfill_security_types` 這個 management command 補上證券類型，要由開發者在 prod 手動執行：Command 下載上市與上櫃兩份一覽表，替每一檔 `security_type` 還是 `null` 的股票寫入證券類型，一覽表上找不到的股票（例如已經下市的股票）維持未分類。因為 command 只寫入 `security_type` 還是 `null` 的股票，command 失敗後，開發者可以直接重新執行。
 
@@ -364,7 +364,7 @@ sequenceDiagram
   end
 ```
 
-後端同時用 client secret 與 PKCE 向 Google 換 token，Google 接受 web application 類型、帶 client secret 的 OAuth client 使用 PKCE（用真實的 Google 帳號實測）。
+後端同時用 client secret 與 PKCE 向 Google 換 token，因為 Google 接受 web application 類型、帶 client secret 的 OAuth client 使用 PKCE（用真實的 Google 帳號實測）。
 
 放 `state` 與 PKCE 的 code verifier 的 cookie 由 Django 的 `SECRET_KEY` 簽章，而且是 HTTP-only，只屬於後端的網域，SameSite 是 `Strict`；cookie 的期限，以及同一個瀏覽器開始好幾次授權時哪一次能通過檢查，見 ACCT-R12。
 
@@ -376,7 +376,9 @@ sequenceDiagram
 - 連不上 Google 或 Google 回 5xx 時，後端回 502。
 - Google 的 token endpoint 回 `invalid_grant` 以外的錯誤（例如 client secret 錯誤時的 `invalid_client`）時，後端不處理這些錯誤，request 會得到 500，因為這些錯誤代表後端的設定有問題，不是這次授權的問題。
 
-上面這些授權失敗都不能回 401 或 403，因為前端收到 401 時會先更新 access token，403 則保留給 CSRF 檢查失敗，由 ACCT-R16 處理。Google 帶回的 `error` 只由前端處理，不會送到後端。使用者在 Google 的畫面取消授權時，Google 帶回 Taigu 的網址有 `error=access_denied` 與 `state`，沒有 `code`（用真實的 Google 帳號實測）；依 [Google 的文件](https://developers.google.com/identity/protocols/oauth2/web-server)，`redirect_uri_mismatch`、`admin_policy_enforced` 這類錯誤顯示在 Google 自己的錯誤頁，不會帶回 Taigu。
+上面這些授權失敗都不能回 401 或 403，因為前端收到 401 時會先更新 access token，403 則保留給 CSRF 檢查失敗，由 ACCT-R16 處理。
+
+Google 帶回的 `error` 只由前端處理，不會送到後端。使用者在 Google 的畫面取消授權時，Google 帶回 Taigu 的網址有 `error=access_denied` 與 `state`，沒有 `code`（用真實的 Google 帳號實測）；依 [Google 的文件](https://developers.google.com/identity/protocols/oauth2/web-server)，`redirect_uri_mismatch`、`admin_policy_enforced` 這類錯誤顯示在 Google 自己的錯誤頁，不會帶回 Taigu。
 
 ### Dev 環境的測試帳號登入
 
@@ -411,8 +413,8 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
   > 設計理由：做了 ACCT-R18 之後仍保留 service worker 的 API cache，因為前端讀到帳號資料之後，後端仍可能回應太慢，前端也可能連不上後端，這時 API cache 讓前端先顯示上次存下的現金股利紀錄（REC-R19），大盤指數也依 MKT-R13 顯示上次的行情。完整討論見 [0013](../plans/archive/0013-offline-screen.md)。
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
-- `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，依 [VirtualKeyboard API 的規格](https://www.w3.org/TR/virtual-keyboard/)，這時螢幕鍵盤蓋在頁面上，viewport 不隨鍵盤縮小，所以安裝提示在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect`，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。`useKeyboardViewport` 只讀 `visualViewport`，所以用它判斷鍵盤的處理，例如窄版編輯頁固定在鍵盤上方、ACCT-R18 在鍵盤開著時收起提示，在這些瀏覽器預期不會作用，還沒實測，記在 roadmap 的「介面回饋與導覽修正」。
-- 用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在拖動時收起鍵盤的畫面裡，欄位旁有建議清單或清除按鈕時，包住欄位與這些元素的元素都要加上 `data-keyboard-field`，例如 `StockPicker` 與 `SearchKeywordInput`，這樣從這些元素開始的拖動才不會讓欄位失去焦點、關掉清單。
+- `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，依 [VirtualKeyboard API 的規格](https://www.w3.org/TR/virtual-keyboard/)，這時螢幕鍵盤蓋在頁面上，viewport 不隨鍵盤縮小，所以前端在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect` 判斷要不要隱藏安裝提示，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。`useKeyboardViewport` 只讀 `visualViewport`，所以用它判斷鍵盤有沒有開著的處理（例如窄版編輯頁固定在鍵盤上方、ACCT-R18 在鍵盤開著時收起提示）在這些瀏覽器預期不會作用。這件事還沒實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
+- 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。
 - App 的頁面，也就是 `Main`、設定頁與管理後台，都呼叫 `frontend/src/utils/useAppPageMenus.ts`，依以下規則顯示瀏覽器的選單：
   - 使用者在 Safari 長按這些頁面裡的連結與圖片時，不會出現預覽與選單。從頁面開啟的視窗、bottom sheet 與 toast 裡的連結與圖片也一樣，例如儀表板的卡片、導覽列的項目與安裝提示的 App 圖示。
   - 使用者在其他瀏覽器按右鍵或長按這些連結與圖片時，也不會出現選單。
@@ -535,7 +537,7 @@ Stylelint 不檢查 `calc()`、`clamp()` 這類函式裡的值，所以函式裡
 - 每期的扣款日固定在第一次扣款的那一天，那個月沒有那一天時改在月底；扣款失敗時，沒有補授權的話，綠界要到下一期的扣款日才會再扣款（[綠界文件 2868](https://developers.ecpay.com.tw/2868/)）。BILL-R14 依此推算每期的結束時間，BILL-R22 依此在本期沒有扣款成功時結束訂閱。
 - 授權時卡片已經到期，或連續 6 次扣款失敗時，綠界自動終止定期扣款（[綠界客服中心 16214](https://support.ecpay.com.tw/16214/)）。
 - 終止的定期扣款不能重新啟用（[綠界文件 2900](https://developers.ecpay.com.tw/2900/)）。
-- `QueryCreditCardPeriodInfo` 回傳的 `TotalSuccessTimes` 算進第一次扣款，所以剛付款的定期扣款，`TotalSuccessTimes` 是 1（在綠界的 stage 環境實測）。「付款紀錄」的 `provider_request_id` 依此讓通知與查詢對到同一筆紀錄。
+- `QueryCreditCardPeriodInfo` 回傳的 `TotalSuccessTimes` 算進第一次扣款，所以剛付款的定期扣款，`TotalSuccessTimes` 是 1（在綠界的 stage 環境實測）。後端依這個行為產生定期扣款成功紀錄的 `provider_request_id`，讓通知與查詢對到同一筆紀錄（見「付款紀錄」一節）。
 
 ### 付款紀錄
 

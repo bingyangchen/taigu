@@ -209,11 +209,11 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
   交易紀錄、現金股利紀錄、買賣計畫、手續費折讓與問題回報的編輯頁有很多相似但不完全相同的行為，例如什麼時候出現「捨棄變更？」確認視窗、找不到要編輯的資料時顯示什麼、離開後回到哪一頁，以及儲存失敗時是否保留輸入的內容，spec 在每個能力各寫一次。修這一項時，一併決定要不要把這些行為整理成一條共用的規則，例如寫進 ui-guidelines.md，各能力的 spec 只寫自己的編輯頁不同的地方。
 - 編輯交易紀錄、現金股利紀錄、買賣計畫或手續費折讓儲存成功，以及刪除紀錄、買賣計畫或手續費折讓成功之後，都不顯示成功的 toast，不符合 ui-guidelines.md 成功後顯示 toast 的預設。目標是決定這些操作要不要顯示 toast，不顯示的話在 spec 記下理由。
 - 下面這些行為還沒在 Android Chrome 上實測。目標是在 Android Chrome 上確認下面這些行為：
-  - 鍵盤彈出時，前端把窄版的編輯頁固定在 `visualViewport` 的範圍內（見 `frontend/src/components/RecordEditor/RecordEditor.tsx`），但 `frontend/src/index.tsx` 設了 `overlaysContent`，Android Chrome 的 `visualViewport` 不隨鍵盤改變，`useKeyboardViewport` 判斷不到鍵盤，所以這項處理預期不會作用，ACCT-R18 在鍵盤開著時收起提示也一樣。目標是鍵盤彈出時主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住，沒有網路的提示也不蓋住輸入中的欄位。
+  - 鍵盤彈出時，前端把窄版的編輯頁固定在 `visualViewport` 的範圍內（見 `frontend/src/components/RecordEditor/RecordEditor.tsx`）。不過 `frontend/src/index.tsx` 設了 `overlaysContent`，所以 Android Chrome 的 `visualViewport` 不隨鍵盤改變，`useKeyboardViewport` 也就判斷不到鍵盤，這項處理與 ACCT-R18 在鍵盤開著時收起提示的處理都預期不會作用。目標是鍵盤彈出時主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住，沒有網路的提示也不蓋住輸入中的欄位。
   - 窄版的 bottom sheet 在 Android Chrome 改用 `keyboard-inset-height` 貼在鍵盤上方（見 `frontend/src/components/BottomSheet/BottomSheet.tsx`）。目標是 bottom sheet 的底部貼在鍵盤上方。
   - 使用者點 bottom sheet 裡的欄位時，前端自己讓欄位取得焦點，並把游標放在點的位置。目標是游標出現在點的位置，頁面不跳動。
   - 使用者的手指碰到 bottom sheet 的頂端時，前端收起鍵盤，但這項處理也用 `useKeyboardViewport` 判斷鍵盤，所以跟上面編輯頁那一項一樣，預期不會作用。目標是鍵盤收起。
-  - 依股票名稱排序時（FAV-R8），前端用 `Intl.Collator` 依筆畫排序（見 `frontend/src/utils/market.ts`），Firefox 也還沒實測。目標是名稱依筆畫由少到多排列。
+  - 依股票名稱排序時（FAV-R8），前端用 `Intl.Collator` 依筆畫排序（見 `frontend/src/utils/market.ts`），這項行為在 Firefox 上也還沒實測。目標是名稱依筆畫由少到多排列。
 - 前端在日期欄位被清空時恢復原本的日期，這項行為還沒在 iOS Safari、iOS 的 PWA 與 Android Chrome 上實測。目標是在這三個平台上，日期欄位不會被清空（見 `RecordEditor.tsx` 日期欄位的註解）。
 - 依可用空間切換版面之後，下面這些行為還沒實測（iOS 26.2 模擬器上的結果見 `frontend/src/styles/tokens/_breakpoints.scss` 的註解）。目標是在實機上確認下面這些行為：
   - Android Chrome 與 Android 的 PWA 在鍵盤彈出時，不會從寬版切換成窄版。
