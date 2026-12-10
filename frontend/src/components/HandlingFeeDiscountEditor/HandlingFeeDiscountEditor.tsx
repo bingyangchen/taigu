@@ -102,7 +102,6 @@ export default function HandlingFeeDiscountEditor({
   const [saved, setSaved] = useState<SavedDiscount | null>(null);
 
   const isSubmittingRef = useRef(false);
-  const hasDeletedRef = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dateFieldRef = useRef<EditorDateFieldHandle>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
@@ -322,19 +321,13 @@ export default function HandlingFeeDiscountEditor({
       </RecordEditorFrame>
       {isCheckingDelete && record && (
         <CheckDeleteModal
-          hideModal={() => {
-            if (hasDeletedRef.current) close();
-            else setIsCheckingDelete(false);
-          }}
+          onCancel={() => setIsCheckingDelete(false)}
           title="刪除折讓紀錄？"
           description="刪除後，這筆折讓不會再計入費用與稅的分析。"
           submitLabel="刪除折讓紀錄"
           isWaiting={isWaiting}
-          nested
-          onDelete={async () => {
-            await dispatch(deleteDiscount(record.id)).unwrap();
-            hasDeletedRef.current = true;
-          }}
+          onDelete={() => dispatch(deleteDiscount(record.id)).unwrap()}
+          onDeleted={close}
         />
       )}
     </>

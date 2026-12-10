@@ -303,7 +303,6 @@ export default function TradeRecordEditor({
   const [saved, setSaved] = useState<SavedTrade | null>(null);
 
   const isSubmittingRef = useRef(false);
-  const hasDeletedRef = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const stockPickerRef = useRef<StockPickerHandle>(null);
   const dateFieldRef = useRef<EditorDateFieldHandle>(null);
@@ -897,19 +896,13 @@ export default function TradeRecordEditor({
       </RecordEditorFrame>
       {isCheckingDelete && record && (
         <CheckDeleteModal
-          hideModal={() => {
-            if (hasDeletedRef.current) close();
-            else setIsCheckingDelete(false);
-          }}
+          onCancel={() => setIsCheckingDelete(false)}
           title="刪除交易紀錄？"
           description="刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。"
           submitLabel="刪除交易紀錄"
           isWaiting={isWaiting}
-          nested
-          onDelete={async () => {
-            await dispatch(deleteRecord(record.id)).unwrap();
-            hasDeletedRef.current = true;
-          }}
+          onDelete={() => dispatch(deleteRecord(record.id)).unwrap()}
+          onDeleted={close}
         />
       )}
     </>

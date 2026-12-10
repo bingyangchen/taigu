@@ -128,7 +128,6 @@ export default function CashDividendRecordEditor({
   const [saved, setSaved] = useState<SavedDividend | null>(null);
 
   const isSubmittingRef = useRef(false);
-  const hasDeletedRef = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const stockPickerRef = useRef<StockPickerHandle>(null);
   const dateFieldRef = useRef<EditorDateFieldHandle>(null);
@@ -414,19 +413,13 @@ export default function CashDividendRecordEditor({
       </RecordEditorFrame>
       {isCheckingDelete && record && (
         <CheckDeleteModal
-          hideModal={() => {
-            if (hasDeletedRef.current) close();
-            else setIsCheckingDelete(false);
-          }}
+          onCancel={() => setIsCheckingDelete(false)}
           title="刪除現金股利？"
           description="刪除後，這筆現金股利不會再計入收益分析。"
           submitLabel="刪除現金股利"
           isWaiting={isWaiting}
-          nested
-          onDelete={async () => {
-            await dispatch(deleteRecord(record.id)).unwrap();
-            hasDeletedRef.current = true;
-          }}
+          onDelete={() => dispatch(deleteRecord(record.id)).unwrap()}
+          onDeleted={close}
         />
       )}
     </>

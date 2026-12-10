@@ -1,31 +1,32 @@
-import { MouseEvent, MouseEventHandler } from "react";
-
 import { Modal } from "../../components";
 
 interface Props {
-  hideModal: MouseEventHandler;
-  onDelete: () => Promise<void>;
-  isWaiting: boolean;
   title: string;
   description: string;
   submitLabel: string;
-  nested?: boolean;
+  isWaiting: boolean;
+  onCancel: () => void;
+  onDelete: () => Promise<unknown>;
+
+  /** Called once `onDelete` succeeds, to close the editor the record was open in. */
+  onDeleted: () => void;
 }
 
-// The confirmation names only the kind of data and what deleting it changes, not the
-// record's own fields: every delete entry sits in that record's editor, so the user
-// has just seen the record, and its saved fields could differ from unsaved edits in
-// the form. A delete entry outside the editor would need the record listed here again.
+// Every delete entry sits in the record's editor, so the confirmation opens over the
+// editor and names only the kind of data and what deleting it changes, not the record's
+// own fields: the user has just seen the record, and its saved fields could differ from
+// unsaved edits in the form. A delete entry outside the editor would need the record
+// listed here again.
 export default function CheckDeleteModal({
-  hideModal,
-  onDelete,
-  isWaiting,
   title,
   description,
   submitLabel,
-  nested,
+  isWaiting,
+  onCancel,
+  onDelete,
+  onDeleted,
 }: Props) {
-  const handleClickCheckDelete = async (e: MouseEvent): Promise<void> => {
+  const handleClickCheckDelete = async (): Promise<void> => {
     try {
       await onDelete();
     } catch {
@@ -33,19 +34,19 @@ export default function CheckDeleteModal({
       // stays open so the user can try again.
       return;
     }
-    hideModal(e);
+    onDeleted();
   };
 
   return (
     <Modal
       title={title}
       description={description}
-      manageHistory={!nested}
-      visualLayer={nested ? "nested" : "base"}
+      manageHistory={false}
+      visualLayer="nested"
       discardButtonProps={{
         children: "取消",
         variant: "transparent",
-        onClick: hideModal,
+        onClick: onCancel,
       }}
       submitButtonProps={{
         children: submitLabel,

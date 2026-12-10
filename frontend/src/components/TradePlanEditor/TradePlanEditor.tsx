@@ -141,7 +141,6 @@ export default function TradePlanEditor({
   const [saved, setSaved] = useState<SavedPlan | null>(null);
 
   const isSubmittingRef = useRef(false);
-  const hasDeletedRef = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const stockPickerRef = useRef<StockPickerHandle>(null);
   const quantityInputRef = useRef<HTMLInputElement>(null);
@@ -439,19 +438,13 @@ export default function TradePlanEditor({
       </RecordEditorFrame>
       {isCheckingDelete && plan && (
         <CheckDeleteModal
-          hideModal={() => {
-            if (hasDeletedRef.current) close();
-            else setIsCheckingDelete(false);
-          }}
+          onCancel={() => setIsCheckingDelete(false)}
           title="刪除買賣計畫？"
           description="刪除後，這個目標價提醒不會再出現在買賣計畫中。"
           submitLabel="刪除買賣計畫"
           isWaiting={isWaiting}
-          nested
-          onDelete={async () => {
-            await dispatch(deletePlan(plan.id)).unwrap();
-            hasDeletedRef.current = true;
-          }}
+          onDelete={() => dispatch(deletePlan(plan.id)).unwrap()}
+          onDeleted={close}
         />
       )}
     </>
