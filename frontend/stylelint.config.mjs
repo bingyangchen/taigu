@@ -68,8 +68,8 @@ export default {
             "1px",
             "-1px",
             "auto",
-            // Percentages and viewport units change with the screen size, so they are
-            // not on the fixed spacing scale.
+            // Percentages and viewport units, here and in gap below, scale with the
+            // layout, so they are not on the fixed spacing scale.
             "/^-?[\\d.]+(%|vw|vh|dvh|svh|lvh)$/",
           ],
           "/^(row-|column-)?gap$/": [
