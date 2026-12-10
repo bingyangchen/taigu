@@ -556,17 +556,6 @@ class TestMarketIndexHistoricalPricesView:
                 },
             ),
             (3, {"data": [], "last_revision": 3}),
-            (
-                9,
-                {
-                    "data": [
-                        {"date": "2023-12-01", "price": 14990.0},
-                        {"date": "2023-12-02", "price": 15100.0},
-                        {"date": "2023-12-03", "price": 15200.0},
-                    ],
-                    "last_revision": 3,
-                },
-            ),
         ],
     )
     def test_market_index_historical_prices_since_revision(
@@ -577,9 +566,8 @@ class TestMarketIndexHistoricalPricesView:
         expected_response: dict,
     ) -> None:
         """A client gets only the closes written after the revision it has, which
-        include a past close corrected later, and gets every close when its
-        revision is one the server never reached, such as after a database
-        restore, so its cache cannot stay stale."""
+        include a past close corrected later, and keeps its revision when nothing
+        changed."""
         MarketIndexHistory.objects.create(
             market=TradeType.TSE,
             date=date(2023, 12, 1),

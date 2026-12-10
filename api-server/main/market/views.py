@@ -95,10 +95,6 @@ def market_index_historical_prices(request: HttpRequest) -> JsonResponse:
     # Read before the closes, so a write committed in between is sent again
     # next time instead of being skipped.
     last_revision = get_last_market_index_history_revision()
-    # A revision the server never reached, such as after a database restore,
-    # gets every close so the client can rebuild its cache.
-    if since_revision > last_revision:
-        since_revision = 0
     rows = MarketIndexHistory.objects.filter(
         market=market, revision__gt=since_revision
     ).order_by("date")

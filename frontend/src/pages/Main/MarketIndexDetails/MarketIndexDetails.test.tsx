@@ -656,6 +656,28 @@ test("[MKT-R15.6] plots a past close that the backend corrected later", async ()
   );
 });
 
+test("[MKT-R15.6] plots a corrected close that another tab synced", async () => {
+  readHistoryCache.mockImplementation(async (market) => ({
+    prices: market === "tse" ? { [yesterday]: 39006.05 } : {},
+    lastRevision: 5,
+  }));
+  const store = await showPage({ getHistory: () => ({ data: [], last_revision: 5 }) });
+  await selectOneMonth();
+  await screen.findByLabelText("加權指數歷史走勢（點）");
+  expect(getHistoryPoints("加權指數")).toContainEqual([yesterday, 39006.05]);
+
+  readHistoryCache.mockImplementation(async (market) => ({
+    prices: market === "tse" ? { [yesterday]: 38880.12 } : {},
+    lastRevision: 6,
+  }));
+  sendRequest.mockResolvedValueOnce({ data: [], last_revision: 6 });
+  await act(async () => {
+    await store.dispatch(fetchMarketIndexHistoricalPrices({ market: "tse" }));
+  });
+
+  expect(getHistoryPoints("加權指數")).toContainEqual([yesterday, 38880.12]);
+});
+
 test("[MKT-R15.2] plots a lone dated intraday point after history loads", async () => {
   await showPage();
   await selectOneMonth();

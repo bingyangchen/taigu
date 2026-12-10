@@ -11,7 +11,8 @@ from typing import NamedTuple
 import requests
 import urllib3
 from django.db import close_old_connections, connection, connections, transaction
-from django.db.models import Max
+from django.db.models import BigIntegerField, Max
+from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 from pyquery import PyQuery
 from requests import ConnectTimeout, JSONDecodeError, ReadTimeout, RequestException
@@ -24,6 +25,7 @@ from main.market.models import (
     MarketIndexHistory,
     MarketIndexPerMinute,
     MaterialFact,
+    NowInMicroseconds,
     StockInfo,
     StockPricePerMinute,
 )
@@ -475,7 +477,17 @@ def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
                 f"LOCK TABLE {MarketIndexHistory._meta.db_table} "
                 "IN SHARE ROW EXCLUSIVE MODE"
             )
-        revision = get_last_market_index_history_revision() + 1
+        # The write time keeps revisions growing after the database is restored
+        # from a backup, so a client whose revision was taken before the restore
+        # still receives later writes. The next number after the largest one
+        # keeps revisions growing if the clock moves back.
+        revision = MarketIndexHistory.objects.aggregate(
+            revision=Greatest(
+                Coalesce(Max("revision"), 0) + 1,
+                NowInMicroseconds(),
+                output_field=BigIntegerField(),
+            )
+        )["revision"]
         for close in closes:
             close.revision = revision
         MarketIndexHistory.objects.bulk_create(

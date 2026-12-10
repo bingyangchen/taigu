@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
+from time import time_ns
 from typing import Any
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
@@ -970,6 +971,9 @@ class TestUpdateAllStocksHistory:
         ) == [(_TRADING_DATE, 15000.0)]
 
     def test_update_market_indices_history(self) -> None:
+        """Today's closes share one revision taken from the write time, so it keeps
+        growing after a database restore and a client that synced up to an earlier
+        revision receives them."""
         today = date.today()
         MarketIndexPerMinute.objects.create(
             market=TradeType.TSE,
@@ -988,14 +992,51 @@ class TestUpdateAllStocksHistory:
             close_price=14950.0,
             revision=3,
         )
+        microseconds_before_write = time_ns() // 1_000
 
         update_market_indices_history()
 
-        assert sorted(
+        rows = sorted(
             MarketIndexHistory.objects.filter(date=today).values_list(
                 "market", "close_price", "revision"
             )
-        ) == [(TradeType.OTC, 220.0, 4), (TradeType.TSE, 15000.0, 4)]
+        )
+        [(_, _, otc_revision), (_, _, tse_revision)] = rows
+        assert [row[:2] for row in rows] == [
+            (TradeType.OTC, 220.0),
+            (TradeType.TSE, 15000.0),
+        ]
+        assert otc_revision == tse_revision >= microseconds_before_write
+
+    def test_update_market_indices_history_after_the_clock_moves_back(self) -> None:
+        """A revision above the write time, left by a clock that moved back, still
+        gets a larger one, so a client that synced up to it receives the closes."""
+        today = date.today()
+        MarketIndexPerMinute.objects.create(
+            market=TradeType.TSE,
+            date=today,
+            number=270,
+            price=15000.0,
+            fluct_price=50.0,
+        )
+        MarketIndexPerMinute.objects.create(
+            market=TradeType.OTC, date=today, number=270, price=220.0, fluct_price=1.5
+        )
+
+        MarketIndexHistory.objects.create(
+            market=TradeType.TSE,
+            date=today - timedelta(days=1),
+            close_price=14950.0,
+            revision=10**17,
+        )
+
+        update_market_indices_history()
+
+        assert set(
+            MarketIndexHistory.objects.filter(date=today).values_list(
+                "revision", flat=True
+            )
+        ) == {10**17 + 1}
 
     @patch("main.market.services.update_market_indices_history")
     @patch("main.market.services.History.objects.bulk_create")
@@ -1315,17 +1356,22 @@ class TestCorrectMarketIndicesHistory:
 
         correct_market_indices_history(date(2026, 11, 30))
 
-        assert sorted(
+        rows = sorted(
             MarketIndexHistory.objects.values_list(
                 "market", "date", "close_price", "revision"
             )
-        ) == [
-            (TradeType.OTC, date(2026, 11, 30), 300.1, 2),
-            (TradeType.OTC, date(2026, 12, 10), 310.27, 2),
-            (TradeType.TSE, date(2026, 11, 27), 1.0, 1),
-            (TradeType.TSE, date(2026, 11, 30), 38100.5, 2),
-            (TradeType.TSE, date(2026, 12, 10), 38880.12, 2),
+        )
+        assert [row[:3] for row in rows] == [
+            (TradeType.OTC, date(2026, 11, 30), 300.1),
+            (TradeType.OTC, date(2026, 12, 10), 310.27),
+            (TradeType.TSE, date(2026, 11, 27), 1.0),
+            (TradeType.TSE, date(2026, 11, 30), 38100.5),
+            (TradeType.TSE, date(2026, 12, 10), 38880.12),
         ]
+        untouched_revision = rows[2][3]
+        [corrected_revision] = {row[3] for row in rows if row[2] != 1.0}
+        assert untouched_revision == 1
+        assert corrected_revision > 1
         assert mock_sleep.call_count == 4
 
     @patch("main.market.services.requests.get")

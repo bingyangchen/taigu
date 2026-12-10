@@ -40,6 +40,7 @@ class TaiguDatabase extends Dexie {
     MarketIndexHistoricalPriceRow,
     [MarketIndexHistoryCacheKey, string]
   >;
+
   // Kept out of metadata, which holds the account's data and is cleared when
   // the account changes, because the closes are the same for every account.
   marketIndexHistoricalPricesLastRevisions!: Table<
