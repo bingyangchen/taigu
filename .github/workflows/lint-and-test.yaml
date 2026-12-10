@@ -60,7 +60,7 @@ jobs:
       - name: Install pytest
         run: pip install pytest==9.2.0
       - name: Build frontend image for scenario parsing
-        run: docker build --target final -t taigu-frontend-tests frontend
+        run: docker build --target final --build-arg NODE_VERSION="$(cat frontend/.node-version)" -t taigu-frontend-tests frontend
       - name: Test the frontend scenario parser
         run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node --test /workspace/scripts/sdd/frontend_scenarios.test.cjs
       - name: Read frontend scenario references
@@ -125,7 +125,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
       - name: Build Docker image for testing
-        run: docker build --target final -t taigu-frontend-tests frontend
+        run: docker build --target final --build-arg NODE_VERSION="$(cat frontend/.node-version)" -t taigu-frontend-tests frontend
       - name: Run Stylelint
         run: docker run --rm taigu-frontend-tests npm run lint:style
       - name: Run Vitest

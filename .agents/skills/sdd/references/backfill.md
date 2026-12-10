@@ -20,7 +20,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Fix it first with a change (see `references/change.md`), then rebase this branch onto `main` after the fix merges and describe the fixed behavior.
    - Leave the case out of the spec and record it in `roadmap.md` for a later plan (see `references/roadmap-conventions.md`).
    - Describe it as it is, because the user confirms it is intended.
-5. Move each rule of this capability from the "Domain 規則" section of `architecture.md` into the spec, written as a requirement, and change every reference to the moved rule, such as one in the glossary of `product.md`, to cite the requirement by ID. Link the spec from the capability's row in the capability map.
+5. Link the spec from the capability's row in the capability map of `architecture.md`.
 6. Test the spec:
    - For each scenario, find the existing tests that assert its 結果, and name the scenario in them (see `references/spec-conventions.md`).
    - Write a section in `tests/manual/` for every scenario that no test covers.
