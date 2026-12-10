@@ -80,7 +80,7 @@ Checklist:
 - For each situation that the changes touch, applying at once every rule that handles it gives a single result, and every scenario's 結果 follows from its requirement's rule.
 - No changed text restates a rule that another requirement states; it cites that requirement by ID instead.
 - Spec text outside the requirements, such as definitions and flowcharts, agrees with the requirements.
-- No requirement conflicts with the scope or non-goals in `product.md`, with a rule in `ui-guidelines.md`, or with a constraint or tested behavior that `architecture.md` or a code comment records.
+- No requirement conflicts with the scope or non-goals in `product.md`, with a rule in `ui-guidelines.md`, or with a constraint or tested behavior recorded where `references/spec-conventions.md` places it.
 - Every scenario's 結果 can be judged as met or not met.
 - Every boundary of a rule that the changes add or alter has its own scenario when `references/spec-conventions.md` asks for one.
 - The changes hold no rule or scenario that `references/spec-conventions.md` keeps out of a spec, and no rationale that its "Rationales" section says not to write.
@@ -115,7 +115,7 @@ The labels are:
 
 Do not report a rare Wrong Behavior finding unless its result loses the user's data, gets an amount wrong, or breaks access control.
 
-When a finding's result depends on behavior of a browser or an outside service, such as ECPay, the market data source, or Google sign-in, that neither `architecture.md` nor a code comment beside the code records, the sub-agent says so and suggests the result to aim for, not a new rule or scenario.
+When a finding's result depends on behavior of a browser or an outside service, such as ECPay, the market data source, or Google sign-in, that is not recorded where `references/spec-conventions.md` places it, the sub-agent says so and suggests the result to aim for, not a new rule or scenario.
 
 ## Code Review
 
@@ -125,7 +125,7 @@ Every code review checks:
 
 - Every test asserts its scenario's 結果. `make check-scenarios` only matches scenario IDs to tests.
 - No scenario that an automated test could assert relies on a `tests/manual/` section alone, as `references/spec-conventions.md` describes for choosing a level.
-- The code respects the constraints that `architecture.md` records, such as checking Free quotas through the entitlements service before a write, and UI code follows `ui-guidelines.md`.
+- The code respects the constraints recorded where `references/spec-conventions.md` places them, such as checking Free quotas through the entitlements service before a write, and UI code follows `ui-guidelines.md`.
 - Database migrations and API changes keep the frontend in production working while the API server and the frontend deploy at different times (see the deployment section of `architecture.md`), and match what the plan's "做法要點" or the agreed "做法" says about them.
 - Every legal page that the changes make outdated is updated with the text the user agreed to.
 

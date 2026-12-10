@@ -49,8 +49,8 @@ import { adminPagePath, settingsPagePath, UI_STATE_HASHES } from "./utils/router
 const Admin = React.lazy(() => import("./pages/Admin/Admin"));
 
 // UI state resets on load, so remove its history marker before the router reads it,
-// such as the modal's hash a reload keeps after Back from ECPay's payment page. Other
-// hashes stay.
+// such as the modal's hash a reload keeps after Back from ECPay's payment page (macOS
+// Chrome). Other hashes stay.
 const { hash, pathname, search } = window.location;
 if (UI_STATE_HASHES.includes(hash)) {
   window.history.replaceState(window.history.state, "", `${pathname}${search}`);
