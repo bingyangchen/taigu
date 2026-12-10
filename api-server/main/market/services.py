@@ -146,8 +146,6 @@ def _fetch_and_store_realtime_stock_batch(
                     if not company_id:
                         continue
 
-                    # A quote dated before today means the market has not opened
-                    # today (MKT-R4).
                     date_ = datetime.strptime(row["d"], "%Y%m%d").date()
                     if date_ != today:
                         continue
@@ -216,7 +214,6 @@ def _fetch_and_store_realtime_stock_batch(
 
 
 def _parse_quote_price(value: str | None) -> float | None:
-    """Return a price of a TWSE realtime quote, which sends "-" or 0 for none."""
     if value in (None, "-") or (price := round(float(value), 2)) <= 0:
         return None
     return price
@@ -234,7 +231,6 @@ def _parse_quote_prices(value: str | None) -> list[float]:
 
 
 def _determine_stock_price(row: dict) -> float | None:
-    """Return a stock's current price by the fallback order of MKT-R2."""
     if (current_dealt_price := _parse_quote_price(row.get("z"))) is not None:
         return current_dealt_price
 
@@ -463,9 +459,6 @@ def get_last_market_index_history_revision() -> int:
 
 
 def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
-    """Write the closes under one new revision, replacing a stored close of the
-    same market and date.
-    """
     if not closes:
         return
     with transaction.atomic():
@@ -500,7 +493,6 @@ def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
 
 
 def _fetch_tse_index_closes(month: date) -> dict[date, float]:
-    """Return the TAIEX close of each trading day in the month of `month`."""
     response = requests.get(
         ThirdPartyApi.market_index_by_month[TradeType.TSE],
         params={"date": month.strftime("%Y%m%d"), "response": "json"},
@@ -524,7 +516,6 @@ def _fetch_tse_index_closes(month: date) -> dict[date, float]:
 
 
 def _fetch_otc_index_closes(month: date) -> dict[date, float]:
-    """Return the TPEx index close of each trading day in the month of `month`."""
     response = requests.get(
         ThirdPartyApi.market_index_by_month[TradeType.OTC],
         params={"date": month.strftime("%Y/%m/%d"), "response": "json"},

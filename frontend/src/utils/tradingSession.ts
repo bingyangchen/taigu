@@ -30,7 +30,6 @@ function getTaiwanTime(now: Date): { date: string; millisecondOfDay: number } {
   };
 }
 
-/** The date in Taiwan at `now`, which the exchange's dates follow. */
 export function getTaiwanDate(now: Date): string {
   return getTaiwanTime(now).date;
 }

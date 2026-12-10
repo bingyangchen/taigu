@@ -41,8 +41,7 @@ import { getTaiwanDate } from "../../../utils/tradingSession";
 import styles from "./MarketIndexDetails.module.scss";
 
 interface ChartRange extends SegmentedControlOption {
-  // How many days up to today the historical charts cover; null shows the intraday
-  // charts.
+  // null shows the intraday charts.
   historyDays: number | null;
 }
 

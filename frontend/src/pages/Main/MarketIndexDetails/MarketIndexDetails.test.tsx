@@ -95,7 +95,6 @@ const quotes: MarketIndex = {
   otc: { 0: 249, 90: 252.5, yesterday_price: 250, last_fluct_price: 2.5 },
 };
 
-// mockQuotes fills in last_revision when a test leaves it out.
 type History = Pick<MarketIndexHistoricalPricesSyncResponse, "data"> &
   Partial<Pick<MarketIndexHistoricalPricesSyncResponse, "last_revision">>;
 
@@ -169,7 +168,8 @@ function getHistoryPoints(market: "加權指數" | "櫃買指數"): [string, num
 }
 
 beforeEach(() => {
-  // The ranges count days up to today, so today is the quotes' date, after the close.
+  // Today is the quotes' date, which the ranges count back from. After the close, no
+  // live light shows, so the mocked components need no LiveIndicator.
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T16:00:00+08:00`) });
   vi.resetAllMocks();
   mockViewport(DESKTOP);

@@ -173,8 +173,6 @@ class StockPricePerMinute(CreateUpdateDateModel):
 
 
 class NowInMicroseconds(Func):
-    """The database clock in microseconds since the Unix epoch."""
-
     template = "(EXTRACT(EPOCH FROM CLOCK_TIMESTAMP()) * 1000000)::bigint"
     output_field = BigIntegerField()
 
@@ -183,9 +181,6 @@ class MarketIndexHistory(CreateUpdateDateModel):
     market = CharField(max_length=4, choices=TradeType.CHOICES)
     date = DateField(db_index=True)
     close_price = FloatField()
-
-    # The database default gives a revision to closes that a release which writes
-    # no revision inserts while it still runs after the migration.
     revision = PositiveBigIntegerField(db_index=True, db_default=NowInMicroseconds())
 
     class Meta:
