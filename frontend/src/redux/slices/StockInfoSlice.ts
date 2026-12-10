@@ -1,10 +1,12 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-import LocalDatabase from "../../storage/localDatabase";
+import LocalDatabase, {
+  type CachedMarketIndexHistoricalPrices,
+} from "../../storage/localDatabase";
 import type {
   MarketId,
   MarketIndex,
-  MarketIndexHistorySyncResponse,
+  MarketIndexHistoricalPricesSyncResponse,
   MarketIndexIntradayPrices,
   StockInfo,
   StockIntradayPrices,
@@ -146,10 +148,10 @@ export const fetchMarketIndexHistoricalPrices = createAsyncThunk(
   "stockInfo/fetchMarketIndexHistoricalPrices",
   async ({ market }: { market: MarketId }, { dispatch }) => {
     const sessionVersion = getDocumentSessionVersion();
-    const cache = await LocalDatabase.getMarketIndexHistory(market).catch(
-      (error: unknown) => {
+    const cache = await LocalDatabase.getMarketIndexHistoricalPrices(market).catch(
+      (error: unknown): CachedMarketIndexHistoricalPrices => {
         console.warn("Could not read cached market index history", error);
-        return { prices: {}, revision: 0 };
+        return { prices: {}, lastRevision: 0 };
       },
     );
     assertCurrentSession(sessionVersion);
@@ -159,10 +161,10 @@ export const fetchMarketIndexHistoricalPrices = createAsyncThunk(
 
     const query = new URLSearchParams({
       market,
-      since_revision: String(cache.revision),
+      since_revision: String(cache.lastRevision),
     });
     let isCached = false;
-    const response: MarketIndexHistorySyncResponse = await Api.sendRequest(
+    const response: MarketIndexHistoricalPricesSyncResponse = await Api.sendRequest(
       `market/market-index-historical-prices?${query.toString()}`,
       "get",
       undefined,
@@ -174,9 +176,11 @@ export const fetchMarketIndexHistoricalPrices = createAsyncThunk(
     );
     assertCurrentSession(sessionVersion);
     if (!isCached) {
-      await LocalDatabase.applyMarketIndexHistorySyncResponse(market, response).catch(
-        (error: unknown) =>
-          console.warn("Could not save cached market index history", error),
+      await LocalDatabase.applyMarketIndexHistoricalPricesSyncResponse(
+        market,
+        response,
+      ).catch((error: unknown) =>
+        console.warn("Could not save cached market index history", error),
       );
     }
     assertCurrentSession(sessionVersion);

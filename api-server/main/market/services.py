@@ -456,28 +456,28 @@ def correct_market_indices_history(since: date) -> None:
     _store_market_index_closes(corrected_closes)
 
 
+def get_last_market_index_history_revision() -> int:
+    return MarketIndexHistory.objects.aggregate(Max("revision"))["revision__max"] or 0
+
+
 def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
     """Write the closes under one new revision, replacing a stored close of the
     same market and date.
-
-    The table lock lets one writer at a time take the next revision and commit,
-    so revisions become visible in order, and a client that has synced up to a
-    revision never misses a later write with a smaller one. The lock still lets
-    others read the table.
     """
     if not closes:
         return
     with transaction.atomic():
+        # Writers take revisions and commit one at a time, so a client never
+        # misses a write whose revision is below the one it has synced to.
+        # Reads are not blocked.
         with connection.cursor() as cursor:
             cursor.execute(
                 f"LOCK TABLE {MarketIndexHistory._meta.db_table} "
                 "IN SHARE ROW EXCLUSIVE MODE"
             )
-        last_revision = MarketIndexHistory.objects.aggregate(Max("revision"))[
-            "revision__max"
-        ]
+        revision = get_last_market_index_history_revision() + 1
         for close in closes:
-            close.revision = (last_revision or 0) + 1
+            close.revision = revision
         MarketIndexHistory.objects.bulk_create(
             closes,
             update_conflicts=True,

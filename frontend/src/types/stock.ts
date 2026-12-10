@@ -51,9 +51,9 @@ export type StockIntradayPrices = {
 
 export type MarketId = "tse" | "otc";
 
-export type MarketIndexHistorySyncResponse = {
+export type MarketIndexHistoricalPricesSyncResponse = {
   data: { date: string; price: number }[];
-  revision: number;
+  last_revision: number;
 };
 
 export type MarketIndexIntradayPrices = {

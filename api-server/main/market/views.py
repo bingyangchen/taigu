@@ -16,6 +16,7 @@ from main.market.models import (
     StockInfo,
     StockPricePerMinute,
 )
+from main.market.services import get_last_market_index_history_revision
 
 logger = logging.getLogger(__name__)
 
@@ -91,15 +92,20 @@ def market_index_historical_prices(request: HttpRequest) -> JsonResponse:
     except ValueError:
         return JsonResponse({"error": "Invalid since_revision"}, status=400)
 
-    rows = list(
-        MarketIndexHistory.objects.filter(
-            market=market, revision__gt=since_revision
-        ).order_by("date")
-    )
+    # Read before the closes, so a write committed in between is sent again
+    # next time instead of being skipped.
+    last_revision = get_last_market_index_history_revision()
+    # A revision the server never reached, such as after a database restore,
+    # gets every close so the client can rebuild its cache.
+    if since_revision > last_revision:
+        since_revision = 0
+    rows = MarketIndexHistory.objects.filter(
+        market=market, revision__gt=since_revision
+    ).order_by("date")
     return JsonResponse(
         {
             "data": [{"date": row.date, "price": row.close_price} for row in rows],
-            "revision": max((row.revision for row in rows), default=since_revision),
+            "last_revision": last_revision,
         }
     )
 
