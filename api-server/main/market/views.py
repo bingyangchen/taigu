@@ -1,5 +1,4 @@
 import logging
-from datetime import datetime
 
 from django.db.models import Q
 from django.http import HttpRequest, JsonResponse
@@ -87,18 +86,22 @@ def market_index_historical_prices(request: HttpRequest) -> JsonResponse:
     if market not in TradeType.ALL:
         return JsonResponse({"error": "Invalid market"}, status=400)
 
-    queryset = MarketIndexHistory.objects.filter(market=market)
-    if since := request.GET.get("since"):
-        try:
-            since_date = datetime.strptime(since, "%Y-%m-%d").date()
-        except ValueError:
-            return JsonResponse({"error": "Invalid since"}, status=400)
-        queryset = queryset.filter(date__gte=since_date)
+    try:
+        since_revision = int(request.GET.get("since_revision", 0))
+    except ValueError:
+        return JsonResponse({"error": "Invalid since_revision"}, status=400)
 
-    result = {"data": []}
-    for row in queryset.order_by("date"):
-        result["data"].append({"date": row.date, "price": row.close_price})
-    return JsonResponse(result)
+    rows = list(
+        MarketIndexHistory.objects.filter(
+            market=market, revision__gt=since_revision
+        ).order_by("date")
+    )
+    return JsonResponse(
+        {
+            "data": [{"date": row.date, "price": row.close_price} for row in rows],
+            "revision": max((row.revision for row in rows), default=since_revision),
+        }
+    )
 
 
 @require_GET

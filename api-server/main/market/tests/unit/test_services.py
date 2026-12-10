@@ -982,12 +982,20 @@ class TestUpdateAllStocksHistory:
             market=TradeType.OTC, date=today, number=270, price=220.0, fluct_price=1.5
         )
 
+        MarketIndexHistory.objects.create(
+            market=TradeType.TSE,
+            date=today - timedelta(days=1),
+            close_price=14950.0,
+            revision=3,
+        )
+
         update_market_indices_history()
 
-        assert MarketIndexHistory.objects.filter(market=TradeType.TSE).count() == 1
-        assert MarketIndexHistory.objects.filter(market=TradeType.OTC).count() == 1
-        tse_history = MarketIndexHistory.objects.get(market=TradeType.TSE)
-        assert tse_history.close_price == 15000.0
+        assert sorted(
+            MarketIndexHistory.objects.filter(date=today).values_list(
+                "market", "close_price", "revision"
+            )
+        ) == [(TradeType.OTC, 220.0, 4), (TradeType.TSE, 15000.0, 4)]
 
     @patch("main.market.services.update_market_indices_history")
     @patch("main.market.services.History.objects.bulk_create")
@@ -1023,7 +1031,10 @@ class TestUpdateAllStocksHistory:
                 close_price=900.0,
             )
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2025, 9, 16), close_price=15000.0
+            market=TradeType.TSE,
+            date=date(2025, 9, 16),
+            close_price=15000.0,
+            revision=1,
         )
 
         update_all_stocks_history()
@@ -1273,10 +1284,13 @@ class TestCorrectMarketIndicesHistory:
         index history page shows the close TWSE and TPEx publish, while closes
         before the given date, which nobody asked to correct, stay as they were."""
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2026, 11, 27), close_price=1.0
+            market=TradeType.TSE, date=date(2026, 11, 27), close_price=1.0, revision=1
         )
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2026, 12, 10), close_price=39006.05
+            market=TradeType.TSE,
+            date=date(2026, 12, 10),
+            close_price=39006.05,
+            revision=1,
         )
         month_to_response = {
             "20261101": _make_taiex_month_response(
@@ -1302,13 +1316,15 @@ class TestCorrectMarketIndicesHistory:
         correct_market_indices_history(date(2026, 11, 30))
 
         assert sorted(
-            MarketIndexHistory.objects.values_list("market", "date", "close_price")
+            MarketIndexHistory.objects.values_list(
+                "market", "date", "close_price", "revision"
+            )
         ) == [
-            (TradeType.OTC, date(2026, 11, 30), 300.1),
-            (TradeType.OTC, date(2026, 12, 10), 310.27),
-            (TradeType.TSE, date(2026, 11, 27), 1.0),
-            (TradeType.TSE, date(2026, 11, 30), 38100.5),
-            (TradeType.TSE, date(2026, 12, 10), 38880.12),
+            (TradeType.OTC, date(2026, 11, 30), 300.1, 2),
+            (TradeType.OTC, date(2026, 12, 10), 310.27, 2),
+            (TradeType.TSE, date(2026, 11, 27), 1.0, 1),
+            (TradeType.TSE, date(2026, 11, 30), 38100.5, 2),
+            (TradeType.TSE, date(2026, 12, 10), 38880.12, 2),
         ]
         assert mock_sleep.call_count == 4
 
@@ -1357,7 +1373,10 @@ class TestCorrectMarketIndicesHistory:
         """A failed month stops the command before it writes anything, so the
         stored closes stay consistent and a rerun starts over."""
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2026, 12, 10), close_price=39006.05
+            market=TradeType.TSE,
+            date=date(2026, 12, 10),
+            close_price=39006.05,
+            revision=1,
         )
 
         def get(_url: str, params: dict, timeout: int) -> Mock:

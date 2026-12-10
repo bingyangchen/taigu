@@ -91,12 +91,11 @@ const quotes: MarketIndex = {
   otc: { 0: 249, 90: 252.5, yesterday_price: 250, last_fluct_price: 2.5 },
 };
 
-type History = { data: { date: string; price: number }[] };
+type History = { data: { date: string; price: number }[]; revision?: number };
 
 const sendRequest = vi.mocked(Api.sendRequest);
-const readHistoryCache = vi.mocked(LocalDatabase.getMarketIndexHistoricalPrices);
-const nextHistoryDate = vi.mocked(LocalDatabase.getNextMarketIndexHistoricalSinceDate);
-const writeHistoryCache = vi.mocked(LocalDatabase.putMarketIndexHistoricalPrices);
+const readHistoryCache = vi.mocked(LocalDatabase.getMarketIndexHistory);
+const writeHistoryCache = vi.mocked(LocalDatabase.applyMarketIndexHistorySyncResponse);
 
 function mockQuotes(
   intraday: MarketIndex | Error = quotes,
@@ -164,8 +163,7 @@ function getHistoryPoints(market: "加權指數" | "櫃買指數"): [string, num
 beforeEach(() => {
   vi.resetAllMocks();
   mockViewport(DESKTOP);
-  readHistoryCache.mockResolvedValue({});
-  nextHistoryDate.mockReturnValue(null);
+  readHistoryCache.mockResolvedValue({ prices: {}, revision: 0 });
   writeHistoryCache.mockResolvedValue(undefined);
 });
 
@@ -333,8 +331,12 @@ test("[MKT-R14.1] opens both intraday charts and starts both historical queries"
   expect(screen.getByLabelText("櫃買指數今日走勢（點）")).toBeVisible();
   await waitFor(() => {
     const endpoints = sendRequest.mock.calls.map(([endpoint]) => endpoint);
-    expect(endpoints).toContain("market/market-index-historical-prices?market=tse");
-    expect(endpoints).toContain("market/market-index-historical-prices?market=otc");
+    expect(endpoints).toContain(
+      "market/market-index-historical-prices?market=tse&since_revision=0",
+    );
+    expect(endpoints).toContain(
+      "market/market-index-historical-prices?market=otc&since_revision=0",
+    );
   });
 });
 
@@ -397,14 +399,15 @@ test("[MKT-R14.7] retries only the failed market without replacing the other cha
   expect(otcRequests).toBe(2);
   expect(screen.getByLabelText("加權指數歷史走勢（點）")).toBe(tseChart);
   expect(
-    sendRequest.mock.calls.filter(([endpoint]) => endpoint.endsWith("market=tse")),
+    sendRequest.mock.calls.filter(([endpoint]) => endpoint.includes("market=tse")),
   ).toHaveLength(1);
 });
 
 test("[MKT-R14.8] keeps cached historical points without a notice when the update fails", async () => {
-  readHistoryCache.mockImplementation(async (market) =>
-    market === "otc" ? { [yesterday]: 251 } : {},
-  );
+  readHistoryCache.mockImplementation(async (market) => ({
+    prices: market === "otc" ? { [yesterday]: 251 } : {},
+    revision: 0,
+  }));
   const testStore = await showPage({
     getHistory: (market) => {
       if (market === "otc") throw new Error("offline");
@@ -487,9 +490,10 @@ test("preserves newer history when a later cache read succeeds", async () => {
   const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
   try {
     const earlier = "2026-11-20";
-    readHistoryCache.mockImplementation(async (market) =>
-      market === "tse" ? { [earlier]: 22900 } : {},
-    );
+    readHistoryCache.mockImplementation(async (market) => ({
+      prices: market === "tse" ? { [earlier]: 22900 } : {},
+      revision: 0,
+    }));
     writeHistoryCache.mockRejectedValue(new Error("write unavailable"));
     const store = await showPage({
       getHistory: () => ({ data: [{ date: yesterday, price: 23000 }] }),
@@ -616,7 +620,36 @@ test("[MKT-R15.1] applies each range to both charts and replaces a same-date clo
   expect(sendRequest).toHaveBeenCalledTimes(3);
   expect(writeHistoryCache).toHaveBeenCalledWith(
     "tse",
-    expect.not.arrayContaining([expect.objectContaining({ date: today })]),
+    expect.objectContaining({
+      data: expect.not.arrayContaining([expect.objectContaining({ date: today })]),
+    }),
+  );
+});
+
+test("[MKT-R15.6] plots a past close that the backend corrected later", async () => {
+  readHistoryCache.mockImplementation(async (market) => ({
+    prices: market === "tse" ? { [yesterday]: 39006.05 } : {},
+    revision: 5,
+  }));
+  await showPage({
+    getHistory: (market) => ({
+      data: market === "tse" ? [{ date: yesterday, price: 38880.12 }] : [],
+      revision: 6,
+    }),
+  });
+  await selectOneMonth();
+  await screen.findByLabelText("加權指數歷史走勢（點）");
+
+  expect(getHistoryPoints("加權指數")).toContainEqual([yesterday, 38880.12]);
+  expect(sendRequest).toHaveBeenCalledWith(
+    "market/market-index-historical-prices?market=tse&since_revision=5",
+    "get",
+    undefined,
+    expect.anything(),
+  );
+  expect(writeHistoryCache).toHaveBeenCalledWith(
+    "tse",
+    expect.objectContaining({ revision: 6 }),
   );
 });
 

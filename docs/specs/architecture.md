@@ -386,7 +386,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
   - `frontend/src/workers/tradeRecordWorker.ts`：前端各頁面的庫存與持股。
   - `frontend/src/workers/histogramChartWorker.ts`：個股詳情頁的「庫存分佈」（STOCK-R7），從交易紀錄另外算一次庫存。
   - `api-server/main/billing/services/entitlements.py`：後端為了 BILL-R6 的持股檔數額度，判斷哪些股票是持股。
-- 交易紀錄存在瀏覽器的 IndexedDB。後端用 `DataChangeLog` 記錄使用者每次新增、修改或刪除交易紀錄，前端記下最後同步到的 revision，之後只向後端要這個 revision 之後變動的紀錄。大盤指數的歷史收盤指數也存在 IndexedDB，前端只向後端要最新一筆之後的資料。
+- 交易紀錄存在瀏覽器的 IndexedDB。後端用 `DataChangeLog` 記錄使用者每次新增、修改或刪除交易紀錄，前端記下最後同步到的 revision，之後只向後端要這個 revision 之後變動的紀錄。大盤指數的歷史收盤指數也存在 IndexedDB。後端每次寫入收盤指數，都把這一批的 `revision` 設成目前最大的 revision 加 1，前端記下每個指數同步到的 revision，之後只向後端要這個 revision 之後寫入的收盤指數，所以後端改正過去的收盤指數（`correct_market_indices_history`）也會更新前端的 cache。
 - 歷史收盤指數使用交易所日期。舊版曾依瀏覽器時區換算日期，寫入 IndexedDB。新版使用新的 key 前綴，從後端重新取得資料，讓新舊版分頁可各自讀寫歷史行情。IndexedDB 無法讀寫時，前端仍可使用後端回應。
 - 大盤指數頁會並行查詢加權指數與櫃買指數的歷史收盤指數，並分別記錄查詢狀態。歷史查詢每秒補回 2 筆 rate limit 額度，單一帳號最多累積 4 筆，讓兩個分頁可以各查兩個市場。
 - 盤中行情回應的 `dates` 欄位提供各指數的行情日期，`date` 欄位保留給舊版前端。新版前端依 MKT-R14 與 MKT-R15 使用這些日期。

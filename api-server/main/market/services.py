@@ -10,7 +10,8 @@ from typing import NamedTuple
 
 import requests
 import urllib3
-from django.db import close_old_connections, connections, transaction
+from django.db import close_old_connections, connection, connections, transaction
+from django.db.models import Max
 from django.utils import timezone
 from pyquery import PyQuery
 from requests import ConnectTimeout, JSONDecodeError, ReadTimeout, RequestException
@@ -428,12 +429,7 @@ def update_market_indices_history() -> None:
                     market=market_id, date=row["date"], close_price=row["price"]
                 )
             )
-    MarketIndexHistory.objects.bulk_create(
-        to_create_batch,
-        update_conflicts=True,
-        update_fields=["close_price"],
-        unique_fields=["market", "date"],
-    )
+    _store_market_index_closes(to_create_batch)
 
 
 def correct_market_indices_history(since: date) -> None:
@@ -457,12 +453,37 @@ def correct_market_indices_history(since: date) -> None:
             )
             sleep(_PAST_DATA_REQUEST_INTERVAL_SECONDS)
         month = (month + timedelta(days=31)).replace(day=1)
-    MarketIndexHistory.objects.bulk_create(
-        corrected_closes,
-        update_conflicts=True,
-        update_fields=["close_price"],
-        unique_fields=["market", "date"],
-    )
+    _store_market_index_closes(corrected_closes)
+
+
+def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
+    """Write the closes under one new revision, replacing a stored close of the
+    same market and date.
+
+    The table lock lets one writer at a time take the next revision and commit,
+    so revisions become visible in order, and a client that has synced up to a
+    revision never misses a later write with a smaller one. The lock still lets
+    others read the table.
+    """
+    if not closes:
+        return
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"LOCK TABLE {MarketIndexHistory._meta.db_table} "
+                "IN SHARE ROW EXCLUSIVE MODE"
+            )
+        last_revision = MarketIndexHistory.objects.aggregate(Max("revision"))[
+            "revision__max"
+        ]
+        for close in closes:
+            close.revision = (last_revision or 0) + 1
+        MarketIndexHistory.objects.bulk_create(
+            closes,
+            update_conflicts=True,
+            update_fields=["close_price", "revision"],
+            unique_fields=["market", "date"],
+        )
 
 
 def _fetch_tse_index_closes(month: date) -> dict[date, float]:

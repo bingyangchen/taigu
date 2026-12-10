@@ -174,6 +174,9 @@ class MarketIndexHistory(CreateUpdateDateModel):
     market = CharField(max_length=4, choices=TradeType.CHOICES)
     date = DateField(db_index=True)
     close_price = FloatField()
+    # Each write stores its closes under a new revision; the frontend syncs the
+    # closes written after the revision it last saw.
+    revision = PositiveBigIntegerField(db_index=True)
 
     class Meta:
         db_table = "market_index_history"

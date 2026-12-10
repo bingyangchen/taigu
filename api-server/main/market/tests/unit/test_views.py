@@ -502,10 +502,16 @@ class TestMarketIndexHistoricalPricesView:
         self, request_factory: RequestFactory, user: User
     ) -> None:
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2023, 12, 1), close_price=15000.0
+            market=TradeType.TSE,
+            date=date(2023, 12, 2),
+            close_price=15100.0,
+            revision=2,
         )
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2023, 12, 2), close_price=15100.0
+            market=TradeType.TSE,
+            date=date(2023, 12, 1),
+            close_price=15000.0,
+            revision=1,
         )
         request = request_factory.get(
             "/api/market/market-index-historical-prices/?market=tse"
@@ -516,10 +522,13 @@ class TestMarketIndexHistoricalPricesView:
 
         assert isinstance(response, JsonResponse)
         assert response.status_code == 200
-        data = json.loads(response.content)
-        assert len(data["data"]) == 2
-        assert data["data"][0]["price"] == 15000.0
-        assert data["data"][1]["price"] == 15100.0
+        assert json.loads(response.content) == {
+            "data": [
+                {"date": "2023-12-01", "price": 15000.0},
+                {"date": "2023-12-02", "price": 15100.0},
+            ],
+            "revision": 2,
+        }
 
     def test_market_index_historical_prices_invalid_market(
         self, request_factory: RequestFactory, user: User
@@ -533,36 +542,66 @@ class TestMarketIndexHistoricalPricesView:
 
         assert response.status_code == 400
 
-    def test_market_index_historical_prices_with_since(
-        self, request_factory: RequestFactory, user: User
+    @pytest.mark.parametrize(
+        ("since_revision", "expected_response"),
+        [
+            (
+                1,
+                {
+                    "data": [
+                        {"date": "2023-12-01", "price": 14990.0},
+                        {"date": "2023-12-03", "price": 15200.0},
+                    ],
+                    "revision": 3,
+                },
+            ),
+            (3, {"data": [], "revision": 3}),
+        ],
+    )
+    def test_market_index_historical_prices_since_revision(
+        self,
+        request_factory: RequestFactory,
+        user: User,
+        since_revision: int,
+        expected_response: dict,
     ) -> None:
+        """A client gets only the closes written after the revision it has, which
+        include a past close corrected later, and keeps its revision when nothing
+        changed."""
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2023, 12, 1), close_price=15000.0
+            market=TradeType.TSE,
+            date=date(2023, 12, 1),
+            close_price=14990.0,
+            revision=3,
         )
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2023, 12, 2), close_price=15100.0
+            market=TradeType.TSE,
+            date=date(2023, 12, 2),
+            close_price=15100.0,
+            revision=1,
         )
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2023, 12, 3), close_price=15200.0
+            market=TradeType.TSE,
+            date=date(2023, 12, 3),
+            close_price=15200.0,
+            revision=2,
         )
         request = request_factory.get(
-            "/api/market/market-index-historical-prices/?market=tse&since=2023-12-02"
+            "/api/market/market-index-historical-prices/"
+            f"?market=tse&since_revision={since_revision}"
         )
         request.user = user
 
         response = market_index_historical_prices(request)
 
         assert response.status_code == 200
-        data = json.loads(response.content)
-        assert len(data["data"]) == 2
-        assert data["data"][0]["price"] == 15100.0
-        assert data["data"][1]["price"] == 15200.0
+        assert json.loads(response.content) == expected_response
 
-    def test_market_index_historical_prices_invalid_since(
+    def test_market_index_historical_prices_invalid_since_revision(
         self, request_factory: RequestFactory, user: User
     ) -> None:
         request = request_factory.get(
-            "/api/market/market-index-historical-prices/?market=tse&since=bad-date"
+            "/api/market/market-index-historical-prices/?market=tse&since_revision=x"
         )
         request.user = user
 

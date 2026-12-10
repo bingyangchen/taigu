@@ -24,9 +24,8 @@ vi.mock("../../storage/localDatabase", () => ({
     getTradeRecords: vi.fn(async () => []),
     getTradeRecordsLastRevision: vi.fn(async () => 0),
     applyTradeRecordSyncResponse: vi.fn(async () => [HOLDING]),
-    getMarketIndexHistoricalPrices: vi.fn(async () => ({})),
-    getNextMarketIndexHistoricalSinceDate: vi.fn(() => null),
-    putMarketIndexHistoricalPrices: vi.fn(async () => undefined),
+    getMarketIndexHistory: vi.fn(async () => ({ prices: {}, revision: 0 })),
+    applyMarketIndexHistorySyncResponse: vi.fn(async () => undefined),
   },
 }));
 vi.mock("../../components/MarketIndexLineChart/MarketIndexLineChart", () => ({

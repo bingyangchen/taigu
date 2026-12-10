@@ -20,7 +20,7 @@ vi.mock("../../storage/localDatabase", () => ({
     getTradeRecords: vi.fn(async () => []),
     getTradeRecordsLastRevision: vi.fn(async () => 0),
     applyTradeRecordSyncResponse: vi.fn(async () => [HOLDING]),
-    getMarketIndexHistoricalPrices: vi.fn(async () => ({})),
+    getMarketIndexHistory: vi.fn(async () => ({ prices: {}, revision: 0 })),
   },
 }));
 

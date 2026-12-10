@@ -1,6 +1,11 @@
 import { Dexie, type Table } from "dexie";
 
-import type { MarketId, TradeRecord, TradeRecordSyncResponse } from "../types";
+import type {
+  MarketId,
+  MarketIndexHistorySyncResponse,
+  TradeRecord,
+  TradeRecordSyncResponse,
+} from "../types";
 import {
   assertCurrentSession,
   getDocumentSessionVersion,
@@ -13,6 +18,8 @@ type MarketIndexHistoryCacheKey = MarketId | `exchange-date:${MarketId}`;
 // Legacy rows used the browser's local date and could be a day early.
 const marketIndexHistoryCacheKey = (market: MarketId): MarketIndexHistoryCacheKey =>
   `exchange-date:${market}`;
+const marketIndexHistoryRevisionKey = (market: MarketId): string =>
+  `marketIndexHistoryRevision:${market}`;
 
 type MarketIndexHistoricalPriceRow = {
   market: MarketIndexHistoryCacheKey;
@@ -161,44 +168,53 @@ export default class LocalDatabase {
     });
   }
 
-  public static async getMarketIndexHistoricalPrices(
+  public static async getMarketIndexHistory(
     market: MarketId,
-  ): Promise<{ [date: string]: number }> {
+  ): Promise<{ prices: { [date: string]: number }; revision: number }> {
     const key = marketIndexHistoryCacheKey(market);
-    const rows = await database.marketIndexHistoricalPrices
-      .where("[market+date]")
-      .between([key, Dexie.minKey], [key, Dexie.maxKey])
-      .toArray();
-    return Object.fromEntries(rows.map((row) => [row.date, row.price]));
+    return await database.transaction(
+      "r",
+      database.marketIndexHistoricalPrices,
+      database.metadata,
+      async () => {
+        const rows = await database.marketIndexHistoricalPrices
+          .where("[market+date]")
+          .between([key, Dexie.minKey], [key, Dexie.maxKey])
+          .toArray();
+        const revision = (
+          await database.metadata.get(marketIndexHistoryRevisionKey(market))
+        )?.value;
+        return {
+          prices: Object.fromEntries(rows.map((row) => [row.date, row.price])),
+          // Without a revision, for example after the metadata is cleared, the
+          // client syncs every close again, which replaces the cached ones.
+          revision: typeof revision === "number" ? revision : 0,
+        };
+      },
+    );
   }
 
-  public static getNextMarketIndexHistoricalSinceDate(prices: {
-    [date: string]: number;
-  }): string | null {
-    const dates = Object.keys(prices);
-    if (dates.length === 0) return null;
-
-    let latestDate = dates[0];
-    for (let i = 1; i < dates.length; i++) {
-      if (dates[i] > latestDate) latestDate = dates[i];
-    }
-
-    const nextDate = new Date(latestDate);
-    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
-    return nextDate.toISOString().slice(0, 10);
-  }
-
-  public static async putMarketIndexHistoricalPrices(
+  public static async applyMarketIndexHistorySyncResponse(
     market: MarketId,
-    prices: { date: string; price: number }[],
+    response: MarketIndexHistorySyncResponse,
   ): Promise<void> {
-    if (prices.length === 0) return;
-    await database.marketIndexHistoricalPrices.bulkPut(
-      prices.map((row) => ({
-        market: marketIndexHistoryCacheKey(market),
-        date: row.date,
-        price: row.price,
-      })),
+    await database.transaction(
+      "rw",
+      database.marketIndexHistoricalPrices,
+      database.metadata,
+      async () => {
+        await database.marketIndexHistoricalPrices.bulkPut(
+          response.data.map((row) => ({
+            market: marketIndexHistoryCacheKey(market),
+            date: row.date,
+            price: row.price,
+          })),
+        );
+        await database.metadata.put({
+          key: marketIndexHistoryRevisionKey(market),
+          value: response.revision,
+        });
+      },
     );
   }
 }
