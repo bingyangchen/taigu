@@ -10,7 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { matchRoutes, MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import MarketIndexSummary from "../../../components/MarketIndexSummary/MarketIndexSummary";
 import mainPage from "../../../redux/slices/MainPageSlice";
@@ -169,10 +169,16 @@ function getHistoryPoints(market: "加權指數" | "櫃買指數"): [string, num
 }
 
 beforeEach(() => {
+  // The ranges count days up to today, so today is the quotes' date, after the close.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${today}T14:00:00+08:00`) });
   vi.resetAllMocks();
   mockViewport(DESKTOP);
   readHistoryCache.mockResolvedValue({ prices: {}, lastRevision: 0 });
   writeHistoryCache.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 test("[MKT-R13.1] shares the last trading date and keeps both intraday summaries", async () => {
@@ -602,12 +608,18 @@ test("[MKT-R15.1] applies each range to both charts and replaces a same-date clo
     date: new Date(Date.UTC(2026, 10, 23 - index)).toISOString().slice(0, 10),
     price: 200 - index,
   }));
+  const weekdayRows = Array.from(
+    { length: 35 },
+    (_, index) => new Date(Date.UTC(2026, 9, 20 + index)),
+  )
+    .filter((day) => day.getUTCDay() !== 0 && day.getUTCDay() !== 6)
+    .map((day) => ({ date: day.toISOString().slice(0, 10), price: 23000 }));
   const firstDate = "2025-10-20";
   await showPage({
     getHistory: (market) => ({
       data:
         market === "tse"
-          ? [...rows.slice(0, 35), { date: firstDate, price: 15000 }]
+          ? [{ date: firstDate, price: 15000 }, ...weekdayRows]
           : [{ date: today, price: 250 }, ...rows],
     }),
   });
@@ -617,12 +629,12 @@ test("[MKT-R15.1] applies each range to both charts and replaces a same-date clo
     "aria-selected",
     "true",
   );
-  expect(getHistoryPoints("加權指數")).toHaveLength(30);
+  expect(getHistoryPoints("加權指數")[0][0]).toBe("2026-10-26");
   expect(getHistoryPoints("加權指數").at(-1)).toEqual([today, 23100.5]);
-  expect(getHistoryPoints("櫃買指數")).toHaveLength(30);
+  expect(getHistoryPoints("櫃買指數")[0][0]).toBe("2026-10-26");
   expect(getHistoryPoints("櫃買指數").at(-1)).toEqual([today, 252.5]);
   await user.click(screen.getByRole("tab", { name: /^ALL/ }));
-  expect(getHistoryPoints("加權指數")).toHaveLength(37);
+  expect(getHistoryPoints("加權指數")).toHaveLength(weekdayRows.length + 2);
   expect(getHistoryPoints("加權指數")[0]).toEqual([firstDate, 15000]);
   expect(getHistoryPoints("櫃買指數")).toHaveLength(50);
   expect(sendRequest).toHaveBeenCalledTimes(3);

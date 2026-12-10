@@ -19,7 +19,9 @@ import {
   type MarketIndexQueryStatus,
 } from "../../../redux/slices/StockInfoSlice";
 import type { MarketId } from "../../../types";
+import { getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
+import { HISTORY_RANGE_TO_DAYS, HISTORY_RANGE_TO_NAME } from "../../../utils/market";
 import {
   formatIndexChange,
   formatIndexPoints,
@@ -35,17 +37,20 @@ import { navigateBack } from "../../../utils/router";
 import styles from "./MarketIndexDetails.module.scss";
 
 interface ChartRange extends SegmentedControlOption {
-  // How many of the latest points the historical charts show; null shows the
-  // intraday charts.
-  historyLimit: number | null;
+  // How many days up to today the historical charts cover; null shows the intraday
+  // charts.
+  historyDays: number | null;
 }
 
 const CHART_RANGES: ChartRange[] = [
-  { label: "今日", value: "intraday", historyLimit: null },
-  { label: "1M", value: "1M", ariaLabel: "1M，最近 30 筆", historyLimit: 30 },
-  { label: "1Q", value: "1Q", ariaLabel: "1Q，最近 91 筆", historyLimit: 91 },
-  { label: "1Y", value: "1Y", ariaLabel: "1Y，最近 365 筆", historyLimit: 365 },
-  { label: "ALL", value: "ALL", ariaLabel: "ALL，全部", historyLimit: Infinity },
+  { label: "今日", value: "intraday", historyDays: null },
+  ...(["1M", "1Q", "1Y"] as const).map((range) => ({
+    label: range,
+    value: range,
+    ariaLabel: `${range}，${HISTORY_RANGE_TO_NAME[range]}`,
+    historyDays: HISTORY_RANGE_TO_DAYS[range],
+  })),
+  { label: "ALL", value: "ALL", ariaLabel: "ALL，全部", historyDays: Infinity },
 ];
 
 function getChartRange(value: string): ChartRange {
@@ -107,13 +112,13 @@ function ChartStatus({
 }
 
 function MarketChart({
-  historyLimit,
+  historyDays,
   market,
   quote,
   sharedDate,
   isSharedIntradayError,
 }: {
-  historyLimit: ChartRange["historyLimit"];
+  historyDays: ChartRange["historyDays"];
   market: MarketId;
   quote: MarketIndexQuote;
   sharedDate: string | null;
@@ -131,10 +136,15 @@ function MarketChart({
   );
   const history = useMemo(
     () =>
-      historyLimit === null
+      historyDays === null
         ? null
-        : makeMarketIndexHistory(closingPrices, quote, historyLimit),
-    [closingPrices, quote, historyLimit],
+        : makeMarketIndexHistory(
+            closingPrices,
+            quote,
+            historyDays,
+            getTodayDateString(),
+          ),
+    [closingPrices, quote, historyDays],
   );
   const isHistorical = history !== null;
   const status = isHistorical ? historicalStatus : intradayStatus;
@@ -216,7 +226,7 @@ export default function MarketIndexDetails() {
   const sharedDate = getSharedMarketIndexDate(quotes.tse, quotes.otc);
   const isLive = useIsMarketIndexLive();
   const isSharedIntradayError =
-    range.historyLimit === null &&
+    range.historyDays === null &&
     (status === "failed" || status === "retrying") &&
     quotes.tse.latestPrice === null &&
     quotes.otc.latestPrice === null;
@@ -276,7 +286,7 @@ export default function MarketIndexDetails() {
               <MarketChart
                 key={market}
                 market={market}
-                historyLimit={range.historyLimit}
+                historyDays={range.historyDays}
                 quote={quotes[market]}
                 sharedDate={sharedDate}
                 isSharedIntradayError={isSharedIntradayError}

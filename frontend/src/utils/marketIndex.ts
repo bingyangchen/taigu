@@ -1,4 +1,5 @@
 import type { MarketId, MarketIndexIntradayPrices } from "../types";
+import { makeDailyHistory } from "./market";
 
 export const MARKET_IDS: readonly MarketId[] = ["tse", "otc"];
 export const MARKET_ID_TO_INDEX_NAME: Record<MarketId, string> = {
@@ -80,23 +81,12 @@ export function formatMarketIndexDate(quote: MarketIndexQuote) {
 export function makeMarketIndexHistory(
   closingPrices: Record<string, number> | undefined,
   { date, latestPrice }: MarketIndexQuote,
-  limit: number,
+  days: number,
+  today: string,
 ) {
-  const daily = { ...closingPrices };
+  const daily = Object.fromEntries(
+    Object.entries({ ...closingPrices }).filter(([, price]) => Number.isFinite(price)),
+  );
   if (date !== null && latestPrice !== null) daily[date] = latestPrice;
-  const allDates = Object.keys(daily)
-    .filter((day) => Number.isFinite(daily[day]))
-    .sort();
-  const start = Math.max(allDates.length - limit, 0);
-  const dates = allDates.slice(start);
-  return {
-    dates,
-    values: dates.map((day) => daily[day]),
-
-    // Taken from all the dates, so the first plotted point still has the close
-    // before it when the range leaves that close out.
-    previousValues: dates.map((_, index) =>
-      start + index > 0 ? daily[allDates[start + index - 1]] : null,
-    ),
-  };
+  return makeDailyHistory(daily, days, today);
 }

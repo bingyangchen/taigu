@@ -16,11 +16,16 @@ function makeClosingPrices(count: number): Record<string, number> {
   );
 }
 
-function getTooltips(closingPrices: Record<string, number>, limit: number) {
+function getTooltips(
+  closingPrices: Record<string, number>,
+  days: number,
+  today: string,
+) {
   const { dates, values, previousValues } = makeMarketIndexHistory(
     closingPrices,
     NO_QUOTE,
-    limit,
+    days,
+    today,
   );
   const { tooltip } = makeMarketIndexHistoricalChartOption(
     dates,
@@ -44,7 +49,7 @@ function getTooltips(closingPrices: Record<string, number>, limit: number) {
 }
 
 test("[MKT-R15.3] compares the first point of a range with the close before the range", () => {
-  const tooltips = getTooltips(makeClosingPrices(31), 30);
+  const tooltips = getTooltips(makeClosingPrices(31), 30, "2026-10-31");
   expect(tooltips).toHaveLength(30);
   expect(tooltips[0]).toEqual([
     "2026/10/02",
@@ -61,7 +66,7 @@ test("[MKT-R15.3] compares the first point of a range with the close before the 
 });
 
 test("[MKT-R15.4] shows no change for the earliest close", () => {
-  const tooltips = getTooltips(makeClosingPrices(10), Infinity);
+  const tooltips = getTooltips(makeClosingPrices(10), Infinity, "2026-10-10");
   expect(tooltips).toHaveLength(10);
   expect(tooltips[0]).toEqual([
     "2026/10/01",
@@ -80,6 +85,7 @@ test("[MKT-R15.5] compares each point with the first point of the range", () => 
       "2026-10-06": 23000,
     },
     30,
+    "2026-10-06",
   );
   expect(tooltips[3]).toEqual([
     "2026/10/06",
