@@ -11,6 +11,7 @@ import React, {
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { isTapOnClosedLayer } from "../../utils/modal";
+import { BOTTOM_SHEET_HASH } from "../../utils/router";
 import { DRAG_MIN_DISTANCE, LONG_PRESS_MIN_DURATION } from "../../utils/touch";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useLatestRef } from "../../utils/useLatestRef";
@@ -100,7 +101,7 @@ export default function BottomSheet({
   const afterCloseRef = useRef<(() => void) | null>(null);
   const timerIdsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  // The sheet pushes a "#!" entry when it opens and pops it when it closes, so that
+  // The sheet pushes a BOTTOM_SHEET_HASH entry when it opens and pops it when it closes, so that
   // Back closes the sheet instead of leaving the page.
   const keyBeforePushRef = useRef<string | null>(null);
   const isPushingHistoryEntryRef = useRef(false);
@@ -158,9 +159,9 @@ export default function BottomSheet({
     isPushingHistoryEntryRef.current = true;
 
     // Main goes back again when two adjacent entries share a URL and state, which
-    // would pop this entry as soon as it lands on a URL that already ends in "#!".
+    // would pop this entry as soon as it lands on a URL that already ends in BOTTOM_SHEET_HASH.
     latestNavigate(
-      { search: latestLocation.search, hash: "#!" },
+      { search: latestLocation.search, hash: BOTTOM_SHEET_HASH },
       { state: { bottomSheetHistoryEntry: true } },
     );
   }, [latestRenderRef]);
@@ -197,7 +198,11 @@ export default function BottomSheet({
 
   useLayoutEffect(() => {
     if (isPushingHistoryEntryRef.current) {
-      if (location.hash !== "#!" || location.key === keyBeforePushRef.current) return;
+      if (
+        location.hash !== BOTTOM_SHEET_HASH ||
+        location.key === keyBeforePushRef.current
+      )
+        return;
       isPushingHistoryEntryRef.current = false;
       historyEntryKeyRef.current = location.key;
       const finishAfterPop = finishAfterPopRef.current;
@@ -243,7 +248,10 @@ export default function BottomSheet({
   // Safari scrolls the page when a tap focuses a field, to bring the field above the
   // keyboard, which moves the page behind the sheet although the sheet already rides
   // on the keyboard. Focusing the field here instead, with `preventScroll`, leaves the
-  // page in place.
+  // page in place. Safari on the iOS 26.2 simulator scrolled the
+  // same distance even after a `focus` handler moved the field to the top of the
+  // screen, so the scroll does not depend on where the field is, and scrolling the
+  // page back afterward would let the user see it jump.
   const focusTappedFieldInPlace = (event: React.TouchEvent): void => {
     const field = event.target;
     const tapStart = tapStartRef.current;
@@ -275,8 +283,8 @@ export default function BottomSheet({
   const viewportAboveKeyboard = isTouchingAndMoving ? null : keyboardViewport;
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
-    // Any touch on the sheet's top puts the keyboard away, a tap included
-    // (architecture.md, "Bottom Sheet").
+    // Any touch on the sheet's top puts the keyboard away, a tap included, as dragging
+    // a native sheet does.
     if (keyboardViewport && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }

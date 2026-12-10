@@ -13,14 +13,13 @@ import { Tooltip } from "../../components";
 import * as Icons from "../../icons";
 import Env from "../../utils/env";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import { SPEED_DIAL_HASH } from "../../utils/router";
 import { useLatestRef } from "../../utils/useLatestRef";
 import styles from "./SpeedDial.module.scss";
 
 interface Props {
   defaultSid?: string;
 }
-
-const OPEN_HASH = "#@";
 
 /** The add button of the narrow layout (REC-R10); the wide layout has the sidebar. */
 export default function SpeedDial(props: Props) {
@@ -30,7 +29,7 @@ export default function SpeedDial(props: Props) {
 function NarrowSpeedDial({ defaultSid }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
-  const isActive = location.hash === OPEN_HASH;
+  const isActive = location.hash === SPEED_DIAL_HASH;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
   const lastHashRef = useRef(location.hash);
@@ -41,7 +40,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   // hook runs between the render and that DOM update, so the render reads whether
   // focus was in them while the DOM still shows the open menu.
   const focusWasInOptions =
-    lastHashRef.current === OPEN_HASH &&
+    lastHashRef.current === SPEED_DIAL_HASH &&
     !isActive &&
     (optionsRef.current?.contains(document.activeElement) ?? false);
 
@@ -108,7 +107,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
       return;
     }
     navigate(
-      { search: location.search, hash: OPEN_HASH },
+      { search: location.search, hash: SPEED_DIAL_HASH },
       { state: { ...location.state, speedDialOpen: true } },
     );
   };

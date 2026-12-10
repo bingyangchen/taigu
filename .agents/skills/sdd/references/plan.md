@@ -24,7 +24,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
 2. Pick the ID:
    - Take the highest `NNNN` across `docs/plans/**/*.md` on `main` and the titles of all PRs, open or closed (`gh pr list --state all --limit 1000`), whether titled `[NNNN]` or the older `[plan NNNN]` and `[impl NNNN]`, then add 1.
    - Closed PRs count because an abandoned plan leaves nothing on `main`, and reusing its number would make its PR and a later plan share one ID.
-   - If two plans end up with the same ID, the one merged later renumbers: its branch name, plan file name and `id`, PR title, and the links in the rationales it wrote.
+   - If two plans end up with the same ID, the one merged later renumbers: its branch name, plan file name and `id`, PR title, and the links and archived-plan paths in the rationales it wrote.
 3. Create branch `plan/NNNN-slug` from up-to-date `main`, and copy `templates/plan.md` to `docs/plans/NNNN-slug.md`.
 4. Settle the open questions, as "Settling Open Questions" in `SKILL.md` describes. Write each answer into the plan file as soon as the user gives it: a choice goes into "決策", and any other answer into the section of the plan it belongs to, so a compacted conversation cannot lose it.
 5. Fill in the plan. Write it for an implementer in a new session, who reads the plan, the branch's changes, the code, and the documents on `main`, but not this conversation:
@@ -41,7 +41,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
      - Each legal page that the plan makes outdated, with the new text, as `SKILL.md` requires.
    - "還沒定案的問題" holds each question that comes up after step 4. It must read 「無」 before asking the user to approve: ask the user each question there, and write each answer into the specs or the section of the plan it belongs to.
 6. Edit the specs on this branch so they read as they will once the plan is done: requirements, scenarios, rationales, glossary rows, diagrams, and `architecture.md` sections, following `references/spec-conventions.md`. Update `roadmap.md` on this branch too, as "Updating the Roadmap for a Plan or a Change" in `references/roadmap-conventions.md` describes, so the plan leaves no roadmap edit to the implementation.
-   - Write a decision's rationale into the spec or `architecture.md` next to the rule it explains only where "Rationales" in `references/spec-conventions.md` calls for one; the plan's "決策" keeps every decision either way. Its link to the archived plan opens only after the implementation archives the plan.
+   - Write a decision's rationale where `references/spec-conventions.md` places the decision, next to what it explains, only where "Rationales" in `references/spec-conventions.md` calls for one; the plan's "決策" keeps every decision either way, and a rationale that belongs in a code comment is written by the implementation. Its link to the archived plan opens only after the implementation archives the plan.
    - Leave the code, the tests, and the steps in `tests/manual/` to the implementation, which also updates the steps and the tests' assertions.
    - Tests and `tests/manual/` sections that name an existing scenario are the one exception, because the scenario check matches them to the specs and would stop the branch from being pushed:
      - When the branch renames a scenario, rename its `tests/manual/` heading.

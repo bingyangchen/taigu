@@ -17,17 +17,17 @@ A change is made in one session. The user agrees to what it does before any code
    - Any edit to the rule of a requirement or a scenario belongs in the "Spec 變更", even when the code already behaves as the new text says. When a spec and the code disagree, the "問題" states the mismatch, and the user confirms which side is intended: if the code, the change edits the spec; if the spec, the change is a bug fix that restores it.
    - Spec edits that alter no behavior need no agreement, such as:
      - A diagram or a rationale.
-     - A record in `architecture.md` of tested behavior or of a mechanism the code already has.
+     - A record of tested behavior, or a record in `architecture.md` of a mechanism the code already has.
      - Removing a rule or scenario that `references/spec-conventions.md` keeps out of a spec.
      - A scenario for a boundary of an agreed rule that `references/spec-conventions.md` asks a scenario for.
      - Renumbering the IDs the branch added, as `references/spec-conventions.md` requires.
-   - A constraint that the change adds to or alters in `architecture.md`, such as a rule that every write goes through one service, goes in the "做法" for the user to agree to.
+   - A constraint that the change adds or alters where `references/spec-conventions.md` places it, such as a rule that every write goes through one service, goes in the "做法" for the user to agree to.
    - For a bug fix in a capability that has no spec yet, the "問題" states the behavior the fix restores, which the user's agreement confirms as intended.
    - If the change alters a screen in a way that the `product-designer` skill drafts, make the draft first and name it in the "做法"; the user's agreement approves it too.
    - If the change makes a legal page outdated, the "做法" names the page and gives the new text, as `SKILL.md` requires.
    - If a later step needs this text and you no longer have it word for word, such as after the conversation was compacted, write the "問題", "做法", and "Spec 變更" out again and get the user's agreement again.
 4. If the change will touch anything under `docs/specs/`, edit the specs on this branch first, so they read as they will once the change merges: requirements, scenarios, rationales, glossary rows, diagrams, and `architecture.md` sections, following `references/spec-conventions.md`.
-   - Records of behavior you test or of mechanisms the code adds are the exception: write them once they exist. The spec review in step 7 covers them.
+   - Records of behavior you test or of mechanisms the code adds are the exception: write them once they exist. The reviews in step 7 cover them.
    - Write a rationale only where "Rationales" in `references/spec-conventions.md` calls for one. It ends with its last reason, because no plan holds the full discussion.
    - When the branch renames or removes a scenario, rename or remove every test mark and `tests/manual/` section that names it.
 

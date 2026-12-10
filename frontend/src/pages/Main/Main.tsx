@@ -152,7 +152,7 @@ function Main() {
     const container = getScrollContainer();
     if (!container) return;
     // An iOS rubber-band bounce past the bottom reports a scroll position beyond the
-    // end, and its way back would read as scrolling up.
+    // end, and its way back would read as scrolling up and float the search box out.
     const top = Math.min(getScrollTop(container), getMaxScrollTop(container));
     if (top === lastDispatchedScrollTopRef.current) return;
     lastDispatchedScrollTopRef.current = top;

@@ -42,7 +42,9 @@ function ScrollAwareFloatingControls({ children, className = "" }: Props) {
       const layout = getControlsLayout(flowAnchor, controls);
       // A restored position, such as after Back, is a jump from wherever the previous
       // page was, so the scroll so far says nothing about it: start over from the
-      // flow, as if the user had scrolled here from the top.
+      // flow, as if the user had scrolled here from the top. Resetting when the page
+      // changes would not do, because Main restores the position only once the new
+      // page's content has loaded, and that later jump would still count as a scroll.
       nextState = isScrollTopRestored
         ? makeNextControlsState(initialControlsState, layout, 0)
         : makeNextControlsState(stateRef.current, layout, scrollDelta);

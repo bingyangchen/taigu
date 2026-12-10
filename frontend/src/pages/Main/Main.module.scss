@@ -93,7 +93,8 @@
   }
 }
 
-// The content scrolls on its own, so the sidebar beside it stays in place.
+// The content scrolls on its own, so the sidebar beside it stays in place. Main.tsx's
+// getScrollContainer picks the scroll container by the same conditions.
 @include ds.wide-layout {
   @include ds.up(lg) {
     .main {

@@ -1,6 +1,7 @@
 import type { Location, NavigationType } from "react-router-dom";
 
 import Env from "./env";
+import { UI_STATE_HASHES } from "./router";
 
 export const mainTabNavigationState = { restoreMainTab: true } as const;
 
@@ -40,7 +41,7 @@ export function getMainTabPath(
   location: Pick<Location, "pathname" | "search" | "hash">,
 ): string | undefined {
   const { pathname, search, hash } = location;
-  if (search || (hash && !["##", "#@", "#!"].includes(hash))) return undefined;
+  if (search || (hash && !UI_STATE_HASHES.includes(hash))) return undefined;
   const tabPath = withoutTrailingSlash(pathname);
   return mainTabPaths.has(tabPath) ? tabPath : undefined;
 }

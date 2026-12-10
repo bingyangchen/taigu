@@ -31,7 +31,7 @@ flowchart TD
 
 - 照步驟安裝：Taigu 不是以 PWA 開啟，而且前端判斷瀏覽器是 iPhone 的 Safari 或 Chrome，或 iPad 的 Safari。使用者點安裝按鈕時，畫面顯示加入主畫面的步驟說明。
 
-  前端分不出送出跟 Safari 一樣的 User-Agent 的 iOS 瀏覽器跟 Safari，所以這些瀏覽器也算 Safari，例如 Brave、其他 app 開啟連結時用的 Safari 畫面，以及送出這種 User-Agent 的 iPad 的 Chrome（見 architecture.md「安裝 Taigu」）。
+  前端分不出送出跟 Safari 一樣的 User-Agent 的 iOS 瀏覽器跟 Safari，所以這些瀏覽器也算 Safari，例如 Brave、其他 app 開啟連結時用的 Safari 畫面，以及送出這種 User-Agent 的 iPad 的 Chrome。
 
   Safari 與 Chrome 把分享按鈕放在不同的位置，iPhone 與 iPad 的 Safari 也不一樣，所以步驟說明依使用者用的瀏覽器與裝置寫出各自的按鈕位置。
 
@@ -98,7 +98,7 @@ flowchart TD
 - 選「不再顯示」：前端在這個瀏覽器記下使用者選過「不再顯示」，之後不再顯示提示。這個紀錄跟登入哪個帳號無關，前端依 ACCT-R17 清除帳號資料時也不清除這個紀錄。
 - 關閉提示：前端在這個分頁記下使用者關閉過提示，之後在這個分頁都不再顯示提示，重新整理頁面或瀏覽器重新載入這個分頁時也一樣。
 
-  不過使用者在新的分頁或視窗開啟 Taigu 時，提示會再出現。使用者結束瀏覽器再開啟、瀏覽器還原分頁時，提示會不會再出現，要看瀏覽器有沒有保留這個紀錄，例如 iPhone 的 Safari 不保留，所以提示會再出現（見 architecture.md「安裝 Taigu」）。
+  不過使用者在新的分頁或視窗開啟 Taigu 時，提示會再出現。使用者結束瀏覽器再開啟、瀏覽器還原分頁時，提示會不會再出現，要看瀏覽器有沒有保留這個紀錄，例如 iPhone 的 Safari 不保留（在 iOS 26.2 模擬器實測），所以提示會再出現。
 - 在能直接安裝的瀏覽器安裝 Taigu：安裝之後，前端在瀏覽器的分頁裡不提供安裝（INSTALL-R1），所以提示不再出現。
 
   不過在照步驟安裝的瀏覽器上，前端偵測不到使用者有沒有把 Taigu 加入主畫面，所以使用者加入之後，這些瀏覽器的分頁裡仍然有提示，使用者要選「不再顯示」或關閉提示。

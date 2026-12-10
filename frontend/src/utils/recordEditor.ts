@@ -28,6 +28,8 @@ const MAX_LOT_DECIMALS = 3;
 const PRICE_LIMIT_RATIO = 0.1;
 
 const RECENT_STOCK_LIMIT = 5;
+
+// A setting of this browser, not account data, so logging out (ACCT-R17) keeps it.
 const QUANTITY_UNIT_STORAGE_KEY = "record_editor_quantity_unit";
 
 export function formatEditorDate(dateString: string, todayDateString: string): string {
