@@ -1,4 +1,6 @@
-from datetime import date, datetime, timedelta
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
@@ -118,7 +120,7 @@ class TestFetchAndStoreRealtimeStockInfo:
         mock_logger.info.assert_any_call("All realtime stock info updated!")
 
         mock_store_market.assert_called_once_with(
-            market=TradeType.TSE,
+            market_id=TradeType.TSE,
             date_=date(2023, 12, 1),
             minutes_after_opening=90,
             price=15050.0,
@@ -499,22 +501,6 @@ class TestStoreMarketIndexPerMinute:
         mock_delete_cache.assert_called_once_with(market)
 
     @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete")
-    def test_later_value_replaces_point(self, mock_delete_cache: Mock) -> None:
-        """The 13:30 point must take each later value, or it keeps one from before
-        the close."""
-        _store_market_index_per_minute(
-            TradeType.TSE, date(2023, 12, 1), 270, 15000.0, 50.0
-        )
-        _store_market_index_per_minute(
-            TradeType.TSE, date(2023, 12, 1), 270, 15020.0, 70.0
-        )
-
-        assert list(
-            MarketIndexPerMinute.objects.values_list("number", "price", "fluct_price")
-        ) == [(270, 15020.0, 70.0)]
-        assert mock_delete_cache.call_count == 2
-
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete")
     def test_deletes_points_of_previous_trading_day(
         self, mock_delete_cache: Mock
     ) -> None:
@@ -547,39 +533,95 @@ class TestStoreMarketIndexPerMinute:
         ]
 
 
-def _make_realtime_quote(symbol: str, price: float, yesterday_price: float) -> dict:
+_TRADING_DATE = date(2023, 12, 1)
+
+
+def _make_realtime_quote(symbol: str, **fields: str) -> dict:
     return {
         "c": symbol,
         "d": "20231201",
         "v": "1000",
-        "y": str(yesterday_price),
-        "z": str(price),
+        "y": "-",
+        "z": "-",
         "a": "-",
         "b": "-",
         "u": "-",
         "w": "-",
-    }
+    } | fields
+
+
+@contextmanager
+def _received_at(hour: int, minute: int) -> Iterator[None]:
+    now = datetime.combine(
+        _TRADING_DATE, time(hour, minute), tzinfo=ZoneInfo("Asia/Taipei")
+    )
+    with patch("main.market.services.timezone.localtime", return_value=now):
+        yield
+
+
+def _fetch_at(hour: int, minute: int, quotes: list[dict]) -> None:
+    response = Mock()
+    response.json.return_value = {"msgArray": quotes}
+    with (
+        _received_at(hour, minute),
+        patch("main.market.services.requests.get", return_value=response),
+        patch("main.market.services.TimeSeriesStockInfoCacheManager"),
+    ):
+        fetch_and_store_realtime_stock_info()
 
 
 @pytest.mark.django_db(transaction=True)
-class TestFetchStoresIntradayPoints:
-    @staticmethod
-    def _fetch_at(hour: int, minute: int, quotes: list[dict]) -> None:
-        received_at = datetime(
-            2023, 12, 1, hour, minute, tzinfo=ZoneInfo("Asia/Taipei")
+class TestFetchAndStoreRealtimeStockInfoInDatabase:
+    @pytest.fixture
+    def company(self) -> Company:
+        return Company.objects.create(
+            stock_id="2330", name="台積電", trade_type=TradeType.TSE, business="半導體"
         )
-        response = Mock()
-        response.json.return_value = {"msgArray": quotes}
-        with (
-            patch("main.market.services.timezone.localtime", return_value=received_at),
-            patch("main.market.services.requests.get", return_value=response),
-            patch("main.market.services.TimeSeriesStockInfoCacheManager"),
-        ):
-            fetch_and_store_realtime_stock_info()
+
+    @pytest.mark.scenario("MKT-R2.3")
+    def test_only_bid_takes_upper_limit(self, company: Company) -> None:
+        _fetch_at(
+            10, 0, [_make_realtime_quote("2330", y="100", b="109.5", u="110", w="90")]
+        )
+
+        info = StockInfo.objects.get(company=company)
+        assert (info.close_price, info.fluct_price) == (110.0, 10.0)
+
+    @pytest.mark.scenario("MKT-R2.4")
+    def test_no_deal_bid_or_ask_takes_yesterday_price(self, company: Company) -> None:
+        _fetch_at(10, 0, [_make_realtime_quote("2330", y="100", u="110", w="90")])
+
+        info = StockInfo.objects.get(company=company)
+        assert (info.close_price, info.fluct_price) == (100.0, 0.0)
+
+    @pytest.mark.scenario("MKT-R3.1")
+    def test_quantity_is_lots_times_1000(self, company: Company) -> None:
+        _fetch_at(10, 0, [_make_realtime_quote("2330", v="25000", y="100", z="102.5")])
+
+        assert StockInfo.objects.get(company=company).quantity == 25_000_000
+
+    @pytest.mark.scenario("MKT-R4.1")
+    def test_closed_day_keeps_price_and_writes_no_close(self, company: Company) -> None:
+        StockInfo.objects.create(
+            company=company,
+            date=_TRADING_DATE - timedelta(days=1),
+            quantity=0,
+            close_price=102.5,
+            fluct_price=2.5,
+        )
+        quote = _make_realtime_quote("2330", d="20231130", y="100", z="105")
+
+        _fetch_at(10, 0, [quote])
+        with _received_at(15, 0):
+            update_all_stocks_history()
+
+        assert StockInfo.objects.get(company=company).close_price == 102.5
+        assert not StockPricePerMinute.objects.exists()
+        assert not History.objects.filter(date=_TRADING_DATE).exists()
 
     @pytest.mark.scenario("MKT-R5.1")
     def test_index_fetched_at_minute_adds_point(self) -> None:
-        self._fetch_at(10, 30, [_make_realtime_quote("t00", 15000.0, 14950.0)])
+        _fetch_at(10, 30, [_make_realtime_quote("t00", z="15000.0", y="14950.0")])
 
         assert list(
             MarketIndexPerMinute.objects.filter(market=TradeType.TSE).values_list(
@@ -591,8 +633,8 @@ class TestFetchStoresIntradayPoints:
     def test_index_fetched_after_close_updates_closing_point(self) -> None:
         """Each fetch after 13:30 updates the 13:30 point, so the point holds the
         close once any fetch after TWSE publishes it succeeds."""
-        self._fetch_at(13, 30, [_make_realtime_quote("t00", 15000.0, 14950.0)])
-        self._fetch_at(13, 45, [_make_realtime_quote("t00", 15020.0, 14950.0)])
+        _fetch_at(13, 30, [_make_realtime_quote("t00", z="15000.0", y="14950.0")])
+        _fetch_at(13, 45, [_make_realtime_quote("t00", z="15020.0", y="14950.0")])
 
         assert list(
             MarketIndexPerMinute.objects.filter(market=TradeType.TSE).values_list(
@@ -601,15 +643,14 @@ class TestFetchStoresIntradayPoints:
         ) == [(270, 15020.0)]
 
     @pytest.mark.scenario("MKT-R6.2")
-    def test_stock_price_fetched_after_close_updates_closing_point(self) -> None:
+    def test_stock_price_fetched_after_close_updates_closing_point(
+        self, company: Company
+    ) -> None:
         """A failed fetch after 13:30 must not leave the 13:30 point at a price from
         before the close, so every later fetch updates it."""
-        company = Company.objects.create(
-            stock_id="2330", name="台積電", trade_type=TradeType.TSE, business="半導體"
-        )
         StockPricePerMinute.objects.create(
             company=company,
-            date=date(2023, 12, 1),
+            date=_TRADING_DATE,
             number=270,
             price=1000.0,
             fluct_price=0.0,
@@ -618,10 +659,10 @@ class TestFetchStoresIntradayPoints:
             "number", "price"
         )
 
-        self._fetch_at(13, 45, [_make_realtime_quote("2330", 1003.0, 1000.0)])
+        _fetch_at(13, 45, [_make_realtime_quote("2330", z="1003.0", y="1000.0")])
         assert list(points.all()) == [(270, 1003.0)]
 
-        self._fetch_at(13, 59, [_make_realtime_quote("2330", 1005.0, 1000.0)])
+        _fetch_at(13, 59, [_make_realtime_quote("2330", z="1005.0", y="1000.0")])
         assert list(points.all()) == [(270, 1005.0)]
 
 
@@ -880,7 +921,40 @@ class TestUpdateAllStocksHistory:
         )
 
     @pytest.mark.scenario("MKT-R8.1")
-    @pytest.mark.django_db
+    @patch("main.market.services.timezone.localdate", return_value=_TRADING_DATE)
+    def test_writes_closes_and_closing_index_from_last_point(
+        self, _mock_localdate: Mock
+    ) -> None:
+        company = Company.objects.create(stock_id="2330", trade_type=TradeType.TSE)
+        StockInfo.objects.create(
+            company=company,
+            date=_TRADING_DATE,
+            quantity=25_000_000,
+            close_price=1000.0,
+            fluct_price=0.0,
+        )
+        for number, price in ((0, 14900.0), (270, 15000.0)):
+            MarketIndexPerMinute.objects.create(
+                market=TradeType.TSE,
+                date=_TRADING_DATE,
+                number=number,
+                price=price,
+                fluct_price=0.0,
+            )
+
+        update_all_stocks_history()
+
+        assert list(
+            History.objects.filter(company=company).values_list(
+                "date", "close_price", "quantity"
+            )
+        ) == [(_TRADING_DATE, 1000.0, 25_000_000)]
+        assert list(
+            MarketIndexHistory.objects.filter(market=TradeType.TSE).values_list(
+                "date", "close_price"
+            )
+        ) == [(_TRADING_DATE, 15000.0)]
+
     def test_update_market_indices_history(self) -> None:
         today = date.today()
         MarketIndexPerMinute.objects.create(

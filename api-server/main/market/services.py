@@ -30,7 +30,7 @@ from main.market.models import (
 logger = logging.getLogger(__name__)
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-_INDEX_ID_TO_MARKET = {"t00": TradeType.TSE, "o00": TradeType.OTC}
+_INDEX_ID_TO_MARKET_ID = {"t00": TradeType.TSE, "o00": TradeType.OTC}
 _HISTORY_RETENTION = timedelta(days=365)
 _MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 
@@ -69,7 +69,8 @@ def fetch_and_store_realtime_stock_info() -> None:
         "pk", "trade_type"
     )
     symbols = [
-        f"{market}_{index_id}.tw" for index_id, market in _INDEX_ID_TO_MARKET.items()
+        f"{market_id}_{index_id}.tw"
+        for index_id, market_id in _INDEX_ID_TO_MARKET_ID.items()
     ] + [f"{x['trade_type']}_{x['pk']}.tw" for x in query_set]
     batches = [symbols[i : i + batch_size] for i in range(0, len(symbols), batch_size)]
     batch_count = len(batches)
@@ -206,10 +207,12 @@ def _fetch_and_store_realtime_stock_batch(
                     # means the market has not opened today.
                     if today == date_ and price:
                         fluct_price = round(price - yesterday_price, 2)
-                        if (market := _INDEX_ID_TO_MARKET.get(company_id)) is not None:
+                        if (
+                            market_id := _INDEX_ID_TO_MARKET_ID.get(company_id)
+                        ) is not None:
                             if minutes_after_opening is not None:
                                 _store_market_index_per_minute(
-                                    market=market,
+                                    market_id=market_id,
                                     date_=date_,
                                     minutes_after_opening=minutes_after_opening,
                                     price=price,
@@ -289,18 +292,20 @@ def _bulk_store_stock_price_per_minute(
 
 
 def _store_market_index_per_minute(
-    market: str,
+    market_id: str,
     date_: date,
     minutes_after_opening: int,
     price: float,
     fluct_price: float,
 ) -> None:
     with transaction.atomic():
-        MarketIndexPerMinute.objects.filter(market=market).exclude(date=date_).delete()
+        MarketIndexPerMinute.objects.filter(market=market_id).exclude(
+            date=date_
+        ).delete()
         MarketIndexPerMinute.objects.bulk_create(
             [
                 MarketIndexPerMinute(
-                    market=market,
+                    market=market_id,
                     date=date_,
                     number=minutes_after_opening,
                     price=price,
@@ -311,7 +316,7 @@ def _store_market_index_per_minute(
             update_fields=["price", "fluct_price"],
             unique_fields=["market", "date", "number"],
         )
-    TimeSeriesStockInfoCacheManager.delete(market)
+    TimeSeriesStockInfoCacheManager.delete(market_id)
 
 
 def update_company_list() -> None:
