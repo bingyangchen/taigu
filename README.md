@@ -243,7 +243,7 @@ cd ~/taigu
 make shell-api-server
     # In the api-server container:
     python manage.py backfill_all_stocks_history
-    python manage.py correct_market_indices_history --since 2026-06-13
+    python manage.py correct_market_indices_history --since <date>
     python manage.py backfill_security_types
     exit
 ```

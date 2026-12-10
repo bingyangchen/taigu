@@ -1036,14 +1036,14 @@ class TestUpdateAllStocksHistory:
         ).exists()
 
 
-def _make_daily_quotes_response(payload: dict) -> Mock:
+def _make_json_response(payload: dict) -> Mock:
     response = Mock()
     response.json.return_value = payload
     return response
 
 
 def _make_otc_quotes_response(rows: list[list[str]]) -> Mock:
-    return _make_daily_quotes_response(
+    return _make_json_response(
         {
             "stat": "ok",
             "tables": [{"fields": ["代號", "名稱", "收盤", "成交股數"], "data": rows}],
@@ -1079,7 +1079,7 @@ class TestBackfillAllStocksHistory:
             close_price=1.0,
         )
         date_to_response = {
-            "20261020": _make_daily_quotes_response(
+            "20261020": _make_json_response(
                 {
                     "stat": "OK",
                     "tables": [
@@ -1121,7 +1121,7 @@ class TestBackfillAllStocksHistory:
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
         mock_get.side_effect = [
-            _make_daily_quotes_response(_TWSE_CLOSED_RESPONSE),
+            _make_json_response(_TWSE_CLOSED_RESPONSE),
             _make_otc_quotes_response([]),
         ] * 2
 
@@ -1163,7 +1163,7 @@ class TestBackfillAllStocksHistory:
     ) -> None:
         """A rerun cannot fix a changed format, so the backfill stops instead of
         logging the same failure for every date."""
-        mock_get.return_value = _make_daily_quotes_response(payload)
+        mock_get.return_value = _make_json_response(payload)
 
         with pytest.raises(ValueError, match="Unexpected response|No table"):
             backfill_all_stocks_history()
@@ -1238,7 +1238,7 @@ class TestUpdateMaterialFacts:
 
 
 def _make_taiex_month_response(rows: list[list[str]]) -> Mock:
-    return _make_daily_quotes_response(
+    return _make_json_response(
         {
             "stat": "OK",
             "fields": ["日期", "開盤指數", "最高指數", "最低指數", "收盤指數"],
@@ -1248,7 +1248,7 @@ def _make_taiex_month_response(rows: list[list[str]]) -> Mock:
 
 
 def _make_tpex_index_month_response(rows: list[list[str]]) -> Mock:
-    return _make_daily_quotes_response(
+    return _make_json_response(
         {
             "stat": "ok",
             "tables": [
@@ -1261,10 +1261,6 @@ def _make_tpex_index_month_response(rows: list[list[str]]) -> Mock:
     )
 
 
-def _get_month_param(params: dict) -> str:
-    return params.get("date") or params["d"]
-
-
 @pytest.mark.django_db
 @patch("main.market.services.sleep")
 @patch("main.market.services.timezone.localdate", return_value=date(2026, 12, 10))
@@ -1273,9 +1269,9 @@ class TestCorrectMarketIndicesHistory:
     def test_replaces_closes_from_since_date(
         self, mock_get: Mock, _mock_localdate: Mock, mock_sleep: Mock
     ) -> None:
-        """The command replaces closing indices stored from the last intraday point
-        with the closes TWSE and TPEx publish, and fills in a missing one, while
-        closes before the given date stay as they were."""
+        """A closing index taken from a wrong intraday point is replaced, so the
+        index history page shows the close TWSE and TPEx publish, while closes
+        before the given date, which nobody asked to correct, stay as they were."""
         MarketIndexHistory.objects.create(
             market=TradeType.TSE, date=date(2026, 11, 27), close_price=1.0
         )
@@ -1292,15 +1288,15 @@ class TestCorrectMarketIndicesHistory:
             "20261201": _make_taiex_month_response(
                 [["115/12/10", "1", "1", "1", "38,880.12"]]
             ),
-            "115/11": _make_tpex_index_month_response(
+            "2026/11/01": _make_tpex_index_month_response(
                 [["2026/11/30", "1", "1", "1", "300.10", "1"]]
             ),
-            "115/12": _make_tpex_index_month_response(
+            "2026/12/01": _make_tpex_index_month_response(
                 [["2026/12/10", "1", "1", "1", "310.27", "1"]]
             ),
         }
         mock_get.side_effect = lambda _url, params, timeout: month_to_response[
-            _get_month_param(params)
+            params["date"]
         ]
 
         correct_market_indices_history(date(2026, 11, 30))
@@ -1323,22 +1319,30 @@ class TestCorrectMarketIndicesHistory:
         """Before the first trading day of a month TWSE sends no data instead of an
         empty list, which is not an error."""
         month_to_response = {
-            "20261201": _make_daily_quotes_response(_TWSE_CLOSED_RESPONSE),
-            "115/12": _make_tpex_index_month_response([]),
+            "20261201": _make_json_response(_TWSE_CLOSED_RESPONSE),
+            "2026/12/01": _make_tpex_index_month_response([]),
         }
         mock_get.side_effect = lambda _url, params, timeout: month_to_response[
-            _get_month_param(params)
+            params["date"]
         ]
 
         correct_market_indices_history(date(2026, 12, 1))
 
         assert not MarketIndexHistory.objects.exists()
 
+    def test_rejects_a_date_after_today(
+        self, _mock_localdate: Mock, _mock_sleep: Mock
+    ) -> None:
+        """A mistyped date after today would otherwise correct nothing and still
+        look like a successful run."""
+        with pytest.raises(ValueError):
+            correct_market_indices_history(date(2026, 12, 11))
+
     @pytest.mark.parametrize(
         ("tpex_response", "expected_error"),
         [
             (ReadTimeout(), ReadTimeout),
-            (_make_daily_quotes_response({"stat": "error"}), ValueError),
+            (_make_json_response({"stat": "error"}), ValueError),
         ],
     )
     @patch("main.market.services.requests.get")
@@ -1357,7 +1361,7 @@ class TestCorrectMarketIndicesHistory:
         )
 
         def get(_url: str, params: dict, timeout: int) -> Mock:
-            if "d" in params:
+            if "/" in params["date"]:
                 if isinstance(tpex_response, Exception):
                     raise tpex_response
                 return tpex_response

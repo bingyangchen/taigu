@@ -37,8 +37,8 @@ _MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 _TWSE_NO_DATA_MESSAGE = "沒有符合條件的資料"
 
 # TWSE blocks clients that send requests too fast. Its realtime API allows 3
-# requests in 5 seconds; the backfill stays below that.
-_BACKFILL_REQUEST_INTERVAL_SECONDS = 2
+# requests in 5 seconds; the commands that fetch past data stay below that.
+_PAST_DATA_REQUEST_INTERVAL_SECONDS = 2
 
 
 class OutBoundRequestRateLimiter:
@@ -444,16 +444,18 @@ def correct_market_indices_history(since: date) -> None:
     stored closing indices as they were.
     """
     today = timezone.localdate()
+    if since > today:
+        raise ValueError(f"{since} is after today")
     corrected_closes = []
     month = since.replace(day=1)
     while month <= today:
-        for market_id, fetch_month_closes in _MARKET_ID_TO_INDEX_CLOSES_FETCHER.items():
+        for market, fetch_month_closes in _MARKET_TO_INDEX_CLOSES_FETCHER.items():
             corrected_closes.extend(
-                MarketIndexHistory(market=market_id, date=day, close_price=close)
+                MarketIndexHistory(market=market, date=day, close_price=close)
                 for day, close in fetch_month_closes(month).items()
                 if since <= day <= today
             )
-            sleep(_BACKFILL_REQUEST_INTERVAL_SECONDS)
+            sleep(_PAST_DATA_REQUEST_INTERVAL_SECONDS)
         month = (month + timedelta(days=31)).replace(day=1)
     MarketIndexHistory.objects.bulk_create(
         corrected_closes,
@@ -463,7 +465,7 @@ def correct_market_indices_history(since: date) -> None:
     )
 
 
-def _fetch_taiex_closes(month: date) -> dict[date, float]:
+def _fetch_tse_index_closes(month: date) -> dict[date, float]:
     """Return the TAIEX close of each trading day in the month of `month`."""
     response = requests.get(
         ThirdPartyApi.market_index_by_month[TradeType.TSE],
@@ -487,15 +489,11 @@ def _fetch_taiex_closes(month: date) -> dict[date, float]:
     }
 
 
-def _fetch_tpex_index_closes(month: date) -> dict[date, float]:
+def _fetch_otc_index_closes(month: date) -> dict[date, float]:
     """Return the TPEx index close of each trading day in the month of `month`."""
     response = requests.get(
         ThirdPartyApi.market_index_by_month[TradeType.OTC],
-        params={
-            "l": "zh-tw",
-            "d": f"{month.year - 1911}/{month.month:02d}",
-            "o": "json",
-        },
+        params={"date": month.strftime("%Y/%m/%d"), "response": "json"},
         timeout=20,
     )
     response.raise_for_status()
@@ -515,9 +513,9 @@ def _fetch_tpex_index_closes(month: date) -> dict[date, float]:
     }
 
 
-_MARKET_ID_TO_INDEX_CLOSES_FETCHER = {
-    TradeType.TSE: _fetch_taiex_closes,
-    TradeType.OTC: _fetch_tpex_index_closes,
+_MARKET_TO_INDEX_CLOSES_FETCHER = {
+    TradeType.TSE: _fetch_tse_index_closes,
+    TradeType.OTC: _fetch_otc_index_closes,
 }
 
 
@@ -573,7 +571,7 @@ def backfill_all_stocks_history() -> list[tuple[str, date]]:
                 failures.append((market, day))
                 continue
             finally:
-                sleep(_BACKFILL_REQUEST_INTERVAL_SECONDS)
+                sleep(_PAST_DATA_REQUEST_INTERVAL_SECONDS)
             History.objects.bulk_create(
                 [
                     History(
