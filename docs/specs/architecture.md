@@ -586,5 +586,5 @@ sequenceDiagram
 - `StockInfo` 裡一檔股票最多只有一列，存的是最近一個交易日的行情。盤中每分鐘的 cron job 更新這一列，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。一檔股票還沒有價格（FAV-R10）時，依建立股票的 cron job 分成以下情況：
   - `update_company_list` 建立的股票：`update_company_list` 先建立一列 `close_price` 是 0 的資料（MKT-R10）。
   - `update_material_facts` 建立的股票：要等每分鐘的 cron job 第一次取得行情，`StockInfo` 才有這檔股票的那一列（MKT-R16）。
-- `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 欄位是這一列資料在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，值是 0 到 270，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270；後端的 cron job 把 13:30 以後抓到的行情都寫進 `number` 是 270 的那一列（MKT-R5、MKT-R6）。
+- `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 欄位是這一列資料在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
 - `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增；使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。
