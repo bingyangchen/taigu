@@ -95,7 +95,7 @@ flowchart LR
 
 ### 前端的 Build
 
-Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。`frontend/Dockerfile` 的 base image 另外寫了 Node 版本，升級 Node 時要跟 `.node-version` 一起改。
+Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
 
 > 設計理由：Pages 專案不設定環境變數 `NODE_VERSION`，因為 `NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測。
 
@@ -397,7 +397,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
 - `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，依 [VirtualKeyboard API 的規格](https://www.w3.org/TR/virtual-keyboard/)，這時螢幕鍵盤蓋在頁面上，viewport 不隨鍵盤縮小，所以前端在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect` 判斷要不要隱藏安裝提示，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。`useKeyboardViewport` 只讀 `visualViewport`，所以用它判斷鍵盤有沒有開著的處理（例如窄版編輯頁固定在鍵盤上方、ACCT-R18 在鍵盤開著時收起提示）在這些瀏覽器預期不會作用。這件事還沒實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 - 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。
-- App 的頁面所在的 `Main`、`Settings` 與 `Admin` 都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.ts`），關掉瀏覽器的連結與圖片選單，哪些選單關掉、為什麼只在 app 的頁面關掉，寫在這個檔案的註解。新增 app 的頁面時，要把頁面放在這三個元件底下。
+- App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.ts`），關掉瀏覽器的連結與圖片選單，哪些選單關掉、為什麼只在 app 的頁面關掉，寫在這個檔案的註解。前台的頁面由 `Main` 呼叫，設定頁由 `Settings` 呼叫，後台的頁面由 `Admin.tsx` 的 `AdminShell` 呼叫，所以新增 app 的頁面時，要把頁面放在這三個元件底下。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。
   - `shouldUseSurfaceMobileShell` 成立時加上 `main-page-surface-shell-scroll`，背景是 `--color-bg-surface`。
@@ -584,7 +584,7 @@ sequenceDiagram
   > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
 - `StockInfo` 裡一檔股票最多只有一列，存的是最近一個交易日的行情。盤中每分鐘的 cron job 更新這一列，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。一檔股票還沒有價格（FAV-R10）時，依建立股票的 cron job 分成以下情況：
-  - `update_company_list` 建立的股票：`update_company_list` 先建立一列 `close_price` 是 0 的資料。
-  - `update_material_facts` 建立的股票：要等每分鐘的 cron job 第一次取得行情，`StockInfo` 才有這檔股票的那一列。
+  - `update_company_list` 建立的股票：`update_company_list` 先建立一列 `close_price` 是 0 的資料（MKT-R10）。
+  - `update_material_facts` 建立的股票：要等每分鐘的 cron job 第一次取得行情，`StockInfo` 才有這檔股票的那一列（MKT-R16）。
 - `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 欄位是這一列資料在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
 - `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增；使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。

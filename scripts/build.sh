@@ -32,6 +32,7 @@ else
 
     echo "Building frontend..."
     docker build -t "$DOCKER_USERNAME/frontend:$target_env" --target final \
+        --build-arg NODE_VERSION="$(cat frontend/.node-version)" \
         --platform linux/$arch ./frontend
 
     echo "Building scheduler..."

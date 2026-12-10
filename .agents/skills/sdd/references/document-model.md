@@ -17,7 +17,7 @@ This file says what each document under `docs/`, `tests/manual/`, and `design/` 
 
 Specs on the `main` branch describe only what the code on `main` implements. Two parts are the exception: the positioning, target users, scope, and non-goals in `product.md`, and the whole of `ui-guidelines.md`. They describe the intended product and bound every plan and change. A screen on `main` that breaks a rule of `ui-guidelines.md` has a bug, and fixing it restores spec'd behavior. A plan or a change writes future behavior into the spec files on its branch, and that text reaches `main` only when the PR merges together with the code that implements it.
 
-The capability map in `architecture.md` lists every capability and links its spec. A capability without a spec has only the code on `main` to describe its behavior until a backfill writes one.
+The capability map in `architecture.md` lists every capability and links its spec once it has one. A capability without a spec has only the code on `main` to describe its behavior until a backfill writes one.
 
 Archived plans are history. Never treat them as current guidance; read them only to understand why something is the way it is. The requirement and scenario IDs in them, and in merged PR descriptions, are the IDs of their time: an ID may since have been removed, moved to another spec, or reused.
 
