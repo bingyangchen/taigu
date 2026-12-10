@@ -642,6 +642,19 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
             )
         ) == [(270, 15020.0)]
 
+    @pytest.mark.scenario("MKT-R5.3")
+    def test_index_without_value_keeps_closing_point(self) -> None:
+        """A fetch without the index must not overwrite the close with yesterday's
+        index, which the stock fallback of MKT-R2 would pick."""
+        _fetch_at(13, 45, [_make_realtime_quote("t00", z="15020.0", y="14950.0")])
+        _fetch_at(13, 59, [_make_realtime_quote("t00", y="14950.0")])
+
+        assert list(
+            MarketIndexPerMinute.objects.filter(market=TradeType.TSE).values_list(
+                "number", "price"
+            )
+        ) == [(270, 15020.0)]
+
     @pytest.mark.scenario("MKT-R6.2")
     def test_stock_price_fetched_after_close_updates_closing_point(
         self, company: Company
