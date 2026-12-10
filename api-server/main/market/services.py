@@ -149,15 +149,19 @@ def _fetch_and_store_realtime_stock_batch(
                     if date_ != today:
                         continue
 
-                    yesterday_price = _parse_quote_number(row.get("y")) or 0.0
+                    yesterday_price = _parse_quote_price(row.get("y")) or 0.0
                     if (
                         market_id := _INDEX_ID_TO_MARKET_ID.get(company_id)
                     ) is not None:
-                        # An index quote has only the current value and yesterday's
-                        # close; it has no bid, ask, or price limits for the stock
-                        # fallback of MKT-R2 to use.
-                        index_value = _parse_quote_number(row.get("z"))
-                        if index_value and minutes_after_opening is not None:
+                        # An index takes only the value TWSE reports (MKT-R5). The
+                        # stock fallback of MKT-R2 would end at yesterday's close,
+                        # because an index quote has only "z" and "y" (seen in the
+                        # TWSE realtime API), and overwrite the closing point.
+                        index_value = _parse_quote_price(row.get("z"))
+                        if (
+                            index_value is not None
+                            and minutes_after_opening is not None
+                        ):
                             _store_market_index_per_minute(
                                 market_id=market_id,
                                 date_=date_,
@@ -167,8 +171,8 @@ def _fetch_and_store_realtime_stock_batch(
                             )
                         continue
 
-                    price = _determine_stock_price(row, yesterday_price)
-                    if not price:
+                    price = _determine_stock_price(row)
+                    if price is None:
                         continue
 
                     fluct_price = round(price - yesterday_price, 2)
@@ -208,11 +212,11 @@ def _fetch_and_store_realtime_stock_batch(
             connections.close_all()
 
 
-def _parse_quote_number(value: str | None) -> float | None:
-    """Return a number of a TWSE realtime quote, which sends "-" for none."""
-    if value in (None, "-"):
+def _parse_quote_price(value: str | None) -> float | None:
+    """Return a price of a TWSE realtime quote, which sends "-" or 0 for none."""
+    if value in (None, "-") or (price := round(float(value), 2)) <= 0:
         return None
-    return round(float(value), 2)
+    return price
 
 
 def _parse_quote_prices(value: str | None) -> list[float]:
@@ -226,23 +230,22 @@ def _parse_quote_prices(value: str | None) -> list[float]:
     ]
 
 
-def _determine_stock_price(quote: dict, yesterday_price: float) -> float:
-    """Return a stock's current price by the fallback order of MKT-R2, or 0 when the
-    quote has none."""
-    if current_dealt_price := _parse_quote_number(quote.get("z")):
+def _determine_stock_price(row: dict) -> float | None:
+    """Return a stock's current price by the fallback order of MKT-R2."""
+    if (current_dealt_price := _parse_quote_price(row.get("z"))) is not None:
         return current_dealt_price
 
-    ask_prices = _parse_quote_prices(quote.get("a"))
-    bid_prices = _parse_quote_prices(quote.get("b"))
+    ask_prices = _parse_quote_prices(row.get("a"))
+    bid_prices = _parse_quote_prices(row.get("b"))
     if ask_prices and bid_prices:
         return round((min(ask_prices) + max(bid_prices)) / 2, 2)
-    price_upper_bound = _parse_quote_number(quote.get("u"))
+    price_upper_bound = _parse_quote_price(row.get("u"))
     if bid_prices and price_upper_bound is not None:
         return price_upper_bound
-    price_lower_bound = _parse_quote_number(quote.get("w"))
+    price_lower_bound = _parse_quote_price(row.get("w"))
     if ask_prices and price_lower_bound is not None:
         return price_lower_bound
-    return yesterday_price
+    return _parse_quote_price(row.get("y"))
 
 
 def _get_minutes_after_opening(now: datetime) -> int | None:

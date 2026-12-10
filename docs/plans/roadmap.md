@@ -251,9 +251,9 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 讓開發者在本機 Docker 環境按需執行 profiling，找出 API request 與 cron job 耗時最多的呼叫路徑。先各選一個 API endpoint 與 cron job，確認可以重複收集並解讀結果，並記下操作方式。
 
-### 手動檢查改成前端 Unit Test
+### 手動檢查改成 Unit Test
 
-讓前端 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。`tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。
+讓 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。`tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。後端也一樣：只寫入 DB 的步驟可以用經過 DB 的 pytest 驗證，例如 MKT-R10.1 把新股票加進清單、取得價格的那兩步，只有搜尋畫面需要留在手動檢查。
 
 ### 外部服務的 Integration Test
 

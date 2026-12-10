@@ -486,19 +486,19 @@ class TestFetchAndStoreRealtimeStockInfo:
 
 @pytest.mark.django_db
 class TestStoreMarketIndexPerMinute:
-    @pytest.mark.parametrize("market", [TradeType.TSE, TradeType.OTC])
+    @pytest.mark.parametrize("market_id", [TradeType.TSE, TradeType.OTC])
     @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete")
     def test_stores_point_and_invalidates_cache(
-        self, mock_delete_cache: Mock, market: str
+        self, mock_delete_cache: Mock, market_id: str
     ) -> None:
-        _store_market_index_per_minute(market, date(2023, 12, 1), 90, 15000.0, 50.0)
+        _store_market_index_per_minute(market_id, date(2023, 12, 1), 90, 15000.0, 50.0)
 
         assert list(
-            MarketIndexPerMinute.objects.filter(market=market).values_list(
+            MarketIndexPerMinute.objects.filter(market=market_id).values_list(
                 "date", "number", "price", "fluct_price"
             )
         ) == [(date(2023, 12, 1), 90, 15000.0, 50.0)]
-        mock_delete_cache.assert_called_once_with(market)
+        mock_delete_cache.assert_called_once_with(market_id)
 
     @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete")
     def test_deletes_points_of_previous_trading_day(
