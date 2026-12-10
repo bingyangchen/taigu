@@ -16,7 +16,7 @@ Every change to spec'd behavior reaches `main` in one PR together with the spec 
 | `references/change.md` | Recommending or making a change |
 | `references/backfill.md` | Writing the spec of a capability that has none |
 | `references/review.md` | Running a review that a procedure names, and handling its findings |
-| `references/spec-conventions.md` | Writing or editing anything in `docs/specs/` or `tests/manual/`, a code comment that records a decision, constraint, or tested behavior, or a test that names a scenario |
+| `references/spec-conventions.md` | Writing or editing anything in `docs/specs/` or `tests/manual/`, a code comment that records a decision, constraint, mechanism, or tested behavior, or a test that names a scenario |
 | `references/roadmap-conventions.md` | Editing `docs/plans/roadmap.md` |
 
 ## Choosing a Path
@@ -86,7 +86,7 @@ Changing the behavior of a capability that has no spec yet needs a backfill firs
 
 An edit is trivial when it meets both of these:
 
-- It changes no behavior, and no rule, decision, constraint, or tested behavior wherever it is recorded, a code comment included.
+- It changes no behavior, and no rule, decision, constraint, mechanism, or tested behavior wherever it is recorded, a code comment included.
 - A reader can confirm from the diff alone that it is right.
 
 Examples: typos, punctuation, formatter output, comment edits that change none of these, links, the roadmap's text and graphs, and drafts in `design/` that no plan lists. A PR that another rule of this skill calls a trivial PR, such as recording an issue in `roadmap.md` while working on `main`, is trivial too. Every other edit that does not meet both is not trivial; choose its path as "Plan or Change" describes. When you cannot tell whether an edit is trivial, treat it as not trivial, and choose between a plan and a change as "Plan or Change" describes. When you treat an edit as trivial, state in your report why it meets both.

@@ -1,6 +1,6 @@
 # Spec Conventions
 
-These conventions cover the capability specs, `architecture.md`, the code comments that record a decision, constraint, or tested behavior, the tests that name scenarios, and `tests/manual/`. The requirement format is in `templates/spec.md`.
+These conventions cover the capability specs, `architecture.md`, the code comments that record a decision, constraint, mechanism, or tested behavior, the tests that name scenarios, and `tests/manual/`. The requirement format is in `templates/spec.md`.
 
 ## Files and IDs
 
@@ -68,7 +68,7 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
   A choice that departs from a 預設 rule of `ui-guidelines.md` always gets a rationale: that file asks for a concrete reason for every departure, and without it a later agent reads the exception as a screen that breaks the rule.
 - Write the reason for the chosen option and, for each rejected option, the facts that rule it out, so a future agent does not propose it again. Leave out what mattered only while deciding: the option-by-option comparison, research notes, and anything the reader can infer from the choice itself. Behavior trade-offs go in the capability spec; technical trade-offs go with the decision, where "What a Spec Holds" places it.
-- Write every rationale, in capability specs and `architecture.md` alike, as a blockquote that starts with `> 設計理由：`, so readers recognize it at a glance and one grep finds them all. A rationale that comes from a plan ends with `完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。`; a rationale recorded without a plan, such as one that a change or a backfill writes, ends with its last reason. Each rationale covers one decision and follows the paragraph, table, or heading it explains, so the reader knows what it is about before reading it. Never stack rationales back to back: when several would end up adjacent, give each its own subsection under a heading that names what it explains.
+- Write every rationale, in capability specs and `architecture.md` alike, as a blockquote that starts with `> 設計理由：`, so readers recognize it at a glance and one grep finds them all. Such a rationale that comes from a plan ends with `完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。`; a rationale recorded without a plan, such as one that a change or a backfill writes, ends with its last reason. Each rationale covers one decision and follows the paragraph, table, or heading it explains, so the reader knows what it is about before reading it. Never stack rationales back to back: when several would end up adjacent, give each its own subsection under a heading that names what it explains.
 
 ## Verifying Scenarios
 
