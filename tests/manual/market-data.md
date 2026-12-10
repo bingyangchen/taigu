@@ -176,36 +176,6 @@
 
 預期：第 1 步印出 `0`，也就是 T01 沒有今天的收盤價。
 
-## MKT-R6.2 收盤後抓到的價格
-
-既有的 unit test 驗證 13:45 不記錄，但只驗證 14:00 算進 13:30 那一點，沒有驗證 13:59，這一段只檢查 13:59。這一段以測試股 T01 代替 2330。
-
-1. 執行下面的指令，先讓 T01 今天的盤中走勢只有 13:30 一點 1,000 元，再讓後端在 13:59 處理成交價 1,005 元的 T01 行情，最後印出點數與 13:30 那一點的價格：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
-   from datetime import date
-   from unittest.mock import Mock, patch
-   from django.utils import timezone
-   from main.market.models import StockPricePerMinute
-   from main.market.services import fetch_and_store_realtime_stock_info
-   today = date.today()
-   StockPricePerMinute.objects.filter(company_id='T01').delete()
-   StockPricePerMinute.objects.create(company_id='T01', date=today, number=270, price=1000.0, fluct_price=0.0)
-   row = {'c': 'T01', 'd': today.strftime('%Y%m%d'), 'v': '25000', 'y': '1000', 'z': '1005', 'a': '-', 'b': '-', 'u': '1100', 'w': '900'}
-   with patch('main.market.services.timezone.localtime', return_value=timezone.localtime().replace(hour=13, minute=59)), patch('main.market.services.Company.objects.filter') as company_filter, patch('main.market.services.requests.get') as get:
-       company_filter.return_value.values.return_value = [{'pk': 'T01', 'trade_type': 'tse'}]
-       get.return_value = Mock(json=Mock(return_value={'msgArray': [row]}))
-       fetch_and_store_realtime_stock_info()
-   points = StockPricePerMinute.objects.filter(company_id='T01', date=today)
-   print(points.count(), points.get(number=270).price)
-   "
-   ```
-
-2. 重設測試資料。
-
-預期：第 1 步印出 `1 1005.0`，也就是 13:59 之後沒有新增點，13:30 那一點變成 1,005 元。
-
 ## MKT-R8.1 交易日寫入收盤價與收盤指數
 
 既有的 unit test 只用一點驗證收盤指數，沒有驗證收盤指數取的是最後一點，也沒有驗證股票的收盤價與成交量。這一段以測試股 T01 代替 2330，並會改動大盤指數的資料，全部檢查完照共用準備第 12 步還原。

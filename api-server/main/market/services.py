@@ -16,11 +16,7 @@ from pyquery import PyQuery
 from requests import ConnectTimeout, JSONDecodeError, ReadTimeout, RequestException
 
 from main.market import Frequency, SecurityType, ThirdPartyApi, TradeType
-from main.market.cache import (
-    TimeSeriesStockInfo,
-    TimeSeriesStockInfoCacheManager,
-    TimeSeriesStockInfoPointData,
-)
+from main.market.cache import TimeSeriesStockInfoCacheManager
 from main.market.models import (
     Company,
     History,
@@ -36,6 +32,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 MARKET_INDICES = ("t00", "o00")
 _HISTORY_RETENTION = timedelta(days=365)
+_MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 
 _TWSE_NO_DATA_MESSAGE = "沒有符合條件的資料"
 
@@ -136,6 +133,7 @@ def _fetch_and_store_realtime_stock_batch(
         try:
             to_update_batch = []
             to_store_stock_price_batch = []
+            minutes_after_opening = _get_minutes_after_opening(received_at)
             intraday_slot_number = _get_intraday_five_minute_slot(received_at)
             today = timezone.localdate(received_at)
             for row in json_data["msgArray"]:
@@ -209,12 +207,14 @@ def _fetch_and_store_realtime_stock_batch(
                     if today == date_ and price:
                         fluct_price = round(price - yesterday_price, 2)
                         if company_id in MARKET_INDICES:
-                            _store_market_index_per_minute(
-                                id=company_id,
-                                date_=date_,
-                                price=price,
-                                fluct_price=fluct_price,
-                            )
+                            if minutes_after_opening is not None:
+                                _store_market_index_per_minute(
+                                    index_id=company_id,
+                                    date_=date_,
+                                    number=minutes_after_opening,
+                                    price=price,
+                                    fluct_price=fluct_price,
+                                )
                         else:
                             to_update_batch.append(
                                 StockInfo(
@@ -253,9 +253,12 @@ def _fetch_and_store_realtime_stock_batch(
 
 def _get_minutes_after_opening(now: datetime) -> int | None:
     minutes_after_opening = (now.hour - 9) * 60 + now.minute
-    if minutes_after_opening < 0 or (270 < minutes_after_opening < 298):
+    if minutes_after_opening < 0:
         return None
-    return min(minutes_after_opening, 270)
+
+    # Every fetch after the close updates the 13:30 point, so the point ends up
+    # holding the closing values that TWSE publishes after 13:30 (MKT-R5, MKT-R6).
+    return min(minutes_after_opening, _MARKET_CLOSE_MINUTE)
 
 
 def _get_intraday_five_minute_slot(now: datetime) -> int | None:
@@ -287,40 +290,24 @@ def _bulk_store_stock_price_per_minute(
 
 
 def _store_market_index_per_minute(
-    id: Literal["t00", "o00"], date_: date, price: float, fluct_price: float
+    index_id: Literal["t00", "o00"],
+    date_: date,
+    number: int,
+    price: float,
+    fluct_price: float,
 ) -> None:
-    minutes_after_opening = _get_minutes_after_opening(timezone.localtime())
-    if minutes_after_opening is None:
-        return
-
-    market_id = TradeType.TSE if id == "t00" else TradeType.OTC
-
-    delete_count, _ = (
-        MarketIndexPerMinute.objects.filter(market=market_id)
-        .exclude(date=date_)
-        .delete()
-    )
-    if delete_count:
-        TimeSeriesStockInfoCacheManager.delete(market_id)
-    elif (
-        previous_cache_data := TimeSeriesStockInfoCacheManager.get(market_id)
-    ) is not None:
-        current_data_to_cache = {
-            minutes_after_opening: TimeSeriesStockInfoPointData(
-                date=date_, price=price, fluct_price=fluct_price
-            )
-        }
-        current_data_to_cache.update(previous_cache_data.model_dump()["data"])
-        TimeSeriesStockInfoCacheManager.set(
-            market_id, TimeSeriesStockInfo(data=current_data_to_cache), 300
+    market_id = TradeType.TSE if index_id == "t00" else TradeType.OTC
+    with transaction.atomic():
+        MarketIndexPerMinute.objects.filter(market=market_id).exclude(
+            date=date_
+        ).delete()
+        MarketIndexPerMinute.objects.update_or_create(
+            market=market_id,
+            date=date_,
+            number=number,
+            defaults={"price": price, "fluct_price": fluct_price},
         )
-
-    MarketIndexPerMinute.objects.get_or_create(
-        market=market_id,
-        date=date_,
-        number=minutes_after_opening,
-        defaults={"price": price, "fluct_price": fluct_price},
-    )
+    TimeSeriesStockInfoCacheManager.delete(market_id)
 
 
 def update_company_list() -> None:
