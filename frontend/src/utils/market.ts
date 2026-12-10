@@ -209,28 +209,48 @@ export function makeVisibleMarketSids(context: MarketStocksContext): string[] {
   );
 }
 
+export const HISTORY_RANGES = ["1M", "1Q", "1Y"] as const;
+export type HistoryRange = (typeof HISTORY_RANGES)[number];
+
+export const HISTORY_RANGE_TO_DAYS: Record<HistoryRange, number> = {
+  "1M": 30,
+  "1Q": 91,
+  "1Y": 365,
+};
+
+// Month words read naturally where a day count such as 91 would not, and the windows
+// above are within a day or two of them.
+export const HISTORY_RANGE_TO_NAME: Record<HistoryRange, string> = {
+  "1M": "最近一個月",
+  "1Q": "最近三個月",
+  "1Y": "最近一年",
+};
+
 /**
- * The closes of the `days` days up to `today` (both included), each with the close
- * before it. The close before is taken from all of `dateToClose`, so the first
- * point of a range still has a change when an earlier close exists (STOCK-R5).
+ * The values of the `days` days up to `today` (both included), each with the value
+ * before it; `days` of Infinity keeps every value. The value before is taken from
+ * all of `dateToValue`, so the first point of a range still has a change when an
+ * earlier value exists (STOCK-R5, MKT-R15).
  */
-export function makeStockPriceHistory(
-  dateToClose: Record<string, number> | undefined,
+export function makeDailyHistory(
+  dateToValue: Record<string, number> = {},
   days: number,
   today: string,
 ): { dates: string[]; values: number[]; previousValues: (number | null)[] } {
-  const closes = dateToClose ?? {};
-  const allDates = Object.keys(closes).sort();
-  const firstDay = dateStringToDate(today);
-  firstDay.setDate(firstDay.getDate() - days + 1);
-  const firstDate = dateToDateString(firstDay);
-  const start = allDates.findIndex((date) => date >= firstDate);
+  const allDates = Object.keys(dateToValue).sort();
+  let start = 0;
+  if (Number.isFinite(days)) {
+    const firstDay = dateStringToDate(today);
+    firstDay.setDate(firstDay.getDate() - days + 1);
+    const firstDate = dateToDateString(firstDay);
+    start = allDates.findIndex((date) => date >= firstDate);
+  }
   const dates = start === -1 ? [] : allDates.slice(start);
   return {
     dates,
-    values: dates.map((date) => closes[date]),
+    values: dates.map((date) => dateToValue[date]),
     previousValues: dates.map((_, index) =>
-      start + index > 0 ? closes[allDates[start + index - 1]] : null,
+      start + index > 0 ? dateToValue[allDates[start + index - 1]] : null,
     ),
   };
 }

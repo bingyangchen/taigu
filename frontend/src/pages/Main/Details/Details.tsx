@@ -60,12 +60,15 @@ import type { RootState } from "../../../redux/store";
 import { store } from "../../../redux/store";
 import { COLORS } from "../../../styles/tokens";
 import type { MarketTab, MaterialFact } from "../../../types";
-import { formatDateWithWeekday, getTodayDateString } from "../../../utils/date";
+import { formatDateWithWeekday } from "../../../utils/date";
 import Env from "../../../utils/env";
 import {
   calculateMarketValue,
   getClose,
-  makeStockPriceHistory,
+  HISTORY_RANGE_TO_DAYS,
+  HISTORY_RANGE_TO_NAME,
+  HISTORY_RANGES,
+  makeDailyHistory,
   makeVisibleMarketSids,
 } from "../../../utils/market";
 import {
@@ -78,31 +81,20 @@ import { useMarketRefreshAfterRestore } from "../../../utils/network";
 import { splitHeldShares } from "../../../utils/recordEditor";
 import { navigateBack } from "../../../utils/router";
 import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
+import { getTaiwanDate } from "../../../utils/tradingSession";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import { useMergedState } from "../../../utils/useMergedState";
 import Util from "../../../utils/util";
 import { formatVolumeLots } from "../Market/marketRow";
 import styles from "./Details.module.scss";
 
-const CHART_MODE_TO_DAYS: Record<Exclude<StockDetailChartMode, "intraday">, number> = {
-  "1M": 30,
-  "1Q": 91,
-  "1Y": 365,
-};
-
-// The chips abbreviate the range, so the text beside them spells it out. Month words
-// read naturally where a day count such as 91 would not, and the windows above are
-// within a day or two of them.
-const CHART_MODE_TO_RANGE_NAME: Record<
-  Exclude<StockDetailChartMode, "intraday">,
-  string
-> = { "1M": "最近一個月", "1Q": "最近三個月", "1Y": "最近一年" };
-
 const CHART_MODE_OPTIONS: SegmentedControlOption[] = [
   { label: "今日", value: "intraday" },
-  { label: "1M", value: "1M", ariaLabel: "1M，最近一個月" },
-  { label: "1Q", value: "1Q", ariaLabel: "1Q，最近三個月" },
-  { label: "1Y", value: "1Y", ariaLabel: "1Y，最近一年" },
+  ...HISTORY_RANGES.map((range) => ({
+    label: range,
+    value: range,
+    ariaLabel: `${range}，${HISTORY_RANGE_TO_NAME[range]}`,
+  })),
 ];
 
 const selectNavigableSids = createSelector(
@@ -330,16 +322,17 @@ function Details() {
       ),
     [tradeRecords, cashDividendRecords, sid, marketValue],
   );
+  const today = getTaiwanDate(new Date());
   const stockPriceHistory = useMemo(
     () =>
       stockDetailChartMode === "intraday"
         ? null
-        : makeStockPriceHistory(
+        : makeDailyHistory(
             historicalPrices?.daily,
-            CHART_MODE_TO_DAYS[stockDetailChartMode],
-            getTodayDateString(),
+            HISTORY_RANGE_TO_DAYS[stockDetailChartMode],
+            today,
           ),
-    [historicalPrices, stockDetailChartMode],
+    [historicalPrices, stockDetailChartMode, today],
   );
   const isWaitingIntradayPrices = intradayPricesStatus === "loading";
   const isWaitingHistoricalPrices = historicalPricesStatus === "loading";
@@ -786,7 +779,7 @@ function Details() {
     const change = Math.round((values[values.length - 1] - first) * 100) / 100;
     return (
       <>
-        <span>{CHART_MODE_TO_RANGE_NAME[stockDetailChartMode]}</span>
+        <span>{HISTORY_RANGE_TO_NAME[stockDetailChartMode]}</span>
         <span className={`${styles.price_fluctuation} ${styles[getTone(change)]}`}>
           {formatStockChange(change, first)}
         </span>
@@ -848,7 +841,7 @@ function Details() {
         aria-label={
           stockDetailChartMode === "intraday"
             ? "今日走勢"
-            : `${CHART_MODE_TO_RANGE_NAME[stockDetailChartMode]}收盤價走勢`
+            : `${HISTORY_RANGE_TO_NAME[stockDetailChartMode]}收盤價走勢`
         }
       >
         {showChartLoadingState && <SkeletonOverlay className={styles.chart_overlay} />}

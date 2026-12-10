@@ -1,4 +1,7 @@
-from datetime import date, datetime, timedelta
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date, datetime, time, timedelta
+from time import time_ns
 from typing import Any
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
@@ -21,6 +24,7 @@ from main.market.services import (
     _get_minutes_after_opening,
     _store_market_index_per_minute,
     backfill_all_stocks_history,
+    correct_market_indices_history,
     fetch_and_store_realtime_stock_info,
     roc_date_string_to_date,
     update_all_stocks_history,
@@ -105,6 +109,7 @@ class TestFetchAndStoreRealtimeStockInfo:
                 "main.market.services.timezone.localdate",
                 return_value=date(2023, 12, 1),
             ),
+            patch("main.market.services._get_minutes_after_opening", return_value=90),
             patch(
                 "main.market.services._get_intraday_five_minute_slot", return_value=90
             ),
@@ -117,7 +122,11 @@ class TestFetchAndStoreRealtimeStockInfo:
         mock_logger.info.assert_any_call("All realtime stock info updated!")
 
         mock_store_market.assert_called_once_with(
-            id="t00", date_=date(2023, 12, 1), price=15050.0, fluct_price=50.0
+            market_id=TradeType.TSE,
+            date_=date(2023, 12, 1),
+            minutes_after_opening=90,
+            price=15050.0,
+            fluct_price=50.0,
         )
         mock_bulk_create.assert_called_once()
         mock_store_stock_price.assert_called_once()
@@ -127,7 +136,6 @@ class TestFetchAndStoreRealtimeStockInfo:
         assert stock_price_batch[0].number == 90
         assert stock_price_batch[0].price == 102.5
 
-    @pytest.mark.scenario("MKT-R6.2")
     @patch("main.market.services._bulk_store_stock_price_per_minute")
     @patch("main.market.services.requests.get")
     @patch("main.market.services._store_market_index_per_minute")
@@ -479,79 +487,211 @@ class TestFetchAndStoreRealtimeStockInfo:
 
 
 @pytest.mark.django_db
-class TestStoreMarketPerMinuteInfo:
-    @pytest.mark.scenario("MKT-R5.1")
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager")
-    @patch("main.market.services.MarketIndexPerMinute.objects.get_or_create")
-    @patch("main.market.services.MarketIndexPerMinute.objects.filter")
-    def test_store_market_per_minute_info_tse(
-        self,
-        mock_filter: Mock,
-        mock_get_or_create: Mock,
-        mock_cache_manager_class: Mock,
+class TestStoreMarketIndexPerMinute:
+    @pytest.mark.parametrize("market_id", [TradeType.TSE, TradeType.OTC])
+    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete")
+    def test_stores_point_and_invalidates_cache(
+        self, mock_delete_cache: Mock, market_id: str
     ) -> None:
-        mock_delete = Mock()
-        mock_delete.delete.return_value = (0, {})
-        mock_filter.return_value.exclude.return_value = mock_delete
+        _store_market_index_per_minute(market_id, date(2023, 12, 1), 90, 15000.0, 50.0)
 
-        mock_cache_manager = Mock()
-        mock_cache_manager.get.return_value = None
-        mock_cache_manager_class.return_value = mock_cache_manager
-
-        test_date = date(2023, 12, 1)
-
-        with patch("main.market.services.timezone.localtime") as mock_localtime:
-            mock_localtime.return_value = datetime(
-                2023, 12, 1, 10, 30, tzinfo=ZoneInfo("Asia/Taipei")
+        assert list(
+            MarketIndexPerMinute.objects.filter(market=market_id).values_list(
+                "date", "number", "price", "fluct_price"
             )
+        ) == [(date(2023, 12, 1), 90, 15000.0, 50.0)]
+        mock_delete_cache.assert_called_once_with(market_id)
 
-            _store_market_index_per_minute("t00", test_date, 15000.0, 50.0)
-
-        mock_get_or_create.assert_called_once_with(
+    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete")
+    def test_deletes_points_of_previous_trading_day(
+        self, mock_delete_cache: Mock
+    ) -> None:
+        MarketIndexPerMinute.objects.create(
             market=TradeType.TSE,
-            date=test_date,
-            number=90,  # (10-9)*60 + 30
-            defaults={"price": 15000.0, "fluct_price": 50.0},
+            date=date(2023, 11, 30),
+            number=270,
+            price=14950.0,
+            fluct_price=-50.0,
         )
-
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager")
-    @patch("main.market.services.MarketIndexPerMinute.objects.get_or_create")
-    @patch("main.market.services.MarketIndexPerMinute.objects.filter")
-    def test_store_market_per_minute_info_otc(
-        self,
-        mock_filter: Mock,
-        mock_get_or_create: Mock,
-        mock_cache_manager_class: Mock,
-    ) -> None:
-        mock_delete = Mock()
-        mock_delete.delete.return_value = (0, {})
-        mock_filter.return_value.exclude.return_value = mock_delete
-
-        mock_cache_manager = Mock()
-        mock_cache_manager.get.return_value = None
-        mock_cache_manager_class.return_value = mock_cache_manager
-
-        test_date = date(2023, 12, 1)
-
-        with patch("main.market.services.timezone.localtime") as mock_localtime:
-            mock_localtime.return_value = datetime(
-                2023, 12, 1, 10, 30, tzinfo=ZoneInfo("Asia/Taipei")
-            )
-
-            _store_market_index_per_minute("o00", test_date, 150.0, 2.0)
-
-        mock_get_or_create.assert_called_once_with(
+        MarketIndexPerMinute.objects.create(
             market=TradeType.OTC,
-            date=test_date,
-            number=90,
-            defaults={"price": 150.0, "fluct_price": 2.0},
+            date=date(2023, 11, 30),
+            number=270,
+            price=150.0,
+            fluct_price=1.0,
         )
+
+        _store_market_index_per_minute(
+            TradeType.TSE, date(2023, 12, 1), 0, 15000.0, 50.0
+        )
+
+        assert list(
+            MarketIndexPerMinute.objects.order_by("market").values_list(
+                "market", "date", "number"
+            )
+        ) == [
+            (TradeType.OTC, date(2023, 11, 30), 270),
+            (TradeType.TSE, date(2023, 12, 1), 0),
+        ]
+
+
+_TRADING_DATE = date(2023, 12, 1)
+
+
+def _make_realtime_quote(symbol: str, **fields: str) -> dict:
+    return {
+        "c": symbol,
+        "d": "20231201",
+        "v": "1000",
+        "y": "-",
+        "z": "-",
+        "a": "-",
+        "b": "-",
+        "u": "-",
+        "w": "-",
+    } | fields
+
+
+@contextmanager
+def _received_at(hour: int, minute: int) -> Iterator[None]:
+    now = datetime.combine(
+        _TRADING_DATE, time(hour, minute), tzinfo=ZoneInfo("Asia/Taipei")
+    )
+    with patch("main.market.services.timezone.localtime", return_value=now):
+        yield
+
+
+def _fetch_at(hour: int, minute: int, quotes: list[dict]) -> None:
+    response = Mock()
+    response.json.return_value = {"msgArray": quotes}
+    with (
+        _received_at(hour, minute),
+        patch("main.market.services.requests.get", return_value=response),
+        patch("main.market.services.TimeSeriesStockInfoCacheManager"),
+    ):
+        fetch_and_store_realtime_stock_info()
+
+
+@pytest.mark.django_db(transaction=True)
+class TestFetchAndStoreRealtimeStockInfoInDatabase:
+    @pytest.fixture
+    def company(self) -> Company:
+        return Company.objects.create(
+            stock_id="2330", name="台積電", trade_type=TradeType.TSE, business="半導體"
+        )
+
+    @pytest.mark.scenario("MKT-R2.3")
+    def test_only_bid_takes_upper_limit(self, company: Company) -> None:
+        _fetch_at(
+            10, 0, [_make_realtime_quote("2330", y="100", b="109.5", u="110", w="90")]
+        )
+
+        info = StockInfo.objects.get(company=company)
+        assert (info.close_price, info.fluct_price) == (110.0, 10.0)
+
+    @pytest.mark.scenario("MKT-R2.4")
+    def test_no_deal_bid_or_ask_takes_yesterday_price(self, company: Company) -> None:
+        _fetch_at(10, 0, [_make_realtime_quote("2330", y="100", u="110", w="90")])
+
+        info = StockInfo.objects.get(company=company)
+        assert (info.close_price, info.fluct_price) == (100.0, 0.0)
+
+    @pytest.mark.scenario("MKT-R3.1")
+    def test_quantity_is_lots_times_1000(self, company: Company) -> None:
+        _fetch_at(10, 0, [_make_realtime_quote("2330", v="25000", y="100", z="102.5")])
+
+        assert StockInfo.objects.get(company=company).quantity == 25_000_000
+
+    @pytest.mark.scenario("MKT-R4.1")
+    def test_closed_day_keeps_price_and_writes_no_close(self, company: Company) -> None:
+        StockInfo.objects.create(
+            company=company,
+            date=_TRADING_DATE - timedelta(days=1),
+            quantity=0,
+            close_price=102.5,
+            fluct_price=2.5,
+        )
+        quote = _make_realtime_quote("2330", d="20231130", y="100", z="105")
+
+        _fetch_at(10, 0, [quote])
+        with _received_at(15, 0):
+            update_all_stocks_history()
+
+        assert StockInfo.objects.get(company=company).close_price == 102.5
+        assert not StockPricePerMinute.objects.exists()
+        assert not History.objects.filter(date=_TRADING_DATE).exists()
+
+    @pytest.mark.scenario("MKT-R5.1")
+    def test_index_fetched_at_minute_adds_point(self) -> None:
+        _fetch_at(10, 30, [_make_realtime_quote("t00", z="15000.0", y="14950.0")])
+
+        assert list(
+            MarketIndexPerMinute.objects.filter(market=TradeType.TSE).values_list(
+                "number", "price"
+            )
+        ) == [(90, 15000.0)]
+
+    @pytest.mark.scenario("MKT-R5.2")
+    def test_index_fetched_after_close_updates_closing_point(self) -> None:
+        """Each fetch after 13:30 updates the 13:30 point, so the point holds the
+        close once any fetch after TWSE publishes it succeeds."""
+        _fetch_at(13, 30, [_make_realtime_quote("t00", z="15000.0", y="14950.0")])
+        _fetch_at(13, 45, [_make_realtime_quote("t00", z="15020.0", y="14950.0")])
+
+        assert list(
+            MarketIndexPerMinute.objects.filter(market=TradeType.TSE).values_list(
+                "number", "price"
+            )
+        ) == [(270, 15020.0)]
+
+    @pytest.mark.scenario("MKT-R5.3")
+    def test_index_without_value_keeps_closing_point(self) -> None:
+        """A fetch without the index must not overwrite the close with yesterday's
+        index, which the stock fallback of MKT-R2 would pick."""
+        _fetch_at(13, 45, [_make_realtime_quote("t00", z="15020.0", y="14950.0")])
+        _fetch_at(13, 59, [_make_realtime_quote("t00", y="14950.0")])
+
+        assert list(
+            MarketIndexPerMinute.objects.filter(market=TradeType.TSE).values_list(
+                "number", "price"
+            )
+        ) == [(270, 15020.0)]
+
+    @pytest.mark.scenario("MKT-R6.2")
+    def test_stock_price_fetched_after_close_updates_closing_point(
+        self, company: Company
+    ) -> None:
+        """A failed fetch after 13:30 must not leave the 13:30 point at a price from
+        before the close, so every later fetch updates it."""
+        StockPricePerMinute.objects.create(
+            company=company,
+            date=_TRADING_DATE,
+            number=270,
+            price=1000.0,
+            fluct_price=0.0,
+        )
+        points = StockPricePerMinute.objects.filter(company=company).values_list(
+            "number", "price"
+        )
+
+        _fetch_at(13, 45, [_make_realtime_quote("2330", z="1003.0", y="1000.0")])
+        assert list(points.all()) == [(270, 1003.0)]
+
+        _fetch_at(13, 59, [_make_realtime_quote("2330", z="1005.0", y="1000.0")])
+        assert list(points.all()) == [(270, 1005.0)]
 
 
 class TestGetMinutesAfterOpening:
     @pytest.mark.parametrize(
         ("hour", "minute", "expected"),
-        [(9, 0, 0), (10, 30, 90), (13, 30, 270), (14, 0, 270)],
+        [
+            (8, 59, None),
+            (9, 0, 0),
+            (10, 30, 90),
+            (13, 30, 270),
+            (13, 45, 270),
+            (13, 59, 270),
+        ],
     )
     def test_get_minutes_after_opening(
         self, hour: int, minute: int, expected: int | None
@@ -561,7 +701,7 @@ class TestGetMinutesAfterOpening:
 
 
 class TestGetIntradayFiveMinuteSlot:
-    @pytest.mark.scenario("MKT-R6.1", "MKT-R6.2")
+    @pytest.mark.scenario("MKT-R6.1")
     @pytest.mark.parametrize(
         ("hour", "minute", "expected"),
         [
@@ -573,8 +713,8 @@ class TestGetIntradayFiveMinuteSlot:
             (13, 25, 265),
             (13, 29, 270),
             (13, 30, 270),
-            (13, 45, None),
-            (14, 0, 270),
+            (13, 45, 270),
+            (13, 59, 270),
         ],
     )
     def test_get_intraday_five_minute_slot(
@@ -796,8 +936,44 @@ class TestUpdateAllStocksHistory:
         )
 
     @pytest.mark.scenario("MKT-R8.1")
-    @pytest.mark.django_db
+    @patch("main.market.services.timezone.localdate", return_value=_TRADING_DATE)
+    def test_writes_closes_and_closing_index_from_last_point(
+        self, _mock_localdate: Mock
+    ) -> None:
+        company = Company.objects.create(stock_id="2330", trade_type=TradeType.TSE)
+        StockInfo.objects.create(
+            company=company,
+            date=_TRADING_DATE,
+            quantity=25_000_000,
+            close_price=1000.0,
+            fluct_price=0.0,
+        )
+        for number, price in ((0, 14900.0), (270, 15000.0)):
+            MarketIndexPerMinute.objects.create(
+                market=TradeType.TSE,
+                date=_TRADING_DATE,
+                number=number,
+                price=price,
+                fluct_price=0.0,
+            )
+
+        update_all_stocks_history()
+
+        assert list(
+            History.objects.filter(company=company).values_list(
+                "date", "close_price", "quantity"
+            )
+        ) == [(_TRADING_DATE, 1000.0, 25_000_000)]
+        assert list(
+            MarketIndexHistory.objects.filter(market=TradeType.TSE).values_list(
+                "date", "close_price"
+            )
+        ) == [(_TRADING_DATE, 15000.0)]
+
     def test_update_market_indices_history(self) -> None:
+        """Today's closes share one revision taken from the write time, so it keeps
+        growing after a database restore and a client that synced up to an earlier
+        revision receives them."""
         today = date.today()
         MarketIndexPerMinute.objects.create(
             market=TradeType.TSE,
@@ -810,12 +986,57 @@ class TestUpdateAllStocksHistory:
             market=TradeType.OTC, date=today, number=270, price=220.0, fluct_price=1.5
         )
 
+        MarketIndexHistory.objects.create(
+            market=TradeType.TSE,
+            date=today - timedelta(days=1),
+            close_price=14950.0,
+            revision=3,
+        )
+        microseconds_before_write = time_ns() // 1_000
+
         update_market_indices_history()
 
-        assert MarketIndexHistory.objects.filter(market=TradeType.TSE).count() == 1
-        assert MarketIndexHistory.objects.filter(market=TradeType.OTC).count() == 1
-        tse_history = MarketIndexHistory.objects.get(market=TradeType.TSE)
-        assert tse_history.close_price == 15000.0
+        rows = sorted(
+            MarketIndexHistory.objects.filter(date=today).values_list(
+                "market", "close_price", "revision"
+            )
+        )
+        [(_, _, otc_revision), (_, _, tse_revision)] = rows
+        assert [row[:2] for row in rows] == [
+            (TradeType.OTC, 220.0),
+            (TradeType.TSE, 15000.0),
+        ]
+        assert otc_revision == tse_revision >= microseconds_before_write
+
+    def test_update_market_indices_history_after_the_clock_moves_back(self) -> None:
+        """A revision above the write time, left by a clock that moved back, still
+        gets a larger one, so a client that synced up to it receives the closes."""
+        today = date.today()
+        MarketIndexPerMinute.objects.create(
+            market=TradeType.TSE,
+            date=today,
+            number=270,
+            price=15000.0,
+            fluct_price=50.0,
+        )
+        MarketIndexPerMinute.objects.create(
+            market=TradeType.OTC, date=today, number=270, price=220.0, fluct_price=1.5
+        )
+
+        MarketIndexHistory.objects.create(
+            market=TradeType.TSE,
+            date=today - timedelta(days=1),
+            close_price=14950.0,
+            revision=10**17,
+        )
+
+        update_market_indices_history()
+
+        assert set(
+            MarketIndexHistory.objects.filter(date=today).values_list(
+                "revision", flat=True
+            )
+        ) == {10**17 + 1}
 
     @patch("main.market.services.update_market_indices_history")
     @patch("main.market.services.History.objects.bulk_create")
@@ -851,7 +1072,10 @@ class TestUpdateAllStocksHistory:
                 close_price=900.0,
             )
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE, date=date(2025, 9, 16), close_price=15000.0
+            market=TradeType.TSE,
+            date=date(2025, 9, 16),
+            close_price=15000.0,
+            revision=1,
         )
 
         update_all_stocks_history()
@@ -864,14 +1088,14 @@ class TestUpdateAllStocksHistory:
         ).exists()
 
 
-def _make_daily_quotes_response(payload: dict) -> Mock:
+def _make_json_response(payload: dict) -> Mock:
     response = Mock()
     response.json.return_value = payload
     return response
 
 
 def _make_otc_quotes_response(rows: list[list[str]]) -> Mock:
-    return _make_daily_quotes_response(
+    return _make_json_response(
         {
             "stat": "ok",
             "tables": [{"fields": ["代號", "名稱", "收盤", "成交股數"], "data": rows}],
@@ -907,7 +1131,7 @@ class TestBackfillAllStocksHistory:
             close_price=1.0,
         )
         date_to_response = {
-            "20261020": _make_daily_quotes_response(
+            "20261020": _make_json_response(
                 {
                     "stat": "OK",
                     "tables": [
@@ -949,7 +1173,7 @@ class TestBackfillAllStocksHistory:
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
         mock_get.side_effect = [
-            _make_daily_quotes_response(_TWSE_CLOSED_RESPONSE),
+            _make_json_response(_TWSE_CLOSED_RESPONSE),
             _make_otc_quotes_response([]),
         ] * 2
 
@@ -991,7 +1215,7 @@ class TestBackfillAllStocksHistory:
     ) -> None:
         """A rerun cannot fix a changed format, so the backfill stops instead of
         logging the same failure for every date."""
-        mock_get.return_value = _make_daily_quotes_response(payload)
+        mock_get.return_value = _make_json_response(payload)
 
         with pytest.raises(ValueError, match="Unexpected response|No table"):
             backfill_all_stocks_history()
@@ -1063,6 +1287,161 @@ class TestUpdateMaterialFacts:
         update_material_facts()
 
         assert mock_logger.error.called
+
+
+def _make_taiex_month_response(rows: list[list[str]]) -> Mock:
+    return _make_json_response(
+        {
+            "stat": "OK",
+            "fields": ["日期", "開盤指數", "最高指數", "最低指數", "收盤指數"],
+            "data": rows,
+        }
+    )
+
+
+def _make_tpex_index_month_response(rows: list[list[str]]) -> Mock:
+    return _make_json_response(
+        {
+            "stat": "ok",
+            "tables": [
+                {
+                    "fields": ["日期", "開市", "最高", "最低", "收市", "漲/跌"],
+                    "data": rows,
+                }
+            ],
+        }
+    )
+
+
+@pytest.mark.django_db
+@patch("main.market.services.sleep")
+@patch("main.market.services.timezone.localdate", return_value=date(2026, 12, 10))
+class TestCorrectMarketIndicesHistory:
+    @patch("main.market.services.requests.get")
+    def test_replaces_closes_from_since_date(
+        self, mock_get: Mock, _mock_localdate: Mock, mock_sleep: Mock
+    ) -> None:
+        """A closing index taken from a wrong intraday point is replaced, so the
+        index history page shows the close TWSE and TPEx publish, while closes
+        before the given date, which nobody asked to correct, stay as they were."""
+        MarketIndexHistory.objects.create(
+            market=TradeType.TSE, date=date(2026, 11, 27), close_price=1.0, revision=1
+        )
+        MarketIndexHistory.objects.create(
+            market=TradeType.TSE,
+            date=date(2026, 12, 10),
+            close_price=39006.05,
+            revision=1,
+        )
+        month_to_response = {
+            "20261101": _make_taiex_month_response(
+                [
+                    ["115/11/27", "1", "1", "1", "38,000.00"],
+                    ["115/11/30", "1", "1", "1", "38,100.50"],
+                ]
+            ),
+            "20261201": _make_taiex_month_response(
+                [["115/12/10", "1", "1", "1", "38,880.12"]]
+            ),
+            "2026/11/01": _make_tpex_index_month_response(
+                [["2026/11/30", "1", "1", "1", "300.10", "1"]]
+            ),
+            "2026/12/01": _make_tpex_index_month_response(
+                [["2026/12/10", "1", "1", "1", "310.27", "1"]]
+            ),
+        }
+        mock_get.side_effect = lambda _url, params, timeout: month_to_response[
+            params["date"]
+        ]
+
+        correct_market_indices_history(date(2026, 11, 30))
+
+        rows = sorted(
+            MarketIndexHistory.objects.values_list(
+                "market", "date", "close_price", "revision"
+            )
+        )
+        assert [row[:3] for row in rows] == [
+            (TradeType.OTC, date(2026, 11, 30), 300.1),
+            (TradeType.OTC, date(2026, 12, 10), 310.27),
+            (TradeType.TSE, date(2026, 11, 27), 1.0),
+            (TradeType.TSE, date(2026, 11, 30), 38100.5),
+            (TradeType.TSE, date(2026, 12, 10), 38880.12),
+        ]
+        untouched_revision = rows[2][3]
+        [corrected_revision] = {row[3] for row in rows if row[2] != 1.0}
+        assert untouched_revision == 1
+        assert corrected_revision > 1
+        assert mock_sleep.call_count == 4
+
+    @patch("main.market.services.requests.get")
+    def test_skips_a_month_twse_has_no_data_for(
+        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
+    ) -> None:
+        """Before the first trading day of a month TWSE sends no data instead of an
+        empty list, which is not an error."""
+        month_to_response = {
+            "20261201": _make_json_response(_TWSE_CLOSED_RESPONSE),
+            "2026/12/01": _make_tpex_index_month_response([]),
+        }
+        mock_get.side_effect = lambda _url, params, timeout: month_to_response[
+            params["date"]
+        ]
+
+        correct_market_indices_history(date(2026, 12, 1))
+
+        assert not MarketIndexHistory.objects.exists()
+
+    def test_rejects_a_date_after_today(
+        self, _mock_localdate: Mock, _mock_sleep: Mock
+    ) -> None:
+        """A mistyped date after today would otherwise correct nothing and still
+        look like a successful run."""
+        with pytest.raises(ValueError):
+            correct_market_indices_history(date(2026, 12, 11))
+
+    @pytest.mark.parametrize(
+        ("tpex_response", "expected_error"),
+        [
+            (ReadTimeout(), ReadTimeout),
+            (_make_json_response({"stat": "error"}), ValueError),
+        ],
+    )
+    @patch("main.market.services.requests.get")
+    def test_writes_nothing_when_a_month_fails(
+        self,
+        mock_get: Mock,
+        _mock_localdate: Mock,
+        _mock_sleep: Mock,
+        tpex_response: object,
+        expected_error: type[Exception],
+    ) -> None:
+        """A failed month stops the command before it writes anything, so the
+        stored closes stay consistent and a rerun starts over."""
+        MarketIndexHistory.objects.create(
+            market=TradeType.TSE,
+            date=date(2026, 12, 10),
+            close_price=39006.05,
+            revision=1,
+        )
+
+        def get(_url: str, params: dict, timeout: int) -> Mock:
+            if "/" in params["date"]:
+                if isinstance(tpex_response, Exception):
+                    raise tpex_response
+                return tpex_response
+            return _make_taiex_month_response(
+                [["115/12/10", "1", "1", "1", "38,880.12"]]
+            )
+
+        mock_get.side_effect = get
+
+        with pytest.raises(expected_error):
+            correct_market_indices_history(date(2026, 12, 1))
+
+        assert list(
+            MarketIndexHistory.objects.values_list("close_price", flat=True)
+        ) == [39006.05]
 
 
 class TestRocDateStringToDate:

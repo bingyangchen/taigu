@@ -365,7 +365,12 @@ class TestStockPricePerMinuteModel:
 class TestMarketIndexHistoryModel:
     @pytest.fixture
     def market_index_history_data(self) -> dict[str, Any]:
-        return {"market": TradeType.TSE, "date": date.today(), "close_price": 15000.5}
+        return {
+            "market": TradeType.TSE,
+            "date": date.today(),
+            "close_price": 15000.5,
+            "revision": 1,
+        }
 
     def test_market_index_history_creation(
         self, market_index_history_data: dict[str, Any]

@@ -1,6 +1,11 @@
 import { Dexie, type Table } from "dexie";
 
-import type { MarketId, TradeRecord, TradeRecordSyncResponse } from "../types";
+import type {
+  MarketId,
+  MarketIndexHistoricalPricesSyncResponse,
+  TradeRecord,
+  TradeRecordSyncResponse,
+} from "../types";
 import {
   assertCurrentSession,
   getDocumentSessionVersion,
@@ -13,11 +18,19 @@ type MarketIndexHistoryCacheKey = MarketId | `exchange-date:${MarketId}`;
 // Legacy rows used the browser's local date and could be a day early.
 const marketIndexHistoryCacheKey = (market: MarketId): MarketIndexHistoryCacheKey =>
   `exchange-date:${market}`;
+export type CachedMarketIndexHistoricalPrices = {
+  prices: { [date: string]: number };
+  lastRevision: number;
+};
 
 type MarketIndexHistoricalPriceRow = {
   market: MarketIndexHistoryCacheKey;
   date: string;
   price: number;
+};
+type MarketIndexHistoricalPricesLastRevisionRow = {
+  market: MarketIndexHistoryCacheKey;
+  lastRevision: number;
 };
 
 class TaiguDatabase extends Dexie {
@@ -26,6 +39,13 @@ class TaiguDatabase extends Dexie {
   marketIndexHistoricalPrices!: Table<
     MarketIndexHistoricalPriceRow,
     [MarketIndexHistoryCacheKey, string]
+  >;
+
+  // Kept out of metadata, which holds the account's data and is cleared when
+  // the account changes, because the closes are the same for every account.
+  marketIndexHistoricalPricesLastRevisions!: Table<
+    MarketIndexHistoricalPricesLastRevisionRow,
+    MarketIndexHistoryCacheKey
   >;
 
   public constructor() {
@@ -38,6 +58,12 @@ class TaiguDatabase extends Dexie {
       tradeRecords: "id, [deal_time+id], sid",
       metadata: "key",
       marketIndexHistoricalPrices: "[market+date]",
+    });
+    this.version(3).stores({
+      tradeRecords: "id, [deal_time+id], sid",
+      metadata: "key",
+      marketIndexHistoricalPrices: "[market+date]",
+      marketIndexHistoricalPricesLastRevisions: "market",
     });
   }
 }
@@ -163,42 +189,49 @@ export default class LocalDatabase {
 
   public static async getMarketIndexHistoricalPrices(
     market: MarketId,
-  ): Promise<{ [date: string]: number }> {
+  ): Promise<CachedMarketIndexHistoricalPrices> {
     const key = marketIndexHistoryCacheKey(market);
-    const rows = await database.marketIndexHistoricalPrices
-      .where("[market+date]")
-      .between([key, Dexie.minKey], [key, Dexie.maxKey])
-      .toArray();
-    return Object.fromEntries(rows.map((row) => [row.date, row.price]));
+    return await database.transaction(
+      "r",
+      database.marketIndexHistoricalPrices,
+      database.marketIndexHistoricalPricesLastRevisions,
+      async () => {
+        const rows = await database.marketIndexHistoricalPrices
+          .where("[market+date]")
+          .between([key, Dexie.minKey], [key, Dexie.maxKey])
+          .toArray();
+        const lastRevision =
+          (await database.marketIndexHistoricalPricesLastRevisions.get(key))
+            ?.lastRevision ?? 0;
+        return {
+          prices: Object.fromEntries(rows.map((row) => [row.date, row.price])),
+          lastRevision,
+        };
+      },
+    );
   }
 
-  public static getNextMarketIndexHistoricalSinceDate(prices: {
-    [date: string]: number;
-  }): string | null {
-    const dates = Object.keys(prices);
-    if (dates.length === 0) return null;
-
-    let latestDate = dates[0];
-    for (let i = 1; i < dates.length; i++) {
-      if (dates[i] > latestDate) latestDate = dates[i];
-    }
-
-    const nextDate = new Date(latestDate);
-    nextDate.setUTCDate(nextDate.getUTCDate() + 1);
-    return nextDate.toISOString().slice(0, 10);
-  }
-
-  public static async putMarketIndexHistoricalPrices(
+  public static async applyMarketIndexHistoricalPricesSyncResponse(
     market: MarketId,
-    prices: { date: string; price: number }[],
+    response: MarketIndexHistoricalPricesSyncResponse,
   ): Promise<void> {
-    if (prices.length === 0) return;
-    await database.marketIndexHistoricalPrices.bulkPut(
-      prices.map((row) => ({
-        market: marketIndexHistoryCacheKey(market),
-        date: row.date,
-        price: row.price,
-      })),
+    await database.transaction(
+      "rw",
+      database.marketIndexHistoricalPrices,
+      database.marketIndexHistoricalPricesLastRevisions,
+      async () => {
+        await database.marketIndexHistoricalPrices.bulkPut(
+          response.data.map((row) => ({
+            market: marketIndexHistoryCacheKey(market),
+            date: row.date,
+            price: row.price,
+          })),
+        );
+        await database.marketIndexHistoricalPricesLastRevisions.put({
+          market: marketIndexHistoryCacheKey(market),
+          lastRevision: response.last_revision,
+        });
+      },
     );
   }
 }
