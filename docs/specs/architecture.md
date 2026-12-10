@@ -41,7 +41,7 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 #### 從其他裝置連到 Dev 環境
 
-開發者執行 `make tunnel` 時，Cloudflare 把 `.env` 的 `TUNNEL_HOST` 這個 `taigu.tw` 子網域（以下稱 tunnel 網址）收到的 request 轉給 dev 的 reverse proxy，tunnel 的設定步驟寫在 README。其他裝置在 tunnel 網址上可以登入測試帳號（見「Dev 環境的測試帳號登入」），也可以用 Google 帳號登入。
+開發者執行 `make tunnel` 時，Cloudflare 把 `.env` 的 `TUNNEL_HOST` 這個 `taigu.tw` 子網域（以下稱 tunnel 網址）收到的 request 轉給 dev 的 reverse proxy，tunnel 的設定步驟寫在 [README](../../README.md)。其他裝置在 tunnel 網址上可以登入測試帳號（見「Dev 環境的測試帳號登入」）。
 
 Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因為 dev 的 OAuth client 登記了 tunnel 網址的 `/login` 與 `/settings/account-binding` 這兩個 redirect URI（見「Dev 與 Prod 用不同的 OAuth Client」）。
 
@@ -75,11 +75,11 @@ Dev 的 `.env` 填的是 dev 專用的 OAuth client，這個 client 登記 `loca
 
 ### Scheduler 執行的 Cron Job
 
-scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command。
+Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command。
 
 ### 回補資料
 
-需要連外部服務才能回補的資料，用 management command 回補，由開發者在 prod 手動執行，什麼時候要執行寫在 README 的「Backfilling Market Data」。例如股票收盤價只由平日 15:00 的 cron job 寫入當天的收盤價（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的日期沒有收盤價，要執行 `backfill_all_stocks_history` 補上。
+需要連外部服務才能回補的資料，用 management command 回補，由開發者在 prod 手動執行，什麼時候要執行寫在 README 的「Backfilling Market Data」。股票的收盤價就是這種資料：平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的日期沒有收盤價，要由開發者執行 `backfill_all_stocks_history` 補上。
 
 > 設計理由：回補不寫成 Django 的 data migration，因為 migration 也會在 CI 與測試這些不該連外部服務的環境執行。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
@@ -95,9 +95,9 @@ flowchart LR
 
 ### 前端的 Build
 
-Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，而且不設定環境變數 `NODE_VERSION`。
+Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。`frontend/Dockerfile` 的 base image 另外寫了 Node 版本，升級 Node 時要跟 `.node-version` 一起改。
 
-前端的 Node 版本寫在 `frontend/.node-version`，Cloudflare Pages 也讀這個檔案：實際部署時，Pages 專案沒有設定 `NODE_VERSION`，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。`NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測，所以 Pages 專案不設定 `NODE_VERSION`。`frontend/Dockerfile` 的 base image 另外寫了 Node 版本，升級 Node 時要跟 `.node-version` 一起改。
+> 設計理由：Pages 專案不設定環境變數 `NODE_VERSION`，因為 `NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測。
 
 前端的 build target 寫在 `vite.config.ts`，是 Chrome 111、Edge 111、Firefox 114、Safari 16.4 與 iOS 16.4 以上的瀏覽器，跟 Vite 8 預設的 build target 相同，所以只能升到 iOS 15 的 iPhone（例如 iPhone 6s、iPhone 7）可能無法使用 Taigu。
 
@@ -196,7 +196,7 @@ flowchart TD
 
 更換綁定的 Google 帳號時，後端在同一個資料庫 transaction 內更新帳號資料、撤銷目前 refresh token 的舊 family，並建立沿用舊 family 到期時間的新 family。其他瀏覽器的 family 不變，access token 的驗證方式也不變。
 
-> 設計理由：更換綁定的 Google 帳號時建立新的 family，舊 family 的 token 再被使用時只影響已作廢的舊 family，避免連帶撤銷新 family 的 refresh token。完整討論見 [0005](../plans/archive/0005-login-account-fixes.md)。
+> 設計理由：後端在更換綁定的 Google 帳號時建立新的 family，所以舊 family 的 refresh token 之後再被使用時，後端只撤銷已作廢的舊 family，不會連帶撤銷新 family 的 refresh token。完整討論見 [0005](../plans/archive/0005-login-account-fixes.md)。
 
 ### 登入後的返回網址
 
@@ -397,7 +397,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
 - `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，依 [VirtualKeyboard API 的規格](https://www.w3.org/TR/virtual-keyboard/)，這時螢幕鍵盤蓋在頁面上，viewport 不隨鍵盤縮小，所以前端在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect` 判斷要不要隱藏安裝提示，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。`useKeyboardViewport` 只讀 `visualViewport`，所以用它判斷鍵盤有沒有開著的處理（例如窄版編輯頁固定在鍵盤上方、ACCT-R18 在鍵盤開著時收起提示）在這些瀏覽器預期不會作用。這件事還沒實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 - 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。
-- App 的頁面，也就是 `Main`、設定頁與管理後台，都呼叫 `frontend/src/utils/useAppPageMenus.ts`，關掉瀏覽器的連結與圖片選單，新增 app 的頁面時，要放在呼叫這個 hook 的 layout 底下。哪些選單關掉、為什麼只在 app 的頁面關掉，寫在這個檔案的註解。
+- App 的頁面所在的 `Main`、`Settings` 與 `Admin` 都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.ts`），關掉瀏覽器的連結與圖片選單，哪些選單關掉、為什麼只在 app 的頁面關掉，寫在這個檔案的註解。新增 app 的頁面時，要把頁面放在這三個元件底下。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。
   - `shouldUseSurfaceMobileShell` 成立時加上 `main-page-surface-shell-scroll`，背景是 `--color-bg-surface`。
@@ -477,7 +477,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 - 需要新的顏色時，在 `tokens/_color.scss` 新增一個用途 token。
 - 480ms 以上的 `transition` 與 `animation` 時間寫成元件裡的 Sass 變數。
-- `calc()`、`clamp()` 這類函式裡的長度也不寫死。
+- `calc()`、`clamp()` 這類函式裡的長度跟函式外一樣用 token。
 - 字級、字重、行高、圓角與間距用元件自己定義的 Sass 變數時，變數宣告的上一行要用註解寫明為什麼不用 scale 上的值。
 
 ## 付款與額度
@@ -545,13 +545,13 @@ sequenceDiagram
 
 > 設計理由：後台的 chunk 不排除在 precache 之外，因為 service worker 用 cache 裡的舊版 `index.html` 回應頁面載入，排除的話，前端每次上線新版之後，舊版頁面要求的舊版後台 chunk 已經不在 Cloudflare Pages 上，後台會載入失敗。完整討論見 [0004](../plans/archive/0004-admin-console.md)。
 
-後台的統計依 ADMIN-R5 在每次讀取時從 `daily_activity`、`User`、`BillingProfile`、`standard_whitelist` 與付款的資料表計算，不存每天的彙總數字。
+後端在每次讀取後台的統計時，依 ADMIN-R5 從 `daily_activity`、`User`、`BillingProfile`、`standard_whitelist` 與付款的資料表計算，不存每天的彙總數字。
 
 各訂閱狀態的人數（ADMIN-R10）讀的是 `BillingProfile` 記下的 `subscription_status` 與 `cancel_at_period_end`；沒有 `BillingProfile` 的使用者，就是 ADMIN-R10 所說還沒記下訂閱狀態的使用者。
 
 ## 能力與網址對照
 
-下表列出每項能力的網址與描述它的 spec。儀表板 `/` 沒有自己的 spec，畫面上的各區塊與新增交易紀錄的入口分屬交易紀錄與現金股利、持股、投資績效、手續費與市場行情這幾個能力，所以這幾列的網址都有 `/`。
+下表列出每項能力的網址與描述它的 spec。儀表板 `/` 沒有自己的 spec，畫面上的各區塊與新增交易紀錄的入口分屬「交易紀錄與現金股利」「持股」「投資績效」「費用與稅」「市場行情」這幾個能力，所以這幾列的網址都有 `/`。
 
 | 能力 | 網址 | Spec |
 | --- | --- | --- |
@@ -578,11 +578,13 @@ sequenceDiagram
 - 參照 `User` 的資料表都設 `on_delete=CASCADE`，所以刪除帳號時，使用者的資料跟著刪除。新增存使用者資料的資料表也要這樣設。
 - `TradeRecord` 與 `CashDividendRecord` 的 `deal_time` 是日期，沒有時間：交易紀錄存的是交易日期，現金股利紀錄存的是入帳日期。
 - `TradeRecord` 沒有記錄買賣方向的欄位，`deal_quantity` 以股為單位，買進時是正數，賣出時是負數，前端依正負號判斷買賣。
-- 金額欄位都存新台幣的整數元，包括 `TradeRecord` 的 `handling_fee`、`CashDividendRecord` 的 `cash_dividend`、`HandlingFeeDiscountRecord` 的 `amount` 與 `SubscriptionPayment` 的 `amount`。`TradeRecord` 的 `handling_fee` 是券商手續費與證交稅的合計（REC-R3），沒有分開記錄證交稅的欄位。
+- 金額欄位有 `TradeRecord` 的 `handling_fee`、`CashDividendRecord` 的 `cash_dividend`、`HandlingFeeDiscountRecord` 的 `amount` 與 `SubscriptionPayment` 的 `amount`，都存新台幣的整數元。`TradeRecord` 的 `handling_fee` 是券商手續費與證交稅的合計（REC-R3），沒有分開記錄證交稅的欄位。
 - `Company` 只由更新股票清單（`update_company_list`）與更新重大訊息（`update_material_facts`）這兩個 cron job 建立，沒有程式會刪除 `Company`。`security_type` 是 `null` 時代表證券類型未分類（MKT-R23）。
 
   > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
-- `StockInfo` 一檔股票最多一列，存最近一個交易日的行情。盤中每分鐘的 cron job 更新這一列，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。一檔股票還沒有價格（FAV-R10）時有兩種存法：`update_company_list` 替新加入的股票先建立一列 `close_price` 是 0 的資料，`update_material_facts` 建立的股票則要等每分鐘的 cron job 第一次取得行情才有這一列。
-- `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 是那一筆在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
-- `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增，刪除也記一筆 `operation` 是 `delete` 的紀錄。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。
+- `StockInfo` 裡一檔股票最多只有一列，存的是最近一個交易日的行情。盤中每分鐘的 cron job 更新這一列，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。一檔股票還沒有價格（FAV-R10）時，依建立股票的 cron job 分成以下情況：
+  - `update_company_list` 建立的股票：`update_company_list` 先建立一列 `close_price` 是 0 的資料。
+  - `update_material_facts` 建立的股票：要等每分鐘的 cron job 第一次取得行情，`StockInfo` 才有這檔股票的那一列。
+- `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 欄位是這一列資料在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
+- `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增；使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。
