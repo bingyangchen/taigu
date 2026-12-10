@@ -41,9 +41,9 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 #### 從其他裝置連到 Dev 環境
 
-開發者執行 `make tunnel` 時，compose 的 `cloudflared` service 連上開發者在 Cloudflare 建好的 tunnel，Cloudflare 就把 `.env` 的 `TUNNEL_HOST` 這個 `taigu.tw` 子網域收到的 request 轉給 dev 的 reverse proxy。手機這類其他裝置不論用 Wi-Fi 還是行動網路，都能打開這個子網域的網址（以下稱 tunnel 網址），再按登入頁上登入測試帳號的按鈕（見「Dev 環境的測試帳號登入」），或用 Google 帳號登入。
+開發者執行 `make tunnel` 時，Cloudflare 把 `.env` 的 `TUNNEL_HOST` 這個 `taigu.tw` 子網域（以下稱 tunnel 網址）收到的 request 轉給 dev 的 reverse proxy，tunnel 的設定步驟寫在 [README](../../README.md)。其他裝置在 tunnel 網址上可以登入測試帳號（見「Dev 環境的測試帳號登入」）。
 
-Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因為 dev 的 OAuth client 登記了 tunnel 網址的 `/login` 與 `/settings/account-binding` 這兩個 redirect URI（見「Dev 與 Prod 用不同的 OAuth Client」）。Google 只接受 OAuth client 事先登記的 redirect URI，所以每位開發者的 `TUNNEL_HOST`，都要由能管理 Taigu 的 Google Cloud 專案的人加進 dev 的 OAuth client。
+Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因為 dev 的 OAuth client 登記了 tunnel 網址的 `/login` 與 `/settings/account-binding` 這兩個 redirect URI（見「Dev 與 Prod 用不同的 OAuth Client」）。
 
 綠界付款在 tunnel 網址上不能用，因為付款完成後，綠界把瀏覽器帶回 `local.taigu.tw` 底下的網址，其他裝置連不到這個網域。
 
@@ -51,7 +51,7 @@ Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因
 
 ##### 用 Cloudflare Tunnel 開 Tunnel
 
-`make tunnel` 用 Cloudflare Tunnel 的 named tunnel，`cloudflared` service 只靠 `.env` 的 `TUNNEL_TOKEN` 啟動 tunnel。Tunnel 收到 request 之後轉給哪個服務，設定在 Cloudflare 的後台：開發者在後台把 `TUNNEL_HOST` 收到的 request 轉給 `https://reverse-proxy:443`，並打開 Disable TLS certificate verification，因為 cloudflared 不信任簽發 reverse proxy 憑證的 mkcert CA。每位開發者的 tunnel 與子網域都要在 Cloudflare 的後台建立，所以要由能管理 `taigu.tw` 的 Cloudflare 帳號來建。
+`make tunnel` 用 Cloudflare Tunnel 的 named tunnel，每位開發者各自有一個 tunnel 與子網域。
 
 > 設計理由：Cloudflare Tunnel 每個方案都能用，不另外收費，Cloudflare 的文件也沒有寫傳輸額度，而且 `taigu.tw` 的 DNS 本來就由 Cloudflare 管理，子網域不用另外買。不用 ngrok 的免費方案，因為它有每月的傳輸額度，用完之後 tunnel 就不能用。不用 trycloudflare.com 的 quick tunnel，因為它的網址每次都不同，後端就沒辦法只多接受一個固定的子網域（見「後端只多接受 `TUNNEL_HOST` 這個子網域」）。不用 Tailscale Funnel，因為它有不公開、也不能調整的頻寬上限。
 
@@ -75,25 +75,11 @@ Dev 的 `.env` 填的是 dev 專用的 OAuth client，這個 client 登記 `loca
 
 ### Scheduler 執行的 Cron Job
 
-scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command（放在 `api-server/main/<app>/management/commands/`）。所以要知道一個能力的資料由哪些 cron job 處理，要先從 `scheduler/main.py` 找到 command 名稱，再到 `api-server/main/<app>/management/commands/` 讀那個 command。
+Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command。
 
-### 回補股票收盤價
+### 回補資料
 
-股票收盤價平常只靠平日 15:00 的 cron job 寫入當天的收盤價（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的那些較早的日期沒有收盤價。`backfill_all_stocks_history` 這個 management command 補上保留期間內缺少的收盤價，要由開發者在 prod 手動執行。
-
-- 資料來源是證交所與櫃買中心依日期查詢全部個股收盤行情的 API，一個 request 取得一個市場一天的收盤價。
-- 某個市場在某一天已經有任何一檔股票的收盤價時，command 跳過那個市場的那一天，所以 command 失敗後，開發者可以直接重新執行。
-- Command 以 2 秒的間隔送出 request，在 dev 環境實測，回補一年約需 40 分鐘。
-
-### 證券類型的資料來源與回補
-
-證券類型（MKT-R23）存在 `Company` 的 `security_type`，`null` 代表未分類。
-
-> 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
-
-資料來源是證交所的國際證券辨識號碼查詢，後端把股票加進股票清單時，從單一證券的查詢頁讀出證券類型。
-
-股票清單上既有的股票由 `backfill_security_types` 這個 management command 補上證券類型，要由開發者在 prod 手動執行：Command 下載上市與上櫃兩份一覽表，替每一檔 `security_type` 還是 `null` 的股票寫入證券類型，一覽表上找不到的股票（例如已經下市的股票）維持未分類。因為 command 只寫入 `security_type` 還是 `null` 的股票，command 失敗後，開發者可以直接重新執行。
+需要連外部服務才能回補的資料，用 management command 回補，由開發者在 prod 手動執行，什麼時候要執行寫在 README 的「Backfilling Market Data」。股票的收盤價就是這種資料：平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的日期沒有收盤價，要由開發者執行 `backfill_all_stocks_history` 補上。
 
 > 設計理由：回補不寫成 Django 的 data migration，因為 migration 也會在 CI 與測試這些不該連外部服務的環境執行。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
@@ -109,15 +95,15 @@ flowchart LR
 
 ### 前端的 Build
 
-前端用 Vite 啟動 dev server 與 build，用 Vitest 執行 unit test。`npm run build` 先用 `tsc` 檢查型別再執行 `vite build`，因為 Vite build 時不檢查型別。Build 出來的檔案放在 `frontend/build/`，這是 Cloudflare Pages 上設定的輸出目錄。
+Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
 
-前端的 Node 版本寫在 `frontend/.node-version`，CI 也讀這個檔案，`frontend/Dockerfile` 用的也是同一個版本。Cloudflare Pages 也讀這個檔案：實際部署時，Pages 專案沒有設定環境變數 `NODE_VERSION`，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。`NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測，所以 Pages 專案不設定 `NODE_VERSION`。
+> 設計理由：Pages 專案不設定環境變數 `NODE_VERSION`，因為 `NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測。
 
 前端的 build target 寫在 `vite.config.ts`，是 Chrome 111、Edge 111、Firefox 114、Safari 16.4 與 iOS 16.4 以上的瀏覽器，跟 Vite 8 預設的 build target 相同，所以只能升到 iOS 15 的 iPhone（例如 iPhone 6s、iPhone 7）可能無法使用 Taigu。
 
 > 設計理由：不加上 `@vitejs/plugin-legacy` 支援更舊的瀏覽器，因為它會另外產生附 polyfill 的 bundle，service worker 也要多 precache 這一份。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
 
-前端的 SCSS 在有標準 CSS 屬性時只寫標準屬性，由 Autoprefixer 依 build target 的瀏覽器版本補上需要的前綴，例如 Safari 不支援 `user-select`，Autoprefixer 會補上 `-webkit-user-select`。Autoprefixer 的設定寫在 `vite.config.ts` 的 `css.postcss`。
+前端的 SCSS 在有標準 CSS 屬性時只寫標準屬性，由 Autoprefixer 依 build target 的瀏覽器版本補上需要的前綴，例如 Safari 不支援 `user-select`，Autoprefixer 會補上 `-webkit-user-select`。
 
 > 設計理由：`vite build` 壓縮 CSS 時也會補前綴，但 dev server 不壓縮 CSS，少了 Autoprefixer，在 iPhone 上開發時看到的畫面會跟正式站不同。在 iOS 26.2 模擬器的 Safari 實測，dev server 的頁面在長按清單時會選取整頁的文字，正式站的 build 不會。不在 SCSS 裡手寫前綴，因為新寫的屬性漏了前綴時，stylelint 抓不到。
 
@@ -131,7 +117,7 @@ flowchart LR
 
 ### 公開頁面的 Prerender
 
-Cloudflare Pages 用 `npm run build` build 前端（這是 Cloudflare Pages 上的設定）。Build 完成後，`postbuild` 執行 `frontend/scripts/prerender.mjs`，用 Vite 的 SSR build 把 `frontend/src/prerender.tsx` build 成在 Node 執行的程式，再用 `renderToString` 產生 `/welcome`、`/privacy-policy`、`/terms-of-service` 三個頁面的內容與 head tag，寫進 `index.html` 的副本，存成 `welcome.html` 這類 HTML 檔。Cloudflare Pages 直接用這些檔案回應這三個網址，其他網址都回 `index.html`（使用者看到的結果見 PUB-R7）。
+`npm run build` 完成後，`postbuild` 執行 `frontend/scripts/prerender.mjs`，用 Vite 的 SSR build 把 `frontend/src/prerender.tsx` build 成在 Node 執行的程式，再用 `renderToString` 產生 `/welcome`、`/privacy-policy`、`/terms-of-service` 三個頁面的內容與 head tag，寫進 `index.html` 的副本，存成 `welcome.html` 這類 HTML 檔。Cloudflare Pages 直接用這些檔案回應這三個網址，其他網址都回 `index.html`（使用者看到的結果見 PUB-R7）。
 
 這三個網址列在 `frontend/src/publicPages.ts`，prerender 依這份清單產生 HTML，`service-worker.ts` 也依這份清單讓 service worker 不用 app shell 回應這三個網址。
 
@@ -186,8 +172,6 @@ sequenceDiagram
   B->>S: 使用最新 cookie 與重新組合的 CSRF header 重送原 request
 ```
 
-> 設計理由：多分頁更新 access token 時由前端協調，後端仍依 ACCT-R6 拒絕已失效的 refresh token。不提供允許舊 token 再使用的短暫期間，因為那也會允許遭竊的舊 token 在這段期間繼續使用。後端已發出新的 token，但瀏覽器沒收到回應時，使用者仍可能需要重新登入。完整討論見 [0005](../plans/archive/0005-login-account-fixes.md)。
-
 登入狀態檢查只驗證 access token，不讀取完整帳號資料，也不占用帳號資料讀取的 rate limit。
 
 ### CSRF 失敗與重試
@@ -212,7 +196,7 @@ flowchart TD
 
 更換綁定的 Google 帳號時，後端在同一個資料庫 transaction 內更新帳號資料、撤銷目前 refresh token 的舊 family，並建立沿用舊 family 到期時間的新 family。其他瀏覽器的 family 不變，access token 的驗證方式也不變。
 
-> 設計理由：更換綁定的 Google 帳號時建立新的 family，舊 family 的 token 再被使用時只影響已作廢的舊 family，避免連帶撤銷新 family 的 refresh token。其他裝置的登出屬於另一個功能，不在更換綁定的 Google 帳號時加入。完整討論見 [0005](../plans/archive/0005-login-account-fixes.md)。
+> 設計理由：後端在更換綁定的 Google 帳號時建立新的 family，所以舊 family 的 refresh token 之後再被使用時，後端只撤銷已作廢的舊 family，不會連帶撤銷新 family 的 refresh token。完整討論見 [0005](../plans/archive/0005-login-account-fixes.md)。
 
 ### 登入後的返回網址
 
@@ -224,8 +208,6 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 
 - 整頁載入時，例如開啟 Taigu 或重新整理頁面，畫面顯示 `LoadingScreen`，沒有網路或連不上後端時依 ACCT-R18 顯示。之後換成頁面自己顯示的 `LoadingScreen` 時，例如儀表板讀取交易紀錄時，前端讓 `LoadingScreen` 的動畫從原本的進度接著播放。
 - 從登入頁、歡迎頁這類不需要登入的頁面換過來時，畫面也顯示 `LoadingScreen`，沒有網路或連不上後端時依 ACCT-R18 顯示。
-
-  > 設計理由：從不需要登入的頁面換過來時也顯示 `LoadingScreen`，不照 React Router 的預設停在原本的頁面，因為從歡迎頁換到前台時，`LoadingScreen` 會從確認登入一路接到 `Main` 讀取開頁資料，畫面不會先停在歡迎頁再跳出 `LoadingScreen`；連不上後端時，使用者也不會在原本的頁面等 10 秒都沒有任何回應。完整討論見 [0013](../plans/archive/0013-offline-screen.md)。
 
 前端依讀取帳號資料的結果處理：
 
@@ -415,13 +397,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
 - `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，依 [VirtualKeyboard API 的規格](https://www.w3.org/TR/virtual-keyboard/)，這時螢幕鍵盤蓋在頁面上，viewport 不隨鍵盤縮小，所以前端在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect` 判斷要不要隱藏安裝提示，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。`useKeyboardViewport` 只讀 `visualViewport`，所以用它判斷鍵盤有沒有開著的處理（例如窄版編輯頁固定在鍵盤上方、ACCT-R18 在鍵盤開著時收起提示）在這些瀏覽器預期不會作用。這件事還沒實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 - 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。
-- App 的頁面，也就是 `Main`、設定頁與管理後台，都呼叫 `frontend/src/utils/useAppPageMenus.ts`，依以下規則顯示瀏覽器的選單：
-  - 使用者在 Safari 長按這些頁面裡的連結與圖片時，不會出現預覽與選單。從頁面開啟的視窗、bottom sheet 與 toast 裡的連結與圖片也一樣，例如儀表板的卡片、導覽列的項目與安裝提示的 App 圖示。
-  - 使用者在其他瀏覽器按右鍵或長按這些連結與圖片時，也不會出現選單。
-  - 使用者長按或按右鍵可以選取的文字時，例如文字欄位裡的文字與綁定帳號頁的 email，仍會出現複製與貼上的選單。
-  - 歡迎頁、登入頁、法律頁面與找不到頁面不在 app 裡，保留瀏覽器原本的選單。
-
-  > 設計理由：只在 app 的頁面關掉選單，因為 app 裡的連結是卡片、導覽列這類操作介面，使用者長按或按右鍵時，跟使用原生 App 時一樣，預期的不是瀏覽器的連結選單，要在新分頁開啟時仍可以按著 Cmd 或 Ctrl 點擊；而歡迎頁與法律頁面上的連結是一般的網頁連結，訪客可能想用選單複製網址或 email。
+- App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.ts`），關掉瀏覽器的連結與圖片選單，哪些選單關掉、為什麼只在 app 的頁面關掉，寫在這個檔案的註解。前台的頁面由 `Main` 呼叫，設定頁由 `Settings` 呼叫，後台的頁面由 `Admin.tsx` 的 `AdminShell` 呼叫，所以新增 app 的頁面時，要把頁面放在這三個元件底下。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。
   - `shouldUseSurfaceMobileShell` 成立時加上 `main-page-surface-shell-scroll`，背景是 `--color-bg-surface`。
@@ -495,35 +471,14 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 > 設計理由：用 cascade layer 而不靠提高 specificity 或 `!important`，因為 CSS Modules 的檔案在 build 之後的載入順序不固定，同樣 specificity 的兩條規則誰贏會隨頁面改變；`!important` 則會讓元件為了不被蓋過也加上 `!important`，互相疊加。`primitives` 放在 `base` 之上，是因為全域的 `button { font: inherit; }` 這類元素樣式不能蓋過元件。
 
-#### Stylelint 擋下的寫法
+#### Stylelint 沒有檢查的規則
 
-`make test` 與 CI 執行 stylelint，在 `frontend/src/styles/` 以外擋下以下寫法：
+`make test` 與 CI 執行 stylelint，擋下沒有用 token 的寫法，擋下哪些寫法寫在 `frontend/stylelint.config.mjs`。以下規則 stylelint 沒有檢查，由 code review 檢查：
 
-- 顏色相關的屬性沒有用顏色 token，包括寫死的顏色、Sass 變數，以及 `rgba()`、`color-mix()`、`color.mix()` 這類算出顏色的函式。
-
-  需要新的顏色時，在 `tokens/_color.scss` 新增一個用途 token。不過寫死的顏色與這些函式在 `styles/base/` 也會被擋下，只有 `styles/tokens/` 可以寫。
-
-- `z-index` 用了 -3 到 3 以外的數字。
-
-  0 到 3 只用在元件內部排列子元素，會蓋在其他頁面內容上的元素用 `--z-*` token。
-
-- `transition` 與 `animation` 用了 480ms 以下寫死的時間。
-
-  480ms 以上的動畫寫成元件裡的 Sass 變數。
-
-- 字級、字重、行高與圓角沒有用 token。
-
-- `margin`、`padding` 與 `gap` 用了 0 與 1px 以外寫死的長度，`margin` 與 `padding` 另外可以用 -1px。
-
-  以 `%` 與 viewport 單位（`vw`、`dvh` 這類）寫的值不受限制，因為這些值隨畫面大小變化，本來就不屬於固定的 scale。
-
-- `var()` 指到沒有定義的 custom property。
-
-- 用了 `!important`。這一條在 `frontend/src/styles/` 裡也擋下。
-
-Stylelint 不檢查 `calc()`、`clamp()` 這類函式裡的值，所以函式裡寫死的長度由 code review 檢查。
-
-字級、字重、行高、圓角與間距可以用元件自己定義的 Sass 變數，並在變數宣告的上一行用註解寫明為什麼不用 scale 上的值；code review 時檢查這個理由。
+- 需要新的顏色時，在 `tokens/_color.scss` 新增一個用途 token。
+- 480ms 以上的 `transition` 與 `animation` 時間寫成元件裡的 Sass 變數。
+- `calc()`、`clamp()` 這類函式裡的長度跟函式外一樣用 token。
+- 字級、字重、行高、圓角與間距用元件自己定義的 Sass 變數時，變數宣告的上一行要用註解寫明為什麼不用 scale 上的值。
 
 ## 付款與額度
 
@@ -548,25 +503,13 @@ Stylelint 不檢查 `calc()`、`clamp()` 這類函式裡的值，所以函式裡
 - 訂閱已經是自動續訂中時，若另一筆付款成功（BILL-R27），後端會將這筆付款的 `provider_subscription_termination_pending` 欄位設為 true，直到綠界終止這筆付款的定期扣款。每天的到期處理依這個欄位再請綠界終止。
 - 每天的到期處理逐份處理等待期內的訂閱，處理其中一份時綠界回傳錯誤的話，這份訂閱留到下一次再處理，不影響其他訂閱。
 
-### 等待期的判定
-
-等待期內的訂閱何時、依什麼判定這一期有沒有扣款成功，見 BILL-R21 與 BILL-R22。
-
-> 設計理由：不依定期扣款失敗的通知判定，因為綠界文件對扣款失敗時會不會通知寫得前後不一致，依失敗通知判定的路徑可能永遠不會執行，仍要靠查詢處理沒收到通知的情況。在本期結束日的隔天查詢的代價是，本期在 00:00 結束的使用者，等待期最長約 27 小時 40 分。完整討論見 [0006](../plans/archive/0006-billing-fixes.md)。
-
-### 等待期內停止自動續訂
-
-等待期內停止自動續訂的處理見 BILL-R23。
-
-> 設計理由：等待期內不能停止的話，知道卡片刷不過的使用者最多要等約一天才能重新訂閱；停止之前不查詢的話，後端漏收這一期的成功通知時，已經付了這一期的使用者會被當成未訂閱。完整討論見 [0006](../plans/archive/0006-billing-fixes.md)。
-
 ### 白名單
 
 白名單存在 `standard_whitelist` 資料表，一位使用者一列，另外記錄加入的原因（`note`）與加入的時間。
 
 > 設計理由：白名單不存成 `BillingProfile` 的欄位，因為後端有些地方會讀出整筆 `BillingProfile` 再整筆存回去，白名單存在同一列的話，開發者修改白名單時，修改可能被同時進行的這些處理蓋掉。分開存的代價是每次判定方案都要多查一次 `standard_whitelist`，不過這次查詢只是用 user id 透過 index 找出一筆資料。完整討論見 [0002](../plans/archive/0002-standard-whitelist.md)。
 
-開發者用 management command `standard_whitelist` 把使用者加入或移出白名單，以及列出白名單上的使用者。
+開發者用 management command `standard_whitelist` 維護白名單。
 
 > 設計理由：白名單不用 Django admin 或 Taigu 裡的管理頁面維護，因為後端沒有啟用 Django admin，`User` 也沒有 `is_staff` 欄位，要另外做 staff 的權限與登入方式；也不寫在設定檔或環境變數裡，因為那樣每次修改白名單都要重新部署，或改 prod 的 `.env` 再重新啟動後端。完整討論見 [0002](../plans/archive/0002-standard-whitelist.md)。
 
@@ -596,27 +539,19 @@ sequenceDiagram
 
 後端把後台的 endpoint 都放在 `/api/admin/` 底下，由 `api-server/main/admin_console/` 這個 app 處理，每支 endpoint 都用同一個權限檢查：先確認登入狀態，沒有登入時跟其他需要登入的 endpoint 一樣回 401（見 ACCT-R4），前端照常更新 access token 再重送；已經登入但不是 superuser 時回 404。會修改資料的 endpoint 先確認是不是 superuser，再檢查 CSRF token，所以不是 superuser 的 request 沒帶 CSRF token 時也回 404，不會因為 CSRF 檢查失敗而回 403。
 
-> 設計理由：不是 superuser 時回 404，讓一般使用者看到的結果跟網址不存在時相同，看不出 Taigu 有後台。完整討論見 [0004](../plans/archive/0004-admin-console.md)。
-
-使用者是不是 superuser，記在 `User` 從 Django 的 `AbstractUser` 繼承的 `is_superuser` 欄位，開發者用 management command `superuser` 設定 superuser（見 ADMIN-R2）。`me` 的回應帶有 `is_superuser`，前端用它決定要不要顯示後台的入口與頁面。
+使用者是不是 superuser，記在 `User` 從 Django 的 `AbstractUser` 繼承的 `is_superuser` 欄位，由開發者照 ADMIN-R2 設定。`me` 的回應帶有 `is_superuser`，前端用它決定要不要顯示後台的入口與頁面。
 
 前端的後台頁面用 lazy load 載入，所以一般使用者開啟其他頁面時不會載入或執行後台的程式碼；不過 service worker 照常 precache 後台的 chunk。
 
 > 設計理由：後台的 chunk 不排除在 precache 之外，因為 service worker 用 cache 裡的舊版 `index.html` 回應頁面載入，排除的話，前端每次上線新版之後，舊版頁面要求的舊版後台 chunk 已經不在 Cloudflare Pages 上，後台會載入失敗。完整討論見 [0004](../plans/archive/0004-admin-console.md)。
 
-後台的統計在每次讀取時從 `daily_activity`、`User`、`BillingProfile`、`standard_whitelist` 與付款的資料表計算，不存每天的彙總數字。
-
-> 設計理由：統計不存成每天的快照，因為帳號只會由開發者依使用者的要求刪除，刪除後過去的數字跟著變小的影響不大，而且留存與試用轉付費是依時間分批，就算每天存下快照，帳號刪除之後各批的數字還是會變。完整討論見 [0004](../plans/archive/0004-admin-console.md)。
+後端在每次讀取後台的統計時，依 ADMIN-R5 從 `daily_activity`、`User`、`BillingProfile`、`standard_whitelist` 與付款的資料表計算，不存每天的彙總數字。
 
 各訂閱狀態的人數（ADMIN-R10）讀的是 `BillingProfile` 記下的 `subscription_status` 與 `cancel_at_period_end`；沒有 `BillingProfile` 的使用者，就是 ADMIN-R10 所說還沒記下訂閱狀態的使用者。
 
-## Domain 規則
-
-目前每個能力都有 spec，所以這一節沒有規則。
-
 ## 能力與網址對照
 
-下表列出每項能力的網址與描述它的 spec。各網址對應的頁面元件寫在 `frontend/src/router.tsx`，後端的程式碼在 `api-server/main/` 底下。儀表板 `/` 沒有自己的 spec，畫面上的各區塊與新增交易紀錄的入口分屬交易紀錄與現金股利、持股、投資績效、手續費與市場行情這幾個能力，所以這幾列的網址都有 `/`。
+下表列出每項能力的網址與描述它的 spec。儀表板 `/` 沒有自己的 spec，畫面上的各區塊與新增交易紀錄的入口分屬「交易紀錄與現金股利」「持股」「投資績效」「費用與稅」「市場行情」這幾個能力，所以這幾列的網址都有 `/`。
 
 | 能力 | 網址 | Spec |
 | --- | --- | --- |
@@ -640,5 +575,16 @@ sequenceDiagram
 ## Data Model
 
 - 證券代號在 API 與前端叫做 `sid`，在參照股票的資料表裡是 `company_id`，在 `Company` 自己的資料表裡則是主鍵 `stock_id`，型別都是字串，例如 `"2330"`、`"0050"`。
-- `TradeRecord` 的 `handling_fee` 存的是券商手續費與證交稅的合計（REC-R3），沒有分開記錄證交稅的欄位。
-- `TradeRecord` 沒有記錄買賣方向的欄位，`deal_quantity` 在買進時是正數，賣出時是負數，前端依正負號判斷買賣。
+- 參照 `User` 的資料表都設 `on_delete=CASCADE`，所以刪除帳號時，使用者的資料跟著刪除。新增存使用者資料的資料表也要這樣設。
+- `TradeRecord` 與 `CashDividendRecord` 的 `deal_time` 是日期，沒有時間：交易紀錄存的是交易日期，現金股利紀錄存的是入帳日期。
+- `TradeRecord` 沒有記錄買賣方向的欄位，`deal_quantity` 以股為單位，買進時是正數，賣出時是負數，前端依正負號判斷買賣。
+- 金額欄位有 `TradeRecord` 的 `handling_fee`、`CashDividendRecord` 的 `cash_dividend`、`HandlingFeeDiscountRecord` 的 `amount` 與 `SubscriptionPayment` 的 `amount`，都存新台幣的整數元。`TradeRecord` 的 `handling_fee` 是券商手續費與證交稅的合計（REC-R3），沒有分開記錄證交稅的欄位。
+- `Company` 只由更新股票清單（`update_company_list`）與更新重大訊息（`update_material_facts`）這兩個 cron job 建立，沒有程式會刪除 `Company`。`security_type` 是 `null` 時代表證券類型未分類（MKT-R23）。
+
+  > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
+
+- `StockInfo` 裡一檔股票最多只有一列，存的是最近一個交易日的行情。盤中每分鐘的 cron job 更新這一列，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。一檔股票還沒有價格（FAV-R10）時，依建立股票的 cron job 分成以下情況：
+  - `update_company_list` 建立的股票：`update_company_list` 先建立一列 `close_price` 是 0 的資料（MKT-R10）。
+  - `update_material_facts` 建立的股票：要等每分鐘的 cron job 第一次取得行情，`StockInfo` 才有這檔股票的那一列（MKT-R16）。
+- `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 欄位是這一列資料在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
+- `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增；使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。

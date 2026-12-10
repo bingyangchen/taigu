@@ -1,5 +1,9 @@
+# check=skip=InvalidDefaultArgInFrom
 # Only for development
-FROM node:22.14.0-slim AS final
+# The Node version comes from .node-version, which CI and Cloudflare Pages also read,
+# so every build passes it: --build-arg NODE_VERSION="$(cat frontend/.node-version)".
+ARG NODE_VERSION
+FROM node:${NODE_VERSION}-slim AS final
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm install -g npm@11.5.2
