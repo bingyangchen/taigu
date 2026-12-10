@@ -69,8 +69,9 @@ export function listenForInstallPrompt(): void {
     deferredPrompt = event as BeforeInstallPromptEvent;
     notify();
   });
-  // Also covers an install from Chrome's own address bar while Taigu's prompt shows,
-  // after which the saved event can no longer prompt.
+  // Also covers an install from Chrome's own address bar while Taigu's prompt shows.
+  // Whether the saved event's `prompt()` then throws or does nothing is untested;
+  // dropping the event here avoids both.
   window.addEventListener("appinstalled", () => {
     deferredPrompt = null;
     notify();

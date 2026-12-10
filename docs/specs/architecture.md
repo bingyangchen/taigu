@@ -127,8 +127,6 @@ flowchart LR
 
 `vite-plugin-pwa` 把 `frontend/src/service-worker.ts` 另外 build 成 `/service-worker.js`，並把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，不過影片（`.mp4`）不進 precache，service worker 也不 cache 影片，一律向網路取得，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案；影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。瀏覽器只會用註冊時的網址與 scope 更新已經安裝的 service worker，所以 service worker 的網址要維持 `/service-worker.js`，scope 要維持 `/`。
 
-在 macOS 的 Chrome 158 實測，從用 Create React App build 的舊版換成用 Vite build 的版本時，已經裝了舊 service worker 的瀏覽器在下次開啟 Taigu 時換成新的 service worker，換回舊版時也照同樣的流程換回去，所以在 Cloudflare Pages 把部署退回上一版時，已經更新的 Chrome 預期也會換回去。
-
 字型檔（`.woff2`）也不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成 118 個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
 
 > 設計理由：不把字型檔放進 precache，因為 precache 會在安裝 service worker 時下載全部 118 個字型檔，共約 17 MB，瀏覽器就不能再依 `unicode-range` 只下載頁面用到的字型檔。後台的 chunk 為了避免舊版頁面載入失敗而留在 precache（見「後台」），但字型檔不必留在 precache，因為字型套件升版之後，舊版頁面要求的舊字型檔即使已經不在 Cloudflare Pages 上，也只是這些舊字型檔涵蓋的字改用系統字型顯示。
@@ -243,8 +241,6 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 
 ACCT-R18 的畫面要靠 service worker 與 precache 才會出現：瀏覽器清掉 service worker 與 precache 時（例如 Safari 清除網站資料），使用者沒有網路時開啟 Taigu，會看到瀏覽器自己的離線頁面。
 
-ACCT-R18 的「瀏覽器的回報」在各瀏覽器的時間點不同。關掉 Mac 的 Wi-Fi 再打開實測，macOS 的 Chrome 在 Wi-Fi 打開約 1.5 秒後送出 `online`，比實際連得上外部網站早 0.3 到 0.6 秒；iOS 26.2 模擬器（iPad mini）的 Safari 與加到主畫面的網頁 App 在 Wi-Fi 打開之後一分鐘內都沒有送出 `online`，重新載入頁面之前 `navigator.onLine` 一直是 `false`。
-
 #### 換頁時不重新確認登入狀態
 
 使用者在要登入才能使用的頁面之間切換時，前端不會重新執行 layout route 的 loader。
@@ -338,8 +334,6 @@ sequenceDiagram
 
 跨分頁協調使用同源的 Web Locks API；沒有使用新版協調機制的舊頁面不會遵守這把鎖，因此與舊版頁面並存時仍可能觸發 ACCT-R6。瀏覽器未提供 Web Locks API 時，前端停止需要鎖的操作，避免在無法協調時送出並行的 access token 更新 request。
 
-在 Chromium 156 以 production build、service worker 與本機後端實測，2 個與 4 個分頁同時更新 access token 時沒有觸發 replay detection；登出時其他分頁等待同一輪清除，執行清除的分頁關閉後，其他分頁能沿用同一個登入版本完成清除；帳號 A 的 API 回應延遲到登入版本改變之後才完成時，也不會寫進帳號 B 使用的 API cache。
-
 ### Google 授權
 
 登入（ACCT-R1）與更換綁定的 Google 帳號（ACCT-R11）的 request 照下圖的順序處理，授權要通過的檢查見 ACCT-R12：
@@ -423,6 +417,16 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
   > 設計理由：做了 ACCT-R18 之後仍保留 service worker 的 API cache，因為前端讀到帳號資料之後，後端仍可能回應太慢，前端也可能連不上後端，這時 API cache 讓前端先顯示上次存下的現金股利紀錄（REC-R19），大盤指數也依 MKT-R13 顯示上次的行情。完整討論見 [0013](../plans/archive/0013-offline-screen.md)。
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區；`Main.module.scss` 設定 `overflow`，以及 `Main.tsx` 存下與還原捲動位置時，都依這幾個條件選捲動容器。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
+- `Main` 把發布到 Redux 的 `scrollTop` 限制在 0 到可捲動的最大值之間，因為 Safari 回彈時捲動位置會超過最大值，`ScrollAwareFloatingControls` 會把回彈的後半段當成往上捲，讓搜尋框浮出。
+- `Main` 還原捲動位置時，例如使用者按上一頁回到前一個頁面時，把 `isScrollTopRestored` 設成 true，使用者捲動時設成 false。`isScrollTopRestored` 是 true 時，`ScrollAwareFloatingControls` 清掉之前累計的捲動方向與距離，從搜尋框在原位的狀態重新判斷搜尋框要留在原位、收起還是浮出，所以搜尋框的狀態跟使用者從頁面頂端捲到這個位置時一樣。
+
+  > 設計理由：還原捲動位置時，頁面從前一頁的捲動位置直接跳到這一頁的位置，如果 `ScrollAwareFloatingControls` 把這次跳躍算成捲動，或沿用跳躍之前搜尋框的狀態，搜尋框收起或浮出就會取決於使用者在前一頁捲得多深。
+
+- 側邊欄的「新增」與「搜尋」開啟的視窗由 `Main` 管理，不放在 `MainSideBar`。
+
+  > 設計理由：可用畫面跨到窄版時側邊欄會消失，所以這些視窗如果放在 `MainSideBar` 裡，就會跟著關掉，使用者填好的內容也一起丟掉。
+
+- `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，這時螢幕鍵盤蓋在頁面上，`visualViewport` 的高度不會變，所以要避開鍵盤的地方在這些瀏覽器改用鍵盤的位置：安裝提示讀 `navigator.virtualKeyboard.boundingRect`，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。
 - App 的頁面，也就是 `Main`、設定頁與管理後台，依以下規則顯示瀏覽器的選單：
   - 使用者在 Safari 長按這些頁面裡的連結與圖片時，不會出現預覽與選單。從頁面開啟的視窗、bottom sheet 與 toast 裡的連結與圖片也一樣，例如儀表板的卡片、導覽列的項目與安裝提示的 App 圖示。
   - 使用者在其他瀏覽器按右鍵或長按這些連結與圖片時，也不會出現選單。
@@ -485,6 +489,7 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
   > 設計理由：稅率表放在前端的程式碼，不放在資料庫，也不由後端計算。預設手續費是使用者在編輯器裡打字時同步算出來的試算值，後端不計算也不驗證手續費，放在後端就得每改一個欄位問一次後端，或把規則再傳給前端；稅率表只在修法時才改，改了要有測試、經過 review 再上線，放在資料庫反而要另做管理介面。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
+- 在窄版的編輯頁與搜尋框，使用者拖動頁面時，`frontend/src/utils/useDismissKeyboardOnDrag.ts` 讓有焦點的欄位失去焦點，收起鍵盤。不過從加了 `data-keyboard-field` 的元素裡、欄位以外的地方開始的拖動不收起鍵盤：`StockPicker` 把這個屬性加在包住欄位與清單的元素上，因為欄位失去焦點時清單會關掉，使用者就不能捲動清單找股票；`SearchKeywordInput` 加在包住搜尋框與清除按鈕的元素上。
 - 成交股數上次用的單位存在 localStorage 的 `record_editor_quantity_unit`，不過這個單位是這個瀏覽器的設定、不是帳號資料，所以登出時不清除。
 - 後端回額度不足時，前端先關掉最先開啟、而且沒有設定 `staysOpenOnQuotaExceeded` 的視窗，再顯示 `PlanUpsellModal`（見 BILL-R9）；交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器視窗都設定了 `staysOpenOnQuotaExceeded`（REC-R7、PLAN-R5；手續費折讓不受額度限制，見 FEE-R13）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗再換頁，編輯器這時不顯示「捨棄變更？」。
 
@@ -494,7 +499,7 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 前端不替開在編輯器、bottom sheet 或編輯頁上方的確認視窗（`manageHistory={false}` 的 `Modal`，例如「捨棄變更？」與從編輯器開啟的刪除確認）另外加一筆，而是用 React Router 的 `useBlocker` 攔下上一頁：Router 先把網址退回原本的那一筆，前端再照確認視窗的取消按鈕處理，所以下面的編輯器或頁面不會收到這次上一頁。使用者按下確認視窗的送出按鈕之後，前端就不再攔，因為在窄版的編輯頁選「捨棄變更」時，前端會用上一頁回到開啟編輯頁之前的頁面。`useBlocker` 只在 data router 裡能用，所以測試要用 `frontend/src/testing/router.tsx` 的 `TestRouter`，不能用 `MemoryRouter`。
 
-在 iOS 26.2 模擬器的 Safari 實測，這些確認視窗開著時按 Safari 工具列的上一頁，只有確認視窗關閉，下面的編輯頁或 bottom sheet 維持原樣。
+前端在 Router 初始化之前，用 `replaceState` 從網址拿掉視窗加上的 `##`、加號選單的 `#@` 與底部操作選單的 `#!`，保留路徑、查詢參數、history state 與其他網址片段，而且只在初始化時拿掉，不影響操作中開啟的視窗與選單。因為瀏覽器重新載入頁面時（例如從綠界的付款頁按上一頁回到方案頁），網址還帶著這些片段，下一個開啟的視窗再加上 `##` 時，新的瀏覽紀錄跟目前的網址相同，設定頁會從這筆重複的紀錄往回退，視窗一開啟就關閉。
 
 > 設計理由：前端不替確認視窗另外加一筆瀏覽紀錄，因為如果加了，確認視窗跟下面的編輯器同時關閉時（例如使用者按「捨棄變更」），兩者都要退回自己加的那一筆，但編輯器關閉時網址還停在確認視窗加的那一筆，前端只退得回一筆，瀏覽紀錄裡會多留一筆。
 
@@ -571,8 +576,7 @@ Stylelint 不檢查 `calc()`、`clamp()` 這類函式裡的值，所以函式裡
 - 每期的扣款日固定在第一次扣款的那一天，那個月沒有那一天時改在月底；扣款失敗時，沒有補授權的話，綠界要到下一期的扣款日才會再扣款（[綠界文件 2868](https://developers.ecpay.com.tw/2868/)）。BILL-R14 依此推算每期的結束時間，BILL-R22 依此在本期沒有扣款成功時結束訂閱。
 - 授權時卡片已經到期，或連續 6 次扣款失敗時，綠界自動終止定期扣款（[綠界客服中心 16214](https://support.ecpay.com.tw/16214/)）。
 - 終止的定期扣款不能重新啟用（[綠界文件 2900](https://developers.ecpay.com.tw/2900/)）。
-
-在綠界的 stage 環境實測，`QueryCreditCardPeriodInfo` 回傳的 `TotalSuccessTimes` 算進第一次扣款，所以剛付款的定期扣款，`TotalSuccessTimes` 是 1。
+- `QueryCreditCardPeriodInfo` 回傳的 `TotalSuccessTimes` 算進第一次扣款，所以剛付款的定期扣款，`TotalSuccessTimes` 是 1（在綠界的 stage 環境實測）。
 
 ### 付款紀錄
 
