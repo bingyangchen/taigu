@@ -220,7 +220,9 @@ def _parse_quote_price(value: str | None) -> float | None:
 
 
 def _parse_quote_prices(value: str | None) -> list[float]:
-    """Return the positive prices of a TWSE bid or ask list, such as "101.5_102.0_"."""
+    """Return the prices of a TWSE bid or ask list, such as "0.0000_101.5_102.0_",
+    where a 0 is not a price.
+    """
     if value in (None, "-"):
         return []
     return [
