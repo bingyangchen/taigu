@@ -1,9 +1,12 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-import LocalDatabase from "../../storage/localDatabase";
+import LocalDatabase, {
+  type CachedMarketIndexHistoricalPrices,
+} from "../../storage/localDatabase";
 import type {
   MarketId,
   MarketIndex,
+  MarketIndexHistoricalPricesSyncResponse,
   MarketIndexIntradayPrices,
   StockInfo,
   StockIntradayPrices,
@@ -145,23 +148,23 @@ export const fetchMarketIndexHistoricalPrices = createAsyncThunk(
   "stockInfo/fetchMarketIndexHistoricalPrices",
   async ({ market }: { market: MarketId }, { dispatch }) => {
     const sessionVersion = getDocumentSessionVersion();
-    const cachedPrices = await LocalDatabase.getMarketIndexHistoricalPrices(
-      market,
-    ).catch((error: unknown) => {
-      console.warn("Could not read cached market index history", error);
-      return {};
-    });
+    const cache = await LocalDatabase.getMarketIndexHistoricalPrices(market).catch(
+      (error: unknown): CachedMarketIndexHistoricalPrices => {
+        console.warn("Could not read cached market index history", error);
+        return { prices: {}, lastRevision: 0 };
+      },
+    );
     assertCurrentSession(sessionVersion);
-    if (Object.keys(cachedPrices).length > 0) {
-      dispatch(restoreMarketIndexHistoricalPrices({ market, prices: cachedPrices }));
+    if (Object.keys(cache.prices).length > 0) {
+      dispatch(restoreMarketIndexHistoricalPrices({ market, prices: cache.prices }));
     }
 
-    const since = LocalDatabase.getNextMarketIndexHistoricalSinceDate(cachedPrices);
-    const query = new URLSearchParams({ market });
-    if (since) query.set("since", since);
-
+    const query = new URLSearchParams({
+      market,
+      since_revision: String(cache.lastRevision),
+    });
     let isCached = false;
-    const response: { data: { date: string; price: number }[] } = await Api.sendRequest(
+    const response: MarketIndexHistoricalPricesSyncResponse = await Api.sendRequest(
       `market/market-index-historical-prices?${query.toString()}`,
       "get",
       undefined,
@@ -173,9 +176,11 @@ export const fetchMarketIndexHistoricalPrices = createAsyncThunk(
     );
     assertCurrentSession(sessionVersion);
     if (!isCached) {
-      await LocalDatabase.putMarketIndexHistoricalPrices(market, response.data).catch(
-        (error: unknown) =>
-          console.warn("Could not save cached market index history", error),
+      await LocalDatabase.applyMarketIndexHistoricalPricesSyncResponse(
+        market,
+        response,
+      ).catch((error: unknown) =>
+        console.warn("Could not save cached market index history", error),
       );
     }
     assertCurrentSession(sessionVersion);
@@ -245,9 +250,12 @@ export const stockInfoSlice = createSlice({
       action: PayloadAction<{ market: MarketId; prices: { [date: string]: number } }>,
     ) => {
       const { market, prices } = action.payload;
+
+      // The cache wins, because another tab may have synced a corrected close
+      // into it, and the sync that follows sends anything newer than the cache.
       state.marketIndexHistoricalPricesMap[market] = {
-        ...prices,
         ...state.marketIndexHistoricalPricesMap[market],
+        ...prices,
       };
     },
   },

@@ -7,11 +7,13 @@ import requests
 import urllib3
 from django.db.models import (
     CASCADE,
+    BigIntegerField,
     CharField,
     DateField,
     DateTimeField,
     FloatField,
     ForeignKey,
+    Func,
     Manager,
     Model,
     OneToOneField,
@@ -170,10 +172,16 @@ class StockPricePerMinute(CreateUpdateDateModel):
         unique_together = [["company", "date", "number"]]
 
 
+class NowInMicroseconds(Func):
+    template = "(EXTRACT(EPOCH FROM CLOCK_TIMESTAMP()) * 1000000)::bigint"
+    output_field = BigIntegerField()
+
+
 class MarketIndexHistory(CreateUpdateDateModel):
     market = CharField(max_length=4, choices=TradeType.CHOICES)
     date = DateField(db_index=True)
     close_price = FloatField()
+    revision = PositiveBigIntegerField(db_index=True, db_default=NowInMicroseconds())
 
     class Meta:
         db_table = "market_index_history"

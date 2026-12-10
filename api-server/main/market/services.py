@@ -6,27 +6,26 @@ from datetime import UTC, date, datetime, time, timedelta
 from datetime import timezone as stdlib_timezone
 from threading import BoundedSemaphore, Condition
 from time import monotonic, sleep
-from typing import Literal, NamedTuple
+from typing import NamedTuple
 
 import requests
 import urllib3
-from django.db import close_old_connections, connections, transaction
+from django.db import close_old_connections, connection, connections, transaction
+from django.db.models import BigIntegerField, Max
+from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 from pyquery import PyQuery
 from requests import ConnectTimeout, JSONDecodeError, ReadTimeout, RequestException
 
 from main.market import Frequency, SecurityType, ThirdPartyApi, TradeType
-from main.market.cache import (
-    TimeSeriesStockInfo,
-    TimeSeriesStockInfoCacheManager,
-    TimeSeriesStockInfoPointData,
-)
+from main.market.cache import TimeSeriesStockInfoCacheManager
 from main.market.models import (
     Company,
     History,
     MarketIndexHistory,
     MarketIndexPerMinute,
     MaterialFact,
+    NowInMicroseconds,
     StockInfo,
     StockPricePerMinute,
 )
@@ -34,14 +33,15 @@ from main.market.models import (
 logger = logging.getLogger(__name__)
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-MARKET_INDICES = ("t00", "o00")
+_INDEX_ID_TO_MARKET_ID = {"t00": TradeType.TSE, "o00": TradeType.OTC}
 _HISTORY_RETENTION = timedelta(days=365)
+_MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 
 _TWSE_NO_DATA_MESSAGE = "沒有符合條件的資料"
 
 # TWSE blocks clients that send requests too fast. Its realtime API allows 3
-# requests in 5 seconds; the backfill stays below that.
-_BACKFILL_REQUEST_INTERVAL_SECONDS = 2
+# requests in 5 seconds; the commands that fetch past data stay below that.
+_PAST_DATA_REQUEST_INTERVAL_SECONDS = 2
 
 
 class OutBoundRequestRateLimiter:
@@ -71,9 +71,10 @@ def fetch_and_store_realtime_stock_info() -> None:
     query_set = Company.objects.filter(trade_type__isnull=False).values(
         "pk", "trade_type"
     )
-    symbols = [f"tse_{MARKET_INDICES[0]}.tw", f"otc_{MARKET_INDICES[1]}.tw"] + [
-        f"{x['trade_type']}_{x['pk']}.tw" for x in query_set
-    ]
+    symbols = [
+        f"{market_id}_{index_id}.tw"
+        for index_id, market_id in _INDEX_ID_TO_MARKET_ID.items()
+    ] + [f"{x['trade_type']}_{x['pk']}.tw" for x in query_set]
     batches = [symbols[i : i + batch_size] for i in range(0, len(symbols), batch_size)]
     batch_count = len(batches)
     logger.info(f"# of threads: {batch_count}")
@@ -136,6 +137,7 @@ def _fetch_and_store_realtime_stock_batch(
         try:
             to_update_batch = []
             to_store_stock_price_batch = []
+            minutes_after_opening = _get_minutes_after_opening(received_at)
             intraday_slot_number = _get_intraday_five_minute_slot(received_at)
             today = timezone.localdate(received_at)
             for row in json_data["msgArray"]:
@@ -145,96 +147,56 @@ def _fetch_and_store_realtime_stock_batch(
                         continue
 
                     date_ = datetime.strptime(row["d"], "%Y%m%d").date()
-                    quantity = (
-                        int(v) * 1000 if (v := row.get("v")) not in (None, "-") else 0
-                    )
-                    yesterday_price = (
-                        round(float(y), 2)
-                        if (y := row.get("y")) not in (None, "-")
-                        else 0.0
-                    )
-                    current_dealt_price = (
-                        round(float(z), 2)
-                        if (z := row.get("z")) not in (None, "-")
-                        else None
-                    )
-                    ask_prices = (
-                        [
-                            round(float(ask_price), 2)
-                            for ask_price in filter(None, a.split("_"))
-                            if float(ask_price) > 0
-                        ]
-                        if (a := row.get("a")) not in (None, "-")
-                        else []
-                    )
-                    lowest_ask_price = min(ask_prices) if ask_prices else None
-                    bid_prices = (
-                        [
-                            round(float(bid_price), 2)
-                            for bid_price in filter(None, b.split("_"))
-                            if float(bid_price) > 0
-                        ]
-                        if (b := row.get("b")) not in (None, "-")
-                        else []
-                    )
-                    highest_bid_price = max(bid_prices) if bid_prices else None
-                    price_upper_bound = (
-                        round(float(u), 2)
-                        if (u := row.get("u")) not in (None, "-")
-                        else None
-                    )
-                    price_lower_bound = (
-                        round(float(w), 2)
-                        if (w := row.get("w")) not in (None, "-")
-                        else None
-                    )
+                    if date_ != today:
+                        continue
 
-                    # The fallback order is MKT-R2 in docs/specs/market-data.md.
-                    price = 0.0
-                    if current_dealt_price:
-                        price = current_dealt_price
-                    elif lowest_ask_price is not None and highest_bid_price is not None:
-                        price = round((lowest_ask_price + highest_bid_price) / 2, 2)
-                    elif (
-                        highest_bid_price is not None and price_upper_bound is not None
-                    ):
-                        price = price_upper_bound
-                    elif lowest_ask_price is not None and price_lower_bound is not None:
-                        price = price_lower_bound
-                    elif yesterday_price:
-                        price = yesterday_price
-
-                    # Skip a stock with no price, and a quote dated before today, which
-                    # means the market has not opened today.
-                    if today == date_ and price:
-                        fluct_price = round(price - yesterday_price, 2)
-                        if company_id in MARKET_INDICES:
+                    yesterday_price = _parse_quote_price(row.get("y")) or 0.0
+                    if (
+                        market_id := _INDEX_ID_TO_MARKET_ID.get(company_id)
+                    ) is not None:
+                        # An index takes only the value TWSE reports (MKT-R5). The
+                        # stock fallback of MKT-R2 would end at yesterday's close,
+                        # because an index quote has only "z" and "y" (seen in the
+                        # TWSE realtime API), and overwrite the closing point.
+                        index_value = _parse_quote_price(row.get("z"))
+                        if (
+                            index_value is not None
+                            and minutes_after_opening is not None
+                        ):
                             _store_market_index_per_minute(
-                                id=company_id,
+                                market_id=market_id,
                                 date_=date_,
+                                minutes_after_opening=minutes_after_opening,
+                                price=index_value,
+                                fluct_price=round(index_value - yesterday_price, 2),
+                            )
+                        continue
+
+                    price = _determine_stock_price(row)
+                    if price is None:
+                        continue
+
+                    fluct_price = round(price - yesterday_price, 2)
+                    lots = row.get("v")
+                    to_update_batch.append(
+                        StockInfo(
+                            company_id=company_id,
+                            date=date_,
+                            quantity=int(lots) * 1000 if lots not in (None, "-") else 0,
+                            close_price=price,
+                            fluct_price=fluct_price,
+                        )
+                    )
+                    if intraday_slot_number is not None:
+                        to_store_stock_price_batch.append(
+                            StockPricePerMinute(
+                                company_id=company_id,
+                                date=date_,
+                                number=intraday_slot_number,
                                 price=price,
                                 fluct_price=fluct_price,
                             )
-                        else:
-                            to_update_batch.append(
-                                StockInfo(
-                                    company_id=company_id,
-                                    date=date_,
-                                    quantity=quantity,
-                                    close_price=price,
-                                    fluct_price=fluct_price,
-                                )
-                            )
-                            if intraday_slot_number is not None:
-                                to_store_stock_price_batch.append(
-                                    StockPricePerMinute(
-                                        company_id=company_id,
-                                        date=date_,
-                                        number=intraday_slot_number,
-                                        price=price,
-                                        fluct_price=fluct_price,
-                                    )
-                                )
+                        )
                 except Exception as e:
                     logger.error(f"<{type(e).__name__}>: {e}")
                     logger.error(f"Row: {row}")
@@ -251,11 +213,49 @@ def _fetch_and_store_realtime_stock_batch(
             connections.close_all()
 
 
+def _parse_quote_price(value: str | None) -> float | None:
+    if value in (None, "-") or (price := round(float(value), 2)) <= 0:
+        return None
+    return price
+
+
+def _parse_quote_prices(value: str | None) -> list[float]:
+    """Return the prices of a TWSE bid or ask list, such as "0.0000_101.5_102.0_",
+    where a 0 is not a price.
+    """
+    if value in (None, "-"):
+        return []
+    return [
+        round(float(price), 2)
+        for price in filter(None, value.split("_"))
+        if float(price) > 0
+    ]
+
+
+def _determine_stock_price(row: dict) -> float | None:
+    if (current_dealt_price := _parse_quote_price(row.get("z"))) is not None:
+        return current_dealt_price
+
+    ask_prices = _parse_quote_prices(row.get("a"))
+    bid_prices = _parse_quote_prices(row.get("b"))
+    if ask_prices and bid_prices:
+        return round((min(ask_prices) + max(bid_prices)) / 2, 2)
+    price_upper_bound = _parse_quote_price(row.get("u"))
+    if bid_prices and price_upper_bound is not None:
+        return price_upper_bound
+    price_lower_bound = _parse_quote_price(row.get("w"))
+    if ask_prices and price_lower_bound is not None:
+        return price_lower_bound
+    return _parse_quote_price(row.get("y"))
+
+
 def _get_minutes_after_opening(now: datetime) -> int | None:
     minutes_after_opening = (now.hour - 9) * 60 + now.minute
-    if minutes_after_opening < 0 or (270 < minutes_after_opening < 298):
+    if minutes_after_opening < 0:
         return None
-    return min(minutes_after_opening, 270)
+
+    # Every fetch after 13:30 updates the 13:30 point (MKT-R5, MKT-R6).
+    return min(minutes_after_opening, _MARKET_CLOSE_MINUTE)
 
 
 def _get_intraday_five_minute_slot(now: datetime) -> int | None:
@@ -287,40 +287,31 @@ def _bulk_store_stock_price_per_minute(
 
 
 def _store_market_index_per_minute(
-    id: Literal["t00", "o00"], date_: date, price: float, fluct_price: float
+    market_id: str,
+    date_: date,
+    minutes_after_opening: int,
+    price: float,
+    fluct_price: float,
 ) -> None:
-    minutes_after_opening = _get_minutes_after_opening(timezone.localtime())
-    if minutes_after_opening is None:
-        return
-
-    market_id = TradeType.TSE if id == "t00" else TradeType.OTC
-
-    delete_count, _ = (
-        MarketIndexPerMinute.objects.filter(market=market_id)
-        .exclude(date=date_)
-        .delete()
-    )
-    if delete_count:
-        TimeSeriesStockInfoCacheManager.delete(market_id)
-    elif (
-        previous_cache_data := TimeSeriesStockInfoCacheManager.get(market_id)
-    ) is not None:
-        current_data_to_cache = {
-            minutes_after_opening: TimeSeriesStockInfoPointData(
-                date=date_, price=price, fluct_price=fluct_price
-            )
-        }
-        current_data_to_cache.update(previous_cache_data.model_dump()["data"])
-        TimeSeriesStockInfoCacheManager.set(
-            market_id, TimeSeriesStockInfo(data=current_data_to_cache), 300
+    with transaction.atomic():
+        MarketIndexPerMinute.objects.filter(market=market_id).exclude(
+            date=date_
+        ).delete()
+        MarketIndexPerMinute.objects.bulk_create(
+            [
+                MarketIndexPerMinute(
+                    market=market_id,
+                    date=date_,
+                    number=minutes_after_opening,
+                    price=price,
+                    fluct_price=fluct_price,
+                )
+            ],
+            update_conflicts=True,
+            update_fields=["price", "fluct_price"],
+            unique_fields=["market", "date", "number"],
         )
-
-    MarketIndexPerMinute.objects.get_or_create(
-        market=market_id,
-        date=date_,
-        number=minutes_after_opening,
-        defaults={"price": price, "fluct_price": fluct_price},
-    )
+    TimeSeriesStockInfoCacheManager.delete(market_id)
 
 
 def update_company_list() -> None:
@@ -438,12 +429,121 @@ def update_market_indices_history() -> None:
                     market=market_id, date=row["date"], close_price=row["price"]
                 )
             )
-    MarketIndexHistory.objects.bulk_create(
-        to_create_batch,
-        update_conflicts=True,
-        update_fields=["close_price"],
-        unique_fields=["market", "date"],
+    _store_market_index_closes(to_create_batch)
+
+
+def correct_market_indices_history(since: date) -> None:
+    """Replace the closing indices from `since` to today with the ones TWSE and
+    TPEx publish after the market closes.
+
+    Fetches every month before writing anything, so a failed request leaves the
+    stored closing indices as they were.
+    """
+    today = timezone.localdate()
+    if since > today:
+        raise ValueError(f"{since} is after today")
+    corrected_closes = []
+    month = since.replace(day=1)
+    while month <= today:
+        for market, fetch_month_closes in _MARKET_TO_INDEX_CLOSES_FETCHER.items():
+            corrected_closes.extend(
+                MarketIndexHistory(market=market, date=day, close_price=close)
+                for day, close in fetch_month_closes(month).items()
+                if since <= day <= today
+            )
+            sleep(_PAST_DATA_REQUEST_INTERVAL_SECONDS)
+        month = (month + timedelta(days=31)).replace(day=1)
+    _store_market_index_closes(corrected_closes)
+
+
+def get_last_market_index_history_revision() -> int:
+    return MarketIndexHistory.objects.aggregate(Max("revision"))["revision__max"] or 0
+
+
+def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
+    if not closes:
+        return
+    with transaction.atomic():
+        # Writers take revisions and commit one at a time, so a client never
+        # misses a write whose revision is below the one it has synced to.
+        # Reads are not blocked.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"LOCK TABLE {MarketIndexHistory._meta.db_table} "
+                "IN SHARE ROW EXCLUSIVE MODE"
+            )
+
+        # The write time keeps revisions growing after the database is restored
+        # from a backup, so a client whose revision was taken before the restore
+        # still receives later writes. The next number after the largest one
+        # keeps revisions growing if the clock moves back.
+        revision = MarketIndexHistory.objects.aggregate(
+            revision=Greatest(
+                Coalesce(Max("revision"), 0) + 1,
+                NowInMicroseconds(),
+                output_field=BigIntegerField(),
+            )
+        )["revision"]
+        for close in closes:
+            close.revision = revision
+        MarketIndexHistory.objects.bulk_create(
+            closes,
+            update_conflicts=True,
+            update_fields=["close_price", "revision"],
+            unique_fields=["market", "date"],
+        )
+
+
+def _fetch_tse_index_closes(month: date) -> dict[date, float]:
+    response = requests.get(
+        ThirdPartyApi.market_index_by_month[TradeType.TSE],
+        params={"date": month.strftime("%Y%m%d"), "response": "json"},
+        timeout=20,
     )
+    response.raise_for_status()
+    payload: dict = response.json()
+    if "data" not in payload:
+        if _TWSE_NO_DATA_MESSAGE in payload.get("stat", ""):
+            return {}
+        raise ValueError(f"Unexpected response: {payload}")
+    fields: list[str] = payload["fields"]
+    date_index = fields.index("日期")
+    close_index = fields.index("收盤指數")
+    return {
+        roc_date_string_to_date(row[date_index].replace("/", "")): float(
+            row[close_index].replace(",", "")
+        )
+        for row in payload["data"]
+    }
+
+
+def _fetch_otc_index_closes(month: date) -> dict[date, float]:
+    response = requests.get(
+        ThirdPartyApi.market_index_by_month[TradeType.OTC],
+        params={"date": month.strftime("%Y/%m/%d"), "response": "json"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    payload: dict = response.json()
+    try:
+        [table] = payload["tables"]
+    except (KeyError, ValueError) as e:
+        raise ValueError(f"Unexpected response: {payload}") from e
+    fields: list[str] = table["fields"]
+    date_index = fields.index("日期")
+    close_index = fields.index("收市")
+    return {
+        datetime.strptime(row[date_index], "%Y/%m/%d").date(): float(
+            row[close_index].replace(",", "")
+        )
+        for row in table["data"]
+    }
+
+
+_MARKET_TO_INDEX_CLOSES_FETCHER = {
+    TradeType.TSE: _fetch_tse_index_closes,
+    TradeType.OTC: _fetch_otc_index_closes,
+}
 
 
 def update_all_stocks_history() -> None:
@@ -498,7 +598,7 @@ def backfill_all_stocks_history() -> list[tuple[str, date]]:
                 failures.append((market, day))
                 continue
             finally:
-                sleep(_BACKFILL_REQUEST_INTERVAL_SECONDS)
+                sleep(_PAST_DATA_REQUEST_INTERVAL_SECONDS)
             History.objects.bulk_create(
                 [
                     History(

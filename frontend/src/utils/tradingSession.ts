@@ -30,6 +30,10 @@ function getTaiwanTime(now: Date): { date: string; millisecondOfDay: number } {
   };
 }
 
+export function getTaiwanDate(now: Date): string {
+  return getTaiwanTime(now).date;
+}
+
 /** The year in Taiwan at `now`, which decides "this year" wherever Taigu shows one. */
 export function getTaiwanYear(now: Date): number {
   return Number(getTaiwanTime(now).date.slice(0, 4));

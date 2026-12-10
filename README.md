@@ -232,9 +232,10 @@ make shell-api-server
 
 ### Backfilling Market Data
 
-These commands fetch from the TWSE and TPEx websites, so they run by hand in production instead of as migrations. Both skip what is already stored, so you can rerun one after it fails.
+These commands fetch from the TWSE and TPEx websites, so they run by hand in production instead of as migrations. You can rerun one after it fails.
 
 - `backfill_all_stocks_history`: run it after the retention period of daily closes (MKT-R9 in `docs/specs/market-data.md`) gets longer, to fill in the closes of the newly retained dates. It takes about 40 minutes per year of closes.
+- `correct_market_indices_history --since <date>`: run it when the closing indices stored from a date on differ from the ones TWSE and TPEx publish, such as after a bug in the intraday index (MKT-R5 and MKT-R8 in `docs/specs/market-data.md`), to replace them from that date to today. It sends one request per market per month.
 - `backfill_security_types`: run it after the mapping from TWSE security categories to security types (MKT-R23 in `docs/specs/market-data.md`) starts covering a category it did not cover, to classify the stocks still unclassified. It reads the TWSE lists of listed and OTC securities.
 
 ```bash
@@ -242,6 +243,7 @@ cd ~/taigu
 make shell-api-server
     # In the api-server container:
     python manage.py backfill_all_stocks_history
+    python manage.py correct_market_indices_history --since <date>
     python manage.py backfill_security_types
     exit
 ```
