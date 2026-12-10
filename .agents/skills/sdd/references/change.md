@@ -27,7 +27,7 @@ A change is made in one session. The user agrees to what it does before any code
    - If the change makes a legal page outdated, the "做法" names the page and gives the new text, as `SKILL.md` requires.
    - If a later step needs this text and you no longer have it word for word, such as after the conversation was compacted, write the "問題", "做法", and "Spec 變更" out again and get the user's agreement again.
 4. If the change will touch anything under `docs/specs/`, edit the specs on this branch first, so they read as they will once the change merges: requirements, scenarios, rationales, glossary rows, diagrams, and `architecture.md` sections, following `references/spec-conventions.md`.
-   - Records of behavior you test or of mechanisms the code adds are the exception: write them once they exist. The spec review in step 7 covers them.
+   - Records of behavior you test or of mechanisms the code adds are the exception: write them once they exist. The reviews in step 7 cover them.
    - Write a rationale only where "Rationales" in `references/spec-conventions.md` calls for one. It ends with its last reason, because no plan holds the full discussion.
    - When the branch renames or removes a scenario, rename or remove every test mark and `tests/manual/` section that names it.
 

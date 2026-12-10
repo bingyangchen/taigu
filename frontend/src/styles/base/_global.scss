@@ -92,10 +92,17 @@ a {
     overflow: auto;
   }
 
-  // Safari paints the overscroll gaps in this one color only, so it moves from the
-  // gradient's top color to its bottom color as the page scrolls. Without the
-  // @supports, a browser that has no scroll timelines would run the animation on time
-  // and stop at the bottom color.
+  // Safari paints the overscroll gaps in this one color only, not in an element's
+  // background image or box-shadow (iOS 26.2 simulator, Safari and the home-screen web
+  // app), so it moves from the gradient's top color to its bottom color as the page
+  // scrolls. The web app's status bar shows this color too, so it cannot match both
+  // the content under it and the gradient's bottom; a status bar matched with `view()`
+  // left a seam of the top color when pulled past the bottom. So after scrolling, the
+  // status bar is nearer the bottom color than the content under it, more so on short
+  // pages, and a page too short to scroll keeps the top color. Browsers without scroll
+  // timelines keep the top color, as before the page scrolls, so they need no script.
+  // Without the @supports, they would run the animation on time and stop at the bottom
+  // color.
   body.main-page-gradient-scroll {
     background-color: var(--color-bg-shell-narrow-top);
 

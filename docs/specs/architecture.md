@@ -379,7 +379,7 @@ sequenceDiagram
 這個流程依賴下面這些 Google 與瀏覽器的行為：
 
 - Google 接受 web application 類型、帶 client secret 的 OAuth client 使用 PKCE（用真實的 Google 帳號實測）。
-- 頁面從 Google 被帶回 Taigu 之後，前端送給後端的 request 仍帶著頁面換到其他網站之前存下、SameSite 為 `Strict` 的 cookie（在桌面 Chrome 與 Playwright 1.64 的 Chromium 實測）。Prod 的前端與後端分別在 `taigu.tw` 與 `api.taigu.tw`，屬於同一個 site，所以 SameSite 的規則跟 dev 環境一樣。
+- 頁面從 Google 被帶回 Taigu 之後，前端送給後端的 request 仍帶著頁面換到其他網站之前存下、SameSite 為 `Strict` 的 cookie（在桌面 Chrome 與 Playwright 1.64 的 Chromium 實測，桌面 Chrome 的版本沒有記錄）。Prod 的前端與後端分別在 `taigu.tw` 與 `api.taigu.tw`，屬於同一個 site，所以 SameSite 的規則跟 dev 環境一樣。
 - 使用者在 Google 的畫面取消授權時，Google 帶回 Taigu 的網址有 `error=access_denied` 與 `state`，沒有 `code`（用真實的 Google 帳號實測）。依 [Google 的文件](https://developers.google.com/identity/protocols/oauth2/web-server)，其他錯誤（例如 `redirect_uri_mismatch`、`admin_policy_enforced`）顯示在 Google 自己的錯誤頁，不會帶回 Taigu。
 
 ### Dev 環境的測試帳號登入
@@ -416,37 +416,20 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
   > 設計理由：做了 ACCT-R18 之後仍保留 service worker 的 API cache，因為前端讀到帳號資料之後，後端仍可能回應太慢，前端也可能連不上後端，這時 API cache 讓前端先顯示上次存下的現金股利紀錄（REC-R19），大盤指數也依 MKT-R13 顯示上次的行情。完整討論見 [0013](../plans/archive/0013-offline-screen.md)。
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
 - `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，依 [VirtualKeyboard API 的規格](https://www.w3.org/TR/virtual-keyboard/)，這時螢幕鍵盤蓋在頁面上，viewport 不隨鍵盤縮小，所以安裝提示在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect`，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。`useKeyboardViewport` 只讀 `visualViewport`，所以用它判斷鍵盤的處理，例如窄版編輯頁固定在鍵盤上方、ACCT-R18 在鍵盤開著時收起提示，在這些瀏覽器預期不會作用，還沒實測，記在 roadmap 的「介面回饋與導覽修正」。
-- App 的頁面，也就是 `Main`、設定頁與管理後台，依以下規則顯示瀏覽器的選單：
+- 使用者拖動頁面時，`frontend/src/utils/useDismissKeyboardOnDrag.ts` 收起鍵盤，不過從加了 `data-keyboard-field` 的元素裡開始的拖動不收起。欄位旁有建議清單或清除按鈕時，包住欄位與這些元素的元素都要加上 `data-keyboard-field`，例如 `StockPicker` 與 `SearchKeywordInput`，因為欄位失去焦點時清單會關掉。
+- App 的頁面，也就是 `Main`、設定頁與管理後台，都呼叫 `frontend/src/utils/useAppPageMenus.ts`，依以下規則顯示瀏覽器的選單：
   - 使用者在 Safari 長按這些頁面裡的連結與圖片時，不會出現預覽與選單。從頁面開啟的視窗、bottom sheet 與 toast 裡的連結與圖片也一樣，例如儀表板的卡片、導覽列的項目與安裝提示的 App 圖示。
   - 使用者在其他瀏覽器按右鍵或長按這些連結與圖片時，也不會出現選單。
   - 使用者長按或按右鍵可以選取的文字時，例如文字欄位裡的文字與綁定帳號頁的 email，仍會出現複製與貼上的選單。
   - 歡迎頁、登入頁、法律頁面與找不到頁面不在 app 裡，保留瀏覽器原本的選單。
 
   > 設計理由：只在 app 的頁面關掉選單，因為 app 裡的連結是卡片、導覽列這類操作介面，使用者長按或按右鍵時，跟使用原生 App 時一樣，預期的不是瀏覽器的連結選單，要在新分頁開啟時仍可以按著 Cmd 或 Ctrl 點擊；而歡迎頁與法律頁面上的連結是一般的網頁連結，訪客可能想用選單複製網址或 email。
-- App 的頁面開著時，前端用 `body` 上的 `app-page` class 設定 `-webkit-touch-callout: none` 來關掉 Safari 的選單，並用掛在 `document` 上的 listener 取消 `contextmenu` 事件，但事件目標的 `user-select` 不是 `none` 時不取消。視窗、bottom sheet 與 toast 畫在 `#root` 外面，但仍在 `body` 裡，所以會繼承 `body` 的樣式，它們的事件也會傳到 `document`。
-
-  > 設計理由：`app-page` class 加在 `body` 上、取消 `contextmenu` 事件的 listener 掛在 `document` 上，而不是個別元件或頁面的根元素上，因為 app 裡每個連結都要關掉選單，在每個元件各自設定時，之後新增的連結可能沒有設定到；而且畫在 `#root` 外面的元素不會繼承頁面根元素的樣式，管理後台的離線提示，以及檢查權限時的載入中與載入失敗畫面，也不在後台頁面的根元素裡，所以設在頁面的根元素上時，這些地方仍會出現選單。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。
   - `shouldUseSurfaceMobileShell` 成立時加上 `main-page-surface-shell-scroll`，背景是 `--color-bg-surface`。
   - `shouldUseWhiteMobileShell` 與 `shouldUseSurfaceMobileShell` 都不成立時加上 `main-page-gradient-scroll`，背景色隨整頁的捲動進度，從窄版儀表板漸層頂端的顏色（`--color-bg-shell-narrow-top`）漸漸變成底端的顏色（`--color-bg-shell-narrow-bottom`）。
 
-    這個變化用 CSS 的 scroll-driven animation（`animation-timeline: scroll(root)`）做，不支援 scroll-driven animation 的瀏覽器（例如 iOS 26 以前的 Safari）背景維持頂端的顏色。
-
   背景是 `--color-bg-page` 的頁面都要讓 `shouldUseWhiteMobileShell` 成立，背景是 `--color-bg-surface` 的頁面（目前只有收益分析頁）都要讓 `shouldUseSurfaceMobileShell` 成立，狀態列才會和頁面同色，因為加到主畫面的網頁 App 的狀態列顯示的是 `body` 的背景色，不是 `theme-color`，也不是頁面外框元素的背景色（在 iOS 26.2 模擬器實測）。
-
-  > 設計理由：`main-page-gradient-scroll` 的背景色跟著捲動進度變，因為頁面捲到頂端或底端再往外拉時，Safari 在露出的空白只畫 `body` 的背景色，不畫元素的背景圖與 `box-shadow`（在 iOS 26.2 模擬器的 Safari 與網頁 App 實測）；背景色如果固定是漸層頂端的顏色，捲到底再往上拉時，漸層底端的顏色下面會露出頂端的顏色。
-  >
-  > 在網頁 App 裡，狀態列與往外拉時露出的空白都顯示 `body` 的背景色，所以前端只能在兩件事之間選一件：讓狀態列跟底下的內容同色，或讓往外拉時露出的空白接上漸層底端。前端在網頁 App 裡也讓 `body` 的背景色跟著捲動進度變，讓往外拉時露出的空白接上漸層底端，不改用畫面頂端那一點在漸層上的顏色（`view()`），因為實測時狀態列雖然跟底下的內容同色，捲到底再往上拉時，漸層底端的顏色下面卻露出一段偏藍的畫面頂端那一點的顏色，接縫很明顯。
-  >
-  > 這個做法有兩個代價：
-  >
-  > - 網頁 App 的狀態列是漸層在捲動進度那一點的顏色，狀態列底下的頁面內容卻是漸層在內容所在位置的顏色，所以往下捲之後，狀態列比底下的內容更接近漸層底端的顏色，頁面越短差得越多。例如頁面約 1.2 個畫面高時，捲到底的狀態列是漸層底端的顏色，底下的內容卻接近漸層頂端的顏色。
-  > - 頁面短到不能捲動時，scroll-driven animation 不作用，背景維持頂端的顏色，所以往上拉時底下露出的仍是頂端的顏色。
-  >
-  > 前端沒有替不支援 scroll-driven animation 的瀏覽器另外用 JavaScript 隨捲動進度改 `body` 的背景色，因為這些瀏覽器的背景維持漸層頂端的顏色，跟 `main-page-gradient-scroll` 的背景色還沒隨捲動進度變色時一樣。
-
-Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（見 FEE-R1）時，才用這個總和減掉手續費折讓的總和算出來。
 
 ### 安裝 Taigu
 
@@ -472,8 +455,7 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 
 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器（`frontend/src/components/TradeRecordEditor/`、`CashDividendRecordEditor/`、`TradePlanEditor/`、`HandlingFeeDiscountEditor/`）共用 `frontend/src/components/RecordEditor/` 的段落、日期欄位、金額摘要與完成畫面。交易紀錄、現金股利紀錄與買賣計畫的編輯器的「股票」欄位都是 `StockPicker`，MKT-R20 的處理寫在 `StockPicker` 裡面。
 
-- REC-R22 到 REC-R24 用到的庫存股數、「持股」與「最近記過」列出的股票，以及累計現金股利，前端都從 Redux 裡已經載入的交易紀錄與現金股利紀錄算出，不另外向後端要。REC-R23 的「前端還沒載入完使用者的紀錄」，指的是 slice 的 `hasLoaded` 還是 false 的時候。
-- REC-R25 的昨收價是 `current-stock-info` 回應的 `close` 減去 `fluct_price`；使用者選好股票時，前端向後端要這檔股票的價格。
+- REC-R22 到 REC-R24 用到的庫存股數、「持股」與「最近記過」列出的股票，以及累計現金股利，前端都從 Redux 裡已經載入的交易紀錄與現金股利紀錄算出，不另外向後端要。
 - REC-R3 的證交稅率表寫在前端的程式碼裡，交易紀錄與買賣計畫的編輯器（PLAN-R7）共用同一個試算函式；前端從後端的股票資料拿到每檔股票的證券類型（MKT-R23）。
 
   > 設計理由：稅率表放在前端的程式碼，不放在資料庫，也不由後端計算。預設手續費是使用者在編輯器裡打字時同步算出來的試算值，後端不計算也不驗證手續費，放在後端就得每改一個欄位問一次後端，或把規則再傳給前端；稅率表只在修法時才改，改了要有測試、經過 review 再上線，放在資料庫反而要另做管理介面。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
@@ -503,10 +485,6 @@ Redux 只存交易紀錄的手續費總和，前端每次讀取淨手續費（�
 每個 SCSS 檔用 `@use "styles" as ds;` 載入 `styles/`，`ds` 只提供 CSS custom properties 做不到的部分：斷點的 `ds.down()`、`ds.up()`、`ds.breakpoint()`，窄版與寬版（見 ui-guidelines.md 的「版面」）的 `ds.narrow-layout` 與 `ds.wide-layout`，以及 `styles/mixins/` 裡的 mixin，例如 focus ring 與只讓 screen reader 讀到內容的 `ds.visually-hidden`。TypeScript 的 media query 由 `utils/mediaQuery.ts` 從同一組值產生，所以跟 SCSS 在同一個像素切換；元件用 `useIsNarrowLayout()` 判斷窄版。
 
 > 設計理由：元件不透過 Sass function（例如 `ds.color(text-secondary)`）取值，因為 devtools 裡看到的 SCSS 寫法會跟輸出的 CSS 不同，設計稿也不能照抄元件的寫法。完整討論見 [0011](../plans/archive/0011-design-system.md)。
-
-窄版的分界跟斷點表分開定義，寫在 `tokens/_breakpoints.scss` 的 `$narrow-layout-width` 與 `$narrow-layout-height`，斷點表只用在頁面依寬度調整內容的排列。
-
-> 設計理由：窄版的判斷同時比較可用寬度與可用高度，而斷點表的 `ds.down()` 與 `ds.up()` 只比較寬度，所以窄版的分界不放進斷點表。
 
 #### CSS 的分層
 

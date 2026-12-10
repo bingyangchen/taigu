@@ -99,6 +99,8 @@ export const deleteRecord = createAsyncThunk(
   },
 );
 
+// The store keeps only the trade records' fee total, and the net fee (FEE-R1) is
+// computed on every read.
 export const selectNetHandlingFee = (rootState: RootState): number => {
   const totalDiscount = rootState.handlingFeeDiscount.handlingFeeDiscountRecords.reduce(
     (sum, discount) => sum + discount.amount,

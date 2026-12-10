@@ -8,7 +8,9 @@ export const APP_PAGE_BODY_CLASS = "app-page";
  * While the page is mounted, body has APP_PAGE_BODY_CLASS and the document cancels
  * `contextmenu`, so both cover the page and the modals, bottom sheets, and toasts it
  * renders outside #root. Text that can be selected, such as a text field, keeps the
- * menu for copying and pasting.
+ * menu for copying and pasting. Body and the document, not each link or the page's
+ * root, so links added later are covered too, and so are elements outside the page's
+ * root, such as the admin console's offline notice and its permission-check screens.
  */
 export function useAppPageMenus(): void {
   useLayoutEffect(() => {

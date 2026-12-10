@@ -21,7 +21,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
 5. Before the review, make sure the branch contains all of the following, then run `make test` again and make it pass:
    - The code, the tests, and the `tests/manual/` sections from step 4.
    - Every deviation, in the specs and the plan.
-   - The tested behavior that "做法要點" asks for, recorded where `references/spec-conventions.md` places it.
+   - The decisions from "決策" and "做法要點", and the tested behavior that "做法要點" asks for, recorded where `references/spec-conventions.md` places them, such as a code comment.
    - Each legal page that "做法要點" names, with the new text.
    - The plan with `status: done`, moved to `docs/plans/archive/` with `git mv`. Once a PR is ready for review, CI fails while any plan is still in `docs/plans/`.
    - `roadmap.md` matching every deviation that changes which roadmap work the plan finishes; the plan stage already made the other roadmap edits, apart from the issues and improvements that a review in this implementation records on this branch, as "Handling Findings" in `references/review.md` describes, which are not deviations.

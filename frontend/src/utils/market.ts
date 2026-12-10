@@ -140,9 +140,8 @@ function makeMarketStockValues(
 }
 
 // CLDR sorts zh-Hant by stroke count by default. Node 22 (ICU 76.1), macOS Chrome 158,
-// macOS JavaScriptCore and Safari on the iOS 26.2 simulator all sort stock names
-// by stroke count; Android Chrome and Firefox are
-// untested.
+// JavaScriptCore on macOS 26.7 and Safari on the iOS 26.2 simulator all sort stock
+// names by stroke count; Android Chrome and Firefox are untested.
 const stockNameCollator = new Intl.Collator("zh-Hant");
 
 const sortKeyToValue: Record<
