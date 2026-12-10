@@ -376,11 +376,7 @@ sequenceDiagram
 
 上面這些授權失敗都不能回 401 或 403，因為前端收到 401 時會先更新 access token，403 則保留給 CSRF 檢查失敗，由 ACCT-R16 處理。Google 帶回的 `error` 只由前端處理，不會送到後端。
 
-這個流程依賴下面這些 Google 與瀏覽器的行為：
-
-- Google 接受 web application 類型、帶 client secret 的 OAuth client 使用 PKCE（用真實的 Google 帳號實測）。
-- 頁面從 Google 被帶回 Taigu 之後，前端送給後端的 request 仍帶著頁面換到其他網站之前存下、SameSite 為 `Strict` 的 cookie（在桌面 Chrome 與 Playwright 1.64 的 Chromium 實測，桌面 Chrome 的版本沒有記錄）。Prod 的前端與後端分別在 `taigu.tw` 與 `api.taigu.tw`，屬於同一個 site，所以 SameSite 的規則跟 dev 環境一樣。
-- 使用者在 Google 的畫面取消授權時，Google 帶回 Taigu 的網址有 `error=access_denied` 與 `state`，沒有 `code`（用真實的 Google 帳號實測）。依 [Google 的文件](https://developers.google.com/identity/protocols/oauth2/web-server)，其他錯誤（例如 `redirect_uri_mismatch`、`admin_policy_enforced`）顯示在 Google 自己的錯誤頁，不會帶回 Taigu。
+> 設計理由：這個流程能用 PKCE、`Strict` 的 cookie，並讓前端處理 Google 帶回的 `error`，是因為用真實的 Google 帳號實測時，Google 接受帶 client secret 的 web application client 使用 PKCE，使用者取消授權時帶回 `error=access_denied` 與 `state`，沒有 `code`（依 [Google 的文件](https://developers.google.com/identity/protocols/oauth2/web-server)，其他錯誤顯示在 Google 自己的錯誤頁，不會帶回 Taigu）；而且在桌面 Chrome（版本沒有記錄）與 Playwright 1.64 的 Chromium 實測時，頁面從 Google 被帶回之後，前端送給後端的 request 仍帶著 SameSite 為 `Strict` 的 cookie。Prod 的前端與後端分別在 `taigu.tw` 與 `api.taigu.tw`，屬於同一個 site，所以 SameSite 的規則跟 dev 環境一樣。
 
 ### Dev 環境的測試帳號登入
 
