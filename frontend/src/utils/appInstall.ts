@@ -29,7 +29,8 @@ const DIRECT_INSTALL: InstallMethod = { kind: "direct" };
 // not clear it, because it belongs to the browser, not the account.
 const PROMPT_OFF_STORAGE_KEY = "install-prompt-off";
 // Set in sessionStorage once the user closes the prompt, so it holds for this tab
-// across reloads, and a new tab starts without it (INSTALL-R2).
+// across reloads, and a new tab starts without it (INSTALL-R2). Safari on the iOS 26.2
+// simulator kept it when it reloaded the tab after its WebContent process ended.
 const PROMPT_CLOSED_STORAGE_KEY = "install-prompt-closed";
 
 // Tokens of the iOS browsers and in-app browsers that send a Safari-like User-Agent

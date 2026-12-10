@@ -97,7 +97,8 @@ a {
   // app), so it moves from the gradient's top color to its bottom color as the page
   // scrolls. The web app's status bar shows this color too, so it cannot match both
   // the content under it and the gradient's bottom; a status bar matched with `view()`
-  // left a seam of the top color when pulled past the bottom. So after scrolling, the
+  // left a seam of the gradient's color at the top of the screen under its bottom color
+  // when pulled past the bottom. So after scrolling, the
   // status bar is nearer the bottom color than the content under it, more so on short
   // pages, and a page too short to scroll keeps the top color. Browsers without scroll
   // timelines keep the top color, as before the page scrolls, so they need no script.
