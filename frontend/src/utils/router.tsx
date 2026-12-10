@@ -7,6 +7,13 @@ export const adminPagePath = "admin";
 
 export const settingsSubpageNavigationState = { fromSettings: true } as const;
 
+// The hash of the history entry a modal, the speed dial, or a bottom sheet pushes while
+// it is open, so that Back closes it.
+export const MODAL_HASH = "##";
+export const SPEED_DIAL_HASH = "#@";
+export const BOTTOM_SHEET_HASH = "#!";
+export const UI_STATE_HASHES = [MODAL_HASH, SPEED_DIAL_HASH, BOTTOM_SHEET_HASH];
+
 type RouterHooks = { location: Location; navigate: NavigateFunction };
 
 export function navigateBack(

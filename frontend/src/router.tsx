@@ -44,17 +44,15 @@ import TermsOfService from "./pages/TermsOfService/TermsOfService";
 import Welcome from "./pages/Welcome/Welcome";
 import Env from "./utils/env";
 import { requireLogin } from "./utils/loginCheck";
-import { adminPagePath, settingsPagePath } from "./utils/router";
+import { adminPagePath, settingsPagePath, UI_STATE_HASHES } from "./utils/router";
 
 const Admin = React.lazy(() => import("./pages/Admin/Admin"));
 
-// UI state resets on load, so remove its history marker before the router reads it.
-// On macOS Chrome (headless), Back from ECPay's payment page reloaded the
-// plan page, not from bfcache, with the 「確認訂閱 Standard」 modal's "##" still in the
-// URL; the next modal's "##" entry then matched the current one, Settings went back
-// from the duplicate, and the modal closed as soon as it opened. Other hashes stay.
+// UI state resets on load, so remove its history marker before the router reads it,
+// such as the modal's hash a reload keeps after Back from ECPay's payment page. Other
+// hashes stay.
 const { hash, pathname, search } = window.location;
-if (["##", "#@", "#!"].includes(hash)) {
+if (UI_STATE_HASHES.includes(hash)) {
   window.history.replaceState(window.history.state, "", `${pathname}${search}`);
 }
 

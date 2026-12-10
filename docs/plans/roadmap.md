@@ -20,7 +20,7 @@
 
    隱私權政策寫明問題回報保存到帳號刪除為止，但 Telegram 上的通知不會在帳號刪除時一起刪除，所以寫這個階段的 plan 時，要決定帳號刪除時怎麼處理這些通知，或是改寫「個人資料之保存期間」的條文。
 
-2. 依平台分開的統計：後台的活躍人數依網頁與 PWA 分開顯示。這個階段不用等其他階段。開發「記錄使用情況」時，開發者只在 macOS 的桌面 Chrome 分頁實測過瀏覽器的行為（見 architecture.md 的「使用統計」），所以後台依平台分開統計之前，要先在實機上確認下面這些事：
+2. 依平台分開的統計：後台的活躍人數依網頁與 PWA 分開顯示。這個階段不用等其他階段。開發「記錄使用情況」時，開發者只在 macOS 的桌面 Chrome 分頁實測過瀏覽器的行為，所以後台依平台分開統計之前，要先在實機上確認下面這些事：
 
    - iOS Safari 安裝的 PWA、Android Chrome 安裝的 PWA 與桌面 Chrome 安裝的 PWA 都記成 PWA。
    - 下面這些情況，Taigu 回到畫面上時都會記下使用紀錄：
@@ -212,10 +212,10 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
   - 鍵盤彈出時，前端把窄版的編輯頁固定在 `visualViewport` 的範圍內（見 `frontend/src/components/RecordEditor/RecordEditor.tsx`），但 `frontend/src/index.tsx` 設了 `overlaysContent`，Android Chrome 的 `visualViewport` 不隨鍵盤改變，`useKeyboardViewport` 判斷不到鍵盤，所以這項處理預期不會作用，ACCT-R18 在鍵盤開著時收起提示也一樣。目標是鍵盤彈出時主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住，沒有網路的提示也不蓋住輸入中的欄位。
   - 窄版的 bottom sheet 在 Android Chrome 改用 `keyboard-inset-height` 貼在鍵盤上方（見 `frontend/src/components/BottomSheet/BottomSheet.tsx`）。目標是 bottom sheet 的底部貼在鍵盤上方。
   - 使用者點 bottom sheet 裡的欄位時，前端自己讓欄位取得焦點，並把游標放在點的位置。目標是游標出現在點的位置，頁面不跳動。
-  - 使用者的手指碰到 bottom sheet 的頂端時，前端收起鍵盤。目標是鍵盤收起。
+  - 使用者的手指碰到 bottom sheet 的頂端時，前端收起鍵盤，但這項處理也用 `useKeyboardViewport` 判斷鍵盤，所以跟上面編輯頁那一項一樣，預期不會作用。目標是鍵盤收起。
   - 依股票名稱排序時（FAV-R8），前端用 `Intl.Collator` 依筆畫排序（見 `frontend/src/utils/market.ts`），Firefox 也還沒實測。目標是名稱依筆畫由少到多排列。
 - 前端在日期欄位被清空時恢復原本的日期，這項行為還沒在 iOS Safari、iOS 的 PWA 與 Android Chrome 上實測。目標是在這三個平台上，日期欄位不會被清空（見 `RecordEditor.tsx` 日期欄位的註解）。
-- 依可用空間切換版面之後，下面這些行為只在 iPad 模擬器與桌面 Chrome 實測過（見 `frontend/src/styles/tokens/_breakpoints.scss` 的註解）。目標是在實機上確認下面這些行為：
+- 依可用空間切換版面之後，下面這些行為還沒實測（iOS 26.2 模擬器上的結果見 `frontend/src/styles/tokens/_breakpoints.scss` 的註解）。目標是在實機上確認下面這些行為：
   - Android Chrome 與 Android 的 PWA 在鍵盤彈出時，不會從寬版切換成窄版。
   - 訪客在 LINE 這類 App 內建的瀏覽器點歡迎頁的法律頁面連結，看完之後能回到歡迎頁。
 

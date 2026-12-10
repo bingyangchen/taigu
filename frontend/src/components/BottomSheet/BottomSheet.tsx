@@ -11,6 +11,7 @@ import React, {
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { isTapOnClosedLayer } from "../../utils/modal";
+import { BOTTOM_SHEET_HASH } from "../../utils/router";
 import { DRAG_MIN_DISTANCE, LONG_PRESS_MIN_DURATION } from "../../utils/touch";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useLatestRef } from "../../utils/useLatestRef";
@@ -160,7 +161,7 @@ export default function BottomSheet({
     // Main goes back again when two adjacent entries share a URL and state, which
     // would pop this entry as soon as it lands on a URL that already ends in "#!".
     latestNavigate(
-      { search: latestLocation.search, hash: "#!" },
+      { search: latestLocation.search, hash: BOTTOM_SHEET_HASH },
       { state: { bottomSheetHistoryEntry: true } },
     );
   }, [latestRenderRef]);
@@ -197,7 +198,11 @@ export default function BottomSheet({
 
   useLayoutEffect(() => {
     if (isPushingHistoryEntryRef.current) {
-      if (location.hash !== "#!" || location.key === keyBeforePushRef.current) return;
+      if (
+        location.hash !== BOTTOM_SHEET_HASH ||
+        location.key === keyBeforePushRef.current
+      )
+        return;
       isPushingHistoryEntryRef.current = false;
       historyEntryKeyRef.current = location.key;
       const finishAfterPop = finishAfterPopRef.current;
