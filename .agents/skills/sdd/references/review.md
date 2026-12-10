@@ -16,7 +16,7 @@ The procedures run two kinds of review, each in a sub-agent that does not share 
 - Tell the sub-agent to report findings and not edit files.
 - Check every finding against the documents and code. Never drop a finding silently: for each one you reject, tell the user why in one sentence.
 - When a round's report arrives, and before resolving its findings, commit every change on the branch locally, including new files (`git add -A`), without pushing, with a message that names the review and the round, such as `Spec review round 2`, so that the next round can tell what changed since.
-- If resolving findings changes the meaning of spec text or changes code beyond comments and formatting, start a new round of the same review with fresh sub-agents and no inherited conversation. Each new round runs two sub-agents in parallel, because a sub-agent that starts from the previous report spends its attention on the earlier findings and misses new problems in the edits:
+- If resolving findings changes the meaning of spec text or changes code beyond comments and formatting, or what a comment records as a decision, constraint, or mechanism that code must keep, or the tested behavior it rests on, start a new round of the same review with fresh sub-agents and no inherited conversation. Each new round runs two sub-agents in parallel, because a sub-agent that starts from the previous report spends its attention on the earlier findings and misses new problems in the edits:
   - The verification sub-agent gets, verbatim, every earlier finding that is still open, that is, each finding that held, that you did not set aside as adding nothing, and that the user neither left as it is nor recorded elsewhere, taken from the previous round's report (round 1's report, or the discovery report of a later round) and from the previous verification's list of findings not resolved or partly resolved. It gets them together with the round's inputs, and reports for each earlier finding whether it is resolved, partly resolved, or not resolved. It does not look for new findings.
   - The discovery sub-agent gets every input that the procedure step names and the checklist, but not the previous report or any summary of earlier rounds. Only the changes it reviews differ: they are the edits since the commit that the previous round made before its findings were resolved: `git diff <that commit>` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists. These edits replace the changes that the procedure step names, and they include edits to every file of the round, not only `docs/specs/`, such as the plan file and drafts.
 
@@ -41,8 +41,8 @@ Handle each finding that holds by the first of these cases that applies. Where t
 - Needs a Diagram, unless pre-existing: draw the diagram in the spec on the branch, and check it against the rules it summarizes.
 - A rare Wrong Behavior finding: only rare findings whose result loses the user's data, gets an amount wrong, or breaks access control are reported, so ask the user about each one like an open question, stating that result.
 - A finding that depends on untested behavior of a browser or an outside service: add no rule or scenario, and handle it by the procedure:
-  - In a plan, state in "做法要點" the result the implementation must reach, and that the implementation records the tested behavior in `architecture.md`.
-  - In an implementation or a change, test the behavior now and record it in `architecture.md`.
+  - In a plan, state in "做法要點" the result the implementation must reach, and that the implementation records the tested behavior where `references/spec-conventions.md` places it.
+  - In an implementation or a change, test the behavior now and record it where `references/spec-conventions.md` places it.
   - In a backfill, ask the user how to settle it, because testing an outside service such as ECPay may need the user's account or a real payment.
 - A pre-existing problem: ask the user about each, like an open question, with one of these recommendations:
   - Fold it into this work, when it lies in a requirement the work already rewrites and the fix is small.
@@ -80,7 +80,7 @@ Checklist:
 - For each situation that the changes touch, applying at once every rule that handles it gives a single result, and every scenario's 結果 follows from its requirement's rule.
 - No changed text restates a rule that another requirement states; it cites that requirement by ID instead.
 - Spec text outside the requirements, such as definitions and flowcharts, agrees with the requirements.
-- No requirement conflicts with the scope or non-goals in `product.md`, with a rule in `ui-guidelines.md`, or with a constraint recorded in `architecture.md`, such as tested behavior of a browser or an outside service.
+- No requirement conflicts with the scope or non-goals in `product.md`, with a rule in `ui-guidelines.md`, or with a constraint or tested behavior recorded where `references/spec-conventions.md` places it.
 - Every scenario's 結果 can be judged as met or not met.
 - Every boundary of a rule that the changes add or alter has its own scenario when `references/spec-conventions.md` asks for one.
 - The changes hold no rule or scenario that `references/spec-conventions.md` keeps out of a spec, and no rationale that its "Rationales" section says not to write.
@@ -115,7 +115,7 @@ The labels are:
 
 Do not report a rare Wrong Behavior finding unless its result loses the user's data, gets an amount wrong, or breaks access control.
 
-When a finding's result depends on behavior of a browser or an outside service, such as ECPay, the market data source, or Google sign-in, that `architecture.md` does not record, the sub-agent says so and suggests the result to aim for, not a new rule or scenario.
+When a finding's result depends on behavior of a browser or an outside service, such as ECPay, the market data source, or Google sign-in, that is not recorded where `references/spec-conventions.md` places it, the sub-agent says so and suggests the result to aim for, not a new rule or scenario.
 
 ## Code Review
 
@@ -125,7 +125,8 @@ Every code review checks:
 
 - Every test asserts its scenario's 結果. `make check-scenarios` only matches scenario IDs to tests.
 - No scenario that an automated test could assert relies on a `tests/manual/` section alone, as `references/spec-conventions.md` describes for choosing a level.
-- The code respects the constraints that `architecture.md` records, such as checking Free quotas through the entitlements service before a write, and UI code follows `ui-guidelines.md`.
+- Each decision, constraint, or mechanism that code must keep, or the tested behavior it rests on, that the change adds or alters is recorded where and as `references/spec-conventions.md` says, and no record of the changed or removed code, in a comment or in `architecture.md`, is left out of date.
+- The code respects the constraints recorded where `references/spec-conventions.md` places them, such as checking Free quotas through the entitlements service before a write, and UI code follows `ui-guidelines.md`.
 - Database migrations and API changes keep the frontend in production working while the API server and the frontend deploy at different times (see the deployment section of `architecture.md`), and match what the plan's "做法要點" or the agreed "做法" says about them.
 - Every legal page that the changes make outdated is updated with the text the user agreed to.
 

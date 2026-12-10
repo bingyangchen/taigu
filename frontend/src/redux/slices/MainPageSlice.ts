@@ -7,8 +7,13 @@ export type StockDetailChartMode = "intraday" | "1M" | "1Q" | "1Y";
 
 interface MainPageState {
   headerTitle: string | null;
+
+  // Published by Main for ScrollAwareFloatingControls: Main keeps scrollTop within
+  // the scroll range, and isScrollTopRestored is true when Main restored the position
+  // rather than the user scrolling to it.
   scrollTop: number;
   isScrollTopRestored: boolean;
+
   dashboardDaysToShow: number;
   stockDetailChartMode: StockDetailChartMode;
   marketPageSubpageName: MarketTab;

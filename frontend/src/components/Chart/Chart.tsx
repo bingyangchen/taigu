@@ -23,8 +23,9 @@ export default function Chart({
     [],
   );
 
-  // Canvas text drawn before its font file arrives keeps the fallback font, so the
-  // chart redraws whenever the page finishes loading font files.
+  // Canvas text drawn before its font file arrives keeps the fallback font (macOS
+  // Chrome, version not recorded), so the chart redraws whenever the page finishes
+  // loading font files.
   useEffect(() => {
     if (!chart) return;
     const handleLoadingDone = (): void => {

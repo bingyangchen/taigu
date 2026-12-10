@@ -229,7 +229,8 @@ function ReportItem({
     if (!body || isExpanded) return;
 
     // Whether the body exceeds 4 lines depends on the width it wraps at, so it is
-    // measured on the rendered text.
+    // measured on the rendered text, clamped to 4 lines; 1px of slack absorbs
+    // rounding.
     const measure = (): void =>
       setIsTruncated(body.scrollHeight > body.clientHeight + 1);
     measure();

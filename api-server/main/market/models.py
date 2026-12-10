@@ -60,6 +60,8 @@ class CompanyManager(Manager):
             timeout=5,
             verify=False,  # noqa: S501
         )
+        # The security is the page's second row. A code the page does not know has no
+        # such row.
         basic_info_document = PyQuery(basic_info_response.text)
         company_name = basic_info_document.find(
             "tr:nth-child(2)>td:nth-child(4)"

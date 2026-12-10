@@ -153,7 +153,10 @@ export const EditorDateField = forwardRef<EditorDateFieldHandle, EditorDateField
           describedBy={notice ? messageId : undefined}
           onChange={(date) => {
             // A date picker's clear button empties the field; React then puts the
-            // controlled value back, so the date is never empty.
+            // controlled value back, so the date is never empty. On macOS Chrome 158,
+            // Backspace on the focused field also cleared one of its
+            // year, month, and day parts and fired `change` with "", and the field
+            // still showed the original date afterward.
             if (date !== "") onChange(date);
           }}
         />

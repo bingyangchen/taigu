@@ -35,10 +35,11 @@ export function useReturnFocusOnClose(): (event: Event) => void {
     (event: Event) => {
       event.preventDefault();
       if (!opener?.isConnected) return;
-      // iOS Safari scrolls the page to an element taller than the screen when it takes
-      // focus, which would move the list behind the dialog. An opener out of sight, as
-      // a list row that an edit moved out of its list's scrolled area, still scrolls
-      // into view.
+      // Safari on the iOS 26.2 simulator scrolled the page to an element taller than
+      // the screen when it took focus, which would move the list behind the
+      // dialog. An opener out of sight, as a list row that an edit moved out of its
+      // list's scrolled area, still scrolls into view, so that a keyboard user sees
+      // where focus is (ui-guidelines.md「焦點位置清楚可見」).
       opener.focus({ preventScroll: isPartlyVisible(opener) });
     },
     [opener],

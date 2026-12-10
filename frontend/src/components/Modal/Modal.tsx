@@ -16,6 +16,7 @@ import {
   closeActiveModalEventName,
   isTapOnClosedLayer,
 } from "../../utils/modal";
+import { MODAL_HASH } from "../../utils/router";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { useReturnFocusOnClose } from "../../utils/useReturnFocusOnClose";
 import { Props as ButtonProps } from "../Button/Button";
@@ -117,7 +118,7 @@ export default function Modal(props: Props) {
     // state, which would pop a modal opened on top of another. A state object of
     // its own keeps this entry apart from the one below it.
     latestNavigate(
-      { search: latestLocation.search, hash: "##" },
+      { search: latestLocation.search, hash: MODAL_HASH },
       { state: { modalHistoryEntry: true } },
     );
   }, [latestRenderRef]);
@@ -213,7 +214,7 @@ export default function Modal(props: Props) {
       historyEntryKeyRef.current === null &&
       keyBeforeHistoryEntryRef.current !== null &&
       location.key !== keyBeforeHistoryEntryRef.current &&
-      location.hash === "##"
+      location.hash === MODAL_HASH
     ) {
       historyEntryKeyRef.current = location.key;
       return;
@@ -222,7 +223,7 @@ export default function Modal(props: Props) {
     const hasLeftHistoryEntry =
       (historyEntryKeyRef.current !== null &&
         location.key === keyBeforeHistoryEntryRef.current) ||
-      (previousLocation.hash === "##" && location.hash === "");
+      (previousLocation.hash === MODAL_HASH && location.hash === "");
     if (hasLeftHistoryEntry) {
       historyEntryKeyRef.current = null;
       keyBeforeHistoryEntryRef.current = null;

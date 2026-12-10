@@ -17,7 +17,9 @@ ECPAY_STAGE_AIO_URL = "https://payment-stage.ecpay.com.tw"
 ECPAY_PROD_AIO_URL = "https://payment.ecpay.com.tw"
 
 # CreditCardPeriodAction returns this for an order that is already disabled, which
-# includes an order ECPay terminated on its own after six failed charges.
+# includes an order ECPay terminated on its own after six failed charges. In ECPay's
+# stage environment, terminating an order a second time returned this code, and a
+# query for that order then returned RtnCode 1 with ExecStatus "0".
 _PERIODIC_ORDER_DISABLED_RTN_CODE = "90100149"
 
 # (connect, read) seconds. Stopping auto-renewal in the waiting period calls ECPay

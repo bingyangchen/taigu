@@ -403,7 +403,12 @@ def backfill_security_types() -> int:
 
 
 def _parse_security_list(html: str) -> list[tuple[str, str]]:
-    """Returns a (stock ID, 有價證券別) pair for each security on the list."""
+    """Returns a (stock ID, 有價證券別) pair for each security on the list.
+
+    The list groups securities by 有價證券別, and a row with a single cell names the
+    group below it. A security's first cell holds its code and its name, separated
+    by a full-width space.
+    """
     result = []
     category = ""
     for row in PyQuery(html)("tr").items():

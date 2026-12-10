@@ -26,7 +26,8 @@ $top-corner-radius: 28px;
   padding: 0 var(--side-white-end) env(safe-area-inset-bottom) var(--side-white-start);
 
   // Opaque, because under a see-through bar Safari fills the strip below its toolbar
-  // with the page color from load time and never updates it.
+  // with the page color from load time and never updates it, while under an opaque
+  // bar the strip takes the bar's color (iOS 26.2 simulator).
   background-color: var(--color-bg-surface);
   border-radius: $top-corner-radius $top-corner-radius 0 0;
 

@@ -2,6 +2,7 @@ import type { Location, NavigationType } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { mainTabNavigationState } from "../../utils/mainNavigation";
+import { MODAL_HASH } from "../../utils/router";
 import { acceptCurrentSession, SESSION_VERSION_KEY } from "../../utils/session";
 import {
   captureViewPosition,
@@ -68,7 +69,7 @@ test("resumes only main-tab links from the latest unscoped visit", () => {
   const earlier = makeLocation("earlier");
   const manual = makeLocation("manual", "/records", { state: mainTabNavigationState });
   const filtered = makeLocation("stock-link", "/records", { search: "?sid=2330" });
-  const modal = makeLocation("modal", "/records", { hash: "##" });
+  const modal = makeLocation("modal", "/records", { hash: MODAL_HASH });
   const list = { numberToShow: 60, searchKeyword: "台積電" };
 
   expect(history.get(manual, push)).toBeUndefined();

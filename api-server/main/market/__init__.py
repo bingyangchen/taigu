@@ -26,6 +26,10 @@ class SecurityType:
     ALL = [STOCK, ETF, BOND_ETF, ACTIVE_BOND_ETF, TDR, REIT, ABS, ETN]
     CHOICES = [(security_type, security_type) for security_type in ALL]
 
+    # 有價證券別 as the ISIN single-security page and the listed and OTC lists write it.
+    # The lists also had ETF, handled in classify(), and the warrant
+    # categories 上市認購(售)權證 and 上櫃認購(售)權證, which no stock on the stock
+    # list is.
     _CATEGORY_TO_SECURITY_TYPE = {
         "股票": STOCK,
         "創新板": STOCK,

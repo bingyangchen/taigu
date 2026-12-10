@@ -65,7 +65,8 @@ function waitForNextFrame(): Promise<void> {
  * On touch, Radix decides whether a tap landed outside a dialog only at the click
  * that follows it, when the tap may already have closed a dialog stacked on top,
  * such as by picking 「繼續編輯」. A tap on that closed dialog was not outside the
- * dialog below it.
+ * dialog below it. On the iOS 26.2 simulator's Safari, without this check
+ * the stock note's sheet showed 「捨棄變更？」 again after that tap.
  */
 export function isTapOnClosedLayer(event: Event): boolean {
   return event.target instanceof Node && !event.target.isConnected;
