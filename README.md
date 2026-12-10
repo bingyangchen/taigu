@@ -230,6 +230,22 @@ make shell-api-server
     exit
 ```
 
+### Backfilling Market Data
+
+These commands fetch from the TWSE and TPEx websites, so they run by hand in production instead of as migrations. Both skip what is already stored, so you can rerun one after it fails.
+
+- `backfill_all_stocks_history`: run it after the retention period of daily closes (MKT-R9 in `docs/specs/market-data.md`) gets longer, to fill in the closes of the newly retained dates. It takes about 40 minutes per year of closes.
+- `backfill_security_types`: run it when stocks have no security type, to fill in their types from the TWSE lists of listed and OTC securities.
+
+```bash
+cd ~/taigu
+make shell-api-server
+    # In the api-server container:
+    python manage.py backfill_all_stocks_history
+    python manage.py backfill_security_types
+    exit
+```
+
 ### Environment Variable Management
 
 You can view `example.env` as the template for environment variable requirements. When you modify the environment variable requirements in `example.env`, you must also update the corresponding environment variables in the `.env` file on the production server.

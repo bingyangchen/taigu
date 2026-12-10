@@ -11,6 +11,13 @@ export const APP_PAGE_BODY_CLASS = "app-page";
  * menu for copying and pasting. Body and the document, not each link or the page's
  * root, so links added later are covered too, and so are elements outside the page's
  * root, such as the admin console's offline notice and its permission-check screens.
+ *
+ * Only app pages (Main, settings, and the admin console) call this. Their links are
+ * controls, such as cards and navigation items, where a long press or a right click
+ * should not bring up the browser's link menu, and a Cmd or Ctrl click still opens a
+ * new tab. The welcome page, the login page, the legal pages, and the not-found page
+ * keep the browser's menus, because their links are ordinary web links whose URL or
+ * email a visitor may want to copy.
  */
 export function useAppPageMenus(): void {
   useLayoutEffect(() => {
