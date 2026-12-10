@@ -257,7 +257,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### 外部服務的 Integration Test
 
-讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，例如證交所與櫃買中心的收盤行情、即時行情、公司清單與重大訊息 API，證交所的國際證券辨識號碼查詢頁面，以及綠界定期扣款的查詢與終止，格式與 error code 目前只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`、終止已經終止的定期扣款時綠界回 `RtnCode` `90100149`，而 `tests/integration/` 只有 `market` 的一個檔案。目標是替後端解析的每個外部服務回應補上 `tests/integration/` 的 test，之後新增的解析程式也一起補上 test。寫 change 時要決定綠界的 test 用哪個 stage 環境的測試特店，以及要先建立哪些定期扣款才能重複執行。
+讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，例如證交所與櫃買中心的收盤行情、即時行情、公司清單與重大訊息 API，證交所國際證券辨識號碼一覽表與單一證券查詢頁的證券類型，Google 的 token endpoint，以及綠界定期扣款的查詢與終止，格式與 error code 目前只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`、終止已經終止的定期扣款時綠界回 `RtnCode` `90100149`，而 `tests/integration/` 只有 `market` 的一個檔案，驗證單一證券查詢頁的名稱、公開資訊觀測站的公司營業項目不是空的，以及不存在的代號。目標是替後端解析的每個外部服務回應補上 `tests/integration/` 的 test，並在 sdd skill 規定之後新增的解析程式也要補上 test。寫 change 時要決定綠界的 test 用哪個 stage 環境的測試特店，以及要先建立哪些定期扣款才能重複執行。
 
 ### API 整理
 
