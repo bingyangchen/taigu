@@ -24,8 +24,6 @@ import {
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useSecurityType } from "../../utils/useSecurityType";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
-import DeletePreview from "../DeletePreview/DeletePreview";
-import DollarSign from "../DollarSign/DollarSign";
 import type { Notice } from "../NoticeText/NoticeText";
 import {
   EditorBody,
@@ -454,28 +452,7 @@ export default function TradePlanEditor({
             await dispatch(deletePlan(plan.id)).unwrap();
             hasDeletedRef.current = true;
           }}
-        >
-          <DeletePreview
-            title={`${plan.sid} ${plan.company_name}`}
-            details={[
-              {
-                label: "目標價",
-                value: (
-                  <>
-                    <DollarSign />
-                    {plan.target_price.toLocaleString()}
-                  </>
-                ),
-              },
-              {
-                label: "類型",
-                value: tradeSideToLabel[plan.plan_type],
-                tone: plan.plan_type,
-              },
-              { label: "股數", value: `${plan.target_quantity.toLocaleString()} 股` },
-            ]}
-          />
-        </CheckDeleteModal>
+        />
       )}
     </>
   );

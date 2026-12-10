@@ -1,24 +1,25 @@
-import { MouseEvent, MouseEventHandler, ReactNode } from "react";
+import { MouseEvent, MouseEventHandler } from "react";
 
 import { Modal } from "../../components";
-import styles from "./CheckDeleteModal.module.scss";
 
 interface Props {
   hideModal: MouseEventHandler;
   onDelete: () => Promise<void>;
   isWaiting: boolean;
-  children: ReactNode;
-  title?: string;
-  description?: string;
-  submitLabel?: string;
+  title: string;
+  description: string;
+  submitLabel: string;
   nested?: boolean;
 }
 
+// The confirmation names only the kind of data and what deleting it changes, not the
+// record's own fields: every delete entry sits in that record's editor, so the user
+// has just seen the record, and its saved fields could differ from unsaved edits in
+// the form. A delete entry outside the editor would need the record listed here again.
 export default function CheckDeleteModal({
   hideModal,
   onDelete,
   isWaiting,
-  children,
   title,
   description,
   submitLabel,
@@ -37,7 +38,7 @@ export default function CheckDeleteModal({
 
   return (
     <Modal
-      title={title ?? "刪除"}
+      title={title}
       description={description}
       manageHistory={!nested}
       visualLayer={nested ? "nested" : "base"}
@@ -47,15 +48,13 @@ export default function CheckDeleteModal({
         onClick: hideModal,
       }}
       submitButtonProps={{
-        children: submitLabel ?? "刪除",
+        children: submitLabel,
         variant: "dangerous",
         disabled: isWaiting,
         waiting: isWaiting,
         onClick: handleClickCheckDelete,
       }}
       noX
-    >
-      <div className={styles.inner}>{children}</div>
-    </Modal>
+    />
   );
 }

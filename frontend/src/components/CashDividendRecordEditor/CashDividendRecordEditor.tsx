@@ -20,8 +20,6 @@ import {
 } from "../../utils/recordEditor";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
-import DeletePreview from "../DeletePreview/DeletePreview";
-import DollarSign from "../DollarSign/DollarSign";
 import {
   EditorBody,
   EditorDateField,
@@ -429,23 +427,7 @@ export default function CashDividendRecordEditor({
             await dispatch(deleteRecord(record.id)).unwrap();
             hasDeletedRef.current = true;
           }}
-        >
-          <DeletePreview
-            title={`${record.sid} ${record.company_name}`}
-            meta={record.deal_time}
-            details={[
-              {
-                label: "入帳金額",
-                value: (
-                  <>
-                    <DollarSign />
-                    {record.cash_dividend.toLocaleString()}
-                  </>
-                ),
-              },
-            ]}
-          />
-        </CheckDeleteModal>
+        />
       )}
     </>
   );

@@ -63,8 +63,6 @@ import {
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useSecurityType } from "../../utils/useSecurityType";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
-import DeletePreview from "../DeletePreview/DeletePreview";
-import DollarSign from "../DollarSign/DollarSign";
 import type { Notice } from "../NoticeText/NoticeText";
 import {
   EditorBody,
@@ -912,32 +910,7 @@ export default function TradeRecordEditor({
             await dispatch(deleteRecord(record.id)).unwrap();
             hasDeletedRef.current = true;
           }}
-        >
-          <DeletePreview
-            title={`${record.sid} ${record.company_name}`}
-            meta={record.deal_time}
-            details={[
-              {
-                label: "成交單價",
-                value: (
-                  <>
-                    <DollarSign />
-                    {record.deal_price.toLocaleString()}
-                  </>
-                ),
-              },
-              {
-                label: "類型",
-                value: tradeSideToLabel[getTradeSide(record)],
-                tone: getTradeSide(record),
-              },
-              {
-                label: "股數",
-                value: `${Math.abs(record.deal_quantity).toLocaleString()} 股`,
-              },
-            ]}
-          />
-        </CheckDeleteModal>
+        />
       )}
     </>
   );

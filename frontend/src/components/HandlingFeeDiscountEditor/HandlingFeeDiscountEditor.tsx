@@ -19,8 +19,6 @@ import {
 } from "../../utils/recordEditor";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
-import DeletePreview from "../DeletePreview/DeletePreview";
-import DollarSign from "../DollarSign/DollarSign";
 import {
   EditorBody,
   EditorDateField,
@@ -337,23 +335,7 @@ export default function HandlingFeeDiscountEditor({
             await dispatch(deleteDiscount(record.id)).unwrap();
             hasDeletedRef.current = true;
           }}
-        >
-          <DeletePreview
-            title={getDiscountTitle(record.memo)}
-            meta={record.date}
-            details={[
-              {
-                label: "折讓金額",
-                value: (
-                  <>
-                    <DollarSign />
-                    {record.amount.toLocaleString()}
-                  </>
-                ),
-              },
-            ]}
-          />
-        </CheckDeleteModal>
+        />
       )}
     </>
   );
