@@ -35,7 +35,7 @@ const PROMPT_CLOSED_STORAGE_KEY = "install-prompt-closed";
 // Tokens of the iOS browsers and in-app browsers that send a Safari-like User-Agent
 // but cannot follow the Safari or Chrome steps. Brave, SFSafariViewController in other
 // apps, and other browsers that send Safari's User-Agent unchanged cannot be told
-// apart from Safari, so they get Safari's steps (INSTALL-R1).
+// apart from Safari (INSTALL-R1).
 // Instagram and KakaoTalk may put a space before the version instead of a slash.
 const OTHER_IOS_BROWSER_PATTERN =
   /\b(?:FxiOS|EdgiOS|OPiOS|OPT|GSA|Line|DuckDuckGo|YaBrowser|MicroMessenger|FBAV|FBIOS|FBAN)\/|\b(?:Instagram|KAKAOTALK)[ /]/u;

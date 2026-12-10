@@ -14,6 +14,8 @@ STAGE_ECPAY_CONFIG = EcpayConfig(
 )
 ORDER_DISABLED_RTN_CODE = "90100149"
 TERMINATION_FAILED_RTN_CODE = "10100050"
+# What QueryCreditCardPeriodInfo returned for an unknown order in ECPay's stage
+# environment.
 _UNKNOWN_ORDER_QUERY_RTN_CODE = 10200047
 
 

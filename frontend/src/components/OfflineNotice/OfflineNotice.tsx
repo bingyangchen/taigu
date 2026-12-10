@@ -71,8 +71,8 @@ export default function OfflineNotice({
     () => getOfflineDelayLeft(pageDrawnAt) === 0,
   );
 
-  // Hidden while the on-screen keyboard is open, which the overlap check in place()
-  // does not cover alone (ACCT-R18's rationale).
+  // The overlap check in place() does not cover the on-screen keyboard alone
+  // (ACCT-R18's rationale).
   const isKeyboardOpen = useKeyboardViewport(!isOnline) !== null;
   const isOverLoadingScreen = useIsLoadingScreenShown();
   const isShown = !isOnline && hasBeenOfflineLongEnough && !isKeyboardOpen;

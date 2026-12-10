@@ -40,13 +40,10 @@ function MoreButtonGlyph() {
   );
 }
 
-// Button names are those of the Traditional Chinese interface of the iOS 26.2
-// simulator. With Safari's default 「精簡」 tab layout, the iPhone
-// shows only 「⋯」 beside the address bar, and 「分享」 is inside it; with 「下方」 or
-// 「上方」, 「分享」 sits in the middle of the bottom toolbar. The iPad puts 「分享」 at
-// the top right. The share sheet has two 「更多」; the one that leads to 「加入主畫面」
-// ends the bottom row, and 「加入主畫面」 is not among the actions shown at first.
-// 「打開為網頁 App」 is on by default.
+// Button names here and in getSteps are those of the Traditional Chinese interface of
+// the iOS 26.2 simulator. The share sheet has two 「更多」; the one that leads to
+// 「加入主畫面」 ends the bottom row, and 「加入主畫面」 is not among the actions shown
+// at first. 「打開為網頁 App」 is on by default.
 const SAFARI_LAST_STEPS = [
   <>點最下面一排的「更多」，再點「加入主畫面」。</>,
   <>確認「打開為網頁 App」已開啟，再點「加入」。</>,
@@ -72,6 +69,9 @@ function getSteps(guide: StepGuide): React.ReactNode[] {
       ...SAFARI_LAST_STEPS,
     ];
   }
+  // With Safari's default 「精簡」 tab layout, the iPhone shows only 「⋯」 beside the
+  // address bar, and 「分享」 is inside it; with 「下方」 or 「上方」, 「分享」 sits in the
+  // middle of the bottom toolbar.
   return [
     <>
       點網址列旁的 <MoreButtonGlyph /> 按鈕，再點

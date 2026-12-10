@@ -153,9 +153,6 @@ function Main() {
     if (!container) return;
     // An iOS rubber-band bounce past the bottom reports a scroll position beyond the
     // end, and its way back would read as scrolling up and float the search box out.
-    // Safari on the iOS 26.2 simulator's iPhone 17 Pro bounced `window.scrollY` past
-    // the maximum, and its `clientHeight` matched `innerHeight` at the top and at the
-    // bottom, so the maximum from `clientHeight` is the real one.
     const top = Math.min(getScrollTop(container), getMaxScrollTop(container));
     if (top === lastDispatchedScrollTopRef.current) return;
     lastDispatchedScrollTopRef.current = top;

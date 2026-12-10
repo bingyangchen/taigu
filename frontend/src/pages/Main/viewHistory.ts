@@ -82,6 +82,9 @@ export function getScrollTop(container: Window | HTMLElement): number {
   );
 }
 
+// Safari on the iOS 26.2 simulator's iPhone 17 Pro bounced `window.scrollY` past the
+// maximum, and its `clientHeight` matched `innerHeight` at the top and at the bottom,
+// so the maximum from `clientHeight` is the real one.
 export function getMaxScrollTop(container: Window | HTMLElement): number {
   const element =
     container instanceof HTMLElement ? container : document.scrollingElement;

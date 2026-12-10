@@ -101,7 +101,7 @@ export default function BottomSheet({
   const afterCloseRef = useRef<(() => void) | null>(null);
   const timerIdsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  // The sheet pushes a "#!" entry when it opens and pops it when it closes, so that
+  // The sheet pushes a BOTTOM_SHEET_HASH entry when it opens and pops it when it closes, so that
   // Back closes the sheet instead of leaving the page.
   const keyBeforePushRef = useRef<string | null>(null);
   const isPushingHistoryEntryRef = useRef(false);
@@ -159,7 +159,7 @@ export default function BottomSheet({
     isPushingHistoryEntryRef.current = true;
 
     // Main goes back again when two adjacent entries share a URL and state, which
-    // would pop this entry as soon as it lands on a URL that already ends in "#!".
+    // would pop this entry as soon as it lands on a URL that already ends in BOTTOM_SHEET_HASH.
     latestNavigate(
       { search: latestLocation.search, hash: BOTTOM_SHEET_HASH },
       { state: { bottomSheetHistoryEntry: true } },
