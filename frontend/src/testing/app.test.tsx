@@ -5,13 +5,14 @@ import Modal from "../components/Modal/Modal";
 import { getViewHistory } from "../pages/Main/viewHistory";
 import { pushToast } from "../redux/slices/ToastSlice";
 import { store } from "../redux/store";
+import LocalDatabase from "../storage/localDatabase";
 import type { TradeRecord } from "../types";
 import Api from "../utils/api";
 import Env from "../utils/env";
 import { getDocumentSessionVersion, SESSION_VERSION_KEY } from "../utils/session";
 import { stubLoginState, TEST_ACCOUNT } from "./account";
 import { renderApp } from "./app";
-import { reloadApp, renderInApp } from "./appEnvironment";
+import { reloadApp, renderInApp, resetAppStateWhenTestEnds } from "./appEnvironment";
 import { getRenderedChartOptions } from "./chart";
 import { type FetchStub, stubFetch } from "./fetch";
 import { stubAppBackend, stubMainStartup, waitForMainStartup } from "./mainStartup";
@@ -123,6 +124,25 @@ test("the next test starts without them, as in a new browser profile", () => {
   expect(document.cookie).toBe("");
   expect(getDocumentSessionVersion()).not.toBe(sessionVersionOfLastTest);
   expect(getViewHistory().get(RECORDS_ENTRY, "POP")).toBeUndefined();
+});
+
+test("a test that renders no page leaves the app's state behind", async () => {
+  resetAppStateWhenTestEnds();
+  window.history.pushState(null, "", "/records?tab=sells");
+  localStorage.setItem("left-behind", "1");
+  sessionStorage.setItem("left-behind", "1");
+  store.dispatch(pushToast({ type: "success", text: "提示" }));
+  await LocalDatabase.prepareForAccount(TEST_ACCOUNT.id);
+  sessionVersionOfLastTest = getDocumentSessionVersion();
+});
+
+test("the next test starts from a new tab of a new profile", async () => {
+  expect(window.location.pathname + window.location.search).toBe("/");
+  expect(localStorage.getItem("left-behind")).toBeNull();
+  expect(sessionStorage.getItem("left-behind")).toBeNull();
+  expect(store.getState().toast.toasts).toEqual([]);
+  expect(await LocalDatabase.hasAccountData()).toBe(false);
+  expect(getDocumentSessionVersion()).not.toBe(sessionVersionOfLastTest);
 });
 
 test("a test ends with a modal open", async () => {

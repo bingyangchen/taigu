@@ -1,12 +1,10 @@
 import { waitFor } from "@testing-library/react";
 import { expect } from "vitest";
 
-import { store } from "../redux/store";
+import { type AppStore, store } from "../redux/store";
 import type { Account, StockInfo } from "../types";
 import { stubLoginState } from "./account";
 import { type FetchStub, stubFetch } from "./fetch";
-
-type AppStore = typeof store;
 
 interface MainStartupOptions {
   favoriteSids?: string[];
