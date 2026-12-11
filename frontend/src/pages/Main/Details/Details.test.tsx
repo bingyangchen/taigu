@@ -34,7 +34,7 @@ import { fetchSingleStockInfo } from "../../../redux/slices/StockInfoSlice";
 import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
-import appRouter from "../../../router";
+import appRoutes from "../../../router";
 import { endRipples } from "../../../testing/animation";
 import { mockNetworkStatus } from "../../../testing/network";
 import { TestRouter } from "../../../testing/router";
@@ -537,7 +537,7 @@ test("[STOCK-R1.1] shows the same details at all three addresses", async () => {
     "/market/holding/2330",
     "/market/favorites/2330",
   ]) {
-    const route = matchRoutes(appRouter.routes, path)?.at(-1)?.route;
+    const route = matchRoutes(appRoutes, path)?.at(-1)?.route;
     expect((route?.element as ReactElement | undefined)?.type).toBe(Details);
     await showStandardDetails(path, "intraday");
     expect(heroBlock()).toHaveTextContent("台積電");
