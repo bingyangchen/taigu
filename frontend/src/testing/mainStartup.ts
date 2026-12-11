@@ -1,11 +1,15 @@
 import { waitFor } from "@testing-library/react";
 import { expect } from "vitest";
 
-import { store } from "../redux/store";
-import type { StockInfo } from "../types";
-import type { FetchStub } from "./fetch";
+import { type AppStore, store } from "../redux/store";
+import type { Account, StockInfo } from "../types";
+import { stubLoginState } from "./account";
+import { type FetchStub, stubFetch } from "./fetch";
 
-type AppStore = typeof store;
+interface MainStartupOptions {
+  favoriteSids?: string[];
+  quotes?: Record<string, StockInfo>;
+}
 
 /**
  * Answers every read that `Main`'s pages, such as the dashboard, send when they open,
@@ -18,10 +22,7 @@ type AppStore = typeof store;
  */
 export function stubMainStartup(
   backend: FetchStub,
-  {
-    favoriteSids = [],
-    quotes = {},
-  }: { favoriteSids?: string[]; quotes?: Record<string, StockInfo> } = {},
+  { favoriteSids = [], quotes = {} }: MainStartupOptions = {},
 ): void {
   const noMarketIndex = { yesterday_price: 0, last_fluct_price: 0 };
   backend.on("get", "market/market-index", {
@@ -47,6 +48,23 @@ export function stubMainStartup(
         .map((sid) => [sid, quotes[sid]]),
     ),
   }));
+}
+
+/**
+ * Starts a backend stub for a whole-app test. Logged in as `loggedInAs`, it answers
+ * `Main`'s startup reads as `stubMainStartup` does with `favoriteSids` and `quotes`.
+ * Logged out (`loggedInAs: null`), it answers only the login check, as the backend
+ * answers every data read then with 401, so a page that reads data before it sends
+ * the user to the welcome page fails the test with unanswered requests. Returns the
+ * stub for more rules and for reading the requests.
+ */
+export function stubAppBackend(
+  options: ({ loggedInAs: Account } & MainStartupOptions) | { loggedInAs: null },
+): FetchStub {
+  const backend = stubFetch();
+  stubLoginState(backend, options.loggedInAs);
+  if (options.loggedInAs !== null) stubMainStartup(backend, options);
+  return backend;
 }
 
 /**
