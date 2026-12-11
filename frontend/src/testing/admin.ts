@@ -18,13 +18,6 @@ import { renderApp } from "./app";
 import { type FetchStub, type Responder, stubFetch } from "./fetch";
 import { DESKTOP, mockViewport, type Viewport } from "./viewport";
 
-// `router.tsx` imports the console with `React.lazy`, so the test runner transforms
-// and evaluates the console's modules the first time a test opens it. That takes about
-// a second, more under load, and counts against Testing Library's 1-second waits.
-// Importing it here, before any test starts, keeps it out of them. This must import
-// the same module as that `React.lazy`, and every module behind its own lazy boundary.
-await import("../pages/Admin/Admin");
-
 export const SUPERUSER_ACCOUNT: Account = { ...TEST_ACCOUNT, is_superuser: true };
 
 /**
