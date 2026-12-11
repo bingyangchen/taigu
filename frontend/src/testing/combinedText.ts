@@ -21,8 +21,9 @@ const describeText = (text: string | RegExp): string =>
  * piece but the page splits across elements, such as a label and its value. Searches
  * `container`, or the whole page. A string is exact: spaces and words only screen
  * readers get count. A RegExp is tested against the whole text, for text a scenario
- * gives only in part. Throws, naming `text` and showing the page, unless exactly one
- * element matches.
+ * gives only in part. Of nested elements that match, only the innermost counts: one
+ * with no matching element inside it. Throws, naming `text` and showing the page,
+ * unless exactly one element counts.
  */
 export function getByCombinedText(
   text: string | RegExp,
@@ -45,12 +46,14 @@ export function queryByCombinedText(
   container?: HTMLElement,
 ): HTMLElement | null {
   const root = container ?? document.body;
-  const matches = within(root).queryAllByText(
-    (_, element) =>
-      isWholeText(element?.textContent, text) &&
-      [...(element?.children ?? [])].every(
-        (child) => !isWholeText(child.textContent, text),
-      ),
+  const allMatches = within(root).queryAllByText((_, element) =>
+    isWholeText(element?.textContent, text),
+  );
+  // Only the innermost: a RegExp can match an outer element's text across its
+  // children while none of them matches, though a deeper element does.
+  const matches = allMatches.filter(
+    (element) =>
+      !allMatches.some((other) => other !== element && element.contains(other)),
   );
   if (matches.length <= 1) return matches[0] ?? null;
   throw getElementError(
