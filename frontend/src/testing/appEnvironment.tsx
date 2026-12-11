@@ -103,10 +103,11 @@ export async function reloadApp(): Promise<{ router: DataRouter; store: AppStore
   vi.resetModules();
   onTestFinished(resetAppState);
   addPageRoots();
-  // In the order `index.tsx` loads them; importing the router starts it.
+  // In the order `index.tsx` loads them and then starts the app.
   const { store: newStore } = await import("../redux/store");
-  const { default: router } = await import("../router");
+  const { createAppRouter } = await import("../appRouter");
   const { default: NewApi } = await import("../utils/api");
+  const router = createAppRouter();
   NewApi.connectStore(newStore.dispatch);
   showBrowserRouter(router, { wrapper: withStore(newStore) });
   return { router, store: newStore };
