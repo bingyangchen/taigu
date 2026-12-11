@@ -32,6 +32,29 @@ test("matches only the whole text", () => {
     </p>,
   );
 
-  expect(() => getByCombinedText("庫存1")).toThrow();
-  expect(() => getByCombinedText("庫存 1張")).toThrow();
+  expect(() => getByCombinedText("庫存1")).toThrow(
+    'Unable to find an element whose whole text is "庫存1".',
+  );
+  expect(() => getByCombinedText("庫存 1張")).toThrow(
+    'Unable to find an element whose whole text is "庫存 1張".',
+  );
+});
+
+test("names the text when more than one element has it", () => {
+  render(
+    <>
+      <p>
+        <span>庫存</span>
+        <span>1張</span>
+      </p>
+      <p>
+        <span>庫存</span>
+        <span>1張</span>
+      </p>
+    </>,
+  );
+
+  expect(() => getByCombinedText("庫存1張")).toThrow(
+    'Found 2 elements whose whole text is "庫存1張".',
+  );
 });

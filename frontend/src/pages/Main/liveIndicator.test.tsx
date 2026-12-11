@@ -116,9 +116,9 @@ function expectBesideMarketTabs(light: HTMLElement | null): void {
 }
 
 function expectBesideIndexCardTitle(light: HTMLElement | null): void {
-  expect(light?.parentElement).toContainElement(
-    screen.getByRole("heading", { name: "大盤指數" }),
-  );
+  const title = screen.getByRole("heading", { name: "大盤指數" });
+  expect(light).not.toBeNull();
+  expect(light?.parentElement).toBe(title.parentElement);
 }
 
 function getDot(light: HTMLElement | null): Element | null {

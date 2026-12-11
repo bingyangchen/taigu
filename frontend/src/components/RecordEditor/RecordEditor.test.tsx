@@ -752,9 +752,7 @@ describe("default handling fee", () => {
     await setUnit("股");
     await user.type(field("成交股數"), "50");
     expect(field("費用與稅")).toHaveValue("0");
-    expect(within(summary()).getByText("應付金額").nextSibling).toHaveTextContent(
-      "0元",
-    );
+    expect(getByCombinedText("應付金額0元", summary())).toBeInTheDocument();
   });
 
   test("[REC-R3.11] keeps a changed fee when the side changes", async () => {
@@ -1314,9 +1312,7 @@ describe("amount and holdings", () => {
     await user.type(field("成交單價"), "1040");
     expect(within(summary()).getByText("3,120,000 元")).toBeInTheDocument();
     expect(within(summary()).getByText("4,446 元")).toBeInTheDocument();
-    expect(within(summary()).getByText("應付金額").nextSibling).toHaveTextContent(
-      "3,124,446",
-    );
+    expect(getByCombinedText("應付金額3,124,446元", summary())).toBeInTheDocument();
     expect(getByCombinedText("庫存2張→變成5張", summary())).toBeInTheDocument();
   });
 
@@ -1329,9 +1325,7 @@ describe("amount and holdings", () => {
     await user.type(field("成交單價"), "22.35");
     expect(within(summary()).getByText("111,750 元")).toBeInTheDocument();
     expect(within(summary()).getByText("270 元")).toBeInTheDocument();
-    expect(within(summary()).getByText("應收金額").nextSibling).toHaveTextContent(
-      "111,480",
-    );
+    expect(getByCombinedText("應收金額111,480元", summary())).toBeInTheDocument();
     expect(getByCombinedText("庫存5張→變成0股", summary())).toBeInTheDocument();
   });
 
@@ -1348,9 +1342,9 @@ describe("amount and holdings", () => {
     renderTradeEditor();
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "3");
-    expect(within(summary()).getByText("應付金額").nextSibling).not.toHaveTextContent(
-      /\d/,
-    );
+    expect(
+      getByCombinedText("應付金額填好股數與單價後計算", summary()),
+    ).toBeInTheDocument();
   });
 
   test("[REC-R23.5] shows a shortfall", async () => {
@@ -1367,9 +1361,9 @@ describe("amount and holdings", () => {
     await user.type(field("成交股數"), "1");
     await user.type(field("成交單價"), "600");
     await user.clear(field("費用與稅"));
-    expect(within(summary()).getByText("應付金額").nextSibling).not.toHaveTextContent(
-      /\d/,
-    );
+    expect(
+      getByCombinedText("應付金額填好費用與稅後計算", summary()),
+    ).toBeInTheDocument();
   });
 
   test("[REC-R23.10] rounds the trade amount", async () => {
@@ -1380,9 +1374,7 @@ describe("amount and holdings", () => {
     await user.type(field("成交單價"), "10.55");
     expect(within(summary()).getByText("3,513 元")).toBeInTheDocument();
     expect(within(summary()).getByText("5 元")).toBeInTheDocument();
-    expect(within(summary()).getByText("應付金額").nextSibling).toHaveTextContent(
-      "3,518",
-    );
+    expect(getByCombinedText("應付金額3,518元", summary())).toBeInTheDocument();
   });
 
   test("[REC-R23.11] starts from a shortfall", async () => {
@@ -1882,9 +1874,7 @@ describe("cash dividend editor", () => {
   test("[REC-R23.6] adds the amount to the total dividend", async () => {
     renderDividendEditor({ dividends: [dividend("2330", "2025-07-15", 9000)] });
     await fillDividend("2330", "4450");
-    expect(within(summary()).getByText("入帳金額").nextSibling).toHaveTextContent(
-      "4,450",
-    );
+    expect(getByCombinedText("入帳金額4,450元", summary())).toBeInTheDocument();
     expect(
       getByCombinedText("2330 累計現金股利9,000→變成13,450元", summary()),
     ).toBeInTheDocument();

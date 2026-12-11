@@ -51,18 +51,19 @@ export function stubMainStartup(
 }
 
 /**
- * Starts a backend stub for a whole-app test: logged in as `loggedInAs`, or logged
- * out with null, and answering `Main`'s startup reads as `stubMainStartup` does with
- * `favoriteSids` and `quotes`. Returns the stub for more rules and for reading the
- * requests.
+ * Starts a backend stub for a whole-app test. Logged in as `loggedInAs`, it answers
+ * `Main`'s startup reads as `stubMainStartup` does with `favoriteSids` and `quotes`.
+ * Logged out (`loggedInAs: null`), it answers only the login check, as the backend
+ * answers every data read then with 401, so a page that reads data before it sends
+ * the user to the welcome page fails the test with unanswered requests. Returns the
+ * stub for more rules and for reading the requests.
  */
-export function stubAppBackend({
-  loggedInAs,
-  ...startup
-}: { loggedInAs: Account | null } & MainStartupOptions): FetchStub {
+export function stubAppBackend(
+  options: ({ loggedInAs: Account } & MainStartupOptions) | { loggedInAs: null },
+): FetchStub {
   const backend = stubFetch();
-  stubLoginState(backend, loggedInAs);
-  stubMainStartup(backend, startup);
+  stubLoginState(backend, options.loggedInAs);
+  if (options.loggedInAs !== null) stubMainStartup(backend, options);
   return backend;
 }
 
