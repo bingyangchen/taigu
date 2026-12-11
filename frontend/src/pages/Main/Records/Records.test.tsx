@@ -119,11 +119,8 @@ async function expectRecordsLoadedInBatches(viewport: Viewport): Promise<void> {
     deal_time: new Date(Date.UTC(2024, 0, 1 + index)).toISOString().slice(0, 10),
     cash_dividend: 100 + index,
   }));
-  const { backend } = renderAppWithRecords("/records", {
-    viewport,
-    cashDividendRecords,
-  });
-  await waitForMainToLoad(backend);
+  renderAppWithRecords("/records", { viewport, cashDividendRecords });
+  await waitForMainToLoad();
 
   await waitFor(() => expect(rowTexts()).toHaveLength(15));
   for (let rounds = 0; rowTexts().length < 40 && rounds < 10; rounds++) {
@@ -139,8 +136,8 @@ async function expectRecordsLoadedInBatches(viewport: Viewport): Promise<void> {
 
 describe("adding records", () => {
   test("[REC-R1.1] adds a buy record and lists it", async () => {
-    const { backend } = renderAppWithRecords("/records", { viewport: DESKTOP });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/records", { viewport: DESKTOP });
+    await waitForMainToLoad();
 
     await openTradeRecordWindowFromSidebar();
     await fillTradeRecord();
@@ -156,8 +153,8 @@ describe("adding records", () => {
   });
 
   test("[REC-R2.1] adds a cash dividend and lists it", async () => {
-    const { backend } = renderAppWithRecords("/records", { viewport: DESKTOP });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/records", { viewport: DESKTOP });
+    await waitForMainToLoad();
 
     await openSidebarMenuItem(user, "新增現金股利");
     await chooseStock(user, "2330");
@@ -173,7 +170,7 @@ describe("adding records", () => {
 
   test("[REC-R4.1] keeps the editor open when the backend cannot be reached", async () => {
     const { backend } = renderAppWithRecords("/records", { viewport: DESKTOP });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
 
     await openTradeRecordWindowFromSidebar();
     await fillTradeRecord();
@@ -190,7 +187,7 @@ describe("adding records", () => {
 describe("quota", () => {
   test("[REC-R7.1] keeps the editor window open after the quota stops a record", async () => {
     const { backend } = renderAppWithRecords("/records", { viewport: DESKTOP });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
     exceedRecordQuota(backend);
 
     await openTradeRecordWindowFromSidebar();
@@ -209,7 +206,7 @@ describe("quota", () => {
 
   test("[REC-R7.2] keeps the edit page after the quota stops a record", async () => {
     const { backend } = renderAppWithRecords("/records", { viewport: PHONE_PORTRAIT });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
     exceedRecordQuota(backend);
 
     await openFromSpeedDial(user, "新增交易紀錄");
@@ -236,7 +233,7 @@ describe("quota", () => {
 
   test("[REC-R7.3] goes to the plan page from the editor window", async () => {
     const { backend } = renderAppWithRecords("/records", { viewport: DESKTOP });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
     exceedRecordQuota(backend);
 
     await openTradeRecordWindowFromSidebar();
@@ -256,7 +253,7 @@ describe("quota", () => {
 
   test("[REC-R7.4] goes to the plan page from the edit page", async () => {
     const { backend } = renderAppWithRecords("/records", { viewport: PHONE_PORTRAIT });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
     exceedRecordQuota(backend);
 
     await openFromSpeedDial(user, "新增交易紀錄");
@@ -276,11 +273,8 @@ describe("quota", () => {
 
 describe("editing records", () => {
   test("[REC-R8.1] edits a trade record and lists the change", async () => {
-    const { backend } = renderAppWithRecords("/records", {
-      viewport: DESKTOP,
-      ...REC_R15_1_RECORDS,
-    });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/records", { viewport: DESKTOP, ...REC_R15_1_RECORDS });
+    await waitForMainToLoad();
 
     await openRow(/2317鴻海賣出/u);
     const dialog = screen.getByRole("dialog");
@@ -303,11 +297,8 @@ describe("editing records", () => {
   });
 
   test("[REC-R8.2] edits a cash dividend and lists the change", async () => {
-    const { backend } = renderAppWithRecords("/records", {
-      viewport: DESKTOP,
-      ...REC_R15_1_RECORDS,
-    });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/records", { viewport: DESKTOP, ...REC_R15_1_RECORDS });
+    await waitForMainToLoad();
 
     await openRow(/2330台積電股利/u);
     const dialog = screen.getByRole("dialog");
@@ -322,11 +313,8 @@ describe("editing records", () => {
   });
 
   test("[REC-R11.2] opens the editor window from a row in the wide layout", async () => {
-    const { backend } = renderAppWithRecords("/records", {
-      viewport: DESKTOP,
-      ...REC_R15_1_RECORDS,
-    });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/records", { viewport: DESKTOP, ...REC_R15_1_RECORDS });
+    await waitForMainToLoad();
 
     await openRow(/2330台積電買進/u);
 
@@ -351,8 +339,8 @@ describe("editing records", () => {
 
 describe("the add menu", () => {
   test("[REC-R10.1] opens the cash dividend window from the sidebar menu", async () => {
-    const { backend } = renderAppWithRecords("/", { viewport: DESKTOP });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/", { viewport: DESKTOP });
+    await waitForMainToLoad();
 
     const dialog = await openSidebarMenuItem(user, "新增現金股利");
 
@@ -364,8 +352,8 @@ describe("the add menu", () => {
   });
 
   test("[REC-R21.4] opens every step in the editor window", async () => {
-    const { backend } = renderAppWithRecords("/", { viewport: DESKTOP });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/", { viewport: DESKTOP });
+    await waitForMainToLoad();
 
     await openTradeRecordWindowFromSidebar();
 
@@ -402,8 +390,8 @@ describe("the add menu", () => {
 
 describe("leaving the edit page", () => {
   test("[REC-R12.1] goes back to the previous page after adding", async () => {
-    const { backend } = renderAppWithRecords("/", { viewport: PHONE_PORTRAIT });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/", { viewport: PHONE_PORTRAIT });
+    await waitForMainToLoad();
 
     await openFromSpeedDial(user, "新增交易紀錄");
     await fillTradeRecord();
@@ -415,10 +403,8 @@ describe("leaving the edit page", () => {
   });
 
   test("[REC-R12.2] goes to the records page from an edit page opened by its URL", async () => {
-    const { backend } = renderAppWithRecords("/records/cash-dividend/new", {
-      viewport: PHONE_PORTRAIT,
-    });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/records/cash-dividend/new", { viewport: PHONE_PORTRAIT });
+    await waitForMainToLoad();
 
     await chooseStock(user, "2330");
     await expandStep(user, "入帳日期");
@@ -434,11 +420,11 @@ describe("leaving the edit page", () => {
   });
 
   test("[REC-R12.4] goes straight back to the records page after an edit", async () => {
-    const { backend } = renderAppWithRecords("/records", {
+    renderAppWithRecords("/records", {
       viewport: PHONE_PORTRAIT,
       ...REC_R15_1_RECORDS,
     });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
 
     await openRow(/2330台積電買進/u);
     expect(getCurrentPath()).toBe("/records/trade/1/edit");
@@ -453,8 +439,8 @@ describe("leaving the edit page", () => {
   });
 
   test("[REC-R12.6] goes back to the previous page from the saved view's back arrow", async () => {
-    const { backend } = renderAppWithRecords("/", { viewport: PHONE_PORTRAIT });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/", { viewport: PHONE_PORTRAIT });
+    await waitForMainToLoad();
 
     await openFromSpeedDial(user, "新增交易紀錄");
     await fillTradeRecord();
@@ -468,11 +454,11 @@ describe("leaving the edit page", () => {
   });
 
   test("[REC-R13.1] goes back without asking when nothing changed", async () => {
-    const { backend } = renderAppWithRecords("/records", {
+    renderAppWithRecords("/records", {
       viewport: PHONE_PORTRAIT,
       ...REC_R15_1_RECORDS,
     });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
 
     await openRow(/2330台積電買進/u);
     expect(getCurrentPath()).toBe("/records/trade/1/edit");
@@ -484,7 +470,7 @@ describe("leaving the edit page", () => {
 
   test("[REC-R13.2] discards an unsaved change after asking", async () => {
     const { backend } = renderAppWithRecords("/records", { viewport: PHONE_PORTRAIT });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
 
     await openFromSpeedDial(user, "新增交易紀錄");
     await expandStep(user, "成交");
@@ -503,8 +489,8 @@ describe("leaving the edit page", () => {
   });
 
   test("[REC-R13.3] keeps editing after asking", async () => {
-    const { backend } = renderAppWithRecords("/records", { viewport: PHONE_PORTRAIT });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/records", { viewport: PHONE_PORTRAIT });
+    await waitForMainToLoad();
 
     await openFromSpeedDial(user, "新增交易紀錄");
     await expandStep(user, "成交");
@@ -519,8 +505,8 @@ describe("leaving the edit page", () => {
   });
 
   test("[REC-R13.9] asks each time Back closes a changed editor window", async () => {
-    const { backend } = renderAppWithRecords("/records", { viewport: DESKTOP });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/records", { viewport: DESKTOP });
+    await waitForMainToLoad();
 
     await openTradeRecordWindowFromSidebar();
     await user.type(field("成交單價"), "600");
@@ -538,11 +524,11 @@ describe("leaving the edit page", () => {
   });
 
   test("[REC-R14.1] tells that the record to edit is missing", async () => {
-    const { backend } = renderAppWithRecords("/records/trade/999999/edit", {
+    renderAppWithRecords("/records/trade/999999/edit", {
       viewport: PHONE_PORTRAIT,
       ...REC_R15_1_RECORDS,
     });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
 
     expect(
       await screen.findByText("找不到這筆資料，可能已經被刪除或尚未載入完成。"),
@@ -554,11 +540,11 @@ describe("leaving the edit page", () => {
 
 describe("from the stock details page", () => {
   test("[REC-R10.2] opens the cash dividend page for the stock", async () => {
-    const { backend } = renderAppWithRecords("/market/2330", {
+    renderAppWithRecords("/market/2330", {
       viewport: PHONE_PORTRAIT,
       quotes: { "2330": makeQuote("2330", 600) },
     });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
 
     await openFromSpeedDial(user, "新增現金股利");
 
@@ -568,11 +554,11 @@ describe("from the stock details page", () => {
   });
 
   test("[REC-R13.8] goes back to the stock without asking", async () => {
-    const { backend } = renderAppWithRecords("/market/2330", {
+    renderAppWithRecords("/market/2330", {
       viewport: PHONE_PORTRAIT,
       quotes: { "2330": makeQuote("2330", 600) },
     });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
 
     await openFromSpeedDial(user, "新增交易紀錄");
     await waitFor(() => expect(summaryOf("股票")).toContain("2330 台積電"));
@@ -597,11 +583,8 @@ describe("the records list", () => {
   });
 
   test("[REC-R17.1] searches by stock ID", async () => {
-    const { backend } = renderAppWithRecords("/records", {
-      viewport: DESKTOP,
-      ...REC_R15_1_RECORDS,
-    });
-    await waitForMainToLoad(backend);
+    renderAppWithRecords("/records", { viewport: DESKTOP, ...REC_R15_1_RECORDS });
+    await waitForMainToLoad();
 
     await user.type(screen.getByRole("textbox"), "2330");
 
@@ -614,11 +597,11 @@ describe("the records list", () => {
   });
 
   test("[REC-R17.2] takes the search text from the URL", async () => {
-    const { backend } = renderAppWithRecords("/records?sid=2317", {
+    renderAppWithRecords("/records?sid=2317", {
       viewport: DESKTOP,
       ...REC_R15_1_RECORDS,
     });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
 
     expect(screen.getByRole("textbox")).toHaveValue("2317");
     await waitFor(() =>
@@ -634,7 +617,7 @@ describe("the records list", () => {
       viewport: DESKTOP,
       ...REC_R15_1_RECORDS,
     });
-    await waitForMainToLoad(backend);
+    await waitForMainToLoad();
     await waitFor(() => expect(rowTexts()).toHaveLength(4));
 
     // Another device adds one trade record and deletes another.
@@ -646,9 +629,8 @@ describe("the records list", () => {
       handling_fee: 86,
     });
     records.deleteTradeRecord(SELL_2317.id);
-    const loadsBefore = backend.requestsTo("get", "trade-plans").length;
-    await reloadApp();
-    await waitForMainToLoad(backend, loadsBefore);
+    const reloaded = await reloadApp();
+    await waitForMainToLoad(reloaded.store);
 
     await waitFor(() =>
       expect(dayRows()).toEqual([

@@ -4,6 +4,7 @@ import type { PieSeriesOption } from "echarts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
+import { store } from "../../../redux/store";
 import { STANDARD_ACCOUNT } from "../../../testing/account";
 import {
   makeQuote,
@@ -84,7 +85,7 @@ function portfolioCard(): HTMLElement {
 }
 
 test("[HOLD-R1.1] lists a stock with shares left after a partial sell", async () => {
-  const { backend } = renderAppWithRecords("/market", {
+  renderAppWithRecords("/market", {
     viewport: PHONE_PORTRAIT,
     tradeRecords: [
       trade("2024-01-02", "2330", 100, 1000),
@@ -93,14 +94,14 @@ test("[HOLD-R1.1] lists a stock with shares left after a partial sell", async ()
     ],
     quotes: { "2330": makeQuote("2330", 600, 6) },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   expect(holdingRows()).toHaveLength(1);
   expect(holdingRow("2330")).toHaveTextContent("庫存 1.1 張");
 });
 
 test("[HOLD-R1.2] leaves out a stock whose shares are all sold", async () => {
-  const { backend } = renderAppWithRecords("/market", {
+  renderAppWithRecords("/market", {
     viewport: PHONE_PORTRAIT,
     tradeRecords: [
       trade("2024-01-02", "2330", 100, 1000),
@@ -108,7 +109,7 @@ test("[HOLD-R1.2] leaves out a stock whose shares are all sold", async () => {
     ],
     quotes: { "2330": makeQuote("2330", 600, 6) },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   expect(holdingRows()).toEqual([]);
   expect(metric("持股檔數")).toBe("0");
@@ -122,35 +123,37 @@ test("[HOLD-R1.3] leaves out a stock with only a cash dividend", async () => {
     deal_time: "2024-07-01",
     cash_dividend: 5000,
   };
-  const { backend } = renderAppWithRecords("/market", {
+  renderAppWithRecords("/market", {
     viewport: PHONE_PORTRAIT,
     cashDividendRecords: [dividend],
     quotes: { "2330": makeQuote("2330", 600, 6) },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
+  // The cash dividends load beside the holdings, so the list is checked once they are in.
+  await waitFor(() => expect(store.getState().cashDividend.hasLoaded).toBe(true));
 
   expect(holdingRows()).toEqual([]);
 });
 
 test("[HOLD-R4.1] values a holding at its price", async () => {
-  const { backend } = renderAppWithRecords("/market/holding/2330", {
+  renderAppWithRecords("/market/holding/2330", {
     viewport: PHONE_PORTRAIT,
     tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
     quotes: { "2330": makeQuote("2330", 600, 6) },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   await waitFor(() => expectDollars(valueBeside("市值"), "300,000"));
 });
 
 test("[HOLD-R4.2] values a holding without a price at 0", async () => {
   // A price of 0 counts as no price yet (FAV-R10).
-  const { backend } = renderAppWithRecords("/market/holding/2330", {
+  renderAppWithRecords("/market/holding/2330", {
     viewport: PHONE_PORTRAIT,
     tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
     quotes: { "2330": makeQuote("2330", 0) },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   await waitFor(() => expectDollars(valueBeside("市值"), "0"));
 });
@@ -158,13 +161,13 @@ test("[HOLD-R4.2] values a holding without a price at 0", async () => {
 test("[HOLD-R5.1] shows a new price after the refresh interval", async () => {
   // Only the refresh's interval: IndexedDB and the requests run on the other timers.
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  const { backend, records } = renderAppWithRecords("/market", {
+  const { records } = renderAppWithRecords("/market", {
     viewport: PHONE_PORTRAIT,
     account: STANDARD_ACCOUNT,
     tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
     quotes: { "2330": makeQuote("2330", 600, 6) },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
   expect(holdingRow("2330")).toHaveTextContent("600");
 
   records.quotes["2330"] = makeQuote("2330", 610, 16);
@@ -180,7 +183,7 @@ test("[HOLD-R5.3] shows the price of a stock just bought without waiting", async
     viewport: DESKTOP,
     quotes: { "2002": makeQuote("2002", 19.08, -0.07) },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   await user.click(within(await findSidebar()).getByRole("button", { name: "新增" }));
   await chooseStock(user, "2002");
@@ -201,7 +204,7 @@ test("[HOLD-R5.3] shows the price of a stock just bought without waiting", async
 });
 
 test("[HOLD-R7.1] counts the holdings that went up and down today", async () => {
-  const { backend } = renderAppWithRecords("/market", {
+  renderAppWithRecords("/market", {
     viewport: PHONE_PORTRAIT,
     tradeRecords: [
       trade("2024-01-02", "2330", 100, 1000),
@@ -214,7 +217,7 @@ test("[HOLD-R7.1] counts the holdings that went up and down today", async () => 
       "2317": makeQuote("2317", 252, 0),
     },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   expect(metric("持股檔數")).toBe("3");
   expect(metric("今日上漲")).toBe("1");
@@ -222,7 +225,7 @@ test("[HOLD-R7.1] counts the holdings that went up and down today", async () => 
 });
 
 test("[HOLD-R7.2] keeps the counts while searching and leaves out an unpriced holding", async () => {
-  const { backend } = renderAppWithRecords("/market", {
+  renderAppWithRecords("/market", {
     viewport: PHONE_PORTRAIT,
     tradeRecords: [
       trade("2024-01-02", "2330", 100, 1000),
@@ -235,7 +238,7 @@ test("[HOLD-R7.2] keeps the counts while searching and leaves out an unpriced ho
       "2317": makeQuote("2317", 0),
     },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   await user.type(screen.getByRole("textbox", { name: "搜尋股票" }), "2330");
 
@@ -247,14 +250,14 @@ test("[HOLD-R7.2] keeps the counts while searching and leaves out an unpriced ho
 });
 
 test("[HOLD-R8.1] offers to add or view records when every stock is sold", async () => {
-  const { backend } = renderAppWithRecords("/market", {
+  renderAppWithRecords("/market", {
     viewport: PHONE_PORTRAIT,
     tradeRecords: [
       trade("2024-01-02", "2330", 100, 1000),
       trade("2024-02-01", "2330", 110, -1000),
     ],
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   expect(holdingRows()).toEqual([]);
   expect(
@@ -266,8 +269,8 @@ test("[HOLD-R8.1] offers to add or view records when every stock is sold", async
 });
 
 test("[HOLD-R8.2] opens a new trade record from the empty holdings", async () => {
-  const { backend } = renderAppWithRecords("/market", { viewport: PHONE_PORTRAIT });
-  await waitForMainToLoad(backend);
+  renderAppWithRecords("/market", { viewport: PHONE_PORTRAIT });
+  await waitForMainToLoad();
 
   await user.click(
     within(holdingsList()).getByRole("button", { name: "新增交易紀錄" }),
@@ -278,8 +281,8 @@ test("[HOLD-R8.2] opens a new trade record from the empty holdings", async () =>
 });
 
 test("[HOLD-R8.3] opens the records from the empty holdings", async () => {
-  const { backend } = renderAppWithRecords("/market", { viewport: PHONE_PORTRAIT });
-  await waitForMainToLoad(backend);
+  renderAppWithRecords("/market", { viewport: PHONE_PORTRAIT });
+  await waitForMainToLoad();
 
   await user.click(
     within(holdingsList()).getByRole("button", { name: "查看交易紀錄" }),
@@ -289,7 +292,7 @@ test("[HOLD-R8.3] opens the records from the empty holdings", async () => {
 });
 
 test("[HOLD-R9.1] shares the market value between two holdings", async () => {
-  const { backend } = renderAppWithRecords("/", {
+  renderAppWithRecords("/", {
     viewport: DESKTOP,
     tradeRecords: [
       trade("2024-01-02", "2330", 100, 500),
@@ -297,7 +300,7 @@ test("[HOLD-R9.1] shares the market value between two holdings", async () => {
     ],
     quotes: { "2330": makeQuote("2330", 600, 6), "0050": makeQuote("0050", 100, 1) },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   expectDollars(valueBeside("目前市值", { container: portfolioCard() }), "400,000");
   const [series] = getChartOption(portfolioCard()).series as PieSeriesOption[];
@@ -308,12 +311,12 @@ test("[HOLD-R9.1] shares the market value between two holdings", async () => {
 });
 
 test("[HOLD-R9.2] draws no pie without a price", async () => {
-  const { backend } = renderAppWithRecords("/", {
+  renderAppWithRecords("/", {
     viewport: DESKTOP,
     tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
     quotes: { "2330": makeQuote("2330", 0) },
   });
-  await waitForMainToLoad(backend);
+  await waitForMainToLoad();
 
   expectDollars(valueBeside("目前市值", { container: portfolioCard() }), "0");
   expect(within(portfolioCard()).queryByTestId("chart")).not.toBeInTheDocument();

@@ -3,6 +3,7 @@ import type { DataRouter } from "react-router-dom";
 import { expect } from "vitest";
 
 import loadingScreenStyles from "../components/LoadingScreen/LoadingScreen.module.scss";
+import { store } from "../redux/store";
 import type {
   Account,
   CashDividendRecord,
@@ -13,8 +14,10 @@ import type {
 import { stubLoginState, TEST_ACCOUNT } from "./account";
 import { renderApp } from "./app";
 import { type FetchStub, stubFetch } from "./fetch";
-import { stubMainStartup } from "./mainStartup";
+import { stubMainStartup, waitForMainStartup } from "./mainStartup";
 import { mockViewport, type Viewport } from "./viewport";
+
+type AppStore = typeof store;
 
 /** The stocks the stub backend's stock list holds, by stock ID. */
 export const SID_TO_COMPANY_NAME: Readonly<Record<string, string>> = {
@@ -285,23 +288,15 @@ export function renderAppWithRecords(
 }
 
 /**
- * Waits until the logged-in app has loaded the account: `Main` covers the page with
- * its loading screen from the moment it asks `backend` for the account's data until
- * the records, plans and holdings' prices have arrived. `previousLoads` is how many
- * loads `backend` answered before, such as before `reloadApp`.
+ * Waits until `Main` shows its page: it covers the page with its loading screen until
+ * the trade records and the holdings' prices are in, which `waitForMainStartup` waits
+ * for in `appStore` (the reloaded store after `reloadApp`). The cash dividends, plans,
+ * favorites and discounts load beside them and may arrive later, so a test that reads
+ * them waits for what it reads.
  */
-export async function waitForMainToLoad(
-  backend: FetchStub,
-  previousLoads = 0,
-): Promise<void> {
-  await waitFor(
-    () => {
-      expect(backend.requestsTo("get", "trade-plans").length).toBeGreaterThan(
-        previousLoads,
-      );
-      expect(document.querySelector(`.${loadingScreenStyles.main}`)).toBeNull();
-      // The first test of a file also waits for the app's modules to load.
-    },
-    { timeout: 3000 },
+export async function waitForMainToLoad(appStore: AppStore = store): Promise<void> {
+  await waitForMainStartup(appStore);
+  await waitFor(() =>
+    expect(document.querySelector(`.${loadingScreenStyles.main}`)).toBeNull(),
   );
 }

@@ -76,7 +76,12 @@ export async function openSidebarMenuItem(
   label: string,
 ): Promise<HTMLElement> {
   const sidebar = await findSidebar();
-  await user.click(within(sidebar).getByRole("button", { name: "更多新增選項" }));
+  const addButton = within(sidebar).getByRole("button", { name: "新增" });
+  // The button that opens the menu has no name (a known issue in roadmap.md), so it
+  // is found as the only button inside 「新增」 while the menu is closed.
+  const [menuButton] = within(addButton).queryAllByRole("button");
+  if (!menuButton) throw new Error("「新增」 has no button that opens its menu");
+  await user.click(menuButton);
   await user.click(within(sidebar).getByRole("button", { name: label }));
   return screen.findByRole("dialog");
 }
@@ -128,15 +133,30 @@ export function readDayGroups(): { header: string; rows: string[] }[] {
     });
 }
 
-/** The accessible names of the rows (buttons) in `container`, in order, compacted. */
+/**
+ * The name of `element` from its `aria-label`, else from the elements its
+ * `aria-labelledby` lists, else from its text: the sources that rows (`ListRow`) and
+ * the app's buttons use, not every rule of the accessible-name computation.
+ */
+function accessibleName(element: Element): string {
+  const label = element.getAttribute("aria-label");
+  if (label) return label;
+  const labelledBy = element.getAttribute("aria-labelledby");
+  if (labelledBy) {
+    return labelledBy
+      .split(/\s+/u)
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+  }
+  return element.textContent ?? "";
+}
+
+/**
+ * The names of the rows (buttons) in `container` that screen readers reach, in
+ * order, compacted.
+ */
 export function readRowNames(container: HTMLElement): string[] {
-  const names: string[] = [];
-  // The name matcher sees each button's computed name, in document order.
-  within(container).queryAllByRole("button", {
-    name: (name) => {
-      names.push(compact(name));
-      return true;
-    },
-  });
-  return names;
+  return within(container)
+    .queryAllByRole("button")
+    .map((button) => compact(accessibleName(button)));
 }
