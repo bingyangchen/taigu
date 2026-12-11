@@ -10,6 +10,7 @@ import {
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
 import { renderInApp } from "../../../testing/appEnvironment";
+import { getByCombinedText } from "../../../testing/combinedText";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
 import type { ComputedTradeRecordState, TradeRecord } from "../../../types";
@@ -91,8 +92,7 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
   await user.click(feeCard());
   endRipples();
   expect(router.state.location.pathname).toBe("/handling-fee");
-  const total = screen.getByText("累積費用與稅").nextElementSibling;
-  await waitFor(() => expect(total).toHaveTextContent(/^\$35$/));
+  await waitFor(() => expect(getByCombinedText("累積費用與稅$35")).toBeInTheDocument());
 
   await act(() => router.navigate("/"));
   sendRequest.mockResolvedValue(newTrade);

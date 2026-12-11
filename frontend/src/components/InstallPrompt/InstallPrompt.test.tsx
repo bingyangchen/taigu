@@ -234,20 +234,16 @@ test("[INSTALL-R2.10] shows the prompt only on NAV-R2's pages", async () => {
 
 test("[INSTALL-R2.11] shows the prompt once Taigu becomes installable", () => {
   vi.useFakeTimers();
-  try {
-    openInBrowser(ANDROID_CHROME);
-    renderPages("/");
-    expect(queryPrompt()).not.toBeInTheDocument();
+  openInBrowser(ANDROID_CHROME);
+  renderPages("/");
+  expect(queryPrompt()).not.toBeInTheDocument();
 
-    act(() => {
-      vi.advanceTimersByTime(3000);
-    });
-    sendInstallPromptEvent();
+  act(() => {
+    vi.advanceTimersByTime(3000);
+  });
+  sendInstallPromptEvent();
 
-    expect(queryPrompt()).toBeInTheDocument();
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(queryPrompt()).toBeInTheDocument();
 });
 
 test("[INSTALL-R2.12] waits for the bottom sheet to close", async () => {
@@ -289,19 +285,15 @@ test("[INSTALL-R2.14] does not show the prompt when Safari reloads the tab", asy
 
 test("[INSTALL-R3.1] keeps the prompt until the user acts", () => {
   vi.useFakeTimers();
-  try {
-    openInBrowser(ANDROID_CHROME);
-    sendInstallPromptEvent();
-    renderPages("/");
+  openInBrowser(ANDROID_CHROME);
+  sendInstallPromptEvent();
+  renderPages("/");
 
-    act(() => {
-      vi.advanceTimersByTime(60_000);
-    });
+  act(() => {
+    vi.advanceTimersByTime(60_000);
+  });
 
-    expect(queryPrompt()).toBeInTheDocument();
-  } finally {
-    vi.useRealTimers();
-  }
+  expect(queryPrompt()).toBeInTheDocument();
 });
 
 test("[INSTALL-R3.2] closes the prompt and stays on the page", async () => {

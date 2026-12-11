@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { dragByTouch, makeTouchInit } from "../../testing/touch";
 import SearchKeywordInput from "./SearchKeywordInput";
@@ -38,10 +38,6 @@ describe("clear button", () => {
 });
 
 describe("dragging the page", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
   test("closes the keyboard once the page is dragged", () => {
     // On a phone the keyboard would otherwise stay up while the page scrolls, and
     // the fixed footer would ride up on top of it.
