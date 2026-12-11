@@ -165,6 +165,29 @@ def test_logout_recovers_csrf_and_revokes_the_family(user: User) -> None:
 
 
 @pytest.mark.django_db
+@pytest.mark.scenario("ACCT-R7.3")
+def test_logout_keeps_the_login_of_other_browsers(user: User) -> None:
+    browser = _make_browser(user)
+    other_browser = _make_browser(user)
+    csrf = _get_csrf(browser)
+
+    response = browser.post(
+        "/api/account/logout", secure=True, HTTP_ORIGIN=ORIGIN, HTTP_X_CSRFTOKEN=csrf
+    )
+
+    assert response.status_code == 200
+    assert other_browser.get("/api/account/me").status_code == 200
+    other_csrf = _get_csrf(other_browser)
+    refreshed = other_browser.post(
+        "/api/account/refresh-token",
+        secure=True,
+        HTTP_ORIGIN=ORIGIN,
+        HTTP_X_CSRFTOKEN=other_csrf,
+    )
+    assert refreshed.status_code == 200
+
+
+@pytest.mark.django_db
 @pytest.mark.scenario("ACCT-R16.10")
 def test_login_csrf_rejection_does_not_consume_oauth(google: FakeGoogle) -> None:  # noqa: F811
     """The retry must be able to exchange the original authorization exactly once."""
