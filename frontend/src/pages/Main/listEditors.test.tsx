@@ -421,7 +421,7 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   // The row's button names it from the content beside it, so the content is read
   // from the row around the button.
-  const row = listRow(/2330/u).parentElement;
+  const row = listRow(/2330/u).closest("[data-scroll-anchor]");
   if (!row) throw new Error("The 2330 plan's button has no row around it");
   const targetPrice = getByCombinedText("目標價520", row);
   // DollarSign draws its 「$」 in CSS, which tests do not load (see PLAN-R2.3), so the
