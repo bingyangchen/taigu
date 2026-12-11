@@ -1,24 +1,18 @@
-import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
-import { useLocation } from "react-router-dom";
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test } from "vitest";
 
-import toastReducer from "../../../redux/slices/ToastSlice";
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
-import { getCurrentPath, pressBack, TestRouter } from "../../../testing/router";
+import { getCurrentPath, pressBack } from "../../../testing/router";
 import {
   DESKTOP,
   mockViewport,
   PHONE_PORTRAIT,
   type Viewport,
 } from "../../../testing/viewport";
-import { ConnectionError } from "../../../utils/api";
-import { IssueReportEditor } from "./IssueReport";
 
 const user = userEvent.setup({ delay: null });
 
@@ -174,23 +168,15 @@ test("[ISSUE-R3.3] sends the report from the PWA as the PWA", async () => {
   ]);
 });
 
-/**
- * Takes over the rejections that nothing handles until the test ends, and returns
- * them. The editor's submit handler lets a failed request's rejection escape the
- * click, which Vitest would report as an error of the run. Remove this once the
- * handler catches it, as the other editors do.
- */
-function collectUnhandledRejections(): unknown[] {
+/** Records the rejections that nothing handles until the test ends. */
+function recordUnhandledRejections(): unknown[] {
   const rejections: unknown[] = [];
-  const vitestListeners = process.listeners("unhandledRejection");
-  const collect = (reason: unknown): void => {
+  const record = (reason: unknown): void => {
     rejections.push(reason);
   };
-  process.removeAllListeners("unhandledRejection");
-  process.on("unhandledRejection", collect);
+  process.on("unhandledRejection", record);
   onTestFinished(() => {
-    process.off("unhandledRejection", collect);
-    for (const listener of vitestListeners) process.on("unhandledRejection", listener);
+    process.off("unhandledRejection", record);
   });
   return rejections;
 }
@@ -199,7 +185,7 @@ test("[ISSUE-R4.1] keeps the report when the backend cannot be reached", async (
   const backend = await openIssueReport(DESKTOP);
   backend.on("post", "issue-reports", "network-error");
   await user.type(screen.getByRole("textbox"), "測試網路中斷");
-  const unhandledRejections = collectUnhandledRejections();
+  const unhandledRejections = recordUnhandledRejections();
 
   await user.click(getSubmitButton());
 
@@ -207,8 +193,10 @@ test("[ISSUE-R4.1] keeps the report when the backend cannot be reached", async (
   expect(getReportDialog()).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("測試網路中斷");
   await waitFor(() => expect(getSubmitButton()).toBeEnabled());
-  await waitFor(() => expect(unhandledRejections).toHaveLength(1));
-  expect(unhandledRejections[0]).toBeInstanceOf(ConnectionError);
+
+  // Node reports an unhandled rejection after the microtasks of the task it arose in.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(unhandledRejections).toEqual([]);
 });
 
 const getBackButton = (): HTMLElement =>
@@ -282,25 +270,18 @@ test("[ISSUE-R6.1] closes the modal without asking when it holds only spaces and
 });
 
 test("[ISSUE-R6.2] asks before Escape closes a report with content", async () => {
-  const hideModal = vi.fn();
-  render(
-    <Provider store={configureStore({ reducer: { toast: toastReducer } })}>
-      <TestRouter>
-        <IssueReportEditor hideModal={hideModal} />
-      </TestRouter>
-    </Provider>,
-  );
+  await openIssueReport(DESKTOP);
   await user.type(screen.getByRole("textbox"), "畫面一直轉圈");
 
   await user.keyboard("{Escape}");
 
-  const confirmation = screen.getByRole("dialog", { name: "捨棄變更？" });
+  const confirmation = await screen.findByRole("dialog", { name: "捨棄變更？" });
   await user.click(within(confirmation).getByRole("button", { name: "繼續編輯" }));
 
-  expect(queryDiscardDialog()).not.toBeInTheDocument();
+  await waitFor(() => expect(queryDiscardDialog()).not.toBeInTheDocument());
   expect(getReportDialog()).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("畫面一直轉圈");
-  expect(hideModal).not.toHaveBeenCalled();
+  expect(getCurrentPath()).toBe("/settings");
 });
 
 test("[ISSUE-R6.3] asks before the browser's Back closes a modal with content", async () => {
@@ -319,23 +300,8 @@ test("[ISSUE-R6.3] asks before the browser's Back closes a modal with content", 
   }
 });
 
-let currentPath = "";
-
-function RouterCapture(): null {
-  currentPath = useLocation().pathname;
-  return null;
-}
-
 test("keeps editing when the user goes Back from 捨棄變更？", async () => {
-  const hideModal = vi.fn();
-  render(
-    <Provider store={configureStore({ reducer: { toast: toastReducer } })}>
-      <TestRouter initialEntries={["/settings", "/settings/issue-report"]}>
-        <RouterCapture />
-        <IssueReportEditor presentation="page" hideModal={hideModal} />
-      </TestRouter>
-    </Provider>,
-  );
+  await openIssueReport(PHONE_PORTRAIT);
   await user.type(screen.getByRole("textbox"), "畫面一直轉圈");
   await user.click(getBackButton());
   expect(screen.getByRole("dialog", { name: "捨棄變更？" })).toBeInTheDocument();
@@ -344,6 +310,5 @@ test("keeps editing when the user goes Back from 捨棄變更？", async () => {
 
   await waitFor(() => expect(queryDiscardDialog()).not.toBeInTheDocument());
   expect(screen.getByRole("textbox")).toHaveValue("畫面一直轉圈");
-  expect(currentPath).toBe("/settings/issue-report");
-  expect(hideModal).not.toHaveBeenCalled();
+  expect(getCurrentPath()).toBe("/settings/issue-report");
 });

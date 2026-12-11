@@ -7,7 +7,10 @@ import { endRipples } from "../testing/animation";
 import { renderApp } from "../testing/app";
 import { reloadApp } from "../testing/appEnvironment";
 import { DESKTOP_FIREFOX, openInBrowser } from "../testing/appInstall";
-import { stubEmptyAccountData } from "../testing/emptyAccount";
+import {
+  expectEmptyDashboard,
+  stubLoggedInEmptyAccount,
+} from "../testing/emptyAccount";
 import { stubFetch } from "../testing/fetch";
 import { getCurrentPath } from "../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../testing/viewport";
@@ -123,20 +126,14 @@ test.each([
 );
 
 test("[PUB-R5.2] returns from the 404 page to the dashboard", async () => {
-  const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  await stubEmptyAccountData(backend);
+  await stubLoggedInEmptyAccount();
   renderApp("/records/abc");
   expectNotFoundPage();
   expect(getCurrentPath()).toBe("/records/abc");
 
   await user.click(screen.getByRole("link", { name: "返回首頁" }));
 
-  expect(await screen.findByText("年化報酬率")).toBeInTheDocument();
-  expect(getCurrentPath()).toBe("/");
-  await waitFor(() =>
-    expect(backend.requestsTo("get", "trade-records")).not.toEqual([]),
-  );
+  await expectEmptyDashboard();
 });
 
 test("[PUB-R6.1] declares the privacy policy's title, canonical URL and description", async () => {

@@ -1,4 +1,11 @@
-import type { FetchStub } from "./fetch";
+import { screen, waitFor } from "@testing-library/react";
+import { expect } from "vitest";
+
+import { store } from "../redux/store";
+import type { Account } from "../types";
+import { stubLoginState, TEST_ACCOUNT } from "./account";
+import { type FetchStub, stubFetch } from "./fetch";
+import { getCurrentPath } from "./router";
 import { computeTradeRecordState, stubWorker } from "./worker";
 
 /**
@@ -22,4 +29,24 @@ export async function stubEmptyAccountData(backend: FetchStub): Promise<void> {
   });
   const tradeRecordState = await computeTradeRecordState([]);
   stubWorker(() => tradeRecordState);
+}
+
+/** Stubs a backend where `account` is logged in and has no data yet. */
+export async function stubLoggedInEmptyAccount(
+  account: Account = TEST_ACCOUNT,
+): Promise<FetchStub> {
+  const backend = stubFetch();
+  stubLoginState(backend, account);
+  await stubEmptyAccountData(backend);
+  return backend;
+}
+
+/**
+ * Waits until the dashboard shows and has loaded the account's records, which it
+ * loads last. Pass the store `reloadApp` returns after a reload.
+ */
+export async function expectEmptyDashboard(appStore = store): Promise<void> {
+  expect(await screen.findByText("年化報酬率")).toBeInTheDocument();
+  expect(getCurrentPath()).toBe("/");
+  await waitFor(() => expect(appStore.getState().tradeRecord.hasLoaded).toBe(true));
 }
