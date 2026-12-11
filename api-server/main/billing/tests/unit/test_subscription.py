@@ -3,7 +3,6 @@ from io import StringIO
 
 import pytest
 import requests
-from _pytest.monkeypatch import MonkeyPatch
 from django.core.management import call_command
 from django.utils import timezone
 
@@ -34,11 +33,10 @@ from main.billing.services.subscription import (
     reconcile_due_billing_profiles,
     stop_auto_renewal,
 )
+from main.billing.tests.clock import TAIPEI, freeze_time
 from main.billing.tests.profiles import (
-    TAIPEI,
     create_stopped_profile,
     create_unsubscribed_profile,
-    freeze_time,
 )
 from main.billing.tests.unit.fake_ecpay import (
     ORDER_DISABLED_RTN_CODE,
@@ -96,7 +94,7 @@ def _make_period_callback(
 
 def _pay(
     user: User,
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
     *,
     paid_at: datetime,
     interval: BillingInterval = BillingInterval.MONTH,
@@ -117,7 +115,7 @@ def _pay(
 def _subscribe(
     user: User,
     ecpay: FakeEcpay,
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
     *,
     paid_at: datetime,
     interval: BillingInterval = BillingInterval.MONTH,
@@ -143,7 +141,7 @@ def _get_profile(user: User) -> BillingProfile:
 class TestPeriodEnd:
     @pytest.mark.scenario("BILL-R14.1")
     def test_payment_during_trial_starts_period_at_payment(
-        self, user: User, monkeypatch: MonkeyPatch
+        self, user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         BillingProfile.objects.create(
             user=user,
@@ -166,7 +164,7 @@ class TestPeriodEnd:
 
     @pytest.mark.scenario("BILL-R14.2")
     def test_month_end_payment_ends_on_last_day_of_next_month(
-        self, user: User, monkeypatch: MonkeyPatch
+        self, user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _pay(user, monkeypatch, paid_at=_taipei_time(2024, 1, 31, 10, 0))
 
@@ -176,7 +174,7 @@ class TestPeriodEnd:
 
     @pytest.mark.scenario("BILL-R14.4")
     def test_period_is_counted_in_taiwan_time(
-        self, user: User, monkeypatch: MonkeyPatch
+        self, user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """
         Counted in UTC, a payment at 05:00 on the 31st falls on the 30th, so the period
@@ -190,7 +188,7 @@ class TestPeriodEnd:
 
     @pytest.mark.scenario("BILL-R14.5")
     def test_yearly_payment_on_leap_day(
-        self, user: User, monkeypatch: MonkeyPatch
+        self, user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _pay(
             user,
@@ -205,7 +203,7 @@ class TestPeriodEnd:
 
     @pytest.mark.scenario("BILL-R14.6")
     def test_repeated_success_callback_keeps_period(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         payment = _pay(user, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
         freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 10))
@@ -219,7 +217,7 @@ class TestPeriodEnd:
 
     @pytest.mark.scenario("BILL-R15.2")
     def test_failure_callback_after_success_keeps_payment_paid(
-        self, user: User, monkeypatch: MonkeyPatch
+        self, user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         payment = _pay(user, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
 
@@ -234,7 +232,7 @@ class TestPeriodEnd:
 class TestPeriodCharge:
     @pytest.mark.scenario("BILL-R20.1")
     def test_charge_before_period_end_extends_period(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         order = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0)
@@ -251,7 +249,7 @@ class TestPeriodCharge:
 
     @pytest.mark.scenario("BILL-R20.3")
     def test_second_period_after_month_end_payment(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """
         Counted from the end of February, the third period would end on 3/29, two
@@ -272,7 +270,7 @@ class TestPeriodCharge:
 
     @pytest.mark.scenario("BILL-R20.4")
     def test_charge_in_waiting_period_extends_period(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         order = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0)
@@ -289,7 +287,7 @@ class TestPeriodCharge:
 
     @pytest.mark.scenario("BILL-R20.5")
     def test_callback_after_query_recorded_the_charge_keeps_period(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """
         ECPay can still deliver a charge's callback after the daily reconciliation
@@ -316,7 +314,7 @@ class TestPeriodCharge:
 
     @pytest.mark.scenario("BILL-R21.1")
     def test_failed_charge_only_records_failure(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         order = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0)
@@ -339,7 +337,7 @@ class TestPeriodCharge:
 
     @pytest.mark.scenario("BILL-R26.2")
     def test_whitelisted_user_charge_extends_period(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         order = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0)
@@ -360,7 +358,7 @@ class TestPeriodCharge:
 class TestRenewalSettlement:
     @pytest.mark.scenario("BILL-R22.1")
     def test_period_ending_today_waits(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 0, 30))
         freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
@@ -375,7 +373,7 @@ class TestRenewalSettlement:
 
     @pytest.mark.scenario("BILL-R22.2", "BILL-R10.11")
     def test_unpaid_period_ends_subscription(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 23, 59))
         freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
@@ -391,7 +389,7 @@ class TestRenewalSettlement:
 
     @pytest.mark.scenario("BILL-R22.3")
     def test_unnotified_charge_extends_period(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         ecpay.add_charge("S1", gwsr="1002", process_date="2026/10/20 01:00:00")
@@ -412,7 +410,7 @@ class TestRenewalSettlement:
 
     @pytest.mark.scenario("BILL-R22.4")
     def test_query_timeout_keeps_waiting_until_next_run(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         ecpay.trade_no_to_query_error["S1"] = requests.Timeout()
@@ -432,7 +430,7 @@ class TestRenewalSettlement:
 
     @pytest.mark.scenario("BILL-R22.5")
     def test_failed_termination_keeps_waiting(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         ecpay.termination_rtn_code = TERMINATION_FAILED_RTN_CODE
@@ -448,7 +446,7 @@ class TestRenewalSettlement:
 
     @pytest.mark.scenario("BILL-R22.6")
     def test_whitelisted_user_unpaid_period_ends_subscription(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         StandardWhitelist.objects.create(user=user)
@@ -464,7 +462,7 @@ class TestRenewalSettlement:
 
     @pytest.mark.scenario("BILL-R22.7")
     def test_order_ecpay_already_terminated_counts_as_terminated(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         ecpay.termination_rtn_code = ORDER_DISABLED_RTN_CODE
@@ -475,7 +473,7 @@ class TestRenewalSettlement:
         assert _get_profile(user).subscription_status == SubscriptionStatus.CANCELED
 
     def test_ecpay_error_on_one_subscription_does_not_stop_others(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         other_user = User.objects.create_user(
             oauth_org=OAuthOrganization.GOOGLE,
@@ -525,7 +523,7 @@ class TestRenewalSettlement:
         assert ecpay.terminated_trade_nos == []
 
     def test_charge_recorded_during_termination_keeps_paid_period(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """
         The callback of this period's charge can arrive between the query and the
@@ -548,7 +546,7 @@ class TestRenewalSettlement:
         assert profile.cancel_at_period_end is True
 
     def test_charge_recorded_under_another_key_counts_as_recorded(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """
         A callback without TotalSuccessTimes keys the charge by its Gwsr. The query
@@ -571,7 +569,7 @@ class TestRenewalSettlement:
         assert _get_profile(user).subscription_status == SubscriptionStatus.CANCELED
 
     def test_profile_that_left_the_waiting_period_is_not_settled(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """
         The daily job lists the waiting subscriptions before settling them one by
@@ -589,7 +587,7 @@ class TestRenewalSettlement:
 
     @pytest.mark.scenario("BILL-R23.9")
     def test_waiting_period_reports_next_period_end(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0))
         freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
@@ -603,7 +601,7 @@ class TestRenewalSettlement:
 
     @pytest.mark.scenario("BILL-R10.13")
     def test_resubscribing_clears_failed_renewal(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
@@ -669,7 +667,7 @@ class TestRenewalSettlement:
 class TestStopAutoRenewal:
     @pytest.mark.scenario("BILL-R23.10")
     def test_stop_in_waiting_period_after_unnotified_charge(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0))
         ecpay.add_charge("S1", gwsr="1002", process_date="2026/10/21 01:00:00")
@@ -685,7 +683,7 @@ class TestStopAutoRenewal:
 
     @pytest.mark.scenario("BILL-R23.11", "BILL-R10.12")
     def test_stop_in_waiting_period_without_charge(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0))
         freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
@@ -700,7 +698,7 @@ class TestStopAutoRenewal:
 
     @pytest.mark.scenario("BILL-R23.14")
     def test_stop_when_ecpay_already_terminated_the_order(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
         ecpay.termination_rtn_code = ORDER_DISABLED_RTN_CODE
@@ -714,7 +712,7 @@ class TestStopAutoRenewal:
 
     @pytest.mark.scenario("BILL-R23.15")
     def test_whitelisted_user_stop_in_waiting_period_without_charge(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0))
         StandardWhitelist.objects.create(user=user)
@@ -752,7 +750,7 @@ class TestStopAutoRenewal:
 
     @pytest.mark.scenario("BILL-R23.18")
     def test_stop_again_after_stopping(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
         freeze_time(monkeypatch, _taipei_time(2026, 11, 1, 10, 0))
@@ -772,7 +770,7 @@ class TestStopAutoRenewal:
 class TestPaymentWhileAutoRenewing:
     @pytest.mark.scenario("BILL-R27.1")
     def test_extra_payment_is_paid_and_its_order_terminated(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monthly = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0)
@@ -796,7 +794,7 @@ class TestPaymentWhileAutoRenewing:
 
     @pytest.mark.scenario("BILL-R27.2")
     def test_failed_termination_is_retried_daily(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
         ecpay.termination_rtn_code = TERMINATION_FAILED_RTN_CODE
@@ -815,7 +813,7 @@ class TestPaymentWhileAutoRenewing:
 
     @pytest.mark.scenario("BILL-R27.3")
     def test_retry_stops_once_ecpay_reports_order_terminated(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
         ecpay.termination_rtn_code = TERMINATION_FAILED_RTN_CODE
@@ -837,7 +835,7 @@ class TestPaymentWhileAutoRenewing:
 
     @pytest.mark.scenario("BILL-R27.4")
     def test_stop_terminates_the_subscriptions_own_order(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
         _pay(

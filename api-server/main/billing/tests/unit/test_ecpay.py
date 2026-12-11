@@ -2,7 +2,6 @@ from types import SimpleNamespace
 
 import pytest
 import requests
-from _pytest.monkeypatch import MonkeyPatch
 from django.test import RequestFactory
 
 from main.account import OAuthOrganization
@@ -26,7 +25,7 @@ from main.billing.services.ecpay import (
     verify_check_mac_value,
 )
 from main.billing.services.entitlements import serialize_entitlements
-from main.billing.tests.unit.fake_ecpay import STAGE_ECPAY_CONFIG
+from main.billing.tests.ecpay_stage import STAGE_ECPAY_CONFIG
 
 
 class ConfiguredEcpayClient(EcpayClient):
@@ -64,7 +63,9 @@ def test_ecpay_check_mac_value_round_trip() -> None:
 
 
 @pytest.mark.scenario("BILL-R19.1")
-def test_checkout_result_url_flags_ecpay_checkout(monkeypatch: MonkeyPatch) -> None:
+def test_checkout_result_url_flags_ecpay_checkout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         "main.billing.services.ecpay.get_public_frontend_origin",
         lambda: "https://local.taigu.tw",
@@ -76,7 +77,7 @@ def test_checkout_result_url_flags_ecpay_checkout(monkeypatch: MonkeyPatch) -> N
     )
 
 
-def test_aio_order_result_url_uses_api_origin(monkeypatch: MonkeyPatch) -> None:
+def test_aio_order_result_url_uses_api_origin(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "main.billing.services.ecpay.get_public_api_origin",
         lambda: "https://local.taigu.tw",
@@ -124,7 +125,9 @@ def test_ecpay_return_acks_invalid_payload() -> None:
     assert response.content == b"1|OK"
 
 
-def test_ecpay_return_acks_missing_merchant_trade_no(monkeypatch: MonkeyPatch) -> None:
+def test_ecpay_return_acks_missing_merchant_trade_no(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         views,
         "get_ecpay_config",
@@ -139,7 +142,9 @@ def test_ecpay_return_acks_missing_merchant_trade_no(monkeypatch: MonkeyPatch) -
     assert response.content == b"1|OK"
 
 
-def test_ecpay_return_acks_unknown_merchant_trade_no(monkeypatch: MonkeyPatch) -> None:
+def test_ecpay_return_acks_unknown_merchant_trade_no(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(
         views,
         "get_ecpay_config",
@@ -164,7 +169,7 @@ def test_ecpay_return_acks_unknown_merchant_trade_no(monkeypatch: MonkeyPatch) -
 
 
 def test_ecpay_return_requests_retry_when_processing_fails(
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
         views,
@@ -189,7 +194,7 @@ def test_ecpay_return_requests_retry_when_processing_fails(
 
 @pytest.mark.scenario("BILL-R19.1")
 def test_ecpay_order_result_redirects_to_checkout_result(
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
         views,
@@ -210,7 +215,7 @@ def test_ecpay_order_result_redirects_to_checkout_result(
 
 
 def test_periodic_order_http_error_raises_ecpay_api_error(
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """
     Callers treat EcpayApiError as ECPay being unavailable (BILL-R22, BILL-R23), so
@@ -229,7 +234,7 @@ def test_periodic_order_http_error_raises_ecpay_api_error(
 @pytest.mark.django_db
 @pytest.mark.scenario("BILL-R16.1")
 def test_ecpay_return_with_wrong_check_mac_value_leaves_payment_unpaid(
-    monkeypatch: MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(views, "get_ecpay_config", lambda: STAGE_ECPAY_CONFIG)
     user = User.objects.create_user(

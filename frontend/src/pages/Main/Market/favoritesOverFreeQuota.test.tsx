@@ -2,9 +2,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 
+import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { renderApp } from "../../../testing/app";
-import { stubMainStartup, waitForMainStartup } from "../../../testing/billingMain";
 import { stubFetch } from "../../../testing/fetch";
+import { stubMainStartup, waitForMainStartup } from "../../../testing/mainStartup";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 
 // Twelve favorites, two more than the Free quota.
@@ -27,17 +28,16 @@ test("[BILL-R8.2] lists every favorite of a Free user with more than the Free qu
   mockViewport(PHONE_PORTRAIT);
   const backend = stubFetch();
   // TEST_ACCOUNT is on Free, as the user is once the trial ends.
-  stubMainStartup(backend, Object.keys(SID_TO_NAME));
-  backend.on("get", "market/current-stock-info", (request) => ({
-    body: Object.fromEntries(
-      (request.query.get("sids") ?? "")
-        .split(",")
-        .map((sid) => [
-          sid,
-          { sid, name: SID_TO_NAME[sid], close: 100, fluct_price: 0, quantity: 0 },
-        ]),
+  stubLoginState(backend, TEST_ACCOUNT);
+  stubMainStartup(backend, {
+    favoriteSids: Object.keys(SID_TO_NAME),
+    quotes: Object.fromEntries(
+      Object.entries(SID_TO_NAME).map(([sid, name]) => [
+        sid,
+        { sid, name, close: 100, fluct_price: 0, quantity: 0 },
+      ]),
     ),
-  }));
+  });
   renderApp("/market");
   await waitForMainStartup(backend);
 

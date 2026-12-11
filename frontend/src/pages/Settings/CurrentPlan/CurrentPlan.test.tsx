@@ -523,14 +523,19 @@ test("[BILL-R17.2] lets the user choose a plan again after coming back from ECPa
     window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
   });
 
-  // Waits for the reloaded plan, since the loading view before it also hides a
-  // dialog that is still open.
+  // Waits for the plan options of the reloaded plan, which the loading view lacks,
+  // since the loading view also hides a dialog that is still open. They are found
+  // even behind such a dialog, so that the dialog check below is what fails.
   await waitFor(() =>
     expect(backend.requestsTo("get", "billing/subscription")).toHaveLength(2),
   );
-  await screen.findByRole("heading", { name: "方案選擇", level: 2 });
+  const options = await screen.findAllByRole("button", {
+    name: /^(月繳|年繳)/,
+    hidden: true,
+  });
   expect(screen.queryByRole("dialog", { name: "確認訂閱 Standard" })).toBeNull();
-  for (const option of within(getBlock("方案選擇")).getAllByRole("button")) {
+  expect(options).toHaveLength(2);
+  for (const option of options) {
     expect(option).not.toHaveAttribute("aria-busy");
     expect(option).not.toHaveAttribute("aria-disabled");
   }

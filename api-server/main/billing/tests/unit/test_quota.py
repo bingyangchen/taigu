@@ -2,7 +2,6 @@ import json
 from datetime import datetime, timedelta
 
 import pytest
-from _pytest.monkeypatch import MonkeyPatch
 from django.http import HttpRequest, JsonResponse
 from django.test import RequestFactory
 from django.utils import timezone
@@ -10,11 +9,10 @@ from django.utils import timezone
 from main.account.models import User
 from main.billing.models import Plan
 from main.billing.services.entitlements import serialize_entitlements
+from main.billing.tests.clock import TAIPEI, freeze_time
 from main.billing.tests.profiles import (
-    TAIPEI,
     create_trialing_profile,
     create_unsubscribed_profile,
-    freeze_time,
 )
 from main.cash_dividend.models import CashDividendRecord
 from main.favorite.models import Favorite
@@ -59,7 +57,7 @@ def companies() -> None:
 
 
 @pytest.fixture(autouse=True)
-def frozen_now(monkeypatch: MonkeyPatch) -> None:
+def frozen_now(monkeypatch: pytest.MonkeyPatch) -> None:
     freeze_time(monkeypatch, NOW)
 
 
@@ -123,7 +121,7 @@ def _count_trade_records(user: User, sid: str | None = None) -> int:
 class TestMonthlyRecordQuota:
     @pytest.mark.scenario("BILL-R3.2")
     def test_records_added_during_the_trial_count_after_it_ends(
-        self, user: User, monkeypatch: MonkeyPatch
+        self, user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         create_trialing_profile(
             user, trial_ends_at=datetime(2026, 10, 25, 10, 0, tzinfo=TAIPEI)
@@ -140,7 +138,7 @@ class TestMonthlyRecordQuota:
 
     @pytest.mark.scenario("BILL-R4.1")
     def test_record_added_at_the_last_minute_of_last_month_does_not_count(
-        self, user: User, monkeypatch: MonkeyPatch
+        self, user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """
         23:59 on 10/31 in Taiwan is 15:59 UTC, so a month counted in UTC would
@@ -318,7 +316,7 @@ class TestFavoritesQuota:
 
     @pytest.mark.scenario("BILL-R8.2")
     def test_favorites_over_the_quota_stay_after_the_trial_ends(
-        self, user: User, monkeypatch: MonkeyPatch
+        self, user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         create_trialing_profile(user, trial_ends_at=NOW + timedelta(days=1))
         favorite_sids = [*HELD_SIDS, *EXTRA_FAVORITE_SIDS]

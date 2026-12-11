@@ -1,16 +1,15 @@
 import pytest
 import requests
-from _pytest.monkeypatch import MonkeyPatch
 
 from main.account.models import User
 from main.billing.services.subscription import create_subscription_checkout
-from main.billing.tests.unit.fake_ecpay import STAGE_ECPAY_CONFIG
+from main.billing.tests.ecpay_stage import STAGE_ECPAY_CONFIG
 
 
 @pytest.mark.django_db
 @pytest.mark.scenario("BILL-R13.2")
 def test_ecpay_stage_shows_credit_card_page_for_checkout_form(
-    user: User, monkeypatch: MonkeyPatch
+    user: User, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
     Posts the checkout form as the plan page does, because only ECPay can tell whether

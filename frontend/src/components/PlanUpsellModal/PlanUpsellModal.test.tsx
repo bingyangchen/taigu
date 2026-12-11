@@ -4,9 +4,10 @@ import { expect, test } from "vitest";
 
 import { createRecord } from "../../redux/slices/TradeRecordSlice";
 import { store } from "../../redux/store";
+import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
 import { renderApp } from "../../testing/app";
-import { stubMainStartup, waitForMainStartup } from "../../testing/billingMain";
 import { type FetchStub, stubFetch } from "../../testing/fetch";
+import { stubMainStartup, waitForMainStartup } from "../../testing/mainStartup";
 import { getCurrentPath } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 
@@ -21,6 +22,7 @@ const PLAN_PAGE_PATH = "/settings/current-plan";
 async function addTradeRecordOverMonthlyQuota(): Promise<FetchStub> {
   mockViewport(PHONE_PORTRAIT);
   const backend = stubFetch();
+  stubLoginState(backend, TEST_ACCOUNT);
   stubMainStartup(backend);
   backend.on("post", "trade-records", {
     status: 402,
