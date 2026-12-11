@@ -18,3 +18,41 @@ export function renderSsrChart<T>(
     chart.dispose();
   }
 }
+
+/** The part of ECharts' data of a rendered series that tests read. */
+export interface RenderedSeriesData {
+  /** How many items the series drew from, after any dataset transform. */
+  count: () => number;
+
+  /** The item at `index` as the series received it, such as `[x, y]`. */
+  getRawDataItem: (index: number) => unknown;
+
+  /** The shape drawn for the item at `index`, such as a line's symbol, if any. */
+  getItemGraphicEl: (
+    index: number,
+  ) => { x: number; y: number; ignore?: boolean; invisible?: boolean } | undefined;
+}
+
+/** ECharts' model, which its public types leave out. */
+interface ChartWithModel {
+  getModel: () => {
+    getSeriesByIndex: (
+      index: number,
+    ) => { getData: () => RenderedSeriesData } | undefined;
+  };
+}
+
+/**
+ * The data that ECharts made of series `seriesIndex` of a chart that `renderSsrChart`
+ * rendered: what it draws, such as a histogram's bins, and the shape of each item.
+ */
+export function getSeriesData(
+  chart: echarts.ECharts,
+  seriesIndex = 0,
+): RenderedSeriesData {
+  const series = (chart as unknown as ChartWithModel)
+    .getModel()
+    .getSeriesByIndex(seriesIndex);
+  if (series === undefined) throw new Error(`The chart has no series ${seriesIndex}`);
+  return series.getData();
+}

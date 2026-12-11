@@ -2,6 +2,8 @@
 // and `MemoryRouter` is not. `pressBack` and `getCurrentPath` act on the one rendered
 // last.
 
+/// <reference types="vitest/jsdom" />
+/* global jsdom -- the jsdom instance that Vitest's jsdom environment exposes */
 import { act, render } from "@testing-library/react";
 import React, {
   createContext,
@@ -71,12 +73,31 @@ export function TestRouter({
 /** A component that puts the page in a context, such as a store's `Provider`. */
 export type PageWrapper = JSXElementConstructor<{ children: ReactNode }>;
 
+/**
+ * Drops the moves through the history that the browser has not made yet, as closing
+ * a page does, so they do not move the page shown next: a modal that unmounts goes
+ * back from its history entry, which jsdom makes a task or two later. jsdom has no
+ * public way to cancel them.
+ */
+function cancelPendingHistoryMoves(): void {
+  const { _sessionHistory: sessionHistory } = jsdom.window as unknown as {
+    _sessionHistory?: { clearHistoryTraversalTasks?: () => void };
+  };
+  if (typeof sessionHistory?.clearHistoryTraversalTasks !== "function") {
+    throw new Error(
+      "This jsdom cannot cancel history moves; update testing/router.tsx",
+    );
+  }
+  sessionHistory.clearHistoryTraversalTasks();
+}
+
 /** Unmounts the page that a browser router shows, and stops its router. */
 export function closePage(): void {
   if (!shownPage) return;
   shownPage.unmount();
   shownPage.router.dispose();
   shownPage = null;
+  cancelPendingHistoryMoves();
 }
 
 /**
@@ -94,10 +115,13 @@ export function showBrowserRouter(
   const { unmount } = render(<RouterProvider router={router} />, { wrapper });
   const page = { router, unmount };
   shownPage = page;
+
+  // Testing Library's cleanup has unmounted the page by now.
   onTestFinished(() => {
     router.dispose();
     if (current === entry) current = null;
     if (shownPage === page) shownPage = null;
+    cancelPendingHistoryMoves();
   });
   return router;
 }

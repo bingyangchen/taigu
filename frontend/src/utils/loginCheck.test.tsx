@@ -87,7 +87,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 test("[ACCT-R3.1] sends a logged-out user to the welcome page without drawing the page", async () => {

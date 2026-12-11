@@ -234,7 +234,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 test("[REC-R11.1] opens the edit page from a row in the narrow layout", async () => {
