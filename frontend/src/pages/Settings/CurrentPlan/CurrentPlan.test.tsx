@@ -148,14 +148,21 @@ function renderPlanPage(responder: Responder, path: string): FetchStub {
   return backend;
 }
 
+/**
+ * Waits until the plan page shows the loaded plan. The loading view has the same
+ * block titles, but no text in them.
+ */
+async function waitForPlanLoaded(): Promise<void> {
+  await waitFor(() => expect(getBlockContent("目前方案")).toHaveTextContent(/\S/));
+}
+
 /** Opens the plan page on `subscription` and waits until it has loaded. */
 async function openPlanPage(
   subscription: SubscriptionEntitlements,
   path = PLAN_PAGE_PATH,
 ): Promise<FetchStub> {
   const backend = renderPlanPage(answerSubscription(subscription), path);
-  // The loading view has the same block titles, but no text in them.
-  await waitFor(() => expect(getBlockContent("目前方案")).toHaveTextContent(/\S/));
+  await waitForPlanLoaded();
   return backend;
 }
 
@@ -742,7 +749,7 @@ test("[BILL-R28.2] shows the plan once the retry succeeds", async () => {
 
   await user.click(screen.getByRole("button", { name: "重試" }));
 
-  await screen.findByRole("heading", { name: "目前方案" });
+  await waitForPlanLoaded();
   expect(within(getBlockContent("目前方案")).getByText("試用中")).toBeInTheDocument();
 });
 
