@@ -3,8 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
+import { getByCombinedText } from "../../testing/combinedText";
 import { TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { HandlingFeeDiscount } from "../../types";
@@ -96,11 +97,6 @@ const summaryOf = (title: string): string =>
   within(step(title)).getByRole("button", { expanded: false }).textContent ?? "";
 const summary = (): HTMLElement =>
   screen.getByRole("complementary", { name: "這筆紀錄的金額" });
-const rowText = (container: HTMLElement, label: string): string =>
-  (within(container).getByText(label).parentElement?.textContent ?? "").replace(
-    /\s/g,
-    "",
-  );
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -110,10 +106,6 @@ beforeEach(() => {
     .mockImplementation(async (_action, body) => ({ id: 99, ...body }));
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 test("[FEE-R7.3] shows the saved discount", async () => {
   renderDiscountEditor();
   await user.type(field("折讓金額"), "200");
@@ -121,8 +113,8 @@ test("[FEE-R7.3] shows the saved discount", async () => {
   await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
   await screen.findByRole("heading", { name: "已新增折讓紀錄" });
   expect(screen.getByText("9 月退佣・10/21（三）")).toBeInTheDocument();
-  expect(rowText(document.body, "折讓金額")).toBe("折讓金額200元");
-  expect(rowText(document.body, "累積費用與稅")).toBe("累積費用與稅1,000→800元");
+  expect(getByCombinedText("折讓金額200 元")).toBeInTheDocument();
+  expect(getByCombinedText("累積費用與稅1,000 → 800 元")).toBeInTheDocument();
   expect(mockSaveDiscount).toHaveBeenCalledWith("create", {
     date: "2026-10-21",
     amount: 200,
@@ -228,8 +220,10 @@ test("[FEE-R14.1] ignores a decimal point and a minus sign", async () => {
 test("[FEE-R18.1] shows the net handling fee after a new discount", async () => {
   renderDiscountEditor({ grossHandlingFee: 1000 });
   await user.type(field("折讓金額"), "200");
-  expect(rowText(summary(), "折讓金額")).toBe("折讓金額200元");
-  expect(rowText(summary(), "累積費用與稅")).toBe("累積費用與稅1,000→變成800元");
+  expect(getByCombinedText("折讓金額200元", summary())).toBeInTheDocument();
+  expect(
+    getByCombinedText("累積費用與稅1,000→變成800元", summary()),
+  ).toBeInTheDocument();
 });
 
 test("[FEE-R18.2] replaces the original amount when editing", async () => {
@@ -240,13 +234,13 @@ test("[FEE-R18.2] replaces the original amount when editing", async () => {
   });
   await user.clear(field("折讓金額"));
   await user.type(field("折讓金額"), "300");
-  expect(rowText(summary(), "折讓金額")).toBe("折讓金額300元");
-  expect(rowText(summary(), "累積費用與稅")).toBe("累積費用與稅800→變成700元");
+  expect(getByCombinedText("折讓金額300元", summary())).toBeInTheDocument();
+  expect(getByCombinedText("累積費用與稅800→變成700元", summary())).toBeInTheDocument();
 });
 
 test("[FEE-R18.3] leaves out the net handling fee while trades load", async () => {
   renderDiscountEditor({ grossHandlingFee: 0, hasLoadedTrades: false });
   await user.type(field("折讓金額"), "200");
-  expect(rowText(summary(), "折讓金額")).toBe("折讓金額200元");
+  expect(getByCombinedText("折讓金額200元", summary())).toBeInTheDocument();
   expect(within(summary()).queryByText("累積費用與稅")).not.toBeInTheDocument();
 });

@@ -10,7 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { matchRoutes, MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import MarketIndexSummary from "../../../components/MarketIndexSummary/MarketIndexSummary";
 import mainPage from "../../../redux/slices/MainPageSlice";
@@ -175,10 +175,6 @@ beforeEach(() => {
   mockViewport(DESKTOP);
   readHistoryCache.mockResolvedValue({ prices: {}, lastRevision: 0 });
   writeHistoryCache.mockResolvedValue(undefined);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 test("[MKT-R13.1] shares the last trading date and keeps both intraday summaries", async () => {
