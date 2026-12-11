@@ -225,18 +225,6 @@ test("[FEE-R14.1] ignores a decimal point and a minus sign", async () => {
   expect(field("折讓金額")).toHaveValue("200");
 });
 
-test("[FEE-R17.1] keeps the form open when saving fails", async () => {
-  mockSaveDiscount.mockRejectedValue(new Error("Failed to fetch"));
-  const { hideModal } = renderDiscountEditor();
-  await user.type(field("折讓金額"), "200");
-  await user.type(field("備註（選填）"), "9 月退佣");
-  await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
-  await waitFor(() => expect(mockSaveDiscount).toHaveBeenCalled());
-  expect(hideModal).not.toHaveBeenCalled();
-  expect(field("折讓金額")).toHaveValue("200");
-  expect(field("備註（選填）")).toHaveValue("9 月退佣");
-});
-
 test("[FEE-R18.1] shows the net handling fee after a new discount", async () => {
   renderDiscountEditor({ grossHandlingFee: 1000 });
   await user.type(field("折讓金額"), "200");

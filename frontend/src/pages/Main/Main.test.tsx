@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -62,14 +62,18 @@ const LAYOUTS = [
   ["sidebar", DESKTOP],
 ] as const;
 
-// In the icon rail a tab shows its name in a tooltip once it takes focus.
-async function expectSidebarShowsIconsOnly(iconsOnly: boolean): Promise<void> {
-  const marketTab = screen.getByRole("link", { name: "市場" });
-  act(() => marketTab.focus());
+// In the icon rail a tab shows its name in a tooltip once it takes focus. The tab of
+// the current page is not a link, so on the market page another tab is used.
+async function expectSidebarShowsIconsOnly(
+  iconsOnly: boolean,
+  tabName = "市場",
+): Promise<void> {
+  const tab = screen.getByRole("link", { name: tabName });
+  act(() => tab.focus());
   if (iconsOnly)
-    expect(await screen.findByRole("tooltip", { name: "市場" })).toBeVisible();
+    expect(await screen.findByRole("tooltip", { name: tabName })).toBeVisible();
   else expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-  act(() => marketTab.blur());
+  act(() => tab.blur());
 }
 
 test("shows the bottom navigation bar on a phone held upright", () => {
@@ -133,6 +137,70 @@ test("[NAV-R1.7] shows the collapse button from 960px", async () => {
   resize({ width: 960 });
   await expectSidebarShowsIconsOnly(false);
   expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
+});
+
+/** Closes the tab's page and opens it again, as a reload does. */
+function reloadMain(viewport: Viewport, url = "/"): void {
+  cleanup();
+  renderMain(viewport, url);
+}
+
+test("[NAV-R1.1] opens the sidebar expanded without a stored state", async () => {
+  renderMain(DESKTOP);
+
+  expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
+  await expectSidebarShowsIconsOnly(false);
+});
+
+test("[NAV-R1.2] collapses and expands the sidebar", async () => {
+  renderMain(DESKTOP);
+
+  await user.click(collapseButton() as HTMLElement);
+  expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
+  await expectSidebarShowsIconsOnly(true);
+  await user.click(mainMenu().getByRole("link", { name: "市場" }));
+  expect(screen.getByText("市場內容")).toBeInTheDocument();
+
+  await user.click(collapseButton() as HTMLElement);
+  expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
+  await expectSidebarShowsIconsOnly(false, "儀表板");
+});
+
+test("[NAV-R1.4] keeps the sidebar collapsed across pages and reloads", async () => {
+  renderMain(DESKTOP);
+  await user.click(collapseButton() as HTMLElement);
+
+  await user.click(mainMenu().getByRole("link", { name: "市場" }));
+  expect(screen.getByText("市場內容")).toBeInTheDocument();
+  expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
+  await expectSidebarShowsIconsOnly(true, "儀表板");
+
+  reloadMain(DESKTOP, "/market");
+  expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
+  await expectSidebarShowsIconsOnly(true, "儀表板");
+});
+
+test("[NAV-R1.8] collapses for the page alone without storage", async () => {
+  // Only the sidebar's key fails, so the rest of the page loads as usual.
+  for (const method of ["getItem", "setItem"] as const) {
+    const original = Storage.prototype[method] as (...args: string[]) => unknown;
+    vi.spyOn(Storage.prototype, method).mockImplementation(function (
+      this: Storage,
+      ...args: string[]
+    ) {
+      if (args[0] === "main-nav-collapsed") throw new Error("storage unavailable");
+      return original.apply(this, args);
+    } as never);
+  }
+  renderMain(DESKTOP);
+
+  await user.click(collapseButton() as HTMLElement);
+  expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
+  await expectSidebarShowsIconsOnly(true);
+
+  reloadMain(DESKTOP);
+  expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
+  await expectSidebarShowsIconsOnly(false);
 });
 
 test.each(LAYOUTS)("labels the %s as the main menu", (_, viewport) => {

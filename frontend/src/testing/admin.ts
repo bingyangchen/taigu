@@ -1,0 +1,141 @@
+// For tests of the admin console: a superuser, the backend's admin responses, and a
+// way to open a console page in the whole app.
+
+import type { DataRouter } from "react-router-dom";
+
+import type {
+  AdminIssueReport,
+  DailyUsage,
+  IssueReportsResponse,
+  SubscriptionsResponse,
+  UsageResponse,
+} from "../types";
+import { stubLoginState, TEST_ACCOUNT } from "./account";
+import { renderApp } from "./app";
+import { type FetchStub, type Responder, stubFetch } from "./fetch";
+import { DESKTOP, mockViewport, type Viewport } from "./viewport";
+
+// jsdom does not implement element scrolling, which the console uses to show each page
+// from its top.
+Element.prototype.scrollTo = () => {};
+
+export const SUPERUSER_ACCOUNT = { ...TEST_ACCOUNT, is_superuser: true };
+
+/** `admin/usage` with no recorded usage, so the page draws no chart. */
+export const EMPTY_USAGE: UsageResponse = {
+  recording_started_on: "2026-11-01",
+  summary: {
+    yesterday: "2026-12-09",
+    compared_with: "2026-12-02",
+    dau: { value: 2, change: 0 },
+    wau: { value: 9, change: 0 },
+    mau: { value: 20, change: 0 },
+    registered: { value: 412, change: 15 },
+  },
+  days: [],
+  retention: [],
+};
+
+export const EMPTY_SUBSCRIPTIONS: SubscriptionsResponse = {
+  statuses: { trialing: 0, auto_renewing: 0, auto_renewal_stopped: 0, unsubscribed: 0 },
+  whitelisted: 0,
+  trial_conversions: [],
+  monthly_payments: [],
+};
+
+/**
+ * The days from `first` to `last` ("YYYY-MM-DD", both included), as `admin/usage`
+ * sends them, with the counts `makeCounts` gives each day.
+ */
+export function makeDays(
+  first: string,
+  last: string,
+  makeCounts: (date: string) => Partial<Omit<DailyUsage, "date">> = () => ({}),
+): DailyUsage[] {
+  const days: DailyUsage[] = [];
+  const end = new Date(`${last}T00:00:00Z`);
+  for (let day = new Date(`${first}T00:00:00Z`); day <= end; ) {
+    const date = day.toISOString().slice(0, 10);
+    days.push({
+      date,
+      dau: 1,
+      wau: 1,
+      mau: 1,
+      signups: 0,
+      is_incomplete: false,
+      ...makeCounts(date),
+    });
+    day = new Date(day.getTime() + 24 * 60 * 60 * 1000);
+  }
+  return days;
+}
+
+/** An unhandled report from `user<id>@example.com`, sent from the PWA. */
+export function makeReport(
+  id: number,
+  overrides: Partial<AdminIssueReport> = {},
+): AdminIssueReport {
+  return {
+    id,
+    email: `user${id}@example.com`,
+    platform: "pwa",
+    user_agent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X)",
+    body: `第 ${id} 則回報`,
+    created_at: "2026-12-09T08:00:00Z",
+    is_handled: false,
+    ...overrides,
+  };
+}
+
+export interface AdminBackend {
+  account?: typeof TEST_ACCOUNT;
+  unhandledCount?: Responder;
+  usage?: Responder;
+  subscriptions?: Responder;
+
+  /** `admin/issue-reports` for the unhandled filter's first page. */
+  reports?: IssueReportsResponse;
+}
+
+/**
+ * Answers the login and every read of the admin console as the backend does for a
+ * superuser, with the responses `backend` gives in place of the defaults: no report,
+ * no recorded usage and no subscription.
+ */
+export function stubAdminBackend(backend: AdminBackend = {}): FetchStub {
+  const stub = stubFetch();
+  stubLoginState(stub, backend.account ?? SUPERUSER_ACCOUNT);
+  stub.on(
+    "get",
+    "admin/issue-reports/unhandled-count",
+    backend.unhandledCount ?? { body: { count: 0 } },
+  );
+  stub.on("get", "admin/usage", backend.usage ?? { body: EMPTY_USAGE });
+  stub.on(
+    "get",
+    "admin/subscriptions",
+    backend.subscriptions ?? { body: EMPTY_SUBSCRIPTIONS },
+  );
+  stub.on("get", "admin/issue-reports", {
+    body: backend.reports ?? { reports: [], next_cursor: null },
+  });
+  return stub;
+}
+
+/**
+ * Opens `path` in the whole app on `viewport` (a desktop browser by default), as a
+ * superuser whose backend `stubAdminBackend` answers.
+ */
+export function openAdmin(
+  path: string,
+  backend: AdminBackend = {},
+  viewport: Viewport = DESKTOP,
+): {
+  backend: FetchStub;
+  router: DataRouter;
+  resize: (next: Partial<Viewport>) => void;
+} {
+  const stub = stubAdminBackend(backend);
+  const { resize } = mockViewport(viewport);
+  return { backend: stub, router: renderApp(path), resize };
+}

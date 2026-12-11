@@ -11,7 +11,7 @@
 
 ## INSTALL-R1.1 在 Android Chrome 點安裝按鈕
 
-要用 Chrome 自己的安裝視窗與 Android 的主畫面，只能在真的 Android 手機上確認。
+自動化 test 確認點「安裝 Taigu」時前端會叫 Chrome 開啟安裝視窗；Chrome 的安裝視窗有沒有真的出現、裝好後主畫面的圖示，以及從圖示開啟的樣子，只能在真的 Android 手機上確認。
 
 1. 用手機開啟 Android 的 Chrome。
 2. 如果手機的主畫面有 Taigu 的圖示，長按圖示把 Taigu 解除安裝。

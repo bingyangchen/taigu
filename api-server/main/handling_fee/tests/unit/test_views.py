@@ -1,14 +1,21 @@
 import json
-from datetime import date
+from datetime import date, timedelta
 from json.decoder import JSONDecodeError
 
 import pytest
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpResponseNotAllowed, JsonResponse
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
+from django.utils import timezone
 
-from main.account import OAuthOrganization
+from main.account import ACCESS_COOKIE_NAME, OAuthOrganization
 from main.account.models import User
+from main.account.services.tokens import issue_token_pair
+from main.billing.models import BillingProfile, Plan, SubscriptionStatus
+from main.billing.services.entitlements import (
+    QuotaExceededError,
+    assert_can_create_trade_record,
+)
 from main.handling_fee.models import HandlingFeeDiscountRecord
 from main.handling_fee.views import (
     _create_discount,
@@ -18,6 +25,8 @@ from main.handling_fee.views import (
     create_or_list_discount,
     update_or_delete_discount,
 )
+from main.market.models import Company
+from main.trade_record.models import TradeRecord
 
 
 @pytest.mark.django_db
@@ -156,6 +165,37 @@ class TestCreateDiscountView:
 
         data = json.loads(response.content)
         assert data["memo"] == ""
+
+    @pytest.mark.scenario("FEE-R13.1")
+    def test_create_discount_after_free_quota_runs_out(self, user: User) -> None:
+        BillingProfile.objects.create(
+            user=user, plan=Plan.FREE, subscription_status=SubscriptionStatus.CANCELED
+        )
+        company = Company.objects.create(stock_id="2330", name="台積電")
+        TradeRecord.objects.bulk_create(
+            TradeRecord(
+                owner=user,
+                company=company,
+                deal_time=timezone.localdate(),
+                deal_price=100,
+                deal_quantity=1,
+                handling_fee=1,
+            )
+            for _ in range(20)
+        )
+        with pytest.raises(QuotaExceededError):
+            assert_can_create_trade_record(user)
+        browser = Client()
+        browser.cookies[ACCESS_COOKIE_NAME] = issue_token_pair(user).access_token
+
+        response = browser.post(
+            "/api/handling-fee/discount",
+            data={"date": "2026-10-21", "amount": 200},
+            content_type="application/json",
+        )
+
+        assert response.status_code == 200
+        assert HandlingFeeDiscountRecord.objects.filter(owner=user, amount=200).exists()
 
     @pytest.mark.scenario("FEE-R15.1")
     def test_create_discount_missing_date(
@@ -325,12 +365,17 @@ class TestListDiscountsView:
     def test_list_discounts_with_records(
         self, request_factory: RequestFactory, user: User
     ) -> None:
-        HandlingFeeDiscountRecord.objects.create(
-            owner=user, date=date(2023, 12, 1), amount=100, memo="First"
-        )
-        HandlingFeeDiscountRecord.objects.create(
-            owner=user, date=date(2023, 12, 2), amount=200, memo="Second"
-        )
+        added_at = timezone.now()
+        for minutes, (memo, day) in enumerate((("B", 15), ("A", 1), ("C", 15))):
+            record = HandlingFeeDiscountRecord.objects.create(
+                owner=user, date=date(2026, 9, day), amount=10, memo=memo
+            )
+
+            # Records added in one moment can share a timestamp, which would leave
+            # their order to the database.
+            HandlingFeeDiscountRecord.objects.filter(pk=record.pk).update(
+                created_at=added_at + timedelta(minutes=minutes)
+            )
 
         request = request_factory.get("/api/handling-fee/discount/")
         request.user = user
@@ -341,15 +386,8 @@ class TestListDiscountsView:
         assert response.status_code == 200
 
         data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 2
-
-        record = data["data"][0]
-        expected_keys = {"id", "date", "amount", "memo"}
-        assert set(record.keys()) == expected_keys
-
-        assert data["data"][0]["date"] == "2023-12-02"
-        assert data["data"][1]["date"] == "2023-12-01"
+        assert [record["memo"] for record in data["data"]] == ["C", "B", "A"]
+        assert set(data["data"][0].keys()) == {"id", "date", "amount", "memo"}
 
     def test_list_discounts_empty(
         self, request_factory: RequestFactory, user: User
