@@ -113,16 +113,24 @@ for market in ('tse', 'otc'):
 
 ## MKT-R13.7 第一次讀取失敗時使用 Cache
 
-自動化 test 讓前端收到帶著 service worker cache 標頭的盤中行情，驗證了卡片的顯示，但 jsdom 沒有 service worker，所以要確認實際的 service worker 在讀取失敗時會用 cache 裡的盤中行情回應。
+`[MKT-R13.7]` 的前端 test 讓卡片收到帶著 cache 標頭的盤中行情，檢查了卡片的顯示。`service-worker.ts` 的 test 用 Workbox 執行 service worker，檢查了盤中行情查詢因連線失敗結束時，worker 用上次存下的行情回應，並加上 cache 標頭。這些 test 的 service worker 與 Cache Storage 都是模擬的，瀏覽器實際註冊的 service worker 在真的 Cache Storage 上的結果，要在實際的瀏覽器確認。開發用的 dev server 不註冊 service worker，所以這項檢查先把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。
 
-1. 確認 Service Workers 面板沒有勾選 Bypass for network。
-2. 執行「大盤指數測試資料」的指令。
-3. 開啟 [儀表板](https://local.taigu.tw/)，等兩個摘要出現。
-4. 在 Request conditions 面板啟用盤中行情的封鎖規則。
-5. 重新整理儀表板。
-6. 關閉盤中行情的封鎖規則。
+1. 執行 `docker compose -f compose.dev.yaml stop frontend`。
+2. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview frontend sh -c "npm run build && npm run preview"`。這個 container 沿用 `frontend` 的網路名稱，所以 reverse proxy 會把 `https://local.taigu.tw` 的頁面轉給它。
+3. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`。
+4. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`，讓 reverse proxy 連到新的 container。
+5. 開啟 [儀表板](https://local.taigu.tw/)，在 DevTools 的 Application > Service workers 確認 `service-worker.js` 的狀態是「activated and is running」，而且沒有勾選 Bypass for network。
+6. 執行「大盤指數測試資料」的指令。
+7. 重新整理儀表板，等兩個摘要出現，在 DevTools 的 Application > Cache Storage 確認 `api-cache-v2` 裡有 `/api/market/market-index`。
+8. 在 Request conditions 面板啟用盤中行情的封鎖規則。
+9. 重新整理儀表板。
+10. 關閉盤中行情的封鎖規則。
+11. 在 DevTools 的 Application > Storage 點「Clear site data」，移除 service worker 與它存的資料。這也會清掉登入狀態，之後的段落要照共用準備第 5 步重新登入。
+12. 執行 `docker stop taigu-preview`。
+13. 執行 `docker compose -f compose.dev.yaml up -d frontend`，等它的狀態變成 healthy。
+14. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`。
 
-預期：卡片顯示兩個指數的摘要與走勢，沒有顯示「行情載入失敗」或更新失敗的提示。
+預期：步驟 5 的 service worker 已經啟用；步驟 9 的卡片顯示兩個指數的摘要與走勢，沒有顯示「行情載入失敗」或更新失敗的提示。
 
 ## MKT-R14.1 從儀表板進入
 
