@@ -13,6 +13,7 @@ from main.account.models import User
 from main.account.services.tokens import issue_token_pair
 from main.billing.models import BillingProfile, Plan, SubscriptionStatus
 from main.billing.services.entitlements import (
+    FREE_QUOTA,
     QuotaExceededError,
     assert_can_create_trade_record,
 )
@@ -172,6 +173,8 @@ class TestCreateDiscountView:
             user=user, plan=Plan.FREE, subscription_status=SubscriptionStatus.CANCELED
         )
         company = Company.objects.create(stock_id="2330", name="台積電")
+        record_quota = FREE_QUOTA.monthly_records
+        assert record_quota is not None
         TradeRecord.objects.bulk_create(
             TradeRecord(
                 owner=user,
@@ -181,7 +184,7 @@ class TestCreateDiscountView:
                 deal_quantity=1,
                 handling_fee=1,
             )
-            for _ in range(20)
+            for _ in range(record_quota)
         )
         with pytest.raises(QuotaExceededError):
             assert_can_create_trade_record(user)

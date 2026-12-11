@@ -1,11 +1,13 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { updateAccountInfo } from "../../redux/slices/AccountSlice";
 import { store } from "../../redux/store";
+import { renderInApp } from "../../testing/appEnvironment";
+import { stubFetch } from "../../testing/fetch";
+import { expectIconsOnly } from "../../testing/navigation";
+import { closePage } from "../../testing/router";
 import {
   DESKTOP,
   mockViewport,
@@ -16,36 +18,26 @@ import Main from "./Main";
 
 const user = userEvent.setup();
 
-// The account never loads, so the page stays on its shell.
-vi.mock("../../utils/api", () => ({
-  default: { sendRequest: vi.fn(() => new Promise(() => {})) },
-}));
 vi.mock("../../storage/localDatabase");
 
-beforeAll(() => {
-  const toastRoot = document.createElement("div");
-  toastRoot.id = "toast-root";
-  document.body.append(toastRoot);
-});
-
-beforeEach(() => window.localStorage.clear());
+const MAIN_ROUTES = [
+  {
+    path: "/",
+    element: <Main />,
+    children: [
+      { index: true, element: <div>儀表板內容</div> },
+      { path: "market", element: <div>市場內容</div> },
+      { path: "market/:sid", element: <div>個股內容</div> },
+      { path: "records", element: <div>歷史紀錄內容</div> },
+    ],
+  },
+];
 
 function renderMain(viewport: Viewport, url = "/") {
+  // The account never loads, so the page stays on its shell.
+  stubFetch().on("get", "account/me", () => new Promise(() => {}));
   const viewportControl = mockViewport(viewport);
-  render(
-    <Provider store={store}>
-      <MemoryRouter initialEntries={[url]}>
-        <Routes>
-          <Route path="/" element={<Main />}>
-            <Route index element={<div>儀表板內容</div>} />
-            <Route path="market" element={<div>市場內容</div>} />
-            <Route path="market/:sid" element={<div>個股內容</div>} />
-            <Route path="records" element={<div>歷史紀錄內容</div>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
-    </Provider>,
-  );
+  renderInApp(MAIN_ROUTES, { initialPath: url });
   return {
     resize: (next: Partial<Viewport>) => act(() => viewportControl.resize(next)),
   };
@@ -62,19 +54,10 @@ const LAYOUTS = [
   ["sidebar", DESKTOP],
 ] as const;
 
-// In the icon rail a tab shows its name in a tooltip once it takes focus. The tab of
-// the current page is not a link, so on the market page another tab is used.
-async function expectSidebarShowsIconsOnly(
-  iconsOnly: boolean,
-  tabName = "市場",
-): Promise<void> {
-  const tab = screen.getByRole("link", { name: tabName });
-  act(() => tab.focus());
-  if (iconsOnly)
-    expect(await screen.findByRole("tooltip", { name: tabName })).toBeVisible();
-  else expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-  act(() => tab.blur());
-}
+// The tab of the current page is not a link, so on the market page another tab is
+// used.
+const expectSidebarShowsIconsOnly = (iconsOnly: boolean, tabName = "市場") =>
+  expectIconsOnly(screen.getByRole("link", { name: tabName }), tabName, iconsOnly);
 
 test("shows the bottom navigation bar on a phone held upright", () => {
   renderMain(PHONE_PORTRAIT);
@@ -140,9 +123,9 @@ test("[NAV-R1.7] shows the collapse button from 960px", async () => {
 });
 
 /** Closes the tab's page and opens it again, as a reload does. */
-function reloadMain(viewport: Viewport, url = "/"): void {
-  cleanup();
-  renderMain(viewport, url);
+function reloadMain(url = "/"): void {
+  closePage();
+  renderInApp(MAIN_ROUTES, { initialPath: url });
 }
 
 test("[NAV-R1.1] opens the sidebar expanded without a stored state", async () => {
@@ -175,7 +158,7 @@ test("[NAV-R1.4] keeps the sidebar collapsed across pages and reloads", async ()
   expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
   await expectSidebarShowsIconsOnly(true, "儀表板");
 
-  reloadMain(DESKTOP, "/market");
+  reloadMain("/market");
   expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
   await expectSidebarShowsIconsOnly(true, "儀表板");
 });
@@ -198,7 +181,7 @@ test("[NAV-R1.8] collapses for the page alone without storage", async () => {
   expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
   await expectSidebarShowsIconsOnly(true);
 
-  reloadMain(DESKTOP);
+  reloadMain();
   expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
   await expectSidebarShowsIconsOnly(false);
 });

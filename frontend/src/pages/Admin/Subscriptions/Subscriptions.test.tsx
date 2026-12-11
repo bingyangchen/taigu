@@ -1,9 +1,14 @@
-import { screen, within } from "@testing-library/react";
-import type { BarSeriesOption, TooltipComponentOption } from "echarts";
+import { screen } from "@testing-library/react";
+import type { BarSeriesOption } from "echarts";
 import { expect, test } from "vitest";
 
 import { COLORS } from "../../../styles/tokens";
-import { EMPTY_SUBSCRIPTIONS, openAdmin } from "../../../testing/admin";
+import {
+  EMPTY_SUBSCRIPTIONS,
+  getTableRows,
+  getTooltipText,
+  openAdmin,
+} from "../../../testing/admin";
 import { getChartOption } from "../../../testing/chart";
 import type { SubscriptionsResponse } from "../../../types";
 
@@ -15,18 +20,6 @@ async function openSubscriptions(
   });
   // The section headings show while loading too; this caption shows once loaded.
   await screen.findByText(/^白名單上的使用者/);
-}
-
-/** The trial conversion table's rows, each as the text of its cells. */
-function getRows(): string[][] {
-  return within(screen.getByRole("table"))
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) =>
-      within(row)
-        .getAllByRole("cell")
-        .map((cell) => cell.textContent ?? ""),
-    );
 }
 
 test("[ADMIN-R9.7] shows when each month settles", async () => {
@@ -67,7 +60,7 @@ test("[ADMIN-R9.7] shows when each month settles", async () => {
     ],
   });
 
-  expect(getRows()).toEqual([
+  expect(getTableRows()).toEqual([
     ["2026/12", "4 人", "0 人", "0.0%", "進行中3/2 結算"],
     ["2026/11", "0 人", "0 人", "–", "–"],
     ["2026/10", "76 人", "9 人", "11.8%", "進行中12/31 結算"],
@@ -105,7 +98,7 @@ test("[ADMIN-R9.12] shows a month without trials as dashes", async () => {
     ],
   });
 
-  expect(getRows()[1]).toEqual(["2026/08", "0 人", "0 人", "–", "–"]);
+  expect(getTableRows()[1]).toEqual(["2026/08", "0 人", "0 人", "–", "–"]);
 });
 
 test("[ADMIN-R11.2] draws a month without payments as 0 and this month as in progress", async () => {
@@ -138,11 +131,6 @@ test("[ADMIN-R11.2] draws a month without payments as 0 and this month as in pro
   ]);
   expect(COLORS.chartAccentFaint).not.toBe(COLORS.chartAccent);
 
-  const tooltip = option.tooltip as TooltipComponentOption;
-  const pointAt = (index: number): string =>
-    (tooltip.formatter as (params: { dataIndex: number }[]) => string)([
-      { dataIndex: index },
-    ]);
-  expect(pointAt(1)).toBe("2026/10<br/>0 筆，0 元");
-  expect(pointAt(3)).toBe("2026/12（進行中）<br/>2 筆，130 元");
+  expect(getTooltipText(option, 1)).toBe("2026/10<br/>0 筆，0 元");
+  expect(getTooltipText(option, 3)).toBe("2026/12（進行中）<br/>2 筆，130 元");
 });

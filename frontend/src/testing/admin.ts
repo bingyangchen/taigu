@@ -1,9 +1,13 @@
-// For tests of the admin console: a superuser, the backend's admin responses, and a
-// way to open a console page in the whole app.
+// For tests of the admin console: a superuser, the backend's admin responses, a way
+// to open a console page in the whole app, and readers of what the console shows.
 
+import { screen, within } from "@testing-library/react";
+import type { EChartsOption, TooltipComponentOption } from "echarts";
 import type { DataRouter } from "react-router-dom";
+import { onTestFinished } from "vitest";
 
 import type {
+  Account,
   AdminIssueReport,
   DailyUsage,
   IssueReportsResponse,
@@ -15,14 +19,13 @@ import { renderApp } from "./app";
 import { type FetchStub, type Responder, stubFetch } from "./fetch";
 import { DESKTOP, mockViewport, type Viewport } from "./viewport";
 
-// jsdom does not implement element scrolling, which the console uses to show each page
-// from its top.
-Element.prototype.scrollTo = () => {};
+export const SUPERUSER_ACCOUNT: Account = { ...TEST_ACCOUNT, is_superuser: true };
 
-export const SUPERUSER_ACCOUNT = { ...TEST_ACCOUNT, is_superuser: true };
-
-/** `admin/usage` with no recorded usage, so the page draws no chart. */
-export const EMPTY_USAGE: UsageResponse = {
+/**
+ * `admin/usage` with a summary but no daily counts and no retention, so the page
+ * draws no chart and no table.
+ */
+export const USAGE_WITHOUT_DAYS: UsageResponse = {
   recording_started_on: "2026-11-01",
   summary: {
     yesterday: "2026-12-09",
@@ -87,55 +90,103 @@ export function makeReport(
   };
 }
 
-export interface AdminBackend {
-  account?: typeof TEST_ACCOUNT;
+/** What the backend answers in place of the defaults of `stubAdminBackend`. */
+export interface AdminResponses {
+  /** The logged-in account; null for a logged-out user. */
+  account?: Account | null;
   unhandledCount?: Responder;
   usage?: Responder;
   subscriptions?: Responder;
 
-  /** `admin/issue-reports` for the unhandled filter's first page. */
-  reports?: IssueReportsResponse;
+  /**
+   * The first page of the 「未處理」 filter. Other filters and later pages have no
+   * default, so a test that opens them answers them itself.
+   */
+  unhandledReports?: IssueReportsResponse;
 }
 
 /**
  * Answers the login and every read of the admin console as the backend does for a
- * superuser, with the responses `backend` gives in place of the defaults: no report,
- * no recorded usage and no subscription.
+ * superuser, with `responses` in place of the defaults: no report, no daily usage and
+ * no subscription.
  */
-export function stubAdminBackend(backend: AdminBackend = {}): FetchStub {
-  const stub = stubFetch();
-  stubLoginState(stub, backend.account ?? SUPERUSER_ACCOUNT);
-  stub.on(
+export function stubAdminBackend(responses: AdminResponses = {}): FetchStub {
+  const backend = stubFetch();
+  stubLoginState(
+    backend,
+    responses.account === undefined ? SUPERUSER_ACCOUNT : responses.account,
+  );
+  backend.on(
     "get",
     "admin/issue-reports/unhandled-count",
-    backend.unhandledCount ?? { body: { count: 0 } },
+    responses.unhandledCount ?? { body: { count: 0 } },
   );
-  stub.on("get", "admin/usage", backend.usage ?? { body: EMPTY_USAGE });
-  stub.on(
+  backend.on("get", "admin/usage", responses.usage ?? { body: USAGE_WITHOUT_DAYS });
+  backend.on(
     "get",
     "admin/subscriptions",
-    backend.subscriptions ?? { body: EMPTY_SUBSCRIPTIONS },
+    responses.subscriptions ?? { body: EMPTY_SUBSCRIPTIONS },
   );
-  stub.on("get", "admin/issue-reports", {
-    body: backend.reports ?? { reports: [], next_cursor: null },
+  backend.on("get", "admin/issue-reports?filter=unhandled", {
+    body: responses.unhandledReports ?? { reports: [], next_cursor: null },
   });
-  return stub;
+  return backend;
 }
 
 /**
- * Opens `path` in the whole app on `viewport` (a desktop browser by default), as a
- * superuser whose backend `stubAdminBackend` answers.
+ * Stands in for `Element.scrollTo` until the test ends, since jsdom lacks it and the
+ * console scrolls its content to the top on each page.
+ */
+function stubElementScrolling(): void {
+  const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTo");
+  Element.prototype.scrollTo = () => {};
+  onTestFinished(() => {
+    if (original) Object.defineProperty(Element.prototype, "scrollTo", original);
+    else delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+  });
+}
+
+/**
+ * Opens `path` in the whole app on `viewport` (a desktop browser by default), with
+ * the backend that `stubAdminBackend` makes from `responses`.
  */
 export function openAdmin(
   path: string,
-  backend: AdminBackend = {},
+  responses: AdminResponses = {},
   viewport: Viewport = DESKTOP,
 ): {
   backend: FetchStub;
   router: DataRouter;
   resize: (next: Partial<Viewport>) => void;
 } {
-  const stub = stubAdminBackend(backend);
+  const backend = stubAdminBackend(responses);
+  stubElementScrolling();
   const { resize } = mockViewport(viewport);
-  return { backend: stub, router: renderApp(path), resize };
+  return { backend, router: renderApp(path), resize };
+}
+
+export const getAdminNav = () =>
+  within(screen.getByRole("navigation", { name: "後台" }));
+
+/** The nav link of the issue reports, whose name carries the unhandled count. */
+export const getIssueReportsLink = (): HTMLElement =>
+  getAdminNav().getByRole("link", { name: /^問題回報/u });
+
+/** The rows of the page's table below its header, each as the text of its cells. */
+export function getTableRows(): string[][] {
+  return within(screen.getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent ?? ""),
+    );
+}
+
+/** What the chart's tooltip shows when the pointer is on the point at `index`. */
+export function getTooltipText(option: EChartsOption, index: number): string {
+  const tooltip = option.tooltip as TooltipComponentOption;
+  const formatter = tooltip.formatter as (params: { dataIndex: number }[]) => string;
+  return formatter([{ dataIndex: index }]);
 }
