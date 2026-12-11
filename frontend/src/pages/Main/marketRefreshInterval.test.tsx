@@ -1,20 +1,16 @@
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
+import { STANDARD_ACCOUNT, stubLoginState, TEST_ACCOUNT } from "../../testing/account";
 import { endRipples } from "../../testing/animation";
 import { renderApp } from "../../testing/app";
 import { type FetchStub, stubFetch } from "../../testing/fetch";
+import { stubMainStartup } from "../../testing/mainStartup";
 import { getCurrentPath } from "../../testing/router";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
-import { computeTradeRecordState, stubWorker } from "../../testing/worker";
 import type { Account, TradeRecord } from "../../types";
 
-const STANDARD_ACCOUNT: Account = {
-  ...TEST_ACCOUNT,
-  subscription: { plan: "standard", market_refresh_interval_seconds: 30 },
-};
 const HOLDING: TradeRecord = {
   id: 1,
   deal_time: "2026-01-05",
@@ -28,36 +24,21 @@ const HOLDING: TradeRecord = {
 let backend: FetchStub;
 const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
-beforeAll(async () => {
-  // jsdom has no Worker; the trade records worker answers with the one holding.
-  const holdingState = await computeTradeRecordState([HOLDING]);
-  stubWorker(() => holdingState);
-});
-
-function stubBackend(account: Account, favorites: string[] = []): void {
+function stubBackend(account: Account, favoriteSids: string[] = []): void {
   backend = stubFetch();
   stubLoginState(backend, account);
-  backend.on("get", "market/market-index", {
-    body: { date: null, dates: { tse: null, otc: null }, tse: {}, otc: {} },
+  stubMainStartup(backend, {
+    favoriteSids,
+    quotes: Object.fromEntries(
+      [HOLDING.sid, ...favoriteSids].map((sid) => [
+        sid,
+        { sid, name: sid, close: 100, fluct_price: 0, quantity: 0 },
+      ]),
+    ),
   });
   backend.on("get", "trade-records", {
     body: { last_revision: 1, updates: [HOLDING], deletes: [], is_full_snapshot: true },
   });
-  backend.on("get", "favorites", { body: { data: favorites } });
-  for (const endpoint of ["cash-dividends", "trade-plans", "handling-fee/discount"]) {
-    backend.on("get", endpoint, { body: { data: [] } });
-  }
-  backend.on("get", "market/current-stock-info", ({ query }) => ({
-    body: Object.fromEntries(
-      (query.get("sids") ?? "")
-        .split(",")
-        .filter(Boolean)
-        .map((sid) => [
-          sid,
-          { sid, name: sid, close: 100, fluct_price: 0, quantity: 0 },
-        ]),
-    ),
-  }));
 }
 
 beforeEach(() => {
@@ -68,9 +49,6 @@ beforeEach(() => {
     now: new Date("2026-11-24T10:00:00+08:00"),
   });
   mockViewport(DESKTOP);
-
-  // jsdom has no Element.scrollTo, which the settings page calls when it opens.
-  Element.prototype.scrollTo = vi.fn();
 });
 
 afterEach(() => {

@@ -7,9 +7,9 @@ import { renderApp } from "../../../testing/app";
 import { getChartOption } from "../../../testing/chart";
 import { getByCombinedText } from "../../../testing/combinedText";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
-import { stubInventoryHistogramWorker } from "../../../testing/inventoryHistogramWorker";
+import { stubMainStartup } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
-import { renderSsrChart } from "../../../testing/ssrChart";
+import { getSeriesData, renderSsrChart } from "../../../testing/ssrChart";
 import { makeTouchInit, type ScreenPoint } from "../../../testing/touch";
 import {
   DESKTOP,
@@ -17,7 +17,6 @@ import {
   PHONE_PORTRAIT,
   type Viewport,
 } from "../../../testing/viewport";
-import { computeTradeRecordState } from "../../../testing/worker";
 import type { TradeRecord } from "../../../types";
 
 const NAMES: Record<string, string> = {
@@ -30,31 +29,17 @@ const user = userEvent.setup();
 let backend: FetchStub;
 let nextId = 1;
 
-beforeEach(async () => {
+beforeEach(() => {
   backend = stubFetch();
   stubLoginState(backend, TEST_ACCOUNT);
-  await stubTrades([]);
-  backend.on("get", "market/market-index", {
-    body: { date: null, dates: { tse: null, otc: null }, tse: {}, otc: {} },
-  });
-  for (const endpoint of [
-    "cash-dividends",
-    "favorites",
-    "trade-plans",
-    "handling-fee/discount",
-  ]) {
-    backend.on("get", endpoint, { body: { data: [] } });
-  }
-  backend.on("get", "market/current-stock-info", ({ query }) => ({
-    body: Object.fromEntries(
-      (query.get("sids") ?? "")
-        .split(",")
-        .map((sid) => [
-          sid,
-          { sid, name: NAMES[sid] ?? sid, close: 100, fluct_price: 0, quantity: 1000 },
-        ]),
+  stubMainStartup(backend, {
+    quotes: Object.fromEntries(
+      Object.entries(NAMES).map(([sid, name]) => [
+        sid,
+        { sid, name, close: 100, fluct_price: 0, quantity: 1000 },
+      ]),
     ),
-  }));
+  });
   backend.on("get", "market/intraday-prices", { body: { date: null } });
   backend.on("get", "market/historical-prices", { body: { data: [] } });
   backend.on("get", "stock-memo/company-info", { body: {} });
@@ -76,11 +61,8 @@ function buy(sid: string, shares: number, price: number): TradeRecord {
   };
 }
 
-/**
- * Has the backend hold the user's trade records; the trade records worker answers with
- * what its own code computes for them.
- */
-async function stubTrades(records: TradeRecord[]): Promise<void> {
+/** Has the backend hold the user's trade records. */
+function stubTrades(records: TradeRecord[]): void {
   backend.on("get", "trade-records", {
     body: {
       last_revision: records.length,
@@ -89,7 +71,6 @@ async function stubTrades(records: TradeRecord[]): Promise<void> {
       is_full_snapshot: true,
     },
   });
-  await stubInventoryHistogramWorker(await computeTradeRecordState(records));
 }
 
 const priceChart = (): HTMLElement =>
@@ -194,7 +175,7 @@ test("[STOCK-R5.1] plots the 1Q closes up to today's price", async () => {
 
 test("[STOCK-R7.1] groups the holding's shares by their buying price", async () => {
   mockViewport(DESKTOP);
-  await stubTrades([buy("2330", 1000, 500), buy("2330", 500, 550)]);
+  stubTrades([buy("2330", 1000, 500), buy("2330", 500, 550)]);
   renderApp("/market/2330");
 
   const histogram = await screen.findByRole("region", { name: "庫存分佈" });
@@ -203,8 +184,7 @@ test("[STOCK-R7.1] groups the holding's shares by their buying price", async () 
   // What ECharts draws, binned by the histogram transform, as the tooltip shows each bar.
   const tooltip = option.tooltip as { formatter: (params: unknown) => string };
   const bars = renderSsrChart(option, { width: 600, height: 300 }, (chart) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const data = (chart as any).getModel().getSeriesByIndex(0).getData();
+    const data = getSeriesData(chart);
     return Array.from({ length: data.count() }, (_, index) => {
       const [, shares, low, high] = data.getRawDataItem(index) as number[];
       return {
@@ -258,9 +238,7 @@ async function showHolding(sid: string, viewport: Viewport): Promise<void> {
     body: { data: [{ date: "2026-01-02", price: 100 }] },
   });
   const shares: Record<string, number> = { "2330": 3000, "2454": 2000, "2317": 1000 };
-  await stubTrades(
-    Object.entries(shares).map(([held, count]) => buy(held, count, 100)),
-  );
+  stubTrades(Object.entries(shares).map(([held, count]) => buy(held, count, 100)));
   renderApp(`/market/holding/${sid}`);
   await screen.findByRole("heading", { level: 1, name: NAMES[sid] });
   // The holdings and their prices, which order the list, have loaded.

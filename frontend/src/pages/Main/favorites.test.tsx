@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeAll, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { IconHeart, IconHeartFill } from "../../icons";
 import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
@@ -10,8 +10,8 @@ import { renderApp } from "../../testing/app";
 import { reloadApp } from "../../testing/appEnvironment";
 import { getByCombinedText } from "../../testing/combinedText";
 import { type FetchStub, stubFetch } from "../../testing/fetch";
+import { stubMainStartup } from "../../testing/mainStartup";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
-import { computeTradeRecordState, stubWorker } from "../../testing/worker";
 import type { StockInfo } from "../../types";
 
 vi.mock("../../components/HistoricalPriceLineChart/HistoricalPriceLineChart", () => ({
@@ -35,46 +35,27 @@ let backend: FetchStub;
 /** The user's favorites as the backend stores them. */
 let savedFavorites: string[];
 
-/** What the price endpoint answers for each stock. */
-let sidToPrice: Record<string, Pick<StockInfo, "close" | "fluct_price" | "quantity">>;
+/** What the price endpoint answers for each stock; a test changes it in place. */
+let quotes: Record<string, StockInfo>;
 
-beforeAll(async () => {
-  // jsdom has no Worker. The user has no trade records, so the trade records worker
-  // would post the state of none.
-  const noRecords = await computeTradeRecordState([]);
-  stubWorker(() => noRecords);
-});
+const quote = (
+  sid: string,
+  close: number,
+  fluctPrice: number,
+  quantity = 3_500_000,
+): StockInfo => ({ sid, name: NAMES[sid], close, fluct_price: fluctPrice, quantity });
 
 beforeEach(() => {
   mockViewport(DESKTOP);
   savedFavorites = [];
   // Every stock has a price, from which the pages take its name.
-  sidToPrice = Object.fromEntries(
-    Object.keys(NAMES).map((sid) => [
-      sid,
-      { close: 100, fluct_price: 0, quantity: 3_500_000 },
-    ]),
+  quotes = Object.fromEntries(
+    Object.keys(NAMES).map((sid) => [sid, quote(sid, 100, 0)]),
   );
   backend = stubFetch();
   stubLoginState(backend, TEST_ACCOUNT);
-  backend.on("get", "market/market-index", {
-    body: { date: null, dates: { tse: null, otc: null }, tse: {}, otc: {} },
-  });
-  backend.on("get", "trade-records", {
-    body: { last_revision: 0, updates: [], deletes: [], is_full_snapshot: true },
-  });
-  for (const endpoint of ["cash-dividends", "trade-plans", "handling-fee/discount"]) {
-    backend.on("get", endpoint, { body: { data: [] } });
-  }
+  stubMainStartup(backend, { quotes });
   backend.on("get", "favorites", () => ({ body: { data: [...savedFavorites] } }));
-  backend.on("get", "market/current-stock-info", ({ query }) => ({
-    body: Object.fromEntries(
-      (query.get("sids") ?? "")
-        .split(",")
-        .filter((sid) => sid in sidToPrice)
-        .map((sid) => [sid, { sid, name: NAMES[sid] ?? sid, ...sidToPrice[sid] }]),
-    ),
-  }));
   backend.on("get", "market/intraday-prices", { body: { date: null } });
   backend.on("get", "market/historical-prices", { body: { data: [] } });
   backend.on("get", "stock-memo/company-info", { body: {} });
@@ -317,13 +298,13 @@ test("[FAV-R7.2] clears the search", async () => {
 });
 
 test("[FAV-R9.1] counts every favorite while searching", async () => {
-  sidToPrice = {
-    "2330": { close: 1010, fluct_price: 10, quantity: 3_500_000 },
-    "2317": { close: 105, fluct_price: 5, quantity: 3_500_000 },
-    "1301": { close: 48, fluct_price: -2, quantity: 3_500_000 },
-    "2412": { close: 100, fluct_price: 0, quantity: 3_500_000 },
-    "3008": { close: 0, fluct_price: 0, quantity: 0 },
-  };
+  Object.assign(quotes, {
+    "2330": quote("2330", 1010, 10),
+    "2317": quote("2317", 105, 5),
+    "1301": quote("1301", 48, -2),
+    "2412": quote("2412", 100, 0),
+    "3008": quote("3008", 0, 0, 0),
+  });
   await showFavorites("2330", "2317", "1301", "2412", "3008");
   await search("2412");
 
@@ -334,13 +315,13 @@ test("[FAV-R9.1] counts every favorite while searching", async () => {
 });
 
 test("[FAV-R11.1] fetches new prices when the tab opens", async () => {
-  sidToPrice = { "2330": { close: 1000, fluct_price: 0, quantity: 3_500_000 } };
+  quotes["2330"] = quote("2330", 1000, 0);
   await showFavorites("2330");
   const row = (): HTMLElement => screen.getByRole("button", { name: /^台積電 2330/u });
   await waitFor(() => expect(row()).toHaveTextContent("1,000"));
   await user.click(screen.getByRole("tab", { name: "持股" }));
 
-  sidToPrice = { "2330": { close: 1010, fluct_price: 10, quantity: 3_500_000 } };
+  quotes["2330"] = quote("2330", 1010, 10);
   await user.click(screen.getByRole("tab", { name: "關注" }));
 
   await waitFor(() => expect(row()).toHaveTextContent("1,010"));
@@ -365,18 +346,24 @@ async function showHoldingsAtWidth(
   contentWidth: number,
   rootFontSize = 16,
 ): Promise<void> {
-  const holding = await computeTradeRecordState([
-    {
-      id: 1,
-      deal_time: "2026-01-02",
-      sid: "2330",
-      company_name: "台積電",
-      deal_price: 500,
-      deal_quantity: 1000,
-      handling_fee: 0,
+  backend.on("get", "trade-records", {
+    body: {
+      last_revision: 1,
+      updates: [
+        {
+          id: 1,
+          deal_time: "2026-01-02",
+          sid: "2330",
+          company_name: "台積電",
+          deal_price: 500,
+          deal_quantity: 1000,
+          handling_fee: 0,
+        },
+      ],
+      deletes: [],
+      is_full_snapshot: true,
     },
-  ]);
-  stubWorker(() => holding);
+  });
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(contentWidth);
   document.documentElement.style.fontSize = `${rootFontSize}px`;
   onTestFinished(() => {

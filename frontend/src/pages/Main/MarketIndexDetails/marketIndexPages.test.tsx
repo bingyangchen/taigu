@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EChartsOption, LineSeriesOption } from "echarts";
-import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import summaryStyles from "../../../components/MarketIndexSummary/MarketIndexSummary.module.scss";
 import skeletonStyles from "../../../components/Skeleton/Skeleton.module.scss";
@@ -11,9 +11,9 @@ import { renderApp } from "../../../testing/app";
 import { getChartOption } from "../../../testing/chart";
 import { getByCombinedText } from "../../../testing/combinedText";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
+import { stubMainStartup } from "../../../testing/mainStartup";
 import { getCurrentPath, pressBack } from "../../../testing/router";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
-import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
 import type { MarketIndex } from "../../../types";
 
 const user = userEvent.setup();
@@ -28,35 +28,17 @@ const QUOTES: MarketIndex = {
   otc: { 0: 249, 90: 252.5, yesterday_price: 250, last_fluct_price: 2.5 },
 };
 
-beforeAll(async () => {
-  // jsdom has no Worker. The user has no trade records, so the trade records worker
-  // would post the state of none.
-  const noRecords = await computeTradeRecordState([]);
-  stubWorker(() => noRecords);
-});
-
 beforeEach(() => {
   // 10:31 on a Tuesday, during the session.
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T10:31:00+08:00`) });
   mockViewport(DESKTOP);
   backend = stubFetch();
   stubLoginState(backend, TEST_ACCOUNT);
+  stubMainStartup(backend);
   backend.on("get", "market/market-index", { body: QUOTES });
   backend.on("get", "market/market-index-historical-prices", {
     body: { last_revision: 0, data: [] },
   });
-  backend.on("get", "trade-records", {
-    body: { last_revision: 0, updates: [], deletes: [], is_full_snapshot: true },
-  });
-  for (const endpoint of [
-    "cash-dividends",
-    "favorites",
-    "trade-plans",
-    "handling-fee/discount",
-  ]) {
-    backend.on("get", endpoint, { body: { data: [] } });
-  }
-  backend.on("get", "market/current-stock-info", { body: {} });
 });
 
 afterEach(() => {

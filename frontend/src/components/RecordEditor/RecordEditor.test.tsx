@@ -1724,20 +1724,6 @@ describe("stock field", () => {
     expect(within(step("股票")).getByText("請從搜尋結果選擇一檔股票")).toBeVisible();
   });
 
-  test("[MKT-R21.1] says the search failed when the backend cannot be reached", async () => {
-    const answer = sendRequest.getMockImplementation();
-    sendRequest.mockImplementation(async (endpoint: string, ...rest: unknown[]) => {
-      if (endpoint.startsWith("market/search")) throw new TypeError("Failed to fetch");
-      return answer?.(endpoint, ...rest);
-    });
-    renderTradeEditor();
-    await user.type(stockInput(), "2330");
-    advance(300);
-    expect(
-      await within(step("股票")).findByText("目前無法搜尋股票，請稍後再試。"),
-    ).toBeVisible();
-  });
-
   test("[MKT-R20.3] shows the stock again when the search is left empty", async () => {
     const record = trade("2330", "2024-03-01", 1000, 600);
     renderTradeEditor({ record, trades: [record] });

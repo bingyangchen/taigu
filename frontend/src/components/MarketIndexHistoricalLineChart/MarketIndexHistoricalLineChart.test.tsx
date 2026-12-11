@@ -2,7 +2,7 @@
 
 import { expect, test } from "vitest";
 
-import { renderSsrChart } from "../../testing/ssrChart";
+import { getSeriesData, renderSsrChart } from "../../testing/ssrChart";
 import { makeMarketIndexHistory, makeMarketIndexQuote } from "../../utils/marketIndex";
 import { makeMarketIndexHistoricalChartOption } from "./MarketIndexHistoricalLineChart";
 
@@ -118,9 +118,7 @@ test("[MKT-R15.2] draws the lone latest intraday point without a pointer", () =>
 
   // Nothing hovers the chart, so only a symbol the line series draws by itself shows.
   const point = renderSsrChart(option, { width: 320, height: 160 }, (chart) => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const data = (chart as any).getModel().getSeriesByIndex(0).getData();
-    const symbol = data.getItemGraphicEl(0);
+    const symbol = getSeriesData(chart).getItemGraphicEl(0);
     return {
       isDrawn: symbol !== undefined && !symbol.ignore && !symbol.invisible,
       position: symbol ? [symbol.x, symbol.y] : null,

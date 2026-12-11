@@ -1,14 +1,14 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
+import { stubMainStartup } from "../../../testing/mainStartup";
 import { getCurrentPath, pressBack } from "../../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
-import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
 import type { StockInfo } from "../../../types";
 
 const user = userEvent.setup();
@@ -26,31 +26,18 @@ function makeStock(
   return { sid, name, close, fluct_price: fluctPrice, quantity: 1000 };
 }
 
-beforeAll(async () => {
-  // jsdom has no Worker. The user has no trade records, so the trade records worker
-  // would post the state of none.
-  const noRecords = await computeTradeRecordState([]);
-  stubWorker(() => noRecords);
-});
+/** Has the backend list `listed` and answer their prices. */
+function setStocks(listed: StockInfo[]): void {
+  stocks = listed;
+  stubMainStartup(backend, {
+    quotes: Object.fromEntries(listed.map((stock) => [stock.sid, stock])),
+  });
+}
 
 beforeEach(() => {
-  stocks = [makeStock("2330", "台積電", 1010, 10)];
   backend = stubFetch();
   stubLoginState(backend, TEST_ACCOUNT);
-  backend.on("get", "market/market-index", {
-    body: { date: null, dates: { tse: null, otc: null }, tse: {}, otc: {} },
-  });
-  backend.on("get", "trade-records", {
-    body: { last_revision: 0, updates: [], deletes: [], is_full_snapshot: true },
-  });
-  for (const endpoint of [
-    "cash-dividends",
-    "favorites",
-    "trade-plans",
-    "handling-fee/discount",
-  ]) {
-    backend.on("get", endpoint, { body: { data: [] } });
-  }
+  setStocks([makeStock("2330", "台積電", 1010, 10)]);
   backend.on("get", "market/search", ({ query }) => {
     const keyword = query.get("keyword") ?? "";
     return {
@@ -59,16 +46,6 @@ beforeEach(() => {
           (stock) => stock.sid.includes(keyword) || stock.name.includes(keyword),
         ),
       },
-    };
-  });
-  backend.on("get", "market/current-stock-info", ({ query }) => {
-    const sids = (query.get("sids") ?? "").split(",");
-    return {
-      body: Object.fromEntries(
-        stocks
-          .filter((stock) => sids.includes(stock.sid))
-          .map((stock) => [stock.sid, stock]),
-      ),
     };
   });
   backend.on("get", "market/intraday-prices", { body: { date: null } });
@@ -108,10 +85,12 @@ test("[MKT-R17.1] opens the chosen stock in place of the search page", async () 
 
 test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
   mockViewport(DESKTOP);
-  stocks = Array.from({ length: 11 }, (_, index) => {
-    const number = String(index + 1).padStart(2, "0");
-    return makeStock(`T${number}`, `測試股${number}`, 10);
-  });
+  setStocks(
+    Array.from({ length: 11 }, (_, index) => {
+      const number = String(index + 1).padStart(2, "0");
+      return makeStock(`T${number}`, `測試股${number}`, 10);
+    }),
+  );
   const lastTen = [
     "T10",
     "T09",
@@ -126,8 +105,10 @@ test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
   ];
   localStorage.setItem("stock_search_lru_cache", JSON.stringify(lastTen));
   renderApp("/");
-  const openSearch = async (): Promise<void> =>
-    user.click(await screen.findByRole("button", { name: "搜尋" }));
+  const openSearch = async (): Promise<void> => {
+    await user.click(await screen.findByRole("button", { name: "搜尋" }));
+    await screen.findByRole("combobox");
+  };
 
   await openSearch();
   await waitFor(() => expect(getResultRows()).toHaveLength(10));
@@ -135,6 +116,7 @@ test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
   await user.click(await screen.findByRole("option", { name: /測試股11/ }));
   act(() => endRipples());
   await waitFor(() => expect(getCurrentPath()).toBe("/market/T11"));
+  await screen.findByRole("heading", { level: 1, name: "測試股11" });
   await openSearch();
 
   // Each row starts with the stock's name, 測試股 and two digits.
@@ -162,7 +144,7 @@ test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
 
 test("[MKT-R10.1] lists a newly listed stock at a price of 0", async () => {
   mockViewport(PHONE_PORTRAIT);
-  stocks = [makeStock("1101", "台泥", 0, 0)];
+  setStocks([makeStock("1101", "台泥", 0, 0)]);
   renderApp("/search");
 
   await typeSearch("1101");
@@ -170,4 +152,19 @@ test("[MKT-R10.1] lists a newly listed stock at a price of 0", async () => {
   expect(within(row).getByText("1101")).toBeVisible();
   expect(within(row).getByText("0")).toBeVisible();
   expect(within(row).getByText("0.00 (--)")).toBeVisible();
+});
+
+test("[MKT-R21.1] says the stock search failed when the backend cannot be reached", async () => {
+  mockViewport(DESKTOP);
+  renderApp("/");
+  await user.click(await screen.findByText("點這裡"));
+  const editor = await screen.findByRole("dialog", { name: "新增交易紀錄" });
+
+  backend.setReachable(false);
+  await user.type(within(editor).getByRole("combobox"), "2330");
+
+  const stockStep = within(editor).getByRole("region", { name: "股票" });
+  expect(
+    await within(stockStep).findByText("目前無法搜尋股票，請稍後再試。"),
+  ).toBeVisible();
 });
