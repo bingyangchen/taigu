@@ -100,19 +100,6 @@ export async function openFromSpeedDial(user: UserEvent, label: string): Promise
   await user.click(within(speedDial).getByRole("button", { name: label }));
 }
 
-/**
- * The element right after the one whose whole text is `label`, such as a metric's
- * value after its name, for values the page does not label for screen readers.
- */
-export function valueBeside(
-  label: string,
-  { container = document.body, selector = "*" } = {},
-): Element {
-  const value = within(container).getByText(label, { selector }).nextElementSibling;
-  if (!value) throw new Error(`Nothing follows 「${label}」`);
-  return value;
-}
-
 const compact = (text: string | null | undefined): string =>
   (text ?? "").replace(/\s/g, "");
 

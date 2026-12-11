@@ -1,7 +1,7 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { PieSeriesOption } from "echarts";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import { store } from "../../../redux/store";
@@ -13,12 +13,9 @@ import {
   waitForMainToLoad,
 } from "../../../testing/accountRecords";
 import { getChartOption } from "../../../testing/chart";
-import {
-  chooseStock,
-  field,
-  findSidebar,
-  valueBeside,
-} from "../../../testing/recordPages";
+import { getByCombinedText } from "../../../testing/combinedText";
+import { advanceFakeTime } from "../../../testing/fakeTime";
+import { chooseStock, field, findSidebar } from "../../../testing/recordPages";
 import { getCurrentPath } from "../../../testing/router";
 import { DESKTOP, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
@@ -27,10 +24,6 @@ let user: UserEvent;
 
 beforeEach(() => {
   user = userEvent.setup();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 let nextRecordId = 1;
@@ -66,15 +59,16 @@ const holdingRow = (sid: string): HTMLElement =>
     name: new RegExp(`^\\S+ ${sid}，`, "u"),
   });
 
-/** The value of a metric above the 「持股」 tab, such as 「持股檔數」. */
-const metric = (label: string): string | null =>
-  valueBeside(label, { selector: "span" }).textContent;
-
-// DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked
-// as the DollarSign element right before the number.
-function expectDollars(value: Element, amount: string): void {
-  expect(value.firstElementChild).toHaveClass(dollarSignStyles.main);
-  expect(value.textContent).toBe(amount);
+/**
+ * Checks that `label` reads as `amount` dollars, in `container` or the whole page.
+ * DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked
+ * as the DollarSign element right before the number.
+ */
+function expectDollars(label: string, amount: string, container?: HTMLElement): void {
+  const labelled = getByCombinedText(`${label}${amount}`, container);
+  const dollarSign = labelled.querySelector(`.${dollarSignStyles.main}`);
+  expect(dollarSign).toBeEmptyDOMElement();
+  expect(dollarSign?.nextSibling?.textContent).toBe(amount);
 }
 
 /** The 「投資組合」 card of the dashboard, which has no accessible name. */
@@ -112,7 +106,7 @@ test("[HOLD-R1.2] leaves out a stock whose shares are all sold", async () => {
   await waitForMainToLoad();
 
   expect(holdingRows()).toEqual([]);
-  expect(metric("持股檔數")).toBe("0");
+  expect(getByCombinedText("持股檔數0")).toBeInTheDocument();
 });
 
 test("[HOLD-R1.3] leaves out a stock with only a cash dividend", async () => {
@@ -143,7 +137,7 @@ test("[HOLD-R4.1] values a holding at its price", async () => {
   });
   await waitForMainToLoad();
 
-  await waitFor(() => expectDollars(valueBeside("市值"), "300,000"));
+  await waitFor(() => expectDollars("市值", "300,000"));
 });
 
 test("[HOLD-R4.2] values a holding without a price at 0", async () => {
@@ -155,7 +149,7 @@ test("[HOLD-R4.2] values a holding without a price at 0", async () => {
   });
   await waitForMainToLoad();
 
-  await waitFor(() => expectDollars(valueBeside("市值"), "0"));
+  await waitFor(() => expectDollars("市值", "0"));
 });
 
 test("[HOLD-R5.1] shows a new price after the refresh interval", async () => {
@@ -171,9 +165,7 @@ test("[HOLD-R5.1] shows a new price after the refresh interval", async () => {
   expect(holdingRow("2330")).toHaveTextContent("600");
 
   records.quotes["2330"] = makeQuote("2330", 610, 16);
-  act(() => {
-    vi.advanceTimersByTime(30_000);
-  });
+  await advanceFakeTime(30_000);
 
   await waitFor(() => expect(holdingRow("2330")).toHaveTextContent("610"));
 });
@@ -219,9 +211,9 @@ test("[HOLD-R7.1] counts the holdings that went up and down today", async () => 
   });
   await waitForMainToLoad();
 
-  expect(metric("持股檔數")).toBe("3");
-  expect(metric("今日上漲")).toBe("1");
-  expect(metric("今日下跌")).toBe("1");
+  expect(getByCombinedText("持股檔數3")).toBeInTheDocument();
+  expect(getByCombinedText("今日上漲1")).toBeInTheDocument();
+  expect(getByCombinedText("今日下跌1")).toBeInTheDocument();
 });
 
 test("[HOLD-R7.2] keeps the counts while searching and leaves out an unpriced holding", async () => {
@@ -244,9 +236,9 @@ test("[HOLD-R7.2] keeps the counts while searching and leaves out an unpriced ho
 
   await waitFor(() => expect(holdingRows()).toHaveLength(1));
   expect(holdingRow("2330")).toBeInTheDocument();
-  expect(metric("持股檔數")).toBe("3");
-  expect(metric("今日上漲")).toBe("1");
-  expect(metric("今日下跌")).toBe("1");
+  expect(getByCombinedText("持股檔數3")).toBeInTheDocument();
+  expect(getByCombinedText("今日上漲1")).toBeInTheDocument();
+  expect(getByCombinedText("今日下跌1")).toBeInTheDocument();
 });
 
 test("[HOLD-R8.1] offers to add or view records when every stock is sold", async () => {
@@ -302,7 +294,7 @@ test("[HOLD-R9.1] shares the market value between two holdings", async () => {
   });
   await waitForMainToLoad();
 
-  expectDollars(valueBeside("目前市值", { container: portfolioCard() }), "400,000");
+  expectDollars("目前市值", "400,000", portfolioCard());
   const [series] = getChartOption(portfolioCard()).series as PieSeriesOption[];
   expect(series.data).toEqual([
     { name: "2330", value: 300_000 },
@@ -318,6 +310,6 @@ test("[HOLD-R9.2] draws no pie without a price", async () => {
   });
   await waitForMainToLoad();
 
-  expectDollars(valueBeside("目前市值", { container: portfolioCard() }), "0");
+  expectDollars("目前市值", "0", portfolioCard());
   expect(within(portfolioCard()).queryByTestId("chart")).not.toBeInTheDocument();
 });

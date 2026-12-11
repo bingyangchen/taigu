@@ -3,7 +3,7 @@ import type { DataRouter } from "react-router-dom";
 import { expect } from "vitest";
 
 import loadingScreenStyles from "../components/LoadingScreen/LoadingScreen.module.scss";
-import { store } from "../redux/store";
+import { type AppStore, store } from "../redux/store";
 import type {
   Account,
   CashDividendRecord,
@@ -11,13 +11,11 @@ import type {
   TradePlan,
   TradeRecord,
 } from "../types";
-import { stubLoginState, TEST_ACCOUNT } from "./account";
+import { TEST_ACCOUNT } from "./account";
 import { renderApp } from "./app";
-import { type FetchStub, stubFetch } from "./fetch";
-import { stubMainStartup, waitForMainStartup } from "./mainStartup";
+import type { FetchStub } from "./fetch";
+import { stubAppBackend, waitForMainStartup } from "./mainStartup";
 import { mockViewport, type Viewport } from "./viewport";
-
-type AppStore = typeof store;
 
 /** The stocks the stub backend's stock list holds, by stock ID. */
 export const SID_TO_COMPANY_NAME: Readonly<Record<string, string>> = {
@@ -68,25 +66,23 @@ export function makeQuote(sid: string, close: number, fluctPrice = 0): StockInfo
 let nextId = 1000;
 
 /**
- * Answers, on `backend`, what `stubMainStartup` answers when `Main` opens, with one
- * account's records, plans and `quotes` in place of an empty account's, and the
- * names, search and details pages of the stocks in `SID_TO_COMPANY_NAME`, as the
- * backend does: the following requests read what a request adds or updates, and
+ * Answers, on `backend` (set up by `stubAppBackend`, whose quote answer reads
+ * `quotes`), with one account's records and plans in place of an empty account's,
+ * and the names, search and details pages of the stocks in `SID_TO_COMPANY_NAME`, as
+ * the backend does: the following requests read what a request adds or updates, and
  * what `delete trade-records/<id>` deletes (deleting a cash dividend or a plan is not
  * answered). Trade records sync by revision as `trade-records?since_revision=<n>`
  * does. A test that needs another answer, such as a failed save, sets it with
  * `backend.on` afterwards, which replaces the rule.
  */
-export function stubRecordsBackend(
+function stubRecordsBackend(
   backend: FetchStub,
-  initial: AccountRecords = {},
+  initial: Omit<AccountRecords, "quotes">,
+  quotes: Record<string, StockInfo>,
 ): RecordsBackend {
   const tradeRecords = [...(initial.tradeRecords ?? [])];
   const cashDividendRecords = [...(initial.cashDividendRecords ?? [])];
   const tradePlans = [...(initial.tradePlans ?? [])];
-  const quotes = { ...initial.quotes };
-  // Its quote answer reads `quotes` at each request, so a change shows at the next.
-  stubMainStartup(backend, { quotes });
   const changes: { revision: number; id: number; isDeleted: boolean }[] = [];
   const records: RecordsBackend = {
     tradeRecords,
@@ -280,9 +276,10 @@ export function renderAppWithRecords(
   }: AccountRecords & { viewport: Viewport; account?: Account },
 ): { router: DataRouter; backend: FetchStub; records: RecordsBackend } {
   mockViewport(viewport);
-  const backend = stubFetch();
-  stubLoginState(backend, account);
-  const recordsBackend = stubRecordsBackend(backend, records);
+  const quotes = { ...records.quotes };
+  // The quote answer reads `quotes` at each request, so a change shows at the next.
+  const backend = stubAppBackend({ loggedInAs: account, quotes });
+  const recordsBackend = stubRecordsBackend(backend, records, quotes);
   const router = renderApp(path);
   return { router, backend, records: recordsBackend };
 }

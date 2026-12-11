@@ -419,7 +419,7 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   await settle();
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(rowTexts()[0]).toContain("目標價520");
+  expect(getByCombinedText("目標價520")).toBeInTheDocument();
   // DollarSign draws its 「$」 in CSS, which tests do not load (see PLAN-R2.3).
   expect(screen.getByText("520").firstElementChild).toHaveClass(dollarSignStyles.main);
 });
