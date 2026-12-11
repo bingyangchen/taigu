@@ -1,10 +1,14 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
+import { IconHeart, IconHeartFill } from "../../icons";
 import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
 import { renderApp } from "../../testing/app";
 import { reloadApp } from "../../testing/appEnvironment";
+import { getByCombinedText } from "../../testing/combinedText";
 import { type FetchStub, stubFetch } from "../../testing/fetch";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import { computeTradeRecordState, stubWorker } from "../../testing/worker";
@@ -93,8 +97,32 @@ async function open2330(): Promise<void> {
   await waitFor(() => expect(backend.requestsTo("get", "favorites")).toHaveLength(1));
 }
 
-const filledHeart = (): HTMLElement => screen.getByRole("button", { name: "取消關注" });
-const emptyHeart = (): HTMLElement => screen.getByRole("button", { name: "加入關注" });
+function getIconPath(icon: ReactElement): string | null {
+  const holder = document.createElement("div");
+  holder.innerHTML = renderToStaticMarkup(icon);
+  return holder.querySelector("path")?.getAttribute("d") ?? null;
+}
+
+const FILLED_HEART_PATH = getIconPath(<IconHeartFill />);
+const EMPTY_HEART_PATH = getIconPath(<IconHeart />);
+
+/**
+ * The heart button, after checking that it draws the icon that goes with its name:
+ * the page picks the name and the icon separately.
+ */
+function getHeart(isFilled: boolean, { hidden = false } = {}): HTMLElement {
+  const button = screen.getByRole("button", {
+    name: isFilled ? "取消關注" : "加入關注",
+    hidden,
+  });
+  expect(button.querySelector("path")?.getAttribute("d")).toBe(
+    isFilled ? FILLED_HEART_PATH : EMPTY_HEART_PATH,
+  );
+  return button;
+}
+
+const filledHeart = (): HTMLElement => getHeart(true);
+const emptyHeart = (): HTMLElement => getHeart(false);
 
 /** Opens the market page's 關注 tab from the sidebar. */
 async function openFavoritesTab(): Promise<void> {
@@ -107,10 +135,6 @@ const getListedNames = (): string[] =>
   screen
     .queryAllByRole("button", { name: /^\S+ \d{4}/u })
     .map((row) => row.getAttribute("aria-label")?.split(" ")[0] ?? "");
-
-/** The number of a statistic above the market page's list. */
-const getMetric = (label: string): string =>
-  screen.getByText(label).nextElementSibling?.textContent ?? "";
 
 test("[FAV-R1.1] fills the heart at once and lists the new favorite", async () => {
   savedFavorites = ["2317"];
@@ -182,12 +206,10 @@ test("[FAV-R2.1] shows the plan upsell and empties the heart past the quota", as
     name: "關注的股票已達 Free 上限",
   });
   // The open modal hides the page behind it from the accessibility tree.
-  expect(
-    screen.getByRole("button", { name: "加入關注", hidden: true }),
-  ).toBeInTheDocument();
+  expect(getHeart(false, { hidden: true })).toBeInTheDocument();
   await user.click(within(upsell).getByRole("button", { name: "稍後再說" }));
   await openFavoritesTab();
-  expect(getMetric("關注檔數")).toBe("10");
+  expect(getByCombinedText("關注檔數10")).toBeVisible();
   expect(
     screen.queryByRole("button", { name: /^台積電 2330/u }),
   ).not.toBeInTheDocument();
@@ -306,9 +328,9 @@ test("[FAV-R9.1] counts every favorite while searching", async () => {
   await search("2412");
 
   expect(getListedNames()).toEqual(["中華電"]);
-  expect(getMetric("關注檔數")).toBe("5");
-  expect(getMetric("今日上漲")).toBe("2");
-  expect(getMetric("今日下跌")).toBe("1");
+  expect(getByCombinedText("關注檔數5")).toBeVisible();
+  expect(getByCombinedText("今日上漲2")).toBeVisible();
+  expect(getByCombinedText("今日下跌1")).toBeVisible();
 });
 
 test("[FAV-R11.1] fetches new prices when the tab opens", async () => {
@@ -329,9 +351,9 @@ test("[FAV-R13.1] offers two buttons when there are no favorites", async () => {
 
   expect(screen.getByRole("button", { name: "搜尋股票" })).toBeVisible();
   expect(screen.getByRole("button", { name: "查看持股" })).toBeVisible();
-  expect(getMetric("關注檔數")).toBe("0");
-  expect(getMetric("今日上漲")).toBe("0");
-  expect(getMetric("今日下跌")).toBe("0");
+  expect(getByCombinedText("關注檔數0")).toBeVisible();
+  expect(getByCombinedText("今日上漲0")).toBeVisible();
+  expect(getByCombinedText("今日下跌0")).toBeVisible();
 });
 
 /**

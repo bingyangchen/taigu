@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from time import time_ns
@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 import requests
+from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
 from django.utils import timezone
 from requests import ConnectTimeout, JSONDecodeError, ReadTimeout
@@ -927,17 +928,23 @@ class TestUpdateCompanyList:
         assert mock_logger.error.called
 
 
-def _search(keyword: str) -> list[dict]:
-    request = RequestFactory().get("/api/market/search", {"keyword": keyword})
-    request.user = User.objects.create_user(
+def _call_view(
+    view: Callable[[HttpRequest], HttpResponse], path: str, query: dict[str, str]
+) -> dict[str, Any]:
+    """Has a signed-in user send `view` a GET request to `path`, and returns the
+    response's JSON."""
+    request = RequestFactory().get(path, query)
+    request.user = User.objects.filter(
+        oauth_id="view_user"
+    ).first() or User.objects.create_user(
         oauth_org=OAuthOrganization.GOOGLE,
-        oauth_id="search_user",
-        email="search@example.com",
-        username="searchuser",
+        oauth_id="view_user",
+        email="view@example.com",
+        username="viewuser",
     )
     with patch("main.core.decorators.rate_limit.LUA_SCRIPT", Mock(return_value=1)):
-        response = search(request)
-    return json.loads(response.content)["data"]
+        response = view(request)
+    return json.loads(response.content)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -960,7 +967,7 @@ def test_new_stock_is_listed_at_zero_until_its_first_quote(
     ):
         update_company_list()
 
-    assert _search("1101") == [
+    assert _call_view(search, "/api/market/search", {"keyword": "1101"})["data"] == [
         {"sid": "1101", "name": "台泥", "quantity": 0, "close": 0, "fluct_price": 0}
     ]
 
@@ -1370,18 +1377,10 @@ def _fetch_material_facts(
 def _get_listed_fact_titles(sid: str) -> list[str]:
     """The titles of the facts that the stock's details page lists, as the backend
     answers them."""
-    request = RequestFactory().get("/api/stock-memo/company-info", {"sids": sid})
-    request.user = User.objects.create_user(
-        oauth_org=OAuthOrganization.GOOGLE,
-        oauth_id="facts_user",
-        email="facts@example.com",
-        username="factsuser",
+    company_info = _call_view(
+        list_company_info, "/api/stock-memo/company-info", {"sids": sid}
     )
-    with patch("main.core.decorators.rate_limit.LUA_SCRIPT", Mock(return_value=1)):
-        response = list_company_info(request)
-    return [
-        fact["title"] for fact in json.loads(response.content)[sid]["material_facts"]
-    ]
+    return [fact["title"] for fact in company_info[sid]["material_facts"]]
 
 
 @pytest.mark.django_db

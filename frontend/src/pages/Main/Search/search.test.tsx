@@ -168,6 +168,6 @@ test("[MKT-R10.1] lists a newly listed stock at a price of 0", async () => {
   await typeSearch("1101");
   const row = await screen.findByRole("option", { name: /台泥/ });
   expect(within(row).getByText("1101")).toBeVisible();
-  expect(row.querySelector("[class*=price] [class*=price]")).toHaveTextContent(/^0$/);
+  expect(within(row).getByText("0")).toBeVisible();
   expect(within(row).getByText("0.00 (--)")).toBeVisible();
 });

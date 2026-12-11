@@ -18,6 +18,8 @@ def _get_trigger(job_name: str) -> BaseTrigger:
 @pytest.mark.scenario("MKT-R1.1")
 def test_fetches_quotes_every_minute_until_13_59() -> None:
     trigger = _get_trigger("fetch_realtime_stock_info")
+    # The cron times are in the process's zone, which the image's TZ sets.
+    assert str(trigger.timezone) == "Asia/Taipei"
     # A Wednesday.
     now = datetime(2026, 12, 9, 13, 56, 30, tzinfo=_TAIPEI)
 

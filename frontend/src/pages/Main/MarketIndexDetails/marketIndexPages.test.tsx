@@ -9,6 +9,7 @@ import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
 import { getChartOption } from "../../../testing/chart";
+import { getByCombinedText } from "../../../testing/combinedText";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
 import { getCurrentPath, pressBack } from "../../../testing/router";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
@@ -188,10 +189,8 @@ test("[MKT-R14.9] labels each index with its own date and plots the OTC quote on
 
   const card = await screen.findByRole("link", { name: /大盤指數/ });
   await within(card).findByText("23,100.5");
-  const identityOf = (name: string): HTMLElement =>
-    within(card).getByText(name).parentElement as HTMLElement;
-  expect(identityOf("加權指數")).toHaveTextContent("行情日期 2026/11/24");
-  expect(identityOf("櫃買指數")).toHaveTextContent("行情日期 2026/11/23");
+  expect(getByCombinedText("加權指數行情日期 2026/11/24", card)).toBeVisible();
+  expect(getByCombinedText("櫃買指數行情日期 2026/11/23", card)).toBeVisible();
 
   await openFromDashboard();
   await user.click(screen.getByRole("tab", { name: /^1M/ }));

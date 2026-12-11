@@ -1,5 +1,7 @@
 import { vi } from "vitest";
 
+import type { ComputedTradeRecordState } from "../types";
+
 type MessageHandler = (event: MessageEvent) => void;
 
 let computePrices: MessageHandler | null = null;
@@ -19,22 +21,34 @@ async function getComputePrices(): Promise<MessageHandler> {
 }
 
 /**
- * Stands in for `Worker`, which jsdom lacks, on the details page: the inventory
- * histogram worker answers each message, on the next microtask, with what its own code
- * posts for it. A page that starts any other worker fails the test.
+ * Stands in for `Worker`, which jsdom lacks, in the app: the inventory histogram worker
+ * answers each message, on the next microtask, with what its own code posts for it,
+ * and the trade records worker with `tradeRecordState`. A page that starts any other
+ * worker fails the test.
  */
-export async function stubInventoryHistogramWorker(): Promise<void> {
+export async function stubInventoryHistogramWorker(
+  tradeRecordState: ComputedTradeRecordState,
+): Promise<void> {
   const handleMessage = await getComputePrices();
   vi.stubGlobal(
     "Worker",
     class {
       public onmessage: ((event: { data: unknown }) => void) | null = null;
+      private readonly isTradeRecordWorker: boolean;
       public constructor(url: URL) {
-        if (!url.pathname.endsWith("/histogramChartWorker.ts")) {
+        this.isTradeRecordWorker = url.pathname.endsWith("/tradeRecordWorker.ts");
+        if (
+          !this.isTradeRecordWorker &&
+          !url.pathname.endsWith("/histogramChartWorker.ts")
+        ) {
           throw new Error(`No stub for the worker ${url.pathname}`);
         }
       }
       public postMessage(message: unknown): void {
+        if (this.isTradeRecordWorker) {
+          queueMicrotask(() => this.onmessage?.({ data: tradeRecordState }));
+          return;
+        }
         const postMessage = vi
           .spyOn(window, "postMessage")
           .mockImplementation(() => {});

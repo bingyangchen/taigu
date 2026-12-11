@@ -1,19 +1,14 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { DataRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import {
-  changeMarketPageSubpage,
-  changeStockDetailChartMode,
-} from "../../../redux/slices/MainPageSlice";
-import { fetchStockInfo } from "../../../redux/slices/StockInfoSlice";
-import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
-import { store } from "../../../redux/store";
-import { renderInApp } from "../../../testing/appEnvironment";
+import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { renderApp } from "../../../testing/app";
 import { getChartOption } from "../../../testing/chart";
+import { getByCombinedText } from "../../../testing/combinedText";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
 import { stubInventoryHistogramWorker } from "../../../testing/inventoryHistogramWorker";
+import { getCurrentPath } from "../../../testing/router";
 import { renderSsrChart } from "../../../testing/ssrChart";
 import { makeTouchInit, type ScreenPoint } from "../../../testing/touch";
 import {
@@ -24,7 +19,6 @@ import {
 } from "../../../testing/viewport";
 import { computeTradeRecordState } from "../../../testing/worker";
 import type { TradeRecord } from "../../../types";
-import Details from "./Details";
 
 const NAMES: Record<string, string> = {
   "2330": "台積電",
@@ -32,12 +26,25 @@ const NAMES: Record<string, string> = {
   "2317": "鴻海",
 };
 
+const user = userEvent.setup();
 let backend: FetchStub;
 let nextId = 1;
 
 beforeEach(async () => {
-  await stubInventoryHistogramWorker();
   backend = stubFetch();
+  stubLoginState(backend, TEST_ACCOUNT);
+  await stubTrades([]);
+  backend.on("get", "market/market-index", {
+    body: { date: null, dates: { tse: null, otc: null }, tse: {}, otc: {} },
+  });
+  for (const endpoint of [
+    "cash-dividends",
+    "favorites",
+    "trade-plans",
+    "handling-fee/discount",
+  ]) {
+    backend.on("get", endpoint, { body: { data: [] } });
+  }
   backend.on("get", "market/current-stock-info", ({ query }) => ({
     body: Object.fromEntries(
       (query.get("sids") ?? "")
@@ -69,26 +76,28 @@ function buy(sid: string, shares: number, price: number): TradeRecord {
   };
 }
 
-/** Puts the user's trade records in the store, as the trade records worker computes them. */
-async function loadTradeRecords(records: TradeRecord[]): Promise<void> {
-  const state = await computeTradeRecordState(records);
-  store.dispatch(fetchAllTradeRecords.pending("load", "1"));
-  store.dispatch(fetchAllTradeRecords.fulfilled(state, "load", "1"));
-}
-
-function renderDetails(path: string): DataRouter {
-  return renderInApp(
-    [
-      { path: "/market", element: <p>市場頁</p> },
-      { path: "/market/:sid", element: <Details /> },
-      { path: "/market/holding/:sid", element: <Details /> },
-    ],
-    { initialPath: path },
-  );
+/**
+ * Has the backend hold the user's trade records; the trade records worker answers with
+ * what its own code computes for them.
+ */
+async function stubTrades(records: TradeRecord[]): Promise<void> {
+  backend.on("get", "trade-records", {
+    body: {
+      last_revision: records.length,
+      updates: records,
+      deletes: [],
+      is_full_snapshot: true,
+    },
+  });
+  await stubInventoryHistogramWorker(await computeTradeRecordState(records));
 }
 
 const priceChart = (): HTMLElement =>
   screen.getByLabelText(/^(今日走勢|.+收盤價走勢)$/u);
+
+async function selectChartMode(name: string): Promise<void> {
+  await user.click(await screen.findByRole("tab", { name: new RegExp(`^${name}，`) }));
+}
 
 // STOCK-R4: today is not the day of the latest intraday prices.
 test.each([
@@ -120,9 +129,12 @@ test.each([
         5: 23.2,
       },
     });
-    store.dispatch(changeStockDetailChartMode("intraday"));
-    renderDetails("/market/2330");
+    renderApp("/market/2330");
 
+    expect(await screen.findByRole("tab", { name: "今日" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await waitFor(() =>
       expect(within(priceChart()).getByTestId("chart")).toBeVisible(),
     );
@@ -168,10 +180,9 @@ test("[STOCK-R5.1] plots the 1Q closes up to today's price", async () => {
       },
     },
   });
-  store.dispatch(changeStockDetailChartMode("1Q"));
-  renderDetails("/market/2330");
+  renderApp("/market/2330");
+  await selectChartMode("1Q");
 
-  await waitFor(() => expect(within(priceChart()).getByTestId("chart")).toBeVisible());
   await waitFor(() => {
     const option = getChartOption(priceChart());
     const dates = (option.xAxis as { data: string[] }).data;
@@ -183,8 +194,8 @@ test("[STOCK-R5.1] plots the 1Q closes up to today's price", async () => {
 
 test("[STOCK-R7.1] groups the holding's shares by their buying price", async () => {
   mockViewport(DESKTOP);
-  await loadTradeRecords([buy("2330", 1000, 500), buy("2330", 500, 550)]);
-  renderDetails("/market/2330");
+  await stubTrades([buy("2330", 1000, 500), buy("2330", 500, 550)]);
+  renderApp("/market/2330");
 
   const histogram = await screen.findByRole("region", { name: "庫存分佈" });
   await waitFor(() => expect(within(histogram).getByTestId("chart")).toBeVisible());
@@ -229,7 +240,7 @@ test("[STOCK-R11.1] shows no business when the company has none", async () => {
       },
     },
   });
-  renderDetails("/market/2330");
+  renderApp("/market/2330");
 
   const company = await screen.findByRole("region", { name: "公司與重大消息" });
   await waitFor(() =>
@@ -238,105 +249,110 @@ test("[STOCK-R11.1] shows no business when the company has none", async () => {
 });
 
 /**
- * Opens 台積電 from the 持股 tab, which lists by market value, high to low: 台積電,
- * 聯發科, 鴻海.
+ * Opens `sid` from the 持股 tab, which lists by market value, high to low: 台積電,
+ * 聯發科, 鴻海. The price chart shows 1M, whose closes make it draw a chart.
  */
-async function showHolding(sid: string, viewport: Viewport): Promise<DataRouter> {
+async function showHolding(sid: string, viewport: Viewport): Promise<void> {
   mockViewport(viewport);
-  store.dispatch(changeMarketPageSubpage("holding"));
-  store.dispatch(changeStockDetailChartMode("1M"));
   backend.on("get", "market/historical-prices", {
     body: { data: [{ date: "2026-01-02", price: 100 }] },
   });
-  await loadTradeRecords([
-    buy("2330", 3000, 100),
-    buy("2454", 2000, 100),
-    buy("2317", 1000, 100),
-  ]);
-  await act(() => store.dispatch(fetchStockInfo(["2330", "2454", "2317"])));
-  const router = renderDetails(`/market/holding/${sid}`);
+  const shares: Record<string, number> = { "2330": 3000, "2454": 2000, "2317": 1000 };
+  await stubTrades(
+    Object.entries(shares).map(([held, count]) => buy(held, count, 100)),
+  );
+  renderApp(`/market/holding/${sid}`);
   await screen.findByRole("heading", { level: 1, name: NAMES[sid] });
-  return router;
+  // The holdings and their prices, which order the list, have loaded.
+  await waitFor(() =>
+    expect(
+      getByCombinedText(`市值${(shares[sid] * 100).toLocaleString()}`),
+    ).toBeVisible(),
+  );
+  await selectChartMode("1M");
+  await within(priceChart()).findByTestId("chart");
 }
 
-/** A finger that touches `element` at `from`, drags to `to` and lifts. */
-function swipe(element: Element, from: ScreenPoint, to: ScreenPoint): void {
+/**
+ * A finger that touches `element` at `from`, drags to `to` and lifts. Then lets the
+ * navigation a swipe starts finish, so a test can tell that none started.
+ */
+async function swipe(
+  element: Element,
+  from: ScreenPoint,
+  to: ScreenPoint,
+): Promise<void> {
   fireEvent.touchStart(element, makeTouchInit(from));
   // A browser reports the finger along the way; the first move sets the direction.
   fireEvent.touchMove(element, makeTouchInit([from[0] - 15, from[1]]));
   fireEvent.touchMove(element, makeTouchInit(to));
   fireEvent.touchEnd(element, makeTouchInit(to));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
 /** Swipes 100px left on the stock's name, outside both charts. */
-const swipeLeftOutsideCharts = (): void =>
+const swipeLeftOutsideCharts = (): Promise<void> =>
   swipe(screen.getByRole("heading", { level: 1 }), [300, 200], [200, 200]);
 
-const PHONE_TOUCH: Viewport = { ...PHONE_PORTRAIT, canHover: false };
 // iPad mini: wide, but with touch.
 const TABLET_TOUCH: Viewport = { width: 768, height: 1024, canHover: false };
 
 test("[STOCK-R16.1] swipes left to the next stock", async () => {
-  const router = await showHolding("2330", PHONE_TOUCH);
+  await showHolding("2330", PHONE_PORTRAIT);
 
-  swipeLeftOutsideCharts();
+  await swipeLeftOutsideCharts();
 
-  await waitFor(() =>
-    expect(router.state.location.pathname).toBe("/market/holding/2454"),
-  );
+  // The swipe's navigation has finished, which the tests below that expect none rely on.
+  expect(getCurrentPath()).toBe("/market/holding/2454");
   expect(
     await screen.findByRole("heading", { level: 1, name: "聯發科" }),
   ).toBeVisible();
 });
 
 test("[STOCK-R16.2] stays on the last stock", async () => {
-  const router = await showHolding("2317", PHONE_TOUCH);
+  await showHolding("2317", PHONE_PORTRAIT);
 
-  swipeLeftOutsideCharts();
+  await swipeLeftOutsideCharts();
 
-  expect(router.state.location.pathname).toBe("/market/holding/2317");
+  expect(getCurrentPath()).toBe("/market/holding/2317");
   expect(screen.getByRole("heading", { level: 1, name: "鴻海" })).toBeVisible();
 });
 
 test("[STOCK-R16.4] swipes and uses 上一檔 on a wide touch screen", async () => {
-  const router = await showHolding("2330", TABLET_TOUCH);
+  await showHolding("2330", TABLET_TOUCH);
 
-  swipeLeftOutsideCharts();
-  await waitFor(() =>
-    expect(router.state.location.pathname).toBe("/market/holding/2454"),
-  );
+  await swipeLeftOutsideCharts();
+  expect(getCurrentPath()).toBe("/market/holding/2454");
   expect(
     await screen.findByRole("heading", { level: 1, name: "聯發科" }),
   ).toBeVisible();
 
-  await userEvent.click(
+  await user.click(
     within(screen.getByRole("banner")).getByRole("button", { name: "上一檔" }),
   );
-  await waitFor(() =>
-    expect(router.state.location.pathname).toBe("/market/holding/2330"),
-  );
+  await waitFor(() => expect(getCurrentPath()).toBe("/market/holding/2330"));
   expect(
     await screen.findByRole("heading", { level: 1, name: "台積電" }),
   ).toBeVisible();
 });
 
 test("[STOCK-R16.6] does not switch on a swipe over the price chart", async () => {
-  const router = await showHolding("2330", PHONE_TOUCH);
-  const chart = await within(priceChart()).findByTestId("chart");
+  await showHolding("2330", PHONE_PORTRAIT);
+  const chart = within(priceChart()).getByTestId("chart");
 
-  swipe(chart, [300, 200], [150, 200]);
+  await swipe(chart, [300, 200], [150, 200]);
 
-  expect(router.state.location.pathname).toBe("/market/holding/2330");
+  expect(getCurrentPath()).toBe("/market/holding/2330");
   expect(screen.getByRole("heading", { level: 1, name: "台積電" })).toBeVisible();
 });
 
 test("[STOCK-R16.7] does not switch on a swipe over the inventory histogram", async () => {
-  const router = await showHolding("2330", PHONE_TOUCH);
+  await showHolding("2330", PHONE_PORTRAIT);
   const histogram = await screen.findByRole("region", { name: "庫存分佈" });
   const chart = await within(histogram).findByTestId("chart");
 
-  swipe(chart, [300, 600], [150, 600]);
+  await swipe(chart, [300, 600], [150, 600]);
 
-  expect(router.state.location.pathname).toBe("/market/holding/2330");
+  expect(getCurrentPath()).toBe("/market/holding/2330");
   expect(screen.getByRole("heading", { level: 1, name: "台積電" })).toBeVisible();
 });
