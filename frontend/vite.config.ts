@@ -117,5 +117,8 @@ export default defineConfig({
     // Every `vi.stubGlobal` is undone before the next test starts, so a forgotten
     // unstub leaks nothing, and a stub made in `beforeAll` never reaches a test.
     unstubGlobals: true,
+
+    // Likewise every `vi.stubEnv`, such as a time zone or `NODE_ENV`.
+    unstubEnvs: true,
   },
 });

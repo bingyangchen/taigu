@@ -1,7 +1,19 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 
-import { getByCombinedText } from "./combinedText";
+import { getByCombinedText, queryByCombinedText } from "./combinedText";
+
+test("the query returns the element, or null when no element has the text", () => {
+  render(
+    <p>
+      <span>盤中</span>
+      <span>，指數每 30 秒更新</span>
+    </p>,
+  );
+
+  expect(queryByCombinedText("盤中，指數每 30 秒更新")?.tagName).toBe("P");
+  expect(queryByCombinedText("盤中，指數每 10 分鐘更新")).toBeNull();
+});
 
 test("finds the innermost element holding a label and its value", () => {
   render(

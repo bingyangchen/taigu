@@ -11,7 +11,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
-  afterEach,
   beforeAll,
   beforeEach,
   expect,
@@ -146,10 +145,6 @@ beforeEach(() => {
     if (endpoint === "account/me") return STANDARD_ACCOUNT;
     return {};
   });
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
 });
 
 const STALE_PRICE_NOTICE = "資料暫時無法更新，畫面顯示的是最近一次取得的資訊。";

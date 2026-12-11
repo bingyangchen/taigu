@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 import MarketIndexSummary from "../../components/MarketIndexSummary/MarketIndexSummary";
 import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
 import { store } from "../../redux/store";
+import { queryByCombinedText } from "../../testing/combinedText";
 import { advanceFakeTime } from "../../testing/fakeTime";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -105,9 +106,7 @@ async function renderPage(path: "/" | "/market" | "/market-index"): Promise<void
 // The light's text is split between its visible 「盤中」 and the part only screen
 // readers get, so it is matched by the whole text of the element.
 const queryLight = (subject: "指數" | "價格", interval = "30 秒"): HTMLElement | null =>
-  screen.queryByText(
-    (_, element) => element?.textContent === `盤中，${subject}每 ${interval}更新`,
-  );
+  queryByCombinedText(`盤中，${subject}每 ${interval}更新`);
 
 function expectBesideMarketTabs(light: HTMLElement | null): void {
   expect(light?.parentElement).toContainElement(

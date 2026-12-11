@@ -1310,8 +1310,8 @@ describe("amount and holdings", () => {
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "3");
     await user.type(field("成交單價"), "1040");
-    expect(within(summary()).getByText("3,120,000 元")).toBeInTheDocument();
-    expect(within(summary()).getByText("4,446 元")).toBeInTheDocument();
+    expect(getByCombinedText("成交金額3,120,000 元", summary())).toBeInTheDocument();
+    expect(getByCombinedText("費用與稅4,446 元", summary())).toBeInTheDocument();
     expect(getByCombinedText("應付金額3,124,446元", summary())).toBeInTheDocument();
     expect(getByCombinedText("庫存2張→變成5張", summary())).toBeInTheDocument();
   });
@@ -1323,8 +1323,8 @@ describe("amount and holdings", () => {
     await searchAndSelect("00878");
     await user.type(field("成交股數"), "5");
     await user.type(field("成交單價"), "22.35");
-    expect(within(summary()).getByText("111,750 元")).toBeInTheDocument();
-    expect(within(summary()).getByText("270 元")).toBeInTheDocument();
+    expect(getByCombinedText("成交金額111,750 元", summary())).toBeInTheDocument();
+    expect(getByCombinedText("費用與稅270 元", summary())).toBeInTheDocument();
     expect(getByCombinedText("應收金額111,480元", summary())).toBeInTheDocument();
     expect(getByCombinedText("庫存5張→變成0股", summary())).toBeInTheDocument();
   });
@@ -1372,8 +1372,8 @@ describe("amount and holdings", () => {
     await setUnit("股");
     await user.type(field("成交股數"), "333");
     await user.type(field("成交單價"), "10.55");
-    expect(within(summary()).getByText("3,513 元")).toBeInTheDocument();
-    expect(within(summary()).getByText("5 元")).toBeInTheDocument();
+    expect(getByCombinedText("成交金額3,513 元", summary())).toBeInTheDocument();
+    expect(getByCombinedText("費用與稅5 元", summary())).toBeInTheDocument();
     expect(getByCombinedText("應付金額3,518元", summary())).toBeInTheDocument();
   });
 
