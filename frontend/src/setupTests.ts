@@ -4,8 +4,10 @@ import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
+import { forgetRenderedChartOptions } from "./testing/chart";
+import { refuseRequestsWithoutStub } from "./testing/fetch";
 import { installWebLocks } from "./testing/webLocks";
 
 // Testing Library cleans up on its own only when test globals are enabled.
@@ -24,10 +26,8 @@ Object.assign(globalThis, {
 if (typeof Element !== "undefined") Element.prototype.scrollIntoView = vi.fn();
 
 installWebLocks();
+refuseRequestsWithoutStub();
 
-// Tests have no backend, so a request that no `stubFetch` answers fails at once
-// instead of reaching the network. Importing the app's router sends one: the router
-// starts as it does on the app's load, and the login check reads the account.
-globalThis.fetch = async (input) => {
-  throw new Error(`Tests have no backend; answer ${String(input)} with stubFetch`);
-};
+// A file that tests the chart component itself mocks the module with its own.
+vi.mock("echarts-for-react", () => import("./testing/chart"));
+beforeEach(forgetRenderedChartOptions);

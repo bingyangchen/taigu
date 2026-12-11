@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { stubLoginState } from "../testing/account";
 import { stubFetch } from "../testing/fetch";
 import Api from "./api";
 import Nav from "./nav";
@@ -11,7 +12,7 @@ beforeEach(() => {
   localStorage.setItem("accountId", "1");
 
   // The access token and the refresh token have both expired.
-  stubFetch({ status: 401 });
+  stubLoginState(stubFetch(), null);
   vi.spyOn(Nav, "goToWelcomePage").mockImplementation(() => {});
 });
 

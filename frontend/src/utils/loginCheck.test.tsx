@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vi
 import OfflineNotice from "../components/OfflineNotice/OfflineNotice";
 import Settings from "../pages/Settings/Settings";
 import myRouter from "../router";
+import { TEST_ACCOUNT } from "../testing/account";
 import { renderApp } from "../testing/app";
 import { mockNetworkStatus } from "../testing/network";
 import { stubResizeObserver } from "../testing/resizeObserver";
+import { pressBack } from "../testing/router";
 import Api, { ApiError, ConnectionError } from "./api";
 import { requireLogin } from "./loginCheck";
 import { consumeReturnUrl } from "./returnUrl";
@@ -34,7 +36,6 @@ vi.mock("../pages/Main/Records/Records", () => ({ default: () => <p>歷史紀錄
 
 const sendRequest = Api.sendRequest as Mock;
 const renderedSettings = vi.mocked(Settings);
-const ACCOUNT = { id: "1", email: "a@example.com", username: "A" };
 
 let network: ReturnType<typeof mockNetworkStatus>;
 
@@ -112,7 +113,7 @@ test("[ACCT-R3.1] sends a logged-out user to the welcome page without drawing th
 });
 
 test("shows the page once the check reads the account", async () => {
-  sendRequest.mockResolvedValue(ACCOUNT);
+  sendRequest.mockResolvedValue(TEST_ACCOUNT);
 
   renderApp("/settings");
   await flush();
@@ -121,7 +122,7 @@ test("shows the page once the check reads the account", async () => {
 });
 
 test("does not check the login again when moving between pages that need login", async () => {
-  sendRequest.mockResolvedValue(ACCOUNT);
+  sendRequest.mockResolvedValue(TEST_ACCOUNT);
   const router = renderApp("/settings");
   await flush();
 
@@ -151,7 +152,7 @@ test("puts every page that needs login under the login check", () => {
 describe("before the page is drawn", () => {
   test("[ACCT-R18.1] shows that there is no network when opened offline", async () => {
     network.setOnline(false);
-    sendRequest.mockResolvedValue(ACCOUNT);
+    sendRequest.mockResolvedValue(TEST_ACCOUNT);
 
     renderApp("/");
     await flush();
@@ -162,7 +163,7 @@ describe("before the page is drawn", () => {
 
   test("continues once the network is back", async () => {
     network.setOnline(false);
-    let respond: (account: typeof ACCOUNT) => void = () => {};
+    let respond: (account: typeof TEST_ACCOUNT) => void = () => {};
     sendRequest.mockReturnValue(new Promise((resolve) => (respond = resolve)));
     renderApp("/");
     await flush();
@@ -171,7 +172,7 @@ describe("before the page is drawn", () => {
     await flush();
     expectSpinner();
 
-    await act(async () => respond(ACCOUNT));
+    await act(async () => respond(TEST_ACCOUNT));
     expect(screen.getByText("儀表板")).toBeInTheDocument();
   });
 
@@ -192,7 +193,7 @@ describe("before the page is drawn", () => {
     renderApp("/records");
     await advance(10_000);
 
-    sendRequest.mockResolvedValue(ACCOUNT);
+    sendRequest.mockResolvedValue(TEST_ACCOUNT);
     fireEvent.click(retryButton());
     await flush();
 
@@ -210,7 +211,7 @@ describe("before the page is drawn", () => {
   });
 
   test("[ACCT-R18.6] draws the page when a slow response arrives after 10 seconds", async () => {
-    let respond: (account: typeof ACCOUNT) => void = () => {};
+    let respond: (account: typeof TEST_ACCOUNT) => void = () => {};
     sendRequest.mockReturnValue(new Promise((resolve) => (respond = resolve)));
     renderApp("/");
 
@@ -218,7 +219,7 @@ describe("before the page is drawn", () => {
     expectUnreachable();
 
     await advance(5000);
-    await act(async () => respond(ACCOUNT));
+    await act(async () => respond(TEST_ACCOUNT));
     expect(screen.getByText("儀表板")).toBeInTheDocument();
   });
 
@@ -233,7 +234,7 @@ describe("before the page is drawn", () => {
       await advance(500);
       expectSpinner();
     }
-    sendRequest.mockResolvedValue(ACCOUNT);
+    sendRequest.mockResolvedValue(TEST_ACCOUNT);
     await advance(1000);
 
     expect(screen.getByText("儀表板")).toBeInTheDocument();
@@ -268,7 +269,7 @@ describe("before the page is drawn", () => {
 
   test("[ACCT-R18.10] draws the page after a retry while the browser misreports no network", async () => {
     network.setOnline(false);
-    sendRequest.mockResolvedValue(ACCOUNT);
+    sendRequest.mockResolvedValue(TEST_ACCOUNT);
     renderApp("/");
     await flush();
     expectOffline();
@@ -283,7 +284,7 @@ describe("before the page is drawn", () => {
   });
 
   test("[ACCT-R18.11] continues the check after the network drops while reading", async () => {
-    let respond: (account: typeof ACCOUNT) => void = () => {};
+    let respond: (account: typeof TEST_ACCOUNT) => void = () => {};
     const response = new Promise((resolve) => (respond = resolve));
     sendRequest.mockReturnValue(response);
     renderApp("/");
@@ -299,21 +300,19 @@ describe("before the page is drawn", () => {
     await advance(3000);
     expectSpinner();
 
-    await act(async () => respond(ACCOUNT));
+    await act(async () => respond(TEST_ACCOUNT));
     expect(screen.getByText("儀表板")).toBeInTheDocument();
   });
 
   test("[ACCT-R18.12] shows that there is no network when coming back from the welcome page", async () => {
-    sendRequest.mockResolvedValue(ACCOUNT);
+    sendRequest.mockResolvedValue(TEST_ACCOUNT);
     const router = renderApp("/settings");
     await flush();
     await act(() => router.navigate("/welcome"));
     renderedSettings.mockClear();
     network.setOnline(false);
 
-    await act(async () => {
-      void router.navigate(-1);
-    });
+    await pressBack();
     await flush();
 
     expectOffline();
@@ -321,15 +320,13 @@ describe("before the page is drawn", () => {
   });
 
   test("[ACCT-R18.13] tries for 10 seconds when coming back from the welcome page", async () => {
-    sendRequest.mockResolvedValue(ACCOUNT);
+    sendRequest.mockResolvedValue(TEST_ACCOUNT);
     const router = renderApp("/settings");
     await flush();
     await act(() => router.navigate("/welcome"));
     sendRequest.mockImplementation(failToConnect);
 
-    await act(async () => {
-      void router.navigate(-1);
-    });
+    await pressBack();
     await advance(9999);
     expectSpinner();
 

@@ -1,9 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { store } from "../../redux/store";
+import { renderInBrowserRouter } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import Api, { ApiError, ConnectionError } from "../../utils/api";
 import { SessionChangedError } from "../../utils/session";
@@ -22,22 +21,16 @@ const CANCELED_PATH = "/login?error=access_denied&state=google-state";
 beforeEach(() => {
   sendRequest.mockReset();
   mockViewport(PHONE_PORTRAIT);
-  window.history.replaceState({}, "", GOOGLE_RESULT_PATH);
   document.body.innerHTML = '<div id="toast-root"></div>';
 });
 
 function renderLogin(initialPath = GOOGLE_RESULT_PATH): void {
-  const router = createMemoryRouter(
+  renderInBrowserRouter(
     [
       { path: "/", element: <p>儀表板</p> },
       { path: "/login", element: <Login /> },
     ],
-    { initialEntries: [initialPath] },
-  );
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
+    { initialPath, store },
   );
 }
 
@@ -92,7 +85,6 @@ test("[ACCT-R13.6] shows the login failure when sending Google's code cannot rea
 });
 
 test("[ACCT-R14.3] shows no error after canceling at Google even if the backend cannot be reached", async () => {
-  window.history.replaceState({}, "", CANCELED_PATH);
   sendRequest.mockRejectedValue(new ConnectionError(new TypeError("Failed to fetch")));
   renderLogin(CANCELED_PATH);
 
@@ -104,7 +96,6 @@ test("[ACCT-R14.3] shows no error after canceling at Google even if the backend 
 });
 
 test("[ACCT-R13.9] shows that Taigu cannot be reached when starting the login cannot reach the backend", async () => {
-  window.history.replaceState({}, "", "/login");
   sendRequest.mockImplementation((endpoint: string) =>
     endpoint === "account/me"
       ? Promise.resolve(false)
@@ -132,7 +123,6 @@ test("[ACCT-R13.9] shows that Taigu cannot be reached when starting the login ca
 });
 
 test("[ACCT-R13.11] shows the login failure when starting the login gets an error from the backend", async () => {
-  window.history.replaceState({}, "", "/login");
   sendRequest.mockImplementation((endpoint: string) =>
     endpoint === "account/me"
       ? Promise.resolve(false)
@@ -148,7 +138,6 @@ test("[ACCT-R13.11] shows the login failure when starting the login gets an erro
 
 test("shows no error when the account session changes while starting the login", async () => {
   // Another tab changed the session, and the page follows that change instead.
-  window.history.replaceState({}, "", "/login");
   let rejectAuthorizationUrl: (error: unknown) => void = () => {};
   sendRequest.mockImplementation((endpoint: string) =>
     endpoint === "account/me"
@@ -168,7 +157,6 @@ test("shows no error when the account session changes while starting the login",
 });
 
 test("logs in as the dev test account without going to Google", async () => {
-  window.history.replaceState({}, "", "/login");
   sendRequest.mockImplementation((endpoint: string) =>
     Promise.resolve(endpoint === "account/me" ? false : {}),
   );

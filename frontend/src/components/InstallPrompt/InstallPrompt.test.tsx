@@ -1,12 +1,7 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
-import {
-  createMemoryRouter,
-  Outlet,
-  RouterProvider,
-  useLocation,
-} from "react-router-dom";
+import { type DataRouter, Outlet, useLocation } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { endAnimation } from "../../testing/animation";
@@ -19,6 +14,7 @@ import {
   reloadPage,
   sendInstallPromptEvent,
 } from "../../testing/appInstall";
+import { renderInBrowserRouter } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import { listenForInstallPrompt } from "../../utils/appInstall";
 import InstallPrompt from "./InstallPrompt";
@@ -58,8 +54,8 @@ function AppLayout() {
   );
 }
 
-function renderApp(initialPath = "/"): ReturnType<typeof createMemoryRouter> {
-  const router = createMemoryRouter(
+function renderPages(initialPath = "/"): DataRouter {
+  return renderInBrowserRouter(
     [
       {
         path: "/",
@@ -72,10 +68,8 @@ function renderApp(initialPath = "/"): ReturnType<typeof createMemoryRouter> {
       },
       { path: "/settings", element: <p>設定</p> },
     ],
-    { initialEntries: [initialPath] },
+    { initialPath },
   );
-  render(<RouterProvider router={router} />);
-  return router;
 }
 
 function queryPrompt(): HTMLElement | null {
@@ -99,10 +93,7 @@ async function closeDialog(dialog: HTMLElement): Promise<void> {
   });
 }
 
-async function navigate(
-  router: ReturnType<typeof createMemoryRouter>,
-  path: string,
-): Promise<void> {
+async function navigate(router: DataRouter, path: string): Promise<void> {
   await act(async () => {
     await router.navigate(path);
   });
@@ -111,7 +102,7 @@ async function navigate(
 test("[INSTALL-R2.1] shows the prompt the first time Taigu opens", () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
 
   expect(queryPrompt()).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "安裝" })).toBeInTheDocument();
@@ -121,7 +112,7 @@ test("[INSTALL-R2.1] shows the prompt the first time Taigu opens", () => {
 
 test("[INSTALL-R2.2] shows the prompt in Safari on the iPhone", () => {
   openInBrowser(IPHONE_SAFARI);
-  renderApp("/");
+  renderPages("/");
 
   expect(queryPrompt()).toBeInTheDocument();
 });
@@ -129,7 +120,7 @@ test("[INSTALL-R2.2] shows the prompt in Safari on the iPhone", () => {
 test("[INSTALL-R2.3] keeps the prompt while moving between pages", async () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  const router = renderApp("/");
+  const router = renderPages("/");
   const prompt = queryPrompt();
   expect(prompt).toBeInTheDocument();
 
@@ -144,26 +135,26 @@ test("[INSTALL-R2.3] keeps the prompt while moving between pages", async () => {
 test("[INSTALL-R2.4] shows the prompt again in a new tab after closing it", async () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
   await user.click(screen.getByRole("button", { name: "關閉" }));
 
   cleanup();
   reloadPage();
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
   expect(queryPrompt()).not.toBeInTheDocument();
 
   cleanup();
   openNewTab();
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
   expect(queryPrompt()).toBeInTheDocument();
 });
 
 test("[INSTALL-R2.5] does not show the prompt after 「不再顯示」", async () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
   await user.click(screen.getByRole("button", { name: "不再顯示" }));
 
   // A reload, and the next day's visit in a new tab.
@@ -171,7 +162,7 @@ test("[INSTALL-R2.5] does not show the prompt after 「不再顯示」", async (
     cleanup();
     reopen();
     sendInstallPromptEvent();
-    renderApp("/");
+    renderPages("/");
     expect(queryPrompt()).not.toBeInTheDocument();
   }
 });
@@ -179,7 +170,7 @@ test("[INSTALL-R2.5] does not show the prompt after 「不再顯示」", async (
 test("[INSTALL-R2.6] keeps the prompt after a cancel in Chrome's install dialog", async () => {
   openInBrowser(ANDROID_CHROME);
   const prompt = sendInstallPromptEvent("dismissed");
-  renderApp("/");
+  renderPages("/");
 
   await user.click(screen.getByRole("button", { name: "安裝" }));
   expect(prompt).toHaveBeenCalledOnce();
@@ -194,21 +185,21 @@ test("[INSTALL-R2.6] keeps the prompt after a cancel in Chrome's install dialog"
   cleanup();
   reloadPage();
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
   expect(queryPrompt()).toBeInTheDocument();
 });
 
 test("[INSTALL-R2.7] does not show the prompt in the PWA", () => {
   mockViewport({ ...PHONE, isPWA: true });
   openInBrowser(IPHONE_SAFARI);
-  renderApp("/");
+  renderPages("/");
 
   expect(queryPrompt()).not.toBeInTheDocument();
 });
 
 test("[INSTALL-R2.8] does not show the prompt where Taigu offers no install", () => {
   openInBrowser(DESKTOP_FIREFOX);
-  renderApp("/");
+  renderPages("/");
 
   expect(queryPrompt()).not.toBeInTheDocument();
 });
@@ -219,7 +210,7 @@ test("[INSTALL-R2.9] does not show the prompt without storage", () => {
     throw new DOMException("The operation is insecure.", "SecurityError");
   });
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
 
   expect(queryPrompt()).not.toBeInTheDocument();
 });
@@ -227,7 +218,7 @@ test("[INSTALL-R2.9] does not show the prompt without storage", () => {
 test("[INSTALL-R2.10] shows the prompt only on NAV-R2's pages", async () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  const router = renderApp("/settings");
+  const router = renderPages("/settings");
   expect(screen.getByText("設定")).toBeInTheDocument();
   expect(queryPrompt()).not.toBeInTheDocument();
 
@@ -245,7 +236,7 @@ test("[INSTALL-R2.11] shows the prompt once Taigu becomes installable", () => {
   vi.useFakeTimers();
   try {
     openInBrowser(ANDROID_CHROME);
-    renderApp("/");
+    renderPages("/");
     expect(queryPrompt()).not.toBeInTheDocument();
 
     act(() => {
@@ -261,7 +252,7 @@ test("[INSTALL-R2.11] shows the prompt once Taigu becomes installable", () => {
 
 test("[INSTALL-R2.12] waits for the bottom sheet to close", async () => {
   openInBrowser(ANDROID_CHROME);
-  renderApp("/");
+  renderPages("/");
   const sheet = await openDialog();
   sendInstallPromptEvent();
   expect(queryPrompt()).not.toBeInTheDocument();
@@ -274,7 +265,7 @@ test("[INSTALL-R2.12] waits for the bottom sheet to close", async () => {
 test("[INSTALL-R2.13] does not show the prompt once Taigu is installed", async () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent("accepted");
-  renderApp("/");
+  renderPages("/");
 
   await user.click(screen.getByRole("button", { name: "安裝" }));
   act(() => {
@@ -286,12 +277,12 @@ test("[INSTALL-R2.13] does not show the prompt once Taigu is installed", async (
 
 test("[INSTALL-R2.14] does not show the prompt when Safari reloads the tab", async () => {
   openInBrowser(IPHONE_SAFARI);
-  renderApp("/");
+  renderPages("/");
   await user.click(screen.getByRole("button", { name: "關閉" }));
 
   cleanup();
   reloadPage();
-  renderApp("/");
+  renderPages("/");
 
   expect(queryPrompt()).not.toBeInTheDocument();
 });
@@ -301,7 +292,7 @@ test("[INSTALL-R3.1] keeps the prompt until the user acts", () => {
   try {
     openInBrowser(ANDROID_CHROME);
     sendInstallPromptEvent();
-    renderApp("/");
+    renderPages("/");
 
     act(() => {
       vi.advanceTimersByTime(60_000);
@@ -316,7 +307,7 @@ test("[INSTALL-R3.1] keeps the prompt until the user acts", () => {
 test("[INSTALL-R3.2] closes the prompt and stays on the page", async () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
 
   await user.click(screen.getByRole("button", { name: "關閉" }));
 
@@ -327,7 +318,7 @@ test("[INSTALL-R3.2] closes the prompt and stays on the page", async () => {
 test("[INSTALL-R3.3] 「不再顯示」 closes the prompt and stays on the page", async () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
 
   await user.click(screen.getByRole("button", { name: "不再顯示" }));
 
@@ -337,7 +328,7 @@ test("[INSTALL-R3.3] 「不再顯示」 closes the prompt and stays on the page"
 
 test("[INSTALL-R3.4] hides the prompt while a bottom sheet is open", async () => {
   openInBrowser(IPHONE_SAFARI);
-  renderApp("/");
+  renderPages("/");
   expect(queryPrompt()).toBeInTheDocument();
 
   const sheet = await openDialog();
@@ -349,7 +340,7 @@ test("[INSTALL-R3.4] hides the prompt while a bottom sheet is open", async () =>
 
 test("[INSTALL-R3.5] shows the prompt again after the step guide closes", async () => {
   openInBrowser(IPHONE_SAFARI);
-  renderApp("/");
+  renderPages("/");
 
   await user.click(screen.getByRole("button", { name: "安裝" }));
   expect(await screen.findByRole("dialog", { name: "加入主畫面" })).toBeInTheDocument();
@@ -368,7 +359,7 @@ test("[INSTALL-R3.5] shows the prompt again after the step guide closes", async 
 test("keeps the prompt off the full-screen pages until the user comes back", async () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  const router = renderApp("/search");
+  const router = renderPages("/search");
   expect(queryPrompt()).not.toBeInTheDocument();
 
   await navigate(router, "/");
@@ -379,7 +370,7 @@ test("keeps the prompt off the full-screen pages until the user comes back", asy
 test("closes the prompt with Escape while focus is in it", async () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
 
   act(() => {
     screen.getByRole("button", { name: "不再顯示" }).focus();
@@ -393,7 +384,7 @@ test("slides the prompt out before removing it", async () => {
   mockViewport(PHONE_PORTRAIT);
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
 
   await user.click(screen.getByRole("button", { name: "關閉" }));
   const prompt = queryPrompt();
@@ -405,7 +396,7 @@ test("slides the prompt out before removing it", async () => {
 
 test("returns focus to 「安裝」 once the step guide closes", async () => {
   openInBrowser(IPHONE_SAFARI);
-  renderApp("/");
+  renderPages("/");
 
   await user.click(screen.getByRole("button", { name: "安裝" }));
   await user.click(await screen.findByRole("button", { name: "知道了" }));
@@ -418,7 +409,7 @@ test("returns focus to 「安裝」 once the step guide closes", async () => {
 test("hides the prompt once 「不再顯示」 is picked in another tab", () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();
-  renderApp("/");
+  renderPages("/");
   expect(queryPrompt()).toBeInTheDocument();
 
   act(() => {
@@ -431,7 +422,7 @@ test("hides the prompt once 「不再顯示」 is picked in another tab", () => 
 
 test("announces the prompt once, not again after a bottom sheet", async () => {
   openInBrowser(IPHONE_SAFARI);
-  renderApp("/");
+  renderPages("/");
   const liveRegion = document.body.querySelector("[aria-live]") as HTMLElement;
   expect(liveRegion).toHaveTextContent("安裝 Taigu");
 

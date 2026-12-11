@@ -2,18 +2,16 @@ import type { EChartsOption } from "echarts";
 import { type CSSProperties, type ReactElement, useLayoutEffect, useRef } from "react";
 
 const elementToOption = new Map<HTMLDivElement, EChartsOption>();
+let renderedOptions: EChartsOption[] = [];
 
 /**
- * Stands in for echarts-for-react, whose charts draw on a canvas that jsdom lacks. A
- * test file mocks the module with this one:
+ * Stands in for echarts-for-react, whose charts draw on a canvas that jsdom lacks.
+ * `setupTests.ts` mocks the module with this one for every test file; a file that
+ * tests the chart component itself mocks it with its own.
  *
- * ```ts
- * vi.mock("echarts-for-react", () => import("../../testing/chart"));
- * ```
- *
- * Each chart then renders a `data-testid="chart"` element in place of the canvas and
- * keeps the last option the page gave it, which `getChartOption` reads. It draws
- * nothing and calls no `onChartReady`.
+ * Each chart renders a `data-testid="chart"` element in place of the canvas and keeps
+ * the last option the page gave it, which `getChartOption` reads. It draws nothing
+ * and calls no `onChartReady`.
  */
 export default function FakeReactECharts({
   option,
@@ -27,6 +25,7 @@ export default function FakeReactECharts({
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (ref.current) elementToOption.set(ref.current, option);
+    renderedOptions.push(option);
   });
   useLayoutEffect(() => {
     const element = ref.current;
@@ -47,24 +46,28 @@ export default function FakeReactECharts({
 }
 
 /**
- * The option of the one chart inside `container`, or null when it has none. Throws
- * when it has more than one, since the test would not know which it read.
+ * The option of the one chart inside `container`. Throws when it has none, or more
+ * than one, since the test would not know which it read.
  */
-export function queryChartOption(
-  container: Element = document.body,
-): EChartsOption | null {
+export function getChartOption(container: Element = document.body): EChartsOption {
   const options = [...elementToOption]
     .filter(([element]) => container.contains(element))
     .map(([, option]) => option);
-  if (options.length > 1) {
+  if (options.length !== 1) {
     throw new Error(`Found ${options.length} charts; pass the container of one`);
   }
-  return options[0] ?? null;
+  return options[0];
 }
 
-/** Like `queryChartOption`, but throws when `container` has no chart. */
-export function getChartOption(container: Element = document.body): EChartsOption {
-  const option = queryChartOption(container);
-  if (option === null) throw new Error("Found no chart");
-  return option;
+/**
+ * Every option a chart received during the current test, in order, including those
+ * of charts no longer on the page, so a test can tell that none was ever drawn.
+ */
+export function getRenderedChartOptions(): EChartsOption[] {
+  return renderedOptions;
+}
+
+/** For `setupTests.ts`: starts each test with no rendered option. */
+export function forgetRenderedChartOptions(): void {
+  renderedOptions = [];
 }

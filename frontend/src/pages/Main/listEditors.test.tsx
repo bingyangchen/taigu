@@ -51,7 +51,6 @@ const user = userEvent.setup({ delay: null });
 
 vi.mock("../../storage/localDatabase");
 vi.mock("./Details/Details", () => ({ default: () => null }));
-vi.mock("echarts-for-react", () => import("../../testing/chart"));
 
 const sendRequestThroughFetch = Api.sendRequest;
 const sendRequest = vi.spyOn(Api, "sendRequest");

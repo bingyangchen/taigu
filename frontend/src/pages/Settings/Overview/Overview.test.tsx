@@ -1,7 +1,5 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 import { store } from "../../../redux/store";
@@ -18,6 +16,7 @@ import {
   openInBrowser,
   sendInstallPromptEvent,
 } from "../../../testing/appInstall";
+import { renderInBrowserRouter } from "../../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import {
   listenForInstallPrompt,
@@ -41,14 +40,10 @@ beforeEach(() => {
 });
 
 function renderSettings(): void {
-  const router = createMemoryRouter([{ path: "/settings", element: <Overview /> }], {
-    initialEntries: ["/settings"],
+  renderInBrowserRouter([{ path: "/settings", element: <Overview /> }], {
+    initialPath: "/settings",
+    store,
   });
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
-  );
 }
 
 function queryInstallRow(): HTMLElement | null {

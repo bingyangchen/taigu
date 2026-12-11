@@ -1,12 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Provider } from "react-redux";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
 import { removeToast } from "../../../redux/slices/ToastSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
+import { renderInBrowserRouter } from "../../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { Account } from "../../../types";
 import Api, { ApiError, ConnectionError } from "../../../utils/api";
@@ -32,18 +31,12 @@ beforeEach(() => {
   store.dispatch(
     fetchAccountInfo.fulfilled({ email: ORIGINAL_EMAIL } as Account, "request-id"),
   );
-  window.history.replaceState({}, "", GOOGLE_RESULT_PATH);
 });
 
 async function expectToastsAfterGoogle(texts: string[]): Promise<void> {
-  const router = createMemoryRouter(
+  renderInBrowserRouter(
     [{ path: "/settings/account-binding", element: <AccountBinding /> }],
-    { initialEntries: [GOOGLE_RESULT_PATH] },
-  );
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
+    { initialPath: GOOGLE_RESULT_PATH, store },
   );
   await waitFor(() =>
     expect(store.getState().toast.toasts.map((toast) => toast.text)).toEqual(texts),
@@ -78,19 +71,13 @@ test("[ACCT-R11.2] shows the reason the backend gives when the Google account is
 
 test("[ACCT-R13.10] shows that Taigu cannot be reached when starting the binding cannot reach the backend", async () => {
   const bindingPath = "/settings/account-binding";
-  window.history.replaceState({}, "", bindingPath);
   vi.mocked(Api.sendRequest).mockRejectedValue(
     new ConnectionError(new TypeError("Failed to fetch")),
   );
-  const router = createMemoryRouter(
-    [{ path: bindingPath, element: <AccountBinding /> }],
-    { initialEntries: [bindingPath] },
-  );
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
-  );
+  renderInBrowserRouter([{ path: bindingPath, element: <AccountBinding /> }], {
+    initialPath: bindingPath,
+    store,
+  });
 
   fireEvent.click(screen.getByRole("button", { name: "更換綁定的帳號" }));
   endRipples();

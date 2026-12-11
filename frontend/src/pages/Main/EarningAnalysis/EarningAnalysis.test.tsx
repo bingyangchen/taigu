@@ -1,13 +1,13 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import type { DataRouter } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
+import { renderInBrowserRouter } from "../../../testing/router";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import { stubWorker } from "../../../testing/worker";
@@ -76,7 +76,6 @@ beforeEach(() => {
   // Each test is a new document: its view history starts empty.
   localStorage.setItem(SESSION_VERSION_KEY, `test-${nextId}`);
   acceptCurrentSession();
-  window.history.replaceState(null, "", "/");
   canFetchNames = true;
   sendRequest.mockReset().mockImplementation(async (endpoint: string) => {
     if (endpoint.startsWith("market/company-names")) {
@@ -191,24 +190,20 @@ const PERF_R18_1 = (): { trades: TradeRecord[]; dividends: CashDividendRecord[] 
   ],
 });
 
-function renderApp(path: string): ReturnType<typeof createBrowserRouter> {
-  window.history.replaceState(null, "", path);
-  const router = createBrowserRouter([
-    { path: "/", element: <Dashboard /> },
-    { path: "/earning-analysis", element: <EarningAnalysis /> },
-    { path: "/market/:sid", element: <Details /> },
-  ]);
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
+function renderPages(path: string): DataRouter {
+  return renderInBrowserRouter(
+    [
+      { path: "/", element: <Dashboard /> },
+      { path: "/earning-analysis", element: <EarningAnalysis /> },
+      { path: "/market/:sid", element: <Details /> },
+    ],
+    { initialPath: path, store },
   );
-  return router;
 }
 
 /** Opens the page from the dashboard, so the page has an entry to go back to. */
-async function openFromDashboard(): Promise<ReturnType<typeof createBrowserRouter>> {
-  const router = renderApp("/");
+async function openFromDashboard(): Promise<DataRouter> {
+  const router = renderPages("/");
   await clickDashboardCard();
   return router;
 }
@@ -332,7 +327,7 @@ test("[PERF-R15.1] lists each stock's capital gain, gains first", async () => {
     ],
     dividends,
   );
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
   await pickKind("資本利得");
 
   await waitFor(() =>
@@ -355,7 +350,7 @@ test("[PERF-R15.2] lists each stock's dividends, without a stock at $0", async (
       dividend("2317", "2026-07-04", 0),
     ],
   );
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
   await pickKind("現金股利");
 
   await waitFor(() =>
@@ -370,7 +365,7 @@ test("[PERF-R15.2] lists each stock's dividends, without a stock at $0", async (
 test("[PERF-R15.3] 合計 adds each stock's capital gain and dividends", async () => {
   const { trades, dividends } = PERF_R13_1();
   loadRecords(trades, [...dividends, dividend("2317", "2026-08-02", 4000)]);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
 
   await waitFor(() =>
     expect(waterfallRows()).toEqual([
@@ -385,7 +380,7 @@ test("[PERF-R15.3] 合計 adds each stock's capital gain and dividends", async (
 test("[PERF-R15.4] a row opens its stock page", async () => {
   const { trades, dividends } = PERF_R13_1();
   loadRecords(trades, dividends);
-  const router = renderApp("/earning-analysis");
+  const router = renderPages("/earning-analysis");
 
   await user.click(await screen.findByRole("link", { name: /^鴻海/ }));
   expect(router.state.location.pathname).toBe("/earning-analysis");
@@ -403,7 +398,7 @@ test("[PERF-R15.5] a stock that rounds to $0 still counts in the total", async (
     trade("2603", "2026-08-01", 4, 50),
     trade("2603", "2026-08-02", -4, 50.1),
   ]);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
   await pickKind("資本利得");
 
   await waitFor(() =>
@@ -421,7 +416,7 @@ test("the total bar stays inside its track when it passes the last row", async (
     trade("2603", "2026-08-01", 4, 50),
     trade("2603", "2026-08-02", -4, 50.1),
   ]);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
   await pickKind("資本利得");
   await waitFor(() => expect(waterfallRows()).toHaveLength(2));
 
@@ -437,7 +432,7 @@ test("the total bar stays inside its track when it passes the last row", async (
 test("[PERF-R16.1] a row shows the sid without the company name", async () => {
   canFetchNames = false;
   loadRecords(PERF_R11_1());
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
 
   expect(
     await screen.findByText("暫時取不到公司名稱，先以股票代號顯示。"),
@@ -451,7 +446,7 @@ test("[PERF-R16.2] names a stock that is $0 across every year", async () => {
     trade("2603", "2024-09-02", -500, 52),
     trade("2603", "2025-04-01", -500, 48),
   ]);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
   expect(waterfallRows()).toEqual([]);
 
   await user.click(yearColumn("2024"));
@@ -463,7 +458,7 @@ test("[PERF-R16.2] names a stock that is $0 across every year", async () => {
 
 test("[PERF-R17.1] without a sell or a dividend, the page offers to add one", async () => {
   loadRecords([trade("2330", "2026-08-02", 1000, 100)]);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
 
   expect(screen.queryByText(/實現損益$/, { selector: "p" })).not.toBeInTheDocument();
   expect(yearColumns()).toEqual([]);
@@ -476,7 +471,7 @@ test("[PERF-R17.1] without a sell or a dividend, the page offers to add one", as
 
 test("[PERF-R17.2] a kind without amounts shows a note in the waterfall's place", async () => {
   loadRecords(PERF_R11_1());
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
   await pickKind("現金股利");
 
   expect(summaryText()).toContain("+$25,000");
@@ -491,7 +486,7 @@ test("[PERF-R18.1] counts each sell and dividend in its own year", async () => {
   expect(new Date("2026-01-01").getFullYear()).toBe(2025);
   const { trades, dividends } = PERF_R18_1();
   loadRecords(trades, dividends);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
 
   await user.click(yearColumn("2025"));
   expect(summaryText()).toBe("2025 年實現損益+$9,000資本利得+$8,000現金股利+$1,000");
@@ -505,7 +500,7 @@ test("[PERF-R19.1] a year without earnings still has a column", () => {
     [trade("2330", "2024-03-01", 1000, 100), trade("2330", "2025-06-02", -400, 120)],
     [dividend("0050", "2023-07-17", 1000)],
   );
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
 
   expect(yearColumns().map((column) => column.textContent)).toEqual([
     "2023+$1,000",
@@ -520,7 +515,7 @@ test("[PERF-R19.2] the columns follow the kind", async () => {
     [trade("2330", "2024-03-01", 1000, 100), trade("2330", "2025-06-02", -400, 120)],
     [dividend("0050", "2023-07-17", 1000)],
   );
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
   await pickKind("資本利得");
 
   expect(yearColumns().map((column) => column.textContent)).toEqual([
@@ -533,7 +528,7 @@ test("[PERF-R19.2] the columns follow the kind", async () => {
 
 test("[PERF-R19.3] records only in this year draw no yearly chart", async () => {
   loadRecords([], [dividend("2330", "2026-07-09", 2000)]);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
 
   expect(screen.queryByText("各年度")).not.toBeInTheDocument();
   expect(yearColumns()).toEqual([]);
@@ -545,7 +540,7 @@ test("[PERF-R19.3] records only in this year draw no yearly chart", async () => 
 test("[PERF-R20.1] a second click on the year shows every year again", async () => {
   const { trades, dividends } = PERF_R18_1();
   loadRecords(trades, dividends);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
 
   await user.click(yearColumn("2025"));
   expect(pressedYears()).toEqual(["2025"]);
@@ -559,7 +554,7 @@ test("[PERF-R20.1] a second click on the year shows every year again", async () 
 test("[PERF-R20.1] 看全部年度 also clears the year", async () => {
   const { trades, dividends } = PERF_R18_1();
   loadRecords(trades, dividends);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
 
   await user.click(yearColumn("2025"));
   await user.click(screen.getByRole("button", { name: "看全部年度" }));
@@ -571,7 +566,7 @@ test("[PERF-R20.1] 看全部年度 also clears the year", async () => {
 test("[PERF-R20.2] switching the kind keeps the year", async () => {
   const { trades, dividends } = PERF_R18_1();
   loadRecords(trades, dividends);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
 
   await user.click(yearColumn("2026"));
   await pickKind("資本利得");
@@ -585,7 +580,7 @@ test("[PERF-R20.2] switching the kind keeps the year", async () => {
 test("[PERF-R21.1] the total does not follow the kind", async () => {
   const { trades, dividends } = PERF_R18_1();
   loadRecords(trades, dividends);
-  renderApp("/earning-analysis");
+  renderPages("/earning-analysis");
   expect(summaryText()).toBe("實現損益+$3,500資本利得+$2,000現金股利+$1,500");
 
   await pickKind("資本利得");

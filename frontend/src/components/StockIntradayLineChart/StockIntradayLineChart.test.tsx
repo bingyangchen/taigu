@@ -1,13 +1,11 @@
 import { render } from "@testing-library/react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 
-import { getChartOption, queryChartOption } from "../../testing/chart";
+import { getChartOption, getRenderedChartOptions } from "../../testing/chart";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import StockIntradayLineChart, {
   makeStockIntradayChartOption,
 } from "./StockIntradayLineChart";
-
-vi.mock("echarts-for-react", () => import("../../testing/chart"));
 
 beforeEach(() => {
   mockViewport(DESKTOP);
@@ -44,7 +42,7 @@ test("draws nothing without quotes", () => {
   );
 
   expect(container).toBeEmptyDOMElement();
-  expect(queryChartOption()).toBeNull();
+  expect(getRenderedChartOptions()).toEqual([]);
 });
 
 test("fills every red and green segment to the previous close", () => {

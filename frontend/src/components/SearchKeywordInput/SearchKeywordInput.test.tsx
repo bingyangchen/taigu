@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { dragByTouch } from "../../testing/touch";
+import { dragByTouch, makeTouchInit } from "../../testing/touch";
 import SearchKeywordInput from "./SearchKeywordInput";
 
 function ControlledSearch({ initialKeyword }: { initialKeyword: string }) {
@@ -79,9 +79,9 @@ describe("dragging the page", () => {
     render(<ControlledSearch initialKeyword="2330" />);
     const input = screen.getByRole("textbox");
     input.focus();
-    fireEvent.touchStart(input, { touches: [{ clientX: 200, clientY: 400 }] });
+    fireEvent.touchStart(input, makeTouchInit([200, 400]));
     vi.advanceTimersByTime(600);
-    fireEvent.touchMove(input, { touches: [{ clientX: 200, clientY: 300 }] });
+    fireEvent.touchMove(input, makeTouchInit([200, 300]));
     expect(input).toHaveFocus();
   });
 
