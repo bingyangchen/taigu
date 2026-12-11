@@ -135,7 +135,6 @@ async function expectRecordsLoadedInBatches(viewport: Viewport): Promise<void> {
   expect(new Set(rowTexts()).size).toBe(40);
   expect(days.at(-1)?.date).toBe("2024-01-01");
   expect(days.every(({ rows }) => rows.length === 1)).toBe(true);
-  vi.unstubAllGlobals();
 }
 
 describe("adding records", () => {

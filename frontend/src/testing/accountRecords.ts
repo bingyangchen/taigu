@@ -1,6 +1,6 @@
 import { waitFor } from "@testing-library/react";
 import type { DataRouter } from "react-router-dom";
-import { expect, onTestFinished, vi } from "vitest";
+import { expect } from "vitest";
 
 import loadingScreenStyles from "../components/LoadingScreen/LoadingScreen.module.scss";
 import type {
@@ -10,12 +10,11 @@ import type {
   TradePlan,
   TradeRecord,
 } from "../types";
-import { acceptCurrentSession, SESSION_VERSION_KEY } from "../utils/session";
 import { stubLoginState, TEST_ACCOUNT } from "./account";
 import { renderApp } from "./app";
 import { type FetchStub, stubFetch } from "./fetch";
+import { stubMainStartup } from "./mainStartup";
 import { mockViewport, type Viewport } from "./viewport";
-import { computeTradeRecordState } from "./worker";
 
 /** The stocks the stub backend's stock list holds, by stock ID. */
 export const SID_TO_COMPANY_NAME: Readonly<Record<string, string>> = {
@@ -23,12 +22,6 @@ export const SID_TO_COMPANY_NAME: Readonly<Record<string, string>> = {
   "2317": "鴻海",
   "2002": "中鋼",
   "0050": "元大台灣50",
-};
-
-/** A Standard plan account, whose market data refreshes every 30 seconds. */
-export const STANDARD_ACCOUNT: Account = {
-  ...TEST_ACCOUNT,
-  subscription: { plan: "standard", market_refresh_interval_seconds: 30 },
 };
 
 export interface AccountRecords {
@@ -45,7 +38,9 @@ export interface RecordsBackend {
   readonly tradeRecords: TradeRecord[];
   readonly cashDividendRecords: CashDividendRecord[];
   readonly tradePlans: TradePlan[];
-  quotes: Record<string, StockInfo>;
+
+  /** The quotes `market/current-stock-info` answers with; change them in place. */
+  readonly quotes: Record<string, StockInfo>;
 
   /** Saves a trade record as a `post trade-records` from another device does. */
   createTradeRecord: (fields: Omit<TradeRecord, "id" | "company_name">) => TradeRecord;
@@ -70,13 +65,14 @@ export function makeQuote(sid: string, close: number, fluctPrice = 0): StockInfo
 let nextId = 1000;
 
 /**
- * Answers, on `backend`, the requests that the logged-in app sends for one account's
- * records, plans and favorites, the market index, and the quotes, names and search
- * of the stocks in `SID_TO_COMPANY_NAME`, as the backend does: the following requests
- * read what a request adds or updates, and what `delete trade-records/<id>` deletes
- * (deleting a cash dividend or a plan is not answered). Trade records sync by revision
- * as `trade-records?since_revision=<n>` does. A test that needs another answer, such
- * as a failed save, sets it with `backend.on` afterwards, which replaces the rule.
+ * Answers, on `backend`, what `stubMainStartup` answers when `Main` opens, with one
+ * account's records, plans and `quotes` in place of an empty account's, and the
+ * names, search and details pages of the stocks in `SID_TO_COMPANY_NAME`, as the
+ * backend does: the following requests read what a request adds or updates, and
+ * what `delete trade-records/<id>` deletes (deleting a cash dividend or a plan is not
+ * answered). Trade records sync by revision as `trade-records?since_revision=<n>`
+ * does. A test that needs another answer, such as a failed save, sets it with
+ * `backend.on` afterwards, which replaces the rule.
  */
 export function stubRecordsBackend(
   backend: FetchStub,
@@ -85,12 +81,15 @@ export function stubRecordsBackend(
   const tradeRecords = [...(initial.tradeRecords ?? [])];
   const cashDividendRecords = [...(initial.cashDividendRecords ?? [])];
   const tradePlans = [...(initial.tradePlans ?? [])];
+  const quotes = { ...initial.quotes };
+  // Its quote answer reads `quotes` at each request, so a change shows at the next.
+  stubMainStartup(backend, { quotes });
   const changes: { revision: number; id: number; isDeleted: boolean }[] = [];
   const records: RecordsBackend = {
     tradeRecords,
     cashDividendRecords,
     tradePlans,
-    quotes: { ...initial.quotes },
+    quotes,
     createTradeRecord: (fields) => {
       const record = {
         ...fields,
@@ -240,21 +239,6 @@ export function stubRecordsBackend(
   });
   tradePlans.forEach(({ id }) => answerTradePlan(id));
 
-  backend.on("get", "favorites", { body: { data: [] } });
-  backend.on("get", "handling-fee/discount", { body: { data: [] } });
-  backend.on("get", "market/market-index", {
-    body: { tse: {}, otc: {}, date: null, dates: { tse: null, otc: null } },
-  });
-  backend.on("get", "market/current-stock-info", (request) => {
-    const sids = (request.query.get("sids") ?? "").split(",");
-    return {
-      body: Object.fromEntries(
-        sids
-          .filter((sid) => sid in records.quotes)
-          .map((sid) => [sid, records.quotes[sid]]),
-      ),
-    };
-  });
   // A stock's details page: no trades yet today, and no company profile.
   backend.on("get", "market/intraday-prices", { body: { date: null } });
   backend.on("get", "market/historical-prices", { body: { data: [] } });
@@ -280,68 +264,9 @@ export function stubRecordsBackend(
   return records;
 }
 
-// The histogram worker of a stock's details page, run on the page as
-// `computeTradeRecordState` runs the trade records worker. Each worker sets the page's
-// `onmessage` when it loads, so this one is loaded here, once and in order, and the
-// trade records worker's handler, which `computeTradeRecordState` calls, is put back.
-await import("../workers/tradeRecordWorker");
-const tradeRecordWorkerHandler = window.onmessage;
-await import("../workers/histogramChartWorker");
-const histogramWorkerHandler = window.onmessage;
-window.onmessage = tradeRecordWorkerHandler;
-
-/** What the stock details page's histogram worker posts for `message`. */
-function runHistogramWorker(message: unknown): unknown {
-  const postMessage = vi.spyOn(window, "postMessage").mockImplementation(() => {});
-  histogramWorkerHandler?.call(window, new MessageEvent("message", { data: message }));
-  const reply = postMessage.mock.calls[0][0];
-  postMessage.mockRestore();
-  return reply;
-}
-
-/**
- * Stands in for `Worker`, which jsdom lacks, by running the app's workers on the page:
- * every message is answered with what the worker that the page loaded posts for it.
- */
-function stubAppWorkers(): void {
-  vi.stubGlobal(
-    "Worker",
-    class {
-      public onmessage: ((event: { data: unknown }) => void) | null = null;
-      private readonly url: string;
-      public constructor(url: URL | string) {
-        this.url = String(url);
-      }
-      public postMessage(message: unknown): void {
-        const reply = this.url.includes("histogramChartWorker")
-          ? Promise.resolve(runHistogramWorker(message))
-          : computeTradeRecordState(message as TradeRecord[]);
-        void reply.then((data) => this.onmessage?.({ data }));
-      }
-      public terminate(): void {}
-    },
-  );
-}
-
-// jsdom moves through the history in a task or two (see `pressBack`).
-const HISTORY_MOVE_TICKS = 10;
-
-/**
- * A modal that owns a history entry goes back when it unmounts, and jsdom moves a
- * task later. A test that ends with one open would otherwise move the next test's
- * page, opened on the same window's history, to the entry before it.
- */
-async function letHistoryMovesLand(): Promise<void> {
-  for (let tick = 0; tick < HISTORY_MOVE_TICKS; tick++) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  }
-}
-
 /**
  * Renders the whole app at `path` for a logged-in `account` (a Free plan one by
  * default) whose backend holds `records` (see `stubRecordsBackend`), on `viewport`.
- * The app's workers run on the page, since jsdom has no Worker. When the test ends,
- * it waits for the history moves that closing the page's modals started.
  */
 export function renderAppWithRecords(
   path: string,
@@ -352,13 +277,6 @@ export function renderAppWithRecords(
   }: AccountRecords & { viewport: Viewport; account?: Account },
 ): { router: DataRouter; backend: FetchStub; records: RecordsBackend } {
   mockViewport(viewport);
-  // The views a page keeps for the history entries of the tab's session, such as a
-  // list's search text, outlive the test in memory, so the test logs in to a session
-  // of its own, which starts without them as a newly opened tab does.
-  localStorage.setItem(SESSION_VERSION_KEY, crypto.randomUUID());
-  acceptCurrentSession();
-  stubAppWorkers();
-  onTestFinished(letHistoryMovesLand);
   const backend = stubFetch();
   stubLoginState(backend, account);
   const recordsBackend = stubRecordsBackend(backend, records);

@@ -21,12 +21,17 @@ beforeEach(() => {
   user = userEvent.setup();
   downloads = [];
   const urlToBlob = new Map<string, Blob>();
-  URL.createObjectURL = (blob: Blob) => {
-    const url = `blob:test/${urlToBlob.size}`;
-    urlToBlob.set(url, blob);
-    return url;
-  };
-  URL.revokeObjectURL = () => {};
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      public static createObjectURL(blob: Blob): string {
+        const url = `blob:test/${urlToBlob.size}`;
+        urlToBlob.set(url, blob);
+        return url;
+      }
+      public static revokeObjectURL(): void {}
+    },
+  );
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
     this: HTMLAnchorElement,
   ) {

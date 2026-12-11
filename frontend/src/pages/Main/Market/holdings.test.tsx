@@ -4,11 +4,11 @@ import type { PieSeriesOption } from "echarts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
+import { STANDARD_ACCOUNT } from "../../../testing/account";
 import {
   makeQuote,
   renderAppWithRecords,
   SID_TO_COMPANY_NAME,
-  STANDARD_ACCOUNT,
   waitForMainToLoad,
 } from "../../../testing/accountRecords";
 import { getChartOption } from "../../../testing/chart";
