@@ -31,8 +31,6 @@ vi.mock("../../../components", async (importOriginal) => ({
 
 const user = userEvent.setup();
 
-let backend: FetchStub;
-
 beforeEach(() => {
   // Only the date is fake, so the page's animations and transitions still run.
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -52,19 +50,21 @@ function trade(id: number, handlingFee: number, dealTime = "2026-08-03"): TradeR
 }
 
 /**
- * Answers what the logged-in pages read on load as the backend does for a Free plan
- * user with `trades` and `discounts` (in the order the backend sends them) and
- * nothing else.
+ * Starts the test's backend stub, which answers what the logged-in pages read on load
+ * as the backend does for a Free plan user with `trades` and `discounts` (in the order
+ * the backend sends them) and nothing else. Call it once per test; returns the stub
+ * for more rules and for reading the requests.
  */
 function answerRecords(
   trades: TradeRecord[],
   discounts: HandlingFeeDiscount[] = [],
-): void {
-  backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
+): FetchStub {
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   backend.on("get", "trade-records", {
     body: { last_revision: 1, updates: trades, deletes: [], is_full_snapshot: true },
   });
   backend.on("get", "handling-fee/discount", { body: { data: discounts } });
+  return backend;
 }
 
 /** Opens `path` in the whole app and waits until `Main` has loaded the records. */
@@ -102,7 +102,9 @@ function getBars(): { months: unknown[]; fees: unknown[] } {
 test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
   const trades = [trade(1, 20), trade(2, 30)];
   const newTrade = trade(3, 25);
-  answerRecords(trades, [{ id: 1, date: "2026-08-03", amount: 15, memo: "" }]);
+  const backend = answerRecords(trades, [
+    { id: 1, date: "2026-08-03", amount: 15, memo: "" },
+  ]);
 
   const router = await openPage("/");
 
@@ -204,7 +206,7 @@ test("[FEE-R11.1] leaves an unchanged edit page without asking", async () => {
 });
 
 test("[FEE-R11.2] asks before leaving an edit page with an amount", async () => {
-  answerRecords([trade(1, 100)]);
+  const backend = answerRecords([trade(1, 100)]);
   await openPage("/handling-fee", PHONE_PORTRAIT);
   await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
   await user.type(field("折讓金額"), "200");
@@ -237,7 +239,7 @@ test("[FEE-R12.1] shows that the discount to edit is missing", async () => {
 test("[FEE-R13.1] adds a discount after the Free plan's quota runs out", async () => {
   // The user is on the Free plan; the backend checks the quota, and its test shows it
   // accepts the discount once the quota has run out.
-  answerRecords([trade(1, 1000)]);
+  const backend = answerRecords([trade(1, 1000)]);
   backend.on("post", "handling-fee/discount", {
     body: { id: 9, date: "2026-10-21", amount: 200, memo: "" },
   });
@@ -254,7 +256,7 @@ test("[FEE-R13.1] adds a discount after the Free plan's quota runs out", async (
 });
 
 test("[FEE-R17.1] keeps the editor and the list when the backend cannot be reached", async () => {
-  answerRecords([trade(1, 1000)]);
+  const backend = answerRecords([trade(1, 1000)]);
   backend.on("post", "handling-fee/discount", "network-error");
   await openPage("/handling-fee");
 
