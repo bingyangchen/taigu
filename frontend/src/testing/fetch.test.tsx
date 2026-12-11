@@ -41,13 +41,12 @@ test("a function that returns nothing leaves the request to the next rule", asyn
   expect(await read("favorites")).toBe("fallback");
 });
 
-// Declined by every rule and with no fallback, the request is unanswered, which
-// fails the test when it ends.
+// Declined by every rule and with no fallback, the request is unanswered. The body
+// ignores the rejected request, so only the stub's report of unanswered requests
+// at the end of the test can fail it.
 test.fails("a request that every rule declines is unanswered", async () => {
   const backend = stubFetch();
   backend.on("get", "favorites", () => undefined);
 
-  await expect(fetch(`${Env.backendUrl}favorites`)).rejects.toThrow(
-    "The fetch stub has no response for",
-  );
+  await fetch(`${Env.backendUrl}favorites`).catch(() => undefined);
 });

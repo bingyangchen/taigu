@@ -6,7 +6,7 @@ import { Provider } from "react-redux";
 import type { DataRouter, RouteObject } from "react-router-dom";
 import { onTestFinished, vi } from "vitest";
 
-import { store } from "../redux/store";
+import { type AppStore, store } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import Api from "../utils/api";
 import {
@@ -20,8 +20,6 @@ import {
   renderInBrowserRouter,
   showBrowserRouter,
 } from "./router";
-
-type AppStore = typeof store;
 
 function withStore(appStore: AppStore): PageWrapper {
   return function StoreProvider({ children }: { children: ReactNode }) {
@@ -59,9 +57,10 @@ async function clearIndexedDb(): Promise<void> {
 }
 
 /**
- * Puts the app's state back as a new browser profile has it: an empty store, no
- * cookies, nothing in `sessionStorage` or IndexedDB, and in `localStorage` only a
- * session version that the document accepts, as `utils/session.ts` does when it loads.
+ * Puts the app's state back as a new browser tab of a new profile has it: an empty
+ * store, no cookies, the path `/`, nothing in `sessionStorage` or IndexedDB, and in
+ * `localStorage` only a session version that the document accepts, as
+ * `utils/session.ts` does when it loads.
  *
  * The session version is a new one because the app's modules outlive the test, and
  * some keep state for the session version they saw, such as `pages/Main/viewHistory.ts`
@@ -71,11 +70,23 @@ async function resetAppState(): Promise<void> {
   LocalDatabase.invalidateAccount();
   store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   jsdom.cookieJar.removeAllCookiesSync();
+  window.history.replaceState(null, "", "/");
   localStorage.clear();
   localStorage.setItem(SESSION_VERSION_KEY, crypto.randomUUID());
   sessionStorage.clear();
   acceptCurrentSession();
   await clearIndexedDb();
+}
+
+/**
+ * Puts the app's state back when the current test ends, as `renderInApp` does: the
+ * store, cookies, the browser path, `localStorage`, `sessionStorage`, IndexedDB and
+ * the module state kept per session version. For a test that uses the app's modules
+ * without rendering a page through `renderInApp` or `renderApp`. Call it in the test
+ * or in `beforeEach`.
+ */
+export function resetAppStateWhenTestEnds(): void {
+  onTestFinished(resetAppState);
 }
 
 /**
@@ -93,7 +104,7 @@ export function renderInApp(
   { initialPath = "/" }: { initialPath?: string } = {},
 ): DataRouter {
   Api.connectStore(store.dispatch);
-  onTestFinished(resetAppState);
+  resetAppStateWhenTestEnds();
   addPageRoots();
   return renderInBrowserRouter(routes, { initialPath, wrapper: withStore(store) });
 }

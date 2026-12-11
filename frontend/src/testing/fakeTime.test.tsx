@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterAll, expect, test, vi } from "vitest";
 
 import { advanceFakeTime } from "./fakeTime";
 
@@ -14,10 +14,6 @@ function SecondsCounter() {
   return <p>{seconds} 秒</p>;
 }
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 test("moves the clock and renders what the timers change", async () => {
   vi.useFakeTimers();
   render(<SecondsCounter />);
@@ -27,10 +23,19 @@ test("moves the clock and renders what the timers change", async () => {
   expect(screen.getByText("90 秒")).toBeInTheDocument();
 });
 
+let timedOutTestStartedAt = 0;
+
+// The teardown waits for the advance to stop. An advance that ran on through its
+// thousand hours would hold the teardown until its 10 s hook timeout.
+afterAll(() => {
+  expect(performance.now() - timedOutTestStartedAt).toBeLessThan(5000);
+});
+
 // A thousand hours, one minute per step, cannot pass within 50 ms.
 test.fails(
-  "a test times out while advancing",
+  "an advance stops when its test times out",
   async () => {
+    timedOutTestStartedAt = performance.now();
     vi.useFakeTimers();
     render(<SecondsCounter />);
     await advanceFakeTime(1000 * 60 * 60_000);
@@ -38,13 +43,6 @@ test.fails(
   50,
 );
 
-// The advance above kept running after its test timed out, and its open `act` broke
-// every later test of the file.
-test("the next test renders as usual", async () => {
-  vi.useFakeTimers();
-  render(<SecondsCounter />);
-
-  await advanceFakeTime(3000);
-
-  expect(screen.getByText("3 秒")).toBeInTheDocument();
+test("the file's later tests are skipped after a timeout", () => {
+  throw new Error("A test ran after an earlier test of its file timed out");
 });
