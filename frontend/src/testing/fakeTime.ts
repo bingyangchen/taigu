@@ -9,10 +9,10 @@ let runningAdvance: Promise<void> = Promise.resolve();
  * Moves the fake clock forward by `milliseconds`, running the timers that come due
  * and rendering what they change, one minute at a time.
  *
- * A test that times out keeps running after Vitest moves on, and an `act` it leaves
- * open into the next test breaks every later test of the file. So the advance stops
- * at the next minute once its test is aborted, and `setupTests.ts` waits for that
- * before the next test starts.
+ * If its test times out, the advance stops at the next minute, and the teardown in
+ * `setupTests.ts` waits for that before it goes back to real timers and unmounts the
+ * page. The file's later tests are skipped then, so the test's body, which keeps
+ * running, cannot reach them.
  */
 export function advanceFakeTime(milliseconds: number): Promise<void> {
   const signal = TestRunner.getCurrentTest()?.context.signal;
