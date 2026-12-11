@@ -1,3 +1,5 @@
+/// <reference types="vitest/jsdom" />
+/* global jsdom -- the jsdom instance that Vitest's jsdom environment exposes */
 import { Dexie } from "dexie";
 import type { ReactNode } from "react";
 import { Provider } from "react-redux";
@@ -7,7 +9,11 @@ import { onTestFinished, vi } from "vitest";
 import { store } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import Api from "../utils/api";
-import { acceptCurrentSession, ACCOUNT_DATA_CLEARED } from "../utils/session";
+import {
+  acceptCurrentSession,
+  ACCOUNT_DATA_CLEARED,
+  SESSION_VERSION_KEY,
+} from "../utils/session";
 import {
   closePage,
   type PageWrapper,
@@ -53,14 +59,20 @@ async function clearIndexedDb(): Promise<void> {
 }
 
 /**
- * Puts the app's state back as a new browser profile has it: an empty store, nothing
- * in `localStorage`, `sessionStorage` or IndexedDB, and a document that accepts the
- * empty session, as `utils/session.ts` does when it loads.
+ * Puts the app's state back as a new browser profile has it: an empty store, no
+ * cookies, nothing in `sessionStorage` or IndexedDB, and in `localStorage` only a
+ * session version that the document accepts, as `utils/session.ts` does when it loads.
+ *
+ * The session version is a new one because the app's modules outlive the test, and
+ * some keep state for the session version they saw, such as `pages/Main/viewHistory.ts`
+ * with a list's search text; a new version drops that state, as a new document has none.
  */
 async function resetAppState(): Promise<void> {
   LocalDatabase.invalidateAccount();
   store.dispatch({ type: ACCOUNT_DATA_CLEARED });
+  jsdom.cookieJar.removeAllCookiesSync();
   localStorage.clear();
+  localStorage.setItem(SESSION_VERSION_KEY, crypto.randomUUID());
   sessionStorage.clear();
   acceptCurrentSession();
   await clearIndexedDb();
@@ -72,8 +84,9 @@ async function resetAppState(): Promise<void> {
  * `index.html`, with the app's store, which `Api` reports its toasts and plan upsell
  * to. Returns the router; `pressBack` and `getCurrentPath` act on it.
  *
- * The store, `localStorage`, `sessionStorage` and IndexedDB outlive a test, so when
- * the test ends they are put back as a new browser profile has them.
+ * The store, cookies, `localStorage`, `sessionStorage`, IndexedDB and the module
+ * state kept per session version outlive a test, so when the test ends they are put
+ * back as a new browser profile has them.
  */
 export function renderInApp(
   routes: RouteObject[],
@@ -103,11 +116,14 @@ export async function reloadApp(): Promise<{ router: DataRouter; store: AppStore
   vi.resetModules();
   onTestFinished(resetAppState);
   addPageRoots();
-  // In the order `index.tsx` loads them; importing the router starts it.
+  // `index.tsx` connects `Api` before any of its code awaits. Here, timers and
+  // promises run while each import loads, so `Api` reports to the new store before
+  // the router and the pages it imports load.
   const { store: newStore } = await import("../redux/store");
-  const { default: router } = await import("../router");
   const { default: NewApi } = await import("../utils/api");
   NewApi.connectStore(newStore.dispatch);
+  const { createAppRouter } = await import("../appRouter");
+  const router = createAppRouter();
   showBrowserRouter(router, { wrapper: withStore(newStore) });
   return { router, store: newStore };
 }

@@ -1,11 +1,7 @@
 import type { DataRouter } from "react-router-dom";
 
-import myRouter from "../router";
+import routes from "../router";
 import { renderInApp } from "./appEnvironment";
-
-// Importing the app's router starts it on the test page's URL, as the app's load
-// does. Only its route table is used here, so stop it from following the history.
-myRouter.dispose();
 
 /**
  * Renders the whole app at `initialPath`, as `index.tsx` does: the app's route table,
@@ -14,5 +10,5 @@ myRouter.dispose();
  * `./account`, or with a mocked `Api.sendRequest`.
  */
 export function renderApp(initialPath: string): DataRouter {
-  return renderInApp(myRouter.routes, { initialPath });
+  return renderInApp(routes, { initialPath });
 }
