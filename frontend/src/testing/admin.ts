@@ -19,6 +19,11 @@ import { renderApp } from "./app";
 import { type FetchStub, type Responder, stubFetch } from "./fetch";
 import { DESKTOP, mockViewport, type Viewport } from "./viewport";
 
+// The app loads the console lazily, and loading it the first time takes about a
+// second, as long as a test waits for the page. Loading it here, before any test
+// starts, keeps that load out of the first test's waits.
+await import("../pages/Admin/Admin");
+
 export const SUPERUSER_ACCOUNT: Account = { ...TEST_ACCOUNT, is_superuser: true };
 
 /**
@@ -127,23 +132,27 @@ export function stubAdminBackend(responses: AdminResponses = {}): FetchStub {
     "admin/subscriptions",
     responses.subscriptions ?? { body: EMPTY_SUBSCRIPTIONS },
   );
-  backend.on("get", "admin/issue-reports?filter=unhandled", {
-    body: responses.unhandledReports ?? { reports: [], next_cursor: null },
+  // This rule would also answer a later page, which carries a cursor too, so such a
+  // request fails the test as a request without a response does, unless the test
+  // answers it with a rule of its own.
+  const unansweredPages: string[] = [];
+  backend.on("get", "admin/issue-reports?filter=unhandled", (request) => {
+    if (request.query.has("cursor")) {
+      unansweredPages.push(`get ${request.path}?${request.query}`);
+      throw new Error(
+        `No response for the later page get ${request.path}?${request.query}`,
+      );
+    }
+    return { body: responses.unhandledReports ?? { reports: [], next_cursor: null } };
+  });
+  onTestFinished(() => {
+    if (unansweredPages.length > 0) {
+      throw new Error(
+        `stubAdminBackend had no response for: ${unansweredPages.join(", ")}`,
+      );
+    }
   });
   return backend;
-}
-
-/**
- * Stands in for `Element.scrollTo` until the test ends, since jsdom lacks it and the
- * console scrolls its content to the top on each page.
- */
-function stubElementScrolling(): void {
-  const original = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTo");
-  Element.prototype.scrollTo = () => {};
-  onTestFinished(() => {
-    if (original) Object.defineProperty(Element.prototype, "scrollTo", original);
-    else delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
-  });
 }
 
 /**
@@ -160,7 +169,6 @@ export function openAdmin(
   resize: (next: Partial<Viewport>) => void;
 } {
   const backend = stubAdminBackend(responses);
-  stubElementScrolling();
   const { resize } = mockViewport(viewport);
   return { backend, router: renderApp(path), resize };
 }

@@ -10,6 +10,8 @@ import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
 import { getChartOption, getRenderedChartOptions } from "../../../testing/chart";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
+import { getLabeledBlock } from "../../../testing/labeledBlock";
+import { stubMainStartup } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import {
   DESKTOP,
@@ -17,12 +19,7 @@ import {
   PHONE_PORTRAIT,
   type Viewport,
 } from "../../../testing/viewport";
-import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
-import type {
-  ComputedTradeRecordState,
-  HandlingFeeDiscount,
-  TradeRecord,
-} from "../../../types";
+import type { HandlingFeeDiscount, TradeRecord } from "../../../types";
 
 // The dashboard's market widgets send market requests of their own.
 vi.mock("../../../components", async (importOriginal) => ({
@@ -34,16 +31,12 @@ vi.mock("../../../components", async (importOriginal) => ({
 
 const user = userEvent.setup();
 
-// The worker's state for each number of trade records, which the stub answers with.
-let workerStates: { [recordCount: number]: ComputedTradeRecordState } = {};
 let backend: FetchStub;
 
 beforeEach(() => {
   // Only the date is fake, so the page's animations and transitions still run.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 9, 21, 12));
-  workerStates = {};
-  stubWorker((message) => workerStates[(message as TradeRecord[]).length]);
   backend = stubFetch();
   return () => vi.useRealTimers();
 });
@@ -65,26 +58,22 @@ function trade(id: number, handlingFee: number, dealTime = "2026-08-03"): TradeR
  * user with `trades` and `discounts` (in the order the backend sends them) and
  * nothing else.
  */
-async function answerRecords(
+function answerRecords(
   trades: TradeRecord[],
   discounts: HandlingFeeDiscount[] = [],
-): Promise<void> {
-  workerStates[trades.length] = await computeTradeRecordState(trades);
+): void {
   stubLoginState(backend, TEST_ACCOUNT);
+  stubMainStartup(backend);
   backend.on("get", "trade-records", {
     body: { last_revision: 1, updates: trades, deletes: [], is_full_snapshot: true },
   });
   backend.on("get", "handling-fee/discount", { body: { data: discounts } });
-  for (const endpoint of ["cash-dividends", "favorites", "trade-plans"]) {
-    backend.on("get", endpoint, { body: { data: [] } });
-  }
-  backend.on("get", "market/market-index", { body: { tse: {}, otc: {} } });
-  backend.on("get", "market/current-stock-info", { body: {} });
 }
 
 /**
  * Opens `path` in the whole app and waits until the records have loaded: the page
- * reads the holdings' prices once it has the trade records.
+ * reads the holdings' prices once it has the trade records. Most tests hold stock, so
+ * that read carries `sids`, which `waitForMainStartup` does not wait for.
  */
 async function openPage(path: string, viewport: Viewport = DESKTOP) {
   mockViewport(viewport);
@@ -94,6 +83,8 @@ async function openPage(path: string, viewport: Viewport = DESKTOP) {
   );
   return router;
 }
+
+const getTotal = (): HTMLElement => getLabeledBlock("累積費用與稅");
 
 const feeCard = (): HTMLElement => screen.getByRole("link", { name: /^費用與稅\(-\)/ });
 
@@ -122,8 +113,7 @@ function getBars(): { months: unknown[]; fees: unknown[] } {
 test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
   const trades = [trade(1, 20), trade(2, 30)];
   const newTrade = trade(3, 25);
-  workerStates[3] = await computeTradeRecordState([newTrade, ...trades]);
-  await answerRecords(trades, [{ id: 1, date: "2026-08-03", amount: 15, memo: "" }]);
+  answerRecords(trades, [{ id: 1, date: "2026-08-03", amount: 15, memo: "" }]);
 
   const router = await openPage("/");
 
@@ -132,7 +122,7 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
   await user.click(feeCard());
   endRipples();
   expect(router.state.location.pathname).toBe("/handling-fee");
-  expect(await screen.findByText("$35")).toBeInTheDocument();
+  await waitFor(() => expect(getTotal()).toHaveTextContent(/^累積費用與稅\$35$/u));
 
   await act(() => router.navigate("/"));
   backend.on("post", "trade-records", { body: newTrade });
@@ -147,11 +137,11 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
       }),
     ),
   );
-  expect(feeCard()).toHaveTextContent(/\$60$/);
+  await waitFor(() => expect(feeCard()).toHaveTextContent(/\$60$/));
 });
 
 test("[FEE-R2.1] nets the discounts of a month against its trades", async () => {
-  await answerRecords(
+  answerRecords(
     [
       trade(1, 20, "2026-09-03"),
       trade(2, 30, "2026-09-18"),
@@ -166,7 +156,7 @@ test("[FEE-R2.1] nets the discounts of a month against its trades", async () => 
 });
 
 test("[FEE-R3.1] counts 6M from the 2nd of the month 182 days ago", async () => {
-  await answerRecords([trade(1, 20, "2026-03-15"), trade(2, 20, "2026-04-15")]);
+  answerRecords([trade(1, 20, "2026-03-15"), trade(2, 20, "2026-04-15")]);
 
   await openPage("/handling-fee");
 
@@ -178,12 +168,17 @@ test("[FEE-R3.1] counts 6M from the 2nd of the month 182 days ago", async () => 
 });
 
 test("[FEE-R4.1] asks for trade records before drawing the chart", async () => {
-  await answerRecords([]);
+  answerRecords([]);
 
   await openPage("/handling-fee");
 
-  expect(screen.getByText("累積費用與稅")).toBeInTheDocument();
-  expect(screen.getByText("$0")).toBeInTheDocument();
+  // The total counts up from 0, so it shows 0 before the records load too. Once they
+  // have loaded the net handling fee is 0, and the total has nothing left to count.
+  expect(store.getState().tradeRecord).toMatchObject({
+    hasLoaded: true,
+    grossHandlingFee: 0,
+  });
+  expect(getTotal()).toHaveTextContent(/^累積費用與稅\$0$/u);
   expect(
     screen.getByText("費用與稅由交易紀錄產生，請先新增交易紀錄。"),
   ).toBeInTheDocument();
@@ -192,7 +187,7 @@ test("[FEE-R4.1] asks for trade records before drawing the chart", async () => {
 
 test("[FEE-R6.1] lists the discounts in the order the backend sends them", async () => {
   // The backend sends the newest date first, and the later one first on the same date.
-  await answerRecords(
+  answerRecords(
     [trade(1, 100)],
     [
       { id: 3, date: "2026-09-15", amount: 10, memo: "C" },
@@ -207,7 +202,7 @@ test("[FEE-R6.1] lists the discounts in the order the backend sends them", async
 });
 
 test("[FEE-R11.1] leaves an unchanged edit page without asking", async () => {
-  await answerRecords([trade(1, 100)]);
+  answerRecords([trade(1, 100)]);
   await openPage("/handling-fee", PHONE_PORTRAIT);
   await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
   expect(getCurrentPath()).toBe("/handling-fee/discounts/new");
@@ -220,7 +215,7 @@ test("[FEE-R11.1] leaves an unchanged edit page without asking", async () => {
 });
 
 test("[FEE-R11.2] asks before leaving an edit page with an amount", async () => {
-  await answerRecords([trade(1, 100)]);
+  answerRecords([trade(1, 100)]);
   await openPage("/handling-fee", PHONE_PORTRAIT);
   await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
   await user.type(field("折讓金額"), "200");
@@ -237,7 +232,7 @@ test("[FEE-R11.2] asks before leaving an edit page with an amount", async () => 
 });
 
 test("[FEE-R12.1] shows that the discount to edit is missing", async () => {
-  await answerRecords([trade(1, 100)]);
+  answerRecords([trade(1, 100)]);
   await openPage("/handling-fee/discounts/999999/edit", PHONE_PORTRAIT);
 
   expect(
@@ -253,7 +248,7 @@ test("[FEE-R12.1] shows that the discount to edit is missing", async () => {
 test("[FEE-R13.1] adds a discount after the Free plan's quota runs out", async () => {
   // The user is on the Free plan; the backend checks the quota, and its test shows it
   // accepts the discount once the quota has run out.
-  await answerRecords([trade(1, 1000)]);
+  answerRecords([trade(1, 1000)]);
   backend.on("post", "handling-fee/discount", {
     body: { id: 9, date: "2026-10-21", amount: 200, memo: "" },
   });
@@ -270,7 +265,7 @@ test("[FEE-R13.1] adds a discount after the Free plan's quota runs out", async (
 });
 
 test("[FEE-R17.1] keeps the editor and the list when the backend cannot be reached", async () => {
-  await answerRecords([trade(1, 1000)]);
+  answerRecords([trade(1, 1000)]);
   backend.on("post", "handling-fee/discount", "network-error");
   await openPage("/handling-fee");
 

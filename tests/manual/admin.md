@@ -96,7 +96,7 @@ docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "fr
 1. 把登入的帳號設成 superuser，建立測試用的問題回報。
 2. 開啟 `https://local.taigu.tw/admin/issue-reports`，點「全部」。
 
-預期：`h1` 與 `h2` 那兩則問題回報的勾選按鈕是打勾的實心圓圈，其他問題回報的勾選按鈕是空心的圓圈。
+預期：`h1` 與 `h2` 那兩則問題回報的勾選按鈕是打勾的實心圓圈，`u2`、`u3`、`u5`、`u6` 那四則問題回報的勾選按鈕是空心的圓圈。
 
 ## ADMIN-R12.8 展開與收合
 

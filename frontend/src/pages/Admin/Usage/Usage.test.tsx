@@ -16,6 +16,7 @@ import {
   USAGE_WITHOUT_DAYS,
 } from "../../../testing/admin";
 import { getChartOption } from "../../../testing/chart";
+import { getLabeledBlock } from "../../../testing/labeledBlock";
 import type { RetentionWeek, UsageResponse, UsageSummary } from "../../../types";
 import styles from "../components.module.scss";
 
@@ -39,12 +40,10 @@ async function openUsage(usage: UsageResponse): Promise<void> {
   await screen.findByText(/^摘要數字統計到昨天/);
 }
 
-/**
- * The summary number under `label`: the label, the number and its change. The page
- * gives the number no role, so it is the element that holds the label and the rest.
- */
+/** The summary number under `label`: the label, the number and its change. */
 async function findMetric(label: string): Promise<HTMLElement> {
-  return (await screen.findByText(label)).parentElement as HTMLElement;
+  await screen.findByText(label);
+  return getLabeledBlock(label);
 }
 
 /** The activity chart and the signup chart, in the order the page shows them. */
