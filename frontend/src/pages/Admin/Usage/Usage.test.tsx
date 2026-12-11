@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { BarSeriesOption, EChartsOption, LineSeriesOption } from "echarts";
 import { expect, test } from "vitest";
@@ -16,7 +16,7 @@ import {
   USAGE_WITHOUT_DAYS,
 } from "../../../testing/admin";
 import { getChartOption } from "../../../testing/chart";
-import { getLabeledBlock } from "../../../testing/labeledBlock";
+import { getByCombinedText } from "../../../testing/combinedText";
 import type { RetentionWeek, UsageResponse, UsageSummary } from "../../../types";
 import styles from "../components.module.scss";
 
@@ -40,10 +40,9 @@ async function openUsage(usage: UsageResponse): Promise<void> {
   await screen.findByText(/^摘要數字統計到昨天/);
 }
 
-/** The summary number under `label`: the label, the number and its change. */
-async function findMetric(label: string): Promise<HTMLElement> {
-  await screen.findByText(label);
-  return getLabeledBlock(label);
+/** The summary number whose label, number and change read `text`, once it shows. */
+function findMetric(text: string): Promise<HTMLElement> {
+  return waitFor(() => getByCombinedText(text));
 }
 
 /** The activity chart and the signup chart, in the order the page shows them. */
@@ -61,8 +60,7 @@ test("[ADMIN-R6.3] writes a drop from 7 days ago", async () => {
     makeUsage({ summary: makeSummary({ dau: { value: 2, change: -3 } }) }),
   );
 
-  const dau = await findMetric("每日活躍（DAU）");
-  expect(dau).toHaveTextContent(/^每日活躍（DAU）2人▼ −3 人$/u);
+  const dau = await findMetric("每日活躍（DAU）2人▼ −3 人");
   expect(within(dau).getByText("▼ −3 人")).toHaveClass(styles.down);
 });
 
@@ -71,8 +69,7 @@ test("[ADMIN-R6.4] writes ±0 without a change from 7 days ago", async () => {
     makeUsage({ summary: makeSummary({ dau: { value: 2, change: 0 } }) }),
   );
 
-  const dau = await findMetric("每日活躍（DAU）");
-  expect(dau).toHaveTextContent(/^每日活躍（DAU）2人±0 人$/u);
+  expect(await findMetric("每日活躍（DAU）2人±0 人")).toBeInTheDocument();
 });
 
 test("[ADMIN-R6.5] shows no active users before the recording started", async () => {
@@ -89,12 +86,9 @@ test("[ADMIN-R6.5] shows no active users before the recording started", async ()
   );
 
   for (const label of ["每日活躍（DAU）", "7 天活躍（WAU）", "30 天活躍（MAU）"]) {
-    expect(await findMetric(label)).toHaveTextContent(
-      new RegExp(`^${label}尚未開始記錄$`, "u"),
-    );
+    expect(await findMetric(`${label}尚未開始記錄`)).toBeInTheDocument();
   }
-  const registered = await findMetric("累計註冊");
-  expect(registered).toHaveTextContent(/^累計註冊412人▲ \+15 人$/u);
+  const registered = await findMetric("累計註冊412人▲ +15 人");
   expect(within(registered).getByText("▲ +15 人")).toHaveClass(styles.up);
 });
 
@@ -103,8 +97,7 @@ test("[ADMIN-R6.11] writes a rise from 7 days ago", async () => {
     makeUsage({ summary: makeSummary({ dau: { value: 5, change: 3 } }) }),
   );
 
-  const dau = await findMetric("每日活躍（DAU）");
-  expect(dau).toHaveTextContent(/^每日活躍（DAU）5人▲ \+3 人$/u);
+  const dau = await findMetric("每日活躍（DAU）5人▲ +3 人");
   expect(within(dau).getByText("▲ +3 人")).toHaveClass(styles.up);
 });
 
@@ -300,7 +293,7 @@ test("[ADMIN-R14.1] retries the usage page once the backend answers", async () =
   await user.click(within(failure).getByRole("button", { name: "重試" }));
 
   expect(await screen.findAllByTestId("chart")).toHaveLength(2);
-  expect(await findMetric("每日活躍（DAU）")).toHaveTextContent("7人");
+  expect(await findMetric("每日活躍（DAU）7人▲ +1 人")).toBeInTheDocument();
   expect(screen.getByRole("table")).toBeInTheDocument();
   expect(screen.queryByText("無法載入資料。")).not.toBeInTheDocument();
 });

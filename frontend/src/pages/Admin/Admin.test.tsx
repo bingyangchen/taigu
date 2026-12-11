@@ -13,6 +13,7 @@ import {
 } from "../../testing/admin";
 import { endRipples } from "../../testing/animation";
 import { reloadApp } from "../../testing/appEnvironment";
+import { getByCombinedText } from "../../testing/combinedText";
 import { expectIconsOnly } from "../../testing/navigation";
 import { getCurrentPath, pressBack } from "../../testing/router";
 import { DESKTOP, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -164,9 +165,10 @@ test("[ADMIN-R4.1] marks the open page and counts the unhandled reports", async 
     "aria-current",
     "page",
   );
-  expect(
-    await getAdminNav().findByRole("link", { name: "問題回報，未處理 3 則" }),
-  ).toHaveTextContent("3");
+  const issueReportsLink = await getAdminNav().findByRole("link", {
+    name: "問題回報，未處理 3 則",
+  });
+  expect(getByCombinedText("問題回報3，未處理 3 則")).toBe(issueReportsLink);
 });
 
 test("[ADMIN-R4.2] shows no count without unhandled reports", async () => {
@@ -198,7 +200,7 @@ test("[ADMIN-R4.4] collapses the sidebar to icons and keeps the count", async ()
   expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
   await expectNavShowsIconsOnly(true);
   expect(getIssueReportsLink()).toHaveAccessibleName("問題回報，未處理 3 則");
-  expect(getIssueReportsLink()).toHaveTextContent("3");
+  expect(getByCombinedText("問題回報3，未處理 3 則")).toBe(getIssueReportsLink());
 });
 
 test("[ADMIN-R4.5] keeps the sidebar collapsed in a new tab", async () => {

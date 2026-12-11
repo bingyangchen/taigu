@@ -5,13 +5,13 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import { createRecord } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
-import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
 import { getChartOption, getRenderedChartOptions } from "../../../testing/chart";
-import { type FetchStub, stubFetch } from "../../../testing/fetch";
-import { getLabeledBlock } from "../../../testing/labeledBlock";
-import { stubMainStartup, waitForMainStartup } from "../../../testing/mainStartup";
+import { getByCombinedText } from "../../../testing/combinedText";
+import type { FetchStub } from "../../../testing/fetch";
+import { stubAppBackend, waitForMainStartup } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import {
   DESKTOP,
@@ -37,8 +37,6 @@ beforeEach(() => {
   // Only the date is fake, so the page's animations and transitions still run.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 9, 21, 12));
-  backend = stubFetch();
-  return () => vi.useRealTimers();
 });
 
 function trade(id: number, handlingFee: number, dealTime = "2026-08-03"): TradeRecord {
@@ -62,8 +60,7 @@ function answerRecords(
   trades: TradeRecord[],
   discounts: HandlingFeeDiscount[] = [],
 ): void {
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend);
+  backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   backend.on("get", "trade-records", {
     body: { last_revision: 1, updates: trades, deletes: [], is_full_snapshot: true },
   });
@@ -77,8 +74,6 @@ async function openPage(path: string, viewport: Viewport = DESKTOP) {
   await waitForMainStartup();
   return router;
 }
-
-const getTotal = (): HTMLElement => getLabeledBlock("累積費用與稅");
 
 const feeCard = (): HTMLElement => screen.getByRole("link", { name: /^費用與稅\(-\)/ });
 
@@ -111,12 +106,12 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
 
   const router = await openPage("/");
 
-  expect(feeCard()).toHaveTextContent(/\$35$/);
+  expect(getByCombinedText("費用與稅(-)$35")).toBe(feeCard());
 
   await user.click(feeCard());
   endRipples();
   expect(router.state.location.pathname).toBe("/handling-fee");
-  await waitFor(() => expect(getTotal()).toHaveTextContent(/^累積費用與稅\$35$/u));
+  await waitFor(() => expect(getByCombinedText("累積費用與稅$35")).toBeInTheDocument());
 
   await act(() => router.navigate("/"));
   backend.on("post", "trade-records", { body: newTrade });
@@ -131,7 +126,7 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
       }),
     ),
   );
-  await waitFor(() => expect(feeCard()).toHaveTextContent(/\$60$/));
+  await waitFor(() => expect(getByCombinedText("費用與稅(-)$60")).toBe(feeCard()));
 });
 
 test("[FEE-R2.1] nets the discounts of a month against its trades", async () => {
@@ -172,7 +167,7 @@ test("[FEE-R4.1] asks for trade records before drawing the chart", async () => {
     hasLoaded: true,
     grossHandlingFee: 0,
   });
-  expect(getTotal()).toHaveTextContent(/^累積費用與稅\$0$/u);
+  expect(getByCombinedText("累積費用與稅$0")).toBeInTheDocument();
   expect(
     screen.getByText("費用與稅由交易紀錄產生，請先新增交易紀錄。"),
   ).toBeInTheDocument();
