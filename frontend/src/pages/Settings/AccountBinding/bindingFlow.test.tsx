@@ -14,7 +14,6 @@ import {
   AUTHORIZATION_URL,
   GOOGLE_RESULT,
 } from "../../../testing/googleAuthorization";
-import { stubLoggedOut } from "../../../testing/logout";
 import { recordPageExits } from "../../../testing/pageExit";
 import { getCurrentPath } from "../../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
@@ -142,7 +141,7 @@ test("[ACCT-R12.2, ACCT-R13.2, ACCT-R13.5] shows the binding failure when the ba
 
 test("[ACCT-R12.5] logs in first, then shows the binding failure for another person's link", async () => {
   const bindingUrl = `${BINDING_PATH}?${GOOGLE_RESULT}`;
-  stubLoggedOut(backend);
+  stubLoginState(backend, null);
   backend.on("post", "account/change-binding", {
     status: 400,
     body: { message: BINDING_FAILED_MESSAGE },

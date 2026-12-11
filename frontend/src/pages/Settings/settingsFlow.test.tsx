@@ -15,7 +15,6 @@ import {
   expectLoggedOut,
   logOut,
   openLogoutDialog,
-  stubLoggedOut,
 } from "../../testing/logout";
 import { getCurrentPath, pressBack } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -144,7 +143,7 @@ describe("logout", () => {
     expect(getCurrentPath()).toBe("/login");
     expect(backend.requestsTo("post", "account/logout")).toHaveLength(1);
     await expectAccountDataCleared(store, cacheNames);
-    await expectLoggedOut(router);
+    await expectLoggedOut();
   });
 
   test("[ACCT-R7.2] stays logged in on the settings page when the logout is canceled", async () => {
@@ -168,7 +167,7 @@ describe("logout", () => {
         isFirstAttempt = false;
         return { status: 403, body: { code: "CSRF_TOKEN_RECOVERABLE" } };
       }
-      stubLoggedOut(backend);
+      stubLoginState(backend, null);
       return { body: {} };
     });
     backend.on("get", "account/csrf-token", {});
@@ -179,6 +178,6 @@ describe("logout", () => {
     expect(backend.requestsTo("get", "account/csrf-token")).toHaveLength(1);
     expect(backend.requestsTo("post", "account/logout")).toHaveLength(2);
     await expectAccountDataCleared(store, cacheNames);
-    await expectLoggedOut(router);
+    await expectLoggedOut();
   });
 });

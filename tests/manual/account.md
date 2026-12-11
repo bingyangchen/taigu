@@ -87,7 +87,7 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 
 ## ACCT-R18.18 切回時已經恢復網路
 
-`[ACCT-R18.18]` 的 test 用模擬的 `visibilitychange` 與 `navigator.onLine` 檢查，但安裝成 PWA 的 Taigu 在背景時瀏覽器怎麼回報網路狀態，要在實際的 PWA 確認。本機的開發環境沒辦法從手機開啟，iOS 模擬器在網路恢復後一分鐘內也都沒有送出 `online`，所以用桌面 Chrome 安裝的 PWA 檢查，把 PWA 的視窗縮到最小再切回來。
+`[ACCT-R18.18]` 的 test 用模擬的 `visibilitychange` 與 `navigator.onLine` 檢查，但安裝成 PWA 的 Taigu 在背景時瀏覽器怎麼回報網路狀態，要在實際的 PWA 確認。iOS 模擬器在網路恢復後一分鐘內都沒有送出 `online`，動作裡的「瀏覽器回報有網路」不會發生，所以不用模擬器。下面的步驟用桌面 Chrome 安裝的 PWA，把 PWA 的視窗縮到最小再切回來；也可以執行 `make tunnel`，在手機開啟印出的網址並安裝成 PWA，照同樣的順序檢查。
 
 1. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import User; from main.billing.models import BillingProfile; u = User.objects.get(email='<Email>'); BillingProfile.objects.update_or_create(user=u, defaults={'plan': 'free', 'subscription_status': 'canceled'})"`，把帳號改成 Free 方案。
 2. 確認帳號持有 2330。

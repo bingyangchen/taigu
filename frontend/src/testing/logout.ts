@@ -1,27 +1,17 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { DataRouter } from "react-router-dom";
 import { expect } from "vitest";
 
 import { stubLoginState } from "./account";
+import { openUrl } from "./addressBar";
 import { endRipples } from "./animation";
 import type { FetchStub } from "./fetch";
 import { getCurrentPath } from "./router";
 
-/**
- * Answers as the backend does once the login has ended, as on logout. Unlike
- * `stubLoginState(backend, null)` alone, this also replaces the `{}` that an earlier
- * `stubLoginState(backend, account)` gave the token refresh's session check, which
- * would otherwise tell the page that another tab has refreshed the login.
- */
-export function stubLoggedOut(backend: FetchStub): void {
-  stubLoginState(backend, null);
-  backend.on("get", "account/me?check_session=1", { status: 401 });
-}
-
 /** Answers the logout as the backend does: it ends the login and its cookies. */
 export function answerLogout(backend: FetchStub): void {
   backend.on("post", "account/logout", () => {
-    stubLoggedOut(backend);
+    stubLoginState(backend, null);
     return { body: {} };
   });
 }
@@ -52,10 +42,10 @@ export async function logOut(router: DataRouter): Promise<void> {
 }
 
 /**
- * Moves to the dashboard, which a logged-out user cannot see: the router runs the
- * same login check as when the dashboard's URL is opened.
+ * Opens the dashboard's URL in the tab, which loads the app anew and lands a
+ * logged-out user on the welcome page.
  */
-export async function expectLoggedOut(router: DataRouter): Promise<void> {
-  await act(() => router.navigate("/"));
+export async function expectLoggedOut(): Promise<void> {
+  await openUrl("/");
   await waitFor(() => expect(getCurrentPath()).toBe("/welcome"));
 }

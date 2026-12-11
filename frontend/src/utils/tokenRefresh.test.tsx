@@ -37,7 +37,6 @@ beforeEach(() => {
  */
 function stubExpiredAccessToken(...refreshResponses: StubbedResponse[]): void {
   stubLoginState(backend, null);
-  backend.on("get", "account/me?check_session=1", { status: 401 });
   const remaining = [...refreshResponses];
   backend.on("post", "account/refresh-token", () => {
     const response = remaining.shift();

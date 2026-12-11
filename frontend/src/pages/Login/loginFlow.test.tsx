@@ -352,7 +352,7 @@ describe("the backend does not complete the login", () => {
     startApp(`/login?${GOOGLE_RESULT}`);
 
     await expectLoginFailure();
-    await expectLoggedOut(router);
+    await expectLoggedOut();
   }
 
   // The backend answers 400 when the authorization was started in another browser, so
@@ -391,7 +391,7 @@ test("[ACCT-R13.4] shows the login failure when Google brings back an error othe
 
   await expectLoginFailure();
   expect(backend.requestsTo("post", "account/google-login")).toEqual([]);
-  await expectLoggedOut(router);
+  await expectLoggedOut();
 });
 
 test("[ACCT-R14.1] shows no error when the user cancels at Google", async () => {
