@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EChartsOption } from "echarts";
 import type { CallbackDataParams } from "echarts/types/dist/shared";
@@ -177,9 +177,7 @@ test("[PERF-R1.1] adds up the cash invested in each holding", async () => {
   renderApp("/");
 
   // The amount counts up to the total once the records load.
-  await vi.waitFor(() => expect(getByCombinedText("投入金額$155,000")).toBeVisible(), {
-    timeout: 5000,
-  });
+  await waitFor(() => expect(getByCombinedText("投入金額$155,000")).toBeVisible());
 });
 
 test("[PERF-R2.1] offers a first trade record when there is none", async () => {
@@ -207,7 +205,7 @@ test("[PERF-R3.1] draws one point a day, weekends included", async () => {
   renderApp("/");
   await user.click(await screen.findByRole("tab", { name: "ALL" }));
 
-  await vi.waitFor(() =>
+  await waitFor(() =>
     expect(getChartPoints()).toEqual([
       ...[10, 9, 8, 7, 6].map((days) => point(daysAgo(days), "100,000")),
       ...[5, 4, 3, 2, 1, 0].map((days) => point(daysAgo(days), "210,000")),
@@ -225,7 +223,7 @@ test("[PERF-R4.1] shows the last 30 days when the app opens", async () => {
     "aria-selected",
     "true",
   );
-  await vi.waitFor(() => {
+  await waitFor(() => {
     const points = getChartPoints();
     expect(points[0]).toBe(point(daysAgo(29), "100,000"));
     expect(points.at(-1)).toBe(point(daysAgo(0), "100,000"));
@@ -237,7 +235,7 @@ test("[PERF-R4.2] shows every point when the records are shorter than the range"
   renderApp("/");
   await user.click(await screen.findByRole("tab", { name: "1Y" }));
 
-  await vi.waitFor(() => {
+  await waitFor(() => {
     const points = getChartPoints();
     expect(points[0]).toBe(point(daysAgo(100), "100,000"));
     expect(points.at(-1)).toBe(point(daysAgo(0), "100,000"));
@@ -251,10 +249,10 @@ test("[PERF-R4.3] keeps the range after another page", async () => {
 
   await user.click(screen.getByRole("link", { name: "市場" }));
   act(() => endRipples());
-  await vi.waitFor(() => expect(getCurrentPath()).toBe("/market"));
+  await waitFor(() => expect(getCurrentPath()).toBe("/market"));
   await user.click(screen.getByRole("link", { name: /^儀表板/ }));
   act(() => endRipples());
-  await vi.waitFor(() => expect(getCurrentPath()).toBe("/"));
+  await waitFor(() => expect(getCurrentPath()).toBe("/"));
 
   expect(await screen.findByRole("tab", { name: "1Y" })).toHaveAttribute(
     "aria-selected",
@@ -323,7 +321,7 @@ test.each([
     stubRecords(records());
     renderApp("/");
 
-    await vi.waitFor(() => expect(getFigure("年化報酬率")).toBe(xirr));
+    await waitFor(() => expect(getFigure("年化報酬率")).toBe(xirr));
   },
 );
 
@@ -337,7 +335,7 @@ test("[PERF-R6.2] counts today's market value of the holdings", async () => {
   });
   renderApp("/");
 
-  await vi.waitFor(() => expect(getFigure("目前市值")).toBe("$1,080,000"));
+  await waitFor(() => expect(getFigure("目前市值")).toBe("$1,080,000"));
   expect(getFigure("年化報酬率")).toBe("+8.00%");
 });
 
@@ -352,7 +350,7 @@ test("[PERF-R11.1] matches a sale with the earliest buys", async () => {
   stubRecords({ trades: PERF_R11_1() });
   renderApp("/");
 
-  await vi.waitFor(() => expect(getFigure("實現損益")).toBe("+$25,000"));
+  await waitFor(() => expect(getFigure("實現損益")).toBe("+$25,000"));
 });
 
 test("[PERF-R13.1] adds up every stock's realized gain", async () => {
@@ -366,7 +364,7 @@ test("[PERF-R13.1] adds up every stock's realized gain", async () => {
   });
   renderApp("/");
 
-  await vi.waitFor(() => expect(getFigure("實現損益")).toBe("+$18,000"));
+  await waitFor(() => expect(getFigure("實現損益")).toBe("+$18,000"));
 });
 
 /** Opens the stock's details page once its summary shows. */
@@ -390,9 +388,9 @@ test("[PERF-R8.1] counts only the stock's own records", async () => {
   });
 
   const router = await openDetails("2330");
-  await vi.waitFor(() => expect(getFigure("年化報酬率")).toBe("+8.50%"));
+  await waitFor(() => expect(getFigure("年化報酬率")).toBe("+8.50%"));
   await act(() => router.navigate("/market/2317"));
-  await vi.waitFor(() => expect(getFigure("年化報酬率")).toBe("+50.00%"));
+  await waitFor(() => expect(getFigure("年化報酬率")).toBe("+50.00%"));
 });
 
 test("[PERF-R12.1] adds the stock's cash dividends to its capital gain", async () => {
@@ -403,5 +401,5 @@ test("[PERF-R12.1] adds the stock's cash dividends to its capital gain", async (
   });
 
   await openDetails("2330");
-  await vi.waitFor(() => expect(getFigure("實現損益")).toBe("+$28,000"));
+  await waitFor(() => expect(getFigure("實現損益")).toBe("+$28,000"));
 });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { STANDARD_ACCOUNT, stubLoginState, TEST_ACCOUNT } from "../../testing/account";
 import { endRipples } from "../../testing/animation";
 import { renderApp } from "../../testing/app";
+import { advanceFakeTime } from "../../testing/fakeTime";
 import { type FetchStub, stubFetch } from "../../testing/fetch";
 import { stubMainStartup } from "../../testing/mainStartup";
 import { getCurrentPath } from "../../testing/router";
@@ -55,13 +56,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function advance(milliseconds: number): Promise<void> {
-  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
-}
-
 /** Lets one round of pending requests and renders run, without moving the clock. */
 async function runPendingWork(): Promise<void> {
-  await advance(0);
+  await advanceFakeTime(0);
   await act(() => new Promise((resolve) => setImmediate(resolve)));
 }
 
@@ -79,14 +76,6 @@ async function settleUntil(check: () => void): Promise<void> {
       if (round === 200) throw error;
     }
   }
-}
-
-/**
- * Lets the pending requests and renders run for a while, without moving the clock,
- * before a check that nothing more was asked for.
- */
-async function settle(): Promise<void> {
-  for (let round = 0; round < 30; round++) await runPendingWork();
 }
 
 /** How many times the page has asked for the price of every one of `sids`. */
@@ -120,10 +109,10 @@ test("[MKT-R11.1] refreshes the holdings and indexes every 30 seconds on Standar
   await settleUntilFirstRequests();
 
   for (let refresh = 1; refresh <= 4; refresh++) {
-    await advance(29_999);
+    await advanceFakeTime(29_999);
     expect(countPriceRequests("2330")).toBe(refresh);
     expect(countIndexRequests()).toBe(refresh);
-    await advance(1);
+    await advanceFakeTime(1);
     expect(countPriceRequests("2330")).toBe(refresh + 1);
     expect(countIndexRequests()).toBe(refresh + 1);
   }
@@ -134,13 +123,13 @@ test("[MKT-R11.2] refreshes the holdings and indexes once in 11 minutes on Free"
   renderApp("/");
   await settleUntilFirstRequests();
 
-  await advance(599_999);
+  await advanceFakeTime(599_999);
   expect(countPriceRequests("2330")).toBe(1);
   expect(countIndexRequests()).toBe(1);
-  await advance(1);
+  await advanceFakeTime(1);
   expect(countPriceRequests("2330")).toBe(2);
   expect(countIndexRequests()).toBe(2);
-  await advance(60_000);
+  await advanceFakeTime(60_000);
   expect(countPriceRequests("2330")).toBe(2);
   expect(countIndexRequests()).toBe(2);
 });
@@ -150,19 +139,16 @@ test("[MKT-R11.3] pauses on the settings page and refreshes at once on return", 
   renderApp("/");
   await settleUntilFirstRequests();
   await clickLink(/查看帳號與設定/, "/settings");
-  await settle();
-  const priceRequests = countPriceRequests("2330");
-  const indexRequests = countIndexRequests();
 
-  await advance(60_000);
-  expect(countPriceRequests("2330")).toBe(priceRequests);
-  expect(countIndexRequests()).toBe(indexRequests);
+  await advanceFakeTime(60_000);
+  expect(countPriceRequests("2330")).toBe(1);
+  expect(countIndexRequests()).toBe(1);
 
   await user.click(screen.getByRole("button", { name: "回儀表板" }));
   await settleUntil(() => {
     expect(getCurrentPath()).toBe("/");
-    expect(countPriceRequests("2330")).toBe(priceRequests + 1);
-    expect(countIndexRequests()).toBe(indexRequests + 1);
+    expect(countPriceRequests("2330")).toBe(2);
+    expect(countIndexRequests()).toBe(2);
   });
 });
 
@@ -173,20 +159,26 @@ test("[MKT-R12.1] refreshes the favorites every 30 seconds only on the 關注 ta
     expect(screen.getByRole("tab", { name: "關注" })).toBeVisible(),
   );
   await user.click(screen.getByRole("tab", { name: "關注" }));
+  // The 關注 tab lists both favorites with their prices.
+  await settleUntil(() => {
+    for (const sid of ["2317", "2454"]) {
+      expect(
+        screen.getByRole("button", { name: new RegExp(`^${sid} ${sid}，[^，]*100`) }),
+      ).toBeVisible();
+    }
+  });
   await clickLink(/^儀表板/, "/");
-  await settle();
   const before = countPriceRequests("2317", "2454");
 
   await clickLink(/^市場/, "/market");
   await settleUntil(() => expect(countPriceRequests("2317", "2454")).toBe(before + 1));
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(countPriceRequests("2317", "2454")).toBe(before + 2);
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(countPriceRequests("2317", "2454")).toBe(before + 3);
-  await advance(10_000);
+  await advanceFakeTime(10_000);
 
   await user.click(screen.getByRole("tab", { name: "持股" }));
-  await settle();
-  await advance(60_000);
+  await advanceFakeTime(60_000);
   expect(countPriceRequests("2317", "2454")).toBe(before + 3);
 });

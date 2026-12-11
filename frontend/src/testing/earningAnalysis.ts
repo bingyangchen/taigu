@@ -38,9 +38,11 @@ export function makePerfR18_1Records(): {
   };
 }
 
-/** The years the earning analysis page's chart has selected, as their columns' data. */
+/** The years the earning analysis page's chart has selected, as their columns name them. */
 export const getPressedYears = (): string[] =>
   screen
-    .queryAllByRole("button", { name: /^\d{4} 年/ })
-    .filter((column) => column.getAttribute("aria-pressed") === "true")
-    .map((column) => column.dataset.year ?? "");
+    .queryAllByRole("button", { name: /^\d{4} 年/, pressed: true })
+    .map(
+      (column) =>
+        /^(\d{4}) 年/.exec(column.getAttribute("aria-label") ?? "")?.[1] ?? "",
+    );

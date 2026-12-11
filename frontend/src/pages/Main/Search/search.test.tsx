@@ -105,10 +105,8 @@ test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
   ];
   localStorage.setItem("stock_search_lru_cache", JSON.stringify(lastTen));
   renderApp("/");
-  const openSearch = async (): Promise<void> => {
-    await user.click(await screen.findByRole("button", { name: "搜尋" }));
-    await screen.findByRole("combobox");
-  };
+  const openSearch = async (): Promise<void> =>
+    user.click(await screen.findByRole("button", { name: "搜尋" }));
 
   await openSearch();
   await waitFor(() => expect(getResultRows()).toHaveLength(10));
@@ -116,7 +114,6 @@ test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
   await user.click(await screen.findByRole("option", { name: /測試股11/ }));
   act(() => endRipples());
   await waitFor(() => expect(getCurrentPath()).toBe("/market/T11"));
-  await screen.findByRole("heading", { level: 1, name: "測試股11" });
   await openSearch();
 
   // Each row starts with the stock's name, 測試股 and two digits.

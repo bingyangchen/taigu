@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { DataRouter } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
@@ -18,7 +18,6 @@ import { stubWorker } from "../../../testing/worker";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
 import Api from "../../../utils/api";
 import { getSidGains } from "../../../utils/capitalGain";
-import { acceptCurrentSession, SESSION_VERSION_KEY } from "../../../utils/session";
 import Dashboard from "../Dashboard/Dashboard";
 import Details from "../Details/Details";
 import EarningAnalysis from "./EarningAnalysis";
@@ -56,20 +55,13 @@ const sendRequest = Api.sendRequest as Mock;
 const user = userEvent.setup();
 let canFetchNames = true;
 let nextId = 1;
-let testNumber = 0;
-
-beforeAll(() => {
-  stubWorker(() => []);
-});
 
 beforeEach(() => {
+  stubWorker(() => []);
   // PERF-R18 and PERF-R19 scenarios take place in 2026.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-08-03T04:00:00Z"));
   mockViewport(DESKTOP);
-  // Each test is a new document: its view history starts empty.
-  localStorage.setItem(SESSION_VERSION_KEY, `test-${++testNumber}`);
-  acceptCurrentSession();
   canFetchNames = true;
   sendRequest.mockReset().mockImplementation(async (endpoint: string) => {
     if (endpoint.startsWith("market/company-names")) {
