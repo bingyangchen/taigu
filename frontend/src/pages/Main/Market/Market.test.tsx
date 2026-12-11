@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { changeMarketPageSubpage } from "../../../redux/slices/MainPageSlice";
 import { fakeAddToFavorites } from "../../../redux/slices/MemoSlice";
@@ -11,6 +11,7 @@ import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
+import { advanceFakeTime } from "../../../testing/fakeTime";
 import { mockNetworkStatus } from "../../../testing/network";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { StockInfo } from "../../../types/stock";
@@ -65,11 +66,6 @@ beforeEach(() => {
     }
     return { data: [] };
   });
-});
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
 });
 
 // Where a click on a row leads, since the detail page is not part of these tests.
@@ -206,7 +202,7 @@ test("[FAV-R12.3] hides the retry button after a scheduled refresh succeeds", as
 
   const refreshIntervalSeconds =
     store.getState().account.subscription.market_refresh_interval_seconds;
-  await act(() => vi.advanceTimersByTimeAsync(refreshIntervalSeconds * 1000));
+  await advanceFakeTime(refreshIntervalSeconds * 1000);
 
   expect(await screen.findByText("1,010")).toBeInTheDocument();
   expect(

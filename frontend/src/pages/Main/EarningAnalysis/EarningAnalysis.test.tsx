@@ -1,13 +1,14 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { DataRouter } from "react-router-dom";
-import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
 import { renderInApp } from "../../../testing/appEnvironment";
+import { getByCombinedText } from "../../../testing/combinedText";
 import {
   getColumnYear,
   getPressedYears,
@@ -79,10 +80,6 @@ beforeEach(() => {
     if (endpoint.startsWith("memo")) return { data: [] };
     return {};
   });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 function trade(
@@ -198,10 +195,6 @@ const yearColumns = (): HTMLElement[] =>
 
 const yearColumn = (year: string): HTMLElement =>
   screen.getByRole("button", { name: new RegExp(`^${year} 年`) });
-
-/** The summary's label, total, capital gain and dividends, as one string. */
-const summaryText = (): string =>
-  screen.getByText(/實現損益$/, { selector: "p" }).parentElement?.textContent ?? "";
 
 /** The waterfall's rows from top to bottom, the total row last. */
 function waterfallRows(): string[] {
@@ -417,7 +410,9 @@ test("[PERF-R17.2] a kind without amounts shows a note in the waterfall's place"
   renderPages("/earning-analysis");
   await pickKind("現金股利");
 
-  expect(summaryText()).toContain("+$25,000");
+  expect(
+    getByCombinedText("實現損益+$25,000資本利得+$25,000現金股利$0"),
+  ).toBeInTheDocument();
   expect(screen.queryByRole("list")).not.toBeInTheDocument();
   expect(
     screen.getByText("還沒有現金股利紀錄。新增後，每檔股票的現金股利會列在這裡。"),
@@ -432,10 +427,14 @@ test("[PERF-R18.1] counts each sell and dividend in its own year", async () => {
   renderPages("/earning-analysis");
 
   await user.click(yearColumn("2025"));
-  expect(summaryText()).toBe("2025 年實現損益+$9,000資本利得+$8,000現金股利+$1,000");
+  expect(
+    getByCombinedText("2025 年實現損益+$9,000資本利得+$8,000現金股利+$1,000"),
+  ).toBeInTheDocument();
 
   await user.click(yearColumn("2026"));
-  expect(summaryText()).toBe("2026 年實現損益-$5,500資本利得-$6,000現金股利+$500");
+  expect(
+    getByCombinedText("2026 年實現損益-$5,500資本利得-$6,000現金股利+$500"),
+  ).toBeInTheDocument();
 });
 
 test("[PERF-R19.1] a year without earnings still has a column", () => {
@@ -491,7 +490,9 @@ test("[PERF-R20.1] a second click on the year shows every year again", async () 
 
   await user.click(yearColumn("2025"));
   expect(getPressedYears()).toEqual([]);
-  expect(summaryText()).toBe("實現損益+$3,500資本利得+$2,000現金股利+$1,500");
+  expect(
+    getByCombinedText("實現損益+$3,500資本利得+$2,000現金股利+$1,500"),
+  ).toBeInTheDocument();
 });
 
 test("[PERF-R20.1] 看全部年度 also clears the year", async () => {
@@ -524,9 +525,13 @@ test("[PERF-R21.1] the total does not follow the kind", async () => {
   const { trades, dividends } = makePerfR18_1Records();
   loadRecords(trades, dividends);
   renderPages("/earning-analysis");
-  expect(summaryText()).toBe("實現損益+$3,500資本利得+$2,000現金股利+$1,500");
+  expect(
+    getByCombinedText("實現損益+$3,500資本利得+$2,000現金股利+$1,500"),
+  ).toBeInTheDocument();
 
   await pickKind("資本利得");
 
-  expect(summaryText()).toBe("實現損益+$3,500資本利得+$2,000現金股利+$1,500");
+  expect(
+    getByCombinedText("實現損益+$3,500資本利得+$2,000現金股利+$1,500"),
+  ).toBeInTheDocument();
 });

@@ -2,7 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import toast, { pushToast } from "../../redux/slices/ToastSlice";
 import { endAnimation } from "../../testing/animation";
@@ -62,10 +62,6 @@ function movePointerOff(element: HTMLElement): void {
 beforeEach(() => {
   document.body.innerHTML = '<div id="toast-root"></div>';
   vi.useFakeTimers();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 test("tells assistive technology about successes politely and about errors at once", async () => {

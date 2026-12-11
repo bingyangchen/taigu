@@ -1,12 +1,13 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { Outlet, type RouteObject } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
+import { beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
 import OfflineNotice from "../components/OfflineNotice/OfflineNotice";
 import Settings from "../pages/Settings/Settings";
 import routes from "../router";
 import { TEST_ACCOUNT } from "../testing/account";
 import { renderApp } from "../testing/app";
+import { advanceFakeTime } from "../testing/fakeTime";
 import { mockNetworkStatus } from "../testing/network";
 import { pressBack } from "../testing/router";
 import Api, { ApiError, ConnectionError } from "./api";
@@ -42,12 +43,8 @@ function failToConnect(): Promise<never> {
   return Promise.reject(new ConnectionError(new TypeError("Failed to fetch")));
 }
 
-async function advance(milliseconds: number): Promise<void> {
-  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
-}
-
 async function flush(): Promise<void> {
-  await advance(0);
+  await advanceFakeTime(0);
 }
 
 const retryButton = (): HTMLElement => screen.getByRole("button", { name: "重試" });
@@ -83,10 +80,6 @@ beforeEach(() => {
   network.setOnline(true);
   sessionStorage.clear();
   sendRequest.mockReset();
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 test("[ACCT-R3.1] sends a logged-out user to the welcome page without drawing the page", async () => {
@@ -177,10 +170,10 @@ describe("before the page is drawn", () => {
     sendRequest.mockImplementation(failToConnect);
 
     renderApp("/records");
-    await advance(9999);
+    await advanceFakeTime(9999);
     expectSpinner();
 
-    await advance(1);
+    await advanceFakeTime(1);
     expectUnreachable();
     expect(screen.queryByText("歷史紀錄頁")).not.toBeInTheDocument();
   });
@@ -188,7 +181,7 @@ describe("before the page is drawn", () => {
   test("[ACCT-R18.4] draws the page after a retry that reads the account", async () => {
     sendRequest.mockImplementation(failToConnect);
     renderApp("/records");
-    await advance(10_000);
+    await advanceFakeTime(10_000);
 
     sendRequest.mockResolvedValue(TEST_ACCOUNT);
     fireEvent.click(retryButton());
@@ -212,10 +205,10 @@ describe("before the page is drawn", () => {
     sendRequest.mockReturnValue(new Promise((resolve) => (respond = resolve)));
     renderApp("/");
 
-    await advance(10_000);
+    await advanceFakeTime(10_000);
     expectUnreachable();
 
-    await advance(5000);
+    await advanceFakeTime(5000);
     await act(async () => respond(TEST_ACCOUNT));
     expect(screen.getByText("儀表板")).toBeInTheDocument();
   });
@@ -228,11 +221,11 @@ describe("before the page is drawn", () => {
 
     network.setOnline(true);
     for (let elapsed = 0; elapsed < 3500; elapsed += 500) {
-      await advance(500);
+      await advanceFakeTime(500);
       expectSpinner();
     }
     sendRequest.mockResolvedValue(TEST_ACCOUNT);
-    await advance(1000);
+    await advanceFakeTime(1000);
 
     expect(screen.getByText("儀表板")).toBeInTheDocument();
   });
@@ -240,15 +233,15 @@ describe("before the page is drawn", () => {
   test("[ACCT-R18.8] blocks another retry for 10 seconds while the retry waits", async () => {
     sendRequest.mockImplementation(failToConnect);
     renderApp("/records");
-    await advance(10_000);
+    await advanceFakeTime(10_000);
 
     sendRequest.mockReturnValue(new Promise(() => {}));
     fireEvent.click(retryButton());
-    await advance(9999);
+    await advanceFakeTime(9999);
     expectUnreachable();
     expect(retryButton()).toHaveAttribute("aria-busy", "true");
 
-    await advance(1);
+    await advanceFakeTime(1);
     expect(retryButton()).not.toHaveAttribute("aria-busy");
   });
 
@@ -276,7 +269,7 @@ describe("before the page is drawn", () => {
     expect(screen.getByText("儀表板")).toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
-    await advance(3000);
+    await advanceFakeTime(3000);
     expect(screen.getByRole("status")).toHaveTextContent("沒有網路連線");
   });
 
@@ -286,15 +279,15 @@ describe("before the page is drawn", () => {
     sendRequest.mockReturnValue(response);
     renderApp("/");
 
-    await advance(8000);
+    await advanceFakeTime(8000);
     network.setOnline(false);
     expectOffline();
 
-    await advance(12_000);
+    await advanceFakeTime(12_000);
     network.setOnline(true);
     await flush();
     expectSpinner();
-    await advance(3000);
+    await advanceFakeTime(3000);
     expectSpinner();
 
     await act(async () => respond(TEST_ACCOUNT));
@@ -324,17 +317,17 @@ describe("before the page is drawn", () => {
     sendRequest.mockImplementation(failToConnect);
 
     await pressBack();
-    await advance(9999);
+    await advanceFakeTime(9999);
     expectSpinner();
 
-    await advance(1);
+    await advanceFakeTime(1);
     expectUnreachable();
   });
 
   test("[ACCT-R18.17] lets the user retry at once when a retry fails to connect", async () => {
     sendRequest.mockImplementation(failToConnect);
     renderApp("/records");
-    await advance(10_000);
+    await advanceFakeTime(10_000);
     sendRequest.mockClear();
 
     fireEvent.click(retryButton());
@@ -342,7 +335,7 @@ describe("before the page is drawn", () => {
 
     expectUnreachable();
     expect(retryButton()).not.toHaveAttribute("aria-busy");
-    await advance(5000);
+    await advanceFakeTime(5000);
     expect(sendRequest).toHaveBeenCalledTimes(1);
   });
 });

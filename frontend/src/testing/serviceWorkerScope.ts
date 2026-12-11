@@ -1,4 +1,4 @@
-import { expect, vi } from "vitest";
+import { expect, type Mock, onTestFinished, vi } from "vitest";
 
 class FakeExtendableEvent extends Event {
   public readonly pending: Promise<unknown>[] = [];
@@ -20,11 +20,21 @@ class FakeFetchEvent extends FakeExtendableEvent {
   }
 }
 
+class FakeMessageEvent extends FakeExtendableEvent {
+  public constructor(
+    public readonly data: unknown,
+    public readonly source: { id: string },
+    public readonly ports: { postMessage: (message: unknown) => void }[],
+  ) {
+    super("message");
+  }
+}
+
 const urlOf = (request: Request | string): string =>
   request instanceof Request ? request.url : String(request);
 
 class FakeCache {
-  public readonly entries = new Map<string, Response>();
+  private readonly entries = new Map<string, Response>();
 
   public async match(request: Request | string): Promise<Response | undefined> {
     return this.entries.get(urlOf(request))?.clone();
@@ -44,7 +54,7 @@ class FakeCache {
 }
 
 class FakeCacheStorage {
-  public readonly caches = new Map<string, FakeCache>();
+  private readonly caches = new Map<string, FakeCache>();
 
   public async open(name: string): Promise<FakeCache> {
     if (!this.caches.has(name)) this.caches.set(name, new FakeCache());
@@ -76,11 +86,46 @@ class FakeCacheStorage {
   }
 }
 
+/** The Cache API a test reads and seeds the worker's caches through. */
+export interface StandInCache {
+  match: (request: Request | string) => Promise<Response | undefined>;
+  put: (request: Request | string, response: Response) => Promise<void>;
+}
+
+/** The Cache Storage API a test reads and seeds the worker's caches through. */
+export interface StandInCacheStorage {
+  has: (name: string) => Promise<boolean>;
+  open: (name: string) => Promise<StandInCache>;
+  keys: () => Promise<string[]>;
+  match: (
+    request: Request | string,
+    options?: { cacheName?: string },
+  ) => Promise<Response | undefined>;
+}
+
+/** A tab the worker controls, as `clients.matchAll` returns it. */
+export interface WorkerClient {
+  id: string;
+  navigate?: (url: string) => unknown;
+}
+
 export interface ServiceWorkerStandIn {
   /** The worker's Cache Storage, in memory. */
-  cacheStorage: FakeCacheStorage;
+  cacheStorage: StandInCacheStorage;
   /** A page's GET request to `url`, which the worker answers. */
   requestFromPage: (url: string) => FakeFetchEvent;
+  /**
+   * A page's `postMessage` to the worker with `data`, from the tab `source`, with
+   * one reply port.
+   */
+  messageFromPage: (
+    data: unknown,
+    source?: WorkerClient,
+  ) => { event: FakeExtendableEvent; port: { postMessage: Mock } };
+  /** The worker taking over from an older one. */
+  activate: () => FakeExtendableEvent;
+  /** Sets the tabs `clients.matchAll` returns; none by default. */
+  setClients: (clients: WorkerClient[]) => void;
   /**
    * Answers the request the worker sent to the network once it has sent it, with
    * `response`, or fails it as `fetch` does without a network.
@@ -93,20 +138,25 @@ export interface ServiceWorkerStandIn {
 /**
  * Runs the app's service worker module as the build ships it: the real
  * `service-worker.ts` and the real Workbox, on a stand-in for the worker's global
- * scope with an in-memory Cache Storage and a network that the test answers. jsdom
- * has neither a service worker scope nor Cache Storage. Call it in a test or
- * `beforeEach`; the globals it stubs are undone when the test ends.
+ * scope with an in-memory Cache Storage, tabs the test sets, and a network that the
+ * test answers. jsdom has neither a service worker scope nor Cache Storage.
+ *
+ * Call it in a test or `beforeEach`. Every global it stands in (`self`, `caches`,
+ * `fetch`, the event classes, `NODE_ENV`) is undone before the next test starts, and
+ * `console.log` is restored when the test ends. It loads the app's modules anew
+ * (`vi.resetModules`), so keep its tests in a file of their own.
  */
 export async function runServiceWorker(): Promise<ServiceWorkerStandIn> {
   // The build compiles Workbox for production, which leaves out its dev checks.
   vi.stubEnv("NODE_ENV", "production");
   const cacheStorage = new FakeCacheStorage();
+  let clients: WorkerClient[] = [];
   const scope = Object.assign(new EventTarget(), {
     // The build replaces this with the files it precaches.
     __WB_MANIFEST: [{ url: "/index.html", revision: "1" }],
     location: new URL("/service-worker.js", window.location.origin),
     caches: cacheStorage,
-    clients: { matchAll: async (): Promise<unknown[]> => [], claim: async () => {} },
+    clients: { matchAll: async () => clients, claim: async () => {} },
     skipWaiting: async () => {},
   });
   vi.stubGlobal("self", scope);
@@ -126,16 +176,27 @@ export async function runServiceWorker(): Promise<ServiceWorkerStandIn> {
         ),
     ),
   );
-  vi.spyOn(console, "log").mockImplementation(() => {});
+  // The worker logs its version when it loads; Workbox, built for production, logs
+  // nothing.
+  const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
+  onTestFinished(() => consoleLog.mockRestore());
   vi.resetModules();
   await import("../service-worker");
 
+  const dispatch = <Event extends FakeExtendableEvent>(event: Event): Event => {
+    scope.dispatchEvent(event);
+    return event;
+  };
   return {
     cacheStorage,
-    requestFromPage: (url) => {
-      const event = new FakeFetchEvent(new Request(url));
-      scope.dispatchEvent(event);
-      return event;
+    requestFromPage: (url) => dispatch(new FakeFetchEvent(new Request(url))),
+    messageFromPage: (data, source = { id: "page" }) => {
+      const port = { postMessage: vi.fn() };
+      return { event: dispatch(new FakeMessageEvent(data, source, [port])), port };
+    },
+    activate: () => dispatch(new FakeExtendableEvent("activate")),
+    setClients: (newClients) => {
+      clients = newClients;
     },
     answerNetwork: async (response) => {
       await vi.waitFor(() => expect(waitingFetch).not.toBeNull());
