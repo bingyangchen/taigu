@@ -2,13 +2,13 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { stubLoginState, TEST_ACCOUNT } from "../testing/account";
+import { TEST_ACCOUNT } from "../testing/account";
 import { endRipples } from "../testing/animation";
 import { renderApp } from "../testing/app";
 import { reloadApp } from "../testing/appEnvironment";
 import { DESKTOP_FIREFOX, openInBrowser } from "../testing/appInstall";
-import { stubEmptyAccount, waitForEmptyDashboard } from "../testing/dashboard";
-import { stubFetch } from "../testing/fetch";
+import { waitForEmptyDashboard } from "../testing/dashboard";
+import { stubAppBackend } from "../testing/mainStartup";
 import { getCurrentPath } from "../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../testing/viewport";
 
@@ -42,8 +42,7 @@ function getPageMeta(): {
 
 test("[PUB-R3.3] opens the privacy policy on the same screen from the settings page in the PWA", async () => {
   mockViewport({ ...PHONE_PORTRAIT, isPWA: true });
-  const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   const open = vi.spyOn(window, "open").mockImplementation(() => null);
   renderApp("/settings");
 
@@ -99,7 +98,7 @@ test.each([
   "[PUB-R5.1] shows the 404 page without the navigation in the %s layout",
   (_, viewport) => {
     mockViewport(viewport);
-    stubLoginState(stubFetch(), null);
+    stubAppBackend({ loggedInAs: null });
 
     renderApp("/abc");
 
@@ -113,7 +112,7 @@ test.each([
 );
 
 test("[PUB-R5.2] returns from the 404 page to the dashboard", async () => {
-  stubEmptyAccount();
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/records/abc");
   expectNotFoundPage();
   expect(getCurrentPath()).toBe("/records/abc");
@@ -139,7 +138,7 @@ test("[PUB-R6.1] declares the privacy policy's title, canonical URL and descript
 
 test("[PUB-R6.2] switches to the login page's title and noindex", async () => {
   openInBrowser(DESKTOP_FIREFOX);
-  stubLoginState(stubFetch(), null);
+  stubAppBackend({ loggedInAs: null });
   renderApp("/welcome");
   const header = await screen.findByRole("banner");
   expect(getPageMeta()).toMatchObject({

@@ -2,10 +2,11 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 
-import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
-import { type FetchStub, stubFetch } from "../../../testing/fetch";
+import type { FetchStub } from "../../../testing/fetch";
+import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath, pressBack } from "../../../testing/router";
 import {
   DESKTOP,
@@ -21,8 +22,7 @@ const SENT_MESSAGE = "問題回報已送出，感謝你的回饋。";
 /** Opens the settings page of a logged-in user on `viewport`. */
 async function openSettings(viewport: Viewport): Promise<FetchStub> {
   mockViewport(viewport);
-  const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   backend.on("post", "issue-reports", { body: { id: 1 } });
   renderApp("/settings");
   await screen.findByRole("button", { name: "問題回報" });

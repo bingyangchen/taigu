@@ -6,8 +6,9 @@ import { store } from "../redux/store";
 import { stubLoginState, TEST_ACCOUNT } from "../testing/account";
 import { renderApp } from "../testing/app";
 import { reloadApp } from "../testing/appEnvironment";
-import { stubEmptyAccount, waitForEmptyDashboard } from "../testing/dashboard";
+import { waitForEmptyDashboard } from "../testing/dashboard";
 import type { FetchStub } from "../testing/fetch";
+import { stubAppBackend, stubMainStartup } from "../testing/mainStartup";
 import { getCurrentPath } from "../testing/router";
 import { DESKTOP, mockViewport } from "../testing/viewport";
 
@@ -45,7 +46,7 @@ async function settle(): Promise<void> {
 }
 
 test("[USAGE-R1.1] records the web when the dashboard opens in a browser tab", async () => {
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
 
   renderApp("/");
 
@@ -55,7 +56,7 @@ test("[USAGE-R1.1] records the web when the dashboard opens in a browser tab", a
 
 test("[USAGE-R1.2] records the PWA when the dashboard opens in the PWA", async () => {
   mockViewport({ ...DESKTOP, isPWA: true });
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
 
   renderApp("/");
 
@@ -64,7 +65,7 @@ test("[USAGE-R1.2] records the PWA when the dashboard opens in the PWA", async (
 });
 
 test("[USAGE-R1.3] records the web when the settings page opens directly", async () => {
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
 
   renderApp("/settings");
 
@@ -73,9 +74,10 @@ test("[USAGE-R1.3] records the web when the settings page opens directly", async
 });
 
 test("[USAGE-R1.4] records the web once the login leads to the dashboard", async () => {
-  const backend = stubEmptyAccount(null);
+  const backend = stubAppBackend({ loggedInAs: null });
   backend.on("post", "account/google-login", () => {
     stubLoginState(backend, TEST_ACCOUNT);
+    stubMainStartup(backend);
     return {};
   });
   renderApp("/");
@@ -94,7 +96,7 @@ test("[USAGE-R1.4] records the web once the login leads to the dashboard", async
 });
 
 test("[USAGE-R1.7] records the web when the user returns to the tab", async () => {
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/");
   await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
@@ -105,7 +107,7 @@ test("[USAGE-R1.7] records the web when the user returns to the tab", async () =
 });
 
 test("[USAGE-R1.8] records the web when the user moves to another page", async () => {
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/");
   await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
@@ -117,7 +119,7 @@ test("[USAGE-R1.8] records the web when the user moves to another page", async (
 });
 
 test("[USAGE-R1.10] records nothing on a page that needs no login", async () => {
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
 
   renderApp("/privacy-policy");
   expect(
@@ -132,7 +134,7 @@ test("[USAGE-R1.10] records nothing on a page that needs no login", async () => 
 });
 
 test("[USAGE-R1.11] shows no error when the backend cannot be reached on return", async () => {
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/");
   await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
@@ -150,7 +152,7 @@ test("[USAGE-R1.11] shows no error when the backend cannot be reached on return"
 
 test("[USAGE-R1.12] records the PWA when the user returns to the PWA", async () => {
   mockViewport({ ...DESKTOP, isPWA: true });
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/");
   await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["pwa"]));
@@ -161,7 +163,7 @@ test("[USAGE-R1.12] records the PWA when the user returns to the PWA", async () 
 });
 
 test("[USAGE-R1.13] records the web on the next page after a failed record", async () => {
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/");
   await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
@@ -181,7 +183,7 @@ test("[USAGE-R1.13] records the web on the next page after a failed record", asy
 });
 
 test("[USAGE-R1.14] returns to the page after the login ends while the tab is hidden", async () => {
-  const backend = stubEmptyAccount();
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/settings");
   expect(await screen.findByText("問題回報")).toBeInTheDocument();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
@@ -211,7 +213,9 @@ test("[USAGE-R1.14] returns to the page after the login ends while the tab is hi
 });
 
 function stubSuperuserBackend(): FetchStub {
-  const backend = stubEmptyAccount({ ...TEST_ACCOUNT, is_superuser: true });
+  const backend = stubAppBackend({
+    loggedInAs: { ...TEST_ACCOUNT, is_superuser: true },
+  });
   const pending = () => new Promise<never>(() => {});
   for (const endpoint of [
     "admin/usage",
