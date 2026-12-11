@@ -1,34 +1,35 @@
-PUB-R3.2 與 PUB-R3.3 要先執行 `make start`，再照下面的做法用安裝好的 PWA 開啟 Taigu。本機的開發環境沒辦法從手機開啟，所以用桌面 Chrome 安裝的 PWA 檢查：
+PUB-R3.2 與 PUB-R3.3 要先執行 `make start`，再照下面的做法從手機的主畫面開啟安裝好的 Taigu PWA：
 
-1. 如果還沒把 Taigu 安裝成 app，用 Chrome 開啟 `https://local.taigu.tw`，點網址列右側的安裝圖示，再點「安裝」。
-2. 從 macOS 的 Dock 或「應用程式」資料夾開啟安裝成 app 的 Taigu。
-3. 要查看 PWA 目前的網址時，在 PWA 的視窗按 Cmd+Option+I 開啟 DevTools，在 Console 執行 `location.pathname`。
+1. 用下面其中一種方式，在手機或 iOS 模擬器的瀏覽器開啟開發環境：
+   - 照 `README.md` 的「Open the Development Server to Other Devices」執行 `make tunnel`，在 Android 手機或 iPhone 開啟它印出的網址。
+   - 照 `tests/manual/app-install.md` 開頭「用手機」的做法設定手機，開啟 `https://local.taigu.tw`。
+   - 照 `tests/manual/app-install.md` 開頭「用 iOS 模擬器」的做法設定模擬器，在 iPhone 17 的 Safari 開啟 `https://local.taigu.tw`。
+2. 如果主畫面還沒有 Taigu 的圖示，把 Taigu 加到主畫面：iPhone 與 iOS 模擬器在 Safari 依序點網址列旁的「⋯」、「分享」、分享選單最下面一排的「更多」與「加入主畫面」，確認「打開為網頁 App」已開啟，再點「加入」；Android 手機在 Chrome 從右上角的選單把 Taigu 安裝到主畫面。
+3. 點主畫面上 Taigu 的圖示。
 
 ## PUB-R3.2 在 PWA 裡點「服務條款」
 
-`[PUB-R3.2]` 的 test 讓 `(display-mode: standalone)` 這個 media query 成立，確認頁尾的連結在同一個畫面開啟服務條款，返回按鈕回到歡迎頁。從主畫面開啟的 Taigu 是不是真的符合這個 media query、連結有沒有留在 PWA 的視窗裡，只能在安裝好的 PWA 確認。
+`[PUB-R3.2]` 的 test 讓 `(display-mode: standalone)` 這個 media query 成立，確認頁尾的連結在同一個畫面開啟服務條款，返回按鈕回到歡迎頁。從主畫面開啟的 Taigu 是不是真的符合這個 media query，取決於瀏覽器與 manifest，只能在安裝好的 PWA 確認；符合時點連結不會開啟瀏覽器。
 
-1. 用安裝好的 PWA 開啟 Taigu。
-2. 如果畫面不是歡迎頁，點側邊欄或底部導覽列的頭像進入設定頁，點「登出」，再點確認視窗裡的「登出」。
-3. 如果第 2 步登出了，關閉 PWA 的視窗，再重新開啟 PWA。
+1. 從主畫面開啟 Taigu 的 PWA。
+2. 如果畫面不是歡迎頁，點底部導覽列的頭像進入設定頁，點「登出」，再點確認視窗裡的「登出」。
+3. 如果第 2 步登出了，在手機的 app switcher 把 Taigu 的 PWA 滑掉，再從主畫面重新開啟。
 4. 捲到頁尾。
 5. 點選頁尾的「服務條款」。
-6. 點選服務條款左上角的返回按鈕（滑鼠移入時顯示「返回」）。
 
-預期：步驟 5 之後同一個 PWA 視窗顯示服務條款，Chrome 沒有開啟新的分頁或視窗；步驟 6 之後 PWA 回到歡迎頁。
+預期：步驟 5 之後同一個 PWA 畫面顯示服務條款，手機沒有開啟瀏覽器。
 
 ## PUB-R3.3 在 PWA 裡從設定頁開啟隱私權政策
 
-`[PUB-R3.3]` 的 test 確認設定頁在 PWA 裡用 `window.open("/privacy-policy", "_self")` 開啟隱私權政策，再模擬重新載入頁面，確認返回按鈕回到設定頁。`_self` 有沒有讓頁面留在 PWA 的視窗裡，以及重新載入之後返回按鈕能不能回到上一個頁面，都是瀏覽器的行為，只能在安裝好的 PWA 確認。
+`[PUB-R3.3]` 的 test 確認設定頁在 PWA 裡用 `window.open("/privacy-policy", "_self")` 開啟隱私權政策，再模擬重新載入頁面，確認返回按鈕回到設定頁。`_self` 有沒有讓頁面留在 PWA 的畫面裡，以及重新載入之後返回按鈕能不能回到上一個頁面，都是瀏覽器的行為，只能在安裝好的 PWA 確認。
 
-1. 用安裝好的 PWA 開啟 Taigu。
-2. 如果畫面是歡迎頁，點頁首的「登入」，再用 Google 帳號登入。
-3. 點側邊欄或底部導覽列的頭像進入設定頁。
+1. 從主畫面開啟 Taigu 的 PWA。
+2. 如果畫面是歡迎頁，點頁首的「登入」，再點「以測試帳號登入」。
+3. 點底部導覽列的頭像進入設定頁。
 4. 點選「關於」區塊的「隱私權政策」。
-5. 確認 PWA 的網址。
-6. 點選隱私權政策左上角的返回按鈕（滑鼠移入時顯示「返回」）。
+5. 點選隱私權政策左上角的返回按鈕。
 
-預期：步驟 4 之後同一個 PWA 視窗顯示隱私權政策，Chrome 沒有開啟新的分頁或視窗；步驟 5 的網址是 `/privacy-policy`；步驟 6 之後 PWA 回到設定頁。
+預期：步驟 4 之後同一個 PWA 畫面顯示隱私權政策，手機沒有開啟瀏覽器；步驟 5 之後 PWA 回到設定頁。
 
 ## PUB-R7.1 不執行 JavaScript 抓取服務條款
 
