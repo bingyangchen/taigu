@@ -108,8 +108,8 @@ export default defineConfig({
     ],
     mockReset: true,
 
-    // Undone after each test even when an assertion fails first, which a test's own
-    // unstub would skip.
+    // Every `vi.stubGlobal` is undone before the next test starts, so a forgotten
+    // unstub leaks nothing, and a stub made in `beforeAll` never reaches a test.
     unstubGlobals: true,
   },
 });
