@@ -23,3 +23,31 @@ test("an unreachable backend fails every request until it is back", async () => 
   backend.setReachable(true);
   expect(await (await fetch(url)).json()).toEqual({ data: [] });
 });
+
+// A test that answers only some requests to an endpoint, such as the quotes of some
+// stocks, leaves the rest to the rules it set earlier or to the fallback.
+test("a function that returns nothing leaves the request to the next rule", async () => {
+  const backend = stubFetch(() => ({ body: "fallback" }));
+  backend.on("get", "market/current-stock-info", () => ({ body: "path" }));
+  backend.on("get", "market/current-stock-info?sids=2330", (request) =>
+    request.query.get("fresh") === "1" ? { body: "2330" } : undefined,
+  );
+  backend.on("get", "favorites", () => undefined);
+  const read = async (endpoint: string) =>
+    (await fetch(`${Env.backendUrl}${endpoint}`)).json();
+
+  expect(await read("market/current-stock-info?sids=2330&fresh=1")).toBe("2330");
+  expect(await read("market/current-stock-info?sids=2330")).toBe("path");
+  expect(await read("favorites")).toBe("fallback");
+});
+
+// Declined by every rule and with no fallback, the request is unanswered, which
+// fails the test when it ends.
+test.fails("a request that every rule declines is unanswered", async () => {
+  const backend = stubFetch();
+  backend.on("get", "favorites", () => undefined);
+
+  await expect(fetch(`${Env.backendUrl}favorites`)).rejects.toThrow(
+    "The fetch stub has no response for",
+  );
+});
