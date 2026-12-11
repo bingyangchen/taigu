@@ -307,7 +307,6 @@ test("[REC-R9.2] deletes a cash dividend on the edit page in the narrow layout",
   expect(currentPath).toBe("/records/cash-dividend/4/edit");
   await user.click(screen.getByRole("button", { name: "刪除現金股利" }));
   const dialog = await screen.findByRole("dialog", { name: "刪除現金股利？" });
-  expect(within(dialog).getByText("入帳金額").parentElement).toHaveTextContent("1,500");
   await user.click(within(dialog).getByRole("button", { name: "刪除現金股利" }));
   await settle();
 
@@ -333,8 +332,6 @@ test("[REC-R9.3] deletes a trade record from the editor window", async () => {
       "刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。",
     ),
   ).toBeInTheDocument();
-  expect(dialog).toHaveTextContent("買進");
-  expect(dialog).toHaveTextContent("1,000 股");
   await user.click(within(dialog).getByRole("button", { name: "刪除交易紀錄" }));
   await settle();
 
@@ -475,10 +472,6 @@ test("[PLAN-R12.1] opens the delete confirmation from the editor", async () => {
   expect(
     within(dialog).getByText("刪除後，這個目標價提醒不會再出現在買賣計畫中。"),
   ).toBeInTheDocument();
-  expect(dialog).toHaveTextContent("2330 台積電");
-  expect(within(dialog).getByText("目標價").parentElement).toHaveTextContent("500");
-  expect(within(dialog).getByText("類型").parentElement).toHaveTextContent("買進");
-  expect(within(dialog).getByText("股數").parentElement).toHaveTextContent("1,000 股");
   expect(
     within(dialog).getByRole("button", { name: "刪除買賣計畫" }),
   ).toBeInTheDocument();

@@ -24,8 +24,6 @@ import {
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useSecurityType } from "../../utils/useSecurityType";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
-import DeletePreview from "../DeletePreview/DeletePreview";
-import DollarSign from "../DollarSign/DollarSign";
 import type { Notice } from "../NoticeText/NoticeText";
 import {
   EditorBody,
@@ -143,7 +141,6 @@ export default function TradePlanEditor({
   const [saved, setSaved] = useState<SavedPlan | null>(null);
 
   const isSubmittingRef = useRef(false);
-  const hasDeletedRef = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const stockPickerRef = useRef<StockPickerHandle>(null);
   const quantityInputRef = useRef<HTMLInputElement>(null);
@@ -441,41 +438,14 @@ export default function TradePlanEditor({
       </RecordEditorFrame>
       {isCheckingDelete && plan && (
         <CheckDeleteModal
-          hideModal={() => {
-            if (hasDeletedRef.current) close();
-            else setIsCheckingDelete(false);
-          }}
+          onCancel={() => setIsCheckingDelete(false)}
           title="刪除買賣計畫？"
           description="刪除後，這個目標價提醒不會再出現在買賣計畫中。"
           submitLabel="刪除買賣計畫"
           isWaiting={isWaiting}
-          nested
-          onDelete={async () => {
-            await dispatch(deletePlan(plan.id)).unwrap();
-            hasDeletedRef.current = true;
-          }}
-        >
-          <DeletePreview
-            title={`${plan.sid} ${plan.company_name}`}
-            details={[
-              {
-                label: "目標價",
-                value: (
-                  <>
-                    <DollarSign />
-                    {plan.target_price.toLocaleString()}
-                  </>
-                ),
-              },
-              {
-                label: "類型",
-                value: tradeSideToLabel[plan.plan_type],
-                tone: plan.plan_type,
-              },
-              { label: "股數", value: `${plan.target_quantity.toLocaleString()} 股` },
-            ]}
-          />
-        </CheckDeleteModal>
+          onDelete={() => dispatch(deletePlan(plan.id)).unwrap()}
+          onDeleted={close}
+        />
       )}
     </>
   );

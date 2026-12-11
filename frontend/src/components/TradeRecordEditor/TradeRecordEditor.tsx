@@ -63,8 +63,6 @@ import {
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import { useSecurityType } from "../../utils/useSecurityType";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
-import DeletePreview from "../DeletePreview/DeletePreview";
-import DollarSign from "../DollarSign/DollarSign";
 import type { Notice } from "../NoticeText/NoticeText";
 import {
   EditorBody,
@@ -305,7 +303,6 @@ export default function TradeRecordEditor({
   const [saved, setSaved] = useState<SavedTrade | null>(null);
 
   const isSubmittingRef = useRef(false);
-  const hasDeletedRef = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const stockPickerRef = useRef<StockPickerHandle>(null);
   const dateFieldRef = useRef<EditorDateFieldHandle>(null);
@@ -899,45 +896,14 @@ export default function TradeRecordEditor({
       </RecordEditorFrame>
       {isCheckingDelete && record && (
         <CheckDeleteModal
-          hideModal={() => {
-            if (hasDeletedRef.current) close();
-            else setIsCheckingDelete(false);
-          }}
+          onCancel={() => setIsCheckingDelete(false)}
           title="刪除交易紀錄？"
           description="刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。"
           submitLabel="刪除交易紀錄"
           isWaiting={isWaiting}
-          nested
-          onDelete={async () => {
-            await dispatch(deleteRecord(record.id)).unwrap();
-            hasDeletedRef.current = true;
-          }}
-        >
-          <DeletePreview
-            title={`${record.sid} ${record.company_name}`}
-            meta={record.deal_time}
-            details={[
-              {
-                label: "成交單價",
-                value: (
-                  <>
-                    <DollarSign />
-                    {record.deal_price.toLocaleString()}
-                  </>
-                ),
-              },
-              {
-                label: "類型",
-                value: tradeSideToLabel[getTradeSide(record)],
-                tone: getTradeSide(record),
-              },
-              {
-                label: "股數",
-                value: `${Math.abs(record.deal_quantity).toLocaleString()} 股`,
-              },
-            ]}
-          />
-        </CheckDeleteModal>
+          onDelete={() => dispatch(deleteRecord(record.id)).unwrap()}
+          onDeleted={close}
+        />
       )}
     </>
   );
