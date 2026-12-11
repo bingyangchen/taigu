@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
@@ -16,19 +16,7 @@ import {
 
 const user = userEvent.setup({ delay: null });
 
-// jsdom has no element scrolling, which the settings page uses to restore its position.
-Element.prototype.scrollTo = () => {};
-
 const SENT_MESSAGE = "問題回報已送出，感謝你的回饋。";
-
-beforeEach(() => {
-  // The cookie the backend sets with the account; write requests carry it.
-  document.cookie = "csrftoken=test-csrf-token";
-});
-
-afterEach(() => {
-  document.cookie = "csrftoken=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-});
 
 /** Opens the settings page of a logged-in user on `viewport`. */
 async function openSettings(viewport: Viewport): Promise<FetchStub> {

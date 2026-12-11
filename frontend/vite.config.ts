@@ -107,5 +107,9 @@ export default defineConfig({
       "src/**/*.{spec,test}.{js,jsx,ts,tsx}",
     ],
     mockReset: true,
+
+    // Undone after each test even when an assertion fails first, which a test's own
+    // unstub would skip.
+    unstubGlobals: true,
   },
 });
