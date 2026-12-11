@@ -51,7 +51,11 @@ export interface FetchStub {
   /** Every request sent since the stub started, in order. */
   requests: RecordedRequest[];
 
-  /** The requests that `on(method, endpoint, ...)` would answer, in order. */
+  /**
+   * Every request to `method endpoint` that carries the endpoint's query parameters,
+   * in order, whichever rule answered it. So `requestsTo("get", "account/me")` also
+   * returns the token refresh's `account/me?check_session=1`.
+   */
   requestsTo: (method: string, endpoint: string) => RecordedRequest[];
 }
 
@@ -114,7 +118,7 @@ function matches(pattern: RequestPattern, request: RecordedRequest): boolean {
  * lists it, because a page that swallows the failure would otherwise pass.
  *
  * Tests that use it also call `Api.connectStore(store.dispatch)`, as the app does on
- * load, unless they render through `renderApp`, which does.
+ * load, unless they render through `renderInApp` or `renderApp`, which do.
  */
 export function stubFetch(fallback?: Responder): FetchStub {
   const rules: Rule[] = [];

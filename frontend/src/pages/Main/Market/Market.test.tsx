@@ -2,7 +2,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { changeMarketPageSubpage } from "../../../redux/slices/MainPageSlice";
 import { fakeAddToFavorites } from "../../../redux/slices/MemoSlice";
@@ -51,15 +51,6 @@ function makeStockPrice(
 ): StockPrice {
   return { sid, name, close, fluct_price: fluctPrice, quantity };
 }
-
-beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
-});
 
 beforeEach(() => {
   mockNetworkStatus().setOnline(true);

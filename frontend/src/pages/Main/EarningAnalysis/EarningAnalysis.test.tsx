@@ -54,12 +54,6 @@ let canFetchNames = true;
 let nextId = 1;
 
 beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
   stubWorker(() => []);
 });
 
@@ -90,8 +84,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  localStorage.removeItem(SESSION_VERSION_KEY);
-  acceptCurrentSession();
 });
 
 function trade(

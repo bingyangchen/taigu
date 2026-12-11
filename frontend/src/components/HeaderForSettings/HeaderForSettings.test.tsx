@@ -4,27 +4,27 @@ import type { DataRouter } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import Overview from "../../pages/Settings/Overview/Overview";
-import { store } from "../../redux/store";
 import { endRipples } from "../../testing/animation";
-import { pressBack, renderInBrowserRouter } from "../../testing/router";
+import { renderInApp } from "../../testing/appEnvironment";
+import { pressBack } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import HeaderForSettings from "./HeaderForSettings";
 
 vi.mock("../../utils/api", () => ({
   ApiError: class extends Error {},
-  default: { sendRequest: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 
 const user = userEvent.setup();
 
 function renderSettings(initialPath = "/"): DataRouter {
-  return renderInBrowserRouter(
+  return renderInApp(
     [
       { path: "/", element: <p>儀表板</p> },
       { path: "/settings", element: <Overview /> },
       { path: "/settings/data-controls", element: <HeaderForSettings /> },
     ],
-    { initialPath, store },
+    { initialPath },
   );
 }
 

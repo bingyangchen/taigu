@@ -2,8 +2,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
+import { renderInApp } from "../../../testing/appEnvironment";
 import {
   ANDROID_CHROME,
   IPAD_CHROME,
@@ -16,7 +16,6 @@ import {
   openInBrowser,
   sendInstallPromptEvent,
 } from "../../../testing/appInstall";
-import { renderInBrowserRouter } from "../../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import {
   listenForInstallPrompt,
@@ -26,7 +25,7 @@ import Overview from "./Overview";
 
 vi.mock("../../../utils/api", () => ({
   ApiError: class extends Error {},
-  default: { sendRequest: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 
 const user = userEvent.setup({ delay: null });
@@ -40,9 +39,8 @@ beforeEach(() => {
 });
 
 function renderSettings(): void {
-  renderInBrowserRouter([{ path: "/settings", element: <Overview /> }], {
+  renderInApp([{ path: "/settings", element: <Overview /> }], {
     initialPath: "/settings",
-    store,
   });
 }
 

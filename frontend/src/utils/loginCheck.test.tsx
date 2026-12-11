@@ -8,7 +8,6 @@ import myRouter from "../router";
 import { TEST_ACCOUNT } from "../testing/account";
 import { renderApp } from "../testing/app";
 import { mockNetworkStatus } from "../testing/network";
-import { stubResizeObserver } from "../testing/resizeObserver";
 import { pressBack } from "../testing/router";
 import Api, { ApiError, ConnectionError } from "./api";
 import { requireLogin } from "./loginCheck";
@@ -81,7 +80,6 @@ function getPaths(routes: RouteObject[] | undefined): string[] {
 beforeEach(() => {
   vi.useFakeTimers();
   network = mockNetworkStatus();
-  stubResizeObserver();
   network.setOnline(true);
   sessionStorage.clear();
   sendRequest.mockReset();

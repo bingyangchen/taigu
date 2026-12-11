@@ -76,12 +76,6 @@ function renderWithStore(
 }
 
 beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
   mockViewport(DESKTOP);
 });
 

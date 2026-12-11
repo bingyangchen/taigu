@@ -96,13 +96,6 @@ async function advance(milliseconds: number): Promise<void> {
 }
 
 beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
-
   // jsdom has no Worker; the inventory histogram does not matter here.
   stubWorker(() => []);
 });

@@ -123,13 +123,6 @@ function getDot(light: HTMLElement | null): Element | null {
 }
 
 beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
-
   // jsdom has no Worker; only the holdings matter to these tests.
   stubWorker(() => ({
     tradeRecords: hasHolding ? [HOLDING] : [],

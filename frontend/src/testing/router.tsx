@@ -2,16 +2,15 @@
 // and `MemoryRouter` is not. `pressBack` and `getCurrentPath` act on the one rendered
 // last.
 
-import type { Store } from "@reduxjs/toolkit";
 import { act, render } from "@testing-library/react";
 import React, {
   createContext,
+  type JSXElementConstructor,
   type ReactNode,
   useContext,
   useEffect,
   useState,
 } from "react";
-import { Provider } from "react-redux";
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -69,12 +68,48 @@ export function TestRouter({
   );
 }
 
+/** A component that puts the page in a context, such as a store's `Provider`. */
+export type PageWrapper = JSXElementConstructor<{ children: ReactNode }>;
+
+/** Unmounts the page that a browser router shows, and stops its router. */
+export function closePage(): void {
+  if (!shownPage) return;
+  shownPage.unmount();
+  shownPage.router.dispose();
+  shownPage = null;
+}
+
+/**
+ * Renders a browser router that the caller made, for a helper that makes it as the
+ * app does (see `reloadApp`). It closes the page shown before, and `pressBack` and
+ * `getCurrentPath` act on the new one. The router stops when the test ends.
+ */
+export function showBrowserRouter(
+  router: DataRouter,
+  { wrapper }: { wrapper?: PageWrapper } = {},
+): DataRouter {
+  closePage();
+  const entry = { router, historyKind: "browser" as const };
+  current = entry;
+  const { unmount } = render(<RouterProvider router={router} />, { wrapper });
+  const page = { router, unmount };
+  shownPage = page;
+  onTestFinished(() => {
+    router.dispose();
+    if (current === entry) current = null;
+    if (shownPage === page) shownPage = null;
+  });
+  return router;
+}
+
 /**
  * Renders `routes` as the app renders its route table: in a router on the browser's
  * own history, so `window.location`, `window.history.state.idx` and `history.go`
  * behave as in the app (`Nav`, `navigateBack` and `goBackInHistory` read them). It
  * opens at `initialPath` by replacing the current entry, so the entries that earlier
  * tests of the file pushed stay behind it, as earlier sites stay behind a tab's page.
+ * `wrapper` puts the page in a context, as RTL's `render` option does.
+ *
  * Rendering again in the same test replaces the page: the earlier one unmounts and
  * its router stops. It is not a reload, since the store and every module's state
  * stay as they were. Every router stops when the test ends, so none follows the
@@ -84,31 +119,13 @@ export function TestRouter({
  */
 export function renderInBrowserRouter(
   routes: RouteObject[],
-  { initialPath = "/", store }: { initialPath?: string; store?: Store } = {},
+  { initialPath = "/", wrapper }: { initialPath?: string; wrapper?: PageWrapper } = {},
 ): DataRouter {
-  if (shownPage) {
-    shownPage.unmount();
-    shownPage.router.dispose();
-  }
-
+  closePage();
   // A null state, as on a page the tab has just loaded, so the router numbers the
   // entry 0.
   window.history.replaceState(null, "", initialPath);
-  const router = createBrowserRouter(routes);
-  const entry = { router, historyKind: "browser" as const };
-  current = entry;
-  const routerElement = <RouterProvider router={router} />;
-  const { unmount } = render(
-    store ? <Provider store={store}>{routerElement}</Provider> : routerElement,
-  );
-  const page = { router, unmount };
-  shownPage = page;
-  onTestFinished(() => {
-    router.dispose();
-    if (current === entry) current = null;
-    if (shownPage === page) shownPage = null;
-  });
-  return router;
+  return showBrowserRouter(createBrowserRouter(routes), { wrapper });
 }
 
 function getCurrent(): NonNullable<typeof current> {

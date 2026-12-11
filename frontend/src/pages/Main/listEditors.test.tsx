@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
 import { Route, Routes, useLocation } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { TradePlanEditor } from "../../components";
 import accountReducer from "../../redux/slices/AccountSlice";
@@ -219,15 +219,6 @@ async function replaceValue(input: HTMLInputElement, value: string): Promise<voi
   await user.clear(input);
   await user.type(input, value);
 }
-
-beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
-});
 
 beforeEach(() => {
   vi.useFakeTimers();

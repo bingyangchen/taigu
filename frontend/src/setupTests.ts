@@ -25,6 +25,23 @@ Object.assign(globalThis, {
 // option into view. Test files that run in the node environment have no DOM.
 if (typeof Element !== "undefined") Element.prototype.scrollIntoView = vi.fn();
 
+// jsdom has no IntersectionObserver or ResizeObserver, which every browser Taigu
+// supports has. These observe nothing; a test that needs the callback stubs its own.
+class NoopObserver {
+  public observe(): void {}
+  public unobserve(): void {}
+  public disconnect(): void {}
+  public takeRecords(): [] {
+    return [];
+  }
+}
+if (typeof window !== "undefined") {
+  Object.assign(window, {
+    IntersectionObserver: NoopObserver,
+    ResizeObserver: NoopObserver,
+  });
+}
+
 installWebLocks();
 refuseRequestsWithoutStub();
 

@@ -1,8 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { store } from "../../redux/store";
-import { renderInBrowserRouter } from "../../testing/router";
+import { renderInApp } from "../../testing/appEnvironment";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import Api, { ApiError, ConnectionError } from "../../utils/api";
 import { SessionChangedError } from "../../utils/session";
@@ -11,7 +10,7 @@ import Login from "./Login";
 vi.mock("../../utils/api", () => ({
   ApiError: class extends Error {},
   ConnectionError: class extends TypeError {},
-  default: { sendRequest: vi.fn(), clearCache: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn(), clearCache: vi.fn() },
 }));
 
 const sendRequest = vi.mocked(Api.sendRequest);
@@ -21,16 +20,15 @@ const CANCELED_PATH = "/login?error=access_denied&state=google-state";
 beforeEach(() => {
   sendRequest.mockReset();
   mockViewport(PHONE_PORTRAIT);
-  document.body.innerHTML = '<div id="toast-root"></div>';
 });
 
 function renderLogin(initialPath = GOOGLE_RESULT_PATH): void {
-  renderInBrowserRouter(
+  renderInApp(
     [
       { path: "/", element: <p>儀表板</p> },
       { path: "/login", element: <Login /> },
     ],
-    { initialPath, store },
+    { initialPath },
   );
 }
 

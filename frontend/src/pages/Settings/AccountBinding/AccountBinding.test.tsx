@@ -2,10 +2,9 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
-import { removeToast } from "../../../redux/slices/ToastSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
-import { renderInBrowserRouter } from "../../../testing/router";
+import { renderInApp } from "../../../testing/appEnvironment";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { Account } from "../../../types";
 import Api, { ApiError, ConnectionError } from "../../../utils/api";
@@ -13,7 +12,7 @@ import AccountBinding from "./AccountBinding";
 
 vi.mock("../../../utils/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../utils/api")>()),
-  default: { sendRequest: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 
 const GOOGLE_RESULT_PATH =
@@ -22,10 +21,6 @@ const ORIGINAL_EMAIL = "original@example.com";
 
 beforeEach(() => {
   mockViewport(PHONE_PORTRAIT);
-  for (const toast of store.getState().toast.toasts) {
-    store.dispatch(removeToast(toast.id));
-  }
-
   // The store keeps a thunk's result only when its pending action came first.
   store.dispatch(fetchAccountInfo.pending("request-id"));
   store.dispatch(
@@ -34,10 +29,9 @@ beforeEach(() => {
 });
 
 async function expectToastsAfterGoogle(texts: string[]): Promise<void> {
-  renderInBrowserRouter(
-    [{ path: "/settings/account-binding", element: <AccountBinding /> }],
-    { initialPath: GOOGLE_RESULT_PATH, store },
-  );
+  renderInApp([{ path: "/settings/account-binding", element: <AccountBinding /> }], {
+    initialPath: GOOGLE_RESULT_PATH,
+  });
   await waitFor(() =>
     expect(store.getState().toast.toasts.map((toast) => toast.text)).toEqual(texts),
   );
@@ -74,9 +68,8 @@ test("[ACCT-R13.10] shows that Taigu cannot be reached when starting the binding
   vi.mocked(Api.sendRequest).mockRejectedValue(
     new ConnectionError(new TypeError("Failed to fetch")),
   );
-  renderInBrowserRouter([{ path: bindingPath, element: <AccountBinding /> }], {
+  renderInApp([{ path: bindingPath, element: <AccountBinding /> }], {
     initialPath: bindingPath,
-    store,
   });
 
   fireEvent.click(screen.getByRole("button", { name: "更換綁定的帳號" }));

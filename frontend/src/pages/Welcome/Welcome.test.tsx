@@ -3,14 +3,13 @@ import userEvent from "@testing-library/user-event";
 import type { DataRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-import { store } from "../../redux/store";
+import { renderInApp } from "../../testing/appEnvironment";
 import {
   ANDROID_CHROME,
   IPHONE_SAFARI,
   openInBrowser,
   sendInstallPromptEvent,
 } from "../../testing/appInstall";
-import { renderInBrowserRouter } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import { listenForInstallPrompt } from "../../utils/appInstall";
 import Overview from "../Settings/Overview/Overview";
@@ -18,27 +17,13 @@ import Welcome from "./Welcome";
 
 vi.mock("../../utils/api", () => ({
   ApiError: class extends Error {},
-  default: { sendRequest: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 
 const user = userEvent.setup({ delay: null });
 
-class NoopObserver {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-  takeRecords(): [] {
-    return [];
-  }
-}
-
 beforeAll(() => {
   listenForInstallPrompt();
-  // jsdom has neither; the welcome page's animations start from them.
-  Object.assign(window, {
-    IntersectionObserver: NoopObserver,
-    ResizeObserver: NoopObserver,
-  });
 });
 
 beforeEach(() => {
@@ -46,13 +31,13 @@ beforeEach(() => {
 });
 
 function renderPages(initialPath: string): DataRouter {
-  return renderInBrowserRouter(
+  return renderInApp(
     [
       { path: "/welcome", element: <Welcome /> },
       { path: "/login", element: <p>登入頁</p> },
       { path: "/settings", element: <Overview /> },
     ],
-    { initialPath, store },
+    { initialPath },
   );
 }
 

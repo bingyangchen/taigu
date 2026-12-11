@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { fetchAllDiscounts } from "../../../redux/slices/HandlingFeeDiscountSlice";
 import {
@@ -38,12 +38,6 @@ const user = userEvent.setup();
 let workerStates: { [recordCount: number]: ComputedTradeRecordState } = {};
 
 beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
   stubWorker((message) => workerStates[(message as TradeRecord[]).length]);
 });
 
@@ -52,11 +46,6 @@ beforeEach(() => {
   localStorage.setItem(SESSION_VERSION_KEY, "test-handling-fee");
   acceptCurrentSession();
   sendRequest.mockReset().mockResolvedValue({});
-});
-
-afterEach(() => {
-  localStorage.removeItem(SESSION_VERSION_KEY);
-  acceptCurrentSession();
 });
 
 function trade(id: number, handlingFee: number): TradeRecord {

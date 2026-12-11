@@ -23,12 +23,6 @@ vi.mock("../../utils/api", () => ({
 vi.mock("../../storage/localDatabase");
 
 beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
   const toastRoot = document.createElement("div");
   toastRoot.id = "toast-root";
   document.body.append(toastRoot);
