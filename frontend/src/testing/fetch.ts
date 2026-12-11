@@ -175,9 +175,7 @@ export function stubFetch(fallback?: Responder): FetchStub {
 /**
  * For `setupTests.ts`: tests have no backend, so a request that no `stubFetch`
  * answers fails at once instead of reaching the network, and fails the test that
- * sent it. Requests sent outside a test are ignored: importing the app's router sends
- * one, because the router starts as on the app's load and its login check reads the
- * account.
+ * sent it. Requests sent outside a test are ignored, since no test can answer them.
  */
 export function refuseRequestsWithoutStub(): void {
   let refused: string[] = [];

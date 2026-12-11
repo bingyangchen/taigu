@@ -3,15 +3,19 @@ import "./styles/base/index.scss";
 
 import ReactDOM from "react-dom/client";
 import { Provider } from "react-redux";
-import { RouterProvider } from "react-router-dom";
+import { createBrowserRouter, RouterProvider } from "react-router-dom";
 
 import { removeStaticPageMeta } from "./components/PageMeta/PageMeta";
 import { store } from "./redux/store";
-import myRouter from "./router";
+import routes from "./router";
 import * as serviceWorkerRegistration from "./serviceWorkerRegistration";
 import Api from "./utils/api";
 import { listenForInstallPrompt } from "./utils/appInstall";
+import { dropUiStateHash } from "./utils/router";
 import { SESSION_VERSION_KEY } from "./utils/session";
+
+dropUiStateHash();
+const router = createBrowserRouter(routes);
 
 Api.connectStore(store.dispatch);
 
@@ -29,7 +33,7 @@ const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement)
 
 root.render(
   <Provider store={store}>
-    <RouterProvider router={myRouter} />
+    <RouterProvider router={router} />
   </Provider>,
 );
 

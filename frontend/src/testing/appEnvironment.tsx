@@ -1,7 +1,11 @@
 import { Dexie } from "dexie";
 import type { ReactNode } from "react";
 import { Provider } from "react-redux";
-import type { DataRouter, RouteObject } from "react-router-dom";
+import {
+  createBrowserRouter,
+  type DataRouter,
+  type RouteObject,
+} from "react-router-dom";
 import { onTestFinished, vi } from "vitest";
 
 import { store } from "../redux/store";
@@ -103,10 +107,13 @@ export async function reloadApp(): Promise<{ router: DataRouter; store: AppStore
   vi.resetModules();
   onTestFinished(resetAppState);
   addPageRoots();
-  // In the order `index.tsx` loads them; importing the router starts it.
+  // In the order `index.tsx` loads them and then starts the app.
   const { store: newStore } = await import("../redux/store");
-  const { default: router } = await import("../router");
+  const { default: routes } = await import("../router");
   const { default: NewApi } = await import("../utils/api");
+  const { dropUiStateHash } = await import("../utils/router");
+  dropUiStateHash();
+  const router = createBrowserRouter(routes);
   NewApi.connectStore(newStore.dispatch);
   showBrowserRouter(router, { wrapper: withStore(newStore) });
   return { router, store: newStore };
