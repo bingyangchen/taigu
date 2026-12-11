@@ -3,22 +3,19 @@
 // session state in static fields. Vitest runs each file in its own module graph, so
 // neither copy reaches another test file. The two tabs share `localStorage`,
 // IndexedDB and the Web Locks stand-in, as two tabs of one browser do.
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { store } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import { stubLoginState, TEST_ACCOUNT } from "../testing/account";
+import { resetAppStateWhenTestEnds } from "../testing/appEnvironment";
 import { type FetchStub, type StubbedResponse, stubFetch } from "../testing/fetch";
 import { answerLogout } from "../testing/logout";
 import type { TradeRecord, TradeRecordSyncResponse } from "../types";
 import Api from "./api";
 import { API_CACHE_NAME, LEGACY_API_CACHE_NAMES } from "./cache";
 import Nav from "./nav";
-import {
-  acceptCurrentSession,
-  SESSION_CLEANUP_KEY,
-  SESSION_VERSION_KEY,
-} from "./session";
+import { SESSION_CLEANUP_KEY, SESSION_VERSION_KEY } from "./session";
 
 const RECORD_OF_A: TradeRecord = {
   id: 1,
@@ -33,17 +30,12 @@ const RECORD_OF_A: TradeRecord = {
 let backend: FetchStub;
 
 beforeEach(() => {
+  resetAppStateWhenTestEnds();
   backend = stubFetch();
   stubLoginState(backend, TEST_ACCOUNT);
   answerLogout(backend);
   Api.connectStore(store.dispatch);
   vi.spyOn(Nav, "goToWelcomePage").mockImplementation(() => {});
-});
-
-afterEach(async () => {
-  localStorage.clear();
-  acceptCurrentSession();
-  await LocalDatabase.clearAll();
 });
 
 /** Opens a second tab: a new copy of the app's modules on the same browser. */
