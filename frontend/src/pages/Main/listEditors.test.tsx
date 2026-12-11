@@ -7,6 +7,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { TradePlanEditor } from "../../components";
+import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import accountReducer from "../../redux/slices/AccountSlice";
 import cashDividendReducer from "../../redux/slices/CashDividendRecordSlice";
 import handlingFeeDiscountReducer from "../../redux/slices/HandlingFeeDiscountSlice";
@@ -250,7 +251,9 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
   expect(screen.getByRole("heading", { name: "編輯交易紀錄" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(summaryOf("股票")).toContain("2330 台積電");
+  expect(summaryOf("交易日期")).toContain("2024/3/1（五）");
   expect(summaryOf("成交")).toContain("買進・1 張 × 600 元");
+  expect(summaryOf("費用與稅")).toContain("855 元");
 });
 
 test("[REC-R11.2] opens the editor window from a row in the wide layout", async () => {
@@ -438,7 +441,9 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   await settle();
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(rowTexts()[0]).toContain("520");
+  expect(rowTexts()[0]).toContain("目標價520");
+  // DollarSign draws its 「$」 in CSS, which tests do not load (see PLAN-R2.3).
+  expect(screen.getByText("520").firstElementChild).toHaveClass(dollarSignStyles.main);
 });
 
 /** Opens 「刪除買賣計畫？」 from the editor window of the 2330 buy plan. */
