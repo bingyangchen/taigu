@@ -116,14 +116,14 @@ export async function reloadApp(): Promise<{ router: DataRouter; store: AppStore
   vi.resetModules();
   onTestFinished(resetAppState);
   addPageRoots();
-  // `index.tsx` connects `Api` before any of its code awaits. Here, timers and
-  // promises run while each import loads, so `Api` reports to the new store before
-  // the router and the pages it imports load.
   const { store: newStore } = await import("../redux/store");
   const { default: NewApi } = await import("../utils/api");
-  NewApi.connectStore(newStore.dispatch);
   const { createAppRouter } = await import("../appRouter");
+
+  // As in `index.tsx`: the router starts the login check, so `Api` must report to the
+  // store before anything awaits.
   const router = createAppRouter();
+  NewApi.connectStore(newStore.dispatch);
   showBrowserRouter(router, { wrapper: withStore(newStore) });
   return { router, store: newStore };
 }
