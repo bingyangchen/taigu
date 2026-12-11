@@ -1,34 +1,21 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { stubLoginState, TEST_ACCOUNT } from "../testing/account";
 import { endRipples } from "../testing/animation";
 import { renderApp } from "../testing/app";
 import { reloadApp } from "../testing/appEnvironment";
 import { DESKTOP_FIREFOX, openInBrowser } from "../testing/appInstall";
-import {
-  expectEmptyDashboard,
-  stubLoggedInEmptyAccount,
-} from "../testing/emptyAccount";
 import { stubFetch } from "../testing/fetch";
+import { stubMainStartup, waitForMainStartup } from "../testing/mainStartup";
 import { getCurrentPath } from "../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../testing/viewport";
 
 const user = userEvent.setup({ delay: null });
 
-// jsdom has no element scrolling, which the pages use to restore their positions.
-Element.prototype.scrollTo = () => {};
-
 beforeEach(() => {
   mockViewport(DESKTOP);
-
-  // The cookie the backend sets with the account; write requests carry it.
-  document.cookie = "csrftoken=test-csrf-token";
-});
-
-afterEach(() => {
-  document.cookie = "csrftoken=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
 });
 
 /** What a crawler reads from the head: the title, robots, canonical URL and description. */
@@ -126,14 +113,18 @@ test.each([
 );
 
 test("[PUB-R5.2] returns from the 404 page to the dashboard", async () => {
-  await stubLoggedInEmptyAccount();
+  const backend = stubFetch();
+  stubLoginState(backend, TEST_ACCOUNT);
+  stubMainStartup(backend);
   renderApp("/records/abc");
   expectNotFoundPage();
   expect(getCurrentPath()).toBe("/records/abc");
 
   await user.click(screen.getByRole("link", { name: "返回首頁" }));
 
-  await expectEmptyDashboard();
+  expect(await screen.findByText("年化報酬率")).toBeInTheDocument();
+  expect(getCurrentPath()).toBe("/");
+  await waitForMainStartup(backend);
 });
 
 test("[PUB-R6.1] declares the privacy policy's title, canonical URL and description", async () => {

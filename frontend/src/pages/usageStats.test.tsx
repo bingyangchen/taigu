@@ -1,40 +1,27 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { store } from "../redux/store";
 import { stubLoginState, TEST_ACCOUNT } from "../testing/account";
 import { renderApp } from "../testing/app";
 import { reloadApp } from "../testing/appEnvironment";
-import {
-  expectEmptyDashboard,
-  stubEmptyAccountData,
-  stubLoggedInEmptyAccount,
-} from "../testing/emptyAccount";
 import { type FetchStub, stubFetch } from "../testing/fetch";
+import { stubMainStartup, waitForMainStartup } from "../testing/mainStartup";
 import { getCurrentPath } from "../testing/router";
 import { DESKTOP, mockViewport } from "../testing/viewport";
+import type { Account } from "../types";
 
 const user = userEvent.setup({ delay: null });
-
-// jsdom has no element scrolling, which the pages use to restore their positions.
-Element.prototype.scrollTo = () => {};
 
 let visibilityState: Document["visibilityState"] = "visible";
 
 beforeEach(() => {
   mockViewport(DESKTOP);
-
-  // The cookie the backend sets with the account; write requests carry it.
-  document.cookie = "csrftoken=test-csrf-token";
   visibilityState = "visible";
   vi.spyOn(Document.prototype, "visibilityState", "get").mockImplementation(
     () => visibilityState,
   );
-});
-
-afterEach(() => {
-  document.cookie = "csrftoken=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
 });
 
 /** The user switches to another tab or app, then back to Taigu. */
@@ -53,32 +40,45 @@ function getOpenSessionPlatforms(backend: FetchStub): unknown[] {
     .map((request) => (request.body as { platform: string }).platform);
 }
 
+function stubLoggedInBackend(account: Account = TEST_ACCOUNT): FetchStub {
+  const backend = stubFetch();
+  stubLoginState(backend, account);
+  stubMainStartup(backend);
+  return backend;
+}
+
 /** Leaves the time for every request that the last action started to end. */
 async function settle(): Promise<void> {
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 }
 
+async function expectDashboard(backend: FetchStub): Promise<void> {
+  expect(await screen.findByText("年化報酬率")).toBeInTheDocument();
+  expect(getCurrentPath()).toBe("/");
+  await waitForMainStartup(backend);
+}
+
 test("[USAGE-R1.1] records the web when the dashboard opens in a browser tab", async () => {
-  const backend = await stubLoggedInEmptyAccount();
+  const backend = stubLoggedInBackend();
 
   renderApp("/");
 
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });
 
 test("[USAGE-R1.2] records the PWA when the dashboard opens in the PWA", async () => {
   mockViewport({ ...DESKTOP, isPWA: true });
-  const backend = await stubLoggedInEmptyAccount();
+  const backend = stubLoggedInBackend();
 
   renderApp("/");
 
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["pwa"]));
 });
 
 test("[USAGE-R1.3] records the web when the settings page opens directly", async () => {
-  const backend = await stubLoggedInEmptyAccount();
+  const backend = stubLoggedInBackend();
 
   renderApp("/settings");
 
@@ -89,7 +89,7 @@ test("[USAGE-R1.3] records the web when the settings page opens directly", async
 test("[USAGE-R1.4] records the web once the login leads to the dashboard", async () => {
   const backend = stubFetch();
   stubLoginState(backend, null);
-  await stubEmptyAccountData(backend);
+  stubMainStartup(backend);
   backend.on("post", "account/google-login", () => {
     stubLoginState(backend, TEST_ACCOUNT);
     return {};
@@ -103,16 +103,16 @@ test("[USAGE-R1.4] records the web once the login leads to the dashboard", async
 
   // Google sends the browser back to the login page with its code.
   window.history.pushState(null, "", "/login?code=google-code&state=google-state");
-  const { store: reloadedStore } = await reloadApp();
+  await reloadApp();
 
-  await expectEmptyDashboard(reloadedStore);
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });
 
 test("[USAGE-R1.7] records the web when the user returns to the tab", async () => {
-  const backend = await stubLoggedInEmptyAccount();
+  const backend = stubLoggedInBackend();
   renderApp("/");
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 
   returnToPage();
@@ -121,9 +121,9 @@ test("[USAGE-R1.7] records the web when the user returns to the tab", async () =
 });
 
 test("[USAGE-R1.8] records the web when the user moves to another page", async () => {
-  const backend = await stubLoggedInEmptyAccount();
+  const backend = stubLoggedInBackend();
   renderApp("/");
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 
   await user.click(screen.getByRole("link", { name: "市場" }));
@@ -133,7 +133,7 @@ test("[USAGE-R1.8] records the web when the user moves to another page", async (
 });
 
 test("[USAGE-R1.10] records nothing on a page that needs no login", async () => {
-  const backend = await stubLoggedInEmptyAccount();
+  const backend = stubLoggedInBackend();
 
   renderApp("/privacy-policy");
   expect(
@@ -143,22 +143,16 @@ test("[USAGE-R1.10] records nothing on a page that needs no login", async () => 
 
   // Only the dashboard opened afterwards records, so its record is the first.
   await user.click(screen.getByRole("link", { name: "Taigu 首頁" }));
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });
 
 test("[USAGE-R1.11] shows no error when the backend cannot be reached on return", async () => {
-  const backend = stubFetch("network-error");
-  stubLoginState(backend, TEST_ACCOUNT);
-  await stubEmptyAccountData(backend);
+  const backend = stubLoggedInBackend();
   renderApp("/");
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
-  await settle();
-  const answeredRequests = [...backend.requests];
-  for (const { method, path, query } of answeredRequests) {
-    backend.on(method, query.size > 0 ? `${path}?${query}` : path, "network-error");
-  }
+  backend.setReachable(false);
 
   returnToPage();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web", "web"]));
@@ -166,14 +160,15 @@ test("[USAGE-R1.11] shows no error when the backend cannot be reached on return"
 
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(store.getState().toast.toasts).toEqual([]);
-  await expectEmptyDashboard();
+  expect(screen.getByText("年化報酬率")).toBeInTheDocument();
+  expect(getCurrentPath()).toBe("/");
 });
 
 test("[USAGE-R1.12] records the PWA when the user returns to the PWA", async () => {
   mockViewport({ ...DESKTOP, isPWA: true });
-  const backend = await stubLoggedInEmptyAccount();
+  const backend = stubLoggedInBackend();
   renderApp("/");
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["pwa"]));
 
   returnToPage();
@@ -182,9 +177,9 @@ test("[USAGE-R1.12] records the PWA when the user returns to the PWA", async () 
 });
 
 test("[USAGE-R1.13] records the web on the next page after a failed record", async () => {
-  const backend = await stubLoggedInEmptyAccount();
+  const backend = stubLoggedInBackend();
   renderApp("/");
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
   backend.on("post", "account/open-session", "network-error");
   returnToPage();
@@ -202,15 +197,13 @@ test("[USAGE-R1.13] records the web on the next page after a failed record", asy
 });
 
 test("[USAGE-R1.14] returns to the page after the login ends while the tab is hidden", async () => {
-  const backend = await stubLoggedInEmptyAccount();
+  const backend = stubLoggedInBackend();
   renderApp("/settings");
   expect(await screen.findByText("問題回報")).toBeInTheDocument();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 
   // Both tokens have expired.
   stubLoginState(backend, null);
-  backend.on("get", "account/me?check_session=1", { status: 401 });
-  backend.on("post", "account/open-session", { status: 401 });
   returnToPage();
 
   await waitFor(() => expect(window.location.pathname).toBe("/welcome"));
@@ -223,7 +216,6 @@ test("[USAGE-R1.14] returns to the page after the login ends while the tab is hi
 
   backend.on("post", "account/google-login", () => {
     stubLoginState(backend, TEST_ACCOUNT);
-    backend.on("post", "account/open-session", {});
     return {};
   });
   await user.click(within(header).getByRole("link", { name: "登入" }));
@@ -234,7 +226,8 @@ test("[USAGE-R1.14] returns to the page after the login ends while the tab is hi
   expect(await screen.findByText("問題回報")).toBeInTheDocument();
 });
 
-function stubAdminData(backend: FetchStub): void {
+function stubSuperuserBackend(): FetchStub {
+  const backend = stubLoggedInBackend({ ...TEST_ACCOUNT, is_superuser: true });
   const pending = () => new Promise<never>(() => {});
   for (const endpoint of [
     "admin/usage",
@@ -244,19 +237,11 @@ function stubAdminData(backend: FetchStub): void {
   ]) {
     backend.on("get", endpoint, pending);
   }
-}
-
-async function stubSuperuserBackend(): Promise<FetchStub> {
-  const backend = await stubLoggedInEmptyAccount({
-    ...TEST_ACCOUNT,
-    is_superuser: true,
-  });
-  stubAdminData(backend);
   return backend;
 }
 
 test("[USAGE-R1.15] records nothing in the admin pages", async () => {
-  const backend = await stubSuperuserBackend();
+  const backend = stubSuperuserBackend();
 
   renderApp("/admin/usage");
   await user.click(await screen.findByRole("link", { name: "訂閱" }));
@@ -265,16 +250,16 @@ test("[USAGE-R1.15] records nothing in the admin pages", async () => {
 
   // Only the dashboard opened afterwards records, so its record is the first.
   await user.click(screen.getByRole("link", { name: "回到 Taigu" }));
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });
 
 test("[USAGE-R1.17] records the web on the way back from the admin pages", async () => {
-  const backend = await stubSuperuserBackend();
+  const backend = stubSuperuserBackend();
   renderApp("/admin/usage");
 
   await user.click(await screen.findByRole("link", { name: "回到 Taigu" }));
 
-  await expectEmptyDashboard();
+  await expectDashboard(backend);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });

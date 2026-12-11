@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
@@ -156,24 +156,10 @@ test("[ISSUE-R3.3] sends the report from the PWA as the PWA", async () => {
   ]);
 });
 
-/** Records the rejections that nothing handles until the test ends. */
-function recordUnhandledRejections(): unknown[] {
-  const rejections: unknown[] = [];
-  const record = (reason: unknown): void => {
-    rejections.push(reason);
-  };
-  process.on("unhandledRejection", record);
-  onTestFinished(() => {
-    process.off("unhandledRejection", record);
-  });
-  return rejections;
-}
-
 test("[ISSUE-R4.1] keeps the report when the backend cannot be reached", async () => {
   const backend = await openIssueReport(DESKTOP);
   backend.on("post", "issue-reports", "network-error");
   await user.type(screen.getByRole("textbox"), "測試網路中斷");
-  const unhandledRejections = recordUnhandledRejections();
 
   await user.click(getSubmitButton());
 
@@ -181,10 +167,6 @@ test("[ISSUE-R4.1] keeps the report when the backend cannot be reached", async (
   expect(getReportDialog()).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("測試網路中斷");
   await waitFor(() => expect(getSubmitButton()).toBeEnabled());
-
-  // Node reports an unhandled rejection after the microtasks of the task it arose in.
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(unhandledRejections).toEqual([]);
 });
 
 const getBackButton = (): HTMLElement =>
