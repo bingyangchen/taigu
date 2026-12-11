@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, onTestFinished } from "vitest";
 
+import Env from "../utils/env";
+
 /** A request the page sent to the backend, as a test reads it. */
 export interface RecordedRequest {
   /** Lowercase, as `Api.sendRequest` takes it: `"get"`, `"post"`. */
   method: string;
 
-  /** The endpoint below `/api/`, without the query, as `Api.sendRequest` takes it. */
+  /**
+   * Without the query: for the backend, the endpoint below `Env.backendUrl`, as
+   * `Api.sendRequest` takes it (`account/me`); for another host, the whole URL
+   * (`https://www.gravatar.com/avatar/<md5>`).
+   */
   path: string;
   query: URLSearchParams;
 
@@ -33,10 +39,11 @@ export type Responder =
 export interface FetchStub {
   /**
    * Answers `method endpoint` with `responder`, replacing what an earlier call set
-   * for the same endpoint. An endpoint without a query answers its path whatever the
-   * query; one with a query, such as `account/me?check_session=1`, answers only
-   * requests that carry those parameters, and wins over the path alone. Mind that
-   * the token refresh first asks `account/me?check_session=1`, which the real
+   * for the same endpoint. `endpoint` is a backend endpoint as `Api.sendRequest`
+   * takes it, or a whole URL for another host. Without a query it answers its path
+   * whatever the query; with one, such as `account/me?check_session=1`, it answers
+   * only requests that carry those parameters, and wins over the path alone. Mind
+   * that the token refresh first asks `account/me?check_session=1`, which the real
    * backend answers with `{}` or 401, not with the account; `stubLoginState` sets it.
    */
   on: (method: string, endpoint: string, responder: Responder) => void;
@@ -44,15 +51,24 @@ export interface FetchStub {
   /** Every request sent since the stub started, in order. */
   requests: RecordedRequest[];
 
-  /** The requests sent to `method path`, in order, whatever their query. */
-  requestsTo: (method: string, path: string) => RecordedRequest[];
+  /** The requests that `on(method, endpoint, ...)` would answer, in order. */
+  requestsTo: (method: string, endpoint: string) => RecordedRequest[];
 }
 
-interface Rule {
+/** Requests to `method path` that carry every parameter of `query`. */
+interface RequestPattern {
   method: string;
   path: string;
   query: URLSearchParams;
+}
+
+interface Rule extends RequestPattern {
   responder: Responder;
+}
+
+function parsePattern(method: string, endpoint: string): RequestPattern {
+  const [path, query = ""] = endpoint.split("?");
+  return { method: method.toLowerCase(), path, query: new URLSearchParams(query) };
 }
 
 function parseBody(body: BodyInit | null | undefined): unknown {
@@ -71,9 +87,12 @@ function makeResponse(response: Exclude<StubbedResponse, "network-error">): Resp
 
 function parseRequest(input: RequestInfo | URL, init?: RequestInit): RecordedRequest {
   const url = new URL(input instanceof Request ? input.url : input);
+  const address = `${url.origin}${url.pathname}`;
   return {
     method: (init?.method ?? "get").toLowerCase(),
-    path: url.pathname.replace(/^\/api\//, ""),
+    path: address.startsWith(Env.backendUrl)
+      ? address.slice(Env.backendUrl.length)
+      : address,
     query: url.searchParams,
     body: parseBody(init?.body),
   };
@@ -82,9 +101,9 @@ function parseRequest(input: RequestInfo | URL, init?: RequestInit): RecordedReq
 const describeRequest = (request: RecordedRequest): string =>
   `${request.method} ${request.path}${request.query.size > 0 ? `?${request.query}` : ""}`;
 
-function matches(rule: Rule, request: RecordedRequest): boolean {
-  if (rule.method !== request.method || rule.path !== request.path) return false;
-  return [...rule.query].every(([key, value]) => request.query.get(key) === value);
+function matches(pattern: RequestPattern, request: RecordedRequest): boolean {
+  if (pattern.method !== request.method || pattern.path !== request.path) return false;
+  return [...pattern.query].every(([key, value]) => request.query.get(key) === value);
 }
 
 /**
@@ -131,13 +150,7 @@ export function stubFetch(fallback?: Responder): FetchStub {
 
   return {
     on: (method, endpoint, responder) => {
-      const [path, query = ""] = endpoint.split("?");
-      const rule = {
-        method: method.toLowerCase(),
-        path,
-        query: new URLSearchParams(query),
-        responder,
-      };
+      const rule = { ...parsePattern(method, endpoint), responder };
       const index = rules.findIndex(
         (other) =>
           other.method === rule.method &&
@@ -148,10 +161,10 @@ export function stubFetch(fallback?: Responder): FetchStub {
       rules.push(rule);
     },
     requests,
-    requestsTo: (method, path) =>
-      requests.filter(
-        (request) => request.method === method.toLowerCase() && request.path === path,
-      ),
+    requestsTo: (method, endpoint) => {
+      const pattern = parsePattern(method, endpoint);
+      return requests.filter((request) => matches(pattern, request));
+    },
   };
 }
 

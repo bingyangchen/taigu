@@ -7,25 +7,21 @@ import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendR
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
-import { renderInBrowserRouter } from "../../../testing/router";
+import { renderInApp } from "../../../testing/appEnvironment";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import { stubWorker } from "../../../testing/worker";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
 import Api from "../../../utils/api";
 import { getSidGains } from "../../../utils/capitalGain";
-import {
-  acceptCurrentSession,
-  ACCOUNT_DATA_CLEARED,
-  SESSION_VERSION_KEY,
-} from "../../../utils/session";
+import { acceptCurrentSession, SESSION_VERSION_KEY } from "../../../utils/session";
 import Dashboard from "../Dashboard/Dashboard";
 import Details from "../Details/Details";
 import EarningAnalysis from "./EarningAnalysis";
 
 vi.mock("../../../utils/api", () => ({
   ApiError: class extends Error {},
-  default: { sendRequest: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 vi.mock("../../../storage/localDatabase");
 vi.mock("../../../components", async (importOriginal) => ({
@@ -72,7 +68,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-08-03T04:00:00Z"));
   mockViewport(DESKTOP);
-  store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   // Each test is a new document: its view history starts empty.
   localStorage.setItem(SESSION_VERSION_KEY, `test-${nextId}`);
   acceptCurrentSession();
@@ -191,13 +186,13 @@ const PERF_R18_1 = (): { trades: TradeRecord[]; dividends: CashDividendRecord[] 
 });
 
 function renderPages(path: string): DataRouter {
-  return renderInBrowserRouter(
+  return renderInApp(
     [
       { path: "/", element: <Dashboard /> },
       { path: "/earning-analysis", element: <EarningAnalysis /> },
       { path: "/market/:sid", element: <Details /> },
     ],
-    { initialPath: path, store },
+    { initialPath: path },
   );
 }
 

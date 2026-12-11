@@ -9,22 +9,18 @@ import {
 } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
-import { renderInBrowserRouter } from "../../../testing/router";
+import { renderInApp } from "../../../testing/appEnvironment";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
 import type { ComputedTradeRecordState, TradeRecord } from "../../../types";
 import Api from "../../../utils/api";
-import {
-  acceptCurrentSession,
-  ACCOUNT_DATA_CLEARED,
-  SESSION_VERSION_KEY,
-} from "../../../utils/session";
+import { acceptCurrentSession, SESSION_VERSION_KEY } from "../../../utils/session";
 import Dashboard from "../Dashboard/Dashboard";
 import HandlingFee from "./HandlingFee";
 
 vi.mock("../../../utils/api", () => ({
   ApiError: class extends Error {},
-  default: { sendRequest: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 vi.mock("../../../storage/localDatabase");
 vi.mock("../../../components", async (importOriginal) => ({
@@ -53,7 +49,6 @@ beforeAll(() => {
 
 beforeEach(() => {
   mockViewport(DESKTOP);
-  store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   localStorage.setItem(SESSION_VERSION_KEY, "test-handling-fee");
   acceptCurrentSession();
   sendRequest.mockReset().mockResolvedValue({});
@@ -97,13 +92,10 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
     );
   });
 
-  const router = renderInBrowserRouter(
-    [
-      { path: "/", element: <Dashboard /> },
-      { path: "/handling-fee", element: <HandlingFee /> },
-    ],
-    { store },
-  );
+  const router = renderInApp([
+    { path: "/", element: <Dashboard /> },
+    { path: "/handling-fee", element: <HandlingFee /> },
+  ]);
 
   expect(feeCard()).toHaveTextContent(/\$35$/);
 

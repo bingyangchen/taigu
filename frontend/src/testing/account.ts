@@ -12,9 +12,10 @@ export const TEST_ACCOUNT: Account = {
 };
 
 /**
- * Answers the requests that read the login as the backend does: for `account`, its
- * `account/me` and an open session; for null, a logged-out user, whose access and
- * refresh tokens are both missing or expired.
+ * Answers the login requests as the backend does. For `account`: `account/me` with
+ * the account, the token refresh's session check, and the `account/open-session`
+ * that every logged-in page sends when it opens. For null, as for a logged-out user,
+ * whose access and refresh tokens are both missing or expired.
  */
 export function stubLoginState(backend: FetchStub, account: Account | null): void {
   if (account === null) {
@@ -24,4 +25,5 @@ export function stubLoginState(backend: FetchStub, account: Account | null): voi
   }
   backend.on("get", "account/me", { body: account });
   backend.on("get", "account/me?check_session=1", { body: {} });
+  backend.on("post", "account/open-session", {});
 }

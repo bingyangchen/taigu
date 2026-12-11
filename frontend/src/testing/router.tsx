@@ -29,6 +29,7 @@ const MAX_BACK_TICKS = 10;
 
 const ChildrenContext = createContext<ReactNode>(null);
 let current: { router: DataRouter; historyKind: HistoryKind } | null = null;
+let shownPage: { router: DataRouter; unmount: () => void } | null = null;
 
 function RoutedChildren(): ReactNode {
   return useContext(ChildrenContext);
@@ -74,8 +75,10 @@ export function TestRouter({
  * behave as in the app (`Nav`, `navigateBack` and `goBackInHistory` read them). It
  * opens at `initialPath` by replacing the current entry, so the entries that earlier
  * tests of the file pushed stay behind it, as earlier sites stay behind a tab's page.
- * Rendering again in the same test is a reload: the earlier router stops. Every
- * router stops when the test ends, so none follows the history of later tests.
+ * Rendering again in the same test replaces the page: the earlier one unmounts and
+ * its router stops. It is not a reload, since the store and every module's state
+ * stay as they were. Every router stops when the test ends, so none follows the
+ * history of later tests.
  *
  * Under fake timers the browser moves through its history only as the timers advance.
  */
@@ -83,7 +86,10 @@ export function renderInBrowserRouter(
   routes: RouteObject[],
   { initialPath = "/", store }: { initialPath?: string; store?: Store } = {},
 ): DataRouter {
-  if (current?.historyKind === "browser") current.router.dispose();
+  if (shownPage) {
+    shownPage.unmount();
+    shownPage.router.dispose();
+  }
 
   // A null state, as on a page the tab has just loaded, so the router numbers the
   // entry 0.
@@ -91,12 +97,17 @@ export function renderInBrowserRouter(
   const router = createBrowserRouter(routes);
   const entry = { router, historyKind: "browser" as const };
   current = entry;
+  const routerElement = <RouterProvider router={router} />;
+  const { unmount } = render(
+    store ? <Provider store={store}>{routerElement}</Provider> : routerElement,
+  );
+  const page = { router, unmount };
+  shownPage = page;
   onTestFinished(() => {
     router.dispose();
     if (current === entry) current = null;
+    if (shownPage === page) shownPage = null;
   });
-  const routerElement = <RouterProvider router={router} />;
-  render(store ? <Provider store={store}>{routerElement}</Provider> : routerElement);
   return router;
 }
 
