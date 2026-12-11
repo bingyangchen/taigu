@@ -9,6 +9,7 @@ import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
 import { renderInApp } from "../../../testing/appEnvironment";
 import {
+  getColumnYear,
   getPressedYears,
   makePerfR18_1Records,
 } from "../../../testing/earningAnalysis";
@@ -58,6 +59,7 @@ let nextId = 1;
 
 beforeEach(() => {
   stubWorker(() => []);
+
   // PERF-R18 and PERF-R19 scenarios take place in 2026.
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-08-03T04:00:00Z"));
@@ -485,7 +487,7 @@ test("[PERF-R20.1] a second click on the year shows every year again", async () 
 
   await user.click(yearColumn("2025"));
   expect(getPressedYears()).toEqual(["2025"]);
-  expect(yearColumns().map((column) => column.dataset.year)).toEqual(["2025", "2026"]);
+  expect(yearColumns().map(getColumnYear)).toEqual(["2025", "2026"]);
 
   await user.click(yearColumn("2025"));
   expect(getPressedYears()).toEqual([]);

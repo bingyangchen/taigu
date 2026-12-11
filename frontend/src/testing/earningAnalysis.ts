@@ -38,11 +38,12 @@ export function makePerfR18_1Records(): {
   };
 }
 
+/** The year that a column of the earning analysis page's chart names, such as 2025. */
+export const getColumnYear = (column: HTMLElement): string =>
+  /^(\d{4}) 年/.exec(column.getAttribute("aria-label") ?? "")?.[1] ?? "";
+
 /** The years the earning analysis page's chart has selected, as their columns name them. */
 export const getPressedYears = (): string[] =>
   screen
     .queryAllByRole("button", { name: /^\d{4} 年/, pressed: true })
-    .map(
-      (column) =>
-        /^(\d{4}) 年/.exec(column.getAttribute("aria-label") ?? "")?.[1] ?? "",
-    );
+    .map(getColumnYear);

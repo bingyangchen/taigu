@@ -159,7 +159,10 @@ test("[MKT-R12.1] refreshes the favorites every 30 seconds only on the 關注 ta
     expect(screen.getByRole("tab", { name: "關注" })).toBeVisible(),
   );
   await user.click(screen.getByRole("tab", { name: "關注" }));
-  // The 關注 tab lists both favorites with their prices.
+
+  // The tab's first price request has to finish before `before` is taken below;
+  // otherwise `before` leaves it out and every later count is off by one. Both
+  // favorites listed with their prices mean it has.
   await settleUntil(() => {
     for (const sid of ["2317", "2454"]) {
       expect(
