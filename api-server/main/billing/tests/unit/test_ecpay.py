@@ -5,7 +5,17 @@ import requests
 from _pytest.monkeypatch import MonkeyPatch
 from django.test import RequestFactory
 
+from main.account import OAuthOrganization
+from main.account.models import User
 from main.billing import views
+from main.billing.models import (
+    BillingInterval,
+    BillingProfile,
+    PaymentStatus,
+    Plan,
+    SubscriptionPayment,
+    SubscriptionStatus,
+)
 from main.billing.services.ecpay import (
     EcpayApiError,
     EcpayClient,
@@ -15,6 +25,7 @@ from main.billing.services.ecpay import (
     get_ecpay_checkout_result_url,
     verify_check_mac_value,
 )
+from main.billing.services.entitlements import serialize_entitlements
 from main.billing.tests.unit.fake_ecpay import STAGE_ECPAY_CONFIG
 
 
@@ -213,3 +224,47 @@ def test_periodic_order_http_error_raises_ecpay_api_error(
 
     with pytest.raises(EcpayApiError):
         ConfiguredEcpayClient().cancel_aio_periodic_order(merchant_trade_no="S123")
+
+
+@pytest.mark.django_db
+@pytest.mark.scenario("BILL-R16.1")
+def test_ecpay_return_with_wrong_check_mac_value_leaves_payment_unpaid(
+    monkeypatch: MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(views, "get_ecpay_config", lambda: STAGE_ECPAY_CONFIG)
+    user = User.objects.create_user(
+        oauth_org=OAuthOrganization.GOOGLE,
+        oauth_id="oauth-id",
+        email="test@example.com",
+        username="Test User",
+    )
+    BillingProfile.objects.create(
+        user=user, plan=Plan.FREE, subscription_status=SubscriptionStatus.CANCELED
+    )
+    payment = SubscriptionPayment.objects.create(
+        user=user,
+        provider_request_id="S123",
+        plan=Plan.STANDARD,
+        billing_interval=BillingInterval.MONTH,
+        amount=65,
+        status=PaymentStatus.PENDING,
+    )
+    data = {
+        "MerchantID": STAGE_ECPAY_CONFIG.merchant_id,
+        "MerchantTradeNo": payment.provider_request_id,
+        "RtnCode": "1",
+        "TradeNo": "ecpay-trade-no",
+        "TradeAmt": "65",
+        "CheckMacValue": "WRONG",
+    }
+    request = RequestFactory().post("/api/billing/ecpay/return", data=data)
+
+    response = views.ecpay_return(request)
+
+    payment.refresh_from_db()
+    assert response.content == b"1|OK"
+    assert payment.status == PaymentStatus.PENDING
+    assert BillingProfile.objects.get(user=user).subscription_status == (
+        SubscriptionStatus.CANCELED
+    )
+    assert serialize_entitlements(user)["plan"] == Plan.FREE

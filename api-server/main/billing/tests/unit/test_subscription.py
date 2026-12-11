@@ -152,6 +152,29 @@ def _get_profile(user: User) -> BillingProfile:
 
 @pytest.mark.django_db
 class TestPeriodEnd:
+    @pytest.mark.scenario("BILL-R14.1")
+    def test_payment_during_trial_starts_period_at_payment(
+        self, user: User, monkeypatch: MonkeyPatch
+    ) -> None:
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.STANDARD,
+            subscription_status=SubscriptionStatus.TRIALING,
+            trial_started_at=_taipei_time(2026, 10, 15, 10, 0),
+            trial_ends_at=_taipei_time(2026, 11, 15, 10, 0),
+        )
+
+        _pay(user, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
+
+        profile = _get_profile(user)
+        subscription = serialize_entitlements(user)
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.current_period_ends_at == _taipei_time(2026, 11, 21, 10, 0)
+        assert subscription["plan"] == Plan.STANDARD
+        assert subscription["billing_interval"] == BillingInterval.MONTH
+        assert subscription["is_current_period_active"] is True
+        assert subscription["cancel_at_period_end"] is False
+
     @pytest.mark.scenario("BILL-R14.2")
     def test_month_end_payment_ends_on_last_day_of_next_month(
         self, user: User, monkeypatch: MonkeyPatch
@@ -1018,8 +1041,62 @@ class TestSubscriptionPaymentLifecycle:
         )
 
         payment.refresh_from_db()
+        profile = _get_profile(user)
         assert payment.status == PaymentStatus.PAID
         assert payment.provider_transaction_id == "ecpay-trade-no"
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.initial_payment == payment
+        assert serialize_entitlements(user)["plan"] == Plan.STANDARD
+
+    @pytest.mark.scenario("BILL-R15.1")
+    def test_failed_payment_leaves_user_unsubscribed(self, user: User) -> None:
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.FREE,
+            subscription_status=SubscriptionStatus.CANCELED,
+            trial_started_at=timezone.now() - timedelta(days=40),
+            trial_ends_at=timezone.now() - timedelta(days=9),
+        )
+        payment = SubscriptionPayment.objects.create(
+            user=user,
+            provider_request_id="S123",
+            plan=Plan.STANDARD,
+            billing_interval=BillingInterval.MONTH,
+            amount=65,
+            status=PaymentStatus.PENDING,
+        )
+
+        mark_payment_failed(payment.provider_request_id, {"RtnCode": 0, "RtnMsg": "x"})
+
+        payment.refresh_from_db()
+        profile = _get_profile(user)
+        assert payment.status == PaymentStatus.FAILED
+        assert profile.subscription_status == SubscriptionStatus.CANCELED
+        assert serialize_entitlements(user)["plan"] == Plan.FREE
+
+    @pytest.mark.scenario("BILL-R18.2")
+    def test_stopped_subscription_cannot_be_started_again(self, user: User) -> None:
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.STANDARD,
+            subscription_status=SubscriptionStatus.ACTIVE,
+            billing_interval=BillingInterval.MONTH,
+            current_period_started_at=timezone.now() - timedelta(days=10),
+            current_period_ends_at=timezone.now() + timedelta(days=20),
+            cancel_at_period_end=True,
+        )
+        client = FakeEcpayClient()
+
+        with pytest.raises(
+            SubscriptionPaymentNotChargeableError,
+            match="Subscription is already active",
+        ):
+            create_subscription_checkout(
+                user=user, interval=BillingInterval.MONTH, client=client
+            )
+
+        assert client.calls == 0
+        assert not SubscriptionPayment.objects.filter(user=user).exists()
 
     @pytest.mark.scenario("BILL-R16.3")
     def test_success_callback_rejects_amount_mismatch(self, user: User) -> None:

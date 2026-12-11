@@ -107,6 +107,49 @@ class TestEntitlements:
         assert serialized["is_awaiting_renewal"] is True
         assert serialized["quota"]["monthly_records"] is None
 
+    @pytest.mark.scenario("BILL-R1.1")
+    def test_stopped_subscription_keeps_standard_until_period_end(
+        self, user: User
+    ) -> None:
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.STANDARD,
+            subscription_status=SubscriptionStatus.ACTIVE,
+            current_period_started_at=timezone.now() - timedelta(days=10),
+            current_period_ends_at=timezone.now() + timedelta(days=20),
+            cancel_at_period_end=True,
+        )
+
+        serialized = serialize_entitlements(user)
+
+        assert serialized["plan"] == Plan.STANDARD
+        assert serialized["is_current_period_active"] is True
+        assert serialized["quota"]["monthly_records"] is None
+
+    @pytest.mark.scenario("BILL-R12.8", "BILL-R24.1")
+    def test_stopped_subscription_is_free_once_period_ends(self, user: User) -> None:
+        """
+        The daily job has not yet marked the subscription canceled, so the plan
+        must already follow the period end, or the user would keep Standard and
+        could not subscribe again until the job runs.
+        """
+        period_ends_at = timezone.now() - timedelta(minutes=1)
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.STANDARD,
+            subscription_status=SubscriptionStatus.ACTIVE,
+            current_period_started_at=period_ends_at - timedelta(days=31),
+            current_period_ends_at=period_ends_at,
+            cancel_at_period_end=True,
+        )
+
+        serialized = serialize_entitlements(user)
+
+        assert serialized["plan"] == Plan.FREE
+        assert serialized["status"] == SubscriptionStatus.ACTIVE
+        assert serialized["is_current_period_active"] is False
+        assert serialized["is_awaiting_renewal"] is False
+
     @pytest.mark.scenario("BILL-R3.1")
     def test_free_record_monthly_quota_counts_trade_and_dividend(
         self, user: User, company: Company
@@ -234,6 +277,89 @@ class TestStandardWhitelistEntitlements:
 
         assert response.status_code == 200
         assert TradePlan.objects.filter(owner=user).count() == 11
+
+    @pytest.mark.scenario("BILL-R10.3")
+    def test_whitelisted_unsubscribed_user_is_standard(self, user: User) -> None:
+        period_ends_at = timezone.now() - timedelta(days=33)
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.FREE,
+            subscription_status=SubscriptionStatus.CANCELED,
+            current_period_started_at=period_ends_at - timedelta(days=31),
+            current_period_ends_at=period_ends_at,
+        )
+
+        serialized = serialize_entitlements(user)
+
+        assert serialized["plan"] == Plan.STANDARD
+        assert serialized["status"] == SubscriptionStatus.CANCELED
+        assert serialized["is_whitelisted"] is True
+        assert serialized["is_current_period_active"] is False
+
+    @pytest.mark.scenario("BILL-R10.4")
+    def test_whitelisted_trialing_user_is_standard(self, user: User) -> None:
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.STANDARD,
+            subscription_status=SubscriptionStatus.TRIALING,
+            trial_started_at=timezone.now(),
+            trial_ends_at=timezone.now() + timedelta(days=31),
+        )
+
+        serialized = serialize_entitlements(user)
+
+        assert serialized["plan"] == Plan.STANDARD
+        assert serialized["status"] == SubscriptionStatus.TRIALING
+        assert serialized["is_whitelisted"] is True
+
+    @pytest.mark.scenario("BILL-R10.6")
+    def test_whitelisted_user_who_stopped_auto_renewal_is_standard(
+        self, user: User
+    ) -> None:
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.STANDARD,
+            subscription_status=SubscriptionStatus.ACTIVE,
+            current_period_started_at=timezone.now() - timedelta(days=10),
+            current_period_ends_at=timezone.now() + timedelta(days=20),
+            cancel_at_period_end=True,
+        )
+
+        serialized = serialize_entitlements(user)
+
+        assert serialized["plan"] == Plan.STANDARD
+        assert serialized["is_whitelisted"] is True
+        assert serialized["is_current_period_active"] is True
+        assert serialized["cancel_at_period_end"] is True
+
+    @pytest.mark.scenario("BILL-R10.10")
+    def test_whitelisted_user_in_waiting_period_is_standard(self, user: User) -> None:
+        period_ends_at = timezone.now() - timedelta(hours=1)
+        initial_payment = SubscriptionPayment.objects.create(
+            user=user,
+            provider_request_id="S1",
+            provider_subscription_id="S1",
+            provider_transaction_id="T1",
+            billing_interval="month",
+            amount=65,
+            status=PaymentStatus.PAID,
+            paid_at=period_ends_at - timedelta(days=31),
+        )
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.STANDARD,
+            subscription_status=SubscriptionStatus.ACTIVE,
+            initial_payment=initial_payment,
+            current_period_started_at=period_ends_at - timedelta(days=31),
+            current_period_ends_at=period_ends_at,
+        )
+
+        serialized = serialize_entitlements(user)
+
+        assert serialized["plan"] == Plan.STANDARD
+        assert serialized["is_whitelisted"] is True
+        assert serialized["is_current_period_active"] is False
+        assert serialized["is_awaiting_renewal"] is True
 
     @pytest.mark.parametrize(
         ("period_ends_in", "expected"),

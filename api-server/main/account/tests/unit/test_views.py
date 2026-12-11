@@ -277,6 +277,48 @@ class TestGoogleLoginView:
         assert profile.subscription_status == SubscriptionStatus.TRIALING
         assert timezone.localdate(profile.trial_ends_at) == date(2026, 11, 21)
 
+    @pytest.mark.scenario("BILL-R2.1")
+    def test_google_login_of_new_user_starts_trial(
+        self, google: FakeGoogle, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        login_at = datetime(2026, 10, 21, 10, 0, tzinfo=TAIPEI)
+        monkeypatch.setattr("django.utils.timezone.now", lambda: login_at)
+        state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
+
+        google_login(_make_callback_request(LOGIN_REDIRECT_URI, state, oauth_cookie))
+
+        profile = BillingProfile.objects.get(user__oauth_id="google_oauth_id")
+        assert profile.plan == Plan.STANDARD
+        assert profile.subscription_status == SubscriptionStatus.TRIALING
+        assert profile.trial_ends_at == datetime(2026, 11, 21, 10, 0, tzinfo=TAIPEI)
+
+    @pytest.mark.scenario("BILL-R2.3")
+    def test_google_login_after_trial_ends_keeps_user_unsubscribed(
+        self, google: FakeGoogle
+    ) -> None:
+        user = User.objects.create_user(
+            oauth_org=OAuthOrganization.GOOGLE,
+            oauth_id="google_oauth_id",
+            email="test@example.com",
+            username="Test User",
+        )
+        trial_ends_at = timezone.now() - timedelta(days=9)
+        BillingProfile.objects.create(
+            user=user,
+            plan=Plan.FREE,
+            subscription_status=SubscriptionStatus.CANCELED,
+            trial_started_at=trial_ends_at - timedelta(days=31),
+            trial_ends_at=trial_ends_at,
+        )
+        state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
+
+        google_login(_make_callback_request(LOGIN_REDIRECT_URI, state, oauth_cookie))
+
+        profile = BillingProfile.objects.get(user=user)
+        assert profile.plan == Plan.FREE
+        assert profile.subscription_status == SubscriptionStatus.CANCELED
+        assert profile.trial_ends_at == trial_ends_at
+
     def test_google_login_insufficient_data(self) -> None:
         request = HttpRequest()
         request.method = "POST"

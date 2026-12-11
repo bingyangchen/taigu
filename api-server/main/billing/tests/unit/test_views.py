@@ -76,6 +76,26 @@ class TestCancelSubscriptionView:
         assert profile.subscription_status == SubscriptionStatus.CANCELED
         assert profile.cancel_at_period_end is False
 
+    @pytest.mark.scenario("BILL-R23.2")
+    def test_stops_auto_renewal_until_period_end(
+        self, user: User, ecpay: FakeEcpay
+    ) -> None:
+        period_ends_at = _create_auto_renewing_subscription(user)
+
+        response = _request_cancel(user)
+
+        profile = BillingProfile.objects.get(user=user)
+        subscription = json.loads(response.content)["subscription"]
+        assert response.status_code == 200
+        assert ecpay.terminated_trade_nos == ["S123"]
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.cancel_at_period_end is True
+        assert profile.current_period_ends_at == period_ends_at
+        assert subscription["plan"] == Plan.STANDARD
+        assert subscription["cancel_at_period_end"] is True
+        assert subscription["is_current_period_active"] is True
+        assert subscription["current_period_ends_at"] == period_ends_at.isoformat()
+
     @pytest.mark.scenario("BILL-R23.8")
     def test_whitelisted_user_stops_auto_renewal(
         self, user: User, ecpay: FakeEcpay
