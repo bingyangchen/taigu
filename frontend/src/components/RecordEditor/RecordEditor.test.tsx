@@ -1997,23 +1997,4 @@ describe("no network while editing", () => {
     });
     expect(screen.getByRole("status")).toHaveTextContent("沒有網路連線");
   });
-
-  test("[ACCT-R18.19] keeps the form open when sending fails without a network", async () => {
-    quotes = { "2330": { sid: "2330", name: "台積電", quantity: 0, close: 600 } };
-    renderWithOfflineNotice();
-    await searchAndSelect("2330");
-    await user.type(field("成交股數"), "1");
-    await user.type(field("成交單價"), "600");
-    network.setOnline(false);
-    advance(3000);
-    mockSaveTradeRecord.mockRejectedValue(new TypeError("Failed to fetch"));
-
-    await submit("新增買進紀錄");
-
-    expect(screen.getByRole("status")).toHaveTextContent("沒有網路連線");
-    expect(screen.queryByText("已新增買進紀錄")).not.toBeInTheDocument();
-    expect(stepSummary("股票")).toContain("2330 台積電");
-    expect(field("成交股數")).toHaveValue("1");
-    expect(field("成交單價")).toHaveValue("600");
-  });
 });

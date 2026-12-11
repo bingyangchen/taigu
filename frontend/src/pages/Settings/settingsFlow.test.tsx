@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import MD5 from "crypto-js/md5";
 import { type DataRouter, Outlet } from "react-router-dom";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -6,10 +6,17 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { store } from "../../redux/store";
 import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
 import { expectAccountDataCleared, leaveAccountData } from "../../testing/accountData";
+import { getSettingsAvatar } from "../../testing/accountScreens";
 import { endRipples } from "../../testing/animation";
 import { renderApp } from "../../testing/app";
 import { type FetchStub, stubFetch } from "../../testing/fetch";
-import { confirmLogout, stubLoggedOut } from "../../testing/logout";
+import {
+  answerLogout,
+  expectLoggedOut,
+  logOut,
+  openLogoutDialog,
+  stubLoggedOut,
+} from "../../testing/logout";
 import { getCurrentPath, pressBack } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { Account } from "../../types";
@@ -43,47 +50,18 @@ async function openSettings(account: Account = TEST_ACCOUNT): Promise<void> {
   expect(await screen.findByText(account.email)).toBeInTheDocument();
 }
 
-/** The avatar on the settings page: an image, or the default icon without a `src`. */
-function getAvatar(): HTMLElement {
-  const userInfoRow = screen.getByRole("button", { name: TEST_ACCOUNT.username });
-  return within(userInfoRow.parentElement as HTMLElement).getByRole("presentation", {
-    hidden: true,
-  });
-}
-
 async function clickRow(name: string | RegExp): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name }));
   endRipples();
 }
 
-async function clickLogout(): Promise<HTMLElement> {
-  await clickRow("登出");
-  return await screen.findByRole("dialog", { name: "登出" });
-}
-
-async function logOut(): Promise<void> {
-  await confirmLogout(router, await clickLogout());
-}
-
-/** The backend ends the browser's login and deletes its login cookies. */
-function answerLogout(): void {
-  backend.on("post", "account/logout", () => {
-    stubLoggedOut(backend);
-    return { body: {} };
-  });
-}
-
-/** Opens the dashboard, which a logged-out user cannot see. */
-async function expectLoggedOut(): Promise<void> {
-  await act(() => router.navigate("/"));
-  expect(await screen.findByText("歡迎頁")).toBeInTheDocument();
-  expect(getCurrentPath()).toBe("/welcome");
-}
-
 test("[ACCT-R2.1, ACCT-R2.2] shows the account's avatar, name and Email", async () => {
   await openSettings({ ...GOOGLE_ACCOUNT, username: TEST_ACCOUNT.username });
 
-  expect(getAvatar()).toHaveAttribute("src", GOOGLE_ACCOUNT.avatar_url);
+  expect(getSettingsAvatar(TEST_ACCOUNT.username)).toHaveAttribute(
+    "src",
+    GOOGLE_ACCOUNT.avatar_url,
+  );
   expect(
     screen.getByRole("button", { name: TEST_ACCOUNT.username }),
   ).toBeInTheDocument();
@@ -94,7 +72,7 @@ test("[ACCT-R15.4] shows the default avatar when the account has none", async ()
   // The backend answers null whether Google's avatar was missing or empty.
   await openSettings({ ...TEST_ACCOUNT, avatar_url: null });
 
-  expect(getAvatar()).not.toHaveAttribute("src");
+  expect(getSettingsAvatar(TEST_ACCOUNT.username)).not.toHaveAttribute("src");
 });
 
 describe("ACCT-R8 overview", () => {
@@ -121,7 +99,10 @@ describe("ACCT-R8 overview", () => {
       backend.on("get", "cash-dividends", () => new Promise(() => {}));
       await openSettings(TRIAL_ACCOUNT);
 
-      expect(getAvatar()).toHaveAttribute("src", TRIAL_ACCOUNT.avatar_url);
+      expect(getSettingsAvatar(TEST_ACCOUNT.username)).toHaveAttribute(
+        "src",
+        TRIAL_ACCOUNT.avatar_url,
+      );
       expect(screen.getByText(TRIAL_ACCOUNT.email)).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: "目前方案 Standard" }),
@@ -155,20 +136,20 @@ describe("ACCT-R8 overview", () => {
 describe("logout", () => {
   test("[ACCT-R7.1] logs out, clears the account data and goes to the login page", async () => {
     const cacheNames = await leaveAccountData(store);
-    answerLogout();
+    answerLogout(backend);
     await openSettings();
 
-    await logOut();
+    await logOut(router);
 
     expect(getCurrentPath()).toBe("/login");
     expect(backend.requestsTo("post", "account/logout")).toHaveLength(1);
     await expectAccountDataCleared(store, cacheNames);
-    await expectLoggedOut();
+    await expectLoggedOut(router);
   });
 
   test("[ACCT-R7.2] stays logged in on the settings page when the logout is canceled", async () => {
     await openSettings();
-    const dialog = await clickLogout();
+    const dialog = await openLogoutDialog();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
 
@@ -192,12 +173,12 @@ describe("logout", () => {
     });
     backend.on("get", "account/csrf-token", {});
 
-    await logOut();
+    await logOut(router);
 
     expect(getCurrentPath()).toBe("/login");
     expect(backend.requestsTo("get", "account/csrf-token")).toHaveLength(1);
     expect(backend.requestsTo("post", "account/logout")).toHaveLength(2);
     await expectAccountDataCleared(store, cacheNames);
-    await expectLoggedOut();
+    await expectLoggedOut(router);
   });
 });

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { Outlet } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -9,8 +9,7 @@ import { renderApp } from "../testing/app";
 import { type FetchStub, type StubbedResponse, stubFetch } from "../testing/fetch";
 import { getCurrentPath } from "../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../testing/viewport";
-import Api from "./api";
-import Nav from "./nav";
+import { consumeReturnUrl } from "./returnUrl";
 
 // Stand-ins for the pages, which would send requests of their own, so a test reads
 // which page the router drew.
@@ -92,61 +91,7 @@ test("[ACCT-R16.8] ends the login when the refresh after the CSRF recovery is re
   expect(getCurrentPath()).toBe("/welcome");
   expect(backend.requestsTo("get", "account/csrf-token")).toHaveLength(1);
   expect(backend.requestsTo("post", "account/refresh-token")).toHaveLength(2);
-  await expectAccountDataCleared(store, cacheNames, { keptReturnUrl: "/records" });
-});
-
-/**
- * The backend as ACCT-R6 describes it, for one browser whose access token has
- * expired: a refresh replaces the refresh token, and a refresh with a replaced one
- * ends the login. The refresh answers after a turn of the event loop, so another
- * tab's request can be on its way meanwhile.
- */
-function stubRotatingRefreshToken(): { isLoginEnded: () => boolean } {
-  let validRefreshToken = 1;
-  let cookieRefreshToken = 1;
-  let isAccessTokenValid = false;
-  let isLoginEnded = false;
-  const answerIfLoggedIn = (body: unknown): StubbedResponse =>
-    isAccessTokenValid && !isLoginEnded ? { body } : { status: 401 };
-
-  backend.on("get", "trade-records", () => answerIfLoggedIn({ data: [] }));
-  backend.on("get", "account/me?check_session=1", () => answerIfLoggedIn({}));
-  backend.on("post", "account/refresh-token", async () => {
-    const presented = cookieRefreshToken;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    if (isLoginEnded || presented !== validRefreshToken) {
-      isLoginEnded = true;
-      return { status: 401 };
-    }
-    validRefreshToken += 1;
-    cookieRefreshToken = validRefreshToken;
-    isAccessTokenValid = true;
-    return { body: {} };
-  });
-  return { isLoginEnded: () => isLoginEnded };
-}
-
-test("[ACCT-R6.2] keeps every tab logged in when they refresh the access token at once", async () => {
-  const session = stubRotatingRefreshToken();
-  Api.connectStore(vi.fn());
-  vi.spyOn(Nav, "goToWelcomePage").mockImplementation(() => {});
-
-  // A second tab loads its own copy of the app's modules, sharing the browser's
-  // storage and locks with the first.
-  vi.resetModules();
-  const { default: otherTabApi } = await import("./api");
-  const { default: otherTabNav } = await import("./nav");
-  otherTabApi.connectStore(vi.fn());
-  vi.spyOn(otherTabNav, "goToWelcomePage").mockImplementation(() => {});
-
-  const responses = await Promise.all([
-    Api.sendRequest("trade-records", "get"),
-    otherTabApi.sendRequest("trade-records", "get"),
-  ]);
-
-  expect(responses).toEqual([{ data: [] }, { data: [] }]);
-  expect(session.isLoginEnded()).toBe(false);
-  expect(backend.requestsTo("post", "account/refresh-token")).toHaveLength(1);
-  await waitFor(() => expect(Nav.goToWelcomePage).not.toHaveBeenCalled());
-  expect(otherTabNav.goToWelcomePage).not.toHaveBeenCalled();
+  await expectAccountDataCleared(store, cacheNames, { isReturnUrlKept: true });
+  // The next login lands where the page was.
+  expect(consumeReturnUrl()).toBe("/records");
 });

@@ -1,9 +1,10 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MD5 from "crypto-js/md5";
-import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { getSettingsAvatar, getToasts } from "../../../testing/accountScreens";
 import { renderApp } from "../../../testing/app";
 import {
   type FetchStub,
@@ -25,12 +26,6 @@ const ACCOUNT: Account = { ...TEST_ACCOUNT, avatar_url: SAVED_AVATAR_URL };
 const GRAVATAR_ADDRESS = `https://www.gravatar.com/avatar/${MD5(ACCOUNT.email).toString()}`;
 const NAME_LENGTH_MESSAGE = "名字需為 1 到 64 個字。";
 const CSRF_FAILED_MESSAGE = "無法完成操作，請重新整理後再試一次。";
-
-/** The part of Node's `process` that a test uses; the frontend has no Node types. */
-interface NodeProcess {
-  on: (event: "unhandledRejection", listener: (reason: unknown) => void) => void;
-  off: (event: "unhandledRejection", listener: (reason: unknown) => void) => void;
-}
 
 const user = userEvent.setup({ delay: null });
 let backend: FetchStub;
@@ -81,16 +76,27 @@ async function save(): Promise<void> {
 }
 
 async function expectErrorToast(text: string): Promise<void> {
-  const toastRoot = document.getElementById("toast-root") as HTMLElement;
-  expect(await within(toastRoot).findByRole("alert")).toHaveTextContent(text);
+  await waitFor(() => expect(getToasts()).toEqual([["alert", text]]));
 }
 
-/** The avatar on the settings page: an image, or the default icon without a `src`. */
-function getSettingsAvatar(name: string): HTMLElement {
-  const userInfoRow = screen.getByRole("button", { name });
-  return within(userInfoRow.parentElement as HTMLElement).getByRole("presentation", {
-    hidden: true,
-  });
+/**
+ * Makes the Gravatar check wait, and returns the function that answers it with
+ * `response`, inside `act` so the page has read the answer when it returns.
+ */
+function holdGravatarAnswer(): (response: StubbedResponse) => Promise<void> {
+  let answer: ((response: StubbedResponse) => void) | null = null;
+  backend.on(
+    "get",
+    GRAVATAR_ADDRESS,
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  return async (response) => {
+    await waitFor(() => expect(answer).not.toBeNull());
+    await act(async () => answer?.(response));
+  };
 }
 
 /** Waits for the settings page with the account that `name` and `avatarUrl` show. */
@@ -211,19 +217,22 @@ describe("Gravatar", () => {
   const GRAVATAR_URL = `${GRAVATAR_ADDRESS}?d=404&s=128`;
 
   test("[ACCT-R10.1] puts the Gravatar avatar in the field and saves it only on save", async () => {
-    backend.on("get", GRAVATAR_ADDRESS, {});
+    const answerGravatar = holdGravatarAnswer();
     await openUserInfo();
 
-    await user.click(await screen.findByRole("button", { name: "使用 Gravatar 頭像" }));
+    // Read right after the answer, as ACCT-R10.2 checks the button's absence.
+    await answerGravatar({});
+    await user.click(screen.getByRole("button", { name: "使用 Gravatar 頭像" }));
     await user.click(await screen.findByRole("button", { name: "套用" }));
     // The sheet has closed once its history entry is gone.
     await waitFor(() => expect(window.location.hash).toBe(""));
 
     expect(avatarField()).toHaveValue(GRAVATAR_URL);
-    const previewSources = [...document.querySelectorAll("img")].map((image) =>
-      image.getAttribute("src"),
+    // The page's only avatar is the preview beside the fields.
+    expect(screen.getByRole("presentation", { hidden: true })).toHaveAttribute(
+      "src",
+      GRAVATAR_URL,
     );
-    expect(previewSources).toEqual([GRAVATAR_URL]);
     expect(getUpdateBodies()).toEqual([]);
 
     await save();
@@ -235,13 +244,10 @@ describe("Gravatar", () => {
   });
 
   test("[ACCT-R10.2] offers no Gravatar avatar when the Email has none", async () => {
+    const answerGravatar = holdGravatarAnswer();
     await openUserInfo();
 
-    await waitFor(() =>
-      expect(backend.requestsTo("get", GRAVATAR_ADDRESS)).toHaveLength(1),
-    );
-    // Lets the page read the answer.
-    await act(async () => {});
+    await answerGravatar({ status: 404 });
 
     expect(screen.queryByRole("button", { name: "使用 Gravatar 頭像" })).toBeNull();
   });
@@ -250,31 +256,10 @@ describe("Gravatar", () => {
 describe("CSRF check", () => {
   const RECOVERABLE = { status: 403, body: { code: "CSRF_TOKEN_RECOVERABLE" } };
   const FAILED = { status: 403, body: { code: "CSRF_FAILED" } };
-  let saveRejections: unknown[];
 
   beforeEach(() => {
     backend.on("get", "account/csrf-token", {});
-    saveRejections = collectUnhandledRejections();
   });
-
-  /**
-   * The save button's handler leaves a failed save's rejection unhandled, which the
-   * browser only logs, so the tests whose save fails take it here instead of failing
-   * as Vitest fails on any unhandled rejection. A listener of the test's own keeps
-   * Vitest from reporting them.
-   */
-  function collectUnhandledRejections(): unknown[] {
-    const rejections: unknown[] = [];
-    const nodeProcess = (globalThis as unknown as { process: NodeProcess }).process;
-    const collect = (reason: unknown): void => {
-      rejections.push(reason);
-    };
-    nodeProcess.on("unhandledRejection", collect);
-    onTestFinished(() => {
-      nodeProcess.off("unhandledRejection", collect);
-    });
-    return rejections;
-  }
 
   async function saveNewName(): Promise<void> {
     await openUserInfo();
@@ -285,12 +270,6 @@ describe("CSRF check", () => {
   async function expectSaveStopped(): Promise<void> {
     await expectErrorToast(CSRF_FAILED_MESSAGE);
     expectInputKept("新名字", SAVED_AVATAR_URL);
-    await waitFor(() => expect(saveRejections).toHaveLength(1));
-    // `unwrap()` rejects with the thunk's serialized error.
-    expect(saveRejections[0]).toMatchObject({
-      name: "ApiError",
-      message: CSRF_FAILED_MESSAGE,
-    });
   }
 
   test("[ACCT-R16.1, ACCT-R16.2] gets a new CSRF token and saves the name with one retry", async () => {

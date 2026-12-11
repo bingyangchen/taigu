@@ -5,19 +5,20 @@ import type { store as appStore } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import type { TradeRecord } from "../types";
 import { API_CACHE_NAME, LEGACY_API_CACHE_NAMES } from "../utils/cache";
+import { consumeReturnUrl, rememberReturnUrl } from "../utils/returnUrl";
+import { SESSION_CLEANUP_KEY } from "../utils/session";
 import { TEST_ACCOUNT } from "./account";
 
 type AppStore = typeof appStore;
 
+// The search page keeps this key private. A test in `loginFlow.test.tsx` shows that
+// the search page lists what `leaveAccountData` leaves here, so the key is the one the
+// page reads.
 const RECENT_STOCKS_KEY = "stock_search_lru_cache";
-const RETURN_URL_KEY = "pathAndQueryString";
 const API_CACHE_NAMES = [API_CACHE_NAME, ...LEGACY_API_CACHE_NAMES];
 
-/** The return URL that the account's tab remembered before its data was cleared. */
-export const LEFT_RETURN_URL = "/plans";
-
 /** A trade record of the account that leaves its data behind. */
-export const LEFT_TRADE_RECORD: TradeRecord = {
+const LEFT_TRADE_RECORD: TradeRecord = {
   id: 1,
   deal_time: "2026-01-05",
   sid: "2330",
@@ -51,9 +52,8 @@ function stubCacheStorage(): Set<string> {
 /**
  * Leaves in the browser the account data that ACCT-R17 lists, where the app keeps it:
  * the trade records and their sync progress in IndexedDB, a favorite in the store,
- * the API responses in Cache Storage, the recently opened stocks and the account ID
- * in `localStorage`, and `LEFT_RETURN_URL` in `sessionStorage`. Returns the cache names the
- * stubbed Cache Storage still holds.
+ * the API responses in Cache Storage, the recently opened stocks in `localStorage`,
+ * and a return URL. Returns the cache names the stubbed Cache Storage still holds.
  */
 export async function leaveAccountData(store: AppStore): Promise<Set<string>> {
   await LocalDatabase.prepareForAccount(TEST_ACCOUNT.id);
@@ -64,27 +64,22 @@ export async function leaveAccountData(store: AppStore): Promise<Set<string>> {
     is_full_snapshot: true,
   });
   store.dispatch(fakeAddToFavorites("2330"));
-
-  // What `account/me` leaves, which tells the login page that a login ended here.
-  localStorage.setItem("accountId", TEST_ACCOUNT.id);
   localStorage.setItem(RECENT_STOCKS_KEY, JSON.stringify(["2330"]));
-  sessionStorage.setItem(
-    RETURN_URL_KEY,
-    JSON.stringify({ path: LEFT_RETURN_URL, savedAt: Date.now() }),
-  );
+  rememberReturnUrl("/plans");
   return stubCacheStorage();
 }
 
 /**
- * Checks that none of the data `leaveAccountData` left is still in the browser.
- * `store` is the store of the page as it is now, such as the one `reloadApp` returns.
- * Pass `keptReturnUrl` when the login ended and the page remembered the URL it opened
- * (ACCT-R5).
+ * Checks that none of the data `leaveAccountData` left is still in the browser, and
+ * that the cleanup has finished. `store` is the store of the page as it is now, such
+ * as the one `reloadApp` returns. When the login ended, the page remembers the URL it
+ * opened after the cleanup (ACCT-R5): pass `isReturnUrlKept` and check where the next
+ * login lands. Otherwise the return URL is read, which uses it up.
  */
 export async function expectAccountDataCleared(
   store: AppStore,
   cacheNames: Set<string>,
-  { keptReturnUrl }: { keptReturnUrl?: string } = {},
+  { isReturnUrlKept = false }: { isReturnUrlKept?: boolean } = {},
 ): Promise<void> {
   expect(await LocalDatabase.getTradeRecords()).toEqual([]);
   expect(await LocalDatabase.getTradeRecordsLastRevision()).toBe(0);
@@ -92,7 +87,8 @@ export async function expectAccountDataCleared(
   expect(store.getState().memo.favorites).toEqual([]);
   expect(cacheNames).toEqual(new Set());
   expect(localStorage.getItem(RECENT_STOCKS_KEY)).toBeNull();
-  const returnUrl = sessionStorage.getItem(RETURN_URL_KEY);
-  if (keptReturnUrl === undefined) expect(returnUrl).toBeNull();
-  else expect(JSON.parse(returnUrl ?? "null")?.path).toBe(keptReturnUrl);
+  expect(localStorage.getItem(SESSION_CLEANUP_KEY)).toBeNull();
+
+  // A login now would land on the dashboard.
+  if (!isReturnUrlKept) expect(consumeReturnUrl()).toBe("/");
 }

@@ -1,13 +1,19 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type DataRouter } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { getSettingsAvatar, getToasts } from "../../../testing/accountScreens";
+import { openUrl as openUrlInTab } from "../../../testing/addressBar";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
-import { reloadApp } from "../../../testing/appEnvironment";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
+import {
+  answerAuthorizationUrl,
+  AUTHORIZATION_URL,
+  GOOGLE_RESULT,
+} from "../../../testing/googleAuthorization";
 import { stubLoggedOut } from "../../../testing/logout";
 import { recordPageExits } from "../../../testing/pageExit";
 import { getCurrentPath } from "../../../testing/router";
@@ -19,9 +25,6 @@ import type { Account } from "../../../types";
 vi.mock("../../Welcome/Welcome", () => ({ default: () => <p>歡迎頁</p> }));
 
 const BINDING_PATH = "/settings/account-binding";
-const GOOGLE_RESULT = "code=google-code&state=google-state";
-const AUTHORIZATION_URL =
-  "https://accounts.google.com/o/oauth2/auth?state=google-state";
 const BINDING_FAILED_MESSAGE = "更換綁定的帳號失敗，請再試一次。";
 
 // The user renamed the account and set an avatar of their own.
@@ -52,8 +55,7 @@ beforeEach(() => {
 
 /** Loads `path` in the tab, as Google's redirect back to Taigu does. */
 async function openUrl(path: string): Promise<void> {
-  window.history.pushState(null, "", path);
-  ({ router } = await reloadApp());
+  ({ router } = await openUrlInTab(path));
 }
 
 /** Answers the binding as the backend does when it binds the other Google account. */
@@ -62,17 +64,6 @@ function answerBindingWithReboundAccount(): void {
     stubLoginState(backend, REBOUND_ACCOUNT);
     return { body: REBOUND_ACCOUNT };
   });
-}
-
-const getToastRoot = (): HTMLElement =>
-  document.getElementById("toast-root") as HTMLElement;
-
-/** The toasts the page shows, as `[role, text]`. */
-function getToasts(): [string, string][] {
-  return [
-    ...within(getToastRoot()).queryAllByRole("alert"),
-    ...within(getToastRoot()).queryAllByRole("status"),
-  ].map((toast) => [toast.getAttribute("role") ?? "", toast.textContent ?? ""]);
 }
 
 /** Still bound to the Google account it had, with Google's parameters gone. */
@@ -84,19 +75,16 @@ async function expectBindingUnchanged(): Promise<void> {
 
 async function expectSettingsShow(account: Account): Promise<void> {
   await act(() => router.navigate("/settings"));
-  const userInfoRow = await screen.findByRole("button", { name: account.username });
-  expect(
-    within(userInfoRow.parentElement as HTMLElement).getByRole("presentation", {
-      hidden: true,
-    }),
-  ).toHaveAttribute("src", account.avatar_url);
+  expect(await screen.findByRole("button", { name: account.username })).toBeVisible();
+  expect(getSettingsAvatar(account.username)).toHaveAttribute(
+    "src",
+    account.avatar_url,
+  );
 }
 
 test("[ACCT-R11.1] binds the other Google account and shows its profile", async () => {
   const pageExits = recordPageExits();
-  backend.on("get", "account/authorization-url", {
-    body: { authorization_url: AUTHORIZATION_URL },
-  });
+  answerAuthorizationUrl(backend);
   answerBindingWithReboundAccount();
   router = renderApp(BINDING_PATH);
   await user.click(await screen.findByRole("button", { name: "更換綁定的帳號" }));
@@ -113,9 +101,10 @@ test("[ACCT-R11.1] binds the other Google account and shows its profile", async 
   expect(await screen.findByText(REBOUND_ACCOUNT.email)).toBeInTheDocument();
   await waitFor(() => expect(getToasts()).toEqual([["status", "成功綁定"]]));
   expect(window.location.search).toBe("");
-  expect(backend.requestsTo("post", "account/change-binding")[0].body).toMatchObject({
+  expect(backend.requestsTo("post", "account/change-binding")[0].body).toEqual({
     code: "google-code",
     state: "google-state",
+    redirect_uri: `${window.location.origin}${BINDING_PATH}`,
   });
   await expectSettingsShow(REBOUND_ACCOUNT);
 });
@@ -131,7 +120,7 @@ test("[ACCT-R11.3] shows a warning toast when the chosen Google account is alrea
 
   await waitFor(() => expect(getToasts()).toEqual([["status", message]]));
   // The warning type is what draws the toast yellow.
-  expect(within(getToastRoot()).getByRole("status")).toHaveClass(/warning/);
+  expect(screen.getByText(message).closest("[role=status]")).toHaveClass(/warning/);
   await expectBindingUnchanged();
   await expectSettingsShow(ACCOUNT);
 });

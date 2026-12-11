@@ -12,9 +12,34 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 - 「用 Google 帳號登入」：開啟 `https://local.taigu.tw/login`，點 Google 登入按鈕，在 Google 的畫面選擇帳號並同意授權。
 - 「刪除 access token 的 cookie」：在 DevTools 的 Application > Cookies > `https://local.taigu.tw` 刪除 `__Host-access_token`。這個 cookie 原本在 15 分鐘後過期，所以刪除它等於閒置超過 15 分鐘。
 
+## ACCT-R1.1 從登入頁登入
+
+`[ACCT-R1.1]` 的 test 用模擬的後端檢查了登入頁送給後端與 Google 的 `redirect_uri`，以及登入後換到儀表板；Google 授權與瀏覽器的 cookie 規則只能在實際瀏覽器確認。
+
+1. 如果已登入，登出。
+2. 如果 DevTools 的 Application > Session Storage > `https://local.taigu.tw` 有 `pathAndQueryString`，刪除這一筆。
+3. 用 Google 帳號登入。
+
+預期：畫面回到 Taigu 並換到儀表板 `/`。
+
+## ACCT-R6.2 多個分頁同時更新 Access Token
+
+`[ACCT-R6.2]` 的 test 在同一個 test 裡載入兩份前端程式來模擬兩個分頁，分頁之間的鎖也是模擬的；後端的 test 檢查了內部確認登入不占用 `me` 的讀取額度。兩個實際的分頁共用瀏覽器的鎖與 cookie 時的結果，要在實際的瀏覽器確認。
+
+1. 登入。
+2. 在同一個瀏覽器開啟兩個 Taigu 分頁。
+3. 在兩個分頁開啟 DevTools 的 Network 面板並保留紀錄。
+4. 刪除 access token 的 cookie。
+5. 讓兩個分頁同時重新讀取資料。
+6. 檢查 `account/me?check_session=1`、`account/refresh-token` 的順序與回應，確認等待中的分頁先重新確認登入，沒有使用舊 token 觸發 replay。
+7. 在一個分頁更換綁定的 Google 帳號，同時讓另一個分頁更新 access token。
+8. 確認兩種操作使用同一把鎖，兩個分頁之後仍可讀取資料。
+
+預期：各分頁都取得資料並維持登入，不因同時更新 access token 而結束登入。
+
 ## ACCT-R17.1 主動登出後換另一個帳號登入
 
-`[ACCT-R17.1]` 的 test 只有一個分頁，也沒有 service worker：它檢查了登出時清除 IndexedDB、Cache Storage、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。Service worker 寫進 Cache Storage 的資料，以及其他分頁延遲中的 request 會不會在清除之後寫回帳號 A 的資料，要在實際的瀏覽器確認。
+`[ACCT-R17.1]` 的 test 只有一個分頁，也沒有 service worker：它檢查了登出時清除 IndexedDB、Cache Storage、最近點選過的股票與返回網址，清除完成後 Local Storage 沒有留下 `accountSessionCleanupPending`，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。Service worker 寫進 Cache Storage 的資料，以及其他分頁延遲中的 request 會不會在清除之後寫回帳號 A 的資料，要在實際的瀏覽器確認。
 
 1. 用帳號 A 登入。
 2. 準備交易紀錄、現金股利、買賣計畫、關注、筆記與手續費折讓。
@@ -23,22 +48,21 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 5. 在第二個分頁啟動資料讀取，保留延遲中的 request。
 6. 在第一個分頁登出。
 7. 確認 Cache Storage 的 API cache 已清除，其他分頁也停止使用舊資料。
-8. 確認 Local Storage 已移除 `accountSessionCleanupPending`。
-9. 從登入頁登入帳號 B。
-10. 在 DevTools 的 Application 面板打開 IndexedDB 與 Cache Storage。
-11. 確認裡面沒有帳號 A 的資料，延遲中的 A 回應也沒有寫回帳號 B 讀取的 cache key。
-12. 重新準備上述資料與兩個分頁，以檢查清除尚未完成時的協調。
-13. 在 DevTools 的 Sources 開啟 `api.ts`。
-14. 在 `clearLocalAccountData` 中設定 breakpoint。
-15. 在第一個分頁登出。
-16. 等程式停在清除流程的 breakpoint。
-17. 讓第二個分頁完成重新載入並開始讀取 `me`。
-18. 確認第二個分頁等待同一輪清除，不再次改變 `accountSessionVersion`，也不使第一個分頁重新載入。
-19. 繼續執行第一個分頁的清除流程。
-20. 確認兩個分頁都完成清除。
-21. 在受舊 service worker 控制的分頁重做上述檢查。
-22. 確認前端要求重新整理，在新 worker 確認資料隔離與清除完成之前不能繼續讀寫。
-23. 確認新版 service worker 使用 `api-cache-v2`，沒有讀取舊 service worker 延遲寫入 `api-cache` 的資料。
+8. 從登入頁登入帳號 B。
+9. 在 DevTools 的 Application 面板打開 IndexedDB 與 Cache Storage。
+10. 確認裡面沒有帳號 A 的資料，延遲中的 A 回應也沒有寫回帳號 B 讀取的 cache key。
+11. 重新準備上述資料與兩個分頁，以檢查清除尚未完成時的協調。
+12. 在 DevTools 的 Sources 開啟 `api.ts`。
+13. 在 `clearLocalAccountData` 中設定 breakpoint。
+14. 在第一個分頁登出。
+15. 等程式停在清除流程的 breakpoint。
+16. 讓第二個分頁完成重新載入並開始讀取 `me`。
+17. 確認第二個分頁等待同一輪清除，不再次改變 `accountSessionVersion`，也不使第一個分頁重新載入。
+18. 繼續執行第一個分頁的清除流程。
+19. 確認兩個分頁都完成清除。
+20. 在受舊 service worker 控制的分頁重做上述檢查。
+21. 確認前端要求重新整理，在新 worker 確認資料隔離與清除完成之前不能繼續讀寫。
+22. 確認新版 service worker 使用 `api-cache-v2`，沒有讀取舊 service worker 延遲寫入 `api-cache` 的資料。
 
 預期：使用者登入帳號 B 後，瀏覽器的 IndexedDB 與 service worker cache 裡沒有帳號 A 的資料，其他分頁延遲中的 request 也沒有寫回帳號 A 的資料。
 
@@ -81,7 +105,7 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 
 ## ACCT-R18.19 使用中途沒有網路時送出
 
-`[ACCT-R18.19]` 的 test 沒有檢查錯誤提示有沒有出現、跟「沒有網路連線」的提示有沒有互相蓋住，也沒有檢查歷史紀錄頁有沒有多出紀錄；提示的位置要在實際的版面上確認。
+`[ACCT-R18.19]` 的 test 檢查了錯誤提示出現、「沒有網路連線」的提示仍在、編輯器維持開啟且填好的內容都還在，也檢查了沒有存下這筆紀錄；test 的環境不排版，所以兩個提示有沒有互相蓋住，要在實際的版面上確認。
 
 1. 以窄版開啟 `https://local.taigu.tw/records/trade/new`。
 2. 「股票」選 2330 台積電，「成交股數」填 1，「成交單價」填 600。
@@ -90,7 +114,6 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 5. 點「新增買進紀錄」。
 6. 把 throttling 改回「No throttling」。
 7. 按返回，在「捨棄變更？」確認視窗點「捨棄變更」。
-8. 開啟 `https://local.taigu.tw/records`。
-9. 以寬版重做步驟 1 到 8。
+8. 以寬版重做步驟 1 到 7。
 
-預期：步驟 5 之後畫面出現錯誤提示，「沒有網路連線」的提示也仍然看得到，兩者不互相蓋住，「沒有網路連線」的提示也沒有蓋住「新增買進紀錄」按鈕；步驟 8 的歷史紀錄頁沒有多出這筆紀錄。
+預期：步驟 5 之後的錯誤提示與「沒有網路連線」的提示不互相蓋住，「沒有網路連線」的提示也沒有蓋住「新增買進紀錄」按鈕。

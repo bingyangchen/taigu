@@ -5,15 +5,20 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { store } from "../../redux/store";
 import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
 import { expectAccountDataCleared, leaveAccountData } from "../../testing/accountData";
-import { endRipples } from "../../testing/animation";
+import { openUrl as openUrlInTab } from "../../testing/addressBar";
 import { renderApp } from "../../testing/app";
-import { reloadApp } from "../../testing/appEnvironment";
 import { type FetchStub, stubFetch } from "../../testing/fetch";
-import { confirmLogout, stubLoggedOut } from "../../testing/logout";
+import {
+  answerAuthorizationUrl,
+  AUTHORIZATION_URL,
+  GOOGLE_RESULT,
+} from "../../testing/googleAuthorization";
+import { answerLogout, expectLoggedOut, logOut } from "../../testing/logout";
 import { recordPageExits } from "../../testing/pageExit";
 import { getCurrentPath } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { Account } from "../../types";
+import { consumeReturnUrl } from "../../utils/returnUrl";
 
 // Stand-ins for the pages the login leads to, which would send requests of their own,
 // so a test reads which page the router drew.
@@ -22,13 +27,8 @@ vi.mock("../Main/Main", () => ({ default: () => <Outlet /> }));
 vi.mock("../Main/Dashboard/Dashboard", () => ({ default: () => <p>儀表板</p> }));
 vi.mock("../Main/Records/Records", () => ({ default: () => <p>歷史紀錄頁</p> }));
 
-const RETURN_URL_KEY = "pathAndQueryString";
 const LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。";
-const GOOGLE_RESULT = "code=google-code&state=google-state";
 const MINUTE = 60 * 1000;
-
-const AUTHORIZATION_URL =
-  "https://accounts.google.com/o/oauth2/auth?state=google-state";
 const ACCOUNT_B: Account = { ...TEST_ACCOUNT, id: "2", email: "b@example.com" };
 
 let backend: FetchStub;
@@ -41,9 +41,7 @@ beforeEach(() => {
   pageExits = recordPageExits();
   backend = stubFetch();
   stubLoginState(backend, null);
-  backend.on("get", "account/authorization-url", {
-    body: { authorization_url: AUTHORIZATION_URL },
-  });
+  answerAuthorizationUrl(backend);
 
   // The backend completes the login, so the browser now holds a logged-in session.
   backend.on("post", "account/google-login", () => {
@@ -64,8 +62,7 @@ function startApp(path: string): void {
 
 /** Loads `path` in the tab, as typing it in the address bar does. */
 async function openUrl(path: string): Promise<void> {
-  window.history.pushState(null, "", path);
-  ({ router, store: appStore } = await reloadApp());
+  ({ router, store: appStore } = await openUrlInTab(path));
 }
 
 /** Moves to `path` within the page, as a link does. */
@@ -74,15 +71,10 @@ async function goTo(path: string): Promise<void> {
 }
 
 /** Logs out from the settings page, which leaves the user on the login page. */
-async function logOut(): Promise<void> {
-  backend.on("post", "account/logout", () => {
-    stubLoggedOut(backend);
-    return { body: {} };
-  });
+async function logOutFromSettings(): Promise<void> {
+  answerLogout(backend);
   await goTo("/settings");
-  fireEvent.click(await screen.findByRole("button", { name: "登出" }));
-  endRipples();
-  await confirmLogout(router, await screen.findByRole("dialog", { name: "登出" }));
+  await logOut(router);
   expect(getCurrentPath()).toBe("/login");
 }
 
@@ -95,19 +87,27 @@ function answerGoogleLoginWith(account: Account): void {
 }
 
 /**
- * Opens the search page, which lists the recently opened stocks. Its backend would
- * answer with the stock that the account that left its data opened.
+ * Opens the search page, which lists the recently opened stocks once the backend
+ * answers with their prices, and returns the names it lists. The backend answers for
+ * 2330, the stock that `leaveAccountData` leaves as recently opened.
  */
-async function expectNoRecentStocks(): Promise<void> {
+async function getRecentStocks(): Promise<string[]> {
   backend.on("get", "market/current-stock-info", {
     body: {
       "2330": { sid: "2330", name: "台積電", quantity: 0, close: 600, fluct_price: 0 },
     },
   });
   await goTo("/search");
-  expect(await screen.findByText("搜尋台股")).toBeInTheDocument();
-  expect(screen.queryByRole("listbox", { name: "搜尋結果" })).toBeNull();
-  expect(backend.requestsTo("get", "market/current-stock-info")).toEqual([]);
+  expect(await screen.findByRole("combobox")).toBeInTheDocument();
+
+  // The list shows only after the prices arrive, which takes a few turns of the event
+  // loop; waiting for them lets a stock that is still remembered show.
+  await act(async () => {
+    for (let turn = 0; turn < 10; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  });
+  return screen.queryAllByRole("option").map((option) => option.textContent ?? "");
 }
 
 /** A new tab, which starts with its own empty `sessionStorage`. */
@@ -138,8 +138,9 @@ async function openRecordsLoggedOut(): Promise<void> {
   expect(await screen.findByText("歡迎頁")).toBeInTheDocument();
 }
 
+/** A later login lands on the dashboard: the return URL is used up. */
 function expectReturnUrlCleared(): void {
-  expect(sessionStorage.getItem(RETURN_URL_KEY)).toBeNull();
+  expect(consumeReturnUrl()).toBe("/");
 }
 
 async function expectDashboard(): Promise<void> {
@@ -158,26 +159,19 @@ async function expectLoginFailure(): Promise<void> {
   expect(window.location.search).toBe("");
 }
 
-/**
- * Moves to the dashboard, which a logged-out user cannot see: the router runs the
- * same login check as when the dashboard's URL is opened.
- */
-async function expectLoggedOut(): Promise<void> {
-  await goTo("/");
-  expect(await screen.findByText("歡迎頁")).toBeInTheDocument();
-  expect(getCurrentPath()).toBe("/welcome");
-}
-
 test("[ACCT-R1.1] goes to Google from the login page and lands on the dashboard", async () => {
+  const loginUrl = `${window.location.origin}/login`;
   startApp("/login");
 
   await signInWithGoogle();
 
-  expect(backend.requestsTo("get", "account/authorization-url")).toHaveLength(1);
   await expectDashboard();
-  expect(backend.requestsTo("post", "account/google-login")[0].body).toMatchObject({
+  const [authorizationRequest] = backend.requestsTo("get", "account/authorization-url");
+  expect(authorizationRequest.query.get("redirect_uri")).toBe(loginUrl);
+  expect(backend.requestsTo("post", "account/google-login")[0].body).toEqual({
     code: "google-code",
     state: "google-state",
+    redirect_uri: loginUrl,
   });
 });
 
@@ -220,7 +214,7 @@ describe("return URL", () => {
     await signInWithGoogle();
     await expectRecordsOf2330();
 
-    await logOut();
+    await logOutFromSettings();
     await signInWithGoogle();
 
     await expectDashboard();
@@ -241,6 +235,7 @@ describe("return URL", () => {
     await goTo("/login");
     vi.setSystemTime(Date.now() + 10 * MINUTE);
     await signInWithGoogle("error=access_denied&state=google-state");
+    await waitFor(() => expect(window.location.search).toBe(""));
     expect(screen.queryByRole("alert")).toBeNull();
 
     vi.setSystemTime(Date.now() + 21 * MINUTE);
@@ -292,7 +287,7 @@ test("[ACCT-R5.2, ACCT-R5.3] clears the account data when the login has ended an
 
   expect(await screen.findByText("歡迎頁")).toBeInTheDocument();
   expect(getCurrentPath()).toBe("/welcome");
-  await expectAccountDataCleared(store, cacheNames, { keptReturnUrl: "/records" });
+  await expectAccountDataCleared(store, cacheNames, { isReturnUrlKept: true });
 
   await openUrl("/login");
   await signInWithGoogle();
@@ -308,7 +303,7 @@ describe("ACCT-R17 account data", () => {
     startApp("/");
     await expectDashboard();
 
-    await logOut();
+    await logOutFromSettings();
 
     await expectAccountDataCleared(appStore, cacheNames);
     answerGoogleLoginWith(ACCOUNT_B);
@@ -316,7 +311,7 @@ describe("ACCT-R17 account data", () => {
     // Not account A's return URL.
     await expectDashboard();
     await expectAccountDataCleared(appStore, cacheNames);
-    await expectNoRecentStocks();
+    expect(await getRecentStocks()).toEqual([]);
   });
 
   test("[ACCT-R17.2] clears account A's data when its login ends before account B logs in", async () => {
@@ -325,15 +320,24 @@ describe("ACCT-R17 account data", () => {
     // Account A's login has expired.
     await openRecordsLoggedOut();
 
-    await expectAccountDataCleared(appStore, cacheNames, {
-      keptReturnUrl: "/records?sid=2330",
-    });
+    await expectAccountDataCleared(appStore, cacheNames, { isReturnUrlKept: true });
     await goTo("/login");
     answerGoogleLoginWith(ACCOUNT_B);
     await signInWithGoogle();
     await expectRecordsOf2330();
     await expectAccountDataCleared(appStore, cacheNames);
-    await expectNoRecentStocks();
+    expect(await getRecentStocks()).toEqual([]);
+  });
+
+  // Shows that the two tests above would see a stock that is still remembered, and
+  // that the search page reads the recent stocks where `leaveAccountData` leaves them.
+  test("the search page lists the stock that account data left behind", async () => {
+    await leaveAccountData(store);
+    stubLoginState(backend, TEST_ACCOUNT);
+    startApp("/");
+    await expectDashboard();
+
+    expect(await getRecentStocks()).toEqual([expect.stringContaining("台積電")]);
   });
 });
 
@@ -348,7 +352,7 @@ describe("the backend does not complete the login", () => {
     startApp(`/login?${GOOGLE_RESULT}`);
 
     await expectLoginFailure();
-    await expectLoggedOut();
+    await expectLoggedOut(router);
   }
 
   // The backend answers 400 when the authorization was started in another browser, so
@@ -387,7 +391,7 @@ test("[ACCT-R13.4] shows the login failure when Google brings back an error othe
 
   await expectLoginFailure();
   expect(backend.requestsTo("post", "account/google-login")).toEqual([]);
-  await expectLoggedOut();
+  await expectLoggedOut(router);
 });
 
 test("[ACCT-R14.1] shows no error when the user cancels at Google", async () => {
