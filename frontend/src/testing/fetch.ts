@@ -31,10 +31,17 @@ export type StubbedResponse =
   | { status?: number; body?: unknown; headers?: Record<string, string> }
   | "network-error";
 
-/** A response, or a function that makes one per request; a pending promise holds it. */
+/**
+ * A response, or a function that makes one per request; a pending promise holds it.
+ * A function that returns `undefined` declines the request, which then goes to the
+ * next rule that matches it, then to the stub's fallback, and is unanswered if none
+ * answers.
+ */
 export type Responder =
   | StubbedResponse
-  | ((request: RecordedRequest) => StubbedResponse | Promise<StubbedResponse>);
+  | ((
+      request: RecordedRequest,
+    ) => StubbedResponse | undefined | Promise<StubbedResponse | undefined>);
 
 export interface FetchStub {
   /**
@@ -141,20 +148,22 @@ export function stubFetch(fallback?: Responder): FetchStub {
     const request = parseRequest(input, init);
     requests.push(request);
     if (!isReachable) throw new TypeError(NETWORK_ERROR_MESSAGE);
-    const candidates = rules.filter((rule) => matches(rule, request));
-    const mostSpecific = Math.max(...candidates.map((rule) => rule.query.size));
-    const responder =
-      candidates.findLast((rule) => rule.query.size === mostSpecific)?.responder ??
-      fallback;
-    if (responder === undefined) {
-      unanswered.push(describeRequest(request));
-      throw new Error(`The fetch stub has no response for ${describeRequest(request)}`);
+    // The rules with more query parameters first, then the later set first.
+    const responders = rules
+      .filter((rule) => matches(rule, request))
+      .reverse()
+      .sort((a, b) => b.query.size - a.query.size)
+      .map((rule) => rule.responder);
+    if (fallback !== undefined) responders.push(fallback);
+    for (const responder of responders) {
+      const response =
+        typeof responder === "function" ? await responder(request) : responder;
+      if (response === undefined) continue;
+      if (response === "network-error") throw new TypeError(NETWORK_ERROR_MESSAGE);
+      return makeResponse(response);
     }
-    const response =
-      typeof responder === "function" ? await responder(request) : responder;
-
-    if (response === "network-error") throw new TypeError(NETWORK_ERROR_MESSAGE);
-    return makeResponse(response);
+    unanswered.push(describeRequest(request));
+    throw new Error(`The fetch stub has no response for ${describeRequest(request)}`);
   };
   onTestFinished(() => {
     globalThis.fetch = originalFetch;
