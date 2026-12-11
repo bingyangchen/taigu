@@ -1,0 +1,63 @@
+import { waitFor } from "@testing-library/react";
+import { expect } from "vitest";
+
+import type { StockInfo } from "../types";
+import type { FetchStub } from "./fetch";
+
+/**
+ * Answers every read that `Main`'s pages, such as the dashboard, send when they open,
+ * as the backend does for an account with no records, plans or discounts, and no
+ * favorites but `favoriteSids`, on a day before the market index has any data. Each
+ * stock in `quotes` has that quote, by stock ID; `market/current-stock-info` leaves
+ * out the others, as the backend does for a stock without a price. The login is
+ * `stubLoginState`'s. A test that needs another answer sets it with `backend.on`
+ * afterwards, which replaces the rule.
+ */
+export function stubMainStartup(
+  backend: FetchStub,
+  {
+    favoriteSids = [],
+    quotes = {},
+  }: { favoriteSids?: string[]; quotes?: Record<string, StockInfo> } = {},
+): void {
+  const noMarketIndex = { yesterday_price: 0, last_fluct_price: 0 };
+  backend.on("get", "market/market-index", {
+    body: {
+      date: null,
+      dates: { tse: null, otc: null },
+      tse: noMarketIndex,
+      otc: noMarketIndex,
+    },
+  });
+  backend.on("get", "trade-records", {
+    body: { last_revision: 0, updates: [], deletes: [], is_full_snapshot: true },
+  });
+  backend.on("get", "cash-dividends", { body: { data: [] } });
+  backend.on("get", "favorites", { body: { data: favoriteSids } });
+  backend.on("get", "trade-plans", { body: { data: [] } });
+  backend.on("get", "handling-fee/discount", { body: { data: [] } });
+  backend.on("get", "market/current-stock-info", ({ query }) => ({
+    body: Object.fromEntries(
+      (query.get("sids") ?? "")
+        .split(",")
+        .filter((sid) => sid in quotes)
+        .map((sid) => [sid, quotes[sid]]),
+    ),
+  }));
+}
+
+/**
+ * Waits for the last read that `Main` sends when it opens for an account that holds
+ * no stock: the holdings' quotes, which it asks for without `sids` once the trade
+ * records arrive. A test that ends sooner leaves requests to be sent after its stub
+ * is gone, which fail the next test.
+ */
+export async function waitForMainStartup(backend: FetchStub): Promise<void> {
+  await waitFor(() =>
+    expect(
+      backend
+        .requestsTo("get", "market/current-stock-info")
+        .some((request) => !request.query.has("sids")),
+    ).toBe(true),
+  );
+}

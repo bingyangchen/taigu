@@ -9,6 +9,7 @@ import { afterEach, beforeEach, vi } from "vitest";
 import { forgetRenderedChartOptions } from "./testing/chart";
 import { refuseRequestsWithoutStub } from "./testing/fetch";
 import { installWebLocks } from "./testing/webLocks";
+import { installAppWorkers } from "./testing/worker";
 
 // Testing Library cleans up on its own only when test globals are enabled.
 afterEach(cleanup);
@@ -21,9 +22,13 @@ Object.assign(globalThis, {
   },
 });
 
-// jsdom does not implement scrolling, and the search lists scroll the highlighted
-// option into view. Test files that run in the node environment have no DOM.
-if (typeof Element !== "undefined") Element.prototype.scrollIntoView = vi.fn();
+// jsdom does not implement scrolling: the search lists scroll the highlighted option
+// into view, and pages scroll their content area to the top. Test files that run in
+// the node environment have no DOM.
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.scrollTo = vi.fn();
+}
 
 // jsdom has no IntersectionObserver or ResizeObserver, which every browser Taigu
 // supports has. These observe nothing; a test that needs the callback stubs its own.
@@ -43,6 +48,7 @@ if (typeof window !== "undefined") {
 }
 
 installWebLocks();
+if (typeof window !== "undefined") installAppWorkers();
 refuseRequestsWithoutStub();
 
 // A file that tests the chart component itself mocks the module with its own.
