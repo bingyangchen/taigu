@@ -12,8 +12,26 @@ import { refuseRequestsWithoutStub } from "./testing/fetch";
 import { installWebLocks } from "./testing/webLocks";
 import { installAppWorkers } from "./testing/worker";
 
-// Testing Library cleans up on its own only when test globals are enabled.
-afterEach(cleanup);
+// A test that times out keeps running after Vitest moves on, and nothing can stop it:
+// its next wait, click or clock advance would act on the next test's page. So once a
+// test of a file times out, the file's later tests are skipped; the timeout already
+// fails the run.
+let hasTestTimedOut = false;
+
+beforeEach((context) => {
+  if (hasTestTimedOut) context.skip();
+});
+
+// The one teardown every test gets, in this order, so test files add none of their
+// own: wait for a clock advance left running, go back to real timers, then unmount
+// what the test rendered (Testing Library cleans up on its own only when test globals
+// are enabled).
+afterEach(async (context) => {
+  if (context.signal.aborted) hasTestTimedOut = true;
+  await waitForFakeTimeToStop();
+  vi.useRealTimers();
+  cleanup();
+});
 
 // A whole-app test waits through the app's real startup: the login check, a dozen
 // requests, IndexedDB and the workers, about half a second on an idle machine. With
@@ -21,9 +39,6 @@ afterEach(cleanup);
 // CPU, though the test would have ended within Vitest's 5 s. So a wait gives up just
 // before the test would time out, still with the page in its error.
 configure({ asyncUtilTimeout: 4000 });
-
-// `afterEach` hooks run last registered first, so this runs before the cleanup.
-afterEach(waitForFakeTimeToStop);
 
 // While waiting for an element, Testing Library advances fake timers only through a
 // global `jest`, so `findBy*` would wait forever under Vitest's fake timers.

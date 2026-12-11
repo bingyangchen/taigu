@@ -14,13 +14,13 @@ import { renderApp } from "./app";
 import { reloadApp, renderInApp } from "./appEnvironment";
 import { getRenderedChartOptions } from "./chart";
 import { type FetchStub, stubFetch } from "./fetch";
-import { stubMainStartup, waitForMainStartup } from "./mainStartup";
+import { stubAppBackend, stubMainStartup, waitForMainStartup } from "./mainStartup";
 import { getCurrentPath, pressBack, renderInBrowserRouter } from "./router";
 import { mockViewport, PHONE_PORTRAIT } from "./viewport";
 
 test("a logged-out user is sent to the welcome page", async () => {
   mockViewport(PHONE_PORTRAIT);
-  stubLoginState(stubFetch(), null);
+  stubAppBackend({ loggedInAs: null });
   renderApp("/settings");
   await waitFor(() => expect(getCurrentPath()).toBe("/welcome"));
   // Clearing the account data started a new session, which the next test checks.
@@ -84,9 +84,7 @@ test("a reload keeps any other hash", async () => {
 // report to the new store, or the page shows that Taigu cannot be reached.
 test("a reload after the login ended sends the user to the welcome page", async () => {
   mockViewport(PHONE_PORTRAIT);
-  const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend);
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/settings");
   expect(await screen.findByText(TEST_ACCOUNT.username)).toBeInTheDocument();
   backend.on("post", "account/logout", () => {
@@ -154,9 +152,7 @@ test("a page can scroll an element, which jsdom cannot", () => {
 
 test("Main opens for an account with no data but favorites", async () => {
   mockViewport(PHONE_PORTRAIT);
-  const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend, { favoriteSids: ["2330"] });
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT, favoriteSids: ["2330"] });
   renderApp("/");
 
   await waitForMainStartup();
@@ -196,13 +192,14 @@ function answerTradeRecords(backend: FetchStub, tradeRecords: TradeRecord[]): vo
   });
 }
 
-// With holdings, Main asks for their quotes with `sids`, which an earlier version
-// of the wait did not recognize as the last startup read.
+// With holdings, Main asks for their quotes with `sids`; the startup wait must still
+// return only once those quotes are in the store.
 test("Main opens for an account that holds a stock", async () => {
   mockViewport(PHONE_PORTRAIT);
-  const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend, { quotes: { "2330": QUOTE_2330 } });
+  const backend = stubAppBackend({
+    loggedInAs: TEST_ACCOUNT,
+    quotes: { "2330": QUOTE_2330 },
+  });
   answerTradeRecords(backend, TRADE_RECORDS_2330);
   renderApp("/");
 
@@ -226,9 +223,7 @@ test("the startup stub quotes only the stocks given a quote", async () => {
 // the histogram receives the trade record state and the page fails.
 test("a stock's details page draws the histogram from the app's own workers", async () => {
   mockViewport(PHONE_PORTRAIT);
-  const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend);
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   answerTradeRecords(backend, TRADE_RECORDS_2330);
   backend.on("get", "market/intraday-prices", { body: { date: null } });
   backend.on("get", "market/historical-prices", { body: { data: [] } });

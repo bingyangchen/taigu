@@ -10,9 +10,10 @@ import {
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import stockInfo from "../../redux/slices/StockInfoSlice";
+import { getByCombinedText } from "../../testing/combinedText";
 import { TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { SecurityType, TradePlan } from "../../types";
@@ -128,13 +129,6 @@ async function selectStock(sid: string): Promise<void> {
   await user.click(await screen.findByRole("option", { name: new RegExp(sid) }));
 }
 
-function summaryRow(label: string): string {
-  return (within(summary()).getByText(label).parentElement?.textContent ?? "").replace(
-    /\s/g,
-    "",
-  );
-}
-
 beforeEach(() => {
   vi.useFakeTimers();
   window.localStorage.clear();
@@ -172,10 +166,6 @@ async function receiveSecurityTypes(): Promise<void> {
     for (const resolve of resolveStockInfo) resolve();
   });
 }
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 test("[PLAN-R5.6] shows the saved plan", async () => {
   renderPlanEditor();
@@ -282,8 +272,8 @@ test("[PLAN-R7.1] estimates the buy fee", async () => {
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
   await user.type(field("目標價"), "100");
-  expect(summaryRow("成交金額")).toBe("成交金額100,000元");
-  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅142元");
+  expect(getByCombinedText("成交金額100,000 元", summary())).toBeInTheDocument();
+  expect(getByCombinedText("預估費用與稅142 元", summary())).toBeInTheDocument();
 });
 
 test("[PLAN-R7.2] estimates the sell fee", async () => {
@@ -292,8 +282,8 @@ test("[PLAN-R7.2] estimates the sell fee", async () => {
   await user.type(field("目標股數"), "1000");
   await user.type(field("目標價"), "100");
   await user.click(screen.getByRole("tab", { name: "賣出" }));
-  expect(summaryRow("成交金額")).toBe("成交金額100,000元");
-  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅442元");
+  expect(getByCombinedText("成交金額100,000 元", summary())).toBeInTheDocument();
+  expect(getByCombinedText("預估費用與稅442 元", summary())).toBeInTheDocument();
 });
 
 test("estimates at least 1 for the fee", async () => {
@@ -301,8 +291,8 @@ test("estimates at least 1 for the fee", async () => {
   await setUnit("股");
   await user.type(field("目標股數"), "10");
   await user.type(field("目標價"), "10");
-  expect(summaryRow("成交金額")).toBe("成交金額100元");
-  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅1元");
+  expect(getByCombinedText("成交金額100 元", summary())).toBeInTheDocument();
+  expect(getByCombinedText("預估費用與稅1 元", summary())).toBeInTheDocument();
 });
 
 test("[PLAN-R7.4] estimates the sell fee of an ETF", async () => {
@@ -313,8 +303,8 @@ test("[PLAN-R7.4] estimates the sell fee of an ETF", async () => {
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
   await user.type(field("目標價"), "200");
-  expect(summaryRow("成交金額")).toBe("成交金額200,000元");
-  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅485元");
+  expect(getByCombinedText("成交金額200,000 元", summary())).toBeInTheDocument();
+  expect(getByCombinedText("預估費用與稅485 元", summary())).toBeInTheDocument();
 });
 
 test("[PLAN-R7.5] estimates an existing ETF sell plan once the type arrives", async () => {
@@ -328,9 +318,9 @@ test("[PLAN-R7.5] estimates an existing ETF sell plan once the type arrives", as
       target_quantity: 1000,
     },
   });
-  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅885元");
+  expect(getByCombinedText("預估費用與稅885 元", summary())).toBeInTheDocument();
   await receiveSecurityTypes();
-  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅485元");
+  expect(getByCombinedText("預估費用與稅485 元", summary())).toBeInTheDocument();
 });
 
 test("[PLAN-R7.6] estimates an ETF sell plan opened from its details page", async () => {
@@ -342,7 +332,7 @@ test("[PLAN-R7.6] estimates an ETF sell plan opened from its details page", asyn
   await setUnit("股");
   await user.type(field("目標股數"), "1000");
   await user.type(field("目標價"), "200");
-  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅485元");
+  expect(getByCombinedText("預估費用與稅485 元", summary())).toBeInTheDocument();
 });
 
 test("keeps the amounts above the keyboard", async () => {
@@ -361,8 +351,8 @@ test("keeps the amounts above the keyboard", async () => {
   await user.type(field("目標價"), "100");
   // The compact summary drops the heading, so the page is above the keyboard.
   expect(within(summary()).queryByText(/^買進計畫/)).not.toBeInTheDocument();
-  expect(summaryRow("成交金額")).toBe("成交金額100,000元");
-  expect(summaryRow("預估費用與稅")).toBe("預估費用與稅142元");
+  expect(getByCombinedText("成交金額100,000 元", summary())).toBeInTheDocument();
+  expect(getByCombinedText("預估費用與稅142 元", summary())).toBeInTheDocument();
 });
 
 test("[PLAN-R11.3] asks before closing a changed window", async () => {

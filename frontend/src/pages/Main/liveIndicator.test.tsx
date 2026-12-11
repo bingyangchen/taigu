@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import MarketIndexSummary from "../../components/MarketIndexSummary/MarketIndexSummary";
 import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
@@ -115,6 +115,12 @@ function expectBesideMarketTabs(light: HTMLElement | null): void {
   );
 }
 
+function expectBesideIndexCardTitle(light: HTMLElement | null): void {
+  expect(light?.parentElement).toContainElement(
+    screen.getByRole("heading", { name: "大盤指數" }),
+  );
+}
+
 function getDot(light: HTMLElement | null): Element | null {
   return light?.querySelector('[aria-hidden="true"]') ?? null;
 }
@@ -178,11 +184,6 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-});
-
 test("[MKT-R24.1] lights both the index card and the market tabs during the session", async () => {
   await renderPage("/");
   expect(getDot(queryLight("指數"))).toHaveClass(/breathing/);
@@ -215,7 +216,7 @@ test("[MKT-R13.8] shows only the light on the index card during the session", as
   // not the 420 times of Standard's 30 seconds, which took over 5 s on a busy machine.
   subscription = FREE_PLAN;
   await renderPage("/");
-  expect(queryLight("指數", "10 分鐘")).toBeInTheDocument();
+  expectBesideIndexCardTitle(queryLight("指數", "10 分鐘"));
   expect(screen.queryByText(/行情日期/)).not.toBeInTheDocument();
 
   await advanceFakeTime(3.5 * 60 * 60_000);

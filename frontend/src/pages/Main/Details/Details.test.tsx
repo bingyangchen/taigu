@@ -37,6 +37,8 @@ import { store } from "../../../redux/store";
 import appRoutes from "../../../router";
 import { STANDARD_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
+import { getByCombinedText } from "../../../testing/combinedText";
+import { advanceFakeTime } from "../../../testing/fakeTime";
 import { mockNetworkStatus } from "../../../testing/network";
 import { TestRouter } from "../../../testing/router";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
@@ -91,10 +93,6 @@ const STOCK_NAMES: Record<string, string> = {
   "6488": "環球晶",
 };
 let network: ReturnType<typeof mockNetworkStatus>;
-
-async function advance(milliseconds: number): Promise<void> {
-  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
-}
 
 beforeAll(() => {
   // jsdom has no Worker; the inventory histogram does not matter here.
@@ -151,7 +149,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllEnvs();
 });
 
@@ -180,21 +177,21 @@ async function showRefreshingDetails(): Promise<void> {
       </TestRouter>
     </Provider>,
   );
-  await advance(0);
+  await advanceFakeTime(0);
   expect(screen.getByText("23.45")).toBeInTheDocument();
 }
 
 // The server stops answering while the device stays online, and the next refresh fails.
 async function failNextRefresh(): Promise<void> {
   canReachPrices = false;
-  await advance(30_000);
+  await advanceFakeTime(30_000);
 }
 
 async function clickRetryPrice(): Promise<void> {
   const notice = screen.getByText(STALE_PRICE_NOTICE).parentElement as HTMLElement;
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   await user.click(within(notice).getByRole("button", { name: "重試" }));
-  await advance(0);
+  await advanceFakeTime(0);
 }
 
 test("[STOCK-R3.1] keeps the last price when a refresh fails", async () => {
@@ -225,7 +222,7 @@ test("[STOCK-R3.3] removes the notice when a later refresh succeeds", async () =
   await failNextRefresh();
   canReachPrices = true;
   price = 23.55;
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(screen.queryByText(STALE_PRICE_NOTICE)).not.toBeInTheDocument();
   expect(screen.getByText("23.55")).toBeInTheDocument();
 });
@@ -257,19 +254,19 @@ test("[ACCT-R18.16] shows the new price 2 seconds after the network is back", as
       </TestRouter>
     </Provider>,
   );
-  await advance(0);
+  await advanceFakeTime(0);
   expect(screen.getByText("23.45")).toBeInTheDocument();
 
   network.setOnline(false);
   price = 23.55;
-  await advance(60_000);
+  await advanceFakeTime(60_000);
   expect(screen.getByRole("status")).toHaveTextContent("沒有網路連線");
   network.setOnline(true);
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
-  await advance(1999);
+  await advanceFakeTime(1999);
   expect(screen.getByText("23.45")).toBeInTheDocument();
-  await advance(1);
+  await advanceFakeTime(1);
   expect(screen.getByText("23.55")).toBeInTheDocument();
 });
 
@@ -312,7 +309,7 @@ async function showStandardDetails(
   store.dispatch(changeStockDetailChartMode(chartMode));
   sendRequest.mockClear();
   renderDetails(path);
-  await advance(0);
+  await advanceFakeTime(0);
 }
 
 function countRequests(endpoint: string): number {
@@ -333,22 +330,22 @@ async function switchToStock(sid: string): Promise<void> {
   act(() => {
     void navigateInTest(`/market/holding/${sid}`, { replace: true });
   });
-  await advance(0);
+  await advanceFakeTime(0);
 }
 
 async function selectChartRange(name: string): Promise<void> {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   await user.click(screen.getByRole("tab", { name }));
-  await advance(0);
+  await advanceFakeTime(0);
 }
 
 test("[MKT-R12.2] refreshes the price and intraday prices without fetching closes", async () => {
   await showStandardDetails("/market/2330", "intraday");
   expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 1, closes: 0 });
 
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(countStockRequests("2330")).toEqual({ price: 2, intraday: 2, closes: 0 });
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 3, closes: 0 });
 });
 
@@ -356,7 +353,7 @@ test("[MKT-R12.3] fetches closes once and refreshes only the price", async () =>
   await showStandardDetails("/market/2330", "1M");
   expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 0, closes: 1 });
 
-  await advance(60_000);
+  await advanceFakeTime(60_000);
   expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 1 });
   await selectChartRange("1Y，最近一年");
   expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 1 });
@@ -378,9 +375,9 @@ test("[MKT-R12.5] fetches closes again with the next price refresh after a failu
   expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 0, closes: 1 });
 
   canFetchClosePrices = true;
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(countStockRequests("2330")).toEqual({ price: 2, intraday: 0, closes: 2 });
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 2 });
 });
 
@@ -500,17 +497,12 @@ async function putTradeRecordsOf2330(
   putTradeRecordState(state);
 }
 
-function summaryValue(label: string): Element | null {
-  return screen.getByText(label).nextElementSibling;
-}
-
 // DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked
 // as the DollarSign element right before the number.
 function expectDollars(label: string, amount: string): void {
-  const value = summaryValue(label);
-  expect(value?.firstElementChild).toHaveClass(dollarSignStyles.main);
-  expect(value?.firstElementChild?.nextSibling?.textContent).toBe(amount);
-  expect(value?.textContent).toBe(amount);
+  const block = getByCombinedText(`${label}${amount}`);
+  const dollarSign = block.getElementsByClassName(dollarSignStyles.main)[0];
+  expect(dollarSign?.nextSibling?.textContent).toBe(amount);
 }
 
 function heroBlock(): HTMLElement {
@@ -600,10 +592,10 @@ test("[STOCK-R6.1] summarizes a holding", async () => {
   expectDollars("現金投入", "500,000");
   expectDollars("市值", "600,000");
   // The unit is a separate element with no space before it.
-  expect(summaryValue("庫存")).toHaveTextContent(/^1張$/);
+  expect(getByCombinedText("庫存1張")).toBeInTheDocument();
   expectDollars("平均成本", "500");
-  expect(summaryValue("實現損益")).toHaveTextContent(/^\$0$/);
-  expect(summaryValue("未實現損益")).toHaveTextContent(/^\+\$100,000\+20\.00%$/);
+  expect(getByCombinedText("實現損益$0")).toBeInTheDocument();
+  expect(getByCombinedText("未實現損益+$100,000+20.00%")).toBeInTheDocument();
 });
 
 test("keeps the summary of a known price while the price request is pending", async () => {
@@ -623,7 +615,7 @@ test("keeps the summary of a known price while the price request is pending", as
   await switchToStock("2317");
   await switchToStock("2330");
   expectDollars("市值", "600,000");
-  expect(summaryValue("未實現損益")).toHaveTextContent(/^\+\$100,000\+20\.00%$/);
+  expect(getByCombinedText("未實現損益+$100,000+20.00%")).toBeInTheDocument();
 });
 
 test("[HOLD-R2.1] takes a sale out of the earliest buys first", async () => {
@@ -633,7 +625,7 @@ test("[HOLD-R2.1] takes a sale out of the earliest buys first", async () => {
     { dealTime: "2024-02-01", price: 120, shares: 1000 },
     { dealTime: "2024-03-01", price: 130, shares: -1500 },
   ]);
-  expect(summaryValue("庫存")).toHaveTextContent(/^500股$/);
+  expect(getByCombinedText("庫存500股")).toBeInTheDocument();
   expectDollars("現金投入", "60,000");
   expectDollars("平均成本", "120");
 });
@@ -670,7 +662,7 @@ test("[HOLD-R3.1] leaves the handling fee out of the cash invested", async () =>
 test("[STOCK-R6.2] offers a new trade record for a stock with no records", async () => {
   mockViewport(PHONE_PORTRAIT);
   renderDetails("/market/2454");
-  await advance(0);
+  await advanceFakeTime(0);
   putTradeRecordResults({});
   const summary = screen.getByRole("region", { name: "投資摘要" });
   for (const label of [
@@ -708,17 +700,17 @@ test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar si
   // PERF-R11 computes these gains from the scenario's trades: (503 - 500) × 1,000 and
   // (99 - 100) × 1,000.
   putTradeRecordResults({ sidGainMap: { "2330": 3000, "2317": -1000 } });
-  expect(screen.getByText("實現損益").nextElementSibling).toHaveTextContent("+$3,000");
+  expect(getByCombinedText("實現損益+$3,000")).toBeInTheDocument();
   expectSoldOut();
 
   await switchToStock("2317");
-  expect(screen.getByText("實現損益").nextElementSibling).toHaveTextContent("-$1,000");
+  expect(getByCombinedText("實現損益-$1,000")).toBeInTheDocument();
   expectSoldOut();
 });
 
 function expectSoldOut(): void {
-  expect(summaryValue("庫存")).toHaveTextContent(/^0股$/);
-  expect(summaryValue("平均成本")).toHaveTextContent(/^--$/);
+  expect(getByCombinedText("庫存0股")).toBeInTheDocument();
+  expect(getByCombinedText("平均成本--")).toBeInTheDocument();
   expect(screen.queryByText("未實現損益")).not.toBeInTheDocument();
 }
 
@@ -729,7 +721,7 @@ test("[STOCK-R6.4] writes -- for the unrealized gain of a holding with no price"
     sidCashInvestedMap: { "2330": 300_000 },
     stockWarehouse: { "2330": Array<number>(500).fill(600) },
   });
-  expect(summaryValue("未實現損益")).toHaveTextContent(/^----$/);
+  expect(getByCombinedText("未實現損益----")).toBeInTheDocument();
 });
 
 test("[STOCK-R6.5] writes -- for the unrealized rate when nothing was invested", async () => {
@@ -739,7 +731,7 @@ test("[STOCK-R6.5] writes -- for the unrealized rate when nothing was invested",
     sidCashInvestedMap: { "2330": 0 },
     stockWarehouse: { "2330": Array<number>(1000).fill(0) },
   });
-  expect(summaryValue("未實現損益")).toHaveTextContent(/^\+\$600,000--$/);
+  expect(getByCombinedText("未實現損益+$600,000--")).toBeInTheDocument();
 });
 
 const SUMMARY_LABELS = [
@@ -878,7 +870,7 @@ test("[STOCK-R8.4] adds a trade record of the stock in the wide layout", async (
   const records = screen.getByRole("region", { name: "紀錄與計畫" });
   await user.click(within(records).getByRole("button", { name: "新增交易紀錄" }));
   const editor = screen.getByRole("dialog", { name: "新增交易紀錄" });
-  await advance(0);
+  await advanceFakeTime(0);
   expect(
     within(editor).getByRole("button", { name: /^已選股票：台積電，證券代號 2330。/ }),
   ).toBeVisible();
@@ -923,7 +915,7 @@ test("loads the trade plans again after they fail", async () => {
   const records = screen.getByRole("region", { name: "紀錄與計畫" });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   await user.click(within(records).getByRole("button", { name: "重試" }));
-  await advance(0);
+  await advanceFakeTime(0);
   expect(linkRow("買賣計畫")).toHaveTextContent("1 個");
   expect(within(records).queryByRole("button", { name: "重試" })).toBeNull();
 });
@@ -1034,7 +1026,7 @@ test("[STOCK-R10.3] keeps every material fact after the note is saved", async ()
   const editor = screen.getByRole("dialog");
   await user.type(within(editor).getByRole("textbox"), "等法說會");
   await user.click(within(editor).getByRole("button", { name: "新增筆記" }));
-  await advance(0);
+  await advanceFakeTime(0);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(listedFactTitles()).toEqual(["10 月 20 日", "10 月 19 日", "10 月 18 日"]);
   await user.click(
@@ -1124,7 +1116,7 @@ test("[STOCK-R16.3] goes back to the market page after switching", async () => {
       </TestRouter>
     </Provider>,
   );
-  await advance(0);
+  await advanceFakeTime(0);
   putTradeRecordResults({
     stockWarehouse: {
       "2330": Array<number>(3000).fill(100),
@@ -1143,7 +1135,7 @@ test("[STOCK-R16.3] goes back to the market page after switching", async () => {
   await user.click(within(header).getByRole("button", { name: "下一檔" }));
   expect(screen.getByTestId("location")).toHaveTextContent(/^\/market\/holding\/2454$/);
   await user.click(within(header).getByRole("button", { name: "返回" }));
-  await advance(0);
+  await advanceFakeTime(0);
   expect(screen.getByTestId("location")).toHaveTextContent(/^\/market$/);
   // The market page opens on the tab the store remembers, which switching left alone.
   expect(store.getState().mainPage.marketPageSubpageName).toBe("holding");
@@ -1189,7 +1181,7 @@ async function saveNoteThroughEditor(
   await user.click(
     within(screen.getByRole("dialog")).getByRole("button", { name: saveLabel }),
   );
-  await advance(0);
+  await advanceFakeTime(0);
 }
 
 test("[STOCK-R14.1] saves a new note without its surrounding spaces", async () => {
@@ -1228,7 +1220,7 @@ test("[STOCK-R14.3] opens an empty editor after the note is cleared", async () =
   await saveNoteThroughEditor(user, "編輯", "", "儲存筆記");
   expect(screen.getByRole("dialog", { name: "清空筆記？" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "清空筆記" }));
-  await advance(0);
+  await advanceFakeTime(0);
   expect(toastTexts()).toContain("筆記已更新");
   await user.click(within(noteBlock()).getByRole("button", { name: "寫筆記" }));
   expect(within(screen.getByRole("dialog")).getByRole("textbox")).toHaveValue("");
@@ -1256,7 +1248,7 @@ test("[STOCK-R18.2] shows the saved note", async () => {
   await user.clear(field);
   await user.type(field, "法說會後再加碼");
   await user.click(within(editor).getByRole("button", { name: /儲存/ }));
-  await advance(0);
+  await advanceFakeTime(0);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(noteBlock()).toHaveTextContent("法說會後再加碼");
 });
