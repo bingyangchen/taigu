@@ -1,11 +1,4 @@
-PUB-R3.2 與 PUB-R3.3 要先執行 `make start`，再照下面的做法從手機的主畫面開啟安裝好的 Taigu PWA：
-
-1. 用下面其中一種方式，在手機或 iOS 模擬器的瀏覽器開啟開發環境：
-   - 照 `README.md` 的「Open the Development Server to Other Devices」執行 `make tunnel`，在 Android 手機或 iPhone 開啟它印出的網址。
-   - 照 `tests/manual/app-install.md` 開頭「用手機」的做法設定手機，開啟 `https://local.taigu.tw`。
-   - 照 `tests/manual/app-install.md` 開頭「用 iOS 模擬器」的做法設定模擬器，在 iPhone 17 的 Safari 開啟 `https://local.taigu.tw`。
-2. 如果主畫面還沒有 Taigu 的圖示，把 Taigu 加到主畫面：iPhone 與 iOS 模擬器在 Safari 依序點網址列旁的「⋯」、「分享」、分享選單最下面一排的「更多」與「加入主畫面」，確認「打開為網頁 App」已開啟，再點「加入」；Android 手機在 Chrome 從右上角的選單把 Taigu 安裝到主畫面。
-3. 點主畫面上 Taigu 的圖示。
+PUB-R3.2 與 PUB-R3.3 要先執行 `make start`。步驟裡的「從主畫面開啟 Taigu 的 PWA」照 `tests/manual/app-install.md` 開頭同名的固定操作做。
 
 ## PUB-R3.2 在 PWA 裡點「服務條款」
 

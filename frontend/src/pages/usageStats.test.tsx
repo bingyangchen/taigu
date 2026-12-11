@@ -49,7 +49,7 @@ test("[USAGE-R1.1] records the web when the dashboard opens in a browser tab", a
 
   renderApp("/");
 
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });
 
@@ -59,7 +59,7 @@ test("[USAGE-R1.2] records the PWA when the dashboard opens in the PWA", async (
 
   renderApp("/");
 
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["pwa"]));
 });
 
@@ -87,16 +87,16 @@ test("[USAGE-R1.4] records the web once the login leads to the dashboard", async
 
   // Google sends the browser back to the login page with its code.
   window.history.pushState(null, "", "/login?code=google-code&state=google-state");
-  await reloadApp();
+  const { store: reloadedStore } = await reloadApp();
 
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard(reloadedStore);
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });
 
 test("[USAGE-R1.7] records the web when the user returns to the tab", async () => {
   const backend = stubEmptyAccount();
   renderApp("/");
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 
   returnToPage();
@@ -107,7 +107,7 @@ test("[USAGE-R1.7] records the web when the user returns to the tab", async () =
 test("[USAGE-R1.8] records the web when the user moves to another page", async () => {
   const backend = stubEmptyAccount();
   renderApp("/");
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 
   await user.click(screen.getByRole("link", { name: "市場" }));
@@ -127,14 +127,14 @@ test("[USAGE-R1.10] records nothing on a page that needs no login", async () => 
 
   // Only the dashboard opened afterwards records, so its record is the first.
   await user.click(screen.getByRole("link", { name: "Taigu 首頁" }));
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });
 
 test("[USAGE-R1.11] shows no error when the backend cannot be reached on return", async () => {
   const backend = stubEmptyAccount();
   renderApp("/");
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
   backend.setReachable(false);
 
@@ -152,7 +152,7 @@ test("[USAGE-R1.12] records the PWA when the user returns to the PWA", async () 
   mockViewport({ ...DESKTOP, isPWA: true });
   const backend = stubEmptyAccount();
   renderApp("/");
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["pwa"]));
 
   returnToPage();
@@ -163,7 +163,7 @@ test("[USAGE-R1.12] records the PWA when the user returns to the PWA", async () 
 test("[USAGE-R1.13] records the web on the next page after a failed record", async () => {
   const backend = stubEmptyAccount();
   renderApp("/");
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
   backend.on("post", "account/open-session", "network-error");
   returnToPage();
@@ -234,7 +234,7 @@ test("[USAGE-R1.15] records nothing in the admin pages", async () => {
 
   // Only the dashboard opened afterwards records, so its record is the first.
   await user.click(screen.getByRole("link", { name: "回到 Taigu" }));
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });
 
@@ -244,6 +244,6 @@ test("[USAGE-R1.17] records the web on the way back from the admin pages", async
 
   await user.click(await screen.findByRole("link", { name: "回到 Taigu" }));
 
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 });

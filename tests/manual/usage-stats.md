@@ -1,12 +1,9 @@
 這份檔案的檢查要從手機的主畫面開啟安裝好的 Taigu PWA，用開發環境的測試帳號登入。下面的指令會刪除測試帳號（`test@local.taigu.tw`）的使用紀錄。開始之前照下面的做法準備：
 
 1. 執行 `make start`，等所有 container 都啟動。
-2. 用下面其中一種方式，在手機或 iOS 模擬器的瀏覽器開啟開發環境：
-   - 照 `README.md` 的「Open the Development Server to Other Devices」執行 `make tunnel`，在 Android 手機或 iPhone 開啟它印出的網址。
-   - 照 `tests/manual/app-install.md` 開頭「用手機」的做法設定手機，開啟 `https://local.taigu.tw`。
-   - 照 `tests/manual/app-install.md` 開頭「用 iOS 模擬器」的做法設定模擬器，在 iPhone 17 的 Safari 開啟 `https://local.taigu.tw`。
-3. 如果主畫面還沒有 Taigu 的圖示，把 Taigu 加到主畫面：iPhone 與 iOS 模擬器在 Safari 依序點網址列旁的「⋯」、「分享」、分享選單最下面一排的「更多」與「加入主畫面」，確認「打開為網頁 App」已開啟，再點「加入」；Android 手機在 Chrome 從右上角的選單把 Taigu 安裝到主畫面。
-4. 點主畫面上 Taigu 的圖示開啟 PWA。如果畫面是歡迎頁，點頁首的「登入」，再點「以測試帳號登入」。
+2. 照 `tests/manual/app-install.md` 開頭「從主畫面開啟 Taigu 的 PWA」的固定操作開啟 PWA。如果畫面是歡迎頁，點頁首的「登入」，再點「以測試帳號登入」。
+
+步驟裡的「從主畫面開啟 Taigu 的 PWA」也是指同一個固定操作。
 
 要查看後端記下的使用紀錄時，在 repo 的根目錄執行下面的指令。指令會在 `usage:` 那一行依日期列出測試帳號的每一筆使用紀錄，每一筆是日期與平台，`web` 是網頁，`pwa` 是 PWA：
 

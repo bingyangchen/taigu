@@ -113,14 +113,14 @@ test.each([
 );
 
 test("[PUB-R5.2] returns from the 404 page to the dashboard", async () => {
-  const backend = stubEmptyAccount();
+  stubEmptyAccount();
   renderApp("/records/abc");
   expectNotFoundPage();
   expect(getCurrentPath()).toBe("/records/abc");
 
   await user.click(screen.getByRole("link", { name: "返回首頁" }));
 
-  await waitForEmptyDashboard(backend);
+  await waitForEmptyDashboard();
 });
 
 test("[PUB-R6.1] declares the privacy policy's title, canonical URL and description", async () => {
