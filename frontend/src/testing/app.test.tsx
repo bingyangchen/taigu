@@ -13,7 +13,7 @@ import { stubLoginState, TEST_ACCOUNT } from "./account";
 import { renderApp } from "./app";
 import { reloadApp, renderInApp } from "./appEnvironment";
 import { getRenderedChartOptions } from "./chart";
-import { stubFetch } from "./fetch";
+import { type FetchStub, stubFetch } from "./fetch";
 import { stubMainStartup, waitForMainStartup } from "./mainStartup";
 import { getCurrentPath, pressBack, renderInBrowserRouter } from "./router";
 import { mockViewport, PHONE_PORTRAIT } from "./viewport";
@@ -159,29 +159,67 @@ test("Main opens for an account with no data but favorites", async () => {
   stubMainStartup(backend, { favoriteSids: ["2330"] });
   renderApp("/");
 
-  await waitForMainStartup(backend);
+  await waitForMainStartup();
+  expect(store.getState().stockInfo.holdingPriceStatus).toBe("ready");
   expect(await screen.findByText("年化報酬率")).toBeInTheDocument();
   expect(store.getState().memo.favorites).toEqual(["2330"]);
 });
 
-test("the startup stub quotes only the stocks given a quote", async () => {
-  const quote = {
-    sid: "2330",
-    name: "台積電",
-    quantity: 1000,
-    close: 600,
-    fluct_price: 5,
-    date: "2026-01-05",
-    security_type: "stock",
-  } as const;
+const QUOTE_2330 = {
+  sid: "2330",
+  name: "台積電",
+  quantity: 1000,
+  close: 600,
+  fluct_price: 5,
+  date: "2026-01-05",
+  security_type: "stock",
+} as const;
+
+const TRADE_RECORDS_2330: TradeRecord[] = [600, 610].map((price, index) => ({
+  id: index + 1,
+  sid: "2330",
+  company_name: "台積電",
+  deal_time: `2026-01-0${index + 2}`,
+  deal_price: price,
+  deal_quantity: 1,
+  handling_fee: 0,
+}));
+
+function answerTradeRecords(backend: FetchStub, tradeRecords: TradeRecord[]): void {
+  backend.on("get", "trade-records", {
+    body: {
+      last_revision: tradeRecords.length,
+      updates: tradeRecords,
+      deletes: [],
+      is_full_snapshot: true,
+    },
+  });
+}
+
+// With holdings, Main asks for their quotes with `sids`, which an earlier version
+// of the wait did not recognize as the last startup read.
+test("Main opens for an account that holds a stock", async () => {
+  mockViewport(PHONE_PORTRAIT);
   const backend = stubFetch();
-  stubMainStartup(backend, { quotes: { "2330": quote } });
+  stubLoginState(backend, TEST_ACCOUNT);
+  stubMainStartup(backend, { quotes: { "2330": QUOTE_2330 } });
+  answerTradeRecords(backend, TRADE_RECORDS_2330);
+  renderApp("/");
+
+  await waitForMainStartup();
+  expect(store.getState().stockInfo.holdingPriceStatus).toBe("ready");
+  expect(store.getState().stockInfo.sidStockInfoMap["2330"]).toEqual(QUOTE_2330);
+});
+
+test("the startup stub quotes only the stocks given a quote", async () => {
+  const backend = stubFetch();
+  stubMainStartup(backend, { quotes: { "2330": QUOTE_2330 } });
 
   const response = await fetch(
     `${Env.backendUrl}market/current-stock-info?sids=2330,2317`,
   );
 
-  expect(await response.json()).toEqual({ "2330": quote });
+  expect(await response.json()).toEqual({ "2330": QUOTE_2330 });
 });
 
 // The details page starts both workers; each must get its own worker's answer, or
@@ -191,23 +229,7 @@ test("a stock's details page draws the histogram from the app's own workers", as
   const backend = stubFetch();
   stubLoginState(backend, TEST_ACCOUNT);
   stubMainStartup(backend);
-  const tradeRecords: TradeRecord[] = [600, 610].map((price, index) => ({
-    id: index + 1,
-    sid: "2330",
-    company_name: "台積電",
-    deal_time: `2026-01-0${index + 2}`,
-    deal_price: price,
-    deal_quantity: 1,
-    handling_fee: 0,
-  }));
-  backend.on("get", "trade-records", {
-    body: {
-      last_revision: 2,
-      updates: tradeRecords,
-      deletes: [],
-      is_full_snapshot: true,
-    },
-  });
+  answerTradeRecords(backend, TRADE_RECORDS_2330);
   backend.on("get", "market/intraday-prices", { body: { date: null } });
   backend.on("get", "market/historical-prices", { body: { data: [] } });
   backend.on("get", "stock-memo/company-info", { body: {} });
