@@ -37,29 +37,32 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 
 ## ACCT-R17.1 主動登出後換另一個帳號登入
 
-`[ACCT-R17.1]` 的 test 檢查了登出時清除 IndexedDB、Cache Storage、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。另外有 test 載入兩份前端程式來模擬兩個分頁，檢查了另一個分頁延遲中的回應沒有寫回 IndexedDB、清除途中開啟的分頁會等同一輪清除而不再清除一次，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。Test 的環境沒有 service worker，所以 service worker 寫進 Cache Storage 的回應，以及新舊版 service worker 交替時的清除，要在實際的瀏覽器確認。
+`[ACCT-R17.1]` 的 test 檢查了登出時清除 IndexedDB、Cache Storage、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。模擬兩個分頁的 test 檢查了另一個分頁延遲中的回應沒有寫回 IndexedDB、清除途中開啟的分頁會等同一輪清除，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。`service-worker.ts` 的 test 用 Workbox 執行 service worker，檢查了清除之後才送達的回應不會存進 API cache、清除時把其他分頁換到登入頁並刪除 API cache，以及新版 worker 刪除舊版的 API cache；還在舊版 worker 控制下的頁面不讀寫資料，也有 test 檢查。這些 test 的 service worker 都是模擬的，瀏覽器實際註冊、啟用 service worker，以及它在真的 Cache Storage 與分頁上的結果，要在實際的瀏覽器確認。開發用的 dev server 不註冊 service worker，所以這項檢查先把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。
 
-1. 用帳號 A 登入。
-2. 準備交易紀錄、現金股利、買賣計畫、關注、筆記與手續費折讓。
-3. 逐一開啟頁面，讓資料寫入 API cache。
-4. 在第二個分頁開啟同一帳號。
-5. 在第二個分頁啟動資料讀取，保留延遲中的 request。
-6. 在第一個分頁登出。
-7. 確認 Cache Storage 的 API cache 已清除。
-8. 從登入頁登入帳號 B。
-9. 在 DevTools 的 Application 面板打開 Cache Storage。
-10. 確認裡面沒有帳號 A 的資料，延遲中的 A 回應也沒有寫回帳號 B 讀取的 cache key。
-11. 在受舊 service worker 控制的分頁重做步驟 1 到 10。
-12. 確認前端要求重新整理，在新 worker 確認資料隔離與清除完成之前不能繼續讀寫。
-13. 確認新版 service worker 使用 `api-cache-v2`，沒有讀取舊 service worker 延遲寫入 `api-cache` 的資料。
+1. 執行 `docker compose -f compose.dev.yaml stop frontend`。
+2. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview frontend sh -c "npm run build && npm run preview"`。這個 container 沿用 `frontend` 的網路名稱，所以 reverse proxy 會把 `https://local.taigu.tw` 的頁面轉給它。
+3. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`。
+4. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`，讓 reverse proxy 連到新的 container。
+5. 開啟 `https://local.taigu.tw/login`，在 DevTools 的 Application > Service workers 確認 `service-worker.js` 的狀態是「activated and is running」。
+6. 用帳號 A 登入；如果帳號 A 沒有現金股利紀錄，新增一筆。
+7. 開啟儀表板，在 DevTools 的 Application > Cache Storage 確認 `api-cache-v2` 裡有 `/api/cash-dividends`。
+8. 在第二個分頁開啟 `https://local.taigu.tw/records`。
+9. 在第一個分頁登出。
+10. 切到第二個分頁，再看 Cache Storage。
+11. 在第一個分頁從登入頁登入帳號 B，開啟儀表板。
+12. 在 Cache Storage 點 `api-cache-v2` 裡的 `/api/cash-dividends`，看下方的回應內容。
+13. 在 DevTools 的 Application > Storage 點「Clear site data」，移除 service worker 與它存的資料。
+14. 執行 `docker stop taigu-preview`。
+15. 執行 `docker compose -f compose.dev.yaml up -d frontend`，等它的狀態變成 healthy。
+16. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`。
 
-預期：使用者登入帳號 B 後，service worker cache 裡沒有帳號 A 的資料，其他分頁延遲中的 request 也沒有把帳號 A 的資料寫回 service worker cache。
+預期：步驟 5 的 service worker 已經啟用；步驟 10 的第二個分頁在登入頁，Cache Storage 沒有 `api-cache-v2`，或 `api-cache-v2` 裡沒有任何項目；步驟 12 的回應沒有帳號 A 的現金股利紀錄。
 
 ## ACCT-R17.2 登入失效後換另一個帳號登入
 
-`[ACCT-R17.2]` 的 test 檢查了登入失效時清除帳號 A 的資料，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、畫面返回 `/records?sid=2330`。另外有 test 載入兩份前端程式來模擬兩個分頁，檢查了另一個分頁延遲中的回應沒有寫回 IndexedDB，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。Test 的環境沒有 service worker，所以 service worker 寫進 Cache Storage 的回應要在實際的瀏覽器確認。
+`[ACCT-R17.2]` 的 test 檢查了登入失效時清除帳號 A 的資料，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、畫面返回 `/records?sid=2330`。模擬兩個分頁的 test 與 `service-worker.ts` 的 test 檢查的內容見 ACCT-R17.1 一節；瀏覽器實際註冊的 service worker 在真的 Cache Storage 與分頁上的結果，同樣要在實際的瀏覽器用 production build 確認。
 
-1. 依 ACCT-R17.1 的步驟 1 到 5 準備帳號 A 存在 API cache 的資料，以及兩個開著的分頁。
+1. 照 ACCT-R17.1 的步驟 1 到 8 操作。
 2. 執行下面的指令，把登入的到期時間改到 1 秒前：
 
    ```bash
@@ -68,30 +71,30 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 
 3. 刪除 access token 的 cookie。
 4. 在第一個分頁開啟 `https://local.taigu.tw/records?sid=2330`。
-5. 在原分頁於 30 分鐘內登入帳號 B。
-6. 在 DevTools 的 Application 面板打開 Cache Storage。
-7. 確認裡面沒有帳號 A 的資料，延遲回應也沒有把資料寫回。
+5. 切到第二個分頁，再看 Cache Storage。
+6. 在第一個分頁於 30 分鐘內登入帳號 B，等畫面換到 `/records?sid=2330`，再開啟儀表板。
+7. 在 Cache Storage 點 `api-cache-v2` 裡的 `/api/cash-dividends`，看下方的回應內容。
+8. 照 ACCT-R17.1 的步驟 13 到 16 換回 dev server。
 
-預期：使用者登入帳號 B 後，service worker cache 裡沒有帳號 A 的資料，其他分頁延遲中的 request 也沒有把帳號 A 的資料寫回 service worker cache。
+預期：步驟 5 的第二個分頁在登入頁，Cache Storage 沒有 `api-cache-v2`，或 `api-cache-v2` 裡沒有任何項目；步驟 7 的回應沒有帳號 A 的現金股利紀錄。
 
 ## ACCT-R18.18 切回時已經恢復網路
 
 `[ACCT-R18.18]` 的 test 用模擬的 `visibilitychange` 與 `navigator.onLine` 檢查，但加到手機主畫面的 Taigu 在背景時，切回來那一刻瀏覽器怎麼回報網路狀態，只能在真的手機確認。iOS 26.2 模擬器的 Safari 與加到主畫面的網頁 App 在 Wi-Fi 打開之後一分鐘內都沒有送出 `online`（見 [ACCT-R18 的設計理由](../../docs/specs/account.md#acct-r18-沒有網路或連不上後端時的畫面)），模擬器的設定也沒有飛航模式或 Wi-Fi 的開關，所以不能用模擬器。
 
-1. 執行 `make tunnel`，在手機的瀏覽器開啟它印出的網址；或照 `tests/manual/app-install.md` 的「用手機」設定好手機，在手機的瀏覽器開啟 `https://local.taigu.tw`。
-2. 在登入頁點「以測試帳號登入」。
-3. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import User; from main.billing.models import BillingProfile; u = User.objects.get(email='test@local.taigu.tw'); BillingProfile.objects.update_or_create(user=u, defaults={'plan': 'free', 'subscription_status': 'canceled'})"`，把測試帳號改成 Free 方案。
-4. 確認帳號持有 2330。
-5. 把 Taigu 加到手機的主畫面（iPhone 的 Safari 是分享選單裡的「加入主畫面」），再點主畫面上 Taigu 的圖示開啟。
+1. 執行 `make seed-test-account`，讓測試帳號持有 2330。
+2. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import User; from main.billing.models import BillingProfile; u = User.objects.get(email='test@local.taigu.tw'); BillingProfile.objects.update_or_create(user=u, defaults={'plan': 'free', 'subscription_status': 'canceled'})"`，把測試帳號改成 Free 方案。
+3. 執行 `make tunnel`，在手機的瀏覽器開啟它印出的網址；或照 `tests/manual/app-install.md` 的「用手機」設定好手機，在手機的瀏覽器開啟 `https://local.taigu.tw`。
+4. 把 Taigu 加到手機的主畫面（iPhone 的 Safari 是分享選單裡的「加入主畫面」），再點主畫面上 Taigu 的圖示開啟。
+5. 在剛開啟的 Taigu 裡登入：畫面是歡迎頁時，點頁首的「登入」，再點「以測試帳號登入」。從主畫面開啟的 Taigu 不一定跟瀏覽器共用登入狀態，所以要在這裡登入。
 6. 點下方導覽列的「市場」。
-7. 確認畫面在「持股」分頁。
-8. 記下 2330 那一列的價格。
-9. 打開手機的飛航模式，確認 Wi-Fi 也關閉，等畫面出現「沒有網路連線」的提示。
-10. 回到主畫面，開啟「設定」App，關閉飛航模式，打開 Wi-Fi，等網路連上。
-11. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=1010, fluct_price=10)"`。
-12. 回到主畫面，點 Taigu 的圖示切回 Taigu。
+7. 確認畫面在「持股」分頁，記下 2330 那一列的價格。
+8. 打開手機的飛航模式，確認 Wi-Fi 也關閉，等畫面出現「沒有網路連線」的提示。
+9. 回到主畫面，開啟「設定」App，關閉飛航模式，打開 Wi-Fi，等網路連上。
+10. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=1010, fluct_price=10)"`。
+11. 回到主畫面，點 Taigu 的圖示切回 Taigu。
 
-預期：步驟 12 之後「沒有網路連線」的提示已經消失；切回約 2 秒後，2330 那一列顯示 1,010。
+預期：步驟 11 之後「沒有網路連線」的提示已經消失；切回約 2 秒後，2330 那一列顯示 1,010。
 
 ## ACCT-R18.19 使用中途沒有網路時送出
 

@@ -12,6 +12,7 @@ import { type FetchStub, type StubbedResponse, stubFetch } from "../testing/fetc
 import { answerLogout } from "../testing/logout";
 import type { TradeRecord, TradeRecordSyncResponse } from "../types";
 import Api from "./api";
+import { API_CACHE_NAME, LEGACY_API_CACHE_NAMES } from "./cache";
 import Nav from "./nav";
 import {
   acceptCurrentSession,
@@ -114,10 +115,19 @@ test.each([
 });
 
 test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it without starting another", async () => {
-  // Cache Storage holds the cleanup until the test lets it go on.
-  let finishCacheCleanup = (): void => {};
-  const cacheCleanup = new Promise<void>((resolve) => (finishCacheCleanup = resolve));
-  vi.stubGlobal("caches", { delete: () => cacheCleanup.then(() => true) });
+  // Cache Storage holds the cleanup until the test lets it go on, and counts the caches
+  // each cleanup deletes.
+  let isCacheCleanupReleased = false;
+  let releaseCacheCleanup = (): void => {};
+  const cacheCleanup = new Promise<void>((resolve) => (releaseCacheCleanup = resolve));
+  const deletedCaches: string[] = [];
+  vi.stubGlobal("caches", {
+    delete: async (name: string) => {
+      deletedCaches.push(name);
+      await cacheCleanup;
+      return true;
+    },
+  });
   await LocalDatabase.prepareForAccount(TEST_ACCOUNT.id);
   await LocalDatabase.applyTradeRecordSyncResponse({
     is_full_snapshot: true,
@@ -139,20 +149,22 @@ test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it wit
   let wasCleanupDoneWhenAsked: boolean | null = null;
   backend.on("get", "account/me", async () => {
     wasCleanupDoneWhenAsked =
+      isCacheCleanupReleased &&
       localStorage.getItem(SESSION_CLEANUP_KEY) === null &&
       (await LocalDatabase.getTradeRecords()).length === 0;
     return { status: 401 };
   });
   const tab = await openOtherTab();
   const read = tab.otherApi.sendRequest("account/me", "get");
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(backend.requestsTo("get", "account/me")).toEqual([]);
 
-  finishCacheCleanup();
+  isCacheCleanupReleased = true;
+  releaseCacheCleanup();
   await logout;
   await read;
 
   expect(wasCleanupDoneWhenAsked).toBe(true);
+  // One cleanup deletes each API cache once.
+  expect(deletedCaches).toEqual([API_CACHE_NAME, ...LEGACY_API_CACHE_NAMES]);
   // A second cleanup would change the version again, which reloads the other tabs.
   expect(localStorage.getItem(SESSION_VERSION_KEY)).toBe(versionOfCleanup);
   expect(localStorage.getItem(SESSION_CLEANUP_KEY)).toBeNull();
