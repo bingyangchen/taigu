@@ -48,3 +48,28 @@ test("a reload starts the app anew on the same history entry", async () => {
   await pressBack();
   expect(getCurrentPath()).toBe("/welcome");
 });
+
+test("a reload drops the UI-state hash before the router reads the URL", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  stubLoginState(stubFetch(), null);
+  renderApp("/login");
+  // A modal's history entry, as a reload finds it after Back from ECPay.
+  window.history.replaceState(window.history.state, "", "/login##");
+
+  const { router } = await reloadApp();
+
+  expect(router.state.location.hash).toBe("");
+  expect(window.location.hash).toBe("");
+  expect(await screen.findByRole("button", { name: /Google/ })).toBeInTheDocument();
+});
+
+test("a reload keeps any other hash", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  stubLoginState(stubFetch(), null);
+  renderApp("/login");
+  window.history.replaceState(window.history.state, "", "/login#section");
+
+  const { router } = await reloadApp();
+
+  expect(router.state.location.hash).toBe("#section");
+});

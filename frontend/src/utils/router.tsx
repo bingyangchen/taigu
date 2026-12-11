@@ -14,18 +14,6 @@ export const SPEED_DIAL_HASH = "#@";
 export const BOTTOM_SHEET_HASH = "#!";
 export const UI_STATE_HASHES = [MODAL_HASH, SPEED_DIAL_HASH, BOTTOM_SHEET_HASH];
 
-/**
- * UI state resets on load, so its history marker goes before the router reads the
- * URL, such as the modal's hash a reload keeps after Back from ECPay's payment page
- * (macOS Chrome, version not recorded). Other hashes stay.
- */
-export function dropUiStateHash(): void {
-  const { hash, pathname, search } = window.location;
-  if (UI_STATE_HASHES.includes(hash)) {
-    window.history.replaceState(window.history.state, "", `${pathname}${search}`);
-  }
-}
-
 type RouterHooks = { location: Location; navigate: NavigateFunction };
 
 export function navigateBack(

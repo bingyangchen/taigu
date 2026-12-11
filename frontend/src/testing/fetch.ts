@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, onTestFinished } from "vitest";
+import { afterEach, onTestFinished } from "vitest";
 
 import Env from "../utils/env";
 
@@ -175,7 +175,8 @@ export function stubFetch(fallback?: Responder): FetchStub {
 /**
  * For `setupTests.ts`: tests have no backend, so a request that no `stubFetch`
  * answers fails at once instead of reaching the network, and fails the test that
- * sent it. Requests sent outside a test are ignored, since no test can answer them.
+ * sent it. A request sent between tests, such as from a timer of a closed page, fails
+ * the next test of the file.
  */
 export function refuseRequestsWithoutStub(): void {
   let refused: string[] = [];
@@ -184,12 +185,11 @@ export function refuseRequestsWithoutStub(): void {
     refused.push(description);
     throw new Error(`Tests have no backend; answer ${description} with stubFetch`);
   };
-  beforeEach(() => {
-    refused = [];
-  });
   afterEach(() => {
-    if (refused.length > 0) {
-      throw new Error(`Requests that no stubFetch answered: ${refused.join(", ")}`);
+    const unanswered = refused;
+    refused = [];
+    if (unanswered.length > 0) {
+      throw new Error(`Requests that no stubFetch answered: ${unanswered.join(", ")}`);
     }
   });
 }
