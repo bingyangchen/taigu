@@ -1,9 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { waitFor } from "@testing-library/react";
 import type { DataRouter } from "react-router-dom";
-import { expect, vi } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 
-import { store } from "../redux/store";
+import loadingScreenStyles from "../components/LoadingScreen/LoadingScreen.module.scss";
 import type {
   Account,
   CashDividendRecord,
@@ -14,12 +13,12 @@ import type {
 import { acceptCurrentSession, SESSION_VERSION_KEY } from "../utils/session";
 import { stubLoginState, TEST_ACCOUNT } from "./account";
 import { renderApp } from "./app";
-import { type FetchStub, type RecordedRequest, stubFetch } from "./fetch";
+import { type FetchStub, stubFetch } from "./fetch";
 import { mockViewport, type Viewport } from "./viewport";
 import { computeTradeRecordState } from "./worker";
 
 /** The stocks the stub backend's stock list holds, by stock ID. */
-export const COMPANY_NAMES: Readonly<Record<string, string>> = {
+export const SID_TO_COMPANY_NAME: Readonly<Record<string, string>> = {
   "2330": "台積電",
   "2317": "鴻海",
   "2002": "中鋼",
@@ -59,7 +58,7 @@ export interface RecordsBackend {
 export function makeQuote(sid: string, close: number, fluctPrice = 0): StockInfo {
   return {
     sid,
-    name: COMPANY_NAMES[sid],
+    name: SID_TO_COMPANY_NAME[sid],
     quantity: 1000,
     close,
     fluct_price: fluctPrice,
@@ -70,17 +69,14 @@ export function makeQuote(sid: string, close: number, fluctPrice = 0): StockInfo
 
 let nextId = 1000;
 
-function parseBody(request: RecordedRequest): Record<string, unknown> {
-  return request.body as Record<string, unknown>;
-}
-
 /**
  * Answers, on `backend`, the requests that the logged-in app sends for one account's
  * records, plans and favorites, the market index, and the quotes, names and search
- * of the stocks in `COMPANY_NAMES`, as the backend does: what a request saves or
- * deletes, the following requests read. Trade records sync by revision as
- * `trade-records?since_revision=<n>` does. A test that needs another answer, such as
- * a failed save, sets it with `backend.on` afterwards, which replaces the rule.
+ * of the stocks in `SID_TO_COMPANY_NAME`, as the backend does: the following requests
+ * read what a request adds or updates, and what `delete trade-records/<id>` deletes
+ * (deleting a cash dividend or a plan is not answered). Trade records sync by revision
+ * as `trade-records?since_revision=<n>` does. A test that needs another answer, such
+ * as a failed save, sets it with `backend.on` afterwards, which replaces the rule.
  */
 export function stubRecordsBackend(
   backend: FetchStub,
@@ -99,7 +95,7 @@ export function stubRecordsBackend(
       const record = {
         ...fields,
         id: nextId++,
-        company_name: COMPANY_NAMES[fields.sid],
+        company_name: SID_TO_COMPANY_NAME[fields.sid],
       };
       tradeRecords.push(record);
       logChange(record.id, false);
@@ -107,10 +103,9 @@ export function stubRecordsBackend(
       return record;
     },
     deleteTradeRecord: (id) => {
-      tradeRecords.splice(
-        tradeRecords.findIndex((record) => record.id === id),
-        1,
-      );
+      const index = tradeRecords.findIndex((record) => record.id === id);
+      if (index === -1) throw new Error(`The stub backend has no trade record ${id}`);
+      tradeRecords.splice(index, 1);
       logChange(id, true);
     },
   };
@@ -150,7 +145,7 @@ export function stubRecordsBackend(
     };
   });
   backend.on("post", "trade-records", (request) => {
-    const body = parseBody(request);
+    const body = request.body as Record<string, unknown>;
     const record = records.createTradeRecord({
       sid: String(body.sid),
       deal_time: String(body.deal_time),
@@ -162,12 +157,12 @@ export function stubRecordsBackend(
   });
   const answerTradeRecord = (id: number): void => {
     backend.on("post", `trade-records/${id}`, (request) => {
-      const body = parseBody(request);
+      const body = request.body as Record<string, unknown>;
       const index = tradeRecords.findIndex((record) => record.id === id);
       tradeRecords[index] = {
         id,
         sid: String(body.sid),
-        company_name: COMPANY_NAMES[String(body.sid)],
+        company_name: SID_TO_COMPANY_NAME[String(body.sid)],
         deal_time: String(body.deal_time),
         deal_price: Number(body.deal_price),
         deal_quantity: Number(body.deal_quantity),
@@ -186,12 +181,12 @@ export function stubRecordsBackend(
   backend.on("get", "cash-dividends", () => ({ body: { data: cashDividendRecords } }));
   const answerCashDividendRecord = (id: number): void => {
     backend.on("post", `cash-dividends/${id}`, (request) => {
-      const body = parseBody(request);
+      const body = request.body as Record<string, unknown>;
       const index = cashDividendRecords.findIndex((record) => record.id === id);
       cashDividendRecords[index] = {
         id,
         sid: String(body.sid),
-        company_name: COMPANY_NAMES[String(body.sid)],
+        company_name: SID_TO_COMPANY_NAME[String(body.sid)],
         deal_time: String(body.deal_time),
         cash_dividend: Number(body.cash_dividend),
       };
@@ -199,11 +194,11 @@ export function stubRecordsBackend(
     });
   };
   backend.on("post", "cash-dividends", (request) => {
-    const body = parseBody(request);
+    const body = request.body as Record<string, unknown>;
     const record: CashDividendRecord = {
       id: nextId++,
       sid: String(body.sid),
-      company_name: COMPANY_NAMES[String(body.sid)],
+      company_name: SID_TO_COMPANY_NAME[String(body.sid)],
       deal_time: String(body.deal_time),
       cash_dividend: Number(body.cash_dividend),
     };
@@ -216,12 +211,12 @@ export function stubRecordsBackend(
   backend.on("get", "trade-plans", () => ({ body: { data: tradePlans } }));
   const answerTradePlan = (id: string): void => {
     backend.on("post", `trade-plans/${id}`, (request) => {
-      const body = parseBody(request);
+      const body = request.body as Record<string, unknown>;
       const index = tradePlans.findIndex((plan) => plan.id === id);
       tradePlans[index] = {
         id,
         sid: String(body.sid),
-        company_name: COMPANY_NAMES[String(body.sid)],
+        company_name: SID_TO_COMPANY_NAME[String(body.sid)],
         plan_type: body.plan_type as TradePlan["plan_type"],
         target_price: Number(body.target_price),
         target_quantity: Number(body.target_quantity),
@@ -230,11 +225,11 @@ export function stubRecordsBackend(
     });
   };
   backend.on("post", "trade-plans", (request) => {
-    const body = parseBody(request);
+    const body = request.body as Record<string, unknown>;
     const plan: TradePlan = {
       id: String(nextId++),
       sid: String(body.sid),
-      company_name: COMPANY_NAMES[String(body.sid)],
+      company_name: SID_TO_COMPANY_NAME[String(body.sid)],
       plan_type: body.plan_type as TradePlan["plan_type"],
       target_price: Number(body.target_price),
       target_quantity: Number(body.target_quantity),
@@ -268,7 +263,7 @@ export function stubRecordsBackend(
     const keyword = request.query.get("keyword") ?? "";
     return {
       body: {
-        data: Object.entries(COMPANY_NAMES)
+        data: Object.entries(SID_TO_COMPANY_NAME)
           .filter(([sid, name]) => sid.startsWith(keyword) || name.includes(keyword))
           .map(([sid, name]) => ({ sid, name })),
       },
@@ -278,8 +273,8 @@ export function stubRecordsBackend(
     body: Object.fromEntries(
       (request.query.get("sids") ?? "")
         .split(",")
-        .filter((sid) => sid in COMPANY_NAMES)
-        .map((sid) => [sid, COMPANY_NAMES[sid]]),
+        .filter((sid) => sid in SID_TO_COMPANY_NAME)
+        .map((sid) => [sid, SID_TO_COMPANY_NAME[sid]]),
     ),
   }));
   return records;
@@ -328,10 +323,25 @@ function stubAppWorkers(): void {
   );
 }
 
+// jsdom moves through the history in a task or two (see `pressBack`).
+const HISTORY_MOVE_TICKS = 10;
+
+/**
+ * A modal that owns a history entry goes back when it unmounts, and jsdom moves a
+ * task later. A test that ends with one open would otherwise move the next test's
+ * page, opened on the same window's history, to the entry before it.
+ */
+async function letHistoryMovesLand(): Promise<void> {
+  for (let tick = 0; tick < HISTORY_MOVE_TICKS; tick++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
 /**
  * Renders the whole app at `path` for a logged-in `account` (a Free plan one by
  * default) whose backend holds `records` (see `stubRecordsBackend`), on `viewport`.
- * The app's workers run on the page, since jsdom has no Worker.
+ * The app's workers run on the page, since jsdom has no Worker. When the test ends,
+ * it waits for the history moves that closing the page's modals started.
  */
 export function renderAppWithRecords(
   path: string,
@@ -348,6 +358,7 @@ export function renderAppWithRecords(
   localStorage.setItem(SESSION_VERSION_KEY, crypto.randomUUID());
   acceptCurrentSession();
   stubAppWorkers();
+  onTestFinished(letHistoryMovesLand);
   const backend = stubFetch();
   stubLoginState(backend, account);
   const recordsBackend = stubRecordsBackend(backend, records);
@@ -355,44 +366,24 @@ export function renderAppWithRecords(
   return { router, backend, records: recordsBackend };
 }
 
-const user = userEvent.setup();
-
-/** Waits until the app has loaded the account's records and plans. */
-export async function waitForAccountRecords(appStore = store): Promise<void> {
-  await waitFor(() => {
-    const { tradeRecord, cashDividend, tradePlan } = appStore.getState();
-    expect(tradeRecord.hasLoaded && cashDividend.hasLoaded && tradePlan.hasLoaded).toBe(
-      true,
-    );
-  });
-}
-
-/** Picks a stock in an editor's 股票 step by typing its ID. */
-export async function chooseStock(sid: string): Promise<void> {
-  await user.type(screen.getByRole("combobox"), sid);
-  await user.click(await screen.findByRole("option", { name: new RegExp(sid, "u") }));
-}
-
-export const findSidebar = (): Promise<HTMLElement> =>
-  screen.findByRole("navigation", { name: "主選單" });
-
-/** Opens one of the sidebar's 「新增」 menu items through the button beside 「新增」. */
-export async function openSidebarMenuItem(label: string): Promise<HTMLElement> {
-  const addButton = within(await findSidebar()).getByRole("button", { name: "新增" });
-  const [menuButton] = within(addButton).getAllByRole("button");
-  await user.click(menuButton);
-  await user.click(within(addButton).getByRole("button", { name: label }));
-  return screen.findByRole("dialog");
-}
-
-/** Opens a page from the narrow layout's 「新增或搜尋」 button. */
-export async function openFromSpeedDial(label: string): Promise<void> {
-  const trigger = await screen.findByRole("button", { name: "新增或搜尋" });
-  await user.click(trigger);
-  // The page may have a button of the same name, such as a stock's details page.
-  let speedDial = trigger.parentElement as HTMLElement;
-  while (!within(speedDial).queryByRole("button", { name: label })) {
-    speedDial = speedDial.parentElement as HTMLElement;
-  }
-  await user.click(within(speedDial).getByRole("button", { name: label }));
+/**
+ * Waits until the logged-in app has loaded the account: `Main` covers the page with
+ * its loading screen from the moment it asks `backend` for the account's data until
+ * the records, plans and holdings' prices have arrived. `previousLoads` is how many
+ * loads `backend` answered before, such as before `reloadApp`.
+ */
+export async function waitForMainToLoad(
+  backend: FetchStub,
+  previousLoads = 0,
+): Promise<void> {
+  await waitFor(
+    () => {
+      expect(backend.requestsTo("get", "trade-plans").length).toBeGreaterThan(
+        previousLoads,
+      );
+      expect(document.querySelector(`.${loadingScreenStyles.main}`)).toBeNull();
+      // The first test of a file also waits for the app's modules to load.
+    },
+    { timeout: 3000 },
+  );
 }

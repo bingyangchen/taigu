@@ -85,16 +85,13 @@
     gap: var(--space-075);
     padding: 0 var(--space-075);
     position: relative;
-    & > .action_button {
+    & > .action_button,
+    & > .add_group {
       height: 65px;
-      padding-left: var(--space-250);
       color: var(--color-text-secondary);
       font-size: var(--font-size-sm);
       display: flex;
-      align-items: center;
-      gap: var(--space-200);
       border-radius: var(--radius-lg);
-      cursor: pointer;
       transition-duration: var(--duration-fast);
       position: relative;
       @media (hover: hover) {
@@ -102,20 +99,51 @@
           background-color: var(--color-bg-hover);
         }
       }
+    }
+    & > .action_button,
+    & > .add_group > .add_button {
+      padding: 0 0 0 var(--space-250);
+      align-items: center;
+      gap: var(--space-200);
+      cursor: pointer;
       & > .icon_outer {
         display: flex;
         align-items: center;
         justify-content: center;
         width: 20px;
       }
+    }
+    // 「新增」 and the button that opens its menu, side by side in one row that looks
+    // like the other action buttons.
+    & > .add_group {
+      & > .add_button {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        border: none;
+        border-radius: inherit;
+        background: none;
+        color: inherit;
+        font-size: inherit;
+        text-align: start;
+        &:focus-visible {
+          @include ds.focus-ring-inset;
+        }
+      }
       & > .triangle {
         display: flex;
         align-items: center;
         justify-content: center;
         margin-left: auto;
+        border: none;
+        border-radius: var(--radius-lg);
+        background: none;
         cursor: pointer;
         transition-duration: var(--duration-fast);
         padding: var(--space-400) var(--space-300) var(--space-400) var(--space-075);
+        &:focus-visible {
+          @include ds.focus-ring-inset;
+        }
         &::before {
           content: "";
           width: 0;
@@ -219,23 +247,24 @@
     align-items: center;
     padding: 0 var(--space-100);
   }
-  & > .subpage_list > .action_button {
+  & > .subpage_list > .action_button,
+  & > .subpage_list > .add_group {
     width: 48px;
     height: 48px;
+  }
+  & > .subpage_list > .action_button,
+  & > .subpage_list > .add_group > .add_button {
     justify-content: center;
     padding: 0;
     gap: 0;
   }
-  & .action_button > .icon_outer {
+  & .icon_outer {
     flex: none;
   }
   & .action_label {
     display: none;
   }
-  & .subpage_list > .action_button > .triangle {
-    display: none;
-  }
-  & .subpage_list > .action_button > .rail_menu {
+  & .subpage_list > .add_group > .rail_menu {
     position: fixed;
     right: auto;
     margin-top: 0;

@@ -2,7 +2,6 @@ import React, {
   type CSSProperties,
   KeyboardEvent,
   memo,
-  MouseEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -40,6 +39,8 @@ const CONTEXT_MENU_ITEMS: { modalName: AddOrSearchModalName; label: string }[] =
   { modalName: "createCashDividendRecord", label: "新增現金股利" },
   { modalName: "createTradePlan", label: "新增買賣計畫" },
 ];
+// The icon-only control beside 「新增」 that opens CONTEXT_MENU_ITEMS.
+const MORE_ADD_OPTIONS_LABEL = "更多新增選項";
 
 function isActivationKey(e: KeyboardEvent): boolean {
   return e.key === "Enter" || e.key === " ";
@@ -53,15 +54,17 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
   // The icon rail scrolls its overflow, which would clip a menu wider than the rail, so
   // the menu is fixed to the viewport at the add button.
   const [railMenuStyle, setRailMenuStyle] = useState<CSSProperties | undefined>();
-  const addButtonRef = useRef<HTMLDivElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const moreAddOptionsRef = useRef<HTMLButtonElement>(null);
+  // The button that opened the menu, which gets the focus back when Escape closes it.
+  const menuOpenerRef = useRef<HTMLButtonElement | null>(null);
   const isContextMenuOpenRef = useLatestRef(isContextMenuOpen);
 
   useLayoutEffect(() => {
     const handleDocumentClick = (e: Event): void => {
       if (
         isContextMenuOpenRef.current &&
-        !(e.target as HTMLElement).closest(`.${styles.context_menu}`) &&
-        !(e.target as HTMLElement).closest(`.${styles.action_button}`)
+        !(e.target as HTMLElement).closest(`.${styles.add_group}`)
       ) {
         setIsContextMenuOpen(false);
       }
@@ -69,7 +72,7 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
     const handleDocumentKeyDown = (e: globalThis.KeyboardEvent): void => {
       if (e.key !== "Escape" || !isContextMenuOpenRef.current) return;
       setIsContextMenuOpen(false);
-      addButtonRef.current?.focus();
+      menuOpenerRef.current?.focus();
     };
     document.addEventListener("click", handleDocumentClick);
     document.addEventListener("keydown", handleDocumentKeyDown);
@@ -92,7 +95,10 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
     onOpenModal(modalName);
     setIsContextMenuOpen(false);
   };
-  const toggleContextMenu = (): void => {
+  const toggleContextMenu = (
+    opener: React.RefObject<HTMLButtonElement | null>,
+  ): void => {
+    menuOpenerRef.current = opener.current;
     const addButtonRect = addButtonRef.current?.getBoundingClientRect();
     setRailMenuStyle(
       showsIconOnly && addButtonRect
@@ -105,19 +111,9 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
     );
     setIsContextMenuOpen((isOpen) => !isOpen);
   };
-  const handleAddButtonClick = (e: MouseEvent | KeyboardEvent): void => {
-    const target = e.target as HTMLElement;
-    if (
-      target.classList.contains(styles.triangle) ||
-      target.closest(`.${styles.triangle}`) ||
-      target.classList.contains(styles.context_menu) ||
-      target.closest(`.${styles.context_menu}`)
-    ) {
-      return;
-    }
-
+  const handleAddButtonClick = (): void => {
     // The icon rail has no room for the menu button beside 「新增」 (REC-R10).
-    if (showsIconOnly) toggleContextMenu();
+    if (showsIconOnly) toggleContextMenu(addButtonRef);
     else openModal("createTradeRecord");
   };
   const toggleCollapsed = (): void => {
@@ -170,74 +166,61 @@ function MainSideBar({ avatarUrl, username, subpages, onOpenModal }: Props) {
         {subpages.map((subpage, idx) => {
           return <NavTab page={subpage} key={idx} iconOnly={showsIconOnly} />;
         })}
-        <WithTooltip content="新增" enabled={showsIconOnly}>
-          <div
-            ref={addButtonRef}
-            className={styles.action_button}
-            onClick={handleAddButtonClick}
-            onKeyDown={(e) => {
-              if (isActivationKey(e)) {
-                e.preventDefault();
-                handleAddButtonClick(e);
-              }
-            }}
-            role="button"
-            tabIndex={0}
-            aria-label={showsIconOnly ? "新增" : undefined}
-            aria-expanded={showsIconOnly ? isContextMenuOpen : undefined}
-          >
-            <div className={styles.icon_outer}>
-              <Icons.IconPlus sideLength="100%" />
-            </div>
-            <span className={styles.action_label}>新增</span>
+        {/* 「新增」 and the button that opens its menu are siblings in one row: a button
+            inside another would be skipped by some screen readers. */}
+        <div className={styles.add_group}>
+          <WithTooltip content="新增" enabled={showsIconOnly}>
+            <button
+              type="button"
+              ref={addButtonRef}
+              className={styles.add_button}
+              onClick={handleAddButtonClick}
+              aria-label={showsIconOnly ? "新增" : undefined}
+              aria-expanded={showsIconOnly ? isContextMenuOpen : undefined}
+            >
+              <span className={styles.icon_outer}>
+                <Icons.IconPlus sideLength="100%" />
+              </span>
+              <span className={styles.action_label}>新增</span>
+            </button>
+          </WithTooltip>
+          {!showsIconOnly && (
+            <Tooltip content={MORE_ADD_OPTIONS_LABEL} side="right">
+              <button
+                type="button"
+                ref={moreAddOptionsRef}
+                className={styles.triangle}
+                onClick={() => toggleContextMenu(moreAddOptionsRef)}
+                aria-label={MORE_ADD_OPTIONS_LABEL}
+                aria-expanded={isContextMenuOpen}
+              />
+            </Tooltip>
+          )}
+          {isContextMenuOpen && (
             <div
-              className={styles.triangle}
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleContextMenu();
-              }}
-              onKeyDown={(e) => {
-                if (isActivationKey(e)) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  toggleContextMenu();
-                }
-              }}
-              role="button"
-              tabIndex={0}
-            ></div>
-            {isContextMenuOpen && (
-              <div
-                className={`${styles.context_menu} ${
-                  railMenuStyle ? styles.rail_menu : ""
-                }`}
-                style={railMenuStyle}
-              >
-                {CONTEXT_MENU_ITEMS.map(({ modalName, label }) => (
-                  <div
-                    key={modalName}
-                    className={styles.context_menu_item}
-                    onClick={(e) => {
-                      e.stopPropagation();
+              className={`${styles.context_menu} ${railMenuStyle ? styles.rail_menu : ""}`}
+              style={railMenuStyle}
+            >
+              {CONTEXT_MENU_ITEMS.map(({ modalName, label }) => (
+                <div
+                  key={modalName}
+                  className={styles.context_menu_item}
+                  onClick={() => openModal(modalName)}
+                  onKeyDown={(e) => {
+                    if (isActivationKey(e)) {
+                      e.preventDefault();
                       openModal(modalName);
-                    }}
-                    onKeyDown={(e) => {
-                      if (isActivationKey(e)) {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        openModal(modalName);
-                      }
-                    }}
-                    role="button"
-                    tabIndex={0}
-                  >
-                    <div className={styles.text}>{label}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </WithTooltip>
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                >
+                  <div className={styles.text}>{label}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
         <WithTooltip content="搜尋" enabled={showsIconOnly}>
           <div
             className={styles.action_button}

@@ -1,23 +1,35 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, test } from "vitest";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { beforeEach, describe, expect, test } from "vitest";
 
+import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import { store } from "../../../redux/store";
 import {
-  chooseStock,
   makeQuote,
-  openFromSpeedDial,
-  openSidebarMenuItem,
   renderAppWithRecords,
-  waitForAccountRecords,
+  waitForMainToLoad,
 } from "../../../testing/accountRecords";
 import { endRipples } from "../../../testing/animation";
 import type { FetchStub } from "../../../testing/fetch";
+import {
+  chooseStock,
+  expandStep,
+  field,
+  openFromSpeedDial,
+  openSidebarMenuItem,
+  readRowNames,
+  step,
+  summaryOf,
+} from "../../../testing/recordPages";
 import { getCurrentPath } from "../../../testing/router";
 import { DESKTOP, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { TradePlan, TradeRecord } from "../../../types";
 
-const user = userEvent.setup();
+let user: UserEvent;
+
+beforeEach(() => {
+  user = userEvent.setup();
+});
 
 const plan2330: TradePlan = {
   id: "1",
@@ -36,12 +48,6 @@ const plan2317: TradePlan = {
   target_quantity: 1000,
 };
 
-const field = (label: string): HTMLInputElement =>
-  screen.getByLabelText(label, { selector: "input" }) as HTMLInputElement;
-const step = (title: string): HTMLElement =>
-  screen.getByRole("region", { name: title });
-const summaryOf = (title: string): string =>
-  within(step(title)).getByRole("button", { expanded: false }).textContent ?? "";
 const planEditorWindow = (): HTMLElement | null =>
   screen
     .queryAllByRole("dialog")
@@ -49,16 +55,13 @@ const planEditorWindow = (): HTMLElement | null =>
       within(dialog).queryByRole("heading", { name: "新增買賣計畫" }),
     ) ?? null;
 
-/** The rows of the plans list, with whitespace taken out of their text. */
+/** The rows of the plans list, each as its name with whitespace taken out. */
 const planRows = (): string[] =>
-  Array.from(document.querySelectorAll("[data-scroll-anchor]")).map((row) =>
-    (row.textContent ?? "").replace(/\s/g, ""),
-  );
+  readRowNames(document.body).filter((name) => /^\d{4}\S*買賣計畫/u.test(name));
 
 /** Fills the target of a plan, in shares: 1,000 shares at 500. */
 async function fillTarget(): Promise<void> {
-  const collapsed = within(step("目標")).queryByRole("button", { expanded: false });
-  if (collapsed) await user.click(collapsed);
+  await expandStep(user, "目標");
   await user.click(
     within(screen.getByRole("tablist", { name: "股數單位" })).getByRole("tab", {
       name: "股",
@@ -112,14 +115,14 @@ describe("the plans list", () => {
       deal_quantity: 1000,
       handling_fee: 0,
     });
-    renderAppWithRecords("/plans", {
+    const { backend } = renderAppWithRecords("/plans", {
       viewport: DESKTOP,
       tradeRecords: [buy(1, "2330"), buy(2, "2317")],
       // The backend lists plans in the order they were added.
       tradePlans: [plan2330, plan2317],
       quotes: { "2330": makeQuote("2330", 600), "2317": makeQuote("2317", 100) },
     });
-    await waitForAccountRecords();
+    await waitForMainToLoad(backend);
 
     await waitFor(() =>
       expect(planRows()).toEqual([
@@ -130,19 +133,21 @@ describe("the plans list", () => {
   });
 
   test("[PLAN-R4.2] opens the plans of the stock in the address", async () => {
-    renderAppWithRecords("/plans?sid=2330", {
+    const { backend } = renderAppWithRecords("/plans?sid=2330", {
       viewport: DESKTOP,
       tradePlans: [plan2330, plan2317],
     });
-    await waitForAccountRecords();
+    await waitForMainToLoad(backend);
 
     expect(screen.getByPlaceholderText("輸入證券代號或名稱")).toHaveValue("2330");
     expect(planRows()).toEqual(["2330台積電買賣計畫買進1,000股目標價570"]);
   });
 
   test("[PLAN-R10.1] says a missing plan cannot be found", async () => {
-    renderAppWithRecords("/plans/999999/edit", { viewport: PHONE_PORTRAIT });
-    await waitForAccountRecords();
+    const { backend } = renderAppWithRecords("/plans/999999/edit", {
+      viewport: PHONE_PORTRAIT,
+    });
+    await waitForMainToLoad(backend);
 
     expect(
       screen.getByText("找不到這筆資料，可能已經被刪除或尚未載入完成。"),
@@ -158,13 +163,13 @@ describe("the plans list", () => {
 
 describe("adding plans", () => {
   test("[PLAN-R5.2] adds a plan from a stock's details page in the narrow layout", async () => {
-    const { router } = renderAppWithRecords("/market/2330", {
+    const { router, backend } = renderAppWithRecords("/market/2330", {
       viewport: PHONE_PORTRAIT,
       quotes: { "2330": makeQuote("2330", 600) },
     });
-    await waitForAccountRecords();
+    await waitForMainToLoad(backend);
 
-    await openFromSpeedDial("新增買賣計畫");
+    await openFromSpeedDial(user, "新增買賣計畫");
     expect(getCurrentPath()).toBe("/plans/new");
     expect(router.state.location.search).toBe("?sid=2330");
     expect(summaryOf("股票")).toContain("2330 台積電");
@@ -175,15 +180,19 @@ describe("adding plans", () => {
     await waitFor(() => expect(getCurrentPath()).toBe("/market/2330"));
     await act(() => router.navigate("/plans"));
     expect(planRows()).toEqual(["2330台積電買賣計畫買進1,000股目標價500"]);
+    // DollarSign draws its 「$」 in CSS, which tests do not load (see PLAN-R2.3).
+    expect(screen.getByText("500").firstElementChild).toHaveClass(
+      dollarSignStyles.main,
+    );
   });
 
   test("[PLAN-R5.3] keeps the edit page after the quota stops a plan", async () => {
     const { backend } = renderAppWithRecords("/plans", { viewport: PHONE_PORTRAIT });
-    await waitForAccountRecords();
+    await waitForMainToLoad(backend);
     exceedPlanQuota(backend);
 
-    await openFromSpeedDial("新增買賣計畫");
-    await chooseStock("2330");
+    await openFromSpeedDial(user, "新增買賣計畫");
+    await chooseStock(user, "2330");
     await fillTarget();
     await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
     const upsell = await findUpsell();
@@ -198,11 +207,11 @@ describe("adding plans", () => {
 
   test("[PLAN-R5.4] keeps the editor window open after the quota stops a plan", async () => {
     const { backend } = renderAppWithRecords("/plans", { viewport: DESKTOP });
-    await waitForAccountRecords();
+    await waitForMainToLoad(backend);
     exceedPlanQuota(backend);
 
-    await openSidebarMenuItem("新增買賣計畫");
-    await chooseStock("2330");
+    await openSidebarMenuItem(user, "新增買賣計畫");
+    await chooseStock(user, "2330");
     await fillTarget();
     await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
     const upsell = await findUpsell();
@@ -216,11 +225,11 @@ describe("adding plans", () => {
 
   test("[PLAN-R5.5] goes to the plan page from the editor window", async () => {
     const { backend } = renderAppWithRecords("/plans", { viewport: DESKTOP });
-    await waitForAccountRecords();
+    await waitForMainToLoad(backend);
     exceedPlanQuota(backend);
 
-    await openSidebarMenuItem("新增買賣計畫");
-    await chooseStock("2330");
+    await openSidebarMenuItem(user, "新增買賣計畫");
+    await chooseStock(user, "2330");
     await fillTarget();
     await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
     const upsell = await findUpsell();
@@ -235,10 +244,10 @@ describe("adding plans", () => {
 
   test("[PLAN-R13.1] keeps the editor open when the backend cannot be reached", async () => {
     const { backend } = renderAppWithRecords("/plans", { viewport: DESKTOP });
-    await waitForAccountRecords();
+    await waitForMainToLoad(backend);
 
-    await openSidebarMenuItem("新增買賣計畫");
-    await chooseStock("2330");
+    await openSidebarMenuItem(user, "新增買賣計畫");
+    await chooseStock(user, "2330");
     await fillTarget();
     backend.on("post", "trade-plans", "network-error");
     await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
@@ -252,12 +261,11 @@ describe("adding plans", () => {
 
 describe("leaving the edit page", () => {
   test("[PLAN-R11.1] asks before leaving a changed plan", async () => {
-    renderAppWithRecords("/plans", { viewport: PHONE_PORTRAIT });
-    await waitForAccountRecords();
+    const { backend } = renderAppWithRecords("/plans", { viewport: PHONE_PORTRAIT });
+    await waitForMainToLoad(backend);
 
-    await openFromSpeedDial("新增買賣計畫");
-    const collapsed = within(step("目標")).queryByRole("button", { expanded: false });
-    if (collapsed) await user.click(collapsed);
+    await openFromSpeedDial(user, "新增買賣計畫");
+    await expandStep(user, "目標");
     await user.type(field("目標價"), "500");
     await user.click(screen.getByRole("button", { name: "返回" }));
 
@@ -273,11 +281,11 @@ describe("leaving the edit page", () => {
   });
 
   test("[PLAN-R11.2] goes back without asking when nothing changed", async () => {
-    renderAppWithRecords("/plans", {
+    const { backend } = renderAppWithRecords("/plans", {
       viewport: PHONE_PORTRAIT,
       tradePlans: [plan2330],
     });
-    await waitForAccountRecords();
+    await waitForMainToLoad(backend);
 
     await user.click(screen.getByRole("button", { name: /2330台積電/u }));
     endRipples();

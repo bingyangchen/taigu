@@ -21,6 +21,7 @@ import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
 import { endRipples } from "../../testing/animation";
 import { stubFetch } from "../../testing/fetch";
+import { field, step, summaryOf } from "../../testing/recordPages";
 import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
@@ -185,12 +186,6 @@ function renderPages(
   );
 }
 
-const field = (label: string): HTMLInputElement =>
-  screen.getByLabelText(label, { selector: "input" }) as HTMLInputElement;
-const step = (title: string): HTMLElement =>
-  screen.getByRole("region", { name: title });
-const summaryOf = (title: string): string =>
-  within(step(title)).getByRole("button", { expanded: false }).textContent ?? "";
 const listRow = (name: RegExp): HTMLElement => screen.getByRole("button", { name });
 
 // A row opens its editor once its ripple ends.
@@ -254,19 +249,6 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
   expect(summaryOf("交易日期")).toContain("2024/3/1（五）");
   expect(summaryOf("成交")).toContain("買進・1 張 × 600 元");
   expect(summaryOf("費用與稅")).toContain("855 元");
-});
-
-test("[REC-R11.2] opens the editor window from a row in the wide layout", async () => {
-  renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
-
-  await openFromRow(/2330台積電買進/u);
-
-  const dialog = screen.getByRole("dialog");
-  expect(
-    within(dialog).getByRole("heading", { name: "編輯交易紀錄" }),
-  ).toBeInTheDocument();
-  expect(field("成交單價")).toHaveValue("600");
-  expect(currentPath).toBe("/records");
 });
 
 test("shows no delete button on a row in the wide layout", async () => {

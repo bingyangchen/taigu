@@ -177,25 +177,15 @@ class TestTradePlanViews:
         assert response.status_code == 200
         assert not TradePlan.objects.filter(id=plan.id).exists()
 
-
-@pytest.mark.django_db
-class TestTradePlanOwnership:
-    @pytest.fixture
-    def user_a(self) -> User:
-        return User.objects.create(
-            oauth_org="google", oauth_id="user_a", email="a@example.com", username="A"
-        )
-
-    @pytest.fixture
-    def plan_of_user_b(self) -> TradePlan:
-        user_b = User.objects.create(
-            oauth_org="google", oauth_id="user_b", email="b@example.com", username="B"
-        )
-        company = Company.objects.create(
-            stock_id="2330", name="台積電", trade_type="tse", business="Semiconductor"
+    def _make_plan_of_other_user(self, company: Company) -> TradePlan:
+        other_user = User.objects.create(
+            oauth_org="google",
+            oauth_id="other_user",
+            email="other@example.com",
+            username="otheruser",
         )
         return TradePlan.objects.create(
-            owner=user_b,
+            owner=other_user,
             company=company,
             plan_type="buy",
             target_price=123.45,
@@ -204,10 +194,11 @@ class TestTradePlanOwnership:
 
     @pytest.mark.scenario("PLAN-R1.1")
     def test_list_leaves_out_other_users_plans(
-        self, user_a: User, plan_of_user_b: TradePlan
+        self, user: User, company: Company
     ) -> None:
+        self._make_plan_of_other_user(company)
         request = RequestFactory().get("/")
-        request.user = user_a  # type: ignore
+        request.user = user  # type: ignore
 
         response = list_trade_plans(request)
 
@@ -216,68 +207,35 @@ class TestTradePlanOwnership:
 
     @pytest.mark.scenario("PLAN-R1.2")
     def test_update_leaves_other_users_plan_unchanged(
-        self, user_a: User, plan_of_user_b: TradePlan
+        self, company: Company, request_obj: HttpRequest
     ) -> None:
-        request = RequestFactory().post(
-            "/",
-            data=json.dumps(
-                {
-                    "sid": "2330",
-                    "plan_type": "sell",
-                    "target_price": 1,
-                    "target_quantity": 1,
-                }
-            ),
-            content_type="application/json",
-        )
-        request.user = user_a  # type: ignore
+        plan = self._make_plan_of_other_user(company)
+        request_obj._body = json.dumps(
+            {
+                "sid": company.pk,
+                "plan_type": "sell",
+                "target_price": 1,
+                "target_quantity": 1,
+            }
+        ).encode()
 
         # The view lets TradePlan.DoesNotExist escape, which Django answers with a 500.
         # The scenario is about the plan, so the test does not depend on that answer.
         with contextlib.suppress(TradePlan.DoesNotExist):
-            update_or_delete_trade_plan(request, plan_of_user_b.pk)
+            update_or_delete_trade_plan(request_obj, plan.pk)
 
-        plan_of_user_b.refresh_from_db()
-        assert plan_of_user_b.plan_type == "buy"
-        assert plan_of_user_b.target_price == 123.45
-        assert plan_of_user_b.target_quantity == 7000
-
-
-@pytest.mark.django_db
-class TestCreateTradePlanRejections:
-    @pytest.fixture
-    def user(self) -> User:
-        return User.objects.create(
-            oauth_org="google", oauth_id="user", email="u@example.com", username="U"
-        )
-
-    @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="2330", name="台積電", trade_type="tse", business="Semiconductor"
-        )
-
-    def _make_create_request(
-        self, user: User, sid: str, target_price: float
-    ) -> HttpRequest:
-        request = RequestFactory().post(
-            "/",
-            data=json.dumps(
-                {
-                    "sid": sid,
-                    "plan_type": "buy",
-                    "target_price": target_price,
-                    "target_quantity": 1000,
-                }
-            ),
-            content_type="application/json",
-        )
-        request.user = user  # type: ignore
-        return request
+        plan.refresh_from_db()
+        assert plan.plan_type == "buy"
+        assert plan.target_price == 123.45
+        assert plan.target_quantity == 7000
 
     @pytest.mark.scenario("PLAN-R5.3", "PLAN-R5.4")
-    def test_rejects_plan_beyond_free_monthly_quota(
-        self, user: User, company: Company
+    def test_create_trade_plan_rejects_plan_beyond_free_monthly_quota(
+        self,
+        user: User,
+        company: Company,
+        request_obj: HttpRequest,
+        valid_trade_plan_data: dict[str, Any],
     ) -> None:
         BillingProfile.objects.create(
             user=user, plan=Plan.FREE, subscription_status=SubscriptionStatus.CANCELED
@@ -290,8 +248,9 @@ class TestCreateTradePlanRejections:
                 target_price=100 + index,
                 target_quantity=1000,
             )
+        request_obj._body = json.dumps(valid_trade_plan_data).encode()
 
-        response = create_trade_plan(self._make_create_request(user, "2330", 500))
+        response = create_trade_plan(request_obj)
 
         assert response.status_code == 402
         assert json.loads(response.content)["code"] == "QUOTA_EXCEEDED"
@@ -299,9 +258,14 @@ class TestCreateTradePlanRejections:
         assert TradePlan.objects.filter(owner=user).count() == 10
 
     @pytest.mark.scenario("PLAN-R8.3")
-    def test_rejects_unknown_stock(self, user: User, company: Company) -> None:
-        response = create_trade_plan(self._make_create_request(user, "0000", 100))
+    def test_create_trade_plan_rejects_unknown_stock(
+        self, request_obj: HttpRequest, valid_trade_plan_data: dict[str, Any]
+    ) -> None:
+        valid_trade_plan_data.update(sid="0000", target_price=100)
+        request_obj._body = json.dumps(valid_trade_plan_data).encode()
+
+        response = create_trade_plan(request_obj)
 
         assert response.status_code == 400
         assert json.loads(response.content)["message"] == "Unknown Stock ID"
-        assert not TradePlan.objects.filter(owner=user).exists()
+        assert not TradePlan.objects.exists()
