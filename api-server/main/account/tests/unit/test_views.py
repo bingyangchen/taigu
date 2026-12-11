@@ -156,6 +156,7 @@ def _is_oauth_cookie_deleted(response: HttpResponse) -> bool:
 
 @pytest.mark.django_db
 class TestGetAuthorizationUrlView:
+    @pytest.mark.scenario("ACCT-R1.1")
     def test_get_authorization_url_stores_state_and_code_verifier_in_cookie(
         self,
     ) -> None:
@@ -186,6 +187,8 @@ class TestGetAuthorizationUrlView:
         )
         assert query["code_challenge"] == [code_challenge]
         assert query["code_challenge_method"] == ["S256"]
+        # Google sends the user back to the page that started the authorization.
+        assert query["redirect_uri"] == [LOGIN_REDIRECT_URI]
 
     def test_get_authorization_url_makes_new_state_each_time(self) -> None:
         first_state, _ = _start_authorization(LOGIN_REDIRECT_URI)

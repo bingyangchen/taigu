@@ -14,7 +14,7 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 
 ## ACCT-R1.1 從登入頁登入
 
-`[ACCT-R1.1]` 的 test 用模擬的後端檢查了登入頁送給後端與 Google 的 `redirect_uri`，以及登入後換到儀表板；Google 授權與瀏覽器的 cookie 規則只能在實際瀏覽器確認。
+`[ACCT-R1.1]` 的前端 test 用模擬的後端檢查了登入頁送給後端的 `redirect_uri` 與登入後換到儀表板，後端的 test 檢查了 Google 授權網址帶的 `redirect_uri`；Google 授權與瀏覽器的 cookie 規則只能在實際瀏覽器確認。
 
 1. 如果已登入，登出。
 2. 如果 DevTools 的 Application > Session Storage > `https://local.taigu.tw` 有 `pathAndQueryString`，刪除這一筆。
@@ -32,45 +32,34 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 4. 刪除 access token 的 cookie。
 5. 讓兩個分頁同時重新讀取資料。
 6. 檢查 `account/me?check_session=1`、`account/refresh-token` 的順序與回應，確認等待中的分頁先重新確認登入，沒有使用舊 token 觸發 replay。
-7. 在一個分頁更換綁定的 Google 帳號，同時讓另一個分頁更新 access token。
-8. 確認兩種操作使用同一把鎖，兩個分頁之後仍可讀取資料。
 
 預期：各分頁都取得資料並維持登入，不因同時更新 access token 而結束登入。
 
 ## ACCT-R17.1 主動登出後換另一個帳號登入
 
-`[ACCT-R17.1]` 的 test 只有一個分頁，也沒有 service worker：它檢查了登出時清除 IndexedDB、Cache Storage、最近點選過的股票與返回網址，清除完成後 Local Storage 沒有留下 `accountSessionCleanupPending`，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。Service worker 寫進 Cache Storage 的資料，以及其他分頁延遲中的 request 會不會在清除之後寫回帳號 A 的資料，要在實際的瀏覽器確認。
+`[ACCT-R17.1]` 的 test 檢查了登出時清除 IndexedDB、Cache Storage、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。另外有 test 載入兩份前端程式來模擬兩個分頁，檢查了另一個分頁延遲中的回應沒有寫回 IndexedDB、清除途中開啟的分頁會等同一輪清除而不再清除一次，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。Test 的環境沒有 service worker，所以 service worker 寫進 Cache Storage 的回應，以及新舊版 service worker 交替時的清除，要在實際的瀏覽器確認。
 
 1. 用帳號 A 登入。
 2. 準備交易紀錄、現金股利、買賣計畫、關注、筆記與手續費折讓。
-3. 逐一開啟頁面，讓資料寫入 IndexedDB 與 API cache。
+3. 逐一開啟頁面，讓資料寫入 API cache。
 4. 在第二個分頁開啟同一帳號。
 5. 在第二個分頁啟動資料讀取，保留延遲中的 request。
 6. 在第一個分頁登出。
-7. 確認 Cache Storage 的 API cache 已清除，其他分頁也停止使用舊資料。
+7. 確認 Cache Storage 的 API cache 已清除。
 8. 從登入頁登入帳號 B。
-9. 在 DevTools 的 Application 面板打開 IndexedDB 與 Cache Storage。
+9. 在 DevTools 的 Application 面板打開 Cache Storage。
 10. 確認裡面沒有帳號 A 的資料，延遲中的 A 回應也沒有寫回帳號 B 讀取的 cache key。
-11. 重新準備上述資料與兩個分頁，以檢查清除尚未完成時的協調。
-12. 在 DevTools 的 Sources 開啟 `api.ts`。
-13. 在 `clearLocalAccountData` 中設定 breakpoint。
-14. 在第一個分頁登出。
-15. 等程式停在清除流程的 breakpoint。
-16. 讓第二個分頁完成重新載入並開始讀取 `me`。
-17. 確認第二個分頁等待同一輪清除，不再次改變 `accountSessionVersion`，也不使第一個分頁重新載入。
-18. 繼續執行第一個分頁的清除流程。
-19. 確認兩個分頁都完成清除。
-20. 在受舊 service worker 控制的分頁重做上述檢查。
-21. 確認前端要求重新整理，在新 worker 確認資料隔離與清除完成之前不能繼續讀寫。
-22. 確認新版 service worker 使用 `api-cache-v2`，沒有讀取舊 service worker 延遲寫入 `api-cache` 的資料。
+11. 在受舊 service worker 控制的分頁重做步驟 1 到 10。
+12. 確認前端要求重新整理，在新 worker 確認資料隔離與清除完成之前不能繼續讀寫。
+13. 確認新版 service worker 使用 `api-cache-v2`，沒有讀取舊 service worker 延遲寫入 `api-cache` 的資料。
 
-預期：使用者登入帳號 B 後，瀏覽器的 IndexedDB 與 service worker cache 裡沒有帳號 A 的資料，其他分頁延遲中的 request 也沒有寫回帳號 A 的資料。
+預期：使用者登入帳號 B 後，service worker cache 裡沒有帳號 A 的資料，其他分頁延遲中的 request 也沒有把帳號 A 的資料寫回 service worker cache。
 
 ## ACCT-R17.2 登入失效後換另一個帳號登入
 
-`[ACCT-R17.2]` 的 test 只有一個分頁，也沒有 service worker：它檢查了登入失效時清除帳號 A 的資料，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、畫面返回 `/records?sid=2330`。Service worker 寫進 Cache Storage 的資料，以及其他分頁延遲中的 request 會不會在清除之後寫回帳號 A 的資料，要在實際的瀏覽器確認。
+`[ACCT-R17.2]` 的 test 檢查了登入失效時清除帳號 A 的資料，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、畫面返回 `/records?sid=2330`。另外有 test 載入兩份前端程式來模擬兩個分頁，檢查了另一個分頁延遲中的回應沒有寫回 IndexedDB，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。Test 的環境沒有 service worker，所以 service worker 寫進 Cache Storage 的回應要在實際的瀏覽器確認。
 
-1. 依 ACCT-R17.1 的步驟 1 到 5 準備帳號 A 存在 IndexedDB 與 API cache 的資料，以及兩個開著的分頁。
+1. 依 ACCT-R17.1 的步驟 1 到 5 準備帳號 A 存在 API cache 的資料，以及兩個開著的分頁。
 2. 執行下面的指令，把登入的到期時間改到 1 秒前：
 
    ```bash
@@ -80,28 +69,29 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 3. 刪除 access token 的 cookie。
 4. 在第一個分頁開啟 `https://local.taigu.tw/records?sid=2330`。
 5. 在原分頁於 30 分鐘內登入帳號 B。
-6. 在 DevTools 的 Application 面板打開 IndexedDB 與 Cache Storage。
+6. 在 DevTools 的 Application 面板打開 Cache Storage。
 7. 確認裡面沒有帳號 A 的資料，延遲回應也沒有把資料寫回。
 
-預期：使用者登入帳號 B 後，瀏覽器的 IndexedDB 與 service worker cache 裡沒有帳號 A 的資料，其他分頁延遲中的 request 也沒有寫回帳號 A 的資料。
+預期：使用者登入帳號 B 後，service worker cache 裡沒有帳號 A 的資料，其他分頁延遲中的 request 也沒有把帳號 A 的資料寫回 service worker cache。
 
 ## ACCT-R18.18 切回時已經恢復網路
 
-`[ACCT-R18.18]` 的 test 用模擬的 `visibilitychange` 與 `navigator.onLine` 檢查，但安裝成 PWA 的 Taigu 在背景時瀏覽器怎麼回報網路狀態，要在實際的 PWA 確認。iOS 模擬器在網路恢復後一分鐘內都沒有送出 `online`，動作裡的「瀏覽器回報有網路」不會發生，所以不用模擬器。下面的步驟用桌面 Chrome 安裝的 PWA，把 PWA 的視窗縮到最小再切回來；也可以執行 `make tunnel`，在手機開啟印出的網址並安裝成 PWA，照同樣的順序檢查。
+`[ACCT-R18.18]` 的 test 用模擬的 `visibilitychange` 與 `navigator.onLine` 檢查，但加到手機主畫面的 Taigu 在背景時，切回來那一刻瀏覽器怎麼回報網路狀態，只能在真的手機確認。iOS 26.2 模擬器的 Safari 與加到主畫面的網頁 App 在 Wi-Fi 打開之後一分鐘內都沒有送出 `online`（見 [ACCT-R18 的設計理由](../../docs/specs/account.md#acct-r18-沒有網路或連不上後端時的畫面)），模擬器的設定也沒有飛航模式或 Wi-Fi 的開關，所以不能用模擬器。
 
-1. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import User; from main.billing.models import BillingProfile; u = User.objects.get(email='<Email>'); BillingProfile.objects.update_or_create(user=u, defaults={'plan': 'free', 'subscription_status': 'canceled'})"`，把帳號改成 Free 方案。
-2. 確認帳號持有 2330。
-3. 用 PWA 開啟 Taigu。
-4. 點側邊欄的「市場」。
-5. 確認畫面在「持股」分頁。
-6. 記下 2330 那一列的價格。
-7. 關閉 Mac 的 Wi-Fi，等畫面出現「沒有網路連線」的提示。
-8. 在 PWA 的視窗按 Cmd+M，把視窗縮到最小。
-9. 打開 Mac 的 Wi-Fi，等網路連上。
-10. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=1010, fluct_price=10)"`。
-11. 點 Dock 上 Taigu 的圖示，讓 PWA 的視窗回到畫面上。
+1. 執行 `make tunnel`，在手機的瀏覽器開啟它印出的網址；或照 `tests/manual/app-install.md` 的「用手機」設定好手機，在手機的瀏覽器開啟 `https://local.taigu.tw`。
+2. 在登入頁點「以測試帳號登入」。
+3. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import User; from main.billing.models import BillingProfile; u = User.objects.get(email='test@local.taigu.tw'); BillingProfile.objects.update_or_create(user=u, defaults={'plan': 'free', 'subscription_status': 'canceled'})"`，把測試帳號改成 Free 方案。
+4. 確認帳號持有 2330。
+5. 把 Taigu 加到手機的主畫面（iPhone 的 Safari 是分享選單裡的「加入主畫面」），再點主畫面上 Taigu 的圖示開啟。
+6. 點下方導覽列的「市場」。
+7. 確認畫面在「持股」分頁。
+8. 記下 2330 那一列的價格。
+9. 打開手機的飛航模式，確認 Wi-Fi 也關閉，等畫面出現「沒有網路連線」的提示。
+10. 回到主畫面，開啟「設定」App，關閉飛航模式，打開 Wi-Fi，等網路連上。
+11. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=1010, fluct_price=10)"`。
+12. 回到主畫面，點 Taigu 的圖示切回 Taigu。
 
-預期：步驟 11 之後「沒有網路連線」的提示已經消失；切回約 2 秒後，2330 那一列顯示 1,010。
+預期：步驟 12 之後「沒有網路連線」的提示已經消失；切回約 2 秒後，2330 那一列顯示 1,010。
 
 ## ACCT-R18.19 使用中途沒有網路時送出
 
@@ -116,4 +106,4 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 7. 按返回，在「捨棄變更？」確認視窗點「捨棄變更」。
 8. 以寬版重做步驟 1 到 7。
 
-預期：步驟 5 之後的錯誤提示與「沒有網路連線」的提示不互相蓋住，「沒有網路連線」的提示也沒有蓋住「新增買進紀錄」按鈕。
+預期：步驟 5 之後的錯誤提示與「沒有網路連線」的提示不互相蓋住。

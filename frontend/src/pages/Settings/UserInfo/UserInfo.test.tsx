@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MD5 from "crypto-js/md5";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -65,6 +65,25 @@ async function openUserInfo(): Promise<void> {
 
 const avatarField = (): HTMLElement => screen.getByLabelText("頭像位置");
 const nameField = (): HTMLElement => screen.getByLabelText("名字");
+
+/**
+ * The avatar preview above the fields: the decorative image in the nearest element
+ * around the avatar field that holds one. Images elsewhere on the page, such as the
+ * navigation's avatar or the Gravatar dialog's, sit outside that element.
+ */
+function getAvatarPreview(): HTMLElement {
+  for (
+    let element = avatarField().parentElement;
+    element;
+    element = element.parentElement
+  ) {
+    const images = within(element).queryAllByRole("presentation", { hidden: true });
+    if (images.length === 1) return images[0];
+    if (images.length > 1)
+      throw new Error("More than one image around the avatar field");
+  }
+  throw new Error("No avatar preview around the avatar field");
+}
 
 async function replaceText(field: HTMLElement, value: string): Promise<void> {
   await user.clear(field);
@@ -228,11 +247,7 @@ describe("Gravatar", () => {
     await waitFor(() => expect(window.location.hash).toBe(""));
 
     expect(avatarField()).toHaveValue(GRAVATAR_URL);
-    // The page's only avatar is the preview beside the fields.
-    expect(screen.getByRole("presentation", { hidden: true })).toHaveAttribute(
-      "src",
-      GRAVATAR_URL,
-    );
+    expect(getAvatarPreview()).toHaveAttribute("src", GRAVATAR_URL);
     expect(getUpdateBodies()).toEqual([]);
 
     await save();
