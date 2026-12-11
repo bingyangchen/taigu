@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import React, { useState } from "react";
 import { Provider } from "react-redux";
 import { useLocation } from "react-router-dom";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import memoReducer from "../../redux/slices/MemoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
@@ -83,10 +83,6 @@ function getBackdrop(): Element {
 function isEditorOpen(): boolean {
   return screen.queryByText("編輯器已關閉") === null;
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 beforeEach(() => {
   sendRequest.mockReset();

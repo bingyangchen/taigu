@@ -35,6 +35,7 @@ import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import appRoutes from "../../../router";
+import { STANDARD_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { mockNetworkStatus } from "../../../testing/network";
 import { TestRouter } from "../../../testing/router";
@@ -144,16 +145,7 @@ beforeEach(() => {
       const companyInfo = await companyInfoOf(sid);
       return companyInfo ? { [sid]: companyInfo } : {};
     }
-    if (endpoint === "account/me") {
-      return {
-        id: "1",
-        email: "demo@example.com",
-        username: "示範帳號",
-        avatar_url: "",
-        is_superuser: false,
-        subscription: { plan: "standard", market_refresh_interval_seconds: 30 },
-      };
-    }
+    if (endpoint === "account/me") return STANDARD_ACCOUNT;
     return {};
   });
 });
