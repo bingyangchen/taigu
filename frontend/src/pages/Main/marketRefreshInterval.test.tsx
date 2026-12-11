@@ -1,13 +1,13 @@
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
-import { STANDARD_ACCOUNT, stubLoginState, TEST_ACCOUNT } from "../../testing/account";
+import { STANDARD_ACCOUNT, TEST_ACCOUNT } from "../../testing/account";
 import { endRipples } from "../../testing/animation";
 import { renderApp } from "../../testing/app";
 import { advanceFakeTime } from "../../testing/fakeTime";
-import { type FetchStub, stubFetch } from "../../testing/fetch";
-import { stubMainStartup } from "../../testing/mainStartup";
+import type { FetchStub } from "../../testing/fetch";
+import { stubAppBackend } from "../../testing/mainStartup";
 import { getCurrentPath } from "../../testing/router";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { Account, TradeRecord } from "../../types";
@@ -26,9 +26,8 @@ let backend: FetchStub;
 const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
 function stubBackend(account: Account, favoriteSids: string[] = []): void {
-  backend = stubFetch();
-  stubLoginState(backend, account);
-  stubMainStartup(backend, {
+  backend = stubAppBackend({
+    loggedInAs: account,
     favoriteSids,
     quotes: Object.fromEntries(
       [HOLDING.sid, ...favoriteSids].map((sid) => [
@@ -50,10 +49,6 @@ beforeEach(() => {
     now: new Date("2026-11-24T10:00:00+08:00"),
   });
   mockViewport(DESKTOP);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** Lets one round of pending requests and renders run, without moving the clock. */

@@ -1,8 +1,8 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
-import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
 import { reloadApp } from "../../../testing/appEnvironment";
@@ -10,8 +10,7 @@ import {
   getPressedYears,
   makePerfR18_1Records,
 } from "../../../testing/earningAnalysis";
-import { stubFetch } from "../../../testing/fetch";
-import { stubMainStartup } from "../../../testing/mainStartup";
+import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 
@@ -30,9 +29,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-03T04:00:00Z") });
   mockViewport(DESKTOP);
   const { trades, dividends } = makePerfR18_1Records();
-  const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend);
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   backend.on("get", "trade-records", {
     body: { last_revision: 3, updates: trades, deletes: [], is_full_snapshot: true },
   });
@@ -41,10 +38,6 @@ beforeEach(() => {
   backend.on("get", "market/intraday-prices", { body: { date: null } });
   backend.on("get", "market/historical-prices", { body: { data: [] } });
   backend.on("get", "stock-memo/company-info", { body: {} });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 test("[PERF-R14.3] a reload on the stock page drops the kept kind and year", async () => {

@@ -5,12 +5,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { IconHeart, IconHeartFill } from "../../icons";
-import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
+import { TEST_ACCOUNT } from "../../testing/account";
 import { renderApp } from "../../testing/app";
 import { reloadApp } from "../../testing/appEnvironment";
 import { getByCombinedText } from "../../testing/combinedText";
-import { type FetchStub, stubFetch } from "../../testing/fetch";
-import { stubMainStartup } from "../../testing/mainStartup";
+import type { FetchStub } from "../../testing/fetch";
+import { stubAppBackend } from "../../testing/mainStartup";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { StockInfo } from "../../types";
 
@@ -52,9 +52,7 @@ beforeEach(() => {
   quotes = Object.fromEntries(
     Object.keys(NAMES).map((sid) => [sid, quote(sid, 100, 0)]),
   );
-  backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend, { quotes });
+  backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT, quotes });
   backend.on("get", "favorites", () => ({ body: { data: [...savedFavorites] } }));
   backend.on("get", "market/intraday-prices", { body: { date: null } });
   backend.on("get", "market/historical-prices", { body: { data: [] } });

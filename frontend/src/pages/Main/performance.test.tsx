@@ -3,17 +3,16 @@ import userEvent from "@testing-library/user-event";
 import type { EChartsOption } from "echarts";
 import type { CallbackDataParams } from "echarts/types/dist/shared";
 import type { DataRouter } from "react-router-dom";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import percentSignStyles from "../../components/PercentSign/PercentSign.module.scss";
-import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
+import { TEST_ACCOUNT } from "../../testing/account";
 import { endRipples } from "../../testing/animation";
 import { renderApp } from "../../testing/app";
 import { getChartOption } from "../../testing/chart";
 import { getByCombinedText } from "../../testing/combinedText";
-import { type FetchStub, stubFetch } from "../../testing/fetch";
-import { stubMainStartup } from "../../testing/mainStartup";
+import { stubAppBackend } from "../../testing/mainStartup";
 import { getCurrentPath } from "../../testing/router";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { CashDividendRecord, TradeRecord } from "../../types";
@@ -38,21 +37,11 @@ const NAMES: Record<string, string> = {
 const NOW = new Date("2026-08-03T04:00:00Z");
 
 const user = userEvent.setup();
-let backend: FetchStub;
 let nextId = 1;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   mockViewport(DESKTOP);
-  backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  backend.on("get", "market/intraday-prices", { body: { date: null } });
-  backend.on("get", "market/historical-prices", { body: { data: [] } });
-  backend.on("get", "stock-memo/company-info", { body: {} });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** The date `days` days before today, as the records store it. */
@@ -91,10 +80,10 @@ function dividend(sid: string, date: string, amount: number): CashDividendRecord
 }
 
 /**
- * Has the backend hold the user's records and today's prices; the app's workers
- * compute what the pages show from them.
+ * Starts the backend, logged in, with the user's records and today's prices; the
+ * app's workers compute what the pages show from them.
  */
-function stubRecords({
+function stubBackend({
   trades,
   dividends = [],
   discounts = [],
@@ -105,7 +94,8 @@ function stubRecords({
   discounts?: { date: string; amount: number }[];
   prices?: Record<string, number>;
 }): void {
-  stubMainStartup(backend, {
+  const backend = stubAppBackend({
+    loggedInAs: TEST_ACCOUNT,
     quotes: Object.fromEntries(
       Object.entries(prices).map(([sid, close]) => [
         sid,
@@ -127,6 +117,9 @@ function stubRecords({
       data: discounts.map((discount) => ({ id: nextId++, ...discount, memo: "" })),
     },
   });
+  backend.on("get", "market/intraday-prices", { body: { date: null } });
+  backend.on("get", "market/historical-prices", { body: { data: [] } });
+  backend.on("get", "stock-memo/company-info", { body: {} });
 }
 
 /**
@@ -168,7 +161,7 @@ function getChartPoints(): string[] {
 const point = (date: string, amount: string): string => `${date}<br/>$${amount}`;
 
 test("[PERF-R1.1] adds up the cash invested in each holding", async () => {
-  stubRecords({
+  stubBackend({
     trades: [
       trade("2330", daysAgo(0), 1000, 100, 142),
       trade("2317", daysAgo(0), 500, 110, 78),
@@ -181,7 +174,7 @@ test("[PERF-R1.1] adds up the cash invested in each holding", async () => {
 });
 
 test("[PERF-R2.1] offers a first trade record when there is none", async () => {
-  stubRecords({ trades: [] });
+  stubBackend({ trades: [] });
   renderApp("/");
 
   const hint = await screen.findByText("點這裡");
@@ -196,7 +189,7 @@ test("[PERF-R2.1] offers a first trade record when there is none", async () => {
 });
 
 test("[PERF-R3.1] draws one point a day, weekends included", async () => {
-  stubRecords({
+  stubBackend({
     trades: [
       trade("2330", daysAgo(10), 1000, 100, 142),
       trade("2330", daysAgo(5), 1000, 110, 156),
@@ -216,7 +209,7 @@ test("[PERF-R3.1] draws one point a day, weekends included", async () => {
 });
 
 test("[PERF-R4.1] shows the last 30 days when the app opens", async () => {
-  stubRecords({ trades: [trade("2330", daysAgo(100), 1000, 100, 142)] });
+  stubBackend({ trades: [trade("2330", daysAgo(100), 1000, 100, 142)] });
   renderApp("/");
 
   expect(await screen.findByRole("tab", { name: "1M" })).toHaveAttribute(
@@ -231,7 +224,7 @@ test("[PERF-R4.1] shows the last 30 days when the app opens", async () => {
 });
 
 test("[PERF-R4.2] shows every point when the records are shorter than the range", async () => {
-  stubRecords({ trades: [trade("2330", daysAgo(100), 1000, 100, 142)] });
+  stubBackend({ trades: [trade("2330", daysAgo(100), 1000, 100, 142)] });
   renderApp("/");
   await user.click(await screen.findByRole("tab", { name: "1Y" }));
 
@@ -243,7 +236,7 @@ test("[PERF-R4.2] shows every point when the records are shorter than the range"
 });
 
 test("[PERF-R4.3] keeps the range after another page", async () => {
-  stubRecords({ trades: [trade("2330", daysAgo(100), 1000, 100, 142)] });
+  stubBackend({ trades: [trade("2330", daysAgo(100), 1000, 100, 142)] });
   renderApp("/");
   await user.click(await screen.findByRole("tab", { name: "1Y" }));
 
@@ -318,7 +311,7 @@ test.each([
 ])(
   "[PERF-R5.1, PERF-R6.1, PERF-R7.1, PERF-R9.1, PERF-R10.1] shows the dashboard's annualized return ($id)",
   async ({ records, xirr }) => {
-    stubRecords(records());
+    stubBackend(records());
     renderApp("/");
 
     await waitFor(() => expect(getFigure("年化報酬率")).toBe(xirr));
@@ -326,7 +319,7 @@ test.each([
 );
 
 test("[PERF-R6.2] counts today's market value of the holdings", async () => {
-  stubRecords({
+  stubBackend({
     trades: [
       trade("2330", daysAgo(365), 500, 1000),
       trade("2330", daysAgo(365), 500, 1000),
@@ -347,14 +340,14 @@ const PERF_R11_1 = (): TradeRecord[] => [
 ];
 
 test("[PERF-R11.1] matches a sale with the earliest buys", async () => {
-  stubRecords({ trades: PERF_R11_1() });
+  stubBackend({ trades: PERF_R11_1() });
   renderApp("/");
 
   await waitFor(() => expect(getFigure("實現損益")).toBe("+$25,000"));
 });
 
 test("[PERF-R13.1] adds up every stock's realized gain", async () => {
-  stubRecords({
+  stubBackend({
     trades: [
       ...PERF_R11_1(),
       trade("2317", daysAgo(2), 1000, 100, 142),
@@ -375,7 +368,7 @@ async function openDetails(sid: string): Promise<DataRouter> {
 }
 
 test("[PERF-R8.1] counts only the stock's own records", async () => {
-  stubRecords({
+  stubBackend({
     trades: [
       trade("2330", daysAgo(365), 500, 1000),
       trade("2330", daysAgo(365), 500, 1000),
@@ -394,7 +387,7 @@ test("[PERF-R8.1] counts only the stock's own records", async () => {
 });
 
 test("[PERF-R12.1] adds the stock's cash dividends to its capital gain", async () => {
-  stubRecords({
+  stubBackend({
     trades: PERF_R11_1(),
     dividends: [dividend("2330", daysAgo(0), 1000), dividend("2330", daysAgo(0), 2000)],
     prices: { "2330": 120 },

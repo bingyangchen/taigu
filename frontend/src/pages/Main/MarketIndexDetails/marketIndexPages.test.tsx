@@ -1,17 +1,17 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EChartsOption, LineSeriesOption } from "echarts";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import summaryStyles from "../../../components/MarketIndexSummary/MarketIndexSummary.module.scss";
 import skeletonStyles from "../../../components/Skeleton/Skeleton.module.scss";
-import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
 import { getChartOption } from "../../../testing/chart";
 import { getByCombinedText } from "../../../testing/combinedText";
-import { type FetchStub, stubFetch } from "../../../testing/fetch";
-import { stubMainStartup } from "../../../testing/mainStartup";
+import type { FetchStub } from "../../../testing/fetch";
+import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath, pressBack } from "../../../testing/router";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import type { MarketIndex } from "../../../types";
@@ -32,17 +32,11 @@ beforeEach(() => {
   // 10:31 on a Tuesday, during the session.
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T10:31:00+08:00`) });
   mockViewport(DESKTOP);
-  backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend);
+  backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   backend.on("get", "market/market-index", { body: QUOTES });
   backend.on("get", "market/market-index-historical-prices", {
     body: { last_revision: 0, data: [] },
   });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 const marketRegion = (name: "加權指數" | "櫃買指數"): HTMLElement =>

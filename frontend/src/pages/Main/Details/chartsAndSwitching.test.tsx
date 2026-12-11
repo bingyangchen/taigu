@@ -1,13 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
-import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { TEST_ACCOUNT } from "../../../testing/account";
 import { renderApp } from "../../../testing/app";
 import { getChartOption } from "../../../testing/chart";
 import { getByCombinedText } from "../../../testing/combinedText";
-import { type FetchStub, stubFetch } from "../../../testing/fetch";
-import { stubMainStartup } from "../../../testing/mainStartup";
+import type { FetchStub } from "../../../testing/fetch";
+import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import { getSeriesData, renderSsrChart } from "../../../testing/ssrChart";
 import { makeTouchInit, type ScreenPoint } from "../../../testing/touch";
@@ -30,9 +30,8 @@ let backend: FetchStub;
 let nextId = 1;
 
 beforeEach(() => {
-  backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend, {
+  backend = stubAppBackend({
+    loggedInAs: TEST_ACCOUNT,
     quotes: Object.fromEntries(
       Object.entries(NAMES).map(([sid, name]) => [
         sid,
@@ -43,10 +42,6 @@ beforeEach(() => {
   backend.on("get", "market/intraday-prices", { body: { date: null } });
   backend.on("get", "market/historical-prices", { body: { data: [] } });
   backend.on("get", "stock-memo/company-info", { body: {} });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 function buy(sid: string, shares: number, price: number): TradeRecord {

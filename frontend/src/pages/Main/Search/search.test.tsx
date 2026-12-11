@@ -2,11 +2,11 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 
-import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
-import { type FetchStub, stubFetch } from "../../../testing/fetch";
-import { stubMainStartup } from "../../../testing/mainStartup";
+import type { FetchStub } from "../../../testing/fetch";
+import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath, pressBack } from "../../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { StockInfo } from "../../../types";
@@ -16,6 +16,9 @@ let backend: FetchStub;
 
 /** The stock list as the backend searches it. */
 let stocks: StockInfo[];
+
+/** The listed stocks' prices by stock ID, which the backend answers. */
+let quotes: Record<string, StockInfo>;
 
 function makeStock(
   sid: string,
@@ -29,14 +32,13 @@ function makeStock(
 /** Has the backend list `listed` and answer their prices. */
 function setStocks(listed: StockInfo[]): void {
   stocks = listed;
-  stubMainStartup(backend, {
-    quotes: Object.fromEntries(listed.map((stock) => [stock.sid, stock])),
-  });
+  for (const sid of Object.keys(quotes)) delete quotes[sid];
+  for (const stock of listed) quotes[stock.sid] = stock;
 }
 
 beforeEach(() => {
-  backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
+  quotes = {};
+  backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT, quotes });
   setStocks([makeStock("2330", "台積電", 1010, 10)]);
   backend.on("get", "market/search", ({ query }) => {
     const keyword = query.get("keyword") ?? "";
