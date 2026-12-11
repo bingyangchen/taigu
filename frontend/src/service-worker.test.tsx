@@ -159,15 +159,16 @@ function requestFromPage(url = API_URL): FakeFetchEvent {
   return event;
 }
 
-/** The page's message that its account data is being cleared, with the reply port. */
-function clearAccountData(source = { id: "page" }): { postMessage: () => void } {
+/** Sends the page's message that its account data is being cleared. */
+function clearAccountData(source = { id: "page" }): {
+  event: FakeMessageEvent;
+  port: { postMessage: () => void };
+} {
   const port = { postMessage: vi.fn() };
   const event = new FakeMessageEvent({ type: "CLEAR_ACCOUNT_DATA" }, source, [port]);
   workerScope.dispatchEvent(event);
-  pendingMessage = event;
-  return port;
+  return { event, port };
 }
-let pendingMessage: FakeMessageEvent;
 
 test("keeps an API response so it can answer when the network fails", async () => {
   const request = requestFromPage();
@@ -185,8 +186,7 @@ test("keeps an API response so it can answer when the network fails", async () =
 test("[ACCT-R17.1, ACCT-R17.2] keeps no API response that arrives after the account data is cleared", async () => {
   const request = requestFromPage();
 
-  clearAccountData();
-  await settle(pendingMessage);
+  await settle(clearAccountData().event);
   await answerNetwork(Response.json({ data: "account A" }));
   await request.response;
   await settle(request);
@@ -204,8 +204,8 @@ test("[ACCT-R17.1, ACCT-R17.2] clears the API cache and sends the other tabs to 
   await answerNetwork(Response.json({ data: "account A" }));
   await settle(request);
 
-  const port = clearAccountData(pageOfLogout);
-  await settle(pendingMessage);
+  const { event, port } = clearAccountData(pageOfLogout);
+  await settle(event);
 
   expect(otherTab.navigate).toHaveBeenCalledWith("/login");
   expect(pageOfLogout.navigate).not.toHaveBeenCalled();

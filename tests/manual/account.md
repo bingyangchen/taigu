@@ -37,7 +37,7 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 
 ## ACCT-R17.1 主動登出後換另一個帳號登入
 
-`[ACCT-R17.1]` 的 test 檢查了登出時清除 IndexedDB、Cache Storage、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。模擬兩個分頁的 test 檢查了另一個分頁延遲中的回應沒有寫回 IndexedDB、清除途中開啟的分頁會等同一輪清除，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。`service-worker.ts` 的 test 用 Workbox 執行 service worker，檢查了清除之後才送達的回應不會存進 API cache、清除時把其他分頁換到登入頁並刪除 API cache，以及新版 worker 刪除舊版的 API cache；還在舊版 worker 控制下的頁面不讀寫資料，也有 test 檢查。這些 test 的 service worker 都是模擬的，瀏覽器實際註冊、啟用 service worker，以及它在真的 Cache Storage 與分頁上的結果，要在實際的瀏覽器確認。開發用的 dev server 不註冊 service worker，所以這項檢查先把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。
+`[ACCT-R17.1]` 的 test 檢查了登出時清除 IndexedDB、Cache Storage、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。模擬兩個分頁的 test 檢查了另一個分頁延遲中的回應沒有寫回 IndexedDB、清除途中開啟的分頁會等同一輪清除，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。`service-worker.ts` 的 test 用 Workbox 執行 service worker，檢查了清除之後才送達的回應不會存進 API cache、清除時把其他分頁換到登入頁並刪除 API cache，以及新版 worker 刪除舊版的 API cache。這些 test 的 service worker 與 Cache Storage 都是模擬的，瀏覽器實際註冊並啟用 service worker，以及真的 Cache Storage 裡的 `api-cache-v2` 被刪除，要在實際的瀏覽器確認。開發用的 dev server 不註冊 service worker，所以這項檢查先把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。
 
 1. 執行 `docker compose -f compose.dev.yaml stop frontend`。
 2. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview frontend sh -c "npm run build && npm run preview"`。這個 container 沿用 `frontend` 的網路名稱，所以 reverse proxy 會把 `https://local.taigu.tw` 的頁面轉給它。
@@ -46,23 +46,20 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 5. 開啟 `https://local.taigu.tw/login`，在 DevTools 的 Application > Service workers 確認 `service-worker.js` 的狀態是「activated and is running」。
 6. 用帳號 A 登入；如果帳號 A 沒有現金股利紀錄，新增一筆。
 7. 開啟儀表板，在 DevTools 的 Application > Cache Storage 確認 `api-cache-v2` 裡有 `/api/cash-dividends`。
-8. 在第二個分頁開啟 `https://local.taigu.tw/records`。
-9. 在第一個分頁登出。
-10. 切到第二個分頁，再看 Cache Storage。
-11. 在第一個分頁從登入頁登入帳號 B，開啟儀表板。
-12. 在 Cache Storage 點 `api-cache-v2` 裡的 `/api/cash-dividends`，看下方的回應內容。
-13. 在 DevTools 的 Application > Storage 點「Clear site data」，移除 service worker 與它存的資料。
-14. 執行 `docker stop taigu-preview`。
-15. 執行 `docker compose -f compose.dev.yaml up -d frontend`，等它的狀態變成 healthy。
-16. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`。
+8. 登出。
+9. 再看 Cache Storage。
+10. 在 DevTools 的 Application > Storage 點「Clear site data」，移除 service worker 與它存的資料。
+11. 執行 `docker stop taigu-preview`。
+12. 執行 `docker compose -f compose.dev.yaml up -d frontend`，等它的狀態變成 healthy。
+13. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`。
 
-預期：步驟 5 的 service worker 已經啟用；步驟 10 的第二個分頁在登入頁，Cache Storage 沒有 `api-cache-v2`，或 `api-cache-v2` 裡沒有任何項目；步驟 12 的回應沒有帳號 A 的現金股利紀錄。
+預期：步驟 5 的 service worker 已經啟用；步驟 9 的 Cache Storage 沒有 `api-cache-v2`，或 `api-cache-v2` 裡沒有任何項目。
 
 ## ACCT-R17.2 登入失效後換另一個帳號登入
 
-`[ACCT-R17.2]` 的 test 檢查了登入失效時清除帳號 A 的資料，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、畫面返回 `/records?sid=2330`。模擬兩個分頁的 test 與 `service-worker.ts` 的 test 檢查的內容見 ACCT-R17.1 一節；瀏覽器實際註冊的 service worker 在真的 Cache Storage 與分頁上的結果，同樣要在實際的瀏覽器用 production build 確認。
+`[ACCT-R17.2]` 的 test 檢查了登入失效時清除帳號 A 的資料，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、畫面返回 `/records?sid=2330`。模擬兩個分頁的 test 與 `service-worker.ts` 的 test 檢查的內容見 ACCT-R17.1 一節；瀏覽器實際註冊並啟用 service worker，以及真的 Cache Storage 裡的 `api-cache-v2` 被刪除，同樣要在實際的瀏覽器用 production build 確認。
 
-1. 照 ACCT-R17.1 的步驟 1 到 8 操作。
+1. 照 ACCT-R17.1 的步驟 1 到 7 操作。
 2. 執行下面的指令，把登入的到期時間改到 1 秒前：
 
    ```bash
@@ -70,13 +67,11 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
    ```
 
 3. 刪除 access token 的 cookie。
-4. 在第一個分頁開啟 `https://local.taigu.tw/records?sid=2330`。
-5. 切到第二個分頁，再看 Cache Storage。
-6. 在第一個分頁於 30 分鐘內登入帳號 B，等畫面換到 `/records?sid=2330`，再開啟儀表板。
-7. 在 Cache Storage 點 `api-cache-v2` 裡的 `/api/cash-dividends`，看下方的回應內容。
-8. 照 ACCT-R17.1 的步驟 13 到 16 換回 dev server。
+4. 開啟 `https://local.taigu.tw/records?sid=2330`。
+5. 再看 Cache Storage。
+6. 照 ACCT-R17.1 的步驟 10 到 13 換回 dev server。
 
-預期：步驟 5 的第二個分頁在登入頁，Cache Storage 沒有 `api-cache-v2`，或 `api-cache-v2` 裡沒有任何項目；步驟 7 的回應沒有帳號 A 的現金股利紀錄。
+預期：步驟 1 裡 ACCT-R17.1 步驟 5 的 service worker 已經啟用；步驟 5 的 Cache Storage 沒有 `api-cache-v2`，或 `api-cache-v2` 裡沒有任何項目。
 
 ## ACCT-R18.18 切回時已經恢復網路
 

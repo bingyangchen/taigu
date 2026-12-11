@@ -6,6 +6,7 @@ import { advanceFakeTime } from "../testing/fakeTime";
 import { type FetchStub, stubFetch } from "../testing/fetch";
 import { ACCOUNT_CACHE_ERROR_NAME } from "./accountCache";
 import Api from "./api";
+import { ACCOUNT_DATA_CLEARED } from "./session";
 
 let backend: FetchStub;
 
@@ -14,7 +15,10 @@ beforeEach(() => {
   backend = stubFetch();
   stubLoginState(backend, TEST_ACCOUNT);
   backend.on("get", "cash-dividends", { body: [] });
+  backend.on("post", "favorites", {});
   Api.connectStore(store.dispatch);
+  // Starts each test without the toasts of the one before.
+  store.dispatch({ type: ACCOUNT_DATA_CLEARED });
 });
 
 /**
@@ -44,18 +48,27 @@ test("reads through a service worker that keeps accounts' caches apart", async (
   expect(await Api.sendRequest("cash-dividends", "get")).toEqual([]);
 });
 
-test("[ACCT-R17.1] reads and writes nothing under an older service worker until the page reloads", async () => {
-  controlPageBy(null);
+// architecture.md「Service Worker 的帳號資料隔離」: a page asks its worker whether it keeps
+// each account's cached responses apart before any request, and refuses to read or
+// write when the worker does not say so in 2 seconds.
+test.each([
+  ["get", "cash-dividends", undefined],
+  ["post", "favorites", JSON.stringify({ sid: "2330" })],
+] as const)(
+  "refuses to %s %s under a service worker that does not keep accounts' caches apart",
+  async (method, endpoint, body) => {
+    controlPageBy(null);
 
-  const read = Api.sendRequest("cash-dividends", "get");
-  const failure = expect(read).rejects.toMatchObject({
-    name: ACCOUNT_CACHE_ERROR_NAME,
-  });
-  await advanceFakeTime(2000);
-  await failure;
+    const request = Api.sendRequest(endpoint, method, body);
+    const failure = expect(request).rejects.toMatchObject({
+      name: ACCOUNT_CACHE_ERROR_NAME,
+    });
+    await advanceFakeTime(2000);
+    await failure;
 
-  expect(backend.requestsTo("get", "cash-dividends")).toEqual([]);
-  expect(store.getState().toast.toasts).toMatchObject([
-    { type: "error", text: "無法完成操作，請重新整理後再試一次。" },
-  ]);
-});
+    expect(backend.requestsTo(method, endpoint)).toEqual([]);
+    expect(store.getState().toast.toasts).toMatchObject([
+      { type: "error", text: "無法完成操作，請重新整理後再試一次。" },
+    ]);
+  },
+);

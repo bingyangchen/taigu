@@ -3,7 +3,7 @@
 // session state in static fields. Vitest runs each file in its own module graph, so
 // neither copy reaches another test file. The two tabs share `localStorage`,
 // IndexedDB and the Web Locks stand-in, as two tabs of one browser do.
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { store } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
@@ -117,7 +117,6 @@ test.each([
 test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it without starting another", async () => {
   // Cache Storage holds the cleanup until the test lets it go on, and counts the caches
   // each cleanup deletes.
-  let isCacheCleanupReleased = false;
   let releaseCacheCleanup = (): void => {};
   const cacheCleanup = new Promise<void>((resolve) => (releaseCacheCleanup = resolve));
   const deletedCaches: string[] = [];
@@ -136,6 +135,11 @@ test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it wit
     deletes: [],
   });
   window.history.pushState(null, "", "/settings");
+  const lockRequest = vi.spyOn(navigator.locks, "request");
+  onTestFinished(() => lockRequest.mockRestore());
+  const cleanupLockRequests = (): number =>
+    lockRequest.mock.calls.filter(([name]) => name === "taigu-account-data-cleanup")
+      .length;
 
   const logout = Api.sendRequest("account/logout", "post", new URLSearchParams());
   await vi.waitFor(() =>
@@ -149,7 +153,6 @@ test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it wit
   let wasCleanupDoneWhenAsked: boolean | null = null;
   backend.on("get", "account/me", async () => {
     wasCleanupDoneWhenAsked =
-      isCacheCleanupReleased &&
       localStorage.getItem(SESSION_CLEANUP_KEY) === null &&
       (await LocalDatabase.getTradeRecords()).length === 0;
     return { status: 401 };
@@ -157,7 +160,10 @@ test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it wit
   const tab = await openOtherTab();
   const read = tab.otherApi.sendRequest("account/me", "get");
 
-  isCacheCleanupReleased = true;
+  // The other tab waits for the logout's cleanup to let go of the account data before
+  // it asks for the account.
+  await vi.waitFor(() => expect(cleanupLockRequests()).toBe(2));
+  expect(backend.requestsTo("get", "account/me")).toEqual([]);
   releaseCacheCleanup();
   await logout;
   await read;
