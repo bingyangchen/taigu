@@ -39,7 +39,7 @@ test("[BILL-R8.2] lists every favorite of a Free user with more than the Free qu
     ),
   });
   renderApp("/market");
-  await waitForMainStartup(backend);
+  await waitForMainStartup();
 
   await userEvent.click(await screen.findByRole("tab", { name: "關注" }));
 

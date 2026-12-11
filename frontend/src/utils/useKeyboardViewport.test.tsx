@@ -1,11 +1,7 @@
 import { renderHook } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { useKeyboardViewport } from "./useKeyboardViewport";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 test("reports the keyboard while iOS scrolls the document past its end", () => {
   // Measured in Safari on the iOS 26.2 simulator: with the keyboard open, focusing

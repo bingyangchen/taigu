@@ -33,7 +33,7 @@ async function addTradeRecordOverMonthlyQuota(): Promise<FetchStub> {
     },
   });
   renderApp("/records");
-  await waitForMainStartup(backend);
+  await waitForMainStartup();
   await act(async () => {
     await store.dispatch(
       createRecord({

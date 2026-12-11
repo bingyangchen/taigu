@@ -108,8 +108,14 @@ export default defineConfig({
     ],
     mockReset: true,
 
-    // Undone after each test even when an assertion fails first, which a test's own
-    // unstub would skip.
+    // By default Vitest starts a worker for every core but one, which, with the main
+    // process transforming modules for all of them and Docker's VM sharing the cores
+    // with the host, left each test several times slower: the full suite took 51 s and
+    // its slowest test 2.7 s, against 25 s and 0.4 s with half the cores.
+    maxWorkers: "50%",
+
+    // Every `vi.stubGlobal` is undone before the next test starts, so a forgotten
+    // unstub leaks nothing, and a stub made in `beforeAll` never reaches a test.
     unstubGlobals: true,
   },
 });

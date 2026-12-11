@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "v
 import MarketIndexSummary from "../../components/MarketIndexSummary/MarketIndexSummary";
 import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
 import { store } from "../../redux/store";
+import { advanceFakeTime } from "../../testing/fakeTime";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import { stubWorker } from "../../testing/worker";
@@ -78,10 +79,6 @@ function makeQuotes(): MarketIndex {
   };
 }
 
-async function advance(milliseconds: number): Promise<void> {
-  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
-}
-
 function countRequests(prefix: string): number {
   return sendRequest.mock.calls.filter(([endpoint]) => endpoint.startsWith(prefix))
     .length;
@@ -102,7 +99,7 @@ async function renderPage(path: "/" | "/market" | "/market-index"): Promise<void
       </MemoryRouter>
     </Provider>,
   );
-  await advance(0);
+  await advanceFakeTime(0);
 }
 
 // The light's text is split between its visible 「盤中」 and the part only screen
@@ -203,23 +200,26 @@ test("[MKT-R24.2] turns the light off at 13:30 without another fetch", async () 
   await renderPage("/");
   const indexRequests = countRequests("market/market-index");
 
-  await advance(4 * 60_000);
+  await advanceFakeTime(4 * 60_000);
   const light = queryLight("指數", "10 分鐘");
   expect(light).toBeInTheDocument();
   expect(getDot(light)).not.toHaveClass(/breathing/);
 
-  await advance(60_000);
+  await advanceFakeTime(60_000);
   expect(queryLight("指數", "10 分鐘")).not.toBeInTheDocument();
   expect(countRequests("market/market-index")).toBe(indexRequests);
 });
 
 test("[MKT-R13.8] shows only the light on the index card during the session", async () => {
+  // Free refreshes every 10 minutes, so the 3.5 hours re-render the page 21 times,
+  // not the 420 times of Standard's 30 seconds, which took over 5 s on a busy machine.
+  subscription = FREE_PLAN;
   await renderPage("/");
-  expect(queryLight("指數")).toBeInTheDocument();
+  expect(queryLight("指數", "10 分鐘")).toBeInTheDocument();
   expect(screen.queryByText(/行情日期/)).not.toBeInTheDocument();
 
-  await advance(3.5 * 60 * 60_000);
-  expect(queryLight("指數")).not.toBeInTheDocument();
+  await advanceFakeTime(3.5 * 60 * 60_000);
+  expect(queryLight("指數", "10 分鐘")).not.toBeInTheDocument();
   expect(screen.getByText("行情日期 2026/12/01")).toBeInTheDocument();
 });
 
@@ -237,11 +237,11 @@ test("[MKT-R24.4] turns the light off after a failed refresh and on after the ne
   expect(queryLight("指數")).toBeInTheDocument();
 
   failingEndpoint = "market/market-index";
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(queryLight("指數")).not.toBeInTheDocument();
 
   failingEndpoint = null;
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(queryLight("指數")).toBeInTheDocument();
 });
 
@@ -250,7 +250,7 @@ test("[MKT-R24.5] treats a cached index response as a failure", async () => {
   expect(queryLight("指數")).toBeInTheDocument();
 
   cachedEndpoint = "market/market-index";
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(screen.getByText("23,100.5")).toBeInTheDocument();
   expect(queryLight("指數")).not.toBeInTheDocument();
 });
@@ -261,12 +261,12 @@ test("[MKT-R24.6] lights each place by its own prices", async () => {
   expect(queryLight("價格")).toBeInTheDocument();
 
   failingEndpoint = "market/current-stock-info?sids=2330";
-  await advance(30_000);
+  await advanceFakeTime(30_000);
   expect(store.getState().stockInfo.marketIndexRealtimeStatus).toBe("ready");
   expect(queryLight("價格")).not.toBeInTheDocument();
 
   await user.click(screen.getByRole("tab", { name: "關注" }));
-  await advance(0);
+  await advanceFakeTime(0);
   expect(screen.getByRole("heading", { name: "關注" })).toBeInTheDocument();
   expectBesideMarketTabs(queryLight("價格"));
 });
@@ -280,7 +280,7 @@ test("[HOLD-R5.2] keeps the last holding price without a failure notice", async 
   failingEndpoint = "market/current-stock-info?sids=2330";
   stockClose = 610;
   const requestsBefore = countRequests(failingEndpoint);
-  await advance(30_000);
+  await advanceFakeTime(30_000);
 
   expect(countRequests(failingEndpoint)).toBeGreaterThan(requestsBefore);
   expect(screen.getByText("600")).toBeInTheDocument();

@@ -1,8 +1,11 @@
 import { waitFor } from "@testing-library/react";
 import { expect } from "vitest";
 
+import { store } from "../redux/store";
 import type { StockInfo } from "../types";
 import type { FetchStub } from "./fetch";
+
+type AppStore = typeof store;
 
 /**
  * Answers every read that `Main`'s pages, such as the dashboard, send when they open,
@@ -47,17 +50,14 @@ export function stubMainStartup(
 }
 
 /**
- * Waits for the last read that `Main` sends when it opens for an account that holds
- * no stock: the holdings' quotes, which it asks for without `sids` once the trade
- * records arrive. A test that ends sooner leaves requests to be sent after its stub
- * is gone, which fail the next test.
+ * Waits until `Main` has handled the last read it sends when it opens: the quotes of
+ * the stocks the account holds, which it asks for once the trade records arrive,
+ * with or without holdings. A test that ends sooner leaves requests to be sent after
+ * its stub is gone, which fail the next test. After `reloadApp`, pass the store it
+ * returns.
  */
-export async function waitForMainStartup(backend: FetchStub): Promise<void> {
+export async function waitForMainStartup(appStore: AppStore = store): Promise<void> {
   await waitFor(() =>
-    expect(
-      backend
-        .requestsTo("get", "market/current-stock-info")
-        .some((request) => !request.query.has("sids")),
-    ).toBe(true),
+    expect(appStore.getState().stockInfo.holdingPriceStatus).not.toBe("idle"),
   );
 }
