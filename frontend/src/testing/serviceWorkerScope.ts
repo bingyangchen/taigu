@@ -34,7 +34,7 @@ const urlOf = (request: Request | string): string =>
   request instanceof Request ? request.url : String(request);
 
 class FakeCache {
-  public readonly entries = new Map<string, Response>();
+  private readonly entries = new Map<string, Response>();
 
   public async match(request: Request | string): Promise<Response | undefined> {
     return this.entries.get(urlOf(request))?.clone();
@@ -54,7 +54,7 @@ class FakeCache {
 }
 
 class FakeCacheStorage {
-  public readonly caches = new Map<string, FakeCache>();
+  private readonly caches = new Map<string, FakeCache>();
 
   public async open(name: string): Promise<FakeCache> {
     if (!this.caches.has(name)) this.caches.set(name, new FakeCache());
@@ -86,6 +86,23 @@ class FakeCacheStorage {
   }
 }
 
+/** The Cache API a test reads and seeds the worker's caches through. */
+export interface StandInCache {
+  match: (request: Request | string) => Promise<Response | undefined>;
+  put: (request: Request | string, response: Response) => Promise<void>;
+}
+
+/** The Cache Storage API a test reads and seeds the worker's caches through. */
+export interface StandInCacheStorage {
+  has: (name: string) => Promise<boolean>;
+  open: (name: string) => Promise<StandInCache>;
+  keys: () => Promise<string[]>;
+  match: (
+    request: Request | string,
+    options?: { cacheName?: string },
+  ) => Promise<Response | undefined>;
+}
+
 /** A tab the worker controls, as `clients.matchAll` returns it. */
 export interface WorkerClient {
   id: string;
@@ -94,7 +111,7 @@ export interface WorkerClient {
 
 export interface ServiceWorkerStandIn {
   /** The worker's Cache Storage, in memory. */
-  cacheStorage: FakeCacheStorage;
+  cacheStorage: StandInCacheStorage;
   /** A page's GET request to `url`, which the worker answers. */
   requestFromPage: (url: string) => FakeFetchEvent;
   /**
@@ -159,7 +176,8 @@ export async function runServiceWorker(): Promise<ServiceWorkerStandIn> {
         ),
     ),
   );
-  // Workbox logs each route it registers.
+  // The worker logs its version when it loads; Workbox, built for production, logs
+  // nothing.
   const consoleLog = vi.spyOn(console, "log").mockImplementation(() => {});
   onTestFinished(() => consoleLog.mockRestore());
   vi.resetModules();

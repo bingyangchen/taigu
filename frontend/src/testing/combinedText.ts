@@ -20,14 +20,11 @@ function queryAllByCombinedText(text: string, root: HTMLElement): HTMLElement[] 
  * element matches.
  */
 export function getByCombinedText(text: string, container?: HTMLElement): HTMLElement {
-  const root = container ?? document.body;
-  const matches = queryAllByCombinedText(text, root);
-  if (matches.length === 1) return matches[0];
+  const element = queryByCombinedText(text, container);
+  if (element !== null) return element;
   throw getElementError(
-    matches.length === 0
-      ? `Unable to find an element whose whole text is "${text}".`
-      : `Found ${matches.length} elements whose whole text is "${text}".`,
-    root,
+    `Unable to find an element whose whole text is "${text}".`,
+    container ?? document.body,
   );
 }
 

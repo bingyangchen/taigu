@@ -13,21 +13,27 @@ test("runs the app's worker: it answers a page's request and keeps the response"
   expect(await (await request.response)?.json()).toEqual({ data: [] });
   await worker.settle(request);
 
-  expect(worker.cacheStorage.caches.get(API_CACHE_NAME)?.entries.has(API_URL)).toBe(
-    true,
-  );
+  const cached = await worker.cacheStorage.match(API_URL, {
+    cacheName: API_CACHE_NAME,
+  });
+  expect(await cached?.json()).toEqual({ data: [] });
 });
 
 test("passes a page's message to the worker with the open tabs and a reply port", async () => {
   const worker = await runServiceWorker();
   const otherTab = { id: "other", navigate: vi.fn() };
   worker.setClients([{ id: "page", navigate: vi.fn() }, otherTab]);
+  await (
+    await worker.cacheStorage.open(API_CACHE_NAME)
+  ).put(API_URL, Response.json({}));
 
   const { event, port } = worker.messageFromPage({ type: "CLEAR_ACCOUNT_DATA" });
   await worker.settle(event);
 
   expect(otherTab.navigate).toHaveBeenCalledWith("/login");
   expect(port.postMessage).toHaveBeenCalledWith("cleared");
+  expect(await worker.cacheStorage.has(API_CACHE_NAME)).toBe(false);
+  expect(await worker.cacheStorage.keys()).toEqual([]);
 });
 
 test("a test leaves the worker's scope in place", async () => {
