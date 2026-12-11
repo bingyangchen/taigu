@@ -27,17 +27,6 @@ BillingProfile.objects.filter(user__email=EMAIL).update(plan='free', subscriptio
 "
 ```
 
-## BILL-R13.2 前往綠界付款
-
-前端的自動化 test 只確認方案頁向後端建立訂單之後，用 POST 把後端給的參數送到後端給的綠界網址；綠界收不收這些參數、會不會顯示信用卡付款頁，要連到綠界的 stage 環境才知道。
-
-1. 執行「設定成未訂閱」指令。
-2. 開啟方案頁。
-3. 點「方案選擇」區塊的「月繳」。
-4. 點「前往綠界付款」。
-
-預期：瀏覽器換到網址以 `https://payment-stage.ecpay.com.tw` 開頭的綠界信用卡付款頁。
-
 ## BILL-R17.2 從綠界付款頁按上一頁
 
 前端的自動化 test 只在 jsdom 送出 `persisted` 是 `true` 的 `pageshow` 事件，模擬瀏覽器從 bfcache 還原方案頁。jsdom 沒有 bfcache，也不會真的換到綠界的網站，所以從綠界按上一頁時，瀏覽器會不會從 bfcache 還原方案頁，以及之後開啟的「確認訂閱 Standard」視窗會不會被瀏覽器的上一頁紀錄關掉，要在真的瀏覽器上確認。

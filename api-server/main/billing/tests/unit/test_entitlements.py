@@ -1,13 +1,14 @@
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
+from _pytest.monkeypatch import MonkeyPatch
 from django.test import RequestFactory
 from django.utils import timezone
 
-from main.account import OAuthOrganization
 from main.account.models import User
 from main.billing.models import (
+    BillingInterval,
     BillingProfile,
     PaymentStatus,
     Plan,
@@ -21,7 +22,14 @@ from main.billing.services.entitlements import (
     assert_can_add_favorite,
     assert_can_create_cash_dividend_record,
     assert_can_create_trade_record,
+    ensure_billing_profile,
     serialize_entitlements,
+)
+from main.billing.tests.profiles import (
+    TAIPEI,
+    create_stopped_profile,
+    create_unsubscribed_profile,
+    freeze_time,
 )
 from main.cash_dividend.models import CashDividendRecord
 from main.favorite.models import Favorite
@@ -35,24 +43,22 @@ from main.trade_record.models import TradeRecord
 @pytest.mark.django_db
 class TestEntitlements:
     @pytest.fixture
-    def user(self) -> User:
-        return User.objects.create_user(
-            oauth_org=OAuthOrganization.GOOGLE,
-            oauth_id="oauth-id",
-            email="test@example.com",
-            username="Test User",
-        )
-
-    @pytest.fixture
     def company(self) -> Company:
         return Company.objects.create(
             stock_id="2330", name="台積電", trade_type="tse", business="Semiconductor"
         )
 
     @pytest.mark.scenario("BILL-R2.1", "MKT-R11.1")
-    def test_new_user_gets_standard_trial(self, user: User) -> None:
+    def test_new_user_gets_standard_trial(
+        self, user: User, monkeypatch: MonkeyPatch
+    ) -> None:
+        freeze_time(monkeypatch, datetime(2026, 10, 21, 10, 0, tzinfo=TAIPEI))
+
         entitlements = _get_entitlements(user)
 
+        assert BillingProfile.objects.get(user=user).trial_ends_at == datetime(
+            2026, 11, 21, 10, 0, tzinfo=TAIPEI
+        )
         assert entitlements.plan == Plan.STANDARD
         assert entitlements.status == SubscriptionStatus.TRIALING
         assert entitlements.billing_interval == "month"
@@ -79,6 +85,17 @@ class TestEntitlements:
         assert entitlements.plan == Plan.FREE
         assert entitlements.market_refresh_interval_seconds == 600
 
+    @pytest.mark.scenario("BILL-R2.3")
+    def test_login_after_trial_ends_does_not_restart_trial(self, user: User) -> None:
+        """Logging in calls ensure_billing_profile, as BILL-R2.6 checks."""
+        trial_ends_at = create_unsubscribed_profile(user).trial_ends_at
+
+        profile = ensure_billing_profile(user)
+
+        assert profile.plan == Plan.FREE
+        assert profile.subscription_status == SubscriptionStatus.CANCELED
+        assert profile.trial_ends_at == trial_ends_at
+
     @pytest.mark.scenario("BILL-R1.6")
     def test_waiting_period_keeps_standard(self, user: User) -> None:
         period_ends_at = timezone.now() - timedelta(hours=1)
@@ -87,7 +104,7 @@ class TestEntitlements:
             provider_request_id="S1",
             provider_subscription_id="S1",
             provider_transaction_id="T1",
-            billing_interval="month",
+            billing_interval=BillingInterval.MONTH,
             amount=65,
             status=PaymentStatus.PAID,
             paid_at=period_ends_at - timedelta(days=31),
@@ -111,14 +128,7 @@ class TestEntitlements:
     def test_stopped_subscription_keeps_standard_until_period_end(
         self, user: User
     ) -> None:
-        BillingProfile.objects.create(
-            user=user,
-            plan=Plan.STANDARD,
-            subscription_status=SubscriptionStatus.ACTIVE,
-            current_period_started_at=timezone.now() - timedelta(days=10),
-            current_period_ends_at=timezone.now() + timedelta(days=20),
-            cancel_at_period_end=True,
-        )
+        create_stopped_profile(user)
 
         serialized = serialize_entitlements(user)
 
@@ -198,13 +208,7 @@ class TestEntitlements:
 @pytest.mark.django_db
 class TestStandardWhitelistEntitlements:
     @pytest.fixture
-    def user(self) -> User:
-        user = User.objects.create_user(
-            oauth_org=OAuthOrganization.GOOGLE,
-            oauth_id="oauth-id",
-            email="test@example.com",
-            username="Test User",
-        )
+    def user(self, user: User) -> User:
         StandardWhitelist.objects.create(user=user)
         return user
 
@@ -218,13 +222,7 @@ class TestStandardWhitelistEntitlements:
     def test_whitelisted_user_adds_favorite_after_trial_ends(
         self, user: User, company: Company
     ) -> None:
-        BillingProfile.objects.create(
-            user=user,
-            plan=Plan.FREE,
-            subscription_status=SubscriptionStatus.CANCELED,
-            trial_started_at=timezone.now() - timedelta(days=40),
-            trial_ends_at=timezone.now() - timedelta(days=9),
-        )
+        create_unsubscribed_profile(user)
         for index in range(10):
             other_company = Company.objects.create(
                 stock_id=f"9{index:03d}", name=f"Other {index}"
@@ -316,14 +314,7 @@ class TestStandardWhitelistEntitlements:
     def test_whitelisted_user_who_stopped_auto_renewal_is_standard(
         self, user: User
     ) -> None:
-        BillingProfile.objects.create(
-            user=user,
-            plan=Plan.STANDARD,
-            subscription_status=SubscriptionStatus.ACTIVE,
-            current_period_started_at=timezone.now() - timedelta(days=10),
-            current_period_ends_at=timezone.now() + timedelta(days=20),
-            cancel_at_period_end=True,
-        )
+        create_stopped_profile(user)
 
         serialized = serialize_entitlements(user)
 
@@ -340,7 +331,7 @@ class TestStandardWhitelistEntitlements:
             provider_request_id="S1",
             provider_subscription_id="S1",
             provider_transaction_id="T1",
-            billing_interval="month",
+            billing_interval=BillingInterval.MONTH,
             amount=65,
             status=PaymentStatus.PAID,
             paid_at=period_ends_at - timedelta(days=31),
@@ -379,7 +370,7 @@ class TestStandardWhitelistEntitlements:
             provider_request_id="S1",
             provider_subscription_id="S1",
             provider_transaction_id="T1",
-            billing_interval="month",
+            billing_interval=BillingInterval.MONTH,
             amount=65,
             status=PaymentStatus.PAID,
             paid_at=period_ends_at - timedelta(days=31),

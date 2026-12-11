@@ -2,26 +2,26 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 
-import CurrentPlan from "../../pages/Settings/CurrentPlan/CurrentPlan";
 import { createRecord } from "../../redux/slices/TradeRecordSlice";
 import { store } from "../../redux/store";
-import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
-import { renderInApp } from "../../testing/appEnvironment";
+import { renderApp } from "../../testing/app";
+import { stubMainStartup, waitForMainStartup } from "../../testing/billingMain";
 import { type FetchStub, stubFetch } from "../../testing/fetch";
 import { getCurrentPath } from "../../testing/router";
-import PlanUpsellModal from "./PlanUpsellModal";
+import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 
 const user = userEvent.setup();
 
 const PLAN_PAGE_PATH = "/settings/current-plan";
 
 /**
- * Sends a new trade record, as the editor does on 「新增買進紀錄」, while the backend
- * refuses it for the monthly quota, on a page that shows the upsell as Main does.
+ * Sends a new trade record from the records page, as the editor does on
+ * 「新增買進紀錄」, while the backend refuses it for the monthly quota.
  */
 async function addTradeRecordOverMonthlyQuota(): Promise<FetchStub> {
+  mockViewport(PHONE_PORTRAIT);
   const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
+  stubMainStartup(backend);
   backend.on("post", "trade-records", {
     status: 402,
     body: {
@@ -30,13 +30,8 @@ async function addTradeRecordOverMonthlyQuota(): Promise<FetchStub> {
       message: "Free 方案每月最多只能新增 20 筆交易紀錄與現金股利。",
     },
   });
-  renderInApp(
-    [
-      { path: "/records", element: <PlanUpsellModal /> },
-      { path: PLAN_PAGE_PATH, element: <CurrentPlan /> },
-    ],
-    { initialPath: "/records" },
-  );
+  renderApp("/records");
+  await waitForMainStartup(backend);
   await act(async () => {
     await store.dispatch(
       createRecord({

@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { renderInApp } from "../../../testing/appEnvironment";
 import { type FetchStub, type Responder, stubFetch } from "../../../testing/fetch";
+import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { SubscriptionEntitlements } from "../../../types";
 import CurrentPlan from "./CurrentPlan";
@@ -131,10 +132,6 @@ beforeEach(() => {
   mockViewport(PHONE_PORTRAIT);
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 const answerSubscription = (subscription: SubscriptionEntitlements): Responder => ({
   body: { subscription, prices: PRICES },
 });
@@ -216,6 +213,12 @@ function getNotice(): HTMLElement {
 /** Whether `element` comes before every block of the page. */
 function isAtTopOfPage(element: HTMLElement): boolean {
   return element.parentElement?.firstElementChild === element;
+}
+
+function expectNoticeAtTopOfPage(text: string): void {
+  const notice = getNotice();
+  expect(notice).toHaveTextContent(text);
+  expect(isAtTopOfPage(notice)).toBe(true);
 }
 
 async function openStopDialog(): Promise<HTMLElement> {
@@ -407,9 +410,17 @@ test("[BILL-R12.8, BILL-R24.1] shows Free and the plan choices once a stopped pe
   expectPlanOptions();
 });
 
-function useTaiwanDate(isoTime: string): void {
+/**
+ * Sets the clock to `isoTime` for the rest of the test, in a time zone west of UTC,
+ * where a time just after midnight in Taiwan still falls on the day before.
+ */
+function setClock(isoTime: string): void {
+  switchToTimeZoneWestOfUtc();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(isoTime));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
 }
 
 async function choosePlan(interval: "月繳" | "年繳"): Promise<HTMLElement> {
@@ -422,7 +433,7 @@ async function choosePlan(interval: "月繳" | "年繳"): Promise<HTMLElement> {
 }
 
 test("[BILL-R13.1] confirms a monthly subscription with its next charge date", async () => {
-  useTaiwanDate("2026-10-21T12:00:00+08:00");
+  setClock("2026-10-21T00:30:00+08:00");
   await openPlanPage(unsubscribed());
 
   const dialog = await choosePlan("月繳");
@@ -437,7 +448,7 @@ test("[BILL-R13.1] confirms a monthly subscription with its next charge date", a
 });
 
 test("[BILL-R13.3] puts the next charge date on the last day of a shorter month", async () => {
-  useTaiwanDate("2027-01-31T12:00:00+08:00");
+  setClock("2027-01-31T00:30:00+08:00");
   await openPlanPage(unsubscribed());
 
   const dialog = await choosePlan("月繳");
@@ -446,7 +457,7 @@ test("[BILL-R13.3] puts the next charge date on the last day of a shorter month"
 });
 
 test("[BILL-R13.4] confirms a yearly subscription with its next charge date", async () => {
-  useTaiwanDate("2026-10-21T12:00:00+08:00");
+  setClock("2026-10-21T00:30:00+08:00");
   await openPlanPage(unsubscribed());
 
   const dialog = await choosePlan("年繳");
@@ -459,10 +470,14 @@ test("[BILL-R13.4] confirms a yearly subscription with its next charge date", as
 /** Stands in for the browser leaving for ECPay, which jsdom cannot do. */
 function captureCheckoutForms(): HTMLFormElement[] {
   const submittedForms: HTMLFormElement[] = [];
-  vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(function (
-    this: HTMLFormElement,
-  ) {
-    submittedForms.push(this);
+  const submit = vi
+    .spyOn(HTMLFormElement.prototype, "submit")
+    .mockImplementation(function (this: HTMLFormElement) {
+      submittedForms.push(this);
+    });
+  onTestFinished(() => {
+    submit.mockRestore();
+    for (const form of submittedForms) form.remove();
   });
   return submittedForms;
 }
@@ -504,22 +519,23 @@ test("[BILL-R17.2] lets the user choose a plan again after coming back from ECPa
   await goToEcpay(backend);
 
   // Back from ECPay restores the page from the back/forward cache as it was left.
-  window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  act(() => {
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
 
-  await waitFor(() =>
-    expect(screen.queryByRole("dialog", { name: "確認訂閱 Standard" })).toBeNull(),
-  );
+  // Waits for the reloaded plan, since the loading view before it also hides a
+  // dialog that is still open.
   await waitFor(() =>
     expect(backend.requestsTo("get", "billing/subscription")).toHaveLength(2),
   );
+  await screen.findByRole("heading", { name: "方案選擇", level: 2 });
+  expect(screen.queryByRole("dialog", { name: "確認訂閱 Standard" })).toBeNull();
   for (const option of within(getBlock("方案選擇")).getAllByRole("button")) {
     expect(option).not.toHaveAttribute("aria-busy");
     expect(option).not.toHaveAttribute("aria-disabled");
   }
   const dialog = await choosePlan("年繳");
   expect(getValueOf(dialog, "付款週期")).toBe("年繳");
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  expect(dialog).toBeInTheDocument();
 });
 
 const ECPAY_RETURN_NOTICE = "若已完成付款，系統會在收到綠界通知後更新方案狀態。";
@@ -527,9 +543,7 @@ const ECPAY_RETURN_NOTICE = "若已完成付款，系統會在收到綠界通知
 test("[BILL-R19.1] shows the payment notice at the top when coming back from ECPay", async () => {
   await openPlanPage(unsubscribed(), `${PLAN_PAGE_PATH}?checkout=ecpay`);
 
-  const notice = getNotice();
-  expect(notice).toHaveTextContent(ECPAY_RETURN_NOTICE);
-  expect(isAtTopOfPage(notice)).toBe(true);
+  expectNoticeAtTopOfPage(ECPAY_RETURN_NOTICE);
 });
 
 test("[BILL-R23.1] asks before stopping auto-renewal and says until when Standard lasts", async () => {
@@ -562,11 +576,7 @@ test("[BILL-R23.2] reports until when Standard lasts once auto-renewal stops", a
 
   await stopAutoRenewal(backend, stopped());
 
-  const notice = getNotice();
-  expect(notice).toHaveTextContent(
-    "已停止自動續訂，Standard 權益會保留到 2026/11/21。",
-  );
-  expect(isAtTopOfPage(notice)).toBe(true);
+  expectNoticeAtTopOfPage("已停止自動續訂，Standard 權益會保留到 2026/11/21。");
   expect(
     within(getBlock("訂閱管理")).queryByRole("button", { name: "停止自動續訂" }),
   ).not.toBeInTheDocument();
@@ -612,7 +622,7 @@ test("[BILL-R23.8] tells a whitelisted user that no more charges will follow onc
 
   await stopAutoRenewal(backend, whitelisted(stopped()));
 
-  expect(getNotice()).toHaveTextContent("已停止自動續訂，之後不會再扣款。");
+  expectNoticeAtTopOfPage("已停止自動續訂，之後不會再扣款。");
   expect(queryBlock("訂閱管理")).not.toBeInTheDocument();
 });
 
@@ -635,9 +645,7 @@ test("[BILL-R23.10] reports the next period's end when the waiting period's char
 
   await stopAutoRenewal(backend, stopped());
 
-  expect(getNotice()).toHaveTextContent(
-    "已停止自動續訂，Standard 權益會保留到 2026/11/21。",
-  );
+  expectNoticeAtTopOfPage("已停止自動續訂，Standard 權益會保留到 2026/11/21。");
   expect(getValueOf(getBlockContent("目前方案"), "有效至")).toBe("2026/11/21");
 });
 
@@ -649,7 +657,7 @@ test("[BILL-R23.11] reports Free and offers the plans when the waiting period's 
     current_period_ends_at: ENDED_PERIOD_END,
   });
 
-  expect(getNotice()).toHaveTextContent("已停止自動續訂，目前方案是 Free。");
+  expectNoticeAtTopOfPage("已停止自動續訂，目前方案是 Free。");
   expect(getBlockContent("目前方案")).toHaveTextContent(/^Free/);
   expectPlanOptions();
 });
@@ -680,7 +688,7 @@ test("[BILL-R23.15] tells a whitelisted user that no more charges will follow on
     whitelisted({ ...unsubscribed(), current_period_ends_at: ENDED_PERIOD_END }),
   );
 
-  expect(getNotice()).toHaveTextContent("已停止自動續訂，之後不會再扣款。");
+  expectNoticeAtTopOfPage("已停止自動續訂，之後不會再扣款。");
   expect(queryBlock("訂閱管理")).not.toBeInTheDocument();
   expect(queryBlock("方案選擇")).not.toBeInTheDocument();
 });

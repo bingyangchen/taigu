@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta
 from io import StringIO
-from zoneinfo import ZoneInfo
 
 import pytest
 import requests
@@ -35,13 +34,17 @@ from main.billing.services.subscription import (
     reconcile_due_billing_profiles,
     stop_auto_renewal,
 )
+from main.billing.tests.profiles import (
+    TAIPEI,
+    create_stopped_profile,
+    create_unsubscribed_profile,
+    freeze_time,
+)
 from main.billing.tests.unit.fake_ecpay import (
     ORDER_DISABLED_RTN_CODE,
     TERMINATION_FAILED_RTN_CODE,
     FakeEcpay,
 )
-
-TAIPEI = ZoneInfo("Asia/Taipei")
 
 
 class FakeEcpayClient:
@@ -59,22 +62,8 @@ class FakeEcpayClient:
         }
 
 
-@pytest.fixture
-def user() -> User:
-    return User.objects.create_user(
-        oauth_org=OAuthOrganization.GOOGLE,
-        oauth_id="oauth-id",
-        email="test@example.com",
-        username="Test User",
-    )
-
-
 def _taipei_time(*args: int) -> datetime:
     return datetime(*args, tzinfo=TAIPEI)
-
-
-def _freeze_time(monkeypatch: MonkeyPatch, now: datetime) -> None:
-    monkeypatch.setattr("django.utils.timezone.now", lambda: now)
 
 
 def _make_return_data(payment: SubscriptionPayment) -> dict:
@@ -113,7 +102,7 @@ def _pay(
     interval: BillingInterval = BillingInterval.MONTH,
     trade_no: str = "S1",
 ) -> SubscriptionPayment:
-    _freeze_time(monkeypatch, paid_at)
+    freeze_time(monkeypatch, paid_at)
     payment = SubscriptionPayment.objects.create(
         user=user,
         provider_request_id=trade_no,
@@ -219,7 +208,7 @@ class TestPeriodEnd:
         self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
     ) -> None:
         payment = _pay(user, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 10))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 10))
 
         mark_payment_paid(payment, _make_return_data(payment))
 
@@ -250,7 +239,7 @@ class TestPeriodCharge:
         order = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0)
         )
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 1, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 1, 0))
 
         process_period_payment_callback(
             _make_period_callback(order, total_success_times=2, gwsr="1002")
@@ -271,7 +260,7 @@ class TestPeriodCharge:
         order = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2024, 1, 31, 10, 0)
         )
-        _freeze_time(monkeypatch, _taipei_time(2024, 2, 29, 1, 0))
+        freeze_time(monkeypatch, _taipei_time(2024, 2, 29, 1, 0))
 
         process_period_payment_callback(
             _make_period_callback(order, total_success_times=2, gwsr="1002")
@@ -288,7 +277,7 @@ class TestPeriodCharge:
         order = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0)
         )
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 20, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 20, 0))
 
         process_period_payment_callback(
             _make_period_callback(order, total_success_times=2, gwsr="1002")
@@ -311,7 +300,7 @@ class TestPeriodCharge:
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0)
         )
         ecpay.add_charge("S1", gwsr="1002", process_date="2026/10/20 01:00:00")
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
         reconcile_due_billing_profiles()
         assert _get_profile(user).current_period_ends_at == _taipei_time(
             2026, 11, 20, 10, 0
@@ -332,7 +321,7 @@ class TestPeriodCharge:
         order = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0)
         )
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 1, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 1, 0))
 
         process_period_payment_callback(
             _make_period_callback(order, total_success_times=1, gwsr="1002", rtn_code=0)
@@ -356,7 +345,7 @@ class TestPeriodCharge:
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0)
         )
         StandardWhitelist.objects.create(user=user)
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 11, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 11, 0))
 
         process_period_payment_callback(
             _make_period_callback(order, total_success_times=2, gwsr="1002")
@@ -374,7 +363,7 @@ class TestRenewalSettlement:
         self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 0, 30))
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -389,7 +378,7 @@ class TestRenewalSettlement:
         self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 23, 59))
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -406,7 +395,7 @@ class TestRenewalSettlement:
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         ecpay.add_charge("S1", gwsr="1002", process_date="2026/10/20 01:00:00")
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -427,7 +416,7 @@ class TestRenewalSettlement:
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         ecpay.trade_no_to_query_error["S1"] = requests.Timeout()
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -436,7 +425,7 @@ class TestRenewalSettlement:
         assert subscription["is_awaiting_renewal"] is True
         assert subscription["plan"] == Plan.STANDARD
 
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
         reconcile_due_billing_profiles()
 
         assert ecpay.queried_trade_nos == ["S1", "S1"]
@@ -447,7 +436,7 @@ class TestRenewalSettlement:
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         ecpay.termination_rtn_code = TERMINATION_FAILED_RTN_CODE
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -463,7 +452,7 @@ class TestRenewalSettlement:
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         StandardWhitelist.objects.create(user=user)
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -479,7 +468,7 @@ class TestRenewalSettlement:
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         ecpay.termination_rtn_code = ORDER_DISABLED_RTN_CODE
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -503,7 +492,7 @@ class TestRenewalSettlement:
             trade_no="S2",
         )
         ecpay.trade_no_to_query_error["S1"] = requests.ConnectionError()
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -546,7 +535,7 @@ class TestRenewalSettlement:
         order = _subscribe(
             user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0)
         )
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
         ecpay.before_termination = lambda: process_period_payment_callback(
             _make_period_callback(order, total_success_times=2, gwsr="1002")
         )
@@ -572,9 +561,9 @@ class TestRenewalSettlement:
         ecpay.add_charge("S1", gwsr="1002", process_date="2026/10/20 01:00:00")
         callback = _make_period_callback(order, total_success_times=2, gwsr="1002")
         del callback["TotalSuccessTimes"]
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 20, 1, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 20, 1, 0))
         process_period_payment_callback(callback)
-        _freeze_time(monkeypatch, _taipei_time(2026, 11, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 11, 21, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -603,7 +592,7 @@ class TestRenewalSettlement:
         self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0))
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
 
         subscription = serialize_entitlements(user)
 
@@ -617,7 +606,7 @@ class TestRenewalSettlement:
         self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 3, 40))
         reconcile_due_billing_profiles()
         _subscribe(
             user,
@@ -627,7 +616,7 @@ class TestRenewalSettlement:
             trade_no="S2",
         )
         stop_auto_renewal(user)
-        _freeze_time(monkeypatch, _taipei_time(2026, 11, 26, 3, 40))
+        freeze_time(monkeypatch, _taipei_time(2026, 11, 26, 3, 40))
 
         reconcile_due_billing_profiles()
 
@@ -684,7 +673,7 @@ class TestStopAutoRenewal:
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0))
         ecpay.add_charge("S1", gwsr="1002", process_date="2026/10/21 01:00:00")
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
 
         stop_auto_renewal(user)
 
@@ -699,7 +688,7 @@ class TestStopAutoRenewal:
         self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0))
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
 
         stop_auto_renewal(user)
 
@@ -715,7 +704,7 @@ class TestStopAutoRenewal:
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
         ecpay.termination_rtn_code = ORDER_DISABLED_RTN_CODE
-        _freeze_time(monkeypatch, _taipei_time(2026, 11, 1, 10, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 11, 1, 10, 0))
 
         stop_auto_renewal(user)
 
@@ -729,7 +718,7 @@ class TestStopAutoRenewal:
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0))
         StandardWhitelist.objects.create(user=user)
-        _freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 15, 0))
 
         stop_auto_renewal(user)
 
@@ -766,7 +755,7 @@ class TestStopAutoRenewal:
         self, user: User, ecpay: FakeEcpay, monkeypatch: MonkeyPatch
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
-        _freeze_time(monkeypatch, _taipei_time(2026, 11, 1, 10, 0))
+        freeze_time(monkeypatch, _taipei_time(2026, 11, 1, 10, 0))
         stop_auto_renewal(user)
         assert ecpay.terminated_trade_nos == ["S1"]
         ecpay.terminated_trade_nos.clear()
@@ -936,13 +925,7 @@ class TestSubscriptionPaymentLifecycle:
 
     @pytest.mark.scenario("BILL-R18.3")
     def test_whitelisted_user_cannot_start_subscription(self, user: User) -> None:
-        BillingProfile.objects.create(
-            user=user,
-            plan=Plan.FREE,
-            subscription_status=SubscriptionStatus.CANCELED,
-            trial_started_at=timezone.now() - timedelta(days=40),
-            trial_ends_at=timezone.now() - timedelta(days=9),
-        )
+        create_unsubscribed_profile(user)
         StandardWhitelist.objects.create(user=user)
         client = FakeEcpayClient()
 
@@ -1050,13 +1033,7 @@ class TestSubscriptionPaymentLifecycle:
 
     @pytest.mark.scenario("BILL-R15.1")
     def test_failed_payment_leaves_user_unsubscribed(self, user: User) -> None:
-        BillingProfile.objects.create(
-            user=user,
-            plan=Plan.FREE,
-            subscription_status=SubscriptionStatus.CANCELED,
-            trial_started_at=timezone.now() - timedelta(days=40),
-            trial_ends_at=timezone.now() - timedelta(days=9),
-        )
+        create_unsubscribed_profile(user)
         payment = SubscriptionPayment.objects.create(
             user=user,
             provider_request_id="S123",
@@ -1076,15 +1053,7 @@ class TestSubscriptionPaymentLifecycle:
 
     @pytest.mark.scenario("BILL-R18.2")
     def test_stopped_subscription_cannot_be_started_again(self, user: User) -> None:
-        BillingProfile.objects.create(
-            user=user,
-            plan=Plan.STANDARD,
-            subscription_status=SubscriptionStatus.ACTIVE,
-            billing_interval=BillingInterval.MONTH,
-            current_period_started_at=timezone.now() - timedelta(days=10),
-            current_period_ends_at=timezone.now() + timedelta(days=20),
-            cancel_at_period_end=True,
-        )
+        create_stopped_profile(user)
         client = FakeEcpayClient()
 
         with pytest.raises(

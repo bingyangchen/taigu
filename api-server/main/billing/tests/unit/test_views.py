@@ -7,7 +7,6 @@ from django.http import JsonResponse
 from django.test import RequestFactory
 from django.utils import timezone
 
-from main.account import OAuthOrganization
 from main.account.models import User
 from main.billing.models import (
     BillingInterval,
@@ -24,15 +23,6 @@ from main.billing.views import cancel_subscription
 
 @pytest.mark.django_db
 class TestCancelSubscriptionView:
-    @pytest.fixture
-    def user(self) -> User:
-        return User.objects.create_user(
-            oauth_org=OAuthOrganization.GOOGLE,
-            oauth_id="oauth-id",
-            email="test@example.com",
-            username="Test User",
-        )
-
     @pytest.mark.scenario("BILL-R23.4")
     def test_trialing_user_cannot_cancel_subscription(self, user: User) -> None:
         trial_started_at = timezone.now() - timedelta(days=1)
