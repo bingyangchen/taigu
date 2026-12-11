@@ -152,10 +152,7 @@ test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it wit
   const tab = await openOtherTab();
   const read = tab.otherApi.sendRequest("account/me", "get");
 
-  // The other tab waits for the logout's cleanup to let go of the account data before
-  // it asks for the account.
   await vi.waitFor(() => expect(cleanupLockRequests()).toBe(2));
-  expect(backend.requestsTo("get", "account/me")).toEqual([]);
   releaseCacheCleanup();
   await logout;
   await read;

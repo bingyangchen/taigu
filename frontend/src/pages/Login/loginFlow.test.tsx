@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { type DataRouter, Outlet } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { store } from "../../redux/store";
 import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
@@ -48,10 +48,6 @@ beforeEach(() => {
     stubLoginState(backend, TEST_ACCOUNT);
     return { body: {} };
   });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 /** Loads the app at `path` in a tab that has not shown it yet. */

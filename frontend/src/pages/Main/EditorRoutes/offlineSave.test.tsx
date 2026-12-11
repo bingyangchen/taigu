@@ -39,7 +39,6 @@ beforeEach(() => {
 
 afterEach(() => {
   network.setOnline(true);
-  vi.useRealTimers();
 });
 
 const field = (name: string): HTMLElement => screen.getByRole("textbox", { name });

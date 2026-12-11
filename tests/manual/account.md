@@ -2,8 +2,6 @@
 
 執行 `make start`，準備一個能登入的 Google 帳號，再用 Chrome 開啟 `https://local.taigu.tw`。下面的指令要把 `<Email>` 換成登入用的 Google 帳號的 Email。
 
-ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B 登入。開始之前先開啟 `https://accounts.google.com`，在這個 Chrome 也登入第二個 Google 帳號。後端產生的授權網址沒有要求 Google 每次都顯示選擇帳號的畫面，所以 Chrome 只登入一個 Google 帳號時，Google 可能直接用那一個帳號授權。
-
 步驟裡的下面這些說法代表固定的操作：
 
 - 「以寬版」：用不開 DevTools device toolbar 的 Chrome，可用畫面是 1280 × 800，可以在 Console 執行 `[innerWidth, innerHeight]` 確認大小。
@@ -44,7 +42,7 @@ ACCT-R17.1 與 ACCT-R17.2 另外需要第二個 Google 帳號，當成帳號 B �
 3. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`。
 4. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`，讓 reverse proxy 連到新的 container。
 5. 開啟 `https://local.taigu.tw/login`，在 DevTools 的 Application > Service workers 確認 `service-worker.js` 的狀態是「activated and is running」。
-6. 用帳號 A 登入；如果帳號 A 沒有現金股利紀錄，新增一筆。
+6. 用 Google 帳號登入。
 7. 開啟儀表板，在 DevTools 的 Application > Cache Storage 確認 `api-cache-v2` 裡有 `/api/cash-dividends`。
 8. 登出。
 9. 再看 Cache Storage。

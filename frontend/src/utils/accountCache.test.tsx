@@ -2,23 +2,22 @@ import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { store } from "../redux/store";
 import { stubLoginState, TEST_ACCOUNT } from "../testing/account";
+import { resetAppStateWhenTestEnds } from "../testing/appEnvironment";
 import { advanceFakeTime } from "../testing/fakeTime";
 import { type FetchStub, stubFetch } from "../testing/fetch";
 import { ACCOUNT_CACHE_ERROR_NAME } from "./accountCache";
 import Api from "./api";
-import { ACCOUNT_DATA_CLEARED } from "./session";
 
 let backend: FetchStub;
 
 beforeEach(() => {
+  resetAppStateWhenTestEnds();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   backend = stubFetch();
   stubLoginState(backend, TEST_ACCOUNT);
   backend.on("get", "cash-dividends", { body: [] });
   backend.on("post", "favorites", {});
   Api.connectStore(store.dispatch);
-  // Starts each test without the toasts of the one before.
-  store.dispatch({ type: ACCOUNT_DATA_CLEARED });
 });
 
 /**
