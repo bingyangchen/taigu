@@ -20,6 +20,8 @@ export const TEST_ACCOUNT: Account = {
 export function stubLoginState(backend: FetchStub, account: Account | null): void {
   if (account === null) {
     backend.on("get", "account/me", { status: 401 });
+    // Also replaces the session check that an earlier logged-in call answered.
+    backend.on("get", "account/me?check_session=1", { status: 401 });
     backend.on("post", "account/refresh-token", { status: 401 });
     return;
   }
