@@ -19,6 +19,7 @@ import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
 import { endRipples } from "../../testing/animation";
+import { stubFetch } from "../../testing/fetch";
 import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
@@ -50,7 +51,7 @@ const user = userEvent.setup({ delay: null });
 
 vi.mock("../../storage/localDatabase");
 vi.mock("./Details/Details", () => ({ default: () => null }));
-vi.mock("echarts-for-react", () => ({ default: () => null }));
+vi.mock("echarts-for-react", () => import("../../testing/chart"));
 
 const sendRequestThroughFetch = Api.sendRequest;
 const sendRequest = vi.spyOn(Api, "sendRequest");
@@ -208,12 +209,7 @@ const rowTexts = (): string[] =>
  */
 function cutOffBackend(store: ReturnType<typeof makeStore>): void {
   Api.connectStore(store.dispatch);
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => {
-      throw new TypeError("Failed to fetch");
-    }),
-  );
+  stubFetch("network-error");
   sendRequest.mockImplementation(sendRequestThroughFetch);
 }
 

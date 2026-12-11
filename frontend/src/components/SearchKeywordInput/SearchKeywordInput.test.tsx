@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { dragByTouch } from "../../testing/touch";
 import SearchKeywordInput from "./SearchKeywordInput";
 
 function ControlledSearch({ initialKeyword }: { initialKeyword: string }) {
@@ -37,17 +38,6 @@ describe("clear button", () => {
 });
 
 describe("dragging the page", () => {
-  function dragFrom(
-    element: Element,
-    from: [number, number],
-    to: [number, number],
-  ): void {
-    fireEvent.touchStart(element, {
-      touches: [{ clientX: from[0], clientY: from[1] }],
-    });
-    fireEvent.touchMove(element, { touches: [{ clientX: to[0], clientY: to[1] }] });
-  }
-
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -57,7 +47,7 @@ describe("dragging the page", () => {
     // the fixed footer would ride up on top of it.
     render(<ControlledSearch initialKeyword="" />);
     screen.getByRole("textbox").focus();
-    dragFrom(document.body, [200, 400], [200, 300]);
+    dragByTouch(document.body, [200, 400], [200, 300]);
     expect(screen.getByRole("textbox")).not.toHaveFocus();
   });
 
@@ -65,21 +55,21 @@ describe("dragging the page", () => {
     // On iOS a quick pan on a focused field scrolls the page too.
     render(<ControlledSearch initialKeyword="2330" />);
     screen.getByRole("textbox").focus();
-    dragFrom(screen.getByRole("textbox"), [200, 400], [200, 300]);
+    dragByTouch(screen.getByRole("textbox"), [200, 400], [200, 300]);
     expect(screen.getByRole("textbox")).not.toHaveFocus();
   });
 
   test("keeps the keyboard for a tap that barely moves", () => {
     render(<ControlledSearch initialKeyword="" />);
     screen.getByRole("textbox").focus();
-    dragFrom(document.body, [200, 400], [200, 395]);
+    dragByTouch(document.body, [200, 400], [200, 395]);
     expect(screen.getByRole("textbox")).toHaveFocus();
   });
 
   test("keeps the keyboard for a sideways swipe", () => {
     render(<ControlledSearch initialKeyword="" />);
     screen.getByRole("textbox").focus();
-    dragFrom(document.body, [300, 400], [50, 402]);
+    dragByTouch(document.body, [300, 400], [50, 402]);
     expect(screen.getByRole("textbox")).toHaveFocus();
   });
 
@@ -98,7 +88,11 @@ describe("dragging the page", () => {
   test("keeps the keyboard for a drag that starts on the clear button", () => {
     render(<ControlledSearch initialKeyword="2330" />);
     screen.getByRole("textbox").focus();
-    dragFrom(screen.getByRole("button", { name: "清除搜尋" }), [200, 400], [200, 300]);
+    dragByTouch(
+      screen.getByRole("button", { name: "清除搜尋" }),
+      [200, 400],
+      [200, 300],
+    );
     expect(screen.getByRole("textbox")).toHaveFocus();
   });
 });

@@ -1,15 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { stubFetch } from "../testing/fetch";
 import Api from "./api";
 import Nav from "./nav";
 import { SessionChangedError } from "./session";
-
-vi.mock("../storage/localDatabase");
-vi.mock("./session", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./session")>()),
-  withAccountDataLock: <T,>(operation: () => Promise<T>) => operation(),
-  withSessionLock: <T,>(operation: () => Promise<T>) => operation(),
-}));
 
 beforeEach(() => {
   Api.connectStore(vi.fn());
@@ -17,10 +11,7 @@ beforeEach(() => {
   localStorage.setItem("accountId", "1");
 
   // The access token and the refresh token have both expired.
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => new Response(null, { status: 401 })),
-  );
+  stubFetch({ status: 401 });
   vi.spyOn(Nav, "goToWelcomePage").mockImplementation(() => {});
 });
 

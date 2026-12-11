@@ -1,19 +1,11 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { Provider } from "react-redux";
-import {
-  createMemoryRouter,
-  Outlet,
-  type RouteObject,
-  RouterProvider,
-} from "react-router-dom";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { Outlet, type RouteObject } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
-import LoginCheckScreen, {
-  LoginCheckLayout,
-} from "../components/LoadingScreen/LoginCheckScreen";
 import OfflineNotice from "../components/OfflineNotice/OfflineNotice";
-import { store } from "../redux/store";
+import Settings from "../pages/Settings/Settings";
 import myRouter from "../router";
+import { renderApp } from "../testing/app";
 import { mockNetworkStatus } from "../testing/network";
 import { stubResizeObserver } from "../testing/resizeObserver";
 import Api, { ApiError, ConnectionError } from "./api";
@@ -22,13 +14,28 @@ import { consumeReturnUrl } from "./returnUrl";
 
 vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
-  default: { sendRequest: vi.fn() },
+  default: { sendRequest: vi.fn(), connectStore: vi.fn() },
 }));
 
+// Stand-ins for the app's pages, which would send requests of their own, so a test
+// reads which page the router drew.
+vi.mock("../pages/Welcome/Welcome", () => ({ default: () => <p>歡迎頁</p> }));
+vi.mock("../pages/Settings/Settings", () => ({ default: vi.fn(() => <p>設定頁</p>) }));
+vi.mock("../pages/Main/Main", () => ({ default: () => <Outlet /> }));
+vi.mock("../pages/Main/Dashboard/Dashboard", () => ({
+  default: () => (
+    <>
+      <p>儀表板</p>
+      <OfflineNotice narrowPlacement="aboveNavigationBar" />
+    </>
+  ),
+}));
+vi.mock("../pages/Main/Records/Records", () => ({ default: () => <p>歷史紀錄頁</p> }));
+
 const sendRequest = Api.sendRequest as Mock;
+const renderedSettings = vi.mocked(Settings);
 const ACCOUNT = { id: "1", email: "a@example.com", username: "A" };
 
-let router: ReturnType<typeof createMemoryRouter> | null = null;
 let network: ReturnType<typeof mockNetworkStatus>;
 
 function failToConnect(): Promise<never> {
@@ -41,50 +48,6 @@ async function advance(milliseconds: number): Promise<void> {
 
 async function flush(): Promise<void> {
   await advance(0);
-}
-
-function renderApp(initialPath: string): {
-  router: ReturnType<typeof createMemoryRouter>;
-  renderedSettings: Mock;
-} {
-  const renderedSettings = vi.fn(() => <p>設定頁</p>);
-  const Settings = () => renderedSettings();
-  router = createMemoryRouter(
-    [
-      {
-        element: <LoginCheckLayout />,
-        children: [
-          { path: "/welcome", element: <p>歡迎頁</p> },
-          {
-            loader: requireLogin,
-            shouldRevalidate: () => false,
-            HydrateFallback: LoginCheckScreen,
-            element: <Outlet />,
-            children: [
-              {
-                path: "/",
-                element: (
-                  <>
-                    <p>儀表板</p>
-                    <OfflineNotice narrowPlacement="aboveNavigationBar" />
-                  </>
-                ),
-              },
-              { path: "/settings", element: <Settings /> },
-              { path: "/records", element: <p>歷史紀錄頁</p> },
-            ],
-          },
-        ],
-      },
-    ],
-    { initialEntries: [initialPath] },
-  );
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
-  );
-  return { router, renderedSettings };
 }
 
 const retryButton = (): HTMLElement => screen.getByRole("button", { name: "重試" });
@@ -124,8 +87,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  router?.dispose();
-  router = null;
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -134,7 +95,7 @@ test("[ACCT-R3.1] sends a logged-out user to the welcome page without drawing th
   // The backend's 401 resolves `undefined` once the login redirect is disabled.
   sendRequest.mockResolvedValue(undefined);
 
-  const { router, renderedSettings } = renderApp("/settings?tab=plan");
+  const router = renderApp("/settings?tab=plan");
   await flush();
 
   expect(screen.getByText("歡迎頁")).toBeInTheDocument();
@@ -161,7 +122,7 @@ test("shows the page once the check reads the account", async () => {
 
 test("does not check the login again when moving between pages that need login", async () => {
   sendRequest.mockResolvedValue(ACCOUNT);
-  const { router } = renderApp("/settings");
+  const router = renderApp("/settings");
   await flush();
 
   await act(() => router.navigate("/records"));
@@ -344,7 +305,7 @@ describe("before the page is drawn", () => {
 
   test("[ACCT-R18.12] shows that there is no network when coming back from the welcome page", async () => {
     sendRequest.mockResolvedValue(ACCOUNT);
-    const { router, renderedSettings } = renderApp("/settings");
+    const router = renderApp("/settings");
     await flush();
     await act(() => router.navigate("/welcome"));
     renderedSettings.mockClear();
@@ -361,7 +322,7 @@ describe("before the page is drawn", () => {
 
   test("[ACCT-R18.13] tries for 10 seconds when coming back from the welcome page", async () => {
     sendRequest.mockResolvedValue(ACCOUNT);
-    const { router } = renderApp("/settings");
+    const router = renderApp("/settings");
     await flush();
     await act(() => router.navigate("/welcome"));
     sendRequest.mockImplementation(failToConnect);

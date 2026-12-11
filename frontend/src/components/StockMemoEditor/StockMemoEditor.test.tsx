@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import memoReducer from "../../redux/slices/MemoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
+import { stubFetch } from "../../testing/fetch";
 import { pressBack, TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import Api from "../../utils/api";
@@ -167,12 +168,7 @@ test.each([
 test("[STOCK-R15.1] keeps the editor and the text when saving fails", async () => {
   const { default: RealApi } =
     await vi.importActual<typeof import("../../utils/api")>("../../utils/api");
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => {
-      throw new TypeError("Failed to fetch");
-    }),
-  );
+  stubFetch("network-error");
   sendRequest.mockImplementation(RealApi.sendRequest);
   const { store } = await openEditor({ savedNote: "" });
   RealApi.connectStore(store.dispatch);

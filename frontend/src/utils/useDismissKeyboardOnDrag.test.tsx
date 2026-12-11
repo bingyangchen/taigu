@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, test } from "vitest";
 
+import { dragByTouch } from "../testing/touch";
 import { useDismissKeyboardOnDrag } from "./useDismissKeyboardOnDrag";
 
 function Form({ isEnabled }: { isEnabled?: boolean }) {
@@ -16,16 +17,11 @@ function Form({ isEnabled }: { isEnabled?: boolean }) {
   );
 }
 
-function drag(element: Element): void {
-  fireEvent.touchStart(element, { touches: [{ clientX: 200, clientY: 400 }] });
-  fireEvent.touchMove(element, { touches: [{ clientX: 200, clientY: 300 }] });
-}
-
 describe("useDismissKeyboardOnDrag", () => {
   test("closes the keyboard of any field in the container", () => {
     render(<Form />);
     screen.getByRole("textbox").focus();
-    drag(document.body);
+    dragByTouch(document.body, [200, 400], [200, 300]);
     expect(screen.getByRole("textbox")).not.toHaveFocus();
   });
 
@@ -34,14 +30,14 @@ describe("useDismissKeyboardOnDrag", () => {
     // lose the keyboard user's place.
     render(<Form />);
     screen.getByRole(role).focus();
-    drag(document.body);
+    dragByTouch(document.body, [200, 400], [200, 300]);
     expect(screen.getByRole(role)).toHaveFocus();
   });
 
   test("does nothing while disabled", () => {
     render(<Form isEnabled={false} />);
     screen.getByRole("textbox").focus();
-    drag(document.body);
+    dragByTouch(document.body, [200, 400], [200, 300]);
     expect(screen.getByRole("textbox")).toHaveFocus();
   });
 });

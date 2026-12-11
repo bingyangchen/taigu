@@ -1,23 +1,15 @@
 import { render } from "@testing-library/react";
-import type { EChartsOption } from "echarts";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { getChartOption, queryChartOption } from "../../testing/chart";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import StockIntradayLineChart, {
   makeStockIntradayChartOption,
 } from "./StockIntradayLineChart";
 
-let renderedOption: EChartsOption | null = null;
-
-vi.mock("echarts-for-react", () => ({
-  default: ({ option }: { option: EChartsOption }) => {
-    renderedOption = option;
-    return <div data-testid="chart" />;
-  },
-}));
+vi.mock("echarts-for-react", () => import("../../testing/chart"));
 
 beforeEach(() => {
-  renderedOption = null;
   mockViewport(DESKTOP);
 });
 
@@ -40,7 +32,7 @@ test.each([
     );
 
     expect(getByTestId("chart")).toBeInTheDocument();
-    expect(JSON.stringify(renderedOption)).toBe(
+    expect(JSON.stringify(getChartOption())).toBe(
       JSON.stringify(makeStockIntradayChartOption(data, 101, isNarrowLayout)),
     );
   },
@@ -52,7 +44,7 @@ test("draws nothing without quotes", () => {
   );
 
   expect(container).toBeEmptyDOMElement();
-  expect(renderedOption).toBeNull();
+  expect(queryChartOption()).toBeNull();
 });
 
 test("fills every red and green segment to the previous close", () => {

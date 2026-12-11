@@ -1,7 +1,5 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { fetchAllDiscounts } from "../../../redux/slices/HandlingFeeDiscountSlice";
@@ -11,6 +9,7 @@ import {
 } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
+import { renderInBrowserRouter } from "../../../testing/router";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
 import type { ComputedTradeRecordState, TradeRecord } from "../../../types";
@@ -57,7 +56,6 @@ beforeEach(() => {
   store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   localStorage.setItem(SESSION_VERSION_KEY, "test-handling-fee");
   acceptCurrentSession();
-  window.history.replaceState(null, "", "/");
   sendRequest.mockReset().mockResolvedValue({});
 });
 
@@ -99,14 +97,12 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
     );
   });
 
-  const router = createBrowserRouter([
-    { path: "/", element: <Dashboard /> },
-    { path: "/handling-fee", element: <HandlingFee /> },
-  ]);
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
+  const router = renderInBrowserRouter(
+    [
+      { path: "/", element: <Dashboard /> },
+      { path: "/handling-fee", element: <HandlingFee /> },
+    ],
+    { store },
   );
 
   expect(feeCard()).toHaveTextContent(/\$35$/);

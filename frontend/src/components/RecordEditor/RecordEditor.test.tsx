@@ -16,6 +16,7 @@ import stockInfo from "../../redux/slices/StockInfoSlice";
 import { mockNetworkStatus } from "../../testing/network";
 import { stubResizeObserver } from "../../testing/resizeObserver";
 import { getCurrentPath, pressBack, TestRouter } from "../../testing/router";
+import { dragByTouch } from "../../testing/touch";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type {
   CashDividendRecord,
@@ -1730,22 +1731,12 @@ describe("stock field", () => {
 });
 
 describe("dragging the narrow page", () => {
-  function drag(element: Element): void {
-    // The dialog's scroll lock reads `changedTouches`.
-    const at = (clientY: number) => {
-      const touches = [{ clientX: 200, clientY }];
-      return { touches, changedTouches: touches, targetTouches: touches };
-    };
-    fireEvent.touchStart(element, at(400));
-    fireEvent.touchMove(element, at(300));
-  }
-
   test("closes the keyboard", async () => {
     // Otherwise the page scrolls above the keyboard with the summary riding on top.
     renderTradeEditor({ isNarrow: true });
     await searchAndSelect("2330");
     await user.click(field("成交股數"));
-    drag(document.body);
+    dragByTouch(document.body, [200, 400], [200, 300]);
     expect(field("成交股數")).not.toHaveFocus();
   });
 
@@ -1753,7 +1744,7 @@ describe("dragging the narrow page", () => {
     // The list closes when the stock field loses the focus.
     renderTradeEditor({ isNarrow: true, trades: [trade("2330", "2026-11-01", 1000)] });
     await user.click(stockInput());
-    drag(screen.getByRole("option", { name: /2330/ }));
+    dragByTouch(screen.getByRole("option", { name: /2330/ }), [200, 400], [200, 300]);
     advance(150);
     expect(stockInput()).toHaveFocus();
     expect(screen.getByRole("listbox")).toBeInTheDocument();
@@ -1763,7 +1754,7 @@ describe("dragging the narrow page", () => {
     renderTradeEditor({ isNarrow: false });
     await searchAndSelect("2330");
     await user.click(field("成交股數"));
-    drag(document.body);
+    dragByTouch(document.body, [200, 400], [200, 300]);
     expect(field("成交股數")).toHaveFocus();
   });
 });
