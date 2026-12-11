@@ -2,10 +2,9 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 
-import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
+import { TEST_ACCOUNT } from "../../../testing/account";
 import { renderApp } from "../../../testing/app";
-import { stubFetch } from "../../../testing/fetch";
-import { stubMainStartup, waitForMainStartup } from "../../../testing/mainStartup";
+import { stubAppBackend, waitForMainStartup } from "../../../testing/mainStartup";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 
 // Twelve favorites, two more than the Free quota.
@@ -26,10 +25,9 @@ const SID_TO_NAME: Record<string, string> = {
 
 test("[BILL-R8.2] lists every favorite of a Free user with more than the Free quota", async () => {
   mockViewport(PHONE_PORTRAIT);
-  const backend = stubFetch();
-  // TEST_ACCOUNT is on Free, as the user is once the trial ends.
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend, {
+  stubAppBackend({
+    // TEST_ACCOUNT is on Free, as the user is once the trial ends.
+    loggedInAs: TEST_ACCOUNT,
     favoriteSids: Object.keys(SID_TO_NAME),
     quotes: Object.fromEntries(
       Object.entries(SID_TO_NAME).map(([sid, name]) => [

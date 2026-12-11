@@ -4,10 +4,11 @@ import { expect, test } from "vitest";
 
 import { createRecord } from "../../redux/slices/TradeRecordSlice";
 import { store } from "../../redux/store";
-import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
+import { TEST_ACCOUNT } from "../../testing/account";
 import { renderApp } from "../../testing/app";
-import { type FetchStub, stubFetch } from "../../testing/fetch";
-import { stubMainStartup, waitForMainStartup } from "../../testing/mainStartup";
+import { getByCombinedText } from "../../testing/combinedText";
+import type { FetchStub } from "../../testing/fetch";
+import { stubAppBackend, waitForMainStartup } from "../../testing/mainStartup";
 import { getCurrentPath } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 
@@ -21,9 +22,7 @@ const PLAN_PAGE_PATH = "/settings/current-plan";
  */
 async function addTradeRecordOverMonthlyQuota(): Promise<FetchStub> {
   mockViewport(PHONE_PORTRAIT);
-  const backend = stubFetch();
-  stubLoginState(backend, TEST_ACCOUNT);
-  stubMainStartup(backend);
+  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   backend.on("post", "trade-records", {
     status: 402,
     body: {
@@ -52,9 +51,12 @@ test("[BILL-R9.1, BILL-R9.3] shows the monthly quota upsell when a new trade rec
   await addTradeRecordOverMonthlyQuota();
 
   const upsell = await screen.findByRole("dialog", { name: "這個月的新增額度已用完" });
-  expect(within(upsell).getByText("目前限制").nextElementSibling).toHaveTextContent(
-    "Free 方案每月最多只能新增 20 筆交易紀錄與現金股利。",
-  );
+  expect(
+    getByCombinedText(
+      "目前限制Free 方案每月最多只能新增 20 筆交易紀錄與現金股利。",
+      upsell,
+    ),
+  ).toBeInTheDocument();
   expect(within(upsell).getByRole("button", { name: "關閉" })).toBeInTheDocument();
   expect(
     within(upsell).getByRole("button", { name: "查看 Standard 方案" }),
@@ -71,5 +73,7 @@ test("[BILL-R9.2] closes the upsell and opens the plan page", async () => {
 
   await waitFor(() => expect(getCurrentPath()).toBe(PLAN_PAGE_PATH));
   expect(upsell).not.toBeInTheDocument();
-  expect(backend.requestsTo("get", "billing/subscription")).toHaveLength(1);
+  await waitFor(() =>
+    expect(backend.requestsTo("get", "billing/subscription")).toHaveLength(1),
+  );
 });

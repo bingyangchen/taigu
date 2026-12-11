@@ -4,6 +4,7 @@ import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { renderInApp } from "../../../testing/appEnvironment";
+import { getByCombinedText } from "../../../testing/combinedText";
 import { type FetchStub, type Responder, stubFetch } from "../../../testing/fetch";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
@@ -153,7 +154,8 @@ async function openPlanPage(
   path = PLAN_PAGE_PATH,
 ): Promise<FetchStub> {
   const backend = renderPlanPage(answerSubscription(subscription), path);
-  await screen.findByRole("heading", { name: "目前方案" });
+  // The loading view has the same block titles, but no text in them.
+  await waitFor(() => expect(getBlockContent("目前方案")).toHaveTextContent(/\S/));
   return backend;
 }
 
@@ -185,12 +187,6 @@ function getTexts(container: Element): string[] {
     .filter((element) => element.children.length === 0)
     .map((element) => element.textContent?.trim() ?? "")
     .filter((text) => text !== "");
-}
-
-/** The value written beside `label`, as in 「下次扣款日 2026/11/21」. */
-function getValueOf(container: HTMLElement, label: string): string | null {
-  const labelElement = within(container).getByText(label, { exact: true });
-  return labelElement.nextElementSibling?.textContent ?? null;
 }
 
 function getPlanOptions(): string[] {
@@ -262,7 +258,7 @@ test("[BILL-R2.1, BILL-R12.1] shows the trial and its end date with the plan cho
   const content = getBlockContent("目前方案");
   expect(content).toHaveTextContent(/^Standard/);
   expect(within(content).getByText("試用中")).toBeInTheDocument();
-  expect(getValueOf(content, "試用至")).toBe("2026/11/21");
+  expect(getByCombinedText("試用至2026/11/21", content)).toBeInTheDocument();
   expectPlanOptions();
 });
 
@@ -273,7 +269,7 @@ test("[BILL-R10.1, BILL-R14.1, BILL-R12.3] shows the monthly price and the next 
   expect(content).toHaveTextContent(/^Standard/);
   expect(within(content).getByText("月繳")).toBeInTheDocument();
   expect(within(content).getByText("NT$65/月")).toBeInTheDocument();
-  expect(getValueOf(content, "下次扣款日")).toBe("2026/11/21");
+  expect(getByCombinedText("下次扣款日2026/11/21", content)).toBeInTheDocument();
   expect(queryBlock("方案選擇")).not.toBeInTheDocument();
 });
 
@@ -282,7 +278,7 @@ test("[BILL-R10.2] shows until when a stopped subscription lasts", async () => {
 
   const content = getBlockContent("目前方案");
   expect(content).toHaveTextContent(/^Standard/);
-  expect(getValueOf(content, "有效至")).toBe("2026/11/21");
+  expect(getByCombinedText("有效至2026/11/21", content)).toBeInTheDocument();
   expect(
     within(content).getByText(
       "目前方案可使用至 2026/11/21。到期後會切換為 Free，不會再自動扣款。",
@@ -314,7 +310,7 @@ test("[BILL-R10.7, BILL-R23.6] shows a whitelisted user's auto-renewal as for a 
   expect(content).toHaveTextContent(/^Standard/);
   expect(within(content).getByText("月繳")).toBeInTheDocument();
   expect(within(content).getByText("NT$65/月")).toBeInTheDocument();
-  expect(getValueOf(content, "下次扣款日")).toBe("2026/11/21");
+  expect(getByCombinedText("下次扣款日2026/11/21", content)).toBeInTheDocument();
   expect(
     within(getBlock("訂閱管理")).getByRole("button", { name: "停止自動續訂" }),
   ).toBeInTheDocument();
@@ -327,7 +323,7 @@ test("[BILL-R10.8] marks the ended period's end as the charge date in the waitin
   expect(content).toHaveTextContent(/^Standard/);
   expect(within(content).getByText("月繳")).toBeInTheDocument();
   expect(within(content).getByText("NT$65/月")).toBeInTheDocument();
-  expect(getValueOf(content, "扣款日")).toBe("2026/10/21");
+  expect(getByCombinedText("扣款日2026/10/21", content)).toBeInTheDocument();
   expect(
     within(content).getByText("正在確認本期的扣款結果，確認前仍可使用 Standard 方案。"),
   ).toBeInTheDocument();
@@ -379,10 +375,10 @@ test("[BILL-R11.1] lists the usage and limit of each Free quota", async () => {
   });
 
   const block = getBlock("額度使用");
-  expect(getValueOf(block, "交易與股利")).toBe("本月 7 / 20");
-  expect(getValueOf(block, "買賣計畫")).toBe("本月 3 / 10");
-  expect(getValueOf(block, "持股")).toMatch(/(^|\s)2 \/ 10$/);
-  expect(getValueOf(block, "關注")).toMatch(/(^|\s)4 \/ 10$/);
+  expect(getByCombinedText("交易與股利本月 7 / 20", block)).toBeInTheDocument();
+  expect(getByCombinedText("買賣計畫本月 3 / 10", block)).toBeInTheDocument();
+  expect(getByCombinedText("持股本月 2 / 10", block)).toBeInTheDocument();
+  expect(getByCombinedText("關注本月 4 / 10", block)).toBeInTheDocument();
 });
 
 test.each([
@@ -396,7 +392,9 @@ test.each([
       usage: { ...NO_USAGE, monthly_records: monthlyRecords, holdings: 1 },
     });
 
-    expect(getValueOf(getBlock("額度使用"), "交易與股利")).toBe(expected);
+    expect(
+      getByCombinedText(`交易與股利${expected}`, getBlock("額度使用")),
+    ).toBeInTheDocument();
   },
 );
 
@@ -438,9 +436,9 @@ test("[BILL-R13.1] confirms a monthly subscription with its next charge date", a
 
   const dialog = await choosePlan("月繳");
 
-  expect(getValueOf(dialog, "付款週期")).toBe("月繳");
-  expect(getValueOf(dialog, "每期金額")).toBe("NT$65");
-  expect(getValueOf(dialog, "下次扣款日")).toBe("2026/11/21");
+  expect(getByCombinedText("付款週期月繳", dialog)).toBeInTheDocument();
+  expect(getByCombinedText("每期金額NT$65", dialog)).toBeInTheDocument();
+  expect(getByCombinedText("下次扣款日2026/11/21", dialog)).toBeInTheDocument();
   expect(within(dialog).getByRole("button", { name: "關閉" })).toBeInTheDocument();
   expect(
     within(dialog).getByRole("button", { name: "前往綠界付款" }),
@@ -453,7 +451,7 @@ test("[BILL-R13.3] puts the next charge date on the last day of a shorter month"
 
   const dialog = await choosePlan("月繳");
 
-  expect(getValueOf(dialog, "下次扣款日")).toBe("2027/02/28");
+  expect(getByCombinedText("下次扣款日2027/02/28", dialog)).toBeInTheDocument();
 });
 
 test("[BILL-R13.4] confirms a yearly subscription with its next charge date", async () => {
@@ -462,9 +460,9 @@ test("[BILL-R13.4] confirms a yearly subscription with its next charge date", as
 
   const dialog = await choosePlan("年繳");
 
-  expect(getValueOf(dialog, "付款週期")).toBe("年繳");
-  expect(getValueOf(dialog, "每期金額")).toBe("NT$700");
-  expect(getValueOf(dialog, "下次扣款日")).toBe("2027/10/21");
+  expect(getByCombinedText("付款週期年繳", dialog)).toBeInTheDocument();
+  expect(getByCombinedText("每期金額NT$700", dialog)).toBeInTheDocument();
+  expect(getByCombinedText("下次扣款日2027/10/21", dialog)).toBeInTheDocument();
 });
 
 /** Stands in for the browser leaving for ECPay, which jsdom cannot do. */
@@ -540,7 +538,7 @@ test("[BILL-R17.2] lets the user choose a plan again after coming back from ECPa
     expect(option).not.toHaveAttribute("aria-disabled");
   }
   const dialog = await choosePlan("年繳");
-  expect(getValueOf(dialog, "付款週期")).toBe("年繳");
+  expect(getByCombinedText("付款週期年繳", dialog)).toBeInTheDocument();
 });
 
 const ECPAY_RETURN_NOTICE = "若已完成付款，系統會在收到綠界通知後更新方案狀態。";
@@ -602,7 +600,9 @@ test("[BILL-R23.3, BILL-R23.13] keeps the dialog open with ECPay's error when st
   ).toBeInTheDocument();
   expect(dialog).toBeInTheDocument();
   expect(queryBlock("方案選擇")).not.toBeInTheDocument();
-  expect(getValueOf(getBlockContent("目前方案"), "下次扣款日")).toBe("2026/11/21");
+  expect(
+    getByCombinedText("下次扣款日2026/11/21", getBlockContent("目前方案")),
+  ).toBeInTheDocument();
 });
 
 const WHITELIST_STOP_DESCRIPTION = "停止後不會再自動扣款。";
@@ -651,7 +651,9 @@ test("[BILL-R23.10] reports the next period's end when the waiting period's char
   await stopAutoRenewal(backend, stopped());
 
   expectNoticeAtTopOfPage("已停止自動續訂，Standard 權益會保留到 2026/11/21。");
-  expect(getValueOf(getBlockContent("目前方案"), "有效至")).toBe("2026/11/21");
+  expect(
+    getByCombinedText("有效至2026/11/21", getBlockContent("目前方案")),
+  ).toBeInTheDocument();
 });
 
 test("[BILL-R23.11] reports Free and offers the plans when the waiting period's charge had failed", async () => {
