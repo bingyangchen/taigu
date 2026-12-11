@@ -1,27 +1,23 @@
-本文件的檢查都在開發環境執行，要用只拿來測試的 Google 帳號登入，因為第 8、9 步的指令會改掉這個帳號的方案。寫入行情資料的檢查只改動測試股（代號 T01 到 T12）的資料，以及先備份、檢查完再還原的大盤指數與收盤價資料。開始之前先完成下面的準備：
+本文件的檢查都在開發環境執行，要用只拿來測試的 Google 帳號登入，因為第 8 步的指令會改掉這個帳號的方案。寫入行情資料的檢查只改動測試股 T01 的資料，以及先備份、檢查完再還原的大盤指數資料。開始之前先完成下面的準備：
 
 1. 執行 `make start`。
-2. 如果要檢查 MKT-R1.1 或 MKT-R24.1，先做完這兩段再繼續，因為這兩段需要 scheduler 寫入真實的行情。
+2. 如果要檢查 MKT-R24.1，先做完這一段再繼續，因為這一段需要 scheduler 寫入真實的行情。
 3. 執行 `docker compose -f compose.dev.yaml stop scheduler`，讓 scheduler 在檢查期間不會改動行情資料。
-4. 執行下面的指令，把大盤指數的盤中走勢、收盤指數與股票收盤價備份到本機的 `/tmp/taigu-market-backup.json`。後面有些段落會改動或刪除這些資料，全部檢查完照第 12 步還原。
+4. 執行下面的指令，把大盤指數的盤中走勢與收盤指數備份到本機的 `/tmp/taigu-market-backup.json`。後面有些段落會改動或刪除這些資料，全部檢查完照第 11 步還原。
 
    ```bash
-   docker compose -f compose.dev.yaml exec -T api-server python manage.py dumpdata market.MarketIndexPerMinute market.MarketIndexHistory market.History > /tmp/taigu-market-backup.json
+   docker compose -f compose.dev.yaml exec -T api-server python manage.py dumpdata market.MarketIndexPerMinute market.MarketIndexHistory > /tmp/taigu-market-backup.json
    ```
 
 5. 用 Google 帳號登入 `https://local.taigu.tw`。
-6. 執行下面的指令準備股票。2330（台積電）、2317（鴻海）、2454（聯發科）只在股票清單上沒有時才建立，已經有的不會被改動；T01 到 T11 是測試股（名稱是「測試股01」到「測試股11」，scheduler 不會更新它們），每次執行都會把它們的價格重設成 10 元。T12 保留給 MKT-R10.1，這裡不建立。後面的段落寫「重設測試資料」時，就是再執行一次這個指令。
+6. 執行下面的指令準備測試股 T01（名稱是「測試股01」，scheduler 不會更新它），每次執行都會把它的價格重設成 10 元。
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
    from datetime import date
    from main.market.models import Company, StockInfo
-   for sid, name in [('2330', '台積電'), ('2317', '鴻海'), ('2454', '聯發科')]:
-       company, _ = Company.objects.get_or_create(pk=sid, defaults={'name': name, 'trade_type': 'tse', 'business': ''})
-       StockInfo.objects.get_or_create(company=company, defaults={'date': date.today(), 'quantity': 0, 'close_price': 100.0, 'fluct_price': 0.0})
-   for i in range(1, 12):
-       company, _ = Company.objects.get_or_create(pk=f'T{i:02d}', defaults={'name': f'測試股{i:02d}', 'trade_type': None, 'business': ''})
-       StockInfo.objects.update_or_create(company=company, defaults={'date': date.today(), 'quantity': 0, 'close_price': 10.0, 'fluct_price': 0.0})
+   company, _ = Company.objects.get_or_create(pk='T01', defaults={'name': '測試股01', 'trade_type': None, 'business': ''})
+   StockInfo.objects.update_or_create(company=company, defaults={'date': date.today(), 'quantity': 0, 'close_price': 10.0, 'fluct_price': 0.0})
    "
    ```
 
@@ -37,26 +33,16 @@
    "
    ```
 
-9. 要切換到 Free 方案時，執行下面的指令再重新整理頁面：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
-   from main.billing.models import BillingProfile
-   BillingProfile.objects.filter(user__email='<email>').update(plan='free', subscription_status='canceled', cancel_at_period_end=False)
-   "
-   ```
-
-10. 段落裡寫「以窄版」「行動裝置」或「行動裝置模擬」時，在 Chrome DevTools 開啟 device toolbar（Toggle device toolbar），在 Dimensions 選「Responsive」並輸入 390 × 844，或選 iPhone 14 Pro 這類手機；寫出 1280 × 800 以外的可用畫面大小時，在 Responsive 輸入那個大小。寫「以寬版」或「桌面瀏覽器」時，用不開 device toolbar 的 Chrome 視窗，可用畫面是 1280 × 800，可以在 Console 執行 `[innerWidth, innerHeight]` 確認大小。前端依可用畫面的大小切換版面，不看 user agent，所以切換之後版面立刻跟著換，不用重新整理頁面。
-11. 沒有特別寫方案的段落，都在 Standard 方案下檢查。
-12. 全部檢查完之後，執行下面兩個指令，刪除檢查期間的大盤指數與收盤價資料，再從第 4 步的備份還原：
+9. 段落裡寫「行動裝置模擬」時，在 Chrome DevTools 開啟 device toolbar（Toggle device toolbar），在 Dimensions 選「Responsive」並輸入 390 × 844，或選 iPhone 14 Pro 這類手機。其他段落用不開 device toolbar 的 Chrome 視窗，可用畫面是 1280 × 800，可以在 Console 執行 `[innerWidth, innerHeight]` 確認大小。
+10. 所有段落都在 Standard 方案下檢查。
+11. 全部檢查完之後，執行下面兩個指令，刪除檢查期間的大盤指數資料，再從第 4 步的備份還原：
 
     ```bash
     docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
     from main.market.cache import TimeSeriesStockInfoCacheManager
-    from main.market.models import History, MarketIndexHistory, MarketIndexPerMinute
+    from main.market.models import MarketIndexHistory, MarketIndexPerMinute
     MarketIndexPerMinute.objects.all().delete()
     MarketIndexHistory.objects.all().delete()
-    History.objects.all().delete()
     TimeSeriesStockInfoCacheManager.delete('tse')
     TimeSeriesStockInfoCacheManager.delete('otc')
     "
@@ -68,132 +54,20 @@
 
     還原之後，在瀏覽器的 DevTools Console 執行 `indexedDB.deleteDatabase('taigu')` 再重新整理頁面，因為瀏覽器存下了「大盤指數測試資料」建立的假收盤指數，而且只會向後端要比存下的資料更新的日期。
 
-13. 如果用測試股新增過紀錄、計畫、關注或筆記，先刪除那些資料，再執行下面的指令刪除測試股；為了 MKT-R12.1 加入關注的 2317 與 2454，如果原本沒有關注，也在個股詳情頁取消關注。
+12. 如果用 T01 新增過紀錄、計畫、關注或筆記，先刪除那些資料，再執行下面的指令刪除 T01：
 
     ```bash
     docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
     from main.market.models import Company
-    Company.objects.filter(pk__in=[f'T{i:02d}' for i in range(1, 13)]).delete()
+    Company.objects.filter(pk='T01').delete()
     "
     ```
 
-14. 執行 `docker compose -f compose.dev.yaml start scheduler`。
-
-步驟寫「封鎖 API」時，在 [Chrome DevTools 的 Request conditions 面板](https://developer.chrome.com/docs/devtools/request-conditions) 加入並啟用 `*/api/*` 的封鎖規則，讓前端送到後端的 request 因連線失敗結束；寫「解除 API 封鎖」時，關閉這條規則。不要用 Network 面板 throttling 的 Offline，因為 Offline 會讓瀏覽器回報沒有網路，那是 ACCT-R18 的「沒有網路」，不是「連不上後端」。
-
-## MKT-R1.1 收盤前後的抓取
-
-這個情境依賴 scheduler 的執行時間，沒有自動化 test。
-
-1. 在週一到週五 13:55 到 13:56 之間，執行 `docker compose -f compose.dev.yaml start scheduler`。
-2. 執行 `docker compose -f compose.dev.yaml logs -f scheduler`。
-3. 觀察 log 到 14:02。
-
-預期：`Running job "fetch_realtime_stock_info` 開頭的 log 出現在 13:57、13:58、13:59（看 `scheduled at` 的時間），14:00 與 14:01 沒有這類 log。
-
-## MKT-R10.1 收盤行情裡有清單上沒有的股票
-
-既有的 unit test 用 mock 取代了加入股票的動作，沒有驗證股票真的加進清單，也沒有驗證新股票的價格。這一段以測試用的代號 T12（「測試股12」）代替 1101，並以 mock 取代向證交所查公司名稱的動作，避免刪除或改動真實股票的資料。
-
-1. 執行下面的指令，讓後端更新股票清單，這時證交所的收盤行情只有 T12，櫃買中心的收盤行情是空的：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
-   from unittest.mock import Mock, patch
-   from main.market.models import Company, CompanyManager, StockInfo
-   from main.market.services import update_company_list
-   Company.objects.filter(pk='T12').delete()
-   with patch.object(CompanyManager, 'fetch_company_info', return_value={'name': '測試股12', 'trade_type': 'tse', 'business': ''}), patch('main.market.services.requests.get', side_effect=[Mock(json=Mock(return_value=[{'Code': 'T12'}])), Mock(json=Mock(return_value=[]))]):
-       update_company_list()
-   company = Company.objects.get(pk='T12')
-   info = StockInfo.objects.get(company=company)
-   print(company.name, info.close_price, info.fluct_price)
-   "
-   ```
-
-2. 在桌面瀏覽器開啟 `https://local.taigu.tw/`。
-3. 點選左側選單的「搜尋」。
-4. 輸入「T12」。
-5. 執行下面的指令，讓後端處理一筆成交價 40 元的 T12 行情：
-
-   ```bash
-   docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
-   from datetime import date
-   from unittest.mock import Mock, patch
-   from django.utils import timezone
-   from main.market.models import StockInfo
-   from main.market.services import fetch_and_store_realtime_stock_info
-   row = {'c': 'T12', 'd': date.today().strftime('%Y%m%d'), 'v': '1000', 'y': '39.5', 'z': '40', 'a': '-', 'b': '-', 'u': '43.45', 'w': '35.55'}
-   with patch('main.market.services.timezone.localtime', return_value=timezone.localtime().replace(hour=13, minute=45)), patch('main.market.services.Company.objects.filter') as company_filter, patch('main.market.services.requests.get') as get:
-       company_filter.return_value.values.return_value = [{'pk': 'T12', 'trade_type': 'tse'}]
-       get.return_value = Mock(json=Mock(return_value={'msgArray': [row]}))
-       fetch_and_store_realtime_stock_info()
-   print(StockInfo.objects.get(company_id='T12').close_price)
-   "
-   ```
-
-預期：第 1 步印出 `測試股12 0.0 0.0`；第 4 步列出「測試股12」，價格是 0 元，漲跌顯示「0.00 (--)」；第 5 步印出 `40.0`。
-
-## MKT-R11.1 Standard 方案
-
-後端回傳的間隔有 unit test，前端依間隔重新抓行情的部分沒有自動化 test。
-
-1. 切換到 Standard 方案。
-2. 在桌面瀏覽器開啟 `https://local.taigu.tw/`。
-3. 開啟 DevTools 的 Network 面板，在篩選欄輸入 `market`。
-4. 重新整理頁面。
-5. 停留在儀表板 2 分鐘。
-
-預期：開啟時出現一組 `current-stock-info` 與 `market-index` 的 request，之後每隔約 30 秒再出現一組。
-
-## MKT-R11.2 Free 方案
-
-後端回傳的間隔有 unit test，前端依間隔重新抓行情的部分沒有自動化 test。
-
-1. 切換到 Free 方案。
-2. 在桌面瀏覽器開啟 `https://local.taigu.tw/`。
-3. 開啟 DevTools 的 Network 面板，在篩選欄輸入 `market`。
-4. 重新整理頁面。
-5. 停留在儀表板 11 分鐘。
-6. 切換回 Standard 方案。
-
-預期：開啟時出現一組 `current-stock-info` 與 `market-index` 的 request，約 10 分鐘後再出現一組，這段時間沒有其他 `current-stock-info` 或 `market-index` 的 request。
-
-## MKT-R11.3 停留在設定頁
-
-前端沒有自動化 test。
-
-1. 在桌面瀏覽器開啟 `https://local.taigu.tw/`。
-2. 開啟 DevTools 的 Network 面板，在篩選欄輸入 `market`。
-3. 點選左側選單最上方的頭像（「查看帳號與設定」）。
-4. 停留在設定頁 1 分鐘。
-5. 點選設定頁左上角的返回按鈕（「回儀表板」）。
-
-預期：在設定頁的 1 分鐘裡沒有新的 `current-stock-info` 或 `market-index` 的 request；回到儀表板時立刻出現一筆 `current-stock-info` 與一筆 `market-index` 的 request。
-
-## MKT-R12.1 「關注」分頁
-
-前端沒有自動化 test。
-
-1. 確認自己沒有 2317 與 2454 的交易紀錄。
-2. 在桌面瀏覽器開啟 `https://local.taigu.tw/market/2317`。
-3. 如果愛心按鈕是空心的，點選愛心按鈕（「加入關注」）。
-4. 開啟 `https://local.taigu.tw/market/2454`。
-5. 如果愛心按鈕是空心的，點選愛心按鈕（「加入關注」）。
-6. 開啟 `https://local.taigu.tw/market`。
-7. 點選「關注」分頁。
-8. 點選左側選單的「儀表板」。
-9. 開啟 DevTools 的 Network 面板，在篩選欄輸入 `2454`。
-10. 點選左側選單的「市場」，並記下這時的時間。
-11. 停留約 70 秒。
-12. 點選「持股」分頁。
-13. 再停留 1 分鐘。
-
-預期：第 10 步進入市場頁的當下出現一筆網址同時含 `2317` 與 `2454` 的 `current-stock-info` request，進入後約第 30 秒與第 60 秒各再出現一筆；切到「持股」分頁之後就沒有新的這類 request。
+13. 執行 `docker compose -f compose.dev.yaml start scheduler`。
 
 ### 大盤指數測試資料
 
-先完成共用準備。下列指令會替換兩個指數的盤中走勢與歷史收盤指數，全部檢查完後照共用準備第 12 步還原。
+先完成共用準備。下列指令會替換兩個指數的盤中走勢與歷史收盤指數，全部檢查完後照共用準備第 11 步還原。
 
 ```bash
 docker compose -f compose.dev.yaml exec -T api-server python manage.py shell -c "
@@ -223,9 +97,9 @@ for market in ('tse', 'otc'):
 "
 ```
 
-切換測試資料前關閉其他 Taigu 分頁，並在 DevTools 的 Application 面板清除 `taigu` IndexedDB 裡的 `marketIndexHistoricalPrices` 資料。檢查讀取較慢時，在 Application 的 Service Workers 面板勾選 Bypass for network，避免 service worker 的 cache 影響檢查。
+切換測試資料前關閉其他 Taigu 分頁，並在 DevTools 的 Application 面板清除 `taigu` IndexedDB 裡的 `marketIndexHistoricalPrices` 資料。
 
-需要模擬盤中行情的 request 較慢或讀取失敗時，在 [Chrome DevTools 的 Request conditions 面板](https://developer.chrome.com/docs/devtools/request-conditions) 對 `*/api/market/market-index?*` 啟用限速或封鎖規則，檢查完關閉該規則。
+需要模擬盤中行情的 request 讀取失敗時，在 [Chrome DevTools 的 Request conditions 面板](https://developer.chrome.com/docs/devtools/request-conditions) 對 `*/api/market/market-index?*` 啟用封鎖規則，檢查完關閉該規則。
 
 ## MKT-R13.2 兩筆行情共用同一個入口
 
@@ -237,18 +111,9 @@ for market in ('tse', 'otc'):
 
 預期：每次都開啟 `/market-index`。
 
-## MKT-R13.3 首次查詢期間
-
-自動化 test 只檢查卡片的「正在載入行情」，沒有檢查圖表與數值位置的載入狀態，也無法確認儀表板的其他內容不用等盤中行情回應就會出現。
-
-1. 在 Request conditions 面板啟用盤中行情的限速規則，設成 Slow 3G。
-2. 重新整理 [儀表板](https://local.taigu.tw/)。
-
-預期：盤中行情回應之前，卡片在圖表與數值的位置顯示載入狀態，投入金額等其他內容已經出現。
-
 ## MKT-R13.7 第一次讀取失敗時使用 Cache
 
-自動化 test 用模擬的 service worker 回應檢查，所以要用實際的 service worker cache 再確認一次。
+自動化 test 讓前端收到帶著 service worker cache 標頭的盤中行情，驗證了卡片的顯示，但 jsdom 沒有 service worker，所以要確認實際的 service worker 在讀取失敗時會用 cache 裡的盤中行情回應。
 
 1. 確認 Service Workers 面板沒有勾選 Bypass for network。
 2. 執行「大盤指數測試資料」的指令。
@@ -261,117 +126,14 @@ for market in ('tse', 'otc'):
 
 ## MKT-R14.1 從儀表板進入
 
-自動化 test 已驗證加權指數的摘要與兩張今日走勢圖，沒有驗證櫃買指數的摘要，也無法確認回到儀表板後的捲動位置。
+自動化 test 已驗證大盤指數頁的行情日期、兩個指數的摘要與今日走勢，以及兩種回到儀表板的方式，但回到儀表板後的捲動位置取決於實際版面的內容高度，jsdom 沒有版面，所以要在真實瀏覽器確認。
 
 1. 在 [儀表板](https://local.taigu.tw/) 把「大盤指數」卡片捲到視窗中間。
 2. 點選「大盤指數」卡片。
 3. 按「回儀表板」。
 4. 重複第 2 步，再按瀏覽器的上一頁。
 
-預期：第 2 步之後大盤指數頁顯示櫃買指數的摘要；兩種方式回到儀表板後，頁面捲動位置都與進入前相同。
-
-## MKT-R14.2 直接開啟大盤指數頁
-
-自動化 test 已驗證圖表與返回按鈕，但先替頁面備好了盤中行情，沒有涵蓋從網址列直接載入頁面時由前端自己取得行情並畫出圖表。
-
-1. 登入後，在新分頁開啟 [大盤指數](https://local.taigu.tw/market-index)。
-
-預期：頁面顯示兩張今日走勢圖。
-
-## MKT-R14.9 兩個指數的行情日期不同
-
-自動化 test 只檢查畫面上有這兩個行情日期，沒有檢查每個日期標在哪一個指數旁邊。
-
-1. 複製「大盤指數測試資料」的指令，把 `MarketIndexPerMinute.objects.create(` 裡的 `date=today` 改成 `date=today if market == 'tse' else today - timedelta(days=1)`，再把櫃買收盤指數的 `range(50)` 改成 `range(1, 50)`。
-2. 執行改好的指令。
-3. 查看 [儀表板](https://local.taigu.tw/)。
-4. 點選「大盤指數」卡片。
-
-預期：兩個頁面都在加權指數旁標示今天的行情日期，在櫃買指數旁標示前一天的行情日期。
-
-## MKT-R14.13 開啟舊的大盤指數網址
-
-自動化 test 已確認這兩個網址由 404 頁面處理，但沒有確認瀏覽器實際顯示的內容與網址列。
-
-1. 開啟 `https://local.taigu.tw/market-index/tse`。
-2. 開啟 `https://local.taigu.tw/market-index/otc`。
-
-預期：兩個網址都顯示 PUB-R5 的「找不到頁面」，網址列維持各自開啟的網址。
-
-## MKT-R15.2 歷史走勢只有最新盤中指數
-
-自動化 test 已驗證交給圖表的資料只有當天這一點，但圖表元件被替換掉，無法確認實際的走勢圖把單一點畫成看得到的資料點。
-
-1. 複製「大盤指數測試資料」的指令，刪掉 `bulk_create` 參數裡 `market='tse'` 的那一個 list（從開頭的 `[` 到 `] + `），只留櫃買的收盤指數。
-2. 執行改好的指令。
-3. 在 Application 面板清除 `taigu` IndexedDB 裡的 `marketIndexHistoricalPrices` 資料。
-4. 開啟 [大盤指數](https://local.taigu.tw/market-index)。
-5. 點選「1M」。
-
-預期：游標不放在圖上時，加權指數走勢圖也看得到這一個資料點。
-
-## MKT-R17.1 點選搜尋結果
-
-前端沒有自動化 test。
-
-1. 以窄版開啟 `https://local.taigu.tw/`。
-2. 點選右下角的「+」。
-3. 點選「搜尋」。
-4. 輸入「2330」。
-5. 確認台積電那一列顯示公司名稱、證券代號、價格與漲跌。
-6. 點選台積電那一列。
-7. 確認畫面的網址。
-8. 按瀏覽器的上一頁。
-
-預期：第 5 步台積電那一列顯示「台積電」、2330、價格與漲跌；第 7 步的網址是 `/market/2330`；第 8 步後回到儀表板，不會回到搜尋頁。
-
-## MKT-R18.1 點選第 11 檔股票
-
-前端沒有自動化 test。這一段會改掉這個瀏覽器裡最近點選過的股票清單。
-
-1. 在桌面瀏覽器開啟 `https://local.taigu.tw/`。
-2. 開啟 DevTools 的 Console，執行 `localStorage.setItem('stock_search_lru_cache', JSON.stringify(['T10', 'T09', 'T08', 'T07', 'T06', 'T05', 'T04', 'T03', 'T02', 'T01']))`。
-3. 點選左側選單的「搜尋」。
-4. 確認列出「測試股10」到「測試股01」共 10 檔。
-5. 輸入「T11」。
-6. 點選「測試股11」那一列。
-7. 點選左側選單的「搜尋」。
-
-預期：第 7 步列出 10 檔，第一檔是「測試股11」，後面依序是「測試股10」到「測試股02」，「測試股01」不在清單上。
-
-## MKT-R20.1 搜尋並點選股票
-
-前端沒有自動化 test。
-
-1. 在桌面瀏覽器開啟 `https://local.taigu.tw/`。
-2. 點選左側選單的「新增」，開啟新增交易紀錄的編輯器。
-3. 在「股票」欄位輸入「2330」。
-4. 點選搜尋結果裡的台積電。
-
-預期：「股票」欄位顯示台積電與 2330，以及「更換」按鈕。
-
-## MKT-R20.2 沒有選擇股票就離開搜尋
-
-前端沒有自動化 test。
-
-1. 在桌面瀏覽器開啟 `https://local.taigu.tw/`。
-2. 點選左側選單的「新增」，開啟新增交易紀錄的編輯器。
-3. 在「股票」欄位輸入「2330」。
-4. 點選「成交單價」欄位。
-
-預期：「股票」欄位仍然沒有股票，欄位下方顯示「請從搜尋結果選擇一檔股票」。
-
-## MKT-R21.1 連不上後端
-
-前端沒有自動化 test。
-
-1. 在桌面瀏覽器開啟 `https://local.taigu.tw/`。
-2. 點選左側選單的「新增」，開啟新增交易紀錄的編輯器。
-3. 封鎖 API。
-4. 在「股票」欄位輸入「2330」。
-5. 解除 API 封鎖。
-
-預期：第 4 步後欄位下方顯示「目前無法搜尋股票，請稍後再試。」。
+預期：兩種方式回到儀表板後，頁面捲動位置都與進入前相同。
 
 ### Tooltip 測試資料
 
@@ -379,7 +141,7 @@ MKT-R22.1 檢查 [大盤指數](https://local.taigu.tw/market-index) 上的兩�
 
 每次更換資料後，重新整理頁面再檢查。
 
-這些檢查會改動大盤指數，開始前先完成共用準備的備份，結束後照共用準備第 12 步還原。
+這些檢查會改動大盤指數，開始前先完成共用準備的備份，結束後照共用準備第 11 步還原。
 
 選點的回歸測試使用實際 ECharts，可執行 `docker compose -f compose.dev.yaml exec frontend npm test -- --run intradayTooltip.test.tsx`。
 

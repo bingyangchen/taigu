@@ -1,0 +1,410 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+
+import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
+import { renderApp } from "../../testing/app";
+import { reloadApp } from "../../testing/appEnvironment";
+import { type FetchStub, stubFetch } from "../../testing/fetch";
+import { DESKTOP, mockViewport } from "../../testing/viewport";
+import { computeTradeRecordState, stubWorker } from "../../testing/worker";
+import type { StockInfo } from "../../types";
+
+vi.mock("../../components/HistoricalPriceLineChart/HistoricalPriceLineChart", () => ({
+  default: () => null,
+}));
+vi.mock("../../components/StockIntradayLineChart/StockIntradayLineChart", () => ({
+  default: () => null,
+}));
+
+const NAMES: Record<string, string> = {
+  "2330": "台積電",
+  "2317": "鴻海",
+  "1301": "台塑",
+  "2412": "中華電",
+  "3008": "大立光",
+};
+
+const user = userEvent.setup();
+let backend: FetchStub;
+
+/** The user's favorites as the backend stores them. */
+let savedFavorites: string[];
+
+/** What the price endpoint answers for each stock. */
+let sidToPrice: Record<string, Pick<StockInfo, "close" | "fluct_price" | "quantity">>;
+
+beforeAll(async () => {
+  // jsdom has no Worker. The user has no trade records, so the trade records worker
+  // would post the state of none.
+  const noRecords = await computeTradeRecordState([]);
+  stubWorker(() => noRecords);
+});
+
+beforeEach(() => {
+  mockViewport(DESKTOP);
+  savedFavorites = [];
+  // Every stock has a price, from which the pages take its name.
+  sidToPrice = Object.fromEntries(
+    Object.keys(NAMES).map((sid) => [
+      sid,
+      { close: 100, fluct_price: 0, quantity: 3_500_000 },
+    ]),
+  );
+  backend = stubFetch();
+  stubLoginState(backend, TEST_ACCOUNT);
+  backend.on("get", "market/market-index", {
+    body: { date: null, dates: { tse: null, otc: null }, tse: {}, otc: {} },
+  });
+  backend.on("get", "trade-records", {
+    body: { last_revision: 0, updates: [], deletes: [], is_full_snapshot: true },
+  });
+  for (const endpoint of ["cash-dividends", "trade-plans", "handling-fee/discount"]) {
+    backend.on("get", endpoint, { body: { data: [] } });
+  }
+  backend.on("get", "favorites", () => ({ body: { data: [...savedFavorites] } }));
+  backend.on("get", "market/current-stock-info", ({ query }) => ({
+    body: Object.fromEntries(
+      (query.get("sids") ?? "")
+        .split(",")
+        .filter((sid) => sid in sidToPrice)
+        .map((sid) => [sid, { sid, name: NAMES[sid] ?? sid, ...sidToPrice[sid] }]),
+    ),
+  }));
+  backend.on("get", "market/intraday-prices", { body: { date: null } });
+  backend.on("get", "market/historical-prices", { body: { data: [] } });
+  backend.on("get", "stock-memo/company-info", { body: {} });
+  for (const sid of Object.keys(NAMES)) {
+    backend.on("post", `favorites/${sid}`, () => {
+      if (!savedFavorites.includes(sid)) savedFavorites.push(sid);
+      return { body: { sid } };
+    });
+    backend.on("delete", `favorites/${sid}`, () => {
+      savedFavorites = savedFavorites.filter((favorite) => favorite !== sid);
+      return { body: { sid } };
+    });
+  }
+});
+
+/** Opens 2330's details page once its favorites have loaded. */
+async function open2330(): Promise<void> {
+  renderApp("/market/2330");
+  await screen.findByRole("heading", { level: 1, name: "台積電" });
+  await waitFor(() => expect(backend.requestsTo("get", "favorites")).toHaveLength(1));
+}
+
+const filledHeart = (): HTMLElement => screen.getByRole("button", { name: "取消關注" });
+const emptyHeart = (): HTMLElement => screen.getByRole("button", { name: "加入關注" });
+
+/** Opens the market page's 關注 tab from the sidebar. */
+async function openFavoritesTab(): Promise<void> {
+  await user.click(await screen.findByRole("link", { name: "市場" }));
+  await user.click(await screen.findByRole("tab", { name: "關注" }));
+}
+
+/** The stocks the market page lists, by name, in order. */
+const getListedNames = (): string[] =>
+  screen
+    .queryAllByRole("button", { name: /^\S+ \d{4}/u })
+    .map((row) => row.getAttribute("aria-label")?.split(" ")[0] ?? "");
+
+/** The number of a statistic above the market page's list. */
+const getMetric = (label: string): string =>
+  screen.getByText(label).nextElementSibling?.textContent ?? "";
+
+test("[FAV-R1.1] fills the heart at once and lists the new favorite", async () => {
+  savedFavorites = ["2317"];
+  let finishSaving: () => void = () => {};
+  backend.on(
+    "post",
+    "favorites/2330",
+    () =>
+      new Promise((resolve) => {
+        finishSaving = () => {
+          savedFavorites.push("2330");
+          resolve({ body: { sid: "2330" } });
+        };
+      }),
+  );
+  await open2330();
+
+  await user.click(emptyHeart());
+  // Before the backend has stored it.
+  expect(filledHeart()).toBeInTheDocument();
+  act(() => finishSaving());
+  await openFavoritesTab();
+
+  expect(await screen.findByRole("button", { name: /^台積電 2330/u })).toBeVisible();
+});
+
+test("[FAV-R1.2] empties the heart at once without a confirmation", async () => {
+  savedFavorites = ["2330", "2317"];
+  backend.on("delete", "favorites/2330", () => new Promise(() => {}));
+  await open2330();
+
+  await user.click(filledHeart());
+
+  expect(emptyHeart()).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await openFavoritesTab();
+  expect(await screen.findByRole("button", { name: /^鴻海 2317/u })).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: /^台積電 2330/u }),
+  ).not.toBeInTheDocument();
+});
+
+test("[FAV-R2.1] shows the plan upsell and empties the heart past the quota", async () => {
+  savedFavorites = [
+    "1101",
+    "1102",
+    "1103",
+    "1104",
+    "1105",
+    "1216",
+    "1301",
+    "1303",
+    "2002",
+    "2412",
+  ];
+  backend.on("post", "favorites/2330", {
+    status: 402,
+    body: {
+      code: "QUOTA_EXCEEDED",
+      resource: "favorites",
+      message: "Free 方案最多只能關注 10 檔股票。",
+    },
+  });
+  await open2330();
+
+  await user.click(emptyHeart());
+
+  const upsell = await screen.findByRole("dialog", {
+    name: "關注的股票已達 Free 上限",
+  });
+  // The open modal hides the page behind it from the accessibility tree.
+  expect(
+    screen.getByRole("button", { name: "加入關注", hidden: true }),
+  ).toBeInTheDocument();
+  await user.click(within(upsell).getByRole("button", { name: "稍後再說" }));
+  await openFavoritesTab();
+  expect(getMetric("關注檔數")).toBe("10");
+  expect(
+    screen.queryByRole("button", { name: /^台積電 2330/u }),
+  ).not.toBeInTheDocument();
+});
+
+test("[FAV-R2.2] empties the heart again when the backend cannot be reached", async () => {
+  savedFavorites = ["2317"];
+  backend.on("post", "favorites/2330", "network-error");
+  await open2330();
+
+  await user.click(emptyHeart());
+  await waitFor(() => expect(emptyHeart()).toBeInTheDocument());
+
+  backend.on("post", "favorites/2330", () => {
+    throw new Error("The page sent the favorite again");
+  });
+  await reloadApp();
+  await screen.findByRole("heading", { level: 1, name: "台積電" });
+  await waitFor(() => expect(backend.requestsTo("get", "favorites")).toHaveLength(2));
+  expect(emptyHeart()).toBeInTheDocument();
+});
+
+test("[FAV-R2.3] fills the heart again when the backend cannot be reached", async () => {
+  savedFavorites = ["2330"];
+  backend.on("delete", "favorites/2330", "network-error");
+  await open2330();
+
+  await user.click(filledHeart());
+  await waitFor(() => expect(filledHeart()).toBeInTheDocument());
+
+  backend.on("delete", "favorites/2330", () => {
+    throw new Error("The page sent the removal again");
+  });
+  await reloadApp();
+  await screen.findByRole("heading", { level: 1, name: "台積電" });
+  await waitFor(() => expect(backend.requestsTo("get", "favorites")).toHaveLength(2));
+  expect(filledHeart()).toBeInTheDocument();
+});
+
+test("[FAV-R3.1] fills the heart without the upsell on a page that missed the add", async () => {
+  savedFavorites = [
+    "1101",
+    "1102",
+    "1103",
+    "1104",
+    "1105",
+    "1216",
+    "1301",
+    "1303",
+    "2412",
+  ];
+  await open2330();
+  // Another tab adds 2330, which fills the quota; this page still shows it empty.
+  savedFavorites.push("2330");
+
+  await user.click(emptyHeart());
+
+  expect(filledHeart()).toBeInTheDocument();
+  await waitFor(() =>
+    expect(backend.requestsTo("post", "favorites/2330")).toHaveLength(1),
+  );
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(filledHeart()).toBeInTheDocument();
+  await reloadApp();
+  await openFavoritesTab();
+  expect(await screen.findAllByRole("button", { name: /^台積電 2330/u })).toHaveLength(
+    1,
+  );
+});
+
+/** Opens the market page's 關注 tab with the favorites and their prices. */
+async function showFavorites(...sids: string[]): Promise<void> {
+  savedFavorites = sids;
+  renderApp("/market");
+  await user.click(await screen.findByRole("tab", { name: "關注" }));
+  await waitFor(() => expect(getListedNames()).toHaveLength(sids.length));
+}
+
+async function search(text: string): Promise<void> {
+  await user.type(screen.getByRole("textbox", { name: "搜尋股票" }), text);
+}
+
+test("[FAV-R6.1] finds favorites by name", async () => {
+  await showFavorites("2330", "2317", "1301");
+  await search("台");
+  expect(getListedNames().sort()).toEqual(["台塑", "台積電"].sort());
+});
+
+test("[FAV-R6.2] finds favorites by stock ID", async () => {
+  await showFavorites("2330", "2317", "1301");
+  await search("23");
+  expect(getListedNames().sort()).toEqual(["台積電", "鴻海"].sort());
+});
+
+test("[FAV-R7.2] clears the search", async () => {
+  await showFavorites("2330", "2317", "1301");
+  await search("9999");
+  expect(getListedNames()).toEqual([]);
+
+  // The button in the list's place, not the search box's clear icon.
+  await user.click(screen.getByText("清除搜尋", { selector: "button" }));
+
+  expect(screen.getByRole("textbox", { name: "搜尋股票" })).toHaveValue("");
+  expect(getListedNames().sort()).toEqual(["台塑", "台積電", "鴻海"].sort());
+});
+
+test("[FAV-R9.1] counts every favorite while searching", async () => {
+  sidToPrice = {
+    "2330": { close: 1010, fluct_price: 10, quantity: 3_500_000 },
+    "2317": { close: 105, fluct_price: 5, quantity: 3_500_000 },
+    "1301": { close: 48, fluct_price: -2, quantity: 3_500_000 },
+    "2412": { close: 100, fluct_price: 0, quantity: 3_500_000 },
+    "3008": { close: 0, fluct_price: 0, quantity: 0 },
+  };
+  await showFavorites("2330", "2317", "1301", "2412", "3008");
+  await search("2412");
+
+  expect(getListedNames()).toEqual(["中華電"]);
+  expect(getMetric("關注檔數")).toBe("5");
+  expect(getMetric("今日上漲")).toBe("2");
+  expect(getMetric("今日下跌")).toBe("1");
+});
+
+test("[FAV-R11.1] fetches new prices when the tab opens", async () => {
+  sidToPrice = { "2330": { close: 1000, fluct_price: 0, quantity: 3_500_000 } };
+  await showFavorites("2330");
+  const row = (): HTMLElement => screen.getByRole("button", { name: /^台積電 2330/u });
+  await waitFor(() => expect(row()).toHaveTextContent("1,000"));
+  await user.click(screen.getByRole("tab", { name: "持股" }));
+
+  sidToPrice = { "2330": { close: 1010, fluct_price: 10, quantity: 3_500_000 } };
+  await user.click(screen.getByRole("tab", { name: "關注" }));
+
+  await waitFor(() => expect(row()).toHaveTextContent("1,010"));
+});
+
+test("[FAV-R13.1] offers two buttons when there are no favorites", async () => {
+  await showFavorites();
+
+  expect(screen.getByRole("button", { name: "搜尋股票" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "查看持股" })).toBeVisible();
+  expect(getMetric("關注檔數")).toBe("0");
+  expect(getMetric("今日上漲")).toBe("0");
+  expect(getMetric("今日下跌")).toBe("0");
+});
+
+/**
+ * Opens the 持股 tab of a user who holds 2330, where the market page's content is
+ * `contentWidth` wide at a root font size of `rootFontSize`. jsdom has no layout, so
+ * the test sets the width the page measures.
+ */
+async function showHoldingsAtWidth(
+  contentWidth: number,
+  rootFontSize = 16,
+): Promise<void> {
+  const holding = await computeTradeRecordState([
+    {
+      id: 1,
+      deal_time: "2026-01-02",
+      sid: "2330",
+      company_name: "台積電",
+      deal_price: 500,
+      deal_quantity: 1000,
+      handling_fee: 0,
+    },
+  ]);
+  stubWorker(() => holding);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(contentWidth);
+  document.documentElement.style.fontSize = `${rootFontSize}px`;
+  onTestFinished(() => {
+    document.documentElement.style.fontSize = "";
+  });
+  renderApp("/market");
+  await screen.findByRole("tab", { name: "持股", selected: true });
+  await screen.findByText("台積電");
+}
+
+const sortMenu = (): HTMLElement | null =>
+  screen.queryByRole("combobox", { name: "排序股票" });
+
+function expectTable(): void {
+  const headers = within(screen.getByRole("table")).getAllByRole("columnheader");
+  expect(headers.map((header) => header.textContent)).toEqual([
+    "股票",
+    "價格／漲跌",
+    "庫存",
+    "市值",
+    "年化報酬率",
+  ]);
+  expect(sortMenu()).not.toBeInTheDocument();
+}
+
+function expectTwoLineRows(): void {
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^台積電 2330/u })).toBeVisible();
+  expect(sortMenu()).toBeVisible();
+}
+
+// The browser's layout decides how wide a window leaves the content, which
+// tests/manual/favorites.md checks; these tests check what the page does with it.
+test("[FAV-R14.1] lists the holdings in a table when the content is 576px wide", async () => {
+  await showHoldingsAtWidth(576);
+  expectTable();
+});
+
+test("[FAV-R14.2] lists the holdings in two-line rows below 576px", async () => {
+  await showHoldingsAtWidth(575);
+  expectTwoLineRows();
+});
+
+test("[FAV-R14.3] needs a wider page for the table when the text is larger", async () => {
+  // 36rem at a 24px root font size is 864px.
+  await showHoldingsAtWidth(863, 24);
+  expectTwoLineRows();
+});
+
+test("lists the holdings in a table once the content fits the enlarged text", async () => {
+  await showHoldingsAtWidth(864, 24);
+  expectTable();
+});

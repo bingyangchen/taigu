@@ -2,6 +2,7 @@
 
 import { expect, test } from "vitest";
 
+import { renderSsrChart } from "../../testing/ssrChart";
 import { makeMarketIndexHistory, makeMarketIndexQuote } from "../../utils/marketIndex";
 import { makeMarketIndexHistoricalChartOption } from "./MarketIndexHistoricalLineChart";
 
@@ -93,4 +94,39 @@ test("[MKT-R15.5] compares each point with the first point of the range", () => 
     "漲跌 ▲145 (0.63%)",
     "區間漲跌 ▲200 (0.88%)",
   ]);
+});
+
+test("[MKT-R15.2] draws the lone latest intraday point without a pointer", () => {
+  const quote = makeMarketIndexQuote(
+    { 0: 23010, 90: 23100.5, yesterday_price: 23000, last_fluct_price: 100.5 },
+    "2026-11-24",
+  );
+  const { dates, values, previousValues } = makeMarketIndexHistory(
+    {},
+    quote,
+    30,
+    "2026-11-24",
+  );
+  expect(dates).toEqual(["2026-11-24"]);
+  expect(values).toEqual([23100.5]);
+  const option = makeMarketIndexHistoricalChartOption(
+    dates,
+    values,
+    previousValues,
+    false,
+  );
+
+  // Nothing hovers the chart, so only a symbol the line series draws by itself shows.
+  const point = renderSsrChart(option, { width: 320, height: 160 }, (chart) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data = (chart as any).getModel().getSeriesByIndex(0).getData();
+    const symbol = data.getItemGraphicEl(0);
+    return {
+      isDrawn: symbol !== undefined && !symbol.ignore && !symbol.invisible,
+      position: symbol ? [symbol.x, symbol.y] : null,
+      pixel: chart.convertToPixel({ seriesIndex: 0 }, [0, 23100.5]),
+    };
+  });
+  expect(point.isDrawn).toBe(true);
+  expect(point.position).toEqual(point.pixel);
 });
