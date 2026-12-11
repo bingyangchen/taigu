@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vi
 
 import OfflineNotice from "../components/OfflineNotice/OfflineNotice";
 import Settings from "../pages/Settings/Settings";
-import myRouter from "../router";
+import routes from "../router";
 import { TEST_ACCOUNT } from "../testing/account";
 import { renderApp } from "../testing/app";
 import { mockNetworkStatus } from "../testing/network";
@@ -87,7 +87,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 test("[ACCT-R3.1] sends a logged-out user to the welcome page without drawing the page", async () => {
@@ -131,7 +130,7 @@ test("does not check the login again when moving between pages that need login",
 });
 
 test("puts every page that needs login under the login check", () => {
-  const root = myRouter.routes[0];
+  const root = routes[0];
   const checked = root.children?.find((route) => route.loader === requireLogin);
   const unchecked = root.children?.filter((route) => route !== checked);
 

@@ -223,24 +223,20 @@ test("[REC-R27.5] sums the day's records that are not shown yet", () => {
     ],
     cashDividendRecords: laterRecords,
   });
-  try {
-    renderWithStore(<Records />, store);
-    const expectedHeader = "2026-01-02（五）淨買進1,200,000費用與稅1,710";
-    const groupsBefore = readDayGroups();
-    const oldestGroupBefore = groupsBefore[groupsBefore.length - 1];
-    expect(oldestGroupBefore.header).toBe(expectedHeader);
-    expect(oldestGroupBefore.rows).toHaveLength(1);
+  renderWithStore(<Records />, store);
+  const expectedHeader = "2026-01-02（五）淨買進1,200,000費用與稅1,710";
+  const groupsBefore = readDayGroups();
+  const oldestGroupBefore = groupsBefore[groupsBefore.length - 1];
+  expect(oldestGroupBefore.header).toBe(expectedHeader);
+  expect(oldestGroupBefore.rows).toHaveLength(1);
 
-    act(() => loadMore?.());
-    const oldestGroups = readDayGroups().filter(({ header }) =>
-      header.startsWith("2026-01-02"),
-    );
-    expect(oldestGroups).toHaveLength(1);
-    expect(oldestGroups[0].header).toBe(expectedHeader);
-    expect(oldestGroups[0].rows).toHaveLength(2);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  act(() => loadMore?.());
+  const oldestGroups = readDayGroups().filter(({ header }) =>
+    header.startsWith("2026-01-02"),
+  );
+  expect(oldestGroups).toHaveLength(1);
+  expect(oldestGroups[0].header).toBe(expectedHeader);
+  expect(oldestGroups[0].rows).toHaveLength(2);
 });
 
 test("[REC-R27.6] shows only the date while searching", async () => {

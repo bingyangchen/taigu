@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, onTestFinished } from "vitest";
+import { afterEach, onTestFinished } from "vitest";
 
 import Env from "../utils/env";
 
@@ -57,6 +57,13 @@ export interface FetchStub {
    * returns the token refresh's `account/me?check_session=1`.
    */
   requestsTo: (method: string, endpoint: string) => RecordedRequest[];
+
+  /**
+   * With false, the backend cannot be reached: every later request fails as `fetch`
+   * fails then, whatever the rules, and is still recorded. With true, the rules answer
+   * again.
+   */
+  setReachable: (isReachable: boolean) => void;
 }
 
 /** Requests to `method path` that carry every parameter of `query`. */
@@ -102,6 +109,9 @@ function parseRequest(input: RequestInfo | URL, init?: RequestInit): RecordedReq
   };
 }
 
+/** What `fetch` rejects with, as a `TypeError`, when the backend cannot be reached. */
+const NETWORK_ERROR_MESSAGE = "Failed to fetch";
+
 const describeRequest = (request: RecordedRequest): string =>
   `${request.method} ${request.path}${request.query.size > 0 ? `?${request.query}` : ""}`;
 
@@ -124,11 +134,13 @@ export function stubFetch(fallback?: Responder): FetchStub {
   const rules: Rule[] = [];
   const requests: RecordedRequest[] = [];
   const unanswered: string[] = [];
+  let isReachable = true;
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = parseRequest(input, init);
     requests.push(request);
+    if (!isReachable) throw new TypeError(NETWORK_ERROR_MESSAGE);
     const candidates = rules.filter((rule) => matches(rule, request));
     const mostSpecific = Math.max(...candidates.map((rule) => rule.query.size));
     const responder =
@@ -141,8 +153,7 @@ export function stubFetch(fallback?: Responder): FetchStub {
     const response =
       typeof responder === "function" ? await responder(request) : responder;
 
-    // What fetch rejects with when the backend cannot be reached.
-    if (response === "network-error") throw new TypeError("Failed to fetch");
+    if (response === "network-error") throw new TypeError(NETWORK_ERROR_MESSAGE);
     return makeResponse(response);
   };
   onTestFinished(() => {
@@ -169,15 +180,17 @@ export function stubFetch(fallback?: Responder): FetchStub {
       const pattern = parsePattern(method, endpoint);
       return requests.filter((request) => matches(pattern, request));
     },
+    setReachable: (nextIsReachable) => {
+      isReachable = nextIsReachable;
+    },
   };
 }
 
 /**
  * For `setupTests.ts`: tests have no backend, so a request that no `stubFetch`
  * answers fails at once instead of reaching the network, and fails the test that
- * sent it. Requests sent outside a test are ignored: importing the app's router sends
- * one, because the router starts as on the app's load and its login check reads the
- * account.
+ * sent it. A request sent between tests, such as from a timer of a closed page, fails
+ * the next test of the file.
  */
 export function refuseRequestsWithoutStub(): void {
   let refused: string[] = [];
@@ -186,12 +199,11 @@ export function refuseRequestsWithoutStub(): void {
     refused.push(description);
     throw new Error(`Tests have no backend; answer ${description} with stubFetch`);
   };
-  beforeEach(() => {
-    refused = [];
-  });
   afterEach(() => {
-    if (refused.length > 0) {
-      throw new Error(`Requests that no stubFetch answered: ${refused.join(", ")}`);
+    const unanswered = refused;
+    refused = [];
+    if (unanswered.length > 0) {
+      throw new Error(`Requests that no stubFetch answered: ${unanswered.join(", ")}`);
     }
   });
 }

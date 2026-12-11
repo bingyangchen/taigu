@@ -18,7 +18,7 @@ import stockInfo, {
   fetchMarketIndexHistoricalPrices,
   fetchRealtimeMarketIndex,
 } from "../../../redux/slices/StockInfoSlice";
-import router from "../../../router";
+import appRoutes from "../../../router";
 import LocalDatabase from "../../../storage/localDatabase";
 import { endRipples } from "../../../testing/animation";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
@@ -366,7 +366,7 @@ test("[MKT-R14.2] opens both charts on a direct visit and returns to the dashboa
 test.each(["/market-index/tse", "/market-index/otc"])(
   "[MKT-R14.13] uses the not-found route for %s",
   (path) => {
-    expect(matchRoutes(router.routes, path)?.at(-1)?.route.path).toBe("*");
+    expect(matchRoutes(appRoutes, path)?.at(-1)?.route.path).toBe("*");
   },
 );
 

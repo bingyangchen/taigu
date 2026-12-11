@@ -311,7 +311,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 describe("trade record fields", () => {
@@ -1985,7 +1984,6 @@ describe("no network while editing", () => {
 
   afterEach(() => {
     network.setOnline(true);
-    vi.unstubAllGlobals();
   });
 
   test("[ACCT-R18.14] keeps the form usable while there is no network", async () => {
