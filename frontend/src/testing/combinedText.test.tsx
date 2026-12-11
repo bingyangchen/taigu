@@ -70,3 +70,29 @@ test("names the text when more than one element has it", () => {
     'Found 2 elements whose whole text is "庫存1張".',
   );
 });
+
+test("matches a RegExp against the whole text of the innermost element", () => {
+  render(
+    <ul>
+      <li>
+        <span>本月持股</span>
+        <span>2 / 10</span>
+      </li>
+      <li>
+        <span>關注</span>
+        <span>12 / 20</span>
+      </li>
+    </ul>,
+  );
+
+  const holdings = getByCombinedText(/^(.*)?持股(.*\s)?2 \/ 10$/);
+
+  expect(holdings.tagName).toBe("LI");
+  expect(queryByCombinedText(/^(.*)?關注(.*\s)?2 \/ 20$/)).toBeNull();
+  expect(() => getByCombinedText(/^(.*)?關注(.*\s)?2 \/ 20$/)).toThrow(
+    "Unable to find an element whose whole text is /^(.*)?關注(.*\\s)?2 \\/ 20$/.",
+  );
+  expect(() => getByCombinedText(/\/ \d+$/)).toThrow(
+    "Found 2 elements whose whole text is /\\/ \\d+$/.",
+  );
+});
