@@ -4,7 +4,6 @@
 import { screen, within } from "@testing-library/react";
 import type { EChartsOption, TooltipComponentOption } from "echarts";
 import type { DataRouter } from "react-router-dom";
-import { onTestFinished } from "vitest";
 
 import type {
   Account,
@@ -134,26 +133,13 @@ export function stubAdminBackend(responses: AdminResponses = {}): FetchStub {
     "admin/subscriptions",
     responses.subscriptions ?? { body: EMPTY_SUBSCRIPTIONS },
   );
-  // This rule would also answer a later page, which carries a cursor too, so such a
-  // request fails the test as a request without a response does, unless the test
-  // answers it with a rule of its own.
-  const unansweredPages: string[] = [];
-  backend.on("get", "admin/issue-reports?filter=unhandled", (request) => {
-    if (request.query.has("cursor")) {
-      unansweredPages.push(`get ${request.path}?${request.query}`);
-      throw new Error(
-        `No response for the later page get ${request.path}?${request.query}`,
-      );
-    }
-    return { body: responses.unhandledReports ?? { reports: [], next_cursor: null } };
-  });
-  onTestFinished(() => {
-    if (unansweredPages.length > 0) {
-      throw new Error(
-        `stubAdminBackend had no response for: ${unansweredPages.join(", ")}`,
-      );
-    }
-  });
+  // A later page carries a cursor too, which this rule would also match; declining
+  // it leaves the page unanswered unless the test answers it with a rule of its own.
+  backend.on("get", "admin/issue-reports?filter=unhandled", (request) =>
+    request.query.has("cursor")
+      ? undefined
+      : { body: responses.unhandledReports ?? { reports: [], next_cursor: null } },
+  );
   return backend;
 }
 

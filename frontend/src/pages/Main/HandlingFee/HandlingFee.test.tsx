@@ -11,7 +11,7 @@ import { renderApp } from "../../../testing/app";
 import { getChartOption, getRenderedChartOptions } from "../../../testing/chart";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
 import { getLabeledBlock } from "../../../testing/labeledBlock";
-import { stubMainStartup } from "../../../testing/mainStartup";
+import { stubMainStartup, waitForMainStartup } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import {
   DESKTOP,
@@ -70,17 +70,11 @@ function answerRecords(
   backend.on("get", "handling-fee/discount", { body: { data: discounts } });
 }
 
-/**
- * Opens `path` in the whole app and waits until the records have loaded: the page
- * reads the holdings' prices once it has the trade records. Most tests hold stock, so
- * that read carries `sids`, which `waitForMainStartup` does not wait for.
- */
+/** Opens `path` in the whole app and waits until `Main` has loaded the records. */
 async function openPage(path: string, viewport: Viewport = DESKTOP) {
   mockViewport(viewport);
   const router = renderApp(path);
-  await waitFor(() =>
-    expect(backend.requestsTo("get", "market/current-stock-info")).not.toEqual([]),
-  );
+  await waitForMainStartup();
   return router;
 }
 
