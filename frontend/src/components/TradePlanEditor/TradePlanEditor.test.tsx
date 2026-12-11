@@ -175,7 +175,6 @@ async function receiveSecurityTypes(): Promise<void> {
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 test("[PLAN-R5.6] shows the saved plan", async () => {

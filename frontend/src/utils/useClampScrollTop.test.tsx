@@ -1,11 +1,7 @@
 import { renderHook } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { useClampScrollTop } from "./useClampScrollTop";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 function makeScroller(): {
   scroller: HTMLDivElement;
