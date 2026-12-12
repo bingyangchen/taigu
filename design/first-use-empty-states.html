@@ -435,8 +435,7 @@
         }
       }
 
-      /* Onboarding card: what Taigu works out for you, a 示意 preview, one action. */
-      /* Not a card: the 示意 preview is the one framed element, so no card sits in a card. */
+      /* Onboarding: what Taigu works out for you and where to start; not a card, so the two cards below it stay the only framed elements. */
       .onboarding {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -480,130 +479,11 @@
         line-height: var(--line-height-relaxed);
       }
 
-      .onboarding_copy ul {
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-100);
-        margin: var(--space-050) 0 0;
-        padding: 0;
-        list-style: none;
-        font-size: var(--font-size-sm);
-      }
-
-      .onboarding_copy li {
-        display: flex;
-        align-items: center;
-        gap: var(--space-100);
-      }
-
-      .onboarding_copy li svg {
-        flex: none;
-        fill: var(--color-text-accent);
-      }
-
       .onboarding_copy .empty_actions {
         justify-content: flex-start;
       }
 
-      /* The preview: a miniature of the filled dashboard, labelled 示意 (ui-guidelines 資料語意與狀態). */
-      .preview {
-        position: relative;
-        display: grid;
-        grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-        gap: var(--space-150);
-        padding: var(--space-250);
-        border-radius: var(--radius-2xl);
-        background: var(--color-bg-frosted);
-        box-shadow: var(--shadow-sm);
-      }
-
-      .preview_head {
-        display: flex;
-        align-items: center;
-        gap: var(--space-100);
-      }
-
-      .preview_badge {
-        padding: var(--space-025) var(--space-100);
-        border-radius: var(--radius-pill);
-        background: var(--color-bg-muted);
-        color: var(--color-text-secondary);
-        font-size: var(--font-size-caption);
-      }
-
-      .preview_label {
-        color: var(--color-text-secondary);
-        font-size: var(--font-size-caption);
-      }
-
-      .preview_amount {
-        font-size: var(--font-size-xl);
-        font-weight: var(--font-weight-bold);
-        color: var(--color-text-accent-large);
-      }
-
-      .preview svg {
-        display: block;
-        width: 100%;
-        height: auto;
-      }
-
-      .preview_side {
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-end;
-        gap: var(--space-100);
-      }
-
-      .preview_side svg {
-        width: min(100%, 112px);
-        margin: var(--space-200) auto var(--space-050);
-      }
-
-      .preview_stat {
-        display: flex;
-        justify-content: space-between;
-        padding: var(--space-075) 0;
-        border-top: 1px solid var(--color-border-subtle);
-        font-size: var(--font-size-caption);
-      }
-
-      .preview_stat .up {
-        color: var(--color-price-up);
-      }
-
-      .preview_stat .down {
-        color: var(--color-price-down);
-      }
-
-      @media (width < 600px), (height < 480px) {
-        .preview {
-          grid-template-columns: 1fr;
-        }
-
-        .preview_side {
-          display: grid;
-          grid-template-columns: auto 1fr;
-          align-items: center;
-          gap: var(--space-150);
-        }
-
-        .preview_side .preview_stat {
-          grid-column: 2;
-        }
-
-        .preview_side svg {
-          grid-row: 1 / span 2;
-          width: 72px;
-          margin: 0;
-        }
-
-        .preview_chart {
-          aspect-ratio: 5 / 1;
-        }
-      }
-
-      /* Variant B: what the dashboard works out, as three rows with the app's icons, no numbers. */
+      /* What the dashboard works out, as three rows with the app's icons and no numbers (plan decision). */
       .features {
         display: flex;
         flex-direction: column;
@@ -843,7 +723,7 @@
       }
     </style>
   </head>
-  <body data-screen="dashboard" data-state="empty" data-tab="holding" data-onboarding="features">
+  <body data-screen="dashboard" data-state="empty" data-tab="holding">
     <div class="draft_controls" data-draft-controls>
       <fieldset>
         <legend>畫面</legend>
@@ -862,11 +742,6 @@
         <button type="button" data-set="state" data-value="no-results" data-for="records plans">查無結果</button>
         <button type="button" data-set="state" data-value="other-data" data-for="market">有其他資料</button>
         <button type="button" data-set="state" data-value="load-failed">讀取失敗</button>
-      </fieldset>
-      <fieldset>
-        <legend>新手引導</legend>
-        <button type="button" data-set="onboarding" data-value="features" data-for="dashboard">A 功能說明（建議）</button>
-        <button type="button" data-set="onboarding" data-value="preview" data-for="dashboard">B 示意圖</button>
       </fieldset>
       <fieldset>
         <legend>市場分頁</legend>
@@ -942,28 +817,6 @@
 
       const pageTitle = `<div class="page_title" aria-hidden="true">${ph("5em", "1em")}</div>`;
 
-      // A miniature of the filled dashboard. Round, obviously made-up numbers.
-      const preview = `
-        <figure class="preview" aria-label="儀表板示意圖" style="margin: 0">
-          <div>
-            <div class="preview_head"><span class="preview_label">投入金額</span><span class="preview_badge">示意</span></div>
-            <div class="preview_amount">$1,000,000</div>
-            <svg class="preview_chart" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M0 70 L25 66 L50 60 L75 61 L100 48 L125 44 L150 30 L175 26 L200 14 L200 80 L0 80 Z" fill="var(--color-chart-accent-wash)" />
-              <path d="M0 70 L25 66 L50 60 L75 61 L100 48 L125 44 L150 30 L175 26 L200 14" fill="none" stroke="var(--color-chart-accent)" stroke-width="2.5" stroke-linejoin="round" />
-            </svg>
-          </div>
-          <div class="preview_side">
-            <svg viewBox="0 0 42 42" aria-hidden="true">
-              <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--color-chart-category-1)" stroke-width="6" stroke-dasharray="50 50" transform="rotate(-90 21 21)" />
-              <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--color-chart-category-2)" stroke-width="6" stroke-dasharray="30 70" stroke-dashoffset="-50" transform="rotate(-90 21 21)" />
-              <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--color-chart-category-3)" stroke-width="6" stroke-dasharray="20 80" stroke-dashoffset="-80" transform="rotate(-90 21 21)" />
-            </svg>
-            <div class="preview_stat"><span>年化報酬率</span><b class="up">+6.00%</b></div>
-            <div class="preview_stat"><span>實現損益</span><b class="down">-$3,000</b></div>
-          </div>
-        </figure>`;
-
       // REC-R29: a failed read is never shown as "no data yet".
       const loadFailed = () =>
         emptyState({
@@ -989,7 +842,7 @@
       const marketTabs = () => `<div class="market_tabs" aria-hidden="true">${ph("168px", "40px")}</div>`;
 
       const screens = {
-        dashboard(state, _, onboardingVariant) {
+        dashboard(state) {
           if (state === "sold-out") {
             const cardPh = `<div class="summary_card">${ph("4em", "0.9em")}${ph("4em", "1.2em")}</div>`;
             return `<div class="dash_full">
@@ -1021,22 +874,7 @@
                   ${button("新增交易紀錄", "primary_fill")}
                   ${button("搜尋股票", "primary")}
                 </div>`;
-          // A (recommended): the three things the dashboard works out, with the app's own icons and no numbers.
-          // B: a miniature dashboard with made-up numbers, labelled 示意.
-          const body =
-            onboardingVariant === "preview"
-              ? `<div class="onboarding_copy">
-                  <h2 id="onboardingTitle">從第一筆交易開始</h2>
-                  <p>記下每一筆買進與賣出，Taigu 會替你整理持股、算出報酬。已經有持股的話，從當初買進的那一筆開始記。</p>
-                  <ul>
-                    <li>${svg("check", 14)}投入金額與每天的變化</li>
-                    <li>${svg("check", 14)}每檔持股的成本、市值與比例</li>
-                    <li>${svg("check", 14)}年化報酬率與實現損益</li>
-                  </ul>
-                  ${actions}
-                </div>
-                ${preview}`
-              : `<div class="onboarding_copy">
+          const body = `<div class="onboarding_copy">
                   <h2 id="onboardingTitle">從第一筆交易開始</h2>
                   <p>記下每一筆買進與賣出，Taigu 會替你整理持股、算出報酬。已經有持股的話，從當初買進的那一筆開始記。</p>
                   ${actions}
@@ -1173,7 +1011,7 @@
       };
 
       function render() {
-        const { screen, state, tab, onboarding } = document.body.dataset;
+        const { screen, state, tab } = document.body.dataset;
 
         document.getElementById("sidebar").innerHTML = sidebarItem.repeat(6);
         document.getElementById("bottomNav").innerHTML = bottomNavItem.repeat(5);
@@ -1188,7 +1026,7 @@
         document.getElementById("content").innerHTML =
           state === "load-failed"
             ? failedScreen[screen](tab)
-            : screens[screen](validState ? state : "empty", tab, onboarding);
+            : screens[screen](validState ? state : "empty", tab);
 
         document.querySelectorAll("[data-set]").forEach((el) => {
           const forScreens = el.dataset.for?.split(" ");
