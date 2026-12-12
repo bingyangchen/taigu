@@ -62,7 +62,7 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
 ## Rationales
 
-- Write a rationale only where a future agent reading the text would plausibly propose a rejected option again, or take the choice for a mistake and fix it, such as two related rules that treat similar cases differently, or a choice that overrides a framework's default. Every rationale is one more paragraph that a reader goes through to find the decisions that matter. So write none in either of these cases:
+- Write a rationale where, and only where, a future agent reading the text would plausibly propose a rejected option again, or take the choice for a mistake and fix it, such as two related rules that treat similar cases differently, or a choice that overrides a framework's default. Every rationale is one more paragraph that a reader goes through to find the decisions that matter. So write none in either of these cases:
   - The choice is what anyone would think of first, such as disabling a button while its request runs, computing a derived value when it is read instead of storing it, or following a framework's default.
   - Every rejected option is clearly worse than the choice, such as a shared axis for two indexes whose values differ by two orders of magnitude.
 

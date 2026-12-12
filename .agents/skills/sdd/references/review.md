@@ -34,7 +34,7 @@ The procedures run two kinds of review, each in a sub-agent that does not share 
 Handle each finding that holds by the first of these cases that applies. Where the procedures differ, the case says so.
 
 - A finding that asks the specs to gain a rule or scenario that `references/spec-conventions.md` keeps out of a spec, whatever its label, adds nothing: list it to the user in one line and set it aside. A finding about such text already in the specs is Too Detailed instead, below.
-- Too Detailed: remove the text, scenario, or rationale from the specs on the branch, together with every test mark and `tests/manual/` section that names a removed scenario, and list each removal to the user in one line. A pre-existing Too Detailed finding stays on `main` as it is; list it to the user in one line.
+- Too Detailed: remove the text, scenario, or rationale from the specs on the branch, and with a removed rationale that links to a plan's "決策", that entry, writing its outcome where step 4 of `references/plan.md` says, together with every test mark and `tests/manual/` section that names a removed scenario, and list each removal to the user in one line. A pre-existing Too Detailed finding stays on `main` as it is; list it to the user in one line.
 - In a backfill:
   - A finding that the spec does not match `main`: fix the spec text.
   - A finding that shows `main` behaves wrongly, including a pre-existing problem about the capability's own behavior: handle it as step 4 of `references/backfill.md` does.
@@ -76,7 +76,7 @@ The sub-agent decides what to report as follows:
   - A problem in a sentence or line of code that the branch adds or rewrites, even when the one it replaces had the same problem.
   - A problem that only an input, state, or caller that the branch adds can reach, even when it shows up in text or code the branch leaves unchanged.
 - The sub-agent reports a pre-existing problem like any other finding, marked as pre-existing, and never drops it as out of scope.
-- A plan's "決策" section, and a change's agreed "做法" and "Spec 變更", record choices the user made or approves with the plan. The sub-agent does not report a recorded choice's conclusion again unless it contradicts spec text, but still reports a "決策" entry that `references/plan.md` does not let "決策" hold and a rationale that "Rationales" in `references/spec-conventions.md` says not to write.
+- A plan's "決策" section, and a change's agreed "做法" and "Spec 變更", record choices the user made or approves with the plan. The sub-agent does not report a recorded choice's conclusion again unless it contradicts spec text; whether its rationale may be written is still checked as Too Detailed.
 - A rare Wrong Behavior finding is not reported unless its result loses the user's data, gets an amount wrong, or breaks access control. A finding is rare when its situation needs several uncommon conditions at once, such as editing the same record on two devices in the minute the Standard plan expires, or occurs only while developing, such as during `make start`.
 
 The sub-agent numbers the findings in the order it reports them, prefixed with the round, such as `2.3` for the third finding of round 2; the parent agent tells the sub-agent which round it runs. The report holds only the following, in this order, and nothing about what the sub-agent checked and found sound or why it found nothing:
@@ -157,7 +157,7 @@ Every code review checks the following, each item followed by the label of the f
 - No scenario that an automated test could assert relies on a `tests/manual/` section alone, as `references/spec-conventions.md` describes for choosing a level. (Test Gap)
 - Each decision, constraint, or mechanism that code must keep, or the tested behavior it rests on, that the change adds or alters is recorded where and as `references/spec-conventions.md` says, and no record of the changed or removed code, in a comment or in `architecture.md`, is left out of date. (Missing Record)
 - The code respects the constraints recorded where `references/spec-conventions.md` places them, such as checking Free quotas through the entitlements service before a write, and UI code follows `ui-guidelines.md`. (Wrong Behavior)
-- Database migrations and API changes keep the frontend in production working while the API server and the frontend deploy at different times (see the deployment section of `architecture.md`), and match what the plan's "做法要點" or the agreed "做法" says about them. (Wrong Behavior)
+- Database migrations and API changes keep the frontend in production working while the API server and the frontend deploy at different times (see the deployment section of `architecture.md`), and match what the plan's "做法要點" or the agreed "做法" says about them; one that "做法要點" or the "做法" does not name is a departure. (Wrong Behavior)
 - Every legal page that the changes make outdated is updated with the text the user agreed to. (Wrong Behavior)
 
 For an implementation, the sub-agent also:
