@@ -90,23 +90,23 @@ fi
 
 if should_run codespell; then
     printf "${BLUE}Running codespell...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps -v "$(pwd):/app:ro" \
       api-server codespell --config=.codespellrc
     printf "Passed!\n\n"
 fi
 
 if should_run ruff; then
     printf "${BLUE}Running Ruff...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps -v "$(pwd):/app:ro" \
       api-server ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps -v "$(pwd):/app:ro" \
       api-server ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
     printf "\n"
 fi
 
 if should_run prettier; then
     printf "${BLUE}Running Prettier...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm frontend npm run format:check
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps frontend npm run format:check
     printf "\n"
 fi
 
@@ -140,7 +140,7 @@ fi
 
 if should_run eslint; then
     printf "${BLUE}Running ESLint...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm frontend npm run lint
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps frontend npm run lint
 fi
 
 if [ -z "$skipped" ]; then
