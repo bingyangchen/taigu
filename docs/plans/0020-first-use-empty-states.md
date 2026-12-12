@@ -1,7 +1,7 @@
 ---
 id: "0020"
 title: first-use-empty-states
-status: draft
+status: approved
 specs:
   - docs/specs/performance.md
   - docs/specs/holdings.md
