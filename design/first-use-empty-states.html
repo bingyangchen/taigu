@@ -531,7 +531,7 @@
         }
       }
 
-      /* Every stock sold: the real layout (Dashboard.module.scss), only the ring is in scope. */
+      /* HOLD-R9: every stock sold drops the 投資組合 card; holdings without a price keep it with an empty ring. */
       .dash_full {
         display: grid;
         grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
@@ -740,6 +740,7 @@
         <button type="button" data-set="state" data-value="dividends" data-for="dashboard">只有現金股利</button>
         <button type="button" data-set="state" data-value="dividends-discounts" data-for="dashboard">現金股利與手續費折讓</button>
         <button type="button" data-set="state" data-value="sold-out" data-for="dashboard">持股都賣出</button>
+        <button type="button" data-set="state" data-value="no-price" data-for="dashboard">持股沒有價格</button>
         <button type="button" data-set="state" data-value="no-results" data-for="records plans">查無結果</button>
         <button type="button" data-set="state" data-value="other-data" data-for="market">有其他資料</button>
         <button type="button" data-set="state" data-value="load-failed">讀取失敗</button>
@@ -844,7 +845,7 @@
 
       const screens = {
         dashboard(state) {
-          if (state === "sold-out") {
+          if (state === "sold-out" || state === "no-price") {
             const cardPh = `<div class="summary_card">${ph("4em", "0.9em")}${ph("4em", "1.2em")}</div>`;
             return `<div class="dash_full">
               <div>
@@ -852,7 +853,7 @@
                 <div class="card invested_ph" aria-label="投入金額（不在這次範圍）">${ph("4em", "1em")}${ph("9em", "2.4em")}</div>
               </div>
               <div>
-                <div class="portfolio">
+                ${state === "no-price" ? `<div class="portfolio">
                   <div class="portfolio_title">投資組合</div>
                   <div class="ring">
                     <svg viewBox="0 0 42 42" aria-hidden="true">
@@ -860,7 +861,7 @@
                     </svg>
                     <div class="ring_center">目前市值<strong>$0</strong></div>
                   </div>
-                </div>
+                </div>` : ""}
                 ${cardPh.repeat(3)}
               </div>
             </div>`;
@@ -1023,7 +1024,7 @@
         const validState =
           state === "empty" ||
           state === "load-failed" ||
-          (["dividends", "dividends-discounts", "sold-out"].includes(state) && screen === "dashboard") ||
+          (["dividends", "dividends-discounts", "sold-out", "no-price"].includes(state) && screen === "dashboard") ||
           (state === "no-results" && (screen === "records" || screen === "plans")) ||
           (state === "other-data" && screen === "market");
         document.getElementById("content").innerHTML =
