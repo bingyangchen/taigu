@@ -73,6 +73,24 @@
         display: none;
       }
 
+      /* ---------- Placeholders ---------- */
+      /*
+       * Grey blocks stand in for everything this plan does not change (navigation,
+       * the index card, page titles, cards whose look stays as it is), so the eye
+       * lands only on what the plan changes. Static, unlike Skeleton, so they do
+       * not read as a loading state.
+       */
+      .ph {
+        display: block;
+        flex: none;
+        background: var(--color-bg-subtle);
+        border-radius: var(--radius-pill);
+      }
+
+      .ph_icon {
+        border-radius: var(--radius-sm);
+      }
+
       /* ---------- App shell stand-ins ---------- */
       .shell {
         display: flex;
@@ -130,8 +148,8 @@
           align-items: center;
         }
 
-        .sidebar span {
-          font-size: 0;
+        .sidebar .ph_label {
+          display: none;
         }
       }
 
@@ -849,18 +867,19 @@
           ${withSort ? '<span class="sort">市值</span>' : ""}
         </div>`;
 
-      const navItems = [
-        ["dashboard", "home", "儀表板"],
-        ["market", "chart", "市場"],
-        ["records", "history", "歷史紀錄"],
-        ["plans", "pin", "買賣計畫"],
-      ];
+      const ph = (width, height, extra = "") =>
+        `<i class="ph ${extra}" style="width: ${width}; height: ${height}"></i>`;
 
+      // The sidebar has six items (four pages, 新增, 搜尋); the bottom bar has five.
+      const sidebarItem = `<span>${ph("18px", "18px", "ph_icon")}${ph("4em", "0.8em", "ph_label")}</span>`;
+      const bottomNavItem = `<span>${ph("20px", "20px", "ph_icon")}${ph("2.5em", "0.7em")}</span>`;
+
+
+      const indexColumn = `<div>${ph("4em", "0.8em")}${ph("6em", "1.4em")}${ph("7em", "0.8em")}</div>`;
       const indexCard = `
-        <section class="card index_card" aria-label="大盤指數（示意）">
-          <div><span>加權指數</span><strong>36,814.39</strong><em>▼2,065.73 (5.31%)</em></div>
-          <div><span>櫃買指數</span><strong>290.7</strong><em>▼19.57 (6.31%)</em></div>
-        </section>`;
+        <section class="card index_card" aria-label="大盤指數（不在這次範圍）">${indexColumn}${indexColumn}</section>`;
+
+      const pageTitle = `<div class="page_title" aria-hidden="true">${ph("5em", "1em")}</div>`;
 
       // A miniature of the filled dashboard. Round, obviously made-up numbers.
       const preview = `
@@ -885,32 +904,28 @@
         </figure>`;
 
       // REC-R29: a failed read is never shown as "no data yet".
-      const loadFailed = (what) =>
+      const loadFailed = () =>
         emptyState({
           icon: "alert",
           failed: true,
-          title: `無法取得你的${what}`,
+          title: "無法取得你的資料",
           text: "可能是網路或服務暫時出了問題，你的資料不會因此遺失。",
           primary: "重試",
         });
 
+      // One title for every page: a page fails when any data it uses fails (REC-R29),
+      // which may not be the data the page is named after.
       const failedScreen = {
-        dashboard: () => `<div class="dashboard">${indexCard}${loadFailed("紀錄")}</div>`,
-        records: () => `<div class="page">${loadFailed("紀錄")}</div>`,
-        plans: () => `<div class="page">${loadFailed("買賣計畫")}</div>`,
-        fee: () => `<div class="page"><h1 class="page_title">費用與稅</h1>${loadFailed("紀錄")}</div>`,
-        market: (tab) => `<div class="page">${marketTabs(tab === "holding")}${loadFailed(tab === "holding" ? "紀錄" : "關注的股票")}</div>`,
-        earning: () => `<div class="page"><h1 class="page_title">收益分析</h1>${loadFailed("紀錄")}</div>`,
+        dashboard: () => `<div class="dashboard">${indexCard}${loadFailed()}</div>`,
+        records: () => `<div class="page">${loadFailed()}</div>`,
+        plans: () => `<div class="page">${loadFailed()}</div>`,
+        fee: () => `<div class="page">${pageTitle}${loadFailed()}</div>`,
+        market: () => `<div class="page">${marketTabs()}${loadFailed()}</div>`,
+        earning: () => `<div class="page">${pageTitle}${loadFailed()}</div>`,
       };
 
-      const marketTabs = (isHolding) => `
-            <div class="SegmentedControl_main SegmentedControl_subtle market_tabs">
-              <div class="SegmentedControl_list" role="tablist" aria-label="市場資料分類" style="--active-index: ${isHolding ? 0 : 1}; --option-count: 2; --option-width: 80px">
-                <div class="SegmentedControl_sliding_background"></div>
-                <button type="button" class="SegmentedControl_trigger" role="tab" aria-selected="${isHolding}" data-state="${isHolding ? "active" : "inactive"}">持股</button>
-                <button type="button" class="SegmentedControl_trigger" role="tab" aria-selected="${!isHolding}" data-state="${!isHolding ? "active" : "inactive"}">關注</button>
-              </div>
-            </div>`;
+      // The tabs do not change; the empty state's title tells which tab is showing.
+      const marketTabs = () => `<div class="market_tabs" aria-hidden="true">${ph("168px", "40px")}</div>`;
 
       const screens = {
         dashboard(state) {
@@ -938,8 +953,8 @@
                   </div>
                   <p class="ring_caption">有持股後，這裡會依市值畫出每檔股票的比例。</p>
                   <div class="summary_card"><span>年化報酬率<small>有交易紀錄才算得出</small></span><strong>--</strong></div>
-                  <div class="summary_card">實現損益<strong class="up">+$1,500</strong></div>
-                  <div class="summary_card">費用與稅(-)<strong>$0</strong></div>
+                  <div class="summary_card">${ph("4em", "1em")}${ph("5em", "1.2em")}</div>
+                  <div class="summary_card">${ph("5em", "1em")}${ph("3em", "1.2em")}</div>
                 </div>
               </div>
             </div>`;
@@ -1012,10 +1027,10 @@
 
         fee() {
           return `<div class="page">
-            <h1 class="page_title">費用與稅</h1>
+            ${pageTitle}
             <div class="fee">
               <section class="card">
-                <div class="fee_total"><span>累積費用與稅</span><strong>$0</strong></div>
+                <div class="fee_total">${ph("6em", "1em")}${ph("3em", "2.4em")}</div>
                 ${emptyState({
                   compact: true,
                   title: "還沒有交易紀錄",
@@ -1042,7 +1057,7 @@
           const isHolding = tab === "holding";
           const hasOther = state === "other-data";
           return `<div class="page">
-            ${marketTabs(isHolding)}
+            ${marketTabs()}
             <div class="metrics">
               <span>${isHolding ? "持股檔數" : "關注檔數"}<strong>0</strong></span>
               <span>今日上漲<strong>0</strong></span>
@@ -1072,7 +1087,7 @@
 
         earning() {
           return `<div class="page">
-            <h1 class="page_title">收益分析</h1>
+            ${pageTitle}
             ${emptyState({
               icon: "chart",
               title: "還沒有實現的收益",
@@ -1084,27 +1099,12 @@
         },
       };
 
-      const currentNav = { dashboard: "dashboard", fee: "dashboard", earning: "dashboard" };
-
       function render() {
         const { screen, state, tab } = document.body.dataset;
-        const active = currentNav[screen] ?? screen;
 
-        document.getElementById("sidebar").innerHTML =
-          navItems
-            .map(
-              ([key, icon, label]) =>
-                `<span ${key === active ? 'aria-current="page"' : ""}>${svg(icon, 18)}${label}</span>`,
-            )
-            .join("") + `<span>${svg("plus", 18)}新增</span><span>${svg("search", 18)}搜尋</span>`;
-
-        document.getElementById("bottomNav").innerHTML = navItems
-          .map(
-            ([key, icon, label]) =>
-              `<span ${key === active ? 'aria-current="page"' : ""}>${svg(icon, 20)}${label}</span>`,
-          )
-          .join("") + `<span>${svg("user", 20)}帳號</span>`;
-        document.getElementById("fab").innerHTML = svg("plus", 22);
+        document.getElementById("sidebar").innerHTML = sidebarItem.repeat(6);
+        document.getElementById("bottomNav").innerHTML = bottomNavItem.repeat(5);
+        document.getElementById("fab").innerHTML = ph("22px", "22px", "ph_icon");
 
         const validState =
           state === "empty" ||
