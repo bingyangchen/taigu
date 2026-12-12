@@ -115,7 +115,7 @@ If the list is empty, go on without asking anything. Otherwise settle each item 
 - Write a PR body for the user, who reads it to decide whether to merge and what to do after merging. Write a sentence only if the user, without it, could decide or act differently. So a PR body leaves out:
   - What the diff or CI already shows, such as which files changed, how a test works, what each test covers, and how many tests pass.
   - How the work went, such as how a problem was found, what an early judgment was, which tools you used, and how you ran a check that passed.
-  - A section of its template that would hold nothing, unless the template asks it to say 「無」.
+  - A section of its template that would hold nothing.
 - Run every manual check you can before opening or updating a PR. A PR body says nothing about a check you ran and that passed. Its manual checklist lists only the checks you could not run, such as ones that need a real device, the user's own account, or a real payment, each with the reason under it, so the user sees what is left to do. A check you could run only in a way that differs from its steps has not passed when the difference could let a problem through: list it as one you could not run.
 - Assign every PR you open to the user who directed the work: `gh pr create --assignee @me`, which resolves to the account `gh` is logged in as. If `gh` is logged in as a bot or someone other than that user, ask the user who to assign.
 - Every time you push new content to a branch that has an open PR, check whether the PR title and description still match the branch's latest state, and update them if they do not.
