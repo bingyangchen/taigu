@@ -74,6 +74,15 @@
         ],
         "createdAt": "2026-12-06T13:46:15.751Z",
         "reason": "ui-guidelines.md 文字對比 sets 3:1 for secondary text at 14-16px; the flagged pairs are --color-text-secondary at 4.1:1 and 3.7:1"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "design/first-use-empty-states.html"
+        ],
+        "createdAt": "2026-12-12T07:27:18.605Z",
+        "reason": "Claude judged false positive: the hits are Skeleton_skeletonShimmer loading shimmers in design/shared/components.css; this draft uses no Skeleton class, and prefers-reduced-motion already disables them"
       }
     ]
   }

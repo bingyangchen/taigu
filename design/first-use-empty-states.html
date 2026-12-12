@@ -1,0 +1,1129 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>新帳號的空狀態｜Taigu 設計稿</title>
+    <link rel="stylesheet" href="shared/components.css" />
+    <script src="shared/device-board.js"></script>
+    <style>
+      html,
+      body {
+        margin: 0;
+      }
+
+      body {
+        min-height: 100dvh;
+        background: linear-gradient(
+          180deg,
+          var(--color-bg-shell-top) 0%,
+          var(--color-bg-shell-bottom) 100%
+        );
+        color: var(--color-text-primary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ---------- Draft controls (shown above the board only) ---------- */
+      .draft_controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-200) var(--space-400);
+        padding: var(--space-200) var(--space-300);
+        font-size: var(--font-size-sm);
+      }
+
+      .draft_controls fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-075);
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .draft_controls legend {
+        float: left;
+        margin-right: var(--space-100);
+        color: var(--color-text-secondary);
+      }
+
+      .draft_controls button {
+        min-height: 32px;
+        padding: 0 var(--space-150);
+        border: 1px solid var(--color-border-default);
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-surface);
+        color: var(--color-text-primary);
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .draft_controls button[aria-pressed="true"] {
+        border-color: var(--color-border-accent);
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      .draft_controls button[hidden] {
+        display: none;
+      }
+
+      .draft_controls fieldset:not(:has(button:not([hidden]))) {
+        display: none;
+      }
+
+      /* ---------- App shell stand-ins ---------- */
+      .shell {
+        display: flex;
+        min-height: 100dvh;
+      }
+
+      /* Stand-in for MainSideBar: only its width and items matter here. */
+      .sidebar {
+        position: sticky;
+        top: 0;
+        flex: 0 0 var(--layout-sidebar-width);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-050);
+        height: 100dvh;
+        padding: var(--space-200) var(--space-100);
+        box-sizing: border-box;
+        border-right: 1px solid var(--color-border-subtle);
+        background: var(--color-bg-surface);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-nav-sidebar);
+      }
+
+      .sidebar span {
+        display: flex;
+        align-items: center;
+        gap: var(--space-150);
+        padding: var(--space-150);
+        border-radius: var(--radius-lg);
+      }
+
+      .sidebar span[aria-current] {
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent-strong);
+      }
+
+      .sidebar svg {
+        flex: none;
+        fill: currentColor;
+      }
+
+      .content {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .bottom_nav,
+      .fab {
+        display: none;
+      }
+
+      @media (width < 960px) {
+        .sidebar {
+          flex-basis: var(--layout-sidebar-collapsed-width);
+          align-items: center;
+        }
+
+        .sidebar span {
+          font-size: 0;
+        }
+      }
+
+      @media (width < 600px), (height < 480px) {
+        .sidebar {
+          display: none;
+        }
+
+        body {
+          background: linear-gradient(
+            180deg,
+            var(--color-bg-shell-narrow-top) 0%,
+            var(--color-bg-shell-narrow-bottom) 100%
+          );
+        }
+
+        /* Stand-in for the bottom navigation bar. */
+        .bottom_nav {
+          position: fixed;
+          inset: auto 0 0;
+          z-index: 2;
+          display: grid;
+          grid-template-columns: repeat(5, 1fr);
+          height: 64px;
+          padding-bottom: env(safe-area-inset-bottom);
+          border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+          background: var(--color-bg-surface);
+          box-shadow: var(--shadow-md);
+          color: var(--color-text-secondary);
+          font-size: var(--font-size-nav-bar);
+        }
+
+        .bottom_nav span {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: var(--space-050);
+        }
+
+        .bottom_nav span[aria-current] {
+          color: var(--color-text-accent);
+        }
+
+        .bottom_nav svg {
+          fill: currentColor;
+        }
+
+        /* Stand-in for SpeedDial's trigger. */
+        .fab {
+          position: fixed;
+          right: var(--layout-speed-dial-inset-inline-end);
+          bottom: calc(64px + var(--space-200));
+          z-index: 2;
+          display: grid;
+          place-items: center;
+          width: var(--layout-speed-dial-size);
+          height: var(--layout-speed-dial-size);
+          border-radius: var(--radius-circle);
+          background: var(--color-bg-surface);
+          box-shadow: var(--shadow-lg);
+        }
+
+        .fab svg {
+          fill: currentColor;
+        }
+      }
+
+      .page {
+        box-sizing: border-box;
+        width: min(100%, var(--layout-list-max-width));
+        margin: 0 auto;
+        padding: var(--layout-list-page-top-inset) var(--space-400) var(--space-600);
+      }
+
+      @media (width < 600px), (height < 480px) {
+        .page {
+          padding: var(--space-200) var(--space-250) var(--layout-narrow-page-end-clearance);
+        }
+      }
+
+      .page_title {
+        margin: 0 0 var(--space-300);
+        padding-left: var(--space-100);
+        font-size: var(--font-size-page-title);
+        font-weight: var(--font-weight-bold);
+      }
+
+      /* ---------- Shared EmptyState (proposal: decision「共用的空狀態元件」) ---------- */
+      /*
+       * One look for every list and page that has nothing to show yet: an icon in a
+       * soft accent circle, a title, one sentence that says what will appear here,
+       * and up to two actions. No card, like the market page's empty state today, so
+       * the primary button is the only coloured thing the eye lands on.
+       */
+      .empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-150);
+        box-sizing: border-box;
+        width: min(100%, 420px);
+        margin: 0 auto;
+        padding: var(--space-800) var(--space-250) var(--space-600);
+        text-align: center;
+      }
+
+      .empty_icon {
+        display: grid;
+        place-items: center;
+        width: 56px;
+        height: 56px;
+        margin-bottom: var(--space-050);
+        border-radius: var(--radius-circle);
+        background: var(--color-bg-accent-subtle);
+        color: var(--color-text-accent);
+      }
+
+      .empty_icon svg {
+        fill: currentColor;
+      }
+
+      /* A failed read must not look like "nothing here yet" (REC-R29): neutral, not accent. */
+      .empty.failed .empty_icon {
+        background: var(--color-bg-muted);
+        color: var(--color-text-secondary);
+      }
+
+      .empty h2 {
+        margin: 0;
+        font-size: var(--font-size-lg);
+        font-weight: var(--font-weight-bold);
+        line-height: var(--line-height-snug);
+      }
+
+      /* Break Chinese only at punctuation, so no word splits across lines. */
+      .empty h2,
+      .empty p,
+      .onboarding_copy p,
+      .ring_caption,
+      .empty_note {
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+      }
+
+      .empty p {
+        max-width: 340px;
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-normal);
+      }
+
+      .empty_actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--space-100);
+        margin-top: var(--space-100);
+      }
+
+      /* A primary button is at least 44px tall (ui-guidelines 可讀性與操作). */
+      .empty_actions .Button_main,
+      .section_header .Button_main {
+        min-height: 44px;
+      }
+
+      /* Compact: inside a block that already has its own title, such as a card. */
+      .empty.compact {
+        padding: var(--space-400) var(--space-200);
+      }
+
+      /* ---------- Search box (SearchKeywordInput) ---------- */
+      .search_row {
+        display: flex;
+        gap: var(--space-150);
+        margin-bottom: var(--space-200);
+      }
+
+      .search_row .SearchKeywordInput_main {
+        flex: 1;
+        min-height: var(--layout-search-box-height);
+        padding: 0 var(--space-200);
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-surface);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .search_row svg {
+        fill: currentColor;
+      }
+
+      .sort {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--layout-search-box-height);
+        padding: 0 var(--space-250);
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-muted);
+        font-size: var(--font-size-sm);
+        font-weight: var(--font-weight-semibold);
+      }
+
+      /* ---------- Market summary ---------- */
+      .market_tabs {
+        display: inline-flex;
+        margin-bottom: var(--space-200);
+      }
+
+      .metrics {
+        display: flex;
+        justify-content: space-around;
+        margin-bottom: var(--space-200);
+        padding: var(--space-150) 0;
+        border-radius: var(--radius-xl);
+        background: var(--color-bg-muted);
+        font-size: var(--font-size-xs);
+        color: var(--color-text-secondary);
+      }
+
+      .metrics strong {
+        margin-left: var(--space-075);
+        color: var(--color-text-primary);
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-bold);
+        vertical-align: middle;
+      }
+
+      /* ---------- Dashboard ---------- */
+      .dashboard {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-300);
+        box-sizing: border-box;
+        padding: var(--space-400);
+      }
+
+      @media (width < 600px), (height < 480px) {
+        .dashboard {
+          gap: var(--space-400);
+          padding: var(--space-200) 0 var(--layout-narrow-page-end-clearance);
+        }
+      }
+
+      .card {
+        border-radius: var(--radius-2xl);
+        background: var(--color-bg-frosted);
+        box-shadow: var(--shadow-sm);
+      }
+
+      /* Stand-in for MarketIndexSummary, which this plan does not change. */
+      .index_card {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-300);
+        padding: var(--space-200) var(--space-300);
+      }
+
+      .index_card div {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-025);
+      }
+
+      .index_card span {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      .index_card strong {
+        font-size: var(--font-size-xl);
+      }
+
+      .index_card em {
+        color: var(--color-price-down);
+        font-size: var(--font-size-xs);
+        font-style: normal;
+      }
+
+      @media (width < 600px), (height < 480px) {
+        .index_card {
+          margin: 0 var(--space-200);
+        }
+      }
+
+      /* Onboarding card: what Taigu works out for you, a 示意 preview, one action. */
+      /* Not a card: the 示意 preview is the one framed element, so no card sits in a card. */
+      .onboarding {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        gap: var(--space-500);
+        max-width: 1120px;
+        padding: var(--space-400) var(--space-200);
+      }
+
+      @media (width < 1200px) {
+        .onboarding {
+          grid-template-columns: 1fr;
+          gap: var(--space-300);
+          padding: var(--space-200) var(--space-100);
+        }
+      }
+
+      @media (width < 600px), (height < 480px) {
+        .onboarding {
+          padding: 0 var(--space-250);
+        }
+      }
+
+      .onboarding_copy {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-150);
+      }
+
+      .onboarding_copy h2 {
+        margin: 0;
+        font-size: var(--font-size-2xl);
+        font-weight: var(--font-weight-bold);
+        line-height: var(--line-height-tight);
+      }
+
+      .onboarding_copy p {
+        max-width: 420px;
+        margin: 0;
+        color: var(--color-text-secondary);
+        line-height: var(--line-height-relaxed);
+      }
+
+      .onboarding_copy ul {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-100);
+        margin: var(--space-050) 0 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--font-size-sm);
+      }
+
+      .onboarding_copy li {
+        display: flex;
+        align-items: center;
+        gap: var(--space-100);
+      }
+
+      .onboarding_copy li svg {
+        flex: none;
+        fill: var(--color-text-accent);
+      }
+
+      .onboarding_copy .empty_actions {
+        justify-content: flex-start;
+      }
+
+      /* The preview: a miniature of the filled dashboard, labelled 示意 (ui-guidelines 資料語意與狀態). */
+      .preview {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+        gap: var(--space-150);
+        padding: var(--space-250);
+        border-radius: var(--radius-2xl);
+        background: var(--color-bg-frosted);
+        box-shadow: var(--shadow-sm);
+      }
+
+      .preview_head {
+        display: flex;
+        align-items: center;
+        gap: var(--space-100);
+      }
+
+      .preview_badge {
+        padding: var(--space-025) var(--space-100);
+        border-radius: var(--radius-pill);
+        background: var(--color-bg-muted);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      .preview_label {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-caption);
+      }
+
+      .preview_amount {
+        font-size: var(--font-size-xl);
+        font-weight: var(--font-weight-bold);
+        color: var(--color-text-accent-large);
+      }
+
+      .preview svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .preview_side {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        gap: var(--space-100);
+      }
+
+      .preview_side svg {
+        width: min(100%, 112px);
+        margin: var(--space-200) auto var(--space-050);
+      }
+
+      .preview_stat {
+        display: flex;
+        justify-content: space-between;
+        padding: var(--space-075) 0;
+        border-top: 1px solid var(--color-border-subtle);
+        font-size: var(--font-size-caption);
+      }
+
+      .preview_stat .up {
+        color: var(--color-price-up);
+      }
+
+      .preview_stat .down {
+        color: var(--color-price-down);
+      }
+
+      @media (width < 600px), (height < 480px) {
+        .preview {
+          grid-template-columns: 1fr;
+        }
+
+        .preview_side {
+          display: grid;
+          grid-template-columns: auto 1fr;
+          align-items: center;
+          gap: var(--space-150);
+        }
+
+        .preview_side .preview_stat {
+          grid-column: 2;
+        }
+
+        .preview_side svg {
+          grid-row: 1 / span 2;
+          width: 72px;
+          margin: 0;
+        }
+
+        .preview_chart {
+          aspect-ratio: 5 / 1;
+        }
+      }
+
+      /* Dashboard with some records but no trade records (only cash dividends). */
+      .dash_partial {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+        gap: var(--space-250);
+      }
+
+      @media (width < 1200px) {
+        .dash_partial {
+          grid-template-columns: 1fr;
+          gap: var(--space-300);
+        }
+      }
+
+      .invested {
+        display: flex;
+        flex-direction: column;
+        padding: var(--space-300);
+      }
+
+      .invested .empty {
+        flex-grow: 1;
+        justify-content: center;
+      }
+
+      .invested .label,
+      .portfolio_title {
+        color: var(--color-text-secondary);
+      }
+
+      /* With no trade records the $0 is a fact, not a result: plain, not the hero number. */
+      .invested .amount {
+        font-size: var(--font-size-2xl);
+        font-weight: var(--font-weight-bold);
+      }
+
+      .portfolio {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-150);
+      }
+
+      .portfolio_title {
+        text-align: center;
+      }
+
+      .ring {
+        position: relative;
+        width: min(100%, 200px);
+        margin: 0 auto;
+      }
+
+      .ring svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .ring_center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-025);
+        font-size: var(--font-size-xs);
+        color: var(--color-text-secondary);
+      }
+
+      .ring_center strong {
+        color: var(--color-text-primary);
+        font-size: var(--font-size-xl);
+      }
+
+      .ring_caption {
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+        text-align: center;
+      }
+
+      .summary_card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: var(--space-200) var(--space-250);
+        border-radius: var(--radius-xl);
+        background: var(--color-bg-frosted);
+        box-shadow: var(--shadow-sm);
+        color: var(--color-text-secondary);
+      }
+
+      .summary_card strong {
+        color: var(--color-text-primary);
+        font-size: var(--font-size-lg);
+      }
+
+      .summary_card .up {
+        color: var(--color-price-up);
+      }
+
+      .summary_card small {
+        display: block;
+        margin-top: var(--space-025);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-xs);
+      }
+
+      @media (width < 600px), (height < 480px) {
+        .dash_partial {
+          padding: 0 var(--space-200);
+        }
+
+        /* Like the real dashboard, the narrow layout drops this block's card. */
+        .invested {
+          padding: 0 var(--space-050);
+          background: transparent;
+          box-shadow: none;
+        }
+
+        .ring {
+          width: 120px;
+        }
+      }
+
+      /* ---------- Handling fee ---------- */
+      .fee {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: var(--space-300);
+      }
+
+      @media (width < 960px) {
+        .fee {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .fee_total {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-050);
+        padding: var(--space-400) var(--space-300) 0;
+      }
+
+      .fee_total span {
+        color: var(--color-text-secondary);
+      }
+
+      .fee_total strong {
+        font-size: var(--font-size-display-number);
+        font-weight: var(--font-weight-bold);
+        color: var(--color-text-accent-large);
+      }
+
+      .section_header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: var(--space-150);
+        padding-left: var(--space-100);
+      }
+
+      .section_header h2 {
+        margin: 0;
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-md);
+        font-weight: var(--font-weight-regular);
+      }
+
+      .empty_note {
+        margin: 0;
+        padding: var(--space-300);
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        line-height: var(--line-height-normal);
+        text-align: center;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body data-screen="dashboard" data-state="empty" data-tab="holding">
+    <div class="draft_controls" data-draft-controls>
+      <fieldset>
+        <legend>畫面</legend>
+        <button type="button" data-set="screen" data-value="dashboard">儀表板</button>
+        <button type="button" data-set="screen" data-value="records">歷史紀錄</button>
+        <button type="button" data-set="screen" data-value="plans">買賣計畫</button>
+        <button type="button" data-set="screen" data-value="fee">費用與稅</button>
+        <button type="button" data-set="screen" data-value="market">市場</button>
+        <button type="button" data-set="screen" data-value="earning">收益分析</button>
+      </fieldset>
+      <fieldset>
+        <legend>狀態</legend>
+        <button type="button" data-set="state" data-value="empty">完全沒有紀錄</button>
+        <button type="button" data-set="state" data-value="partial" data-for="dashboard">只有現金股利</button>
+        <button type="button" data-set="state" data-value="no-results" data-for="records plans">查無結果</button>
+        <button type="button" data-set="state" data-value="load-failed">讀取失敗</button>
+      </fieldset>
+      <fieldset>
+        <legend>市場分頁</legend>
+        <button type="button" data-set="tab" data-value="holding" data-for="market">持股</button>
+        <button type="button" data-set="tab" data-value="favorite" data-for="market">關注</button>
+      </fieldset>
+    </div>
+
+    <div class="shell">
+      <nav class="sidebar" aria-label="主導覽（示意）" id="sidebar"></nav>
+      <main class="content" id="content"></main>
+    </div>
+    <nav class="bottom_nav" aria-label="底部導覽（示意）" id="bottomNav"></nav>
+    <span class="fab" aria-hidden="true" id="fab"></span>
+
+    <script>
+      const icons = {
+        home: ["M19,24H5c-2.757,0-5-2.243-5-5V9.724c0-1.665,.824-3.215,2.204-4.145L9.203,.855c1.699-1.146,3.895-1.146,5.594,0l7,4.724c1.379,.93,2.203,2.479,2.203,4.145v9.276c0,2.757-2.243,5-5,5ZM12,1.997c-.584,0-1.168,.172-1.678,.517L3.322,7.237c-.828,.558-1.322,1.487-1.322,2.486v9.276c0,1.654,1.346,3,3,3h14c1.654,0,3-1.346,3-3V9.724c0-.999-.494-1.929-1.321-2.486L13.678,2.514c-.51-.345-1.094-.517-1.678-.517Z"],
+        chart: ["M23,22H5a3,3,0,0,1-3-3V1A1,1,0,0,0,0,1V19a5.006,5.006,0,0,0,5,5H23a1,1,0,0,0,0-2Z", "M6,20a1,1,0,0,0,1-1V12a1,1,0,0,0-2,0v7A1,1,0,0,0,6,20Z", "M10,10v9a1,1,0,0,0,2,0V10a1,1,0,0,0-2,0Z", "M15,13v6a1,1,0,0,0,2,0V13a1,1,0,0,0-2,0Z", "M20,9V19a1,1,0,0,0,2,0V9a1,1,0,0,0-2,0Z", "M6,9a1,1,0,0,0,.707-.293l3.586-3.586a1.025,1.025,0,0,1,1.414,0l2.172,2.172a3,3,0,0,0,4.242,0l5.586-5.586A1,1,0,0,0,22.293.293L16.707,5.878a1,1,0,0,1-1.414,0L13.121,3.707a3,3,0,0,0-4.242,0L5.293,7.293A1,1,0,0,0,6,9Z"],
+        history: ["M12,0A11.972,11.972,0,0,0,4,3.073V1A1,1,0,0,0,2,1V4A3,3,0,0,0,5,7H8A1,1,0,0,0,8,5H5a.854.854,0,0,1-.1-.021A9.987,9.987,0,1,1,2,12a1,1,0,0,0-2,0A12,12,0,1,0,12,0Z", "M12,6a1,1,0,0,0-1,1v5a1,1,0,0,0,.293.707l3,3a1,1,0,0,0,1.414-1.414L13,11.586V7A1,1,0,0,0,12,6Z"],
+        pin: ["M1,24a1,1,0,0,0,.707-.293l6.619-6.619L9.574,18.38a5.169,5.169,0,0,0,3.605,1.614,3.991,3.991,0,0,0,1.339-.227,3.63,3.63,0,0,0,2.435-3.122,8.486,8.486,0,0,0-.222-3.027l-.214-1.042a1,1,0,0,1,.264-.943l1.587-1.588a.34.34,0,0,1,.236-.1.17.17,0,0,1,.167.065,3.077,3.077,0,0,0,3.971.432,3,3,0,0,0,.379-4.565L18.2.954a3.085,3.085,0,0,0-3.938-.4,3,3,0,0,0-.38,4.565l.076.076a.308.308,0,0,1,0,.434l-1.6,1.6a1,1,0,0,1-.954.261l-.817-.209a8.632,8.632,0,0,0-3.082-.233A3.863,3.863,0,0,0,4.25,9.634a4,4,0,0,0,.928,4.2l1.758,1.82L.293,22.293A1,1,0,0,0,1,24ZM6.135,10.3A1.856,1.856,0,0,1,7.713,9.036,6.7,6.7,0,0,1,8.406,9a6.622,6.622,0,0,1,1.681.217l.823.21a3.01,3.01,0,0,0,2.862-.785l1.6-1.6a2.31,2.31,0,0,0,0-3.262l-.076-.076a1,1,0,0,1,.134-1.528,1.084,1.084,0,0,1,1.356.19l4.924,4.924h0a1,1,0,0,1-.134,1.528,1.085,1.085,0,0,1-1.368-.2,2.212,2.212,0,0,0-1.584-.672,2.4,2.4,0,0,0-1.667.684l-1.586,1.587a3,3,0,0,0-.8,2.8l.219,1.058a6.646,6.646,0,0,1,.181,2.366,1.655,1.655,0,0,1-1.115,1.444,2.8,2.8,0,0,1-2.85-.9l-4.4-4.55A2.027,2.027,0,0,1,6.135,10.3Z"],
+        plus: ["M23,11H13V1a1,1,0,0,0-1-1h0a1,1,0,0,0-1,1V11H1a1,1,0,0,0-1,1H0a1,1,0,0,0,1,1H11V23a1,1,0,0,0,1,1h0a1,1,0,0,0,1-1V13H23a1,1,0,0,0,1-1h0A1,1,0,0,0,23,11Z"],
+        search: ["M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"],
+        briefcase: ["M19,4H17.9A5.009,5.009,0,0,0,13,0H11A5.009,5.009,0,0,0,6.1,4H5A5.006,5.006,0,0,0,0,9V19a5.006,5.006,0,0,0,5,5H19a5.006,5.006,0,0,0,5-5V9A5.006,5.006,0,0,0,19,4ZM11,2h2a3,3,0,0,1,2.816,2H8.184A3,3,0,0,1,11,2ZM5,6H19a3,3,0,0,1,3,3v3H2V9A3,3,0,0,1,5,6ZM19,22H5a3,3,0,0,1-3-3V14h9v1a1,1,0,0,0,2,0V14h9v5A3,3,0,0,1,19,22Z"],
+        heart: ["M17.5.917a6.4,6.4,0,0,0-5.5,3.3A6.4,6.4,0,0,0,6.5.917,6.8,6.8,0,0,0,0,7.967c0,6.775,10.956,14.6,11.422,14.932l.578.409.578-.409C13.044,22.569,24,14.742,24,7.967A6.8,6.8,0,0,0,17.5.917ZM12,20.846c-3.253-2.43-10-8.4-10-12.879a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,11,7.967h2a4.8,4.8,0,0,1,4.5-5.05A4.8,4.8,0,0,1,22,7.967C22,12.448,15.253,18.416,12,20.846Z"],
+        user: ["M21,24H19V18.957A2.96,2.96,0,0,0,16.043,16H7.957A2.96,2.96,0,0,0,5,18.957V24H3V18.957A4.963,4.963,0,0,1,7.957,14h8.086A4.963,4.963,0,0,1,21,18.957Z", "M12,12a6,6,0,1,1,6-6A6.006,6.006,0,0,1,12,12ZM12,2a4,4,0,1,0,4,4A4,4,0,0,0,12,2Z"],
+        alert: ["M24,24H12C5.383,24,0,18.617,0,12S5.383,0,12,0s12,5.383,12,12v12ZM12,2C6.486,2,2,6.486,2,12s4.486,10,10,10h10V12c0-5.514-4.486-10-10-10Zm1,3h-2V15h2V5Zm0,12h-2v2h2v-2Z"],
+        check: ["M22.319,4.431,8.5,18.249a1,1,0,0,1-1.417,0L1.739,12.9a1,1,0,0,0-1.417,0h0a1,1,0,0,0,0,1.417l5.346,5.345a3.008,3.008,0,0,0,4.25,0L23.736,5.847a1,1,0,0,0,0-1.416h0A1,1,0,0,0,22.319,4.431Z"],
+      };
+
+      const svg = (name, size = 16) =>
+        `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${icons[name]
+          .map((d) => `<path d="${d}" />`)
+          .join("")}</svg>`;
+
+      const button = (label, variant) =>
+        `<button type="button" class="Button_main Button_${variant} Button_l Button_round"><span class="Button_content">${label}</span></button>`;
+
+      // The shared EmptyState. `compact` drops the icon inside a block that has its own title.
+      const emptyState = ({ icon, title, text, primary, secondary, compact, failed }) => `
+        <div class="empty${compact ? " compact" : ""}${failed ? " failed" : ""}">
+          ${icon ? `<div class="empty_icon">${svg(icon, 24)}</div>` : ""}
+          <h2>${title}</h2>
+          <p>${text}</p>
+          <div class="empty_actions">
+            ${primary ? button(primary, "primary_fill") : ""}
+            ${secondary ? button(secondary, "primary") : ""}
+          </div>
+        </div>`;
+
+      const searchBox = (keyword, withSort = false) => `
+        <div class="search_row">
+          <div class="SearchKeywordInput_main SearchKeywordInput_m">
+            ${svg("search", 14)}
+            <input type="text" placeholder="輸入證券代號或名稱" value="${keyword}" aria-label="搜尋" />
+          </div>
+          ${withSort ? '<span class="sort">市值</span>' : ""}
+        </div>`;
+
+      const navItems = [
+        ["dashboard", "home", "儀表板"],
+        ["market", "chart", "市場"],
+        ["records", "history", "歷史紀錄"],
+        ["plans", "pin", "買賣計畫"],
+      ];
+
+      const indexCard = `
+        <section class="card index_card" aria-label="大盤指數（示意）">
+          <div><span>加權指數</span><strong>36,814.39</strong><em>▼2,065.73 (5.31%)</em></div>
+          <div><span>櫃買指數</span><strong>290.7</strong><em>▼19.57 (6.31%)</em></div>
+        </section>`;
+
+      // A miniature of the filled dashboard. Round, obviously made-up numbers.
+      const preview = `
+        <figure class="preview" aria-label="儀表板示意圖" style="margin: 0">
+          <div>
+            <div class="preview_head"><span class="preview_label">投入金額</span><span class="preview_badge">示意</span></div>
+            <div class="preview_amount">$1,000,000</div>
+            <svg class="preview_chart" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0 70 L25 66 L50 60 L75 61 L100 48 L125 44 L150 30 L175 26 L200 14 L200 80 L0 80 Z" fill="var(--color-chart-accent-wash)" />
+              <path d="M0 70 L25 66 L50 60 L75 61 L100 48 L125 44 L150 30 L175 26 L200 14" fill="none" stroke="var(--color-chart-accent)" stroke-width="2.5" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="preview_side">
+            <svg viewBox="0 0 42 42" aria-hidden="true">
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--color-chart-category-1)" stroke-width="6" stroke-dasharray="50 50" transform="rotate(-90 21 21)" />
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--color-chart-category-2)" stroke-width="6" stroke-dasharray="30 70" stroke-dashoffset="-50" transform="rotate(-90 21 21)" />
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--color-chart-category-3)" stroke-width="6" stroke-dasharray="20 80" stroke-dashoffset="-80" transform="rotate(-90 21 21)" />
+            </svg>
+            <div class="preview_stat"><span>年化報酬率</span><b class="up">+6.00%</b></div>
+            <div class="preview_stat"><span>實現損益</span><b class="down">-$3,000</b></div>
+          </div>
+        </figure>`;
+
+      // REC-R29: a failed read is never shown as "no data yet".
+      const loadFailed = (what) =>
+        emptyState({
+          icon: "alert",
+          failed: true,
+          title: `無法取得你的${what}`,
+          text: "可能是網路或服務暫時出了問題，你的資料不會因此遺失。",
+          primary: "重試",
+        });
+
+      const failedScreen = {
+        dashboard: () => `<div class="dashboard">${indexCard}${loadFailed("紀錄")}</div>`,
+        records: () => `<div class="page">${loadFailed("紀錄")}</div>`,
+        plans: () => `<div class="page">${loadFailed("買賣計畫")}</div>`,
+        fee: () => `<div class="page"><h1 class="page_title">費用與稅</h1>${loadFailed("紀錄")}</div>`,
+        market: (tab) => `<div class="page">${marketTabs(tab === "holding")}${loadFailed(tab === "holding" ? "紀錄" : "關注的股票")}</div>`,
+        earning: () => `<div class="page"><h1 class="page_title">收益分析</h1>${loadFailed("紀錄")}</div>`,
+      };
+
+      const marketTabs = (isHolding) => `
+            <div class="SegmentedControl_main SegmentedControl_subtle market_tabs">
+              <div class="SegmentedControl_list" role="tablist" aria-label="市場資料分類" style="--active-index: ${isHolding ? 0 : 1}; --option-count: 2; --option-width: 80px">
+                <div class="SegmentedControl_sliding_background"></div>
+                <button type="button" class="SegmentedControl_trigger" role="tab" aria-selected="${isHolding}" data-state="${isHolding ? "active" : "inactive"}">持股</button>
+                <button type="button" class="SegmentedControl_trigger" role="tab" aria-selected="${!isHolding}" data-state="${!isHolding ? "active" : "inactive"}">關注</button>
+              </div>
+            </div>`;
+
+      const screens = {
+        dashboard(state) {
+          if (state === "partial") {
+            return `<div class="dashboard">
+              ${indexCard}
+              <div class="dash_partial">
+                <section class="card invested">
+                  <div class="label">投入金額</div>
+                  <div class="amount">$0</div>
+                  ${emptyState({
+                    compact: true,
+                    title: "還沒有交易紀錄",
+                    text: "新增交易紀錄後，這裡會畫出投入金額每天的變化。",
+                    primary: "新增交易紀錄",
+                  })}
+                </section>
+                <div class="portfolio">
+                  <div class="portfolio_title">投資組合</div>
+                  <div class="ring">
+                    <svg viewBox="0 0 42 42" aria-hidden="true">
+                      <circle cx="21" cy="21" r="17" fill="none" stroke="var(--color-border-default)" stroke-width="4" />
+                    </svg>
+                    <div class="ring_center">目前市值<strong>$0</strong></div>
+                  </div>
+                  <p class="ring_caption">有持股後，這裡會依市值畫出每檔股票的比例。</p>
+                  <div class="summary_card"><span>年化報酬率<small>有交易紀錄才算得出</small></span><strong>--</strong></div>
+                  <div class="summary_card">實現損益<strong class="up">+$1,500</strong></div>
+                  <div class="summary_card">費用與稅(-)<strong>$0</strong></div>
+                </div>
+              </div>
+            </div>`;
+          }
+          return `<div class="dashboard">
+            ${indexCard}
+            <section class="onboarding" aria-labelledby="onboardingTitle">
+              <div class="onboarding_copy">
+                <h2 id="onboardingTitle">從第一筆交易開始</h2>
+                <p>記下每一筆買進與賣出，Taigu 會替你整理持股、算出報酬。已經有持股的話，從當初買進的那一筆開始記。</p>
+                <ul>
+                  <li>${svg("check", 14)}投入金額與每天的變化</li>
+                  <li>${svg("check", 14)}每檔持股的成本、市值與比例</li>
+                  <li>${svg("check", 14)}年化報酬率與實現損益</li>
+                </ul>
+                <div class="empty_actions">
+                  ${button("新增交易紀錄", "primary_fill")}
+                  ${button("搜尋股票", "primary")}
+                </div>
+              </div>
+              ${preview}
+            </section>
+          </div>`;
+        },
+
+        records(state) {
+          if (state === "no-results") {
+            return `<div class="page">
+              ${searchBox("2330")}
+              ${emptyState({
+                icon: "search",
+                title: "找不到符合「2330」的紀錄",
+                text: "換個關鍵字，或清除搜尋看所有紀錄。",
+                secondary: "清除搜尋",
+              })}
+            </div>`;
+          }
+          return `<div class="page">
+            ${emptyState({
+              icon: "history",
+              title: "還沒有任何紀錄",
+              text: "記下的交易紀錄與現金股利會依日期排在這裡，持股、報酬與費用都由這些紀錄算出。",
+              primary: "新增交易紀錄",
+              secondary: "新增現金股利",
+            })}
+          </div>`;
+        },
+
+        plans(state) {
+          if (state === "no-results") {
+            return `<div class="page">
+              ${searchBox("2330")}
+              ${emptyState({
+                icon: "search",
+                title: "找不到符合「2330」的買賣計畫",
+                text: "換個關鍵字，或清除搜尋看所有買賣計畫。",
+                secondary: "清除搜尋",
+              })}
+            </div>`;
+          }
+          return `<div class="page">
+            ${emptyState({
+              icon: "pin",
+              title: "還沒有買賣計畫",
+              text: "記下想買或想賣的股數與目標價，列表會依目前價格跟目標價的差距排列，最接近的排在最前面。",
+              primary: "新增買賣計畫",
+            })}
+          </div>`;
+        },
+
+        fee() {
+          return `<div class="page">
+            <h1 class="page_title">費用與稅</h1>
+            <div class="fee">
+              <section class="card">
+                <div class="fee_total"><span>累積費用與稅</span><strong>$0</strong></div>
+                ${emptyState({
+                  compact: true,
+                  title: "還沒有交易紀錄",
+                  text: "費用與稅由交易紀錄產生，新增交易紀錄後，這裡會畫出每個月付了多少。",
+                  primary: "新增交易紀錄",
+                })}
+              </section>
+              <section>
+                <div class="section_header">
+                  <h2>手續費折讓</h2>
+                  <button type="button" class="Button_main Button_light Button_l"><span class="Button_content">新增折讓紀錄</span></button>
+                </div>
+                <div class="card">
+                  <p class="empty_note">券商退還的手續費記在這裡，會從累積費用與稅扣掉。</p>
+                </div>
+              </section>
+            </div>
+          </div>`;
+        },
+
+        market(_, tab) {
+          const isHolding = tab === "holding";
+          return `<div class="page">
+            ${marketTabs(isHolding)}
+            <div class="metrics">
+              <span>${isHolding ? "持股檔數" : "關注檔數"}<strong>0</strong></span>
+              <span>今日上漲<strong>0</strong></span>
+              <span>今日下跌<strong>0</strong></span>
+            </div>
+            ${
+              isHolding
+                ? emptyState({
+                    icon: "briefcase",
+                    title: "還沒有持股",
+                    text: "新增第一筆交易紀錄後，這裡會自動整理你的庫存、成本與年化報酬率。",
+                    primary: "新增交易紀錄",
+                  })
+                : emptyState({
+                    icon: "heart",
+                    title: "還沒有關注的股票",
+                    text: "到個股詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。",
+                    primary: "搜尋股票",
+                  })
+            }
+          </div>`;
+        },
+
+        earning() {
+          return `<div class="page">
+            <h1 class="page_title">收益分析</h1>
+            ${emptyState({
+              icon: "chart",
+              title: "還沒有實現的收益",
+              text: "賣出股票或收到現金股利後，這裡會畫出每年的實現損益，以及每檔股票讓實現損益增加或減少了多少。",
+              primary: "新增交易紀錄",
+              secondary: "新增現金股利",
+            })}
+          </div>`;
+        },
+      };
+
+      const currentNav = { dashboard: "dashboard", fee: "dashboard", earning: "dashboard" };
+
+      function render() {
+        const { screen, state, tab } = document.body.dataset;
+        const active = currentNav[screen] ?? screen;
+
+        document.getElementById("sidebar").innerHTML =
+          navItems
+            .map(
+              ([key, icon, label]) =>
+                `<span ${key === active ? 'aria-current="page"' : ""}>${svg(icon, 18)}${label}</span>`,
+            )
+            .join("") + `<span>${svg("plus", 18)}新增</span><span>${svg("search", 18)}搜尋</span>`;
+
+        document.getElementById("bottomNav").innerHTML = navItems
+          .map(
+            ([key, icon, label]) =>
+              `<span ${key === active ? 'aria-current="page"' : ""}>${svg(icon, 20)}${label}</span>`,
+          )
+          .join("") + `<span>${svg("user", 20)}帳號</span>`;
+        document.getElementById("fab").innerHTML = svg("plus", 22);
+
+        const validState =
+          state === "empty" ||
+          state === "load-failed" ||
+          (state === "partial" && screen === "dashboard") ||
+          (state === "no-results" && (screen === "records" || screen === "plans"));
+        document.getElementById("content").innerHTML =
+          state === "load-failed"
+            ? failedScreen[screen](tab)
+            : screens[screen](validState ? state : "empty", tab);
+
+        document.querySelectorAll("[data-set]").forEach((el) => {
+          const forScreens = el.dataset.for?.split(" ");
+          el.hidden = Boolean(forScreens && !forScreens.includes(screen));
+          const shownState = el.dataset.set === "state" && !validState ? "empty" : document.body.dataset[el.dataset.set];
+          el.setAttribute("aria-pressed", String(shownState === el.dataset.value));
+        });
+      }
+
+      document.querySelectorAll("[data-set]").forEach((el) =>
+        el.addEventListener("click", () => {
+          document.body.dataset[el.dataset.set] = el.dataset.value;
+          if (el.dataset.set === "screen") document.body.dataset.state = "empty";
+        }),
+      );
+
+      DeviceBoard.onStateChange(render);
+    </script>
+  </body>
+</html>
