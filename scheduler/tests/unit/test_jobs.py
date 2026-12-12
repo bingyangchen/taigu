@@ -34,6 +34,5 @@ def test_fetches_quotes_every_minute_until_13_59() -> None:
         datetime(2026, 12, 9, 13, 57, tzinfo=_TAIPEI),
         datetime(2026, 12, 9, 13, 58, tzinfo=_TAIPEI),
         datetime(2026, 12, 9, 13, 59, tzinfo=_TAIPEI),
-        # The next fetch after 13:59 is the next weekday's first.
         datetime(2026, 12, 10, 9, 0, tzinfo=_TAIPEI),
     ]

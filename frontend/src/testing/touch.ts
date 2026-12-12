@@ -14,9 +14,8 @@ export function makeTouchInit([clientX, clientY]: ScreenPoint) {
 }
 
 /**
- * A finger that touches `element` at `from` and drags to `to`, and stays down. Each
- * event carries the touch in `touches`, `changedTouches` and `targetTouches`, as a
- * browser's does. To lift the finger, fire `touchEnd` after it.
+ * A finger that touches `element` at `from` and drags to `to`, and stays down. To
+ * lift the finger, fire `touchEnd` after it.
  */
 export function dragByTouch(
   element: Element,

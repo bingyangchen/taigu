@@ -58,8 +58,7 @@ export function stubMainStartup(
  * reading `quotes` at each request, so changing it in place shows at the next one.
  * Logged out (`loggedInAs: null`), it answers only the login check, as the backend
  * answers every data read then with 401, so a page that reads data before it sends
- * the user to the welcome page fails the test with unanswered requests. Returns the
- * stub for more rules and for reading the requests.
+ * the user to the welcome page fails the test with unanswered requests.
  */
 export function stubAppBackend(
   options: ({ loggedInAs: Account } & MainStartupOptions) | { loggedInAs: null },

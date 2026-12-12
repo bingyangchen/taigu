@@ -33,7 +33,6 @@ beforeEach(() => {
   user = userEvent.setup();
 });
 
-/** Stops the records the account adds, as the backend does once the quota is used. */
 function exceedRecordQuota(backend: FetchStub): void {
   backend.on("post", "trade-records", QUOTA_EXCEEDED);
   // Left unanswered: these tests check only that the plan page opens.
@@ -51,7 +50,6 @@ const QUOTA_EXCEEDED = {
 
 const discardDialog = (): HTMLElement | null => screen.queryByText("捨棄變更？");
 
-/** The records list's days, each as its date and its rows. */
 const dayRows = (): { date: string; rows: string[] }[] =>
   readDayGroups().map(({ header, rows }) => ({ date: header.slice(0, 10), rows }));
 
@@ -63,7 +61,7 @@ async function openRow(name: RegExp): Promise<void> {
   endRipples();
 }
 
-/** Fills the trade record of REC-R1.1: buy 1 lot of 2330 at 600 on 2024-03-01. */
+/** Fills the trade record of REC-R1.1. */
 async function fillTradeRecord(): Promise<void> {
   await chooseStock(user, "2330");
   await expandStep(user, "交易日期");
@@ -73,7 +71,6 @@ async function fillTradeRecord(): Promise<void> {
   await user.type(field("成交單價"), "600");
 }
 
-/** Checks that the editor still holds what `fillTradeRecord` filled. */
 function expectFilledTradeRecord(): void {
   expect(
     screen.getByRole("button", { name: /已選股票：台積電，證券代號 2330/u }),
@@ -96,10 +93,6 @@ const editorWindow = (): HTMLElement | null =>
     .find((dialog) => within(dialog).queryByRole("heading", { name: /交易紀錄/u })) ??
   null;
 
-/**
- * REC-R16's check at `viewport`: 40 records list 15 rows at first, then, each time
- * the list's bottom comes into view, twice as many, up to all 40.
- */
 async function expectRecordsLoadedInBatches(viewport: Viewport): Promise<void> {
   const loadMoreCallbacks: (() => void)[] = [];
   vi.stubGlobal(

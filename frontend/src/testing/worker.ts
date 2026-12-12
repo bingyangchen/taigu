@@ -77,8 +77,8 @@ export async function runAppWorker(
 }
 
 /**
- * What the trade records worker posts for `tradeRecords`. Like LocalDatabase, it hands
- * the worker the records newest first, and within a day, the last added first.
+ * Like LocalDatabase, it hands the worker the records newest first, and within a day,
+ * the last added first.
  */
 export async function computeTradeRecordState(
   tradeRecords: TradeRecord[],

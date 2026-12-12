@@ -19,7 +19,6 @@ const user = userEvent.setup({ delay: null });
 
 const SENT_MESSAGE = "問題回報已送出，感謝你的回饋。";
 
-/** Opens the settings page of a logged-in user on `viewport`. */
 async function openSettings(viewport: Viewport): Promise<FetchStub> {
   mockViewport(viewport);
   const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
@@ -37,7 +36,6 @@ async function clickIssueReportRow(): Promise<void> {
   endRipples();
 }
 
-/** Opens the issue report from the settings page, as a page or a modal by layout. */
 async function openIssueReport(viewport: Viewport): Promise<FetchStub> {
   const backend = await openSettings(viewport);
   await clickIssueReportRow();
@@ -50,7 +48,6 @@ const getSubmitButton = (): HTMLElement => screen.getByRole("button", { name: "�
 const getSentReports = (backend: FetchStub): unknown[] =>
   backend.requestsTo("post", "issue-reports").map((request) => request.body);
 
-/** Sends the report, which the toast confirms once the backend has saved it. */
 async function submitReport(): Promise<void> {
   await user.click(getSubmitButton());
   expect(await screen.findByRole("status")).toHaveTextContent(SENT_MESSAGE);

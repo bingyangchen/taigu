@@ -56,7 +56,6 @@ function buy(sid: string, shares: number, price: number): TradeRecord {
   };
 }
 
-/** Has the backend hold the user's trade records. */
 function stubTrades(records: TradeRecord[]): void {
   backend.on("get", "trade-records", {
     body: {
@@ -75,7 +74,6 @@ async function selectChartMode(name: string): Promise<void> {
   await user.click(await screen.findByRole("tab", { name: new RegExp(`^${name}，`) }));
 }
 
-// STOCK-R4: today is not the day of the latest intraday prices.
 test.each([
   {
     id: "STOCK-R4.1",
@@ -247,8 +245,8 @@ async function showHolding(sid: string, viewport: Viewport): Promise<void> {
 }
 
 /**
- * A finger that touches `element` at `from`, drags to `to` and lifts. Then lets the
- * navigation a swipe starts finish, so a test can tell that none started.
+ * After the finger lifts, lets the navigation a swipe starts finish, so a test can
+ * tell that none started.
  */
 async function swipe(
   element: Element,
@@ -263,7 +261,6 @@ async function swipe(
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
-/** Swipes 100px left on the stock's name, outside both charts. */
 const swipeLeftOutsideCharts = (): Promise<void> =>
   swipe(screen.getByRole("heading", { level: 1 }), [300, 200], [200, 200]);
 

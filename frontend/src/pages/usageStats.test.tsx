@@ -24,7 +24,6 @@ beforeEach(() => {
   );
 });
 
-/** The user switches to another tab or app, then back to Taigu. */
 function returnToPage(): void {
   act(() => {
     visibilityState = "hidden";
@@ -188,7 +187,6 @@ test("[USAGE-R1.14] returns to the page after the login ends while the tab is hi
   expect(await screen.findByText("問題回報")).toBeInTheDocument();
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 
-  // Both tokens have expired.
   stubLoginState(backend, null);
   returnToPage();
 

@@ -29,12 +29,6 @@ beforeEach(() => {
   backend = stubFetch();
 });
 
-/**
- * Answers as the backend does for a browser whose access token has expired while its
- * refresh token is still valid: requests that need login get 401 until a token
- * refresh succeeds. `refreshResponses` answer the token refreshes in turn before the
- * refresh succeeds.
- */
 function stubExpiredAccessToken(...refreshResponses: StubbedResponse[]): void {
   stubLoginState(backend, null);
   const remaining = [...refreshResponses];
@@ -53,7 +47,6 @@ async function expectRecordsShown(): Promise<void> {
 }
 
 test("[ACCT-R5.1] keeps the login when the access token has expired", async () => {
-  // The browser kept the refresh cookie, which the backend sets to last 30 days.
   stubExpiredAccessToken();
 
   renderApp("/records");
@@ -91,6 +84,5 @@ test("[ACCT-R16.8] ends the login when the refresh after the CSRF recovery is re
   expect(backend.requestsTo("get", "account/csrf-token")).toHaveLength(1);
   expect(backend.requestsTo("post", "account/refresh-token")).toHaveLength(2);
   await expectAccountDataCleared(store, cacheNames, { isReturnUrlKept: true });
-  // The next login lands where the page was.
   expect(consumeReturnUrl()).toBe("/records");
 });

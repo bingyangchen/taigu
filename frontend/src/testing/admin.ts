@@ -1,6 +1,3 @@
-// For tests of the admin console: a superuser, the backend's admin responses, a way
-// to open a console page in the whole app, and readers of what the console shows.
-
 import { screen, within } from "@testing-library/react";
 import type { EChartsOption, TooltipComponentOption } from "echarts";
 import type { DataRouter } from "react-router-dom";
@@ -20,10 +17,7 @@ import { DESKTOP, mockViewport, type Viewport } from "./viewport";
 
 export const SUPERUSER_ACCOUNT: Account = { ...TEST_ACCOUNT, is_superuser: true };
 
-/**
- * `admin/usage` with a summary but no daily counts and no retention, so the page
- * draws no chart and no table.
- */
+/** `admin/usage` for which the page draws no chart and no table. */
 export const USAGE_WITHOUT_DAYS: UsageResponse = {
   recording_started_on: "2026-11-01",
   summary: {
@@ -45,10 +39,7 @@ export const EMPTY_SUBSCRIPTIONS: SubscriptionsResponse = {
   monthly_payments: [],
 };
 
-/**
- * The days from `first` to `last` ("YYYY-MM-DD", both included), as `admin/usage`
- * sends them, with the counts `makeCounts` gives each day.
- */
+/** The days from `first` to `last` ("YYYY-MM-DD", both included). */
 export function makeDays(
   first: string,
   last: string,
@@ -89,7 +80,6 @@ export function makeReport(
   };
 }
 
-/** What the backend answers in place of the defaults of `stubAdminBackend`. */
 export interface AdminResponses {
   /** The logged-in account; null for a logged-out user. */
   account?: Account | null;
@@ -137,8 +127,8 @@ export function stubAdminBackend(responses: AdminResponses = {}): FetchStub {
 }
 
 /**
- * Opens `path` in the whole app on `viewport` (a desktop browser by default), with
- * the backend that `stubAdminBackend` makes from `responses`.
+ * Opens `path` in the whole app on `viewport`, with the backend that
+ * `stubAdminBackend` makes from `responses`.
  */
 export function openAdmin(
   path: string,
@@ -173,7 +163,6 @@ export function getTableRows(): string[][] {
     );
 }
 
-/** What the chart's tooltip shows when the pointer is on the point at `index`. */
 export function getTooltipText(option: EChartsOption, index: number): string {
   const tooltip = option.tooltip as TooltipComponentOption;
   const formatter = tooltip.formatter as (params: { dataIndex: number }[]) => string;

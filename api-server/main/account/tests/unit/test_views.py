@@ -188,7 +188,6 @@ class TestGetAuthorizationUrlView:
         )
         assert query["code_challenge"] == [code_challenge]
         assert query["code_challenge_method"] == ["S256"]
-        # Google sends the user back to the page that started the authorization.
         assert query["redirect_uri"] == [LOGIN_REDIRECT_URI]
 
     def test_get_authorization_url_makes_new_state_each_time(self) -> None:
@@ -626,7 +625,6 @@ class TestChangeGoogleBindingView:
         user.refresh_from_db()
         assert user.oauth_id == "google_oauth_id"
 
-        # Logging in with the newly bound Google account enters the same account.
         state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
         login_response = google_login(
             _make_callback_request(LOGIN_REDIRECT_URI, state, oauth_cookie)

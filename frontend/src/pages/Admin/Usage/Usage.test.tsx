@@ -40,12 +40,11 @@ async function openUsage(usage: UsageResponse): Promise<void> {
   await screen.findByText(/^摘要數字統計到昨天/);
 }
 
-/** The summary number whose label, number and change read `text`, once it shows. */
+/** The summary number whose label, number and change read `text`. */
 function findMetric(text: string): Promise<HTMLElement> {
   return waitFor(() => getByCombinedText(text));
 }
 
-/** The activity chart and the signup chart, in the order the page shows them. */
 function getDailyCharts(): [EChartsOption, EChartsOption] {
   const [activity, signups] = screen.getAllByTestId("chart").map(getChartOption);
   return [activity, signups];

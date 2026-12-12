@@ -31,7 +31,6 @@ test("[ACCT-R17.1, ACCT-R17.2] drops account A's data in another open tab and se
   document.body.append(root);
   onTestFinished(() => root.remove());
 
-  // This tab loads the app as the browser does, and shows account A's data.
   vi.resetModules();
   await import("./index");
   const { store } = await import("./redux/store");

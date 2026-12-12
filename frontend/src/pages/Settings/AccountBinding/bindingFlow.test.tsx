@@ -33,8 +33,6 @@ const ACCOUNT: Account = {
   avatar_url: "https://example.com/own-avatar.png",
 };
 
-// The account once it is bound to the other Google account, with that account's
-// profile.
 const REBOUND_ACCOUNT: Account = {
   ...ACCOUNT,
   email: "other@example.com",
@@ -52,12 +50,10 @@ beforeEach(() => {
   stubLoginState(backend, ACCOUNT);
 });
 
-/** Loads `path` in the tab, as Google's redirect back to Taigu does. */
 async function openUrl(path: string): Promise<void> {
   ({ router } = await openUrlInTab(path));
 }
 
-/** Answers the binding as the backend does when it binds the other Google account. */
 function answerBindingWithReboundAccount(): void {
   backend.on("post", "account/change-binding", () => {
     stubLoginState(backend, REBOUND_ACCOUNT);
@@ -65,7 +61,6 @@ function answerBindingWithReboundAccount(): void {
   });
 }
 
-/** Still bound to the Google account it had, with Google's parameters gone. */
 async function expectBindingUnchanged(): Promise<void> {
   await waitFor(() => expect(window.location.search).toBe(""));
   expect(getCurrentPath()).toBe(BINDING_PATH);
@@ -166,7 +161,6 @@ test("[ACCT-R12.5] logs in first, then shows the binding failure for another per
 });
 
 test("[ACCT-R12.6] refreshes the expired access token and binds the Google account", async () => {
-  // The access token has expired, so the first binding request gets 401.
   let isFirstAttempt = true;
   backend.on("post", "account/change-binding", () => {
     if (isFirstAttempt) {

@@ -122,7 +122,6 @@ test("[NAV-R1.7] shows the collapse button from 960px", async () => {
   expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
 });
 
-/** Closes the tab's page and opens it again, as a reload does. */
 function reloadMain(url = "/"): void {
   closePage();
   renderInApp(MAIN_ROUTES, { initialPath: url });

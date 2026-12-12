@@ -14,10 +14,8 @@ import type { StockInfo } from "../../../types";
 const user = userEvent.setup();
 let backend: FetchStub;
 
-/** The stock list as the backend searches it. */
 let stocks: StockInfo[];
 
-/** The listed stocks' prices by stock ID, which the backend answers. */
 let quotes: Record<string, StockInfo>;
 
 function makeStock(
@@ -29,7 +27,6 @@ function makeStock(
   return { sid, name, close, fluct_price: fluctPrice, quantity: 1000 };
 }
 
-/** Has the backend list `listed` and answer their prices. */
 function setStocks(listed: StockInfo[]): void {
   stocks = listed;
   for (const sid of Object.keys(quotes)) delete quotes[sid];
@@ -60,7 +57,6 @@ async function typeSearch(keyword: string): Promise<void> {
   await user.type(screen.getByRole("combobox"), keyword);
 }
 
-/** The search results, as the rows' text, in order. */
 const getResultRows = (): string[] =>
   screen.getAllByRole("option").map((option) => option.textContent ?? "");
 

@@ -59,7 +59,6 @@ const planEditorWindow = (): HTMLElement | null =>
 const planRows = (): string[] =>
   readRowNames(document.body).filter((name) => /^\d{4}\S*買賣計畫/u.test(name));
 
-/** Fills the target of a plan, in shares: 1,000 shares at 500. */
 async function fillTarget(): Promise<void> {
   await expandStep(user, "目標");
   await user.click(
@@ -71,7 +70,6 @@ async function fillTarget(): Promise<void> {
   await user.type(field("目標價"), "500");
 }
 
-/** Checks that the editor still holds 2330, 1,000 shares and 500. */
 function expectFilledPlan(): void {
   // The narrow page shows one step at a time, the others as their summaries.
   if (within(step("股票")).queryByRole("button", { expanded: false })) {
@@ -87,7 +85,6 @@ function expectFilledPlan(): void {
   expect(field("目標價")).toHaveValue("500");
 }
 
-/** Stops the plans the account adds, as the backend does once the quota is used. */
 function exceedPlanQuota(backend: FetchStub): void {
   backend.on("post", "trade-plans", {
     status: 402,

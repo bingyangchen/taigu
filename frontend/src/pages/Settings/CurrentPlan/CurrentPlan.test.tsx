@@ -48,8 +48,6 @@ const WHITELIST_SUMMARY = [
   "交易紀錄與現金股利、買賣計畫不限筆數，持股與關注的股票不限檔數",
 ];
 
-// What the backend's `billing/subscription` answers for each subscription state of
-// a user not on the whitelist; `whitelisted` gives the same state on the whitelist.
 const unsubscribed = (): SubscriptionEntitlements => ({
   plan: "free",
   status: "canceled",
@@ -93,7 +91,6 @@ const autoRenewing = (
 const stopped = (): SubscriptionEntitlements =>
   autoRenewing({ cancel_at_period_end: true });
 
-// The period ended at 10:00 on 2026/10/21, and the next one would end on 2026/11/21.
 const awaitingRenewal = (): SubscriptionEntitlements =>
   standard({
     status: "active",
@@ -116,7 +113,6 @@ const previouslySubscribed = (): SubscriptionEntitlements => ({
   current_period_ends_at: PAST_PERIOD_END,
 });
 
-// A whitelisted user's plan is Standard whatever the subscription state.
 const whitelisted = (
   subscription: SubscriptionEntitlements,
 ): SubscriptionEntitlements => ({
@@ -137,7 +133,6 @@ const answerSubscription = (subscription: SubscriptionEntitlements): Responder =
   body: { subscription, prices: PRICES },
 });
 
-/** Renders the plan page while the backend answers `billing/subscription` with `responder`. */
 function renderPlanPage(responder: Responder, path: string): FetchStub {
   const backend = stubFetch();
   stubLoginState(backend, TEST_ACCOUNT);
@@ -148,15 +143,11 @@ function renderPlanPage(responder: Responder, path: string): FetchStub {
   return backend;
 }
 
-/**
- * Waits until the plan page shows the loaded plan. The loading view has the same
- * block titles, but no text in them.
- */
+/** The loading view has the same block titles, but no text in them. */
 async function waitForPlanLoaded(): Promise<void> {
   await waitFor(() => expect(getBlockContent("目前方案")).toHaveTextContent(/\S/));
 }
 
-/** Opens the plan page on `subscription` and waits until it has loaded. */
 async function openPlanPage(
   subscription: SubscriptionEntitlements,
   path = PLAN_PAGE_PATH,
@@ -181,14 +172,12 @@ function getBlock(title: string): HTMLElement {
   return block;
 }
 
-/** The block's content, without its title. */
 function getBlockContent(title: string): HTMLElement {
   const content = queryBlockTitle(title)?.nextElementSibling;
   if (!(content instanceof HTMLElement)) throw new Error(`No content in ${title}`);
   return content;
 }
 
-/** The texts of the elements in `container` that hold text and no other element. */
 function getTexts(container: Element): string[] {
   return [...container.querySelectorAll("*")]
     .filter((element) => element.children.length === 0)
@@ -213,7 +202,6 @@ function getNotice(): HTMLElement {
   return screen.getByRole("status");
 }
 
-/** Whether `element` comes before every block of the page. */
 function isAtTopOfPage(element: HTMLElement): boolean {
   return element.parentElement?.firstElementChild === element;
 }
@@ -416,8 +404,8 @@ test("[BILL-R12.8, BILL-R24.1] shows Free and the plan choices once a stopped pe
 });
 
 /**
- * Sets the clock to `isoTime` for the rest of the test, in a time zone west of UTC,
- * where a time just after midnight in Taiwan still falls on the day before.
+ * Sets the clock to `isoTime` in a time zone west of UTC, where a time just after
+ * midnight in Taiwan still falls on the day before.
  */
 function setClock(isoTime: string): void {
   switchToTimeZoneWestOfUtc();
@@ -719,7 +707,6 @@ test("[BILL-R23.17] tells a whitelisted user in the waiting period only that no 
 
 const LOAD_FAILURE = "暫時無法取得方案資料，請稍後再試。";
 
-/** Opens the plan page while the backend answers `billing/subscription` with 500. */
 async function openFailingPlanPage(path = PLAN_PAGE_PATH): Promise<FetchStub> {
   const backend = renderPlanPage(
     { status: 500, body: { message: "Server Error" } },

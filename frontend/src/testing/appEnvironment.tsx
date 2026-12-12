@@ -27,10 +27,7 @@ function withStore(appStore: AppStore): PageWrapper {
   };
 }
 
-/**
- * Adds the elements that `index.html` gives modals and toasts to render into, for the
- * current test.
- */
+/** Adds the elements that `index.html` gives modals and toasts to render into. */
 function addPageRoots(): void {
   for (const id of ["modal-root", "toast-root"]) {
     if (document.getElementById(id)) continue;
@@ -42,9 +39,8 @@ function addPageRoots(): void {
 }
 
 /**
- * Empties every IndexedDB database. A connection opened without a schema sees all of
- * a database's tables, including the market caches that `LocalDatabase.clearAll`
- * keeps across accounts.
+ * A connection opened without a schema sees all of a database's tables, including
+ * the market caches that `LocalDatabase.clearAll` keeps across accounts.
  */
 async function clearIndexedDb(): Promise<void> {
   for (const { name } of await indexedDB.databases()) {
@@ -57,9 +53,8 @@ async function clearIndexedDb(): Promise<void> {
 }
 
 /**
- * Puts the app's state back as a new browser tab of a new profile has it: an empty
- * store, no cookies, the path `/`, nothing in `sessionStorage` or IndexedDB, and in
- * `localStorage` only a session version that the document accepts, as
+ * Puts the app's state back as a new browser tab of a new profile has it. In
+ * `localStorage` it leaves only a session version that the document accepts, as
  * `utils/session.ts` does when it loads.
  *
  * The session version is a new one because the app's modules outlive the test, and

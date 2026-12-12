@@ -1,9 +1,6 @@
 import { getElementError, within } from "@testing-library/react";
 
-/**
- * Whether `content` is the whole text `text`: equal to a string, or matched by a
- * RegExp, which tests the whole text (anchor it with `^` and `$` to match all of it).
- */
+/** A RegExp tests the whole text; anchor it with `^` and `$` to match all of it. */
 function isWholeText(
   content: string | null | undefined,
   text: string | RegExp,
@@ -12,7 +9,6 @@ function isWholeText(
   return typeof text === "string" ? content === text : content.search(text) !== -1;
 }
 
-/** `text` as an error message shows it: a string in quotes, a RegExp in slashes. */
 const describeText = (text: string | RegExp): string =>
   typeof text === "string" ? `"${text}"` : String(text);
 
@@ -37,10 +33,7 @@ export function getByCombinedText(
   );
 }
 
-/**
- * As `getByCombinedText`, but returns null when no element has the text, for a test
- * that checks the text is not on the page.
- */
+/** As `getByCombinedText`, but returns null when no element has the text. */
 export function queryByCombinedText(
   text: string | RegExp,
   container?: HTMLElement,

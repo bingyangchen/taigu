@@ -50,7 +50,6 @@ export interface RecordsBackend {
   deleteTradeRecord: (id: number) => void;
 }
 
-/** A quote of `sid` as `market/current-stock-info` returns it. */
 export function makeQuote(sid: string, close: number, fluctPrice = 0): StockInfo {
   return {
     sid,
@@ -71,8 +70,7 @@ let nextId = 1000;
  * and the names, search and details pages of the stocks in `SID_TO_COMPANY_NAME`, as
  * the backend does: the following requests read what a request adds or updates, and
  * what `delete trade-records/<id>` deletes (deleting a cash dividend or a plan is not
- * answered). Trade records sync by revision as `trade-records?since_revision=<n>`
- * does. A test that needs another answer, such as a failed save, sets it with
+ * answered). A test that needs another answer, such as a failed save, sets it with
  * `backend.on` afterwards, which replaces the rule.
  */
 function stubRecordsBackend(
@@ -265,7 +263,7 @@ function stubRecordsBackend(
 
 /**
  * Renders the whole app at `path` for a logged-in `account` (a Free plan one by
- * default) whose backend holds `records` (see `stubRecordsBackend`), on `viewport`.
+ * default) whose backend holds `records` (see `stubRecordsBackend`).
  */
 export function renderAppWithRecords(
   path: string,
