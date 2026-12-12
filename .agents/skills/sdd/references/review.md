@@ -76,7 +76,7 @@ The sub-agent decides what to report as follows:
   - A problem in a sentence or line of code that the branch adds or rewrites, even when the one it replaces had the same problem.
   - A problem that only an input, state, or caller that the branch adds can reach, even when it shows up in text or code the branch leaves unchanged.
 - The sub-agent reports a pre-existing problem like any other finding, marked as pre-existing, and never drops it as out of scope.
-- A plan's "決策" section, and a change's agreed "做法" and "Spec 變更", record choices the user already made. The sub-agent does not report a recorded choice again unless it contradicts spec text.
+- A plan's "決策" section, and a change's agreed "做法" and "Spec 變更", record choices the user made or approves with the plan. The sub-agent does not report a recorded choice's conclusion again unless it contradicts spec text, but still reports a "決策" entry that `references/plan.md` does not let "決策" hold and a rationale that "Rationales" in `references/spec-conventions.md` says not to write.
 - A rare Wrong Behavior finding is not reported unless its result loses the user's data, gets an amount wrong, or breaks access control. A finding is rare when its situation needs several uncommon conditions at once, such as editing the same record on two devices in the minute the Standard plan expires, or occurs only while developing, such as during `make start`.
 
 The sub-agent numbers the findings in the order it reports them, prefixed with the round, such as `2.3` for the third finding of round 2; the parent agent tells the sub-agent which round it runs. The report holds only the following, in this order, and nothing about what the sub-agent checked and found sound or why it found nothing:

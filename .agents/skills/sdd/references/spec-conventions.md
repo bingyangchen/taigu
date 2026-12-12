@@ -64,7 +64,7 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
 - Write a rationale only where a future agent reading the text would plausibly propose a rejected option again, or take the choice for a mistake and fix it, such as two related rules that treat similar cases differently, or a choice that overrides a framework's default. Every rationale is one more paragraph that a reader goes through to find the decisions that matter. So write none in either of these cases:
   - The choice is what anyone would think of first, such as disabling a button while its request runs, computing a derived value when it is read instead of storing it, or following a framework's default.
-  - No rejected option is clearly better than the choice, such as a shared axis for two indexes whose values differ by two orders of magnitude.
+  - Every rejected option is clearly worse than the choice, such as a shared axis for two indexes whose values differ by two orders of magnitude.
 
   A choice that departs from a 預設 rule of `ui-guidelines.md` always gets a rationale: that file asks for a concrete reason for every departure, and without it a later agent reads the exception as a screen that breaks the rule.
 - Write the reason for the chosen option and, for each rejected option, the facts that rule it out, so a future agent does not propose it again. Leave out what mattered only while deciding: the option-by-option comparison, research notes, and anything the reader can infer from the choice itself. Behavior trade-offs go in the capability spec; technical trade-offs go with the decision, where "What a Spec Holds" places it.
