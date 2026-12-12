@@ -38,6 +38,10 @@ services:
       - ./frontend/vite.config.ts:/app/vite.config.ts:cached
       - ./frontend/eslint.config.js:/app/eslint.config.js:cached
       - ./frontend/stylelint.config.mjs:/app/stylelint.config.mjs:cached
+      - ./frontend/tsconfig.json:/app/tsconfig.json:cached
+      - ./frontend/package.json:/app/package.json:cached
+      - ./frontend/.prettierrc:/app/.prettierrc:cached
+      - ./frontend/.prettierignore:/app/.prettierignore:cached
     command: ["npm", "run", "dev"]
     depends_on:
       - api-server
