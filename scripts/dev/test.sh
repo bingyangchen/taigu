@@ -90,16 +90,16 @@ fi
 
 if should_run codespell; then
     printf "${BLUE}Running codespell...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps -v "$(pwd):/app:ro" \
       api-server codespell --config=.codespellrc
     printf "Passed!\n\n"
 fi
 
 if should_run ruff; then
     printf "${BLUE}Running Ruff...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps -v "$(pwd):/app:ro" \
       api-server ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps -v "$(pwd):/app:ro" \
       api-server ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
     printf "\n"
 fi
