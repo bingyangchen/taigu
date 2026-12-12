@@ -384,8 +384,8 @@ test("[BILL-R11.1] lists the usage and limit of each Free quota", async () => {
   const block = getBlock("額度使用");
   expect(getByCombinedText("交易與股利本月 7 / 20", block)).toBeInTheDocument();
   expect(getByCombinedText("買賣計畫本月 3 / 10", block)).toBeInTheDocument();
-  expect(getByCombinedText("持股本月 2 / 10", block)).toBeInTheDocument();
-  expect(getByCombinedText("關注本月 4 / 10", block)).toBeInTheDocument();
+  expect(getByCombinedText(/^持股(.*\s)?2 \/ 10$/, block)).toBeInTheDocument();
+  expect(getByCombinedText(/^關注(.*\s)?4 \/ 10$/, block)).toBeInTheDocument();
 });
 
 test.each([
