@@ -58,6 +58,16 @@ async function getFirstStep(): Promise<HTMLElement> {
   return within(guide).getAllByRole("listitem")[0];
 }
 
+test("[INSTALL-R1.1] opens Chrome's install dialog on Android", async () => {
+  openInBrowser(ANDROID_CHROME);
+  const prompt = sendInstallPromptEvent();
+  renderSettings();
+
+  await clickInstallRow();
+
+  await waitFor(() => expect(prompt).toHaveBeenCalledOnce());
+});
+
 test("[INSTALL-R1.2] shows the Safari steps on the iPhone", async () => {
   openInBrowser(IPHONE_SAFARI);
   renderSettings();

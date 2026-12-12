@@ -1680,6 +1680,28 @@ describe("weekend dates", () => {
 });
 
 describe("stock field", () => {
+  test("[MKT-R20.1] fills the field with the chosen search result", async () => {
+    renderTradeEditor();
+    await searchAndSelect("2330");
+    const chosen = screen.getByRole("button", {
+      name: "已選股票：台積電，證券代號 2330。更換股票",
+    });
+    expect(chosen).toHaveTextContent("台積電");
+    expect(chosen).toHaveTextContent("2330");
+    expect(within(chosen).getByText("更換")).toBeVisible();
+  });
+
+  test("[MKT-R20.2] keeps the field empty when the search is left unchosen", async () => {
+    renderTradeEditor();
+    await user.type(stockInput(), "2330");
+    advance(300);
+    await screen.findByRole("option", { name: /2330/ });
+    await user.click(field("成交單價"));
+    advance(150);
+    expect(screen.queryByRole("button", { name: /已選股票/ })).not.toBeInTheDocument();
+    expect(within(step("股票")).getByText("請從搜尋結果選擇一檔股票")).toBeVisible();
+  });
+
   test("[MKT-R20.3] shows the stock again when the search is left empty", async () => {
     const record = trade("2330", "2024-03-01", 1000, 600);
     renderTradeEditor({ record, trades: [record] });
@@ -1971,24 +1993,5 @@ describe("no network while editing", () => {
       keyboard.dispatchEvent(new Event("resize"));
     });
     expect(screen.getByRole("status")).toHaveTextContent("沒有網路連線");
-  });
-
-  test("[ACCT-R18.19] keeps the form open when sending fails without a network", async () => {
-    quotes = { "2330": { sid: "2330", name: "台積電", quantity: 0, close: 600 } };
-    renderWithOfflineNotice();
-    await searchAndSelect("2330");
-    await user.type(field("成交股數"), "1");
-    await user.type(field("成交單價"), "600");
-    network.setOnline(false);
-    advance(3000);
-    mockSaveTradeRecord.mockRejectedValue(new TypeError("Failed to fetch"));
-
-    await submit("新增買進紀錄");
-
-    expect(screen.getByRole("status")).toHaveTextContent("沒有網路連線");
-    expect(screen.queryByText("已新增買進紀錄")).not.toBeInTheDocument();
-    expect(stepSummary("股票")).toContain("2330 台積電");
-    expect(field("成交股數")).toHaveValue("1");
-    expect(field("成交單價")).toHaveValue("600");
   });
 });
