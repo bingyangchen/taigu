@@ -16,7 +16,9 @@ interface MainStartupOptions {
  * as the backend does for an account with no records, plans or discounts, and no
  * favorites but `favoriteSids`, on a day before the market index has any data. Each
  * stock in `quotes` has that quote, by stock ID; `market/current-stock-info` leaves
- * out the others, as the backend does for a stock without a price. The login is
+ * out the others, as the backend does for a stock without a price. It reads `quotes`
+ * at each request, so a test that changes the object in place, such as a new close
+ * price, gets the change at the next request. The login is
  * `stubLoginState`'s. A test that needs another answer sets it with `backend.on`
  * afterwards, which replaces the rule.
  */
@@ -52,7 +54,8 @@ export function stubMainStartup(
 
 /**
  * Starts a backend stub for a whole-app test. Logged in as `loggedInAs`, it answers
- * `Main`'s startup reads as `stubMainStartup` does with `favoriteSids` and `quotes`.
+ * `Main`'s startup reads as `stubMainStartup` does with `favoriteSids` and `quotes`,
+ * reading `quotes` at each request, so changing it in place shows at the next one.
  * Logged out (`loggedInAs: null`), it answers only the login check, as the backend
  * answers every data read then with 401, so a page that reads data before it sends
  * the user to the welcome page fails the test with unanswered requests. Returns the
