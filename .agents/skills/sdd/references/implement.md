@@ -16,9 +16,9 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
 4. Test the branch:
    - Give every scenario that the branch adds or modifies a test or a `tests/manual/` section, choosing the level as `references/spec-conventions.md` describes. A test names the scenario ID as `references/spec-conventions.md` describes, and a `tests/manual/` section has concrete steps against the actual implementation and the expected result taken from the scenario.
    - Update the steps of every existing section whose scenario the branch changed.
-   - Run `make test`, which also runs the scenario check, and make it pass as `SKILL.md` defines.
+   - Run the checks and make them pass, as `SKILL.md` defines.
    - Run every manual check you can (start the app with `make start`, open `https://local.taigu.tw`, drive a browser), and fix failures before moving on. If a check fails and you cannot fix it, stop and tell the user.
-5. Before the review, make sure the branch contains all of the following, then run `make test` again and make it pass:
+5. Before the review, make sure the branch contains all of the following, then run the checks again and make them pass:
    - The code, the tests, and the `tests/manual/` sections from step 4.
    - Every deviation, in the specs and the plan.
    - Each decision, constraint, or mechanism that code must keep, or the tested behavior it rests on, that the implementation adds or alters, those in "決策" and "做法要點" included, recorded where and as `references/spec-conventions.md` says, and no record of changed or removed code left out of date.
@@ -28,7 +28,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
 6. If the branch adds or changes a frontend screen, do not start the code review yet. Tell the user which screens changed, with their URLs on `https://local.taigu.tw`, and wait until the user says they have finished polishing them; the user may edit the code on this branch in the meantime. Then read the user's edits:
    - Where they change behavior or copy that a spec states, confirm with the user and update the spec on this branch to match, which is a deviation.
    - Where a screen now differs from its draft in "設計稿", that difference is a deviation too, recorded in the PR body and not by editing the draft.
-   - Give every added or changed scenario a test or a `tests/manual/` section as in step 4, run `make test` again, and rerun every manual check that the edits could affect.
+   - Give every added or changed scenario a test or a `tests/manual/` section as in step 4, run the checks again, and rerun every manual check that the edits could affect.
 
    Run the code review (see `references/review.md`). Its inputs are:
    - The branch's changes.
@@ -39,7 +39,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Normally, the spec deviations. If there are none, it skips the spec review.
    - If a merge of `main` after the approval commit changed a spec file that the branch also changes, all of the branch's changes under `docs/specs/`.
 
-   Fix code that does not match its spec, and run every `tests/manual/` section that the code review lists and that you have not run. Handle the findings of both reviews as "Handling Findings" in `references/review.md` describes for an implementation, which includes running `make test` and the manual checks again after any fix.
+   Fix code that does not match its spec, and run every `tests/manual/` section that the code review lists and that you have not run. Handle the findings of both reviews as "Handling Findings" in `references/review.md` describes for an implementation, which includes running the checks and the manual checks again after any fix.
 
 7. Tell the user the work is ready and stop. When the user instructs a push, commit and push, rewrite the PR body from `templates/pr-plan.md`, and mark the PR ready for review (`gh pr ready`). Write the body against the approval commit, not the branch's history: describe the final state, and leave out problems that were found and fixed on the branch. Write it as "Rules That Apply Everywhere" in `SKILL.md` describes for a PR body.
    - The body keeps the "目標" paragraph, the link to the approval commit, and any section that another rule requires, such as the list of plans that "Rules That Apply Everywhere" in `SKILL.md` asks for when the PR also edits this skill. The link points at the commit, not the branch, because GitHub deletes the branch on merge, and the plan file moves to the archive.

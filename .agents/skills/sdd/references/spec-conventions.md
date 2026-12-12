@@ -87,7 +87,7 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
 ## The Scenario Check
 
-`make check-scenarios`, which `make test` and CI run, reads only the specs, the tests, and `tests/manual/`. It fails when any of these holds:
+`make check-scenarios`, which `make test` and CI run, reads only the specs, the tests, `tests/manual/`, and `docs/plans/`, and runs the checker in `scripts/sdd/` together with that checker's own tests. It fails when any of these holds:
 
 - A requirement has no scenario.
 - A scenario has neither a test nor a `tests/manual/` section.

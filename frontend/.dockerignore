@@ -1,3 +1,6 @@
+# The frontend service in compose.dev.yaml mounts every file and folder let in below,
+# so the dev server, `make test`, and `npm install` in `make shell-frontend` use the
+# working tree instead of the copy made at the last build. Mount each one you add.
 *
 !package.json
 !package-lock.json
