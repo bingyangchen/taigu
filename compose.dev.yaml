@@ -156,6 +156,8 @@ services:
     volumes:
       - ./scheduler/main.py:/app/main.py:ro
       - ./scheduler/jobs.py:/app/jobs.py:ro
+      - ./api-server/main:/app/main:ro
+      - ./api-server/manage.py:/app/manage.py:ro
     command: ["python", "-u", "main.py"]
     env_file: .env
     depends_on:
