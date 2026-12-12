@@ -33,7 +33,7 @@ from main.account.cookies import (
     OAUTH_COOKIE_SALT,
 )
 from main.account.models import RefreshToken, User
-from main.account.services.tokens import issue_token_pair
+from main.account.services.tokens import REFRESH_TOKEN_MAX_AGE, issue_token_pair
 from main.account.views import (
     GOOGLE_BINDING_FAILED_MESSAGE,
     GOOGLE_LOGIN_FAILED_MESSAGE,
@@ -52,6 +52,7 @@ from main.billing.models import (
     StandardWhitelist,
     SubscriptionStatus,
 )
+from main.billing.tests.profiles import create_unsubscribed_profile
 from main.env import Env, env
 from main.usage.models import DailyActivity
 
@@ -156,6 +157,7 @@ def _is_oauth_cookie_deleted(response: HttpResponse) -> bool:
 
 @pytest.mark.django_db
 class TestGetAuthorizationUrlView:
+    @pytest.mark.scenario("ACCT-R1.1")
     def test_get_authorization_url_stores_state_and_code_verifier_in_cookie(
         self,
     ) -> None:
@@ -186,6 +188,8 @@ class TestGetAuthorizationUrlView:
         )
         assert query["code_challenge"] == [code_challenge]
         assert query["code_challenge_method"] == ["S256"]
+        # Google sends the user back to the page that started the authorization.
+        assert query["redirect_uri"] == [LOGIN_REDIRECT_URI]
 
     def test_get_authorization_url_makes_new_state_each_time(self) -> None:
         first_state, _ = _start_authorization(LOGIN_REDIRECT_URI)
@@ -207,6 +211,7 @@ class TestGetAuthorizationUrlView:
 
 @pytest.mark.django_db
 class TestGoogleLoginView:
+    @pytest.mark.scenario("ACCT-R2.1")
     def test_google_login_success_new_user(self, google: FakeGoogle) -> None:
         state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
 
@@ -216,7 +221,10 @@ class TestGoogleLoginView:
 
         assert response.status_code == 200
         assert ACCESS_COOKIE_NAME in response.cookies
-        assert User.objects.filter(oauth_id="google_oauth_id").exists()
+        user = User.objects.get(oauth_id="google_oauth_id")
+        assert user.email == "google@example.com"
+        assert user.username == "Google User"
+        assert user.avatar_url == "https://example.com/google_avatar.jpg"
         assert _is_oauth_cookie_deleted(response)
 
     def test_google_login_sends_code_verifier_to_google(
@@ -276,6 +284,26 @@ class TestGoogleLoginView:
         profile = BillingProfile.objects.get(user=user)
         assert profile.subscription_status == SubscriptionStatus.TRIALING
         assert timezone.localdate(profile.trial_ends_at) == date(2026, 11, 21)
+
+    @pytest.mark.scenario("BILL-R2.3")
+    def test_google_login_after_trial_ends_keeps_user_unsubscribed(
+        self, google: FakeGoogle
+    ) -> None:
+        user = User.objects.create_user(
+            oauth_org=OAuthOrganization.GOOGLE,
+            oauth_id="google_oauth_id",
+            email="test@example.com",
+            username="Test User",
+        )
+        trial_ends_at = create_unsubscribed_profile(user).trial_ends_at
+        state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
+
+        google_login(_make_callback_request(LOGIN_REDIRECT_URI, state, oauth_cookie))
+
+        profile = BillingProfile.objects.get(user=user)
+        assert profile.plan == Plan.FREE
+        assert profile.subscription_status == SubscriptionStatus.CANCELED
+        assert profile.trial_ends_at == trial_ends_at
 
     def test_google_login_insufficient_data(self) -> None:
         request = HttpRequest()
@@ -597,6 +625,17 @@ class TestChangeGoogleBindingView:
         assert _is_oauth_cookie_deleted(response)
         user.refresh_from_db()
         assert user.oauth_id == "google_oauth_id"
+
+        # Logging in with the newly bound Google account enters the same account.
+        state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
+        login_response = google_login(
+            _make_callback_request(LOGIN_REDIRECT_URI, state, oauth_cookie)
+        )
+        browser = Client()
+        browser.cookies[ACCESS_COOKIE_NAME] = login_response.cookies[
+            ACCESS_COOKIE_NAME
+        ].value
+        assert browser.get("/api/account/me").json()["id"] == str(user.id)
 
     @pytest.mark.scenario("ADMIN-R2.5")
     def test_change_google_binding_keeps_superuser(
@@ -1056,6 +1095,10 @@ class TestRefreshView:
 
     @pytest.mark.scenario("ACCT-R5.1")
     def test_refresh_rotates_browser_tokens(self, user: User) -> None:
+        """
+        The refresh cookie must outlive the browser, so that reopening it keeps the
+        login without logging in again.
+        """
         request = HttpRequest()
         request.method = "POST"
         request.COOKIES = {REFRESH_COOKIE_NAME: issue_token_pair(user).refresh_token}
@@ -1064,7 +1107,7 @@ class TestRefreshView:
 
         assert response.status_code == 200
         assert ACCESS_COOKIE_NAME in response.cookies
-        assert REFRESH_COOKIE_NAME in response.cookies
+        assert response.cookies[REFRESH_COOKIE_NAME]["max-age"] == REFRESH_TOKEN_MAX_AGE
 
     def test_refresh_rejects_missing_refresh_token(self) -> None:
         request = HttpRequest()
@@ -1506,6 +1549,7 @@ class TestLoginAccountFixes:
         profile.refresh_from_db()
         assert profile.trial_ends_at == trial_deadline
 
+    @pytest.mark.scenario("ACCT-R6.2")
     def test_session_probes_do_not_consume_account_read_quota(self, user: User) -> None:
         """Waiting tabs must not spend the quota needed by the original account reads."""
         browser = self._make_browser(user)
