@@ -6,7 +6,7 @@ import { getViewHistory } from "../pages/Main/viewHistory";
 import { pushToast } from "../redux/slices/ToastSlice";
 import { store } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
-import type { TradeRecord } from "../types";
+import type { StockInfo, TradeRecord } from "../types";
 import Api from "../utils/api";
 import Env from "../utils/env";
 import { getDocumentSessionVersion, SESSION_VERSION_KEY } from "../utils/session";
@@ -237,6 +237,24 @@ test("the startup stub quotes only the stocks given a quote", async () => {
   );
 
   expect(await response.json()).toEqual({ "2330": QUOTE_2330 });
+});
+
+// A test of a price that changes during the test edits its quotes in place.
+test("the startup stub quotes from the given object at each request", async () => {
+  const quotes: Record<string, StockInfo> = { "2330": QUOTE_2330 };
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT, quotes });
+  const readQuotes = async () =>
+    (await fetch(`${Env.backendUrl}market/current-stock-info?sids=2330,2317`)).json();
+  expect(await readQuotes()).toEqual({ "2330": QUOTE_2330 });
+
+  const newQuote = { ...QUOTE_2330, close: 610 };
+  quotes["2330"] = newQuote;
+  quotes["2317"] = { ...QUOTE_2330, sid: "2317", name: "鴻海" };
+
+  expect(await readQuotes()).toEqual({
+    "2330": newQuote,
+    "2317": { ...QUOTE_2330, sid: "2317", name: "鴻海" },
+  });
 });
 
 // The details page starts both workers; each must get its own worker's answer, or
