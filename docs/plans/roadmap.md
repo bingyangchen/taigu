@@ -245,10 +245,6 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 讓開發者在本機 Docker 環境按需執行 profiling，找出 API request 與 cron job 耗時最多的呼叫路徑。先各選一個 API endpoint 與 cron job，確認可以重複收集並解讀結果，並記下操作方式。
 
-### 手動檢查改成 Unit Test
-
-讓 unit test 驗證得出結果的情境不再只靠 `tests/manual/` 的手動檢查。`tests/manual/` 裡有三百多個段落寫的理由是「前端沒有自動化 test」，不過 repo 現在已經用 Vitest 跑前端 unit test，所以其中很多情境的結果，前端 unit test 在 jsdom 裡就驗證得出來，例如 MKT-R21.1、HOLD-R8.1、FAV-R13.1、STOCK-R14.1、BILL-R28.1 與 ADMIN-R14.1，這些情境的結果都是畫面上顯示的文案。目標是依 sdd skill 的 `references/spec-conventions.md` 裡「Verifying Scenarios」一節的規則，替這些情境補上前端 unit test，只把前端 unit test 驗證不了的部分（例如觸控手勢、真實瀏覽器的行為）留在 `tests/manual/`，並刪掉或改寫寫著「前端沒有自動化 test」的理由。後端也一樣：結果只看 DB 裡的資料的步驟，可以用 `api-server` 的 pytest unit test 讀 DB 驗證，例如 MKT-R10.1 把新股票加進清單、取得價格的那兩步，只有搜尋畫面需要留在手動檢查。
-
 ### 外部服務的 Integration Test
 
 讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，例如證交所與櫃買中心的收盤行情、即時行情、公司清單與重大訊息 API，證交所國際證券辨識號碼一覽表與單一證券查詢頁的證券類型，Google 的 token endpoint，以及綠界定期扣款的查詢與終止，格式與 error code 目前只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`、終止已經終止的定期扣款時綠界回 `RtnCode` `90100149`，而 `tests/integration/` 只有 `market` 的一個檔案，驗證單一證券查詢頁的名稱、公開資訊觀測站的公司營業項目不是空的，以及不存在的代號。目標是替後端解析的每個外部服務回應補上 `tests/integration/` 的 test，並在 sdd skill 規定之後新增的解析程式也要補上 test。寫 change 時要決定綠界的 test 用哪個 stage 環境的測試特店，以及要先建立哪些定期扣款才能重複執行。
