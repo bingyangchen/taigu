@@ -738,6 +738,7 @@
         <legend>狀態</legend>
         <button type="button" data-set="state" data-value="empty">完全沒有紀錄</button>
         <button type="button" data-set="state" data-value="dividends" data-for="dashboard">只有現金股利</button>
+        <button type="button" data-set="state" data-value="dividends-discounts" data-for="dashboard">現金股利與手續費折讓</button>
         <button type="button" data-set="state" data-value="sold-out" data-for="dashboard">持股都賣出</button>
         <button type="button" data-set="state" data-value="no-results" data-for="records plans">查無結果</button>
         <button type="button" data-set="state" data-value="other-data" data-for="market">有其他資料</button>
@@ -869,7 +870,9 @@
           const cards =
             state === "dividends"
               ? `<div class="onboarding_cards">${summaryCard("實現損益", "+$3,000")}</div>`
-              : "";
+              : state === "dividends-discounts"
+                ? `<div class="onboarding_cards">${summaryCard("實現損益", "+$3,000")}${summaryCard("費用與稅(-)", "-$200")}</div>`
+                : "";
           const actions = `<div class="empty_actions">
                   ${button("新增交易紀錄", "primary_fill")}
                   ${button("搜尋股票", "primary")}
@@ -1020,7 +1023,7 @@
         const validState =
           state === "empty" ||
           state === "load-failed" ||
-          ((state === "dividends" || state === "sold-out") && screen === "dashboard") ||
+          (["dividends", "dividends-discounts", "sold-out"].includes(state) && screen === "dashboard") ||
           (state === "no-results" && (screen === "records" || screen === "plans")) ||
           (state === "other-data" && screen === "market");
         document.getElementById("content").innerHTML =
