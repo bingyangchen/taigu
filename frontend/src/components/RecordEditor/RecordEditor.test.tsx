@@ -1680,6 +1680,28 @@ describe("weekend dates", () => {
 });
 
 describe("stock field", () => {
+  test("[MKT-R20.1] fills the field with the chosen search result", async () => {
+    renderTradeEditor();
+    await searchAndSelect("2330");
+    const chosen = screen.getByRole("button", {
+      name: "已選股票：台積電，證券代號 2330。更換股票",
+    });
+    expect(chosen).toHaveTextContent("台積電");
+    expect(chosen).toHaveTextContent("2330");
+    expect(within(chosen).getByText("更換")).toBeVisible();
+  });
+
+  test("[MKT-R20.2] keeps the field empty when the search is left unchosen", async () => {
+    renderTradeEditor();
+    await user.type(stockInput(), "2330");
+    advance(300);
+    await screen.findByRole("option", { name: /2330/ });
+    await user.click(field("成交單價"));
+    advance(150);
+    expect(screen.queryByRole("button", { name: /已選股票/ })).not.toBeInTheDocument();
+    expect(within(step("股票")).getByText("請從搜尋結果選擇一檔股票")).toBeVisible();
+  });
+
   test("[MKT-R20.3] shows the stock again when the search is left empty", async () => {
     const record = trade("2330", "2024-03-01", 1000, 600);
     renderTradeEditor({ record, trades: [record] });

@@ -1,0 +1,331 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test, vi } from "vitest";
+
+import { TEST_ACCOUNT } from "../../../testing/account";
+import { renderApp } from "../../../testing/app";
+import { getChartOption } from "../../../testing/chart";
+import { getByCombinedText } from "../../../testing/combinedText";
+import type { FetchStub } from "../../../testing/fetch";
+import { stubAppBackend } from "../../../testing/mainStartup";
+import { getCurrentPath } from "../../../testing/router";
+import { getSeriesData, renderSsrChart } from "../../../testing/ssrChart";
+import { makeTouchInit, type ScreenPoint } from "../../../testing/touch";
+import {
+  DESKTOP,
+  mockViewport,
+  PHONE_PORTRAIT,
+  type Viewport,
+} from "../../../testing/viewport";
+import type { TradeRecord } from "../../../types";
+
+const NAMES: Record<string, string> = {
+  "2330": "台積電",
+  "2454": "聯發科",
+  "2317": "鴻海",
+};
+
+const user = userEvent.setup();
+let backend: FetchStub;
+let nextId = 1;
+
+beforeEach(() => {
+  backend = stubAppBackend({
+    loggedInAs: TEST_ACCOUNT,
+    quotes: Object.fromEntries(
+      Object.entries(NAMES).map(([sid, name]) => [
+        sid,
+        { sid, name, close: 100, fluct_price: 0, quantity: 1000 },
+      ]),
+    ),
+  });
+  backend.on("get", "market/intraday-prices", { body: { date: null } });
+  backend.on("get", "market/historical-prices", { body: { data: [] } });
+  backend.on("get", "stock-memo/company-info", { body: {} });
+});
+
+function buy(sid: string, shares: number, price: number): TradeRecord {
+  return {
+    id: nextId++,
+    deal_time: "2026-01-02",
+    sid,
+    company_name: NAMES[sid] ?? sid,
+    deal_price: price,
+    deal_quantity: shares,
+    handling_fee: 0,
+  };
+}
+
+/** Has the backend hold the user's trade records. */
+function stubTrades(records: TradeRecord[]): void {
+  backend.on("get", "trade-records", {
+    body: {
+      last_revision: records.length,
+      updates: records,
+      deletes: [],
+      is_full_snapshot: true,
+    },
+  });
+}
+
+const priceChart = (): HTMLElement =>
+  screen.getByLabelText(/^(今日走勢|.+收盤價走勢)$/u);
+
+async function selectChartMode(name: string): Promise<void> {
+  await user.click(await screen.findByRole("tab", { name: new RegExp(`^${name}，`) }));
+}
+
+// STOCK-R4: today is not the day of the latest intraday prices.
+test.each([
+  {
+    id: "STOCK-R4.1",
+    // Saturday 2026-10-24, 12:00 in Taiwan.
+    now: "2026-10-24T04:00:00Z",
+    quoteDate: "2026-10-23",
+  },
+  {
+    id: "STOCK-R4.2",
+    // Wednesday 2026-10-21, 08:30 in Taiwan, before the market opens.
+    now: "2026-10-21T00:30:00Z",
+    quoteDate: "2026-10-20",
+  },
+])(
+  "[STOCK-R4.1, STOCK-R4.2] plots the latest trading day's intraday prices ($id)",
+  async ({ now, quoteDate }) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    mockViewport(DESKTOP);
+    // 09:05, 11:15 and 13:30 are minutes 5, 135 and 270 of the session.
+    backend.on("get", "market/intraday-prices", {
+      body: {
+        date: quoteDate,
+        yesterday_price: 23,
+        last_fluct_price: 0.3,
+        270: 23.3,
+        135: 23.1,
+        5: 23.2,
+      },
+    });
+    renderApp("/market/2330");
+
+    expect(await screen.findByRole("tab", { name: "今日" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await waitFor(() =>
+      expect(within(priceChart()).getByTestId("chart")).toBeVisible(),
+    );
+    const option = getChartOption(priceChart());
+    const plotted = (option.series as { data?: [number, number | null][] }[])
+      .flatMap((series) => series.data ?? [])
+      .filter((point) => Array.isArray(point) && point[1] !== null)
+      .map(([minute, price]) => [minute, price]);
+    expect(new Map(plotted as [number, number][])).toEqual(
+      new Map([
+        [5, 23.2],
+        [135, 23.1],
+        [270, 23.3],
+      ]),
+    );
+  },
+);
+
+test("[STOCK-R5.1] plots the 1Q closes up to today's price", async () => {
+  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
+  mockViewport(DESKTOP);
+  const closes: { date: string; price: number }[] = [];
+  for (let day = new Date("2026-08-03"); day <= new Date("2026-10-20"); ) {
+    if (day.getUTCDay() !== 0 && day.getUTCDay() !== 6) {
+      closes.push({
+        date: day.toISOString().slice(0, 10),
+        price: 20 + closes.length / 100,
+      });
+    }
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  backend.on("get", "market/historical-prices", { body: { data: closes } });
+  backend.on("get", "market/current-stock-info", {
+    body: {
+      "2330": {
+        sid: "2330",
+        name: "台積電",
+        close: 23.45,
+        fluct_price: 0.1,
+        quantity: 1000,
+        date: "2026-10-21",
+      },
+    },
+  });
+  renderApp("/market/2330");
+  await selectChartMode("1Q");
+
+  await waitFor(() => {
+    const option = getChartOption(priceChart());
+    const dates = (option.xAxis as { data: string[] }).data;
+    const values = (option.series as { data: number[] }[])[0].data;
+    expect([dates[0], values[0]]).toEqual(["2026-08-03", 20]);
+    expect([dates.at(-1), values.at(-1)]).toEqual(["2026-10-21", 23.45]);
+  });
+});
+
+test("[STOCK-R7.1] groups the holding's shares by their buying price", async () => {
+  mockViewport(DESKTOP);
+  stubTrades([buy("2330", 1000, 500), buy("2330", 500, 550)]);
+  renderApp("/market/2330");
+
+  const histogram = await screen.findByRole("region", { name: "庫存分佈" });
+  await waitFor(() => expect(within(histogram).getByTestId("chart")).toBeVisible());
+  const option = getChartOption(histogram);
+  // What ECharts draws, binned by the histogram transform, as the tooltip shows each bar.
+  const tooltip = option.tooltip as { formatter: (params: unknown) => string };
+  const bars = renderSsrChart(option, { width: 600, height: 300 }, (chart) => {
+    const data = getSeriesData(chart);
+    return Array.from({ length: data.count() }, (_, index) => {
+      const [, shares, low, high] = data.getRawDataItem(index) as number[];
+      return {
+        shares,
+        low,
+        high,
+        text: tooltip.formatter([{ value: data.getRawDataItem(index) }]),
+      };
+    }).filter((bar) => bar.shares > 0);
+  });
+
+  expect(bars).toHaveLength(2);
+  expect(bars[0].shares).toBe(1000);
+  expect(bars[0].low).toBeLessThanOrEqual(500);
+  expect(bars[0].high).toBeGreaterThan(500);
+  expect(bars[0].text).toMatch(/<br\/>數量: 1000$/);
+  expect(bars[1].shares).toBe(500);
+  expect(bars[1].low).toBeLessThanOrEqual(550);
+  expect(bars[1].high).toBeGreaterThanOrEqual(550);
+  expect(bars[1].text).toMatch(/<br\/>數量: 500$/);
+});
+
+test("[STOCK-R11.1] shows no business when the company has none", async () => {
+  mockViewport(DESKTOP);
+  backend.on("get", "stock-memo/company-info", {
+    body: {
+      "2330": {
+        sid: "2330",
+        company_name: "台積電",
+        business: "",
+        note: "",
+        material_facts: [],
+      },
+    },
+  });
+  renderApp("/market/2330");
+
+  const company = await screen.findByRole("region", { name: "公司與重大消息" });
+  await waitFor(() =>
+    expect(company).toHaveTextContent(/^公司與重大消息目前沒有公司業務摘要。/u),
+  );
+});
+
+/**
+ * Opens `sid` from the 持股 tab, which lists by market value, high to low: 台積電,
+ * 聯發科, 鴻海. The price chart shows 1M, whose closes make it draw a chart.
+ */
+async function showHolding(sid: string, viewport: Viewport): Promise<void> {
+  mockViewport(viewport);
+  backend.on("get", "market/historical-prices", {
+    body: { data: [{ date: "2026-01-02", price: 100 }] },
+  });
+  const shares: Record<string, number> = { "2330": 3000, "2454": 2000, "2317": 1000 };
+  stubTrades(Object.entries(shares).map(([held, count]) => buy(held, count, 100)));
+  renderApp(`/market/holding/${sid}`);
+  await screen.findByRole("heading", { level: 1, name: NAMES[sid] });
+  // The holdings and their prices, which order the list, have loaded.
+  await waitFor(() =>
+    expect(
+      getByCombinedText(`市值${(shares[sid] * 100).toLocaleString()}`),
+    ).toBeVisible(),
+  );
+  await selectChartMode("1M");
+  await within(priceChart()).findByTestId("chart");
+}
+
+/**
+ * A finger that touches `element` at `from`, drags to `to` and lifts. Then lets the
+ * navigation a swipe starts finish, so a test can tell that none started.
+ */
+async function swipe(
+  element: Element,
+  from: ScreenPoint,
+  to: ScreenPoint,
+): Promise<void> {
+  fireEvent.touchStart(element, makeTouchInit(from));
+  // A browser reports the finger along the way; the first move sets the direction.
+  fireEvent.touchMove(element, makeTouchInit([from[0] - 15, from[1]]));
+  fireEvent.touchMove(element, makeTouchInit(to));
+  fireEvent.touchEnd(element, makeTouchInit(to));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+}
+
+/** Swipes 100px left on the stock's name, outside both charts. */
+const swipeLeftOutsideCharts = (): Promise<void> =>
+  swipe(screen.getByRole("heading", { level: 1 }), [300, 200], [200, 200]);
+
+// iPad mini: wide, but with touch.
+const TABLET_TOUCH: Viewport = { width: 768, height: 1024, canHover: false };
+
+test("[STOCK-R16.1] swipes left to the next stock", async () => {
+  await showHolding("2330", PHONE_PORTRAIT);
+
+  await swipeLeftOutsideCharts();
+
+  // The swipe's navigation has finished, which the tests below that expect none rely on.
+  expect(getCurrentPath()).toBe("/market/holding/2454");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "聯發科" }),
+  ).toBeVisible();
+});
+
+test("[STOCK-R16.2] stays on the last stock", async () => {
+  await showHolding("2317", PHONE_PORTRAIT);
+
+  await swipeLeftOutsideCharts();
+
+  expect(getCurrentPath()).toBe("/market/holding/2317");
+  expect(screen.getByRole("heading", { level: 1, name: "鴻海" })).toBeVisible();
+});
+
+test("[STOCK-R16.4] swipes and uses 上一檔 on a wide touch screen", async () => {
+  await showHolding("2330", TABLET_TOUCH);
+
+  await swipeLeftOutsideCharts();
+  expect(getCurrentPath()).toBe("/market/holding/2454");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "聯發科" }),
+  ).toBeVisible();
+
+  await user.click(
+    within(screen.getByRole("banner")).getByRole("button", { name: "上一檔" }),
+  );
+  await waitFor(() => expect(getCurrentPath()).toBe("/market/holding/2330"));
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "台積電" }),
+  ).toBeVisible();
+});
+
+test("[STOCK-R16.6] does not switch on a swipe over the price chart", async () => {
+  await showHolding("2330", PHONE_PORTRAIT);
+  const chart = within(priceChart()).getByTestId("chart");
+
+  await swipe(chart, [300, 200], [150, 200]);
+
+  expect(getCurrentPath()).toBe("/market/holding/2330");
+  expect(screen.getByRole("heading", { level: 1, name: "台積電" })).toBeVisible();
+});
+
+test("[STOCK-R16.7] does not switch on a swipe over the inventory histogram", async () => {
+  await showHolding("2330", PHONE_PORTRAIT);
+  const histogram = await screen.findByRole("region", { name: "庫存分佈" });
+  const chart = await within(histogram).findByTestId("chart");
+
+  await swipe(chart, [300, 600], [150, 600]);
+
+  expect(getCurrentPath()).toBe("/market/holding/2330");
+  expect(screen.getByRole("heading", { level: 1, name: "台積電" })).toBeVisible();
+});

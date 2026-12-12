@@ -20,7 +20,7 @@ from pathlib import Path
 
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 _SPECS_DIRECTORY = Path("docs/specs")
-_API_SERVER_DIRECTORY = Path("api-server")
+_PYTEST_DIRECTORIES = (Path("api-server"), Path("scheduler"))
 _MANUAL_DIRECTORY = Path("tests/manual")
 _PLANS_DIRECTORY = Path("docs/plans")
 
@@ -427,7 +427,11 @@ def main() -> int:
     frontend_data = json.loads(args.frontend_report.read_text(encoding="utf-8"))
     report = check_scenarios(
         specs=_read_files(_SPECS_DIRECTORY, _MARKDOWN_FILE),
-        tests=_read_files(_API_SERVER_DIRECTORY, _TEST_FILE),
+        tests=[
+            test_file
+            for directory in _PYTEST_DIRECTORIES
+            for test_file in _read_files(directory, _TEST_FILE)
+        ],
         frontend_report=FrontendTestReport(
             references=[
                 ScenarioReference(**item) for item in frontend_data["references"]

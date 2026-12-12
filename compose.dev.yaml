@@ -150,6 +150,7 @@ services:
     image: ${DOCKER_USERNAME}/scheduler:dev
     volumes:
       - ./scheduler/main.py:/app/main.py:ro
+      - ./scheduler/jobs.py:/app/jobs.py:ro
     command: ["python", "-u", "main.py"]
     env_file: .env
     depends_on:
