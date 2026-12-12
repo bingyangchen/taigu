@@ -1,4 +1,5 @@
-from collections.abc import Iterator
+import json
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from time import time_ns
@@ -7,14 +8,22 @@ from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
+import requests
+from django.http import HttpRequest, HttpResponse
+from django.test import RequestFactory
+from django.utils import timezone
 from requests import ConnectTimeout, JSONDecodeError, ReadTimeout
 
-from main.market import Frequency, TradeType
+from main.account import OAuthOrganization
+from main.account.models import User
+from main.market import Frequency, ThirdPartyApi, TradeType
 from main.market.models import (
     Company,
+    CompanyManager,
     History,
     MarketIndexHistory,
     MarketIndexPerMinute,
+    MaterialFact,
     StockInfo,
     StockPricePerMinute,
 )
@@ -32,6 +41,8 @@ from main.market.services import (
     update_market_indices_history,
     update_material_facts,
 )
+from main.market.views import search
+from main.stock_memo.views import list_company_info
 
 
 @pytest.mark.django_db
@@ -917,6 +928,54 @@ class TestUpdateCompanyList:
         assert mock_logger.error.called
 
 
+def _call_view(
+    view: Callable[[HttpRequest], HttpResponse], path: str, query: dict[str, str]
+) -> dict[str, Any]:
+    """Has a signed-in user send `view` a GET request to `path`, and returns the
+    response's JSON."""
+    request = RequestFactory().get(path, query)
+    request.user = User.objects.filter(
+        oauth_id="view_user"
+    ).first() or User.objects.create_user(
+        oauth_org=OAuthOrganization.GOOGLE,
+        oauth_id="view_user",
+        email="view@example.com",
+        username="viewuser",
+    )
+    with patch("main.core.decorators.rate_limit.LUA_SCRIPT", Mock(return_value=1)):
+        response = view(request)
+    return json.loads(response.content)
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.scenario("MKT-R10.1")
+@patch("main.market.services.sleep")
+@patch.object(
+    CompanyManager,
+    "fetch_company_info",
+    return_value={"name": "台泥", "trade_type": TradeType.TSE, "business": ""},
+)
+def test_new_stock_is_listed_at_zero_until_its_first_quote(
+    _mock_fetch_company_info: Mock, _mock_sleep: Mock
+) -> None:
+    with patch(
+        "main.market.services.requests.get",
+        side_effect=[
+            Mock(json=Mock(return_value=[{"Code": "1101"}])),
+            Mock(json=Mock(return_value=[])),
+        ],
+    ):
+        update_company_list()
+
+    assert _call_view(search, "/api/market/search", {"keyword": "1101"})["data"] == [
+        {"sid": "1101", "name": "台泥", "quantity": 0, "close": 0, "fluct_price": 0}
+    ]
+
+    _fetch_at(10, 0, [_make_realtime_quote("1101", y="39.5", z="40")])
+
+    assert StockInfo.objects.get(company_id="1101").close_price == 40
+
+
 @pytest.mark.django_db
 class TestUpdateAllStocksHistory:
     @pytest.fixture
@@ -1287,6 +1346,87 @@ class TestUpdateMaterialFacts:
         update_material_facts()
 
         assert mock_logger.error.called
+
+
+def _make_otc_material_fact(title: str) -> dict[str, str]:
+    """A fact 6488 published at 14:30 today, as TPEx's open data lists it."""
+    today = timezone.localdate()
+    return {
+        "SecuritiesCompanyCode": "6488",
+        "發言日期": f"{today.year - 1911:03d}{today.month:02d}{today.day:02d}",
+        "發言時間": "143000",
+        "主旨": title,
+        "說明": "說明",
+    }
+
+
+def _fetch_material_facts(
+    tse_rows: list[dict] | Exception, otc_rows: list[dict]
+) -> None:
+    def get(url: str, **_kwargs: object) -> Mock:
+        if url == ThirdPartyApi.material_fact[TradeType.OTC]:
+            return Mock(json=Mock(return_value=otc_rows))
+        if isinstance(tse_rows, Exception):
+            raise tse_rows
+        return Mock(json=Mock(return_value=tse_rows))
+
+    with patch("main.market.services.requests.get", side_effect=get):
+        update_material_facts()
+
+
+def _get_listed_fact_titles(sid: str) -> list[str]:
+    """The titles of the facts that the stock's details page lists, as the backend
+    answers them."""
+    company_info = _call_view(
+        list_company_info, "/api/stock-memo/company-info", {"sids": sid}
+    )
+    return [fact["title"] for fact in company_info[sid]["material_facts"]]
+
+
+@pytest.mark.django_db
+class TestUpdateMaterialFactsInDatabase:
+    @pytest.fixture(autouse=True)
+    def company(self) -> Company:
+        return Company.objects.create(
+            stock_id="6488", name="環球晶", trade_type=TradeType.OTC, business=""
+        )
+
+    @pytest.mark.scenario("STOCK-R12.1")
+    def test_stores_a_new_fact(self) -> None:
+        _fetch_material_facts([], [_make_otc_material_fact("新的重大消息")])
+
+        assert _get_listed_fact_titles("6488") == ["新的重大消息"]
+
+    @pytest.mark.scenario("STOCK-R12.2")
+    def test_updates_a_fact_fetched_again(self) -> None:
+        _fetch_material_facts([], [_make_otc_material_fact("修改前的標題")])
+        _fetch_material_facts([], [_make_otc_material_fact("修改後的標題")])
+
+        assert _get_listed_fact_titles("6488") == ["修改後的標題"]
+
+    @pytest.mark.scenario("STOCK-R12.3")
+    def test_stores_otc_facts_when_twse_fails(self) -> None:
+        _fetch_material_facts(
+            requests.ConnectionError("TWSE is down"),
+            [_make_otc_material_fact("新的重大消息")],
+        )
+
+        assert _get_listed_fact_titles("6488") == ["新的重大消息"]
+
+    @pytest.mark.scenario("STOCK-R13.1", "STOCK-R13.2")
+    def test_deletes_facts_older_than_30_days(self, company: Company) -> None:
+        now = timezone.now()
+        for days in (31, 29):
+            MaterialFact.objects.create(
+                company=company,
+                date_time=now - timedelta(days=days),
+                title=f"{days} 天前的重大消息",
+                description="",
+            )
+
+        _fetch_material_facts([], [])
+
+        assert _get_listed_fact_titles("6488") == ["29 天前的重大消息"]
 
 
 def _make_taiex_month_response(rows: list[list[str]]) -> Mock:
