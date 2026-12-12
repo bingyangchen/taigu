@@ -131,7 +131,7 @@ function makeStore({
         hasLoaded: true,
       },
       cashDividend: { ...initial.cashDividend, cashDividendRecords, hasLoaded: true },
-      tradePlan: { ...initial.tradePlan, tradePlans },
+      tradePlan: { ...initial.tradePlan, tradePlans, hasLoaded: true },
       handlingFeeDiscount: {
         ...initial.handlingFeeDiscount,
         handlingFeeDiscountRecords: discounts,

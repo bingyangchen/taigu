@@ -18,6 +18,10 @@ interface MemoState {
   // data from one whose data has not arrived or failed to arrive (STOCK-R9).
   sidCompanyInfoStatusMap: { [sid: string]: CompanyInfoRequestStatus };
   favorites: string[];
+  hasLoadedFavorites: boolean;
+
+  /** Whether the last request for all the favorites failed. */
+  didFavoritesLoadFail: boolean;
   isWaiting: boolean;
 }
 
@@ -25,6 +29,8 @@ const initialState: MemoState = {
   sidCompanyInfoMap: {},
   sidCompanyInfoStatusMap: {},
   favorites: [],
+  hasLoadedFavorites: false,
+  didFavoritesLoadFail: false,
   isWaiting: false,
 };
 
@@ -137,13 +143,16 @@ export const memoSlice = createSlice({
       })
 
       .addCase(fetchAllFavorites.pending, (state) => {
+        state.didFavoritesLoadFail = false;
         state.isWaiting = true;
       })
       .addCase(fetchAllFavorites.fulfilled, (state, action) => {
         state.favorites = [...action.payload];
+        state.hasLoadedFavorites = true;
         state.isWaiting = false;
       })
       .addCase(fetchAllFavorites.rejected, (state) => {
+        state.didFavoritesLoadFail = true;
         state.isWaiting = false;
       })
 

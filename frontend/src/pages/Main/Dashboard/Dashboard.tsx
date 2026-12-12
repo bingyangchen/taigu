@@ -1,8 +1,10 @@
 import { memo, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 
 import {
+  Button,
+  ClauseText,
   DollarSign,
+  LoadFailedState,
   MarketIndexSummary,
   MarketValuePieChart,
   PercentSign,
@@ -10,18 +12,44 @@ import {
   SimpleCashInvestedLineChart,
   SpeedDial,
   SummaryCard,
-  TradeRecordEditor,
 } from "../../../components";
+import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
 import { formatMoney } from "../../../components/moneyFormat";
 import { formatSignedRate } from "../../../components/rateFormat";
+import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
+import { type AccountData, useLoadStatus } from "../../../redux/loadStatus";
 import { changeDashboardDaysToShow } from "../../../redux/slices/MainPageSlice";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
 import Env from "../../../utils/env";
 import { getSidMarketValueMap, getTotalMarketValue } from "../../../utils/market";
-import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import Util from "../../../utils/util";
 import styles from "./Dashboard.module.scss";
+
+const USED_DATA: AccountData[] = [
+  "tradeRecords",
+  "cashDividendRecords",
+  "handlingFeeDiscounts",
+];
+
+// PERF-R2: what the dashboard works out once there are trade records.
+const ONBOARDING_FEATURES = [
+  {
+    Icon: Icons.IconChartHistogram,
+    title: "投入金額",
+    description: "買進手上這些股票花了多少錢。",
+  },
+  {
+    Icon: Icons.IconBriefcase,
+    title: "投資組合",
+    description: "每檔股票現在的市值和占比。",
+  },
+  {
+    Icon: Icons.IconCoin,
+    title: "年化報酬率",
+    description: "股利、手續費和稅都算在內的每年報酬率。",
+  },
+];
 
 function Dashboard() {
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
@@ -45,11 +73,8 @@ function Dashboard() {
   );
   const netHandlingFee = useAppSelector(selectNetHandlingFee);
   const dispatch = useAppDispatch();
-  const navigate = useNavigate();
-  const isNarrowLayout = useIsNarrowLayout();
-  const [activeModalName, setActiveModalName] = useState<"createTradeRecord" | null>(
-    null,
-  );
+  const loadStatus = useLoadStatus(USED_DATA);
+  const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const [animatedTotalCashInvested, setAnimatedTotalCashInvested] = useState(0);
 
   useEffect(() => {
@@ -116,14 +141,93 @@ function Dashboard() {
     [sidGainMap, cashDividendRecords],
   );
 
-  const handleCreateTradeRecordClick = (): void => {
-    if (isNarrowLayout) {
-      navigate(`${Env.frontendRootPath}records/trade/new`);
-      return;
-    }
-    setActiveModalName("createTradeRecord");
-  };
+  const realizedGainCard = (
+    <SummaryCard title="實現損益" to={`${Env.frontendRootPath}earning-analysis`}>
+      {formatMoney(Math.round(totalEarning), { signed: true })}
+    </SummaryCard>
+  );
+  const handlingFeeCard = (
+    <SummaryCard title="費用與稅(-)" to={`${Env.frontendRootPath}handling-fee`}>
+      {formatMoney(netHandlingFee)}
+    </SummaryCard>
+  );
 
+  if (loadStatus.status !== "ready" || tradeRecords.length === 0) {
+    const hasCashDividends = cashDividendRecords.length > 0;
+    const hasDiscounts = handlingFeeDiscountRecords.length > 0;
+
+    // One tree for every state, so the market index card stays mounted when the
+    // records finish loading: a click on it would otherwise be lost.
+    return (
+      <div className={`${styles.main} ${styles.one_column}`}>
+        {/* Main's loading screen covers the page until the records first load. */}
+        {loadStatus.status !== "loading" && <SpeedDial />}
+        <MarketIndexSummary />
+        {loadStatus.status === "failed" && (
+          <LoadFailedState
+            isRetrying={loadStatus.isRetrying}
+            onRetry={loadStatus.retry}
+          />
+        )}
+        {loadStatus.status === "ready" && (
+          <>
+            <section
+              className={styles.onboarding}
+              aria-labelledby="dashboardOnboardingTitle"
+            >
+              <div className={styles.onboarding_copy}>
+                <h2 id="dashboardOnboardingTitle">記下你的第一筆交易</h2>
+                <div className={styles.onboarding_actions}>
+                  <Button
+                    variant="primary_fill"
+                    size="l"
+                    round
+                    onClick={() => openAddOrSearch("createTradeRecord")}
+                  >
+                    新增交易紀錄
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="l"
+                    round
+                    onClick={() => openAddOrSearch("search")}
+                  >
+                    搜尋股票
+                  </Button>
+                </div>
+              </div>
+              <div className={styles.features}>
+                <p id="dashboardOnboardingFeaturesTitle">記下之後，這裡會顯示：</p>
+                <ul aria-labelledby="dashboardOnboardingFeaturesTitle">
+                  {ONBOARDING_FEATURES.map(({ Icon, title, description }) => (
+                    <li key={title}>
+                      <span className={styles.feature_icon} aria-hidden="true">
+                        <Icon sideLength="24" />
+                      </span>
+                      <strong>{title}</strong>
+                      <span className={styles.feature_description}>
+                        <ClauseText text={description} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
+            {(hasCashDividends || hasDiscounts) && (
+              <div className={styles.onboarding_cards}>
+                {hasCashDividends && realizedGainCard}
+                {hasDiscounts && handlingFeeCard}
+              </div>
+            )}
+          </>
+        )}
+        {addOrSearchModal}
+      </div>
+    );
+  }
+
+  // HOLD-R9: without holdings the card would only say what the user already knows.
+  const hasHoldings = Object.keys(stockWarehouse).length > 0;
   return (
     <div className={styles.main}>
       <SpeedDial />
@@ -137,71 +241,54 @@ function Dashboard() {
             </div>
           </div>
           <div className={styles.body}>
-            {tradeRecords.length === 0 ? (
-              <div className={styles.empty_section}>
-                還沒有任何交易紀錄喔！快
-                <span className={styles.button} onClick={handleCreateTradeRecordClick}>
-                  點這裡
-                </span>
-                新增你的第一筆交易，展開投資之旅吧！
-              </div>
-            ) : (
-              <>
-                <div className={styles.cash_invested_chart_container}>
-                  {cashInvestedLineChart}
-                </div>
-                <div className={styles.controls}>
-                  <SegmentedControl
-                    label="投入金額圖表時間區間"
-                    options={[
-                      { label: "1M", value: "30" },
-                      { label: "1Q", value: "91" },
-                      { label: "1Y", value: "365" },
-                      { label: "ALL", value: "Infinity" },
-                    ]}
-                    value={String(dashboardDaysToShow)}
-                    onChange={(value: string) =>
-                      dispatch(
-                        changeDashboardDaysToShow(
-                          value === "Infinity" ? Infinity : Number(value),
-                        ),
-                      )
-                    }
-                  />
-                </div>
-              </>
-            )}
+            <div className={styles.cash_invested_chart_container}>
+              {cashInvestedLineChart}
+            </div>
+            <div className={styles.controls}>
+              <SegmentedControl
+                label="投入金額圖表時間區間"
+                options={[
+                  { label: "1M", value: "30" },
+                  { label: "1Q", value: "91" },
+                  { label: "1Y", value: "365" },
+                  { label: "ALL", value: "Infinity" },
+                ]}
+                value={String(dashboardDaysToShow)}
+                onChange={(value: string) =>
+                  dispatch(
+                    changeDashboardDaysToShow(
+                      value === "Infinity" ? Infinity : Number(value),
+                    ),
+                  )
+                }
+              />
+            </div>
           </div>
         </div>
       </div>
       <div className={styles.right}>
-        <div className={styles.upper}>
-          <div className={styles.title}>投資組合</div>
-          <div className={styles.market_value_chart_container}>
-            {marketValuePieChart}
-            <div className={styles.chart_center}>
-              <div className={styles.upper}>目前市值</div>
-              <div className={styles.lower}>
-                <DollarSign />
-                {Math.round(totalMarketValue).toLocaleString()}
+        {hasHoldings && (
+          <div className={styles.upper}>
+            <div className={styles.title}>投資組合</div>
+            <div className={styles.market_value_chart_container}>
+              {marketValuePieChart}
+              <div className={styles.chart_center}>
+                <div className={styles.upper}>目前市值</div>
+                <div className={styles.lower}>
+                  <DollarSign />
+                  {Math.round(totalMarketValue).toLocaleString()}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
         <SummaryCard title="年化報酬率">
-          {formatSignedRate(tradeRecords.length > 0 ? xirr : 0)}
+          {formatSignedRate(xirr)}
           <PercentSign />
         </SummaryCard>
-        <SummaryCard title="實現損益" to={`${Env.frontendRootPath}earning-analysis`}>
-          {formatMoney(Math.round(totalEarning), { signed: true })}
-        </SummaryCard>
-        <SummaryCard title="費用與稅(-)" to={`${Env.frontendRootPath}handling-fee`}>
-          {formatMoney(netHandlingFee)}
-        </SummaryCard>
+        {realizedGainCard}
+        {handlingFeeCard}
       </div>
-      {activeModalName === "createTradeRecord" && (
-        <TradeRecordEditor hideModal={() => setActiveModalName(null)} />
-      )}
     </div>
   );
 }

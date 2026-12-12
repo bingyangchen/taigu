@@ -21,6 +21,11 @@ interface Props {
   defaultSid?: string;
 }
 
+/** Whether the add button's menu is open, which the menu keeps in the URL's hash. */
+export function useIsSpeedDialOpen(): boolean {
+  return useLocation().hash === SPEED_DIAL_HASH;
+}
+
 /** The add button of the narrow layout (REC-R10); the wide layout has the sidebar. */
 export default function SpeedDial(props: Props) {
   return useIsNarrowLayout() ? <NarrowSpeedDial {...props} /> : null;
@@ -29,7 +34,7 @@ export default function SpeedDial(props: Props) {
 function NarrowSpeedDial({ defaultSid }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
-  const isActive = location.hash === SPEED_DIAL_HASH;
+  const isActive = useIsSpeedDialOpen();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
   const lastHashRef = useRef(location.hash);

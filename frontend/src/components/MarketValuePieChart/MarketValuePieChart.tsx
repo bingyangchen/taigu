@@ -12,16 +12,32 @@ export default function MarketValuePieChart({
   sidMarketValueMap,
   totalMarketValue,
 }: Props) {
-  if (Object.keys(sidMarketValueMap).length === 0 || totalMarketValue === 0) {
-    return null;
-  }
   return (
     <Chart
-      option={makeMarketValuePieChartOption(sidMarketValueMap, totalMarketValue)}
+      option={
+        totalMarketValue > 0
+          ? makeMarketValuePieChartOption(sidMarketValueMap, totalMarketValue)
+          : EMPTY_RING_OPTION
+      }
       style={{ height: "100%", width: "100%" }}
     />
   );
 }
+
+const RING_RADIUS = ["65%", "95%"];
+
+// HOLD-R9.2: holdings without a price yet draw the ring with no blocks.
+const EMPTY_RING_OPTION: EChartsOption = {
+  series: [
+    {
+      type: "pie",
+      radius: RING_RADIUS,
+      silent: true,
+      label: { show: false },
+      data: [{ value: 1, itemStyle: { color: COLORS.borderDefault } }],
+    },
+  ],
+};
 
 function makeMarketValuePieChartOption(
   sidMarketValueMap: Props["sidMarketValueMap"],
@@ -46,7 +62,7 @@ function makeMarketValuePieChartOption(
     series: [
       {
         type: "pie",
-        radius: ["65%", "95%"],
+        radius: RING_RADIUS,
         padAngle: 5,
         avoidLabelOverlap: false,
         itemStyle: { borderRadius: 10 },

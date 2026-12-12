@@ -138,6 +138,7 @@ type RenderOptions = {
   trades?: TradeRecord[];
   dividends?: CashDividendRecord[];
   hasLoaded?: boolean;
+  didTradesLoadFail?: boolean;
   stockInfo?: { [sid: string]: StockInfo };
   isNarrow?: boolean;
 };
@@ -150,9 +151,14 @@ function makeStore(options: RenderOptions) {
       tradeRecords: trades,
       stockWarehouse: getWarehouse(trades),
       hasLoaded: options.hasLoaded ?? true,
+      didLoadFail: options.didTradesLoadFail ?? false,
       isWaiting: false,
     },
-    reducers: {},
+    reducers: {
+      finishLoading: (state) => {
+        state.hasLoaded = true;
+      },
+    },
   });
   const cashDividend = createSlice({
     name: "cashDividend",
@@ -876,6 +882,41 @@ describe("default handling fee", () => {
     });
     expect(feeHintText()).toContain("用一般稅率試算");
     expect(field("費用與稅")).toHaveValue("4,602");
+  });
+
+  /** REC-R3.24 and REC-R3.25: REC-R3.15's sell, with the records not yet in. */
+  async function fillDayTradeSellBeforeRecords(options: RenderOptions) {
+    vi.setSystemTime(new Date(2026, 10, 25, 10, 0));
+    quotes["2330"] = typeQuote("2330", "stock");
+    const { store } = renderTradeEditor({
+      trades: [trade("2330", "2026-11-25", 1000)],
+      ...options,
+    });
+    await user.click(screen.getByRole("tab", { name: "賣出" }));
+    await searchAndSelect("2330");
+    fireEvent.change(dateInput("交易日期"), { target: { value: "2026-11-25" } });
+    await user.type(field("成交單價"), "1040");
+    await setUnit("張");
+    await user.type(field("成交股數"), "1");
+    return store;
+  }
+
+  test("[REC-R3.24] defaults to the normal rate when the records fail to load", async () => {
+    await fillDayTradeSellBeforeRecords({ hasLoaded: false, didTradesLoadFail: true });
+    expect(field("費用與稅")).toHaveValue("4,602");
+    expect(feeHintText()).toContain("用一般稅率試算");
+  });
+
+  test("[REC-R3.25] switches to the day-trade rate once the records load", async () => {
+    const store = await fillDayTradeSellBeforeRecords({ hasLoaded: false });
+    expect(field("費用與稅")).toHaveValue("4,602");
+    expect(feeHintText()).toContain("用一般稅率試算");
+
+    act(() => {
+      store.dispatch({ type: "tradeRecord/finishLoading" });
+    });
+    expect(field("費用與稅")).toHaveValue("3,042");
+    expect(feeHintText()).toContain("用當沖稅率試算");
   });
 
   test("[REC-R3.19] takes a stock as unclassified without its type", async () => {

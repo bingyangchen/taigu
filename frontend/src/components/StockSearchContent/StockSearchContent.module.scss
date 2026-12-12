@@ -152,9 +152,10 @@ $page-header-height: calc(56px + env(safe-area-inset-top));
   color: var(--color-text-secondary);
   text-align: center;
 
+  // The secondary text color, as in EmptyState: the tertiary one fades into the page.
   & > .empty_state_icon {
     display: flex;
-    color: var(--color-text-tertiary);
+    color: var(--color-text-secondary);
   }
 
   & > .empty_state_text {

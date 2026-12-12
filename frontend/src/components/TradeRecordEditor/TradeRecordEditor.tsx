@@ -8,6 +8,7 @@ import React, {
 } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import type { AccountData } from "../../redux/loadStatus";
 import { fetchSingleStockInfo } from "../../redux/slices/StockInfoSlice";
 import {
   createRecord,
@@ -82,6 +83,7 @@ import {
   RecordSummary,
   SideControl,
   type SummaryLine,
+  useRecordsLoadFailure,
 } from "../RecordEditor/RecordEditor";
 import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 import StockPicker, {
@@ -100,6 +102,8 @@ interface Props {
 type StepKey = "pick" | "date" | "quantity" | "fee";
 
 const STEP_KEYS: StepKey[] = ["pick", "date", "quantity", "fee"];
+
+const USED_DATA: AccountData[] = ["tradeRecords"];
 
 /** REC-R3's 跟著試算, 不跟著試算 and 比對前. */
 type FeeMode = "trial" | "custom" | "pending";
@@ -283,6 +287,7 @@ export default function TradeRecordEditor({
   const dispatch = useAppDispatch();
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
   const hasLoadedRecords = useAppSelector((state) => state.tradeRecord.hasLoaded);
+  const loadFailure = useRecordsLoadFailure(USED_DATA);
   const stockWarehouse = useAppSelector((state) => state.tradeRecord.stockWarehouse);
   const isWaiting = useAppSelector((state) => state.tradeRecord.isWaiting);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
@@ -312,8 +317,10 @@ export default function TradeRecordEditor({
 
   const sid = form.stock?.sid;
   const { isResolved: isSecurityTypeResolved, securityType } = useSecurityType(sid);
+  // REC-R3: until every record has loaded, a same-day buy may be missing, so the
+  // normal rate stays the default.
   const defaultTaxRateChoice = getDefaultTaxRateChoice(
-    tradeRecords,
+    hasLoadedRecords ? tradeRecords : [],
     sid,
     form.date,
     record?.id,
@@ -854,6 +861,7 @@ export default function TradeRecordEditor({
         ) : null
       }
       missing={missing}
+      loadFailure={loadFailure}
       submitLabel={record ? "儲存變更" : `新增${sideLabel}紀錄`}
       isSubmitting={isSubmitting}
       isKeyboardOpen={keyboardViewport !== null}

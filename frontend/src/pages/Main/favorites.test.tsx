@@ -11,6 +11,7 @@ import { reloadApp } from "../../testing/appEnvironment";
 import { getByCombinedText } from "../../testing/combinedText";
 import type { FetchStub } from "../../testing/fetch";
 import { stubAppBackend } from "../../testing/mainStartup";
+import { getCurrentPath } from "../../testing/router";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { StockInfo } from "../../types";
 
@@ -284,7 +285,8 @@ test("[FAV-R7.2] clears the search", async () => {
   expect(getListedNames()).toEqual([]);
 
   // The button in the list's place, not the search box's clear icon.
-  await user.click(screen.getByText("清除搜尋", { selector: "button" }));
+  const list = screen.getByRole("region", { name: "關注" });
+  await user.click(within(list).getByRole("button", { name: "清除搜尋" }));
 
   expect(screen.getByRole("textbox", { name: "搜尋股票" })).toHaveValue("");
   expect(getListedNames().sort()).toEqual(["台塑", "台積電", "鴻海"].sort());
@@ -320,14 +322,26 @@ test("[FAV-R11.1] fetches new prices when the tab opens", async () => {
   await waitFor(() => expect(row()).toHaveTextContent("1,010"));
 });
 
-test("[FAV-R13.1] offers two buttons when there are no favorites", async () => {
+test("[FAV-R13.1] offers a stock search when there are no favorites", async () => {
   await showFavorites();
 
-  expect(screen.getByRole("button", { name: "搜尋股票" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "查看持股" })).toBeVisible();
+  const list = screen.getByRole("region", { name: "關注" });
+  expect(within(list).getByRole("button", { name: "搜尋股票" })).toBeVisible();
+  expect(within(list).getAllByRole("button")).toHaveLength(1);
   expect(getByCombinedText("關注檔數0")).toBeVisible();
   expect(getByCombinedText("今日上漲0")).toBeVisible();
   expect(getByCombinedText("今日下跌0")).toBeVisible();
+});
+
+test("[FAV-R13.2] opens the search window in the wide layout", async () => {
+  await showFavorites();
+
+  const list = screen.getByRole("region", { name: "關注" });
+  await user.click(within(list).getByRole("button", { name: "搜尋股票" }));
+
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("combobox")).toHaveFocus();
+  expect(getCurrentPath()).toBe("/market");
 });
 
 /**

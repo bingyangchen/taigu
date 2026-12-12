@@ -102,6 +102,18 @@ const findUpsell = (): Promise<HTMLElement> =>
   screen.findByRole("dialog", { name: /這個月的買賣計畫額度已用完/u });
 
 describe("the plans list", () => {
+  test("[PLAN-R16.1] offers a first plan when there is none", async () => {
+    renderAppWithRecords("/plans", { viewport: DESKTOP });
+    await waitForMainToLoad();
+
+    const add = await screen.findByRole("button", { name: "新增買賣計畫" });
+    expect(planRows()).toEqual([]);
+    expect(screen.queryByRole("textbox", { name: /搜尋/u })).not.toBeInTheDocument();
+
+    await user.click(add);
+    expect(planEditorWindow()).not.toBeNull();
+  });
+
   test("[PLAN-R3.1] lists the plan closest to its price first", async () => {
     const buy = (id: number, sid: string): TradeRecord => ({
       id,

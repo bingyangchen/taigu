@@ -154,6 +154,20 @@ test("[FEE-R3.1] counts 6M from the 2nd of the month 182 days ago", async () => 
   expect(getBars()).toEqual({ months: ["2026/04"], fees: [20] });
 });
 
+test("[FEE-R2.2] draws a negative bar when the discount exceeds the fee", async () => {
+  answerRecords(
+    [trade(1, 20, "2026-09-03")],
+    [{ id: 1, date: "2026-09-20", amount: 50, memo: "" }],
+  );
+
+  await openPage("/handling-fee");
+
+  expect(getBars()).toEqual({ months: ["2026/09"], fees: [-30] });
+  expect(
+    screen.queryByRole("button", { name: "新增交易紀錄" }),
+  ).not.toBeInTheDocument();
+});
+
 test("[FEE-R4.1] asks for trade records before drawing the chart", async () => {
   answerRecords([]);
 
@@ -166,10 +180,10 @@ test("[FEE-R4.1] asks for trade records before drawing the chart", async () => {
     grossHandlingFee: 0,
   });
   expect(getByCombinedText("累積費用與稅$0")).toBeInTheDocument();
-  expect(
-    screen.getByText("費用與稅由交易紀錄產生，請先新增交易紀錄。"),
-  ).toBeInTheDocument();
   expect(getRenderedChartOptions()).toEqual([]);
+
+  await user.click(screen.getByRole("button", { name: "新增交易紀錄" }));
+  expect(await screen.findByRole("dialog", { name: "新增交易紀錄" })).toBeVisible();
 });
 
 test("[FEE-R6.1] lists the discounts in the order the backend sends them", async () => {
@@ -214,7 +228,11 @@ test("[FEE-R11.2] asks before leaving an edit page with an amount", async () => 
   await user.click(within(dialog).getByRole("button", { name: "捨棄變更" }));
 
   await waitFor(() => expect(getCurrentPath()).toBe("/handling-fee"));
-  expect(await screen.findByText("目前沒有折讓紀錄")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      getByCombinedText("券商退還的手續費記在這裡，會從累積費用與稅扣掉。"),
+    ).toBeInTheDocument(),
+  );
   expect(backend.requestsTo("post", "handling-fee/discount")).toEqual([]);
 });
 

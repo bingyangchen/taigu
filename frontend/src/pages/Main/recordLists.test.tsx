@@ -51,7 +51,7 @@ function makeStore({
         hasLoaded: true,
         isWaiting: false,
       }),
-      tradePlan: slice("tradePlan", { tradePlans, isWaiting: false }),
+      tradePlan: slice("tradePlan", { tradePlans, hasLoaded: true, isWaiting: false }),
       stockInfo: slice("stockInfo", { sidStockInfoMap: {} }),
       mainPage: slice("mainPage", { scrollTop: 0, isScrollTopRestored: false }),
     },

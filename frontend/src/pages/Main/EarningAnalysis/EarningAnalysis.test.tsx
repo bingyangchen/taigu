@@ -4,6 +4,7 @@ import type { DataRouter } from "react-router-dom";
 import { beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
+import { fetchAllDiscounts } from "../../../redux/slices/HandlingFeeDiscountSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
@@ -140,6 +141,9 @@ function loadRecords(
     );
     store.dispatch(fetchAllCashDividendRecords.pending("dividends"));
     store.dispatch(fetchAllCashDividendRecords.fulfilled(dividends, "dividends"));
+    // The dashboard waits for the discounts too.
+    store.dispatch(fetchAllDiscounts.pending("discounts"));
+    store.dispatch(fetchAllDiscounts.fulfilled([], "discounts"));
   });
 }
 

@@ -11,6 +11,7 @@ import React, {
 } from "react";
 
 import * as Icons from "../../icons";
+import { type AccountData, useLoadStatus } from "../../redux/loadStatus";
 import type { QuantityUnit, SelectedStock, TradeSide } from "../../types";
 import { getWeekdayName, isWeekend } from "../../utils/date";
 import {
@@ -366,10 +367,26 @@ interface RecordSummaryProps {
   totalPlaceholder?: string;
   holding: React.ReactNode;
   missing: string[];
+
+  /** Set while records the editor uses failed to load (REC-R23). */
+  loadFailure?: RecordsLoadFailure | null;
   submitLabel: string;
   isSubmitting: boolean;
   isKeyboardOpen: boolean;
   formId: string;
+}
+
+export interface RecordsLoadFailure {
+  isRetrying: boolean;
+  onRetry: () => void;
+}
+
+/** REC-R23: whether any of the records an editor uses failed to load, and its retry. */
+export function useRecordsLoadFailure(
+  dataList: readonly AccountData[],
+): RecordsLoadFailure | null {
+  const { status, isRetrying, retry } = useLoadStatus(dataList);
+  return status === "failed" ? { isRetrying, onRetry: retry } : null;
 }
 
 export function getSubmitButtonId(formId: string): string {
@@ -384,6 +401,7 @@ export function RecordSummary({
   totalPlaceholder,
   holding,
   missing,
+  loadFailure = null,
   submitLabel,
   isSubmitting,
   isKeyboardOpen,
@@ -429,6 +447,23 @@ export function RecordSummary({
       )}
       {!isKeyboardOpen && missing.length > 0 && (
         <p className={styles.summary_missing}>還沒填：{missing.join("、")}</p>
+      )}
+      {loadFailure && (
+        <div className={styles.summary_load_failure} role="status">
+          <NoticeText
+            notice={{ tone: "error", text: "無法取得你的紀錄。" }}
+            placement="inline"
+          />
+          <Button
+            type="button"
+            variant="primary"
+            size="l"
+            waiting={loadFailure.isRetrying}
+            onClick={loadFailure.onRetry}
+          >
+            重試
+          </Button>
+        </div>
       )}
       <Button
         ref={offlineNoticeObstacleRef}

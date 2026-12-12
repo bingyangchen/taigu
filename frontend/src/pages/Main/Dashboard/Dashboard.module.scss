@@ -3,6 +3,10 @@
 // Up to this content width, the dashboard's columns no longer fit side by side.
 $one-column-max-width: 1200px;
 
+// Below this content width, the onboarding's copy and feature list no longer fit side
+// by side: the content that a 1200px window leaves beside the 230px sidebar.
+$onboarding-two-column-min-width: 970px;
+
 .main {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
@@ -78,41 +82,6 @@ $one-column-max-width: 1200px;
         align-items: initial;
         flex-grow: 1;
         min-width: 0;
-        & > .empty_section {
-          display: flex;
-          flex-flow: row wrap;
-          align-items: center;
-          justify-content: center;
-          flex-grow: 1;
-          padding: 0 var(--space-250) var(--space-800);
-          text-align: center;
-          color: var(--color-text-secondary);
-          line-height: var(--line-height-relaxed);
-          @include ds.narrow-layout {
-            padding: var(--space-500) var(--space-250);
-          }
-          & > .button {
-            position: relative;
-            display: inline-block;
-            color: var(--color-text-accent);
-            font-weight: var(--font-weight-medium);
-            cursor: pointer;
-            margin: 0 var(--space-025);
-            border-radius: var(--radius-xs);
-            transition: all var(--duration-base) var(--ease-standard);
-            text-decoration: underline;
-            text-decoration-color: var(--color-text-accent);
-            text-underline-offset: 3px;
-            @media (hover: hover) {
-              &:hover {
-                text-decoration-thickness: 2px;
-              }
-            }
-            &:active {
-              transform: scale(0.98);
-            }
-          }
-        }
         & > .cash_invested_chart_container {
           flex-grow: 1;
           height: 100%;
@@ -182,6 +151,114 @@ $one-column-max-width: 1200px;
         }
       }
     }
+  }
+}
+
+// PERF-R2 and REC-R29: the market index card and one block under it.
+.main.one_column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+  height: fit-content;
+  @include ds.narrow-layout {
+    gap: var(--space-400);
+  }
+}
+
+// Not a card, so the summary cards under it stay the only framed elements.
+.onboarding {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-500);
+  max-width: 1120px;
+  padding: var(--space-400) var(--space-200);
+  @include ds.narrow-layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-300);
+    padding: 0 var(--space-250);
+  }
+}
+
+.onboarding_copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  & > h2 {
+    margin: 0;
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
+  }
+}
+
+.onboarding_actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-100);
+  margin-top: var(--space-100);
+}
+
+.features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-250);
+  & > p {
+    margin: 0;
+    color: var(--color-text-secondary);
+  }
+}
+
+.features ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-300);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  & > li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-050) var(--space-200);
+    align-items: center;
+  }
+  strong {
+    font-size: var(--font-size-md);
+  }
+}
+
+.feature_icon {
+  display: flex;
+  grid-row: span 2;
+  align-self: start;
+  padding-top: var(--space-025);
+  color: var(--color-text-secondary);
+}
+
+.feature_description {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+  line-break: strict;
+}
+
+.onboarding_cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-250);
+  max-width: 1120px;
+  @include ds.narrow-layout {
+    grid-template-columns: 1fr;
+    gap: var(--space-150);
+  }
+}
+
+// Main names the container only in the wide layout.
+@container main-content (width < #{$onboarding-two-column-min-width}) {
+  .onboarding {
+    grid-template-columns: 1fr;
+    gap: var(--space-300);
+    padding: var(--space-200) var(--space-100);
   }
 }
 

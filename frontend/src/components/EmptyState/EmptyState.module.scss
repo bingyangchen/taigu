@@ -1,0 +1,57 @@
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-150);
+  width: min(100%, 420px);
+  margin: 0 auto;
+  padding: var(--space-800) var(--space-250) var(--space-600);
+  text-align: center;
+
+  &.compact {
+    padding: var(--space-400) var(--space-200);
+  }
+}
+
+// The secondary text color, not the tertiary one, which is about 2:1 against the
+// gradient, so the icon would fade into it.
+.icon {
+  display: flex;
+  margin-bottom: var(--space-100);
+  color: var(--color-text-secondary);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-snug);
+  letter-spacing: 0;
+
+  // Breaks only at punctuation, so no word splits across lines.
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.description {
+  max-width: 340px;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  letter-spacing: 0;
+  line-break: strict;
+}
+
+.clause {
+  display: inline-block;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-100);
+  margin-top: var(--space-100);
+}

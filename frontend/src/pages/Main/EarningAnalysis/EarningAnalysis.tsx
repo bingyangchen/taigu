@@ -10,17 +10,19 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   Button,
-  CashDividendRecordEditor,
+  EmptyState,
+  LoadFailedState,
   PageHeader,
   SegmentedControl,
   Skeleton,
   SpeedDial,
-  TradeRecordEditor,
 } from "../../../components";
+import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
 import { formatAxisTick, formatMoney } from "../../../components/moneyFormat";
 import RippleLink from "../../../components/Ripple/RippleLink";
 import * as Icons from "../../../icons";
 import { useAppSelector } from "../../../redux/hooks";
+import { type AccountData, useLoadStatus } from "../../../redux/loadStatus";
 import type { EarningKind } from "../../../types";
 import Api from "../../../utils/api";
 import Env from "../../../utils/env";
@@ -47,6 +49,8 @@ import {
   type YearBar,
 } from "./earningAmounts";
 import styles from "./EarningAnalysis.module.scss";
+
+const USED_DATA: AccountData[] = ["tradeRecords", "cashDividendRecords"];
 
 const KIND_OPTIONS: { label: string; value: EarningKind }[] = [
   { label: "合計", value: "total" },
@@ -99,13 +103,8 @@ function EarningAnalysis() {
   const cashDividendRecords = useAppSelector(
     (state) => state.cashDividend.cashDividendRecords,
   );
-  // Main covers the page until the records load; this covers a later reload, and a
-  // failed one shows what the store holds.
-  const isLoading = useAppSelector(
-    (state) =>
-      (!state.tradeRecord.hasLoaded && state.tradeRecord.isWaiting) ||
-      (!state.cashDividend.hasLoaded && state.cashDividend.isWaiting),
-  );
+  const loadStatus = useLoadStatus(USED_DATA);
+  const isLoading = loadStatus.status === "loading";
   const location = useLocation();
   const navigate = useNavigate();
   const isNarrowLayout = useIsNarrowLayout();
@@ -115,15 +114,13 @@ function EarningAnalysis() {
     savedView?.year ?? null,
   );
   useViewSaving("earningAnalysis", { kind, year: selectedYear });
-  const [activeModalName, setActiveModalName] = useState<
-    "createTradeRecord" | "createCashDividend" | null
-  >(null);
+  const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
 
   const source: EarningSource = useMemo(
     () => ({ sidGainMap, sidYearlyGainMap, tradeRecords, cashDividendRecords }),
     [sidGainMap, sidYearlyGainMap, tradeRecords, cashDividendRecords],
   );
-  const companyNames = useCompanyNames(source, isLoading);
+  const companyNames = useCompanyNames(source, loadStatus.status !== "ready");
   const years = getChartYears(source, getTaiwanYear(new Date()));
   // A kept year that no longer has a column, such as after its records were deleted,
   // falls back to every year.
@@ -133,39 +130,33 @@ function EarningAnalysis() {
   const returnToDashboard = (): void => {
     navigateBack({ location, navigate }, Env.frontendRootPath);
   };
-  const openEditor = (name: "createTradeRecord" | "createCashDividend"): void => {
-    if (isNarrowLayout) {
-      navigate(
-        `${Env.frontendRootPath}records/${
-          name === "createTradeRecord" ? "trade" : "cash-dividend"
-        }/new`,
-      );
-      return;
-    }
-    setActiveModalName(name);
-  };
-
   const renderContent = (): React.ReactNode => {
+    if (loadStatus.status === "failed") {
+      return (
+        <LoadFailedState
+          isRetrying={loadStatus.isRetrying}
+          onRetry={loadStatus.retry}
+        />
+      );
+    }
     if (isLoading) return <LoadingContent />;
     if (!hasEarningRecords(source)) {
       return (
-        <div className={styles.empty}>
-          <h2>還沒有實現的收益</h2>
-          <p>
-            賣出股票或收到現金股利後，這裡會畫出每年的實現損益，以及每檔股票讓實現損益增加或減少了多少。
-          </p>
-          <div className={styles.empty_actions}>
-            <Button
-              variant="primary_fill"
-              onClick={() => openEditor("createTradeRecord")}
-            >
-              新增交易紀錄
-            </Button>
-            <Button variant="light" onClick={() => openEditor("createCashDividend")}>
-              新增現金股利
-            </Button>
-          </div>
-        </div>
+        <EmptyState
+          icon={<Icons.IconChartHistogram sideLength="32" />}
+          title="還沒有實現的收益"
+          description="賣出股票或收到現金股利後，這裡會畫出每年的實現損益，以及每檔股票讓實現損益增加或減少了多少。"
+          actions={[
+            {
+              label: "新增交易紀錄",
+              onClick: () => openAddOrSearch("createTradeRecord"),
+            },
+            {
+              label: "新增現金股利",
+              onClick: () => openAddOrSearch("createCashDividendRecord"),
+            },
+          ]}
+        />
       );
     }
 
@@ -242,12 +233,7 @@ function EarningAnalysis() {
             <div className={styles.card_content}>{renderContent()}</div>
           </div>
         </section>
-        {activeModalName === "createTradeRecord" && (
-          <TradeRecordEditor hideModal={() => setActiveModalName(null)} />
-        )}
-        {activeModalName === "createCashDividend" && (
-          <CashDividendRecordEditor hideModal={() => setActiveModalName(null)} />
-        )}
+        {addOrSearchModal}
       </div>
     </>
   );

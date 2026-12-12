@@ -12,16 +12,21 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   Button,
   Chart,
+  ClauseText,
   DollarSign,
+  EmptyState,
   HandlingFeeDiscountEditor,
   InfiniteScrollSentinel,
   ListRow,
+  LoadFailedState,
   PageHeader,
   SegmentedControl,
   SpeedDial,
 } from "../../../components";
+import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
 import { formatMoney } from "../../../components/moneyFormat";
 import { useAppSelector } from "../../../redux/hooks";
+import { type AccountData, useLoadStatus } from "../../../redux/loadStatus";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
 import { COLORS, FONT_SIZES } from "../../../styles/tokens";
 import type { HandlingFeeDiscount, TradeRecord } from "../../../types";
@@ -34,6 +39,8 @@ import styles from "./HandlingFee.module.scss";
 
 const TIME_SPAN_OPTIONS_IN_DAYS = [182, 365, 1825, Infinity];
 
+const USED_DATA: AccountData[] = ["tradeRecords", "handlingFeeDiscounts"];
+
 function HandlingFee() {
   const netHandlingFee = useAppSelector(selectNetHandlingFee);
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
@@ -43,6 +50,8 @@ function HandlingFee() {
   const location = useLocation();
   const navigate = useNavigate();
   const isNarrowLayout = useIsNarrowLayout();
+  const loadStatus = useLoadStatus(USED_DATA);
+  const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const savedListView = useSavedListView();
   const [daysToShow, setDaysToShow] = useState(
     savedListView?.daysToShow ?? TIME_SPAN_OPTIONS_IN_DAYS[0],
@@ -106,11 +115,113 @@ function HandlingFee() {
     return EditModalComponent;
   };
 
+  const hasTradeRecords = tradeRecords.length > 0;
+  const renderContent = (): React.ReactNode => {
+    if (loadStatus.status === "failed") {
+      return (
+        <LoadFailedState
+          isRetrying={loadStatus.isRetrying}
+          onRetry={loadStatus.retry}
+        />
+      );
+    }
+
+    // Main's loading screen covers the page until the records first load.
+    if (loadStatus.status === "loading") return null;
+    return (
+      <div className={styles.container}>
+        <div
+          className={`${styles.left_block} ${hasTradeRecords ? "" : styles.fit_content}`}
+        >
+          <div className={styles.handling_fee_section}>
+            <div className={styles.title}>累積費用與稅</div>
+            <div className={styles.total_handling_fee}>
+              {formatMoney(Math.round(animatedHandlingFee))}
+            </div>
+          </div>
+          {hasTradeRecords ? (
+            <div className={styles.chart_section}>
+              <div className={styles.chart_container}>{handlingFeeChart}</div>
+              <div className={styles.controls}>
+                <SegmentedControl
+                  label="費用與稅圖表時間區間"
+                  options={[
+                    { label: "6M", value: "182" },
+                    { label: "1Y", value: "365" },
+                    { label: "5Y", value: "1825" },
+                    { label: "ALL", value: "Infinity" },
+                  ]}
+                  value={String(daysToShow)}
+                  onChange={(value: string) =>
+                    setDaysToShow(value === "Infinity" ? Infinity : Number(value))
+                  }
+                />
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              title="還沒有交易紀錄"
+              description="費用與稅由交易紀錄產生，新增交易紀錄後，這裡會畫出每個月付了多少。"
+              actions={[
+                {
+                  label: "新增交易紀錄",
+                  onClick: () => openAddOrSearch("createTradeRecord"),
+                },
+              ]}
+              isCompact
+            />
+          )}
+        </div>
+        <div className={styles.right_block}>
+          <div className={styles.section_header}>
+            <div className={styles.title}>手續費折讓</div>
+            <Button variant="light" size="l" onClick={handleCreateDiscount}>
+              新增折讓紀錄
+            </Button>
+          </div>
+          {handlingFeeDiscountRecords.length === 0 ? (
+            <p className={styles.empty_note}>
+              <ClauseText text="券商退還的手續費記在這裡，會從累積費用與稅扣掉。" />
+            </p>
+          ) : (
+            <div className={styles.record_list} data-page-scroll>
+              {handlingFeeDiscountRecords
+                .slice(0, numberToShow)
+                .map((discount: HandlingFeeDiscount) => (
+                  <ListRow
+                    key={discount.id}
+                    editModal={makeEditModal(discount)}
+                    editPath={`${Env.frontendRootPath}handling-fee/discounts/${discount.id}/edit`}
+                  >
+                    <div className={styles.discount_row}>
+                      <span className={styles.discount_title}>
+                        {getDiscountTitle(discount.memo)}
+                      </span>
+                      <span className={styles.amount}>
+                        <DollarSign />
+                        {discount.amount.toLocaleString()}
+                      </span>
+                      <span className={styles.date}>{discount.date}</span>
+                    </div>
+                  </ListRow>
+                ))}
+              <InfiniteScrollSentinel
+                hasMore={handlingFeeDiscountRecords.length > numberToShow}
+                onLoadMore={() => setNumberToShow((count) => count * 2)}
+              />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <>
       {activeModalName === "discountModal" && (
         <HandlingFeeDiscountEditor hideModal={() => setActiveModalName(null)} />
       )}
+      {addOrSearchModal}
       <PageHeader
         className={styles.page_header}
         title="費用與稅"
@@ -119,78 +230,7 @@ function HandlingFee() {
       />
       <div className={styles.main}>
         <SpeedDial />
-        <div className={styles.container}>
-          <div className={styles.left_block}>
-            <div className={styles.handling_fee_section}>
-              <div className={styles.title}>累積費用與稅</div>
-              <div className={styles.total_handling_fee}>
-                {formatMoney(Math.round(animatedHandlingFee))}
-              </div>
-            </div>
-            {netHandlingFee > 0 ? (
-              <div className={styles.chart_section}>
-                <div className={styles.chart_container}>{handlingFeeChart}</div>
-                <div className={styles.controls}>
-                  <SegmentedControl
-                    label="費用與稅圖表時間區間"
-                    options={[
-                      { label: "6M", value: "182" },
-                      { label: "1Y", value: "365" },
-                      { label: "5Y", value: "1825" },
-                      { label: "ALL", value: "Infinity" },
-                    ]}
-                    value={String(daysToShow)}
-                    onChange={(value: string) =>
-                      setDaysToShow(value === "Infinity" ? Infinity : Number(value))
-                    }
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className={styles.hint}>
-                費用與稅由交易紀錄產生，請先新增交易紀錄。
-              </div>
-            )}
-          </div>
-          <div className={styles.right_block}>
-            <div className={styles.section_header}>
-              <div className={styles.title}>手續費折讓</div>
-              <Button variant="light" onClick={handleCreateDiscount}>
-                新增折讓紀錄
-              </Button>
-            </div>
-            {handlingFeeDiscountRecords.length === 0 ? (
-              <div className={styles.empty_section}>目前沒有折讓紀錄</div>
-            ) : (
-              <div className={styles.record_list} data-page-scroll>
-                {handlingFeeDiscountRecords
-                  .slice(0, numberToShow)
-                  .map((discount: HandlingFeeDiscount) => (
-                    <ListRow
-                      key={discount.id}
-                      editModal={makeEditModal(discount)}
-                      editPath={`${Env.frontendRootPath}handling-fee/discounts/${discount.id}/edit`}
-                    >
-                      <div className={styles.discount_row}>
-                        <span className={styles.discount_title}>
-                          {getDiscountTitle(discount.memo)}
-                        </span>
-                        <span className={styles.amount}>
-                          <DollarSign />
-                          {discount.amount.toLocaleString()}
-                        </span>
-                        <span className={styles.date}>{discount.date}</span>
-                      </div>
-                    </ListRow>
-                  ))}
-                <InfiniteScrollSentinel
-                  hasMore={handlingFeeDiscountRecords.length > numberToShow}
-                  onLoadMore={() => setNumberToShow((count) => count * 2)}
-                />
-              </div>
-            )}
-          </div>
-        </div>
+        {renderContent()}
       </div>
     </>
   );

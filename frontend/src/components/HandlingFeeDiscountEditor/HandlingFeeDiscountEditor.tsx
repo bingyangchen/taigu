@@ -1,6 +1,7 @@
 import React, { MouseEventHandler, useId, useRef, useState } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import type { AccountData } from "../../redux/loadStatus";
 import {
   createDiscount,
   deleteDiscount,
@@ -34,6 +35,7 @@ import {
   RecordSavedView,
   RecordSummary,
   type SummaryLine,
+  useRecordsLoadFailure,
 } from "../RecordEditor/RecordEditor";
 import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 
@@ -46,6 +48,8 @@ interface Props {
 type StepKey = "date" | "amount";
 
 const STEP_KEYS: StepKey[] = ["date", "amount"];
+
+const USED_DATA: AccountData[] = ["tradeRecords", "handlingFeeDiscounts"];
 
 type DiscountForm = { date: string; amountText: string; memo: string };
 
@@ -88,6 +92,7 @@ export default function HandlingFeeDiscountEditor({
   const hasLoadedNetHandlingFee = useAppSelector(
     (state) => state.tradeRecord.hasLoaded && state.handlingFeeDiscount.hasLoaded,
   );
+  const loadFailure = useRecordsLoadFailure(USED_DATA);
 
   const isNarrow = useMediaQuery(NARROW_LAYOUT_QUERY);
   const isCollapsible = presentation === "page" && isNarrow;
@@ -282,6 +287,7 @@ export default function HandlingFeeDiscountEditor({
         ) : null
       }
       missing={amountProblem ? ["折讓金額"] : []}
+      loadFailure={loadFailure}
       submitLabel={record ? "儲存變更" : "新增折讓紀錄"}
       isSubmitting={isSubmitting}
       isKeyboardOpen={keyboardViewport !== null}

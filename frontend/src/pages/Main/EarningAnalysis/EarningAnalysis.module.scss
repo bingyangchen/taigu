@@ -5,8 +5,6 @@
 // Wide enough for the waterfall's name, bar, and amount to sit on one line at 1280px,
 // while a 1920px screen still leaves margins instead of stretching the bars.
 $-content-max-width: 1120px;
-// The empty page's description wraps at a comfortable line length.
-$-description-max-width: 30em;
 // Tall enough for three tick intervals, each taller than a tick label; the narrow
 // layout gives up height to keep the waterfall above the fold.
 $-year-plot-height: 160px;
@@ -221,36 +219,6 @@ $-waterfall-bar-height-narrow: 14px;
   }
   & dd {
     font-weight: var(--font-weight-medium);
-  }
-}
-
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-200);
-  padding: var(--space-800) var(--space-250);
-  text-align: center;
-  & > h2 {
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-semibold);
-  }
-  & > p {
-    max-width: $-description-max-width;
-    text-wrap: balance;
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-sm);
-    line-height: var(--line-height-relaxed);
-  }
-}
-
-.empty_actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-100);
-  & > * {
-    min-height: 44px;
   }
 }
 
