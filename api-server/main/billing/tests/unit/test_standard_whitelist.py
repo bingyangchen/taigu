@@ -5,7 +5,6 @@ import pytest
 from django.core.management import CommandError, call_command
 from django.utils import timezone
 
-from main.account import OAuthOrganization
 from main.account.models import User
 from main.billing.models import (
     BillingInterval,
@@ -15,6 +14,7 @@ from main.billing.models import (
     SubscriptionStatus,
 )
 from main.billing.services.entitlements import _get_entitlements
+from main.billing.tests.profiles import create_unsubscribed_profile
 
 
 def _run_command(*args: str) -> str:
@@ -26,23 +26,8 @@ def _run_command(*args: str) -> str:
 @pytest.mark.django_db
 class TestStandardWhitelistCommand:
     @pytest.fixture
-    def user(self) -> User:
-        return User.objects.create_user(
-            oauth_org=OAuthOrganization.GOOGLE,
-            oauth_id="oauth-id",
-            email="test@example.com",
-            username="Test User",
-        )
-
-    @pytest.fixture
     def free_profile(self, user: User) -> BillingProfile:
-        return BillingProfile.objects.create(
-            user=user,
-            plan=Plan.FREE,
-            subscription_status=SubscriptionStatus.CANCELED,
-            trial_started_at=timezone.now() - timedelta(days=40),
-            trial_ends_at=timezone.now() - timedelta(days=9),
-        )
+        return create_unsubscribed_profile(user)
 
     @pytest.mark.scenario("BILL-R25.1")
     def test_add_makes_free_user_standard(
