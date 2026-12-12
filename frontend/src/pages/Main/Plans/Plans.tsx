@@ -15,7 +15,10 @@ import {
 import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
-import { type AccountData, useLoadStatus } from "../../../redux/loadStatus";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../../redux/slices/LoadStatusSlice";
 import { updateHeaderTitle } from "../../../redux/slices/MainPageSlice";
 import type { TradePlan } from "../../../types";
 import Env from "../../../utils/env";
@@ -23,13 +26,13 @@ import { tradeSideToLabel } from "../../../utils/recordEditor";
 import { useListViewSaving, useSavedListView } from "../useListViewHistory";
 import styles from "./Plans.module.scss";
 
-const USED_DATA: AccountData[] = ["tradePlans", "tradeRecords"];
+const USED_DATA_KINDS: AccountDataKind[] = ["tradePlans", "tradeRecords"];
 
 function Plans() {
   const tradePlans = useAppSelector((state) => state.tradePlan.tradePlans);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
   const dispatch = useAppDispatch();
-  const loadStatus = useLoadStatus(USED_DATA);
+  const loadStatus = useLoadStatus(USED_DATA_KINDS);
   const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const [searchParams] = useSearchParams();
   const savedListView = useSavedListView();
@@ -82,16 +85,11 @@ function Plans() {
   };
 
   const renderContent = (): React.ReactNode => {
-    if (loadStatus.status === "failed") {
-      return (
-        <LoadFailedState
-          isRetrying={loadStatus.isRetrying}
-          onRetry={loadStatus.retry}
-        />
-      );
+    if (loadStatus.failure) {
+      return <LoadFailedState failure={loadStatus.failure} />;
     }
 
-    // Main's loading screen covers the page until the plans first load.
+    // Main's loading screen covers the page until its data first loads.
     if (loadStatus.status === "loading") return null;
     if (tradePlans.length === 0) {
       return (

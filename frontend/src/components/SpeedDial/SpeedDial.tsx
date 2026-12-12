@@ -11,10 +11,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { Tooltip } from "../../components";
 import * as Icons from "../../icons";
-import Env from "../../utils/env";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { SPEED_DIAL_HASH } from "../../utils/router";
 import { useLatestRef } from "../../utils/useLatestRef";
+import { makeAddOrSearchPath } from "../AddOrSearchModal/addOrSearchPath";
 import styles from "./SpeedDial.module.scss";
 
 interface Props {
@@ -85,24 +85,23 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     if (focusWasInOptions) triggerRef.current?.focus({ preventScroll: true });
   });
 
-  const defaultSidSearch = defaultSid ? `?sid=${encodeURIComponent(defaultSid)}` : "";
   const options = [
     {
       label: "新增交易紀錄",
       Icon: Icons.IconPencilSquare,
-      path: `${Env.frontendRootPath}records/trade/new${defaultSidSearch}`,
+      path: makeAddOrSearchPath("createTradeRecord", defaultSid),
     },
     {
       label: "新增現金股利",
       Icon: Icons.IconCoin,
-      path: `${Env.frontendRootPath}records/cash-dividend/new${defaultSidSearch}`,
+      path: makeAddOrSearchPath("createCashDividendRecord", defaultSid),
     },
     {
       label: "新增買賣計畫",
       Icon: Icons.IconThumbtack,
-      path: `${Env.frontendRootPath}plans/new${defaultSidSearch}`,
+      path: makeAddOrSearchPath("createTradePlan", defaultSid),
     },
-    { label: "搜尋", Icon: Icons.IconMagnifier, path: `${Env.frontendRootPath}search` },
+    { label: "搜尋", Icon: Icons.IconMagnifier, path: makeAddOrSearchPath("search") },
   ];
 
   const toggle = (event: MouseEvent): void => {

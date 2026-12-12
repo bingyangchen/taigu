@@ -11,7 +11,7 @@ import React, {
 } from "react";
 
 import * as Icons from "../../icons";
-import { type AccountData, useLoadStatus } from "../../redux/loadStatus";
+import type { FailedLoad } from "../../redux/slices/LoadStatusSlice";
 import type { QuantityUnit, SelectedStock, TradeSide } from "../../types";
 import { getWeekdayName, isWeekend } from "../../utils/date";
 import {
@@ -369,24 +369,11 @@ interface RecordSummaryProps {
   missing: string[];
 
   /** Set while records the editor uses failed to load (REC-R23). */
-  loadFailure?: RecordsLoadFailure | null;
+  loadFailure?: FailedLoad | null;
   submitLabel: string;
   isSubmitting: boolean;
   isKeyboardOpen: boolean;
   formId: string;
-}
-
-export interface RecordsLoadFailure {
-  isRetrying: boolean;
-  onRetry: () => void;
-}
-
-/** REC-R23: whether any of the records an editor uses failed to load, and its retry. */
-export function useRecordsLoadFailure(
-  dataList: readonly AccountData[],
-): RecordsLoadFailure | null {
-  const { status, isRetrying, retry } = useLoadStatus(dataList);
-  return status === "failed" ? { isRetrying, onRetry: retry } : null;
 }
 
 export function getSubmitButtonId(formId: string): string {
@@ -458,8 +445,9 @@ export function RecordSummary({
             type="button"
             variant="primary"
             size="l"
+            className={styles.retry_button}
             waiting={loadFailure.isRetrying}
-            onClick={loadFailure.onRetry}
+            onClick={loadFailure.retry}
           >
             重試
           </Button>

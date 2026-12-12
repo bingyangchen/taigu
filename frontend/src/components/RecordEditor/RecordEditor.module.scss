@@ -465,12 +465,13 @@ $saved-mark-duration: 480ms;
   justify-content: space-between;
   gap: var(--space-150);
   margin-top: var(--space-100);
+}
 
-  // The text's own edge, not the button's padding, lines up with the summary's.
-  & > button {
-    flex: none;
-    margin-right: calc(-1 * var(--space-250));
-  }
+// The button's text, not its padding (Button's size l), lines up with the summary's
+// right edge.
+.retry_button {
+  flex: none;
+  margin-right: calc(-1 * var(--space-250));
 }
 
 .primary_button {

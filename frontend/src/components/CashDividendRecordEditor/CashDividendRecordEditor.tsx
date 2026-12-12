@@ -1,12 +1,15 @@
 import React, { MouseEventHandler, useId, useMemo, useRef, useState } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
-import type { AccountData } from "../../redux/loadStatus";
 import {
   createRecord,
   deleteRecord,
   updateRecord,
 } from "../../redux/slices/CashDividendRecordSlice";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../redux/slices/LoadStatusSlice";
 import type { CashDividendRecord, SelectedStock } from "../../types";
 import { getTodayDateString, isWeekend } from "../../utils/date";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
@@ -36,7 +39,6 @@ import {
   RecordSavedView,
   RecordSummary,
   type SummaryLine,
-  useRecordsLoadFailure,
 } from "../RecordEditor/RecordEditor";
 import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 import StockPicker, {
@@ -55,7 +57,7 @@ type StepKey = "pick" | "date" | "amount";
 
 const STEP_KEYS: StepKey[] = ["pick", "date", "amount"];
 
-const USED_DATA: AccountData[] = ["tradeRecords", "cashDividendRecords"];
+const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
 
 type DividendForm = { stock: SelectedStock | null; date: string; amountText: string };
 
@@ -112,7 +114,7 @@ export default function CashDividendRecordEditor({
   const hasLoadedDividends = useAppSelector((state) => state.cashDividend.hasLoaded);
   const isWaiting = useAppSelector((state) => state.cashDividend.isWaiting);
   const hasLoadedTrades = useAppSelector((state) => state.tradeRecord.hasLoaded);
-  const loadFailure = useRecordsLoadFailure(USED_DATA);
+  const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
   const stockWarehouse = useAppSelector((state) => state.tradeRecord.stockWarehouse);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);

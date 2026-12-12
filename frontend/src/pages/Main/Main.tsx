@@ -12,24 +12,21 @@ import {
   PlanUpsellModal,
   ToastList,
 } from "../../components";
-import AddOrSearchModal, {
-  type AddOrSearchModalName,
-} from "../../components/AddOrSearchModal/AddOrSearchModal";
+import { useAddOrSearchOpener } from "../../components/AddOrSearchModal/AddOrSearchModal";
 import InstallPrompt from "../../components/InstallPrompt/InstallPrompt";
 import * as Icons from "../../icons";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { fetchAccountInfo, openSession } from "../../redux/slices/AccountSlice";
-import { fetchAllCashDividendRecords } from "../../redux/slices/CashDividendRecordSlice";
-import { fetchAllDiscounts } from "../../redux/slices/HandlingFeeDiscountSlice";
+import {
+  ACCOUNT_DATA_KINDS,
+  fetchAccountData,
+} from "../../redux/slices/LoadStatusSlice";
 import { updateScrollTop } from "../../redux/slices/MainPageSlice";
-import { fetchAllFavorites } from "../../redux/slices/MemoSlice";
 import {
   fetchHoldingStockInfo,
   fetchRealtimeMarketIndex,
 } from "../../redux/slices/StockInfoSlice";
-import { fetchAllTradePlans } from "../../redux/slices/TradePlanSlice";
-import { fetchAllTradeRecords } from "../../redux/slices/TradeRecordSlice";
-import type { StockWarehouse, Subpage } from "../../types";
+import type { Subpage } from "../../types";
 import Env from "../../utils/env";
 import { isSameUrlHistoryTraversal } from "../../utils/mainNavigation";
 import {
@@ -75,9 +72,6 @@ function Main() {
   const username = useAppSelector((rootState) => rootState.account.username);
   const avatarUrl = useAppSelector((rootState) => rootState.account.avatar_url);
   const subscription = useAppSelector((rootState) => rootState.account.subscription);
-  const stockWarehouse = useAppSelector(
-    (rootState) => rootState.tradeRecord.stockWarehouse,
-  );
   const dispatch = useAppDispatch();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -97,8 +91,7 @@ function Main() {
 
   // In Main rather than the sidebar, so an editor opened from the sidebar stays open
   // when the sidebar goes away in the narrow layout.
-  const [activeSideBarModalName, setActiveSideBarModalName] =
-    useState<AddOrSearchModalName | null>(null);
+  const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
 
   const isNarrowLayout = useIsNarrowLayout();
   useAppPageMenus();
@@ -317,26 +310,12 @@ function Main() {
     );
   };
 
-  const refreshHoldingStockInfo = async (
-    warehouseFromStore?: StockWarehouse,
-  ): Promise<void> => {
-    const warehouse = warehouseFromStore ?? latestRenderRef.current.stockWarehouse;
-    const holdingSids = Object.entries(warehouse)
-      .filter(([, warehouse]) => warehouse.length > 0)
-      .map(([sid]) => sid);
-
-    // Not unwrapped: a failed fetch keeps the last prices, and the slice records it.
-    await dispatch(fetchHoldingStockInfo(holdingSids));
-    setIsLoading(false);
-  };
-
   // Listeners, observers, timers and async continuations act on the latest render.
   const latestRenderRef = useLatestRef({
     accountId,
     location,
     navigationType,
     isLoading,
-    stockWarehouse,
     subscription,
     shouldUseDocumentScroll,
     shouldUseWhiteMobileShell,
@@ -346,7 +325,6 @@ function Main() {
     getSavedPosition,
     restorePosition,
     syncDocumentScrollMode,
-    refreshHoldingStockInfo,
   });
 
   // Leaving a page replaces its DOM, and no hook runs between the render and that DOM
@@ -370,7 +348,8 @@ function Main() {
     let isUnmounted = false;
     let fetchStockInfoTimer: ReturnType<typeof setInterval> | undefined;
     const refreshMarketData = (): void => {
-      void latestRenderRef.current.refreshHoldingStockInfo();
+      // Not unwrapped: a failed fetch keeps the last prices, and the slice records it.
+      void dispatch(fetchHoldingStockInfo());
       dispatch(fetchRealtimeMarketIndex());
     };
     const startMarketRefresh = (): void => {
@@ -415,23 +394,16 @@ function Main() {
           storedAccountId || (await dispatch(fetchAccountInfo()).unwrap())?.id;
         if (currentAccountId) {
           void dispatch(fetchRealtimeMarketIndex());
-          const independentPromises = Promise.allSettled([
-            dispatch(openSession()).unwrap(),
-            dispatch(fetchAllCashDividendRecords()).unwrap(),
-            dispatch(fetchAllFavorites()).unwrap(),
-            dispatch(fetchAllTradePlans()).unwrap(),
-            dispatch(fetchAllDiscounts()).unwrap(),
-          ]);
+          void dispatch(openSession());
 
-          const res = await dispatch(fetchAllTradeRecords(currentAccountId)).unwrap();
-
-          await Promise.allSettled([
-            latestRenderRef.current.refreshHoldingStockInfo(res.stockWarehouse),
-            independentPromises,
-          ]);
+          // The loading screen stays until the account's data has answered, so a page
+          // never shows its first-use state for data that is still on its way.
+          await Promise.allSettled(
+            ACCOUNT_DATA_KINDS.map((kind) => dispatch(fetchAccountData(kind))),
+          );
         }
       } catch (error) {
-        console.error("Failed to load critical user or trade records on mount:", error);
+        console.error("Failed to load the account on mount:", error);
       } finally {
         setIsLoading(false);
       }
@@ -577,7 +549,7 @@ function Main() {
             avatarUrl={avatarUrl}
             username={username}
             subpages={subpages.slice(0, 4)}
-            onOpenModal={setActiveSideBarModalName}
+            onOpenModal={openAddOrSearch}
           />
         )}
         <div className={styles.content} ref={contentRef} tabIndex={-1}>
@@ -585,12 +557,7 @@ function Main() {
         </div>
       </div>
       {isNarrowLayout && !isFullScreenPage && <Footer subpages={subpages} />}
-      {activeSideBarModalName && (
-        <AddOrSearchModal
-          modalName={activeSideBarModalName}
-          hideModal={() => setActiveSideBarModalName(null)}
-        />
-      )}
+      {addOrSearchModal}
     </main>
   );
 }

@@ -12,7 +12,7 @@ import { getByCombinedText } from "../../testing/combinedText";
 import type { FetchStub } from "../../testing/fetch";
 import { stubAppBackend } from "../../testing/mainStartup";
 import { getCurrentPath } from "../../testing/router";
-import { DESKTOP, mockViewport } from "../../testing/viewport";
+import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { StockInfo } from "../../types";
 
 vi.mock("../../components/HistoricalPriceLineChart/HistoricalPriceLineChart", () => ({
@@ -342,6 +342,15 @@ test("[FAV-R13.2] opens the search window in the wide layout", async () => {
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByRole("combobox")).toHaveFocus();
   expect(getCurrentPath()).toBe("/market");
+});
+
+test("[FAV-R13.3] opens the search page on a phone", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  await showFavorites();
+
+  const list = screen.getByRole("region", { name: "關注" });
+  await user.click(within(list).getByRole("button", { name: "搜尋股票" }));
+  await waitFor(() => expect(getCurrentPath()).toBe("/search"));
 });
 
 /**

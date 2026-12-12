@@ -1,12 +1,15 @@
 import React, { MouseEventHandler, useId, useRef, useState } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
-import type { AccountData } from "../../redux/loadStatus";
 import {
   createDiscount,
   deleteDiscount,
   updateDiscount,
 } from "../../redux/slices/HandlingFeeDiscountSlice";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../redux/slices/LoadStatusSlice";
 import { selectNetHandlingFee } from "../../redux/slices/TradeRecordSlice";
 import type { HandlingFeeDiscount } from "../../types";
 import { getTodayDateString } from "../../utils/date";
@@ -35,7 +38,6 @@ import {
   RecordSavedView,
   RecordSummary,
   type SummaryLine,
-  useRecordsLoadFailure,
 } from "../RecordEditor/RecordEditor";
 import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 
@@ -49,7 +51,7 @@ type StepKey = "date" | "amount";
 
 const STEP_KEYS: StepKey[] = ["date", "amount"];
 
-const USED_DATA: AccountData[] = ["tradeRecords", "handlingFeeDiscounts"];
+const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "handlingFeeDiscounts"];
 
 type DiscountForm = { date: string; amountText: string; memo: string };
 
@@ -92,7 +94,7 @@ export default function HandlingFeeDiscountEditor({
   const hasLoadedNetHandlingFee = useAppSelector(
     (state) => state.tradeRecord.hasLoaded && state.handlingFeeDiscount.hasLoaded,
   );
-  const loadFailure = useRecordsLoadFailure(USED_DATA);
+  const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
 
   const isNarrow = useMediaQuery(NARROW_LAYOUT_QUERY);
   const isCollapsible = presentation === "page" && isNarrow;

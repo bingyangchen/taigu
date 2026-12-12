@@ -8,7 +8,10 @@ import React, {
 } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
-import type { AccountData } from "../../redux/loadStatus";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../redux/slices/LoadStatusSlice";
 import { fetchSingleStockInfo } from "../../redux/slices/StockInfoSlice";
 import {
   createRecord,
@@ -83,7 +86,6 @@ import {
   RecordSummary,
   SideControl,
   type SummaryLine,
-  useRecordsLoadFailure,
 } from "../RecordEditor/RecordEditor";
 import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 import StockPicker, {
@@ -103,7 +105,7 @@ type StepKey = "pick" | "date" | "quantity" | "fee";
 
 const STEP_KEYS: StepKey[] = ["pick", "date", "quantity", "fee"];
 
-const USED_DATA: AccountData[] = ["tradeRecords"];
+const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords"];
 
 /** REC-R3's 跟著試算, 不跟著試算 and 比對前. */
 type FeeMode = "trial" | "custom" | "pending";
@@ -287,7 +289,7 @@ export default function TradeRecordEditor({
   const dispatch = useAppDispatch();
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
   const hasLoadedRecords = useAppSelector((state) => state.tradeRecord.hasLoaded);
-  const loadFailure = useRecordsLoadFailure(USED_DATA);
+  const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
   const stockWarehouse = useAppSelector((state) => state.tradeRecord.stockWarehouse);
   const isWaiting = useAppSelector((state) => state.tradeRecord.isWaiting);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);

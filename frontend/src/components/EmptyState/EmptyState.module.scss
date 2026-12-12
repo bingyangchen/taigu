@@ -14,7 +14,7 @@
 }
 
 // The secondary text color, not the tertiary one, which is about 2:1 against the
-// gradient, so the icon would fade into it.
+// gradient, so the icon would fade into it. docs/plans/archive/0020-first-use-empty-states.md
 .icon {
   display: flex;
   margin-bottom: var(--space-100);
@@ -42,10 +42,6 @@
   line-height: var(--line-height-normal);
   letter-spacing: 0;
   line-break: strict;
-}
-
-.clause {
-  display: inline-block;
 }
 
 .actions {

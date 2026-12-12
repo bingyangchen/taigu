@@ -12,6 +12,7 @@ import React from "react";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
+import loadStatusReducer from "../../redux/slices/LoadStatusSlice";
 import stockInfo from "../../redux/slices/StockInfoSlice";
 import { getByCombinedText } from "../../testing/combinedText";
 import { mockNetworkStatus } from "../../testing/network";
@@ -171,6 +172,7 @@ function makeStore(options: RenderOptions) {
   });
   return configureStore({
     reducer: {
+      loadStatus: loadStatusReducer,
       tradeRecord: tradeRecord.reducer,
       cashDividend: cashDividend.reducer,
       stockInfo,

@@ -34,7 +34,7 @@ const EMPTY_RING_OPTION: EChartsOption = {
       radius: RING_RADIUS,
       silent: true,
       label: { show: false },
-      data: [{ value: 1, itemStyle: { color: COLORS.borderDefault } }],
+      data: [{ value: 1, itemStyle: { color: COLORS.chartTrack } }],
     },
   ],
 };

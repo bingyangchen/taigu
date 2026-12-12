@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, type ReactElement, useEffect, useMemo, useState } from "react";
 
 import {
   Button,
@@ -18,7 +18,10 @@ import { formatMoney } from "../../../components/moneyFormat";
 import { formatSignedRate } from "../../../components/rateFormat";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
-import { type AccountData, useLoadStatus } from "../../../redux/loadStatus";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../../redux/slices/LoadStatusSlice";
 import { changeDashboardDaysToShow } from "../../../redux/slices/MainPageSlice";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
 import Env from "../../../utils/env";
@@ -26,7 +29,7 @@ import { getSidMarketValueMap, getTotalMarketValue } from "../../../utils/market
 import Util from "../../../utils/util";
 import styles from "./Dashboard.module.scss";
 
-const USED_DATA: AccountData[] = [
+const USED_DATA_KINDS: AccountDataKind[] = [
   "tradeRecords",
   "cashDividendRecords",
   "handlingFeeDiscounts",
@@ -73,7 +76,7 @@ function Dashboard() {
   );
   const netHandlingFee = useAppSelector(selectNetHandlingFee);
   const dispatch = useAppDispatch();
-  const loadStatus = useLoadStatus(USED_DATA);
+  const loadStatus = useLoadStatus(USED_DATA_KINDS);
   const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const [animatedTotalCashInvested, setAnimatedTotalCashInvested] = useState(0);
 
@@ -152,23 +155,19 @@ function Dashboard() {
     </SummaryCard>
   );
 
-  if (loadStatus.status !== "ready" || tradeRecords.length === 0) {
+  const renderOneColumn = (): ReactElement => {
     const hasCashDividends = cashDividendRecords.length > 0;
     const hasDiscounts = handlingFeeDiscountRecords.length > 0;
 
-    // One tree for every state, so the market index card stays mounted when the
-    // records finish loading: a click on it would otherwise be lost.
+    // One tree for the loading, failed and first-use states, so the market index card
+    // stays mounted when the loading or a retry ends without trade records: a click on
+    // it would otherwise be lost.
     return (
       <div className={`${styles.main} ${styles.one_column}`}>
-        {/* Main's loading screen covers the page until the records first load. */}
+        {/* Main's loading screen covers the page until its data first loads. */}
         {loadStatus.status !== "loading" && <SpeedDial />}
         <MarketIndexSummary />
-        {loadStatus.status === "failed" && (
-          <LoadFailedState
-            isRetrying={loadStatus.isRetrying}
-            onRetry={loadStatus.retry}
-          />
-        )}
+        {loadStatus.failure && <LoadFailedState failure={loadStatus.failure} />}
         {loadStatus.status === "ready" && (
           <>
             <section
@@ -221,75 +220,87 @@ function Dashboard() {
             )}
           </>
         )}
-        {addOrSearchModal}
       </div>
     );
-  }
+  };
 
-  // HOLD-R9: without holdings the card would only say what the user already knows.
-  const hasHoldings = Object.keys(stockWarehouse).length > 0;
-  return (
-    <div className={styles.main}>
-      <SpeedDial />
-      <div className={styles.left}>
-        <MarketIndexSummary />
-        <div className={styles.lower}>
-          <div className={styles.cash_invested_text}>
-            <div className={styles.title}>投入金額</div>
-            <div className={styles.cash_invested}>
-              ${Math.round(animatedTotalCashInvested).toLocaleString()}
+  const renderFull = (): ReactElement => {
+    // HOLD-R9
+    const hasHoldings = Object.keys(stockWarehouse).length > 0;
+    return (
+      <div className={styles.main}>
+        <SpeedDial />
+        <div className={styles.left}>
+          <MarketIndexSummary />
+          <div className={styles.lower}>
+            <div className={styles.cash_invested_text}>
+              <div className={styles.title}>投入金額</div>
+              <div className={styles.cash_invested}>
+                ${Math.round(animatedTotalCashInvested).toLocaleString()}
+              </div>
             </div>
-          </div>
-          <div className={styles.body}>
-            <div className={styles.cash_invested_chart_container}>
-              {cashInvestedLineChart}
-            </div>
-            <div className={styles.controls}>
-              <SegmentedControl
-                label="投入金額圖表時間區間"
-                options={[
-                  { label: "1M", value: "30" },
-                  { label: "1Q", value: "91" },
-                  { label: "1Y", value: "365" },
-                  { label: "ALL", value: "Infinity" },
-                ]}
-                value={String(dashboardDaysToShow)}
-                onChange={(value: string) =>
-                  dispatch(
-                    changeDashboardDaysToShow(
-                      value === "Infinity" ? Infinity : Number(value),
-                    ),
-                  )
-                }
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className={styles.right}>
-        {hasHoldings && (
-          <div className={styles.upper}>
-            <div className={styles.title}>投資組合</div>
-            <div className={styles.market_value_chart_container}>
-              {marketValuePieChart}
-              <div className={styles.chart_center}>
-                <div className={styles.upper}>目前市值</div>
-                <div className={styles.lower}>
-                  <DollarSign />
-                  {Math.round(totalMarketValue).toLocaleString()}
-                </div>
+            <div className={styles.body}>
+              <div className={styles.cash_invested_chart_container}>
+                {cashInvestedLineChart}
+              </div>
+              <div className={styles.controls}>
+                <SegmentedControl
+                  label="投入金額圖表時間區間"
+                  options={[
+                    { label: "1M", value: "30" },
+                    { label: "1Q", value: "91" },
+                    { label: "1Y", value: "365" },
+                    { label: "ALL", value: "Infinity" },
+                  ]}
+                  value={String(dashboardDaysToShow)}
+                  onChange={(value: string) =>
+                    dispatch(
+                      changeDashboardDaysToShow(
+                        value === "Infinity" ? Infinity : Number(value),
+                      ),
+                    )
+                  }
+                />
               </div>
             </div>
           </div>
-        )}
-        <SummaryCard title="年化報酬率">
-          {formatSignedRate(xirr)}
-          <PercentSign />
-        </SummaryCard>
-        {realizedGainCard}
-        {handlingFeeCard}
+        </div>
+        <div className={styles.right}>
+          {hasHoldings && (
+            <div className={styles.upper}>
+              <div className={styles.title}>投資組合</div>
+              <div className={styles.market_value_chart_container}>
+                {marketValuePieChart}
+                <div className={styles.chart_center}>
+                  <div className={styles.upper}>目前市值</div>
+                  <div className={styles.lower}>
+                    <DollarSign />
+                    {Math.round(totalMarketValue).toLocaleString()}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          <SummaryCard title="年化報酬率">
+            {formatSignedRate(xirr)}
+            <PercentSign />
+          </SummaryCard>
+          {realizedGainCard}
+          {handlingFeeCard}
+        </div>
       </div>
-    </div>
+    );
+  };
+
+  // The editor stays outside the page's two layouts: saving the first trade record
+  // switches the layout, and the editor must stay open to show its completion view.
+  return (
+    <>
+      {loadStatus.status !== "ready" || tradeRecords.length === 0
+        ? renderOneColumn()
+        : renderFull()}
+      {addOrSearchModal}
+    </>
   );
 }
 

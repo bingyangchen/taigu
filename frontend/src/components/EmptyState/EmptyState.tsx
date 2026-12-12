@@ -1,7 +1,9 @@
 import React from "react";
 
 import * as Icons from "../../icons";
+import type { FailedLoad } from "../../redux/slices/LoadStatusSlice";
 import Button from "../Button/Button";
+import ClauseText from "../ClauseText/ClauseText";
 import styles from "./EmptyState.module.scss";
 
 export interface EmptyStateAction {
@@ -67,32 +69,14 @@ export default function EmptyState({
 }
 
 /** REC-R29's state of a page whose data failed to load. */
-export function LoadFailedState({
-  isRetrying,
-  onRetry,
-}: {
-  isRetrying: boolean;
-  onRetry: () => void;
-}) {
+export function LoadFailedState({ failure }: { failure: FailedLoad }) {
   return (
     <EmptyState
       icon={<Icons.IconExclamation sideLength="32" />}
       title="無法取得你的資料"
       description="可能是網路或服務暫時出了問題，你的資料不會因此遺失。"
-      actions={[{ label: "重試", onClick: onRetry, waiting: isRetrying }]}
+      actions={[{ label: "重試", onClick: failure.retry, waiting: failure.isRetrying }]}
       role="status"
     />
   );
-}
-
-/**
- * A sentence that wraps between its clauses, so no line starts with punctuation or
- * holds a lone character; a clause wider than the line still wraps inside itself.
- */
-export function ClauseText({ text }: { text: string }) {
-  return text.split(/(?<=[，。；：])/u).map((clause, index) => (
-    <span key={index} className={styles.clause}>
-      {clause}
-    </span>
-  ));
 }

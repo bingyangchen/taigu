@@ -213,7 +213,7 @@ test("[FAV-R12.3] hides the retry button after a scheduled refresh succeeds", as
 // Main fetches the holdings' prices, so the tests of the 持股 tab fetch them here.
 async function fetchHoldingPrices(): Promise<void> {
   await act(async () => {
-    await store.dispatch(fetchHoldingStockInfo(["2330"]));
+    await store.dispatch(fetchHoldingStockInfo());
   });
 }
 

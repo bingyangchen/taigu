@@ -22,7 +22,10 @@ import { formatAxisTick, formatMoney } from "../../../components/moneyFormat";
 import RippleLink from "../../../components/Ripple/RippleLink";
 import * as Icons from "../../../icons";
 import { useAppSelector } from "../../../redux/hooks";
-import { type AccountData, useLoadStatus } from "../../../redux/loadStatus";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../../redux/slices/LoadStatusSlice";
 import type { EarningKind } from "../../../types";
 import Api from "../../../utils/api";
 import Env from "../../../utils/env";
@@ -50,7 +53,7 @@ import {
 } from "./earningAmounts";
 import styles from "./EarningAnalysis.module.scss";
 
-const USED_DATA: AccountData[] = ["tradeRecords", "cashDividendRecords"];
+const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
 
 const KIND_OPTIONS: { label: string; value: EarningKind }[] = [
   { label: "合計", value: "total" },
@@ -103,7 +106,7 @@ function EarningAnalysis() {
   const cashDividendRecords = useAppSelector(
     (state) => state.cashDividend.cashDividendRecords,
   );
-  const loadStatus = useLoadStatus(USED_DATA);
+  const loadStatus = useLoadStatus(USED_DATA_KINDS);
   const isLoading = loadStatus.status === "loading";
   const location = useLocation();
   const navigate = useNavigate();
@@ -131,13 +134,8 @@ function EarningAnalysis() {
     navigateBack({ location, navigate }, Env.frontendRootPath);
   };
   const renderContent = (): React.ReactNode => {
-    if (loadStatus.status === "failed") {
-      return (
-        <LoadFailedState
-          isRetrying={loadStatus.isRetrying}
-          onRetry={loadStatus.retry}
-        />
-      );
+    if (loadStatus.failure) {
+      return <LoadFailedState failure={loadStatus.failure} />;
     }
     if (isLoading) return <LoadingContent />;
     if (!hasEarningRecords(source)) {

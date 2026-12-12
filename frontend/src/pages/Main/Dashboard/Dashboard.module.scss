@@ -1,11 +1,12 @@
+@use "sass:map";
 @use "styles" as ds;
 
 // Up to this content width, the dashboard's columns no longer fit side by side.
 $one-column-max-width: 1200px;
 
 // Below this content width, the onboarding's copy and feature list no longer fit side
-// by side: the content that a 1200px window leaves beside the 230px sidebar.
-$onboarding-two-column-min-width: 970px;
+// by side: the content that a 1200px window leaves beside the expanded sidebar.
+$onboarding-two-column-min-width: 1200px - map.get(ds.$layout, sidebar-width);
 
 .main {
   display: grid;
@@ -171,7 +172,7 @@ $onboarding-two-column-min-width: 970px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: var(--space-500);
-  max-width: 1120px;
+  max-width: var(--layout-content-max-width);
   padding: var(--space-400) var(--space-200);
   @include ds.narrow-layout {
     grid-template-columns: 1fr;
@@ -246,7 +247,7 @@ $onboarding-two-column-min-width: 970px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-250);
-  max-width: 1120px;
+  max-width: var(--layout-content-max-width);
   @include ds.narrow-layout {
     grid-template-columns: 1fr;
     gap: var(--space-150);

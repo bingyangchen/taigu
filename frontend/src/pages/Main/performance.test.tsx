@@ -8,13 +8,15 @@ import { beforeEach, expect, test, vi } from "vitest";
 import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import percentSignStyles from "../../components/PercentSign/PercentSign.module.scss";
 import { TEST_ACCOUNT } from "../../testing/account";
+import { renderAppWithRecords, waitForMainToLoad } from "../../testing/accountRecords";
 import { endRipples } from "../../testing/animation";
 import { renderApp } from "../../testing/app";
 import { getChartOption } from "../../testing/chart";
 import { getByCombinedText } from "../../testing/combinedText";
 import { stubAppBackend } from "../../testing/mainStartup";
+import { chooseStock, expandStep, field } from "../../testing/recordPages";
 import { getCurrentPath } from "../../testing/router";
-import { DESKTOP, mockViewport } from "../../testing/viewport";
+import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { CashDividendRecord, TradeRecord } from "../../types";
 
 vi.mock("../../components/HistoricalPriceLineChart/HistoricalPriceLineChart", () => ({
@@ -201,6 +203,31 @@ test("[PERF-R2.1] shows the realized gain card beside the onboarding card", asyn
   expect(await screen.findByRole("dialog", { name: "新增交易紀錄" })).toBeVisible();
 });
 
+/**
+ * Saving the first trade record replaces the onboarding with the dashboard's full
+ * layout, and the editor that the onboarding opened must stay to show the result.
+ */
+test("shows the editor's completion view after the first trade record", async () => {
+  renderAppWithRecords("/", { viewport: DESKTOP });
+  await waitForMainToLoad();
+
+  const onboarding = await findOnboarding();
+  await user.click(within(onboarding).getByRole("button", { name: "新增交易紀錄" }));
+  await chooseStock(user, "2330");
+  await expandStep(user, "成交");
+  await user.type(field("成交股數"), "1");
+  await user.type(field("成交單價"), "600");
+  await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
+
+  expect(await screen.findByText("已新增買進紀錄")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "記下你的第一筆交易" })).toBeNull(),
+  );
+  expect(screen.getByText("已新增買進紀錄")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "完成" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
 test("[PERF-R2.2] shows only the onboarding card for a new account", async () => {
   stubBackend({ trades: [] });
   renderApp("/");
@@ -233,6 +260,16 @@ test("[PERF-R2.4] shows the fee card beside the onboarding card", async () => {
   await findOnboarding();
   expect(queryCard(/^費用與稅\(-\)/u)).toBeVisible();
   expect(queryCard(/^實現損益/u)).not.toBeInTheDocument();
+});
+
+test("[PERF-R2.5] opens the search page from the onboarding card on a phone", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  stubBackend({ trades: [] });
+  renderApp("/");
+
+  const onboarding = await findOnboarding();
+  await user.click(within(onboarding).getByRole("button", { name: "搜尋股票" }));
+  await waitFor(() => expect(getCurrentPath()).toBe("/search"));
 });
 
 test("[PERF-R3.1] draws one point a day, weekends included", async () => {

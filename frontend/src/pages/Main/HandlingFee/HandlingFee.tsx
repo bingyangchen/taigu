@@ -26,7 +26,10 @@ import {
 import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
 import { formatMoney } from "../../../components/moneyFormat";
 import { useAppSelector } from "../../../redux/hooks";
-import { type AccountData, useLoadStatus } from "../../../redux/loadStatus";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../../redux/slices/LoadStatusSlice";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
 import { COLORS, FONT_SIZES } from "../../../styles/tokens";
 import type { HandlingFeeDiscount, TradeRecord } from "../../../types";
@@ -39,7 +42,7 @@ import styles from "./HandlingFee.module.scss";
 
 const TIME_SPAN_OPTIONS_IN_DAYS = [182, 365, 1825, Infinity];
 
-const USED_DATA: AccountData[] = ["tradeRecords", "handlingFeeDiscounts"];
+const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "handlingFeeDiscounts"];
 
 function HandlingFee() {
   const netHandlingFee = useAppSelector(selectNetHandlingFee);
@@ -50,7 +53,7 @@ function HandlingFee() {
   const location = useLocation();
   const navigate = useNavigate();
   const isNarrowLayout = useIsNarrowLayout();
-  const loadStatus = useLoadStatus(USED_DATA);
+  const loadStatus = useLoadStatus(USED_DATA_KINDS);
   const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const savedListView = useSavedListView();
   const [daysToShow, setDaysToShow] = useState(
@@ -117,16 +120,11 @@ function HandlingFee() {
 
   const hasTradeRecords = tradeRecords.length > 0;
   const renderContent = (): React.ReactNode => {
-    if (loadStatus.status === "failed") {
-      return (
-        <LoadFailedState
-          isRetrying={loadStatus.isRetrying}
-          onRetry={loadStatus.retry}
-        />
-      );
+    if (loadStatus.failure) {
+      return <LoadFailedState failure={loadStatus.failure} />;
     }
 
-    // Main's loading screen covers the page until the records first load.
+    // Main's loading screen covers the page until its data first loads.
     if (loadStatus.status === "loading") return null;
     return (
       <div className={styles.container}>

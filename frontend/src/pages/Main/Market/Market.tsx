@@ -1,5 +1,12 @@
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
-import React, { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -13,11 +20,15 @@ import {
   SpeedDial,
 } from "../../../components";
 import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
+import { makeAddOrSearchPath } from "../../../components/AddOrSearchModal/addOrSearchPath";
 import RippleButton from "../../../components/Ripple/RippleButton";
 import { formatStockChange } from "../../../components/stockPriceFormat";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
-import { type AccountData, useLoadStatus } from "../../../redux/loadStatus";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../../redux/slices/LoadStatusSlice";
 import {
   changeMarketPageSubpage,
   changeMarketSearchText,
@@ -139,7 +150,7 @@ function getSortLabel({ key, direction }: MarketSort): string {
 const planDistanceThreshold = 0.05;
 
 // REC-R29: the data each tab shows, the plans for PLAN-R14's distance included.
-const tabToUsedData: Record<MarketTab, AccountData[]> = {
+const tabToUsedDataKinds: Record<MarketTab, AccountDataKind[]> = {
   holding: ["tradeRecords", "cashDividendRecords"],
   favorites: ["favorites", "tradePlans", "tradeRecords"],
 };
@@ -187,27 +198,12 @@ function Market() {
     const downCount = allSids.filter(
       (sid) => (sidStockInfoMap[sid]?.fluct_price ?? 0) < 0,
     ).length;
-    if (activeTab === "favorites") {
-      return (
-        <>
-          {renderMetric("關注檔數", favorites.length.toLocaleString())}
-          {renderMetric(
-            "今日上漲",
-            upCount.toLocaleString(),
-            upCount > 0 ? "up" : "neutral",
-          )}
-          {renderMetric(
-            "今日下跌",
-            downCount.toLocaleString(),
-            downCount > 0 ? "down" : "neutral",
-          )}
-        </>
-      );
-    }
-
+    const countLabel = activeTab === "favorites" ? "關注檔數" : "持股檔數";
+    const count =
+      activeTab === "favorites" ? favorites.length : Object.keys(stockWarehouse).length;
     return (
       <>
-        {renderMetric("持股檔數", Object.keys(stockWarehouse).length.toLocaleString())}
+        {renderMetric(countLabel, count.toLocaleString())}
         {renderMetric(
           "今日上漲",
           upCount.toLocaleString(),
@@ -349,7 +345,7 @@ function Market() {
           actions={[
             {
               label: "新增交易紀錄",
-              onClick: () => navigate(`${Env.frontendRootPath}records/trade/new`),
+              onClick: () => navigate(makeAddOrSearchPath("createTradeRecord")),
             },
           ]}
         />
@@ -583,9 +579,22 @@ function Market() {
   }, [dispatch, latestRenderRef]);
   useMarketRefreshAfterRestore(() => restartRefreshRef.current?.());
 
+  // The favorites that a retry loads after the page opened come without prices.
+  const hasLoadedFavorites = useAppSelector((state) => state.memo.hasLoadedFavorites);
+  const hadLoadedFavoritesRef = useRef(hasLoadedFavorites);
+  useEffect(() => {
+    if (
+      hasLoadedFavorites &&
+      !hadLoadedFavoritesRef.current &&
+      latestRenderRef.current.marketPageSubpageName === "favorites"
+    ) {
+      void latestRenderRef.current.fetchFavoriteStockInfo();
+    }
+    hadLoadedFavoritesRef.current = hasLoadedFavorites;
+  }, [hasLoadedFavorites, latestRenderRef]);
+
   const activeTab = marketPageSubpageName;
-  const loadStatus = useLoadStatus(tabToUsedData[activeTab]);
-  const hasLoadFailed = loadStatus.status === "failed";
+  const loadStatus = useLoadStatus(tabToUsedDataKinds[activeTab]);
   const allSids = getAllMarketSids(activeTab, stockWarehouse, favorites);
   const sort = marketTabToSort[activeTab];
 
@@ -648,16 +657,13 @@ function Market() {
           {isLive && <LiveIndicator subject="價格" />}
           {renderUpdateFailure()}
         </div>
-        {!hasLoadFailed && (
+        {!loadStatus.failure && (
           <div className={styles.metrics}>{renderMetrics(activeTab)}</div>
         )}
       </section>
 
-      {hasLoadFailed ? (
-        <LoadFailedState
-          isRetrying={loadStatus.isRetrying}
-          onRetry={loadStatus.retry}
-        />
+      {loadStatus.failure ? (
+        <LoadFailedState failure={loadStatus.failure} />
       ) : (
         <>
           {/* An empty tab has nothing to search or sort. */}

@@ -22,7 +22,10 @@ import {
 import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
-import { type AccountData, useLoadStatus } from "../../../redux/loadStatus";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../../redux/slices/LoadStatusSlice";
 import { updateHeaderTitle } from "../../../redux/slices/MainPageSlice";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
 import { getWeekdayName } from "../../../utils/date";
@@ -37,7 +40,7 @@ import { useListViewSaving, useSavedListView } from "../useListViewHistory";
 import { calculateDaySubtotal, type DaySubtotal } from "./daySubtotal";
 import styles from "./Records.module.scss";
 
-const USED_DATA: AccountData[] = ["tradeRecords", "cashDividendRecords"];
+const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
 
 function Records() {
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
@@ -45,7 +48,7 @@ function Records() {
     (state) => state.cashDividend.cashDividendRecords,
   );
   const dispatch = useAppDispatch();
-  const loadStatus = useLoadStatus(USED_DATA);
+  const loadStatus = useLoadStatus(USED_DATA_KINDS);
   const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const dayHeadingIdPrefix = useId();
   const [searchParams] = useSearchParams();
@@ -98,16 +101,11 @@ function Records() {
   };
 
   const renderContent = (): React.ReactNode => {
-    if (loadStatus.status === "failed") {
-      return (
-        <LoadFailedState
-          isRetrying={loadStatus.isRetrying}
-          onRetry={loadStatus.retry}
-        />
-      );
+    if (loadStatus.failure) {
+      return <LoadFailedState failure={loadStatus.failure} />;
     }
 
-    // Main's loading screen covers the page until the records first load.
+    // Main's loading screen covers the page until its data first loads.
     if (loadStatus.status === "loading") return null;
     if (tradeRecords.length === 0 && cashDividendRecords.length === 0) {
       return (

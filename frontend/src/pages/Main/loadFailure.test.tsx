@@ -245,3 +245,23 @@ test("[REC-R23.14] the dividend editor keeps the dividends it has", async () => 
   expect(within(summary).getByText("無法取得你的紀錄。")).toBeVisible();
   expect(within(summary).getByRole("button", { name: "重試" })).toBeVisible();
 });
+
+/** The 關注 tab's list reads its prices from a request that the favorites start. */
+test("shows the favorites' prices after the 關注 tab's retry", async () => {
+  const { backend } = renderAppWithRecords("/market", {
+    viewport: DESKTOP,
+    quotes: { "2330": makeQuote("2330", 1010) },
+  });
+  let isDown = true;
+  backend.on("get", "favorites", () =>
+    isDown ? { status: 500, body: {} } : { body: { data: ["2330"] } },
+  );
+  await user.click(await screen.findByRole("tab", { name: "關注" }));
+  const retryButton = await findRetryButton();
+
+  isDown = false;
+  await user.click(retryButton);
+
+  const list = await screen.findByRole("region", { name: "關注" });
+  await waitFor(() => expect(within(list).getByText(/1,010/u)).toBeVisible());
+});

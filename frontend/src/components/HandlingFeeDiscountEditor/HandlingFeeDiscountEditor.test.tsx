@@ -5,6 +5,7 @@ import React from "react";
 import { Provider } from "react-redux";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import loadStatusReducer from "../../redux/slices/LoadStatusSlice";
 import { getByCombinedText } from "../../testing/combinedText";
 import { TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -65,6 +66,7 @@ function renderDiscountEditor({
     createSlice({ name, initialState, reducers: {} }).reducer;
   const store = configureStore({
     reducer: {
+      loadStatus: loadStatusReducer,
       tradeRecord: slice("tradeRecord", {
         grossHandlingFee,
         hasLoaded: hasLoadedTrades,
