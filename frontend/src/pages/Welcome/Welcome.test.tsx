@@ -1,10 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
+import type { DataRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-import { store } from "../../redux/store";
+import { renderInApp } from "../../testing/appEnvironment";
 import {
   ANDROID_CHROME,
   IPHONE_SAFARI,
@@ -18,48 +17,28 @@ import Welcome from "./Welcome";
 
 vi.mock("../../utils/api", () => ({
   ApiError: class extends Error {},
-  default: { sendRequest: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 
 const user = userEvent.setup({ delay: null });
 
-class NoopObserver {
-  observe(): void {}
-  unobserve(): void {}
-  disconnect(): void {}
-  takeRecords(): [] {
-    return [];
-  }
-}
-
 beforeAll(() => {
   listenForInstallPrompt();
-  // jsdom has neither; the welcome page's animations start from them.
-  Object.assign(window, {
-    IntersectionObserver: NoopObserver,
-    ResizeObserver: NoopObserver,
-  });
 });
 
 beforeEach(() => {
   mockViewport(PHONE_PORTRAIT);
 });
 
-function renderPages(initialPath: string): ReturnType<typeof createMemoryRouter> {
-  const router = createMemoryRouter(
+function renderPages(initialPath: string): DataRouter {
+  return renderInApp(
     [
       { path: "/welcome", element: <Welcome /> },
       { path: "/login", element: <p>登入頁</p> },
       { path: "/settings", element: <Overview /> },
     ],
-    { initialEntries: [initialPath] },
+    { initialPath },
   );
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
-  );
-  return router;
 }
 
 function getHeader(): HTMLElement {

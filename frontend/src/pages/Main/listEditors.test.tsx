@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
 import { Route, Routes, useLocation } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { TradePlanEditor } from "../../components";
 import accountReducer from "../../redux/slices/AccountSlice";
@@ -19,6 +19,8 @@ import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
 import { endRipples } from "../../testing/animation";
+import { getByCombinedText } from "../../testing/combinedText";
+import { stubFetch } from "../../testing/fetch";
 import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
@@ -50,7 +52,6 @@ const user = userEvent.setup({ delay: null });
 
 vi.mock("../../storage/localDatabase");
 vi.mock("./Details/Details", () => ({ default: () => null }));
-vi.mock("echarts-for-react", () => ({ default: () => null }));
 
 const sendRequestThroughFetch = Api.sendRequest;
 const sendRequest = vi.spyOn(Api, "sendRequest");
@@ -208,12 +209,7 @@ const rowTexts = (): string[] =>
  */
 function cutOffBackend(store: ReturnType<typeof makeStore>): void {
   Api.connectStore(store.dispatch);
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => {
-      throw new TypeError("Failed to fetch");
-    }),
-  );
+  stubFetch("network-error");
   sendRequest.mockImplementation(sendRequestThroughFetch);
 }
 
@@ -225,15 +221,6 @@ async function replaceValue(input: HTMLInputElement, value: string): Promise<voi
   await user.type(input, value);
 }
 
-beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
-});
-
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 21, 12));
@@ -244,11 +231,6 @@ beforeEach(() => {
     }
     return {};
   });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 test("[REC-R11.1] opens the edit page from a row in the narrow layout", async () => {
@@ -594,7 +576,7 @@ test("[FEE-R7.1] adds a discount in the editor window in the wide layout", async
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()).toEqual(["9月退佣2002026-10-21"]);
-  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent("800");
+  expect(getByCombinedText("累積費用與稅$800")).toBeInTheDocument();
   expect(sendRequest).toHaveBeenCalledWith(
     "handling-fee/discount",
     "post",
@@ -640,7 +622,7 @@ test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout",
 
   expect(currentPath).toBe("/handling-fee");
   expect(rowTexts()).toEqual(["9月退佣3002026-09-15"]);
-  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent("700");
+  expect(getByCombinedText("累積費用與稅$700")).toBeInTheDocument();
   expect(sendRequest).toHaveBeenCalledWith(
     "handling-fee/discount/7",
     "put",
@@ -665,9 +647,7 @@ test("[FEE-R10.1] deletes a discount from the editor window in the wide layout",
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()).toEqual([]);
-  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent(
-    "1,000",
-  );
+  expect(getByCombinedText("累積費用與稅$1,000")).toBeInTheDocument();
   expect(sendRequest).toHaveBeenCalledWith("handling-fee/discount/7", "delete");
 });
 
