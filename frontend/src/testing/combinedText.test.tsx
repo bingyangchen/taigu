@@ -70,3 +70,49 @@ test("names the text when more than one element has it", () => {
     'Found 2 elements whose whole text is "庫存1張".',
   );
 });
+
+test("matches a RegExp against the whole text of the innermost element", () => {
+  render(
+    <ul>
+      <li>
+        <span>本月持股</span>
+        <span>2 / 10</span>
+      </li>
+      <li>
+        <span>關注</span>
+        <span>12 / 20</span>
+      </li>
+    </ul>,
+  );
+
+  const holdings = getByCombinedText(/^(.*)?持股(.*\s)?2 \/ 10$/);
+
+  expect(holdings.tagName).toBe("LI");
+  expect(queryByCombinedText(/^(.*)?關注(.*\s)?2 \/ 20$/)).toBeNull();
+  expect(() => getByCombinedText(/^(.*)?關注(.*\s)?2 \/ 20$/)).toThrow(
+    "Unable to find an element whose whole text is /^(.*)?關注(.*\\s)?2 \\/ 20$/.",
+  );
+  expect(() => getByCombinedText(/\/ \d+$/)).toThrow(
+    "Found 2 elements whose whole text is /\\/ \\d+$/.",
+  );
+});
+
+// The outer `div` reads 「本月持股 2 / 10張關注 2 / 10」, which the anchored RegExp
+// matches across its rows, though neither row does; only the span inside the first
+// does. The unanchored one also matches the first row and the `div` around the span.
+test("a RegExp finds the innermost match below children that do not match", () => {
+  render(
+    <div>
+      <li>
+        <span>本月持股 2 / 10</span>
+        <span>張</span>
+      </li>
+      <li>關注 2 / 10</li>
+    </div>,
+  );
+
+  expect(getByCombinedText(/^(.*)?持股(.*\s)?2 \/ 10$/)).toHaveTextContent(
+    /^本月持股 2 \/ 10$/,
+  );
+  expect(getByCombinedText(/持股.*2 \/ 10/).tagName).toBe("SPAN");
+});
