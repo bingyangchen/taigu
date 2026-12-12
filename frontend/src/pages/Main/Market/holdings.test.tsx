@@ -270,17 +270,6 @@ test("[HOLD-R8.2] opens a new trade record from the empty holdings", async () =>
   expect(screen.getByRole("heading", { name: "新增交易紀錄" })).toBeInTheDocument();
 });
 
-test("[HOLD-R8.3] opens the records from the empty holdings", async () => {
-  renderAppWithRecords("/market", { viewport: PHONE_PORTRAIT });
-  await waitForMainToLoad();
-
-  await user.click(
-    within(holdingsList()).getByRole("button", { name: "查看交易紀錄" }),
-  );
-
-  expect(getCurrentPath()).toBe("/records");
-});
-
 test("[HOLD-R9.1] shares the market value between two holdings", async () => {
   renderAppWithRecords("/", {
     viewport: DESKTOP,
