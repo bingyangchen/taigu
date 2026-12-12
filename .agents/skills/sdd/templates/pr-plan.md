@@ -4,7 +4,7 @@
 
 核准的 plan：[plan NNNN](https://github.com/bingyangchen/taigu/blob/<approval commit>/docs/plans/NNNN-slug.md)
 
-## 需要你注意的偏離
+## 與 Plan 不同的地方
 
 <逐項寫出實作跟核准時的 plan 與 spec 不同的地方，每一項寫出核准時怎麼寫、實際怎麼做、為什麼改。要寫的有以下幾種，都沒有就省略這一段：
 
