@@ -1,10 +1,11 @@
 import { act, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { useAppSelector } from "../../redux/hooks";
 import { store } from "../../redux/store";
+import { advanceFakeTime } from "../../testing/fakeTime";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import { stubWorker } from "../../testing/worker";
@@ -43,10 +44,6 @@ let price = 1000;
 let network: ReturnType<typeof mockNetworkStatus>;
 let visibilityState: Document["visibilityState"] = "visible";
 
-async function advance(milliseconds: number): Promise<void> {
-  await act(() => vi.advanceTimersByTimeAsync(milliseconds));
-}
-
 function countRequests(prefix: string): number {
   return sendRequest.mock.calls.filter(([endpoint]) => endpoint.startsWith(prefix))
     .length;
@@ -72,7 +69,7 @@ async function renderDashboard(): Promise<void> {
       </MemoryRouter>
     </Provider>,
   );
-  await advance(0);
+  await advanceFakeTime(0);
   expect(screen.getByText("2330 價格 1000")).toBeInTheDocument();
 }
 
@@ -89,19 +86,12 @@ async function renderMarketHoldings(): Promise<void> {
       </MemoryRouter>
     </Provider>,
   );
-  await advance(0);
+  await advanceFakeTime(0);
 }
 
 const holdingRow = (): HTMLElement => screen.getByRole("button", { name: /2330/ });
 
 beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
-
   // jsdom has no Worker; only the holdings matter to these tests.
   stubWorker(() => ({
     tradeRecords: [HOLDING],
@@ -148,23 +138,19 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 test("[ACCT-R18.15] refreshes the market data after a short drop without showing the notice", async () => {
   await renderDashboard();
   const stockRequests = countRequests("market/current-stock-info");
   const indexRequests = countRequests("market/market-index");
 
   network.setOnline(false);
-  await advance(1000);
+  await advanceFakeTime(1000);
   network.setOnline(true);
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
-  await advance(1999);
+  await advanceFakeTime(1999);
   expect(countRequests("market/current-stock-info")).toBe(stockRequests);
-  await advance(1);
+  await advanceFakeTime(1);
   expect(countRequests("market/current-stock-info")).toBe(stockRequests + 1);
   expect(countRequests("market/market-index")).toBe(indexRequests + 1);
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
@@ -174,7 +160,7 @@ test("[ACCT-R18.18] refreshes the prices 2 seconds after switching back online",
   await renderMarketHoldings();
   expect(holdingRow()).toHaveTextContent("1,000");
   network.setOnline(false);
-  await advance(3000);
+  await advanceFakeTime(3000);
   expect(screen.getByRole("status")).toHaveTextContent("沒有網路連線");
 
   // The browser sends no event while the app is in the background.
@@ -190,8 +176,8 @@ test("[ACCT-R18.18] refreshes the prices 2 seconds after switching back online",
   });
 
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  await advance(1999);
+  await advanceFakeTime(1999);
   expect(holdingRow()).toHaveTextContent("1,000");
-  await advance(1);
+  await advanceFakeTime(1);
   expect(holdingRow()).toHaveTextContent("1,010");
 });

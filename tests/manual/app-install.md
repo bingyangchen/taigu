@@ -8,10 +8,17 @@
 - 「用手機」：先讓手機把 `local.taigu.tw` 解析成執行 `make start` 的那台 Mac 在區域網路上的 IP，並信任 `mkcert -CAROOT` 印出的資料夾裡的 `rootCA.pem`，再用真的 Android 手機或 iPhone 操作。
 - 「在 Safari 登入」：在 Safari 開啟 `https://local.taigu.tw/login`，點 Google 登入按鈕，用 Google 帳號登入。
 - 「在 Chrome 登入」：在 Chrome 開啟 `https://local.taigu.tw/login`，點 Google 登入按鈕，用 Google 帳號登入。
+- 「從主畫面開啟 Taigu 的 PWA」：照下面的步驟在手機或 iOS 模擬器的主畫面開啟安裝好的 Taigu：
+  1. 用下面其中一種方式，在手機或 iOS 模擬器的瀏覽器開啟開發環境：
+     - 照 `README.md` 的「Open the Development Server to Other Devices」執行 `make tunnel`，在 Android 手機或 iPhone 開啟它印出的網址。
+     - 用手機開啟 `https://local.taigu.tw`。
+     - 用 iOS 模擬器，在 iPhone 17 的 Safari 開啟 `https://local.taigu.tw`。
+  2. 如果主畫面還沒有 Taigu 的圖示，把 Taigu 加到主畫面：iPhone 與 iOS 模擬器在 Safari 依序點網址列旁的「⋯」、「分享」、分享選單最下面一排的「更多」與「加入主畫面」，確認「打開為網頁 App」已開啟，再點「加入」；Android 手機在 Chrome 從右上角的選單把 Taigu 安裝到主畫面。
+  3. 點主畫面上 Taigu 的圖示。
 
 ## INSTALL-R1.1 在 Android Chrome 點安裝按鈕
 
-要用 Chrome 自己的安裝視窗與 Android 的主畫面，只能在真的 Android 手機上確認。
+自動化 test 確認點「安裝 Taigu」時前端會叫 Chrome 開啟安裝視窗；Chrome 的安裝視窗有沒有真的出現、裝好後主畫面的圖示，以及從圖示開啟的樣子，只能在真的 Android 手機上確認。
 
 1. 用手機開啟 Android 的 Chrome。
 2. 如果手機的主畫面有 Taigu 的圖示，長按圖示把 Taigu 解除安裝。

@@ -170,3 +170,7 @@ jobs:
             -e LOG_LEVEL="${{ vars.LOG_LEVEL }}" \
             -e SQL_LOG="${{ vars.SQL_LOG }}" \
             api-server pytest --ignore-glob="**/tests/integration/*"
+      - name: Build the scheduler image for testing
+        run: docker build --target final --build-arg DOCKER_USERNAME=${{ secrets.DOCKER_USERNAME }} -t taigu-scheduler-tests scheduler
+      - name: Run the scheduler's pytest
+        run: docker run --rm -v "$PWD/scheduler:/scheduler:ro" -w /scheduler taigu-scheduler-tests pytest

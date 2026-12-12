@@ -25,14 +25,34 @@ export function useIsWidthAtLeast(
   useLayoutEffect(() => {
     const element = elementRef.current;
     if (!element) return;
-    const update = (contentWidth: number): void =>
+    let contentWidth = getContentWidth(element);
+    const update = (): void =>
       setIsWidthAtLeast(contentWidth >= minWidthRem * getRootFontSize());
 
     // Measured before the first paint, so the page does not flash the other layout.
-    update(getContentWidth(element));
-    const observer = new ResizeObserver(([entry]) => update(entry.contentRect.width));
+    update();
+
+    // The user may change the browser's text size while the page is open, which moves
+    // the threshold without resizing the element, so a 1rem-wide probe outside the
+    // layout, whose size the hook does not read, triggers a new check when the root
+    // font size changes; checked in macOS Chrome 158.
+    const remProbe = document.createElement("div");
+    remProbe.setAttribute("aria-hidden", "true");
+    remProbe.style.cssText =
+      "position:absolute;top:0;left:0;width:1rem;height:0;overflow:hidden;visibility:hidden;pointer-events:none";
+    document.body.append(remProbe);
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === element) contentWidth = entry.contentRect.width;
+      }
+      update();
+    });
     observer.observe(element);
-    return () => observer.disconnect();
+    observer.observe(remProbe);
+    return () => {
+      observer.disconnect();
+      remProbe.remove();
+    };
   }, [elementRef, minWidthRem]);
   return isWidthAtLeast;
 }

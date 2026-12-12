@@ -1,6 +1,7 @@
 import type { Location, NavigationType } from "react-router-dom";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { resetAppStateWhenTestEnds } from "../../testing/appEnvironment";
 import { mainTabNavigationState } from "../../utils/mainNavigation";
 import { MODAL_HASH } from "../../utils/router";
 import { acceptCurrentSession, SESSION_VERSION_KEY } from "../../utils/session";
@@ -21,10 +22,10 @@ function makeLocation(
   return { key, pathname, search: "", hash: "", state: null, ...fields };
 }
 
+beforeEach(resetAppStateWhenTestEnds);
+
 afterEach(() => {
   document.body.replaceChildren();
-  localStorage.removeItem(SESSION_VERSION_KEY);
-  acceptCurrentSession();
 });
 
 function makeRect(top: number, height: number): DOMRect {

@@ -4,9 +4,10 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
 import { Route, Routes, useLocation } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { TradePlanEditor } from "../../components";
+import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import accountReducer from "../../redux/slices/AccountSlice";
 import cashDividendReducer from "../../redux/slices/CashDividendRecordSlice";
 import handlingFeeDiscountReducer from "../../redux/slices/HandlingFeeDiscountSlice";
@@ -19,6 +20,9 @@ import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
 import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
 import { endRipples } from "../../testing/animation";
+import { getByCombinedText } from "../../testing/combinedText";
+import { stubFetch } from "../../testing/fetch";
+import { field, step, summaryOf } from "../../testing/recordPages";
 import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
@@ -50,7 +54,6 @@ const user = userEvent.setup({ delay: null });
 
 vi.mock("../../storage/localDatabase");
 vi.mock("./Details/Details", () => ({ default: () => null }));
-vi.mock("echarts-for-react", () => ({ default: () => null }));
 
 const sendRequestThroughFetch = Api.sendRequest;
 const sendRequest = vi.spyOn(Api, "sendRequest");
@@ -184,12 +187,6 @@ function renderPages(
   );
 }
 
-const field = (label: string): HTMLInputElement =>
-  screen.getByLabelText(label, { selector: "input" }) as HTMLInputElement;
-const step = (title: string): HTMLElement =>
-  screen.getByRole("region", { name: title });
-const summaryOf = (title: string): string =>
-  within(step(title)).getByRole("button", { expanded: false }).textContent ?? "";
 const listRow = (name: RegExp): HTMLElement => screen.getByRole("button", { name });
 
 // A row opens its editor once its ripple ends.
@@ -208,12 +205,7 @@ const rowTexts = (): string[] =>
  */
 function cutOffBackend(store: ReturnType<typeof makeStore>): void {
   Api.connectStore(store.dispatch);
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => {
-      throw new TypeError("Failed to fetch");
-    }),
-  );
+  stubFetch("network-error");
   sendRequest.mockImplementation(sendRequestThroughFetch);
 }
 
@@ -225,15 +217,6 @@ async function replaceValue(input: HTMLInputElement, value: string): Promise<voi
   await user.type(input, value);
 }
 
-beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
-});
-
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 21, 12));
@@ -244,11 +227,6 @@ beforeEach(() => {
     }
     return {};
   });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
 test("[REC-R11.1] opens the edit page from a row in the narrow layout", async () => {
@@ -264,20 +242,9 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
   expect(screen.getByRole("heading", { name: "編輯交易紀錄" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(summaryOf("股票")).toContain("2330 台積電");
+  expect(summaryOf("交易日期")).toContain("2024/3/1（五）");
   expect(summaryOf("成交")).toContain("買進・1 張 × 600 元");
-});
-
-test("[REC-R11.2] opens the editor window from a row in the wide layout", async () => {
-  renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
-
-  await openFromRow(/2330台積電買進/u);
-
-  const dialog = screen.getByRole("dialog");
-  expect(
-    within(dialog).getByRole("heading", { name: "編輯交易紀錄" }),
-  ).toBeInTheDocument();
-  expect(field("成交單價")).toHaveValue("600");
-  expect(currentPath).toBe("/records");
+  expect(summaryOf("費用與稅")).toContain("855 元");
 });
 
 test("shows no delete button on a row in the wide layout", async () => {
@@ -452,7 +419,16 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   await settle();
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(rowTexts()[0]).toContain("520");
+  // The row's button names it from the content beside it, so the content is read
+  // from the row around the button.
+  const row = listRow(/2330/u).closest("[data-scroll-anchor]");
+  if (!row) throw new Error("The 2330 plan's button has no row around it");
+  const targetPrice = getByCombinedText("目標價520", row);
+  // DollarSign draws its 「$」 in CSS, which tests do not load (see PLAN-R2.3), so the
+  // 「$」 is checked as the DollarSign element right before the number.
+  const dollarSign = targetPrice.querySelector(`.${dollarSignStyles.main}`);
+  expect(dollarSign).toBeEmptyDOMElement();
+  expect(dollarSign?.nextSibling?.textContent).toBe("520");
 });
 
 /** Opens 「刪除買賣計畫？」 from the editor window of the 2330 buy plan. */
@@ -594,7 +570,7 @@ test("[FEE-R7.1] adds a discount in the editor window in the wide layout", async
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()).toEqual(["9月退佣2002026-10-21"]);
-  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent("800");
+  expect(getByCombinedText("累積費用與稅$800")).toBeInTheDocument();
   expect(sendRequest).toHaveBeenCalledWith(
     "handling-fee/discount",
     "post",
@@ -640,7 +616,7 @@ test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout",
 
   expect(currentPath).toBe("/handling-fee");
   expect(rowTexts()).toEqual(["9月退佣3002026-09-15"]);
-  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent("700");
+  expect(getByCombinedText("累積費用與稅$700")).toBeInTheDocument();
   expect(sendRequest).toHaveBeenCalledWith(
     "handling-fee/discount/7",
     "put",
@@ -665,9 +641,7 @@ test("[FEE-R10.1] deletes a discount from the editor window in the wide layout",
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()).toEqual([]);
-  expect(screen.getByText("累積費用與稅").nextElementSibling).toHaveTextContent(
-    "1,000",
-  );
+  expect(getByCombinedText("累積費用與稅$1,000")).toBeInTheDocument();
   expect(sendRequest).toHaveBeenCalledWith("handling-fee/discount/7", "delete");
 });
 

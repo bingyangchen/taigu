@@ -4,14 +4,6 @@ from collections.abc import Callable
 
 import requests
 
-from main.billing.services.ecpay import EcpayConfig
-
-STAGE_ECPAY_CONFIG = EcpayConfig(
-    merchant_id="3002607",
-    hash_key="pwFHCqoQZGmho4w6",
-    hash_iv="EkRm7iFT261dpevs",
-    aio_base_url="https://payment-stage.ecpay.com.tw",
-)
 ORDER_DISABLED_RTN_CODE = "90100149"
 TERMINATION_FAILED_RTN_CODE = "10100050"
 # What QueryCreditCardPeriodInfo returned for an unknown order in ECPay's stage

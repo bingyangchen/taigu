@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
+import { beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
 import { endRipples } from "../../testing/animation";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
@@ -40,10 +40,6 @@ beforeEach(() => {
     }
     throw new Error(`Unexpected request: ${endpoint}`);
   });
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 function renderSearch(variant: "dialog" | "page") {

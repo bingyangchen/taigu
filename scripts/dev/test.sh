@@ -127,6 +127,8 @@ fi
 if should_run pytest; then
     printf "${BLUE}Running Pytest...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run $T --rm api-server pytest
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps \
+      -v "$(pwd)/scheduler:/scheduler:ro" -w /scheduler scheduler pytest
     printf "\n"
 fi
 

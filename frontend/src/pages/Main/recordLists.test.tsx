@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
+import { readDayGroups, REC_R15_1_RECORDS } from "../../testing/recordPages";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { CashDividendRecord, TradePlan, TradeRecord } from "../../types";
 import Api from "../../utils/api";
@@ -76,12 +77,6 @@ function renderWithStore(
 }
 
 beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
   mockViewport(DESKTOP);
 });
 
@@ -116,28 +111,8 @@ function cashDividendRecord(
   return { id, sid, company_name, deal_time, cash_dividend };
 }
 
-function readDayGroups(): { header: string; rows: string[] }[] {
-  const compact = (text: string | null | undefined): string =>
-    (text ?? "").replace(/\s/g, "");
-  return screen
-    .getAllByRole("group")
-    .map((group) => ({
-      header: compact(within(group).getByRole("heading").parentElement?.textContent),
-      rows: Array.from(group.querySelectorAll("[data-scroll-anchor]")).map((row) =>
-        compact(row.textContent),
-      ),
-    }));
-}
-
 test("[REC-R15.1] lists records newest first under their day headers", () => {
-  const store = makeStore({
-    tradeRecords: [
-      tradeRecord(1, "2330", "台積電", "2024-03-01", 1000, 600),
-      tradeRecord(2, "2317", "鴻海", "2024-04-01", 200, 140),
-      tradeRecord(3, "2317", "鴻海", "2024-05-02", -200, 150),
-    ],
-    cashDividendRecords: [cashDividendRecord(4, "2330", "台積電", "2024-07-15", 1500)],
-  });
+  const store = makeStore(REC_R15_1_RECORDS);
   renderWithStore(<Records />, store);
   expect(
     readDayGroups().map(({ header, rows }) => ({ date: header.slice(0, 10), rows })),
@@ -229,24 +204,20 @@ test("[REC-R27.5] sums the day's records that are not shown yet", () => {
     ],
     cashDividendRecords: laterRecords,
   });
-  try {
-    renderWithStore(<Records />, store);
-    const expectedHeader = "2026-01-02（五）淨買進1,200,000費用與稅1,710";
-    const groupsBefore = readDayGroups();
-    const oldestGroupBefore = groupsBefore[groupsBefore.length - 1];
-    expect(oldestGroupBefore.header).toBe(expectedHeader);
-    expect(oldestGroupBefore.rows).toHaveLength(1);
+  renderWithStore(<Records />, store);
+  const expectedHeader = "2026-01-02（五）淨買進1,200,000費用與稅1,710";
+  const groupsBefore = readDayGroups();
+  const oldestGroupBefore = groupsBefore[groupsBefore.length - 1];
+  expect(oldestGroupBefore.header).toBe(expectedHeader);
+  expect(oldestGroupBefore.rows).toHaveLength(1);
 
-    act(() => loadMore?.());
-    const oldestGroups = readDayGroups().filter(({ header }) =>
-      header.startsWith("2026-01-02"),
-    );
-    expect(oldestGroups).toHaveLength(1);
-    expect(oldestGroups[0].header).toBe(expectedHeader);
-    expect(oldestGroups[0].rows).toHaveLength(2);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  act(() => loadMore?.());
+  const oldestGroups = readDayGroups().filter(({ header }) =>
+    header.startsWith("2026-01-02"),
+  );
+  expect(oldestGroups).toHaveLength(1);
+  expect(oldestGroups[0].header).toBe(expectedHeader);
+  expect(oldestGroups[0].rows).toHaveLength(2);
 });
 
 test("[REC-R27.6] shows only the date while searching", async () => {

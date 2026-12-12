@@ -1,11 +1,9 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
-import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
-import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
+import { renderInApp } from "../../../testing/appEnvironment";
 import {
   ANDROID_CHROME,
   IPAD_CHROME,
@@ -27,7 +25,7 @@ import Overview from "./Overview";
 
 vi.mock("../../../utils/api", () => ({
   ApiError: class extends Error {},
-  default: { sendRequest: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 
 const user = userEvent.setup({ delay: null });
@@ -41,14 +39,9 @@ beforeEach(() => {
 });
 
 function renderSettings(): void {
-  const router = createMemoryRouter([{ path: "/settings", element: <Overview /> }], {
-    initialEntries: ["/settings"],
+  renderInApp([{ path: "/settings", element: <Overview /> }], {
+    initialPath: "/settings",
   });
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
-  );
 }
 
 function queryInstallRow(): HTMLElement | null {
@@ -64,6 +57,16 @@ async function getFirstStep(): Promise<HTMLElement> {
   const guide = await screen.findByRole("dialog", { name: "加入主畫面" });
   return within(guide).getAllByRole("listitem")[0];
 }
+
+test("[INSTALL-R1.1] opens Chrome's install dialog on Android", async () => {
+  openInBrowser(ANDROID_CHROME);
+  const prompt = sendInstallPromptEvent();
+  renderSettings();
+
+  await clickInstallRow();
+
+  await waitFor(() => expect(prompt).toHaveBeenCalledOnce());
+});
 
 test("[INSTALL-R1.2] shows the Safari steps on the iPhone", async () => {
   openInBrowser(IPHONE_SAFARI);

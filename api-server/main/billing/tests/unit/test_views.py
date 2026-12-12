@@ -7,7 +7,6 @@ from django.http import JsonResponse
 from django.test import RequestFactory
 from django.utils import timezone
 
-from main.account import OAuthOrganization
 from main.account.models import User
 from main.billing.models import (
     BillingInterval,
@@ -24,15 +23,6 @@ from main.billing.views import cancel_subscription
 
 @pytest.mark.django_db
 class TestCancelSubscriptionView:
-    @pytest.fixture
-    def user(self) -> User:
-        return User.objects.create_user(
-            oauth_org=OAuthOrganization.GOOGLE,
-            oauth_id="oauth-id",
-            email="test@example.com",
-            username="Test User",
-        )
-
     @pytest.mark.scenario("BILL-R23.4")
     def test_trialing_user_cannot_cancel_subscription(self, user: User) -> None:
         trial_started_at = timezone.now() - timedelta(days=1)
@@ -75,6 +65,26 @@ class TestCancelSubscriptionView:
         assert profile.plan == Plan.FREE
         assert profile.subscription_status == SubscriptionStatus.CANCELED
         assert profile.cancel_at_period_end is False
+
+    @pytest.mark.scenario("BILL-R23.2")
+    def test_stops_auto_renewal_until_period_end(
+        self, user: User, ecpay: FakeEcpay
+    ) -> None:
+        period_ends_at = _create_auto_renewing_subscription(user)
+
+        response = _request_cancel(user)
+
+        profile = BillingProfile.objects.get(user=user)
+        subscription = json.loads(response.content)["subscription"]
+        assert response.status_code == 200
+        assert ecpay.terminated_trade_nos == ["S123"]
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.cancel_at_period_end is True
+        assert profile.current_period_ends_at == period_ends_at
+        assert subscription["plan"] == Plan.STANDARD
+        assert subscription["cancel_at_period_end"] is True
+        assert subscription["is_current_period_active"] is True
+        assert subscription["current_period_ends_at"] == period_ends_at.isoformat()
 
     @pytest.mark.scenario("BILL-R23.8")
     def test_whitelisted_user_stops_auto_renewal(
