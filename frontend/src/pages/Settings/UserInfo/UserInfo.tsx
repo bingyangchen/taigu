@@ -87,12 +87,17 @@ function UserInfo() {
       return;
     }
 
-    await dispatch(
-      updateAccountInfo({
-        avatar_url: validatedAvatarUrl ?? "",
-        username: trimmedUsername,
-      }),
-    ).unwrap();
+    try {
+      await dispatch(
+        updateAccountInfo({
+          avatar_url: validatedAvatarUrl ?? "",
+          username: trimmedUsername,
+        }),
+      ).unwrap();
+    } catch {
+      // The API layer reports a failed request with a toast; the input stays.
+      return;
+    }
     returnToSettings({ location, navigate });
   };
 
