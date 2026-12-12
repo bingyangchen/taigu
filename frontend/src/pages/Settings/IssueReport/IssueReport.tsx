@@ -64,11 +64,15 @@ export function IssueReportEditor({
         "post",
         JSON.stringify({ body: trimmedBody, platform: Util.platform }),
       );
-      dispatch(pushToast({ type: "success", text: "問題回報已送出，感謝你的回饋。" }));
-      hideModal(event);
+    } catch {
+      // The API layer reports a failed request with a toast, and the editor keeps the
+      // text so the user can send it again.
+      return;
     } finally {
       setIsWaiting(false);
     }
+    dispatch(pushToast({ type: "success", text: "問題回報已送出，感謝你的回饋。" }));
+    hideModal(event);
   }
 
   if (presentation === "page") {

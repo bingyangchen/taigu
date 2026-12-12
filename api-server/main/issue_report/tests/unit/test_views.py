@@ -117,6 +117,41 @@ class TestIssueReportViews:
         assert response.status_code == 400
         assert IssueReport.objects.count() == 0
 
+    @pytest.mark.scenario("ISSUE-R2.2")
+    def test_create_issue_report_rejects_body_over_max_length(
+        self, request_obj: HttpRequest
+    ) -> None:
+        request_obj._body = json.dumps({"body": "測" * 5001}).encode()
+
+        response = create_issue_report(request_obj)
+
+        assert response.status_code == 400
+        assert IssueReport.objects.count() == 0
+
+    @pytest.mark.scenario("ISSUE-R2.3")
+    def test_create_issue_report_accepts_max_length_body_without_surrounding_spaces(
+        self, request_obj: HttpRequest
+    ) -> None:
+        request_obj._body = json.dumps({"body": f"   {'測' * 5000}   "}).encode()
+
+        response = create_issue_report(request_obj)
+        data = json.loads(response.content)
+
+        assert response.status_code == 200
+        assert IssueReport.objects.get(pk=data["id"]).body == "測" * 5000
+
+    @pytest.mark.scenario("ISSUE-R3.2")
+    def test_create_issue_report_strips_surrounding_spaces_and_line_breaks(
+        self, request_obj: HttpRequest
+    ) -> None:
+        request_obj._body = json.dumps({"body": "  第一行\n第二行\n\n"}).encode()
+
+        response = create_issue_report(request_obj)
+        data = json.loads(response.content)
+
+        assert response.status_code == 200
+        assert IssueReport.objects.get(pk=data["id"]).body == "第一行\n第二行"
+
     def test_create_issue_report_rejects_non_string_body(
         self, request_obj: HttpRequest
     ) -> None:
