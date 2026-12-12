@@ -35,10 +35,6 @@ $layout: (
   // The widest a list, such as the records or the market page's stocks, grows on a
   // wide screen, so a row stays easy to read across.
   list-max-width: 780px,
-  // The widest a page of cards and charts grows on a wide screen: wide enough for the
-  // earning analysis waterfall's name, bar, and amount to sit on one line at 1280px,
-  // while a 1920px screen still leaves margins instead of stretching the bars.
-  content-max-width: 1120px,
   // On a wide screen, the space above the first control of the market, records, and
   // trade plans pages, so switching between them leaves the controls in place.
   list-page-top-inset: map.get(spacing.$space, "500"),

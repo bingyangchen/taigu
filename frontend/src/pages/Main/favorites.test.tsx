@@ -351,6 +351,9 @@ test("[FAV-R13.3] opens the search page on a phone", async () => {
   const list = screen.getByRole("region", { name: "關注" });
   await user.click(within(list).getByRole("button", { name: "搜尋股票" }));
   await waitFor(() => expect(getCurrentPath()).toBe("/search"));
+  expect(await screen.findByText("搜尋台股")).toBeVisible();
+  expect(screen.getByRole("combobox")).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 /**

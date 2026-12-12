@@ -80,3 +80,34 @@ export function LoadFailedState({ failure }: { failure: FailedLoad }) {
     />
   );
 }
+
+/**
+ * A block's line for data that failed to load: `message`, and a 「重試」 that runs
+ * `failure.retry` and waits while `failure.isRetrying`. `className` sets the line's
+ * spacing and text style.
+ */
+export function LoadFailedRow({
+  message,
+  failure,
+  className,
+}: {
+  message: React.ReactNode;
+  failure: FailedLoad;
+  className?: string;
+}) {
+  return (
+    <div className={`${styles.load_failed_row} ${className ?? ""}`} role="status">
+      {message}
+      <Button
+        type="button"
+        variant="primary"
+        size="l"
+        className={styles.row_retry_button}
+        waiting={failure.isRetrying}
+        onClick={failure.retry}
+      >
+        重試
+      </Button>
+    </div>
+  );
+}

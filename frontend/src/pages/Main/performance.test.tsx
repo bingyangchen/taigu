@@ -270,6 +270,9 @@ test("[PERF-R2.5] opens the search page from the onboarding card on a phone", as
   const onboarding = await findOnboarding();
   await user.click(within(onboarding).getByRole("button", { name: "搜尋股票" }));
   await waitFor(() => expect(getCurrentPath()).toBe("/search"));
+  expect(await screen.findByText("搜尋台股")).toBeVisible();
+  expect(screen.getByRole("combobox")).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("[PERF-R3.1] draws one point a day, weekends included", async () => {

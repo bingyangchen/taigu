@@ -460,18 +460,7 @@ $saved-mark-duration: 480ms;
 }
 
 .summary_load_failure {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-150);
   margin-top: var(--space-100);
-}
-
-// The button's text, not its padding (Button's size l), lines up with the summary's
-// right edge.
-.retry_button {
-  flex: none;
-  margin-right: calc(-1 * var(--space-250));
 }
 
 .primary_button {

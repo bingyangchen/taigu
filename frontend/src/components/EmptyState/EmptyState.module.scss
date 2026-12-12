@@ -51,3 +51,18 @@
   gap: var(--space-100);
   margin-top: var(--space-100);
 }
+
+.load_failed_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-150);
+}
+
+// The button's text, not its padding (Button's size l), lines up with the block's
+// right edge.
+.row_retry_button {
+  flex: none;
+  margin-right: calc(-1 * var(--space-250));
+  white-space: nowrap;
+}

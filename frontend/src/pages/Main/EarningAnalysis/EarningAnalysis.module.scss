@@ -2,6 +2,9 @@
 
 // Sizes off the spacing scale, which no other screen uses.
 
+// Wide enough for the waterfall's name, bar, and amount to sit on one line at 1280px,
+// while a 1920px screen still leaves margins instead of stretching the bars.
+$-content-max-width: 1120px;
 // Tall enough for three tick intervals, each taller than a tick label; the narrow
 // layout gives up height to keep the waterfall above the fold.
 $-year-plot-height: 160px;
@@ -27,16 +30,16 @@ $-waterfall-bar-height: var(--space-200);
 $-waterfall-bar-height-narrow: 14px;
 
 .page_header {
-  --page-header-max-width: var(--layout-content-max-width);
+  --page-header-max-width: #{$-content-max-width};
   --page-header-gutter: var(--space-400);
 }
 
 .main {
   // The content keeps this gutter on each side, so the content is at most
-  // --layout-content-max-width less its padding, and centered.
+  // $-content-max-width less its padding, and centered.
   --content-gutter: max(
     var(--space-400),
-    calc((100cqi - var(--layout-content-max-width)) / 2 + var(--space-400))
+    calc((100cqi - #{$-content-max-width}) / 2 + var(--space-400))
   );
   position: relative;
   display: flex;

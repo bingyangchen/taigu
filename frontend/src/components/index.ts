@@ -10,7 +10,11 @@ export { default as CheckDeleteModal } from "./CheckDeleteModal/CheckDeleteModal
 export { default as ClauseText } from "./ClauseText/ClauseText";
 export { default as DestructiveActionSection } from "./DestructiveActionSection/DestructiveActionSection";
 export { default as DollarSign } from "./DollarSign/DollarSign";
-export { default as EmptyState, LoadFailedState } from "./EmptyState/EmptyState";
+export {
+  default as EmptyState,
+  LoadFailedRow,
+  LoadFailedState,
+} from "./EmptyState/EmptyState";
 export { default as Footer } from "./Footer/Footer";
 export { default as Form } from "./Form/Form";
 export { default as FormPageShell } from "./FormPageShell/FormPageShell";

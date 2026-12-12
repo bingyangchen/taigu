@@ -26,6 +26,7 @@ import type { KeyboardViewport } from "../../utils/useKeyboardViewport";
 import Button from "../Button/Button";
 import DestructiveActionSection from "../DestructiveActionSection/DestructiveActionSection";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
+import { LoadFailedRow } from "../EmptyState/EmptyState";
 import FormPageShell from "../FormPageShell/FormPageShell";
 import LabeledInput from "../LabeledInput/LabeledInput";
 import Modal from "../Modal/Modal";
@@ -436,22 +437,16 @@ export function RecordSummary({
         <p className={styles.summary_missing}>還沒填：{missing.join("、")}</p>
       )}
       {loadFailure && (
-        <div className={styles.summary_load_failure} role="status">
-          <NoticeText
-            notice={{ tone: "error", text: "無法取得你的紀錄。" }}
-            placement="inline"
-          />
-          <Button
-            type="button"
-            variant="primary"
-            size="l"
-            className={styles.retry_button}
-            waiting={loadFailure.isRetrying}
-            onClick={loadFailure.retry}
-          >
-            重試
-          </Button>
-        </div>
+        <LoadFailedRow
+          className={styles.summary_load_failure}
+          message={
+            <NoticeText
+              notice={{ tone: "error", text: "無法取得你的紀錄。" }}
+              placement="inline"
+            />
+          }
+          failure={loadFailure}
+        />
       )}
       <Button
         ref={offlineNoticeObstacleRef}

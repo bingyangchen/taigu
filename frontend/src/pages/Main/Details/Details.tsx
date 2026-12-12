@@ -8,6 +8,7 @@ import {
   DollarSign,
   HistoricalPriceLineChart,
   InventoryHistogram,
+  LoadFailedRow,
   Modal,
   PageHeader,
   PercentSign,
@@ -725,19 +726,11 @@ function Details() {
   const closeMaterialFact = (): void => setState({ activeMaterialFact: null });
 
   const renderLoadError = (text: string, failure: FailedLoad): React.ReactNode => (
-    <div className={styles.load_error} role="status">
-      <span>{text}</span>
-      <Button
-        type="button"
-        variant="primary"
-        size="l"
-        className={styles.retry_button}
-        waiting={failure.isRetrying}
-        onClick={failure.retry}
-      >
-        重試
-      </Button>
-    </div>
+    <LoadFailedRow
+      className={styles.load_error}
+      message={<span>{text}</span>}
+      failure={failure}
+    />
   );
 
   const rangeCaption: React.ReactNode = (() => {
