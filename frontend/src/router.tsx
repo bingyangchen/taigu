@@ -1,10 +1,5 @@
 import React from "react";
-import {
-  createBrowserRouter,
-  createRoutesFromElements,
-  Route,
-  useLocation,
-} from "react-router-dom";
+import { createRoutesFromElements, Route, useLocation } from "react-router-dom";
 
 import LoadingScreen from "./components/LoadingScreen/LoadingScreen";
 import LoginCheckScreen, {
@@ -44,17 +39,9 @@ import TermsOfService from "./pages/TermsOfService/TermsOfService";
 import Welcome from "./pages/Welcome/Welcome";
 import Env from "./utils/env";
 import { requireLogin } from "./utils/loginCheck";
-import { adminPagePath, settingsPagePath, UI_STATE_HASHES } from "./utils/router";
+import { adminPagePath, settingsPagePath } from "./utils/router";
 
 const Admin = React.lazy(() => import("./pages/Admin/Admin"));
-
-// UI state resets on load, so remove its history marker before the router reads it,
-// such as the modal's hash a reload keeps after Back from ECPay's payment page (macOS
-// Chrome, version not recorded). Other hashes stay.
-const { hash, pathname, search } = window.location;
-if (UI_STATE_HASHES.includes(hash)) {
-  window.history.replaceState(window.history.state, "", `${pathname}${search}`);
-}
 
 function SearchScopedRoute({ page: Page }: { page: React.ComponentType }) {
   const location = useLocation();
@@ -69,76 +56,75 @@ function SearchScopedRoute({ page: Page }: { page: React.ComponentType }) {
   return <Page key={view.key} />;
 }
 
-const myRouter = createBrowserRouter(
-  createRoutesFromElements(
-    <Route path={Env.frontendRootPath} element={<LoginCheckLayout />}>
-      <Route path="welcome" element={<Welcome />} />
-      <Route path="login" element={<Login />} />
-      <Route
-        loader={requireLogin}
-        // A 401 inside these pages already ends the login (ACCT-R5), so moving
-        // between them does not wait for another check.
-        shouldRevalidate={() => false}
-        HydrateFallback={LoginCheckScreen}
-      >
-        <Route path={settingsPagePath} element={<Settings />}>
-          <Route path="" element={<Overview />}></Route>
-          <Route path="user-info" element={<UserInfo />}></Route>
-          <Route path="account-binding" element={<AccountBinding />}></Route>
-          <Route path="current-plan" element={<CurrentPlan />}></Route>
-          <Route path="data-controls" element={<DataControls />}></Route>
-          <Route path="issue-report" element={<IssueReport />}></Route>
-        </Route>
-        <Route path="" element={<Main />}>
-          <Route path="" element={<Dashboard />}></Route>
-          <Route path="market-index" element={<MarketIndexDetails />} />
-          <Route path="records" element={<SearchScopedRoute page={Records} />}></Route>
-          <Route path="records/trade/new" element={<TradeRecordCreateRoute />}></Route>
-          <Route
-            path="records/trade/:recordId/edit"
-            element={<TradeRecordEditRoute />}
-          ></Route>
-          <Route
-            path="records/cash-dividend/new"
-            element={<CashDividendRecordCreateRoute />}
-          ></Route>
-          <Route
-            path="records/cash-dividend/:recordId/edit"
-            element={<CashDividendRecordEditRoute />}
-          ></Route>
-          <Route path="market" element={<Market />}></Route>
-          <Route path="search" element={<Search />}></Route>
-          <Route path="market/:sid" element={<Details />} />
-          <Route path="market/holding/:sid" element={<Details />} />
-          <Route path="market/favorites/:sid" element={<Details />} />
-          <Route path="plans" element={<SearchScopedRoute page={Plans} />}></Route>
-          <Route path="plans/new" element={<TradePlanCreateRoute />}></Route>
-          <Route path="plans/:planId/edit" element={<TradePlanEditRoute />}></Route>
-          <Route path="earning-analysis" element={<EarningAnalysis />}></Route>
-          <Route path="handling-fee" element={<HandlingFee />}></Route>
-          <Route
-            path="handling-fee/discounts/new"
-            element={<HandlingFeeDiscountCreateRoute />}
-          ></Route>
-          <Route
-            path="handling-fee/discounts/:discountId/edit"
-            element={<HandlingFeeDiscountEditRoute />}
-          ></Route>
-        </Route>
-        <Route
-          path={`${adminPagePath}/*`}
-          element={
-            <React.Suspense fallback={<LoadingScreen />}>
-              <Admin />
-            </React.Suspense>
-          }
-        />
+/** The app's route table, which `index.tsx` puts in a browser router. */
+const routes = createRoutesFromElements(
+  <Route path={Env.frontendRootPath} element={<LoginCheckLayout />}>
+    <Route path="welcome" element={<Welcome />} />
+    <Route path="login" element={<Login />} />
+    <Route
+      loader={requireLogin}
+      // A 401 inside these pages already ends the login (ACCT-R5), so moving
+      // between them does not wait for another check.
+      shouldRevalidate={() => false}
+      HydrateFallback={LoginCheckScreen}
+    >
+      <Route path={settingsPagePath} element={<Settings />}>
+        <Route path="" element={<Overview />}></Route>
+        <Route path="user-info" element={<UserInfo />}></Route>
+        <Route path="account-binding" element={<AccountBinding />}></Route>
+        <Route path="current-plan" element={<CurrentPlan />}></Route>
+        <Route path="data-controls" element={<DataControls />}></Route>
+        <Route path="issue-report" element={<IssueReport />}></Route>
       </Route>
-      <Route path="privacy-policy" element={<PrivacyPolicy />}></Route>
-      <Route path="terms-of-service" element={<TermsOfService />}></Route>
-      <Route path="*" element={<NotFound />} />
-    </Route>,
-  ),
+      <Route path="" element={<Main />}>
+        <Route path="" element={<Dashboard />}></Route>
+        <Route path="market-index" element={<MarketIndexDetails />} />
+        <Route path="records" element={<SearchScopedRoute page={Records} />}></Route>
+        <Route path="records/trade/new" element={<TradeRecordCreateRoute />}></Route>
+        <Route
+          path="records/trade/:recordId/edit"
+          element={<TradeRecordEditRoute />}
+        ></Route>
+        <Route
+          path="records/cash-dividend/new"
+          element={<CashDividendRecordCreateRoute />}
+        ></Route>
+        <Route
+          path="records/cash-dividend/:recordId/edit"
+          element={<CashDividendRecordEditRoute />}
+        ></Route>
+        <Route path="market" element={<Market />}></Route>
+        <Route path="search" element={<Search />}></Route>
+        <Route path="market/:sid" element={<Details />} />
+        <Route path="market/holding/:sid" element={<Details />} />
+        <Route path="market/favorites/:sid" element={<Details />} />
+        <Route path="plans" element={<SearchScopedRoute page={Plans} />}></Route>
+        <Route path="plans/new" element={<TradePlanCreateRoute />}></Route>
+        <Route path="plans/:planId/edit" element={<TradePlanEditRoute />}></Route>
+        <Route path="earning-analysis" element={<EarningAnalysis />}></Route>
+        <Route path="handling-fee" element={<HandlingFee />}></Route>
+        <Route
+          path="handling-fee/discounts/new"
+          element={<HandlingFeeDiscountCreateRoute />}
+        ></Route>
+        <Route
+          path="handling-fee/discounts/:discountId/edit"
+          element={<HandlingFeeDiscountEditRoute />}
+        ></Route>
+      </Route>
+      <Route
+        path={`${adminPagePath}/*`}
+        element={
+          <React.Suspense fallback={<LoadingScreen />}>
+            <Admin />
+          </React.Suspense>
+        }
+      />
+    </Route>
+    <Route path="privacy-policy" element={<PrivacyPolicy />}></Route>
+    <Route path="terms-of-service" element={<TermsOfService />}></Route>
+    <Route path="*" element={<NotFound />} />
+  </Route>,
 );
 
-export default myRouter;
+export default routes;

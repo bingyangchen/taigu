@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 import { expect, test, vi } from "vitest";
 
+import { makeTouchInit } from "../../testing/touch";
 import BottomSheet from "./BottomSheet";
 
 const user = userEvent.setup();
@@ -241,15 +242,6 @@ test("scrolls the sheet's opener into view when its scrolled list hides it", asy
   expect(focus.mock.calls[openerCall]).toEqual([{ preventScroll: false }]);
 });
 
-/** Real touch events carry both lists, which the sheet's scroll lock also reads. */
-function makeTouchInit(
-  clientX: number,
-  clientY: number,
-): { touches: Touch[]; changedTouches: Touch[] } {
-  const touch = { clientX, clientY } as Touch;
-  return { touches: [touch], changedTouches: [touch] };
-}
-
 function renderSheetWithField(): HTMLTextAreaElement {
   render(
     <MemoryRouter>
@@ -273,8 +265,8 @@ test("focuses a tapped field without scrolling the page", () => {
   const field = renderSheetWithField();
   const focus = vi.spyOn(field, "focus");
 
-  fireEvent.touchStart(field, makeTouchInit(40, 600));
-  const isDefaultKept = fireEvent.touchEnd(field, makeTouchInit(42, 602));
+  fireEvent.touchStart(field, makeTouchInit([40, 600]));
+  const isDefaultKept = fireEvent.touchEnd(field, makeTouchInit([42, 602]));
 
   expect(isDefaultKept).toBe(false);
   expect(focus).toHaveBeenCalledWith({ preventScroll: true });
@@ -287,8 +279,8 @@ test("focuses a tapped field without scrolling the page", () => {
 test("leaves a dragged field unfocused", () => {
   const field = renderSheetWithField();
 
-  fireEvent.touchStart(field, makeTouchInit(40, 600));
-  const isDefaultKept = fireEvent.touchEnd(field, makeTouchInit(40, 560));
+  fireEvent.touchStart(field, makeTouchInit([40, 600]));
+  const isDefaultKept = fireEvent.touchEnd(field, makeTouchInit([40, 560]));
 
   expect(isDefaultKept).toBe(true);
   expect(field).not.toHaveFocus();

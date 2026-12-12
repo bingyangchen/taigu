@@ -10,7 +10,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { matchRoutes, MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import MarketIndexSummary from "../../../components/MarketIndexSummary/MarketIndexSummary";
 import mainPage from "../../../redux/slices/MainPageSlice";
@@ -18,7 +18,7 @@ import stockInfo, {
   fetchMarketIndexHistoricalPrices,
   fetchRealtimeMarketIndex,
 } from "../../../redux/slices/StockInfoSlice";
-import router from "../../../router";
+import appRoutes from "../../../router";
 import LocalDatabase from "../../../storage/localDatabase";
 import { endRipples } from "../../../testing/animation";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
@@ -175,10 +175,6 @@ beforeEach(() => {
   mockViewport(DESKTOP);
   readHistoryCache.mockResolvedValue({ prices: {}, lastRevision: 0 });
   writeHistoryCache.mockResolvedValue(undefined);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 test("[MKT-R13.1] shares the last trading date and keeps both intraday summaries", async () => {
@@ -366,7 +362,7 @@ test("[MKT-R14.2] opens both charts on a direct visit and returns to the dashboa
 test.each(["/market-index/tse", "/market-index/otc"])(
   "[MKT-R14.13] uses the not-found route for %s",
   (path) => {
-    expect(matchRoutes(router.routes, path)?.at(-1)?.route.path).toBe("*");
+    expect(matchRoutes(appRoutes, path)?.at(-1)?.route.path).toBe("*");
   },
 );
 

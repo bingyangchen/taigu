@@ -1,8 +1,6 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Provider } from "react-redux";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import { afterEach, beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { fetchAllDiscounts } from "../../../redux/slices/HandlingFeeDiscountSlice";
 import {
@@ -11,21 +9,19 @@ import {
 } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
+import { renderInApp } from "../../../testing/appEnvironment";
+import { getByCombinedText } from "../../../testing/combinedText";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
 import type { ComputedTradeRecordState, TradeRecord } from "../../../types";
 import Api from "../../../utils/api";
-import {
-  acceptCurrentSession,
-  ACCOUNT_DATA_CLEARED,
-  SESSION_VERSION_KEY,
-} from "../../../utils/session";
+import { acceptCurrentSession, SESSION_VERSION_KEY } from "../../../utils/session";
 import Dashboard from "../Dashboard/Dashboard";
 import HandlingFee from "./HandlingFee";
 
 vi.mock("../../../utils/api", () => ({
   ApiError: class extends Error {},
-  default: { sendRequest: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 vi.mock("../../../storage/localDatabase");
 vi.mock("../../../components", async (importOriginal) => ({
@@ -43,27 +39,14 @@ const user = userEvent.setup();
 let workerStates: { [recordCount: number]: ComputedTradeRecordState } = {};
 
 beforeAll(() => {
-  const observer = class {
-    public observe(): void {}
-    public unobserve(): void {}
-    public disconnect(): void {}
-  };
-  Object.assign(window, { IntersectionObserver: observer, ResizeObserver: observer });
   stubWorker((message) => workerStates[(message as TradeRecord[]).length]);
 });
 
 beforeEach(() => {
   mockViewport(DESKTOP);
-  store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   localStorage.setItem(SESSION_VERSION_KEY, "test-handling-fee");
   acceptCurrentSession();
-  window.history.replaceState(null, "", "/");
   sendRequest.mockReset().mockResolvedValue({});
-});
-
-afterEach(() => {
-  localStorage.removeItem(SESSION_VERSION_KEY);
-  acceptCurrentSession();
 });
 
 function trade(id: number, handlingFee: number): TradeRecord {
@@ -99,23 +82,17 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
     );
   });
 
-  const router = createBrowserRouter([
+  const router = renderInApp([
     { path: "/", element: <Dashboard /> },
     { path: "/handling-fee", element: <HandlingFee /> },
   ]);
-  render(
-    <Provider store={store}>
-      <RouterProvider router={router} />
-    </Provider>,
-  );
 
   expect(feeCard()).toHaveTextContent(/\$35$/);
 
   await user.click(feeCard());
   endRipples();
   expect(router.state.location.pathname).toBe("/handling-fee");
-  const total = screen.getByText("累積費用與稅").nextElementSibling;
-  await waitFor(() => expect(total).toHaveTextContent(/^\$35$/));
+  await waitFor(() => expect(getByCombinedText("累積費用與稅$35")).toBeInTheDocument());
 
   await act(() => router.navigate("/"));
   sendRequest.mockResolvedValue(newTrade);

@@ -1,4 +1,4 @@
-import { onTestFinished, vi } from "vitest";
+import { vi } from "vitest";
 
 /**
  * Runs the rest of the current test in a time zone west of UTC, where
@@ -6,7 +6,4 @@ import { onTestFinished, vi } from "vitest";
  */
 export function switchToTimeZoneWestOfUtc(): void {
   vi.stubEnv("TZ", "America/Los_Angeles");
-  onTestFinished(() => {
-    vi.unstubAllEnvs();
-  });
 }
