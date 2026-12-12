@@ -73,7 +73,7 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 ## Verifying Scenarios
 
 - A scenario is verified at one or more of these levels:
-  - `unit`: a pytest test under an `api-server` app's `tests/unit/`, or a frontend Vitest test under `frontend/src/`.
+  - `unit`: a pytest test under an `api-server` app's `tests/unit/` or under `scheduler/tests/unit/`, or a frontend Vitest test under `frontend/src/`.
   - `integration`: a pytest test under `tests/integration/`, which calls outside services and which CI does not run.
   - `手動`: a section in `tests/manual/`.
 
