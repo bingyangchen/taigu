@@ -64,7 +64,7 @@ After handling the findings, these rules apply:
 - In an implementation or a change, ask the user before resolving a finding by changing any spec'd behavior. In an implementation, the outcome is a deviation too.
 - In a change, when the resolution alters behavior, rewrite the affected part of the "Spec 變更" or the "做法" and get the user's agreement on the full new text, which is the agreed text from then on, including as the input of later reviews.
 - In a change, a spec edit that needs no agreement, as step 3 of `references/change.md` lists, such as removing a scenario labeled Too Detailed that the "Spec 變更" names, updates the agreed text in place: list the update to the user in one line.
-- In an implementation, a change, or a backfill, if resolving any finding of either review changes any spec text, test, or code, give every added or changed scenario a test or a `tests/manual/` section as the procedure describes, then run `make test` again and make it pass, and rerun every manual check you can run. The spec review in step 4 of `references/change.md` is the exception: no code exists yet, so step 6 of that procedure gives the scenarios their tests.
+- In an implementation, a change, or a backfill, if resolving any finding of either review changes any spec text, test, or code, give every added or changed scenario a test or a `tests/manual/` section as the procedure describes, then run the checks again and make them pass, and rerun every manual check you can run. The spec review in step 4 of `references/change.md` is the exception: no code exists yet, so step 6 of that procedure gives the scenarios their tests.
 
 ## Reporting Findings
 

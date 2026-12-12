@@ -24,7 +24,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
 6. Test the spec:
    - For each scenario, find the existing tests that assert its 結果, and name the scenario in them (see `references/spec-conventions.md`).
    - Write a section in `tests/manual/` for every scenario that no test covers.
-   - Run `make test` and make it pass as `SKILL.md` defines, and run every manual check you can, as step 4 of `references/implement.md` describes.
+   - Run the checks and make them pass, as `SKILL.md` defines, and run every manual check you can, as step 4 of `references/implement.md` describes.
    - A manual check that fails means the spec misdescribes `main` or `main` has a bug: fix the spec, or handle the bug as step 4 of this procedure does.
 7. Run the code review (see `references/review.md`). Its inputs are the branch's changes. Handle the findings as "Handling Findings" in `references/review.md` describes for a backfill.
 8. Tell the user the work is ready and stop. When the user instructs a push, commit, push, and open the PR:
