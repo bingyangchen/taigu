@@ -10,6 +10,7 @@ from django.test import RequestFactory
 
 from main.account import OAuthOrganization
 from main.account.models import User
+from main.billing.models import BillingProfile, Plan, SubscriptionStatus
 from main.core.models import DataChangeLog
 from main.market import TradeType
 from main.market.models import Company
@@ -104,6 +105,35 @@ class TestTradeRecordListView:
             "handling_fee",
         }
         assert set(record.keys()) == expected_keys
+
+    @pytest.mark.scenario("REC-R20.1")
+    def test_list_all_records_newest_first_with_sells_negative(
+        self, request_factory: RequestFactory, user: User, companies: list[Company]
+    ) -> None:
+        for deal_time, deal_quantity in [
+            (date(2024, 3, 1), 1000),
+            (date(2024, 5, 2), -200),
+            (date(2024, 4, 1), 200),
+        ]:
+            TradeRecord.objects.create(
+                owner=user,
+                company=companies[0],
+                deal_time=deal_time,
+                deal_price=100,
+                deal_quantity=deal_quantity,
+                handling_fee=1,
+            )
+        request = request_factory.get("/api/trade-records/")
+        request.user = user
+
+        response = list_view(request)
+
+        updates = json.loads(response.content)["updates"]
+        assert [(row["deal_time"], row["deal_quantity"]) for row in updates] == [
+            ("2024-05-02", -200),
+            ("2024-04-01", 200),
+            ("2024-03-01", 1000),
+        ]
 
     @pytest.mark.scenario("REC-R19.1")
     def test_list_incremental_records(
@@ -413,6 +443,81 @@ class TestTradeRecordCreateView:
 
         data = json.loads(response.content)
         assert data["message"] == "Unknown Stock ID"
+
+    @pytest.mark.scenario("REC-R5.2")
+    @pytest.mark.parametrize(
+        ("field", "message"),
+        [
+            ("deal_price", "Deal price must be positive"),
+            ("handling_fee", "Handling fee must be positive"),
+        ],
+    )
+    def test_create_rejects_negative_amount(
+        self,
+        request_factory: RequestFactory,
+        user: User,
+        company: Company,
+        field: str,
+        message: str,
+    ) -> None:
+        payload = {
+            "deal_time": "2023-12-01",
+            "sid": "1234",
+            "deal_price": 100.5,
+            "deal_quantity": 1000,
+            "handling_fee": 50,
+        }
+        payload[field] = -1
+        request = request_factory.post(
+            "/api/trade-records/",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = create(request)
+
+        assert response.status_code == 400
+        assert json.loads(response.content)["message"] == message
+        assert not TradeRecord.objects.exists()
+
+    @pytest.mark.scenario("REC-R7.1", "REC-R7.2")
+    def test_create_rejects_record_beyond_free_monthly_quota(
+        self, request_factory: RequestFactory, user: User, company: Company
+    ) -> None:
+        BillingProfile.objects.create(
+            user=user, plan=Plan.FREE, subscription_status=SubscriptionStatus.CANCELED
+        )
+        for _ in range(20):
+            TradeRecord.objects.create(
+                owner=user,
+                company=company,
+                deal_time=date(2023, 11, 1),
+                deal_price=100,
+                deal_quantity=1000,
+                handling_fee=1,
+            )
+        request = request_factory.post(
+            "/api/trade-records/",
+            data=json.dumps(
+                {
+                    "deal_time": "2023-12-01",
+                    "sid": "1234",
+                    "deal_price": 100.5,
+                    "deal_quantity": 1000,
+                    "handling_fee": 50,
+                }
+            ),
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = create(request)
+
+        assert response.status_code == 402
+        assert json.loads(response.content)["code"] == "QUOTA_EXCEEDED"
+        assert json.loads(response.content)["resource"] == "records"
+        assert TradeRecord.objects.filter(owner=user).count() == 20
 
     def test_create_invalid_date_format(
         self, request_factory: RequestFactory, user: User, company: Company

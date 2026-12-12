@@ -1,0 +1,315 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
+import type { PieSeriesOption } from "echarts";
+import { beforeEach, expect, test, vi } from "vitest";
+
+import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
+import { store } from "../../../redux/store";
+import { STANDARD_ACCOUNT } from "../../../testing/account";
+import {
+  makeQuote,
+  renderAppWithRecords,
+  SID_TO_COMPANY_NAME,
+  waitForMainToLoad,
+} from "../../../testing/accountRecords";
+import { getChartOption } from "../../../testing/chart";
+import { getByCombinedText } from "../../../testing/combinedText";
+import { advanceFakeTime } from "../../../testing/fakeTime";
+import { chooseStock, field, findSidebar } from "../../../testing/recordPages";
+import { getCurrentPath } from "../../../testing/router";
+import { DESKTOP, PHONE_PORTRAIT } from "../../../testing/viewport";
+import type { CashDividendRecord, TradeRecord } from "../../../types";
+
+let user: UserEvent;
+
+beforeEach(() => {
+  user = userEvent.setup();
+});
+
+let nextRecordId = 1;
+
+/** A trade record as `('交易日期', '證券代號', 成交單價, 成交股數)`; a sell has negative shares. */
+function trade(
+  dealTime: string,
+  sid: string,
+  price: number,
+  shares: number,
+): TradeRecord {
+  return {
+    id: nextRecordId++,
+    sid,
+    company_name: SID_TO_COMPANY_NAME[sid],
+    deal_time: dealTime,
+    deal_price: price,
+    deal_quantity: shares,
+    handling_fee: 0,
+  };
+}
+
+const holdingsList = (): HTMLElement => screen.getByRole("region", { name: "持股" });
+
+/** The stock rows of the 「持股」 tab, each as its accessible name. */
+const holdingRows = (): string[] =>
+  within(holdingsList())
+    .queryAllByRole("button")
+    .flatMap((button) => button.getAttribute("aria-label") ?? []);
+
+const holdingRow = (sid: string): HTMLElement =>
+  within(holdingsList()).getByRole("button", {
+    name: new RegExp(`^\\S+ ${sid}，`, "u"),
+  });
+
+/**
+ * Checks that `label` reads as `amount` dollars, in `container` or the whole page.
+ * DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked
+ * as the DollarSign element right before the number.
+ */
+function expectDollars(label: string, amount: string, container?: HTMLElement): void {
+  const labelled = getByCombinedText(`${label}${amount}`, container);
+  const dollarSign = labelled.querySelector(`.${dollarSignStyles.main}`);
+  expect(dollarSign).toBeEmptyDOMElement();
+  expect(dollarSign?.nextSibling?.textContent).toBe(amount);
+}
+
+/** The 「投資組合」 card of the dashboard, which has no accessible name. */
+function portfolioCard(): HTMLElement {
+  const card = screen.getByText("投資組合").parentElement;
+  if (!card) throw new Error("「投資組合」 has no card around it");
+  return card;
+}
+
+test("[HOLD-R1.1] lists a stock with shares left after a partial sell", async () => {
+  renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 1000),
+      trade("2024-02-01", "2330", 110, 500),
+      trade("2024-03-01", "2330", 120, -400),
+    ],
+    quotes: { "2330": makeQuote("2330", 600, 6) },
+  });
+  await waitForMainToLoad();
+
+  expect(holdingRows()).toHaveLength(1);
+  expect(holdingRow("2330")).toHaveTextContent("庫存 1.1 張");
+});
+
+test("[HOLD-R1.2] leaves out a stock whose shares are all sold", async () => {
+  renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 1000),
+      trade("2024-02-01", "2330", 110, -1000),
+    ],
+    quotes: { "2330": makeQuote("2330", 600, 6) },
+  });
+  await waitForMainToLoad();
+
+  expect(holdingRows()).toEqual([]);
+  expect(getByCombinedText("持股檔數0")).toBeInTheDocument();
+});
+
+test("[HOLD-R1.3] leaves out a stock with only a cash dividend", async () => {
+  const dividend: CashDividendRecord = {
+    id: 1,
+    sid: "2330",
+    company_name: "台積電",
+    deal_time: "2024-07-01",
+    cash_dividend: 5000,
+  };
+  renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    cashDividendRecords: [dividend],
+    quotes: { "2330": makeQuote("2330", 600, 6) },
+  });
+  await waitForMainToLoad();
+  // The cash dividends load beside the holdings, so the list is checked once they are in.
+  await waitFor(() => expect(store.getState().cashDividend.hasLoaded).toBe(true));
+
+  expect(holdingRows()).toEqual([]);
+});
+
+test("[HOLD-R4.1] values a holding at its price", async () => {
+  renderAppWithRecords("/market/holding/2330", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
+    quotes: { "2330": makeQuote("2330", 600, 6) },
+  });
+  await waitForMainToLoad();
+
+  await waitFor(() => expectDollars("市值", "300,000"));
+});
+
+test("[HOLD-R4.2] values a holding without a price at 0", async () => {
+  // A price of 0 counts as no price yet (FAV-R10).
+  renderAppWithRecords("/market/holding/2330", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
+    quotes: { "2330": makeQuote("2330", 0) },
+  });
+  await waitForMainToLoad();
+
+  await waitFor(() => expectDollars("市值", "0"));
+});
+
+test("[HOLD-R5.1] shows a new price after the refresh interval", async () => {
+  // Only the refresh's interval: IndexedDB and the requests run on the other timers.
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const { records } = renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    account: STANDARD_ACCOUNT,
+    tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
+    quotes: { "2330": makeQuote("2330", 600, 6) },
+  });
+  await waitForMainToLoad();
+  expect(holdingRow("2330")).toHaveTextContent("600");
+
+  records.quotes["2330"] = makeQuote("2330", 610, 16);
+  await advanceFakeTime(30_000);
+
+  await waitFor(() => expect(holdingRow("2330")).toHaveTextContent("610"));
+});
+
+test("[HOLD-R5.3] shows the price of a stock just bought without waiting", async () => {
+  const { backend } = renderAppWithRecords("/market", {
+    viewport: DESKTOP,
+    quotes: { "2002": makeQuote("2002", 19.08, -0.07) },
+  });
+  await waitForMainToLoad();
+
+  await user.click(within(await findSidebar()).getByRole("button", { name: "新增" }));
+  await chooseStock(user, "2002");
+  await user.click(screen.getByRole("tab", { name: "股" }));
+  await user.type(field("成交股數"), "1000");
+  await user.type(field("成交單價"), "20");
+  const sentBefore = backend.requestsTo("get", "market/current-stock-info").length;
+  await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
+  await user.click(await screen.findByRole("button", { name: "完成" }));
+
+  await waitFor(() => expect(holdingRow("2002")).toHaveTextContent("19.08"));
+  expect(
+    backend
+      .requestsTo("get", "market/current-stock-info")
+      .slice(sentBefore)
+      .some((request) => request.query.get("sids")?.split(",").includes("2002")),
+  ).toBe(true);
+});
+
+test("[HOLD-R7.1] counts the holdings that went up and down today", async () => {
+  renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 1000),
+      trade("2024-01-02", "2002", 30, 1000),
+      trade("2024-01-02", "2317", 100, 1000),
+    ],
+    quotes: {
+      "2330": makeQuote("2330", 600, 5),
+      "2002": makeQuote("2002", 19.08, -0.1),
+      "2317": makeQuote("2317", 252, 0),
+    },
+  });
+  await waitForMainToLoad();
+
+  expect(getByCombinedText("持股檔數3")).toBeInTheDocument();
+  expect(getByCombinedText("今日上漲1")).toBeInTheDocument();
+  expect(getByCombinedText("今日下跌1")).toBeInTheDocument();
+});
+
+test("[HOLD-R7.2] keeps the counts while searching and leaves out an unpriced holding", async () => {
+  renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 1000),
+      trade("2024-01-02", "2002", 30, 1000),
+      trade("2024-01-02", "2317", 100, 1000),
+    ],
+    quotes: {
+      "2330": makeQuote("2330", 600, 5),
+      "2002": makeQuote("2002", 19.08, -0.1),
+      "2317": makeQuote("2317", 0),
+    },
+  });
+  await waitForMainToLoad();
+
+  await user.type(screen.getByRole("textbox", { name: "搜尋股票" }), "2330");
+
+  await waitFor(() => expect(holdingRows()).toHaveLength(1));
+  expect(holdingRow("2330")).toBeInTheDocument();
+  expect(getByCombinedText("持股檔數3")).toBeInTheDocument();
+  expect(getByCombinedText("今日上漲1")).toBeInTheDocument();
+  expect(getByCombinedText("今日下跌1")).toBeInTheDocument();
+});
+
+test("[HOLD-R8.1] offers to add or view records when every stock is sold", async () => {
+  renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 1000),
+      trade("2024-02-01", "2330", 110, -1000),
+    ],
+  });
+  await waitForMainToLoad();
+
+  expect(holdingRows()).toEqual([]);
+  expect(
+    within(holdingsList()).getByRole("button", { name: "新增交易紀錄" }),
+  ).toBeInTheDocument();
+  expect(
+    within(holdingsList()).getByRole("button", { name: "查看交易紀錄" }),
+  ).toBeInTheDocument();
+});
+
+test("[HOLD-R8.2] opens a new trade record from the empty holdings", async () => {
+  renderAppWithRecords("/market", { viewport: PHONE_PORTRAIT });
+  await waitForMainToLoad();
+
+  await user.click(
+    within(holdingsList()).getByRole("button", { name: "新增交易紀錄" }),
+  );
+
+  expect(getCurrentPath()).toBe("/records/trade/new");
+  expect(screen.getByRole("heading", { name: "新增交易紀錄" })).toBeInTheDocument();
+});
+
+test("[HOLD-R8.3] opens the records from the empty holdings", async () => {
+  renderAppWithRecords("/market", { viewport: PHONE_PORTRAIT });
+  await waitForMainToLoad();
+
+  await user.click(
+    within(holdingsList()).getByRole("button", { name: "查看交易紀錄" }),
+  );
+
+  expect(getCurrentPath()).toBe("/records");
+});
+
+test("[HOLD-R9.1] shares the market value between two holdings", async () => {
+  renderAppWithRecords("/", {
+    viewport: DESKTOP,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 500),
+      trade("2024-01-02", "0050", 90, 1000),
+    ],
+    quotes: { "2330": makeQuote("2330", 600, 6), "0050": makeQuote("0050", 100, 1) },
+  });
+  await waitForMainToLoad();
+
+  expectDollars("目前市值", "400,000", portfolioCard());
+  const [series] = getChartOption(portfolioCard()).series as PieSeriesOption[];
+  expect(series.data).toEqual([
+    { name: "2330", value: 300_000 },
+    { name: "0050", value: 100_000 },
+  ]);
+});
+
+test("[HOLD-R9.2] draws no pie without a price", async () => {
+  renderAppWithRecords("/", {
+    viewport: DESKTOP,
+    tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
+    quotes: { "2330": makeQuote("2330", 0) },
+  });
+  await waitForMainToLoad();
+
+  expectDollars("目前市值", "0", portfolioCard());
+  expect(within(portfolioCard()).queryByTestId("chart")).not.toBeInTheDocument();
+});

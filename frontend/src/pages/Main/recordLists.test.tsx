@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
+import { readDayGroups, REC_R15_1_RECORDS } from "../../testing/recordPages";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { CashDividendRecord, TradePlan, TradeRecord } from "../../types";
 import Api from "../../utils/api";
@@ -110,28 +111,8 @@ function cashDividendRecord(
   return { id, sid, company_name, deal_time, cash_dividend };
 }
 
-function readDayGroups(): { header: string; rows: string[] }[] {
-  const compact = (text: string | null | undefined): string =>
-    (text ?? "").replace(/\s/g, "");
-  return screen
-    .getAllByRole("group")
-    .map((group) => ({
-      header: compact(within(group).getByRole("heading").parentElement?.textContent),
-      rows: Array.from(group.querySelectorAll("[data-scroll-anchor]")).map((row) =>
-        compact(row.textContent),
-      ),
-    }));
-}
-
 test("[REC-R15.1] lists records newest first under their day headers", () => {
-  const store = makeStore({
-    tradeRecords: [
-      tradeRecord(1, "2330", "台積電", "2024-03-01", 1000, 600),
-      tradeRecord(2, "2317", "鴻海", "2024-04-01", 200, 140),
-      tradeRecord(3, "2317", "鴻海", "2024-05-02", -200, 150),
-    ],
-    cashDividendRecords: [cashDividendRecord(4, "2330", "台積電", "2024-07-15", 1500)],
-  });
+  const store = makeStore(REC_R15_1_RECORDS);
   renderWithStore(<Records />, store);
   expect(
     readDayGroups().map(({ header, rows }) => ({ date: header.slice(0, 10), rows })),

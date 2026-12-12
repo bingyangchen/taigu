@@ -7,6 +7,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import { TradePlanEditor } from "../../components";
+import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import accountReducer from "../../redux/slices/AccountSlice";
 import cashDividendReducer from "../../redux/slices/CashDividendRecordSlice";
 import handlingFeeDiscountReducer from "../../redux/slices/HandlingFeeDiscountSlice";
@@ -21,6 +22,7 @@ import tradeRecordReducer from "../../redux/slices/TradeRecordSlice";
 import { endRipples } from "../../testing/animation";
 import { getByCombinedText } from "../../testing/combinedText";
 import { stubFetch } from "../../testing/fetch";
+import { field, step, summaryOf } from "../../testing/recordPages";
 import { TestRouter } from "../../testing/router";
 import {
   DESKTOP,
@@ -185,12 +187,6 @@ function renderPages(
   );
 }
 
-const field = (label: string): HTMLInputElement =>
-  screen.getByLabelText(label, { selector: "input" }) as HTMLInputElement;
-const step = (title: string): HTMLElement =>
-  screen.getByRole("region", { name: title });
-const summaryOf = (title: string): string =>
-  within(step(title)).getByRole("button", { expanded: false }).textContent ?? "";
 const listRow = (name: RegExp): HTMLElement => screen.getByRole("button", { name });
 
 // A row opens its editor once its ripple ends.
@@ -246,20 +242,9 @@ test("[REC-R11.1] opens the edit page from a row in the narrow layout", async ()
   expect(screen.getByRole("heading", { name: "編輯交易紀錄" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(summaryOf("股票")).toContain("2330 台積電");
+  expect(summaryOf("交易日期")).toContain("2024/3/1（五）");
   expect(summaryOf("成交")).toContain("買進・1 張 × 600 元");
-});
-
-test("[REC-R11.2] opens the editor window from a row in the wide layout", async () => {
-  renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
-
-  await openFromRow(/2330台積電買進/u);
-
-  const dialog = screen.getByRole("dialog");
-  expect(
-    within(dialog).getByRole("heading", { name: "編輯交易紀錄" }),
-  ).toBeInTheDocument();
-  expect(field("成交單價")).toHaveValue("600");
-  expect(currentPath).toBe("/records");
+  expect(summaryOf("費用與稅")).toContain("855 元");
 });
 
 test("shows no delete button on a row in the wide layout", async () => {
@@ -434,7 +419,16 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   await settle();
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(rowTexts()[0]).toContain("520");
+  // The row's button names it from the content beside it, so the content is read
+  // from the row around the button.
+  const row = listRow(/2330/u).closest("[data-scroll-anchor]");
+  if (!row) throw new Error("The 2330 plan's button has no row around it");
+  const targetPrice = getByCombinedText("目標價520", row);
+  // DollarSign draws its 「$」 in CSS, which tests do not load (see PLAN-R2.3), so the
+  // 「$」 is checked as the DollarSign element right before the number.
+  const dollarSign = targetPrice.querySelector(`.${dollarSignStyles.main}`);
+  expect(dollarSign).toBeEmptyDOMElement();
+  expect(dollarSign?.nextSibling?.textContent).toBe("520");
 });
 
 /** Opens 「刪除買賣計畫？」 from the editor window of the 2330 buy plan. */

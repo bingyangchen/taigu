@@ -92,6 +92,7 @@ class TestCashDividendRecordListView:
         record = data["data"][0]
         expected_keys = {"id", "deal_time", "sid", "company_name", "cash_dividend"}
         assert set(record.keys()) == expected_keys
+        assert [row["cash_dividend"] for row in data["data"]] == [2000, 1000]
 
     def test_list_filter_by_deal_times(
         self,
