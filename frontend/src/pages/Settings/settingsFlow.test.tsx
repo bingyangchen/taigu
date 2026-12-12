@@ -26,7 +26,6 @@ vi.mock("../Welcome/Welcome", () => ({ default: () => <p>歡迎頁</p> }));
 vi.mock("../Main/Main", () => ({ default: () => <Outlet /> }));
 vi.mock("../Main/Dashboard/Dashboard", () => ({ default: () => <p>儀表板</p> }));
 
-// The account as Google gave it when it was created.
 const GOOGLE_ACCOUNT: Account = {
   ...TEST_ACCOUNT,
   email: "google@example.com",
@@ -42,7 +41,6 @@ beforeEach(() => {
   backend = stubFetch();
 });
 
-/** Opens the settings page of `account`, logged in. */
 async function openSettings(account: Account = TEST_ACCOUNT): Promise<void> {
   stubLoginState(backend, account);
   router = renderApp("/settings");

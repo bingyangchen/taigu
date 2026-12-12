@@ -15,9 +15,8 @@ beforeEach(() => {
 
 /**
  * The backend as ACCT-R6 describes it, for one browser whose access token has
- * expired: a refresh replaces the refresh token, and a refresh with a replaced one
- * ends the login. The refresh answers after a turn of the event loop, so another
- * tab's request can be on its way meanwhile.
+ * expired. The refresh answers after a turn of the event loop, so another tab's
+ * request can be on its way meanwhile.
  */
 function stubRotatingRefreshToken(): { isLoginEnded: () => boolean } {
   let validRefreshToken = 1;

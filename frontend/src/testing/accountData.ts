@@ -17,7 +17,6 @@ type AppStore = typeof appStore;
 const RECENT_STOCKS_KEY = "stock_search_lru_cache";
 const API_CACHE_NAMES = [API_CACHE_NAME, ...LEGACY_API_CACHE_NAMES];
 
-/** A trade record of the account that leaves its data behind. */
 const LEFT_TRADE_RECORD: TradeRecord = {
   id: 1,
   deal_time: "2026-01-05",
@@ -28,11 +27,7 @@ const LEFT_TRADE_RECORD: TradeRecord = {
   handling_fee: 855,
 };
 
-/**
- * Gives jsdom the Cache Storage that the service worker keeps the API responses in,
- * holding a cache of each name the page clears, and returns the names it still holds.
- * Removed when the test ends.
- */
+/** Gives jsdom the Cache Storage that the service worker keeps the API responses in. */
 function stubCacheStorage(): Set<string> {
   const cacheNames = new Set(API_CACHE_NAMES);
   Object.defineProperty(window, "caches", {

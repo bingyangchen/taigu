@@ -43,7 +43,6 @@ afterEach(() => {
 
 const field = (name: string): HTMLElement => screen.getByRole("textbox", { name });
 
-/** The editor page as the app shows it, with the offline notice and the toasts. */
 function openEditor(): void {
   renderInApp(
     [

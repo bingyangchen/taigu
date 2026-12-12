@@ -100,7 +100,6 @@ test("[ADMIN-R1.6] refreshes an expired access token and marks the report", asyn
   });
   const reportItem = await screen.findByText("user1@example.com");
 
-  // The access token has expired: the backend answers 401 until it is refreshed.
   let hasRefreshed = false;
   backend.on("get", "account/me?check_session=1", { status: 401 });
   backend.on("post", "account/refresh-token", () => {

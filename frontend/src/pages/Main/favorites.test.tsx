@@ -32,7 +32,6 @@ const NAMES: Record<string, string> = {
 const user = userEvent.setup();
 let backend: FetchStub;
 
-/** The user's favorites as the backend stores them. */
 let savedFavorites: string[];
 
 /** What the price endpoint answers for each stock; a test changes it in place. */
@@ -69,7 +68,6 @@ beforeEach(() => {
   }
 });
 
-/** Opens 2330's details page once its favorites have loaded. */
 async function open2330(): Promise<void> {
   renderApp("/market/2330");
   await screen.findByRole("heading", { level: 1, name: "台積電" });
@@ -103,13 +101,11 @@ function getHeart(isFilled: boolean, { hidden = false } = {}): HTMLElement {
 const filledHeart = (): HTMLElement => getHeart(true);
 const emptyHeart = (): HTMLElement => getHeart(false);
 
-/** Opens the market page's 關注 tab from the sidebar. */
 async function openFavoritesTab(): Promise<void> {
   await user.click(await screen.findByRole("link", { name: "市場" }));
   await user.click(await screen.findByRole("tab", { name: "關注" }));
 }
 
-/** The stocks the market page lists, by name, in order. */
 const getListedNames = (): string[] =>
   screen
     .queryAllByRole("button", { name: /^\S+ \d{4}/u })
@@ -259,7 +255,6 @@ test("[FAV-R3.1] fills the heart without the upsell on a page that missed the ad
   );
 });
 
-/** Opens the market page's 關注 tab with the favorites and their prices. */
 async function showFavorites(...sids: string[]): Promise<void> {
   savedFavorites = sids;
   renderApp("/market");

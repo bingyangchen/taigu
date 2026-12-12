@@ -23,7 +23,7 @@ from main.trade_plan.views import create_trade_plan
 from main.trade_record.models import TradeRecord
 from main.trade_record.views import create_or_list, update_or_delete
 
-# The ten stocks a user at the Free holdings quota holds, 2330 first.
+# The ten stocks a user at the Free holdings quota holds.
 HELD_SIDS = [
     "2330",
     "2317",
@@ -39,7 +39,6 @@ HELD_SIDS = [
 OTHER_SID = "2603"
 EXTRA_FAVORITE_SIDS = ["0050", "0056"]
 
-# Records and favorites are made at this time unless a test moves the clock.
 NOW = datetime(2026, 10, 21, 10, 0, tzinfo=TAIPEI)
 LAST_MONTH = datetime(2026, 9, 15, 12, 0, tzinfo=TAIPEI)
 

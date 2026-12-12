@@ -3,7 +3,6 @@ import { onTestFinished } from "vitest";
 import type { Account } from "../types";
 import type { FetchStub } from "./fetch";
 
-/** A Free plan account in the shape the backend's `account/me` returns. */
 export const TEST_ACCOUNT: Account = {
   id: "1",
   email: "demo@example.com",
@@ -13,7 +12,6 @@ export const TEST_ACCOUNT: Account = {
   subscription: { plan: "free", market_refresh_interval_seconds: 600 },
 };
 
-/** `TEST_ACCOUNT` on the Standard plan, whose market data refreshes every 30 seconds. */
 export const STANDARD_ACCOUNT: Account = {
   ...TEST_ACCOUNT,
   subscription: { plan: "standard", market_refresh_interval_seconds: 30 },

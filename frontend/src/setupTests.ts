@@ -23,9 +23,7 @@ beforeEach((context) => {
 });
 
 // The one teardown every test gets, in this order, so test files add none of their
-// own: wait for a clock advance left running, go back to real timers, then unmount
-// what the test rendered (Testing Library cleans up on its own only when test globals
-// are enabled).
+// own. Testing Library cleans up on its own only when test globals are enabled.
 afterEach(async (context) => {
   if (context.signal.aborted) hasTestTimedOut = true;
   await waitForFakeTimeToStop();
@@ -57,7 +55,7 @@ if (typeof Element !== "undefined") {
 }
 
 // jsdom has no IntersectionObserver or ResizeObserver, which every browser Taigu
-// supports has. These observe nothing; a test that needs the callback stubs its own.
+// supports has. A test that needs the callback stubs its own.
 class NoopObserver {
   public observe(): void {}
   public unobserve(): void {}

@@ -1,5 +1,5 @@
-// Routers for tests. Each is a data router like the app's, which `useBlocker` needs
-// and `MemoryRouter` is not. `pressBack` and `getCurrentPath` act on the one rendered
+// Each router here is a data router like the app's, which `useBlocker` needs and
+// `MemoryRouter` is not. `pressBack` and `getCurrentPath` act on the one rendered
 // last.
 
 /// <reference types="vitest/jsdom" />
@@ -22,7 +22,6 @@ import {
 } from "react-router-dom";
 import { onTestFinished, vi } from "vitest";
 
-/** Where a router keeps its entries, which decides how the Back button reaches it. */
 type HistoryKind = "memory" | "browser";
 
 // jsdom moves through the history in a task or two, so more ticks mean no move.
@@ -70,7 +69,6 @@ export function TestRouter({
   );
 }
 
-/** A component that puts the page in a context, such as a store's `Provider`. */
 export type PageWrapper = JSXElementConstructor<{ children: ReactNode }>;
 
 /**

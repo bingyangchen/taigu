@@ -33,7 +33,6 @@ const HISTOGRAM_WORKER_URL = new URL(
   import.meta.url,
 );
 
-/** What the worker at `url` answers to `message`, as the page receives it. */
 function askWorker(url: URL, message: unknown): Promise<unknown> {
   const worker = new Worker(url, { type: "module" });
   return new Promise((resolve) => {
@@ -82,7 +81,6 @@ describe("a stub set in beforeEach", () => {
   });
 });
 
-// A stub set in `beforeEach` must end with its test, not stay for the whole file.
 test("a beforeEach stub is undone when its test ends", async () => {
   expect(await askWorker(HISTOGRAM_WORKER_URL, TRADE_RECORDS)).toEqual([600, 600, 610]);
 });

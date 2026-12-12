@@ -1,6 +1,3 @@
-// The files a client gets without running JavaScript: index.html, which every URL
-// other than a prerendered public page returns, and the files for crawlers.
-
 import { expect, test } from "vitest";
 
 import indexHtml from "../index.html?raw";

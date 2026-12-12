@@ -38,7 +38,6 @@ beforeEach(() => {
   answerUpdate();
 });
 
-/** Saves the account as the backend does, and returns it as `account/me` will. */
 function saveAccount(request: RecordedRequest): StubbedResponse {
   const { username, avatar_url } = request.body as Record<string, string>;
   const saved: Account = {
@@ -50,7 +49,6 @@ function saveAccount(request: RecordedRequest): StubbedResponse {
   return { body: saved };
 }
 
-/** Answers each `account/update` with what `responders` give in turn, then saves. */
 function answerUpdate(...responders: StubbedResponse[]): void {
   const remaining = [...responders];
   backend.on("post", "account/update", (request) => {
@@ -98,10 +96,6 @@ async function expectErrorToast(text: string): Promise<void> {
   await waitFor(() => expect(getToasts()).toEqual([["alert", text]]));
 }
 
-/**
- * Makes the Gravatar check wait, and returns the function that answers it with
- * `response`, inside `act` so the page has read the answer when it returns.
- */
 function holdGravatarAnswer(): (response: StubbedResponse) => Promise<void> {
   let answer: ((response: StubbedResponse) => void) | null = null;
   backend.on(
@@ -118,7 +112,6 @@ function holdGravatarAnswer(): (response: StubbedResponse) => Promise<void> {
   };
 }
 
-/** Waits for the settings page with the account that `name` and `avatarUrl` show. */
 async function expectSettingsWith(
   name: string,
   avatarUrl: string | null,
@@ -133,7 +126,6 @@ function getUpdateBodies(): unknown[] {
   return backend.requestsTo("post", "account/update").map((request) => request.body);
 }
 
-/** Still on the page with the input, nothing saved, and still logged in. */
 function expectInputKept(name: string, avatarUrl: string): void {
   expect(getCurrentPath()).toBe("/settings/user-info");
   expect(nameField()).toHaveValue(name);

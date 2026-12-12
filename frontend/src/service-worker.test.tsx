@@ -17,7 +17,6 @@ beforeEach(async () => {
   worker = await runServiceWorker();
 });
 
-/** Sends the page's message that its account data is being cleared. */
 function clearAccountData(
   source?: Parameters<ServiceWorkerStandIn["messageFromPage"]>[1],
 ): ReturnType<ServiceWorkerStandIn["messageFromPage"]> {

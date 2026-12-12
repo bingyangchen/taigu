@@ -931,8 +931,6 @@ class TestUpdateCompanyList:
 def _call_view(
     view: Callable[[HttpRequest], HttpResponse], path: str, query: dict[str, str]
 ) -> dict[str, Any]:
-    """Has a signed-in user send `view` a GET request to `path`, and returns the
-    response's JSON."""
     request = RequestFactory().get(path, query)
     request.user = User.objects.filter(
         oauth_id="view_user"
@@ -1349,7 +1347,6 @@ class TestUpdateMaterialFacts:
 
 
 def _make_otc_material_fact(title: str) -> dict[str, str]:
-    """A fact 6488 published at 14:30 today, as TPEx's open data lists it."""
     today = timezone.localdate()
     return {
         "SecuritiesCompanyCode": "6488",
@@ -1375,8 +1372,6 @@ def _fetch_material_facts(
 
 
 def _get_listed_fact_titles(sid: str) -> list[str]:
-    """The titles of the facts that the stock's details page lists, as the backend
-    answers them."""
     company_info = _call_view(
         list_company_info, "/api/stock-memo/company-info", {"sids": sid}
     )

@@ -42,7 +42,6 @@ beforeEach(() => {
 const marketRegion = (name: "加權指數" | "櫃買指數"): HTMLElement =>
   screen.getByRole("region", { name });
 
-/** The points of a chart, each as its tooltip's lines without markup. */
 function getChartPoints(option: EChartsOption): string[][] {
   const series = option.series as LineSeriesOption[];
   const tooltipSeries = series.find((item) => item.id === "tooltip");

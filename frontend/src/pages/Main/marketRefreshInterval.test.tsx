@@ -73,7 +73,6 @@ async function settleUntil(check: () => void): Promise<void> {
   }
 }
 
-/** How many times the page has asked for the price of every one of `sids`. */
 const countPriceRequests = (...sids: string[]): number =>
   backend.requestsTo("get", "market/current-stock-info").filter((request) => {
     const requested = (request.query.get("sids") ?? "").split(",");
@@ -83,14 +82,12 @@ const countPriceRequests = (...sids: string[]): number =>
 const countIndexRequests = (): number =>
   backend.requestsTo("get", "market/market-index").length;
 
-/** Follows the link named `name` and waits until the app shows `path`. */
 async function clickLink(name: RegExp | string, path: string): Promise<void> {
   await user.click(screen.getByRole("link", { name }));
   act(() => endRipples());
   await settleUntil(() => expect(getCurrentPath()).toBe(path));
 }
 
-/** Waits until the page has asked once for 2330's price and once for the indexes. */
 const settleUntilFirstRequests = (): Promise<void> =>
   settleUntil(() => {
     expect(countPriceRequests("2330")).toBe(1);
