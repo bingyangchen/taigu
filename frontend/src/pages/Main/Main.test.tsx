@@ -210,7 +210,7 @@ test("[REC-R10.4] opens the add menu from the sidebar the user collapsed", async
 });
 
 test("[ACCT-R9.3] shows the default avatar once the avatar is cleared", () => {
-  // The settings page's part of the result is a manual check.
+  // The settings page's part is in UserInfo.test.tsx.
   const saveAvatar = (avatarUrl: string): void => {
     const account = { ...store.getState().account, avatar_url: avatarUrl };
     const request = { username: account.username, avatar_url: avatarUrl };
