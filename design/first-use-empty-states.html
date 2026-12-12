@@ -516,7 +516,7 @@
         line-height: var(--line-height-relaxed);
       }
 
-      /* PERF-R2: with cash dividends or discounts, these two cards follow the onboarding. */
+      /* PERF-R2: each card follows the onboarding only when its page has data (實現損益: dividends; 費用與稅(-): discounts). */
       .onboarding_cards {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -868,7 +868,7 @@
             <div class="summary_card"><span class="title">${title}</span><span class="price">${value}</span><span class="chevron">${svg("chevron", 12)}</span></div>`;
           const cards =
             state === "dividends"
-              ? `<div class="onboarding_cards">${summaryCard("實現損益", "+$3,000")}${summaryCard("費用與稅(-)", "$0")}</div>`
+              ? `<div class="onboarding_cards">${summaryCard("實現損益", "+$3,000")}</div>`
               : "";
           const actions = `<div class="empty_actions">
                   ${button("新增交易紀錄", "primary_fill")}
