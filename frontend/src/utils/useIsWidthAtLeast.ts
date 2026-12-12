@@ -34,8 +34,8 @@ export function useIsWidthAtLeast(
 
     // The user may change the browser's text size while the page is open, which moves
     // the threshold without resizing the element, so a 1rem-wide probe outside the
-    // layout only triggers a new check when the root font size changes; checked in
-    // Chrome 158.
+    // layout, whose size the hook does not read, triggers a new check when the root
+    // font size changes; checked in macOS Chrome 158.
     const remProbe = document.createElement("div");
     remProbe.setAttribute("aria-hidden", "true");
     remProbe.style.cssText =

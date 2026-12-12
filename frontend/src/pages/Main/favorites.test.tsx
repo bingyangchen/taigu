@@ -415,3 +415,55 @@ test("lists the holdings in a table once the content fits the enlarged text", as
   await showHoldingsAtWidth(864, 24);
   expectTable();
 });
+
+test("[FAV-R14.4] lists the holdings in a table once the text returns to the default size", async () => {
+  // jsdom has no layout, so this ResizeObserver measures an element's width itself:
+  // an inline width in rem follows the root font size, any other is clientWidth. Like a
+  // browser's, it reports only the observed elements whose width changed.
+  const measure = (target: Element): number => {
+    const width = target instanceof HTMLElement ? target.style.width : "";
+    if (!width.endsWith("rem")) return target.clientWidth;
+    const rootFontSize = getComputedStyle(document.documentElement).fontSize;
+    return Number.parseFloat(width) * Number.parseFloat(rootFontSize);
+  };
+  const reportResizes: (() => void)[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      private readonly widths = new Map<Element, number>();
+
+      public constructor(callback: ConstructorParameters<typeof ResizeObserver>[0]) {
+        reportResizes.push(() => {
+          const entries = [...this.widths]
+            .filter(([target, width]) => measure(target) !== width)
+            .map(([target]) => {
+              this.widths.set(target, measure(target));
+              return { target, contentRect: { width: measure(target) } };
+            });
+          if (entries.length > 0)
+            callback(
+              entries as unknown as ResizeObserverEntry[],
+              this as unknown as ResizeObserver,
+            );
+        });
+      }
+      public observe(target: Element): void {
+        this.widths.set(target, measure(target));
+      }
+      public unobserve(): void {}
+      public disconnect(): void {}
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  // 36rem at a 24px root font size is 864px, and at 16px is 576px.
+  await showHoldingsAtWidth(863, 24);
+  expectTwoLineRows();
+
+  act(() => {
+    document.documentElement.style.fontSize = "16px";
+    for (const reportResize of reportResizes) reportResize();
+  });
+  expectTable();
+});
