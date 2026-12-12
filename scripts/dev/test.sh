@@ -106,7 +106,7 @@ fi
 
 if should_run prettier; then
     printf "${BLUE}Running Prettier...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm frontend npm run format:check
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps frontend npm run format:check
     printf "\n"
 fi
 
@@ -140,7 +140,7 @@ fi
 
 if should_run eslint; then
     printf "${BLUE}Running ESLint...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm frontend npm run lint
+    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps frontend npm run lint
 fi
 
 if [ -z "$skipped" ]; then
