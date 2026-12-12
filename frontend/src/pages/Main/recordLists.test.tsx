@@ -7,6 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
+import loadStatusReducer from "../../redux/slices/LoadStatusSlice";
 import { readDayGroups, REC_R15_1_RECORDS } from "../../testing/recordPages";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { CashDividendRecord, TradePlan, TradeRecord } from "../../types";
@@ -40,6 +41,7 @@ function makeStore({
     createSlice({ name, initialState, reducers: {} }).reducer;
   return configureStore({
     reducer: {
+      loadStatus: loadStatusReducer,
       tradeRecord: slice("tradeRecord", {
         tradeRecords,
         stockWarehouse: {},
@@ -51,7 +53,7 @@ function makeStore({
         hasLoaded: true,
         isWaiting: false,
       }),
-      tradePlan: slice("tradePlan", { tradePlans, isWaiting: false }),
+      tradePlan: slice("tradePlan", { tradePlans, hasLoaded: true, isWaiting: false }),
       stockInfo: slice("stockInfo", { sidStockInfoMap: {} }),
       mainPage: slice("mainPage", { scrollTop: 0, isScrollTopRestored: false }),
     },

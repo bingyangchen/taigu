@@ -6,6 +6,10 @@ import {
   deleteDiscount,
   updateDiscount,
 } from "../../redux/slices/HandlingFeeDiscountSlice";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../redux/slices/LoadStatusSlice";
 import { selectNetHandlingFee } from "../../redux/slices/TradeRecordSlice";
 import type { HandlingFeeDiscount } from "../../types";
 import { getTodayDateString } from "../../utils/date";
@@ -46,6 +50,8 @@ interface Props {
 type StepKey = "date" | "amount";
 
 const STEP_KEYS: StepKey[] = ["date", "amount"];
+
+const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "handlingFeeDiscounts"];
 
 type DiscountForm = { date: string; amountText: string; memo: string };
 
@@ -88,6 +94,7 @@ export default function HandlingFeeDiscountEditor({
   const hasLoadedNetHandlingFee = useAppSelector(
     (state) => state.tradeRecord.hasLoaded && state.handlingFeeDiscount.hasLoaded,
   );
+  const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
 
   const isNarrow = useMediaQuery(NARROW_LAYOUT_QUERY);
   const isCollapsible = presentation === "page" && isNarrow;
@@ -282,6 +289,7 @@ export default function HandlingFeeDiscountEditor({
         ) : null
       }
       missing={amountProblem ? ["折讓金額"] : []}
+      loadFailure={loadFailure}
       submitLabel={record ? "儲存變更" : "新增折讓紀錄"}
       isSubmitting={isSubmitting}
       isKeyboardOpen={keyboardViewport !== null}

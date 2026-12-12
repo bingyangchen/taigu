@@ -24,6 +24,7 @@ import InstallGuide from "../InstallGuide/InstallGuide";
 import { useIsLoadingScreenShown } from "../LoadingScreen/LoadingScreen";
 import { useIsOfflineNoticeShown } from "../OfflineNotice/OfflineNotice";
 import RoundButton from "../RoundButton/RoundButton";
+import { useIsSpeedDialOpen } from "../SpeedDial/SpeedDial";
 import toastStyles from "../ToastList/ToastList.module.scss";
 import styles from "./InstallPrompt.module.scss";
 
@@ -50,6 +51,7 @@ export default function InstallPrompt({
   const method = useInstallMethod();
   const canStorageShow = useCanStorageShowInstallPrompt();
   const isDialogOpen = useIsDialogOpen();
+  const isSpeedDialOpen = useIsSpeedDialOpen();
   const isKeyboardOpen = useIsKeyboardOpen();
   const isOfflineNoticeShown = useIsOfflineNoticeShown();
   const isLoadingScreenShown = useIsLoadingScreenShown();
@@ -62,7 +64,11 @@ export default function InstallPrompt({
   const isOffered = method.kind !== "none" && canStorageShow;
   // INSTALL-R3: these hide the prompt for a while, and it comes back once they go.
   const isCovered =
-    isDialogOpen || isKeyboardOpen || isOfflineNoticeShown || isLoadingScreenShown;
+    isDialogOpen ||
+    isSpeedDialOpen ||
+    isKeyboardOpen ||
+    isOfflineNoticeShown ||
+    isLoadingScreenShown;
   const shouldShow = isOnNavigationPage && isOffered && !isCovered;
 
   // With reduced motion the prompt goes at once instead of sliding out.

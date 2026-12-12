@@ -17,6 +17,7 @@ import {
 import { renderInBrowserRouter } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import { listenForInstallPrompt } from "../../utils/appInstall";
+import SpeedDial from "../SpeedDial/SpeedDial";
 import InstallPrompt from "./InstallPrompt";
 
 const user = userEvent.setup({ delay: null });
@@ -54,14 +55,17 @@ function AppLayout() {
   );
 }
 
-function renderPages(initialPath = "/"): DataRouter {
+function renderPages(
+  initialPath = "/",
+  dashboard: React.ReactNode = <p>儀表板</p>,
+): DataRouter {
   return renderInBrowserRouter(
     [
       {
         path: "/",
         element: <AppLayout />,
         children: [
-          { path: "", element: <p>儀表板</p> },
+          { path: "", element: dashboard },
           { path: "market", element: <p>市場</p> },
           { path: "search", element: <p>搜尋</p> },
         ],
@@ -256,6 +260,20 @@ test("[INSTALL-R2.12] waits for the bottom sheet to close", async () => {
   await closeDialog(sheet);
 
   expect(queryPrompt()).toBeInTheDocument();
+});
+
+test("[INSTALL-R2.15] waits for the add menu to close", async () => {
+  openInBrowser(ANDROID_CHROME);
+  sendInstallPromptEvent();
+  renderPages("/", <SpeedDial />);
+  expect(queryPrompt()).toBeInTheDocument();
+
+  const trigger = screen.getByRole("button", { name: "新增或搜尋" });
+  await user.click(trigger);
+  expect(queryPrompt()).not.toBeInTheDocument();
+
+  await user.click(trigger);
+  await waitFor(() => expect(queryPrompt()).toBeInTheDocument());
 });
 
 test("[INSTALL-R2.13] does not show the prompt once Taigu is installed", async () => {

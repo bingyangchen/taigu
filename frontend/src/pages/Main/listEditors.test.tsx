@@ -11,6 +11,7 @@ import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss
 import accountReducer from "../../redux/slices/AccountSlice";
 import cashDividendReducer from "../../redux/slices/CashDividendRecordSlice";
 import handlingFeeDiscountReducer from "../../redux/slices/HandlingFeeDiscountSlice";
+import loadStatusReducer from "../../redux/slices/LoadStatusSlice";
 import mainPageReducer from "../../redux/slices/MainPageSlice";
 import memoReducer from "../../redux/slices/MemoSlice";
 import planUpsellReducer from "../../redux/slices/PlanUpsellSlice";
@@ -70,6 +71,7 @@ const reducer = {
   planUpsell: planUpsellReducer,
   mainPage: mainPageReducer,
   handlingFeeDiscount: handlingFeeDiscountReducer,
+  loadStatus: loadStatusReducer,
 };
 
 const tradeRecord2330: TradeRecord = {
@@ -131,7 +133,7 @@ function makeStore({
         hasLoaded: true,
       },
       cashDividend: { ...initial.cashDividend, cashDividendRecords, hasLoaded: true },
-      tradePlan: { ...initial.tradePlan, tradePlans },
+      tradePlan: { ...initial.tradePlan, tradePlans, hasLoaded: true },
       handlingFeeDiscount: {
         ...initial.handlingFeeDiscount,
         handlingFeeDiscountRecords: discounts,

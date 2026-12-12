@@ -122,10 +122,15 @@ export const fetchStockInfo = createAsyncThunk(
 
 // A thunk of its own, so the slice records how the holdings' refresh ended (MKT-R24)
 // apart from the other price fetches.
+/** Requests the prices of the stocks the user holds now. */
 export const fetchHoldingStockInfo = createAsyncThunk(
   "stockInfo/fetchHoldingStockInfo",
-  async (sids: string[], { dispatch }): Promise<void> => {
-    await dispatch(fetchStockInfo(sids)).unwrap();
+  async (_: void, { dispatch, getState }): Promise<void> => {
+    const { stockWarehouse } = (getState() as RootState).tradeRecord;
+    const holdingSids = Object.entries(stockWarehouse)
+      .filter(([, warehouse]) => warehouse.length > 0)
+      .map(([sid]) => sid);
+    await dispatch(fetchStockInfo(holdingSids)).unwrap();
   },
 );
 

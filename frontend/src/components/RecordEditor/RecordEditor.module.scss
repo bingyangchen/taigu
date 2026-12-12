@@ -459,6 +459,10 @@ $saved-mark-duration: 480ms;
   }
 }
 
+.summary_load_failure {
+  margin-top: var(--space-100);
+}
+
 .primary_button {
   width: 100%;
   margin-top: var(--space-150);

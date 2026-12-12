@@ -1,19 +1,34 @@
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
-import React, { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
+  EmptyState,
   LiveIndicator,
+  LoadFailedState,
   RoundButton,
   SearchKeywordInput,
   SegmentedControl,
   Skeleton,
   SpeedDial,
 } from "../../../components";
+import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
+import { makeAddOrSearchPath } from "../../../components/AddOrSearchModal/addOrSearchPath";
 import RippleButton from "../../../components/Ripple/RippleButton";
 import { formatStockChange } from "../../../components/stockPriceFormat";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../../redux/slices/LoadStatusSlice";
 import {
   changeMarketPageSubpage,
   changeMarketSearchText,
@@ -134,6 +149,12 @@ function getSortLabel({ key, direction }: MarketSort): string {
 
 const planDistanceThreshold = 0.05;
 
+// REC-R29: the data each tab shows, the plans for PLAN-R14's distance included.
+const tabToUsedDataKinds: Record<MarketTab, AccountDataKind[]> = {
+  holding: ["tradeRecords", "cashDividendRecords"],
+  favorites: ["favorites", "tradePlans", "tradeRecords"],
+};
+
 function Market() {
   const isWaitingTradeRecords = useAppSelector((state) => state.tradeRecord.isWaiting);
   const sidTradeRecordsMap = useAppSelector(
@@ -154,6 +175,7 @@ function Market() {
   const subscription = useAppSelector((state) => state.account.subscription);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const isNarrowLayout = useIsNarrowLayout();
   const mainRef = useRef<HTMLDivElement>(null);
   const hasRoomForTable = useIsWidthAtLeast(mainRef, TABLE_MIN_WIDTH_REM);
@@ -176,21 +198,22 @@ function Market() {
     const downCount = allSids.filter(
       (sid) => (sidStockInfoMap[sid]?.fluct_price ?? 0) < 0,
     ).length;
-    if (activeTab === "favorites") {
-      return (
-        <>
-          {renderMetric("關注檔數", favorites.length.toLocaleString())}
-          {renderMetric("今日上漲", upCount.toLocaleString(), "up")}
-          {renderMetric("今日下跌", downCount.toLocaleString(), "down")}
-        </>
-      );
-    }
-
+    const countLabel = activeTab === "favorites" ? "關注檔數" : "持股檔數";
+    const count =
+      activeTab === "favorites" ? favorites.length : Object.keys(stockWarehouse).length;
     return (
       <>
-        {renderMetric("持股檔數", Object.keys(stockWarehouse).length.toLocaleString())}
-        {renderMetric("今日上漲", upCount.toLocaleString(), "up")}
-        {renderMetric("今日下跌", downCount.toLocaleString(), "down")}
+        {renderMetric(countLabel, count.toLocaleString())}
+        {renderMetric(
+          "今日上漲",
+          upCount.toLocaleString(),
+          upCount > 0 ? "up" : "neutral",
+        )}
+        {renderMetric(
+          "今日下跌",
+          downCount.toLocaleString(),
+          downCount > 0 ? "down" : "neutral",
+        )}
       </>
     );
   };
@@ -313,55 +336,39 @@ function Market() {
   };
 
   const renderEmptyState = (activeTab: MarketTab): React.ReactNode => {
-    const isHolding = activeTab === "holding";
-    const EmptyIcon = isHolding ? Icons.IconBriefcase : Icons.IconHeart;
+    if (activeTab === "holding") {
+      return (
+        <EmptyState
+          icon={<Icons.IconBriefcase sideLength="32" />}
+          title="還沒有持股"
+          description="新增買進的交易紀錄後，這裡會整理你的庫存、成本與年化報酬率。"
+          actions={[
+            {
+              label: "新增交易紀錄",
+              onClick: () => navigate(makeAddOrSearchPath("createTradeRecord")),
+            },
+          ]}
+        />
+      );
+    }
     return (
-      <div className={styles.empty_state}>
-        <EmptyIcon sideLength="32" />
-        <h2>{isHolding ? "還沒有持股" : "還沒有關注的股票"}</h2>
-        <p>
-          {isHolding
-            ? "新增第一筆交易紀錄後，這裡會自動整理你的庫存、成本與年化報酬率。"
-            : "到個股詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。"}
-        </p>
-        <div>
-          <button
-            className={styles.primary_action}
-            type="button"
-            onClick={() =>
-              navigate(
-                `${Env.frontendRootPath}${isHolding ? "records/trade/new" : "search"}`,
-              )
-            }
-          >
-            {isHolding ? "新增交易紀錄" : "搜尋股票"}
-          </button>
-          <button
-            className={styles.secondary_action}
-            type="button"
-            onClick={() =>
-              isHolding
-                ? navigate(`${Env.frontendRootPath}records`)
-                : handleSubpageChange("holding")
-            }
-          >
-            {isHolding ? "查看交易紀錄" : "查看持股"}
-          </button>
-        </div>
-      </div>
+      <EmptyState
+        icon={<Icons.IconHeart sideLength="32" />}
+        title="還沒有關注的股票"
+        description="到個股詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。"
+        actions={[{ label: "搜尋股票", onClick: () => openAddOrSearch("search") }]}
+      />
     );
   };
 
   const renderNoSearchResults = (): React.ReactNode => {
     return (
-      <div className={styles.empty_state}>
-        <Icons.IconMagnifier sideLength="32" />
-        <h2>找不到符合的股票</h2>
-        <p>請確認證券代號或名稱是否正確，或清除搜尋條件。</p>
-        <button className={styles.primary_action} type="button" onClick={clearSearch}>
-          清除搜尋
-        </button>
-      </div>
+      <EmptyState
+        icon={<Icons.IconMagnifier sideLength="32" />}
+        title="找不到符合的股票"
+        description="請確認證券代號或名稱是否正確，或清除搜尋條件。"
+        actions={[{ label: "清除搜尋", onClick: clearSearch }]}
+      />
     );
   };
 
@@ -572,7 +579,22 @@ function Market() {
   }, [dispatch, latestRenderRef]);
   useMarketRefreshAfterRestore(() => restartRefreshRef.current?.());
 
+  // The favorites that a retry loads after the page opened come without prices.
+  const hasLoadedFavorites = useAppSelector((state) => state.memo.hasLoadedFavorites);
+  const hadLoadedFavoritesRef = useRef(hasLoadedFavorites);
+  useEffect(() => {
+    if (
+      hasLoadedFavorites &&
+      !hadLoadedFavoritesRef.current &&
+      latestRenderRef.current.marketPageSubpageName === "favorites"
+    ) {
+      void latestRenderRef.current.fetchFavoriteStockInfo();
+    }
+    hadLoadedFavoritesRef.current = hasLoadedFavorites;
+  }, [hasLoadedFavorites, latestRenderRef]);
+
   const activeTab = marketPageSubpageName;
+  const loadStatus = useLoadStatus(tabToUsedDataKinds[activeTab]);
   const allSids = getAllMarketSids(activeTab, stockWarehouse, favorites);
   const sort = marketTabToSort[activeTab];
 
@@ -635,33 +657,51 @@ function Market() {
           {isLive && <LiveIndicator subject="價格" />}
           {renderUpdateFailure()}
         </div>
-        <div className={styles.metrics}>{renderMetrics(activeTab)}</div>
+        {!loadStatus.failure && (
+          <div className={styles.metrics}>{renderMetrics(activeTab)}</div>
+        )}
       </section>
 
-      <section className={styles.control_bar} aria-label="搜尋與排序">
-        <div className={styles.search_box}>
-          <SearchKeywordInput
-            aria-label="搜尋股票"
-            placeholder="輸入證券代號或名稱"
-            keyword={marketSearchText}
-            onChange={(keyword) => dispatch(changeMarketSearchText(keyword))}
-          />
-        </div>
+      {loadStatus.failure ? (
+        <LoadFailedState failure={loadStatus.failure} />
+      ) : (
+        <>
+          {/* An empty tab has nothing to search or sort. */}
+          {(isLoading || allSids.length > 0) && (
+            <section className={styles.control_bar} aria-label="搜尋與排序">
+              <div className={styles.search_box}>
+                <SearchKeywordInput
+                  aria-label="搜尋股票"
+                  placeholder="輸入證券代號或名稱"
+                  keyword={marketSearchText}
+                  onChange={(keyword) => dispatch(changeMarketSearchText(keyword))}
+                />
+              </div>
 
-        {/* The table's column headers sort it, so the menu would repeat them. */}
-        {!isTableLayout && renderSortMenu(activeTab)}
-      </section>
+              {/* The table's column headers sort it, so the menu would repeat them. */}
+              {!isTableLayout && renderSortMenu(activeTab)}
+            </section>
+          )}
 
-      {/* Announces what a search leaves, rather than every price refresh of the list. */}
-      <VisuallyHidden.Root aria-live="polite">
-        {searchKeyword && !isLoading && allSids.length > 0
-          ? `顯示 ${visibleStocks.length} 檔`
-          : ""}
-      </VisuallyHidden.Root>
-      <section className={styles.stock_list} aria-label={getTitle(activeTab)}>
-        {renderStockList(activeTab, allSids, visibleStocks, isLoading, isTableLayout)}
-      </section>
+          {/* Announces what a search leaves, rather than every price refresh of the list. */}
+          <VisuallyHidden.Root aria-live="polite">
+            {searchKeyword && !isLoading && allSids.length > 0
+              ? `顯示 ${visibleStocks.length} 檔`
+              : ""}
+          </VisuallyHidden.Root>
+          <section className={styles.stock_list} aria-label={getTitle(activeTab)}>
+            {renderStockList(
+              activeTab,
+              allSids,
+              visibleStocks,
+              isLoading,
+              isTableLayout,
+            )}
+          </section>
+        </>
+      )}
       <SpeedDial />
+      {addOrSearchModal}
     </div>
   );
 }

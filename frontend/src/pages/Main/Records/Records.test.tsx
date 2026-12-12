@@ -341,7 +341,8 @@ describe("the add menu", () => {
       within(dialog).getByRole("heading", { name: "新增現金股利" }),
     ).toBeInTheDocument();
     expect(getCurrentPath()).toBe("/");
-    expect(screen.getByText("目前市值")).toBeInTheDocument();
+    // The dialog hides the page behind it from the accessibility tree.
+    expect(screen.getByText("記下你的第一筆交易")).toBeInTheDocument();
   });
 
   test("[REC-R21.4] opens every step in the editor window", async () => {
@@ -563,6 +564,22 @@ describe("from the stock details page", () => {
 });
 
 describe("the records list", () => {
+  test("[REC-R28.1] offers the first records when there are none", async () => {
+    renderAppWithRecords("/records", { viewport: DESKTOP });
+    await waitForMainToLoad();
+
+    await screen.findByRole("heading", { name: "還沒有任何紀錄" });
+    expect(readDayGroups()).toEqual([]);
+    expect(screen.queryByRole("textbox", { name: /搜尋/u })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "新增交易紀錄" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "新增現金股利" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("heading", { name: "新增現金股利" }),
+    ).toBeInTheDocument();
+  });
+
   test("[REC-R16.1] loads 15 rows at a time up to the oldest record", async () => {
     await expectRecordsLoadedInBatches(DESKTOP);
   });

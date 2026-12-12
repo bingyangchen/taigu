@@ -4,6 +4,7 @@ import { ACCOUNT_DATA_CLEARED, getSessionVersion } from "../utils/session";
 import accountReducer from "./slices/AccountSlice";
 import fetchAllCashDividendReducer from "./slices/CashDividendRecordSlice";
 import handlingFeeDiscountReducer from "./slices/HandlingFeeDiscountSlice";
+import loadStatusReducer from "./slices/LoadStatusSlice";
 import mainPageReducer from "./slices/MainPageSlice";
 import memoReducer from "./slices/MemoSlice";
 import planUpsellReducer from "./slices/PlanUpsellSlice";
@@ -25,6 +26,7 @@ const appReducer = combineReducers({
   planUpsell: planUpsellReducer,
   mainPage: mainPageReducer,
   handlingFeeDiscount: handlingFeeDiscountReducer,
+  loadStatus: loadStatusReducer,
 });
 
 const requestVersions = new Map<string, string>();

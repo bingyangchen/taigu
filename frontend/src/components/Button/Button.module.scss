@@ -112,6 +112,9 @@
     }
     &.l,
     &.action {
+      // A main button is at least 44px tall (ui-guidelines.md 可讀性與操作), whatever
+      // the font's line height.
+      min-height: 44px;
       padding: var(--space-150) var(--space-250);
     }
     &.action {

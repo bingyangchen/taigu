@@ -11,14 +11,19 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { Tooltip } from "../../components";
 import * as Icons from "../../icons";
-import Env from "../../utils/env";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { SPEED_DIAL_HASH } from "../../utils/router";
 import { useLatestRef } from "../../utils/useLatestRef";
+import { makeAddOrSearchPath } from "../AddOrSearchModal/addOrSearchPath";
 import styles from "./SpeedDial.module.scss";
 
 interface Props {
   defaultSid?: string;
+}
+
+/** Whether the add button's menu is open, which the menu keeps in the URL's hash. */
+export function useIsSpeedDialOpen(): boolean {
+  return useLocation().hash === SPEED_DIAL_HASH;
 }
 
 /** The add button of the narrow layout (REC-R10); the wide layout has the sidebar. */
@@ -29,7 +34,7 @@ export default function SpeedDial(props: Props) {
 function NarrowSpeedDial({ defaultSid }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
-  const isActive = location.hash === SPEED_DIAL_HASH;
+  const isActive = useIsSpeedDialOpen();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
   const lastHashRef = useRef(location.hash);
@@ -80,24 +85,23 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     if (focusWasInOptions) triggerRef.current?.focus({ preventScroll: true });
   });
 
-  const defaultSidSearch = defaultSid ? `?sid=${encodeURIComponent(defaultSid)}` : "";
   const options = [
     {
       label: "新增交易紀錄",
       Icon: Icons.IconPencilSquare,
-      path: `${Env.frontendRootPath}records/trade/new${defaultSidSearch}`,
+      path: makeAddOrSearchPath("createTradeRecord", defaultSid),
     },
     {
       label: "新增現金股利",
       Icon: Icons.IconCoin,
-      path: `${Env.frontendRootPath}records/cash-dividend/new${defaultSidSearch}`,
+      path: makeAddOrSearchPath("createCashDividendRecord", defaultSid),
     },
     {
       label: "新增買賣計畫",
       Icon: Icons.IconThumbtack,
-      path: `${Env.frontendRootPath}plans/new${defaultSidSearch}`,
+      path: makeAddOrSearchPath("createTradePlan", defaultSid),
     },
-    { label: "搜尋", Icon: Icons.IconMagnifier, path: `${Env.frontendRootPath}search` },
+    { label: "搜尋", Icon: Icons.IconMagnifier, path: makeAddOrSearchPath("search") },
   ];
 
   const toggle = (event: MouseEvent): void => {

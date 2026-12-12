@@ -5,6 +5,7 @@ import React from "react";
 import { Provider } from "react-redux";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import loadStatusReducer from "../../redux/slices/LoadStatusSlice";
 import { getByCombinedText } from "../../testing/combinedText";
 import { TestRouter } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -51,21 +52,25 @@ function renderDiscountEditor({
   grossHandlingFee = 1000,
   discounts = [],
   hasLoadedTrades = true,
+  didTradesLoadFail = false,
 }: {
   record?: HandlingFeeDiscount;
   isNarrow?: boolean;
   grossHandlingFee?: number;
   discounts?: HandlingFeeDiscount[];
   hasLoadedTrades?: boolean;
+  didTradesLoadFail?: boolean;
 } = {}) {
   mockViewport(isNarrow ? PHONE_PORTRAIT : DESKTOP);
   const slice = (name: string, initialState: object) =>
     createSlice({ name, initialState, reducers: {} }).reducer;
   const store = configureStore({
     reducer: {
+      loadStatus: loadStatusReducer,
       tradeRecord: slice("tradeRecord", {
         grossHandlingFee,
         hasLoaded: hasLoadedTrades,
+        didLoadFail: didTradesLoadFail,
       }),
       handlingFeeDiscount: slice("handlingFeeDiscount", {
         handlingFeeDiscountRecords: discounts,
@@ -242,5 +247,19 @@ test("[FEE-R18.3] leaves out the net handling fee while trades load", async () =
   renderDiscountEditor({ grossHandlingFee: 0, hasLoadedTrades: false });
   await user.type(field("折讓金額"), "200");
   expect(getByCombinedText("折讓金額200元", summary())).toBeInTheDocument();
+  expect(within(summary()).queryByText("累積費用與稅")).not.toBeInTheDocument();
+});
+
+test("[FEE-R18.4] says the records failed to load", async () => {
+  renderDiscountEditor({
+    isNarrow: true,
+    grossHandlingFee: 0,
+    hasLoadedTrades: false,
+    didTradesLoadFail: true,
+  });
+  await user.type(field("折讓金額"), "200");
+  expect(getByCombinedText("折讓金額200元", summary())).toBeInTheDocument();
+  expect(within(summary()).getByText("無法取得你的紀錄。")).toBeVisible();
+  expect(within(summary()).getByRole("button", { name: "重試" })).toBeVisible();
   expect(within(summary()).queryByText("累積費用與稅")).not.toBeInTheDocument();
 });

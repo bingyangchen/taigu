@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import { store } from "../../../redux/store";
+import { COLORS } from "../../../styles/tokens";
 import { STANDARD_ACCOUNT } from "../../../testing/account";
 import {
   makeQuote,
@@ -239,7 +240,7 @@ test("[HOLD-R7.2] keeps the counts while searching and leaves out an unpriced ho
   expect(getByCombinedText("今日下跌1")).toBeInTheDocument();
 });
 
-test("[HOLD-R8.1] offers to add or view records when every stock is sold", async () => {
+test("[HOLD-R8.1] offers a new trade record when every stock is sold", async () => {
   renderAppWithRecords("/market", {
     viewport: PHONE_PORTRAIT,
     tradeRecords: [
@@ -253,9 +254,7 @@ test("[HOLD-R8.1] offers to add or view records when every stock is sold", async
   expect(
     within(holdingsList()).getByRole("button", { name: "新增交易紀錄" }),
   ).toBeInTheDocument();
-  expect(
-    within(holdingsList()).getByRole("button", { name: "查看交易紀錄" }),
-  ).toBeInTheDocument();
+  expect(within(holdingsList()).getAllByRole("button")).toHaveLength(1);
 });
 
 test("[HOLD-R8.2] opens a new trade record from the empty holdings", async () => {
@@ -268,17 +267,6 @@ test("[HOLD-R8.2] opens a new trade record from the empty holdings", async () =>
 
   expect(getCurrentPath()).toBe("/records/trade/new");
   expect(screen.getByRole("heading", { name: "新增交易紀錄" })).toBeInTheDocument();
-});
-
-test("[HOLD-R8.3] opens the records from the empty holdings", async () => {
-  renderAppWithRecords("/market", { viewport: PHONE_PORTRAIT });
-  await waitForMainToLoad();
-
-  await user.click(
-    within(holdingsList()).getByRole("button", { name: "查看交易紀錄" }),
-  );
-
-  expect(getCurrentPath()).toBe("/records");
 });
 
 test("[HOLD-R9.1] shares the market value between two holdings", async () => {
@@ -300,7 +288,7 @@ test("[HOLD-R9.1] shares the market value between two holdings", async () => {
   ]);
 });
 
-test("[HOLD-R9.2] draws no pie without a price", async () => {
+test("[HOLD-R9.2] draws the ring with no blocks without a price", async () => {
   renderAppWithRecords("/", {
     viewport: DESKTOP,
     tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
@@ -309,5 +297,24 @@ test("[HOLD-R9.2] draws no pie without a price", async () => {
   await waitForMainToLoad();
 
   expectDollars("目前市值", "0", portfolioCard());
-  expect(within(portfolioCard()).queryByTestId("chart")).not.toBeInTheDocument();
+  const [series] = getChartOption(portfolioCard()).series as PieSeriesOption[];
+  expect(series.data).toEqual([
+    { value: 1, itemStyle: { color: COLORS.borderDefault } },
+  ]);
+  expect(series.silent).toBe(true);
+});
+
+test("[HOLD-R9.3] leaves out the portfolio when every stock is sold", async () => {
+  renderAppWithRecords("/", {
+    viewport: DESKTOP,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 1000),
+      trade("2024-02-01", "2330", 110, -1000),
+    ],
+  });
+  await waitForMainToLoad();
+
+  expect(screen.getByText("投入金額")).toBeVisible();
+  expect(screen.getByText("年化報酬率")).toBeVisible();
+  expect(screen.queryByText("投資組合")).not.toBeInTheDocument();
 });

@@ -8,6 +8,7 @@ import {
   DollarSign,
   HistoricalPriceLineChart,
   InventoryHistogram,
+  LoadFailedRow,
   Modal,
   PageHeader,
   PercentSign,
@@ -18,8 +19,8 @@ import {
   SpeedDial,
   StockIntradayLineChart,
   StockMemoEditor,
-  TradeRecordEditor,
 } from "../../../components";
+import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
 import { formatMoney } from "../../../components/moneyFormat";
 import { formatSignedRate, roundRate } from "../../../components/rateFormat";
 import RippleButton from "../../../components/Ripple/RippleButton";
@@ -36,7 +37,12 @@ import {
 } from "../../../components/stockPriceFormat";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
-import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
+import {
+  type AccountDataKind,
+  type FailedLoad,
+  type LoadStatus,
+  useLoadStatus,
+} from "../../../redux/slices/LoadStatusSlice";
 import {
   changeStockDetailChartMode,
   type StockDetailChartMode,
@@ -54,8 +60,6 @@ import {
   fetchSingleStockIntradayPrices,
 } from "../../../redux/slices/StockInfoSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
-import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
-import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import type { RootState } from "../../../redux/store";
 import { store } from "../../../redux/store";
 import { COLORS } from "../../../styles/tokens";
@@ -157,7 +161,7 @@ function getNavigableSids(
 }
 
 interface DetailsState {
-  activeModalName: "updateOrCreateNote" | "createTradeRecord" | null;
+  activeModalName: "updateOrCreateNote" | null;
   inventoryHistogram: React.ReactElement | null;
   switchDirection: SwitchDirection | null;
   activeMaterialFact: MaterialFact | null;
@@ -186,9 +190,6 @@ type Swipe = {
   direction: SwitchDirection | null;
 };
 
-/** Whether the data a block depends on is still loading, has loaded, or failed to. */
-type LoadStatus = "loading" | "ready" | "failed";
-
 const SWITCHING_THRESHOLD = 85;
 
 const RECENT_MATERIAL_FACT_COUNT = 3;
@@ -197,25 +198,9 @@ function makeSwipe(startX: number, startY: number): Swipe {
   return { startX, startY, axis: null, direction: null };
 }
 
-// STOCK-R6: the summary waits for both the trade records and the cash dividend
-// records. A record list that has loaded once stays shown when a later request fails.
-function selectRecordsStatus(rootState: RootState): LoadStatus {
-  const { tradeRecord, cashDividend } = rootState;
-  if (tradeRecord.hasLoaded && cashDividend.hasLoaded) return "ready";
-  if (
-    (!tradeRecord.hasLoaded && tradeRecord.didLoadFail) ||
-    (!cashDividend.hasLoaded && cashDividend.didLoadFail)
-  ) {
-    return "failed";
-  }
-  return "loading";
-}
-
-function selectTradePlansStatus(rootState: RootState): LoadStatus {
-  const { tradePlan } = rootState;
-  if (tradePlan.hasLoaded) return "ready";
-  return tradePlan.didLoadFail ? "failed" : "loading";
-}
+// STOCK-R6: the summary waits for both the trade records and the cash dividend records.
+const RECORDS_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
+const TRADE_PLANS_DATA_KINDS: AccountDataKind[] = ["tradePlans"];
 
 const pad = (value: number): string => String(value).padStart(2, "0");
 
@@ -240,6 +225,7 @@ function Details() {
   const isNarrowLayout = useIsNarrowLayout();
   const canHover = useMediaQuery(CAN_HOVER_QUERY);
   const sid = params.sid ?? "";
+  const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener(sid);
   const [, , routeTab, routeSid] = location.pathname.split("/");
   const stockListTab: MarketTab | null =
     routeSid && (routeTab === "holding" || routeTab === "favorites") ? routeTab : null;
@@ -279,17 +265,10 @@ function Details() {
   const isWaitingTradeRecord = useAppSelector(
     (rootState) => rootState.tradeRecord.isWaiting,
   );
-  const recordsStatus = useAppSelector(selectRecordsStatus);
-  const tradePlansStatus = useAppSelector(selectTradePlansStatus);
-  const didTradeRecordsFail = useAppSelector(
-    (rootState) =>
-      !rootState.tradeRecord.hasLoaded && rootState.tradeRecord.didLoadFail,
-  );
-  const didCashDividendsFail = useAppSelector(
-    (rootState) =>
-      !rootState.cashDividend.hasLoaded && rootState.cashDividend.didLoadFail,
-  );
-  const accountId = useAppSelector((rootState) => rootState.account.id);
+  const recordsLoad = useLoadStatus(RECORDS_DATA_KINDS);
+  const recordsStatus = recordsLoad.status;
+  const tradePlansLoad = useLoadStatus(TRADE_PLANS_DATA_KINDS);
+  const tradePlansStatus = tradePlansLoad.status;
   const cashDividendRecords = useAppSelector(
     (rootState) => rootState.cashDividend.cashDividendRecords,
   );
@@ -738,36 +717,20 @@ function Details() {
         });
     }
   };
-  // REC-R11: the narrow layout opens the editor as a page, the wide one as a modal.
-  const createTradeRecord = (): void => {
-    if (isNarrowLayout) {
-      navigate(
-        `${Env.frontendRootPath}records/trade/new?sid=${encodeURIComponent(sid)}`,
-      );
-      return;
-    }
-    setState({ activeModalName: "createTradeRecord" });
-  };
-  const retryRecords = (): void => {
-    if (didTradeRecordsFail && accountId)
-      void dispatch(fetchAllTradeRecords(accountId));
-    if (didCashDividendsFail) void dispatch(fetchAllCashDividendRecords());
-  };
-  const retryTradePlans = (): void => {
-    void dispatch(fetchAllTradePlans());
-  };
-  const retryCompanyInfo = (): void => {
-    void dispatch(fetchCompanyInfo(sid));
+  const createTradeRecord = (): void => openAddOrSearch("createTradeRecord");
+  // The company data's blocks show their skeleton while the retry runs.
+  const companyInfoFailure: FailedLoad = {
+    isRetrying: false,
+    retry: () => void dispatch(fetchCompanyInfo(sid)),
   };
   const closeMaterialFact = (): void => setState({ activeMaterialFact: null });
 
-  const renderLoadError = (text: string, onRetry: () => void): React.ReactNode => (
-    <div className={styles.load_error} role="status">
-      <span>{text}</span>
-      <button type="button" className={styles.text_button} onClick={onRetry}>
-        重試
-      </button>
-    </div>
+  const renderLoadError = (text: string, failure: FailedLoad): React.ReactNode => (
+    <LoadFailedRow
+      className={styles.load_error}
+      message={<span>{text}</span>}
+      failure={failure}
+    />
   );
 
   const rangeCaption: React.ReactNode = (() => {
@@ -885,8 +848,8 @@ function Details() {
     if (recordsStatus === "loading") {
       return <Skeleton className={styles.block_skeleton} />;
     }
-    if (recordsStatus === "failed") {
-      return renderLoadError("無法取得你的紀錄。", retryRecords);
+    if (recordsLoad.failure) {
+      return renderLoadError("無法取得你的紀錄。", recordsLoad.failure);
     }
     if (!hasAnyRecord) {
       return (
@@ -1022,8 +985,8 @@ function Details() {
       </div>
       {/* A failed record load offers its retry in the summary; the plans, which only
           this block shows, offer theirs here. */}
-      {tradePlansStatus === "failed" &&
-        renderLoadError("無法取得你的買賣計畫。", retryTradePlans)}
+      {tradePlansLoad.failure &&
+        renderLoadError("無法取得你的買賣計畫。", tradePlansLoad.failure)}
       {/* STOCK-R8: the narrow layout adds a record from the speed dial instead. */}
       {!isNarrowLayout && recordsStatus === "ready" && hasAnyRecord && (
         <Button
@@ -1043,7 +1006,7 @@ function Details() {
     companyStatus === "loading" ? (
       <Skeleton className={styles.block_skeleton} />
     ) : companyStatus === "failed" ? (
-      renderLoadError("無法取得筆記。", retryCompanyInfo)
+      renderLoadError("無法取得筆記。", companyInfoFailure)
     ) : note ? (
       <p className={styles.note_text}>{note}</p>
     ) : (
@@ -1078,7 +1041,7 @@ function Details() {
     companyStatus === "loading" ? (
       <Skeleton className={styles.company_skeleton} />
     ) : companyStatus === "failed" ? (
-      renderLoadError("無法取得公司資料。", retryCompanyInfo)
+      renderLoadError("無法取得公司資料。", companyInfoFailure)
     ) : (
       <>
         <p className={styles.company_summary}>
@@ -1165,14 +1128,6 @@ function Details() {
         />
       );
     }
-    if (state.activeModalName === "createTradeRecord") {
-      return (
-        <TradeRecordEditor
-          defaultSid={sid}
-          hideModal={() => setState({ activeModalName: null })}
-        />
-      );
-    }
     if (materialFactContent) {
       return isNarrowLayout ? (
         <BottomSheet onClickBackground={closeMaterialFact} canMaximize>
@@ -1227,6 +1182,7 @@ function Details() {
   return (
     <>
       {activeModal}
+      {addOrSearchModal}
       <PageHeader
         className={styles.page_header}
         title={stockInfo?.name || sid}
