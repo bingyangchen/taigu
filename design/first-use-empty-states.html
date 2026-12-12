@@ -788,6 +788,7 @@
         <button type="button" data-set="state" data-value="empty">完全沒有紀錄</button>
         <button type="button" data-set="state" data-value="partial" data-for="dashboard">只有現金股利</button>
         <button type="button" data-set="state" data-value="no-results" data-for="records plans">查無結果</button>
+        <button type="button" data-set="state" data-value="other-data" data-for="market">有其他資料</button>
         <button type="button" data-set="state" data-value="load-failed">讀取失敗</button>
       </fieldset>
       <fieldset>
@@ -1035,8 +1036,11 @@
           </div>`;
         },
 
-        market(_, tab) {
+        // "other-data": the holdings tab after every stock is sold, or the favorites tab
+        // of a user who holds stock, so the second button has somewhere to go (HOLD-R8, FAV-R13).
+        market(state, tab) {
           const isHolding = tab === "holding";
+          const hasOther = state === "other-data";
           return `<div class="page">
             ${marketTabs(isHolding)}
             <div class="metrics">
@@ -1049,14 +1053,18 @@
                 ? emptyState({
                     icon: "briefcase",
                     title: "還沒有持股",
-                    text: "新增第一筆交易紀錄後，這裡會自動整理你的庫存、成本與年化報酬率。",
+                    text: hasOther
+                      ? "持有的股票都賣出了。再買進時，這裡會整理你的庫存、成本與年化報酬率。"
+                      : "新增第一筆交易紀錄後，這裡會自動整理你的庫存、成本與年化報酬率。",
                     primary: "新增交易紀錄",
+                    secondary: hasOther ? "查看交易紀錄" : undefined,
                   })
                 : emptyState({
                     icon: "heart",
                     title: "還沒有關注的股票",
                     text: "到個股詳情頁點選愛心，就能把常看的股票集中在這裡追蹤。",
                     primary: "搜尋股票",
+                    secondary: hasOther ? "查看持股" : undefined,
                   })
             }
           </div>`;
@@ -1102,7 +1110,8 @@
           state === "empty" ||
           state === "load-failed" ||
           (state === "partial" && screen === "dashboard") ||
-          (state === "no-results" && (screen === "records" || screen === "plans"));
+          (state === "no-results" && (screen === "records" || screen === "plans")) ||
+          (state === "other-data" && screen === "market");
         document.getElementById("content").innerHTML =
           state === "load-failed"
             ? failedScreen[screen](tab)
