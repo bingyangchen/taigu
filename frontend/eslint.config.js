@@ -112,7 +112,8 @@ export default [
       "import/first": "error",
       "import/newline-after-import": "error",
       "import/no-duplicates": "error",
-      "import/no-unresolved": "warn",
+      // The resolver does not know Vite's `?raw` suffix, which imports a file as text.
+      "import/no-unresolved": ["warn", { ignore: ["\\?raw$"] }],
       "import/default": "error",
       "import/export": "error",
       "import/named": "warn",
