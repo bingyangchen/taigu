@@ -10,7 +10,10 @@ import { getCurrentPath } from "./router";
  * for it, shows and has loaded. After `reloadApp`, pass the store it returns.
  */
 export async function waitForEmptyDashboard(appStore: AppStore = store): Promise<void> {
-  expect(await screen.findByText("年化報酬率")).toBeInTheDocument();
+  // PERF-R2: an account with no trade records gets the onboarding.
+  expect(
+    await screen.findByRole("heading", { name: "記下你的第一筆交易" }),
+  ).toBeInTheDocument();
   expect(getCurrentPath()).toBe("/");
   await waitForMainStartup(appStore);
 }

@@ -129,20 +129,11 @@ $-content-max-width: 1400px;
           padding: var(--space-300) var(--space-200) 0;
         }
       }
-      & > .hint {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: var(--font-size-sm);
-        padding: var(--space-800) var(--space-250);
-        margin: var(--space-250);
-        color: var(--color-text-secondary);
-        text-align: center;
-        @include ds.narrow-layout {
-          border-radius: 0;
-          box-shadow: none;
-          margin: var(--space-250) 0;
-        }
+      // FEE-R4: without the chart, the block takes its content's height.
+      &.fit_content {
+        align-self: start;
+        justify-content: start;
+        height: auto;
       }
     }
     & > .right_block {
@@ -171,17 +162,17 @@ $-content-max-width: 1400px;
           font-size: var(--font-size-md);
         }
       }
-      & > .empty_section {
-        display: flex;
-        align-items: center;
-        justify-content: center;
+      & > .empty_note {
+        margin: 0;
+        padding: var(--space-300);
         font-size: var(--font-size-sm);
+        line-height: var(--line-height-normal);
         background-color: var(--color-bg-frosted);
         border-radius: var(--radius-2xl);
         box-shadow: var(--shadow-sm);
-        padding: var(--space-800) var(--space-250);
         color: var(--color-text-secondary);
         text-align: center;
+        line-break: strict;
         @include ds.narrow-layout {
           border-radius: 0;
           background-color: transparent;

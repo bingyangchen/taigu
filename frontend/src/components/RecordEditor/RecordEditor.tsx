@@ -11,6 +11,7 @@ import React, {
 } from "react";
 
 import * as Icons from "../../icons";
+import type { FailedLoad } from "../../redux/slices/LoadStatusSlice";
 import type { QuantityUnit, SelectedStock, TradeSide } from "../../types";
 import { getWeekdayName, isWeekend } from "../../utils/date";
 import {
@@ -25,6 +26,7 @@ import type { KeyboardViewport } from "../../utils/useKeyboardViewport";
 import Button from "../Button/Button";
 import DestructiveActionSection from "../DestructiveActionSection/DestructiveActionSection";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
+import { LoadFailedRow } from "../EmptyState/EmptyState";
 import FormPageShell from "../FormPageShell/FormPageShell";
 import LabeledInput from "../LabeledInput/LabeledInput";
 import Modal from "../Modal/Modal";
@@ -366,6 +368,9 @@ interface RecordSummaryProps {
   totalPlaceholder?: string;
   holding: React.ReactNode;
   missing: string[];
+
+  /** Set while records the editor uses failed to load (REC-R23). */
+  loadFailure?: FailedLoad | null;
   submitLabel: string;
   isSubmitting: boolean;
   isKeyboardOpen: boolean;
@@ -384,6 +389,7 @@ export function RecordSummary({
   totalPlaceholder,
   holding,
   missing,
+  loadFailure = null,
   submitLabel,
   isSubmitting,
   isKeyboardOpen,
@@ -429,6 +435,18 @@ export function RecordSummary({
       )}
       {!isKeyboardOpen && missing.length > 0 && (
         <p className={styles.summary_missing}>還沒填：{missing.join("、")}</p>
+      )}
+      {loadFailure && (
+        <LoadFailedRow
+          className={styles.summary_load_failure}
+          message={
+            <NoticeText
+              notice={{ tone: "error", text: "無法取得你的紀錄。" }}
+              placement="inline"
+            />
+          }
+          failure={loadFailure}
+        />
       )}
       <Button
         ref={offlineNoticeObstacleRef}

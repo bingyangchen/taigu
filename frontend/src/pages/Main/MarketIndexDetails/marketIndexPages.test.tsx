@@ -63,9 +63,28 @@ async function openFromDashboard(): Promise<void> {
 
 test("[MKT-R13.3] shows loading slots in the card and the rest of the dashboard meanwhile", async () => {
   backend.on("get", "market/market-index", () => new Promise(() => {}));
+  backend.on("get", "trade-records", {
+    body: {
+      last_revision: 1,
+      updates: [
+        {
+          id: 1,
+          sid: "2330",
+          company_name: "台積電",
+          deal_time: YESTERDAY,
+          deal_price: 1000,
+          deal_quantity: 1000,
+          handling_fee: 1425,
+        },
+      ],
+      deletes: [],
+      is_full_snapshot: true,
+    },
+  });
   renderApp("/");
 
-  const card = await screen.findByRole("link", { name: /大盤指數/ });
+  expect(await screen.findByText("投入金額")).toBeVisible();
+  const card = screen.getByRole("link", { name: /大盤指數/ });
   for (const name of ["加權指數", "櫃買指數"]) {
     const market = within(card).getByText(name).closest(`.${summaryStyles.market}`);
     const chart = market?.querySelector(`.${summaryStyles.chart}`);

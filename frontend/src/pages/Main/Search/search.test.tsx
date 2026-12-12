@@ -152,7 +152,7 @@ test("[MKT-R10.1] lists a newly listed stock at a price of 0", async () => {
 test("[MKT-R21.1] says the stock search failed when the backend cannot be reached", async () => {
   mockViewport(DESKTOP);
   renderApp("/");
-  await user.click(await screen.findByText("點這裡"));
+  await user.click(await screen.findByRole("button", { name: "新增交易紀錄" }));
   const editor = await screen.findByRole("dialog", { name: "新增交易紀錄" });
 
   backend.setReachable(false);

@@ -177,7 +177,9 @@ test("Main opens for an account with no data but favorites", async () => {
 
   await waitForMainStartup();
   expect(store.getState().stockInfo.holdingPriceStatus).toBe("ready");
-  expect(await screen.findByText("年化報酬率")).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", { name: "記下你的第一筆交易" }),
+  ).toBeInTheDocument();
   expect(store.getState().memo.favorites).toEqual(["2330"]);
 });
 

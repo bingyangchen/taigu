@@ -85,6 +85,8 @@ $color: (
   chart-axis-pointer: #b7b9be,
   chart-incomplete-area: rgba(palette.$slate-800, 0.05),
   chart-inactive: palette.$slate-300,
+  // A ring chart's track where no block is drawn.
+  chart-track: palette.$slate-200,
 );
 
 // The gradient behind the main page.

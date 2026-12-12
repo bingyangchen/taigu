@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { EChartsOption } from "echarts";
 import type { CallbackDataParams } from "echarts/types/dist/shared";
@@ -8,13 +8,15 @@ import { beforeEach, expect, test, vi } from "vitest";
 import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import percentSignStyles from "../../components/PercentSign/PercentSign.module.scss";
 import { TEST_ACCOUNT } from "../../testing/account";
+import { renderAppWithRecords, waitForMainToLoad } from "../../testing/accountRecords";
 import { endRipples } from "../../testing/animation";
 import { renderApp } from "../../testing/app";
 import { getChartOption } from "../../testing/chart";
 import { getByCombinedText } from "../../testing/combinedText";
 import { stubAppBackend } from "../../testing/mainStartup";
+import { chooseStock, expandStep, field } from "../../testing/recordPages";
 import { getCurrentPath } from "../../testing/router";
-import { DESKTOP, mockViewport } from "../../testing/viewport";
+import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { CashDividendRecord, TradeRecord } from "../../types";
 
 vi.mock("../../components/HistoricalPriceLineChart/HistoricalPriceLineChart", () => ({
@@ -122,8 +124,10 @@ function stubBackend({
  * The figure shown right after `label`, with the dollar and percent signs that CSS
  * draws as text.
  */
-function getFigure(label: string): string {
-  const figure = screen.getByText(label).nextElementSibling?.cloneNode(true) as Element;
+function getFigure(label: string, container: HTMLElement = document.body): string {
+  const figure = within(container)
+    .getByText(label)
+    .nextElementSibling?.cloneNode(true) as Element;
   for (const sign of figure.querySelectorAll(`.${dollarSignStyles.main}`))
     sign.textContent = "$";
   for (const sign of figure.querySelectorAll(`.${percentSignStyles.main}`))
@@ -165,19 +169,110 @@ test("[PERF-R1.1] adds up the cash invested in each holding", async () => {
   await waitFor(() => expect(getByCombinedText("投入金額$155,000")).toBeVisible());
 });
 
-test("[PERF-R2.1] offers a first trade record when there is none", async () => {
+/** The onboarding card, once the records have loaded. */
+const findOnboarding = (): Promise<HTMLElement> =>
+  screen.findByRole("region", { name: "記下你的第一筆交易" });
+
+/**
+ * Whether the dashboard shows a figure that only trade records give, outside the
+ * onboarding card, whose feature list names the same figures.
+ */
+function expectNoFiguresFromTrades(onboarding: HTMLElement): void {
+  for (const label of ["投入金額", "投資組合", "年化報酬率"])
+    expect(
+      screen.queryAllByText(label).filter((element) => !onboarding.contains(element)),
+    ).toEqual([]);
+}
+
+const queryCard = (name: RegExp): HTMLElement | null =>
+  screen.queryByRole("link", { name });
+
+test("[PERF-R2.1] shows the realized gain card beside the onboarding card", async () => {
+  stubBackend({ trades: [], dividends: [dividend("0050", daysAgo(0), 3000)] });
+  renderApp("/");
+
+  const onboarding = await findOnboarding();
+  expect(screen.getByRole("heading", { name: "大盤指數" })).toBeVisible();
+  const card = queryCard(/^實現損益/) as HTMLElement;
+  await waitFor(() => expect(getFigure("實現損益", card)).toBe("+$3,000"));
+  expectNoFiguresFromTrades(onboarding);
+  expect(queryCard(/^費用與稅\(-\)/u)).not.toBeInTheDocument();
+  expect(getLineCharts()).toEqual([]);
+
+  await user.click(within(onboarding).getByRole("button", { name: "新增交易紀錄" }));
+  expect(await screen.findByRole("dialog", { name: "新增交易紀錄" })).toBeVisible();
+});
+
+/**
+ * Saving the first trade record replaces the onboarding with the dashboard's full
+ * layout, and the editor that the onboarding opened must stay to show the result.
+ */
+test("shows the editor's completion view after the first trade record", async () => {
+  renderAppWithRecords("/", { viewport: DESKTOP });
+  await waitForMainToLoad();
+
+  const onboarding = await findOnboarding();
+  await user.click(within(onboarding).getByRole("button", { name: "新增交易紀錄" }));
+  await chooseStock(user, "2330");
+  await expandStep(user, "成交");
+  await user.type(field("成交股數"), "1");
+  await user.type(field("成交單價"), "600");
+  await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
+
+  expect(await screen.findByText("已新增買進紀錄")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByRole("region", { name: "記下你的第一筆交易" })).toBeNull(),
+  );
+  expect(screen.getByText("已新增買進紀錄")).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "完成" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("[PERF-R2.2] shows only the onboarding card for a new account", async () => {
   stubBackend({ trades: [] });
   renderApp("/");
 
-  const hint = await screen.findByText("點這裡");
-  expect(getByCombinedText("投入金額$0")).toBeVisible();
-  expect(getLineCharts()).toEqual([]);
-  for (const range of ["1M", "1Q", "1Y", "ALL"]) {
-    expect(screen.queryByRole("tab", { name: range })).not.toBeInTheDocument();
-    expect(screen.queryByText(range)).not.toBeInTheDocument();
-  }
-  await user.click(hint);
-  expect(await screen.findByRole("dialog", { name: "新增交易紀錄" })).toBeVisible();
+  const onboarding = await findOnboarding();
+  expect(screen.getByRole("heading", { name: "大盤指數" })).toBeVisible();
+  // No sample figures: a made-up amount would read as the user's own money.
+  expect(onboarding.querySelector(`.${dollarSignStyles.main}`)).toBeNull();
+  expect(within(onboarding).queryByText(/\d/u)).not.toBeInTheDocument();
+  expectNoFiguresFromTrades(onboarding);
+  expect(queryCard(/^實現損益/u)).not.toBeInTheDocument();
+  expect(queryCard(/^費用與稅\(-\)/u)).not.toBeInTheDocument();
+});
+
+test("[PERF-R2.3] opens the search window from the onboarding card", async () => {
+  stubBackend({ trades: [] });
+  renderApp("/");
+
+  const onboarding = await findOnboarding();
+  await user.click(within(onboarding).getByRole("button", { name: "搜尋股票" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByRole("combobox")).toHaveFocus();
+  expect(getCurrentPath()).toBe("/");
+});
+
+test("[PERF-R2.4] shows the fee card beside the onboarding card", async () => {
+  stubBackend({ trades: [], discounts: [{ date: daysAgo(0), amount: 200 }] });
+  renderApp("/");
+
+  await findOnboarding();
+  expect(queryCard(/^費用與稅\(-\)/u)).toBeVisible();
+  expect(queryCard(/^實現損益/u)).not.toBeInTheDocument();
+});
+
+test("[PERF-R2.5] opens the search page from the onboarding card on a phone", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  stubBackend({ trades: [] });
+  renderApp("/");
+
+  const onboarding = await findOnboarding();
+  await user.click(within(onboarding).getByRole("button", { name: "搜尋股票" }));
+  await waitFor(() => expect(getCurrentPath()).toBe("/search"));
+  expect(await screen.findByText("搜尋台股")).toBeVisible();
+  expect(screen.getByRole("combobox")).toHaveFocus();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("[PERF-R3.1] draws one point a day, weekends included", async () => {

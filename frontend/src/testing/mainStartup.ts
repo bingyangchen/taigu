@@ -1,6 +1,7 @@
 import { waitFor } from "@testing-library/react";
 import { expect } from "vitest";
 
+import { ACCOUNT_DATA_KINDS, selectLoadStatus } from "../redux/slices/LoadStatusSlice";
 import { type AppStore, store } from "../redux/store";
 import type { Account, StockInfo } from "../types";
 import { stubLoginState } from "./account";
@@ -70,14 +71,17 @@ export function stubAppBackend(
 }
 
 /**
- * Waits until `Main` has handled the last read it sends when it opens: the quotes of
- * the stocks the account holds, which it asks for once the trade records arrive,
- * with or without holdings. A test that ends sooner leaves requests to be sent after
- * its stub is gone, which fail the next test. After `reloadApp`, pass the store it
- * returns.
+ * Waits until `Main` has handled the reads it sends when it opens: each kind of the
+ * account's data, and the quotes of the stocks the account holds, which it asks for
+ * once the trade records arrive, with or without holdings. A test that ends sooner
+ * leaves requests to be sent after its stub is gone, which fail the next test. After
+ * `reloadApp`, pass the store it returns.
  */
 export async function waitForMainStartup(appStore: AppStore = store): Promise<void> {
-  await waitFor(() =>
-    expect(appStore.getState().stockInfo.holdingPriceStatus).not.toBe("idle"),
-  );
+  await waitFor(() => {
+    const rootState = appStore.getState();
+    expect(rootState.stockInfo.holdingPriceStatus).not.toBe("idle");
+    for (const kind of ACCOUNT_DATA_KINDS)
+      expect(selectLoadStatus(rootState, [kind])).not.toBe("loading");
+  });
 }

@@ -47,6 +47,7 @@ export const COLORS = {
   chartMuted: getColor("chart-muted"),
   chartAxisPointer: getColor("chart-axis-pointer"),
   chartInactive: getColor("chart-inactive"),
+  chartTrack: getColor("chart-track"),
   chartIncompleteArea: getColor("chart-incomplete-area"),
 };
 

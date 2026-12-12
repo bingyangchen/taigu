@@ -4,6 +4,10 @@ $z-index: (
   footer: 2,
   header: 4,
   header-raised: 5,
+  // The wide layout's sidebar, whose add menu opens over the page beside it. A
+  // sticky element is a stacking context, so the menu's own z-index counts only
+  // inside the sidebar.
+  sidebar: 5,
   // ACCT-R18's notice stays under dialogs and bottom sheets. While a page's own
   // loading screen covers the page, which no dialog opens over, it rises above it.
   offline-notice: 5,

@@ -476,19 +476,9 @@ $-padding-inline: var(--space-300);
 }
 
 .load_error {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-150);
   margin-top: var(--space-050);
   color: var(--color-text-secondary);
   font-size: var(--font-size-md);
-
-  .text_button {
-    flex: none;
-    margin-right: calc(-1 * var(--space-150));
-    white-space: nowrap;
-  }
 }
 
 // ───────────── Investment summary ─────────────

@@ -6,6 +6,10 @@ import {
   deleteRecord,
   updateRecord,
 } from "../../redux/slices/CashDividendRecordSlice";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../redux/slices/LoadStatusSlice";
 import type { CashDividendRecord, SelectedStock } from "../../types";
 import { getTodayDateString, isWeekend } from "../../utils/date";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
@@ -52,6 +56,8 @@ interface Props {
 type StepKey = "pick" | "date" | "amount";
 
 const STEP_KEYS: StepKey[] = ["pick", "date", "amount"];
+
+const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
 
 type DividendForm = { stock: SelectedStock | null; date: string; amountText: string };
 
@@ -108,6 +114,7 @@ export default function CashDividendRecordEditor({
   const hasLoadedDividends = useAppSelector((state) => state.cashDividend.hasLoaded);
   const isWaiting = useAppSelector((state) => state.cashDividend.isWaiting);
   const hasLoadedTrades = useAppSelector((state) => state.tradeRecord.hasLoaded);
+  const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
   const stockWarehouse = useAppSelector((state) => state.tradeRecord.stockWarehouse);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
@@ -371,6 +378,7 @@ export default function CashDividendRecordEditor({
         ) : null
       }
       missing={missing}
+      loadFailure={loadFailure}
       submitLabel={record ? "儲存變更" : "新增現金股利"}
       isSubmitting={isSubmitting}
       isKeyboardOpen={keyboardViewport !== null}

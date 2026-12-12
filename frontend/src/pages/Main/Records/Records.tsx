@@ -10,14 +10,22 @@ import { useSearchParams } from "react-router-dom";
 import {
   CashDividendRecordEditor,
   DollarSign,
+  EmptyState,
   InfiniteScrollSentinel,
   ListRow,
+  LoadFailedState,
   ScrollAwareFloatingControls,
   SearchKeywordInput,
   SpeedDial,
   TradeRecordEditor,
 } from "../../../components";
+import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
+import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
+import {
+  type AccountDataKind,
+  useLoadStatus,
+} from "../../../redux/slices/LoadStatusSlice";
 import { updateHeaderTitle } from "../../../redux/slices/MainPageSlice";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
 import { getWeekdayName } from "../../../utils/date";
@@ -32,12 +40,16 @@ import { useListViewSaving, useSavedListView } from "../useListViewHistory";
 import { calculateDaySubtotal, type DaySubtotal } from "./daySubtotal";
 import styles from "./Records.module.scss";
 
+const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
+
 function Records() {
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
   const cashDividendRecords = useAppSelector(
     (state) => state.cashDividend.cashDividendRecords,
   );
   const dispatch = useAppDispatch();
+  const loadStatus = useLoadStatus(USED_DATA_KINDS);
+  const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const dayHeadingIdPrefix = useId();
   const [searchParams] = useSearchParams();
   const savedListView = useSavedListView();
@@ -88,94 +100,128 @@ function Records() {
     return EditModalComponent;
   };
 
+  const renderContent = (): React.ReactNode => {
+    if (loadStatus.failure) {
+      return <LoadFailedState failure={loadStatus.failure} />;
+    }
+
+    // Main's loading screen covers the page until its data first loads.
+    if (loadStatus.status === "loading") return null;
+    if (tradeRecords.length === 0 && cashDividendRecords.length === 0) {
+      return (
+        <EmptyState
+          icon={<Icons.IconClockHistory sideLength="32" />}
+          title="還沒有任何紀錄"
+          description="交易紀錄與現金股利會依日期排在這裡，持股、報酬與費用都由這些紀錄算出。"
+          actions={[
+            {
+              label: "新增交易紀錄",
+              onClick: () => openAddOrSearch("createTradeRecord"),
+            },
+            {
+              label: "新增現金股利",
+              onClick: () => openAddOrSearch("createCashDividendRecord"),
+            },
+          ]}
+        />
+      );
+    }
+    return (
+      <>
+        <ScrollAwareFloatingControls className={styles.search_controls}>
+          <SearchKeywordInput
+            placeholder="輸入證券代號或名稱"
+            keyword={searchKeyword ?? ""}
+            onChange={setSearchKeyword}
+          />
+        </ScrollAwareFloatingControls>
+        {filteredRecords.length === 0 ? (
+          <div className={styles.empty_section}>目前沒有紀錄</div>
+        ) : (
+          <div className={styles.record_list}>
+            <div className={styles.list_scroller} data-page-scroll>
+              {Array.from(shownDateToRecords, ([date, records]) => {
+                const headingId = `${dayHeadingIdPrefix}-${date}`;
+                return (
+                  <div
+                    key={date}
+                    role="group"
+                    className={styles.day_group}
+                    aria-labelledby={headingId}
+                  >
+                    <div className={styles.day_header}>
+                      <h2 id={headingId} className={styles.day_date}>
+                        {date}（{getWeekdayName(date)}）
+                      </h2>
+                      {!searchKeyword && (
+                        <DaySubtotalAmounts
+                          subtotal={calculateDaySubtotal(dateToRecords.get(date) ?? [])}
+                        />
+                      )}
+                    </div>
+                    <div className={styles.day_records}>
+                      {records.map((record) => (
+                        <ListRow
+                          key={`${
+                            Util.isTradeRecord(record) ? "trade" : "cash-dividend"
+                          }-${record.id}`}
+                          editModal={makeEditModal(record)}
+                          editPath={getEditPath(record)}
+                        >
+                          <div className={styles.record_row}>
+                            <span className={styles.company}>
+                              <span className={styles.sid}>{record.sid}</span>
+                              <span className={styles.company_name}>
+                                {record.company_name}
+                              </span>
+                            </span>
+                            <span className={styles.record_metrics}>
+                              <span
+                                className={`${styles.record_type} ${
+                                  Util.isTradeRecord(record)
+                                    ? styles[getTradeSide(record)]
+                                    : styles.dividend
+                                }`}
+                              >
+                                {getRecordTypeLabel(record)}
+                              </span>
+                              {Util.isTradeRecord(record) && (
+                                <span className={styles.quantity}>
+                                  {Math.abs(record.deal_quantity).toLocaleString()} 股
+                                </span>
+                              )}
+                              <span className={styles.price}>
+                                {Util.isTradeRecord(record) && (
+                                  <span className={styles.multiply}>×</span>
+                                )}
+                                <DollarSign />
+                                {Util.isTradeRecord(record)
+                                  ? record.deal_price.toLocaleString()
+                                  : record.cash_dividend.toLocaleString()}
+                              </span>
+                            </span>
+                          </div>
+                        </ListRow>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              <InfiniteScrollSentinel
+                hasMore={filteredRecords.length > numberToShow}
+                onLoadMore={handleLoadMore}
+              />
+            </div>
+          </div>
+        )}
+      </>
+    );
+  };
+
   return (
     <div className={styles.main}>
-      <ScrollAwareFloatingControls className={styles.search_controls}>
-        <SearchKeywordInput
-          placeholder="輸入證券代號或名稱"
-          keyword={searchKeyword ?? ""}
-          onChange={setSearchKeyword}
-        />
-      </ScrollAwareFloatingControls>
-      {filteredRecords.length === 0 ? (
-        <div className={styles.empty_section}>目前沒有紀錄</div>
-      ) : (
-        <div className={styles.record_list}>
-          <div className={styles.list_scroller} data-page-scroll>
-            {Array.from(shownDateToRecords, ([date, records]) => {
-              const headingId = `${dayHeadingIdPrefix}-${date}`;
-              return (
-                <div
-                  key={date}
-                  role="group"
-                  className={styles.day_group}
-                  aria-labelledby={headingId}
-                >
-                  <div className={styles.day_header}>
-                    <h2 id={headingId} className={styles.day_date}>
-                      {date}（{getWeekdayName(date)}）
-                    </h2>
-                    {!searchKeyword && (
-                      <DaySubtotalAmounts
-                        subtotal={calculateDaySubtotal(dateToRecords.get(date) ?? [])}
-                      />
-                    )}
-                  </div>
-                  <div className={styles.day_records}>
-                    {records.map((record) => (
-                      <ListRow
-                        key={`${
-                          Util.isTradeRecord(record) ? "trade" : "cash-dividend"
-                        }-${record.id}`}
-                        editModal={makeEditModal(record)}
-                        editPath={getEditPath(record)}
-                      >
-                        <div className={styles.record_row}>
-                          <span className={styles.company}>
-                            <span className={styles.sid}>{record.sid}</span>
-                            <span className={styles.company_name}>
-                              {record.company_name}
-                            </span>
-                          </span>
-                          <span className={styles.record_metrics}>
-                            <span
-                              className={`${styles.record_type} ${
-                                Util.isTradeRecord(record)
-                                  ? styles[getTradeSide(record)]
-                                  : styles.dividend
-                              }`}
-                            >
-                              {getRecordTypeLabel(record)}
-                            </span>
-                            {Util.isTradeRecord(record) && (
-                              <span className={styles.quantity}>
-                                {Math.abs(record.deal_quantity).toLocaleString()} 股
-                              </span>
-                            )}
-                            <span className={styles.price}>
-                              {Util.isTradeRecord(record) && (
-                                <span className={styles.multiply}>×</span>
-                              )}
-                              <DollarSign />
-                              {Util.isTradeRecord(record)
-                                ? record.deal_price.toLocaleString()
-                                : record.cash_dividend.toLocaleString()}
-                            </span>
-                          </span>
-                        </div>
-                      </ListRow>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-            <InfiniteScrollSentinel
-              hasMore={filteredRecords.length > numberToShow}
-              onLoadMore={handleLoadMore}
-            />
-          </div>
-        </div>
-      )}
+      {renderContent()}
+      {addOrSearchModal}
       <SpeedDial />
     </div>
   );

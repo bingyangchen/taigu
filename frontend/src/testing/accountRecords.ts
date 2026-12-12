@@ -283,11 +283,9 @@ export function renderAppWithRecords(
 }
 
 /**
- * Waits until `Main` shows its page: it covers the page with its loading screen until
- * the trade records and the holdings' prices are in, which `waitForMainStartup` waits
- * for in `appStore` (the reloaded store after `reloadApp`). The cash dividends, plans,
- * favorites and discounts load beside them and may arrive later, so a test that reads
- * them waits for what it reads.
+ * Waits until `Main` has handled its startup reads (see `waitForMainStartup`) and shows
+ * its page in place of its loading screen. After `reloadApp`, pass the store it
+ * returns.
  */
 export async function waitForMainToLoad(appStore: AppStore = store): Promise<void> {
   await waitForMainStartup(appStore);

@@ -11,6 +11,9 @@
   border-radius: var(--radius-lg);
   cursor: default;
   transition-duration: var(--duration-fast);
+  &:focus-visible {
+    @include ds.focus-ring;
+  }
   &.active {
     color: var(--color-text-accent-strong);
     background-color: var(--color-bg-accent-subtle);

@@ -145,7 +145,9 @@ test("[USAGE-R1.11] shows no error when the backend cannot be reached on return"
 
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(store.getState().toast.toasts).toEqual([]);
-  expect(screen.getByText("年化報酬率")).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "記下你的第一筆交易" }),
+  ).toBeInTheDocument();
   expect(getCurrentPath()).toBe("/");
 });
 

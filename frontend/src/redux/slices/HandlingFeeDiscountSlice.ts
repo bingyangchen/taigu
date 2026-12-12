@@ -10,12 +10,16 @@ import Api from "../../utils/api";
 interface HandlingFeeDiscountState {
   handlingFeeDiscountRecords: HandlingFeeDiscount[];
   hasLoaded: boolean;
+
+  /** Whether the last request for all the discounts failed. */
+  didLoadFail: boolean;
   isWaiting: boolean;
 }
 
 const initialState: HandlingFeeDiscountState = {
   handlingFeeDiscountRecords: [],
   hasLoaded: false,
+  didLoadFail: false,
   isWaiting: false,
 };
 
@@ -66,6 +70,7 @@ export const handlingFeeDiscountSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchAllDiscounts.pending, (state) => {
+        state.didLoadFail = false;
         state.isWaiting = true;
       })
       .addCase(fetchAllDiscounts.fulfilled, (state, action) => {
@@ -74,6 +79,7 @@ export const handlingFeeDiscountSlice = createSlice({
         state.isWaiting = false;
       })
       .addCase(fetchAllDiscounts.rejected, (state) => {
+        state.didLoadFail = true;
         state.isWaiting = false;
       })
 

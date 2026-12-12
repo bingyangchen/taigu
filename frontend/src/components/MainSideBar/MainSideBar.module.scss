@@ -3,6 +3,7 @@
 .main {
   position: sticky;
   top: 0;
+  z-index: var(--z-sidebar);
   display: flex;
   flex-direction: column;
   height: 100dvh;
@@ -97,6 +98,9 @@
       cursor: pointer;
       transition-duration: var(--duration-fast);
       position: relative;
+      &:focus-visible {
+        @include ds.focus-ring;
+      }
       @media (hover: hover) {
         &:hover {
           background-color: var(--color-bg-hover);
@@ -112,10 +116,15 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        align-self: stretch;
         margin-left: auto;
+        border-radius: var(--radius-lg);
         cursor: pointer;
         transition-duration: var(--duration-fast);
-        padding: var(--space-400) var(--space-300) var(--space-400) var(--space-075);
+        padding: 0 var(--space-300) 0 var(--space-075);
+        &:focus-visible {
+          @include ds.focus-ring;
+        }
         &::before {
           content: "";
           width: 0;
@@ -155,6 +164,9 @@
           border-radius: var(--radius-md);
           cursor: pointer;
           transition-duration: var(--duration-fast);
+          &:focus-visible {
+            @include ds.focus-ring;
+          }
           @media (hover: hover) {
             &:hover {
               background-color: var(--color-bg-hover);
