@@ -42,7 +42,7 @@ class TestTradePlanViews:
 
     @pytest.fixture
     def make_request(self, user: User) -> _MakeRequest:
-        """Builds the user's POST request: a dict body goes as JSON, a str as is."""
+        """A dict body goes as JSON, a str as is."""
 
         def make(body: dict[str, Any] | str) -> HttpRequest:
             request = RequestFactory().post(

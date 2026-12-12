@@ -86,13 +86,11 @@ class FakeCacheStorage {
   }
 }
 
-/** The Cache API a test reads and seeds the worker's caches through. */
 export interface StandInCache {
   match: (request: Request | string) => Promise<Response | undefined>;
   put: (request: Request | string, response: Response) => Promise<void>;
 }
 
-/** The Cache Storage API a test reads and seeds the worker's caches through. */
 export interface StandInCacheStorage {
   has: (name: string) => Promise<boolean>;
   open: (name: string) => Promise<StandInCache>;
@@ -122,7 +120,6 @@ export interface ServiceWorkerStandIn {
     data: unknown,
     source?: WorkerClient,
   ) => { event: FakeExtendableEvent; port: { postMessage: Mock } };
-  /** The worker taking over from an older one. */
   activate: () => FakeExtendableEvent;
   /** Sets the tabs `clients.matchAll` returns; none by default. */
   setClients: (clients: WorkerClient[]) => void;

@@ -18,7 +18,7 @@ beforeEach(() => {
   mockViewport(DESKTOP);
 });
 
-/** What a crawler reads from the head: the title, robots, canonical URL and description. */
+/** What a crawler reads from the head. */
 function getPageMeta(): {
   title: string;
   robots: string | undefined;

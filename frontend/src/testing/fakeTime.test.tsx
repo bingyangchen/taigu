@@ -4,7 +4,6 @@ import { afterAll, expect, test, vi } from "vitest";
 
 import { advanceFakeTime } from "./fakeTime";
 
-/** Shows how many seconds passed since it mounted. */
 function SecondsCounter() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {

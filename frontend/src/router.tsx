@@ -56,7 +56,6 @@ function SearchScopedRoute({ page: Page }: { page: React.ComponentType }) {
   return <Page key={view.key} />;
 }
 
-/** The app's route table, which `index.tsx` puts in a browser router. */
 const routes = createRoutesFromElements(
   <Route path={Env.frontendRootPath} element={<LoginCheckLayout />}>
     <Route path="welcome" element={<Welcome />} />

@@ -62,8 +62,8 @@ def create_stopped_profile(
     user: User, *, period_ends_at: datetime | None = None
 ) -> BillingProfile:
     """
-    A monthly subscription whose auto-renewal stopped, with its period ending at
-    `period_ends_at`, 20 days from now by default.
+    A monthly subscription whose auto-renewal stopped, with its period ending 20 days
+    from now by default.
     """
     period_ends_at = period_ends_at or timezone.now() + timedelta(days=20)
     return BillingProfile.objects.create(

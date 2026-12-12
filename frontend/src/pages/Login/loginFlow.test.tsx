@@ -43,7 +43,6 @@ beforeEach(() => {
   stubLoginState(backend, null);
   answerAuthorizationUrl(backend);
 
-  // The backend completes the login, so the browser now holds a logged-in session.
   backend.on("post", "account/google-login", () => {
     stubLoginState(backend, TEST_ACCOUNT);
     return { body: {} };
@@ -56,17 +55,14 @@ function startApp(path: string): void {
   appStore = store;
 }
 
-/** Loads `path` in the tab, as typing it in the address bar does. */
 async function openUrl(path: string): Promise<void> {
   ({ router, store: appStore } = await openUrlInTab(path));
 }
 
-/** Moves to `path` within the page, as a link does. */
 async function goTo(path: string): Promise<void> {
   await act(() => router.navigate(path));
 }
 
-/** Logs out from the settings page, which leaves the user on the login page. */
 async function logOutFromSettings(): Promise<void> {
   answerLogout(backend);
   await goTo("/settings");
@@ -74,7 +70,6 @@ async function logOutFromSettings(): Promise<void> {
   expect(getCurrentPath()).toBe("/login");
 }
 
-/** The next Google login enters `account`. */
 function answerGoogleLoginWith(account: Account): void {
   backend.on("post", "account/google-login", () => {
     stubLoginState(backend, account);
@@ -83,9 +78,8 @@ function answerGoogleLoginWith(account: Account): void {
 }
 
 /**
- * Opens the search page, which lists the recently opened stocks once the backend
- * answers with their prices, and returns the names it lists. The backend answers for
- * 2330, the stock that `leaveAccountData` leaves as recently opened.
+ * The backend answers for 2330, the stock that `leaveAccountData` leaves as recently
+ * opened.
  */
 async function getRecentStocks(): Promise<string[]> {
   backend.on("get", "market/current-stock-info", {
@@ -106,29 +100,22 @@ async function getRecentStocks(): Promise<string[]> {
   return screen.queryAllByRole("option").map((option) => option.textContent ?? "");
 }
 
-/** A new tab, which starts with its own empty `sessionStorage`. */
 async function openNewTab(path: string): Promise<void> {
   sessionStorage.clear();
   await openUrl(path);
 }
 
-/** Clicks the Google button on the login page, which sends the browser to Google. */
 async function goToGoogle(): Promise<void> {
   const exitCount = pageExits.length;
   fireEvent.click(await screen.findByRole("button", { name: /使用 Google 帳號繼續/ }));
   await waitFor(() => expect(pageExits.slice(exitCount)).toEqual([AUTHORIZATION_URL]));
 }
 
-/**
- * Goes to Google from the login page, then comes back with `googleResult` on the login
- * page's URL, which loads the page anew.
- */
 async function signInWithGoogle(googleResult = GOOGLE_RESULT): Promise<void> {
   await goToGoogle();
   await openUrl(`/login?${googleResult}`);
 }
 
-/** Opens `/records?sid=2330` while logged out, which lands on the welcome page. */
 async function openRecordsLoggedOut(): Promise<void> {
   startApp("/records?sid=2330");
   expect(await screen.findByText("歡迎頁")).toBeInTheDocument();
@@ -278,7 +265,6 @@ describe("return URL", () => {
 test("[ACCT-R5.2, ACCT-R5.3] clears the account data when the login has ended and returns after logging in again", async () => {
   const cacheNames = await leaveAccountData(store);
 
-  // The refresh token has expired, or the browser holds no login cookies.
   startApp("/records");
 
   expect(await screen.findByText("歡迎頁")).toBeInTheDocument();
@@ -313,7 +299,6 @@ describe("ACCT-R17 account data", () => {
   test("[ACCT-R17.2] clears account A's data when its login ends before account B logs in", async () => {
     const cacheNames = await leaveAccountData(store);
 
-    // Account A's login has expired.
     await openRecordsLoggedOut();
 
     await expectAccountDataCleared(appStore, cacheNames, { isReturnUrlKept: true });
@@ -338,7 +323,6 @@ describe("ACCT-R17 account data", () => {
 });
 
 describe("the backend does not complete the login", () => {
-  /** Answers the Google login as the backend's tests of these scenarios show. */
   async function expectFailureWhenBackendAnswers(status: number): Promise<void> {
     backend.on("post", "account/google-login", {
       status,

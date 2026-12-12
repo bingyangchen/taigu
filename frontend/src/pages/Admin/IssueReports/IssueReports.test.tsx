@@ -11,7 +11,6 @@ const user = userEvent.setup();
 
 const getItems = (): HTMLElement[] => screen.queryAllByRole("listitem");
 
-/** The report's check button, whichever way it is marked. */
 const getCheckButton = (item: HTMLElement): HTMLElement =>
   within(item).getByRole("button", { name: /^(標記為已處理|改回未處理)$/u });
 
@@ -31,7 +30,6 @@ async function openIssueReports(
   return backend;
 }
 
-/** Answers the reports of the 「全部」 filter. */
 function stubAllFilter(backend: FetchStub, reports: AdminIssueReport[]): void {
   backend.on("get", "admin/issue-reports?filter=all", {
     body: { reports, next_cursor: null },

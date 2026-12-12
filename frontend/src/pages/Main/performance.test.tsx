@@ -44,7 +44,6 @@ beforeEach(() => {
   mockViewport(DESKTOP);
 });
 
-/** The date `days` days before today, as the records store it. */
 function daysAgo(days: number): string {
   const date = new Date(NOW);
   date.setUTCDate(date.getUTCDate() - days);
@@ -79,10 +78,7 @@ function dividend(sid: string, date: string, amount: number): CashDividendRecord
   };
 }
 
-/**
- * Starts the backend, logged in, with the user's records and today's prices; the
- * app's workers compute what the pages show from them.
- */
+/** The app's workers compute what the pages show from these records and prices. */
 function stubBackend({
   trades,
   dividends = [],
@@ -123,8 +119,8 @@ function stubBackend({
 }
 
 /**
- * The figure shown right after `label`, such as a dashboard card's or the details
- * page's summary figure, with the dollar and percent signs that CSS draws as text.
+ * The figure shown right after `label`, with the dollar and percent signs that CSS
+ * draws as text.
  */
 function getFigure(label: string): string {
   const figure = screen.getByText(label).nextElementSibling?.cloneNode(true) as Element;
@@ -142,10 +138,6 @@ const getLineCharts = (): EChartsOption[] =>
     .map((chart) => getChartOption(chart))
     .filter((option) => (option.series as { type: string }[])[0]?.type === "line");
 
-/**
- * The cash invested chart's points from left to right, each as the tooltip shows it
- * when the pointer is over that point.
- */
 function getChartPoints(): string[] {
   const [option] = getLineCharts();
   const dates = (option.xAxis as { data: string[] }).data;
@@ -360,7 +352,6 @@ test("[PERF-R13.1] adds up every stock's realized gain", async () => {
   await waitFor(() => expect(getFigure("實現損益")).toBe("+$18,000"));
 });
 
-/** Opens the stock's details page once its summary shows. */
 async function openDetails(sid: string): Promise<DataRouter> {
   const router = renderApp(`/market/${sid}`);
   expect(await screen.findByText("年化報酬率")).toBeInTheDocument();

@@ -2,7 +2,6 @@ import { screen } from "@testing-library/react";
 
 import type { CashDividendRecord, TradeRecord } from "../types";
 
-/** PERF-R18.1's records: one stock sold over two years, with a dividend in each. */
 export function makePerfR18_1Records(): {
   trades: TradeRecord[];
   dividends: CashDividendRecord[];
@@ -42,7 +41,7 @@ export function makePerfR18_1Records(): {
 export const getColumnYear = (column: HTMLElement): string =>
   /^(\d{4}) 年/.exec(column.getAttribute("aria-label") ?? "")?.[1] ?? "";
 
-/** The years the earning analysis page's chart has selected, as their columns name them. */
+/** The years the earning analysis page's chart has selected. */
 export const getPressedYears = (): string[] =>
   screen
     .queryAllByRole("button", { name: /^\d{4} 年/, pressed: true })

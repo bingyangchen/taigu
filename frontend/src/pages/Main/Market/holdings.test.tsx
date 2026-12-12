@@ -28,7 +28,7 @@ beforeEach(() => {
 
 let nextRecordId = 1;
 
-/** A trade record as `('交易日期', '證券代號', 成交單價, 成交股數)`; a sell has negative shares. */
+/** A sell has negative shares. */
 function trade(
   dealTime: string,
   sid: string,
@@ -48,7 +48,6 @@ function trade(
 
 const holdingsList = (): HTMLElement => screen.getByRole("region", { name: "持股" });
 
-/** The stock rows of the 「持股」 tab, each as its accessible name. */
 const holdingRows = (): string[] =>
   within(holdingsList())
     .queryAllByRole("button")
@@ -60,7 +59,6 @@ const holdingRow = (sid: string): HTMLElement =>
   });
 
 /**
- * Checks that `label` reads as `amount` dollars, in `container` or the whole page.
  * DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked
  * as the DollarSign element right before the number.
  */

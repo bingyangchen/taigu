@@ -6,7 +6,6 @@ from apscheduler.triggers.cron import CronTrigger
 
 logger = logging.getLogger(__name__)
 
-# Each job's name, its cron time and the api-server management command it runs.
 # APScheduler 3's from_crontab reads day_of_week 0 as Monday, not Sunday as cron
 # does, so write days by name.
 _JOBS = (
@@ -35,8 +34,8 @@ def _run_management_command(command: str) -> None:
 
 
 def add_jobs(scheduler: BaseScheduler) -> None:
-    """Adds every cron job to `scheduler`. The cron times are in the process's local
-    time zone, which the `TZ` environment variable sets."""
+    """The cron times are in the process's local time zone, which the `TZ`
+    environment variable sets."""
     for name, crontab, command in _JOBS:
         scheduler.add_job(
             _run_management_command,

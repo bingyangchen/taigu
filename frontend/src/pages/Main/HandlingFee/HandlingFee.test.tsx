@@ -50,10 +50,8 @@ function trade(id: number, handlingFee: number, dealTime = "2026-08-03"): TradeR
 }
 
 /**
- * Starts the test's backend stub, which answers what the logged-in pages read on load
- * as the backend does for a Free plan user with `trades` and `discounts` (in the order
- * the backend sends them) and nothing else. Call it once per test; returns the stub
- * for more rules and for reading the requests.
+ * Answers as the backend does for a Free plan user with `trades` and `discounts` (in
+ * the order the backend sends them) and nothing else. Call it once per test.
  */
 function answerRecords(
   trades: TradeRecord[],
@@ -67,7 +65,6 @@ function answerRecords(
   return backend;
 }
 
-/** Opens `path` in the whole app and waits until `Main` has loaded the records. */
 async function openPage(path: string, viewport: Viewport = DESKTOP) {
   mockViewport(viewport);
   const router = renderApp(path);
@@ -90,7 +87,6 @@ function expectDiscountRows(names: RegExp[]): void {
 const field = (label: string): HTMLInputElement =>
   screen.getByLabelText(label, { selector: "input" }) as HTMLInputElement;
 
-/** The months and the net handling fee of each, as the chart draws them. */
 function getBars(): { months: unknown[]; fees: unknown[] } {
   const option = getChartOption();
   return {

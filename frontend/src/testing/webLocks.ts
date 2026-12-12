@@ -1,7 +1,6 @@
 /**
- * Gives jsdom the Web Locks API that every browser Taigu supports has and the account
- * session code requires: a request waits until every earlier request for the same
- * name has settled. Only the exclusive mode that the app uses is covered.
+ * Gives jsdom the Web Locks API: a request waits until every earlier request for the
+ * same name has settled. Only the exclusive mode that the app uses is covered.
  */
 export function installWebLocks(): void {
   const nameToLastRequest = new Map<string, Promise<unknown>>();

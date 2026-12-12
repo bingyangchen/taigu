@@ -1,9 +1,9 @@
 import * as echarts from "echarts";
 
 /**
- * Renders an option to SVG without a DOM and without animation, so a test can read
- * where ECharts places things. The app draws on a canvas at the container's size,
- * so positions only compare with others from the same render.
+ * Renders an option without animation, so a test can read where ECharts places
+ * things. The app draws on a canvas at the container's size, so positions only
+ * compare with others from the same render.
  */
 export function renderSsrChart<T>(
   option: echarts.EChartsOption,
@@ -44,7 +44,7 @@ interface ChartWithModel {
 
 /**
  * The data that ECharts made of series `seriesIndex` of a chart that `renderSsrChart`
- * rendered: what it draws, such as a histogram's bins, and the shape of each item.
+ * rendered.
  */
 export function getSeriesData(
   chart: echarts.ECharts,

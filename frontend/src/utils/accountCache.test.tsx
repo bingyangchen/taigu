@@ -21,10 +21,9 @@ beforeEach(() => {
 });
 
 /**
- * Puts the page under a service worker. `isolationReply` is what the worker answers
- * when the page asks whether it keeps each account's cached responses apart, as
- * workers from `api-cache-v2` on do; `null` stands for an older worker, which does
- * not answer.
+ * `isolationReply` is what the worker answers when the page asks whether it keeps
+ * each account's cached responses apart, as workers from `api-cache-v2` on do; `null`
+ * stands for an older worker, which does not answer.
  */
 function controlPageBy(isolationReply: string | null): void {
   const worker = {
@@ -47,9 +46,6 @@ test("reads through a service worker that keeps accounts' caches apart", async (
   expect(await Api.sendRequest("cash-dividends", "get")).toEqual([]);
 });
 
-// architecture.md「Service Worker 的帳號資料隔離」: a page asks its worker whether it keeps
-// each account's cached responses apart before any request, and refuses to read or
-// write when the worker does not say so in 2 seconds.
 test.each([
   ["get", "cash-dividends", undefined],
   ["post", "favorites", JSON.stringify({ sid: "2330" })],

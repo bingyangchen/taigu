@@ -38,7 +38,6 @@ beforeEach(() => {
   vi.spyOn(Nav, "goToWelcomePage").mockImplementation(() => {});
 });
 
-/** Opens a second tab: a new copy of the app's modules on the same browser. */
 async function openOtherTab() {
   vi.resetModules();
   const { store: otherStore } = await import("../redux/store");
@@ -50,7 +49,6 @@ async function openOtherTab() {
   return { otherStore, otherApi, fetchAllTradeRecords };
 }
 
-/** Makes the backend hold its answer to `get endpoint` until the test sends it. */
 function holdAnswer(endpoint: string): (response: StubbedResponse) => void {
   let answer: ((response: StubbedResponse) => void) | null = null;
   backend.on("get", endpoint, () => new Promise((resolve) => (answer = resolve)));
@@ -60,7 +58,6 @@ function holdAnswer(endpoint: string): (response: StubbedResponse) => void {
   };
 }
 
-/** Ends account A's login in this tab, as ACCT-R7 (logout) or ACCT-R5 does. */
 const END_LOGIN = {
   logout: async () => {
     await Api.sendRequest("account/logout", "post", new URLSearchParams());
@@ -107,8 +104,6 @@ test.each([
 });
 
 test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it without starting another", async () => {
-  // Cache Storage holds the cleanup until the test lets it go on, and counts the caches
-  // each cleanup deletes.
   let releaseCacheCleanup = (): void => {};
   const cacheCleanup = new Promise<void>((resolve) => (releaseCacheCleanup = resolve));
   const deletedCaches: string[] = [];

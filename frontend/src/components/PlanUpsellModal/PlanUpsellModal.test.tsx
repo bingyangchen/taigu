@@ -18,7 +18,7 @@ const PLAN_PAGE_PATH = "/settings/current-plan";
 
 /**
  * Sends a new trade record from the records page, as the editor does on
- * 「新增買進紀錄」, while the backend refuses it for the monthly quota.
+ * 「新增買進紀錄」.
  */
 async function addTradeRecordOverMonthlyQuota(): Promise<FetchStub> {
   mockViewport(PHONE_PORTRAIT);

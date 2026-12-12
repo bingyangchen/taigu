@@ -44,11 +44,9 @@ export const REC_R15_1_RECORDS = {
   cashDividendRecords: [DIVIDEND_2330],
 };
 
-/** An editor's input labelled `label`. */
 export const field = (label: string): HTMLInputElement =>
   screen.getByLabelText(label, { selector: "input" }) as HTMLInputElement;
 
-/** An editor's step titled `title`. */
 export const step = (title: string): HTMLElement =>
   screen.getByRole("region", { name: title });
 
@@ -62,7 +60,6 @@ export async function expandStep(user: UserEvent, title: string): Promise<void> 
   if (collapsed) await user.click(collapsed);
 }
 
-/** Picks a stock in an editor's 股票 step by typing its ID. */
 export async function chooseStock(user: UserEvent, sid: string): Promise<void> {
   await user.type(screen.getByRole("combobox"), sid);
   await user.click(await screen.findByRole("option", { name: new RegExp(sid, "u") }));
@@ -71,7 +68,7 @@ export async function chooseStock(user: UserEvent, sid: string): Promise<void> {
 export const findSidebar = (): Promise<HTMLElement> =>
   screen.findByRole("navigation", { name: "主選單" });
 
-/** Opens one of the sidebar's 「新增」 menu items through the button beside 「新增」. */
+/** Opens one of the sidebar's 「新增」 menu items. */
 export async function openSidebarMenuItem(
   user: UserEvent,
   label: string,
