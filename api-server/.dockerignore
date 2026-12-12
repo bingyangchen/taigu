@@ -1,3 +1,6 @@
+# The scheduler service in compose.dev.yaml mounts the code let in below that its jobs
+# run, main/ and manage.py, so scheduled jobs use the working tree instead of the copy
+# made at the last build. Mount each such path you add.
 *
 !main/
 !manage.py
