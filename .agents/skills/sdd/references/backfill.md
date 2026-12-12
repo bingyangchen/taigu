@@ -29,4 +29,4 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
 7. Run the code review (see `references/review.md`). Its inputs are the branch's changes. Handle the findings as "Handling Findings" in `references/review.md` describes for a backfill.
 8. Tell the user the work is ready and stop. When the user instructs a push, commit, push, and open the PR:
    - Title: `[backfill] <English capability name>`.
-   - Body: `templates/pr-backfill.md`.
+   - Body: `templates/pr-backfill.md`, written as "Rules That Apply Everywhere" in `SKILL.md` describes for a PR body.
