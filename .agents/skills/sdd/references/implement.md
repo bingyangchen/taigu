@@ -49,4 +49,3 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
      - Each departure from a risky item in "做法要點", such as the deploy order or a data migration.
    - "需要你注意的地方" holds what the user must do after merging, such as rebuilding a dev image, and what a removed `tests/manual/` section checked that no test or other section checks now.
    - "需要你做的手動檢查" lists each `tests/manual/` section that you could not run and that either the branch adds or changes or the code review lists as affected, with the steps and expected result from that section and the reason you could not run it.
-   - Do not list automated tests or their results; reviewers read the tests themselves, and CI reports results.
