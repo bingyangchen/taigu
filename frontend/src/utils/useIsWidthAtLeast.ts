@@ -31,9 +31,11 @@ export function useIsWidthAtLeast(
 
     // Measured before the first paint, so the page does not flash the other layout.
     update();
+
     // The user may change the browser's text size while the page is open, which moves
     // the threshold without resizing the element, so a 1rem-wide probe outside the
-    // layout reports when the root font size changes.
+    // layout only triggers a new check when the root font size changes; checked in
+    // Chrome 158.
     const remProbe = document.createElement("div");
     remProbe.setAttribute("aria-hidden", "true");
     remProbe.style.cssText =
