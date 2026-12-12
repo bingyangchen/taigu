@@ -418,8 +418,8 @@ test("lists the holdings in a table once the content fits the enlarged text", as
 
 test("[FAV-R14.4] lists the holdings in a table once the text returns to the default size", async () => {
   // jsdom has no layout, so this ResizeObserver measures an element's width itself:
-  // an inline width in rem follows the root font size, any other is clientWidth. Like a
-  // browser's, it reports only the observed elements whose width changed.
+  // an inline width in rem follows the root font size, any other is clientWidth, padding
+  // included. Like a browser's, it reports only the observed elements whose width changed.
   const measure = (target: Element): number => {
     const width = target instanceof HTMLElement ? target.style.width : "";
     if (!width.endsWith("rem")) return target.clientWidth;
