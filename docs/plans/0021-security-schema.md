@@ -161,12 +161,11 @@ depends_on: []
 ## 做法要點
 
 - **資料 migration**：一個 migration 完成改名與合併：`company` 改名為 `security`、各表的 `company_id` 改名為 `security_id`、把 `stock_info` 的資料搬進 `security` 再刪除 `stock_info`。`stock_info` 裡價格是 0 的列是 `update_company_list` 加入證券時建立的佔位資料，搬過去時這些欄位改成 `null`。PostgreSQL 的改名只改 metadata，不用複製資料。
-- **部署有短暫停機**：這次部署不用 `make deploy`，照下面的順序執行，執行的時段見「部署時短暫停機」的決策：
-  1. 拉新的 image。
+- **部署有短暫停機**：`make deploy` 在舊的 `api-server` 與 scheduler 還在執行時跑 migration，而這次的 migration 會改 table 名稱，舊版後端在 migration 完成到 container 重啟之間會讀寫已經不存在的 table。所以這次在 `make deploy` 之前先停掉這兩個 container，執行的時段見「部署時短暫停機」的決策：
+  1. 執行 `make pull-images-prod`，先把新的 image 拉下來，讓停機期間不用等下載。
   2. 停掉 `api-server` 與 scheduler。
-  3. 跑 migration。
-  4. 啟動所有 container。
-  5. 對 5236、6589、8908 執行 `backfill_all_stocks_history`。
+  3. 執行 `make deploy`。
+  4. 對 5236、6589、8908 執行 `backfill_all_stocks_history`。
 
   停機期間前端照 ACCT-R18 顯示連不上後端。PR 的「需要你注意的地方」要寫出這些步驟。
 - **前端與後端的部署順序**：API 只新增欄位，舊版前端忽略表示已下市的欄位，所以前端可以在後端部署前或部署後上線；只是前端比後端早上線時，後端部署之前不會顯示已下市。
