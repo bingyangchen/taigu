@@ -93,6 +93,12 @@ flowchart LR
 
 因為前端在 Cloudflare Pages build 完就自動上線，後端（`api-server` 與 scheduler 的 container）則要等開發者執行 `make deploy` 才上線，所以前端與後端的新版本不會同時上線，修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。`make deploy` 先執行 migration 再重啟 container，所以從 migration 完成到 container 重啟之前，舊版的後端會用新的資料庫結構執行，資料庫的修改也要讓舊版的後端正常運作。
 
+### 合併前的檢查
+
+`main` 的 GitHub ruleset 設定不在 repo 裡：PR 要通過 `lint-and-test.yaml` 每一個 lint 與測試的 job 才能 merge。新增 job 或改 job 名稱時，要一起更新 ruleset 的 required status checks。
+
+> 設計理由：不用 pre-push hook 在 push 前跑檢查。CI 在每次 PR 更新時都會跑同樣的檢查，而 hook 能用 `--no-verify` 跳過，也只有跑過 `make setup-dev` 的 clone 才裝了它，擋不住沒通過檢查的程式碼，卻讓每次 push 都要等全部檢查跑完。
+
 ### 前端的 Build
 
 Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
