@@ -2,7 +2,6 @@ import logging
 import math
 import re
 from collections import defaultdict
-from collections.abc import Collection
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -659,23 +658,14 @@ def update_securities_history() -> None:
     update_market_indices_history()
 
 
-def backfill_securities_history(
-    security_ids: Collection[str] = (),
-) -> list[tuple[str, date]]:
-    """Fill in the daily closes missing from the retention period.
-
-    Leaves every stored close as it is. Without `security_ids`, skips a market's
-    dates that already have closes. With `security_ids`, fills in each date that a
-    given security has no close for, from whichever market quotes it that date,
-    such as a security that moved from the OTC market to the listed market.
+def backfill_all_securities_history() -> list[tuple[str, date]]:
+    """Fill in each market's dates in the retention period that have no closes at
+    all, and leave every stored close as it is.
 
     Returns the market and date of each request that failed, so a rerun can fill
     them in. A response in an unknown format stops the backfill, because a rerun
     cannot fix it.
     """
-    if security_ids:
-        return _backfill_missing_closes(set(security_ids))
-
     today = timezone.localdate()
     market_to_ids = {
         market: set(Security.objects.filter(market=market).values_list("pk", flat=True))
@@ -702,7 +692,13 @@ def backfill_securities_history(
     return failures
 
 
-def _backfill_missing_closes(security_ids: set[str]) -> list[tuple[str, date]]:
+def backfill_securities_history(security_ids: set[str]) -> list[tuple[str, date]]:
+    """Fill in each date in the retention period that a given security has no close
+    for, from whichever market quotes it that date, such as a security that moved
+    from the OTC market to the listed market.
+
+    Returns what `backfill_all_securities_history` returns, and stops as it does.
+    """
     today = timezone.localdate()
     since = today - _HISTORY_RETENTION
     stored = set(

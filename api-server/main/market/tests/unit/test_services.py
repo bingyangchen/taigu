@@ -26,6 +26,7 @@ from main.market.services import (
     _get_intraday_five_minute_slot,
     _get_minutes_after_opening,
     _store_market_index_per_minute,
+    backfill_all_securities_history,
     backfill_securities_history,
     correct_market_indices_history,
     fetch_and_store_realtime_quotes,
@@ -1054,7 +1055,7 @@ class TestBackfillAllStocksHistory:
             params["date"]
         ]
 
-        assert backfill_securities_history() == []
+        assert backfill_all_securities_history() == []
 
         assert sorted(
             History.objects.values_list(
@@ -1077,7 +1078,7 @@ class TestBackfillAllStocksHistory:
             _make_otc_quotes_response([]),
         ] * 2
 
-        assert backfill_securities_history() == []
+        assert backfill_all_securities_history() == []
 
         assert not History.objects.exists()
 
@@ -1092,7 +1093,7 @@ class TestBackfillAllStocksHistory:
         otc_quotes = _make_otc_quotes_response([["6488", "環球晶", "376.00", "1,000"]])
         mock_get.side_effect = [ReadTimeout(), otc_quotes, not_json, otc_quotes]
 
-        assert backfill_securities_history() == [
+        assert backfill_all_securities_history() == [
             (Market.TSE, date(2026, 10, 19)),
             (Market.TSE, date(2026, 10, 20)),
         ]
@@ -1118,7 +1119,7 @@ class TestBackfillAllStocksHistory:
         mock_get.return_value = _make_json_response(payload)
 
         with pytest.raises(ValueError, match="Unexpected response|No table"):
-            backfill_securities_history()
+            backfill_all_securities_history()
 
 
 def _make_tse_quotes_response(rows: list[list[str]]) -> Mock:
@@ -1184,7 +1185,7 @@ class TestBackfillSecuritiesHistory:
             }
         )
 
-        assert backfill_securities_history(["6589"]) == []
+        assert backfill_securities_history({"6589"}) == []
 
         assert sorted(
             History.objects.values_list(
@@ -1215,7 +1216,7 @@ class TestBackfillSecuritiesHistory:
             {(Market.TSE, "20261020"): _make_tse_quotes_response([_6589_ON_TSE])}
         )
 
-        assert backfill_securities_history(["6589"]) == []
+        assert backfill_securities_history({"6589"}) == []
 
         assert sorted(History.objects.values_list("date", "close_price")) == [
             (date(2026, 10, 19), 1.0),
@@ -1238,7 +1239,7 @@ class TestBackfillSecuritiesHistory:
             }
         )
 
-        assert backfill_securities_history(["6589"]) == [
+        assert backfill_securities_history({"6589"}) == [
             (Market.TSE, date(2026, 10, 19)),
             (Market.TSE, date(2026, 10, 20)),
             (Market.OTC, date(2026, 10, 20)),
