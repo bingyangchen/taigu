@@ -123,16 +123,16 @@ prefix: MKT
 
 ### MKT-R10 `security` Table 的更新
 
-每天 22:30，後端的 cron job 依它從證交所與櫃買中心抓到的最近一個交易日的收盤行情，以及證交所「國際證券辨識號碼」的上市與上櫃一覽表（以下簡稱一覽表）更新 `security` table，每一檔股票經過的判斷如下圖：
+每天 22:30，後端的 cron job 依它從證交所抓到的「國際證券辨識號碼」上市與上櫃一覽表（以下簡稱一覽表）更新 `security` table，每一檔股票經過的判斷如下圖：
 
 ```mermaid
 flowchart TD
   start["每天 22:30"] --> fetched{"兩份一覽表都抓到，<br/>而且都列出證券？"}
   fetched -- 否 --> skip["不更新 security table"]
   fetched -- 是 --> onList{"股票已經在 security table 裡？"}
-  onList -- 否 --> newStock{"在收盤行情裡，<br/>而且列在一覽表上？"}
-  newStock -- 否 --> ignore["不加進 security table"]
-  newStock -- 是 --> add["加進 security table"]
+  onList -- 否 --> warrant{"有價證券別是權證？"}
+  warrant -- 是 --> ignore["不加進 security table"]
+  warrant -- 否 --> add["加進 security table"]
   onList -- 是 --> listed{"列在任一份一覽表上？"}
   listed -- 否 --> delisted["記為已下市"]
   listed -- 是 --> active["未下市"]
@@ -144,22 +144,22 @@ flowchart TD
 
 更新 `security` table 時：
 
-- 收盤行情裡還不在 `security` table 裡、而且列在一覽表上的股票，加進 `security` table。新加入的股票在下一個交易日後端的 cron job 第一次抓到它的行情之前，價格與漲跌都是 0 元。
-- `security` table 裡每一檔股票的市場，是一覽表上列出它、而且上市日不晚於明天的那個市場；兩份一覽表都列出它時，取上市日比較晚的那個市場；沒有一份一覽表符合時，市場不變。創新板股票列在上市一覽表上，所以市場是上市。
+- 一覽表上還不在 `security` table 裡、而且有價證券別不是權證的股票，加進 `security` table，還沒開始交易的股票也一樣。新加入的股票在後端的 cron job 第一次抓到它的行情之前，價格與漲跌都是 0 元。
+- `security` table 裡每一檔股票的市場，是一覽表上列出它、而且上市日不晚於明天的那個市場；兩份一覽表都列出它時，取上市日比較晚的那個市場；沒有一份一覽表符合時，市場不變，新加入的股票則是列出它的那個市場。創新板股票列在上市一覽表上，所以市場是上市。
 - `security` table 裡每一檔股票的公司名稱，改成一覽表上的名稱。名稱改變之後，前端下一次載入交易紀錄時（見 REC-R19），這檔股票的交易紀錄也顯示新的名稱。
 
 任一份一覽表抓取失敗或沒有列出任何證券時，後端不更新 `security` table。
 
-- MKT-R10.1 收盤行情裡有 `security` table 沒有的股票
-  - 前提：1101 在證交所今天的收盤行情裡，但還不在 `security` table 裡；上市一覽表列出 1101。
+- MKT-R10.1 一覽表上有 `security` table 沒有的股票
+  - 前提：1101 還不在 `security` table 裡，上市一覽表列出 1101，上市日早於今天；上市一覽表也列出還不在 `security` table 裡的 046519，有價證券別是「上市認購(售)權證」。
   - 動作：22:30 後端的 cron job 更新 `security` table；下一個交易日後端的 cron job 抓到 1101 的行情，價格是 40 元。
-  - 結果：22:30 之後 1101（台泥）在 `security` table 裡，搜尋「1101」會列出台泥，價格與漲跌都是 0 元；後端的 cron job 抓到行情之後，1101 的價格變成 40 元。
+  - 結果：22:30 之後 1101（台泥）在 `security` table 裡，搜尋「1101」會列出台泥，價格與漲跌都是 0 元，046519 不在 `security` table 裡；後端的 cron job 抓到行情之後，1101 的價格變成 40 元。
 - MKT-R10.2 創新板股票
-  - 前提：7610 在證交所今天的收盤行情裡，但還不在 `security` table 裡；上市一覽表列出 7610（聯友金屬-創），市場別是「上市臺灣創新板」。
+  - 前提：7610 還不在 `security` table 裡；上市一覽表列出 7610（聯友金屬-創），市場別是「上市臺灣創新板」。
   - 動作：22:30 後端的 cron job 更新 `security` table。
   - 結果：7610 在 `security` table 裡，市場是上市，搜尋「7610」會列出聯友金屬-創。
 - MKT-R10.3 上櫃轉上市
-  - 前提：6589（台康生技）在 `security` table 裡，市場是上櫃；上櫃一覽表列出 6589，上市日早於今天；上市一覽表也列出 6589，上市日是明天。
+  - 前提：今天是星期日；6589（台康生技）在 `security` table 裡，市場是上櫃；上櫃一覽表列出 6589，上市日早於今天；上市一覽表也列出 6589，上市日是明天星期一。
   - 動作：今晚 22:30 後端的 cron job 更新 `security` table，明天 10:00 後端的 cron job 抓行情。
   - 結果：6589 的市場變成上市；明天 10:00 抓到 6589 在證交所的價格，明天的收盤價也照 MKT-R8 寫入。
 - MKT-R10.4 轉上市的上市日還沒到
@@ -175,9 +175,13 @@ flowchart TD
   - 動作：22:30 後端的 cron job 更新 `security` table 之後，使用者在裝置 A 重新整理歷史紀錄頁，再搜尋「1721」。
   - 結果：歷史紀錄頁那筆紀錄顯示「國慶科技」，搜尋結果也列出「國慶科技」。
 - MKT-R10.7 一覽表抓取失敗
-  - 前提：1101 在證交所今天的收盤行情裡，但還不在 `security` table 裡；上櫃一覽表抓取失敗。
+  - 前提：1101 還不在 `security` table 裡，上市一覽表列出 1101；上櫃一覽表抓取失敗。
   - 動作：22:30 後端的 cron job 更新 `security` table。
   - 結果：1101 不在 `security` table 裡，`security` table 裡所有股票的市場、名稱與是否已下市都沒有改變。
+- MKT-R10.8 還沒開始交易的股票
+  - 前提：今天是 2026 年 12 月 13 日星期日；00993B 還不在 `security` table 裡，只有上櫃一覽表列出 00993B，有價證券別是 ETF，上市日是 12 月 15 日。
+  - 動作：今晚 22:30 後端的 cron job 更新 `security` table；使用者搜尋「00993B」；12 月 15 日 10:00 後端的 cron job 抓行情。
+  - 結果：00993B 在 `security` table 裡，市場是上櫃，搜尋「00993B」會列出 00993B，價格與漲跌都是 0 元；12 月 15 日 10:00 抓到 00993B 在櫃買中心的價格，當天的收盤價也照 MKT-R8 寫入。
 
 ### MKT-R11 行情更新間隔
 
@@ -505,7 +509,7 @@ Service worker 因連線失敗改以 cache 回應時，這次查詢算失敗，c
 | 其他 | 不限 | 未分類 |
 
 - MKT-R23.1 加進清單的 ETF
-  - 前提：00878 在證交所今天的收盤行情裡，但還不在 `security` table 裡；一覽表上，00878 的有價證券別是 ETF。
+  - 前提：00878 還不在 `security` table 裡；一覽表上，00878 的有價證券別是 ETF。
   - 動作：22:30 後端的 cron job 更新 `security` table。
   - 結果：00878 在 `security` table 裡，證券類型是 ETF。
 - MKT-R23.2 債券 ETF 與槓桿型債券 ETF
