@@ -448,7 +448,7 @@ class TestTradeRecordCreateView:
         ).exists()
 
     @pytest.mark.scenario("REC-R5.4")
-    def test_create_unknown_stock_id(
+    def test_create_unknown_sid(
         self, request_factory: RequestFactory, user: User
     ) -> None:
         payload = {
@@ -690,7 +690,7 @@ class TestTradeRecordUpdateOrDeleteView:
         assert isinstance(response, HttpResponseNotAllowed)
         assert response.status_code == 405
 
-    def test_update_with_different_company(
+    def test_update_with_different_security(
         self,
         request_factory: RequestFactory,
         user: User,
@@ -754,7 +754,7 @@ class TestTradeRecordUpdateOrDeleteView:
         assert data["message"] == "Data Not Sufficient"
 
     @pytest.mark.scenario("REC-R5.4")
-    def test_update_unknown_stock_id(
+    def test_update_unknown_sid(
         self, request_factory: RequestFactory, user: User, trade_record: TradeRecord
     ) -> None:
         payload = {

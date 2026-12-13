@@ -311,7 +311,7 @@ class TestCashDividendRecordCreateView:
         )
 
     @pytest.mark.scenario("REC-R5.4")
-    def test_create_unknown_stock_id(
+    def test_create_unknown_sid(
         self, request_factory: RequestFactory, user: User
     ) -> None:
         payload = {
@@ -441,7 +441,7 @@ class TestCashDividendRecordUpdateOrDeleteView:
         assert data["message"] == "Data Not Sufficient"
 
     @pytest.mark.scenario("REC-R5.4")
-    def test_update_unknown_stock_id(
+    def test_update_unknown_sid(
         self,
         request_factory: RequestFactory,
         user: User,

@@ -7,7 +7,7 @@ from django.views.decorators.http import require_GET
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
 from main.market import Frequency, Market
-from main.market.cache import TimeSeriesStockInfo, TimeSeriesStockInfoCacheManager
+from main.market.cache import IntradayPrices, IntradayPricesCacheManager
 from main.market.models import (
     History,
     MarketIndexHistory,
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 def market_index(request: HttpRequest) -> JsonResponse:
     result: dict = {"date": None, "dates": {}}
     for market_id in (Market.TSE, Market.OTC):
-        if (cache_result := TimeSeriesStockInfoCacheManager.get(market_id)) is not None:
+        if (cache_result := IntradayPricesCacheManager.get(market_id)) is not None:
             data: dict = cache_result.model_dump()["data"]
         else:
             data = {
@@ -39,8 +39,8 @@ def market_index(request: HttpRequest) -> JsonResponse:
                     "number", "date", "price", "fluct_price"
                 )
             }
-            TimeSeriesStockInfoCacheManager.set(
-                market_id, TimeSeriesStockInfo.model_validate({"data": data}), 300
+            IntradayPricesCacheManager.set(
+                market_id, IntradayPrices.model_validate({"data": data}), 300
             )
         data = dict(sorted(data.items(), key=lambda item: item[0], reverse=True))
         result[market_id] = {k: v["price"] for k, v in data.items()}
@@ -124,7 +124,7 @@ def intraday_prices(request: HttpRequest) -> JsonResponse:
     if not Security.objects.filter(pk=sid).exists():
         return JsonResponse({"error": "Unknown Stock ID"}, status=400)
 
-    if (cache_result := TimeSeriesStockInfoCacheManager.get(sid)) is not None:
+    if (cache_result := IntradayPricesCacheManager.get(sid)) is not None:
         data: dict = cache_result.model_dump()["data"]
     else:
         data = {
@@ -137,8 +137,8 @@ def intraday_prices(request: HttpRequest) -> JsonResponse:
                 "number", "date", "price", "fluct_price"
             )
         }
-        TimeSeriesStockInfoCacheManager.set(
-            sid, TimeSeriesStockInfo.model_validate({"data": data}), 300
+        IntradayPricesCacheManager.set(
+            sid, IntradayPrices.model_validate({"data": data}), 300
         )
 
     sorted_data = dict(sorted(data.items(), key=lambda item: item[0], reverse=True))

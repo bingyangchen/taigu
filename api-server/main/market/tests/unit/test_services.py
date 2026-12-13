@@ -22,17 +22,17 @@ from main.market.models import (
     StockPricePerMinute,
 )
 from main.market.services import (
-    _bulk_store_stock_price_per_minute,
+    _bulk_store_security_price_per_minute,
     _get_intraday_five_minute_slot,
     _get_minutes_after_opening,
     _store_market_index_per_minute,
-    backfill_all_stocks_history,
+    backfill_securities_history,
     correct_market_indices_history,
-    fetch_and_store_realtime_stock_info,
+    fetch_and_store_realtime_quotes,
     roc_date_string_to_date,
-    update_all_stocks_history,
     update_market_indices_history,
     update_material_facts,
+    update_securities_history,
 )
 from main.market.tests.helpers import (
     TAIPEI,
@@ -90,13 +90,13 @@ class TestFetchAndStoreRealtimeStockInfo:
         }
 
     @pytest.mark.scenario("MKT-R2.1")
-    @patch("main.market.services._bulk_store_stock_price_per_minute")
+    @patch("main.market.services._bulk_store_security_price_per_minute")
     @patch("main.market.services.requests.get")
     @patch("main.market.services._store_market_index_per_minute")
     @patch("main.market.services.Security.objects.bulk_update")
     @patch("main.market.services.Security.objects.filter")
     @patch("main.market.services.logger")
-    def test_fetch_and_store_realtime_stock_info_success(
+    def test_fetch_and_store_realtime_quotes_success(
         self,
         mock_logger: Mock,
         mock_filter: Mock,
@@ -125,7 +125,7 @@ class TestFetchAndStoreRealtimeStockInfo:
                 "main.market.services._get_intraday_five_minute_slot", return_value=90
             ),
         ):
-            fetch_and_store_realtime_stock_info()
+            fetch_and_store_realtime_quotes()
 
         mock_logger.info.assert_any_call(
             "Start fetching realtime sotck info. Batch size: %d", 145
@@ -147,7 +147,7 @@ class TestFetchAndStoreRealtimeStockInfo:
         assert stock_price_batch[0].number == 90
         assert stock_price_batch[0].price == 102.5
 
-    @patch("main.market.services._bulk_store_stock_price_per_minute")
+    @patch("main.market.services._bulk_store_security_price_per_minute")
     @patch("main.market.services.requests.get")
     @patch("main.market.services._store_market_index_per_minute")
     @patch("main.market.services.Security.objects.bulk_update")
@@ -177,14 +177,14 @@ class TestFetchAndStoreRealtimeStockInfo:
                 "main.market.services._get_intraday_five_minute_slot", return_value=None
             ),
         ):
-            fetch_and_store_realtime_stock_info()
+            fetch_and_store_realtime_quotes()
 
         mock_bulk_update.assert_called_once()
         mock_store_stock_price.assert_called_once()
         assert mock_store_stock_price.call_args[0][0] == []
 
     @pytest.mark.scenario("MKT-R2.2")
-    @patch("main.market.services._bulk_store_stock_price_per_minute")
+    @patch("main.market.services._bulk_store_security_price_per_minute")
     @patch("main.market.services.requests.get")
     @patch("main.market.services._store_market_index_per_minute")
     @patch("main.market.services.Security.objects.bulk_update")
@@ -226,7 +226,7 @@ class TestFetchAndStoreRealtimeStockInfo:
                 "main.market.services._get_intraday_five_minute_slot", return_value=90
             ),
         ):
-            fetch_and_store_realtime_stock_info()
+            fetch_and_store_realtime_quotes()
 
         stock_price_batch = mock_store_stock_price.call_args[0][0]
         assert len(stock_price_batch) == 1
@@ -235,7 +235,7 @@ class TestFetchAndStoreRealtimeStockInfo:
         assert stock_price_batch[0].price == 102.5
         assert stock_price_batch[0].fluct_price == 2.5
 
-    @patch("main.market.services._bulk_store_stock_price_per_minute")
+    @patch("main.market.services._bulk_store_security_price_per_minute")
     @patch("main.market.services.requests.get")
     @patch("main.market.services._store_market_index_per_minute")
     @patch("main.market.services.Security.objects.bulk_update")
@@ -278,7 +278,7 @@ class TestFetchAndStoreRealtimeStockInfo:
                 "main.market.services._get_intraday_five_minute_slot", return_value=90
             ),
         ):
-            fetch_and_store_realtime_stock_info()
+            fetch_and_store_realtime_quotes()
 
         stock_price_batch = mock_store_stock_price.call_args[0][0]
         assert len(stock_price_batch) == 1
@@ -287,7 +287,7 @@ class TestFetchAndStoreRealtimeStockInfo:
         assert stock_price_batch[0].fluct_price == -970.0
 
     @pytest.mark.scenario("MKT-R2.5")
-    @patch("main.market.services._bulk_store_stock_price_per_minute")
+    @patch("main.market.services._bulk_store_security_price_per_minute")
     @patch("main.market.services.requests.get")
     @patch("main.market.services._store_market_index_per_minute")
     @patch("main.market.services.Security.objects.bulk_update")
@@ -330,7 +330,7 @@ class TestFetchAndStoreRealtimeStockInfo:
                 "main.market.services._get_intraday_five_minute_slot", return_value=90
             ),
         ):
-            fetch_and_store_realtime_stock_info()
+            fetch_and_store_realtime_quotes()
 
         mock_bulk_update.assert_called_once_with(
             [], ["quote_date", "quantity", "close_price", "fluct_price"]
@@ -338,7 +338,7 @@ class TestFetchAndStoreRealtimeStockInfo:
         assert mock_store_stock_price.call_args[0][0] == []
 
     @pytest.mark.scenario("MKT-R4.1")
-    @patch("main.market.services._bulk_store_stock_price_per_minute")
+    @patch("main.market.services._bulk_store_security_price_per_minute")
     @patch("main.market.services.requests.get")
     @patch("main.market.services._store_market_index_per_minute")
     @patch("main.market.services.Security.objects.bulk_update")
@@ -381,7 +381,7 @@ class TestFetchAndStoreRealtimeStockInfo:
                 "main.market.services._get_intraday_five_minute_slot", return_value=90
             ),
         ):
-            fetch_and_store_realtime_stock_info()
+            fetch_and_store_realtime_quotes()
 
         mock_bulk_update.assert_called_once_with(
             [], ["quote_date", "quantity", "close_price", "fluct_price"]
@@ -390,7 +390,7 @@ class TestFetchAndStoreRealtimeStockInfo:
 
     @pytest.mark.django_db(transaction=True)
     @pytest.mark.scenario("MKT-R2.1")
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete_many")
+    @patch("main.market.services.IntradayPricesCacheManager.delete_many")
     @patch("main.market.services.requests.get")
     @patch("main.market.services._store_market_index_per_minute")
     @patch("main.market.services.Security.objects.filter")
@@ -434,7 +434,7 @@ class TestFetchAndStoreRealtimeStockInfo:
                 "main.market.services._get_intraday_five_minute_slot", return_value=90
             ),
         ):
-            fetch_and_store_realtime_stock_info()
+            fetch_and_store_realtime_quotes()
 
         record = StockPricePerMinute.objects.get(
             security=security, date=date(2023, 12, 1), number=90
@@ -446,7 +446,7 @@ class TestFetchAndStoreRealtimeStockInfo:
     @patch("main.market.services.requests.get")
     @patch("main.market.services.Security.objects.filter")
     @patch("main.market.services.logger")
-    def test_fetch_and_store_realtime_stock_info_error_handling(
+    def test_fetch_and_store_realtime_quotes_error_handling(
         self, mock_logger: Mock, mock_filter: Mock, mock_get: Mock
     ) -> None:
         mock_filter.return_value.values.return_value = []
@@ -461,14 +461,14 @@ class TestFetchAndStoreRealtimeStockInfo:
             else:
                 mock_get.side_effect = error
 
-            fetch_and_store_realtime_stock_info()
+            fetch_and_store_realtime_quotes()
 
             assert mock_logger.warning.called or mock_logger.error.called
 
     @patch("main.market.services.requests.get")
     @patch("main.market.services.Security.objects.filter")
     @patch("main.market.services.logger")
-    def test_fetch_and_store_realtime_stock_info_invalid_row_data(
+    def test_fetch_and_store_realtime_quotes_invalid_row_data(
         self, mock_logger: Mock, mock_filter: Mock, mock_get: Mock
     ) -> None:
         mock_filter.return_value.values.return_value = []
@@ -483,7 +483,7 @@ class TestFetchAndStoreRealtimeStockInfo:
         mock_response.json.return_value = invalid_response
         mock_get.return_value = mock_response
 
-        fetch_and_store_realtime_stock_info()
+        fetch_and_store_realtime_quotes()
 
         assert mock_logger.error.called
 
@@ -491,7 +491,7 @@ class TestFetchAndStoreRealtimeStockInfo:
 @pytest.mark.django_db
 class TestStoreMarketIndexPerMinute:
     @pytest.mark.parametrize("market_id", [Market.TSE, Market.OTC])
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete")
+    @patch("main.market.services.IntradayPricesCacheManager.delete")
     def test_stores_point_and_invalidates_cache(
         self, mock_delete_cache: Mock, market_id: str
     ) -> None:
@@ -504,7 +504,7 @@ class TestStoreMarketIndexPerMinute:
         ) == [(date(2023, 12, 1), 90, 15000.0, 50.0)]
         mock_delete_cache.assert_called_once_with(market_id)
 
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete")
+    @patch("main.market.services.IntradayPricesCacheManager.delete")
     def test_deletes_points_of_previous_trading_day(
         self, mock_delete_cache: Mock
     ) -> None:
@@ -591,7 +591,7 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
 
         _fetch_at(10, 0, [quote])
         with _received_at(15, 0):
-            update_all_stocks_history()
+            update_securities_history()
 
         assert Security.objects.get(pk=security.pk).close_price == 102.5
         assert not StockPricePerMinute.objects.exists()
@@ -709,12 +709,12 @@ class TestBulkStoreStockPricePerMinute:
         )
 
     @pytest.mark.scenario("MKT-R6.1")
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete_many")
-    def test_bulk_store_stock_price_per_minute_upserts_same_day_and_invalidates_cache(
+    @patch("main.market.services.IntradayPricesCacheManager.delete_many")
+    def test_bulk_store_security_price_per_minute_upserts_same_day_and_invalidates_cache(
         self, mock_delete_cache: Mock, security: Security
     ) -> None:
         test_date = date(2023, 12, 1)
-        _bulk_store_stock_price_per_minute(
+        _bulk_store_security_price_per_minute(
             [
                 StockPricePerMinute(
                     security_id=security.pk,
@@ -732,7 +732,7 @@ class TestBulkStoreStockPricePerMinute:
         assert record.price == 600.0
         assert record.fluct_price == 5.0
 
-        _bulk_store_stock_price_per_minute(
+        _bulk_store_security_price_per_minute(
             [
                 StockPricePerMinute(
                     security_id=security.pk,
@@ -752,8 +752,8 @@ class TestBulkStoreStockPricePerMinute:
         mock_delete_cache.assert_called_with([security.pk])
 
     @pytest.mark.scenario("MKT-R7.1")
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete_many")
-    def test_bulk_store_stock_price_per_minute_deletes_stale_date_and_cache(
+    @patch("main.market.services.IntradayPricesCacheManager.delete_many")
+    def test_bulk_store_security_price_per_minute_deletes_stale_date_and_cache(
         self, mock_delete_cache: Mock, security: Security
     ) -> None:
         previous_date = date(2023, 11, 30)
@@ -766,7 +766,7 @@ class TestBulkStoreStockPricePerMinute:
             fluct_price=3.0,
         )
 
-        _bulk_store_stock_price_per_minute(
+        _bulk_store_security_price_per_minute(
             [
                 StockPricePerMinute(
                     security_id=security.pk,
@@ -786,8 +786,8 @@ class TestBulkStoreStockPricePerMinute:
         mock_delete_cache.assert_called_once_with([security.pk])
 
     @pytest.mark.scenario("MKT-R7.1")
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete_many")
-    def test_bulk_store_stock_price_per_minute_deletes_stale_dates_in_bulk(
+    @patch("main.market.services.IntradayPricesCacheManager.delete_many")
+    def test_bulk_store_security_price_per_minute_deletes_stale_dates_in_bulk(
         self, mock_delete_cache: Mock
     ) -> None:
         previous_date = date(2023, 11, 30)
@@ -809,7 +809,7 @@ class TestBulkStoreStockPricePerMinute:
                 fluct_price=1.0,
             )
 
-        _bulk_store_stock_price_per_minute(
+        _bulk_store_security_price_per_minute(
             [
                 StockPricePerMinute(
                     security_id=security.pk,
@@ -829,11 +829,11 @@ class TestBulkStoreStockPricePerMinute:
             security.pk for security in securities
         }
 
-    @patch("main.market.services.TimeSeriesStockInfoCacheManager.delete_many")
-    def test_bulk_store_stock_price_per_minute_skips_empty_batch(
+    @patch("main.market.services.IntradayPricesCacheManager.delete_many")
+    def test_bulk_store_security_price_per_minute_skips_empty_batch(
         self, mock_delete_cache: Mock
     ) -> None:
-        _bulk_store_stock_price_per_minute([])
+        _bulk_store_security_price_per_minute([])
         mock_delete_cache.assert_not_called()
 
 
@@ -861,7 +861,7 @@ class TestUpdateAllStocksHistory:
                 fluct_price=0.0,
             )
 
-        update_all_stocks_history()
+        update_securities_history()
 
         assert list(
             History.objects.filter(security=security).values_list(
@@ -956,7 +956,7 @@ class TestUpdateAllStocksHistory:
         )
         Security.objects.create(id="00993B", market=Market.OTC)
 
-        update_all_stocks_history()
+        update_securities_history()
 
         assert list(History.objects.values_list("security_id", "date")) == [
             ("2330", _TRADING_DATE)
@@ -978,7 +978,7 @@ class TestUpdateAllStocksHistory:
             market=Market.TSE, date=date(2025, 9, 16), close_price=15000.0, revision=1
         )
 
-        update_all_stocks_history()
+        update_securities_history()
 
         assert list(
             History.objects.filter(security=security).values_list("date", flat=True)
@@ -1056,7 +1056,7 @@ class TestBackfillAllStocksHistory:
             params["date"]
         ]
 
-        assert backfill_all_stocks_history() == []
+        assert backfill_securities_history() == []
 
         assert sorted(
             History.objects.values_list(
@@ -1079,7 +1079,7 @@ class TestBackfillAllStocksHistory:
             _make_otc_quotes_response([]),
         ] * 2
 
-        assert backfill_all_stocks_history() == []
+        assert backfill_securities_history() == []
 
         assert not History.objects.exists()
 
@@ -1094,7 +1094,7 @@ class TestBackfillAllStocksHistory:
         otc_quotes = _make_otc_quotes_response([["6488", "環球晶", "376.00", "1,000"]])
         mock_get.side_effect = [ReadTimeout(), otc_quotes, not_json, otc_quotes]
 
-        assert backfill_all_stocks_history() == [
+        assert backfill_securities_history() == [
             (Market.TSE, date(2026, 10, 19)),
             (Market.TSE, date(2026, 10, 20)),
         ]
@@ -1120,7 +1120,7 @@ class TestBackfillAllStocksHistory:
         mock_get.return_value = _make_json_response(payload)
 
         with pytest.raises(ValueError, match="Unexpected response|No table"):
-            backfill_all_stocks_history()
+            backfill_securities_history()
 
 
 def _make_tse_quotes_response(rows: list[list[str]]) -> Mock:
@@ -1188,7 +1188,7 @@ class TestBackfillSecuritiesHistory:
             }
         )
 
-        assert backfill_all_stocks_history(["6589"]) == []
+        assert backfill_securities_history(["6589"]) == []
 
         assert sorted(
             History.objects.values_list(
@@ -1219,7 +1219,7 @@ class TestBackfillSecuritiesHistory:
             {(Market.TSE, "20261020"): _make_tse_quotes_response([_6589_ON_TSE])}
         )
 
-        assert backfill_all_stocks_history(["6589"]) == []
+        assert backfill_securities_history(["6589"]) == []
 
         assert sorted(History.objects.values_list("date", "close_price")) == [
             (date(2026, 10, 19), 1.0),
@@ -1242,7 +1242,7 @@ class TestBackfillSecuritiesHistory:
             }
         )
 
-        assert backfill_all_stocks_history(["6589"]) == [
+        assert backfill_securities_history(["6589"]) == [
             (Market.TSE, date(2026, 10, 19)),
             (Market.TSE, date(2026, 10, 20)),
             (Market.OTC, date(2026, 10, 20)),
@@ -1260,7 +1260,7 @@ class TestBackfillAllStocksHistoryCommand:
         Security.objects.create(id="6589", market=Market.TSE)
 
         with pytest.raises(CommandError, match=r"Not in the security table: 9999$"):
-            call_command("backfill_all_stocks_history", "6589", "9999")
+            call_command("backfill_securities_history", "6589", "9999")
 
         mock_get.assert_not_called()
 

@@ -68,7 +68,7 @@ class TestFavoriteModel:
 
         assert not Favorite.objects.filter(id=favorite_id).exists()
 
-    def test_favorite_protect_on_company_delete(
+    def test_favorite_protect_on_security_delete(
         self, user: User, security: Security
     ) -> None:
         Favorite.objects.create(owner=user, security=security)

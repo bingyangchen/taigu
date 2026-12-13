@@ -24,7 +24,7 @@ from main.stock_memo.models import StockMemo
 from main.trade_plan.models import TradePlan
 from main.trade_record.models import TradeRecord
 
-_STOCK_ID_TO_PRICE = {
+_SECURITY_ID_TO_PRICE = {
     "2330": 1450.0,
     "2317": 210.5,
     "2454": 1405.0,
@@ -57,26 +57,28 @@ _TRADING_DAYS = [
 
 
 def _create_market_data(
-    *, skipped_stock_id: str | None = None, unclassified_stock_id: str | None = None
+    *,
+    skipped_security_id: str | None = None,
+    unclassified_security_id: str | None = None,
 ) -> None:
-    for stock_id, price in _STOCK_ID_TO_PRICE.items():
+    for security_id, price in _SECURITY_ID_TO_PRICE.items():
         Security.objects.create(
-            id=stock_id,
-            name=stock_id,
+            id=security_id,
+            name=security_id,
             market=Market.TSE,
             security_type=(
                 None
-                if stock_id == unclassified_stock_id
+                if security_id == unclassified_security_id
                 else SecurityType.ETF
-                if stock_id.startswith("00")
+                if security_id.startswith("00")
                 else SecurityType.STOCK
             ),
         )
-        if stock_id == skipped_stock_id:
+        if security_id == skipped_security_id:
             continue
         History.objects.bulk_create(
             History(
-                security_id=stock_id,
+                security_id=security_id,
                 frequency=Frequency.DAILY,
                 date=day,
                 quantity=0,
@@ -171,7 +173,7 @@ class TestSeed:
         assert user.trade_plans.count() > 60
         assert user.handling_fee_discount_records.count() > 60
         assert user.cash_dividend_records.exists()
-        assert user.favorites.count() == len(_STOCK_ID_TO_PRICE)
+        assert user.favorites.count() == len(_SECURITY_ID_TO_PRICE)
         assert user.stock_memos.exists()
 
     def test_creates_the_test_account_with_its_trial(self) -> None:
@@ -192,14 +194,14 @@ class TestSeed:
         _run_command("seed")
 
         user = get_dev_test_account()
-        stock_id_to_held: dict[str, int] = defaultdict(int)
-        for stock_id, quantity in user.trade_records.order_by(
+        security_id_to_held: dict[str, int] = defaultdict(int)
+        for security_id, quantity in user.trade_records.order_by(
             "deal_time", "pk"
         ).values_list("security_id", "deal_quantity"):
-            stock_id_to_held[stock_id] += quantity
-            assert stock_id_to_held[stock_id] >= 0
-        assert 0 in stock_id_to_held.values()
-        assert any(held > 0 for held in stock_id_to_held.values())
+            security_id_to_held[security_id] += quantity
+            assert security_id_to_held[security_id] >= 0
+        assert 0 in security_id_to_held.values()
+        assert any(held > 0 for held in security_id_to_held.values())
 
     def test_charges_what_the_trade_editor_fills_in(self) -> None:
         """
@@ -260,7 +262,7 @@ class TestSeed:
 
     @pytest.mark.parametrize(
         "market_data_gap",
-        [{"skipped_stock_id": "2454"}, {"unclassified_stock_id": "2454"}],
+        [{"skipped_security_id": "2454"}, {"unclassified_security_id": "2454"}],
     )
     def test_missing_market_data_changes_nothing(
         self, market_data_gap: dict[str, str]

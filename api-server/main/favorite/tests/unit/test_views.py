@@ -147,7 +147,7 @@ class TestFavoriteViews:
         assert not Favorite.objects.filter(owner=user, security_id="2888").exists()
         assert Favorite.objects.filter(owner=user, security=security).exists()
 
-    def test_create_favorite_unknown_company(self, request_obj: HttpRequest) -> None:
+    def test_create_favorite_unknown_security(self, request_obj: HttpRequest) -> None:
         with pytest.raises(ObjectDoesNotExist):
             _create_favorite(request_obj, "unknown_sid")
 

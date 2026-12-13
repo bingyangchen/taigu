@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict
 from main.core.cache import BaseCacheManager
 
 
-class TimeSeriesStockInfoPointData(BaseModel):
+class IntradayPricePoint(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
     date: date
@@ -13,10 +13,10 @@ class TimeSeriesStockInfoPointData(BaseModel):
     fluct_price: float
 
 
-class TimeSeriesStockInfo(BaseModel):
+class IntradayPrices(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
 
-    data: dict[int, TimeSeriesStockInfoPointData]
+    data: dict[int, IntradayPricePoint]
 
 
-class TimeSeriesStockInfoCacheManager(BaseCacheManager[TimeSeriesStockInfo]): ...
+class IntradayPricesCacheManager(BaseCacheManager[IntradayPrices]): ...

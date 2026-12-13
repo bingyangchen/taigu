@@ -69,7 +69,7 @@ class TestStockMemoModel:
 
         assert not StockMemo.objects.filter(id=memo_id).exists()
 
-    def test_stock_memo_protect_on_company_delete(
+    def test_stock_memo_protect_on_security_delete(
         self, user: User, security: Security
     ) -> None:
         StockMemo.objects.create(owner=user, security=security, note="Test")

@@ -11,7 +11,7 @@ from main.core.data_change import append_data_change_log
 from main.core.models import DataChangeLog
 from main.market import Market, SecurityType
 from main.market.models import History, Security
-from main.market.services import update_all_stocks_history
+from main.market.services import update_securities_history
 from main.market.tests.helpers import (
     IsinRow,
     call_view,
@@ -127,7 +127,7 @@ def test_stock_moving_to_the_listed_market_is_quoted_there_from_listing() -> Non
         [make_realtime_quote("6589", _MONDAY, y="60", z="61.5")],
     )
     with received_at(taipei_time(_MONDAY, 15)):
-        update_all_stocks_history()
+        update_securities_history()
 
     symbols = get_requested_realtime_symbols(get)
     assert "tse_6589.tw" in symbols
@@ -173,7 +173,7 @@ def test_stock_off_the_otc_list_before_its_listing_date_keeps_its_market() -> No
 
 @pytest.mark.django_db
 @pytest.mark.scenario("MKT-R10.6")
-def test_renamed_company_reaches_synced_trade_records_and_search() -> None:
+def test_renamed_security_reaches_synced_trade_records_and_search() -> None:
     user = User.objects.create_user(
         oauth_org=OAuthOrganization.GOOGLE,
         oauth_id="device_a_user",
@@ -323,7 +323,7 @@ def test_new_stock_joins_on_the_eve_of_its_listing_date() -> None:
         [make_realtime_quote("00993B", _TUESDAY, y="15", z="15.05")],
     )
     with received_at(taipei_time(_TUESDAY, 15)):
-        update_all_stocks_history()
+        update_securities_history()
 
     assert "otc_00993B.tw" in get_requested_realtime_symbols(get)
     assert list(
@@ -441,7 +441,7 @@ def _get_business(sid: str) -> str:
 
 @pytest.mark.django_db
 @pytest.mark.scenario("STOCK-R11.1")
-def test_new_company_has_no_business_when_mops_does_not_answer() -> None:
+def test_new_security_has_no_business_when_mops_does_not_answer() -> None:
     update_securities_on(
         _SUNDAY,
         tse=make_security_list(_TSMC),
@@ -453,7 +453,7 @@ def test_new_company_has_no_business_when_mops_does_not_answer() -> None:
 
 
 @pytest.mark.django_db
-def test_new_company_gets_its_business_from_mops() -> None:
+def test_new_security_gets_its_business_from_mops() -> None:
     mock_post = update_securities_on(
         _SUNDAY,
         tse=make_security_list(_TSMC),

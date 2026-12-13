@@ -50,7 +50,7 @@ class TestStockMemoViews:
             owner=request_obj.user, security=security
         ).note == ("New test memo")
 
-    def test_update_or_create_stock_memo_unknown_company(
+    def test_update_or_create_stock_memo_unknown_security(
         self, request_obj: HttpRequest
     ) -> None:
         request_obj._body = json.dumps({"note": "Test memo"}).encode()

@@ -23,7 +23,7 @@ from requests import ConnectTimeout, JSONDecodeError, ReadTimeout, RequestExcept
 from main.core.data_change import append_data_change_log
 from main.core.models import DataChangeLog
 from main.market import Frequency, Market, SecurityType, ThirdPartyApi
-from main.market.cache import TimeSeriesStockInfoCacheManager
+from main.market.cache import IntradayPricesCacheManager
 from main.market.models import (
     History,
     MarketIndexHistory,
@@ -70,7 +70,7 @@ class OutBoundRequestRateLimiter:
             self.condition.notify_all()
 
 
-def fetch_and_store_realtime_stock_info() -> None:
+def fetch_and_store_realtime_quotes() -> None:
     batch_size = 145
     wait_interval = 1.7  # There's a 3 requests per 5 seconds API rate limit.
     db_connection_count = 4
@@ -95,7 +95,7 @@ def fetch_and_store_realtime_stock_info() -> None:
     with ThreadPoolExecutor(max_workers=batch_count) as executor:
         for batch_index, batch in enumerate(batches):
             future = executor.submit(
-                _fetch_and_store_realtime_stock_batch,
+                _fetch_and_store_realtime_quote_batch,
                 batch,
                 batch_index,
                 rate_limiter,
@@ -130,7 +130,7 @@ def fetch_and_store_realtime_stock_info() -> None:
         logger.info("All realtime stock info updated!")
 
 
-def _fetch_and_store_realtime_stock_batch(
+def _fetch_and_store_realtime_quote_batch(
     batch: list[str],
     batch_index: int,
     rate_limiter: OutBoundRequestRateLimiter,
@@ -182,7 +182,7 @@ def _fetch_and_store_realtime_stock_batch(
                             )
                         continue
 
-                    price = _determine_stock_price(row)
+                    price = _determine_price(row)
                     if price is None:
                         continue
 
@@ -216,7 +216,7 @@ def _fetch_and_store_realtime_stock_batch(
                 to_update_batch,
                 ["quote_date", "quantity", "close_price", "fluct_price"],
             )
-            _bulk_store_stock_price_per_minute(to_store_stock_price_batch)
+            _bulk_store_security_price_per_minute(to_store_stock_price_batch)
         finally:
             connections.close_all()
 
@@ -240,7 +240,7 @@ def _parse_quote_prices(value: str | None) -> list[float]:
     ]
 
 
-def _determine_stock_price(row: dict) -> float | None:
+def _determine_price(row: dict) -> float | None:
     if (current_dealt_price := _parse_quote_price(row.get("z"))) is not None:
         return current_dealt_price
 
@@ -273,7 +273,7 @@ def _get_intraday_five_minute_slot(now: datetime) -> int | None:
     return math.ceil(minutes_after_opening / 5) * 5
 
 
-def _bulk_store_stock_price_per_minute(
+def _bulk_store_security_price_per_minute(
     to_store_batch: list[StockPricePerMinute],
 ) -> None:
     if not to_store_batch:
@@ -291,7 +291,7 @@ def _bulk_store_stock_price_per_minute(
             update_fields=["price", "fluct_price"],
             unique_fields=["security_id", "date", "number"],
         )
-    TimeSeriesStockInfoCacheManager.delete_many(security_ids)
+    IntradayPricesCacheManager.delete_many(security_ids)
 
 
 def _store_market_index_per_minute(
@@ -319,7 +319,7 @@ def _store_market_index_per_minute(
             update_fields=["price", "fluct_price"],
             unique_fields=["market", "date", "number"],
         )
-    TimeSeriesStockInfoCacheManager.delete(market_id)
+    IntradayPricesCacheManager.delete(market_id)
 
 
 class _Listing(NamedTuple):
@@ -488,7 +488,7 @@ def _fetch_business(security_id: str) -> str:
 
 
 def backfill_security_types() -> int:
-    """Returns how many stocks it classified."""
+    """Returns how many securities it classified."""
     unclassified_ids = set(
         Security.objects.filter(security_type__isnull=True).values_list("pk", flat=True)
     )
@@ -643,7 +643,7 @@ _MARKET_TO_INDEX_CLOSES_FETCHER = {
 }
 
 
-def update_all_stocks_history() -> None:
+def update_securities_history() -> None:
     today = timezone.localdate()
     to_create_batch = [
         History(
@@ -665,7 +665,7 @@ def update_all_stocks_history() -> None:
     update_market_indices_history()
 
 
-def backfill_all_stocks_history(
+def backfill_securities_history(
     security_ids: Collection[str] = (),
 ) -> list[tuple[str, date]]:
     """Fill in the daily closes missing from the retention period.
@@ -680,7 +680,7 @@ def backfill_all_stocks_history(
     cannot fix it.
     """
     if security_ids:
-        return _backfill_securities_history(set(security_ids))
+        return _backfill_missing_closes(set(security_ids))
 
     today = timezone.localdate()
     market_to_ids = {
@@ -708,7 +708,7 @@ def backfill_all_stocks_history(
     return failures
 
 
-def _backfill_securities_history(security_ids: set[str]) -> list[tuple[str, date]]:
+def _backfill_missing_closes(security_ids: set[str]) -> list[tuple[str, date]]:
     today = timezone.localdate()
     since = today - _HISTORY_RETENTION
     stored = set(

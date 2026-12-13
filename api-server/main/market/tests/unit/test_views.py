@@ -11,7 +11,7 @@ from django.test import RequestFactory
 from main.account import OAuthOrganization
 from main.account.models import User
 from main.market import Frequency, Market
-from main.market.cache import TimeSeriesStockInfo
+from main.market.cache import IntradayPrices
 from main.market.models import (
     History,
     MarketIndexHistory,
@@ -59,7 +59,7 @@ class TestMarketIndexView:
             }
         }
 
-    @patch("main.market.views.TimeSeriesStockInfoCacheManager.get")
+    @patch("main.market.views.IntradayPricesCacheManager.get")
     def test_market_index_with_cache_hit(
         self,
         mock_get: Mock,
@@ -67,9 +67,9 @@ class TestMarketIndexView:
         mock_cache_data: dict[str, Any],
         user: User,
     ) -> None:
-        cache_result = TimeSeriesStockInfo.model_validate(mock_cache_data)
+        cache_result = IntradayPrices.model_validate(mock_cache_data)
 
-        def get_side_effect(market_id: str) -> TimeSeriesStockInfo | None:
+        def get_side_effect(market_id: str) -> IntradayPrices | None:
             if market_id in (Market.TSE, Market.OTC):
                 return cache_result
             return None
@@ -100,8 +100,8 @@ class TestMarketIndexView:
         assert data[Market.TSE] == expected_data
         assert data[Market.OTC] == expected_data
 
-    @patch("main.market.views.TimeSeriesStockInfoCacheManager.get")
-    @patch("main.market.views.TimeSeriesStockInfoCacheManager.set")
+    @patch("main.market.views.IntradayPricesCacheManager.get")
+    @patch("main.market.views.IntradayPricesCacheManager.set")
     @patch("main.market.views.MarketIndexPerMinute.objects.filter")
     def test_market_index_with_cache_miss(
         self,
@@ -147,7 +147,7 @@ class TestMarketIndexView:
         assert mock_set.call_count == 2
 
     @pytest.mark.parametrize("otc_date", [date(2023, 11, 30), None])
-    @patch("main.market.views.TimeSeriesStockInfoCacheManager.get")
+    @patch("main.market.views.IntradayPricesCacheManager.get")
     def test_returns_each_markets_date_and_preserves_the_legacy_date(
         self,
         mock_get: Mock,
@@ -158,9 +158,9 @@ class TestMarketIndexView:
         tse_date = date(2023, 12, 1)
         market_to_date = {Market.TSE: tse_date, Market.OTC: otc_date}
 
-        def get_cached_market(market: str) -> TimeSeriesStockInfo:
+        def get_cached_market(market: str) -> IntradayPrices:
             market_date = market_to_date[market]
-            return TimeSeriesStockInfo.model_validate(
+            return IntradayPrices.model_validate(
                 {
                     "data": {30: {"date": market_date, "price": 100, "fluct_price": 1}}
                     if market_date
@@ -375,7 +375,7 @@ class TestIntradayPricesView:
             ),
         ]
 
-    @patch("main.market.views.TimeSeriesStockInfoCacheManager.get")
+    @patch("main.market.views.IntradayPricesCacheManager.get")
     def test_intraday_prices_with_cache_hit(
         self,
         mock_get: Mock,
@@ -383,7 +383,7 @@ class TestIntradayPricesView:
         security: Security,
         user: User,
     ) -> None:
-        mock_get.return_value = TimeSeriesStockInfo.model_validate(
+        mock_get.return_value = IntradayPrices.model_validate(
             {
                 "data": {
                     5: {"date": date(2023, 12, 1), "price": 600.0, "fluct_price": 5.0},
@@ -410,8 +410,8 @@ class TestIntradayPricesView:
         assert data["yesterday_price"] == 595.0
         assert data["last_fluct_price"] == 10.0
 
-    @patch("main.market.views.TimeSeriesStockInfoCacheManager.get")
-    @patch("main.market.views.TimeSeriesStockInfoCacheManager.set")
+    @patch("main.market.views.IntradayPricesCacheManager.get")
+    @patch("main.market.views.IntradayPricesCacheManager.set")
     def test_intraday_prices_with_cache_miss(
         self,
         mock_set: Mock,
@@ -447,7 +447,7 @@ class TestIntradayPricesView:
 
         assert response.status_code == 400
 
-    def test_intraday_prices_nonexistent_company(
+    def test_intraday_prices_nonexistent_security(
         self, request_factory: RequestFactory, user: User
     ) -> None:
         request = request_factory.get("/api/market/intraday-prices/?sid=9999")
@@ -459,8 +459,8 @@ class TestIntradayPricesView:
         data = json.loads(response.content)
         assert data["error"] == "Unknown Stock ID"
 
-    @patch("main.market.views.TimeSeriesStockInfoCacheManager.get")
-    @patch("main.market.views.TimeSeriesStockInfoCacheManager.set")
+    @patch("main.market.views.IntradayPricesCacheManager.get")
+    @patch("main.market.views.IntradayPricesCacheManager.set")
     def test_intraday_prices_no_data(
         self,
         mock_set: Mock,
@@ -721,7 +721,7 @@ class TestHistoricalPricesView:
         assert "data" in data
         assert len(data["data"]) == 0
 
-    def test_historical_prices_nonexistent_company(
+    def test_historical_prices_nonexistent_security(
         self, request_factory: RequestFactory, user: User
     ) -> None:
         request = request_factory.get("/api/market/historical-prices/?sid=9999")
@@ -804,7 +804,7 @@ class TestSearchView:
         assert response.status_code == 200
         return json.loads(response.content)["data"]
 
-    def test_search_by_stock_id(
+    def test_search_by_sid(
         self, request_factory: RequestFactory, securities: list[Security], user: User
     ) -> None:
         assert self._search(request_factory, user, "1234") == [

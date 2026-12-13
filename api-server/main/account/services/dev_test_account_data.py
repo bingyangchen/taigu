@@ -27,13 +27,13 @@ from main.trade_record.models import TradeRecord
 
 @dataclass(frozen=True)
 class _Position:
-    stock_id: str
+    security_id: str
     trade_count: int
 
     # A closed position is sold off in its last trade.
     is_closed: bool
 
-    # The company goes ex-dividend on the 15th of these months.
+    # The security goes ex-dividend on the 15th of these months.
     ex_dividend_months: tuple[int, ...]
     cash_dividend_per_share: Decimal
 
@@ -55,8 +55,8 @@ _POSITIONS = (
     _Position("2308", 8, False, (7,), Decimal("7")),
     _Position("006208", 10, True, (7, 11), Decimal("2")),
 )
-_WATCHED_ONLY_STOCK_IDS = ("2357", "2382", "3711", "2891", "00919")
-_STOCK_ID_TO_MEMO = {
+_WATCHED_ONLY_SECURITY_IDS = ("2357", "2382", "3711", "2891", "00919")
+_SECURITY_ID_TO_MEMO = {
     "2330": "示範資料：長期持有，季配息再投入。",
     "2454": "示範資料：股價波動大，只買零股。",
     "0050": "示範資料：每月定期定額。",
@@ -66,9 +66,9 @@ _STOCK_ID_TO_MEMO = {
     "2357": "示範資料：等回檔再進場。",
     "00919": "示範資料：與 00878 比較殖利率。",
 }
-_ALL_STOCK_IDS = (
-    *(position.stock_id for position in _POSITIONS),
-    *_WATCHED_ONLY_STOCK_IDS,
+_ALL_SECURITY_IDS = (
+    *(position.security_id for position in _POSITIONS),
+    *_WATCHED_ONLY_SECURITY_IDS,
 )
 _HANDLING_FEE_DISCOUNT_MEMO = "示範資料：手續費退款"
 _TRADE_PLAN_COUNT = 70
@@ -105,16 +105,16 @@ class MissingMarketDataError(Exception):
 
 @dataclass(frozen=True)
 class _MarketData:
-    stock_id_to_security_type: dict[str, str]
-    stock_id_to_date_to_close: dict[str, dict[date, float]]
+    security_id_to_security_type: dict[str, str]
+    security_id_to_date_to_close: dict[str, dict[date, float]]
 
-    # The trading days on which every traded company has a daily close, oldest first.
+    # The trading days on which every traded security has a daily close, oldest first.
     trading_days: list[date]
 
 
 @dataclass(frozen=True)
 class _Trade:
-    stock_id: str
+    security_id: str
     deal_date: date
     price: float
 
@@ -146,11 +146,12 @@ def seed_dev_test_account_data(user: User) -> None:
             _make_trade_plans(random_generator, user, trades, market_data)
         )
         Favorite.objects.bulk_create(
-            Favorite(owner=user, security_id=stock_id) for stock_id in _ALL_STOCK_IDS
+            Favorite(owner=user, security_id=security_id)
+            for security_id in _ALL_SECURITY_IDS
         )
         StockMemo.objects.bulk_create(
-            StockMemo(owner=user, security_id=stock_id, note=note)
-            for stock_id, note in _STOCK_ID_TO_MEMO.items()
+            StockMemo(owner=user, security_id=security_id, note=note)
+            for security_id, note in _SECURITY_ID_TO_MEMO.items()
         )
 
 
@@ -180,36 +181,36 @@ def clear_dev_test_account_data(user: User) -> None:
 
 
 def _load_market_data() -> _MarketData:
-    stock_id_to_security_type = dict(
-        Security.objects.filter(pk__in=_ALL_STOCK_IDS).values_list(
+    security_id_to_security_type = dict(
+        Security.objects.filter(pk__in=_ALL_SECURITY_IDS).values_list(
             "pk", "security_type"
         )
     )
     if missing := [
-        stock_id
-        for stock_id in _ALL_STOCK_IDS
-        if stock_id_to_security_type.get(stock_id) is None
+        security_id
+        for security_id in _ALL_SECURITY_IDS
+        if security_id_to_security_type.get(security_id) is None
     ]:
         raise MissingMarketDataError(
             f"No security or security type for {', '.join(missing)}."
         )
 
     daily_history = History.objects.filter(
-        security_id__in=_ALL_STOCK_IDS, frequency=Frequency.DAILY
+        security_id__in=_ALL_SECURITY_IDS, frequency=Frequency.DAILY
     )
     latest_date = daily_history.aggregate(latest_date=Max("date"))["latest_date"]
     if latest_date is None:
         raise MissingMarketDataError("No daily closes for any of the companies.")
 
-    stock_id_to_date_to_close: dict[str, dict[date, float]] = defaultdict(dict)
-    for stock_id, history_date, close_price in daily_history.filter(
+    security_id_to_date_to_close: dict[str, dict[date, float]] = defaultdict(dict)
+    for security_id, history_date, close_price in daily_history.filter(
         date__gt=latest_date - _TRADING_SPAN
     ).values_list("security_id", "date", "close_price"):
-        stock_id_to_date_to_close[stock_id][history_date] = close_price
+        security_id_to_date_to_close[security_id][history_date] = close_price
     if missing := [
-        stock_id
-        for stock_id in _ALL_STOCK_IDS
-        if stock_id not in stock_id_to_date_to_close
+        security_id
+        for security_id in _ALL_SECURITY_IDS
+        if security_id not in security_id_to_date_to_close
     ]:
         raise MissingMarketDataError(
             f"No daily closes since {latest_date - _TRADING_SPAN} for "
@@ -219,7 +220,7 @@ def _load_market_data() -> _MarketData:
     trading_days = sorted(
         set.intersection(
             *(
-                set(stock_id_to_date_to_close[position.stock_id])
+                set(security_id_to_date_to_close[position.security_id])
                 for position in _POSITIONS
             )
         )
@@ -228,11 +229,11 @@ def _load_market_data() -> _MarketData:
     if len(trading_days) < most_trades:
         raise MissingMarketDataError(
             f"Only {len(trading_days)} days have a daily close for every traded "
-            f"company; at least {most_trades} are needed."
+            f"security; at least {most_trades} are needed."
         )
     return _MarketData(
-        stock_id_to_security_type=stock_id_to_security_type,
-        stock_id_to_date_to_close=stock_id_to_date_to_close,
+        security_id_to_security_type=security_id_to_security_type,
+        security_id_to_date_to_close=security_id_to_date_to_close,
         trading_days=trading_days,
     )
 
@@ -247,7 +248,9 @@ def _make_trades(
         )
         held = 0
         for index, deal_date in enumerate(deal_dates):
-            price = market_data.stock_id_to_date_to_close[position.stock_id][deal_date]
+            price = market_data.security_id_to_date_to_close[position.security_id][
+                deal_date
+            ]
             is_last = index == len(deal_dates) - 1
             if is_last and position.is_closed:
                 quantity = -held
@@ -261,11 +264,11 @@ def _make_trades(
             held += quantity
             trades.append(
                 _make_trade(
-                    position.stock_id,
+                    position.security_id,
                     deal_date,
                     price,
                     quantity,
-                    market_data.stock_id_to_security_type[position.stock_id],
+                    market_data.security_id_to_security_type[position.security_id],
                 )
             )
     return trades
@@ -284,7 +287,7 @@ def _pick_quantity(random_generator: random.Random, price: float) -> int:
 
 
 def _make_trade(
-    stock_id: str, deal_date: date, price: float, quantity: int, security_type: str
+    security_id: str, deal_date: date, price: float, quantity: int, security_type: str
 ) -> _Trade:
     amount = int(
         (Decimal(str(price)) * abs(quantity)).quantize(Decimal(1), ROUND_HALF_UP)
@@ -293,7 +296,7 @@ def _make_trade(
         _SECURITY_TYPE_TO_SELL_TAX_RATE_NUMERATOR[security_type] if quantity < 0 else 0
     )
     return _Trade(
-        stock_id=stock_id,
+        security_id=security_id,
         deal_date=deal_date,
         price=price,
         quantity=quantity,
@@ -308,7 +311,7 @@ def _create_trade_records(user: User, trades: list[_Trade]) -> None:
     records = TradeRecord.objects.bulk_create(
         TradeRecord(
             owner=user,
-            security_id=trade.stock_id,
+            security_id=trade.security_id,
             deal_time=trade.deal_date,
             deal_price=trade.price,
             deal_quantity=trade.quantity,
@@ -347,13 +350,14 @@ def _make_cash_dividend_records(
                 held = sum(
                     trade.quantity
                     for trade in trades
-                    if trade.stock_id == position.stock_id and trade.deal_date < ex_date
+                    if trade.security_id == position.security_id
+                    and trade.deal_date < ex_date
                 )
                 if cash_dividend := int(held * position.cash_dividend_per_share):
                     records.append(
                         CashDividendRecord(
                             owner=user,
-                            security_id=position.stock_id,
+                            security_id=position.security_id,
                             deal_time=payment_date,
                             cash_dividend=cash_dividend,
                         )
@@ -382,16 +386,16 @@ def _make_trade_plans(
     trades: list[_Trade],
     market_data: _MarketData,
 ) -> list[TradePlan]:
-    stock_id_to_held: dict[str, int] = defaultdict(int)
+    security_id_to_held: dict[str, int] = defaultdict(int)
     for trade in trades:
-        stock_id_to_held[trade.stock_id] += trade.quantity
+        security_id_to_held[trade.security_id] += trade.quantity
     trade_plans: list[TradePlan] = []
     for _ in range(_TRADE_PLAN_COUNT):
-        stock_id = random_generator.choice(_ALL_STOCK_IDS)
-        date_to_close = market_data.stock_id_to_date_to_close[stock_id]
+        security_id = random_generator.choice(_ALL_SECURITY_IDS)
+        date_to_close = market_data.security_id_to_date_to_close[security_id]
         latest_close = date_to_close[max(date_to_close)]
         quantity = _pick_quantity(random_generator, latest_close)
-        held = stock_id_to_held[stock_id]
+        held = security_id_to_held[security_id]
         if held > 0 and random_generator.random() < _SELL_PLAN_PROBABILITY:
             plan_type = "sell"
             target_price = latest_close * random_generator.uniform(1.05, 1.3)
@@ -402,10 +406,10 @@ def _make_trade_plans(
         trade_plans.append(
             TradePlan(
                 owner=user,
-                security_id=stock_id,
+                security_id=security_id,
                 plan_type=plan_type,
                 target_price=_round_to_tick(
-                    target_price, market_data.stock_id_to_security_type[stock_id]
+                    target_price, market_data.security_id_to_security_type[security_id]
                 ),
                 target_quantity=quantity,
             )

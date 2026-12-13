@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from main.market.models import Security
-from main.market.services import backfill_all_stocks_history
+from main.market.services import backfill_securities_history
 
 
 class Command(BaseCommand):
@@ -29,7 +29,7 @@ class Command(BaseCommand):
             raise CommandError(
                 "Not in the security table: " + ", ".join(sorted(unknown_ids))
             )
-        if failures := backfill_all_stocks_history(security_ids):
+        if failures := backfill_securities_history(security_ids):
             raise CommandError(
                 "Could not fetch these closes; run the command again: "
                 + ", ".join(f"{market} {day}" for market, day in failures)

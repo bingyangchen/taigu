@@ -41,7 +41,7 @@ class Command(BaseCommand):
         except MissingMarketDataError as error:
             raise CommandError(
                 f"{error} Run the update_securities, backfill_security_types and "
-                "backfill_all_stocks_history commands first."
+                "backfill_securities_history commands first."
             ) from error
         self.stdout.write(
             self.style.SUCCESS(

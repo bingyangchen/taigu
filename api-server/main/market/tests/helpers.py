@@ -13,7 +13,7 @@ from django.test import RequestFactory
 from main.account import OAuthOrganization
 from main.account.models import User
 from main.market import Market, ThirdPartyApi
-from main.market.services import fetch_and_store_realtime_stock_info, update_securities
+from main.market.services import fetch_and_store_realtime_quotes, update_securities
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 
@@ -53,9 +53,9 @@ def fetch_realtime_at(moment: datetime, quotes: list[dict]) -> Mock:
     with (
         received_at(moment),
         patch("main.market.services.requests.get", return_value=response) as get,
-        patch("main.market.services.TimeSeriesStockInfoCacheManager"),
+        patch("main.market.services.IntradayPricesCacheManager"),
     ):
-        fetch_and_store_realtime_stock_info()
+        fetch_and_store_realtime_quotes()
     return get
 
 

@@ -53,7 +53,7 @@ class TestTradePlanModel:
         assert TradePlan._meta.app_label == "trade_plan"
         assert TradePlan._meta.db_table == "trade_plan"
 
-    def test_trade_plan_allows_multiple_plans_per_user_company(
+    def test_trade_plan_allows_multiple_plans_per_user_security(
         self, trade_plan_data: dict[str, Any]
     ) -> None:
         TradePlan.objects.create(**trade_plan_data)
@@ -78,7 +78,7 @@ class TestTradePlanModel:
 
         assert not TradePlan.objects.filter(id=plan_id).exists()
 
-    def test_trade_plan_protect_on_company_delete(
+    def test_trade_plan_protect_on_security_delete(
         self, security: Security, trade_plan_data: dict[str, Any]
     ) -> None:
         TradePlan.objects.create(**trade_plan_data)
