@@ -193,7 +193,7 @@ def _fetch_and_store_realtime_quote_batch(
                             pk=security_id,
                             quote_date=date_,
                             quantity=int(lots) * 1000 if lots not in (None, "-") else 0,
-                            close_price=price,
+                            price=price,
                             fluct_price=fluct_price,
                         )
                     )
@@ -213,8 +213,7 @@ def _fetch_and_store_realtime_quote_batch(
                     continue
 
             Security.objects.bulk_update(
-                to_update_batch,
-                ["quote_date", "quantity", "close_price", "fluct_price"],
+                to_update_batch, ["quote_date", "quantity", "price", "fluct_price"]
             )
             _bulk_store_security_price_per_minute(to_store_stock_price_batch)
         finally:
@@ -651,7 +650,7 @@ def update_securities_history() -> None:
             frequency=Frequency.DAILY,
             date=security.quote_date,
             quantity=security.quantity,
-            close_price=security.close_price,
+            close_price=security.price,
         )
         for security in Security.objects.filter(quote_date=today)
     ]

@@ -222,7 +222,7 @@ class TestCurrentStockInfoView:
                 business="Business A",
                 quote_date=date(2026, 10, 23),
                 quantity=1000000,
-                close_price=100.5,
+                price=100.5,
                 fluct_price=2.3,
             ),
             Security.objects.create(
@@ -232,7 +232,7 @@ class TestCurrentStockInfoView:
                 business="Business B",
                 quote_date=date.today(),
                 quantity=2000000,
-                close_price=50.25,
+                price=50.25,
                 fluct_price=-1.5,
             ),
         ]
@@ -781,7 +781,7 @@ class TestSearchView:
                 business="Technology",
                 quote_date=date.today(),
                 quantity=1000000,
-                close_price=100.0,
+                price=100.0,
                 fluct_price=2.0,
             )
             for sid, name in [

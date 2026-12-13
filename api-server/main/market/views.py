@@ -79,7 +79,7 @@ def _serialize_quote(security: Security) -> dict:
         "sid": security.pk,
         "name": security.name,
         "quantity": security.quantity or 0,
-        "close": security.close_price or 0,
+        "close": security.price or 0,
         "fluct_price": security.fluct_price or 0,
         "is_delisted": security.is_delisted,
     }

@@ -16,7 +16,7 @@
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
    from datetime import date
    from main.market.models import Security
-   Security.objects.update_or_create(pk='T01', defaults={'name': '測試股01', 'market': None, 'business': '', 'is_delisted': False, 'quote_date': date.today(), 'quantity': 0, 'close_price': 10.0, 'fluct_price': 0.0})
+   Security.objects.update_or_create(pk='T01', defaults={'name': '測試股01', 'market': None, 'business': '', 'is_delisted': False, 'quote_date': date.today(), 'quantity': 0, 'price': 10.0, 'fluct_price': 0.0})
    "
    ```
 
@@ -170,7 +170,7 @@ StockPricePerMinute.objects.filter(security_id='T01').delete()
 for minute, price in points:
     StockPricePerMinute.objects.create(security_id='T01', date=today, number=minute, price=price, fluct_price=price - 100.0)
 last_price = points[-1][1]
-Security.objects.filter(pk='T01').update(quote_date=today, close_price=last_price, fluct_price=last_price - 100.0)
+Security.objects.filter(pk='T01').update(quote_date=today, price=last_price, fluct_price=last_price - 100.0)
 IntradayPricesCacheManager.delete('T01')
 "
 ```

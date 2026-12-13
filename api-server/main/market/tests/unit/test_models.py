@@ -49,7 +49,7 @@ class TestSecurityModel:
         assert (
             security.quote_date,
             security.quantity,
-            security.close_price,
+            security.price,
             security.fluct_price,
         ) == (None, None, None, None)
 

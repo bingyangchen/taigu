@@ -333,7 +333,7 @@ class TestFetchAndStoreRealtimeStockInfo:
             fetch_and_store_realtime_quotes()
 
         mock_bulk_update.assert_called_once_with(
-            [], ["quote_date", "quantity", "close_price", "fluct_price"]
+            [], ["quote_date", "quantity", "price", "fluct_price"]
         )
         assert mock_store_stock_price.call_args[0][0] == []
 
@@ -384,7 +384,7 @@ class TestFetchAndStoreRealtimeStockInfo:
             fetch_and_store_realtime_quotes()
 
         mock_bulk_update.assert_called_once_with(
-            [], ["quote_date", "quantity", "close_price", "fluct_price"]
+            [], ["quote_date", "quantity", "price", "fluct_price"]
         )
         assert mock_store_stock_price.call_args[0][0] == []
 
@@ -562,14 +562,14 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
         )
 
         info = Security.objects.get(pk=security.pk)
-        assert (info.close_price, info.fluct_price) == (110.0, 10.0)
+        assert (info.price, info.fluct_price) == (110.0, 10.0)
 
     @pytest.mark.scenario("MKT-R2.4")
     def test_no_deal_bid_or_ask_takes_yesterday_price(self, security: Security) -> None:
         _fetch_at(10, 0, [_make_realtime_quote("2330", y="100", u="110", w="90")])
 
         info = Security.objects.get(pk=security.pk)
-        assert (info.close_price, info.fluct_price) == (100.0, 0.0)
+        assert (info.price, info.fluct_price) == (100.0, 0.0)
 
     @pytest.mark.scenario("MKT-R3.1")
     def test_quantity_is_lots_times_1000(self, security: Security) -> None:
@@ -584,7 +584,7 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
         Security.objects.filter(pk=security.pk).update(
             quote_date=_TRADING_DATE - timedelta(days=1),
             quantity=0,
-            close_price=102.5,
+            price=102.5,
             fluct_price=2.5,
         )
         quote = _make_realtime_quote("2330", d="20231130", y="100", z="105")
@@ -593,7 +593,7 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
         with _received_at(15, 0):
             update_securities_history()
 
-        assert Security.objects.get(pk=security.pk).close_price == 102.5
+        assert Security.objects.get(pk=security.pk).price == 102.5
         assert not StockPricePerMinute.objects.exists()
         assert not History.objects.filter(date=_TRADING_DATE).exists()
 
@@ -849,7 +849,7 @@ class TestUpdateAllStocksHistory:
             market=Market.TSE,
             quote_date=_TRADING_DATE,
             quantity=25_000_000,
-            close_price=1000.0,
+            price=1000.0,
             fluct_price=0.0,
         )
         for number, price in ((0, 14900.0), (270, 15000.0)):
@@ -942,7 +942,7 @@ class TestUpdateAllStocksHistory:
             market=Market.TSE,
             quote_date=_TRADING_DATE,
             quantity=1000,
-            close_price=1000.0,
+            price=1000.0,
             fluct_price=5.0,
         )
         Security.objects.create(
@@ -951,7 +951,7 @@ class TestUpdateAllStocksHistory:
             is_delisted=True,
             quote_date=_TRADING_DATE - timedelta(days=1),
             quantity=1000,
-            close_price=11.8,
+            price=11.8,
             fluct_price=0.1,
         )
         Security.objects.create(id="00993B", market=Market.OTC)

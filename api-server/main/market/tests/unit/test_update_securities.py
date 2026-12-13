@@ -132,7 +132,7 @@ def test_stock_moving_to_the_listed_market_is_quoted_there_from_listing() -> Non
     symbols = get_requested_realtime_symbols(get)
     assert "tse_6589.tw" in symbols
     assert "otc_6589.tw" not in symbols
-    assert Security.objects.get(pk="6589").close_price == 61.5
+    assert Security.objects.get(pk="6589").price == 61.5
     assert list(
         History.objects.filter(security_id="6589").values_list("date", "close_price")
     ) == [(_MONDAY, 61.5)]
@@ -341,7 +341,7 @@ def test_delisted_stock_keeps_its_last_quote_and_is_no_longer_fetched() -> None:
         market=Market.TSE,
         quote_date=last_trading_day,
         quantity=30_000_000,
-        close_price=11.8,
+        price=11.8,
         fluct_price=-0.1,
     )
 
@@ -389,7 +389,7 @@ def test_delisted_stock_back_on_a_list_is_listed_again(listing_date: date) -> No
         is_delisted=True,
         quote_date=_SUNDAY - timedelta(days=30),
         quantity=0,
-        close_price=11.8,
+        price=11.8,
         fluct_price=0,
     )
 

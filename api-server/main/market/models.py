@@ -27,7 +27,7 @@ class Security(Model):
     is_delisted = BooleanField(db_default=False)
     quote_date = DateField(null=True)
     quantity = PositiveBigIntegerField(null=True)
-    close_price = FloatField(null=True)
+    price = FloatField(null=True)
     fluct_price = FloatField(null=True)
 
     class Meta:

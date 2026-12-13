@@ -6,7 +6,7 @@ _COPY_QUOTES_SQL = """
 UPDATE security
 SET quote_date = stock_info.date,
     quantity = stock_info.quantity,
-    close_price = stock_info.close_price,
+    price = stock_info.close_price,
     fluct_price = stock_info.fluct_price
 FROM stock_info
 WHERE stock_info.company_id = security.id AND stock_info.close_price > 0
@@ -16,7 +16,7 @@ _RESTORE_QUOTES_SQL = """
 INSERT INTO stock_info (
     company_id, date, quantity, close_price, fluct_price, created_at, updated_at
 )
-SELECT id, quote_date, quantity, close_price, fluct_price, NOW(), NOW()
+SELECT id, quote_date, quantity, price, fluct_price, NOW(), NOW()
 FROM security
 WHERE quote_date IS NOT NULL
 """
@@ -58,7 +58,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name="security",
-            name="close_price",
+            name="price",
             field=models.FloatField(null=True),
         ),
         migrations.AddField(
