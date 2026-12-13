@@ -29,6 +29,7 @@ jobs:
             backend:
               - 'api-server/**'
               - 'scheduler/**'
+              - 'compose.dev.yaml'
               - '.github/workflows/lint-and-test.yaml'
             frontend:
               - 'frontend/**'

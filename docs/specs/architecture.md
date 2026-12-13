@@ -97,7 +97,7 @@ flowchart LR
 
 PR 要通過 `lint-and-test.yaml` 的 lint 與測試才能 merge 進 `main`，這由 `main` 的 GitHub ruleset 的 required status checks 決定，ruleset 的設定不在 repo 裡。
 
-> 設計理由：不用 pre-push hook 在 push 前跑檢查。除了 `tests/integration/`，CI 在每次 PR 更新時都會跑同樣的檢查；hook 能用 `--no-verify` 跳過，也只有自己裝過 hook 的 clone 才有，擋不住沒通過檢查的程式碼，卻讓每次 push 都要等全部檢查跑完。
+> 設計理由：不用 pre-push hook 在 push 前跑檢查。CI 在每次 PR 更新時會跑同樣的檢查，只是不跑 `tests/integration/`，而且後端與前端的檢查只在 PR 改到會影響它們的檔案時才跑；hook 能用 `--no-verify` 跳過，也只有自己裝過 hook 的 clone 才有，擋不住沒通過檢查的程式碼，卻讓每次 push 都要等全部檢查跑完。
 
 ### 前端的 Build
 
