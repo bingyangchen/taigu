@@ -520,8 +520,7 @@ function Market() {
     return row.close === null ? "尚未取得價格" : `目前價格 ${formatClose(row.close)}`;
   };
 
-  // A stock without a price has no volume either, which its price text already says,
-  // and a delisted one no longer trades.
+  // A stock without a price has no volume either, which its price text already says.
   const makeAccessibleVolumeText = (row: MarketRow): string | null => {
     if (row.volume !== null) return `成交量 ${formatVolume(row.volume)}`;
     return row.close === null || row.isDelisted ? null : "目前還沒有成交";

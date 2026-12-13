@@ -406,9 +406,6 @@ def update_securities() -> None:
 
 
 def _get_due_listing(listings: list[_Listing], tomorrow: date) -> _Listing | None:
-    """The listing whose market the security trades in from tomorrow on: the latest
-    one listed by tomorrow.
-    """
     due_listings = [listing for listing in listings if listing.listing_date <= tomorrow]
     return max(due_listings, key=lambda listing: listing.listing_date, default=None)
 
@@ -459,7 +456,7 @@ def _fetch_business(security_id: str) -> str:
     try:
         response = requests.post(
             ThirdPartyApi.company_business,
-            data={  # The form fields of https://mopsov.twse.com.tw/mops/web/t05st03
+            data={
                 "co_id": security_id,
                 "queryName": "co_id",
                 "inpuType": "co_id",
@@ -740,9 +737,6 @@ def _backfill_missing_closes(security_ids: set[str]) -> list[tuple[str, date]]:
 def _store_daily_closes(
     day: date, id_to_quote: dict[str, "_DailyQuote"], security_ids: set[str]
 ) -> set[str]:
-    """Store the closes of `security_ids` that `id_to_quote` has, and return the
-    IDs it stored.
-    """
     stored_ids = security_ids & id_to_quote.keys()
     History.objects.bulk_create(
         [
@@ -862,10 +856,8 @@ def update_material_facts() -> None:
 
 
 def _store_material_facts(market: str, rows: list[dict[str, str]]) -> None:
-    """Store the material facts of the securities in the security table (STOCK-R12).
-
-    A fact is identified by its security and publish time, so of two facts with the
-    same ones, the one later in `rows` is kept.
+    """A fact is identified by its security and publish time, so of two facts with
+    the same ones, the one later in `rows` is kept.
     """
     id_key = "公司代號" if market == Market.TSE else "SecuritiesCompanyCode"
     # The TWSE key really ends with a space; the TPEx key does not.

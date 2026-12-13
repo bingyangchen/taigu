@@ -935,8 +935,6 @@ class TestUpdateAllStocksHistory:
     def test_writes_closes_of_securities_quoted_today_only(
         self, _mock_localdate: Mock
     ) -> None:
-        """A security whose latest quote is from an earlier day, or that has no
-        quote, did not trade today, so it gets no close for today."""
         Security.objects.create(
             id="2330",
             market=Market.TSE,
@@ -1155,8 +1153,6 @@ class TestBackfillSecuritiesHistory:
     def _serve(
         responses: dict[tuple[str, str], Mock | Exception],
     ) -> Callable[..., Mock]:
-        """Serve each (market, date) its response, and a closed day otherwise."""
-
         def get(url: str, params: dict, timeout: int) -> Mock:
             market = next(
                 market

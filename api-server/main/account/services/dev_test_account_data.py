@@ -32,8 +32,6 @@ class _Position:
 
     # A closed position is sold off in its last trade.
     is_closed: bool
-
-    # The security goes ex-dividend on the 15th of these months.
     ex_dividend_months: tuple[int, ...]
     cash_dividend_per_share: Decimal
 

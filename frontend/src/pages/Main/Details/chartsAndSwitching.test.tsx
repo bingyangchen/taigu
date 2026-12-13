@@ -174,7 +174,6 @@ function readPlottedCloses(): [string, number][] {
   return dates.map((date, index) => [date, values[index]]);
 }
 
-/** Calls `quote()` at each request, so a test can change the answer midway. */
 function stub2888Quote(quote: () => Partial<StockInfo>): void {
   backend.on("get", "market/current-stock-info", () => ({
     body: {

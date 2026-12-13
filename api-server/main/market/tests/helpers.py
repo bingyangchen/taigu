@@ -30,8 +30,6 @@ def received_at(moment: datetime) -> Iterator[None]:
 
 
 def make_realtime_quote(symbol: str, day: date, **fields: str) -> dict:
-    """A row of the TWSE realtime API, without any price unless `fields` gives
-    one."""
     return {
         "c": symbol,
         "d": day.strftime("%Y%m%d"),
@@ -46,8 +44,6 @@ def make_realtime_quote(symbol: str, day: date, **fields: str) -> dict:
 
 
 def fetch_realtime_at(moment: datetime, quotes: list[dict]) -> Mock:
-    """Run the realtime fetch at `moment` against a TWSE that answers `quotes`,
-    and return the mock of `requests.get`."""
     response = Mock()
     response.json.return_value = {"msgArray": quotes}
     with (
@@ -69,18 +65,14 @@ def get_requested_realtime_symbols(get: Mock) -> set[str]:
 
 
 class IsinRow(NamedTuple):
-    """A security on an ISIN list (https://isin.twse.com.tw)."""
-
     security_id: str
     name: str
-    category: str  # 有價證券別, such as 股票, 創新板, ETF, or 上市認購(售)權證
+    category: str
     listing_date: date
-    market_label: str  # 市場別: 上市, 上市臺灣創新板, or 上櫃
+    market_label: str
 
 
 def make_security_list(*rows: IsinRow) -> bytes:
-    """An ISIN list page in the format and the encoding TWSE serves: a header row,
-    then each 有價證券別 as a one-cell row followed by its securities."""
     html_rows = [
         "<tr align=center><td bgcolor=#D5FFD5>有價證券代號及名稱 </td>"
         "<td bgcolor=#D5FFD5>國際證券辨識號碼(ISIN Code)</td>"
@@ -113,9 +105,6 @@ SecurityList = bytes | Exception
 
 
 def fake_security_lists(tse: SecurityList, otc: SecurityList) -> Callable[..., Mock]:
-    """A `requests.get` that serves the listed and the OTC ISIN list, or raises the
-    exception given for one."""
-
     def get(url: str, **_kwargs: object) -> Mock:
         content = {
             ThirdPartyApi.security_list[Market.TSE]: tse,
@@ -140,9 +129,6 @@ def make_business_page(business: str) -> str:
 def update_securities_on(
     day: date, tse: SecurityList, otc: SecurityList, business: str | Exception = ""
 ) -> Mock:
-    """Run the 22:30 update of the security table on `day`, and return the mock of
-    `requests.post`, which fetches each new security's business from MOPS."""
-
     def post(_url: str, **_kwargs: object) -> Mock:
         if isinstance(business, Exception):
             raise business
@@ -164,7 +150,6 @@ def update_securities_on(
 def call_view(
     view: Callable[[HttpRequest], HttpResponse], path: str, query: dict[str, str]
 ) -> dict[str, Any]:
-    """Call a view that needs a login and a rate limit as a logged-in user."""
     request = RequestFactory().get(path, query)
     request.user = User.objects.filter(
         oauth_id="view_user"

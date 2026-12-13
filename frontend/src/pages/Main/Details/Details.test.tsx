@@ -76,7 +76,6 @@ vi.mock("../../../components/InventoryHistogram/InventoryHistogram", () => ({
 
 const sendRequest = Api.sendRequest as Mock;
 let price = 23.45;
-// undefined: a backend older than the quote date; null: no quote of the stock yet.
 let quoteDate: string | null | undefined;
 let priceChange = 0;
 let tradedShares = 0;
@@ -793,7 +792,6 @@ test("[STOCK-R5.6] shows the range change beside the range options", async () =>
 
 test("[STOCK-R5.7] shows no range change without closes", async () => {
   vi.setSystemTime(new Date("2026-10-24T10:00:00+08:00"));
-  // A stock the backend has no quote of yet, at a price of 0 (MKT-R10).
   price = 0;
   quoteDate = null;
   await showStandardDetails("/market/1101", "1M");

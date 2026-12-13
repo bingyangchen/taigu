@@ -702,8 +702,6 @@ function Details() {
       ? isWaitingIntradayPrices &&
         (intradayPrices === undefined || !hasStockIntradayPlottedData(intradayPrices))
       : isWaitingHistoricalPrices && historicalChartDateCount === 0;
-  // A backend older than the quote date leaves it out, and then the page shows no
-  // date; null is a stock the backend has no quote of yet (STOCK-R2).
   const quoteDate =
     stockInfo?.date === undefined
       ? null

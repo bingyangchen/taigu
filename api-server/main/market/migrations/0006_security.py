@@ -1,7 +1,5 @@
 from django.db import migrations, models
 
-# stock_info rows with a price of 0 were placeholders that update_company_list
-# created for a security without a quote, so their quotes become null.
 _COPY_QUOTES_SQL = """
 UPDATE security
 SET quote_date = stock_info.date,
