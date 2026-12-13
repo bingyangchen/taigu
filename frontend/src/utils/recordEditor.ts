@@ -9,6 +9,7 @@ import type {
   TradeSide,
 } from "../types";
 import { dateStringToDate, getDaysBetween, getWeekdayName } from "./date";
+import { isDelisted } from "./market";
 
 export const tradeSideToLabel: Record<TradeSide, string> = {
   buy: "買進",
@@ -420,7 +421,7 @@ function roundToCents(value: number): number {
 export function getPriceLimitRange(
   stockInfo: StockInfo | undefined,
 ): PriceRange | null {
-  if (!stockInfo || !(stockInfo.close > 0) || stockInfo.is_delisted) return null;
+  if (!stockInfo || !(stockInfo.close > 0) || isDelisted(stockInfo)) return null;
   const previousClose = stockInfo.close - stockInfo.fluct_price;
   if (!(previousClose > 0)) return null;
   return {

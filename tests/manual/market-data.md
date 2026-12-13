@@ -10,13 +10,13 @@
    ```
 
 5. 用 Google 帳號登入 `https://local.taigu.tw`。
-6. 執行下面的指令準備測試股 T01（名稱是「測試股01」，scheduler 不會更新它），每次執行都會把它的價格重設成 10 元。
+6. 執行下面的指令準備測試股 T01（名稱是「測試股01」，scheduler 不會抓它的行情），每次執行都會把它的價格重設成 10 元，並改回未下市，因為 22:30 更新 `security` table 時，不在一覽表上的 T01 會被記為已下市。
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
    from datetime import date
    from main.market.models import Security
-   Security.objects.update_or_create(pk='T01', defaults={'name': '測試股01', 'market': None, 'business': '', 'quote_date': date.today(), 'quantity': 0, 'close_price': 10.0, 'fluct_price': 0.0})
+   Security.objects.update_or_create(pk='T01', defaults={'name': '測試股01', 'market': None, 'business': '', 'is_delisted': False, 'quote_date': date.today(), 'quantity': 0, 'close_price': 10.0, 'fluct_price': 0.0})
    "
    ```
 
