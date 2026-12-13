@@ -63,7 +63,6 @@ export function makeQuote(sid: string, close: number, fluctPrice = 0): StockInfo
   };
 }
 
-/** A delisted stock's quote, which keeps the price of its last trading day (MKT-R25). */
 export function makeDelistedQuote(
   sid: string,
   close: number,

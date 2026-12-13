@@ -488,7 +488,6 @@ function Market() {
     dispatch(changeMarketSort({ tab: activeTab, sort: { key, direction } }));
   };
 
-  // A stock without a price or a delisted one has no gap and no hint (PLAN-R14).
   const makeNearestPlanText = (sid: string): string | null => {
     const nearestPlan = tradePlans
       .filter((plan) => plan.sid === sid)

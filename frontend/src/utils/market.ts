@@ -74,15 +74,12 @@ export function getClose(stockInfo: StockInfo | undefined): number | null {
   return stockInfo && stockInfo.close > 0 ? stockInfo.close : null;
 }
 
-/** What a page shows in place of a delisted stock's change (MKT-R25). */
 export const DELISTED_TEXT = "已下市";
 
-/** A delisted stock has no change of the day (MKT-R25). */
 export function isDelisted(stockInfo: StockInfo | undefined): boolean {
   return stockInfo?.is_delisted === true;
 }
 
-/** Whether the stock rose (1), fell (-1) or neither (0) today, for 今日上漲 and 今日下跌. */
 export function getDailyDirection(stockInfo: StockInfo | undefined): -1 | 0 | 1 {
   if (!stockInfo || isDelisted(stockInfo)) return 0;
   return Math.sign(stockInfo.fluct_price) as -1 | 0 | 1;
@@ -184,7 +181,6 @@ function makeMarketStockValues(
             context.cashDividendRecords,
           )
         : null,
-    // A stock with no price, or a delisted one, shows no volume (FAV-R10).
     volume:
       close !== null && !delisted && stockInfo?.quantity ? stockInfo.quantity : null,
   };

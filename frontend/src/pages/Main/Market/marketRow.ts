@@ -30,7 +30,6 @@ export function getPriceTone(fluctPrice: number): Tone {
   return fluctPrice > 0 ? "up" : fluctPrice < 0 ? "down" : "neutral";
 }
 
-/** The tone of a row's change, which a delisted stock does not have (MKT-R25). */
 export function getChangeTone(row: MarketStockValues): Tone {
   return row.isDelisted ? "neutral" : getPriceTone(row.fluctPrice);
 }

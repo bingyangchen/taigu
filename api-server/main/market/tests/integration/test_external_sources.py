@@ -1,5 +1,5 @@
 """Check that the outside services main.market.services parses still answer in
-the format it expects. CI does not run these, because they need the network."""
+the format it expects."""
 
 from main.market import Market
 from main.market.services import _fetch_business, _fetch_security_list

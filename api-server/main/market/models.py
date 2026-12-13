@@ -19,16 +19,12 @@ from main.market import Frequency, Market, SecurityType
 
 
 class Security(Model):
-    # The security code, such as "2330" or "0050", not a serial number. A code
-    # never passes to another security (docs/specs/architecture.md, Data Model).
     id = CharField(max_length=32, primary_key=True)
     name = CharField(max_length=32)
     market = CharField(max_length=4, choices=Market.CHOICES, null=True)
     security_type = CharField(max_length=16, choices=SecurityType.CHOICES, null=True)
     business = TextField(db_default="")
     is_delisted = BooleanField(db_default=False)
-
-    # The quote of the latest trading day; all null until the first quote.
     quote_date = DateField(null=True)
     quantity = PositiveBigIntegerField(null=True)
     close_price = FloatField(null=True)

@@ -1178,8 +1178,6 @@ class TestBackfillSecuritiesHistory:
     def test_fills_in_each_missing_date_from_the_market_that_quotes_it(
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
-        """The listed market is asked first and the OTC market only for what it
-        lacks, and a security that was not asked for gets no close."""
         mock_get.side_effect = self._serve(
             {
                 (Market.TSE, "20261019"): _make_tse_quotes_response([_2330_ON_TSE]),
@@ -1284,7 +1282,6 @@ class TestUpdateMaterialFacts:
 def _make_material_fact(
     market: str, security_id: str, title: str, published_at: datetime
 ) -> dict[str, str]:
-    """A row of the TWSE or the TPEx material facts API."""
     published_at = timezone.localtime(published_at)
     row = {
         "發言日期": f"{published_at.year - 1911:03d}{published_at:%m%d}",  # ROC

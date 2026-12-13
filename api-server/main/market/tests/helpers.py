@@ -1,6 +1,3 @@
-"""Fakes of the outside services that main.market.services calls, shared by the
-market tests."""
-
 import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -63,7 +60,6 @@ def fetch_realtime_at(moment: datetime, quotes: list[dict]) -> Mock:
 
 
 def get_requested_realtime_symbols(get: Mock) -> set[str]:
-    """The symbols, such as tse_2330.tw, that the realtime fetch asked TWSE for."""
     prefix = ThirdPartyApi.realtime["stock"]
     return {
         symbol
@@ -133,7 +129,6 @@ def fake_security_lists(tse: SecurityList, otc: SecurityList) -> Callable[..., M
 
 
 def make_business_page(business: str) -> str:
-    """The MOPS 公司基本資料 page, which lists the 主要經營業務 in a row of its own."""
     return (
         "<html><body><table>"
         "<tr><th>公司名稱</th><td>名稱</td></tr>"

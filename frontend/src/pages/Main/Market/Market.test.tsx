@@ -53,7 +53,6 @@ function makeStockPrice(
   return { sid, name, close, fluct_price: fluctPrice, quantity };
 }
 
-// 2888 (新光金), delisted, at the price, change and volume of its last trading day.
 const DELISTED_2888 = {
   ...makeStockPrice("2888", "新光金", 11.8, 0.1, 5_000_000),
   is_delisted: true,

@@ -76,7 +76,8 @@ def fetch_and_store_realtime_stock_info() -> None:
     db_connection_count = 4
     logger.info("Start fetching realtime sotck info. Batch size: %d", batch_size)
 
-    # The realtime API answers a code only under its own market's prefix.
+    # Tested on the TWSE realtime API in production: it answers a code only under
+    # its own market's prefix, such as tse_6589.tw and not otc_6589.tw.
     query_set = Security.objects.filter(market__isnull=False, is_delisted=False).values(
         "pk", "market"
     )
@@ -322,19 +323,15 @@ def _store_market_index_per_minute(
 
 
 class _Listing(NamedTuple):
-    """A security as the listed or the OTC list shows it."""
-
     security_id: str
     name: str
-    category: str  # 有價證券別
+    category: str
     listing_date: date
     market: str
 
 
 def update_securities() -> None:
-    """Update the security table from the listed and OTC lists (MKT-R10, MKT-R25).
-
-    Raises without changing the table when a list cannot be fetched or lists no
+    """Raises without changing the table when a list cannot be fetched or lists no
     security.
     """
     logger.info("Start updating securities.")
@@ -430,9 +427,7 @@ def _fetch_security_list(market: str) -> list[_Listing]:
 
 
 def _parse_security_list(html: str, market: str) -> list[_Listing]:
-    """Return each security on the listed or the OTC list.
-
-    The list groups securities by 有價證券別, and a row with a single cell names the
+    """The list groups securities by 有價證券別, and a row with a single cell names the
     group below it. A security's row holds its code and its name, separated by a
     full-width space, its ISIN code, its listing date, such as 2026/12/15, and more.
     The listed list also holds the 創新板 stocks, whose 市場別 is 上市臺灣創新板.

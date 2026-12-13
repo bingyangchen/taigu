@@ -167,7 +167,6 @@ test("[STOCK-R5.1] plots the 1Q closes up to today's price", async () => {
   });
 });
 
-/** The dates and closes that the price chart draws. */
 function readPlottedCloses(): [string, number][] {
   const option = getChartOption(priceChart());
   const dates = (option.xAxis as { data: string[] }).data;
@@ -175,7 +174,7 @@ function readPlottedCloses(): [string, number][] {
   return dates.map((date, index) => [date, values[index]]);
 }
 
-/** Answers 2888's quote with `quote()`, read at each request. */
+/** Calls `quote()` at each request, so a test can change the answer midway. */
 function stub2888Quote(quote: () => Partial<StockInfo>): void {
   backend.on("get", "market/current-stock-info", () => ({
     body: {

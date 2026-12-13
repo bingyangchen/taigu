@@ -104,10 +104,7 @@ const CHART_MODE_OPTIONS: SegmentedControlOption[] = [
   ...HISTORY_RANGE_OPTIONS,
 ];
 
-/**
- * The chart a stock shows: a delisted stock has no 今日, so it shows 1M instead, and
- * the user's choice stays for the next stock (STOCK-R5).
- */
+/** Leaves the user's choice as it is, so the next stock that is not delisted shows it. */
 function getShownChartMode(
   chosenMode: StockDetailChartMode,
   isStockDelisted: boolean,

@@ -200,7 +200,6 @@ def test_renamed_company_reaches_synced_trade_records_and_search() -> None:
             subject_id=record.pk,
             operation=DataChangeLog.Operation.UPSERT,
         )
-    # Device A loads the history page before the update.
     request = RequestFactory().get("/api/trade-records/")
     request.user = user
     snapshot = json.loads(list_trade_records(request).content)
@@ -226,7 +225,6 @@ def test_renamed_company_reaches_synced_trade_records_and_search() -> None:
             DataChangeLog.Operation.UPSERT,
         )
     ]
-    # Device A reloads the history page.
     request = RequestFactory().get(
         "/api/trade-records/", {"since_revision": snapshot["last_revision"]}
     )
@@ -384,8 +382,6 @@ def test_delisted_stock_keeps_its_last_quote_and_is_no_longer_fetched() -> None:
     ids=["listed_tomorrow", "listed_after_tomorrow"],
 )
 def test_delisted_stock_back_on_a_list_is_listed_again(listing_date: date) -> None:
-    """A delisted stock back on a list is listed again whatever its listing
-    date."""
     Security.objects.create(
         id="2888",
         name="新光金",
@@ -473,7 +469,6 @@ def test_new_company_gets_its_business_from_mops() -> None:
 
 @pytest.mark.django_db
 def test_existing_security_is_not_fetched_from_mops_again() -> None:
-    """The business is fetched only when a company joins the table (STOCK-R11)."""
     Security.objects.create(
         id="2330", name="台積電", market=Market.TSE, business="舊的"
     )
