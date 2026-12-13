@@ -8,6 +8,7 @@ import { store } from "../../../redux/store";
 import { COLORS } from "../../../styles/tokens";
 import { STANDARD_ACCOUNT } from "../../../testing/account";
 import {
+  makeDelistedQuote,
   makeQuote,
   renderAppWithRecords,
   SID_TO_COMPANY_NAME,
@@ -151,6 +152,31 @@ test("[HOLD-R4.2] values a holding without a price at 0", async () => {
   await waitFor(() => expectDollars("市值", "0"));
 });
 
+test("[HOLD-R4.3] values a delisted holding at its last price", async () => {
+  renderAppWithRecords("/market/holding/2888", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [trade("2024-01-02", "2888", 10, 1000)],
+    quotes: { "2888": makeDelistedQuote("2888", 11.8, 0.1) },
+  });
+  await waitForMainToLoad();
+
+  await waitFor(() => expectDollars("市值", "11,800"));
+});
+
+test("[MKT-R25.4] shows 已下市 in place of a delisted holding's change", async () => {
+  renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [trade("2024-01-02", "2888", 10, 1000)],
+    quotes: { "2888": makeDelistedQuote("2888", 11.8, 0.1) },
+  });
+  await waitForMainToLoad();
+
+  await waitFor(() =>
+    expect(within(holdingRow("2888")).getByText("已下市")).toBeVisible(),
+  );
+  expect(within(holdingRow("2888")).getByText("11.8")).toBeVisible();
+});
+
 test("[HOLD-R5.1] shows a new price after the refresh interval", async () => {
   // Only the refresh's interval: IndexedDB and the requests run on the other timers.
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -238,6 +264,25 @@ test("[HOLD-R7.2] keeps the counts while searching and leaves out an unpriced ho
   expect(getByCombinedText("持股檔數3")).toBeInTheDocument();
   expect(getByCombinedText("今日上漲1")).toBeInTheDocument();
   expect(getByCombinedText("今日下跌1")).toBeInTheDocument();
+});
+
+test("[HOLD-R7.3] leaves a delisted holding out of the day's counts", async () => {
+  renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 1000),
+      trade("2024-01-02", "2888", 10, 1000),
+    ],
+    quotes: {
+      "2330": makeQuote("2330", 600, 5),
+      "2888": makeDelistedQuote("2888", 11.8, 0.1),
+    },
+  });
+  await waitForMainToLoad();
+
+  expect(getByCombinedText("持股檔數2")).toBeInTheDocument();
+  expect(getByCombinedText("今日上漲1")).toBeInTheDocument();
+  expect(getByCombinedText("今日下跌0")).toBeInTheDocument();
 });
 
 test("[HOLD-R8.1] offers a new trade record when every stock is sold", async () => {

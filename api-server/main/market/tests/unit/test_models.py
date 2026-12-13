@@ -1,6 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
-from unittest.mock import Mock, patch
 
 import pytest
 from django.db import DataError, IntegrityError
@@ -8,269 +7,79 @@ from django.db import DataError, IntegrityError
 from main.account import OAuthOrganization
 from main.account.models import User
 from main.cash_dividend.models import CashDividendRecord
-from main.market import Frequency, SecurityType, TradeType, UnknownStockIdError
+from main.market import Frequency, Market, SecurityType
 from main.market.models import (
-    Company,
-    CompanyManager,
     History,
     MarketIndexHistory,
     MarketIndexPerMinute,
     MaterialFact,
-    StockInfo,
+    Security,
     StockPricePerMinute,
 )
 from main.trade_record.models import TradeRecord
 
 
 @pytest.mark.django_db
-class TestCompanyManager:
+class TestSecurityModel:
     @pytest.fixture
-    def manager(self) -> CompanyManager:
-        manager = CompanyManager()
-        manager.model = Company
-        return manager
-
-    def test_get_or_create_existing_company(self, manager: CompanyManager) -> None:
-        existing_company = Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Testing business",
-        )
-
-        company, created = manager.get_or_create(pk="1234")
-
-        assert not created
-        assert company.stock_id == "1234"
-        assert company == existing_company
-
-    def test_get_or_create_missing_stock_id(self, manager: CompanyManager) -> None:
-        with pytest.raises(TypeError, match="missing 1 required argument: 'stock_id'"):
-            manager.get_or_create()
-
-    @patch("main.market.models.CompanyManager.fetch_company_info")
-    def test_get_or_create_new_company(
-        self, mock_fetch: Mock, manager: CompanyManager
-    ) -> None:
-        mock_fetch.return_value = {
-            "name": "New Company",
-            "trade_type": TradeType.TSE,
-            "security_type": SecurityType.STOCK,
-            "business": "New business",
-        }
-
-        company, created = manager.get_or_create(stock_id="5678")
-
-        assert created
-        assert company.stock_id == "5678"
-        assert company.name == "New Company"
-        assert company.trade_type == TradeType.TSE
-        assert company.business == "New business"
-        mock_fetch.assert_called_once_with("5678")
-
-    @patch("main.market.models.CompanyManager.fetch_company_info")
-    def test_get_or_create_with_custom_defaults(
-        self, mock_fetch: Mock, manager: CompanyManager
-    ) -> None:
-        mock_fetch.return_value = {
-            "name": "Fetched Company",
-            "trade_type": TradeType.OTC,
-            "business": "Fetched business",
-        }
-
-        defaults = {
-            "name": "Custom Company",
-            "trade_type": TradeType.TSE,
-            "security_type": SecurityType.STOCK,
-            "business": "Custom business",
-        }
-
-        company, created = manager.get_or_create(stock_id="9999", defaults=defaults)
-
-        assert created
-        assert company.stock_id == "9999"
-        assert company.name == "Custom Company"
-        assert company.trade_type == TradeType.TSE
-        assert company.business == "Custom business"
-        mock_fetch.assert_not_called()
-
-    @patch("requests.post")
-    @patch("main.market.models.PyQuery")
-    def test_fetch_company_info_success(
-        self, mock_pyquery: Mock, mock_post: Mock
-    ) -> None:
-        mock_basic_response = Mock()
-        mock_basic_response.text = "<html>basic info</html>"
-
-        mock_business_response = Mock()
-        mock_business_response.text = "<html>business info</html>"
-
-        mock_post.side_effect = [mock_basic_response, mock_business_response]
-
-        mock_basic_doc = Mock()
-        mock_basic_doc.find.side_effect = [
-            Mock(text=Mock(return_value="Test Company")),
-            Mock(text=Mock(return_value="上市")),
-            Mock(text=Mock(return_value="股票")),
-        ]
-
-        mock_business_doc = Mock()
-        mock_business_doc.return_value.filter.return_value.return_value.text.return_value = "  Main Business  "
-
-        mock_pyquery.side_effect = [mock_basic_doc, mock_business_doc]
-
-        result = CompanyManager.fetch_company_info("1234")
-
-        assert result == {
-            "name": "Test Company",
-            "trade_type": TradeType.TSE,
-            "security_type": SecurityType.STOCK,
-            "business": "MainBusiness",
-        }
-
-    @patch("requests.post")
-    @patch("main.market.models.PyQuery")
-    def test_fetch_company_info_unknown_stock_id(
-        self, mock_pyquery: Mock, mock_post: Mock
-    ) -> None:
-        mock_response = Mock()
-        mock_response.text = "<html></html>"
-        mock_post.return_value = mock_response
-
-        mock_doc = Mock()
-        mock_doc.find.side_effect = [
-            Mock(text=Mock(return_value="")),
-            Mock(text=Mock(return_value="上市")),
-            Mock(text=Mock(return_value="股票")),
-        ]
-        mock_pyquery.return_value = mock_doc
-
-        with pytest.raises(UnknownStockIdError, match="Unknown Stock ID: 1234"):
-            CompanyManager.fetch_company_info("1234")
-
-    @pytest.mark.scenario("STOCK-R11.1")
-    @patch("requests.post")
-    @patch("main.market.models.PyQuery")
-    @patch("main.market.models.logger")
-    def test_fetch_company_info_business_request_fails(
-        self, mock_logger: Mock, mock_pyquery: Mock, mock_post: Mock
-    ) -> None:
-        mock_basic_response = Mock()
-        mock_basic_response.text = "<html>basic info</html>"
-
-        mock_post.side_effect = [mock_basic_response, Exception("Network error")]
-
-        mock_basic_doc = Mock()
-        mock_basic_doc.find.side_effect = [
-            Mock(text=Mock(return_value="Test Company")),
-            Mock(text=Mock(return_value="上市")),
-            Mock(text=Mock(return_value="股票")),
-        ]
-        mock_pyquery.return_value = mock_basic_doc
-
-        result = CompanyManager.fetch_company_info("1234")
-
-        assert result == {
-            "name": "Test Company",
-            "trade_type": TradeType.TSE,
-            "security_type": SecurityType.STOCK,
-            "business": "",
-        }
-        mock_logger.error.assert_called_once_with("Failed to fetch business for 1234")
-
-
-@pytest.mark.django_db
-class TestCompanyModel:
-    @pytest.fixture
-    def company_data(self) -> dict[str, Any]:
+    def security_data(self) -> dict[str, Any]:
         return {
-            "stock_id": "1234",
+            "id": "1234",
             "name": "Test Company",
-            "trade_type": TradeType.TSE,
+            "market": Market.TSE,
             "security_type": SecurityType.STOCK,
             "business": "Test business",
         }
 
-    def test_company_creation(self, company_data: dict[str, Any]) -> None:
-        company = Company.objects.create(**company_data)
+    def test_security_creation(self, security_data: dict[str, Any]) -> None:
+        security = Security.objects.create(**security_data)
 
-        assert company.stock_id == "1234"
-        assert company.name == "Test Company"
-        assert company.trade_type == TradeType.TSE
-        assert company.business == "Test business"
+        assert security.pk == "1234"
+        assert security.name == "Test Company"
+        assert security.market == Market.TSE
+        assert security.business == "Test business"
 
-    def test_company_primary_key(self, company_data: dict[str, Any]) -> None:
-        company = Company.objects.create(**company_data)
+    def test_new_security_is_listed_and_has_no_quote(
+        self, security_data: dict[str, Any]
+    ) -> None:
+        Security.objects.create(**security_data)
 
-        assert company.pk == "1234"
-        assert company.stock_id == "1234"
+        security = Security.objects.get(pk="1234")
+        assert security.is_delisted is False
+        assert (
+            security.quote_date,
+            security.quantity,
+            security.price,
+            security.fluct_price,
+        ) == (None, None, None, None)
 
-    def test_company_trade_type_choices(self, company_data: dict[str, Any]) -> None:
-        company_data["trade_type"] = TradeType.TSE
-        company = Company.objects.create(**company_data)
-        assert company.trade_type == TradeType.TSE
+    def test_security_market_choices(self, security_data: dict[str, Any]) -> None:
+        security_data["market"] = Market.TSE
+        security = Security.objects.create(**security_data)
+        assert security.market == Market.TSE
 
-        company_data["stock_id"] = "5678"
-        company_data["trade_type"] = TradeType.OTC
-        company2 = Company.objects.create(**company_data)
-        assert company2.trade_type == TradeType.OTC
+        security_data["id"] = "5678"
+        security_data["market"] = Market.OTC
+        security2 = Security.objects.create(**security_data)
+        assert security2.market == Market.OTC
 
-    def test_company_unique_constraint(self, company_data: dict[str, Any]) -> None:
-        Company.objects.create(**company_data)
+    def test_security_unique_constraint(self, security_data: dict[str, Any]) -> None:
+        Security.objects.create(**security_data)
 
         with pytest.raises(IntegrityError):
-            Company.objects.create(**company_data)
+            Security.objects.create(**security_data)
 
-    def test_company_name_max_length(self, company_data: dict[str, Any]) -> None:
-        company_data["name"] = "a" * 33
-
-        with pytest.raises((IntegrityError, ValueError, DataError)):
-            Company.objects.create(**company_data)
-
-    def test_company_stock_id_max_length(self, company_data: dict[str, Any]) -> None:
-        company_data["stock_id"] = "a" * 33
+    def test_security_name_max_length(self, security_data: dict[str, Any]) -> None:
+        security_data["name"] = "a" * 33
 
         with pytest.raises((IntegrityError, ValueError, DataError)):
-            Company.objects.create(**company_data)
+            Security.objects.create(**security_data)
 
+    def test_security_id_max_length(self, security_data: dict[str, Any]) -> None:
+        security_data["id"] = "a" * 33
 
-@pytest.mark.django_db
-class TestStockInfoModel:
-    @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
-        )
-
-    @pytest.fixture
-    def stock_info_data(self, company: Company) -> dict[str, Any]:
-        return {
-            "company": company,
-            "date": date.today(),
-            "quantity": 1000000,
-            "close_price": 100.5,
-            "fluct_price": 2.3,
-        }
-
-    def test_stock_info_creation(self, stock_info_data: dict[str, Any]) -> None:
-        stock_info = StockInfo.objects.create(**stock_info_data)
-
-        assert stock_info.company.stock_id == "1234"
-        assert stock_info.date == date.today()
-        assert stock_info.quantity == 1000000
-        assert stock_info.close_price == 100.5
-        assert stock_info.fluct_price == 2.3
-
-    def test_stock_info_cascade_delete(self, stock_info_data: dict[str, Any]) -> None:
-        company = stock_info_data["company"]
-        stock_info = StockInfo.objects.create(**stock_info_data)
-
-        company.delete()
-
-        assert not StockInfo.objects.filter(pk=stock_info.pk).exists()
+        with pytest.raises((IntegrityError, ValueError, DataError)):
+            Security.objects.create(**security_data)
 
 
 @pytest.mark.django_db
@@ -278,7 +87,7 @@ class TestMarketIndexPerMinuteModel:
     @pytest.fixture
     def market_index_data(self) -> dict[str, Any]:
         return {
-            "market": TradeType.TSE,
+            "market": Market.TSE,
             "date": date.today(),
             "number": 30,
             "price": 15000.5,
@@ -288,7 +97,7 @@ class TestMarketIndexPerMinuteModel:
     def test_market_index_creation(self, market_index_data: dict[str, Any]) -> None:
         market_index = MarketIndexPerMinute.objects.create(**market_index_data)
 
-        assert market_index.market == TradeType.TSE
+        assert market_index.market == Market.TSE
         assert market_index.date == date.today()
         assert market_index.number == 30
         assert market_index.price == 15000.5
@@ -316,15 +125,15 @@ class TestMarketIndexPerMinuteModel:
 @pytest.mark.django_db
 class TestStockPricePerMinuteModel:
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="2330", name="台積電", trade_type=TradeType.TSE, business="半導體"
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="2330", name="台積電", market=Market.TSE, business="半導體"
         )
 
     @pytest.fixture
-    def stock_price_data(self, company: Company) -> dict[str, Any]:
+    def stock_price_data(self, security: Security) -> dict[str, Any]:
         return {
-            "company": company,
+            "security": security,
             "date": date.today(),
             "number": 30,
             "price": 600.0,
@@ -336,7 +145,7 @@ class TestStockPricePerMinuteModel:
     ) -> None:
         stock_price = StockPricePerMinute.objects.create(**stock_price_data)
 
-        assert stock_price.company.pk == "2330"
+        assert stock_price.security.pk == "2330"
         assert stock_price.date == date.today()
         assert stock_price.number == 30
         assert stock_price.price == 600.0
@@ -366,7 +175,7 @@ class TestMarketIndexHistoryModel:
     @pytest.fixture
     def market_index_history_data(self) -> dict[str, Any]:
         return {
-            "market": TradeType.TSE,
+            "market": Market.TSE,
             "date": date.today(),
             "close_price": 15000.5,
             "revision": 1,
@@ -379,7 +188,7 @@ class TestMarketIndexHistoryModel:
             **market_index_history_data
         )
 
-        assert market_index_history.market == TradeType.TSE
+        assert market_index_history.market == Market.TSE
         assert market_index_history.date == date.today()
         assert market_index_history.close_price == 15000.5
 
@@ -395,18 +204,15 @@ class TestMarketIndexHistoryModel:
 @pytest.mark.django_db
 class TestHistoryModel:
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="1234", name="Test Company", market=Market.TSE, business="Test business"
         )
 
     @pytest.fixture
-    def history_data(self, company: Company) -> dict[str, Any]:
+    def history_data(self, security: Security) -> dict[str, Any]:
         return {
-            "company": company,
+            "security": security,
             "frequency": Frequency.DAILY,
             "date": date.today(),
             "quantity": 1000000,
@@ -416,7 +222,7 @@ class TestHistoryModel:
     def test_history_creation(self, history_data: dict[str, Any]) -> None:
         history = History.objects.create(**history_data)
 
-        assert history.company.stock_id == "1234"
+        assert history.security.pk == "1234"
         assert history.frequency == Frequency.DAILY
         assert history.date == date.today()
         assert history.quantity == 1000000
@@ -449,18 +255,15 @@ class TestHistoryModel:
 @pytest.mark.django_db
 class TestMaterialFactModel:
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="1234", name="Test Company", market=Market.TSE, business="Test business"
         )
 
     @pytest.fixture
-    def material_fact_data(self, company: Company) -> dict[str, Any]:
+    def material_fact_data(self, security: Security) -> dict[str, Any]:
         return {
-            "company": company,
+            "security": security,
             "date_time": datetime.now(UTC),
             "title": "Important Announcement",
             "description": "This is an important announcement for shareholders",
@@ -469,7 +272,7 @@ class TestMaterialFactModel:
     def test_material_fact_creation(self, material_fact_data: dict[str, Any]) -> None:
         material_fact = MaterialFact.objects.create(**material_fact_data)
 
-        assert material_fact.company.stock_id == "1234"
+        assert material_fact.security.pk == "1234"
         assert material_fact.title == "Important Announcement"
         assert (
             material_fact.description
@@ -497,19 +300,16 @@ class TestTradeRecordModel:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="1234", name="Test Company", market=Market.TSE, business="Test business"
         )
 
     @pytest.fixture
-    def trade_record_data(self, user: User, company: Company) -> dict[str, Any]:
+    def trade_record_data(self, user: User, security: Security) -> dict[str, Any]:
         return {
             "owner": user,
-            "company": company,
+            "security": security,
             "deal_time": date.today(),
             "deal_price": 100.5,
             "deal_quantity": 1000,
@@ -520,20 +320,20 @@ class TestTradeRecordModel:
         trade_record = TradeRecord.objects.create(**trade_record_data)
 
         assert trade_record.owner.username == "testuser"
-        assert trade_record.company.stock_id == "1234"
+        assert trade_record.security.pk == "1234"
         assert trade_record.deal_time == date.today()
         assert trade_record.deal_price == 100.5
         assert trade_record.deal_quantity == 1000
         assert trade_record.handling_fee == 50
 
-    def test_trade_record_company_protect_delete(
+    def test_trade_record_security_protect_delete(
         self, trade_record_data: dict[str, Any]
     ) -> None:
-        company = trade_record_data["company"]
+        security = trade_record_data["security"]
         TradeRecord.objects.create(**trade_record_data)
 
         with pytest.raises((IntegrityError, Exception)):
-            company.delete()
+            security.delete()
 
     def test_trade_record_user_cascade_delete(
         self, trade_record_data: dict[str, Any]
@@ -558,19 +358,16 @@ class TestCashDividendRecordModel:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="1234", name="Test Company", market=Market.TSE, business="Test business"
         )
 
     @pytest.fixture
-    def cash_dividend_data(self, user: User, company: Company) -> dict[str, Any]:
+    def cash_dividend_data(self, user: User, security: Security) -> dict[str, Any]:
         return {
             "owner": user,
-            "company": company,
+            "security": security,
             "deal_time": date.today(),
             "cash_dividend": 500,
         }
@@ -581,18 +378,18 @@ class TestCashDividendRecordModel:
         cash_dividend = CashDividendRecord.objects.create(**cash_dividend_data)
 
         assert cash_dividend.owner.username == "testuser"
-        assert cash_dividend.company.stock_id == "1234"
+        assert cash_dividend.security.pk == "1234"
         assert cash_dividend.deal_time == date.today()
         assert cash_dividend.cash_dividend == 500
 
-    def test_cash_dividend_record_company_protect_delete(
+    def test_cash_dividend_record_security_protect_delete(
         self, cash_dividend_data: dict[str, Any]
     ) -> None:
-        company = cash_dividend_data["company"]
+        security = cash_dividend_data["security"]
         CashDividendRecord.objects.create(**cash_dividend_data)
 
         with pytest.raises((IntegrityError, Exception)):
-            company.delete()
+            security.delete()
 
     def test_cash_dividend_record_user_cascade_delete(
         self, cash_dividend_data: dict[str, Any]

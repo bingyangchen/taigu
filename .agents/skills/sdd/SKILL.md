@@ -34,7 +34,7 @@ A plan buys three things that a change does not:
 
 - The user approves the spec text and every decision before any code is written, so a wrong direction costs only documents.
 - The implementer starts from the documents alone, so the gaps that the planning conversation would fill from memory show up while the plan can still change.
-- The plan's "決策" keeps the full discussion of each decision, and the rationales in the specs link to it.
+- The plan's "決策" keeps the full discussion of each decision that a later agent might reopen, and the rationales in the specs link to it.
 
 It costs two sessions, two stops for the user, and a spec review before approval. Recommend a plan when the work needs what it buys. These signals usually mean it does:
 

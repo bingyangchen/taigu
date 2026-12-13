@@ -22,6 +22,7 @@ import {
 import { updateHeaderTitle } from "../../../redux/slices/MainPageSlice";
 import type { TradePlan } from "../../../types";
 import Env from "../../../utils/env";
+import { sortTradePlansByGap } from "../../../utils/market";
 import { tradeSideToLabel } from "../../../utils/recordEditor";
 import { useListViewSaving, useSavedListView } from "../useListViewHistory";
 import styles from "./Plans.module.scss";
@@ -51,8 +52,8 @@ function Plans() {
     };
   }, [dispatch]);
 
-  const filteredAndSortedPlans = tradePlans
-    .filter((plan) => {
+  const filteredAndSortedPlans = sortTradePlansByGap(
+    tradePlans.filter((plan) => {
       if (searchKeyword && ["買", "賣"].includes(searchKeyword)) {
         return plan.plan_type === (searchKeyword === "買" ? "buy" : "sell");
       } else if (searchKeyword) {
@@ -61,18 +62,9 @@ function Plans() {
         );
       }
       return true;
-    })
-    .sort((a, b) => {
-      let pa = a.target_price;
-      let pb = b.target_price;
-      if (a.sid in sidStockInfoMap) {
-        pa = sidStockInfoMap[a.sid].close;
-      }
-      if (b.sid in sidStockInfoMap) {
-        pb = sidStockInfoMap[b.sid].close;
-      }
-      return Math.abs(a.target_price - pa) / pa - Math.abs(b.target_price - pb) / pb;
-    });
+    }),
+    sidStockInfoMap,
+  );
 
   const makeEditModal = (
     plan: TradePlan,

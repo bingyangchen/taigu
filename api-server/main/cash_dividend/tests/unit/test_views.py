@@ -15,8 +15,8 @@ from main.cash_dividend.models import CashDividendRecord
 from main.cash_dividend.views import _create as create
 from main.cash_dividend.views import _list as list_view
 from main.cash_dividend.views import update_or_delete
-from main.market import TradeType
-from main.market.models import Company
+from main.market import Market
+from main.market.models import Security
 
 
 @pytest.mark.django_db
@@ -35,36 +35,30 @@ class TestCashDividendRecordListView:
         )
 
     @pytest.fixture
-    def companies(self) -> list[Company]:
+    def securities(self) -> list[Security]:
         return [
-            Company.objects.create(
-                stock_id="1234",
-                name="Company A",
-                trade_type=TradeType.TSE,
-                business="Business A",
+            Security.objects.create(
+                id="1234", name="Company A", market=Market.TSE, business="Business A"
             ),
-            Company.objects.create(
-                stock_id="5678",
-                name="Company B",
-                trade_type=TradeType.OTC,
-                business="Business B",
+            Security.objects.create(
+                id="5678", name="Company B", market=Market.OTC, business="Business B"
             ),
         ]
 
     @pytest.fixture
     def cash_dividend_records(
-        self, user: User, companies: list[Company]
+        self, user: User, securities: list[Security]
     ) -> list[CashDividendRecord]:
         return [
             CashDividendRecord.objects.create(
                 owner=user,
-                company=companies[0],
+                security=securities[0],
                 deal_time=date(2023, 12, 1),
                 cash_dividend=1000,
             ),
             CashDividendRecord.objects.create(
                 owner=user,
-                company=companies[1],
+                security=securities[1],
                 deal_time=date(2023, 12, 2),
                 cash_dividend=2000,
             ),
@@ -215,17 +209,14 @@ class TestCashDividendRecordCreateView:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="1234", name="Test Company", market=Market.TSE, business="Test business"
         )
 
     @pytest.mark.scenario("REC-R2.1")
     def test_create_valid_cash_dividend_record(
-        self, request_factory: RequestFactory, user: User, company: Company
+        self, request_factory: RequestFactory, user: User, security: Security
     ) -> None:
         payload = {"deal_time": "2023-12-01", "sid": "1234", "cash_dividend": 1500}
 
@@ -247,7 +238,7 @@ class TestCashDividendRecordCreateView:
         assert data["cash_dividend"] == 1500
         assert data["deal_time"] == "2023-12-01"
 
-        assert CashDividendRecord.objects.filter(owner=user, company=company).exists()
+        assert CashDividendRecord.objects.filter(owner=user, security=security).exists()
 
     @pytest.mark.scenario("REC-R5.1")
     def test_create_missing_required_fields(
@@ -291,7 +282,7 @@ class TestCashDividendRecordCreateView:
 
     @pytest.mark.scenario("REC-R5.2", "REC-R5.3")
     def test_create_edge_cases(
-        self, request_factory: RequestFactory, user: User, company: Company
+        self, request_factory: RequestFactory, user: User, security: Security
     ) -> None:
         payload = {"deal_time": "2023-12-01", "sid": "1234", "cash_dividend": 0}
         request = request_factory.post(
@@ -320,7 +311,7 @@ class TestCashDividendRecordCreateView:
         )
 
     @pytest.mark.scenario("REC-R5.4")
-    def test_create_unknown_stock_id(
+    def test_create_unknown_sid(
         self, request_factory: RequestFactory, user: User
     ) -> None:
         payload = {
@@ -345,7 +336,7 @@ class TestCashDividendRecordCreateView:
         assert data["message"] == "Unknown Stock ID"
 
     def test_create_invalid_date_format(
-        self, request_factory: RequestFactory, user: User, company: Company
+        self, request_factory: RequestFactory, user: User, security: Security
     ) -> None:
         payload = {"deal_time": "invalid-date", "sid": "1234", "cash_dividend": 1500}
 
@@ -383,18 +374,20 @@ class TestCashDividendRecordUpdateOrDeleteView:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="1234", name="Test Company", market=Market.TSE, business="Test business"
         )
 
     @pytest.fixture
-    def cash_dividend_record(self, user: User, company: Company) -> CashDividendRecord:
+    def cash_dividend_record(
+        self, user: User, security: Security
+    ) -> CashDividendRecord:
         return CashDividendRecord.objects.create(
-            owner=user, company=company, deal_time=date(2023, 12, 1), cash_dividend=1000
+            owner=user,
+            security=security,
+            deal_time=date(2023, 12, 1),
+            cash_dividend=1000,
         )
 
     @pytest.mark.scenario("REC-R8.2")
@@ -402,7 +395,7 @@ class TestCashDividendRecordUpdateOrDeleteView:
         self,
         request_factory: RequestFactory,
         user: User,
-        company: Company,
+        security: Security,
         cash_dividend_record: CashDividendRecord,
     ) -> None:
         payload = {"deal_time": "2023-12-02", "sid": "1234", "cash_dividend": 2000}
@@ -448,7 +441,7 @@ class TestCashDividendRecordUpdateOrDeleteView:
         assert data["message"] == "Data Not Sufficient"
 
     @pytest.mark.scenario("REC-R5.4")
-    def test_update_unknown_stock_id(
+    def test_update_unknown_sid(
         self,
         request_factory: RequestFactory,
         user: User,
@@ -528,7 +521,7 @@ class TestCashDividendRecordUpdateOrDeleteView:
         assert isinstance(response, JsonResponse)
         assert (
             response.status_code == 400
-        )  # From the unknown stock ID; this test creates no company 1234
+        )  # From the unknown stock ID; this test creates no security 1234
 
         data = json.loads(response.content)
         assert "message" in data
@@ -537,7 +530,7 @@ class TestCashDividendRecordUpdateOrDeleteView:
     def test_delete_other_users_record(
         self,
         request_factory: RequestFactory,
-        company: Company,
+        security: Security,
         cash_dividend_record: CashDividendRecord,
     ) -> None:
         other_user = User.objects.create_user(

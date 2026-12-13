@@ -139,6 +139,29 @@ test("[FAV-R8.4] keeps a holding without a price last when market value is rever
   ).toEqual(["2317", "2330", "6789"]);
 });
 
+test("[FAV-R8.6] keeps a delisted holding last by the change in either direction", () => {
+  const holdings: Partial<MarketStocksContext> = {
+    tab: "holding",
+    stockWarehouse: {
+      "2330": Array<number>(1000).fill(500),
+      "2317": Array<number>(1000).fill(150),
+      "2888": Array<number>(1000).fill(10),
+    },
+    sidStockInfoMap: {
+      "2330": makeStockInfo("2330", "台積電", 606, 6),
+      "2317": makeStockInfo("2317", "鴻海", 196, -4),
+      // +9% on its last trading day.
+      "2888": { ...makeStockInfo("2888", "新光金", 10.9, 0.9), is_delisted: true },
+    },
+  };
+  expect(
+    makeVisibleMarketSids(makeContext({ key: "fluct", direction: "desc" }, holdings)),
+  ).toEqual(["2317", "2330", "2888"]);
+  expect(
+    makeVisibleMarketSids(makeContext({ key: "fluct", direction: "asc" }, holdings)),
+  ).toEqual(["2330", "2317", "2888"]);
+});
+
 // Two buys a year ago, since a stock needs at least two trade records for a return rate.
 function makeYearOldBuys(sid: string, shares: number, price: number): TradeRecord[] {
   const date = new Date();

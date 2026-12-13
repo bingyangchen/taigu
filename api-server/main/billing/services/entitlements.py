@@ -284,7 +284,7 @@ def assert_can_create_trade_plan(user: User) -> None:
 
 
 def assert_can_add_favorite(user: User, sid: str) -> None:
-    if Favorite.objects.filter(owner=user, company_id=sid).exists():
+    if Favorite.objects.filter(owner=user, security_id=sid).exists():
         # FAV-R3: re-adding a favorite succeeds without a quota check.
         return
     entitlements = _get_entitlements(user)
@@ -308,8 +308,8 @@ def assert_can_add_holding(user: User, sid: str, quantity_delta: int) -> None:
 def _get_holding_sids(user: User) -> set[str]:
     rows = (
         TradeRecord.objects.filter(owner=user)
-        .values("company_id")
+        .values("security_id")
         .annotate(total_quantity=Sum("deal_quantity"))
         .filter(total_quantity__gt=0)
     )
-    return {row["company_id"] for row in rows}
+    return {row["security_id"] for row in rows}

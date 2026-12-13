@@ -110,7 +110,7 @@ export function makeMarketIndexHistoricalChartOption(
         return [
           makeTooltipTitle(name.replaceAll("-", "/")),
           `指數 ${formatIndexPoints(value)}`,
-          makeIndexChangeTooltipLine("漲跌", value, previousValues[dataIndex]),
+          makeIndexChangeTooltipLine("較前一日", value, previousValues[dataIndex]),
           makeIndexChangeTooltipLine("區間漲跌", value, values[0]),
         ].join("<br/>");
       },

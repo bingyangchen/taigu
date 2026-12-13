@@ -33,9 +33,13 @@ export type StockInfo = {
   close: number;
   fluct_price: number;
 
-  // The trading date of the quote. Only `market/current-stock-info` returns it, and a
-  // backend older than this field leaves it out.
-  date?: string;
+  // The trading date of the quote, null while the stock has none. Only
+  // `market/current-stock-info` returns it, and a backend older than this field
+  // leaves it out.
+  date?: string | null;
+
+  // A backend older than this field leaves it out.
+  is_delisted?: boolean;
 
   // `null` is an unclassified stock. Only `market/current-stock-info` returns it, and
   // a backend older than this field leaves it out.

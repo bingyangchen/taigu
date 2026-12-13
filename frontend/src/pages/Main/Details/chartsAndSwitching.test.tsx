@@ -2,10 +2,11 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { TEST_ACCOUNT } from "../../../testing/account";
+import { STANDARD_ACCOUNT, TEST_ACCOUNT } from "../../../testing/account";
 import { renderApp } from "../../../testing/app";
 import { getChartOption } from "../../../testing/chart";
 import { getByCombinedText } from "../../../testing/combinedText";
+import { advanceFakeTime } from "../../../testing/fakeTime";
 import type { FetchStub } from "../../../testing/fetch";
 import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
@@ -17,7 +18,7 @@ import {
   PHONE_PORTRAIT,
   type Viewport,
 } from "../../../testing/viewport";
-import type { TradeRecord } from "../../../types";
+import type { StockInfo, TradeRecord } from "../../../types";
 
 const NAMES: Record<string, string> = {
   "2330": "台積電",
@@ -164,6 +165,102 @@ test("[STOCK-R5.1] plots the 1Q closes up to today's price", async () => {
     expect([dates[0], values[0]]).toEqual(["2026-08-03", 20]);
     expect([dates.at(-1), values.at(-1)]).toEqual(["2026-10-21", 23.45]);
   });
+});
+
+function readPlottedCloses(): [string, number][] {
+  const option = getChartOption(priceChart());
+  const dates = (option.xAxis as { data: string[] }).data;
+  const values = (option.series as { data: number[] }[])[0].data;
+  return dates.map((date, index) => [date, values[index]]);
+}
+
+function stub2888Quote(quote: () => Partial<StockInfo>): void {
+  backend.on("get", "market/current-stock-info", () => ({
+    body: {
+      "2888": {
+        sid: "2888",
+        name: "新光金",
+        close: 11.8,
+        fluct_price: 0.1,
+        quantity: 1000,
+        ...quote(),
+      },
+    },
+  }));
+}
+
+test("[STOCK-R5.8] ends a delisted stock's chart at its last trading day", async () => {
+  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
+  mockViewport(DESKTOP);
+  backend.on("get", "market/historical-prices", {
+    body: {
+      data: [
+        { date: "2026-10-16", price: 11.6 },
+        { date: "2026-10-19", price: 11.7 },
+        { date: "2026-10-20", price: 11.8 },
+      ],
+    },
+  });
+  stub2888Quote(() => ({ date: "2026-10-20", is_delisted: true }));
+  renderApp("/market/2888");
+  await selectChartMode("1M");
+
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-16", 11.6],
+      ["2026-10-19", 11.7],
+      ["2026-10-20", 11.8],
+    ]),
+  );
+});
+
+test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async () => {
+  // Wednesday 2026-10-21, 22:29 in Taiwan.
+  vi.useFakeTimers({
+    toFake: ["Date", "setInterval", "clearInterval"],
+    now: new Date("2026-10-21T14:29:00Z"),
+  });
+  mockViewport(DESKTOP);
+  backend.on("get", "account/me", { body: STANDARD_ACCOUNT });
+  backend.on("get", "market/historical-prices", {
+    body: {
+      data: [
+        // Before the last 30 days, so the 1M chart leaves it out.
+        { date: "2026-09-21", price: 11.5 },
+        { date: "2026-09-22", price: 11.6 },
+        { date: "2026-10-20", price: 11.7 },
+        { date: "2026-10-21", price: 11.8 },
+      ],
+    },
+  });
+  let isDelisted = false;
+  stub2888Quote(() => ({ date: "2026-10-21", is_delisted: isDelisted }));
+  renderApp("/market/2888");
+  const hero = await screen.findByRole("region", { name: "新光金" });
+  await waitFor(() => expect(hero).toHaveTextContent("▲0.10 (0.85%)"));
+  expect(screen.getByRole("tab", { name: "今日" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+
+  isDelisted = true;
+  // A Standard user's price refreshes every 30 seconds (MKT-R12).
+  await advanceFakeTime(30_000);
+
+  await waitFor(() => expect(hero).toHaveTextContent("已下市"));
+  expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: /^1M，/u })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-09-22", 11.6],
+      ["2026-10-20", 11.7],
+      ["2026-10-21", 11.8],
+    ]),
+  );
 });
 
 test("[STOCK-R7.1] groups the holding's shares by their buying price", async () => {

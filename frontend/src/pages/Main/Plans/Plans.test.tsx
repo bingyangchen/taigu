@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, test } from "vitest";
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import { store } from "../../../redux/store";
 import {
+  makeDelistedQuote,
   makeQuote,
   renderAppWithRecords,
+  SID_TO_COMPANY_NAME,
   waitForMainToLoad,
 } from "../../../testing/accountRecords";
 import { endRipples } from "../../../testing/animation";
@@ -102,6 +104,16 @@ const findUpsell = (): Promise<HTMLElement> =>
   screen.findByRole("dialog", { name: /這個月的買賣計畫額度已用完/u });
 
 describe("the plans list", () => {
+  const buy = (id: number, sid: string): TradeRecord => ({
+    id,
+    sid,
+    company_name: SID_TO_COMPANY_NAME[sid],
+    deal_time: "2024-01-02",
+    deal_price: 100,
+    deal_quantity: 1000,
+    handling_fee: 0,
+  });
+
   test("[PLAN-R16.1] offers a first plan when there is none", async () => {
     renderAppWithRecords("/plans", { viewport: DESKTOP });
     await waitForMainToLoad();
@@ -115,15 +127,6 @@ describe("the plans list", () => {
   });
 
   test("[PLAN-R3.1] lists the plan closest to its price first", async () => {
-    const buy = (id: number, sid: string): TradeRecord => ({
-      id,
-      sid,
-      company_name: sid === "2330" ? "台積電" : "鴻海",
-      deal_time: "2024-01-02",
-      deal_price: 100,
-      deal_quantity: 1000,
-      handling_fee: 0,
-    });
     renderAppWithRecords("/plans", {
       viewport: DESKTOP,
       tradeRecords: [buy(1, "2330"), buy(2, "2317")],
@@ -137,6 +140,53 @@ describe("the plans list", () => {
       expect(planRows()).toEqual([
         "2317鴻海買賣計畫買進1,000股目標價98",
         "2330台積電買賣計畫買進1,000股目標價570",
+      ]),
+    );
+  });
+
+  test("[PLAN-R3.2] lists the plan of a delisted stock after the plans with a gap", async () => {
+    const plan2888: TradePlan = {
+      id: "3",
+      sid: "2888",
+      company_name: "新光金",
+      plan_type: "buy",
+      target_price: 11.5,
+      target_quantity: 1000,
+    };
+    renderAppWithRecords("/plans", {
+      viewport: DESKTOP,
+      tradeRecords: [buy(1, "2330"), buy(2, "2888")],
+      // 2888's target is 2.5% from its last price, nearer than 2330's 5%.
+      tradePlans: [plan2888, plan2330],
+      quotes: {
+        "2330": makeQuote("2330", 600),
+        "2888": makeDelistedQuote("2888", 11.8),
+      },
+    });
+    await waitForMainToLoad();
+
+    await waitFor(() =>
+      expect(planRows()).toEqual([
+        "2330台積電買賣計畫買進1,000股目標價570",
+        "2888新光金買賣計畫買進1,000股目標價11.5",
+      ]),
+    );
+  });
+
+  test("[PLAN-R3.3] lists the plan of a stock without a price after the plans with a gap", async () => {
+    renderAppWithRecords("/plans", {
+      viewport: DESKTOP,
+      tradeRecords: [buy(1, "2330"), buy(2, "2317")],
+      tradePlans: [plan2317, plan2330],
+      // 2317 is left out, so the page has no price of it.
+      quotes: { "2330": makeQuote("2330", 600) },
+    });
+    await waitForMainToLoad();
+
+    await waitFor(() =>
+      expect(planRows()).toEqual([
+        "2330台積電買賣計畫買進1,000股目標價570",
+        "2317鴻海買賣計畫買進1,000股目標價98",
       ]),
     );
   });

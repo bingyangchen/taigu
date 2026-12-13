@@ -6,12 +6,11 @@ class Frequency:
     CHOICES = [(DAILY, DAILY), (WEEKLY, WEEKLY), (MONTHLY, MONTHLY)]
 
 
-class TradeType:
+class Market:
     TSE = "tse"
     OTC = "otc"
     ALL = [TSE, OTC]
     CHOICES = [(TSE, TSE), (OTC, OTC)]
-    TRADE_TYPE_ZH_ENG_MAP = {"上市": TSE, "上櫃": OTC}
 
 
 class SecurityType:
@@ -26,10 +25,9 @@ class SecurityType:
     ALL = [STOCK, ETF, BOND_ETF, ACTIVE_BOND_ETF, TDR, REIT, ABS, ETN]
     CHOICES = [(security_type, security_type) for security_type in ALL]
 
-    # 有價證券別 as the ISIN single-security page and the listed and OTC lists write it.
-    # The lists also had ETF, handled in classify(), and the warrant
-    # categories 上市認購(售)權證 and 上櫃認購(售)權證, which no stock on the stock
-    # list is.
+    # 有價證券別 as the listed and OTC lists write it. The lists also had ETF, handled
+    # in classify(), and the warrant categories, which the security table leaves
+    # out (MKT-R10).
     _CATEGORY_TO_SECURITY_TYPE = {
         "股票": STOCK,
         "創新板": STOCK,
@@ -52,32 +50,24 @@ class SecurityType:
 
 
 class ThirdPartyApi:
-    company_info = "https://isin.twse.com.tw/isin/single_main.jsp?owncode="
     security_list = {
-        TradeType.TSE: "https://isin.twse.com.tw/isin/C_public.jsp?strMode=2",
-        TradeType.OTC: "https://isin.twse.com.tw/isin/C_public.jsp?strMode=4",
+        Market.TSE: "https://isin.twse.com.tw/isin/C_public.jsp?strMode=2",
+        Market.OTC: "https://isin.twse.com.tw/isin/C_public.jsp?strMode=4",
     }
     company_business = "https://mopsov.twse.com.tw/mops/web/ajax_t05st03"
     realtime = {
         # Allows 3 requests per 5 seconds.
         "stock": "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch="  # codespell:ignore
     }
-    single_day = {  # Daily Close Info
-        TradeType.TSE: "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
-        TradeType.OTC: "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes",
-    }
     daily_quotes_by_date = {  # Every stock's close on a past date
-        TradeType.TSE: "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX",
-        TradeType.OTC: "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes",
+        Market.TSE: "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX",
+        Market.OTC: "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes",
     }
     market_index_by_month = {
-        TradeType.TSE: "https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST",
-        TradeType.OTC: "https://www.tpex.org.tw/www/zh-tw/indexInfo/inx",
+        Market.TSE: "https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST",
+        Market.OTC: "https://www.tpex.org.tw/www/zh-tw/indexInfo/inx",
     }
     material_fact = {
-        TradeType.TSE: "https://openapi.twse.com.tw/v1/opendata/t187ap04_L",
-        TradeType.OTC: "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O",
+        Market.TSE: "https://openapi.twse.com.tw/v1/opendata/t187ap04_L",
+        Market.OTC: "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O",
     }
-
-
-class UnknownStockIdError(Exception): ...

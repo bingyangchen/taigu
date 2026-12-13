@@ -18,13 +18,13 @@ from main.core.models import DataChangeLog
 from main.env import Env, env
 from main.favorite.models import Favorite
 from main.handling_fee.models import HandlingFeeDiscountRecord
-from main.market import Frequency, SecurityType, TradeType
-from main.market.models import Company, History
+from main.market import Frequency, Market, SecurityType
+from main.market.models import History, Security
 from main.stock_memo.models import StockMemo
 from main.trade_plan.models import TradePlan
 from main.trade_record.models import TradeRecord
 
-_STOCK_ID_TO_PRICE = {
+_SECURITY_ID_TO_PRICE = {
     "2330": 1450.0,
     "2317": 210.5,
     "2454": 1405.0,
@@ -57,26 +57,28 @@ _TRADING_DAYS = [
 
 
 def _create_market_data(
-    *, skipped_stock_id: str | None = None, unclassified_stock_id: str | None = None
+    *,
+    skipped_security_id: str | None = None,
+    unclassified_security_id: str | None = None,
 ) -> None:
-    for stock_id, price in _STOCK_ID_TO_PRICE.items():
-        Company.objects.create(
-            stock_id=stock_id,
-            name=stock_id,
-            trade_type=TradeType.TSE,
+    for security_id, price in _SECURITY_ID_TO_PRICE.items():
+        Security.objects.create(
+            id=security_id,
+            name=security_id,
+            market=Market.TSE,
             security_type=(
                 None
-                if stock_id == unclassified_stock_id
+                if security_id == unclassified_security_id
                 else SecurityType.ETF
-                if stock_id.startswith("00")
+                if security_id.startswith("00")
                 else SecurityType.STOCK
             ),
         )
-        if stock_id == skipped_stock_id:
+        if security_id == skipped_security_id:
             continue
         History.objects.bulk_create(
             History(
-                company_id=stock_id,
+                security_id=security_id,
                 frequency=Frequency.DAILY,
                 date=day,
                 quantity=0,
@@ -96,12 +98,16 @@ def _get_user_data(user: User) -> dict[str, list[tuple]]:
     return {
         "trade_records": list(
             user.trade_records.order_by("pk").values_list(
-                "company_id", "deal_time", "deal_price", "deal_quantity", "handling_fee"
+                "security_id",
+                "deal_time",
+                "deal_price",
+                "deal_quantity",
+                "handling_fee",
             )
         ),
         "cash_dividend_records": list(
             user.cash_dividend_records.order_by("pk").values_list(
-                "company_id", "deal_time", "cash_dividend"
+                "security_id", "deal_time", "cash_dividend"
             )
         ),
         "handling_fee_discount_records": list(
@@ -111,14 +117,14 @@ def _get_user_data(user: User) -> dict[str, list[tuple]]:
         ),
         "trade_plans": list(
             user.trade_plans.order_by("pk").values_list(
-                "company_id", "plan_type", "target_price", "target_quantity"
+                "security_id", "plan_type", "target_price", "target_quantity"
             )
         ),
         "favorites": list(
-            user.favorites.order_by("pk").values_list("company_id", flat=True)
+            user.favorites.order_by("pk").values_list("security_id", flat=True)
         ),
         "stock_memos": list(
-            user.stock_memos.order_by("pk").values_list("company_id", "note")
+            user.stock_memos.order_by("pk").values_list("security_id", "note")
         ),
     }
 
@@ -140,7 +146,7 @@ def _create_other_user_with_a_favorite() -> User:
         email="someone@example.com",
         username="someone",
     )
-    Favorite.objects.create(owner=user, company_id="2330")
+    Favorite.objects.create(owner=user, security_id="2330")
     return user
 
 
@@ -167,7 +173,7 @@ class TestSeed:
         assert user.trade_plans.count() > 60
         assert user.handling_fee_discount_records.count() > 60
         assert user.cash_dividend_records.exists()
-        assert user.favorites.count() == len(_STOCK_ID_TO_PRICE)
+        assert user.favorites.count() == len(_SECURITY_ID_TO_PRICE)
         assert user.stock_memos.exists()
 
     def test_creates_the_test_account_with_its_trial(self) -> None:
@@ -188,14 +194,14 @@ class TestSeed:
         _run_command("seed")
 
         user = get_dev_test_account()
-        stock_id_to_held: dict[str, int] = defaultdict(int)
-        for stock_id, quantity in user.trade_records.order_by(
+        security_id_to_held: dict[str, int] = defaultdict(int)
+        for security_id, quantity in user.trade_records.order_by(
             "deal_time", "pk"
-        ).values_list("company_id", "deal_quantity"):
-            stock_id_to_held[stock_id] += quantity
-            assert stock_id_to_held[stock_id] >= 0
-        assert 0 in stock_id_to_held.values()
-        assert any(held > 0 for held in stock_id_to_held.values())
+        ).values_list("security_id", "deal_quantity"):
+            security_id_to_held[security_id] += quantity
+            assert security_id_to_held[security_id] >= 0
+        assert 0 in security_id_to_held.values()
+        assert any(held > 0 for held in security_id_to_held.values())
 
     def test_charges_what_the_trade_editor_fills_in(self) -> None:
         """
@@ -207,14 +213,14 @@ class TestSeed:
         _run_command("seed")
 
         user = get_dev_test_account()
-        for record in user.trade_records.select_related("company"):
+        for record in user.trade_records.select_related("security"):
             amount = int(
                 (Decimal(str(record.deal_price)) * abs(record.deal_quantity)).quantize(
                     Decimal(1), ROUND_HALF_UP
                 )
             )
             handling_fee = max(1, amount * 1425 // 1_000_000)
-            tax_rate = 30 if record.company.security_type == SecurityType.STOCK else 10
+            tax_rate = 30 if record.security.security_type == SecurityType.STOCK else 10
             tax = amount * tax_rate // 10_000 if record.deal_quantity < 0 else 0
             assert record.handling_fee == handling_fee + tax
 
@@ -256,7 +262,7 @@ class TestSeed:
 
     @pytest.mark.parametrize(
         "market_data_gap",
-        [{"skipped_stock_id": "2454"}, {"unclassified_stock_id": "2454"}],
+        [{"skipped_security_id": "2454"}, {"unclassified_security_id": "2454"}],
     )
     def test_missing_market_data_changes_nothing(
         self, market_data_gap: dict[str, str]
@@ -264,12 +270,12 @@ class TestSeed:
         """A partly written set would pass for the fixed one while checking screens."""
         _create_market_data(**market_data_gap)
         user = get_or_create_dev_test_account()
-        Favorite.objects.create(owner=user, company_id="2330")
+        Favorite.objects.create(owner=user, security_id="2330")
 
         with pytest.raises(CommandError, match="2454"):
             _run_command("seed")
 
-        assert list(user.favorites.values_list("company_id", flat=True)) == ["2330"]
+        assert list(user.favorites.values_list("security_id", flat=True)) == ["2330"]
         assert not user.trade_records.exists()
 
 

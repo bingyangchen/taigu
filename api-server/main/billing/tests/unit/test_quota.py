@@ -17,7 +17,7 @@ from main.billing.tests.profiles import (
 from main.cash_dividend.models import CashDividendRecord
 from main.favorite.models import Favorite
 from main.favorite.views import create_or_delete_favorite, list_favorites
-from main.market.models import Company
+from main.market.models import Security
 from main.trade_plan.models import TradePlan
 from main.trade_plan.views import create_trade_plan
 from main.trade_record.models import TradeRecord
@@ -50,9 +50,9 @@ RECORDS_QUOTA_BODY = {
 
 
 @pytest.fixture(autouse=True)
-def companies() -> None:
+def securities() -> None:
     for sid in [*HELD_SIDS, OTHER_SID, *EXTRA_FAVORITE_SIDS]:
-        Company.objects.create(stock_id=sid, name=f"Company {sid}", trade_type="tse")
+        Security.objects.create(id=sid, name=f"Company {sid}", market="tse")
 
 
 @pytest.fixture(autouse=True)
@@ -64,7 +64,7 @@ def _buy(user: User, sid: str = "2330", *, count: int = 1) -> list[TradeRecord]:
     return [
         TradeRecord.objects.create(
             owner=user,
-            company_id=sid,
+            security_id=sid,
             deal_time=timezone.localdate(),
             deal_price=100,
             deal_quantity=1000,
@@ -113,7 +113,7 @@ def _get_usage(user: User) -> dict:
 
 def _count_trade_records(user: User, sid: str | None = None) -> int:
     records = TradeRecord.objects.filter(owner=user)
-    return (records.filter(company_id=sid) if sid else records).count()
+    return (records.filter(security_id=sid) if sid else records).count()
 
 
 @pytest.mark.django_db
@@ -213,7 +213,7 @@ class TestTradePlanQuota:
         for _ in range(10):
             TradePlan.objects.create(
                 owner=user,
-                company_id="2330",
+                security_id="2330",
                 plan_type="buy",
                 target_price=100,
                 target_quantity=1000,
@@ -288,7 +288,7 @@ class TestHoldingsQuota:
 
         assert response.status_code == 200
         record.refresh_from_db()
-        assert record.company_id == OTHER_SID
+        assert record.security_id == OTHER_SID
         assert _get_usage(user)["holdings"] == 11
 
 
@@ -298,7 +298,7 @@ class TestFavoritesQuota:
     def test_eleventh_favorite_is_refused(self, user: User) -> None:
         create_unsubscribed_profile(user)
         for sid in HELD_SIDS:
-            Favorite.objects.create(owner=user, company_id=sid)
+            Favorite.objects.create(owner=user, security_id=sid)
         request = RequestFactory().post("/")
         request.user = user
 
@@ -310,7 +310,7 @@ class TestFavoritesQuota:
             "resource": "favorites",
             "message": "Free 方案最多只能關注 10 檔股票。",
         }
-        assert not Favorite.objects.filter(owner=user, company_id=OTHER_SID).exists()
+        assert not Favorite.objects.filter(owner=user, security_id=OTHER_SID).exists()
         assert Favorite.objects.filter(owner=user).count() == 10
 
     @pytest.mark.scenario("BILL-R8.2")
@@ -320,7 +320,7 @@ class TestFavoritesQuota:
         create_trialing_profile(user, trial_ends_at=NOW + timedelta(days=1))
         favorite_sids = [*HELD_SIDS, *EXTRA_FAVORITE_SIDS]
         for sid in favorite_sids:
-            Favorite.objects.create(owner=user, company_id=sid)
+            Favorite.objects.create(owner=user, security_id=sid)
         freeze_time(monkeypatch, NOW + timedelta(days=2))
         request = RequestFactory().get("/")
         request.user = user
@@ -343,20 +343,20 @@ def test_usage_counts_each_quota(user: User) -> None:
     for _ in range(2):
         CashDividendRecord.objects.create(
             owner=user,
-            company_id="2330",
+            security_id="2330",
             deal_time=timezone.localdate(),
             cash_dividend=100,
         )
     for _ in range(3):
         TradePlan.objects.create(
             owner=user,
-            company_id="2330",
+            security_id="2330",
             plan_type="buy",
             target_price=100,
             target_quantity=1000,
         )
     for sid in ["2330", "2317", "2454", "2412"]:
-        Favorite.objects.create(owner=user, company_id=sid)
+        Favorite.objects.create(owner=user, security_id=sid)
 
     subscription = serialize_entitlements(user)
 

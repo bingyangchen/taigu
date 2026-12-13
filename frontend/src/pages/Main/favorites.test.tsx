@@ -28,6 +28,7 @@ const NAMES: Record<string, string> = {
   "1301": "台塑",
   "2412": "中華電",
   "3008": "大立光",
+  "2888": "新光金",
 };
 
 const user = userEvent.setup();
@@ -309,6 +310,18 @@ test("[FAV-R9.1] counts every favorite while searching", async () => {
   expect(getByCombinedText("今日下跌1")).toBeVisible();
 });
 
+test("[FAV-R9.2] leaves a delisted favorite out of the day's counts", async () => {
+  Object.assign(quotes, {
+    "2330": quote("2330", 1010, 5),
+    "2888": { ...quote("2888", 11.8, 1), is_delisted: true },
+  });
+  await showFavorites("2330", "2888");
+
+  expect(getByCombinedText("關注檔數2")).toBeVisible();
+  expect(getByCombinedText("今日上漲1")).toBeVisible();
+  expect(getByCombinedText("今日下跌0")).toBeVisible();
+});
+
 test("[FAV-R11.1] fetches new prices when the tab opens", async () => {
   quotes["2330"] = quote("2330", 1000, 0);
   await showFavorites("2330");
@@ -487,4 +500,48 @@ test("[FAV-R14.4] lists the holdings in a table once the text returns to the def
     for (const reportResize of reportResizes) reportResize();
   });
   expectTable();
+});
+
+test("[FAV-R15.1] keeps listing a favorite after it is delisted", async () => {
+  quotes["2888"] = { ...quote("2888", 11.8, 0.1), is_delisted: true };
+  await showFavorites("2330", "2888");
+
+  const row = screen.getByRole("button", { name: /^新光金 2888/u });
+  await waitFor(() => expect(within(row).getByText("已下市")).toBeVisible());
+  expect(within(row).getByText("11.8")).toBeVisible();
+  expect(getByCombinedText("關注檔數2")).toBeVisible();
+});
+
+test("[FAV-R15.3] shows the plan upsell when the favorites with a delisted one fill the quota", async () => {
+  savedFavorites = [
+    "1101",
+    "1102",
+    "1103",
+    "1104",
+    "1105",
+    "1216",
+    "1301",
+    "1303",
+    "2412",
+    "2888",
+  ];
+  quotes["2888"] = { ...quote("2888", 11.8, 0.1), is_delisted: true };
+  // The backend counts 2888 toward the quota, which is full.
+  backend.on("post", "favorites/2330", {
+    status: 402,
+    body: {
+      code: "QUOTA_EXCEEDED",
+      resource: "favorites",
+      message: "Free 方案最多只能關注 10 檔股票。",
+    },
+  });
+  await open2330();
+
+  await user.click(emptyHeart());
+
+  expect(
+    await screen.findByRole("dialog", { name: "關注的股票已達 Free 上限" }),
+  ).toBeVisible();
+  // The open modal hides the page behind it from the accessibility tree.
+  expect(getHeart(false, { hidden: true })).toBeInTheDocument();
 });

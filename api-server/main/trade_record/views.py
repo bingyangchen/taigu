@@ -15,7 +15,7 @@ from main.core.data_change import append_data_change_log, get_last_revision
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
 from main.core.models import DataChangeLog
-from main.market.models import Company
+from main.market.models import Security
 from main.trade_record.models import TradeRecord
 
 TRADE_RECORD_SUBJECT = DataChangeLog.Subject.TRADE_RECORD
@@ -86,7 +86,7 @@ def _list_incremental(request: HttpRequest, since_revision: int) -> JsonResponse
     ]
     updated_records = (
         request.user.trade_records.filter(pk__in=updated_record_ids)
-        .select_related("company")
+        .select_related("security")
         .order_by("-deal_time", "-created_at")
     )
     return JsonResponse(
@@ -123,14 +123,14 @@ def _create(request: HttpRequest) -> JsonResponse:
         return error.to_response()
 
     try:
-        company = Company.objects.get(pk=str(sid))
+        security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
         return JsonResponse({"message": "Unknown Stock ID"}, status=400)
 
     with transaction.atomic():
         record = TradeRecord.objects.create(
             owner=request.user,
-            company=company,
+            security=security,
             deal_time=datetime.strptime(str(deal_time), "%Y-%m-%d").date(),
             deal_price=float(deal_price),
             deal_quantity=int(deal_quantity),
@@ -175,7 +175,7 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
         return JsonResponse({"message": "Handling fee must be positive"}, status=400)
 
     try:
-        company = Company.objects.get(pk=str(sid))
+        security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
         return JsonResponse({"message": "Unknown Stock ID"}, status=400)
 
@@ -183,7 +183,7 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
         record = TradeRecord.objects.select_for_update().get(
             pk=int(id), owner=request.user
         )
-        record.company = company
+        record.security = security
         record.deal_time = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
         record.deal_price = float(deal_price)
         record.deal_quantity = int(deal_quantity)
@@ -215,7 +215,7 @@ def _delete(request: HttpRequest, id: str | int) -> JsonResponse:
 
 
 def _full_snapshot_response(request: HttpRequest, last_revision: int) -> JsonResponse:
-    query_set = request.user.trade_records.select_related("company").order_by(
+    query_set = request.user.trade_records.select_related("security").order_by(
         "-deal_time", "-created_at"
     )
     return JsonResponse(
@@ -232,8 +232,8 @@ def _serialize_trade_record(record: TradeRecord) -> dict:
     return {
         "id": record.pk,
         "deal_time": record.deal_time,
-        "sid": record.company.pk,
-        "company_name": record.company.name,
+        "sid": record.security_id,
+        "company_name": record.security.name,
         "deal_price": record.deal_price,
         "deal_quantity": record.deal_quantity,
         "handling_fee": record.handling_fee,
