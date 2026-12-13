@@ -30,6 +30,10 @@ export function getPriceTone(fluctPrice: number): Tone {
   return fluctPrice > 0 ? "up" : fluctPrice < 0 ? "down" : "neutral";
 }
 
+export function getChangeTone(row: MarketStockValues): Tone {
+  return row.isDelisted ? "neutral" : getPriceTone(row.fluctPrice);
+}
+
 /** The tone of the rate as shown, so +0.001% reads as flat, as its "0.00%" does. */
 export function getReturnTone(xirr: number | null): Tone {
   const shownXirr = xirr === null ? 0 : roundRate(xirr);

@@ -143,7 +143,7 @@ export const fetchSingleStockInfo = createAsyncThunk(
     );
     const stockInfo: StockInfo | undefined = response[sid];
 
-    // The endpoint leaves out a stock that has no price yet.
+    // The endpoint leaves out a code that is not a security.
     if (!stockInfo) throw new Error(`No current stock info for ${sid}`);
     return stockInfo;
   },
@@ -324,8 +324,12 @@ export const stockInfoSlice = createSlice({
           historicalPrices.daily = {};
         }
         // On the quote's trading date, so a day without trading replaces the last
-        // trading day's close with the same price instead of adding a point.
-        historicalPrices.daily[date ?? new Date().toLocaleDateString("af")] = close;
+        // trading day's close with the same price instead of adding a point. A stock
+        // without a quote yet has no point (STOCK-R5); a backend older than the date
+        // leaves it out.
+        if (date !== null) {
+          historicalPrices.daily[date ?? new Date().toLocaleDateString("af")] = close;
+        }
       })
       .addCase(fetchSingleStockInfo.rejected, (state, action) => {
         state.sidStockInfoStatusMap[action.meta.arg] = "failed";

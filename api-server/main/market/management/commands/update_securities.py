@@ -1,8 +1,10 @@
 from django.core.management.base import BaseCommand
 
-from main.market.services import update_company_list
+from main.market.services import update_securities
 
 
 class Command(BaseCommand):
+    help = "Update the security table from the TWSE listed and OTC lists."
+
     def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
-        update_company_list()
+        update_securities()

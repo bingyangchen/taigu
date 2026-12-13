@@ -83,6 +83,7 @@ const STOCK_NAMES: { [sid: string]: string } = {
   "2454": "聯發科",
   "2412": "中華電",
   "00679B": "元大美債20年",
+  "2888": "新光金",
 };
 
 /** A quote without a price, so it only carries the security type. */
@@ -299,7 +300,16 @@ beforeEach(() => {
       return {
         data: Object.entries(STOCK_NAMES)
           .filter(([sid, name]) => sid.startsWith(keyword) || name.includes(keyword))
-          .map(([sid, name]) => ({ sid, name })),
+          .map(([sid, name]) => ({
+            sid,
+            name,
+            ...(sid === "2888" && {
+              quantity: 0,
+              close: 11.8,
+              fluct_price: 0,
+              is_delisted: true,
+            }),
+          })),
       };
     }
     if (endpoint.startsWith("market/company-names")) {
@@ -335,6 +345,23 @@ describe("trade record fields", () => {
       deal_quantity: 1000,
       handling_fee: 855,
     });
+  });
+
+  test("[MKT-R25.3] records a trade of a delisted stock", async () => {
+    renderTradeEditor();
+    await searchAndSelect("2888");
+    expect(
+      screen.getByRole("button", { name: "已選股票：新光金，證券代號 2888。更換股票" }),
+    ).toBeInTheDocument();
+    fireEvent.change(dateInput("交易日期"), { target: { value: "2024-03-01" } });
+    await user.type(field("成交股數"), "1");
+    await user.type(field("成交單價"), "11.8");
+    await submit("新增買進紀錄");
+    expect(await screen.findByText("已新增買進紀錄")).toBeInTheDocument();
+    expect(mockSaveTradeRecord).toHaveBeenCalledWith(
+      "create",
+      expect.objectContaining({ sid: "2888", deal_price: 11.8, deal_quantity: 1000 }),
+    );
   });
 
   test("[REC-R1.2] points at the missing quantity on the narrow page", async () => {
@@ -1698,6 +1725,24 @@ describe("price limit", () => {
         "00878 今天的成交價應在 20.22 到 24.72 元之間，請確認單價有沒有打錯。",
       ),
     ).toBeInTheDocument();
+  });
+
+  test("[REC-R25.10] skips a delisted stock", async () => {
+    // Without the mark, 9 would be outside 11.8's range of 10.62 to 12.98.
+    await typePrice("9", {
+      stockInfo: {
+        "2888": {
+          sid: "2888",
+          name: "新光金",
+          quantity: 0,
+          close: 11.8,
+          fluct_price: 0,
+          is_delisted: true,
+        },
+      },
+      sid: "2888",
+    });
+    expect(screen.queryByText(/今天的成交價應在/)).not.toBeInTheDocument();
   });
 });
 

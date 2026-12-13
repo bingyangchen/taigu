@@ -75,11 +75,11 @@ vi.mock("../../../components/InventoryHistogram/InventoryHistogram", () => ({
 }));
 
 const sendRequest = Api.sendRequest as Mock;
-// null: the endpoint leaves the stock out, as it does for a stock with no price yet.
-let price: number | null = 23.45;
-let quoteDate: string | undefined;
+let price = 23.45;
+let quoteDate: string | null | undefined;
 let priceChange = 0;
 let tradedShares = 0;
+let delistedSids: string[] = [];
 let closes: { date: string; price: number }[] = [];
 let canFetchClosePrices = true;
 let canReachPrices = true;
@@ -105,6 +105,7 @@ beforeEach(() => {
   quoteDate = undefined;
   priceChange = 0;
   tradedShares = 0;
+  delistedSids = [];
   closes = [];
   canFetchClosePrices = true;
   canReachPrices = true;
@@ -116,7 +117,6 @@ beforeEach(() => {
       if (!network.isOnline() || !canReachPrices)
         throw new TypeError("Failed to fetch");
       const sid = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";
-      if (price === null) return {};
       return {
         [sid]: {
           sid,
@@ -125,6 +125,7 @@ beforeEach(() => {
           fluct_price: priceChange,
           quantity: tradedShares,
           date: quoteDate,
+          is_delisted: delistedSids.includes(sid),
         },
       };
     }
@@ -572,8 +573,10 @@ test("[STOCK-R2.3] writes a flat change without an arrow", async () => {
 
 test("[STOCK-R2.4] writes no change percent without a previous close", async () => {
   price = 0;
+  quoteDate = null;
   await showStandardDetails("/market/1101", "intraday");
   expect(screen.getByText("0.00 (--)")).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "1101" })).toHaveTextContent("行情日期 --");
 });
 
 test("[STOCK-R6.1] summarizes a holding", async () => {
@@ -789,11 +792,54 @@ test("[STOCK-R5.6] shows the range change beside the range options", async () =>
 
 test("[STOCK-R5.7] shows no range change without closes", async () => {
   vi.setSystemTime(new Date("2026-10-24T10:00:00+08:00"));
-  price = null;
+  price = 0;
+  quoteDate = null;
   await showStandardDetails("/market/1101", "1M");
   expect(
     rangeCaption(screen.getByRole("region", { name: "1101" })),
   ).toBeEmptyDOMElement();
+  // The page shows this in place of the chart, so it draws no points.
+  expect(screen.getByText("目前沒有歷史價格資料")).toBeInTheDocument();
+});
+
+test("[STOCK-R5.9] draws no points when the last trading day is before the range", async () => {
+  vi.setSystemTime(new Date("2026-10-21T10:30:00+08:00"));
+  delistedSids = ["2888"];
+  price = 11.8;
+  quoteDate = "2026-08-20";
+  closes = [
+    { date: "2026-08-19", price: 11.7 },
+    { date: "2026-08-20", price: 11.8 },
+  ];
+  await showStandardDetails("/market/2888", "1M");
+  expect(
+    rangeCaption(screen.getByRole("region", { name: "2888" })),
+  ).toBeEmptyDOMElement();
+  // The page shows this in place of the chart, so it draws no points.
+  expect(screen.getByText("目前沒有歷史價格資料")).toBeInTheDocument();
+});
+
+const chartModeTabs = (): string[] =>
+  within(screen.getByRole("tablist", { name: "走勢區間" }))
+    .getAllByRole("tab")
+    .map((tab) => tab.textContent ?? "");
+
+const selectedChartMode = (): string | null =>
+  within(screen.getByRole("tablist", { name: "走勢區間" })).getByRole("tab", {
+    selected: true,
+  }).textContent;
+
+test("[STOCK-R5.10] shows 1M for a delisted stock and keeps 今日 for the next one", async () => {
+  delistedSids = ["2888"];
+  await showStandardDetails("/market/holding/2330", "intraday");
+  expect(selectedChartMode()).toBe("今日");
+
+  await switchToStock("2888");
+  expect(chartModeTabs()).toEqual(["1M", "1Q", "1Y"]);
+  expect(selectedChartMode()).toBe("1M");
+
+  await switchToStock("2330");
+  expect(selectedChartMode()).toBe("今日");
 });
 
 async function clickLink(name: string): Promise<void> {

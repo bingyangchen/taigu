@@ -1,8 +1,8 @@
 from django.core.management.base import BaseCommand
 
-from main.market.services import fetch_and_store_realtime_stock_info
+from main.market.services import update_securities_history
 
 
 class Command(BaseCommand):
     def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
-        fetch_and_store_realtime_stock_info()
+        update_securities_history()

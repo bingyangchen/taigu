@@ -10,14 +10,13 @@
    ```
 
 5. 用 Google 帳號登入 `https://local.taigu.tw`。
-6. 執行下面的指令準備測試股 T01（名稱是「測試股01」，scheduler 不會更新它），每次執行都會把它的價格重設成 10 元。
+6. 執行下面的指令準備測試股 T01（名稱是「測試股01」，scheduler 不會抓它的行情），每次執行都會把它的價格重設成 10 元，並改回未下市，因為 22:30 更新 `security` table 時，不在一覽表上的 T01 會被記為已下市。
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
    from datetime import date
-   from main.market.models import Company, StockInfo
-   company, _ = Company.objects.get_or_create(pk='T01', defaults={'name': '測試股01', 'trade_type': None, 'business': ''})
-   StockInfo.objects.update_or_create(company=company, defaults={'date': date.today(), 'quantity': 0, 'close_price': 10.0, 'fluct_price': 0.0})
+   from main.market.models import Security
+   Security.objects.update_or_create(pk='T01', defaults={'name': '測試股01', 'market': None, 'business': '', 'is_delisted': False, 'quote_date': date.today(), 'quantity': 0, 'price': 10.0, 'fluct_price': 0.0})
    "
    ```
 
@@ -39,12 +38,12 @@
 
     ```bash
     docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
-    from main.market.cache import TimeSeriesStockInfoCacheManager
+    from main.market.cache import IntradayPricesCacheManager
     from main.market.models import MarketIndexHistory, MarketIndexPerMinute
     MarketIndexPerMinute.objects.all().delete()
     MarketIndexHistory.objects.all().delete()
-    TimeSeriesStockInfoCacheManager.delete('tse')
-    TimeSeriesStockInfoCacheManager.delete('otc')
+    IntradayPricesCacheManager.delete('tse')
+    IntradayPricesCacheManager.delete('otc')
     "
     ```
 
@@ -58,8 +57,8 @@
 
     ```bash
     docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
-    from main.market.models import Company
-    Company.objects.filter(pk='T01').delete()
+    from main.market.models import Security
+    Security.objects.filter(pk='T01').delete()
     "
     ```
 
@@ -72,7 +71,7 @@
 ```bash
 docker compose -f compose.dev.yaml exec -T api-server python manage.py shell -c "
 from datetime import date, timedelta
-from main.market.cache import TimeSeriesStockInfoCacheManager
+from main.market.cache import IntradayPricesCacheManager
 from main.market.models import MarketIndexHistory, MarketIndexPerMinute
 
 today = date.today()
@@ -93,7 +92,7 @@ MarketIndexHistory.objects.bulk_create([
     for days in range(50)
 ])
 for market in ('tse', 'otc'):
-    TimeSeriesStockInfoCacheManager.delete(market)
+    IntradayPricesCacheManager.delete(market)
 "
 ```
 
@@ -158,21 +157,21 @@ MKT-R22.1 檢查 [大盤指數](https://local.taigu.tw/market-index) 上的兩�
 ```bash
 docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
 from datetime import date
-from main.market.cache import TimeSeriesStockInfoCacheManager
-from main.market.models import MarketIndexPerMinute, StockInfo, StockPricePerMinute
+from main.market.cache import IntradayPricesCacheManager
+from main.market.models import MarketIndexPerMinute, Security, StockPricePerMinute
 points = [(150, 99.0), (155, 103.0)]
 today = date.today()
 for market in ('tse', 'otc'):
     MarketIndexPerMinute.objects.filter(market=market).delete()
     for minute, price in points:
         MarketIndexPerMinute.objects.create(market=market, date=today, number=minute, price=price, fluct_price=price - 100.0)
-    TimeSeriesStockInfoCacheManager.delete(market)
-StockPricePerMinute.objects.filter(company_id='T01').delete()
+    IntradayPricesCacheManager.delete(market)
+StockPricePerMinute.objects.filter(security_id='T01').delete()
 for minute, price in points:
-    StockPricePerMinute.objects.create(company_id='T01', date=today, number=minute, price=price, fluct_price=price - 100.0)
+    StockPricePerMinute.objects.create(security_id='T01', date=today, number=minute, price=price, fluct_price=price - 100.0)
 last_price = points[-1][1]
-StockInfo.objects.filter(company_id='T01').update(date=today, close_price=last_price, fluct_price=last_price - 100.0)
-TimeSeriesStockInfoCacheManager.delete('T01')
+Security.objects.filter(pk='T01').update(quote_date=today, price=last_price, fluct_price=last_price - 100.0)
+IntradayPricesCacheManager.delete('T01')
 "
 ```
 

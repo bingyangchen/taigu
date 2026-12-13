@@ -5,7 +5,8 @@ from django.db import models
 from django.utils import timezone
 
 from main.core.models import CreateUpdateDateModel
-from main.market.models import Company, StockInfo
+from main.market import Frequency
+from main.market.models import History, Security
 
 
 @pytest.mark.django_db
@@ -14,13 +15,13 @@ class TestCreateUpdateDateModel:
         assert CreateUpdateDateModel._meta.abstract is True
 
     def test_model_inherits_timestamp_fields(self) -> None:
-        model_fields = [field.name for field in StockInfo._meta.fields]
+        model_fields = [field.name for field in History._meta.fields]
         assert "created_at" in model_fields
         assert "updated_at" in model_fields
 
     def test_timestamp_field_properties(self) -> None:
-        created_at_field = StockInfo._meta.get_field("created_at")
-        updated_at_field = StockInfo._meta.get_field("updated_at")
+        created_at_field = History._meta.get_field("created_at")
+        updated_at_field = History._meta.get_field("updated_at")
 
         assert isinstance(created_at_field, models.DateTimeField)
         assert created_at_field.auto_now_add is True
@@ -31,14 +32,14 @@ class TestCreateUpdateDateModel:
         assert updated_at_field.auto_now_add is False
 
     def test_timestamp_behavior(self) -> None:
-        company = Company.objects.create(stock_id="TEST001", name="Test Company")
+        security = Security.objects.create(id="TEST001", name="Test Company")
 
-        instance = StockInfo.objects.create(
-            company=company,
+        instance = History.objects.create(
+            security=security,
+            frequency=Frequency.DAILY,
             date=timezone.now().date(),
             quantity=1000,
             close_price=100.0,
-            fluct_price=5.0,
         )
 
         assert instance.created_at is not None

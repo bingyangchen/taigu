@@ -84,7 +84,7 @@
 7. 確認畫面在「持股」分頁，記下 2330 那一列的價格。
 8. 打開手機的飛航模式，確認 Wi-Fi 也關閉，等畫面出現「沒有網路連線」的提示。
 9. 回到主畫面，開啟「設定」App，關閉飛航模式，打開 Wi-Fi，等網路連上。
-10. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import StockInfo; StockInfo.objects.filter(company_id='2330').update(close_price=1010, fluct_price=10)"`。
+10. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.market.models import Security; Security.objects.filter(pk='2330').update(price=1010, fluct_price=10)"`。
 11. 回到主畫面，點 Taigu 的圖示切回 Taigu。
 
 預期：步驟 11 之後「沒有網路連線」的提示已經消失；切回約 2 秒後，2330 那一列顯示 1,010。
