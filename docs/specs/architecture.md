@@ -95,9 +95,9 @@ flowchart LR
 
 ### 合併前的檢查
 
-`main` 的 GitHub ruleset 設定不在 repo 裡：PR 要通過 `lint-and-test.yaml` 每一個 lint 與測試的 job 才能 merge。新增 job 或改 job 名稱時，要一起更新 ruleset 的 required status checks。
+PR 要通過 `lint-and-test.yaml` 的 lint 與測試才能 merge 進 `main`，這由 `main` 的 GitHub ruleset 的 required status checks 決定，ruleset 的設定不在 repo 裡。
 
-> 設計理由：不用 pre-push hook 在 push 前跑檢查。CI 在每次 PR 更新時都會跑同樣的檢查，而 hook 能用 `--no-verify` 跳過，也只有跑過 `make setup-dev` 的 clone 才裝了它，擋不住沒通過檢查的程式碼，卻讓每次 push 都要等全部檢查跑完。
+> 設計理由：不用 pre-push hook 在 push 前跑檢查。除了 `tests/integration/`，CI 在每次 PR 更新時都會跑同樣的檢查；hook 能用 `--no-verify` 跳過，也只有自己裝過 hook 的 clone 才有，擋不住沒通過檢查的程式碼，卻讓每次 push 都要等全部檢查跑完。
 
 ### 前端的 Build
 
