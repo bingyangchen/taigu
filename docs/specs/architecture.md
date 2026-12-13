@@ -587,6 +587,6 @@ sequenceDiagram
 
   > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
-- `Security` 的 `quote_date`、`quantity`、`close_price` 與 `fluct_price` 存這檔證券最近一個交易日的行情，盤中每分鐘的 cron job 更新這幾個欄位，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。證券還沒有行情時，這幾個欄位都是 `null`，API 回傳價格、漲跌與成交量時把 `null` 當成 0，行情日期則回傳 `null`；前端照 FAV-R10 把 0 元當成還沒有價格。
+- `Security` 的 `quote_date`、`quantity`、`close_price` 與 `fluct_price` 存這檔證券最近一個交易日的行情，盤中每分鐘的 cron job 更新這幾個欄位，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。證券還沒有行情時，這幾個欄位都是 `null`，API 回傳價格、漲跌與成交量時把 `null` 當成 0，行情日期則回傳 `null`；前端照 FAV-R10 把 0 元當成還沒有價格。`limit_up_price` 與 `limit_down_price` 存同一份行情裡證交所回報的漲停價與跌停價（MKT-R2），沒有回報時是 `null`，API 也照樣回傳 `null`。
 - `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 欄位是這一列資料在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
 - `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增；使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄；證券改名時，後端也替這檔證券的交易紀錄記 `upsert`（見上面 `Security` 的那一項）。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。

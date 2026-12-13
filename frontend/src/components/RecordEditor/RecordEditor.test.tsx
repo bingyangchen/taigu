@@ -1690,15 +1690,6 @@ describe("price limit", () => {
     await typePrice("0", { stockInfo: quote(1045, 1030) });
     expect(screen.queryByText(/今天的成交價應在/)).not.toBeInTheDocument();
   });
-
-  test("[REC-R25.9] rounds the range to cents", async () => {
-    await typePrice("24.73", { stockInfo: quote(22.5, 22.47), sid: "00878" });
-    expect(
-      screen.getByText(
-        "00878 今天的成交價應在 20.22 到 24.72 元之間，請確認單價有沒有打錯。",
-      ),
-    ).toBeInTheDocument();
-  });
 });
 
 describe("weekend dates", () => {
