@@ -577,17 +577,20 @@ sequenceDiagram
 
 ## Data Model
 
-- 證券代號在 API 與前端叫做 `sid`，在參照股票的資料表裡是 `company_id`，在 `Company` 自己的資料表裡則是主鍵 `stock_id`，型別都是字串，例如 `"2330"`、`"0050"`。
+- 證券代號在 API 與前端叫做 `sid`，在 `Security` 的資料表裡是主鍵 `id`，在參照證券的資料表裡是 `security_id`，型別都是字串，例如 `"2330"`、`"0050"`。用證券代號當主鍵的前提是一個代號不會先後代表兩檔不同的證券：《中華民國證券市場編碼原則》規定市場別或產業類別變更時代號不變，但沒有禁止把下市證券的代號編給其他股票，如果之後出現這種情況，要改用跟代號無關的主鍵。
+
+  > 設計理由：主鍵叫 `id`、不叫 `code` 或 `sid`，因為 Django 的 ForeignKey 在 Python 裡的屬性一定是欄位名稱加 `_id`，主鍵叫 `id` 時，`security.id` 與參照它的 `security_id` 是同一個名字。完整討論見 [0021](../plans/archive/0021-security-schema.md)。
 - 參照 `User` 的資料表都設 `on_delete=CASCADE`，所以刪除帳號時，使用者的資料跟著刪除。新增存使用者資料的資料表也要這樣設。
 - `TradeRecord` 與 `CashDividendRecord` 的 `deal_time` 是日期，沒有時間：交易紀錄存的是交易日期，現金股利紀錄存的是入帳日期。
 - `TradeRecord` 沒有記錄買賣方向的欄位，`deal_quantity` 以股為單位，買進時是正數，賣出時是負數，前端依正負號判斷買賣。
 - 金額欄位有 `TradeRecord` 的 `handling_fee`、`CashDividendRecord` 的 `cash_dividend`、`HandlingFeeDiscountRecord` 的 `amount` 與 `SubscriptionPayment` 的 `amount`，都存新台幣的整數元。`TradeRecord` 的 `handling_fee` 是券商手續費與證交稅的合計（REC-R3），沒有分開記錄證交稅的欄位。
-- `Company` 只由更新股票清單（`update_company_list`）與更新重大訊息（`update_material_facts`）這兩個 cron job 建立，沒有程式會刪除 `Company`。`security_type` 是 `null` 時代表證券類型未分類（MKT-R23）。
+- `Security` 只由更新股票清單的 cron job（`update_security_list`）建立，沒有程式會刪除 `Security`；證券下市時，這個 cron job 把 `is_delisted` 設為 true（MKT-R25）。`security_type` 是 `null` 時代表證券類型未分類（MKT-R23）。`update_security_list` 更新證券名稱時，在同一個 transaction 裡替這檔證券的每一筆交易紀錄，向紀錄的擁有者記一筆 `operation` 是 `upsert` 的 `DataChangeLog`，讓前端下一次同步時重新下載這些紀錄，因為前端存在 IndexedDB 的交易紀錄帶著證券的名稱（MKT-R10）。
 
   > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
-- `StockInfo` 裡一檔股票最多只有一列，存的是最近一個交易日的行情。盤中每分鐘的 cron job 更新這一列，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。一檔股票還沒有價格（FAV-R10）時，依建立股票的 cron job 分成以下情況：
-  - `update_company_list` 建立的股票：`update_company_list` 先建立一列 `close_price` 是 0 的資料（MKT-R10）。
-  - `update_material_facts` 建立的股票：要等每分鐘的 cron job 第一次取得行情，`StockInfo` 才有這檔股票的那一列（MKT-R16）。
+- `Security` 的 `quote_date`、`quantity`、`close_price` 與 `fluct_price` 存這檔證券最近一個交易日的行情，盤中每分鐘的 cron job 更新這幾個欄位，所以盤中的 `close_price` 是 MKT-R2 決定的目前價格，不是收盤價。證券還沒有行情時，這幾個欄位都是 `null`，API 回傳價格與漲跌時把 `null` 當成 0 元，前端照 FAV-R10 把 0 元當成還沒有價格。
+
+  > 設計理由：最新的行情直接存在 `Security`，不另外放一張一對一的表，因為盤中每分鐘更新的列數跟另外放一張表時一樣，而 PostgreSQL 更新非鍵欄位時取的鎖，不會擋住新增參照這檔證券的紀錄；放在同一張表時查價格不用 join，也不會有證券在股票清單上、卻沒有行情那一列的狀態。完整討論見 [0021](../plans/archive/0021-security-schema.md)。
+
 - `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 欄位是這一列資料在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
-- `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增；使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。
+- `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增；使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄；證券改名時，後端也替這檔證券的交易紀錄記 `upsert`（見上面 `Security` 的那一項）。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。
