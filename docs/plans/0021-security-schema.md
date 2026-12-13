@@ -25,7 +25,7 @@ depends_on: []
 - `company` table 改名為 `security`，主鍵 `stock_id` 改名為 `id`，`trade_type` 改名為 `market`；所有參照它的欄位從 `company_id` 改名為 `security_id`。
 - `stock_info` 的欄位（行情日期、成交量、價格、漲跌）併進 `security`，刪除 `stock_info`；還沒有價格的證券這些欄位是 `null`。
 - `security` 新增 `is_delisted` 欄位；API 回傳價格的地方一併回傳是否已下市。
-- 更新 `security` table 的 management command 從 `update_company_list` 改名為 `update_security_list`，scheduler 裡的 cron job 設定跟著改。
+- 更新 `security` table 的 management command 從 `update_company_list` 改名為 `update_securities`，scheduler 裡的 cron job 設定跟著改。
 - 每晚更新 `security` table 的 cron job 改成依國際證券辨識號碼的上市、上櫃一覽表更新：加入新證券、更新市場與名稱、把證券記為已下市或改回未下市，記為已下市時，把這檔證券從所有使用者的自選股移除（MKT-R10、MKT-R25、FAV-R15）。名稱改變時，這個 cron job 替這檔證券的每一筆交易紀錄記一筆 `upsert` 的 `DataChangeLog`。
 - 移除 `CompanyManager.get_or_create` 的覆寫、`fetch_company_info`、`TradeType.TRADE_TYPE_ZH_ENG_MAP` 與 `UnknownStockIdError`；`security` table 只由更新 `security` table 的 cron job 加入證券。
 - 盤中抓即時行情時略過已下市的證券（MKT-R1）。
