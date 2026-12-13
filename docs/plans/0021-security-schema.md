@@ -79,14 +79,14 @@ depends_on: []
 - 取捨：證券下市的原因可能是合併換股（例如新光金併入台新金）、ETF 清算退回現金，或公司經營出問題，後端分不出是哪一種。選 2 時，使用者沒有記錄之前，目前市值會突然少一塊，看起來像虧損。
 - 結論：選 1。最後一個交易日的價格是下市前最後的市場價格，券商的對帳單一般也這樣顯示。
 
-### 部署時短暫停機
+### 部署時 Request 短暫失敗
 
 - 選項：
-  1. 這次部署先停掉 `api-server` 與 scheduler，跑完 migration 再啟動，約停機一到兩分鐘，選在盤後的深夜，避開整點、22:30 與 03:20 到 03:40 這幾個 cron job 執行的時間。
+  1. 照常部署，接受舊版後端從 migration 開始到 container 重新建立之間（約一到兩分鐘）的 request 失敗；部署選在盤後的深夜，避開整點、22:30 與 03:20 到 03:40 這幾個 cron job 執行的時間。
   2. 分兩次部署（expand/contract）：第一次新增新的 table 與欄位並新舊同時寫入，第二次刪掉舊的。
   3. Migration 改名後用舊名稱建立 PostgreSQL view 給舊版後端讀寫，下一次部署再刪掉。
 - 取捨：architecture.md 的「部署」要求資料庫的修改讓舊版後端在 migration 完成到 container 重啟之間正常運作，選 1 是這條限制的例外。選 2 要多寫只用一次的雙寫與資料同步程式；選 3 的舊版後端用 `INSERT ... ON CONFLICT` 寫入 `stock_info`，透過 view 能不能運作沒有實測。
-- 結論：選 1。使用者不多，深夜停機一兩分鐘的影響小於多寫、多測一次性程式的風險。
+- 結論：選 1。使用者不多，深夜一兩分鐘的 request 失敗，影響小於多寫、多測一次性程式的風險。
 
 ### Table 與欄位的命名
 
@@ -161,13 +161,7 @@ depends_on: []
 ## 做法要點
 
 - **資料 migration**：一個 migration 完成改名與合併：`company` 改名為 `security`、各表的 `company_id` 改名為 `security_id`、把 `stock_info` 的資料搬進 `security` 再刪除 `stock_info`。`stock_info` 裡價格是 0 的列是 `update_company_list` 加入證券時建立的佔位資料，搬過去時這些欄位改成 `null`。PostgreSQL 的改名只改 metadata，不用複製資料。
-- **部署有短暫停機**：`make deploy` 在舊的 `api-server` 與 scheduler 還在執行時跑 migration，而這次的 migration 會改 table 名稱，舊版後端在 migration 完成到 container 重啟之間會讀寫已經不存在的 table。所以這次在 `make deploy` 之前先停掉這兩個 container，執行的時段見「部署時短暫停機」的決策：
-  1. 執行 `make pull-images-prod`，先把新的 image 拉下來，讓停機期間不用等下載。
-  2. 停掉 `api-server` 與 scheduler。
-  3. 執行 `make deploy`。
-  4. 對 5236、6589、8908 執行 `backfill_all_stocks_history`。
-
-  停機期間前端照 ACCT-R18 顯示連不上後端。PR 的「需要你注意的地方」要寫出這些步驟。
+- **部署時短暫失敗**：照常執行 `make deploy`，執行的時段見「部署時 Request 短暫失敗」的決策；部署完再對 5236、6589、8908 執行 `backfill_all_stocks_history`。從 migration 開始到 container 重新建立的這段期間（約一到兩分鐘），舊版後端讀寫 `company` 等 table 的 request 會失敗。Django 的 migration 在 PostgreSQL 上包在一個 transaction 裡執行，改名時鎖住 table，所以舊版後端在這段期間的寫入只會失敗，不會寫進舊的 table 之後遺失。PR 的「需要你注意的地方」要寫出部署的時段與 backfill 的指令。
 - **前端與後端的部署順序**：API 只新增欄位，舊版前端忽略表示已下市的欄位，所以前端可以在後端部署前或部署後上線；只是前端比後端早上線時，後端部署之前不會顯示已下市。
 - **一覽表的來源與格式**：上市與上櫃一覽表就是 `backfill_security_types` 已經在讀的 `ThirdPartyApi.security_list` 兩個網址（`strMode=2` 與 `strMode=4`），編碼是 MS950。規劃時實測：
   - 表頭是「有價證券代號及名稱、國際證券辨識號碼、上市日、市場別、產業別、CFICode、備註」，第一欄是代號與名稱，中間隔一個全形空格；只有一格的列是下面那一群證券的「有價證券別」。
