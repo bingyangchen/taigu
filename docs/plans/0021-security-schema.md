@@ -114,14 +114,6 @@ depends_on: []
 - 取捨：`company` table 裡有 ETF、ETN、REIT、TDR 與特別股，不都是公司，所以改名。`sid` 是「stock id」的縮寫，「stock」不準確，也常被當成 session id 的縮寫。Django 的 ForeignKey 在 Python 裡的屬性一定是欄位名稱加 `_id`，所以主鍵叫 `code` 時，程式裡會寫成 `security_id == security.code`，同一個值有兩個名字。主鍵叫 `id` 時，讀者可能以為它是整數流水號，但 model 定義與 architecture.md 都寫明它存的是證券代號。
 - 結論：選 3。原本的 `trade_type` 改叫 `market`。API 的欄位名稱（`sid`、`company_name` 等）不改，見「API 不改欄位名稱」。
 
-### Spec 直接寫 `security` Table，不再用「股票清單」
-
-- 選項：
-  1. Spec 繼續用術語表的「股票清單」，`architecture.md` 記下它就是 `security` table。
-  2. Spec 直接寫 `security` table，術語表拿掉「股票清單」。
-- 取捨：「股票清單」在介面上沒有出現過，讀 spec 的人要先知道它就是後端的 `security` table，規劃時使用者讀 MKT-R10 就卡在這裡；這個詞也名不副實，裡面有 ETF、特別股與已下市的證券。選 1 的好處只有 table 改名時 spec 不用跟著改，但改名很少發生，發生時也會走 plan。
-- 結論：選 2，由使用者決定。
-
 ### API 不改欄位名稱
 
 - 選項：
