@@ -93,11 +93,11 @@ flowchart LR
 
 因為前端在 Cloudflare Pages build 完就自動上線，後端（`api-server` 與 scheduler 的 container）則要等開發者執行 `make deploy` 才上線，所以前端與後端的新版本不會同時上線，修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。`make deploy` 先執行 migration 再重啟 container，所以從 migration 完成到 container 重啟之前，舊版的後端會用新的資料庫結構執行，資料庫的修改也要讓舊版的後端正常運作。
 
-### 合併前的檢查
+### Merge 前的檢查
 
-PR 要通過 `lint-and-test.yaml` 的 lint 與測試才能 merge 進 `main`，這由 `main` 的 GitHub ruleset 的 required status checks 決定，ruleset 的設定不在 repo 裡。
+`main` 的 GitHub ruleset 把 `.github/workflows/lint-and-test.yaml` 的 lint 與測試設成 required status checks，所以 PR 要通過這些檢查才能 merge 進 `main`。Ruleset 設定在 GitHub 的 repo 設定頁，不在 repo 的檔案裡。
 
-> 設計理由：不用 pre-push hook 在 push 前跑檢查。CI 在每次 PR 更新時會跑同樣的檢查，只是不跑 `tests/integration/`，而且後端與前端的檢查只在 PR 改到會影響它們的檔案時才跑；hook 能用 `--no-verify` 跳過，也只有自己裝過 hook 的 clone 才有，擋不住沒通過檢查的程式碼，卻讓每次 push 都要等全部檢查跑完。
+> 設計理由：不用 pre-push hook 跑檢查，因為開發者能用 `--no-verify` 跳過 hook，沒在自己的 clone 裝 hook 的開發者 push 時也不會跑檢查，所以 hook 擋不住沒通過檢查的程式碼進到 PR，卻讓每次 push 都要等全部檢查跑完。CI 在每次 PR 更新時會跑同樣的檢查，不過不跑 `tests/integration/`，後端與前端的檢查也只在 PR 改到會影響它們的檔案時才跑。
 
 ### 前端的 Build
 

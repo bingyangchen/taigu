@@ -24,6 +24,9 @@ jobs:
       - name: Check for backend changes
         uses: dorny/paths-filter@v3
         id: filter
+        # Each filter must list every file its jobs read: the main ruleset counts a required
+        # check that a job's `if:` skips as passed (seen on PR #353), so a missed path lets a
+        # PR that changes only that path merge unchecked.
         with:
           filters: |
             backend:
