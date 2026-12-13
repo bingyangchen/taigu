@@ -76,8 +76,6 @@ def fetch_and_store_realtime_quotes() -> None:
     db_connection_count = 4
     logger.info("Start fetching realtime sotck info. Batch size: %d", batch_size)
 
-    # Tested on the TWSE realtime API in production: it answers a code only under
-    # its own market's prefix, such as tse_6589.tw and not otc_6589.tw.
     query_set = Security.objects.filter(market__isnull=False, is_delisted=False).values(
         "pk", "market"
     )
