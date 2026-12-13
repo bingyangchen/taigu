@@ -83,6 +83,7 @@ const STOCK_NAMES: { [sid: string]: string } = {
   "2454": "聯發科",
   "2412": "中華電",
   "00679B": "元大美債20年",
+  "2888": "新光金",
 };
 
 /** A quote without a price, so it only carries the security type. */
@@ -1698,6 +1699,24 @@ describe("price limit", () => {
         "00878 今天的成交價應在 20.22 到 24.72 元之間，請確認單價有沒有打錯。",
       ),
     ).toBeInTheDocument();
+  });
+
+  test("[REC-R25.10] skips a delisted stock", async () => {
+    // Without the mark, 9 would be outside 11.8's range of 10.62 to 12.98.
+    await typePrice("9", {
+      stockInfo: {
+        "2888": {
+          sid: "2888",
+          name: "新光金",
+          quantity: 0,
+          close: 11.8,
+          fluct_price: 0,
+          is_delisted: true,
+        },
+      },
+      sid: "2888",
+    });
+    expect(screen.queryByText(/今天的成交價應在/)).not.toBeInTheDocument();
   });
 });
 

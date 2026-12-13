@@ -7,7 +7,7 @@ from django.db import DataError, IntegrityError
 from django.db.models.deletion import ProtectedError
 
 from main.account.models import User
-from main.market.models import Company
+from main.market.models import Security
 from main.trade_plan.models import TradePlan
 
 
@@ -23,16 +23,16 @@ class TestTradePlanModel:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="2330", name="台積電", trade_type="tse", business="Semiconductor"
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="2330", name="台積電", market="tse", business="Semiconductor"
         )
 
     @pytest.fixture
-    def trade_plan_data(self, user: User, company: Company) -> dict[str, Any]:
+    def trade_plan_data(self, user: User, security: Security) -> dict[str, Any]:
         return {
             "owner": user,
-            "company": company,
+            "security": security,
             "plan_type": "buy",
             "target_price": 500.0,
             "target_quantity": 1000,
@@ -42,7 +42,7 @@ class TestTradePlanModel:
         plan = TradePlan.objects.create(**trade_plan_data)
 
         assert plan.owner == trade_plan_data["owner"]
-        assert plan.company == trade_plan_data["company"]
+        assert plan.security == trade_plan_data["security"]
         assert plan.plan_type == trade_plan_data["plan_type"]
         assert plan.target_price == trade_plan_data["target_price"]
         assert plan.target_quantity == trade_plan_data["target_quantity"]
@@ -62,7 +62,7 @@ class TestTradePlanModel:
         assert TradePlan.objects.count() == 2
 
     def test_trade_plan_relationships(
-        self, user: User, company: Company, trade_plan_data: dict[str, Any]
+        self, user: User, security: Security, trade_plan_data: dict[str, Any]
     ) -> None:
         plan = TradePlan.objects.create(**trade_plan_data)
 
@@ -79,12 +79,12 @@ class TestTradePlanModel:
         assert not TradePlan.objects.filter(id=plan_id).exists()
 
     def test_trade_plan_protect_on_company_delete(
-        self, company: Company, trade_plan_data: dict[str, Any]
+        self, security: Security, trade_plan_data: dict[str, Any]
     ) -> None:
         TradePlan.objects.create(**trade_plan_data)
 
         with pytest.raises(ProtectedError):
-            company.delete()
+            security.delete()
 
     def test_trade_plan_plan_type_max_length_validation(
         self, trade_plan_data: dict[str, Any]

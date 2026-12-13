@@ -416,10 +416,11 @@ function roundToCents(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+/** Today's price limits, or null for a stock without a price or a delisted one (REC-R25). */
 export function getPriceLimitRange(
   stockInfo: StockInfo | undefined,
 ): PriceRange | null {
-  if (!stockInfo || !(stockInfo.close > 0)) return null;
+  if (!stockInfo || !(stockInfo.close > 0) || stockInfo.is_delisted) return null;
   const previousClose = stockInfo.close - stockInfo.fluct_price;
   if (!(previousClose > 0)) return null;
   return {

@@ -10,13 +10,12 @@ from django.test import RequestFactory
 
 from main.account import OAuthOrganization
 from main.account.models import User
-from main.market import Frequency, TradeType
+from main.market import Frequency, Market
 from main.market.cache import TimeSeriesStockInfo
 from main.market.models import (
-    Company,
     History,
     MarketIndexHistory,
-    StockInfo,
+    Security,
     StockPricePerMinute,
 )
 from main.market.views import (
@@ -71,7 +70,7 @@ class TestMarketIndexView:
         cache_result = TimeSeriesStockInfo.model_validate(mock_cache_data)
 
         def get_side_effect(market_id: str) -> TimeSeriesStockInfo | None:
-            if market_id in (TradeType.TSE, TradeType.OTC):
+            if market_id in (Market.TSE, Market.OTC):
                 return cache_result
             return None
 
@@ -86,14 +85,11 @@ class TestMarketIndexView:
         assert response.status_code == 200
 
         data = json.loads(response.content)
-        assert TradeType.TSE in data
-        assert TradeType.OTC in data
+        assert Market.TSE in data
+        assert Market.OTC in data
         assert "date" in data
         assert data["date"] == "2023-12-01"
-        assert data["dates"] == {
-            TradeType.TSE: "2023-12-01",
-            TradeType.OTC: "2023-12-01",
-        }
+        assert data["dates"] == {Market.TSE: "2023-12-01", Market.OTC: "2023-12-01"}
 
         expected_data = {
             "30": 15000.0,
@@ -101,8 +97,8 @@ class TestMarketIndexView:
             "yesterday_price": 14950.0,
             "last_fluct_price": 100.0,
         }
-        assert data[TradeType.TSE] == expected_data
-        assert data[TradeType.OTC] == expected_data
+        assert data[Market.TSE] == expected_data
+        assert data[Market.OTC] == expected_data
 
     @patch("main.market.views.TimeSeriesStockInfoCacheManager.get")
     @patch("main.market.views.TimeSeriesStockInfoCacheManager.set")
@@ -145,8 +141,8 @@ class TestMarketIndexView:
         assert response.status_code == 200
 
         data = json.loads(response.content)
-        assert TradeType.TSE in data
-        assert TradeType.OTC in data
+        assert Market.TSE in data
+        assert Market.OTC in data
 
         assert mock_set.call_count == 2
 
@@ -160,7 +156,7 @@ class TestMarketIndexView:
         user: User,
     ) -> None:
         tse_date = date(2023, 12, 1)
-        market_to_date = {TradeType.TSE: tse_date, TradeType.OTC: otc_date}
+        market_to_date = {Market.TSE: tse_date, Market.OTC: otc_date}
 
         def get_cached_market(market: str) -> TimeSeriesStockInfo:
             market_date = market_to_date[market]
@@ -179,8 +175,8 @@ class TestMarketIndexView:
         data = json.loads(market_index(request).content)
 
         assert data["dates"] == {
-            TradeType.TSE: tse_date.isoformat(),
-            TradeType.OTC: otc_date.isoformat() if otc_date else None,
+            Market.TSE: tse_date.isoformat(),
+            Market.OTC: otc_date.isoformat() if otc_date else None,
         }
         assert data["date"] == (otc_date or tse_date).isoformat()
 
@@ -217,35 +213,24 @@ class TestCurrentStockInfoView:
         )
 
     @pytest.fixture
-    def companies(self) -> list[Company]:
+    def securities(self) -> list[Security]:
         return [
-            Company.objects.create(
-                stock_id="1234",
+            Security.objects.create(
+                id="1234",
                 name="Company A",
-                trade_type=TradeType.TSE,
+                market=Market.TSE,
                 business="Business A",
-            ),
-            Company.objects.create(
-                stock_id="5678",
-                name="Company B",
-                trade_type=TradeType.OTC,
-                business="Business B",
-            ),
-        ]
-
-    @pytest.fixture
-    def stock_infos(self, companies: list[Company]) -> list[StockInfo]:
-        return [
-            StockInfo.objects.create(
-                company=companies[0],
-                date=date(2026, 10, 23),
+                quote_date=date(2026, 10, 23),
                 quantity=1000000,
                 close_price=100.5,
                 fluct_price=2.3,
             ),
-            StockInfo.objects.create(
-                company=companies[1],
-                date=date.today(),
+            Security.objects.create(
+                id="5678",
+                name="Company B",
+                market=Market.OTC,
+                business="Business B",
+                quote_date=date.today(),
                 quantity=2000000,
                 close_price=50.25,
                 fluct_price=-1.5,
@@ -253,7 +238,7 @@ class TestCurrentStockInfoView:
         ]
 
     def test_current_stock_info_with_valid_sids(
-        self, request_factory: RequestFactory, stock_infos: list[StockInfo], user: User
+        self, request_factory: RequestFactory, securities: list[Security], user: User
     ) -> None:
         request = request_factory.get("/api/market/current-stock-info/?sids=1234,5678")
         request.user = user
@@ -274,6 +259,31 @@ class TestCurrentStockInfoView:
         assert data["1234"]["fluct_price"] == 2.3
         assert data["1234"]["date"] == "2026-10-23"
         assert data["1234"]["security_type"] is None
+        assert data["1234"]["is_delisted"] is False
+
+    def test_current_stock_info_of_a_security_without_a_quote(
+        self, request_factory: RequestFactory, user: User
+    ) -> None:
+        """A security joins the table before its first quote, and the frontend
+        reads a price of 0 as no price."""
+        Security.objects.create(id="00993B", name="新債券ETF", market=Market.OTC)
+        request = request_factory.get("/api/market/current-stock-info/?sids=00993B")
+        request.user = user
+
+        response = current_stock_info(request)
+
+        assert json.loads(response.content) == {
+            "00993B": {
+                "sid": "00993B",
+                "name": "新債券ETF",
+                "quantity": 0,
+                "close": 0,
+                "fluct_price": 0,
+                "is_delisted": False,
+                "date": None,
+                "security_type": None,
+            }
+        }
 
     def test_current_stock_info_with_empty_sids(
         self, request_factory: RequestFactory, user: User
@@ -290,7 +300,7 @@ class TestCurrentStockInfoView:
         assert data == {}
 
     def test_current_stock_info_with_nonexistent_sids(
-        self, request_factory: RequestFactory, stock_infos: list[StockInfo], user: User
+        self, request_factory: RequestFactory, securities: list[Security], user: User
     ) -> None:
         request = request_factory.get("/api/market/current-stock-info/?sids=9999,8888")
         request.user = user
@@ -341,23 +351,23 @@ class TestIntradayPricesView:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="2330", name="台積電", trade_type=TradeType.TSE, business="半導體"
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="2330", name="台積電", market=Market.TSE, business="半導體"
         )
 
     @pytest.fixture
-    def intraday_records(self, company: Company) -> list[StockPricePerMinute]:
+    def intraday_records(self, security: Security) -> list[StockPricePerMinute]:
         return [
             StockPricePerMinute.objects.create(
-                company=company,
+                security=security,
                 date=date(2023, 12, 1),
                 number=5,
                 price=600.0,
                 fluct_price=5.0,
             ),
             StockPricePerMinute.objects.create(
-                company=company,
+                security=security,
                 date=date(2023, 12, 1),
                 number=10,
                 price=605.0,
@@ -370,7 +380,7 @@ class TestIntradayPricesView:
         self,
         mock_get: Mock,
         request_factory: RequestFactory,
-        company: Company,
+        security: Security,
         user: User,
     ) -> None:
         mock_get.return_value = TimeSeriesStockInfo.model_validate(
@@ -456,11 +466,11 @@ class TestIntradayPricesView:
         mock_set: Mock,
         mock_get: Mock,
         request_factory: RequestFactory,
-        company: Company,
+        security: Security,
         user: User,
     ) -> None:
         mock_get.return_value = None
-        assert not StockPricePerMinute.objects.filter(company=company).exists()
+        assert not StockPricePerMinute.objects.filter(security=security).exists()
 
         request = request_factory.get("/api/market/intraday-prices/?sid=2330")
         request.user = user
@@ -502,16 +512,10 @@ class TestMarketIndexHistoricalPricesView:
         self, request_factory: RequestFactory, user: User
     ) -> None:
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE,
-            date=date(2023, 12, 2),
-            close_price=15100.0,
-            revision=2,
+            market=Market.TSE, date=date(2023, 12, 2), close_price=15100.0, revision=2
         )
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE,
-            date=date(2023, 12, 1),
-            close_price=15000.0,
-            revision=1,
+            market=Market.TSE, date=date(2023, 12, 1), close_price=15000.0, revision=1
         )
         request = request_factory.get(
             "/api/market/market-index-historical-prices/?market=tse"
@@ -569,22 +573,13 @@ class TestMarketIndexHistoricalPricesView:
         include a past close corrected later, and keeps its revision when nothing
         changed."""
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE,
-            date=date(2023, 12, 1),
-            close_price=14990.0,
-            revision=3,
+            market=Market.TSE, date=date(2023, 12, 1), close_price=14990.0, revision=3
         )
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE,
-            date=date(2023, 12, 2),
-            close_price=15100.0,
-            revision=1,
+            market=Market.TSE, date=date(2023, 12, 2), close_price=15100.0, revision=1
         )
         MarketIndexHistory.objects.create(
-            market=TradeType.TSE,
-            date=date(2023, 12, 3),
-            close_price=15200.0,
-            revision=2,
+            market=Market.TSE, date=date(2023, 12, 3), close_price=15200.0, revision=2
         )
         request = request_factory.get(
             "/api/market/market-index-historical-prices/"
@@ -633,33 +628,30 @@ class TestHistoricalPricesView:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="1234", name="Test Company", market=Market.TSE, business="Test business"
         )
 
     @pytest.fixture
-    def history_records(self, company: Company) -> list[History]:
+    def history_records(self, security: Security) -> list[History]:
         return [
             History.objects.create(
-                company=company,
+                security=security,
                 frequency=Frequency.DAILY,
                 date=date(2023, 12, 1),
                 quantity=1000000,
                 close_price=100.0,
             ),
             History.objects.create(
-                company=company,
+                security=security,
                 frequency=Frequency.DAILY,
                 date=date(2023, 12, 2),
                 quantity=1100000,
                 close_price=102.5,
             ),
             History.objects.create(
-                company=company,
+                security=security,
                 frequency=Frequency.WEEKLY,
                 date=date(2023, 12, 1),
                 quantity=5000000,
@@ -742,7 +734,7 @@ class TestHistoricalPricesView:
         assert data["error"] == "Unknown Stock ID"
 
     def test_historical_prices_no_history_data(
-        self, request_factory: RequestFactory, company: Company, user: User
+        self, request_factory: RequestFactory, security: Security, user: User
     ) -> None:
         request = request_factory.get("/api/market/historical-prices/?sid=1234")
         request.user = user
@@ -780,109 +772,92 @@ class TestSearchView:
         )
 
     @pytest.fixture
-    def companies_and_stock_infos(self) -> list[tuple[Company, StockInfo]]:
-        companies_data = [
-            ("1234", "Taiwan Semiconductor"),
-            ("2330", "TSMC Limited"),
-            ("5678", "Apple Computer"),
-            ("9999", "Microsoft Corp"),
-        ]
-
-        result = []
-        for sid, name in companies_data:
-            company = Company.objects.create(
-                stock_id=sid, name=name, trade_type=TradeType.TSE, business="Technology"
-            )
-            stock_info = StockInfo.objects.create(
-                company=company,
-                date=date.today(),
+    def securities(self) -> list[Security]:
+        return [
+            Security.objects.create(
+                id=sid,
+                name=name,
+                market=Market.TSE,
+                business="Technology",
+                quote_date=date.today(),
                 quantity=1000000,
                 close_price=100.0,
                 fluct_price=2.0,
             )
-            result.append((company, stock_info))
+            for sid, name in [
+                ("1234", "Taiwan Semiconductor"),
+                ("2330", "台積電"),
+                ("5678", "Apple Computer"),
+                ("9999", "Microsoft Corp"),
+            ]
+        ]
 
-        return result
-
-    def test_search_by_stock_id(
-        self,
-        request_factory: RequestFactory,
-        companies_and_stock_infos: list[tuple[Company, StockInfo]],
-        user: User,
-    ) -> None:
-        request = request_factory.get("/api/market/search/?keyword=1234")
+    def _search(
+        self, request_factory: RequestFactory, user: User, keyword: str
+    ) -> list:
+        request = request_factory.get("/api/market/search/", {"keyword": keyword})
         request.user = user
 
         response = search(request)
 
         assert isinstance(response, JsonResponse)
         assert response.status_code == 200
+        return json.loads(response.content)["data"]
 
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 1
-        assert data["data"][0]["sid"] == "1234"
-        assert data["data"][0]["name"] == "Taiwan Semiconductor"
+    def test_search_by_stock_id(
+        self, request_factory: RequestFactory, securities: list[Security], user: User
+    ) -> None:
+        assert self._search(request_factory, user, "1234") == [
+            {
+                "sid": "1234",
+                "name": "Taiwan Semiconductor",
+                "quantity": 1000000,
+                "close": 100.0,
+                "fluct_price": 2.0,
+                "is_delisted": False,
+            }
+        ]
 
     @pytest.mark.scenario("MKT-R16.2")
     def test_search_by_company_name(
-        self,
-        request_factory: RequestFactory,
-        companies_and_stock_infos: list[tuple[Company, StockInfo]],
-        user: User,
+        self, request_factory: RequestFactory, securities: list[Security], user: User
     ) -> None:
-        request = request_factory.get("/api/market/search/?keyword=TSMC")
-        request.user = user
+        data = self._search(request_factory, user, "積電")
 
-        response = search(request)
-
-        assert isinstance(response, JsonResponse)
-        assert response.status_code == 200
-
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 1
-        assert data["data"][0]["sid"] == "2330"
-        assert data["data"][0]["name"] == "TSMC Limited"
+        assert [(item["sid"], item["name"]) for item in data] == [("2330", "台積電")]
 
     @pytest.mark.scenario("MKT-R16.1")
     def test_search_partial_match(
-        self,
-        request_factory: RequestFactory,
-        companies_and_stock_infos: list[tuple[Company, StockInfo]],
-        user: User,
+        self, request_factory: RequestFactory, securities: list[Security], user: User
     ) -> None:
-        request = request_factory.get("/api/market/search/?keyword=23")
-        request.user = user
+        data = self._search(request_factory, user, "233")
 
-        response = search(request)
-
-        assert isinstance(response, JsonResponse)
-        assert response.status_code == 200
-
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) >= 1
-        assert any(item["sid"] == "2330" for item in data["data"])
+        assert "2330" in [item["sid"] for item in data]
 
     def test_search_case_insensitive(
-        self,
-        request_factory: RequestFactory,
-        companies_and_stock_infos: list[tuple[Company, StockInfo]],
-        user: User,
+        self, request_factory: RequestFactory, securities: list[Security], user: User
     ) -> None:
-        request = request_factory.get("/api/market/search/?keyword=taiwan")
-        request.user = user
+        data = self._search(request_factory, user, "taiwan")
 
-        response = search(request)
+        assert [item["sid"] for item in data] == ["1234"]
 
-        assert isinstance(response, JsonResponse)
-        assert response.status_code == 200
+    def test_search_finds_a_security_without_a_quote(
+        self, request_factory: RequestFactory, user: User
+    ) -> None:
+        """A security joins the table before its first quote and must be
+        searchable from then on."""
+        Security.objects.create(id="00993B", name="新債券ETF", market=Market.OTC)
 
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 1
-        assert data["data"][0]["sid"] == "1234"
+        assert self._search(request_factory, user, "00993B") == [
+            {
+                "sid": "00993B",
+                "name": "新債券ETF",
+                "quantity": 0,
+                "close": 0,
+                "fluct_price": 0,
+                "is_delisted": False,
+            }
+        ]
 
     def test_search_no_keyword(
         self, request_factory: RequestFactory, user: User
@@ -894,56 +869,22 @@ class TestSearchView:
 
         assert isinstance(response, JsonResponse)
         assert response.status_code == 200
-
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 0
+        assert json.loads(response.content)["data"] == []
 
     def test_search_no_results(
-        self,
-        request_factory: RequestFactory,
-        companies_and_stock_infos: list[tuple[Company, StockInfo]],
-        user: User,
+        self, request_factory: RequestFactory, securities: list[Security], user: User
     ) -> None:
-        request = request_factory.get("/api/market/search/?keyword=nonexistent")
-        request.user = user
-
-        response = search(request)
-
-        assert isinstance(response, JsonResponse)
-        assert response.status_code == 200
-
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 0
+        assert self._search(request_factory, user, "nonexistent") == []
 
     @pytest.mark.scenario("MKT-R16.3")
     def test_search_limit_results(
         self, request_factory: RequestFactory, user: User
     ) -> None:
         for i in range(35):
-            company = Company.objects.create(
-                stock_id=f"TEST{i:02d}",
-                name=f"Test Company {i}",
-                trade_type=TradeType.TSE,
-                business="Test",
-            )
-            StockInfo.objects.create(
-                company=company,
-                date=date.today(),
-                quantity=1000000,
-                close_price=100.0,
-                fluct_price=1.0,
+            Security.objects.create(
+                id=f"T{i:02d}", name=f"測試{i}", market=Market.TSE, business="Test"
             )
 
-        request = request_factory.get("/api/market/search/?keyword=TEST")
-        request.user = user
+        data = self._search(request_factory, user, "測試")
 
-        response = search(request)
-
-        assert isinstance(response, JsonResponse)
-        assert response.status_code == 200
-
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 30
+        assert [item["sid"] for item in data] == [f"T{i:02d}" for i in range(30)]

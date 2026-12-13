@@ -44,10 +44,14 @@ import type {
   MarketSortKey,
   MarketTab,
   SortDirection,
+  TradePlan,
 } from "../../../types";
 import Env from "../../../utils/env";
 import {
+  DELISTED_TEXT,
   getAllMarketSids,
+  getDailyDirection,
+  getPlanGap,
   getStockName,
   makeVisibleMarketStocks,
   type MarketStockValues,
@@ -63,6 +67,7 @@ import {
   formatClose,
   formatVolume,
   formatXirr,
+  getChangeTone,
   getPriceTone,
   getReturnTone,
   type MarketRow,
@@ -193,10 +198,10 @@ function Market() {
   const renderMetrics = (activeTab: MarketTab): React.ReactNode => {
     const allSids = getAllMarketSids(activeTab, stockWarehouse, favorites);
     const upCount = allSids.filter(
-      (sid) => (sidStockInfoMap[sid]?.fluct_price ?? 0) > 0,
+      (sid) => getDailyDirection(sidStockInfoMap[sid]) > 0,
     ).length;
     const downCount = allSids.filter(
-      (sid) => (sidStockInfoMap[sid]?.fluct_price ?? 0) < 0,
+      (sid) => getDailyDirection(sidStockInfoMap[sid]) < 0,
     ).length;
     const countLabel = activeTab === "favorites" ? "關注檔數" : "持股檔數";
     const count =
@@ -232,14 +237,17 @@ function Market() {
   };
 
   const makeMarketRow = (stock: MarketStockValues, tab: MarketTab): MarketRow => {
-    const { sid, close, fluctPrice } = stock;
+    const { sid, close, fluctPrice, isDelisted } = stock;
     return {
       ...stock,
       name: getStockName(sid, sidStockInfoMap, sidTradeRecordsMap),
-      changeText:
-        close === null ? "--" : formatStockChange(fluctPrice, close - fluctPrice),
+      changeText: isDelisted
+        ? DELISTED_TEXT
+        : close === null
+          ? "--"
+          : formatStockChange(fluctPrice, close - fluctPrice),
       // Only the 關注 tab shows how far a stock is from its plans (PLAN-R14).
-      planText: tab === "favorites" ? makeNearestPlanText(sid, close) : null,
+      planText: tab === "favorites" ? makeNearestPlanText(sid) : null,
     };
   };
 
@@ -325,9 +333,7 @@ function Market() {
             </div>
           )}
 
-          <span
-            className={`${styles.row_change} ${styles[getPriceTone(row.fluctPrice)]}`}
-          >
+          <span className={`${styles.row_change} ${styles[getChangeTone(row)]}`}>
             {row.changeText}
           </span>
         </div>
@@ -482,17 +488,17 @@ function Market() {
     dispatch(changeMarketSort({ tab: activeTab, sort: { key, direction } }));
   };
 
-  const makeNearestPlanText = (sid: string, close: number | null): string | null => {
-    if (close === null) return null;
-    const plans = tradePlans.filter((plan) => plan.sid === sid);
-    if (plans.length === 0) return null;
-    const nearestPlan = plans
-      .map((plan) => ({
-        plan,
-        distance: Math.abs((plan.target_price - close) / close),
-      }))
+  // A stock without a price or a delisted one has no gap and no hint (PLAN-R14).
+  const makeNearestPlanText = (sid: string): string | null => {
+    const nearestPlan = tradePlans
+      .filter((plan) => plan.sid === sid)
+      .map((plan) => ({ plan, distance: getPlanGap(plan, sidStockInfoMap[sid]) }))
+      .filter(
+        (candidate): candidate is { plan: TradePlan; distance: number } =>
+          candidate.distance !== null,
+      )
       .sort((left, right) => left.distance - right.distance)[0];
-    if (nearestPlan.distance > planDistanceThreshold) return null;
+    if (!nearestPlan || nearestPlan.distance > planDistanceThreshold) return null;
     const planType = nearestPlan.plan.plan_type === "buy" ? "買進價" : "賣出價";
     return `距${planType} ${(nearestPlan.distance * 100).toFixed(1)}%`;
   };
@@ -502,6 +508,7 @@ function Market() {
   };
 
   const makeAccessibleChangeText = (row: MarketRow): string => {
+    if (row.isDelisted) return DELISTED_TEXT;
     if (row.close === null) return "還沒有價格";
     if (row.fluctPrice === 0) return "今日持平";
     const change = `${toneToChangeWord[getPriceTone(row.fluctPrice)]} ${Math.abs(row.fluctPrice).toFixed(2)}`;
@@ -514,10 +521,11 @@ function Market() {
     return row.close === null ? "尚未取得價格" : `目前價格 ${formatClose(row.close)}`;
   };
 
-  // A stock without a price has no volume either, which its price text already says.
+  // A stock without a price has no volume either, which its price text already says,
+  // and a delisted one no longer trades.
   const makeAccessibleVolumeText = (row: MarketRow): string | null => {
     if (row.volume !== null) return `成交量 ${formatVolume(row.volume)}`;
-    return row.close === null ? null : "目前還沒有成交";
+    return row.close === null || row.isDelisted ? null : "目前還沒有成交";
   };
 
   const makeHoldingAccessibleLabel = (row: MarketRow): string => {

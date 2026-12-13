@@ -23,6 +23,7 @@ export const SID_TO_COMPANY_NAME: Readonly<Record<string, string>> = {
   "2317": "鴻海",
   "2002": "中鋼",
   "0050": "元大台灣50",
+  "2888": "新光金",
 };
 
 export interface AccountRecords {
@@ -60,6 +61,15 @@ export function makeQuote(sid: string, close: number, fluctPrice = 0): StockInfo
     date: "2026-10-21",
     security_type: "stock",
   };
+}
+
+/** A delisted stock's quote, which keeps the price of its last trading day (MKT-R25). */
+export function makeDelistedQuote(
+  sid: string,
+  close: number,
+  fluctPrice = 0,
+): StockInfo {
+  return { ...makeQuote(sid, close, fluctPrice), is_delisted: true };
 }
 
 let nextId = 1000;

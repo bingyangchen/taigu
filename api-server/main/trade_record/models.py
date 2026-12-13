@@ -10,14 +10,14 @@ from django.db.models import (
 
 from main.account.models import User
 from main.core.models import CreateUpdateDateModel
-from main.market.models import Company
+from main.market.models import Security
 
 
 class TradeRecord(CreateUpdateDateModel):
     owner: User = ForeignKey(  # type: ignore
         User, on_delete=CASCADE, related_name="trade_records", db_index=True
     )
-    company: Company = ForeignKey(Company, on_delete=PROTECT, db_index=True)  # type: ignore
+    security: Security = ForeignKey(Security, on_delete=PROTECT, db_index=True)  # type: ignore
     deal_time = DateField()
     deal_price = FloatField()
     deal_quantity = BigIntegerField()
@@ -27,4 +27,4 @@ class TradeRecord(CreateUpdateDateModel):
         db_table = "trade_record"
 
     def __str__(self) -> str:
-        return f"{self.owner.username}_{self.deal_time}_{self.company.pk}"
+        return f"{self.owner.username}_{self.deal_time}_{self.security_id}"

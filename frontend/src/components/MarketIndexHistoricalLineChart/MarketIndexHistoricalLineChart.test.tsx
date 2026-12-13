@@ -55,13 +55,13 @@ test("[MKT-R15.3] compares the first point of a range with the close before the 
   expect(tooltips[0]).toEqual([
     "2026/10/02",
     "指數 22,855",
-    "漲跌 ▲5 (0.02%)",
+    "較前一日 ▲5 (0.02%)",
     "區間漲跌 0 (0.00%)",
   ]);
   expect(tooltips[1]).toEqual([
     "2026/10/03",
     "指數 22,860",
-    "漲跌 ▲5 (0.02%)",
+    "較前一日 ▲5 (0.02%)",
     "區間漲跌 ▲5 (0.02%)",
   ]);
 });
@@ -72,7 +72,7 @@ test("[MKT-R15.4] shows no change for the earliest close", () => {
   expect(tooltips[0]).toEqual([
     "2026/10/01",
     "指數 22,850",
-    "漲跌 -- (--)",
+    "較前一日 -- (--)",
     "區間漲跌 0 (0.00%)",
   ]);
 });
@@ -91,7 +91,7 @@ test("[MKT-R15.5] compares each point with the first point of the range", () => 
   expect(tooltips[3]).toEqual([
     "2026/10/06",
     "指數 23,000",
-    "漲跌 ▲145 (0.63%)",
+    "較前一日 ▲145 (0.63%)",
     "區間漲跌 ▲200 (0.88%)",
   ]);
 });

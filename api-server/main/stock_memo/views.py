@@ -6,7 +6,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
-from main.market.models import Company
+from main.market.models import Security
 from main.stock_memo.models import StockMemo
 
 
@@ -17,18 +17,18 @@ def update_or_create_stock_memo(request: HttpRequest, sid: str) -> JsonResponse:
     note = json.loads(request.body)["note"] or ""
 
     try:
-        company = Company.objects.get(pk=sid)
+        security = Security.objects.get(pk=sid)
     except ObjectDoesNotExist:
         return JsonResponse({"message": "Unknown Stock ID"}, status=400)
 
     memo, _created = StockMemo.objects.update_or_create(
-        owner=request.user, company=company, defaults={"note": note}
+        owner=request.user, security=security, defaults={"note": note}
     )
     return JsonResponse(
         {
-            "sid": memo.company.pk,
-            "company_name": memo.company.name,
-            "business": company.business,
+            "sid": memo.security_id,
+            "company_name": memo.security.name,
+            "business": security.business,
             "note": memo.note,
         }
     )
@@ -42,20 +42,18 @@ def list_company_info(request: HttpRequest) -> JsonResponse:
     if not sids:
         return JsonResponse({"message": "sids is required."}, status=400)
 
-    company_query_set = Company.objects.prefetch_related("material_facts").filter(
+    security_query_set = Security.objects.prefetch_related("material_facts").filter(
         pk__in=sids
     )
-    memo_query_set = request.user.stock_memos.filter(company__pk__in=sids)  # type: ignore
-    stock_id_memo_map = {
-        memo.company.pk: memo.note for memo in memo_query_set.select_related("company")
-    }
+    memo_query_set = request.user.stock_memos.filter(security_id__in=sids)  # type: ignore
+    security_id_to_memo = {memo.security_id: memo.note for memo in memo_query_set}
     result = {}
-    for company in company_query_set:
-        result[company.pk] = {
-            "sid": company.pk,
-            "company_name": company.name,
-            "business": company.business,
-            "note": stock_id_memo_map.get(company.pk, ""),
+    for security in security_query_set:
+        result[security.pk] = {
+            "sid": security.pk,
+            "company_name": security.name,
+            "business": security.business,
+            "note": security_id_to_memo.get(security.pk, ""),
             "material_facts": sorted(
                 [
                     {
@@ -63,7 +61,7 @@ def list_company_info(request: HttpRequest) -> JsonResponse:
                         "title": m.title,
                         "description": m.description,
                     }
-                    for m in company.material_facts.all()  # type: ignore
+                    for m in security.material_facts.all()  # type: ignore
                 ],
                 key=lambda x: x["date_time"],
                 reverse=True,

@@ -15,7 +15,7 @@ _JOBS = (
         "fetch_and_store_realtime_stock_info",
     ),
     ("update_stock_history", "0 15 * * mon-fri", "update_all_stocks_history"),
-    ("update_company_list", "30 22 * * *", "update_company_list"),
+    ("update_securities", "30 22 * * *", "update_securities"),
     ("update_material_facts", "0 * * * *", "update_material_facts"),
     ("cleanup_data_change_logs", "20 3 * * *", "cleanup_data_change_logs"),
     ("cleanup_expired_refresh_tokens", "30 3 * * *", "cleanup_expired_refresh_tokens"),

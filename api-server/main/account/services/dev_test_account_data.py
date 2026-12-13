@@ -19,7 +19,7 @@ from main.core.models import DataChangeLog
 from main.favorite.models import Favorite
 from main.handling_fee.models import HandlingFeeDiscountRecord
 from main.market import Frequency, SecurityType
-from main.market.models import Company, History
+from main.market.models import History, Security
 from main.stock_memo.models import StockMemo
 from main.trade_plan.models import TradePlan
 from main.trade_record.models import TradeRecord
@@ -128,7 +128,7 @@ class _Trade:
 def seed_dev_test_account_data(user: User) -> None:
     """
     Replaces the account's data with the fixed set. Raises `MissingMarketDataError`,
-    before anything changes, when a company or its daily closes are missing.
+    before anything changes, when a security or its daily closes are missing.
     """
     market_data = _load_market_data()
     random_generator = random.Random(_RANDOM_SEED)  # noqa: S311
@@ -146,10 +146,10 @@ def seed_dev_test_account_data(user: User) -> None:
             _make_trade_plans(random_generator, user, trades, market_data)
         )
         Favorite.objects.bulk_create(
-            Favorite(owner=user, company_id=stock_id) for stock_id in _ALL_STOCK_IDS
+            Favorite(owner=user, security_id=stock_id) for stock_id in _ALL_STOCK_IDS
         )
         StockMemo.objects.bulk_create(
-            StockMemo(owner=user, company_id=stock_id, note=note)
+            StockMemo(owner=user, security_id=stock_id, note=note)
             for stock_id, note in _STOCK_ID_TO_MEMO.items()
         )
 
@@ -181,7 +181,9 @@ def clear_dev_test_account_data(user: User) -> None:
 
 def _load_market_data() -> _MarketData:
     stock_id_to_security_type = dict(
-        Company.objects.filter(pk__in=_ALL_STOCK_IDS).values_list("pk", "security_type")
+        Security.objects.filter(pk__in=_ALL_STOCK_IDS).values_list(
+            "pk", "security_type"
+        )
     )
     if missing := [
         stock_id
@@ -189,11 +191,11 @@ def _load_market_data() -> _MarketData:
         if stock_id_to_security_type.get(stock_id) is None
     ]:
         raise MissingMarketDataError(
-            f"No company or security type for {', '.join(missing)}."
+            f"No security or security type for {', '.join(missing)}."
         )
 
     daily_history = History.objects.filter(
-        company_id__in=_ALL_STOCK_IDS, frequency=Frequency.DAILY
+        security_id__in=_ALL_STOCK_IDS, frequency=Frequency.DAILY
     )
     latest_date = daily_history.aggregate(latest_date=Max("date"))["latest_date"]
     if latest_date is None:
@@ -202,7 +204,7 @@ def _load_market_data() -> _MarketData:
     stock_id_to_date_to_close: dict[str, dict[date, float]] = defaultdict(dict)
     for stock_id, history_date, close_price in daily_history.filter(
         date__gt=latest_date - _TRADING_SPAN
-    ).values_list("company_id", "date", "close_price"):
+    ).values_list("security_id", "date", "close_price"):
         stock_id_to_date_to_close[stock_id][history_date] = close_price
     if missing := [
         stock_id
@@ -306,7 +308,7 @@ def _create_trade_records(user: User, trades: list[_Trade]) -> None:
     records = TradeRecord.objects.bulk_create(
         TradeRecord(
             owner=user,
-            company_id=trade.stock_id,
+            security_id=trade.stock_id,
             deal_time=trade.deal_date,
             deal_price=trade.price,
             deal_quantity=trade.quantity,
@@ -351,7 +353,7 @@ def _make_cash_dividend_records(
                     records.append(
                         CashDividendRecord(
                             owner=user,
-                            company_id=position.stock_id,
+                            security_id=position.stock_id,
                             deal_time=payment_date,
                             cash_dividend=cash_dividend,
                         )
@@ -400,7 +402,7 @@ def _make_trade_plans(
         trade_plans.append(
             TradePlan(
                 owner=user,
-                company_id=stock_id,
+                security_id=stock_id,
                 plan_type=plan_type,
                 target_price=_round_to_tick(
                     target_price, market_data.stock_id_to_security_type[stock_id]

@@ -12,7 +12,7 @@ from main.billing.services.entitlements import (
 from main.cash_dividend.models import CashDividendRecord
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
-from main.market.models import Company
+from main.market.models import Security
 
 
 @require_login
@@ -34,9 +34,9 @@ def _list(request: HttpRequest) -> JsonResponse:
         if deal_times and sids:
             query_set = request.user.cash_dividend_records.filter(
                 deal_time__in=deal_times
-            ).filter(company__pk__in=sids)
+            ).filter(security_id__in=sids)
         elif not deal_times:
-            query_set = request.user.cash_dividend_records.filter(company__pk__in=sids)
+            query_set = request.user.cash_dividend_records.filter(security_id__in=sids)
         else:
             query_set = request.user.cash_dividend_records.filter(
                 deal_time__in=deal_times
@@ -44,15 +44,15 @@ def _list(request: HttpRequest) -> JsonResponse:
     else:
         query_set = request.user.cash_dividend_records.all()
 
-    query_set = query_set.select_related("company").order_by("-deal_time")
+    query_set = query_set.select_related("security").order_by("-deal_time")
     return JsonResponse(
         {
             "data": [
                 {
                     "id": record.pk,
                     "deal_time": record.deal_time,
-                    "sid": record.company.pk,
-                    "company_name": record.company.name,
+                    "sid": record.security_id,
+                    "company_name": record.security.name,
                     "cash_dividend": record.cash_dividend,
                 }
                 for record in query_set
@@ -82,13 +82,13 @@ def _create(request: HttpRequest) -> JsonResponse:
         return error.to_response()
 
     try:
-        company = Company.objects.get(pk=str(sid))
+        security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
         return JsonResponse({"message": "Unknown Stock ID"}, status=400)
 
     record = CashDividendRecord.objects.create(
         owner=request.user,
-        company=company,
+        security=security,
         deal_time=deal_time,
         cash_dividend=cash_dividend,
     )
@@ -96,8 +96,8 @@ def _create(request: HttpRequest) -> JsonResponse:
         {
             "id": record.pk,
             "deal_time": record.deal_time,
-            "sid": record.company.pk,
-            "company_name": record.company.name,
+            "sid": record.security_id,
+            "company_name": record.security.name,
             "cash_dividend": record.cash_dividend,
         }
     )
@@ -129,12 +129,12 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
         return JsonResponse({"message": "Cash dividend must be positive"}, status=400)
 
     try:
-        company = Company.objects.get(pk=str(sid))
+        security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
         return JsonResponse({"message": "Unknown Stock ID"}, status=400)
 
     record = CashDividendRecord.objects.get(pk=int(id), owner=request.user)
-    record.company = company
+    record.security = security
     record.deal_time = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
     record.cash_dividend = cash_dividend
     record.save()
@@ -142,8 +142,8 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
         {
             "id": record.pk,
             "deal_time": record.deal_time,
-            "sid": record.company.pk,
-            "company_name": record.company.name,
+            "sid": record.security_id,
+            "company_name": record.security.name,
             "cash_dividend": record.cash_dividend,
         }
     )

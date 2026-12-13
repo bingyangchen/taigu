@@ -12,7 +12,7 @@ import {
   formatClose,
   formatVolumeLots,
   formatXirr,
-  getPriceTone,
+  getChangeTone,
   getReturnTone,
   type MarketRow,
   SKELETON_ROW_COUNT,
@@ -143,7 +143,7 @@ export default function MarketTable({
           </th>
         );
       case "price": {
-        const tone = getPriceTone(row.fluctPrice);
+        const tone = getChangeTone(row);
         return (
           <td key={columnKey}>
             <div className={styles.price_cell}>
@@ -217,7 +217,7 @@ export default function MarketTable({
   const hasRowWithoutVolume =
     !isLoading &&
     columnKeys.includes("volume") &&
-    rows.some((row) => row.close !== null && row.volume === null);
+    rows.some((row) => row.close !== null && !row.isDelisted && row.volume === null);
 
   return (
     <>

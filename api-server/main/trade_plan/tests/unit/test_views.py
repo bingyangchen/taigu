@@ -10,7 +10,7 @@ from django.test import RequestFactory
 
 from main.account.models import User
 from main.billing.models import BillingProfile, Plan, SubscriptionStatus
-from main.market.models import Company
+from main.market.models import Security
 from main.trade_plan.models import TradePlan
 from main.trade_plan.views import (
     _delete_trade_plan,
@@ -35,9 +35,9 @@ class TestTradePlanViews:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="2330", name="台積電", trade_type="tse", business="Semiconductor"
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="2330", name="台積電", market="tse", business="Semiconductor"
         )
 
     @pytest.fixture
@@ -54,9 +54,9 @@ class TestTradePlanViews:
         return make
 
     @pytest.fixture
-    def valid_trade_plan_data(self, company: Company) -> dict[str, Any]:
+    def valid_trade_plan_data(self, security: Security) -> dict[str, Any]:
         return {
-            "sid": company.pk,
+            "sid": security.pk,
             "plan_type": "buy",
             "target_price": 500.0,
             "target_quantity": 1000,
@@ -107,10 +107,10 @@ class TestTradePlanViews:
         with pytest.raises(JSONDecodeError):
             create_trade_plan(request)
 
-    def test_list_trade_plans_success(self, user: User, company: Company) -> None:
+    def test_list_trade_plans_success(self, user: User, security: Security) -> None:
         plan = TradePlan.objects.create(
             owner=user,
-            company=company,
+            security=security,
             plan_type="buy",
             target_price=500.0,
             target_quantity=1000,
@@ -126,18 +126,18 @@ class TestTradePlanViews:
 
     @pytest.mark.scenario("PLAN-R9.1", "PLAN-R9.2")
     def test_update_trade_plan_success(
-        self, user: User, company: Company, make_request: _MakeRequest
+        self, user: User, security: Security, make_request: _MakeRequest
     ) -> None:
         plan = TradePlan.objects.create(
             owner=user,
-            company=company,
+            security=security,
             plan_type="buy",
             target_price=500.0,
             target_quantity=1000,
         )
         request = make_request(
             {
-                "sid": company.pk,
+                "sid": security.pk,
                 "plan_type": "sell",
                 "target_price": 600.0,
                 "target_quantity": 2000,
@@ -152,10 +152,10 @@ class TestTradePlanViews:
         assert data["target_price"] == 600.0
 
     @pytest.mark.scenario("PLAN-R12.2")
-    def test_delete_trade_plan_success(self, user: User, company: Company) -> None:
+    def test_delete_trade_plan_success(self, user: User, security: Security) -> None:
         plan = TradePlan.objects.create(
             owner=user,
-            company=company,
+            security=security,
             plan_type="buy",
             target_price=500.0,
             target_quantity=1000,
@@ -171,11 +171,11 @@ class TestTradePlanViews:
 
     @pytest.mark.scenario("PLAN-R12.2")
     def test_update_or_delete_trade_plan_delete_method(
-        self, user: User, company: Company
+        self, user: User, security: Security
     ) -> None:
         plan = TradePlan.objects.create(
             owner=user,
-            company=company,
+            security=security,
             plan_type="buy",
             target_price=500.0,
             target_quantity=1000,
@@ -188,7 +188,7 @@ class TestTradePlanViews:
         assert response.status_code == 200
         assert not TradePlan.objects.filter(id=plan.id).exists()
 
-    def _make_plan_of_other_user(self, company: Company) -> TradePlan:
+    def _make_plan_of_other_user(self, security: Security) -> TradePlan:
         other_user = User.objects.create(
             oauth_org="google",
             oauth_id="other_user",
@@ -197,7 +197,7 @@ class TestTradePlanViews:
         )
         return TradePlan.objects.create(
             owner=other_user,
-            company=company,
+            security=security,
             plan_type="buy",
             target_price=123.45,
             target_quantity=7000,
@@ -205,9 +205,9 @@ class TestTradePlanViews:
 
     @pytest.mark.scenario("PLAN-R1.1")
     def test_list_leaves_out_other_users_plans(
-        self, user: User, company: Company
+        self, user: User, security: Security
     ) -> None:
-        self._make_plan_of_other_user(company)
+        self._make_plan_of_other_user(security)
         request = RequestFactory().get("/")
         request.user = user  # type: ignore
 
@@ -218,12 +218,12 @@ class TestTradePlanViews:
 
     @pytest.mark.scenario("PLAN-R1.2")
     def test_update_leaves_other_users_plan_unchanged(
-        self, company: Company, make_request: _MakeRequest
+        self, security: Security, make_request: _MakeRequest
     ) -> None:
-        plan = self._make_plan_of_other_user(company)
+        plan = self._make_plan_of_other_user(security)
         request = make_request(
             {
-                "sid": company.pk,
+                "sid": security.pk,
                 "plan_type": "sell",
                 "target_price": 1,
                 "target_quantity": 1,
@@ -244,7 +244,7 @@ class TestTradePlanViews:
     def test_create_trade_plan_rejects_plan_beyond_free_monthly_quota(
         self,
         user: User,
-        company: Company,
+        security: Security,
         make_request: _MakeRequest,
         valid_trade_plan_data: dict[str, Any],
     ) -> None:
@@ -254,7 +254,7 @@ class TestTradePlanViews:
         for index in range(10):
             TradePlan.objects.create(
                 owner=user,
-                company=company,
+                security=security,
                 plan_type="buy",
                 target_price=100 + index,
                 target_quantity=1000,

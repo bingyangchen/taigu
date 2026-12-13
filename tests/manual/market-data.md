@@ -15,9 +15,8 @@
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
    from datetime import date
-   from main.market.models import Company, StockInfo
-   company, _ = Company.objects.get_or_create(pk='T01', defaults={'name': '測試股01', 'trade_type': None, 'business': ''})
-   StockInfo.objects.update_or_create(company=company, defaults={'date': date.today(), 'quantity': 0, 'close_price': 10.0, 'fluct_price': 0.0})
+   from main.market.models import Security
+   Security.objects.update_or_create(pk='T01', defaults={'name': '測試股01', 'market': None, 'business': '', 'quote_date': date.today(), 'quantity': 0, 'close_price': 10.0, 'fluct_price': 0.0})
    "
    ```
 
@@ -58,8 +57,8 @@
 
     ```bash
     docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
-    from main.market.models import Company
-    Company.objects.filter(pk='T01').delete()
+    from main.market.models import Security
+    Security.objects.filter(pk='T01').delete()
     "
     ```
 
@@ -159,7 +158,7 @@ MKT-R22.1 檢查 [大盤指數](https://local.taigu.tw/market-index) 上的兩�
 docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "
 from datetime import date
 from main.market.cache import TimeSeriesStockInfoCacheManager
-from main.market.models import MarketIndexPerMinute, StockInfo, StockPricePerMinute
+from main.market.models import MarketIndexPerMinute, Security, StockPricePerMinute
 points = [(150, 99.0), (155, 103.0)]
 today = date.today()
 for market in ('tse', 'otc'):
@@ -167,11 +166,11 @@ for market in ('tse', 'otc'):
     for minute, price in points:
         MarketIndexPerMinute.objects.create(market=market, date=today, number=minute, price=price, fluct_price=price - 100.0)
     TimeSeriesStockInfoCacheManager.delete(market)
-StockPricePerMinute.objects.filter(company_id='T01').delete()
+StockPricePerMinute.objects.filter(security_id='T01').delete()
 for minute, price in points:
-    StockPricePerMinute.objects.create(company_id='T01', date=today, number=minute, price=price, fluct_price=price - 100.0)
+    StockPricePerMinute.objects.create(security_id='T01', date=today, number=minute, price=price, fluct_price=price - 100.0)
 last_price = points[-1][1]
-StockInfo.objects.filter(company_id='T01').update(date=today, close_price=last_price, fluct_price=last_price - 100.0)
+Security.objects.filter(pk='T01').update(quote_date=today, close_price=last_price, fluct_price=last_price - 100.0)
 TimeSeriesStockInfoCacheManager.delete('T01')
 "
 ```

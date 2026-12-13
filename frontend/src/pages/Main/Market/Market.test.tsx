@@ -37,7 +37,7 @@ const sendRequest = Api.sendRequest as Mock;
 
 type StockPrice = Pick<
   StockInfo,
-  "sid" | "name" | "close" | "fluct_price" | "quantity"
+  "sid" | "name" | "close" | "fluct_price" | "quantity" | "is_delisted"
 >;
 
 // What the price endpoint answers; `null` makes it fail as if the backend were down.
@@ -52,6 +52,12 @@ function makeStockPrice(
 ): StockPrice {
   return { sid, name, close, fluct_price: fluctPrice, quantity };
 }
+
+// 2888 (新光金), delisted, at the price, change and volume of its last trading day.
+const DELISTED_2888 = {
+  ...makeStockPrice("2888", "新光金", 11.8, 0.1, 5_000_000),
+  is_delisted: true,
+};
 
 beforeEach(() => {
   mockNetworkStatus().setOnline(true);
@@ -395,6 +401,13 @@ test("[FAV-R10.2] shows -- for a favorite without a price or volume", async () =
   expect(getTableCell("3008", "成交量（張）")).toHaveTextContent(/^--$/u);
 });
 
+test("[FAV-R10.8] shows -- for the volume of a delisted favorite", async () => {
+  mockTableLayout();
+  await showFavorites(DELISTED_2888);
+
+  expect(getTableCell("2888", "成交量（張）")).toHaveTextContent(/^--$/u);
+});
+
 test("[FAV-R10.3] opens a favorite's details from its row once the ripple ends", async () => {
   mockTableLayout();
   await showFavorites(makeStockPrice("2330", "台積電", 1010, 10, 3_500_000));
@@ -674,6 +687,23 @@ test("[PLAN-R14.6] shows no distance to a plan on the holdings", async () => {
   expect(screen.getByRole("button", { name: /^台積電 2330/u })).not.toHaveTextContent(
     /距(買進|賣出)價/u,
   );
+});
+
+test("[PLAN-R14.7] shows no distance to a plan of a delisted stock", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  // 2.5% from the last price, which would be within the 5% of PLAN-R14.1.
+  const plan: TradePlan = {
+    ...makeTradePlan("buy", 11.5),
+    sid: "2888",
+    company_name: "新光金",
+  };
+  store.dispatch(fetchAllTradePlans.pending("plans"));
+  store.dispatch(fetchAllTradePlans.fulfilled([plan], "plans"));
+  await showFavorites(DELISTED_2888);
+
+  const row = screen.getByRole("button", { name: /^新光金 2888/u });
+  expect(row).not.toHaveTextContent(/距(買進|賣出)價/u);
+  expect(row).toHaveTextContent("成交量 --");
 });
 
 // A screen reader hears the row's label in place of the volume of 「--」 that it shows.

@@ -6,14 +6,13 @@ from django.views.decorators.http import require_GET
 
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
-from main.market import Frequency, TradeType
+from main.market import Frequency, Market
 from main.market.cache import TimeSeriesStockInfo, TimeSeriesStockInfoCacheManager
 from main.market.models import (
-    Company,
     History,
     MarketIndexHistory,
     MarketIndexPerMinute,
-    StockInfo,
+    Security,
     StockPricePerMinute,
 )
 from main.market.services import get_last_market_index_history_revision
@@ -26,7 +25,7 @@ logger = logging.getLogger(__name__)
 @rate_limit(rate=2)
 def market_index(request: HttpRequest) -> JsonResponse:
     result: dict = {"date": None, "dates": {}}
-    for market_id in (TradeType.TSE, TradeType.OTC):
+    for market_id in (Market.TSE, Market.OTC):
         if (cache_result := TimeSeriesStockInfoCacheManager.get(market_id)) is not None:
             data: dict = cache_result.model_dump()["data"]
         else:
@@ -60,21 +59,30 @@ def market_index(request: HttpRequest) -> JsonResponse:
 @require_login
 @rate_limit(rate=3)
 def current_stock_info(request: HttpRequest) -> JsonResponse:
-    result = {}
     sids = [sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid]
-    for info in StockInfo.objects.filter(company__pk__in=sids).select_related(
-        "company"
-    ):
-        result[info.company.pk] = {
-            "sid": info.company.pk,
-            "name": info.company.name,
-            "quantity": info.quantity,
-            "close": info.close_price,
-            "fluct_price": info.fluct_price,
-            "date": info.date,
-            "security_type": info.company.security_type,
+    return JsonResponse(
+        {
+            security.pk: {
+                **_serialize_quote(security),
+                "date": security.quote_date,
+                "security_type": security.security_type,
+            }
+            for security in Security.objects.filter(pk__in=sids)
         }
-    return JsonResponse(result)
+    )
+
+
+def _serialize_quote(security: Security) -> dict:
+    # A security without a quote yet has 0 here; the frontend reads a price of 0
+    # as no price (FAV-R10).
+    return {
+        "sid": security.pk,
+        "name": security.name,
+        "quantity": security.quantity or 0,
+        "close": security.close_price or 0,
+        "fluct_price": security.fluct_price or 0,
+        "is_delisted": security.is_delisted,
+    }
 
 
 @require_GET
@@ -84,7 +92,7 @@ def market_index_historical_prices(request: HttpRequest) -> JsonResponse:
     market = request.GET.get("market")
     if not market:
         return JsonResponse({"error": "Missing market"}, status=400)
-    if market not in TradeType.ALL:
+    if market not in Market.ALL:
         return JsonResponse({"error": "Invalid market"}, status=400)
 
     try:
@@ -113,7 +121,7 @@ def intraday_prices(request: HttpRequest) -> JsonResponse:
     if not (sid := request.GET.get("sid")):
         return JsonResponse({"error": "Missing sid"}, status=400)
 
-    if not Company.objects.filter(pk=sid).exists():
+    if not Security.objects.filter(pk=sid).exists():
         return JsonResponse({"error": "Unknown Stock ID"}, status=400)
 
     if (cache_result := TimeSeriesStockInfoCacheManager.get(sid)) is not None:
@@ -125,7 +133,7 @@ def intraday_prices(request: HttpRequest) -> JsonResponse:
                 "price": row["price"],
                 "fluct_price": row["fluct_price"],
             }
-            for row in StockPricePerMinute.objects.filter(company_id=sid).values(
+            for row in StockPricePerMinute.objects.filter(security_id=sid).values(
                 "number", "date", "price", "fluct_price"
             )
         }
@@ -154,13 +162,12 @@ def historical_prices(request: HttpRequest) -> JsonResponse:
     if not (sid := request.GET.get("sid")):
         return JsonResponse({"error": "Missing sid"}, status=400)
 
-    company = Company.objects.filter(pk=sid).first()
-    if company is None:
+    if not Security.objects.filter(pk=sid).exists():
         return JsonResponse({"error": "Unknown Stock ID"}, status=400)
 
     result = {"data": []}
     for h in History.objects.filter(
-        company=company, frequency=request.GET.get("frequency", Frequency.DAILY)
+        security_id=sid, frequency=request.GET.get("frequency", Frequency.DAILY)
     ):
         result["data"].append({"date": h.date, "price": h.close_price})
     return JsonResponse(result)
@@ -172,18 +179,12 @@ def historical_prices(request: HttpRequest) -> JsonResponse:
 def search(request: HttpRequest) -> JsonResponse:
     result = {"data": []}
     if keyword := request.GET.get("keyword"):
-        for info in StockInfo.objects.filter(
-            Q(company__pk__icontains=keyword) | Q(company__name__icontains=keyword)
-        ).select_related("company")[:30]:
-            result["data"].append(
-                {
-                    "sid": info.company.pk,
-                    "name": info.company.name,
-                    "quantity": info.quantity,
-                    "close": info.close_price,
-                    "fluct_price": info.fluct_price,
-                }
-            )
+        result["data"] = [
+            _serialize_quote(security)
+            for security in Security.objects.filter(
+                Q(pk__icontains=keyword) | Q(name__icontains=keyword)
+            ).order_by("pk")[:30]
+        ]
     return JsonResponse(result)
 
 
@@ -193,6 +194,6 @@ def search(request: HttpRequest) -> JsonResponse:
 def company_names(request: HttpRequest) -> JsonResponse:
     sids = [sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid]
     result = dict.fromkeys(sids, None)
-    for company in Company.objects.filter(stock_id__in=sids):
-        result[company.stock_id] = company.name
+    for security in Security.objects.filter(pk__in=sids):
+        result[security.pk] = security.name
     return JsonResponse(result)

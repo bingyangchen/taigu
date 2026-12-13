@@ -169,7 +169,11 @@ export function makeHistoricalPriceChartOption(
         return [
           makeTooltipTitle(name.replaceAll("-", "/")),
           makeStockPriceTooltipLine(value),
-          makeStockChangeTooltipLine("漲跌", value, props.previousValues[dataIndex]),
+          makeStockChangeTooltipLine(
+            "較前一日",
+            value,
+            props.previousValues[dataIndex],
+          ),
           makeStockChangeTooltipLine("區間漲跌", value, values[0]),
         ].join("<br/>");
       },

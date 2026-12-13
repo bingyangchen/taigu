@@ -12,8 +12,8 @@ from main.account import OAuthOrganization
 from main.account.models import User
 from main.billing.models import BillingProfile, Plan, SubscriptionStatus
 from main.core.models import DataChangeLog
-from main.market import TradeType
-from main.market.models import Company
+from main.market import Market
+from main.market.models import Security
 from main.trade_record.models import TradeRecord
 from main.trade_record.views import _create as create
 from main.trade_record.views import _list as list_view
@@ -36,28 +36,24 @@ class TestTradeRecordListView:
         )
 
     @pytest.fixture
-    def companies(self) -> list[Company]:
+    def securities(self) -> list[Security]:
         return [
-            Company.objects.create(
-                stock_id="1234",
-                name="Company A",
-                trade_type=TradeType.TSE,
-                business="Business A",
+            Security.objects.create(
+                id="1234", name="Company A", market=Market.TSE, business="Business A"
             ),
-            Company.objects.create(
-                stock_id="5678",
-                name="Company B",
-                trade_type=TradeType.OTC,
-                business="Business B",
+            Security.objects.create(
+                id="5678", name="Company B", market=Market.OTC, business="Business B"
             ),
         ]
 
     @pytest.fixture
-    def trade_records(self, user: User, companies: list[Company]) -> list[TradeRecord]:
+    def trade_records(
+        self, user: User, securities: list[Security]
+    ) -> list[TradeRecord]:
         return [
             TradeRecord.objects.create(
                 owner=user,
-                company=companies[0],
+                security=securities[0],
                 deal_time=date(2023, 12, 1),
                 deal_price=100.5,
                 deal_quantity=1000,
@@ -65,7 +61,7 @@ class TestTradeRecordListView:
             ),
             TradeRecord.objects.create(
                 owner=user,
-                company=companies[1],
+                security=securities[1],
                 deal_time=date(2023, 12, 2),
                 deal_price=200.75,
                 deal_quantity=500,
@@ -108,7 +104,7 @@ class TestTradeRecordListView:
 
     @pytest.mark.scenario("REC-R20.1")
     def test_list_all_records_newest_first_with_sells_negative(
-        self, request_factory: RequestFactory, user: User, companies: list[Company]
+        self, request_factory: RequestFactory, user: User, securities: list[Security]
     ) -> None:
         for deal_time, deal_quantity in [
             (date(2024, 3, 1), 1000),
@@ -117,7 +113,7 @@ class TestTradeRecordListView:
         ]:
             TradeRecord.objects.create(
                 owner=user,
-                company=companies[0],
+                security=securities[0],
                 deal_time=deal_time,
                 deal_price=100,
                 deal_quantity=deal_quantity,
@@ -290,17 +286,14 @@ class TestTradeRecordCreateView:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1234",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="1234", name="Test Company", market=Market.TSE, business="Test business"
         )
 
     @pytest.mark.scenario("REC-R1.1")
     def test_create_valid_trade_record(
-        self, request_factory: RequestFactory, user: User, company: Company
+        self, request_factory: RequestFactory, user: User, security: Security
     ) -> None:
         payload = {
             "deal_time": "2023-12-01",
@@ -329,7 +322,7 @@ class TestTradeRecordCreateView:
         assert data["deal_quantity"] == 1000
         assert data["handling_fee"] == 50
 
-        record = TradeRecord.objects.get(owner=user, company=company)
+        record = TradeRecord.objects.get(owner=user, security=security)
         change_log = DataChangeLog.objects.get(
             user=user,
             subject=DataChangeLog.Subject.TRADE_RECORD,
@@ -417,6 +410,43 @@ class TestTradeRecordCreateView:
         data = json.loads(response.content)
         assert data["message"] == "Data Not Sufficient"
 
+    @pytest.mark.scenario("MKT-R25.3")
+    def test_create_record_of_a_delisted_stock(
+        self, request_factory: RequestFactory, user: User
+    ) -> None:
+        Security.objects.create(
+            id="2888", name="新光金", market=Market.TSE, is_delisted=True
+        )
+        payload = {
+            "deal_time": "2026-12-14",
+            "sid": "2888",
+            "deal_price": 11.8,
+            "deal_quantity": -1000,
+            "handling_fee": 20,
+        }
+        TradeRecord.objects.create(
+            owner=user,
+            security_id="2888",
+            deal_time=date(2026, 1, 5),
+            deal_price=10,
+            deal_quantity=1000,
+            handling_fee=20,
+        )
+        request = request_factory.post(
+            "/api/trade-records/",
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = create(request)
+
+        assert response.status_code == 200
+        assert json.loads(response.content)["company_name"] == "新光金"
+        assert TradeRecord.objects.filter(
+            owner=user, security_id="2888", deal_time=date(2026, 12, 14)
+        ).exists()
+
     @pytest.mark.scenario("REC-R5.4")
     def test_create_unknown_stock_id(
         self, request_factory: RequestFactory, user: User
@@ -456,7 +486,7 @@ class TestTradeRecordCreateView:
         self,
         request_factory: RequestFactory,
         user: User,
-        company: Company,
+        security: Security,
         field: str,
         message: str,
     ) -> None:
@@ -483,7 +513,7 @@ class TestTradeRecordCreateView:
 
     @pytest.mark.scenario("REC-R7.1", "REC-R7.2")
     def test_create_rejects_record_beyond_free_monthly_quota(
-        self, request_factory: RequestFactory, user: User, company: Company
+        self, request_factory: RequestFactory, user: User, security: Security
     ) -> None:
         BillingProfile.objects.create(
             user=user, plan=Plan.FREE, subscription_status=SubscriptionStatus.CANCELED
@@ -491,7 +521,7 @@ class TestTradeRecordCreateView:
         for _ in range(20):
             TradeRecord.objects.create(
                 owner=user,
-                company=company,
+                security=security,
                 deal_time=date(2023, 11, 1),
                 deal_price=100,
                 deal_quantity=1000,
@@ -520,7 +550,7 @@ class TestTradeRecordCreateView:
         assert TradeRecord.objects.filter(owner=user).count() == 20
 
     def test_create_invalid_date_format(
-        self, request_factory: RequestFactory, user: User, company: Company
+        self, request_factory: RequestFactory, user: User, security: Security
     ) -> None:
         payload = {
             "deal_time": "invalid-date",
@@ -557,36 +587,27 @@ class TestTradeRecordUpdateOrDeleteView:
         )
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="1111",
-            name="Test Company",
-            trade_type=TradeType.TSE,
-            business="Test business",
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="1111", name="Test Company", market=Market.TSE, business="Test business"
         )
 
     @pytest.fixture
-    def companies(self) -> list[Company]:
+    def securities(self) -> list[Security]:
         return [
-            Company.objects.create(
-                stock_id="1234",
-                name="Company A",
-                trade_type=TradeType.TSE,
-                business="Business A",
+            Security.objects.create(
+                id="1234", name="Company A", market=Market.TSE, business="Business A"
             ),
-            Company.objects.create(
-                stock_id="5678",
-                name="Company B",
-                trade_type=TradeType.OTC,
-                business="Business B",
+            Security.objects.create(
+                id="5678", name="Company B", market=Market.OTC, business="Business B"
             ),
         ]
 
     @pytest.fixture
-    def trade_record(self, user: User, company: Company) -> TradeRecord:
+    def trade_record(self, user: User, security: Security) -> TradeRecord:
         return TradeRecord.objects.create(
             owner=user,
-            company=company,
+            security=security,
             deal_time=date(2023, 12, 1),
             deal_price=100.5,
             deal_quantity=1000,
@@ -598,7 +619,7 @@ class TestTradeRecordUpdateOrDeleteView:
         self,
         request_factory: RequestFactory,
         user: User,
-        company: Company,
+        security: Security,
         trade_record: TradeRecord,
     ) -> None:
         payload = {
@@ -673,7 +694,7 @@ class TestTradeRecordUpdateOrDeleteView:
         self,
         request_factory: RequestFactory,
         user: User,
-        companies: list[Company],
+        securities: list[Security],
         trade_record: TradeRecord,
     ) -> None:
         payload = {
@@ -706,7 +727,7 @@ class TestTradeRecordUpdateOrDeleteView:
 
         trade_record.refresh_from_db()
         assert trade_record.deal_price == 250.75
-        assert trade_record.company.stock_id == "5678"
+        assert trade_record.security.pk == "5678"
 
     @pytest.mark.scenario("REC-R5.1")
     def test_update_missing_data(
@@ -760,7 +781,7 @@ class TestTradeRecordUpdateOrDeleteView:
         assert data["message"] == "Unknown Stock ID"
 
     def test_update_nonexistent_record(
-        self, request_factory: RequestFactory, user: User, companies: list[Company]
+        self, request_factory: RequestFactory, user: User, securities: list[Security]
     ) -> None:
         payload = {
             "deal_time": "2023-12-05",
@@ -793,7 +814,7 @@ class TestTradeRecordUpdateOrDeleteView:
     def test_delete_other_users_record(
         self,
         request_factory: RequestFactory,
-        company: Company,
+        security: Security,
         trade_record: TradeRecord,
     ) -> None:
         other_user = User.objects.create_user(

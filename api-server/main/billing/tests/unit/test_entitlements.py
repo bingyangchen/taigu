@@ -29,7 +29,7 @@ from main.billing.tests.profiles import (
 from main.cash_dividend.models import CashDividendRecord
 from main.favorite.models import Favorite
 from main.favorite.views import create_or_delete_favorite
-from main.market.models import Company
+from main.market.models import Security
 from main.trade_plan.models import TradePlan
 from main.trade_plan.views import create_trade_plan
 from main.trade_record.models import TradeRecord
@@ -38,9 +38,9 @@ from main.trade_record.models import TradeRecord
 @pytest.mark.django_db
 class TestEntitlements:
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="2330", name="台積電", trade_type="tse", business="Semiconductor"
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="2330", name="台積電", market="tse", business="Semiconductor"
         )
 
     @pytest.mark.scenario("BILL-R2.1", "MKT-R11.1")
@@ -123,7 +123,7 @@ class TestEntitlements:
 
     @pytest.mark.scenario("BILL-R3.1")
     def test_free_record_monthly_quota_counts_trade_and_dividend(
-        self, user: User, company: Company
+        self, user: User, security: Security
     ) -> None:
         BillingProfile.objects.create(
             user=user, plan=Plan.FREE, subscription_status=SubscriptionStatus.CANCELED
@@ -131,7 +131,7 @@ class TestEntitlements:
         for index in range(10):
             TradeRecord.objects.create(
                 owner=user,
-                company=company,
+                security=security,
                 deal_time=timezone.localdate(),
                 deal_price=100 + index,
                 deal_quantity=1000,
@@ -139,7 +139,7 @@ class TestEntitlements:
             )
             CashDividendRecord.objects.create(
                 owner=user,
-                company=company,
+                security=security,
                 deal_time=timezone.localdate(),
                 cash_dividend=1,
             )
@@ -151,19 +151,19 @@ class TestEntitlements:
 
     @pytest.mark.scenario("FAV-R3.1")
     def test_free_favorite_quota_allows_existing_favorite(
-        self, user: User, company: Company
+        self, user: User, security: Security
     ) -> None:
         BillingProfile.objects.create(
             user=user, plan=Plan.FREE, subscription_status=SubscriptionStatus.CANCELED
         )
-        Favorite.objects.create(owner=user, company=company)
+        Favorite.objects.create(owner=user, security=security)
         for index in range(9):
-            other_company = Company.objects.create(
-                stock_id=f"9{index:03d}", name=f"Other {index}"
+            other_security = Security.objects.create(
+                id=f"9{index:03d}", name=f"Other {index}"
             )
-            Favorite.objects.create(owner=user, company=other_company)
+            Favorite.objects.create(owner=user, security=other_security)
 
-        assert_can_add_favorite(user, company.pk)
+        assert_can_add_favorite(user, security.pk)
 
 
 @pytest.mark.django_db
@@ -174,32 +174,32 @@ class TestStandardWhitelistEntitlements:
         return user
 
     @pytest.fixture
-    def company(self) -> Company:
-        return Company.objects.create(
-            stock_id="2330", name="台積電", trade_type="tse", business="Semiconductor"
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="2330", name="台積電", market="tse", business="Semiconductor"
         )
 
     @pytest.mark.scenario("BILL-R1.3")
     def test_whitelisted_user_adds_favorite_after_trial_ends(
-        self, user: User, company: Company
+        self, user: User, security: Security
     ) -> None:
         create_unsubscribed_profile(user)
         for index in range(10):
-            other_company = Company.objects.create(
-                stock_id=f"9{index:03d}", name=f"Other {index}"
+            other_security = Security.objects.create(
+                id=f"9{index:03d}", name=f"Other {index}"
             )
-            Favorite.objects.create(owner=user, company=other_company)
+            Favorite.objects.create(owner=user, security=other_security)
         request = RequestFactory().post("/")
         request.user = user
 
-        response = create_or_delete_favorite(request, company.pk)
+        response = create_or_delete_favorite(request, security.pk)
 
         assert response.status_code == 200
-        assert Favorite.objects.filter(owner=user, company=company).exists()
+        assert Favorite.objects.filter(owner=user, security=security).exists()
 
     @pytest.mark.scenario("BILL-R1.5")
     def test_whitelisted_user_creates_trade_plan_after_stopped_period_ends(
-        self, user: User, company: Company
+        self, user: User, security: Security
     ) -> None:
         create_stopped_profile(
             user, period_ends_at=timezone.now() - timedelta(minutes=1)
@@ -207,7 +207,7 @@ class TestStandardWhitelistEntitlements:
         for _ in range(10):
             TradePlan.objects.create(
                 owner=user,
-                company=company,
+                security=security,
                 plan_type="buy",
                 target_price=100,
                 target_quantity=1000,
@@ -216,7 +216,7 @@ class TestStandardWhitelistEntitlements:
             "/",
             data=json.dumps(
                 {
-                    "sid": company.pk,
+                    "sid": security.pk,
                     "plan_type": "buy",
                     "target_price": 100,
                     "target_quantity": 1000,

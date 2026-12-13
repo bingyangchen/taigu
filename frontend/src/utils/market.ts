@@ -5,6 +5,7 @@ import type {
   MarketTab,
   StockInfo,
   StockWarehouse,
+  TradePlan,
   TradeRecord,
 } from "../types";
 import { dateStringToDate, dateToDateString } from "./date";
@@ -73,6 +74,51 @@ export function getClose(stockInfo: StockInfo | undefined): number | null {
   return stockInfo && stockInfo.close > 0 ? stockInfo.close : null;
 }
 
+/** What a page shows in place of a delisted stock's change (MKT-R25). */
+export const DELISTED_TEXT = "已下市";
+
+/** A delisted stock has no change of the day (MKT-R25). */
+export function isDelisted(stockInfo: StockInfo | undefined): boolean {
+  return stockInfo?.is_delisted === true;
+}
+
+/** Whether the stock rose (1), fell (-1) or neither (0) today, for 今日上漲 and 今日下跌. */
+export function getDailyDirection(stockInfo: StockInfo | undefined): -1 | 0 | 1 {
+  if (!stockInfo || isDelisted(stockInfo)) return 0;
+  return Math.sign(stockInfo.fluct_price) as -1 | 0 | 1;
+}
+
+/**
+ * How far the plan's target price is from the stock's price, as a share of the price,
+ * or null for a stock without a price or a delisted one (PLAN-R3).
+ */
+export function getPlanGap(
+  plan: TradePlan,
+  stockInfo: StockInfo | undefined,
+): number | null {
+  const close = getClose(stockInfo);
+  if (close === null || isDelisted(stockInfo)) return null;
+  return Math.abs(plan.target_price - close) / close;
+}
+
+/** The plans by their gap, smallest first, and then the plans without one (PLAN-R3). */
+export function sortTradePlansByGap(
+  plans: TradePlan[],
+  sidStockInfoMap: { [sid: string]: StockInfo | undefined },
+): TradePlan[] {
+  const gaps = new Map(
+    plans.map((plan) => [plan, getPlanGap(plan, sidStockInfoMap[plan.sid])]),
+  );
+  return [...plans].sort((left, right) => {
+    const leftGap = gaps.get(left) ?? null;
+    const rightGap = gaps.get(right) ?? null;
+    if (leftGap === null || rightGap === null) {
+      return Number(leftGap === null) - Number(rightGap === null);
+    }
+    return leftGap - rightGap;
+  });
+}
+
 export function getStockXirr(
   sid: string,
   stockInfo: StockInfo | undefined,
@@ -95,6 +141,7 @@ export interface MarketStockValues {
   sid: string;
   close: number | null;
   fluctPrice: number;
+  isDelisted: boolean;
 
   /** The size of the day's change as a share of the previous close. */
   absoluteChangeRate: number | null;
@@ -114,14 +161,17 @@ function makeMarketStockValues(
   const stockInfo = context.sidStockInfoMap[sid];
   const close = getClose(stockInfo);
   const fluctPrice = stockInfo?.fluct_price ?? 0;
+  const delisted = isDelisted(stockInfo);
   const previousClose = close === null ? 0 : close - fluctPrice;
   const shares = context.stockWarehouse[sid]?.length ?? 0;
   return {
     sid,
     close,
     fluctPrice,
+    isDelisted: delisted,
+    // Null puts a delisted stock last when sorted by the change (FAV-R8).
     absoluteChangeRate:
-      previousClose === 0 ? null : Math.abs(fluctPrice / previousClose),
+      delisted || previousClose === 0 ? null : Math.abs(fluctPrice / previousClose),
     shares,
     marketValue: close === null ? null : close * shares,
     xirr:
@@ -134,8 +184,9 @@ function makeMarketStockValues(
             context.cashDividendRecords,
           )
         : null,
-    // A stock with no price shows no volume either (FAV-R10).
-    volume: close !== null && stockInfo?.quantity ? stockInfo.quantity : null,
+    // A stock with no price, or a delisted one, shows no volume (FAV-R10).
+    volume:
+      close !== null && !delisted && stockInfo?.quantity ? stockInfo.quantity : null,
   };
 }
 

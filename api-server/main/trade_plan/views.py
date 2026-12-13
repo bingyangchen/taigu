@@ -10,7 +10,7 @@ from main.billing.services.entitlements import (
 )
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
-from main.market.models import Company
+from main.market.models import Security
 from main.trade_plan.models import TradePlan
 
 
@@ -48,13 +48,13 @@ def create_trade_plan(request: HttpRequest) -> JsonResponse:
         return error.to_response()
 
     try:
-        company = Company.objects.get(pk=str(sid))
+        security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
         return JsonResponse({"message": "Unknown Stock ID"}, status=400)
 
     plan = TradePlan.objects.create(
         owner=request.user,
-        company=company,
+        security=security,
         plan_type=plan_type,
         target_price=target_price,
         target_quantity=target_quantity,
@@ -62,8 +62,8 @@ def create_trade_plan(request: HttpRequest) -> JsonResponse:
     return JsonResponse(
         {
             "id": plan.pk,
-            "sid": plan.company.pk,
-            "company_name": plan.company.name,
+            "sid": plan.security_id,
+            "company_name": plan.security.name,
             "plan_type": plan.plan_type,
             "target_price": plan.target_price,
             "target_quantity": plan.target_quantity,
@@ -78,18 +78,18 @@ def list_trade_plans(request: HttpRequest) -> JsonResponse:
     if sids := [
         sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid
     ]:
-        query_set = request.user.trade_plans.filter(company__pk__in=sids)
+        query_set = request.user.trade_plans.filter(security_id__in=sids)
     else:
         query_set = request.user.trade_plans.all()
 
-    query_set = query_set.select_related("company")
+    query_set = query_set.select_related("security")
     return JsonResponse(
         {
             "data": [
                 {
                     "id": plan.pk,
-                    "sid": plan.company.pk,
-                    "company_name": plan.company.name,
+                    "sid": plan.security_id,
+                    "company_name": plan.security.name,
                     "plan_type": plan.plan_type,
                     "target_price": plan.target_price,
                     "target_quantity": plan.target_quantity,
@@ -128,12 +128,12 @@ def _update_trade_plan(request: HttpRequest, id: str | int) -> JsonResponse:
         return JsonResponse({"message": "Target quantity must be positive"}, status=400)
 
     try:
-        company = Company.objects.get(pk=str(sid))
+        security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
         return JsonResponse({"message": "Unknown Stock ID"}, status=400)
 
     plan = TradePlan.objects.get(pk=int(id), owner=request.user)
-    plan.company = company
+    plan.security = security
     plan.plan_type = plan_type
     plan.target_price = target_price
     plan.target_quantity = target_quantity
@@ -141,8 +141,8 @@ def _update_trade_plan(request: HttpRequest, id: str | int) -> JsonResponse:
     return JsonResponse(
         {
             "id": plan.pk,
-            "sid": plan.company.pk,
-            "company_name": plan.company.name,
+            "sid": plan.security_id,
+            "company_name": plan.security.name,
             "plan_type": plan.plan_type,
             "target_price": plan.target_price,
             "target_quantity": plan.target_quantity,

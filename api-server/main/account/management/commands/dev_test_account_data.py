@@ -40,7 +40,7 @@ class Command(BaseCommand):
             seed_dev_test_account_data(user)
         except MissingMarketDataError as error:
             raise CommandError(
-                f"{error} Run the update_company_list, backfill_security_types and "
+                f"{error} Run the update_securities, backfill_security_types and "
                 "backfill_all_stocks_history commands first."
             ) from error
         self.stdout.write(

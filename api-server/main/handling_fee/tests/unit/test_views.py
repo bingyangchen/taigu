@@ -26,7 +26,7 @@ from main.handling_fee.views import (
     create_or_list_discount,
     update_or_delete_discount,
 )
-from main.market.models import Company
+from main.market.models import Security
 from main.trade_record.models import TradeRecord
 
 
@@ -172,13 +172,13 @@ class TestCreateDiscountView:
         BillingProfile.objects.create(
             user=user, plan=Plan.FREE, subscription_status=SubscriptionStatus.CANCELED
         )
-        company = Company.objects.create(stock_id="2330", name="台積電")
+        security = Security.objects.create(id="2330", name="台積電")
         record_quota = FREE_QUOTA.monthly_records
         assert record_quota is not None
         TradeRecord.objects.bulk_create(
             TradeRecord(
                 owner=user,
-                company=company,
+                security=security,
                 deal_time=timezone.localdate(),
                 deal_price=100,
                 deal_quantity=1,

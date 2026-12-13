@@ -11,6 +11,7 @@ import * as Icons from "../../icons";
 import type { StockInfo } from "../../types";
 import Api from "../../utils/api";
 import { getNextHighlightedIndex, isImeComposing } from "../../utils/keyboard";
+import { DELISTED_TEXT, getDailyDirection, isDelisted } from "../../utils/market";
 import { assertCurrentSession, getDocumentSessionVersion } from "../../utils/session";
 import { useScrollIntoViewAfterCommit } from "../../utils/useScrollIntoViewAfterCommit";
 import Util from "../../utils/util";
@@ -185,10 +186,7 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
         return (
           <div
             id={getOptionId(index)}
-            className={getRowClassName(
-              stockInfo.fluct_price,
-              index === highlightedIndex,
-            )}
+            className={getRowClassName(stockInfo, index === highlightedIndex)}
             key={stockInfo.sid}
             role="option"
             aria-selected={index === highlightedIndex}
@@ -217,10 +215,12 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
                 {stockInfo.close}
               </div>
               <div className={styles.price_fluct}>
-                {formatStockChange(
-                  stockInfo.fluct_price,
-                  stockInfo.close - stockInfo.fluct_price,
-                )}
+                {isDelisted(stockInfo)
+                  ? DELISTED_TEXT
+                  : formatStockChange(
+                      stockInfo.fluct_price,
+                      stockInfo.close - stockInfo.fluct_price,
+                    )}
               </div>
             </div>
           </div>
@@ -269,8 +269,9 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   );
 }
 
-function getRowClassName(fluctPrice: number, isHighlighted: boolean): string {
+function getRowClassName(stockInfo: StockInfo, isHighlighted: boolean): string {
+  const direction = getDailyDirection(stockInfo);
   const priceClassName =
-    fluctPrice > 0 ? styles.red : fluctPrice < 0 ? styles.green : styles.gray;
+    direction > 0 ? styles.red : direction < 0 ? styles.green : styles.gray;
   return `${styles.row} ${priceClassName} ${isHighlighted ? styles.highlighted : ""}`;
 }

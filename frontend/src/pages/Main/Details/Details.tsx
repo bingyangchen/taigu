@@ -68,10 +68,12 @@ import { formatDateWithWeekday } from "../../../utils/date";
 import Env from "../../../utils/env";
 import {
   calculateMarketValue,
+  DELISTED_TEXT,
   getClose,
   HISTORY_RANGE_TO_DAYS,
   HISTORY_RANGE_TO_NAME,
   HISTORY_RANGES,
+  isDelisted,
   makeDailyHistory,
   makeVisibleMarketSids,
 } from "../../../utils/market";
@@ -92,14 +94,26 @@ import Util from "../../../utils/util";
 import { formatVolumeLots } from "../Market/marketRow";
 import styles from "./Details.module.scss";
 
+const HISTORY_RANGE_OPTIONS: SegmentedControlOption[] = HISTORY_RANGES.map((range) => ({
+  label: range,
+  value: range,
+  ariaLabel: `${range}，${HISTORY_RANGE_TO_NAME[range]}`,
+}));
 const CHART_MODE_OPTIONS: SegmentedControlOption[] = [
   { label: "今日", value: "intraday" },
-  ...HISTORY_RANGES.map((range) => ({
-    label: range,
-    value: range,
-    ariaLabel: `${range}，${HISTORY_RANGE_TO_NAME[range]}`,
-  })),
+  ...HISTORY_RANGE_OPTIONS,
 ];
+
+/**
+ * The chart a stock shows: a delisted stock has no 今日, so it shows 1M instead, and
+ * the user's choice stays for the next stock (STOCK-R5).
+ */
+function getShownChartMode(
+  chosenMode: StockDetailChartMode,
+  isStockDelisted: boolean,
+): StockDetailChartMode {
+  return isStockDelisted && chosenMode === "intraday" ? "1M" : chosenMode;
+}
 
 const selectNavigableSids = createSelector(
   [
@@ -284,8 +298,10 @@ function Details() {
   const favorites = useAppSelector((rootState) => rootState.memo.favorites);
   const tradePlans = useAppSelector((rootState) => rootState.tradePlan.tradePlans);
   const subscription = useAppSelector((rootState) => rootState.account.subscription);
-  const stockDetailChartMode = useAppSelector(
-    (rootState) => rootState.mainPage.stockDetailChartMode,
+  const isStockDelisted = isDelisted(stockInfo);
+  const stockDetailChartMode = getShownChartMode(
+    useAppSelector((rootState) => rootState.mainPage.stockDetailChartMode),
+    isStockDelisted,
   );
   const marketValue = useMemo(
     () => calculateMarketValue(stockInfo, inventory || []),
@@ -574,11 +590,12 @@ function Details() {
 
   const hasInventory = Boolean(inventory?.length);
   const fluctPrice = stockInfo?.fluct_price || 0;
-  const fluctPriceClass = `${styles.price_fluctuation} ${styles[getTone(fluctPrice)]}`;
-  const fluctPriceString = formatStockChange(
-    fluctPrice,
-    (stockInfo?.close ?? 0) - fluctPrice,
-  );
+  const fluctPriceClass = `${styles.price_fluctuation} ${
+    styles[isStockDelisted ? "gray" : getTone(fluctPrice)]
+  }`;
+  const fluctPriceString = isStockDelisted
+    ? DELISTED_TEXT
+    : formatStockChange(fluctPrice, (stockInfo?.close ?? 0) - fluctPrice);
   const tradeVolumeText = formatVolumeLots(stockInfo?.quantity ?? 0);
   const inventoryLength = inventory?.length ?? 0;
   const shownCashInvested = Math.round(cashInvested ?? 0);
@@ -688,7 +705,14 @@ function Details() {
       ? isWaitingIntradayPrices &&
         (intradayPrices === undefined || !hasStockIntradayPlottedData(intradayPrices))
       : isWaitingHistoricalPrices && historicalChartDateCount === 0;
-  const quoteDate = stockInfo?.date ? formatDateWithWeekday(stockInfo.date) : null;
+  // A backend older than the quote date leaves it out, and then the page shows no
+  // date; null is a stock the backend has no quote of yet (STOCK-R2).
+  const quoteDate =
+    stockInfo?.date === undefined
+      ? null
+      : stockInfo.date === null
+        ? "--"
+        : formatDateWithWeekday(stockInfo.date);
   const isFavorite = favorites.includes(sid);
   const hasStockSwitch = Boolean(stockListTab) && (!isNarrowLayout || canHover);
 
@@ -754,7 +778,7 @@ function Details() {
       <SegmentedControl
         label="走勢區間"
         variant="subtle"
-        options={CHART_MODE_OPTIONS}
+        options={isStockDelisted ? HISTORY_RANGE_OPTIONS : CHART_MODE_OPTIONS}
         value={stockDetailChartMode}
         onChange={handleChartModeChange}
       />
@@ -792,7 +816,12 @@ function Details() {
         </div>
         {quoteDate && (
           <div className={styles.quote_date}>
-            行情日期 <time dateTime={stockInfo?.date}>{quoteDate}</time>
+            行情日期{" "}
+            {stockInfo?.date ? (
+              <time dateTime={stockInfo.date}>{quoteDate}</time>
+            ) : (
+              quoteDate
+            )}
           </div>
         )}
       </div>
