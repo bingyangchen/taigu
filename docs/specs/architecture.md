@@ -584,7 +584,8 @@ sequenceDiagram
 - `TradeRecord` 與 `CashDividendRecord` 的 `deal_time` 是日期，沒有時間：交易紀錄存的是交易日期，現金股利紀錄存的是入帳日期。
 - `TradeRecord` 沒有記錄買賣方向的欄位，`deal_quantity` 以股為單位，買進時是正數，賣出時是負數，前端依正負號判斷買賣。
 - 金額欄位有 `TradeRecord` 的 `handling_fee`、`CashDividendRecord` 的 `cash_dividend`、`HandlingFeeDiscountRecord` 的 `amount` 與 `SubscriptionPayment` 的 `amount`，都存新台幣的整數元。`TradeRecord` 的 `handling_fee` 是券商手續費與證交稅的合計（REC-R3），沒有分開記錄證交稅的欄位。
-- `Security` 只由更新股票清單的 cron job（`update_security_list`）建立，沒有程式會刪除 `Security`；`is_delisted` 由這個 cron job 依 MKT-R25 寫入。`security_type` 是 `null` 時代表證券類型未分類（MKT-R23）。`update_security_list` 更新證券名稱時，在同一個 transaction 裡替這檔證券的每一筆交易紀錄，向紀錄的擁有者記一筆 `operation` 是 `upsert` 的 `DataChangeLog`，讓前端下一次同步時重新下載這些紀錄，因為前端存在 IndexedDB 的交易紀錄帶著證券的名稱（MKT-R10）。
+- `Security` 只由更新股票清單的 cron job（`update_security_list`）建立，沒有程式會刪除 `Security`；`is_delisted` 由這個 cron job 依 MKT-R25 寫入。`update_security_list` 更新證券名稱時，在同一個 transaction 裡替這檔證券的每一筆交易紀錄，向紀錄的擁有者記一筆 `operation` 是 `upsert` 的 `DataChangeLog`，讓前端下一次同步時重新下載這些紀錄，因為前端存在 IndexedDB 的交易紀錄帶著證券的名稱（MKT-R10）。
+- `security_type` 是 `null` 時代表證券類型未分類（MKT-R23）。
 
   > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
