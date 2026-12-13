@@ -367,7 +367,7 @@ def update_securities() -> None:
     to_create: list[Security] = []
     for security_id, listings in id_to_listings.items():
         due_listing = _get_due_listing(listings, tomorrow)
-        if due_listing is None or due_listing.category.endswith("權證"):
+        if due_listing is None:
             continue
         to_create.append(
             Security(
@@ -432,7 +432,7 @@ def _parse_security_list(html: str, market: str) -> list[_Listing]:
         cells = row("td")
         if len(cells) == 1:
             category = cells.text().strip()
-        elif len(cells) > 2 and category:
+        elif len(cells) > 2 and category and not category.endswith("權證"):
             security_id, _, name = cells.eq(0).text().partition("\u3000")
             if security_id.strip():
                 result.append(
