@@ -1,6 +1,6 @@
 注意：這份檔案的指令會刪除開發環境資料庫裡登入帳號的紀錄，所以要用只拿來測試的 Google 帳號登入，不要用存有真實資料的帳號。
 
-每一節開始前，先執行 `make start`，再用 Google 帳號登入 `https://local.taigu.tw`。開發環境的股票清單裡要有 2330 台積電。
+每一節開始前，先執行 `make start`，再用 Google 帳號登入 `https://local.taigu.tw`。開發環境的 `security` table 裡要有 2330 台積電。
 
 前端依可用畫面的大小切換版面，不看 user agent，可用畫面改變時版面立刻跟著換，不用重新整理。「1280 × 800 的可用畫面」是用電腦上的 Chrome，不開 device toolbar，把視窗調整到可用畫面是 1280 × 800，可以在 Console 執行 `[innerWidth, innerHeight]` 確認；其他大小是在 Chrome DevTools 開啟 device toolbar（Toggle device toolbar），在 Dimensions 選「Responsive」並輸入那個大小。
 
