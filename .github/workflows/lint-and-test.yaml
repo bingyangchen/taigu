@@ -9,6 +9,8 @@ permissions:
   contents: read
   pull-requests: read
 
+# Every job below except detect-changes is a required status check in the main ruleset,
+# matched by job name: update the ruleset when adding a job or renaming one.
 jobs:
   detect-changes:
     name: Detect file changes
@@ -22,11 +24,15 @@ jobs:
       - name: Check for backend changes
         uses: dorny/paths-filter@v3
         id: filter
+        # Each filter must list every file its jobs read: the main ruleset counts a required
+        # check that a job's `if:` skips as passed (seen on PR #353), so a missed path lets a
+        # PR that changes only that path merge unchecked.
         with:
           filters: |
             backend:
               - 'api-server/**'
               - 'scheduler/**'
+              - 'compose.dev.yaml'
               - '.github/workflows/lint-and-test.yaml'
             frontend:
               - 'frontend/**'

@@ -3,7 +3,7 @@
 set -euo pipefail
 source "$(dirname "$(realpath "$0")")/../common.sh"
 
-# No require_triggered_by_make: the pre-push hook also runs this script, outside make.
+require_triggered_by_make
 
 CHECKS=(codespell ruff prettier stylelint vitest pytest scenarios eslint)
 
@@ -81,53 +81,46 @@ fi
 load_env_vars
 check_env dev
 
-# Outside make, stdin is git's ref list, so `docker compose exec` must not allocate a
-# TTY; under make, the TTY keeps colors.
-T=""
-if [ -z "${MAKELEVEL:-}" ]; then
-    T="-T"
-fi
-
 if should_run codespell; then
     printf "${BLUE}Running codespell...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$(pwd):/app:ro" \
       api-server codespell --config=.codespellrc
     printf "Passed!\n\n"
 fi
 
 if should_run ruff; then
     printf "${BLUE}Running Ruff...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$(pwd):/app:ro" \
       api-server ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$(pwd):/app:ro" \
       api-server ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
     printf "\n"
 fi
 
 if should_run prettier; then
     printf "${BLUE}Running Prettier...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps frontend npm run format:check
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run format:check
     printf "\n"
 fi
 
 if should_run stylelint; then
     printf "${BLUE}Running Stylelint...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps \
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
       frontend npm run lint:style
     printf "Passed!\n\n"
 fi
 
 if should_run vitest; then
     printf "${BLUE}Running frontend tests...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps \
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
       frontend npm test -- --run
     printf "\n"
 fi
 
 if should_run pytest; then
     printf "${BLUE}Running Pytest...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm api-server pytest
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps \
+    docker compose -f compose.dev.yaml --progress quiet run --rm api-server pytest
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
       -v "$(pwd)/scheduler:/scheduler:ro" -w /scheduler scheduler pytest
     printf "\n"
 fi
@@ -140,7 +133,7 @@ fi
 
 if should_run eslint; then
     printf "${BLUE}Running ESLint...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run $T --rm --no-deps frontend npm run lint
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run lint
 fi
 
 if [ -z "$skipped" ]; then

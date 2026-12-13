@@ -100,7 +100,7 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
 How strict the check is depends on where it runs:
 
-- Locally, through `make test`, `make check-scenarios`, and the pre-push hook, and on a draft PR in CI, a scenario with neither a test nor a section is only a warning, and a plan still in `docs/plans/` is accepted, so a plan's branch can be pushed before its implementation.
+- Locally, through `make test` and `make check-scenarios`, and on a draft PR in CI, a scenario with neither a test nor a section is only a warning, and a plan still in `docs/plans/` is accepted, so a plan's branch can be pushed before its implementation.
 - Once a PR is ready for review, CI makes the first a failure again, and also fails while any plan is still in `docs/plans/`.
 
 Two things keep a plan's PR from merging before its implementation archives the plan:

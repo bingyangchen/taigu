@@ -2,7 +2,7 @@
 or a section in tests/manual/.
 
 A plan's branch changes the specs before the code, so with --allow-untested-scenarios,
-as in `make test`, the pre-push hook, and on a draft PR, a scenario with neither is only a warning.
+as in `make test` and on a draft PR, a scenario with neither is only a warning.
 Without the option, as on a PR that is ready for review, it is a problem, and so is every
 plan still in docs/plans/, so a PR cannot merge before its implementation archives the
 plan.
