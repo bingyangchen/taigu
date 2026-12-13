@@ -1,7 +1,7 @@
 ---
 id: "0021"
 title: security-schema
-status: draft
+status: approved
 specs:
   - architecture.md
   - market-data.md
