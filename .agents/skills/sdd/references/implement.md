@@ -17,8 +17,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Give every scenario that the branch adds or modifies a test or a `tests/manual/` section, choosing the level as `references/spec-conventions.md` describes. A test names the scenario ID as `references/spec-conventions.md` describes, and a `tests/manual/` section has concrete steps against the actual implementation and the expected result taken from the scenario.
    - Update the steps of every existing section whose scenario the branch changed.
    - Run the checks and make them pass, as `SKILL.md` defines.
-   - List every `tests/manual/` section whose scenario the implementation could affect, other than the sections that the branch adds or changes.
-   - Run every manual check you can, including the sections on that list (start the app with `make start`, open `https://local.taigu.tw`, drive a browser), and fix failures before moving on. If a check fails and you cannot fix it, stop and tell the user.
+   - Run every manual check you can (start the app with `make start`, open `https://local.taigu.tw`, drive a browser): each `tests/manual/` section that the branch adds or changes, and each other section whose scenario the implementation could affect. Fix failures before moving on. If a check fails and you cannot fix it, stop and tell the user.
 5. Before the review, make sure the branch contains all of the following, then run the checks again and make them pass:
    - The code, the tests, and the `tests/manual/` sections from step 4.
    - Every deviation, in the specs and the plan.
