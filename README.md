@@ -127,8 +127,10 @@ The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`,
 This repo uses spec-driven development; the workflow is in [`.agents/skills/sdd/SKILL.md`](.agents/skills/sdd/SKILL.md). Name your branch by the path the work takes:
 
 - A plan: `plan/NNNN-xxx`.
-- A change: `change/xxx`. A change that becomes a plan after its PR opened keeps this name, because GitHub closes a PR whose branch is renamed.
+- A change: `change/xxx`.
 - A trivial edit, such as a typo fix: any name.
+
+Work that switches paths after its PR opened keeps its branch name, because GitHub closes a PR whose branch is renamed.
 
 ### Dependency Management
 
