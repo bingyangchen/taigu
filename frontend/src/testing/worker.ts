@@ -3,7 +3,7 @@ import { onTestFinished, TestRunner } from "vitest";
 import type { ComputedTradeRecordState, TradeRecord } from "../types";
 
 /** The app's workers, by the name of their module under `src/workers/`. */
-export type AppWorkerName = "tradeRecordWorker" | "histogramChartWorker";
+export type AppWorkerName = "tradeRecordWorker";
 
 /** Makes a worker's reply to one message the page posts; it may return a promise. */
 export type WorkerReplier = (message: unknown) => unknown;
@@ -12,7 +12,6 @@ type MessageHandler = (event: MessageEvent) => void;
 
 const workerNameToModule: Record<AppWorkerName, () => Promise<unknown>> = {
   tradeRecordWorker: () => import("../workers/tradeRecordWorker"),
-  histogramChartWorker: () => import("../workers/histogramChartWorker"),
 };
 
 const workerNameToHandler = new Map<AppWorkerName, Promise<MessageHandler>>();
@@ -76,19 +75,12 @@ export async function runAppWorker(
   return replies[0];
 }
 
-/**
- * Like LocalDatabase, it hands the worker the records newest first, and within a day,
- * the last added first.
- */
 export async function computeTradeRecordState(
   tradeRecords: TradeRecord[],
 ): Promise<ComputedTradeRecordState> {
-  const newestFirst = [...tradeRecords].sort(
-    (a, b) => b.deal_time.localeCompare(a.deal_time) || b.id - a.id,
-  );
   return (await runAppWorker(
     "tradeRecordWorker",
-    newestFirst,
+    tradeRecords,
   )) as ComputedTradeRecordState;
 }
 
@@ -144,7 +136,7 @@ export function installAppWorkers(): void {
  * message, on a later microtask, with:
  *
  * - `replies(message)`, when `replies` is a function, whichever worker it is;
- * - for a worker named in `replies` (`{ histogramChartWorker: () => [] }`), its
+ * - for a worker named in `replies` (`{ tradeRecordWorker: () => state }`), its
  *   function's reply, and for any other, what the app's own worker posts;
  * - without `replies`, what the app's own worker posts, as every test has by default.
  *

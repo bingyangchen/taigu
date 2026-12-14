@@ -1,161 +1,80 @@
-import { ComputedTradeRecordState, StockWarehouse, TradeRecord } from "../types";
-import { getSidGains } from "../utils/capitalGain";
-import { getDateStringList } from "../utils/date";
+import type { ComputedTradeRecordState, TradeRecord } from "../types";
+import { getDateStringList, getTodayDateString } from "../utils/date";
+import {
+  compareTradeRecords,
+  getCashInvested,
+  getShares,
+  makeStockLedger,
+  type StockLedger,
+} from "../utils/ledger";
 
 self.onmessage = (e: MessageEvent<TradeRecord[]>): void => {
-  const tradeRecords = [...e.data].sort(
-    (a, b) => Date.parse(b.deal_time) - Date.parse(a.deal_time),
-  );
-  const sidTradeRecordsMap = getSidTradeRecordsMap(tradeRecords);
-  const stockWarehouse = getStockWarehouse([...tradeRecords].reverse());
-  const sidHandlingFeeMap = getSidHandlingFeeMap(sidTradeRecordsMap);
-  const { sidGainMap, sidYearlyGainMap } = getSidGains(sidTradeRecordsMap);
-  const chartData = getChartData([...tradeRecords].reverse());
-  const cashInvestedChartData = chartData.map((row) => [row[0], row[1]]);
-  const tradeVolumeChartData = chartData.map((row) => [row[0], row[2]]);
-  const averageCashInvested = getAverageCashInvested(cashInvestedChartData);
+  const sortedRecords = [...e.data].sort(compareTradeRecords);
+  const sidTradeRecordsMap: { [sid: string]: TradeRecord[] } = {};
+  for (const record of sortedRecords) {
+    (sidTradeRecordsMap[record.sid] ??= []).push(record);
+  }
 
   const result: ComputedTradeRecordState = {
-    tradeRecords,
+    tradeRecords: [...sortedRecords].reverse(),
     sidTradeRecordsMap,
-    stockWarehouse,
-    sidCashInvestedMap: getSidCashInvestedMap(stockWarehouse),
-    sidHandlingFeeMap,
-    sidGainMap,
-    sidYearlyGainMap,
-    totalCashInvested: getTotalCashInvested(stockWarehouse),
-    grossHandlingFee: Object.values(sidHandlingFeeMap).reduce(
-      (sum, fee) => sum + fee,
+    sidInventoryMap: {},
+    sidSharesMap: {},
+    sidCashInvestedMap: {},
+    sidGainMap: {},
+    sidYearlyGainMap: {},
+    totalCashInvested: 0,
+    grossHandlingFee: sortedRecords.reduce(
+      (sum, record) => sum + record.handling_fee,
       0,
     ),
-    cashInvestedChartData,
-    tradeVolumeChartData,
-    averageCashInvested,
+    cashInvestedChartData: [],
   };
+  const ledgers: StockLedger[] = [];
+  for (const [sid, tradeRecords] of Object.entries(sidTradeRecordsMap)) {
+    const ledger = makeStockLedger(tradeRecords);
+    ledgers.push(ledger);
+    if (ledger.lots.length > 0) result.sidInventoryMap[sid] = ledger.lots;
+    result.sidSharesMap[sid] = getShares(ledger);
+    result.sidCashInvestedMap[sid] = getCashInvested(ledger.lots);
+    result.sidGainMap[sid] = Object.values(ledger.yearToGain).reduce(
+      (sum, gain) => sum + gain,
+      0,
+    );
+    result.sidYearlyGainMap[sid] = ledger.yearToGain;
+    result.totalCashInvested += result.sidCashInvestedMap[sid];
+  }
+  if (sortedRecords.length > 0) {
+    result.cashInvestedChartData = makeCashInvestedChartData(
+      ledgers,
+      sortedRecords[0].deal_time,
+    );
+  }
 
   self.postMessage(result);
 };
 
-const getSidTradeRecordsMap = (
-  tradeRecords: TradeRecord[],
-): { [sid: string]: TradeRecord[] } => {
-  const reversedRecords = [...tradeRecords].reverse();
-  const result: { [sid: string]: TradeRecord[] } = {};
-  reversedRecords.forEach((r) => {
-    const { sid } = r;
-    if (!Object.prototype.hasOwnProperty.call(result, sid)) result[sid] = [r];
-    else result[sid].push(r);
-  });
-  return result;
-};
-
-const getStockWarehouse = (timeSeriesTradeRecords: TradeRecord[]): StockWarehouse => {
-  const result: StockWarehouse = {};
-  for (const { sid, deal_price, deal_quantity } of timeSeriesTradeRecords) {
-    if (!Object.prototype.hasOwnProperty.call(result, sid)) result[sid] = [];
-    if (deal_quantity >= 0) {
-      result[sid].push(...Array(deal_quantity).fill(deal_price));
-    } else result[sid].splice(0, -deal_quantity);
-  }
-  for (const sid in result) if (result[sid].length === 0) delete result[sid];
-  return result;
-};
-
-const getSidCashInvestedMap = (
-  stockWarehouse: StockWarehouse,
-): { [sid: string]: number } => {
-  const result: { [sid: string]: number } = {};
-  for (const [sid, warehouse] of Object.entries(stockWarehouse)) {
-    result[sid] = warehouse.reduce((sum, cash) => sum + cash, 0);
-  }
-  return result;
-};
-
-const getTotalCashInvested = (stockWarehouse: StockWarehouse): number => {
-  let result = 0;
-  for (const warehouse of Object.values(stockWarehouse)) {
-    result += warehouse.reduce((sum, cash) => sum + cash, 0);
-  }
-  return result;
-};
-
-const getSidHandlingFeeMap = (sidTradeRecordsMap: {
-  [sid: string]: TradeRecord[];
-}): { [sid: string]: number } => {
-  const result: { [sid: string]: number } = {};
-  for (const [sid, tradeRecords] of Object.entries(sidTradeRecordsMap)) {
-    for (const record of tradeRecords) {
-      if (result[sid] === undefined) result[sid] = record.handling_fee;
-      else result[sid] += record.handling_fee;
+/** The cash invested at the end of each day from `firstDate` to today (PERF-R3). */
+function makeCashInvestedChartData(
+  ledgers: StockLedger[],
+  firstDate: string,
+): [string, number][] {
+  const dateToChange = new Map<string, number>();
+  for (const ledger of ledgers) {
+    let previousCashInvested = 0;
+    for (const [date, cashInvested] of ledger.dateToCashInvested) {
+      dateToChange.set(
+        date,
+        (dateToChange.get(date) ?? 0) + cashInvested - previousCashInvested,
+      );
+      previousCashInvested = cashInvested;
     }
   }
-  return result;
-};
-
-const getChartData = (orderedTradeRecords: TradeRecord[]): (string | number)[][] => {
-  // Each row is [date, cashInvested, tradeVolume].
-  if (orderedTradeRecords.length === 0) return [];
-  if (new Date(orderedTradeRecords[0].deal_time) > new Date()) return [];
-
-  let remainingRecords = [...orderedTradeRecords];
-  let currentStockWarehouse: StockWarehouse = {};
-  const datesToProcess = getDateStringList(
-    new Date(orderedTradeRecords[0].deal_time),
-    new Date(),
-  );
-  const result: (string | number)[][] = [];
-  while (datesToProcess.length > 0) {
-    const solvingDateString = datesToProcess.shift();
-    if (!solvingDateString) break;
-
-    const solvingRecords = remainingRecords.filter(
-      (record) => record.deal_time === solvingDateString,
-    );
-    remainingRecords = remainingRecords.filter(
-      (record) => record.deal_time !== solvingDateString,
-    );
-
-    currentStockWarehouse = updateStockWarehouse(solvingRecords, currentStockWarehouse);
-    const totalCashInvested = Math.round(getTotalCashInvested(currentStockWarehouse));
-    const tradeVolume = solvingRecords.reduce(
-      (sum, record) => sum + record.deal_price * record.deal_quantity,
-      0,
-    );
-    result.push([solvingDateString, totalCashInvested, tradeVolume]);
-  }
-  return result;
-};
-
-const updateStockWarehouse = (
-  orderedTradeRecords: TradeRecord[],
-  prev: StockWarehouse = {},
-): StockWarehouse => {
-  for (const record of orderedTradeRecords) {
-    const { sid, deal_price: p, deal_quantity: q } = record;
-    if (!(sid in prev)) prev[sid] = [];
-    if (q >= 0) for (let i = 0; i < q; i++) prev[sid].push(p);
-    else prev[sid].splice(0, -q);
-  }
-  for (const sid in prev) if (prev[sid].length === 0) delete prev[sid];
-  return prev;
-};
-
-const getAverageCashInvested = (
-  cashInvestedChartData: (string | number)[][],
-): number => {
-  let averageCashInvested = 0;
-  if (cashInvestedChartData.length > 0) {
-    const denominator =
-      ((cashInvestedChartData.length + 1) * cashInvestedChartData.length) / 2;
-    let total = 0;
-    cashInvestedChartData
-      .map((row) => row[1] as number)
-      .forEach((val, idx) => {
-        total += val * ((idx + 1) / denominator);
-      });
-    averageCashInvested = Math.round(total);
-  }
-  return averageCashInvested;
-};
+  let cashInvested = 0;
+  return getDateStringList(firstDate, getTodayDateString()).map((date) => {
+    cashInvested += dateToChange.get(date) ?? 0;
+    return [date, Math.round(cashInvested)];
+  });
+}
 
 export {};

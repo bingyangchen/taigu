@@ -4,7 +4,7 @@ import type {
   SidYearlyGainMap,
   TradeRecord,
 } from "../../../types";
-import { getDealYear } from "../../../utils/dealYear";
+import { getYear } from "../../../utils/date";
 
 export interface EarningSource {
   sidGainMap: { [sid: string]: number };
@@ -44,7 +44,7 @@ export function hasRecordsOfKind(
   kind: EarningKind,
 ): boolean {
   const inScope = (dealTime: string): boolean =>
-    year === null || getDealYear(dealTime) === year;
+    year === null || getYear(dealTime) === year;
   const hasSell = source.tradeRecords.some(
     (record) => record.deal_quantity < 0 && inScope(record.deal_time),
   );
@@ -75,7 +75,7 @@ export function getSidsWithEarning(source: EarningSource): string[] {
 export function getChartYears(source: EarningSource, thisYear: number): string[] {
   let firstYear = Infinity;
   const consider = (dealTime: string): void => {
-    firstYear = Math.min(firstYear, Number(getDealYear(dealTime)));
+    firstYear = Math.min(firstYear, Number(getYear(dealTime)));
   };
   for (const record of source.tradeRecords) {
     if (record.deal_quantity < 0) consider(record.deal_time);
@@ -96,9 +96,7 @@ const dividendsIn = (
 ): CashDividendRecord[] =>
   year === null
     ? source.cashDividendRecords
-    : source.cashDividendRecords.filter(
-        (record) => getDealYear(record.deal_time) === year,
-      );
+    : source.cashDividendRecords.filter((record) => getYear(record.deal_time) === year);
 
 /** Each stock's amounts within `year`, or within every year when `year` is null. */
 export function getSidAmounts(

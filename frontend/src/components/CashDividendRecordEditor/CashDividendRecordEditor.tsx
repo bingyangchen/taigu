@@ -116,7 +116,7 @@ export default function CashDividendRecordEditor({
   const hasLoadedTrades = useAppSelector((state) => state.tradeRecord.hasLoaded);
   const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
-  const stockWarehouse = useAppSelector((state) => state.tradeRecord.stockWarehouse);
+  const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
 
   const isNarrow = useMediaQuery(NARROW_LAYOUT_QUERY);
@@ -175,8 +175,8 @@ export default function CashDividendRecordEditor({
       : null;
 
   const sidHeldSharesMap = useMemo(
-    () => makeSidHeldSharesMap(tradeRecords, stockWarehouse),
-    [stockWarehouse, tradeRecords],
+    () => makeSidHeldSharesMap(sidSharesMap),
+    [sidSharesMap],
   );
   const suggestions = useMemo(
     () =>
@@ -184,12 +184,11 @@ export default function CashDividendRecordEditor({
         ? makeStockSuggestions({
             source: "holdings",
             tradeRecords,
-            stockWarehouse,
             sidHeldSharesMap,
             sidStockInfoMap,
           })
         : null,
-    [hasLoadedTrades, sidStockInfoMap, sidHeldSharesMap, stockWarehouse, tradeRecords],
+    [hasLoadedTrades, sidStockInfoMap, sidHeldSharesMap, tradeRecords],
   );
 
   const updateForm = (changes: Partial<DividendForm>): void => {

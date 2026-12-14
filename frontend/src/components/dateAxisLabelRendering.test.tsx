@@ -4,7 +4,7 @@ import type { EChartsOption } from "echarts";
 import { describe, expect, test } from "vitest";
 
 import { renderSsrChart } from "../testing/ssrChart";
-import { getDateStringList, isWeekend } from "../utils/date";
+import { addDays, getDateStringList, isWeekend } from "../utils/date";
 import { makeDateAxisLabel } from "./dateAxisLabel";
 import { makeHistoricalPriceChartOption } from "./HistoricalPriceLineChart/HistoricalPriceLineChart";
 import { makeMarketIndexHistoricalChartOption } from "./MarketIndexHistoricalLineChart/MarketIndexHistoricalLineChart";
@@ -17,7 +17,7 @@ const WIDE_CHART_WIDTH = 480;
 
 // The last `dayCount` days up to 2026-12-09.
 function makeDailyDates(dayCount: number): string[] {
-  return getDateStringList(new Date(2026, 11, 10 - dayCount), new Date(2026, 11, 9));
+  return getDateStringList(addDays("2026-12-10", -dayCount), "2026-12-09");
 }
 
 const DATE_CHARTS: {

@@ -6,6 +6,7 @@ import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 import { useAppSelector } from "../../redux/hooks";
 import { store } from "../../redux/store";
 import { advanceFakeTime } from "../../testing/fakeTime";
+import { makeHoldings } from "../../testing/holdings";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import { stubWorker } from "../../testing/worker";
@@ -96,16 +97,13 @@ beforeAll(() => {
   stubWorker(() => ({
     tradeRecords: [HOLDING],
     sidTradeRecordsMap: { "2330": [HOLDING] },
-    stockWarehouse: { "2330": Array(1000).fill(1000) },
+    ...makeHoldings({ "2330": [[1000, 1000]] }),
     sidCashInvestedMap: { "2330": 1_000_000 },
-    sidHandlingFeeMap: { "2330": 1425 },
     sidGainMap: {},
     sidYearlyGainMap: {},
     totalCashInvested: 1_000_000,
     grossHandlingFee: 1425,
     cashInvestedChartData: [],
-    tradeVolumeChartData: [],
-    averageCashInvested: 0,
   }));
   const toastRoot = document.createElement("div");
   toastRoot.id = "toast-root";

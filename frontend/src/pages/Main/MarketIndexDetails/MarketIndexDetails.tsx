@@ -19,6 +19,7 @@ import {
   type MarketIndexQueryStatus,
 } from "../../../redux/slices/StockInfoSlice";
 import type { MarketId } from "../../../types";
+import { getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
 import {
   HISTORY_RANGE_TO_DAYS,
@@ -37,7 +38,6 @@ import {
   type MarketIndexQuote,
 } from "../../../utils/marketIndex";
 import { navigateBack } from "../../../utils/router";
-import { getTaiwanDate } from "../../../utils/tradingSession";
 import styles from "./MarketIndexDetails.module.scss";
 
 interface ChartRange extends SegmentedControlOption {
@@ -137,7 +137,7 @@ function MarketChart({
   const intradayStatus = useAppSelector(
     (state) => state.stockInfo.marketIndexRealtimeStatus,
   );
-  const today = getTaiwanDate(new Date());
+  const today = getTodayDateString();
   const history = useMemo(
     () =>
       historyDays === null

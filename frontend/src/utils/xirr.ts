@@ -1,6 +1,6 @@
 import type { CashDividendRecord, HandlingFeeDiscount, TradeRecord } from "../types";
+import { getDaysBetween, getTodayDateString } from "./date";
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const DAYS_PER_YEAR = 365;
 const CENTS_PER_DOLLAR = 100;
 
@@ -39,34 +39,32 @@ export function calculateXirr(
 ): number | null {
   if (marketValue === null) return null;
 
-  const dayToAmount = new Map<number, number>();
-  const addCashFlow = (dateMs: number, amount: number): void => {
-    const day = Math.round(dateMs / MS_PER_DAY);
-    dayToAmount.set(day, (dayToAmount.get(day) ?? 0) + amount);
+  const dateToAmount = new Map<string, number>();
+  const addCashFlow = (date: string, amount: number): void => {
+    dateToAmount.set(date, (dateToAmount.get(date) ?? 0) + amount);
   };
   for (const record of tradeRecords) {
     addCashFlow(
-      Date.parse(record.deal_time),
+      record.deal_time,
       -record.deal_price * record.deal_quantity - record.handling_fee,
     );
   }
   for (const discount of handlingFeeDiscounts) {
-    addCashFlow(Date.parse(discount.date), discount.amount);
+    addCashFlow(discount.date, discount.amount);
   }
   for (const record of cashDividendRecords) {
-    addCashFlow(Date.parse(record.deal_time), record.cash_dividend);
+    addCashFlow(record.deal_time, record.cash_dividend);
   }
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  addCashFlow(today.getTime(), marketValue);
+  const today = getTodayDateString();
+  addCashFlow(today, marketValue);
 
   // A day whose cash flows cancel out can add up to a tiny amount, such as 7.3e-12
   // for 33.3 × 100 + 33.3 × 900 − 33.3 × 1,000, so the check rounds it to cents
   // (docs/plans/archive/0022-annualized-return-fixes.md).
-  const cashFlows = [...dayToAmount]
+  const cashFlows = [...dateToAmount]
     .filter(([, amount]) => Math.round(amount * CENTS_PER_DOLLAR) !== 0)
-    .sort(([leftDay], [rightDay]) => leftDay - rightDay)
-    .map(([day, amount]) => ({ day, amount }));
+    .map(([date, amount]) => ({ day: getDaysBetween(today, date), amount }))
+    .sort((left, right) => left.day - right.day);
   if (cashFlows.length < 2 || cashFlows[0].amount > 0) return null;
 
   // With x = ln(1 + rate), the discounted total is Σ amount × e^(−x × years). Each

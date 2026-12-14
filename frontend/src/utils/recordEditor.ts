@@ -4,7 +4,6 @@ import type {
   SecurityType,
   StockInfo,
   StockSuggestions,
-  StockWarehouse,
   TradeRecord,
   TradeSide,
 } from "../types";
@@ -136,11 +135,16 @@ export function formatQuantityWithShares(shares: number, unit: QuantityUnit): st
     : formatQuantityWithUnit(shares, unit);
 }
 
-/** HOLD-R10: held shares are shown in 張 from one lot up, and in 股 below that. */
+/**
+ * HOLD-R10: held shares are shown in 張 from one lot up, and in 股 below that; a count
+ * below 0 is shown as the shares missing, which take their unit the same way.
+ */
 export function splitHeldShares(shares: number): { value: string; unit: string } {
-  const unit: QuantityUnit = shares >= SHARES_PER_LOT ? "lot" : "share";
+  const magnitude = Math.abs(shares);
+  const unit: QuantityUnit = magnitude >= SHARES_PER_LOT ? "lot" : "share";
+  const value = formatQuantityFieldText(magnitude, unit);
   return {
-    value: formatQuantityFieldText(shares, unit),
+    value: shares < 0 ? `不足 ${value}` : value,
     unit: quantityUnitToLabel[unit],
   };
 }
@@ -441,40 +445,23 @@ export function getRecentlyRecordedSids(tradeRecords: TradeRecord[]): string[] {
   return sids;
 }
 
-/**
- * Sums every trade as the REC-R23 summary does instead of counting the warehouse, so
- * the shares listed in the stock field never disagree with the summary.
- */
-export function makeSidHeldSharesMap(
-  tradeRecords: TradeRecord[],
-  stockWarehouse: StockWarehouse,
-): { [sid: string]: number } {
-  const sidSharesMap: { [sid: string]: number } = {};
-  for (const tradeRecord of tradeRecords) {
-    sidSharesMap[tradeRecord.sid] =
-      (sidSharesMap[tradeRecord.sid] ?? 0) + tradeRecord.deal_quantity;
-  }
-  const result: { [sid: string]: number } = {};
-  for (const sid of Object.keys(stockWarehouse)) {
-    const heldShares = sidSharesMap[sid] ?? 0;
-
-    // A stock sold before its buys were recorded can sum to 0 or less; HOLD-R1 has
-    // no holdings for it, so no count is shown.
-    if (heldShares > 0) result[sid] = heldShares;
-  }
-  return result;
+/** The share count of each holding (HOLD-R1). */
+export function makeSidHeldSharesMap(sidSharesMap: { [sid: string]: number }): {
+  [sid: string]: number;
+} {
+  return Object.fromEntries(
+    Object.entries(sidSharesMap).filter(([, shares]) => shares > 0),
+  );
 }
 
 export function makeStockSuggestions({
   source,
   tradeRecords,
-  stockWarehouse,
   sidHeldSharesMap,
   sidStockInfoMap,
 }: {
   source: "recent" | "holdings";
   tradeRecords: TradeRecord[];
-  stockWarehouse: StockWarehouse;
   sidHeldSharesMap: { [sid: string]: number };
   sidStockInfoMap: { [sid: string]: StockInfo };
 }): StockSuggestions | null {
@@ -485,7 +472,7 @@ export function makeStockSuggestions({
   const [title, sids] =
     source === "recent"
       ? ["最近記過", getRecentlyRecordedSids(tradeRecords)]
-      : ["持股", Object.keys(stockWarehouse).sort()];
+      : ["持股", Object.keys(sidHeldSharesMap).sort()];
   if (sids.length === 0) return null;
   return {
     title,

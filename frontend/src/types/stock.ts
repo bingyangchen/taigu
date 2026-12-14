@@ -1,4 +1,5 @@
-export type StockWarehouse = { [sid: string]: number[] };
+/** Shares that one buy left in the inventory, at its deal price (HOLD-R2). */
+export type InventoryLot = { quantity: number; price: number };
 
 export type SuggestedStock = { sid: string; name: string; heldShares: number | null };
 

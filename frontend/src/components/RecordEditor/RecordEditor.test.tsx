@@ -17,6 +17,7 @@ import stockInfo from "../../redux/slices/StockInfoSlice";
 import { getByCombinedText } from "../../testing/combinedText";
 import { mockNetworkStatus } from "../../testing/network";
 import { getCurrentPath, pressBack, TestRouter } from "../../testing/router";
+import { setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
 import { dragByTouch } from "../../testing/touch";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type {
@@ -122,17 +123,12 @@ function dividend(sid: string, date: string, amount: number): CashDividendRecord
   };
 }
 
-function getWarehouse(records: TradeRecord[]): { [sid: string]: number[] } {
-  const result: { [sid: string]: number[] } = {};
-  for (const record of [...records].sort(
-    (a, b) => a.deal_time.localeCompare(b.deal_time) || a.id - b.id,
-  )) {
-    result[record.sid] ??= [];
-    if (record.deal_quantity > 0) {
-      result[record.sid].push(...Array(record.deal_quantity).fill(record.deal_price));
-    } else result[record.sid].splice(0, -record.deal_quantity);
+// HOLD-R1: each traded stock's share count is the sum of its trades.
+function getSidSharesMap(records: TradeRecord[]): { [sid: string]: number } {
+  const result: { [sid: string]: number } = {};
+  for (const record of records) {
+    result[record.sid] = (result[record.sid] ?? 0) + record.deal_quantity;
   }
-  for (const sid in result) if (result[sid].length === 0) delete result[sid];
   return result;
 }
 
@@ -151,7 +147,7 @@ function makeStore(options: RenderOptions) {
     name: "tradeRecord",
     initialState: {
       tradeRecords: trades,
-      stockWarehouse: getWarehouse(trades),
+      sidSharesMap: getSidSharesMap(trades),
       hasLoaded: options.hasLoaded ?? true,
       didLoadFail: options.didTradesLoadFail ?? false,
       isWaiting: false,
@@ -447,6 +443,23 @@ describe("trade record fields", () => {
     expect(within(step("交易日期")).getByText("交易日期不能晚於今天")).toBeVisible();
     expect(dateInput("交易日期")).toBeVisible();
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
+  });
+
+  test("[REC-R1.23] blocks a date that is today east of Taiwan but not in Taiwan", async () => {
+    switchTimeZone("Asia/Tokyo");
+    setTaiwanTime("2026-11-24T23:30");
+    renderTradeEditor();
+    fireEvent.change(dateInput("交易日期"), { target: { value: "2026-11-25" } });
+    expect(
+      within(step("交易日期")).getByText("交易日期不能晚於今天"),
+    ).toBeInTheDocument();
+  });
+
+  test("[REC-R1.24] starts at Taiwan's date west of Taiwan", async () => {
+    switchTimeZone("America/Los_Angeles");
+    setTaiwanTime("2026-11-25T08:00");
+    renderTradeEditor();
+    expect(dateInput("交易日期")).toHaveValue("2026-11-25");
   });
 
   test("[REC-R1.9] rejects zero shares", async () => {

@@ -1,5 +1,5 @@
 import json
-from datetime import date
+from datetime import date, datetime
 from unittest.mock import Mock, patch
 
 import pytest
@@ -11,6 +11,7 @@ from django.test import RequestFactory
 from main.account import OAuthOrganization
 from main.account.models import User
 from main.billing.models import BillingProfile, Plan, SubscriptionStatus
+from main.billing.tests.clock import TAIPEI, freeze_time
 from main.core.models import DataChangeLog
 from main.market import Market
 from main.market.models import Security
@@ -18,6 +19,13 @@ from main.trade_record.models import TradeRecord
 from main.trade_record.views import _create as create
 from main.trade_record.views import _list as list_view
 from main.trade_record.views import update_or_delete
+
+_TRADE_PAYLOAD = {
+    "sid": "1234",
+    "deal_price": 100.5,
+    "deal_quantity": 1000,
+    "handling_fee": 50,
+}
 
 
 @pytest.mark.django_db
@@ -549,6 +557,49 @@ class TestTradeRecordCreateView:
         assert json.loads(response.content)["resource"] == "records"
         assert TradeRecord.objects.filter(owner=user).count() == 20
 
+    @pytest.mark.scenario("REC-R1.22")
+    def test_create_rejects_deal_date_after_today_in_taiwan(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        request_factory: RequestFactory,
+        user: User,
+        security: Security,
+    ) -> None:
+        freeze_time(monkeypatch, datetime(2026, 11, 24, 23, 30, tzinfo=TAIPEI))
+        request = request_factory.post(
+            "/api/trade-records/",
+            data=json.dumps({**_TRADE_PAYLOAD, "deal_time": "2026-11-25"}),
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = create(request)
+
+        assert response.status_code == 400
+        assert not TradeRecord.objects.filter(owner=user).exists()
+
+    # At 00:30 in Taiwan the UTC date is still the day before, so a check against the
+    # UTC date would reject today's trades.
+    def test_create_accepts_today_in_taiwan_before_utc_turns_the_day(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        request_factory: RequestFactory,
+        user: User,
+        security: Security,
+    ) -> None:
+        freeze_time(monkeypatch, datetime(2026, 11, 25, 0, 30, tzinfo=TAIPEI))
+        request = request_factory.post(
+            "/api/trade-records/",
+            data=json.dumps({**_TRADE_PAYLOAD, "deal_time": "2026-11-25"}),
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = create(request)
+
+        assert response.status_code == 200
+        assert TradeRecord.objects.get(owner=user).deal_time == date(2026, 11, 25)
+
     def test_create_invalid_date_format(
         self, request_factory: RequestFactory, user: User, security: Security
     ) -> None:
@@ -728,6 +779,31 @@ class TestTradeRecordUpdateOrDeleteView:
         trade_record.refresh_from_db()
         assert trade_record.deal_price == 250.75
         assert trade_record.security.pk == "5678"
+
+    @pytest.mark.scenario("REC-R1.22")
+    def test_update_rejects_deal_date_after_today_in_taiwan(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        request_factory: RequestFactory,
+        user: User,
+        security: Security,
+        trade_record: TradeRecord,
+    ) -> None:
+        freeze_time(monkeypatch, datetime(2026, 11, 24, 23, 30, tzinfo=TAIPEI))
+        request = request_factory.post(
+            f"/api/trade-records/{trade_record.pk}/",
+            data=json.dumps(
+                {**_TRADE_PAYLOAD, "sid": "1111", "deal_time": "2026-11-25"}
+            ),
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = update_or_delete(request, str(trade_record.pk))
+
+        assert response.status_code == 400
+        trade_record.refresh_from_db()
+        assert trade_record.deal_time == date(2023, 12, 1)
 
     @pytest.mark.scenario("REC-R5.1")
     def test_update_missing_data(

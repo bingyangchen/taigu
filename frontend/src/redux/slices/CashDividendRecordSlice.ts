@@ -69,6 +69,10 @@ export const deleteRecord = createAsyncThunk(
   },
 );
 
+// Dates are YYYY-MM-DD, so their text sorts by date.
+const compareNewestFirst = (a: CashDividendRecord, b: CashDividendRecord): number =>
+  b.deal_time.localeCompare(a.deal_time);
+
 export const cashDividendRecordSlice = createSlice({
   name: "cashDividendRecord",
   initialState,
@@ -80,9 +84,7 @@ export const cashDividendRecordSlice = createSlice({
         state.isWaiting = true;
       })
       .addCase(fetchAllCashDividendRecords.fulfilled, (state, action) => {
-        state.cashDividendRecords = [...action.payload].sort(
-          (a, b) => Date.parse(b.deal_time) - Date.parse(a.deal_time),
-        );
+        state.cashDividendRecords = [...action.payload].sort(compareNewestFirst);
         state.sidTotalCashDividendMap = getSidTotalCashDividendMap(
           state.cashDividendRecords,
         );
@@ -99,7 +101,7 @@ export const cashDividendRecordSlice = createSlice({
       })
       .addCase(createRecord.fulfilled, (state, action) => {
         state.cashDividendRecords = [action.payload, ...state.cashDividendRecords].sort(
-          (a, b) => Date.parse(b.deal_time) - Date.parse(a.deal_time),
+          compareNewestFirst,
         );
         state.sidTotalCashDividendMap = getSidTotalCashDividendMap(
           state.cashDividendRecords,
@@ -118,7 +120,7 @@ export const cashDividendRecordSlice = createSlice({
           .map((r) => {
             return r.id === action.payload.id ? action.payload : r;
           })
-          .sort((a, b) => Date.parse(b.deal_time) - Date.parse(a.deal_time));
+          .sort(compareNewestFirst);
         state.sidTotalCashDividendMap = getSidTotalCashDividendMap(
           state.cashDividendRecords,
         );

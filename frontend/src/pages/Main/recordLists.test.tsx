@@ -44,7 +44,8 @@ function makeStore({
       loadStatus: loadStatusReducer,
       tradeRecord: slice("tradeRecord", {
         tradeRecords,
-        stockWarehouse: {},
+        sidInventoryMap: {},
+        sidSharesMap: {},
         hasLoaded: true,
         isWaiting: false,
       }),

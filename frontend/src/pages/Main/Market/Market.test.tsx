@@ -12,6 +12,7 @@ import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
 import { advanceFakeTime } from "../../../testing/fakeTime";
+import { makeHoldings } from "../../../testing/holdings";
 import { mockNetworkStatus } from "../../../testing/network";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { StockInfo } from "../../../types/stock";
@@ -113,16 +114,13 @@ function makeTradeRecordState(
   return {
     tradeRecords,
     sidTradeRecordsMap: { "2330": tradeRecords },
-    sidHandlingFeeMap: {},
+    ...makeHoldings({ "2330": [[heldShares, averageCost]] }),
     sidGainMap: {},
     sidYearlyGainMap: {},
     sidCashInvestedMap: { "2330": heldShares * averageCost },
-    stockWarehouse: { "2330": Array<number>(heldShares).fill(averageCost) },
     totalCashInvested: heldShares * averageCost,
     grossHandlingFee: 0,
     cashInvestedChartData: [],
-    tradeVolumeChartData: [],
-    averageCashInvested: 0,
   };
 }
 

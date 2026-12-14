@@ -33,6 +33,7 @@ import {
   calculateTrialFee,
   findOversoldSell,
   formatEditorDate,
+  formatHeldShares,
   formatNumber,
   formatPercentage,
   formatQuantityFieldText,
@@ -78,7 +79,6 @@ import {
   formatStockSummary,
   getFinishButtonId,
   getSubmitButtonId,
-  type HoldingAmount,
   HoldingChange,
   QuantityUnitControl,
   RecordEditorFrame,
@@ -269,17 +269,6 @@ function getFilledSteps(
   };
 }
 
-// REC-R23: a shortfall takes its unit from the missing shares too (HOLD-R10).
-function getHeldSharesAmount(shares: number): Required<HoldingAmount> {
-  const { value, unit } = splitHeldShares(Math.abs(shares));
-  return { value: shares < 0 ? `不足 ${value}` : value, unit };
-}
-
-function formatHeldSharesChange(shares: number): string {
-  const { value, unit } = getHeldSharesAmount(shares);
-  return `${value} ${unit}`;
-}
-
 export default function TradeRecordEditor({
   defaultSid,
   record,
@@ -290,7 +279,7 @@ export default function TradeRecordEditor({
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
   const hasLoadedRecords = useAppSelector((state) => state.tradeRecord.hasLoaded);
   const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
-  const stockWarehouse = useAppSelector((state) => state.tradeRecord.stockWarehouse);
+  const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
   const isWaiting = useAppSelector((state) => state.tradeRecord.isWaiting);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
 
@@ -427,8 +416,8 @@ export default function TradeRecordEditor({
       : null;
 
   const sidHeldSharesMap = useMemo(
-    () => makeSidHeldSharesMap(tradeRecords, stockWarehouse),
-    [stockWarehouse, tradeRecords],
+    () => makeSidHeldSharesMap(sidSharesMap),
+    [sidSharesMap],
   );
   const suggestions = useMemo(
     () =>
@@ -436,12 +425,11 @@ export default function TradeRecordEditor({
         ? makeStockSuggestions({
             source: "recent",
             tradeRecords,
-            stockWarehouse,
             sidHeldSharesMap,
             sidStockInfoMap,
           })
         : null,
-    [hasLoadedRecords, sidStockInfoMap, sidHeldSharesMap, stockWarehouse, tradeRecords],
+    [hasLoadedRecords, sidStockInfoMap, sidHeldSharesMap, tradeRecords],
   );
 
   const updateForm = (changes: Partial<TradeForm>): void => {
@@ -520,7 +508,7 @@ export default function TradeRecordEditor({
     if (hasLoadedRecords && heldAfter !== null) {
       rows.push({
         label: "庫存",
-        value: `${formatHeldSharesChange(heldNow)} → ${formatHeldSharesChange(heldAfter)}`,
+        value: `${formatHeldShares(heldNow)} → ${formatHeldShares(heldAfter)}`,
       });
     }
     const requestBody = {
@@ -857,8 +845,8 @@ export default function TradeRecordEditor({
         form.stock && hasLoadedRecords ? (
           <HoldingChange
             label="庫存"
-            before={getHeldSharesAmount(heldNow)}
-            after={heldAfter === null ? null : getHeldSharesAmount(heldAfter)}
+            before={splitHeldShares(heldNow)}
+            after={heldAfter === null ? null : splitHeldShares(heldAfter)}
           />
         ) : null
       }

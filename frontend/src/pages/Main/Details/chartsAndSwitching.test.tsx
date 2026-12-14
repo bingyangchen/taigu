@@ -11,6 +11,7 @@ import type { FetchStub } from "../../../testing/fetch";
 import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import { getSeriesData, renderSsrChart } from "../../../testing/ssrChart";
+import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { makeTouchInit, type ScreenPoint } from "../../../testing/touch";
 import {
   DESKTOP,
@@ -215,6 +216,54 @@ test("[STOCK-R5.8] ends a delisted stock's chart at its last trading day", async
   );
 });
 
+test("[STOCK-R5.11] ends the chart at Taiwan's last trading day west of Taiwan", async () => {
+  switchToTimeZoneWestOfUtc();
+  // Saturday 2026-10-24, 10:00 in Taiwan, still Friday in Los Angeles.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-24T02:00:00Z") });
+  mockViewport(DESKTOP);
+  backend.on("get", "market/historical-prices", {
+    body: {
+      data: [
+        { date: "2026-10-22", price: 20.5 },
+        { date: "2026-10-23", price: 22 },
+      ],
+    },
+  });
+  backend.on("get", "market/current-stock-info", {
+    body: {
+      "2330": {
+        sid: "2330",
+        name: "台積電",
+        close: 22,
+        fluct_price: 1.5,
+        quantity: 1000,
+        date: "2026-10-23",
+      },
+    },
+  });
+  renderApp("/market/2330");
+  await selectChartMode("1M");
+
+  await waitFor(() =>
+    expect(readPlottedCloses().slice(-2)).toEqual([
+      ["2026-10-22", 20.5],
+      ["2026-10-23", 22],
+    ]),
+  );
+  const option = getChartOption(priceChart());
+  const formatter = (option.tooltip as { formatter: (params: unknown) => string })
+    .formatter;
+  const dataIndex = readPlottedCloses().length - 1;
+  const lines = formatter([{ name: "2026-10-23", value: 22, dataIndex }])
+    .split("<br/>")
+    .map((line) => line.replace(/<[^>]*>/g, ""));
+  expect(lines.slice(0, 3)).toEqual([
+    "2026/10/23",
+    "價格 $22.00",
+    "較前一日 ▲1.50 (7.32%)",
+  ]);
+});
+
 test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async () => {
   // Wednesday 2026-10-21, 22:29 in Taiwan.
   vi.useFakeTimers({
@@ -263,17 +312,16 @@ test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async ()
   );
 });
 
-test("[STOCK-R7.1] groups the holding's shares by their buying price", async () => {
-  mockViewport(DESKTOP);
-  stubTrades([buy("2330", 1000, 500), buy("2330", 500, 550)]);
-  renderApp("/market/2330");
-
+// What ECharts draws in the inventory histogram, binned by its transform, as the
+// tooltip shows each bar.
+async function readHistogramBars(): Promise<
+  { shares: number; low: number; high: number; text: string }[]
+> {
   const histogram = await screen.findByRole("region", { name: "庫存分佈" });
   await waitFor(() => expect(within(histogram).getByTestId("chart")).toBeVisible());
   const option = getChartOption(histogram);
-  // What ECharts draws, binned by the histogram transform, as the tooltip shows each bar.
   const tooltip = option.tooltip as { formatter: (params: unknown) => string };
-  const bars = renderSsrChart(option, { width: 600, height: 300 }, (chart) => {
+  return renderSsrChart(option, { width: 600, height: 300 }, (chart) => {
     const data = getSeriesData(chart);
     return Array.from({ length: data.count() }, (_, index) => {
       const [, shares, low, high] = data.getRawDataItem(index) as number[];
@@ -285,7 +333,14 @@ test("[STOCK-R7.1] groups the holding's shares by their buying price", async () 
       };
     }).filter((bar) => bar.shares > 0);
   });
+}
 
+test("[STOCK-R7.1] groups the holding's shares by their buying price", async () => {
+  mockViewport(DESKTOP);
+  stubTrades([buy("2330", 1000, 500), buy("2330", 500, 550)]);
+  renderApp("/market/2330");
+
+  const bars = await readHistogramBars();
   expect(bars).toHaveLength(2);
   expect(bars[0].shares).toBe(1000);
   expect(bars[0].low).toBeLessThanOrEqual(500);
@@ -295,6 +350,18 @@ test("[STOCK-R7.1] groups the holding's shares by their buying price", async () 
   expect(bars[1].low).toBeLessThanOrEqual(550);
   expect(bars[1].high).toBeGreaterThanOrEqual(550);
   expect(bars[1].text).toMatch(/<br\/>數量: 500$/);
+});
+
+test("[STOCK-R7.2] keeps the shares of a stock dividend after a sale", async () => {
+  mockViewport(DESKTOP);
+  stubTrades([buy("2330", 1000, 500), buy("2330", 100, 0), buy("2330", -1000, 600)]);
+  renderApp("/market/2330");
+
+  const bars = await readHistogramBars();
+  expect(bars).toHaveLength(1);
+  expect(bars[0].shares).toBe(100);
+  expect(bars[0].low).toBeLessThanOrEqual(0);
+  expect(bars[0].high).toBeGreaterThan(0);
 });
 
 test("[STOCK-R11.1] shows no business when the company has none", async () => {

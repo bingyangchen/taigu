@@ -3,13 +3,14 @@ import * as echarts from "echarts";
 import * as ecStat from "echarts-stat";
 
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
+import type { InventoryLot } from "../../types";
 import Chart from "../Chart/Chart";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 echarts.registerTransform((ecStat as any).transform.histogram);
 
 interface Props {
-  prices: number[];
+  lots: InventoryLot[];
 }
 
 const AXIS_NAME_TEXT_STYLE = {
@@ -17,24 +18,29 @@ const AXIS_NAME_TEXT_STYLE = {
   fontSize: FONT_SIZES.chartTick,
 };
 
-export default function InventoryHistogram({ prices }: Props) {
+export default function InventoryHistogram({ lots }: Props) {
   return (
     <Chart
-      option={makeInventoryHistogramOption(prices)}
+      option={makeInventoryHistogramOption(lots)}
       style={{ height: "100%", width: "100%" }}
       notMerge={true}
     />
   );
 }
 
-function makeInventoryHistogramOption(prices: number[]): EChartsOption {
-  if (prices.length === 0) return {};
+function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
+  if (lots.length === 0) return {};
   return {
     backgroundColor: "transparent",
     // Room above for the y axis's name and below the tick labels for the x axis's.
     grid: { left: 42, top: 28, right: 12, bottom: 44, containLabel: false },
     dataset: [
-      { source: prices.map((price) => [price]) },
+      // ecStat bins one row per share, so each share of a lot is a row.
+      {
+        source: lots.flatMap((lot) =>
+          Array.from({ length: lot.quantity }, () => [lot.price]),
+        ),
+      },
       { transform: { type: "ecStat:histogram", config: { method: "sturges" } } },
     ],
     // ui-guidelines.md: a chart names its units on its axes.

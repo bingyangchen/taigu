@@ -14,6 +14,12 @@ import type { FetchStub } from "../../../testing/fetch";
 import { stubAppBackend, waitForMainStartup } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import {
+  DEVICE_TIME_ZONES,
+  setTaiwanTime,
+  switchTimeZone,
+  TAIWAN_TIMES_OF_DAY,
+} from "../../../testing/timeZone";
+import {
   DESKTOP,
   mockViewport,
   PHONE_PORTRAIT,
@@ -142,17 +148,39 @@ test("[FEE-R2.1] nets the discounts of a month against its trades", async () => 
   expect(getBars()).toEqual({ months: ["2026/09", "2026/10"], fees: [35, 40] });
 });
 
-test("[FEE-R3.1] counts 6M from the 2nd of the month 182 days ago", async () => {
-  answerRecords([trade(1, 20, "2026-03-15"), trade(2, 20, "2026-04-15")]);
+test.each(
+  DEVICE_TIME_ZONES.flatMap((timeZone) =>
+    TAIWAN_TIMES_OF_DAY.map((time) => ({ timeZone, time })),
+  ),
+)(
+  "[FEE-R3.1] leaves out the months before the one 182 days ago ($timeZone, $time in Taiwan)",
+  async ({ timeZone, time }) => {
+    switchTimeZone(timeZone);
+    setTaiwanTime(`2026-10-21T${time}`);
+    answerRecords([trade(1, 20, "2026-03-15"), trade(2, 20, "2026-04-15")]);
 
-  await openPage("/handling-fee");
+    await openPage("/handling-fee");
 
-  expect(screen.getByRole("tab", { name: "6M" })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  expect(getBars()).toEqual({ months: ["2026/04"], fees: [20] });
-});
+    expect(screen.getByRole("tab", { name: "6M" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(getBars()).toEqual({ months: ["2026/04"], fees: [20] });
+  },
+);
+
+test.each(DEVICE_TIME_ZONES)(
+  "[FEE-R3.2] counts the 1st of the month 182 days ago (%s)",
+  async (timeZone) => {
+    switchTimeZone(timeZone);
+    setTaiwanTime("2026-10-21T10:00");
+    answerRecords([trade(1, 20, "2026-04-01")]);
+
+    await openPage("/handling-fee");
+
+    expect(getBars()).toEqual({ months: ["2026/04"], fees: [20] });
+  },
+);
 
 test("[FEE-R2.2] draws a negative bar when the discount exceeds the fee", async () => {
   answerRecords(
