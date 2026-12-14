@@ -1,8 +1,8 @@
 import {
+  formatTaiwanDate,
   getDaysInMonth,
   getTaiwanTime,
   parseDate,
-  parseDateTime,
 } from "../../../utils/date";
 
 // Subscription periods are counted in Taiwan time (BILL-R14), so dates on the plan
@@ -10,7 +10,7 @@ import {
 
 export function formatDate(value: string | null): string {
   if (!value) return "";
-  return getTaiwanTime(parseDateTime(value)).date.replaceAll("-", "/");
+  return formatTaiwanDate(value);
 }
 
 /**

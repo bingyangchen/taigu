@@ -40,6 +40,25 @@ export function getTaiwanTime(instant: Date): {
   };
 }
 
+const padTwoDigits = (value: number): string => String(value).padStart(2, "0");
+
+/** The date in Taiwan of a date-time with an offset, as 2026/11/26. */
+export function formatTaiwanDate(isoDateTime: string): string {
+  return getTaiwanTime(parseDateTime(isoDateTime)).date.replaceAll("-", "/");
+}
+
+/** The date and time in Taiwan of a date-time with an offset, as 2026/11/26 14:30. */
+export function formatTaiwanDateTime(
+  isoDateTime: string,
+  { withSeconds = false }: { withSeconds?: boolean } = {},
+): string {
+  const { date, hour, minute, second } = getTaiwanTime(parseDateTime(isoDateTime));
+  const time = (withSeconds ? [hour, minute, second] : [hour, minute])
+    .map(padTwoDigits)
+    .join(":");
+  return `${date.replaceAll("-", "/")} ${time}`;
+}
+
 /** Today's date in Taiwan. */
 export function getTodayDateString(): string {
   return getTaiwanTime(new Date()).date;

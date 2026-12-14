@@ -118,9 +118,10 @@ def _create(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"message": "Deal price must be positive"}, status=400)
     if handling_fee < 0:
         return JsonResponse({"message": "Handling fee must be positive"}, status=400)
-    deal_date = _parse_deal_date(deal_time)
-    if isinstance(deal_date, JsonResponse):
-        return deal_date
+    try:
+        deal_date = _parse_deal_date(deal_time)
+    except _InvalidDealDateError as error:
+        return JsonResponse({"message": str(error)}, status=400)
 
     try:
         assert_can_create_trade_record(request.user)
@@ -179,9 +180,10 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
         return JsonResponse({"message": "Deal price must be positive"}, status=400)
     if handling_fee < 0:
         return JsonResponse({"message": "Handling fee must be positive"}, status=400)
-    deal_date = _parse_deal_date(deal_time)
-    if isinstance(deal_date, JsonResponse):
-        return deal_date
+    try:
+        deal_date = _parse_deal_date(deal_time)
+    except _InvalidDealDateError as error:
+        return JsonResponse({"message": str(error)}, status=400)
 
     try:
         security = Security.objects.get(pk=str(sid))
@@ -237,15 +239,18 @@ def _full_snapshot_response(request: HttpRequest, last_revision: int) -> JsonRes
     )
 
 
-def _parse_deal_date(deal_time: object) -> date | JsonResponse:
-    """Returns the deal date, or the 400 response for a malformed or future one."""
+class _InvalidDealDateError(Exception):
+    pass
+
+
+def _parse_deal_date(deal_time: object) -> date:
     try:
         deal_date = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
-    except ValueError:
-        return JsonResponse({"message": _INVALID_DEAL_DATE_MESSAGE}, status=400)
+    except ValueError as error:
+        raise _InvalidDealDateError(_INVALID_DEAL_DATE_MESSAGE) from error
     # REC-R1 counts today in Taiwan, and TIME_ZONE is Asia/Taipei.
     if deal_date > timezone.localdate():
-        return JsonResponse({"message": _FUTURE_DEAL_DATE_MESSAGE}, status=400)
+        raise _InvalidDealDateError(_FUTURE_DEAL_DATE_MESSAGE)
     return deal_date
 
 

@@ -116,6 +116,7 @@ export default function CashDividendRecordEditor({
   const hasLoadedTrades = useAppSelector((state) => state.tradeRecord.hasLoaded);
   const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
+  const sidInventoryMap = useAppSelector((state) => state.tradeRecord.sidInventoryMap);
   const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
 
@@ -175,8 +176,8 @@ export default function CashDividendRecordEditor({
       : null;
 
   const sidHeldSharesMap = useMemo(
-    () => makeSidHeldSharesMap(sidSharesMap),
-    [sidSharesMap],
+    () => makeSidHeldSharesMap(sidInventoryMap, sidSharesMap),
+    [sidInventoryMap, sidSharesMap],
   );
   const suggestions = useMemo(
     () =>

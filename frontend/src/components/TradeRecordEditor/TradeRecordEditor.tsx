@@ -279,6 +279,7 @@ export default function TradeRecordEditor({
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
   const hasLoadedRecords = useAppSelector((state) => state.tradeRecord.hasLoaded);
   const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
+  const sidInventoryMap = useAppSelector((state) => state.tradeRecord.sidInventoryMap);
   const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
   const isWaiting = useAppSelector((state) => state.tradeRecord.isWaiting);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
@@ -416,8 +417,8 @@ export default function TradeRecordEditor({
       : null;
 
   const sidHeldSharesMap = useMemo(
-    () => makeSidHeldSharesMap(sidSharesMap),
-    [sidSharesMap],
+    () => makeSidHeldSharesMap(sidInventoryMap, sidSharesMap),
+    [sidInventoryMap, sidSharesMap],
   );
   const suggestions = useMemo(
     () =>

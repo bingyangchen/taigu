@@ -9,6 +9,8 @@ import {
 import {
   addDays,
   formatDateWithWeekday,
+  formatTaiwanDate,
+  formatTaiwanDateTime,
   getDateStringList,
   getDaysBetween,
   getTaiwanTime,
@@ -36,6 +38,17 @@ test("the date turns over at midnight in Taiwan", () => {
     minute: 0,
     second: 0,
   });
+});
+
+test.each(DEVICE_TIME_ZONES)("writes an instant in Taiwan time in %s", (timeZone) => {
+  switchTimeZone(timeZone);
+  const instant = "2025-12-31T16:05:09Z";
+
+  expect(formatTaiwanDate(instant)).toBe("2026/01/01");
+  expect(formatTaiwanDateTime(instant)).toBe("2026/01/01 00:05");
+  expect(formatTaiwanDateTime(instant, { withSeconds: true })).toBe(
+    "2026/01/01 00:05:09",
+  );
 });
 
 test("a date alone is not read as an instant", () => {

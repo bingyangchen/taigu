@@ -22,11 +22,13 @@ import { dragByTouch } from "../../testing/touch";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type {
   CashDividendRecord,
+  InventoryLot,
   SecurityType,
   StockInfo,
   TradeRecord,
 } from "../../types";
 import Api from "../../utils/api";
+import { getShares, makeStockLedger } from "../../utils/ledger";
 import CashDividendRecordEditor from "../CashDividendRecordEditor/CashDividendRecordEditor";
 import OfflineNotice from "../OfflineNotice/OfflineNotice";
 import TradeRecordEditor from "../TradeRecordEditor/TradeRecordEditor";
@@ -123,13 +125,20 @@ function dividend(sid: string, date: string, amount: number): CashDividendRecord
   };
 }
 
-// HOLD-R1: each traded stock's share count is the sum of its trades.
-function getSidSharesMap(records: TradeRecord[]): { [sid: string]: number } {
-  const result: { [sid: string]: number } = {};
-  for (const record of records) {
-    result[record.sid] = (result[record.sid] ?? 0) + record.deal_quantity;
+// The share count of each traded stock and the inventory of each holding, from the
+// ledger the trade record worker builds (HOLD-R1, HOLD-R2).
+function makeHoldingMaps(records: TradeRecord[]): {
+  sidSharesMap: { [sid: string]: number };
+  sidInventoryMap: { [sid: string]: InventoryLot[] };
+} {
+  const sidSharesMap: { [sid: string]: number } = {};
+  const sidInventoryMap: { [sid: string]: InventoryLot[] } = {};
+  for (const sid of new Set(records.map((record) => record.sid))) {
+    const ledger = makeStockLedger(records.filter((record) => record.sid === sid));
+    sidSharesMap[sid] = getShares(ledger);
+    if (ledger.lots.length > 0) sidInventoryMap[sid] = ledger.lots;
   }
-  return result;
+  return { sidSharesMap, sidInventoryMap };
 }
 
 type RenderOptions = {
@@ -147,7 +156,7 @@ function makeStore(options: RenderOptions) {
     name: "tradeRecord",
     initialState: {
       tradeRecords: trades,
-      sidSharesMap: getSidSharesMap(trades),
+      ...makeHoldingMaps(trades),
       hasLoaded: options.hasLoaded ?? true,
       didLoadFail: options.didTradesLoadFail ?? false,
       isWaiting: false,

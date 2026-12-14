@@ -65,7 +65,8 @@ import { COLORS } from "../../../styles/tokens";
 import type { MarketTab, MaterialFact } from "../../../types";
 import {
   formatDateWithWeekday,
-  getTaiwanTime,
+  formatTaiwanDate,
+  formatTaiwanDateTime,
   getTodayDateString,
   parseDateTime,
 } from "../../../utils/date";
@@ -213,22 +214,6 @@ function makeSwipe(startX: number, startY: number): Swipe {
 // STOCK-R6: the summary waits for both the trade records and the cash dividend records.
 const RECORDS_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
 const TRADE_PLANS_DATA_KINDS: AccountDataKind[] = ["tradePlans"];
-
-const pad = (value: number): string => String(value).padStart(2, "0");
-
-/**
- * A material fact's date in Taiwan as 2026/11/26, the way the page writes its other
- * dates (STOCK-R10).
- */
-function formatMaterialFactDate(dateTime: string): string {
-  return getTaiwanTime(parseDateTime(dateTime)).date.replaceAll("-", "/");
-}
-
-/** A material fact's publish time in Taiwan as 2026/11/26 14:30:00 (STOCK-R10). */
-function formatMaterialFactDateTime(dateTime: string): string {
-  const { hour, minute, second } = getTaiwanTime(parseDateTime(dateTime));
-  return `${formatMaterialFactDate(dateTime)} ${pad(hour)}:${pad(minute)}:${pad(second)}`;
-}
 
 function Details() {
   const params = useParams();
@@ -1068,7 +1053,7 @@ function Details() {
                 onClick={() => setState({ activeMaterialFact: materialFact })}
               >
                 <time dateTime={materialFact.date_time}>
-                  {formatMaterialFactDate(materialFact.date_time)}
+                  {formatTaiwanDate(materialFact.date_time)}
                 </time>
                 <span className={styles.material_fact_title}>{materialFact.title}</span>
                 <Icons.IconChevronRight sideLength="14" />
@@ -1120,7 +1105,7 @@ function Details() {
     >
       <div className={styles.title}>{activeMaterialFact.title}</div>
       <div className={styles.date_time}>
-        {formatMaterialFactDateTime(activeMaterialFact.date_time)}
+        {formatTaiwanDateTime(activeMaterialFact.date_time, { withSeconds: true })}
       </div>
       <div className={styles.description}>
         {activeMaterialFact.description.split("\n").map((line, idx) => (

@@ -1,5 +1,6 @@
 import type {
   CashDividendRecord,
+  InventoryLot,
   QuantityUnit,
   SecurityType,
   StockInfo,
@@ -436,11 +437,12 @@ export function getRecentlyRecordedSids(tradeRecords: TradeRecord[]): string[] {
 }
 
 /** The share count of each holding (HOLD-R1). */
-export function makeSidHeldSharesMap(sidSharesMap: { [sid: string]: number }): {
-  [sid: string]: number;
-} {
+export function makeSidHeldSharesMap(
+  sidInventoryMap: { [sid: string]: InventoryLot[] },
+  sidSharesMap: { [sid: string]: number },
+): { [sid: string]: number } {
   return Object.fromEntries(
-    Object.entries(sidSharesMap).filter(([, shares]) => shares > 0),
+    Object.keys(sidInventoryMap).map((sid) => [sid, sidSharesMap[sid]]),
   );
 }
 
