@@ -10,7 +10,7 @@ The procedures run two kinds of review. Each procedure step names the review's i
 - Start a review only when every agreed edit is in place and no question about the scope of the work is waiting for the user's answer.
 - "The branch's changes" means the working tree compared with the point where the branch left `main`: `git diff $(git merge-base main HEAD)` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists. Do not point a reviewer at a commit range; it misses uncommitted work.
 - When a round's report arrives, and before resolving its findings, commit every change on the branch locally, including new files (`git add -A`), without pushing, with a message that names the review and the round, such as `Spec review round 2`. "The edits since that commit", which the next round reviews, are `git diff <that commit>` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists.
-- Once a review loop stops, review the wording of the documents the branch adds or changes, once, with a writing skill for the documents' language if this environment offers one. The wording review changes wording only:
+- Once the last review loop of a procedure step stops, including a spec review loop that a code review fix reopened, review the wording of the documents the branch adds or changes, once, with a writing skill for the documents' language if this environment offers one. The wording review changes wording only:
   - Drop every suggestion that would change what a rule, scenario, or decision says.
   - If it shows that a text can be read two ways, rewrite the text to the meaning already decided.
   - If that meaning was never decided, ask the user, as an open question, and handle the answer like any other change, which starts another round of the review that covers the text.
@@ -31,7 +31,7 @@ The procedures run two kinds of review. Each procedure step names the review's i
 
 ## Code Review
 
-Run the Code Review Loop of the `software-architect` skill: its aspects, rounds, prompts, report formats, and stop condition apply as that skill describes. When you write each aspect's prompt:
+Run the Code Review Loop of the `software-architect` skill: its aspects, rounds, prompts, report formats, and stop condition apply as that skill describes. If this environment does not offer that skill, stop and tell the user. When you write each aspect's prompt:
 
 - The command that gives the scope is the one for the branch's changes, as "Both Reviews" describes, and the Verification's command for your fixes is the one for the edits since the commit that the previous code review round made.
 - Give both aspects the procedure step's inputs. The Spec Review aspect takes them as its requirements.

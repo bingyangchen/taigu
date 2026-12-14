@@ -37,7 +37,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - A merge of `main` after the approval commit changed a spec file that the branch also changes: all of the branch's changes under `docs/specs/`.
    - Otherwise, when the deviations change spec text: the spec deviations.
 
-   Its other inputs are the plan as of the approval commit (`git show <approval commit>:docs/plans/<file>`), the drafts the plan lists in "設計稿", and the differences between each screen and its draft that the user's polishing made, as the reading of the user's edits above found.
+   Its other inputs are the plan as of the approval commit (`git show <approval commit>:docs/plans/<file>`), the deviations, the drafts the plan lists in "設計稿", and the differences between each screen and its draft that the user's polishing made, as the reading of the user's edits above found.
 
    Then run the code review (see `references/review.md`). Its inputs are:
    - The branch's changes.
