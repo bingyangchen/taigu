@@ -1,6 +1,6 @@
 # Plan
 
-A plan and its implementation share one branch, `plan/NNNN-slug`, and one PR. The plan stage writes the plan file and edits the specs on the plan's branch, so the specs show the change as it will read on `main`, and reviewers read the change as a diff instead of a description of edits. The implementation stage, run later by an agent that did not write the plan (see `references/implement.md`), adds the code to the same branch and PR. The plan file lives only on that branch until the PR merges, at which point it is already archived as `done`.
+A plan and its implementation share one branch, `plan/NNNN-slug`, or the `change/` branch of a change that switched to the plan path after its PR opened (see "Switching Paths" in `SKILL.md`), and one PR. The plan stage writes the plan file and edits the specs on the plan's branch, so the specs show the change as it will read on `main`, and reviewers read the change as a diff instead of a description of edits. The implementation stage, run later by an agent that did not write the plan (see `references/implement.md`), adds the code to the same branch and PR. The plan file lives only on that branch until the PR merges, at which point it is already archived as `done`.
 
 ## Plan Statuses
 
@@ -47,7 +47,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
      - When it removes a scenario, or renumbers one because its requirement moves to a split-off spec, remove or rename every test mark and `tests/manual/` section that names it.
 7. Run the doc review (see `references/review.md`) with the branch's changes under `docs/specs/` as the changes. Its inputs are the plan file, those changes, and the drafts the plan lists in "設計稿". Handle the findings as "Handling Findings" in `references/review.md` describes for a plan.
 8. If `main` has moved since the branch left it, merge `main` into the branch (never rebase; see `references/implement.md`) and resolve any conflict in a spec file as a revision of the plan, so the user approves specs that agree with `main`.
-9. Commit and push, and tell the user the plan is ready. The branch's first push, which may come as early as step 7, opens the PR as a GitHub draft with this title and draft body:
+9. Commit and push, and tell the user the plan is ready. The branch's first push, before the first doc review round in step 7, opened the PR as a GitHub draft with this title and draft body:
    - Title: `[NNNN] <English title>`.
    - Body: the plan's "目標" paragraph. Do not link the plan file: the PR's changed files already show it, and GitHub does not resolve relative links in PR descriptions.
 

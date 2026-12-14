@@ -422,7 +422,7 @@ def main() -> int:
     parser.add_argument(
         "--allow-untested-scenarios",
         action="store_true",
-        help="Report scenarios without a test or a manual section as warnings, and accept plans still in docs/plans/, so a plan's branch can be pushed before its implementation",
+        help="Report scenarios without a test or a manual section as warnings, and accept plans still in docs/plans/, so a branch can be pushed while its work is unfinished, such as a plan's branch before its implementation or a change's branch before its tests",
     )
     args = parser.parse_args()
     frontend_data = json.loads(args.frontend_report.read_text(encoding="utf-8"))
