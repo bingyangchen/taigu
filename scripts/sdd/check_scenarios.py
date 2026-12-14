@@ -1,11 +1,9 @@
 """Checks that every requirement in docs/specs/ has a scenario, and every scenario a test
 or a section in tests/manual/.
 
-A plan's branch changes the specs before the code, so with --allow-untested-scenarios,
-as in `make test` and on a draft PR, a scenario with neither is only a warning.
-Without the option, as on a PR that is ready for review, it is a problem, and so is every
-plan still in docs/plans/, so a PR cannot merge before its implementation archives the
-plan.
+With --allow-untested-scenarios, as in `make test` and on a draft PR, a scenario with
+neither is only a warning, and plans still in docs/plans/ are accepted. Without the
+option, as on a PR that is ready for review, both are problems.
 
 The rules are in .agents/skills/sdd/references/spec-conventions.md.
 """
@@ -421,7 +419,7 @@ def main() -> int:
     parser.add_argument(
         "--allow-untested-scenarios",
         action="store_true",
-        help="Report scenarios without a test or a manual section as warnings, and accept plans still in docs/plans/, so a plan's branch can be pushed before its implementation",
+        help="Report scenarios without a test or a manual section as warnings, and accept plans still in docs/plans/",
     )
     args = parser.parse_args()
     frontend_data = json.loads(args.frontend_report.read_text(encoding="utf-8"))
