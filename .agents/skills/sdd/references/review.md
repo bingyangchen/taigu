@@ -8,8 +8,8 @@ The procedures run two kinds of review. Each procedure step names the review's i
 ## Both Reviews
 
 - Start a review only when every agreed edit is in place and no question about the scope of the work is waiting for the user's answer.
-- "The branch's changes" means the working tree compared with the point where the branch left `main`: `git diff $(git merge-base main HEAD)` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists. Do not point a reviewer at a commit range; it misses uncommitted work.
-- Before each round starts, commit every change on the branch, including new files (`git add -A`), with a message that names the review and the round, such as `Doc review round 2`, and push it. "The edits since the commit that the previous round made", which the next round reviews, are `git diff <that commit>` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists.
+- "The branch's changes" means the working tree compared with the point where the branch left `main`: `git diff $(git merge-base main HEAD)`.
+- Before each round starts, commit every change on the branch, including new files (`git add -A`), with a message that names the review and the round, such as `Doc review round 2`, and push it. "The edits since the commit that the previous round made", which the next round reviews, are `git diff <that commit>`.
 - Tell every reviewer not to report word choice, phrasing, or punctuation: the reviews check substance, and the wording review below checks wording.
 - Once the last review loop of a procedure step stops, including a doc review loop that a code review fix reopened, review the wording of the documents the branch adds or changes, once, with a writing skill for the documents' language if this environment offers one. The wording review changes wording only:
   - Drop every suggestion that would change what a rule, scenario, or decision says.
