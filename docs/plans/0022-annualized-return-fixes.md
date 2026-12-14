@@ -1,7 +1,7 @@
 ---
 id: "0022"
 title: annualized-return-fixes
-status: draft
+status: approved
 specs: [performance.md, holdings.md, favorites.md, market-data.md, product.md, ui-guidelines.md]
 depends_on: []
 ---
