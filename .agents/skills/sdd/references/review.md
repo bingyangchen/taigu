@@ -18,6 +18,7 @@ The procedures run two kinds of review. Each procedure step names the review's i
 
 ## Running a Doc Review
 
+- Run no doc review when every edit it would review leaves each requirement, scenario, rule, rationale, and decision as it was, and a reader can confirm that from the diff alone, such as a typo or link fix. The code review still reviews those edits.
 - Start a sub-agent without this conversation's context. If your tool cannot start one, tell the user and give them the instructions to run in a new session.
 - Give the sub-agent only the inputs that the procedure step names, the "Reporting Findings" section, and the whole "Doc Review" section, including its labels and the items each finding reports. Never add your own summary, reasoning, or assessment of the work: the review is worth running only because the sub-agent lacks them.
 - Tell the sub-agent to report findings and not edit files.
