@@ -26,7 +26,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
    - If two plans end up with the same ID, the one merged later renumbers: its plan file name and `id`, its PR title, its branch name only if the branch has no open PR (see "Rules That Apply Everywhere" in `SKILL.md`), and the links and archived-plan paths in the rationales it wrote.
 3. Create branch `plan/NNNN-slug` from up-to-date `main`, and copy `templates/plan.md` to `docs/plans/NNNN-slug.md`.
 4. Settle the open questions, as "Settling Open Questions" in `SKILL.md` describes. Write each answer into the plan file as soon as the user gives it, so a compacted conversation cannot lose it: a choice that "決策" records, as the next step says, goes there, and any other answer goes into the section of the plan it belongs to, or, if it shapes only spec text, into that spec on this branch.
-5. Fill in the plan. Write it for an implementer in a new session, who reads the plan, the branch's changes, the code, and the documents on `main`, but not this conversation. Omit every section and subsection that would hold nothing, apart from "目標" and "範圍":
+5. Fill in the plan. Write it for an implementer in a new session, who reads the plan, the branch's changes, the code, and the documents on `main`, but not this conversation. Omit every section and subsection that would hold nothing:
    - The frontmatter:
      - `specs` lists every spec file the branch changes.
      - `depends_on` lists plan IDs that must be `done` first.
