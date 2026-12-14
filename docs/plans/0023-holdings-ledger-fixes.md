@@ -1,7 +1,7 @@
 ---
 id: "0023"
 title: holdings-ledger-fixes
-status: draft
+status: approved
 specs:
   - holdings.md
   - performance.md
