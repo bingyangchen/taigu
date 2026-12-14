@@ -23,7 +23,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
 2. Pick the ID:
    - Take the highest `NNNN` across `docs/plans/**/*.md` on `main` and the titles of all PRs, open or closed (`gh pr list --state all --limit 1000`), whether titled `[NNNN]` or the older `[plan NNNN]` and `[impl NNNN]`, then add 1.
    - Closed PRs count because an abandoned plan leaves nothing on `main`, and reusing its number would make its PR and a later plan share one ID.
-   - If two plans end up with the same ID, the one merged later renumbers: its branch name, plan file name and `id`, PR title, and the links and archived-plan paths in the rationales it wrote.
+   - If two plans end up with the same ID, the one merged later renumbers: its plan file name and `id`, its PR title, its branch name only if the branch has no open PR (see "Rules That Apply Everywhere" in `SKILL.md`), and the links and archived-plan paths in the rationales it wrote.
 3. Create branch `plan/NNNN-slug` from up-to-date `main`, and copy `templates/plan.md` to `docs/plans/NNNN-slug.md`.
 4. Settle the open questions, as "Settling Open Questions" in `SKILL.md` describes. Write each answer into the plan file as soon as the user gives it, so a compacted conversation cannot lose it: a choice that "決策" records, as the next step says, goes there, and any other answer goes into the section of the plan it belongs to, or, if it shapes only spec text, into that spec on this branch.
 5. Fill in the plan. Write it for an implementer in a new session, who reads the plan, the branch's changes, the code, and the documents on `main`, but not this conversation:

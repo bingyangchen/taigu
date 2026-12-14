@@ -73,7 +73,7 @@ Then, before settling any open question, tell the user the path you recommend an
 
 ### Switching Paths
 
-When the work turns out halfway to fit the other path better, recommend switching. Once the user agrees, continue on the same branch along that path, and keep what is already done, such as the spec edits, the code, and the answers the user gave. If the branch has no PR yet, rename it to that path's naming. If it has one, keep its name, because GitHub closes a PR whose head branch is renamed, and bring the PR's title and draft body in line with that path's procedure. When a plan becomes a change, remove its plan file from the branch.
+When the work turns out halfway to fit the other path better, recommend switching. Once the user agrees, continue on the same branch along that path, and keep what is already done, such as the spec edits, the code, and the answers the user gave. If the branch has no PR yet, rename it to that path's naming. If it has one, keep its name, as "Rules That Apply Everywhere" requires, and bring the PR's title and draft body in line with that path's procedure. When a plan becomes a change, remove its plan file from the branch.
 
 ### Trivial Edits
 
@@ -100,6 +100,7 @@ If the list is empty, go on without asking anything. Otherwise settle each item 
 ## Rules That Apply Everywhere
 
 - Never push to `main`. Never merge a PR. The user merges; a merge is the user's approval.
+- Never rename a branch that has an open PR, because GitHub closes a PR whose head branch is renamed.
 - Never rebase or force-push a branch that holds a plan, whether a `plan/` branch or a `change/` branch that switched to the plan path: merge `main` into it instead, and on GitHub use only "Update with merge commit". Rebasing rewrites the approval commit that the PR body links and that the implementation's review compares against.
 - Commit and push whenever you consider a piece of work done or the user asks, without waiting for the user's instruction, including before every round of either review, the doc review or the code review, as `references/review.md` describes, and wherever a procedure says to. Hold a branch's first push only until the PR it opens has what its draft body needs, as the procedure says, unless the user asks for the push. Except on a trivial edit, that first push opens its PR as a GitHub draft (`gh pr create --draft`) with the title and the draft body that the procedure gives, and the PR leaves draft only when the procedure says so, which is also when the procedure writes the full body. Tell the user each time you open a PR or mark one ready for review.
 - After every PR merges, `main` must work. There is no size cap on a plan or a change; split by what can ship on its own.
