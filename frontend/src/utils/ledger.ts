@@ -17,7 +17,10 @@ export interface StockLedger {
 }
 
 /** HOLD-R2 handles trade records by deal date, and records of one date as added. */
-export function compareTradeRecords(left: TradeRecord, right: TradeRecord): number {
+export function compareTradeRecords(
+  left: Pick<TradeRecord, "deal_time" | "id">,
+  right: Pick<TradeRecord, "deal_time" | "id">,
+): number {
   return left.deal_time.localeCompare(right.deal_time) || left.id - right.id;
 }
 

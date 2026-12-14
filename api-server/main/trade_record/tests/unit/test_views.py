@@ -618,8 +618,10 @@ class TestTradeRecordCreateView:
         )
         request.user = user
 
-        with pytest.raises(ValueError):
-            create(request)
+        response = create(request)
+
+        assert response.status_code == 400
+        assert not TradeRecord.objects.filter(owner=user).exists()
 
 
 @pytest.mark.django_db
@@ -795,6 +797,22 @@ class TestTradeRecordUpdateOrDeleteView:
             data=json.dumps(
                 {**_TRADE_PAYLOAD, "sid": "1111", "deal_time": "2026-11-25"}
             ),
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = update_or_delete(request, str(trade_record.pk))
+
+        assert response.status_code == 400
+        trade_record.refresh_from_db()
+        assert trade_record.deal_time == date(2023, 12, 1)
+
+    def test_update_invalid_date_format(
+        self, request_factory: RequestFactory, user: User, trade_record: TradeRecord
+    ) -> None:
+        request = request_factory.post(
+            f"/api/trade-records/{trade_record.pk}/",
+            data=json.dumps({**_TRADE_PAYLOAD, "deal_time": "invalid-date"}),
             content_type="application/json",
         )
         request.user = user

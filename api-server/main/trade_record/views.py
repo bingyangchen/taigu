@@ -20,6 +20,7 @@ from main.market.models import Security
 from main.trade_record.models import TradeRecord
 
 TRADE_RECORD_SUBJECT = DataChangeLog.Subject.TRADE_RECORD
+_INVALID_DEAL_DATE_MESSAGE = "Invalid deal date"
 _FUTURE_DEAL_DATE_MESSAGE = "Deal date must not be later than today"
 
 
@@ -117,9 +118,9 @@ def _create(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"message": "Deal price must be positive"}, status=400)
     if handling_fee < 0:
         return JsonResponse({"message": "Handling fee must be positive"}, status=400)
-    deal_date = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
-    if _is_later_than_today(deal_date):
-        return JsonResponse({"message": _FUTURE_DEAL_DATE_MESSAGE}, status=400)
+    deal_date = _parse_deal_date(deal_time)
+    if isinstance(deal_date, JsonResponse):
+        return deal_date
 
     try:
         assert_can_create_trade_record(request.user)
@@ -178,9 +179,9 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
         return JsonResponse({"message": "Deal price must be positive"}, status=400)
     if handling_fee < 0:
         return JsonResponse({"message": "Handling fee must be positive"}, status=400)
-    deal_date = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
-    if _is_later_than_today(deal_date):
-        return JsonResponse({"message": _FUTURE_DEAL_DATE_MESSAGE}, status=400)
+    deal_date = _parse_deal_date(deal_time)
+    if isinstance(deal_date, JsonResponse):
+        return deal_date
 
     try:
         security = Security.objects.get(pk=str(sid))
@@ -236,9 +237,16 @@ def _full_snapshot_response(request: HttpRequest, last_revision: int) -> JsonRes
     )
 
 
-def _is_later_than_today(deal_date: date) -> bool:
+def _parse_deal_date(deal_time: object) -> date | JsonResponse:
+    """Returns the deal date, or the 400 response for a malformed or future one."""
+    try:
+        deal_date = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
+    except ValueError:
+        return JsonResponse({"message": _INVALID_DEAL_DATE_MESSAGE}, status=400)
     # REC-R1 counts today in Taiwan, and TIME_ZONE is Asia/Taipei.
-    return deal_date > timezone.localdate()
+    if deal_date > timezone.localdate():
+        return JsonResponse({"message": _FUTURE_DEAL_DATE_MESSAGE}, status=400)
+    return deal_date
 
 
 def _serialize_trade_record(record: TradeRecord) -> dict:

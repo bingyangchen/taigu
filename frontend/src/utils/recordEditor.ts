@@ -8,6 +8,7 @@ import type {
   TradeSide,
 } from "../types";
 import { dateStringToDate, getDaysBetween, getWeekdayName } from "./date";
+import { compareTradeRecords } from "./ledger";
 import { isDelisted } from "./market";
 
 export const tradeSideToLabel: Record<TradeSide, string> = {
@@ -343,17 +344,13 @@ export function getTotalCashDividend(
 
 export type OversoldSell = { date: string; shortShares: number };
 
-type OrderedTrade = { id: number; date: string; shares: number };
-
-function compareTrades(first: OrderedTrade, second: OrderedTrade): number {
-  return first.date.localeCompare(second.date) || first.id - second.id;
-}
+type OrderedTrade = Pick<TradeRecord, "id" | "deal_time" | "deal_quantity">;
 
 function makeIdToRunningShares(trades: OrderedTrade[]): Map<number, number> {
   const idToRunningShares = new Map<number, number>();
   let runningShares = 0;
-  for (const trade of [...trades].sort(compareTrades)) {
-    runningShares += trade.shares;
+  for (const trade of [...trades].sort(compareTradeRecords)) {
+    runningShares += trade.deal_quantity;
     idToRunningShares.set(trade.id, runningShares);
   }
   return idToRunningShares;
@@ -361,8 +358,8 @@ function makeIdToRunningShares(trades: OrderedTrade[]): Map<number, number> {
 
 function getRunningSharesBefore(trades: OrderedTrade[], target: OrderedTrade): number {
   return trades
-    .filter((trade) => compareTrades(trade, target) < 0)
-    .reduce((sum, trade) => sum + trade.shares, 0);
+    .filter((trade) => compareTradeRecords(trade, target) < 0)
+    .reduce((sum, trade) => sum + trade.deal_quantity, 0);
 }
 
 /**
@@ -382,34 +379,30 @@ export function findOversoldSell({
   signedShares: number;
   editedRecord?: TradeRecord;
 }): OversoldSell | null {
-  const toTrade = (record: TradeRecord): OrderedTrade => ({
-    id: record.id,
-    date: record.deal_time,
-    shares: record.deal_quantity,
-  });
-  const otherTrades = tradeRecords
-    .filter((record) => record.sid === sid && record.id !== editedRecord?.id)
-    .map(toTrade);
+  const otherTrades: OrderedTrade[] = tradeRecords.filter(
+    (record) => record.sid === sid && record.id !== editedRecord?.id,
+  );
+  // A new record has no id yet; it goes after the saved records of its date.
   const thisTrade: OrderedTrade = {
     id: editedRecord?.id ?? Number.POSITIVE_INFINITY,
-    date,
-    shares: signedShares,
+    deal_time: date,
+    deal_quantity: signedShares,
   };
-  const savedTrades =
-    editedRecord?.sid === sid ? [...otherTrades, toTrade(editedRecord)] : otherTrades;
+  const savedTrades: OrderedTrade[] =
+    editedRecord?.sid === sid ? [...otherTrades, editedRecord] : otherTrades;
   const tradesWithThis = [...otherTrades, thisTrade];
   const runningWithThis = makeIdToRunningShares(tradesWithThis);
   const runningSaved = makeIdToRunningShares(savedTrades);
   const fromDate =
     editedRecord && editedRecord.deal_time < date ? editedRecord.deal_time : date;
 
-  for (const trade of [...tradesWithThis].sort(compareTrades)) {
-    if (trade.date < fromDate || trade.shares >= 0) continue;
+  for (const trade of [...tradesWithThis].sort(compareTradeRecords)) {
+    if (trade.deal_time < fromDate || trade.deal_quantity >= 0) continue;
     const running = runningWithThis.get(trade.id) ?? 0;
     const savedRunning =
       runningSaved.get(trade.id) ?? getRunningSharesBefore(savedTrades, trade);
     if (running < 0 && running < savedRunning) {
-      return { date: trade.date, shortShares: -running };
+      return { date: trade.deal_time, shortShares: -running };
     }
   }
   return null;
