@@ -26,14 +26,14 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Each legal page that "做法要點" names, with the new text.
    - The plan with `status: done`, moved to `docs/plans/archive/` with `git mv`, and without its "還沒定案的問題" section, which only had to read 「無」 before approval. Once a PR is ready for review, CI fails while any plan is still in `docs/plans/`.
    - `roadmap.md` matching every deviation that changes which roadmap work the plan finishes; the plan stage already made the other roadmap edits, apart from the issues and improvements that a review in this implementation records on this branch, as "Handling Findings" in `references/review.md` describes, which are not deviations.
-6. If the branch adds or changes a frontend screen, do not start the spec review or the code review yet. Tell the user which screens changed, with their URLs on `https://local.taigu.tw`, and wait until the user says they have finished polishing them; the user may edit the code on this branch in the meantime. Then read the user's edits:
+6. If the branch adds or changes a frontend screen, do not start the doc review or the code review yet. Tell the user which screens changed, with their URLs on `https://local.taigu.tw`, and wait until the user says they have finished polishing them; the user may edit the code on this branch in the meantime. Then read the user's edits:
    - Where they change behavior or copy that a spec states, confirm with the user and update the spec on this branch to match, which is a deviation.
    - Where a screen now differs from its draft in "設計稿", that difference is a deviation too, recorded in the PR body and not by editing the draft.
    - Give every added or changed scenario a test or a `tests/manual/` section as in step 4, run the checks again, and rerun every manual check that the edits could affect.
 
    Compute the deviations. Merges of `main` bring other PRs' changes into the branch, so a plain diff from the approval commit is not the list of deviations; compute them by comparing the branch's own changes then and now, `git diff $(git merge-base <approval commit> main) <approval commit>` against `git diff $(git merge-base main HEAD) HEAD`, for example with `git range-diff` or by reading the two diffs side by side.
 
-   Run the spec review (see `references/review.md`) first when either of these holds, with the changes it names:
+   Run the doc review (see `references/review.md`) first when either of these holds, with the changes it names:
    - A merge of `main` after the approval commit changed a spec file that the branch also changes: all of the branch's changes under `docs/specs/`.
    - Otherwise, when the deviations change spec text: the spec deviations.
 

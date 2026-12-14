@@ -2,23 +2,23 @@
 
 The procedures run two kinds of review. Each procedure step names the review's inputs.
 
-- The spec review looks for gaps and contradictions in spec changes. It runs as "Running a Spec Review" describes, against the checklist in "Spec Review".
-- The code review checks the branch against what the user approved or agreed to. It runs as the Code Review Loop of the `software-architect` skill, with the additions that "Code Review" gives its aspects. Its Spec Review aspect checks the branch against the requirements it is given, as "What the Spec Review Aspect Checks" lists; in this skill, "the spec review" always means the review above.
+- The doc review looks for gaps and contradictions in spec changes. It runs as "Running a Doc Review" describes, against the checklist in "Doc Review".
+- The code review checks the branch against what the user approved or agreed to. It runs as the Code Review Loop of the `software-architect` skill, with the additions that "Code Review" gives its aspects. Its Spec Review aspect checks the branch against the requirements it is given, as "What the Spec Review Aspect Checks" lists.
 
 ## Both Reviews
 
 - Start a review only when every agreed edit is in place and no question about the scope of the work is waiting for the user's answer.
 - "The branch's changes" means the working tree compared with the point where the branch left `main`: `git diff $(git merge-base main HEAD)` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists. Do not point a reviewer at a commit range; it misses uncommitted work.
-- When a round's report arrives, and before resolving its findings, commit every change on the branch locally, including new files (`git add -A`), without pushing, with a message that names the review and the round, such as `Spec review round 2`. "The edits since that commit", which the next round reviews, are `git diff <that commit>` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists.
-- Once the last review loop of a procedure step stops, including a spec review loop that a code review fix reopened, review the wording of the documents the branch adds or changes, once, with a writing skill for the documents' language if this environment offers one. The wording review changes wording only:
+- When a round's report arrives, and before resolving its findings, commit every change on the branch locally, including new files (`git add -A`), without pushing, with a message that names the review and the round, such as `Doc review round 2`. "The edits since that commit", which the next round reviews, are `git diff <that commit>` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists.
+- Once the last review loop of a procedure step stops, including a doc review loop that a code review fix reopened, review the wording of the documents the branch adds or changes, once, with a writing skill for the documents' language if this environment offers one. The wording review changes wording only:
   - Drop every suggestion that would change what a rule, scenario, or decision says.
   - If it shows that a text can be read two ways, rewrite the text to the meaning already decided.
   - If that meaning was never decided, ask the user, as an open question, and handle the answer like any other change, which starts another round of the review that covers the text.
 
-## Running a Spec Review
+## Running a Doc Review
 
 - Start a sub-agent without this conversation's context. If your tool cannot start one, tell the user and give them the instructions to run in a new session.
-- Give the sub-agent only the inputs that the procedure step names, the "Reporting Findings" section, and the whole "Spec Review" section, including its labels and the items each finding reports. Never add your own summary, reasoning, or assessment of the work: the review is worth running only because the sub-agent lacks them.
+- Give the sub-agent only the inputs that the procedure step names, the "Reporting Findings" section, and the whole "Doc Review" section, including its labels and the items each finding reports. Never add your own summary, reasoning, or assessment of the work: the review is worth running only because the sub-agent lacks them.
 - Tell the sub-agent to report findings and not edit files, and not to report word choice, phrasing, or punctuation: the review checks substance, not wording.
 - Check every finding against the documents and code. Never drop a finding silently: for each one you reject, tell the user why in one sentence that cites what shows it does not hold, such as the file and line that already handles the situation, or a check you ran and its result.
 - If resolving findings changes the meaning of spec text, start a new round with fresh sub-agents and no inherited conversation. Each new round runs two sub-agents in parallel, because a sub-agent that starts from the previous report spends its attention on the earlier findings and misses new problems in the edits:
@@ -41,7 +41,7 @@ Run the Code Review Loop of the `software-architect` skill: its aspects, rounds,
 
 The code review's reports do not mark a finding as pre-existing: decide that yourself, by the definition in "Reporting Findings", before handling the finding.
 
-If resolving a code review finding changes the meaning of spec text, run a spec review round with the edits under `docs/specs/` since the commit that the code review round made as the changes, and the spec review inputs that the procedure step names, before the next code review round.
+If resolving a code review finding changes the meaning of spec text, run a doc review round with the edits under `docs/specs/` since the commit that the code review round made as the changes, and the doc review inputs that the procedure step names, before the next code review round.
 
 ### What the Standard Review Aspect Adds
 
@@ -91,7 +91,7 @@ Handle each finding that holds by the first of these cases that applies. Where t
 - A code review finding that a record is missing or out of date: write or update the record where `references/spec-conventions.md` places it.
 - A code review finding that a screen leaves out a state that its draft shows, or that its copy differs from the draft's: make the screen match the draft, or keep the difference and list it in the PR body as the procedure describes, with the reason.
 - Any other code review finding: handle it as the `software-architect` skill describes.
-- A spec review's other Wrong Behavior or Unverifiable finding:
+- A doc review's other Wrong Behavior or Unverifiable finding:
   - In a plan, write it into "還沒定案的問題" and settle it with the user like any other open question.
   - Elsewhere, settle it with the user directly.
 
@@ -102,11 +102,11 @@ After handling the findings, these rules apply:
 - In an implementation or a change, ask the user before resolving a finding by changing any spec'd behavior. In an implementation, the outcome is a deviation too.
 - In a change, when the resolution alters behavior, rewrite the affected part of the "Spec 變更" or the "做法" and get the user's agreement on the full new text, which is the agreed text from then on, including as the input of later reviews.
 - In a change, a spec edit that needs no agreement, as step 3 of `references/change.md` lists, such as removing a scenario labeled Too Detailed that the "Spec 變更" names, updates the agreed text in place: list the update to the user in one line.
-- In an implementation or a change, if resolving any finding of either review changes any spec text, test, or code, give every added or changed scenario a test or a `tests/manual/` section as the procedure describes, then run the checks again and make them pass, and rerun every manual check you can run. The spec review in step 4 of `references/change.md` is the exception: no code exists yet, so step 6 of that procedure gives the scenarios their tests.
+- In an implementation or a change, if resolving any finding of either review changes any spec text, test, or code, give every added or changed scenario a test or a `tests/manual/` section as the procedure describes, then run the checks again and make them pass, and rerun every manual check you can run. The doc review in step 4 of `references/change.md` is the exception: no code exists yet, so step 6 of that procedure gives the scenarios their tests.
 
 ## Reporting Findings
 
-The spec review reports its findings as this section describes. The definitions of a pre-existing problem and of a rare situation apply to the code review too.
+The doc review reports its findings as this section describes. The definitions of a pre-existing problem and of a rare situation apply to the code review too.
 
 The sub-agent decides what to report as follows:
 
@@ -122,14 +122,14 @@ The sub-agent numbers the findings in the order it reports them, prefixed with t
 Every finding reports:
 
 - Its number.
-- Its label, one of those that "Spec Review" lists.
+- Its label, one of those that "Doc Review" lists.
 - Whether it is pre-existing: yes or no, as the first rule above decides.
 - The file and line it is about. For texts that contradict each other, each of them.
-- The items that its label adds, as "Spec Review" lists them.
+- The items that its label adds, as "Doc Review" lists them.
 
-## Spec Review
+## Doc Review
 
-The spec review looks for gaps and contradictions that the changes bring into the specs. It covers the changes that the procedure step names, plus every existing requirement and scenario in the specs on the branch that:
+The doc review looks for gaps and contradictions that the changes bring into the specs. It covers the changes that the procedure step names, plus every existing requirement and scenario in the specs on the branch that:
 
 1. Refers to a changed requirement by ID, or uses a term or definition that the changes alter.
 2. Handles an input or state that a changed requirement also handles.

@@ -45,7 +45,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
    - Tests and `tests/manual/` sections that name an existing scenario are the one exception, because the scenario check matches them to the specs and would stop the branch from being pushed:
      - When the branch renames a scenario, rename its `tests/manual/` heading.
      - When it removes a scenario, or renumbers one because its requirement moves to a split-off spec, remove or rename every test mark and `tests/manual/` section that names it.
-7. Run the spec review (see `references/review.md`) with the branch's changes under `docs/specs/` as the changes. Its inputs are the plan file, those changes, and the drafts the plan lists in "設計稿". Handle the findings as "Handling Findings" in `references/review.md` describes for a plan.
+7. Run the doc review (see `references/review.md`) with the branch's changes under `docs/specs/` as the changes. Its inputs are the plan file, those changes, and the drafts the plan lists in "設計稿". Handle the findings as "Handling Findings" in `references/review.md` describes for a plan.
 8. If `main` has moved since the branch left it, merge `main` into the branch (never rebase; see `references/implement.md`) and resolve any conflict in a spec file as a revision of the plan, so the user approves specs that agree with `main`.
 9. Tell the user the plan is ready and wait. When the user instructs a push, commit, push, and open the PR as a GitHub draft (`gh pr create --draft`):
    - Title: `[NNNN] <English title>`.
@@ -64,7 +64,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
 
 How to revise a plan depends on whether its implementation has started, that is, whether a commit after the approval commit, other than a merge of `main`, changes any file outside `docs/plans/`, `docs/specs/`, `design/`, and `tests/manual/` beyond renaming or removing the scenario IDs that tests name:
 
-- Before the implementation starts, edit the plan and the specs on its branch. If the plan is approved, set `status: draft` first. Run the spec review with the revised parts as the changes, then get the user's approval again as step 10 describes, which records a new approval commit and replaces the link in the PR body.
+- Before the implementation starts, edit the plan and the specs on its branch. If the plan is approved, set `status: draft` first. Run the doc review with the revised parts as the changes, then get the user's approval again as step 10 describes, which records a new approval commit and replaces the link in the PR body.
 - Once the implementation has started, revise the plan through step 3 of `references/implement.md`.
 
 ## Abandoning a Plan
