@@ -1,4 +1,5 @@
 import type { InventoryLot } from "../../types";
+import { MAX_PRICE_DECIMALS } from "../../utils/recordEditor";
 
 export type InventoryBin = {
   /** The lowest price in the bin. */
@@ -11,10 +12,9 @@ export type InventoryBin = {
 // A nice step is 1, 2 or 5 times a power of ten, so the bin edges read as round prices.
 const NICE_STEP_FACTORS = [1, 2, 5, 10];
 
-// Drops a floating-point remainder, which is far below 1e-6, but keeps a real fraction
-// of a step: prices move by at least 0.01, so that fraction is at least 0.01 / step,
-// which is more than 1e-6 while the step is under 10,000.
-const QUOTIENT_DECIMALS = 6;
+// Prices are binned as whole units of their smallest decimal (REC-R1), so a price on a
+// bin's edge cannot fall into the bin below through a floating-point remainder.
+const PRICE_UNITS_PER_DOLLAR = 10 ** MAX_PRICE_DECIMALS;
 
 /**
  * Groups the shares of `lots` into bins of equal price range (STOCK-R7). Each bin
@@ -32,21 +32,23 @@ export function makeInventoryBins(lots: InventoryLot[]): InventoryBin[] {
   }
 
   const totalShares = lots.reduce((sum, lot) => sum + lot.quantity, 0);
-  const { step, decimals } = getNiceStep(
-    (maxPrice - minPrice) / getSturgesBinCount(totalShares),
+  const stepUnits = getNiceStepUnits(
+    (toPriceUnits(maxPrice) - toPriceUnits(minPrice)) / getSturgesBinCount(totalShares),
   );
-  // Rounding the quotients keeps a price on a bin's edge, such as 0.3 with a step of
-  // 0.1, from falling into the bin below through a floating-point remainder.
-  const getIndex = (price: number) =>
-    Math.floor(Number((price / step).toFixed(QUOTIENT_DECIMALS)));
+  const getIndex = (price: number) => Math.floor(toPriceUnits(price) / stepUnits);
+  const getEdge = (index: number) => (index * stepUnits) / PRICE_UNITS_PER_DOLLAR;
   const firstIndex = getIndex(minPrice);
   const bins = Array.from({ length: getIndex(maxPrice) - firstIndex + 1 }, (_, i) => ({
-    low: Number(((firstIndex + i) * step).toFixed(decimals)),
-    high: Number(((firstIndex + i + 1) * step).toFixed(decimals)),
+    low: getEdge(firstIndex + i),
+    high: getEdge(firstIndex + i + 1),
     shares: 0,
   }));
   for (const lot of lots) bins[getIndex(lot.price) - firstIndex].shares += lot.quantity;
   return bins;
+}
+
+function toPriceUnits(price: number): number {
+  return Math.round(price * PRICE_UNITS_PER_DOLLAR);
 }
 
 // Sturges' rule counts every share as one sample, as a histogram of the shares would.
@@ -54,11 +56,11 @@ function getSturgesBinCount(sampleCount: number): number {
   return Math.ceil(Math.log2(sampleCount)) + 1;
 }
 
-function getNiceStep(roughStep: number): { step: number; decimals: number } {
-  const exponent = Math.floor(Math.log10(roughStep));
+// At least one unit: a bin narrower than the smallest price step could hold no price.
+function getNiceStepUnits(roughStepUnits: number): number {
+  const exponent = Math.max(0, Math.floor(Math.log10(roughStepUnits)));
   const factor = NICE_STEP_FACTORS.find(
-    (candidate) => candidate * 10 ** exponent >= roughStep,
+    (candidate) => candidate * 10 ** exponent >= roughStepUnits,
   ) as number;
-  const decimals = Math.max(0, -(factor === 10 ? exponent + 1 : exponent));
-  return { step: Number((factor * 10 ** exponent).toFixed(decimals)), decimals };
+  return factor * 10 ** exponent;
 }

@@ -61,3 +61,26 @@ test("rounds the step up to the next power of ten", () => {
     { low: 20, high: 30, shares: 1 },
   ]);
 });
+
+test("keeps a price just below a wide bin's edge in that bin", () => {
+  // 2 shares make 2 bins, so the step of 499.9999 / 2 becomes 500.
+  expect(
+    makeInventoryBins([
+      { quantity: 1, price: 1000 },
+      { quantity: 1, price: 1499.9999 },
+    ]),
+  ).toEqual([{ low: 1000, high: 1500, shares: 2 }]);
+});
+
+test("never makes a bin narrower than the smallest price step", () => {
+  // 2,000 shares make 12 bins, but a step of 0.0001 / 12 would split no prices.
+  expect(
+    makeInventoryBins([
+      { quantity: 1000, price: 0.0001 },
+      { quantity: 1000, price: 0.0002 },
+    ]),
+  ).toEqual([
+    { low: 0.0001, high: 0.0002, shares: 1000 },
+    { low: 0.0002, high: 0.0003, shares: 1000 },
+  ]);
+});
