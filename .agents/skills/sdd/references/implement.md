@@ -17,7 +17,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Give every scenario that the branch adds or modifies a test or a `tests/manual/` section, choosing the level as `references/spec-conventions.md` describes. A test names the scenario ID as `references/spec-conventions.md` describes, and a `tests/manual/` section has concrete steps against the actual implementation and the expected result taken from the scenario.
    - Update the steps of every existing section whose scenario the branch changed.
    - Run the checks and make them pass, as `SKILL.md` defines.
-   - Run every manual check you can (start the app with `make start`, open `https://local.taigu.tw`, drive a browser): each `tests/manual/` section that the branch adds or changes, and each other section whose scenario the implementation could affect. Fix failures before moving on. If a check fails and you cannot fix it, stop and tell the user.
+   - Run every manual check of the branch that you can, as `SKILL.md` defines them (start the app with `make start`, open `https://local.taigu.tw`, drive a browser), and fix failures before moving on. If a check fails and you cannot fix it, stop and tell the user.
 5. Before the review, make sure the branch contains all of the following, then run the checks again and make them pass:
    - The code, the tests, and the `tests/manual/` sections from step 4.
    - Every deviation, in the specs and the plan.
@@ -53,4 +53,4 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
      - Each difference between a screen and its draft in "設計稿".
      - Each departure from a risky item in "做法要點", such as the deploy order or a data migration.
    - "需要你注意的地方" holds what the user must do after merging, such as rebuilding a dev image, and what a removed `tests/manual/` section checked that no test or other section checks now.
-   - "需要你做的手動檢查" lists each `tests/manual/` section that you could not run and that either the branch adds or changes or whose scenario the implementation, as it stands after the last review round, could affect, with the steps and expected result from that section and the reason you could not run it.
+   - "需要你做的手動檢查" lists each manual check of the branch, as `SKILL.md` defines them for the branch after the last review round, that you could not run, with the reason, and for a `tests/manual/` section, the steps and expected result from that section.
