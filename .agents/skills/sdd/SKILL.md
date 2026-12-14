@@ -73,7 +73,7 @@ Then, before settling any open question, tell the user the path you recommend an
 
 ### Switching Paths
 
-When the work turns out halfway to fit the other path better, recommend switching. Once the user agrees, continue on the same branch along that path, and keep what is already done, such as the spec edits, the code, and the answers the user gave. If the branch has no PR yet, rename it to that path's naming. If it has one, keep its name, as "Rules That Apply Everywhere" requires. When a plan becomes a change, agree the change's "問題", "原因", "做法", and "Spec 變更" with the user as step 3 of `references/change.md` describes, drawing them from the plan; end every rationale that links the plan with its last reason, as `references/spec-conventions.md` asks of a rationale recorded without a plan; then remove the plan file from the branch.
+When the work turns out halfway to fit the other path better, recommend switching. Once the user agrees, continue on the same branch along that path, and keep what is already done, such as the spec edits, the code, and the answers the user gave. If the branch has no PR yet, rename it to that path's naming. If it has one, keep its name, as "Rules That Apply Everywhere" requires.
 
 ### Trivial Edits
 

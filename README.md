@@ -116,8 +116,8 @@ The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`,
 ### The Development Workflow
 
 - **Step 1:** Create a branch from `main`, named as [Spec-Driven Development](#spec-driven-development) describes.
-- **Step 2:** Complete your work, then commit and push your changes.
-- **Step 3:** Open a pull request on GitHub and obtain approval for your PR.
+- **Step 2:** Commit and push your changes as you work, and open a draft pull request on GitHub at the first push.
+- **Step 3:** Once the work is done, mark the pull request ready for review and obtain approval for it.
 - **Step 4:** Merge your branch into `main`.
 - **Step 5:** Wait for the "Build and push production images" workflow on GitHub Actions to push the new images to Docker Hub.
 - **Step 6:** SSH into the EC2 instance and deploy as [Deploying a New Version](#deploying-a-new-version) describes. You're done!
@@ -130,7 +130,7 @@ This repo uses spec-driven development; the workflow is in [`.agents/skills/sdd/
 - A change: `change/xxx`.
 - A trivial edit, such as a typo fix: any name.
 
-Work that switches paths after its PR opened keeps its branch name, because GitHub closes a PR whose branch is renamed.
+Never rename a branch that has an open PR, even when the work switches paths or a plan is renumbered, because GitHub closes a PR whose branch is renamed.
 
 ### Dependency Management
 
