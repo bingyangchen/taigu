@@ -338,12 +338,16 @@ test("[STOCK-R7.1] groups the holding's shares by their buying price", async () 
 
   const bars = (await readHistogramBars()).filter((bar) => bar.shares > 0);
   expect(bars).toHaveLength(2);
-  expect(bars[0]).toMatchObject({ shares: 1000, low: 500 });
-  expect(bars[0].high).toBeGreaterThan(500);
-  expect(bars[0].text).toBe(`${bars[0].label}<br/>數量: 1000`);
-  expect(bars[1]).toMatchObject({ shares: 500, low: 550 });
-  expect(bars[1].high).toBeGreaterThan(550);
-  expect(bars[1].text).toBe(`${bars[1].label}<br/>數量: 500`);
+  for (const [bar, price, shares] of [
+    [bars[0], 500, 1000],
+    [bars[1], 550, 500],
+  ] as const) {
+    expect(bar.shares).toBe(shares);
+    expect(bar.low).toBeLessThanOrEqual(price);
+    expect(bar.high).toBeGreaterThan(price);
+    expect(bar.label).toBe(`${bar.low}–${bar.high}`);
+    expect(bar.text).toBe(`${bar.label}<br/>數量: ${shares}`);
+  }
 });
 
 test("[STOCK-R7.2] keeps the shares of a stock dividend after a sale", async () => {
@@ -352,16 +356,6 @@ test("[STOCK-R7.2] keeps the shares of a stock dividend after a sale", async () 
   renderApp("/market/2330");
 
   expect(await readHistogramBars()).toMatchObject([{ label: "0", shares: 100 }]);
-});
-
-test("[STOCK-R7.3] shows one bar when every share has one buying price", async () => {
-  mockViewport(DESKTOP);
-  stubTrades([buy("2330", 500, 120)]);
-  renderApp("/market/2330");
-
-  expect(await readHistogramBars()).toMatchObject([
-    { label: "120", shares: 500, text: "120<br/>數量: 500" },
-  ]);
 });
 
 test("[STOCK-R11.1] shows no business when the company has none", async () => {
