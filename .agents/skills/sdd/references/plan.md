@@ -66,9 +66,3 @@ How to revise a plan depends on whether its implementation has started, that is,
 
 - Before the implementation starts, edit the plan and the specs on its branch. If the plan is approved, set `status: draft` first. Run the doc review with the revised parts as the changes, then get the user's approval again as step 10 describes, which records a new approval commit and replaces the link in the PR body.
 - Once the implementation has started, revise the plan through step 3 of `references/implement.md`.
-
-## Abandoning a Plan
-
-1. List every open PR whose plan names NNNN in `depends_on`. If there are any, tell the user and wait for a decision on each: revise it on its branch as "Revising a Plan" describes, or abandon it too.
-2. Close the plan's PR with a comment stating why, and which plan replaces it if any. Nothing on the branch has reached `main`, so no other file changes, except one case: if the branch records issues in "已知問題" or improvements in "技術改善" of `roadmap.md` that the plan does not finish, such as issues that a review found, ask the user whether to carry them to `main` through a trivial PR before closing, because closing the PR drops them.
-3. If the branch exists locally or on `origin`, tell the user and let them decide whether to delete it; never delete it yourself.

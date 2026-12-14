@@ -1,6 +1,6 @@
 ---
 name: sdd
-description: Spec-driven development workflow for this repo. Use before making any change to this repo (code, docs, or config), and whenever choosing between a plan and a change, writing or revising a plan, implementing an approved plan, abandoning a plan or a change, or editing docs/specs/, tests/manual/, or docs/plans/roadmap.md. Invoke as `/sdd plan`, `/sdd implement <id>`, `/sdd change`, or `/sdd abandon <id>`.
+description: Spec-driven development workflow for this repo. Use before making any change to this repo (code, docs, or config), and whenever choosing between a plan and a change, writing or revising a plan, implementing an approved plan, or editing docs/specs/, tests/manual/, or docs/plans/roadmap.md. Invoke as `/sdd plan`, `/sdd implement <id>`, or `/sdd change`.
 ---
 
 # Spec-Driven Development
@@ -11,9 +11,9 @@ Every change to spec'd behavior reaches `main` in one PR together with the spec 
 | File | Read before |
 | --- | --- |
 | `references/document-model.md` | Reading or writing anything under `docs/`, `tests/manual/`, or `design/`, which every piece of work does |
-| `references/plan.md` | Writing, revising, or abandoning a plan |
+| `references/plan.md` | Writing or revising a plan |
 | `references/implement.md` | Implementing an approved plan |
-| `references/change.md` | Recommending, making, or abandoning a change |
+| `references/change.md` | Recommending or making a change |
 | `references/review.md` | Running a review that a procedure names, and handling its findings |
 | `references/spec-conventions.md` | Writing or editing anything in `docs/specs/` or `tests/manual/`, a code comment that records a technical decision, constraint, or mechanism that code must keep, or tested behavior, or a test that names a scenario |
 | `references/roadmap-conventions.md` | Editing `docs/plans/roadmap.md` |
