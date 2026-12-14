@@ -69,7 +69,6 @@ import Env from "../../../utils/env";
 import {
   calculateMarketValue,
   DELISTED_TEXT,
-  getClose,
   HISTORY_RANGE_TO_DAYS,
   HISTORY_RANGE_TO_NAME,
   HISTORY_RANGES,
@@ -90,7 +89,7 @@ import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
 import { getTaiwanDate } from "../../../utils/tradingSession";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import { useMergedState } from "../../../utils/useMergedState";
-import Util from "../../../utils/util";
+import { calculateXirr } from "../../../utils/xirr";
 import { formatVolumeLots } from "../Market/marketRow";
 import styles from "./Details.module.scss";
 
@@ -306,7 +305,7 @@ function Details() {
   );
   const xirr = useMemo(
     () =>
-      Util.calculateXIRR(
+      calculateXirr(
         tradeRecords ?? [],
         [],
         cashDividendRecords.filter((record) => record.sid === sid),
@@ -609,17 +608,20 @@ function Details() {
   const shownGain = Math.round(
     (realizedGain ?? 0) + (sidTotalCashDividendMap[sid] || 0),
   );
-  const shownXirr = roundRate(xirr);
+  const shownXirr = xirr === null ? null : roundRate(xirr);
   const heldShares = splitHeldShares(inventoryLength);
   const summaryRows: { label: string; value: React.ReactNode; tone?: Tone }[] = [
     {
       label: "市值",
-      value: (
-        <>
-          <DollarSign />
-          {Math.round(marketValue).toLocaleString()}
-        </>
-      ),
+      value:
+        marketValue === null ? (
+          "--"
+        ) : (
+          <>
+            <DollarSign />
+            {Math.round(marketValue).toLocaleString()}
+          </>
+        ),
     },
     {
       label: "現金投入",
@@ -647,19 +649,22 @@ function Details() {
     },
     {
       label: "年化報酬率",
-      value: (
-        <>
-          {formatSignedRate(shownXirr)}
-          <PercentSign />
-        </>
-      ),
-      tone: getTone(shownXirr),
+      value:
+        shownXirr === null ? (
+          "--"
+        ) : (
+          <>
+            {formatSignedRate(shownXirr)}
+            <PercentSign />
+          </>
+        ),
+      tone: shownXirr === null ? undefined : getTone(shownXirr),
     },
   ];
 
   // STOCK-R6: the unrealized gain of a holding, "--" until the stock has a price.
-  const close = getClose(stockInfo);
-  const unrealizedGain = close === null ? null : marketValue - (cashInvested ?? 0);
+  const unrealizedGain =
+    marketValue === null ? null : marketValue - (cashInvested ?? 0);
   const shownUnrealizedGain =
     unrealizedGain === null ? null : Math.round(unrealizedGain);
   const unrealizedRate =

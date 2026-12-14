@@ -9,35 +9,43 @@ import type {
   TradeRecord,
 } from "../types";
 import { dateStringToDate, dateToDateString } from "./date";
-import Util from "./util";
+import { calculateXirr } from "./xirr";
 
+/**
+ * A holding's market value (HOLD-R4), or null while the stock has no price. A stock
+ * without shares is worth 0 whether it has a price or not.
+ */
 export const calculateMarketValue = (
   stockInfo: StockInfo | undefined,
   inventoryCosts: number[],
-): number => {
-  return (stockInfo?.close ?? 0) * inventoryCosts.length;
+): number | null => {
+  if (inventoryCosts.length === 0) return 0;
+  const close = getClose(stockInfo);
+  return close === null ? null : close * inventoryCosts.length;
 };
 
 export const getSidMarketValueMap = (
   sidStockInfoMap: { [sid: string]: StockInfo },
   stockWarehouse: { [sid: string]: number[] },
-): { [sid: string]: number } => {
-  const result: { [sid: string]: number } = {};
+): { [sid: string]: number | null } => {
+  const result: { [sid: string]: number | null } = {};
   for (const [sid, inventoryCosts] of Object.entries(stockWarehouse)) {
     result[sid] = calculateMarketValue(sidStockInfoMap[sid], inventoryCosts);
   }
   return result;
 };
 
-export const getTotalMarketValue = (
-  sidStockInfoMap: { [sid: string]: StockInfo },
-  stockWarehouse: { [sid: string]: number[] },
-): number => {
-  let result = 0;
-  for (const [sid, inventoryCosts] of Object.entries(stockWarehouse)) {
-    result += calculateMarketValue(sidStockInfoMap[sid], inventoryCosts);
-  }
-  return result;
+/**
+ * The market value of the holdings that have a price (HOLD-R9), or null when there are
+ * holdings and none of them has a price.
+ */
+export const getTotalMarketValue = (sidMarketValueMap: {
+  [sid: string]: number | null;
+}): number | null => {
+  const marketValues = Object.values(sidMarketValueMap);
+  const knownMarketValues = marketValues.filter((value) => value !== null);
+  if (marketValues.length > 0 && knownMarketValues.length === 0) return null;
+  return knownMarketValues.reduce((sum, value) => sum + value, 0);
 };
 
 export interface MarketStocksContext {
@@ -122,10 +130,10 @@ export function getStockXirr(
   stockWarehouse: StockWarehouse,
   sidTradeRecordsMap: MarketStocksContext["sidTradeRecordsMap"],
   cashDividendRecords: CashDividendRecord[],
-): number {
+): number | null {
   const inventoryCosts = stockWarehouse[sid] ?? [];
   const marketValue = calculateMarketValue(stockInfo, inventoryCosts);
-  return Util.calculateXIRR(
+  return calculateXirr(
     sidTradeRecordsMap[sid] || [],
     [],
     cashDividendRecords.filter((record) => record.sid === sid),
@@ -170,9 +178,9 @@ function makeMarketStockValues(
     absoluteChangeRate:
       delisted || previousClose === 0 ? null : Math.abs(fluctPrice / previousClose),
     shares,
-    marketValue: close === null ? null : close * shares,
+    marketValue: calculateMarketValue(stockInfo, context.stockWarehouse[sid] ?? []),
     xirr:
-      includesXirr && context.tab === "holding" && close !== null
+      includesXirr && context.tab === "holding"
         ? getStockXirr(
             sid,
             stockInfo,

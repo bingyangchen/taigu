@@ -1,7 +1,7 @@
 ---
 id: "0022"
 title: annualized-return-fixes
-status: approved
+status: done
 specs: [performance.md, holdings.md, favorites.md, market-data.md, product.md, ui-guidelines.md]
 depends_on: []
 ---
@@ -77,7 +77,3 @@ depends_on: []
 - 從 [PR #335](https://github.com/bingyangchen/taigu/pull/335) 起，前端在個股詳情頁（`frontend/src/pages/Main/Details/Details.tsx`）用 `useMemo` 依 Redux 裡的交易紀錄與現金股利紀錄算年化報酬率，所以 roadmap 原本記錄的「全部賣出的股票停在 0%」「新增現金股利紀錄之後不重算」「現金股利紀錄晚載入時不重算」，在現在的程式碼裡應該已經不會發生。這是讀程式碼的推論，沒有在畫面上確認過，PERF-R8.2 與 PERF-R8.3 的測試用來確認。
 - PERF-R9 要看最大的解落在哪裡，才決定顯示哪一個邊界，而最大的解可能落在 -99% 到 1000% 之外，所以前端求解時不能只在這個區間裡用二分法找：要先確認區間裡有沒有解、最大的解在區間的哪一邊。報酬率接近 -100% 時，折現因子會超出浮點數的範圍，計算時要避開，例如改用對數計算。
 - 前端判斷每個日期的加總是不是 0 時，要排除浮點數的誤差，例如先把加總四捨五入到小數點後兩位再判斷。JavaScript 算出的 `成交單價 × 股數` 可能有很小的誤差，例如同一天以 33.3 元買進 100 股與 900 股、再以 33.3 元賣出 1,000 股，費用與稅都是 0 元，加總應該是 0，實際算出約 0.0000000000073，不處理的話，這個日期會被當成有收支。
-
-## 還沒定案的問題
-
-無
