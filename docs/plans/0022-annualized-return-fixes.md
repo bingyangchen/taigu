@@ -2,7 +2,7 @@
 id: "0022"
 title: annualized-return-fixes
 status: draft
-specs: [performance.md, holdings.md, favorites.md, product.md]
+specs: [performance.md, holdings.md, favorites.md, market-data.md, product.md]
 depends_on: []
 ---
 
@@ -23,7 +23,7 @@ depends_on: []
   - 其他算不出來的情況，寫「依目前的紀錄算不出年化報酬率。」。
   - 市場頁「持股」分頁有持股的年化報酬率因為價格以外的原因顯示「--」時，表格下方在既有的價格說明之外，另外寫「年化報酬率的『--』表示依這檔股票的紀錄還算不出年化報酬率，例如紀錄都在今天。」。窄版的兩行清單下方現在沒有任何「--」的說明，這次也照表格加上價格與年化報酬率的說明。
 - 儀表板的「目前市值」只加總部分持股時，在圓餅圖下方寫「不含 N 檔還沒有價格的持股」；所有持股都還沒有價格、「目前市值」顯示「--」時，在同一個位置寫「持股都還沒有價格，取得價格後就會算出。」。
-- 依 PERF-R5、PERF-R8、PERF-R10 與 HOLD-R9 的新情境加上測試，並更新 PERF-R10.1、HOLD-R4.2 與 HOLD-R9.2 這三個情境的既有測試，其中 PERF-R10.1 的前提多了 2330 的價格。PERF-R8.2 與 PERF-R8.3 的測試如果失敗，修正個股詳情頁的計算（見「做法要點」）。
+- 替這個分支新增的每個情境加上測試，並更新 PERF-R10.1、HOLD-R4.2 與 HOLD-R9.2 這三個情境的既有測試，其中 PERF-R10.1 的前提多了 2330 的價格。PERF-R8.2 與 PERF-R8.3 的測試如果失敗，修正個股詳情頁的計算（見「做法要點」）。
 
 ### 刻意不做的事
 
