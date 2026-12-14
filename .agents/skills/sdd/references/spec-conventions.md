@@ -5,7 +5,8 @@ These conventions cover the capability specs, `architecture.md`, the code commen
 ## Files and IDs
 
 - One spec file per product capability that a user would recognize (`trade-records.md`, `billing.md`), not per page or technical module. Split a file into smaller capabilities when it grows too large.
-- The frontmatter declares `prefix` (for example `TRADE`), and every requirement in the file uses it. Never change it, even if the file is renamed, so existing IDs stay valid. A file split from another declares a new prefix, and the split does the following:
+- A new spec file gets a row in the capability map of `architecture.md` that links it.
+- The frontmatter declares `prefix` (for example `TRADE`), and every requirement in the file uses it. Never change it, even if the file is renamed, so existing IDs stay valid. A new spec file, including one split from another, declares a prefix that no spec on `main` and no spec change of an open PR uses. Splitting a file also does the following:
   - Renumber the requirements moved into it under that prefix in their order in the new file, and number each one's scenarios from 1.
   - In the same PR, rename the matching scenario IDs in tests and `tests/manual/` sections, and every reference to the old IDs in specs and in the plans and specs of open PRs.
 - Requirement IDs are `<PREFIX>-R<n>`.
@@ -69,7 +70,7 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
   A choice that departs from a 預設 rule of `ui-guidelines.md` always gets a rationale: that file asks for a concrete reason for every departure, and without it a later agent reads the exception as a screen that breaks the rule.
 - Write the reason for the chosen option and, for each rejected option, the facts that rule it out, so a future agent does not propose it again. Leave out what mattered only while deciding: the option-by-option comparison, research notes, and anything the reader can infer from the choice itself. Behavior trade-offs go in the capability spec; technical trade-offs go with the decision, where "What a Spec Holds" places it.
-- Write every rationale, in capability specs and `architecture.md` alike, as a blockquote that starts with `> 設計理由：`, so readers recognize it at a glance and one grep finds them all. Such a rationale that comes from a plan ends with `完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。`; a rationale recorded without a plan, such as one that a change or a backfill writes, ends with its last reason. Each rationale covers one decision and follows the paragraph, table, or heading it explains, so the reader knows what it is about before reading it. Never stack rationales back to back: when several would end up adjacent, give each its own subsection under a heading that names what it explains.
+- Write every rationale, in capability specs and `architecture.md` alike, as a blockquote that starts with `> 設計理由：`, so readers recognize it at a glance and one grep finds them all. Such a rationale that comes from a plan ends with `完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。`; a rationale recorded without a plan, such as one that a change writes, ends with its last reason. Each rationale covers one decision and follows the paragraph, table, or heading it explains, so the reader knows what it is about before reading it. Never stack rationales back to back: when several would end up adjacent, give each its own subsection under a heading that names what it explains.
 
 ## Verifying Scenarios
 
@@ -100,7 +101,7 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
 How strict the check is depends on where it runs:
 
-- Locally, through `make test` and `make check-scenarios`, and on a draft PR in CI, a scenario with neither a test nor a section is only a warning, and a plan still in `docs/plans/` is accepted, so a plan's branch can be pushed before its implementation.
+- Locally, through `make test` and `make check-scenarios`, and on a draft PR in CI, a scenario with neither a test nor a section is only a warning, and a plan still in `docs/plans/` is accepted, so the scenario check exits without an error while a branch's work is unfinished, such as a plan's branch before its implementation, or a change's branch that was pushed for the doc review of its spec edits before its tests exist.
 - Once a PR is ready for review, CI makes the first a failure again, and also fails while any plan is still in `docs/plans/`.
 
 Two things keep a plan's PR from merging before its implementation archives the plan:

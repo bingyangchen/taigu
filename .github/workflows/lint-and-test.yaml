@@ -73,8 +73,8 @@ jobs:
         run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node /workspace/scripts/sdd/frontend_scenarios.cjs /app > /tmp/frontend-scenarios.json
       - name: Test the scenario check
         run: pytest -p no:cacheprovider scripts/sdd
-      # A draft PR is a plan whose implementation has not landed yet (see the sdd skill),
-      # so it may hold scenarios without tests; the PR turns strict once it is ready.
+      # A draft PR runs the check leniently; see "The Scenario Check" in
+      # .agents/skills/sdd/references/spec-conventions.md.
       - name: Run the scenario check
         run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json ${{ github.event.pull_request.draft && '--allow-untested-scenarios' || '' }}
 

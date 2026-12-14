@@ -1,6 +1,6 @@
 ---
 name: sdd
-description: Spec-driven development workflow for this repo. Use before making any change to this repo (code, docs, or config), and whenever choosing between a plan and a change, writing or revising a plan, implementing an approved plan, abandoning a plan, writing the spec of a capability that has none, or editing docs/specs/, tests/manual/, or docs/plans/roadmap.md. Invoke as `/sdd plan`, `/sdd implement <id>`, `/sdd change`, `/sdd backfill <capability>`, or `/sdd abandon <id>`.
+description: Spec-driven development workflow for this repo. Use before making any change to this repo (code, docs, or config), and whenever choosing between a plan and a change, writing or revising a plan, implementing an approved plan, or editing docs/specs/, tests/manual/, or docs/plans/roadmap.md. Invoke as `/sdd plan`, `/sdd implement <id>`, or `/sdd change`.
 ---
 
 # Spec-Driven Development
@@ -11,22 +11,19 @@ Every change to spec'd behavior reaches `main` in one PR together with the spec 
 | File | Read before |
 | --- | --- |
 | `references/document-model.md` | Reading or writing anything under `docs/`, `tests/manual/`, or `design/`, which every piece of work does |
-| `references/plan.md` | Writing, revising, or abandoning a plan |
+| `references/plan.md` | Writing or revising a plan |
 | `references/implement.md` | Implementing an approved plan |
 | `references/change.md` | Recommending or making a change |
-| `references/backfill.md` | Writing the spec of a capability that has none |
 | `references/review.md` | Running a review that a procedure names, and handling its findings |
 | `references/spec-conventions.md` | Writing or editing anything in `docs/specs/` or `tests/manual/`, a code comment that records a technical decision, constraint, or mechanism that code must keep, or tested behavior, or a test that names a scenario |
 | `references/roadmap-conventions.md` | Editing `docs/plans/roadmap.md` |
 
 ## Choosing a Path
 
-Every piece of work takes one of four paths. Choose by what the work needs, not by whether it touches a spec:
+Every piece of work takes one of two paths. Choose by what the work needs, not by whether it touches a spec:
 
 - **Plan**: one session writes a plan and the spec changes on a branch, the user approves them before any code exists, and a later session that did not write the plan implements them in the same PR. Read `references/plan.md`, and `references/implement.md` for the implementation.
-- **Change**: one session does the whole work. The user agrees to the problem, its cause, the approach, and any spec changes, stated in words, before any code or spec text is written; the same session then edits the specs and the code, and independent reviews check both before the PR opens. Read `references/change.md`.
-- **Trivial**: an edit that meets the definition in "Trivial Edits" below. No plan, no review, and no PR template; open a PR once the user instructs a push. If the edit fixes an issue that the roadmap's "已知問題" lists, or finishes an improvement that its "技術改善" lists, the same PR updates the roadmap as `references/roadmap-conventions.md` describes.
-- **Backfill**: writing the spec of a capability that `main` already implements, without changing its behavior. Read `references/backfill.md`.
+- **Change**: one session does the whole work. The user agrees to the problem, its cause, the approach, and any spec changes, stated in words, before any code or spec text is written; the same session then edits the specs and the code, and independent reviews check both before the PR leaves draft. Read `references/change.md`.
 
 ### Plan or Change
 
@@ -36,7 +33,7 @@ A plan buys three things that a change does not:
 - The implementer starts from the documents alone, so the gaps that the planning conversation would fill from memory show up while the plan can still change.
 - The plan's "決策" keeps the full discussion of each decision that a later agent might reopen, and the rationales in the specs link to it.
 
-It costs two sessions, two stops for the user, and a spec review before approval. Recommend a plan when the work needs what it buys. These signals usually mean it does:
+It costs two sessions, two stops for the user, and a doc review before approval. Recommend a plan when the work needs what it buys. These signals usually mean it does:
 
 - The work adds a capability, that is, a new spec file, or delivers a stage that the roadmap's "功能願景" describes.
 - It changes architecture: a service, the deployment, the data model, or a constraint that `architecture.md` records.
@@ -55,7 +52,7 @@ Recommend a change when no signal applies, whether the work alters spec'd behavi
 
 When you cannot tell, recommend a plan and say what made you unsure.
 
-A fix for a case that no requirement of a spec'd capability covers closes a gap in that spec, so whichever path it takes, it adds the rule and its scenarios to the spec.
+A fix for a case that no requirement of the capability's spec covers closes a gap in that spec, so whichever path it takes, it adds the rule and its scenarios to the spec.
 
 ### Recommending a Path
 
@@ -70,26 +67,11 @@ Before recommending a path, read what the work touches:
 Then, before settling any open question, tell the user the path you recommend and the signals behind it, in one or two sentences, and wait for the user to agree. The following cases differ:
 
 - When you recommend a change, have no open question, and the change needs no draft, put the recommendation in the same message as the change's "問題", "原因", "做法", and "Spec 變更" instead, after reading `references/change.md`, which says what they contain.
-- A trivial edit needs no recommendation.
-- A backfill starts once the user agrees to it.
 - When the user names a path, for example by invoking `/sdd plan` or `/sdd change`, take it. If you think another path fits better, say so once, with the reason, before starting.
 
 ### Switching Paths
 
-When the work turns out halfway to fit the other path better, recommend switching. Once the user agrees, continue on the same branch along that path: rename the branch to that path's naming, and keep what is already done, such as the spec edits, the code, and the answers the user gave.
-
-### Capabilities Without a Spec
-
-Changing the behavior of a capability that has no spec yet needs a backfill first, whichever path the work takes, because the plan or change edits that spec's requirements. The exception is a bug fix whose intended behavior the user confirms, made as a change.
-
-### Trivial Edits
-
-An edit is trivial when it meets both of these:
-
-- It changes no behavior, no rule, and no decision, constraint, or mechanism that code must keep, or the tested behavior it rests on, wherever it is recorded, a code comment included.
-- A reader can confirm from the diff alone that it is right.
-
-Examples: typos, punctuation, formatter output, comment edits that change none of these, links, the roadmap's text and graphs, and drafts in `design/` that no plan lists. A PR that another rule of this skill calls a trivial PR, such as recording an issue in `roadmap.md` while working on `main`, is trivial too. Every other edit that does not meet both is not trivial; choose its path as "Plan or Change" describes. When you cannot tell whether an edit is trivial, treat it as not trivial, and choose between a plan and a change as "Plan or Change" describes. When you treat an edit as trivial, state in your report why it meets both.
+When the work turns out halfway to fit the other path better, recommend switching. Once the user agrees, continue on the same branch along that path, and keep what is already done, such as the spec edits, the code, and the answers the user gave. If the branch has no PR yet, rename it to that path's naming. If it has one, keep its name, as "Rules That Apply Everywhere" requires.
 
 ## Settling Open Questions
 
@@ -107,8 +89,9 @@ If the list is empty, go on without asking anything. Otherwise settle each item 
 ## Rules That Apply Everywhere
 
 - Never push to `main`. Never merge a PR. The user merges; a merge is the user's approval.
-- Never rebase or force-push a `plan/` branch: merge `main` into it instead, and on GitHub use only "Update with merge commit". Rebasing rewrites the approval commit that the PR body links and that the implementation's review compares against.
-- Push only when the user explicitly instructs it, and commit only then, with two exceptions: the local commit that a review round makes before its findings are resolved, which is not pushed (see `references/review.md`), and the approval of a plan, which commits the branch's remaining changes and then the approval commit, as `references/plan.md` describes.
+- Never rename a branch that has an open PR, because GitHub closes a PR whose head branch is renamed.
+- Never rebase or force-push a branch that holds a plan, whether a `plan/` branch or a `change/` branch that switched to the plan path: merge `main` into it instead, and on GitHub use only "Update with merge commit". Rebasing rewrites the approval commit that the PR body links and that the implementation's review compares against.
+- Commit and push whenever you consider a piece of work done, without waiting for the user's instruction, including before every round of either review, the doc review or the code review, as `references/review.md` describes. The branch's first push opens its PR as a GitHub draft (`gh pr create --draft`), and the PR leaves draft only when the procedure says so. Tell the user each time you open a PR or mark one ready for review.
 - After every PR merges, `main` must work. There is no size cap on a plan or a change; split by what can ship on its own.
 - These rules constrain PR content, not commit structure. Humans may commit on any branch; number and order of commits do not matter.
 - Wherever a procedure says to run the checks, choose them yourself instead of running all of `make test`. The checks start new containers from the dev images, which every branch shares. The containers mount the working tree's code and config, and the images hold the rest, such as the installed dependencies and the Node version, which a dependency manifest or lockfile, a Dockerfile, `frontend/.node-version`, and `scripts/build.sh` decide. Before running any check, run `make build-dev` if the branch changed one of those files since the images were built, or if the images may have been built on another branch, such as at the start of a session. Then run, with `make test ONLY=<checks>`, each check whose result a file that the branch changed since that check last passed on it can affect, and none when no changed file affects any check. A file affects a check when the check reads it, runs it, or runs with it, such as the code a test runs, a tool's config, `compose.dev.yaml`, `scripts/dev/test.sh`, or one of the files above, which affects every check that runs in an image it decides; read `scripts/dev/test.sh` and the config of each tool it runs to see which files those are. A check that no changed file affects gives the same result as on `main`. When you cannot tell whether a changed file affects a check, run the check. The checks pass when each one you ran exits without an error and, if you ran the scenario check, it reports no scenario without a test or a `tests/manual/` section. `main` never has such a scenario, so every one comes from the branch. A plan's branch before its implementation is the exception: its new scenarios get their tests in the implementation. Warnings from other tools, such as a library's deprecation warning in pytest, do not count. Locally, the scenario check reports a scenario that has neither a test nor a `tests/manual/` section only as a warning (see `references/spec-conventions.md`), so a passing exit code does not prove that every scenario has one.
@@ -116,7 +99,7 @@ If the list is empty, go on without asking anything. Otherwise settle each item 
   - What the diff or CI already shows, such as which files changed, how a test works, what each test covers, and how many tests pass.
   - How the work went, such as how a problem was found, what an early judgment was, and which tools you used.
   - A section of its template that would hold nothing.
-- Run every manual check you can before opening or updating a PR. A PR body says nothing about a check you ran and that passed. Its manual checklist lists only the checks you could not run, such as ones that need a real device, the user's own account, or a real payment, each with the reason under it, so the user sees what is left to do. When you can run a check only through other steps than its own, such as resizing an iframe instead of the browser window, it counts as passed only if those steps would catch every problem that its own steps would. Otherwise, list it as a check you could not run, with the reason that the steps you could run might miss a problem.
+- A branch's manual checks are each `tests/manual/` section that the branch adds or changes, each other section whose scenario the branch, as it stands, could affect, and any other check that the branch's own work needs, such as running a dev script that it changes. Run every manual check of the branch that you can before its PR leaves draft, and, before every later push, each one that the pushed edits could affect. A PR body says nothing about a check you ran and that passed. Its manual checklist lists only the checks you could not run, such as ones that need a real device, the user's own account, or a real payment, each with the reason under it, so the user sees what is left to do. When you can run a check only through other steps than its own, such as resizing an iframe instead of the browser window, it counts as passed only if those steps would catch every problem that its own steps would. Otherwise, list it as a check you could not run, with the reason that the steps you could run might miss a problem.
 - Assign every PR you open to the user who directed the work: `gh pr create --assignee @me`, which resolves to the account `gh` is logged in as. If `gh` is logged in as a bot or someone other than that user, ask the user who to assign.
 - Every time you push new content to a branch that has an open PR, check whether the PR title and description still match the branch's latest state, and update them if they do not.
 - Right before every update to a PR title or description, fetch the current version from GitHub (`gh pr view <number> --json title,body`) and apply your edits on top of it, no matter how well you remember what you last wrote. Other people may be editing the same PR at the same time.
