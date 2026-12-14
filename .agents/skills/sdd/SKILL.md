@@ -1,6 +1,6 @@
 ---
 name: sdd
-description: Spec-driven development workflow for this repo. Use before making any change to this repo (code, docs, or config), and whenever choosing between a plan and a change, writing or revising a plan, implementing an approved plan, abandoning a plan, writing the spec of a capability that has none, or editing docs/specs/, tests/manual/, or docs/plans/roadmap.md. Invoke as `/sdd plan`, `/sdd implement <id>`, `/sdd change`, `/sdd backfill <capability>`, or `/sdd abandon <id>`.
+description: Spec-driven development workflow for this repo. Use before making any change to this repo (code, docs, or config), and whenever choosing between a plan and a change, writing or revising a plan, implementing an approved plan, abandoning a plan, or editing docs/specs/, tests/manual/, or docs/plans/roadmap.md. Invoke as `/sdd plan`, `/sdd implement <id>`, `/sdd change`, or `/sdd abandon <id>`.
 ---
 
 # Spec-Driven Development
@@ -14,19 +14,17 @@ Every change to spec'd behavior reaches `main` in one PR together with the spec 
 | `references/plan.md` | Writing, revising, or abandoning a plan |
 | `references/implement.md` | Implementing an approved plan |
 | `references/change.md` | Recommending or making a change |
-| `references/backfill.md` | Writing the spec of a capability that has none |
 | `references/review.md` | Running a review that a procedure names, and handling its findings |
 | `references/spec-conventions.md` | Writing or editing anything in `docs/specs/` or `tests/manual/`, a code comment that records a technical decision, constraint, or mechanism that code must keep, or tested behavior, or a test that names a scenario |
 | `references/roadmap-conventions.md` | Editing `docs/plans/roadmap.md` |
 
 ## Choosing a Path
 
-Every piece of work takes one of four paths. Choose by what the work needs, not by whether it touches a spec:
+Every piece of work takes one of three paths. Choose by what the work needs, not by whether it touches a spec:
 
 - **Plan**: one session writes a plan and the spec changes on a branch, the user approves them before any code exists, and a later session that did not write the plan implements them in the same PR. Read `references/plan.md`, and `references/implement.md` for the implementation.
 - **Change**: one session does the whole work. The user agrees to the problem, its cause, the approach, and any spec changes, stated in words, before any code or spec text is written; the same session then edits the specs and the code, and independent reviews check both before the PR opens. Read `references/change.md`.
 - **Trivial**: an edit that meets the definition in "Trivial Edits" below. No plan, no review, and no PR template; open a PR once the user instructs a push. If the edit fixes an issue that the roadmap's "已知問題" lists, or finishes an improvement that its "技術改善" lists, the same PR updates the roadmap as `references/roadmap-conventions.md` describes.
-- **Backfill**: writing the spec of a capability that `main` already implements, without changing its behavior. Read `references/backfill.md`.
 
 ### Plan or Change
 
@@ -71,16 +69,11 @@ Then, before settling any open question, tell the user the path you recommend an
 
 - When you recommend a change, have no open question, and the change needs no draft, put the recommendation in the same message as the change's "問題", "原因", "做法", and "Spec 變更" instead, after reading `references/change.md`, which says what they contain.
 - A trivial edit needs no recommendation.
-- A backfill starts once the user agrees to it.
 - When the user names a path, for example by invoking `/sdd plan` or `/sdd change`, take it. If you think another path fits better, say so once, with the reason, before starting.
 
 ### Switching Paths
 
 When the work turns out halfway to fit the other path better, recommend switching. Once the user agrees, continue on the same branch along that path: rename the branch to that path's naming, and keep what is already done, such as the spec edits, the code, and the answers the user gave.
-
-### Capabilities Without a Spec
-
-Changing the behavior of a capability that has no spec yet needs a backfill first, whichever path the work takes, because the plan or change edits that spec's requirements. The exception is a bug fix whose intended behavior the user confirms, made as a change.
 
 ### Trivial Edits
 

@@ -69,12 +69,7 @@ For a change, also:
 - The code follows the agreed "做法" and solves the "問題".
 - The behavior the branch's spec changes describe is the agreed "Spec 變更"; spec edits that alter no behavior need no agreement, as step 3 of `references/change.md` lists. The code carries out every scenario that the branch adds or changes, as written.
 - If the "做法" names a draft, the screen has every state that the draft shows, with the draft's copy, apart from the differences the user's polishing made.
-- Every other behavior the specs describe stays as it was. In a capability that has no spec yet, every behavior other than what the agreed "問題" describes stays as it was.
-
-For a backfill, also:
-
-- The code on `main` carries out every scenario as written; a gap cites the code.
-- The capability has no user-visible behavior that no scenario describes and that `references/spec-conventions.md` lets a spec hold.
+- Every other behavior the specs describe stays as it was.
 
 ## Handling Findings
 
@@ -82,16 +77,12 @@ Handle each finding that holds by the first of these cases that applies. Where t
 
 - A finding that asks the specs to gain a rule or scenario that `references/spec-conventions.md` keeps out of a spec, whatever its label, adds nothing: list it to the user in one line and set it aside. A finding about such text already in the specs is Too Detailed instead, below.
 - Too Detailed: remove the text, scenario, or rationale from the specs on the branch, together with every test mark and `tests/manual/` section that names a removed scenario, and list each removal to the user in one line. A pre-existing Too Detailed finding stays on `main` as it is; list it to the user in one line.
-- In a backfill:
-  - A finding that the spec does not match `main`: fix the spec text.
-  - A finding that shows `main` behaves wrongly, including a pre-existing problem about the capability's own behavior: handle it as step 4 of `references/backfill.md` does.
 - Needs a Diagram, unless pre-existing: draw the diagram in the spec on the branch, and check it against the rules it summarizes.
 - Missing Scenario, unless pre-existing: add the scenario to the spec on the branch, and list it to the user in one line.
 - A finding about a rare situation: only rare situations whose result loses the user's data, gets an amount wrong, or breaks access control are reported, so ask the user about each one like an open question, stating that result.
 - A finding that depends on untested behavior of a browser or an outside service: add no rule or scenario, and handle it by the procedure:
   - In a plan, state in "做法要點" the result the implementation must reach, and that the implementation records the tested behavior where `references/spec-conventions.md` places it.
   - In an implementation or a change, test the behavior now and record it where `references/spec-conventions.md` places it.
-  - In a backfill, ask the user how to settle it, because testing an outside service such as ECPay may need the user's account or a real payment.
 - A pre-existing problem: ask the user about each, like an open question, with one of these recommendations:
   - Fold it into this work, when it lies in a part of a document or of the code that the work already adds to or rewrites, such as a requirement, a section, a function, a class, or a style rule, and the fix is small.
   - Otherwise, record it in `roadmap.md` for a later plan (see `references/roadmap-conventions.md`). Record it on the branch you are working on, in the same PR as this work, so the user reviews it with the rest of the PR instead of in a separate one. Only when you are working on `main` itself, record it through its own trivial PR.
@@ -100,7 +91,7 @@ Handle each finding that holds by the first of these cases that applies. Where t
 - A code review finding that a record is missing or out of date: write or update the record where `references/spec-conventions.md` places it.
 - A code review finding that a screen leaves out a state that its draft shows, or that its copy differs from the draft's: make the screen match the draft, or keep the difference and list it in the PR body as the procedure describes, with the reason.
 - Any other code review finding: handle it as the `software-architect` skill describes.
-- A spec review's other Wrong Behavior or Unverifiable finding, or in a backfill any other gap or contradiction:
+- A spec review's other Wrong Behavior or Unverifiable finding:
   - In a plan, write it into "還沒定案的問題" and settle it with the user like any other open question.
   - Elsewhere, settle it with the user directly.
 
@@ -111,7 +102,7 @@ After handling the findings, these rules apply:
 - In an implementation or a change, ask the user before resolving a finding by changing any spec'd behavior. In an implementation, the outcome is a deviation too.
 - In a change, when the resolution alters behavior, rewrite the affected part of the "Spec 變更" or the "做法" and get the user's agreement on the full new text, which is the agreed text from then on, including as the input of later reviews.
 - In a change, a spec edit that needs no agreement, as step 3 of `references/change.md` lists, such as removing a scenario labeled Too Detailed that the "Spec 變更" names, updates the agreed text in place: list the update to the user in one line.
-- In an implementation, a change, or a backfill, if resolving any finding of either review changes any spec text, test, or code, give every added or changed scenario a test or a `tests/manual/` section as the procedure describes, then run the checks again and make them pass, and rerun every manual check you can run. The spec review in step 4 of `references/change.md` is the exception: no code exists yet, so step 6 of that procedure gives the scenarios their tests.
+- In an implementation or a change, if resolving any finding of either review changes any spec text, test, or code, give every added or changed scenario a test or a `tests/manual/` section as the procedure describes, then run the checks again and make them pass, and rerun every manual check you can run. The spec review in step 4 of `references/change.md` is the exception: no code exists yet, so step 6 of that procedure gives the scenarios their tests.
 
 ## Reporting Findings
 

@@ -20,7 +20,6 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
 1. Read the documents and agree the path:
    - Read `product.md`, `architecture.md`, every affected spec, `roadmap.md`, and the output of `gh pr list --state open`, including the issues and improvements that open PRs record in the "已知問題" and "技術改善" of `roadmap.md` on their branches. If the plan adds or changes a screen or UI copy, read `ui-guidelines.md` too.
    - Unless the user asked for a plan, agree the path with the user first, as "Choosing a Path" in `SKILL.md` describes.
-   - Then, if a capability that the plan changes has no spec on `main`, stop and tell the user: the plan edits that spec's requirements, so backfill the capability first (see `references/backfill.md`) and continue once the backfill PR merges.
 2. Pick the ID:
    - Take the highest `NNNN` across `docs/plans/**/*.md` on `main` and the titles of all PRs, open or closed (`gh pr list --state all --limit 1000`), whether titled `[NNNN]` or the older `[plan NNNN]` and `[impl NNNN]`, then add 1.
    - Closed PRs count because an abandoned plan leaves nothing on `main`, and reusing its number would make its PR and a later plan share one ID.

@@ -37,7 +37,7 @@ A subsection whose list would hold one stage, issue, or improvement skips the li
   - Keep it at the level of goals and stages; details belong in the stage's plan when it is written.
   - Decisions the user has already made for an unplanned stage may be recorded in that stage's line, one sentence each, so they survive until the stage's plan is written.
   - An issue that a plan leaves for a later stage goes in that stage's line, as a short paragraph stating the situation and what the stage must decide.
-- A known-issue subsection states in one sentence what its fixes achieve, then lists each issue as a short paragraph stating the situation and the intended result. A spec gap on `main`, or a wrong behavior that a backfill left out of a spec, that the user decided to fix later goes in the most related subsection of "已知問題"; if none fits, add a subsection.
+- A known-issue subsection states in one sentence what its fixes achieve, then lists each issue as a short paragraph stating the situation and the intended result. A spec gap on `main` that the user decided to fix later goes in the most related subsection of "已知問題"; if none fits, add a subsection.
 - A technical-improvement subsection states in one sentence what its improvements achieve, then lists each improvement as a short paragraph stating the current situation and the intended result. Work that neither adds a capability nor fixes a wrong behavior, that the user decided to do later, goes in the most related subsection of "技術改善"; if none fits, add a subsection.
 - When a stage or subsection is renamed, split, or removed, update every reference to its name in `docs/specs/` and every dependency sentence and graph that names it, in the same PR.
 
