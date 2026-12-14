@@ -28,7 +28,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
 6. If the branch adds or changes a frontend screen, do not start the doc review or the code review yet. Tell the user which screens changed, with their URLs on `https://local.taigu.tw`, and wait until the user says they have finished polishing them; the user may edit the code on this branch in the meantime. Then read the user's edits:
    - Where they change behavior or copy that a spec states, confirm with the user and update the spec on this branch to match, which is a deviation.
    - Where a screen now differs from its draft in "設計稿", that difference is a deviation too, recorded in the PR body and not by editing the draft.
-   - Give every added or changed scenario a test or a `tests/manual/` section as in step 4, run the checks again, and rerun every manual check that the edits could affect.
+   - Give every added or changed scenario a test or a `tests/manual/` section as in step 4, run the checks again, and run again every manual check of the branch, as `SKILL.md` defines them, that the edits could affect.
 
    Compute the deviations. Merges of `main` bring other PRs' changes into the branch, so a plain diff from the approval commit is not the list of deviations; compute them by comparing the branch's own changes then and now, `git diff $(git merge-base <approval commit> main) <approval commit>` against `git diff $(git merge-base main HEAD) HEAD`, for example with `git range-diff` or by reading the two diffs side by side.
 
@@ -53,4 +53,4 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
      - Each difference between a screen and its draft in "設計稿".
      - Each departure from a risky item in "做法要點", such as the deploy order or a data migration.
    - "需要你注意的地方" holds what the user must do after merging, such as rebuilding a dev image, and what a removed `tests/manual/` section checked that no test or other section checks now.
-   - "需要你做的手動檢查" lists each manual check of the branch, as `SKILL.md` defines them for the branch after the last review round, that you could not run, with the reason, and for a `tests/manual/` section, the steps and expected result from that section.
+   - "需要你做的手動檢查" is the manual checklist that `SKILL.md` describes; an item for a `tests/manual/` section takes its steps and expected result from that section.
