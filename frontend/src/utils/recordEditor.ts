@@ -7,7 +7,7 @@ import type {
   TradeRecord,
   TradeSide,
 } from "../types";
-import { dateStringToDate, getDaysBetween, getWeekdayName } from "./date";
+import { getDaysBetween, getWeekdayName, getYear, parseDate } from "./date";
 import { compareTradeRecords } from "./ledger";
 import { isDelisted } from "./market";
 
@@ -34,12 +34,9 @@ const RECENT_STOCK_LIMIT = 5;
 const QUANTITY_UNIT_STORAGE_KEY = "record_editor_quantity_unit";
 
 export function formatEditorDate(dateString: string, todayDateString: string): string {
-  const date = dateStringToDate(dateString);
-  const year =
-    date.getFullYear() === dateStringToDate(todayDateString).getFullYear()
-      ? ""
-      : `${date.getFullYear()}/`;
-  return `${year}${date.getMonth() + 1}/${date.getDate()}（${getWeekdayName(dateString)}）`;
+  const { year, month, day } = parseDate(dateString);
+  const yearPrefix = getYear(dateString) === getYear(todayDateString) ? "" : `${year}/`;
+  return `${yearPrefix}${month}/${day}（${getWeekdayName(dateString)}）`;
 }
 
 export function formatRelativeEditorDate(

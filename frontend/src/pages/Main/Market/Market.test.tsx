@@ -22,6 +22,7 @@ import type {
   TradeRecord,
 } from "../../../types/trade";
 import Api from "../../../utils/api";
+import { addDays, getTodayDateString } from "../../../utils/date";
 import { ACCOUNT_DATA_CLEARED } from "../../../utils/session";
 import Market from "./Market";
 
@@ -267,13 +268,7 @@ function makeBuyRecord(
   shares: number,
   price: number,
 ): TradeRecord {
-  const date = new Date();
-  date.setDate(date.getDate() - daysAgo);
-  const dealTime = [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
+  const dealTime = addDays(getTodayDateString(), -daysAgo);
   return {
     id,
     deal_time: dealTime,

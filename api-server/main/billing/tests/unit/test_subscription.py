@@ -33,7 +33,6 @@ from main.billing.services.subscription import (
     reconcile_due_billing_profiles,
     stop_auto_renewal,
 )
-from main.billing.tests.clock import TAIPEI, freeze_time
 from main.billing.tests.profiles import (
     create_stopped_profile,
     create_unsubscribed_profile,
@@ -43,6 +42,7 @@ from main.billing.tests.unit.fake_ecpay import (
     TERMINATION_FAILED_RTN_CODE,
     FakeEcpay,
 )
+from main.core.tests.clock import TAIPEI, freeze_time
 
 
 class FakeEcpayClient:

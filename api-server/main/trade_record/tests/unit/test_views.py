@@ -11,8 +11,8 @@ from django.test import RequestFactory
 from main.account import OAuthOrganization
 from main.account.models import User
 from main.billing.models import BillingProfile, Plan, SubscriptionStatus
-from main.billing.tests.clock import TAIPEI, freeze_time
 from main.core.models import DataChangeLog
+from main.core.tests.clock import TAIPEI, freeze_time
 from main.market import Market
 from main.market.models import Security
 from main.trade_record.models import TradeRecord

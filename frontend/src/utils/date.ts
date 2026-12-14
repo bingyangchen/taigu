@@ -57,7 +57,7 @@ export function parseDateTime(isoDateTime: string): Date {
 }
 
 function getDayNumber(dateString: string): number {
-  const [year, month, day] = dateString.split("-").map(Number);
+  const { year, month, day } = parseDate(dateString);
   return Date.UTC(year, month - 1, day) / MILLISECONDS_PER_DAY;
 }
 
@@ -95,10 +95,14 @@ export function getDaysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** The local midnight of the date, whose local year, month and day are the date's. */
-export function dateStringToDate(dateString: string): Date {
-  const [year, month, day] = dateString.split("-").map((e) => parseInt(e, 10));
-  return new Date(year, month - 1, day);
+/** The year, the month (1 to 12) and the day of a YYYY-MM-DD date. */
+export function parseDate(dateString: string): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const [year, month, day] = dateString.split("-").map(Number);
+  return { year, month, day };
 }
 
 export function formatDateWithWeekday(dateString: string | null): string {

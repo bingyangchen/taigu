@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 
 import { makeHoldings } from "../testing/holdings";
 import type { MarketSort, StockInfo, TradeRecord } from "../types";
+import { addDays, getTodayDateString } from "./date";
 import {
   makeDailyHistory,
   makeVisibleMarketSids,
@@ -166,13 +167,7 @@ test("[FAV-R8.6] keeps a delisted holding last by the change in either direction
 
 // Two buys a year ago, since a stock needs at least two trade records for a return rate.
 function makeYearOldBuys(sid: string, shares: number, price: number): TradeRecord[] {
-  const date = new Date();
-  date.setDate(date.getDate() - 365);
-  const dealTime = [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
+  const dealTime = addDays(getTodayDateString(), -365);
   return [1, 2].map((id) => ({
     id,
     deal_time: dealTime,
