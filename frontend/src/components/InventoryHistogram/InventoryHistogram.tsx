@@ -1,17 +1,15 @@
 import type { EChartsOption } from "echarts";
-import * as echarts from "echarts";
-import * as ecStat from "echarts-stat";
 
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
 import type { InventoryLot } from "../../types";
 import Chart from "../Chart/Chart";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-echarts.registerTransform((ecStat as any).transform.histogram);
+import { type InventoryBin, makeInventoryBins } from "./bins";
 
 interface Props {
   lots: InventoryLot[];
 }
+
+const SINGLE_BAR_MAX_WIDTH = 48;
 
 const AXIS_NAME_TEXT_STYLE = {
   color: COLORS.textSecondary,
@@ -29,20 +27,15 @@ export default function InventoryHistogram({ lots }: Props) {
 }
 
 function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
-  if (lots.length === 0) return {};
+  const bins = makeInventoryBins(lots);
+  if (bins.length === 0) return {};
   return {
     backgroundColor: "transparent",
     // Room above for the y axis's name and below the tick labels for the x axis's.
     grid: { left: 42, top: 28, right: 12, bottom: 44, containLabel: false },
-    dataset: [
-      // ecStat bins one row per share, so each share of a lot is a row.
-      {
-        source: lots.flatMap((lot) =>
-          Array.from({ length: lot.quantity }, () => [lot.price]),
-        ),
-      },
-      { transform: { type: "ecStat:histogram", config: { method: "sturges" } } },
-    ],
+    dataset: {
+      source: bins.map((bin) => [formatPriceRange(bin), bin.shares, bin.low, bin.high]),
+    },
     // ui-guidelines.md: a chart names its units on its axes.
     xAxis: {
       type: "category",
@@ -85,11 +78,13 @@ function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
     series: [
       {
         type: "bar",
-        datasetIndex: 1,
         itemStyle: { color: COLORS.chartAccentSoft, borderRadius: [3, 3, 0, 0] },
         // A gap, not a border in the card's color, keeps the bins apart: the gap shows
         // whatever is behind the chart, which on the narrow layout is not the card.
         barCategoryGap: 2,
+        // A lone bar would span the whole chart. Bins of a range keep touching, as a
+        // histogram's bars do.
+        barMaxWidth: bins.length === 1 ? SINGLE_BAR_MAX_WIDTH : undefined,
       },
     ],
     tooltip: {
@@ -102,9 +97,14 @@ function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
       textStyle: { color: COLORS.textPrimary, fontSize: FONT_SIZES.xs },
       formatter: (params: unknown) => {
         if (!Array.isArray(params) || params.length === 0) return "";
-        const param = params[0] as { value: number[] };
-        return `${param.value[4] ?? ""}<br/>數量: ${param.value[1] ?? 0}`;
+        const param = params[0] as { value: [string, number] };
+        return `${param.value[0]}<br/>數量: ${param.value[1]}`;
       },
     },
   };
+}
+
+// A bin holds its low price but not its high one, which starts the next bin.
+function formatPriceRange({ low, high }: InventoryBin): string {
+  return low === high ? `${low}` : `${low}–${high}`;
 }

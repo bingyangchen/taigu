@@ -312,10 +312,10 @@ test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async ()
   );
 });
 
-// What ECharts draws in the inventory histogram, binned by its transform, as the
-// tooltip shows each bar.
+// What ECharts draws in the inventory histogram: each bar's x-axis label, shares and
+// price range, and the tooltip it shows.
 async function readHistogramBars(): Promise<
-  { shares: number; low: number; high: number; text: string }[]
+  { label: string; shares: number; low: number; high: number; text: string }[]
 > {
   const histogram = await screen.findByRole("region", { name: "庫存分佈" });
   await waitFor(() => expect(within(histogram).getByTestId("chart")).toBeVisible());
@@ -324,14 +324,10 @@ async function readHistogramBars(): Promise<
   return renderSsrChart(option, { width: 600, height: 300 }, (chart) => {
     const data = getSeriesData(chart);
     return Array.from({ length: data.count() }, (_, index) => {
-      const [, shares, low, high] = data.getRawDataItem(index) as number[];
-      return {
-        shares,
-        low,
-        high,
-        text: tooltip.formatter([{ value: data.getRawDataItem(index) }]),
-      };
-    }).filter((bar) => bar.shares > 0);
+      const row = data.getRawDataItem(index) as [string, number, number, number];
+      const [label, shares, low, high] = row;
+      return { label, shares, low, high, text: tooltip.formatter([{ value: row }]) };
+    });
   });
 }
 
@@ -340,16 +336,14 @@ test("[STOCK-R7.1] groups the holding's shares by their buying price", async () 
   stubTrades([buy("2330", 1000, 500), buy("2330", 500, 550)]);
   renderApp("/market/2330");
 
-  const bars = await readHistogramBars();
+  const bars = (await readHistogramBars()).filter((bar) => bar.shares > 0);
   expect(bars).toHaveLength(2);
-  expect(bars[0].shares).toBe(1000);
-  expect(bars[0].low).toBeLessThanOrEqual(500);
+  expect(bars[0]).toMatchObject({ shares: 1000, low: 500 });
   expect(bars[0].high).toBeGreaterThan(500);
-  expect(bars[0].text).toMatch(/<br\/>數量: 1000$/);
-  expect(bars[1].shares).toBe(500);
-  expect(bars[1].low).toBeLessThanOrEqual(550);
-  expect(bars[1].high).toBeGreaterThanOrEqual(550);
-  expect(bars[1].text).toMatch(/<br\/>數量: 500$/);
+  expect(bars[0].text).toBe(`${bars[0].label}<br/>數量: 1000`);
+  expect(bars[1]).toMatchObject({ shares: 500, low: 550 });
+  expect(bars[1].high).toBeGreaterThan(550);
+  expect(bars[1].text).toBe(`${bars[1].label}<br/>數量: 500`);
 });
 
 test("[STOCK-R7.2] keeps the shares of a stock dividend after a sale", async () => {
@@ -357,11 +351,17 @@ test("[STOCK-R7.2] keeps the shares of a stock dividend after a sale", async () 
   stubTrades([buy("2330", 1000, 500), buy("2330", 100, 0), buy("2330", -1000, 600)]);
   renderApp("/market/2330");
 
-  const bars = await readHistogramBars();
-  expect(bars).toHaveLength(1);
-  expect(bars[0].shares).toBe(100);
-  expect(bars[0].low).toBeLessThanOrEqual(0);
-  expect(bars[0].high).toBeGreaterThan(0);
+  expect(await readHistogramBars()).toMatchObject([{ label: "0", shares: 100 }]);
+});
+
+test("[STOCK-R7.3] shows one bar when every share has one buying price", async () => {
+  mockViewport(DESKTOP);
+  stubTrades([buy("2330", 500, 120)]);
+  renderApp("/market/2330");
+
+  expect(await readHistogramBars()).toMatchObject([
+    { label: "120", shares: 500, text: "120<br/>數量: 500" },
+  ]);
 });
 
 test("[STOCK-R11.1] shows no business when the company has none", async () => {

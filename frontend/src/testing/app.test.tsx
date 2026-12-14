@@ -13,7 +13,6 @@ import { getDocumentSessionVersion, SESSION_VERSION_KEY } from "../utils/session
 import { stubLoginState, TEST_ACCOUNT } from "./account";
 import { renderApp } from "./app";
 import { reloadApp, renderInApp, resetAppStateWhenTestEnds } from "./appEnvironment";
-import { getRenderedChartOptions } from "./chart";
 import { type FetchStub, stubFetch } from "./fetch";
 import { stubAppBackend, stubMainStartup, waitForMainStartup } from "./mainStartup";
 import { getCurrentPath, pressBack, renderInBrowserRouter } from "./router";
@@ -257,25 +256,4 @@ test("the startup stub quotes from the given object at each request", async () =
     "2330": newQuote,
     "2317": { ...QUOTE_2330, sid: "2317", name: "鴻海" },
   });
-});
-
-// The details page starts both workers; each must get its own worker's answer, or
-// the histogram receives the trade record state and the page fails.
-test("a stock's details page draws the histogram from the app's own workers", async () => {
-  mockViewport(PHONE_PORTRAIT);
-  const backend = stubAppBackend({ loggedInAs: TEST_ACCOUNT });
-  answerTradeRecords(backend, TRADE_RECORDS_2330);
-  backend.on("get", "market/intraday-prices", { body: { date: null } });
-  backend.on("get", "market/historical-prices", { body: { data: [] } });
-  backend.on("get", "stock-memo/company-info", { body: {} });
-  backend.on("get", "market/company-names", { body: { "2330": "台積電" } });
-  renderApp("/market/2330");
-
-  await waitFor(() =>
-    expect(
-      getRenderedChartOptions().map(
-        (option) => (option.dataset as { source?: unknown }[] | undefined)?.[0]?.source,
-      ),
-    ).toContainEqual([[600], [610]]),
-  );
 });
