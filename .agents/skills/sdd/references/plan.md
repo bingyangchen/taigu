@@ -26,7 +26,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
    - If two plans end up with the same ID, the one merged later renumbers: its plan file name and `id`, its PR title, its branch name only if the branch has no open PR (see "Rules That Apply Everywhere" in `SKILL.md`), and the links and archived-plan paths in the rationales it wrote.
 3. Create branch `plan/NNNN-slug` from up-to-date `main`, and copy `templates/plan.md` to `docs/plans/NNNN-slug.md`.
 4. Settle the open questions, as "Settling Open Questions" in `SKILL.md` describes. Write each answer into the plan file as soon as the user gives it, so a compacted conversation cannot lose it: a choice that "決策" records, as the next step says, goes there, and any other answer goes into the section of the plan it belongs to, or, if it shapes only spec text, into that spec on this branch.
-5. Fill in the plan. Write it for an implementer in a new session, who reads the plan, the branch's changes, the code, and the documents on `main`, but not this conversation. Omit every section and subsection that would hold nothing:
+5. Fill in the plan. Write it for an implementer in a new session, who reads the plan, the branch's changes, the code, and the documents on `main`, but not this conversation. Leave out every section, subsection, and line that would hold nothing:
    - The frontmatter:
      - `specs` lists every spec file the branch changes.
      - `depends_on` lists plan IDs that must be `done` first.
@@ -38,7 +38,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
      - What the user must know before approving: architecture impact, and risky or hard-to-reverse operations (data migration, breaking API changes, deploy order between the frontend and the API server).
      - What the implementation needs that only this conversation records and that the specs do not hold, such as a constraint the user stated, or behavior of a library, a browser, or an outside service that you tested while planning.
      - Each legal page that the plan makes outdated, with the new text, as `SKILL.md` requires.
-   - "還沒定案的問題" holds each question that comes up after step 4. The plan has no such section when you ask the user to approve it: ask the user each question there, write each answer into the specs or the section of the plan it belongs to, and then remove the section.
+   - "還沒定案的問題" holds each question that comes up after step 4. Before asking the user to approve, ask the user each question there and write each answer into the specs or the section of the plan it belongs to, so the section holds nothing.
 6. Edit the specs on this branch so they read as they will once the plan is done: requirements, scenarios, rationales, glossary rows, diagrams, and `architecture.md` sections, following `references/spec-conventions.md`. Update `roadmap.md` on this branch too, as "Updating the Roadmap for a Plan or a Change" in `references/roadmap-conventions.md` describes, so the plan leaves no roadmap edit to the implementation.
    - Write a decision's rationale where `references/spec-conventions.md` places the decision, next to what it explains, only where "Rationales" in `references/spec-conventions.md` calls for one; a rationale that belongs in a code comment is written by the implementation. Its link to the archived plan opens only after the implementation archives the plan.
    - Leave the code, the tests, and the steps in `tests/manual/` to the implementation, which also updates the steps and the tests' assertions.
