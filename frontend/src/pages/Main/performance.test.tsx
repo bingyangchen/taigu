@@ -23,12 +23,7 @@ import {
   openSidebarMenuItem,
 } from "../../testing/recordPages";
 import { getCurrentPath } from "../../testing/router";
-import {
-  DEVICE_TIME_ZONES,
-  setTaiwanTime,
-  switchTimeZone,
-  TAIWAN_TIMES_OF_DAY,
-} from "../../testing/timeZone";
+import { DEVICE_CLOCKS, setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { CashDividendRecord, TradeRecord } from "../../types";
 
@@ -292,11 +287,7 @@ test("[PERF-R2.5] opens the search page from the onboarding card on a phone", as
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test.each(
-  DEVICE_TIME_ZONES.flatMap((timeZone) =>
-    TAIWAN_TIMES_OF_DAY.map((time) => ({ timeZone, time })),
-  ),
-)(
+test.each(DEVICE_CLOCKS)(
   "[PERF-R3.1] draws one point a day, weekends included ($timeZone, $time in Taiwan)",
   async ({ timeZone, time }) => {
     switchTimeZone(timeZone);

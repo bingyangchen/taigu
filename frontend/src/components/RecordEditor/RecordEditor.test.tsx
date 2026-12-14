@@ -17,7 +17,7 @@ import stockInfo from "../../redux/slices/StockInfoSlice";
 import { getByCombinedText } from "../../testing/combinedText";
 import { mockNetworkStatus } from "../../testing/network";
 import { getCurrentPath, pressBack, TestRouter } from "../../testing/router";
-import { setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
+import { DEVICE_CLOCKS, setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
 import { dragByTouch } from "../../testing/touch";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type {
@@ -470,6 +470,22 @@ describe("trade record fields", () => {
     renderTradeEditor();
     expect(dateInput("交易日期")).toHaveValue("2026-11-25");
   });
+
+  test.each(DEVICE_CLOCKS)(
+    "starts both editors at Taiwan's today, which is not later than today ($timeZone, $time in Taiwan)",
+    ({ timeZone, time }) => {
+      switchTimeZone(timeZone);
+      setTaiwanTime(`2026-11-25T${time}`);
+      const { unmount } = renderTradeEditor();
+      expect(dateInput("交易日期")).toHaveValue("2026-11-25");
+      expect(screen.queryByText("交易日期不能晚於今天")).not.toBeInTheDocument();
+      unmount();
+
+      renderDividendEditor();
+      expect(dateInput("入帳日期")).toHaveValue("2026-11-25");
+      expect(screen.queryByText("入帳日期不能晚於今天")).not.toBeInTheDocument();
+    },
+  );
 
   test("[REC-R1.9] rejects zero shares", async () => {
     renderTradeEditor();

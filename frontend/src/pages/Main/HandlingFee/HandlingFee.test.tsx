@@ -14,10 +14,10 @@ import type { FetchStub } from "../../../testing/fetch";
 import { stubAppBackend, waitForMainStartup } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import {
+  DEVICE_CLOCKS,
   DEVICE_TIME_ZONES,
   setTaiwanTime,
   switchTimeZone,
-  TAIWAN_TIMES_OF_DAY,
 } from "../../../testing/timeZone";
 import {
   DESKTOP,
@@ -148,11 +148,7 @@ test("[FEE-R2.1] nets the discounts of a month against its trades", async () => 
   expect(getBars()).toEqual({ months: ["2026/09", "2026/10"], fees: [35, 40] });
 });
 
-test.each(
-  DEVICE_TIME_ZONES.flatMap((timeZone) =>
-    TAIWAN_TIMES_OF_DAY.map((time) => ({ timeZone, time })),
-  ),
-)(
+test.each(DEVICE_CLOCKS)(
   "[FEE-R3.1] leaves out the months before the one 182 days ago ($timeZone, $time in Taiwan)",
   async ({ timeZone, time }) => {
     switchTimeZone(timeZone);

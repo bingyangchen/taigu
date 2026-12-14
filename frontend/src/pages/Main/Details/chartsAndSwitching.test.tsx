@@ -11,7 +11,12 @@ import type { FetchStub } from "../../../testing/fetch";
 import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import { getSeriesData, renderSsrChart } from "../../../testing/ssrChart";
-import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
+import {
+  setTaiwanTime,
+  switchTimeZone,
+  switchToTimeZoneWestOfUtc,
+  TAIWAN_TIMES_OF_DAY,
+} from "../../../testing/timeZone";
 import { makeTouchInit, type ScreenPoint } from "../../../testing/touch";
 import {
   DESKTOP,
@@ -216,10 +221,10 @@ test("[STOCK-R5.8] ends a delisted stock's chart at its last trading day", async
   );
 });
 
-test("[STOCK-R5.11] ends the chart at Taiwan's last trading day west of Taiwan", async () => {
-  switchToTimeZoneWestOfUtc();
-  // Saturday 2026-10-24, 10:00 in Taiwan, still Friday in Los Angeles.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-24T02:00:00Z") });
+// Saturday 2026-10-24 in Taiwan, when 2330 last closed on Friday the 23rd.
+async function expectChartToEndOnFriday(time: string): Promise<void> {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  setTaiwanTime(`2026-10-24T${time}`);
   mockViewport(DESKTOP);
   backend.on("get", "market/historical-prices", {
     body: {
@@ -262,7 +267,23 @@ test("[STOCK-R5.11] ends the chart at Taiwan's last trading day west of Taiwan",
     "價格 $22.00",
     "較前一日 ▲1.50 (7.32%)",
   ]);
-});
+}
+
+test.each(TAIWAN_TIMES_OF_DAY)(
+  "[STOCK-R5.11] ends the chart at Taiwan's last trading day west of Taiwan (%s in Taiwan)",
+  async (time) => {
+    switchToTimeZoneWestOfUtc();
+    await expectChartToEndOnFriday(time);
+  },
+);
+
+test.each(TAIWAN_TIMES_OF_DAY)(
+  "ends the chart at Taiwan's last trading day in Taiwan (%s in Taiwan)",
+  async (time) => {
+    switchTimeZone("Asia/Taipei");
+    await expectChartToEndOnFriday(time);
+  },
+);
 
 test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async () => {
   // Wednesday 2026-10-21, 22:29 in Taiwan.

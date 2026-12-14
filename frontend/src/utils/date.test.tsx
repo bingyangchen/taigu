@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 
 import {
+  DEVICE_CLOCKS,
   DEVICE_TIME_ZONES,
   setTaiwanTime,
   switchTimeZone,
-  TAIWAN_TIMES_OF_DAY,
 } from "../testing/timeZone";
 import {
   addDays,
@@ -19,16 +19,15 @@ import {
   parseDateTime,
 } from "./date";
 
-test.each(
-  DEVICE_TIME_ZONES.flatMap((timeZone) =>
-    TAIWAN_TIMES_OF_DAY.map((time) => ({ timeZone, time })),
-  ),
-)("today is Taiwan's date in $timeZone at $time in Taiwan", ({ timeZone, time }) => {
-  switchTimeZone(timeZone);
-  setTaiwanTime(`2026-11-25T${time}`);
+test.each(DEVICE_CLOCKS)(
+  "today is Taiwan's date in $timeZone at $time in Taiwan",
+  ({ timeZone, time }) => {
+    switchTimeZone(timeZone);
+    setTaiwanTime(`2026-11-25T${time}`);
 
-  expect(getTodayDateString()).toBe("2026-11-25");
-});
+    expect(getTodayDateString()).toBe("2026-11-25");
+  },
+);
 
 test("the date turns over at midnight in Taiwan", () => {
   expect(getTaiwanTime(parseDateTime("2025-12-31T15:59:59Z")).date).toBe("2025-12-31");

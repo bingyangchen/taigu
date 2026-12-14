@@ -22,6 +22,11 @@ export const DEVICE_TIME_ZONES = ["Asia/Taipei", TIME_ZONE_WEST_OF_UTC] as const
  */
 export const TAIWAN_TIMES_OF_DAY = ["00:30", "10:00"] as const;
 
+/** Every device time zone at every time of day in Taiwan, for `test.each`. */
+export const DEVICE_CLOCKS = DEVICE_TIME_ZONES.flatMap((timeZone) =>
+  TAIWAN_TIMES_OF_DAY.map((time) => ({ timeZone, time })),
+);
+
 /** Runs the rest of the current test in the device time zone `timeZone`. */
 export function switchTimeZone(timeZone: string): void {
   vi.stubEnv("TZ", timeZone);
