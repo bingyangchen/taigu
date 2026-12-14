@@ -47,7 +47,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
      - When it removes a scenario, or renumbers one because its requirement moves to a split-off spec, remove or rename every test mark and `tests/manual/` section that names it.
 7. Run the doc review (see `references/review.md`) with the branch's changes under `docs/specs/` as the changes. Its inputs are the plan file, those changes, and the drafts the plan lists in "設計稿". Handle the findings as "Handling Findings" in `references/review.md` describes for a plan.
 8. If `main` has moved since the branch left it, merge `main` into the branch (never rebase; see `references/implement.md`) and resolve any conflict in a spec file as a revision of the plan, so the user approves specs that agree with `main`.
-9. Commit and push, and tell the user the plan is ready. The branch's first push, which can come once step 5 has written the "目標" paragraph, opened the PR as a GitHub draft with this title and draft body:
+9. Commit and push, make sure the PR title and body follow these rules, and tell the user the plan is ready:
    - Title: `[NNNN] <English title>`.
    - Body: the plan's "目標" paragraph. Do not link the plan file: the PR's changed files already show it, and GitHub does not resolve relative links in PR descriptions.
 
