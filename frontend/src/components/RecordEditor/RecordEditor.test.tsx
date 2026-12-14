@@ -28,7 +28,7 @@ import type {
   TradeRecord,
 } from "../../types";
 import Api from "../../utils/api";
-import { getShares, makeStockLedger } from "../../utils/ledger";
+import { calculateShares, makeStockLedger } from "../../utils/ledger";
 import CashDividendRecordEditor from "../CashDividendRecordEditor/CashDividendRecordEditor";
 import OfflineNotice from "../OfflineNotice/OfflineNotice";
 import TradeRecordEditor from "../TradeRecordEditor/TradeRecordEditor";
@@ -135,7 +135,7 @@ function makeHoldingMaps(records: TradeRecord[]): {
   const sidInventoryMap: { [sid: string]: InventoryLot[] } = {};
   for (const sid of new Set(records.map((record) => record.sid))) {
     const ledger = makeStockLedger(records.filter((record) => record.sid === sid));
-    sidSharesMap[sid] = getShares(ledger);
+    sidSharesMap[sid] = calculateShares(ledger);
     if (ledger.lots.length > 0) sidInventoryMap[sid] = ledger.lots;
   }
   return { sidSharesMap, sidInventoryMap };

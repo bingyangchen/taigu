@@ -24,13 +24,13 @@ export function compareTradeRecords(
   return left.deal_time.localeCompare(right.deal_time) || left.id - right.id;
 }
 
-export function getShares(ledger: StockLedger): number {
+export function calculateShares(ledger: StockLedger): number {
   return (
     ledger.lots.reduce((sum, lot) => sum + lot.quantity, 0) - ledger.uncoveredQuantity
   );
 }
 
-export function getCashInvested(lots: InventoryLot[]): number {
+export function calculateCashInvested(lots: InventoryLot[]): number {
   return lots.reduce((sum, lot) => sum + lot.quantity * lot.price, 0);
 }
 
@@ -77,7 +77,7 @@ export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
     }
 
     if (sortedRecords[index + 1]?.deal_time !== record.deal_time) {
-      cashInvestedByDealDate.push([record.deal_time, getCashInvested(lots)]);
+      cashInvestedByDealDate.push([record.deal_time, calculateCashInvested(lots)]);
     }
   });
 

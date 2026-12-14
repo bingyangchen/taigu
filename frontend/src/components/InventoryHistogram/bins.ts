@@ -11,16 +11,16 @@ export type InventoryBin = {
 // A nice step is 1, 2 or 5 times a power of ten, so the bin edges read as round prices.
 const NICE_STEP_FACTORS = [1, 2, 5, 10];
 
-/**
- * Groups the shares of `lots` into bins of equal price range (STOCK-R7). Each bin
- * starts at a multiple of the step and holds the prices from its start up to, but not
- * including, the next bin's start, so the first and the last bin always hold shares.
- */
 // Drops a floating-point remainder, which is far below 1e-6, but keeps a real fraction
 // of a step: prices move by at least 0.01, so that fraction is at least 0.01 / step,
 // which is more than 1e-6 while the step is under 10,000.
 const QUOTIENT_DECIMALS = 6;
 
+/**
+ * Groups the shares of `lots` into bins of equal price range (STOCK-R7). Each bin
+ * starts at a multiple of the step and holds the prices from its start up to, but not
+ * including, the next bin's start, so the first and the last bin always hold shares.
+ */
 export function makeInventoryBins(lots: InventoryLot[]): InventoryBin[] {
   if (lots.length === 0) return [];
   const prices = lots.map((lot) => lot.price);

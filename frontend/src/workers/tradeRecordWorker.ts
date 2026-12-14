@@ -1,9 +1,9 @@
 import type { ComputedTradeRecordState, TradeRecord } from "../types";
 import { getDateStringList, getTodayDateString } from "../utils/date";
 import {
+  calculateCashInvested,
+  calculateShares,
   compareTradeRecords,
-  getCashInvested,
-  getShares,
   makeStockLedger,
   type StockLedger,
 } from "../utils/ledger";
@@ -34,9 +34,12 @@ self.onmessage = (e: MessageEvent<TradeRecord[]>): void => {
   for (const [sid, tradeRecords] of Object.entries(sidTradeRecordsMap)) {
     const ledger = makeStockLedger(tradeRecords);
     ledgers.push(ledger);
+    // A stock with lots is a holding (HOLD-R1): a buy covers uncovered sells before it
+    // adds lots, so a ledger never has both, and it has lots exactly when its share
+    // count is above 0.
     if (ledger.lots.length > 0) result.sidInventoryMap[sid] = ledger.lots;
-    result.sidSharesMap[sid] = getShares(ledger);
-    result.sidCashInvestedMap[sid] = getCashInvested(ledger.lots);
+    result.sidSharesMap[sid] = calculateShares(ledger);
+    result.sidCashInvestedMap[sid] = calculateCashInvested(ledger.lots);
     result.sidGainMap[sid] = Object.values(ledger.yearToGain).reduce(
       (sum, gain) => sum + gain,
       0,

@@ -2,6 +2,7 @@ import type { EChartsOption } from "echarts";
 
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
 import type { InventoryLot } from "../../types";
+import { formatNumber, formatStoredPrice } from "../../utils/recordEditor";
 import Chart from "../Chart/Chart";
 import { type InventoryBin, makeInventoryBins } from "./bins";
 
@@ -96,7 +97,7 @@ function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
       formatter: (params: unknown) => {
         if (!Array.isArray(params) || params.length === 0) return "";
         const param = params[0] as { value: [string, number] };
-        return `${param.value[0]}<br/>數量: ${param.value[1].toLocaleString()}`;
+        return `${param.value[0]}<br/>數量: ${formatNumber(param.value[1])}`;
       },
     },
   };
@@ -104,11 +105,7 @@ function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
 
 // A bin holds its low price but not its high one, which starts the next bin.
 function formatPriceRange({ low, high }: InventoryBin): string {
-  return low === high ? formatPrice(low) : `${formatPrice(low)}–${formatPrice(high)}`;
-}
-
-// ui-guidelines.md: thousands separators. Every decimal of a bin's edge is kept, where
-// toLocaleString() alone would round to three.
-function formatPrice(price: number): string {
-  return price.toLocaleString(undefined, { maximumFractionDigits: 20 });
+  return low === high
+    ? formatStoredPrice(low)
+    : `${formatStoredPrice(low)}–${formatStoredPrice(high)}`;
 }

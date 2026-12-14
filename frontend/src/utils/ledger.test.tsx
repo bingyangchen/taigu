@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { TradeRecord } from "../types";
-import { getShares, makeStockLedger } from "./ledger";
+import { calculateShares, makeStockLedger } from "./ledger";
 
 let nextId = 1;
 
@@ -31,7 +31,7 @@ test("a sale takes the earliest buys and counts its gain in its own year", () =>
 
   expect(ledger.lots).toEqual([{ quantity: 100, price: 100 }]);
   expect(ledger.yearToGain).toEqual({ "2025": 8000, "2026": -5000 });
-  expect(getShares(ledger)).toBe(100);
+  expect(calculateShares(ledger)).toBe(100);
 });
 
 test("later buys cover the shares sold beyond the inventory before adding to it", () => {
@@ -54,7 +54,7 @@ test("shares sold beyond every buy stay uncovered", () => {
   expect(ledger.lots).toEqual([]);
   expect(ledger.uncoveredQuantity).toBe(500);
   expect(ledger.yearToGain).toEqual({});
-  expect(getShares(ledger)).toBe(-500);
+  expect(calculateShares(ledger)).toBe(-500);
 });
 
 test("records of one date go in the order they were added, whatever the input order", () => {
