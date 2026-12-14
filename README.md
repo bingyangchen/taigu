@@ -128,7 +128,6 @@ This repo uses spec-driven development; the workflow is in [`.agents/skills/sdd/
 
 - A plan: `plan/NNNN-xxx`.
 - A change: `change/xxx`.
-- A trivial edit, such as a typo fix: any name.
 
 Never rename a branch that has an open PR, even when the work switches paths or a plan is renumbered, because GitHub closes a PR whose branch is renamed.
 
