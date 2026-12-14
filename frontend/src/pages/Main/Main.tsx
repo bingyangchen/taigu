@@ -265,16 +265,18 @@ function Main() {
       if (
         event.target instanceof HTMLElement &&
         event.target.closest("input, textarea, select, [contenteditable]")
-      )
+      ) {
         return;
+      }
       cancel();
     };
     const cancel = () => {
       observer.disconnect();
       childrenObserver.disconnect();
       window.clearTimeout(timeout);
-      for (const event of scrollIntentEvents)
+      for (const event of scrollIntentEvents) {
         window.removeEventListener(event, cancel, true);
+      }
       window.removeEventListener("keydown", cancelOnScrollKey, true);
       pendingPositionRef.current = null;
       retryRestoringPositionRef.current = null;

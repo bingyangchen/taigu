@@ -26,7 +26,7 @@ import { changeDashboardDaysToShow } from "../../../redux/slices/MainPageSlice";
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
 import Env from "../../../utils/env";
 import { getSidMarketValueMap, getTotalMarketValue } from "../../../utils/market";
-import Util from "../../../utils/util";
+import { calculateXirr } from "../../../utils/xirr";
 import styles from "./Dashboard.module.scss";
 
 const USED_DATA_KINDS: AccountDataKind[] = [
@@ -114,8 +114,8 @@ function Dashboard() {
     [sidStockInfoMap, stockWarehouse],
   );
   const totalMarketValue = useMemo(
-    () => getTotalMarketValue(sidStockInfoMap, stockWarehouse),
-    [sidStockInfoMap, stockWarehouse],
+    () => getTotalMarketValue(sidMarketValueMap),
+    [sidMarketValueMap],
   );
   const marketValuePieChart = useMemo(
     () => (
@@ -129,13 +129,20 @@ function Dashboard() {
 
   const xirr = useMemo(
     () =>
-      Util.calculateXIRR(
+      calculateXirr(
         tradeRecords,
         handlingFeeDiscountRecords,
         cashDividendRecords,
-        totalMarketValue,
+        // PERF-R10: one holding without a price leaves the annualized return unknown.
+        Object.values(sidMarketValueMap).includes(null) ? null : totalMarketValue,
       ),
-    [tradeRecords, handlingFeeDiscountRecords, cashDividendRecords, totalMarketValue],
+    [
+      tradeRecords,
+      handlingFeeDiscountRecords,
+      cashDividendRecords,
+      sidMarketValueMap,
+      totalMarketValue,
+    ],
   );
   const totalEarning = useMemo(
     () =>
@@ -274,16 +281,28 @@ function Dashboard() {
                 <div className={styles.chart_center}>
                   <div className={styles.upper}>目前市值</div>
                   <div className={styles.lower}>
-                    <DollarSign />
-                    {Math.round(totalMarketValue).toLocaleString()}
+                    {totalMarketValue === null ? (
+                      "--"
+                    ) : (
+                      <>
+                        <DollarSign />
+                        {Math.round(totalMarketValue).toLocaleString()}
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
           )}
           <SummaryCard title="年化報酬率">
-            {formatSignedRate(xirr)}
-            <PercentSign />
+            {xirr === null ? (
+              "--"
+            ) : (
+              <>
+                {formatSignedRate(xirr)}
+                <PercentSign />
+              </>
+            )}
           </SummaryCard>
           {realizedGainCard}
           {handlingFeeCard}

@@ -129,8 +129,9 @@ function getPeriodKey(
 
 function formatLabel(calendarDate: CalendarDate, unit: CalendarUnit): string {
   if (unit === "day" || unit === "week") return formatDayLabel(calendarDate);
-  if (unit === "month" && calendarDate.month !== 0)
+  if (unit === "month" && calendarDate.month !== 0) {
     return `${calendarDate.month + 1}月`;
+  }
   return String(calendarDate.year);
 }
 

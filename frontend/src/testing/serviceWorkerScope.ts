@@ -197,9 +197,9 @@ export async function runServiceWorker(): Promise<ServiceWorkerStandIn> {
     },
     answerNetwork: async (response) => {
       await vi.waitFor(() => expect(waitingFetch).not.toBeNull());
-      if (response === "network-error")
+      if (response === "network-error") {
         waitingFetch?.reject(new TypeError("Failed to fetch"));
-      else waitingFetch?.resolve(response);
+      } else waitingFetch?.resolve(response);
       waitingFetch = null;
     },
     settle: async (event) => {

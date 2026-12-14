@@ -474,11 +474,12 @@ test("[FAV-R14.4] lists the holdings in a table once the text returns to the def
               this.widths.set(target, measure(target));
               return { target, contentRect: { width: measure(target) } };
             });
-          if (entries.length > 0)
+          if (entries.length > 0) {
             callback(
               entries as unknown as ResizeObserverEntry[],
               this as unknown as ResizeObserver,
             );
+          }
         });
       }
       public observe(target: Element): void {

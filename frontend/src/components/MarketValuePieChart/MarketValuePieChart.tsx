@@ -4,8 +4,9 @@ import { COLORS } from "../../styles/tokens";
 import Chart from "../Chart/Chart";
 
 interface Props {
-  sidMarketValueMap: { [sid: string]: number };
-  totalMarketValue: number;
+  /** Null for a holding without a price, which gets no block (HOLD-R9). */
+  sidMarketValueMap: { [sid: string]: number | null };
+  totalMarketValue: number | null;
 }
 
 export default function MarketValuePieChart({
@@ -15,7 +16,7 @@ export default function MarketValuePieChart({
   return (
     <Chart
       option={
-        totalMarketValue > 0
+        totalMarketValue !== null && totalMarketValue > 0
           ? makeMarketValuePieChartOption(sidMarketValueMap, totalMarketValue)
           : EMPTY_RING_OPTION
       }
@@ -44,7 +45,7 @@ function makeMarketValuePieChartOption(
   totalMarketValue: number,
 ): EChartsOption {
   const data = Object.entries(sidMarketValueMap)
-    .map(([name, value]) => ({ name, value }))
+    .flatMap(([name, value]) => (value === null ? [] : [{ name, value }]))
     .sort((a, b) => b.value - a.value);
 
   return {

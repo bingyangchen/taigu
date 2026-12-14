@@ -201,8 +201,9 @@ export default function BottomSheet({
       if (
         location.hash !== BOTTOM_SHEET_HASH ||
         location.key === keyBeforePushRef.current
-      )
+      ) {
         return;
+      }
       isPushingHistoryEntryRef.current = false;
       historyEntryKeyRef.current = location.key;
       const finishAfterPop = finishAfterPopRef.current;

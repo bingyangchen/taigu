@@ -160,8 +160,9 @@ export default function FeatureStory() {
           setIsVideoPaused(true);
           return;
         }
-        if (!(error instanceof DOMException && error.name === "AbortError"))
+        if (!(error instanceof DOMException && error.name === "AbortError")) {
           throw error;
+        }
       });
     });
     previousOnScreenKeysRef.current = keys;

@@ -81,7 +81,8 @@ export async function waitForMainStartup(appStore: AppStore = store): Promise<vo
   await waitFor(() => {
     const rootState = appStore.getState();
     expect(rootState.stockInfo.holdingPriceStatus).not.toBe("idle");
-    for (const kind of ACCOUNT_DATA_KINDS)
+    for (const kind of ACCOUNT_DATA_KINDS) {
       expect(selectLoadStatus(rootState, [kind])).not.toBe("loading");
+    }
   });
 }
