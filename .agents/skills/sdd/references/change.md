@@ -35,7 +35,7 @@ A change is made in one session. The user agrees to what it does before any code
 
 5. Implement. While implementing, the following rules apply:
    - If `main` moves, merge it into the branch. A conflict in a spec whose resolution alters the agreed "Spec 變更" is agreed with the user again, as the next item describes.
-   - If the "做法" or the behavior that the "Spec 變更" describes has to change, agree the new text with the user before going on. A spec edit that needs no agreement, as step 3 lists, updates the agreed text in place instead: list the update to the user in one line. The spec reviews in step 7 cover every spec change, including ones made after step 4.
+   - If the "做法" or the behavior that the "Spec 變更" describes has to change, agree the new text with the user before going on. A spec edit that needs no agreement, as step 3 lists, updates the agreed text in place instead: list the update to the user in one line. The spec review rounds in step 7 cover every spec change, including ones made after step 4.
    - If the change turns out to need what a plan buys, stop and recommend a plan, as `SKILL.md` describes.
    - In a capability that has no spec yet, the change must keep every behavior other than what the agreed "問題" describes. If it cannot, stop and tell the user that the capability needs a backfill first.
 6. Test the branch:

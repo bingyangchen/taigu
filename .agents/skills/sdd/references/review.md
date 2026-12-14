@@ -3,7 +3,7 @@
 The procedures run two kinds of review. Each procedure step names the review's inputs.
 
 - The spec review looks for gaps and contradictions in spec changes. It runs as "Running a Spec Review" describes, against the checklist in "Spec Review".
-- The code review checks the branch against what the user approved or agreed to. It runs as the Code Review Loop of the `software-architect` skill, with the additions that "Code Review" gives its aspects.
+- The code review checks the branch against what the user approved or agreed to. It runs as the Code Review Loop of the `software-architect` skill, with the additions that "Code Review" gives its aspects. Its Spec Review aspect checks the code, not the spec text; in this skill, "the spec review" always means the review above.
 
 ## Both Reviews
 
@@ -34,24 +34,24 @@ The procedures run two kinds of review. Each procedure step names the review's i
 Run the Code Review Loop of the `software-architect` skill: its aspects, rounds, prompts, report formats, and stop condition apply as that skill describes. When you write each aspect's prompt:
 
 - The command that gives the scope is the one for the branch's changes, as "Both Reviews" describes, and the Verification's command for your fixes is the one for the edits since the commit that the previous code review round made.
-- Give the Standard Review the items under "What the Standard Review Adds".
-- Give the Spec Review the procedure step's inputs as its requirements, together with the items under "What the Spec Review Checks".
+- Give both aspects the procedure step's inputs. The Spec Review aspect takes them as its requirements.
+- Give the Standard Review aspect the items under "What the Standard Review Aspect Adds".
+- Give the Spec Review aspect the items under "What the Spec Review Aspect Checks", and the item on rare situations in "Reporting Findings".
 - Tell both aspects to report a problem that they see in the code the branch touches even when `main` already has it, and not to report again a choice that a plan's "決策" or a change's agreed "做法" records, unless it contradicts spec text.
 
 The code review's reports do not mark a finding as pre-existing: decide that yourself, by the definition in "Reporting Findings", before handling the finding.
 
 If resolving a code review finding changes the meaning of spec text, run a spec review round with the edits under `docs/specs/` since the commit that the code review round made as the changes, and the spec review inputs that the procedure step names, before the next code review round.
 
-### What the Standard Review Adds
+### What the Standard Review Aspect Adds
 
 - Each decision, constraint, or mechanism that code must keep, or the tested behavior it rests on, that the branch adds or alters is recorded where and as `references/spec-conventions.md` says, and no record of changed or removed code, in a comment or in `architecture.md`, is left out of date.
 - Every screen built from a draft uses the shared components in `frontend/src/components/` and the design tokens in `frontend/src/styles/`, and no class, color, or size value is copied from a draft's own CSS into `frontend/`. A look that the plan approves as a decision belongs in a token or a variant of a shared component, not in a value local to one screen.
 
-### What the Spec Review Checks
+### What the Spec Review Aspect Checks
 
 Every code review:
 
-- A rare situation, as "Reporting Findings" defines it, is not reported unless its result loses the user's data, gets an amount wrong, or breaks access control.
 - The code has no correctness problem, such as an unhandled exception, lost data, or a missed permission check.
 - Every test asserts its scenario's 結果; `make check-scenarios` only matches scenario IDs to tests. No scenario that an automated test could assert relies on a `tests/manual/` section alone, as `references/spec-conventions.md` describes for choosing a level.
 - The code respects the constraints recorded where `references/spec-conventions.md` places them, such as checking Free quotas through the entitlements service before a write, and UI code follows `ui-guidelines.md`.
@@ -124,7 +124,7 @@ The sub-agent decides what to report as follows:
   - A problem that only an input, state, or caller that the branch adds can reach, even when it shows up in text or code the branch leaves unchanged.
 - The sub-agent reports a pre-existing problem like any other finding, marked as pre-existing, and never drops it as out of scope.
 - A plan's "決策" section, and a change's agreed "做法" and "Spec 變更", record choices that are already settled. The sub-agent does not report a recorded choice again unless it contradicts spec text.
-- A rare Wrong Behavior finding is not reported unless its result loses the user's data, gets an amount wrong, or breaks access control. A situation is rare when it needs several uncommon conditions at once, such as editing the same record on two devices in the minute the Standard plan expires, or occurs only while developing, such as during `make start`.
+- A finding about a rare situation is not reported unless its result loses the user's data, gets an amount wrong, or breaks access control. A situation is rare when it needs several uncommon conditions at once, such as editing the same record on two devices in the minute the Standard plan expires, or occurs only while developing, such as during `make start`.
 
 The sub-agent numbers the findings in the order it reports them, prefixed with the round, such as `2.3` for the third finding of round 2; the parent agent tells the sub-agent which round it runs. The report holds only the findings, or only `LGTM` when the round has none, and nothing about what the sub-agent checked and found sound or why it found nothing.
 
