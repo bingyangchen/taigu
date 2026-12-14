@@ -231,8 +231,9 @@ export default function MarketIndexDetails() {
     quotes.otc.latestPrice === null;
 
   useEffect(() => {
-    for (const market of MARKET_IDS)
+    for (const market of MARKET_IDS) {
       dispatch(fetchMarketIndexHistoricalPrices({ market }));
+    }
   }, [dispatch]);
 
   function returnToDashboard() {

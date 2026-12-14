@@ -141,8 +141,15 @@ test("[REC-R29.2] the dashboard keeps only the market index card", async () => {
   expect(
     screen.queryByRole("region", { name: "記下你的第一筆交易" }),
   ).not.toBeInTheDocument();
-  for (const label of ["投入金額", "投資組合", "年化報酬率", "實現損益", "費用與稅(-)"])
+  for (const label of [
+    "投入金額",
+    "投資組合",
+    "年化報酬率",
+    "實現損益",
+    "費用與稅(-)",
+  ]) {
     expect(screen.queryByText(label)).not.toBeInTheDocument();
+  }
 });
 
 test("[REC-R29.3] takes the cash dividends stored on this device", async () => {

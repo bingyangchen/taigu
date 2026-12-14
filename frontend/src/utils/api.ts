@@ -244,8 +244,9 @@ export default class Api {
         localStorage.setItem("accountId", result.id);
       }
       if (sessionEndpoint === "account/logout") await Api.clearAccountData();
-      if (sessionEndpoint === "account/google-login")
+      if (sessionEndpoint === "account/google-login") {
         await Api.clearAccountData({ preserveReturnUrl: true });
+      }
       return result;
     };
     try {

@@ -390,12 +390,14 @@ function Details() {
     dispatch(fetchSingleStockInfo(refreshedSid))
       .unwrap()
       .then(() => {
-        if (refreshedSid === latestRenderRef.current.sid)
+        if (refreshedSid === latestRenderRef.current.sid) {
           setState({ didStockInfoFail: false });
+        }
       })
       .catch(() => {
-        if (refreshedSid === latestRenderRef.current.sid)
+        if (refreshedSid === latestRenderRef.current.sid) {
           setState({ didStockInfoFail: true });
+        }
       });
     fetchChartPrices(refreshedSid);
   };
@@ -443,10 +445,11 @@ function Details() {
     }
     if (isTouchFromChartRef.current) return;
     const touch = e.touches[0];
-    if (e.touches.length === 1)
+    if (e.touches.length === 1) {
       swipeRef.current = makeSwipe(touch.clientX, touch.clientY);
-    else
+    } else {
       Object.assign(swipeRef.current, { startX: touch.clientX, startY: touch.clientY });
+    }
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>): void => {

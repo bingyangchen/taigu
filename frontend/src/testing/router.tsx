@@ -182,8 +182,9 @@ export async function pressBack(): Promise<void> {
     window.history.back();
     if (vi.isFakeTimers()) {
       for (let tick = 0; !hasMoved; tick++) {
-        if (tick === MAX_BACK_TICKS)
+        if (tick === MAX_BACK_TICKS) {
           throw new Error("The browser had no entry to go back to");
+        }
         await vi.advanceTimersByTimeAsync(1);
       }
     }

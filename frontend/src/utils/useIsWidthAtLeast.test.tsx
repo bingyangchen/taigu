@@ -54,8 +54,9 @@ function Measured({ clientWidth }: { clientWidth: number }) {
   return (
     <div
       ref={(element) => {
-        if (element)
+        if (element) {
           Object.defineProperty(element, "clientWidth", { value: clientWidth });
+        }
         ref.current = element;
       }}
       data-testid={MEASURED_TEST_ID}

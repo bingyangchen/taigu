@@ -136,10 +136,12 @@ function getFigure(label: string, container: HTMLElement = document.body): strin
   const figure = within(container)
     .getByText(label)
     .nextElementSibling?.cloneNode(true) as Element;
-  for (const sign of figure.querySelectorAll(`.${dollarSignStyles.main}`))
+  for (const sign of figure.querySelectorAll(`.${dollarSignStyles.main}`)) {
     sign.textContent = "$";
-  for (const sign of figure.querySelectorAll(`.${percentSignStyles.main}`))
+  }
+  for (const sign of figure.querySelectorAll(`.${percentSignStyles.main}`)) {
     sign.textContent = "%";
+  }
   return figure.textContent ?? "";
 }
 
@@ -186,10 +188,11 @@ const findOnboarding = (): Promise<HTMLElement> =>
  * onboarding card, whose feature list names the same figures.
  */
 function expectNoFiguresFromTrades(onboarding: HTMLElement): void {
-  for (const label of ["投入金額", "投資組合", "年化報酬率"])
+  for (const label of ["投入金額", "投資組合", "年化報酬率"]) {
     expect(
       screen.queryAllByText(label).filter((element) => !onboarding.contains(element)),
     ).toEqual([]);
+  }
 }
 
 const queryCard = (name: RegExp): HTMLElement | null =>

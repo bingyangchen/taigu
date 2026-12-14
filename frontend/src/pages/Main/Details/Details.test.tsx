@@ -114,8 +114,9 @@ beforeEach(() => {
   network.setOnline(true);
   sendRequest.mockReset().mockImplementation(async (endpoint: string) => {
     if (endpoint.startsWith("market/current-stock-info")) {
-      if (!network.isOnline() || !canReachPrices)
+      if (!network.isOnline() || !canReachPrices) {
         throw new TypeError("Failed to fetch");
+      }
       const sid = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";
       return {
         [sid]: {

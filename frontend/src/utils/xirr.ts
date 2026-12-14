@@ -44,15 +44,18 @@ export function calculateXirr(
     const day = Math.round(dateMs / MS_PER_DAY);
     dayToAmount.set(day, (dayToAmount.get(day) ?? 0) + amount);
   };
-  for (const record of tradeRecords)
+  for (const record of tradeRecords) {
     addCashFlow(
       Date.parse(record.deal_time),
       -record.deal_price * record.deal_quantity - record.handling_fee,
     );
-  for (const discount of handlingFeeDiscounts)
+  }
+  for (const discount of handlingFeeDiscounts) {
     addCashFlow(Date.parse(discount.date), discount.amount);
-  for (const record of cashDividendRecords)
+  }
+  for (const record of cashDividendRecords) {
     addCashFlow(Date.parse(record.deal_time), record.cash_dividend);
+  }
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   addCashFlow(today.getTime(), marketValue);
@@ -78,8 +81,9 @@ export function calculateXirr(
     amount,
     exponent: (day - firstDay) / DAYS_PER_YEAR,
   }));
-  if (findFirstRoot(termsOverRate, Math.log1p(MAX_SHOWN_RATE)) !== null)
+  if (findFirstRoot(termsOverRate, Math.log1p(MAX_SHOWN_RATE)) !== null) {
     return MAX_SHOWN_RATE;
+  }
 
   // Otherwise the largest root is the first one below the upper bound. Over −x, after
   // multiplying the total by e^(x × the last day's years), which keeps its roots, the

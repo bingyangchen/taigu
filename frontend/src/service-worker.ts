@@ -89,8 +89,9 @@ self.addEventListener("message", (event) => {
         });
         await Promise.all(
           clients.map(async (client) => {
-            if (event.source && "id" in event.source && client.id === event.source.id)
+            if (event.source && "id" in event.source && client.id === event.source.id) {
               return;
+            }
             await client.navigate("/login");
           }),
         );
