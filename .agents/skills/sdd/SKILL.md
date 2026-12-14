@@ -53,7 +53,7 @@ Recommend a change when no signal applies, whether the work alters spec'd behavi
 
 When you cannot tell, recommend a plan and say what made you unsure.
 
-A fix for a case that no requirement of a spec'd capability covers closes a gap in that spec, so whichever path it takes, it adds the rule and its scenarios to the spec.
+A fix for a case that no requirement of the capability's spec covers closes a gap in that spec, so whichever path it takes, it adds the rule and its scenarios to the spec.
 
 ### Recommending a Path
 

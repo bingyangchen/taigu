@@ -5,7 +5,8 @@ These conventions cover the capability specs, `architecture.md`, the code commen
 ## Files and IDs
 
 - One spec file per product capability that a user would recognize (`trade-records.md`, `billing.md`), not per page or technical module. Split a file into smaller capabilities when it grows too large.
-- The frontmatter declares `prefix` (for example `TRADE`), and every requirement in the file uses it. Never change it, even if the file is renamed, so existing IDs stay valid. A file split from another declares a new prefix, and the split does the following:
+- A new spec file gets a row in the capability map of `architecture.md` that links it.
+- The frontmatter declares `prefix` (for example `TRADE`), and every requirement in the file uses it. Never change it, even if the file is renamed, so existing IDs stay valid. A new spec file, including one split from another, declares a prefix that no spec on `main` and no spec change of an open PR uses. Splitting a file also does the following:
   - Renumber the requirements moved into it under that prefix in their order in the new file, and number each one's scenarios from 1.
   - In the same PR, rename the matching scenario IDs in tests and `tests/manual/` sections, and every reference to the old IDs in specs and in the plans and specs of open PRs.
 - Requirement IDs are `<PREFIX>-R<n>`.
