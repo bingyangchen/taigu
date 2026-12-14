@@ -33,9 +33,7 @@ function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
     backgroundColor: "transparent",
     // Room above for the y axis's name and below the tick labels for the x axis's.
     grid: { left: 42, top: 28, right: 12, bottom: 44, containLabel: false },
-    dataset: {
-      source: bins.map((bin) => [formatPriceRange(bin), bin.shares, bin.low, bin.high]),
-    },
+    dataset: { source: bins.map((bin) => [formatPriceRange(bin), bin.shares]) },
     // ui-guidelines.md: a chart names its units on its axes.
     xAxis: {
       type: "category",

@@ -178,6 +178,10 @@ test.each(DEVICE_TIME_ZONES)(
 
     await openPage("/handling-fee");
 
+    expect(screen.getByRole("tab", { name: "6M" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(getBars()).toEqual({ months: ["2026/04"], fees: [20] });
   },
 );

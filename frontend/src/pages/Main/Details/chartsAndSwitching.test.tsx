@@ -312,10 +312,10 @@ test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async ()
   );
 });
 
-// What ECharts draws in the inventory histogram: each bar's x-axis label, shares and
-// price range, and the tooltip it shows.
+// What ECharts draws in the inventory histogram: each bar's x-axis label and shares,
+// and the tooltip it shows.
 async function readHistogramBars(): Promise<
-  { label: string; shares: number; low: number; high: number; text: string }[]
+  { label: string; shares: number; text: string }[]
 > {
   const histogram = await screen.findByRole("region", { name: "庫存分佈" });
   await waitFor(() => expect(within(histogram).getByTestId("chart")).toBeVisible());
@@ -324,9 +324,9 @@ async function readHistogramBars(): Promise<
   return renderSsrChart(option, { width: 600, height: 300 }, (chart) => {
     const data = getSeriesData(chart);
     return Array.from({ length: data.count() }, (_, index) => {
-      const row = data.getRawDataItem(index) as [string, number, number, number];
-      const [label, shares, low, high] = row;
-      return { label, shares, low, high, text: tooltip.formatter([{ value: row }]) };
+      const row = data.getRawDataItem(index) as [string, number];
+      const [label, shares] = row;
+      return { label, shares, text: tooltip.formatter([{ value: row }]) };
     });
   });
 }
@@ -343,9 +343,9 @@ test("[STOCK-R7.1] groups the holding's shares by their buying price", async () 
     [bars[1], 550, 500],
   ] as const) {
     expect(bar.shares).toBe(shares);
-    expect(bar.low).toBeLessThanOrEqual(price);
-    expect(bar.high).toBeGreaterThan(price);
-    expect(bar.label).toBe(`${bar.low}–${bar.high}`);
+    const [low, high] = bar.label.split("–").map(Number);
+    expect(low).toBeLessThanOrEqual(price);
+    expect(high).toBeGreaterThan(price);
     expect(bar.text).toBe(`${bar.label}<br/>數量: ${shares}`);
   }
 });

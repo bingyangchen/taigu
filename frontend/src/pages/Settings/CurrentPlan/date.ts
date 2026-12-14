@@ -1,4 +1,9 @@
-import { getDaysInMonth, getTaiwanTime, parseDateTime } from "../../../utils/date";
+import {
+  getDaysInMonth,
+  getTaiwanTime,
+  parseDate,
+  parseDateTime,
+} from "../../../utils/date";
 
 // Subscription periods are counted in Taiwan time (BILL-R14), so dates on the plan
 // page are shown in Taiwan time whatever the device's time zone.
@@ -13,7 +18,7 @@ export function formatDate(value: string | null): string {
  * later in Taiwan time, on the month's last day when it has no such day (BILL-R14).
  */
 export function getFirstPeriodEndDate(interval: "month" | "year", now: Date): string {
-  const [year, month, day] = getTaiwanTime(now).date.split("-").map(Number);
+  const { year, month, day } = parseDate(getTaiwanTime(now).date);
   const monthIndex = month - 1 + (interval === "year" ? 12 : 1);
   const endYear = year + Math.floor(monthIndex / 12);
   const endMonth = (monthIndex % 12) + 1;

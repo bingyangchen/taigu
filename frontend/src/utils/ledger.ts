@@ -13,7 +13,7 @@ export interface StockLedger {
   yearToGain: { [year: string]: number };
 
   /** The cash invested (HOLD-R3) at the end of each deal date, oldest first. */
-  dateToCashInvested: [string, number][];
+  cashInvestedByDealDate: [string, number][];
 }
 
 /** HOLD-R2 handles trade records by deal date, and records of one date as added. */
@@ -42,7 +42,7 @@ export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
   const lots: InventoryLot[] = [];
   const uncoveredSells: InventoryLot[] = [];
   const yearToGain: { [year: string]: number } = {};
-  const dateToCashInvested: [string, number][] = [];
+  const cashInvestedByDealDate: [string, number][] = [];
 
   const sortedRecords = [...tradeRecords].sort(compareTradeRecords);
   sortedRecords.forEach((record, index) => {
@@ -74,9 +74,7 @@ export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
     }
 
     if (sortedRecords[index + 1]?.deal_time !== record.deal_time) {
-      // Summed again, not kept as a running total, so selling every share leaves
-      // exactly 0 instead of a floating-point remainder.
-      dateToCashInvested.push([record.deal_time, getCashInvested(lots)]);
+      cashInvestedByDealDate.push([record.deal_time, getCashInvested(lots)]);
     }
   });
 
@@ -84,6 +82,6 @@ export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
     lots,
     uncoveredQuantity: uncoveredSells.reduce((sum, lot) => sum + lot.quantity, 0),
     yearToGain,
-    dateToCashInvested,
+    cashInvestedByDealDate,
   };
 }

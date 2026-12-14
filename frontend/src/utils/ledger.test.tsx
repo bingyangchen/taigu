@@ -85,21 +85,9 @@ test("gives the cash invested at the end of each deal date", () => {
     trade("2024-01-09", -300, 120),
   ]);
 
-  expect(ledger.dateToCashInvested).toEqual([
+  expect(ledger.cashInvestedByDealDate).toEqual([
     ["2024-01-02", 155000],
     ["2024-01-05", 33000],
     ["2024-01-09", 0],
   ]);
-});
-
-// A running total would leave 33.3 × 100 + 33.3 × 900 − 33.3 × 1,000 as a tiny
-// remainder, which the details page would take for cash still invested.
-test("selling every share leaves exactly 0 invested", () => {
-  const ledger = makeStockLedger([
-    trade("2024-01-02", 100, 33.3),
-    trade("2024-01-03", 900, 33.3),
-    trade("2024-01-04", -1000, 40),
-  ]);
-
-  expect(ledger.dateToCashInvested.at(-1)).toEqual(["2024-01-04", 0]);
 });

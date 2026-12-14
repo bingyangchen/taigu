@@ -62,7 +62,7 @@ function makeCashInvestedChartData(
   const dateToChange = new Map<string, number>();
   for (const ledger of ledgers) {
     let previousCashInvested = 0;
-    for (const [date, cashInvested] of ledger.dateToCashInvested) {
+    for (const [date, cashInvested] of ledger.cashInvestedByDealDate) {
       dateToChange.set(
         date,
         (dateToChange.get(date) ?? 0) + cashInvested - previousCashInvested,
