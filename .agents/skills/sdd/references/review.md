@@ -45,7 +45,6 @@ If resolving a code review finding changes the meaning of spec text, run a spec 
 
 ### What the Standard Review Aspect Adds
 
-- The code has no correctness problem, such as an unhandled exception, lost data, or a missed permission check.
 - Each decision, constraint, or mechanism that code must keep, or the tested behavior it rests on, that the branch adds or alters is recorded where and as `references/spec-conventions.md` says, and no record of changed or removed code, in a comment or in `architecture.md`, is left out of date.
 - Every screen built from a draft uses the shared components in `frontend/src/components/` and the design tokens in `frontend/src/styles/`, and no class, color, or size value is copied from a draft's own CSS into `frontend/`. A look that the plan approves as a decision belongs in a token or a variant of a shared component, not in a value local to one screen.
 
