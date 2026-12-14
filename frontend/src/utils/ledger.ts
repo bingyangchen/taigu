@@ -34,13 +34,16 @@ export function getCashInvested(lots: InventoryLot[]): number {
   return lots.reduce((sum, lot) => sum + lot.quantity * lot.price, 0);
 }
 
+/** Shares a sell took beyond the inventory, at its deal price (HOLD-R2). */
+type UncoveredSell = { quantity: number; price: number };
+
 /**
  * One stock's inventory, capital gains and cash invested. Shares a sell takes beyond
  * the inventory wait for the next buys, which cover them before adding to it (HOLD-R2).
  */
 export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
   const lots: InventoryLot[] = [];
-  const uncoveredSells: InventoryLot[] = [];
+  const uncoveredSells: UncoveredSell[] = [];
   const yearToGain: { [year: string]: number } = {};
   const cashInvestedByDealDate: [string, number][] = [];
 

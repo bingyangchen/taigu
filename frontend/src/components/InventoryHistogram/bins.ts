@@ -16,6 +16,11 @@ const NICE_STEP_FACTORS = [1, 2, 5, 10];
  * starts at a multiple of the step and holds the prices from its start up to, but not
  * including, the next bin's start, so the first and the last bin always hold shares.
  */
+// Drops a floating-point remainder, which is far below 1e-6, but keeps a real fraction
+// of a step: prices move by at least 0.01, so that fraction is at least 0.01 / step,
+// which is more than 1e-6 while the step is under 10,000.
+const QUOTIENT_DECIMALS = 6;
+
 export function makeInventoryBins(lots: InventoryLot[]): InventoryBin[] {
   if (lots.length === 0) return [];
   const prices = lots.map((lot) => lot.price);
@@ -32,7 +37,8 @@ export function makeInventoryBins(lots: InventoryLot[]): InventoryBin[] {
   );
   // Rounding the quotients keeps a price on a bin's edge, such as 0.3 with a step of
   // 0.1, from falling into the bin below through a floating-point remainder.
-  const getIndex = (price: number) => Math.floor(Number((price / step).toFixed(6)));
+  const getIndex = (price: number) =>
+    Math.floor(Number((price / step).toFixed(QUOTIENT_DECIMALS)));
   const firstIndex = getIndex(minPrice);
   const bins = Array.from({ length: getIndex(maxPrice) - firstIndex + 1 }, (_, i) => ({
     low: Number(((firstIndex + i) * step).toFixed(decimals)),

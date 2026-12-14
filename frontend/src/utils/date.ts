@@ -82,8 +82,8 @@ function getDayNumber(dateString: string): number {
 
 function getDateStringOfDayNumber(dayNumber: number): string {
   const date = new Date(dayNumber * MILLISECONDS_PER_DAY);
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(date.getUTCDate()).padStart(2, "0");
+  const month = padTwoDigits(date.getUTCMonth() + 1);
+  const day = padTwoDigits(date.getUTCDate());
   return `${date.getUTCFullYear()}-${month}-${day}`;
 }
 

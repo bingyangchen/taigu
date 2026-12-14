@@ -96,7 +96,7 @@ function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
       formatter: (params: unknown) => {
         if (!Array.isArray(params) || params.length === 0) return "";
         const param = params[0] as { value: [string, number] };
-        return `${param.value[0]}<br/>數量: ${param.value[1]}`;
+        return `${param.value[0]}<br/>數量: ${param.value[1].toLocaleString()}`;
       },
     },
   };
@@ -104,5 +104,11 @@ function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
 
 // A bin holds its low price but not its high one, which starts the next bin.
 function formatPriceRange({ low, high }: InventoryBin): string {
-  return low === high ? `${low}` : `${low}–${high}`;
+  return low === high ? formatPrice(low) : `${formatPrice(low)}–${formatPrice(high)}`;
+}
+
+// ui-guidelines.md: thousands separators. Every decimal of a bin's edge is kept, where
+// toLocaleString() alone would round to three.
+function formatPrice(price: number): string {
+  return price.toLocaleString(undefined, { maximumFractionDigits: 20 });
 }

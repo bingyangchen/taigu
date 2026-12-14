@@ -364,11 +364,26 @@ test("[STOCK-R7.1] groups the holding's shares by their buying price", async () 
     [bars[1], 550, 500],
   ] as const) {
     expect(bar.shares).toBe(shares);
-    const [low, high] = bar.label.split("–").map(Number);
+    const [low, high] = bar.label
+      .split("–")
+      .map((price) => Number(price.replaceAll(",", "")));
     expect(low).toBeLessThanOrEqual(price);
     expect(high).toBeGreaterThan(price);
-    expect(bar.text).toBe(`${bar.label}<br/>數量: ${shares}`);
+    expect(bar.text).toBe(`${bar.label}<br/>數量: ${shares.toLocaleString()}`);
   }
+});
+
+test("writes the histogram's prices and shares with thousands separators", async () => {
+  mockViewport(DESKTOP);
+  stubTrades([buy("2330", 1000, 1000), buy("2330", 2000, 1100)]);
+  renderApp("/market/2330");
+
+  const bars = (await readHistogramBars()).filter((bar) => bar.shares > 0);
+  expect(bars.map((bar) => bar.label)).toEqual(["1,000–1,010", "1,100–1,110"]);
+  expect(bars.map((bar) => bar.text)).toEqual([
+    "1,000–1,010<br/>數量: 1,000",
+    "1,100–1,110<br/>數量: 2,000",
+  ]);
 });
 
 test("[STOCK-R7.2] keeps the shares of a stock dividend after a sale", async () => {
