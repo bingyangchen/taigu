@@ -86,8 +86,9 @@ export default class LocalDatabase {
   }
 
   private static assertAccount(): void {
-    if (LocalDatabase.accountVersion === null)
+    if (LocalDatabase.accountVersion === null) {
       throw new SessionChangedError("Account session changed");
+    }
     assertCurrentSession(LocalDatabase.accountVersion);
   }
 

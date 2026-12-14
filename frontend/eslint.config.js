@@ -81,6 +81,10 @@ export default [
       ],
       "@typescript-eslint/prefer-optional-chain": "error",
 
+      // A body may go without braces only on the statement's own line. This turns back
+      // on what eslint-config-prettier turns off, so it stays after `prettierConfig`;
+      // when Prettier wraps such a body, `--fix` adds the braces, which Prettier keeps.
+      curly: ["error", "multi-line"],
       "no-console": "off",
       "no-debugger": "error",
       "prefer-const": "error",

@@ -61,8 +61,9 @@ class ViewHistory {
       this.historyKeyToView.delete(oldestKey);
     }
     const tabPath = getMainTabPath(location);
-    if (tabPath)
+    if (tabPath) {
       this.tabPathToView.set(tabPath, { ...this.tabPathToView.get(tabPath), ...view });
+    }
   }
 }
 

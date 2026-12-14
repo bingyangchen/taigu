@@ -7,14 +7,21 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import percentSignStyles from "../../components/PercentSign/PercentSign.module.scss";
+import { store } from "../../redux/store";
 import { TEST_ACCOUNT } from "../../testing/account";
 import { renderAppWithRecords, waitForMainToLoad } from "../../testing/accountRecords";
 import { endRipples } from "../../testing/animation";
 import { renderApp } from "../../testing/app";
 import { getChartOption } from "../../testing/chart";
 import { getByCombinedText } from "../../testing/combinedText";
+import type { FetchStub } from "../../testing/fetch";
 import { stubAppBackend } from "../../testing/mainStartup";
-import { chooseStock, expandStep, field } from "../../testing/recordPages";
+import {
+  chooseStock,
+  expandStep,
+  field,
+  openSidebarMenuItem,
+} from "../../testing/recordPages";
 import { getCurrentPath } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { CashDividendRecord, TradeRecord } from "../../types";
@@ -91,7 +98,7 @@ function stubBackend({
   dividends?: CashDividendRecord[];
   discounts?: { date: string; amount: number }[];
   prices?: Record<string, number>;
-}): void {
+}): FetchStub {
   const backend = stubAppBackend({
     loggedInAs: TEST_ACCOUNT,
     quotes: Object.fromEntries(
@@ -118,6 +125,7 @@ function stubBackend({
   backend.on("get", "market/intraday-prices", { body: { date: null } });
   backend.on("get", "market/historical-prices", { body: { data: [] } });
   backend.on("get", "stock-memo/company-info", { body: {} });
+  return backend;
 }
 
 /**
@@ -128,10 +136,12 @@ function getFigure(label: string, container: HTMLElement = document.body): strin
   const figure = within(container)
     .getByText(label)
     .nextElementSibling?.cloneNode(true) as Element;
-  for (const sign of figure.querySelectorAll(`.${dollarSignStyles.main}`))
+  for (const sign of figure.querySelectorAll(`.${dollarSignStyles.main}`)) {
     sign.textContent = "$";
-  for (const sign of figure.querySelectorAll(`.${percentSignStyles.main}`))
+  }
+  for (const sign of figure.querySelectorAll(`.${percentSignStyles.main}`)) {
     sign.textContent = "%";
+  }
   return figure.textContent ?? "";
 }
 
@@ -178,10 +188,11 @@ const findOnboarding = (): Promise<HTMLElement> =>
  * onboarding card, whose feature list names the same figures.
  */
 function expectNoFiguresFromTrades(onboarding: HTMLElement): void {
-  for (const label of ["投入金額", "投資組合", "年化報酬率"])
+  for (const label of ["投入金額", "投資組合", "年化報酬率"]) {
     expect(
       screen.queryAllByText(label).filter((element) => !onboarding.contains(element)),
     ).toEqual([]);
+  }
 }
 
 const queryCard = (name: RegExp): HTMLElement | null =>
@@ -376,6 +387,18 @@ test.each([
     xirr: "+4.00%",
   },
   {
+    id: "PERF-R5.3",
+    records: () => ({
+      trades: [
+        trade("2330", daysAgo(365), 1000, 100),
+        trade("2330", daysAgo(200), -1000, 110),
+        trade("2330", daysAgo(10), 1000, 110),
+        trade("2330", daysAgo(10), -1000, 109),
+      ],
+    }),
+    xirr: "+21.24%",
+  },
+  {
     id: "PERF-R9.1",
     records: () => ({
       trades: [
@@ -386,17 +409,52 @@ test.each([
     xirr: "+1000.00%",
   },
   {
+    id: "PERF-R9.2",
+    records: () => ({
+      trades: [
+        trade("2330", daysAgo(30), 1000, 100),
+        trade("2330", daysAgo(20), -1000, 110),
+        trade("2330", daysAgo(5), 1000, 100),
+        trade("2330", daysAgo(5), -1000, 99),
+      ],
+    }),
+    xirr: "+1000.00%",
+  },
+  {
     id: "PERF-R10.1",
     records: () => ({
       trades: [
-        trade("2330", daysAgo(0), 1000, 100, 142),
-        trade("2330", daysAgo(0), 500, 100, 71),
+        trade("2330", daysAgo(0), 1000, 100),
+        trade("2330", daysAgo(0), 500, 100),
+      ],
+      prices: { "2330": 110 },
+    }),
+    xirr: "--",
+  },
+  {
+    id: "PERF-R10.2",
+    records: () => ({
+      trades: [
+        trade("2330", daysAgo(10), 1000, 100),
+        trade("2330", daysAgo(10), -1000, 110),
       ],
     }),
-    xirr: "0.00%",
+    xirr: "--",
+  },
+  {
+    id: "PERF-R10.4",
+    records: () => ({
+      trades: [
+        trade("2330", daysAgo(10), 1000, 100),
+        trade("2330", daysAgo(10), -1000, 99),
+        trade("2330", daysAgo(5), 1000, 100),
+        trade("2330", daysAgo(5), -1000, 99),
+      ],
+    }),
+    xirr: "--",
   },
 ])(
-  "[PERF-R5.1, PERF-R6.1, PERF-R7.1, PERF-R9.1, PERF-R10.1] shows the dashboard's annualized return ($id)",
+  "[PERF-R5.1, PERF-R5.3, PERF-R6.1, PERF-R7.1, PERF-R9.1, PERF-R9.2, PERF-R10.1, PERF-R10.2, PERF-R10.4] shows the dashboard's annualized return ($id)",
   async ({ records, xirr }) => {
     stubBackend(records());
     renderApp("/");
@@ -404,6 +462,40 @@ test.each([
     await waitFor(() => expect(getFigure("年化報酬率")).toBe(xirr));
   },
 );
+
+test("[PERF-R5.2] computes the annualized return of a single buy", async () => {
+  stubBackend({
+    trades: [trade("2330", daysAgo(365), 1000, 100)],
+    prices: { "2330": 110 },
+  });
+  const router = renderApp("/");
+
+  await waitFor(() => expect(getFigure("年化報酬率")).toBe("+10.00%"));
+  await act(() => router.navigate("/market"));
+  await waitFor(() =>
+    expect(screen.getByRole("region", { name: "持股" })).toHaveTextContent(
+      "年化報酬率 +10.00%",
+    ),
+  );
+});
+
+test("[PERF-R10.5] shows -- on the dashboard while a holding has no price", async () => {
+  stubBackend({
+    trades: [
+      trade("2330", daysAgo(365), 1000, 100),
+      trade("2317", daysAgo(365), 1000, 50),
+    ],
+    prices: { "2330": 110 },
+  });
+  const router = renderApp("/");
+
+  // The figure starts at "--" too, before the prices load, so the check waits for the
+  // market value that 2330's price gives.
+  await waitFor(() => expect(getFigure("目前市值")).toBe("$110,000"));
+  expect(getFigure("年化報酬率")).toBe("--");
+  await act(() => router.navigate("/market/2330"));
+  await waitFor(() => expect(getFigure("年化報酬率")).toBe("+10.00%"));
+});
 
 test("[PERF-R6.2] counts today's market value of the holdings", async () => {
   stubBackend({
@@ -470,6 +562,55 @@ test("[PERF-R8.1] counts only the stock's own records", async () => {
   await waitFor(() => expect(getFigure("年化報酬率")).toBe("+8.50%"));
   await act(() => router.navigate("/market/2317"));
   await waitFor(() => expect(getFigure("年化報酬率")).toBe("+50.00%"));
+});
+
+test("[PERF-R8.2] computes the annualized return of a stock sold out", async () => {
+  stubBackend({
+    trades: [
+      trade("2330", daysAgo(365), 1000, 100),
+      trade("2330", daysAgo(0), -1000, 110),
+    ],
+  });
+
+  await openDetails("2330");
+  await waitFor(() => expect(getFigure("年化報酬率")).toBe("+10.00%"));
+});
+
+test("[PERF-R8.3] recomputes when the cash dividends load late and on a new one", async () => {
+  const backend = stubBackend({
+    trades: [trade("2330", daysAgo(365), 1000, 100)],
+    prices: { "2330": 100 },
+  });
+  let loadDividends = (): void => {};
+  const dividendsLoaded = new Promise<void>((resolve) => (loadDividends = resolve));
+  backend.on("get", "cash-dividends", async () => {
+    await dividendsLoaded;
+    return { body: { data: [dividend("2330", daysAgo(0), 5000)] } };
+  });
+  backend.on("get", "market/search", {
+    body: { data: [{ sid: "2330", name: NAMES["2330"] }] },
+  });
+  backend.on("post", "cash-dividends", (request) => ({
+    body: { id: nextId++, company_name: NAMES["2330"], ...(request.body as object) },
+  }));
+  renderApp("/market/2330");
+
+  await waitFor(() => expect(store.getState().tradeRecord.hasLoaded).toBe(true));
+  loadDividends();
+  await waitFor(() => expect(getFigure("年化報酬率")).toBe("+5.00%"));
+
+  const dialog = await openSidebarMenuItem(user, "新增現金股利");
+  await chooseStock(user, "2330");
+  await user.type(field("入帳金額"), "5000");
+  await user.click(within(dialog).getByRole("button", { name: "新增現金股利" }));
+  await waitFor(() => expect(getFigure("年化報酬率")).toBe("+10.00%"));
+});
+
+test("[PERF-R10.3] shows -- for a stock with only a cash dividend", async () => {
+  stubBackend({ trades: [], dividends: [dividend("0050", daysAgo(0), 3000)] });
+
+  await openDetails("0050");
+  await waitFor(() => expect(getFigure("年化報酬率")).toBe("--"));
 });
 
 test("[PERF-R12.1] adds the stock's cash dividends to its capital gain", async () => {

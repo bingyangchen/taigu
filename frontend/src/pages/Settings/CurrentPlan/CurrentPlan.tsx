@@ -66,8 +66,9 @@ export default function CurrentPlan(): React.ReactElement {
         | undefined;
 
       // No response means Api is already taking the user to another page.
-      if (response === undefined || requestId !== latestBillingRequestId.current)
+      if (response === undefined || requestId !== latestBillingRequestId.current) {
         return;
+      }
       setBilling(response);
       setIsBillingLoading(false);
       void dispatch(fetchAccountInfo());

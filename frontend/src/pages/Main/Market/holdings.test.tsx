@@ -140,7 +140,7 @@ test("[HOLD-R4.1] values a holding at its price", async () => {
   await waitFor(() => expectDollars("市值", "300,000"));
 });
 
-test("[HOLD-R4.2] values a holding without a price at 0", async () => {
+test("[HOLD-R4.2] shows -- for the market value of a holding without a price", async () => {
   // A price of 0 counts as no price yet (FAV-R10).
   renderAppWithRecords("/market/holding/2330", {
     viewport: PHONE_PORTRAIT,
@@ -149,7 +149,7 @@ test("[HOLD-R4.2] values a holding without a price at 0", async () => {
   });
   await waitForMainToLoad();
 
-  await waitFor(() => expectDollars("市值", "0"));
+  await waitFor(() => expect(getByCombinedText("市值--")).toBeVisible());
 });
 
 test("[HOLD-R4.3] values a delisted holding at its last price", async () => {
@@ -333,7 +333,7 @@ test("[HOLD-R9.1] shares the market value between two holdings", async () => {
   ]);
 });
 
-test("[HOLD-R9.2] draws the ring with no blocks without a price", async () => {
+test("[HOLD-R9.2] shows -- and no blocks when no holding has a price", async () => {
   renderAppWithRecords("/", {
     viewport: DESKTOP,
     tradeRecords: [trade("2024-01-02", "2330", 100, 500)],
@@ -341,12 +341,28 @@ test("[HOLD-R9.2] draws the ring with no blocks without a price", async () => {
   });
   await waitForMainToLoad();
 
-  expectDollars("目前市值", "0", portfolioCard());
+  expect(getByCombinedText("目前市值--", portfolioCard())).toBeVisible();
   const [series] = getChartOption(portfolioCard()).series as PieSeriesOption[];
   expect(series.data).toEqual([
     { value: 1, itemStyle: { color: COLORS.borderDefault } },
   ]);
   expect(series.silent).toBe(true);
+});
+
+test("[HOLD-R9.4] adds up only the holdings that have a price", async () => {
+  renderAppWithRecords("/", {
+    viewport: DESKTOP,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 500),
+      trade("2024-01-02", "2317", 90, 1000),
+    ],
+    quotes: { "2330": makeQuote("2330", 600, 6), "2317": makeQuote("2317", 0) },
+  });
+  await waitForMainToLoad();
+
+  expectDollars("目前市值", "300,000", portfolioCard());
+  const [series] = getChartOption(portfolioCard()).series as PieSeriesOption[];
+  expect(series.data).toEqual([{ name: "2330", value: 300_000 }]);
 });
 
 test("[HOLD-R9.3] leaves out the portfolio when every stock is sold", async () => {

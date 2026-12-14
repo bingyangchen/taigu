@@ -77,8 +77,9 @@ function getAvatarPreview(): HTMLElement {
   ) {
     const images = within(element).queryAllByRole("presentation", { hidden: true });
     if (images.length === 1) return images[0];
-    if (images.length > 1)
+    if (images.length > 1) {
       throw new Error("More than one image around the avatar field");
+    }
   }
   throw new Error("No avatar preview around the avatar field");
 }

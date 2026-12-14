@@ -213,42 +213,27 @@ export default function MarketTable({
     startRipple(event, () => navigate(makeDetailPath(sid)));
   };
 
-  const hasRowWithoutPrice = !isLoading && rows.some((row) => row.close === null);
-  const hasRowWithoutVolume =
-    !isLoading &&
-    columnKeys.includes("volume") &&
-    rows.some((row) => row.close !== null && !row.isDelisted && row.volume === null);
-
   return (
-    <>
-      <table className={styles.table}>
-        <VisuallyHidden.Root asChild>
-          <caption>{tab === "holding" ? "持股" : "關注的股票"}</caption>
-        </VisuallyHidden.Root>
-        <thead>
-          <tr>{columnKeys.map(renderHeaderCell)}</tr>
-        </thead>
-        <tbody>
-          {isLoading
-            ? renderSkeletonRows()
-            : rows.map((row) => (
-                <tr
-                  key={row.sid}
-                  data-scroll-anchor={`${tab}/${row.sid}`}
-                  onClick={(event) => handleRowClick(event, row.sid)}
-                >
-                  {columnKeys.map((columnKey) => renderCell(columnKey, row))}
-                </tr>
-              ))}
-        </tbody>
-      </table>
-      {(hasRowWithoutPrice || hasRowWithoutVolume) && (
-        <p className={styles.table_note}>
-          {hasRowWithoutPrice &&
-            "「--」表示還沒有取得這檔股票的價格，價格更新後就會顯示。"}
-          {hasRowWithoutVolume && "成交量的「--」表示這檔股票目前還沒有成交。"}
-        </p>
-      )}
-    </>
+    <table className={styles.table}>
+      <VisuallyHidden.Root asChild>
+        <caption>{tab === "holding" ? "持股" : "關注的股票"}</caption>
+      </VisuallyHidden.Root>
+      <thead>
+        <tr>{columnKeys.map(renderHeaderCell)}</tr>
+      </thead>
+      <tbody>
+        {isLoading
+          ? renderSkeletonRows()
+          : rows.map((row) => (
+              <tr
+                key={row.sid}
+                data-scroll-anchor={`${tab}/${row.sid}`}
+                onClick={(event) => handleRowClick(event, row.sid)}
+              >
+                {columnKeys.map((columnKey) => renderCell(columnKey, row))}
+              </tr>
+            ))}
+      </tbody>
+    </table>
   );
 }

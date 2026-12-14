@@ -383,7 +383,7 @@ test("[HOLD-R6.3] opens a holding's details from its two-line row once the rippl
 
 test("[HOLD-R6.4] lists a holding's numbers in two lines on the narrow layout", async () => {
   mockViewport(PHONE_PORTRAIT);
-  await showHoldings(500, 120);
+  await showHoldings(500, 120, [makeBuyRecord(1, 365, 500, 120)]);
   await fetchHoldingPrices();
 
   const row = screen.getByRole("button", { name: /^台積電 2330/u });
@@ -713,16 +713,6 @@ test("says in a narrow favorite's label that it has no trades yet", async () => 
   expect(screen.getByRole("button", { name: /^台積電 2330/u })).toHaveAccessibleName(
     /，目前還沒有成交$/u,
   );
-});
-
-test("explains a volume of -- for a favorite that has a price", async () => {
-  mockTableLayout();
-  await showFavorites(makeStockPrice("2330", "台積電", 1000, 0, 0));
-
-  expect(getTableCell("2330", "成交量（張）")).toHaveTextContent(/^--$/u);
-  expect(
-    screen.getByText("成交量的「--」表示這檔股票目前還沒有成交。"),
-  ).toBeInTheDocument();
 });
 
 test("[FAV-R10.5] writes a volume of 10,000 lots or more in full", async () => {

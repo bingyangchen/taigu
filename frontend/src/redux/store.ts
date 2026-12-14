@@ -42,8 +42,9 @@ function rootReducer(
     } else {
       const version = requestVersions.get(action.meta.requestId);
       requestVersions.delete(action.meta.requestId);
-      if (version !== getSessionVersion())
+      if (version !== getSessionVersion()) {
         return appReducer(state, { type: "account/staleRequest" });
+      }
     }
   }
   return appReducer(state, action);

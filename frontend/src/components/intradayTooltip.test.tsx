@@ -52,8 +52,9 @@ test.each([
       throw new Error("Expected chart series and a tooltip");
     }
     const formatter = tooltip.formatter;
-    if (typeof formatter !== "function")
+    if (typeof formatter !== "function") {
       throw new Error("Expected a tooltip formatter");
+    }
 
     // Offer the quote on every series; the formatter reads the tooltip series.
     const params = series.map((item, seriesIndex) => ({
@@ -130,8 +131,9 @@ describe.each(
       throw new Error("Expected chart series and a tooltip");
     }
     const formatter = tooltip.formatter;
-    if (typeof formatter !== "function")
+    if (typeof formatter !== "function") {
       throw new Error("Expected a tooltip formatter");
+    }
     return renderSsrChart(option, CHART_SIZE, (chart) => {
       let selectedMinute: number | undefined;
       let tooltipText: string | undefined;
