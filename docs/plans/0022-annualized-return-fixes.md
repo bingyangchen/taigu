@@ -16,7 +16,7 @@ depends_on: []
 
 - 前端依 PERF-R5 與 PERF-R10 重寫 `Util.calculateXIRR`（`frontend/src/utils/util.ts`）：拿掉「交易紀錄不到 2 筆就回 0」與「現金流量的日期不到兩個就回 0」這兩個特例，回傳值能表示算不出來；儀表板、個股詳情頁與 `frontend/src/utils/market.ts` 的 `getStockXirr` 呼叫 `Util.calculateXIRR`，算不出來時畫面顯示「--」，市場頁依年化報酬率排序時照 FAV-R8 把「--」排在最後。
 - 前端依 HOLD-R4 讓 `calculateMarketValue` 與 `getTotalMarketValue`（`frontend/src/utils/market.ts`）表示還沒有價格的持股沒有市值，個股詳情頁的「市值」顯示「--」，儀表板的「目前市值」依 HOLD-R9 加總有價格的持股。
-- 依修改後的 `ui-guidelines.md`「數字」一節，「--」不另外說明原因，所以拿掉市場頁表格下方既有的兩句說明：「『--』表示還沒有取得這檔股票的價格，價格更新後就會顯示。」與「成交量的『--』表示這檔股票目前還沒有成交。」，並刪掉驗證這兩句說明的測試，例如 `Market.test.tsx` 的「explains a volume of -- for a favorite that has a price」。`frontend/src/pages/Main/Market/Market.tsx` 裡每一列給 screen reader 讀的名稱不顯示在畫面上，照舊保留。
+- 依修改後的 `ui-guidelines.md`「數字」一節，「--」不另外說明原因，所以拿掉市場頁表格下方既有的兩句說明：「『--』表示還沒有取得這檔股票的價格，價格更新後就會顯示。」與「成交量的『--』表示這檔股票目前還沒有成交。」，並刪掉驗證這兩句說明的測試，例如 `Market.test.tsx` 的「explains a volume of -- for a favorite that has a price」。`frontend/src/pages/Main/Market/Market.tsx` 裡每一列給 screen reader 讀的名稱不顯示在畫面上，所以照舊保留。
 - 替這個分支新增的每個情境加上測試，並更新 PERF-R10.1、HOLD-R4.2 與 HOLD-R9.2 這三個情境的既有測試，其中 PERF-R10.1 的前提多了 2330 的價格。PERF-R8.2 與 PERF-R8.3 的測試如果失敗，修正個股詳情頁的計算（見「做法要點」）。
 
 ### 刻意不做的事
@@ -69,7 +69,7 @@ depends_on: []
   - 只有年化報酬率與「目前市值」不說明，在 PERF-R10 與 HOLD-R9 記成例外。
   - 修改 `ui-guidelines.md` 的預設，「--」一律不另外說明原因。
 - 取捨：說明原因讓使用者知道「--」什麼時候會消失；不說明讓畫面比較簡潔。最常見的兩種情況通常很快就會消失：有持股還沒有價格時，等前端抓到價格；紀錄都在今天時，等到隔天。當沖之後沒有持股、只有現金股利紀錄、沒有任何解這幾種情況會一直顯示「--」，不說明時使用者看不出原因。
-- 結論：依使用者要求修改 `ui-guidelines.md` 的預設，「--」一律不另外說明原因。只在幾個地方記例外的話，畫面上還留著的說明會被讀成相鄰的「--」的原因，例如市場頁表格下方「『--』表示還沒有取得這檔股票的價格」會被讀成有價格的持股的年化報酬率「--」的原因，每個例外都要另外處理這種衝突。
+- 結論：使用者決定修改 `ui-guidelines.md` 的預設，「--」一律不另外說明原因。只在幾個地方記例外的話，畫面上還留著的說明會被讀成相鄰的「--」的原因，例如市場頁表格下方的「『--』表示還沒有取得這檔股票的價格」，會讓使用者以為有價格的持股的年化報酬率顯示「--」，也是因為還沒有價格，所以每記一個例外，都要另外處理畫面上這類會被誤讀的說明。
 
 ## 做法要點
 
