@@ -37,7 +37,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - A merge of `main` after the approval commit changed a spec file that the branch also changes: all of the branch's changes under `docs/specs/`.
    - Otherwise, when the deviations change spec text: the spec deviations.
 
-   Its other inputs are the plan as of the approval commit (`git show <approval commit>:docs/plans/<file>`) and the drafts the plan lists in "設計稿".
+   Its other inputs are the plan as of the approval commit (`git show <approval commit>:docs/plans/<file>`), the drafts the plan lists in "設計稿", and the differences between each screen and its draft that the user's polishing made, as the reading of the user's edits above found.
 
    Then run the code review (see `references/review.md`). Its inputs are:
    - The branch's changes.
@@ -54,4 +54,4 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
      - Each difference between a screen and its draft in "設計稿".
      - Each departure from a risky item in "做法要點", such as the deploy order or a data migration.
    - "需要你注意的地方" holds what the user must do after merging, such as rebuilding a dev image, and what a removed `tests/manual/` section checked that no test or other section checks now.
-   - "需要你做的手動檢查" lists each `tests/manual/` section that you could not run and that either the branch adds or changes or step 4 lists as affected, with the steps and expected result from that section and the reason you could not run it.
+   - "需要你做的手動檢查" lists each `tests/manual/` section that you could not run and that either the branch adds or changes or whose scenario the implementation, as it stands after the last review round, could affect, with the steps and expected result from that section and the reason you could not run it.

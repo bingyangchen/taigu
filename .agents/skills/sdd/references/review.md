@@ -3,7 +3,7 @@
 The procedures run two kinds of review. Each procedure step names the review's inputs.
 
 - The spec review looks for gaps and contradictions in spec changes. It runs as "Running a Spec Review" describes, against the checklist in "Spec Review".
-- The code review checks the branch against what the user approved or agreed to. It runs as the Code Review Loop of the `software-architect` skill, with the additions that "Code Review" gives its aspects. Its Spec Review aspect checks the code, not the spec text; in this skill, "the spec review" always means the review above.
+- The code review checks the branch against what the user approved or agreed to. It runs as the Code Review Loop of the `software-architect` skill, with the additions that "Code Review" gives its aspects. Its Spec Review aspect checks the branch against the requirements it is given, as "What the Spec Review Aspect Checks" lists; in this skill, "the spec review" always means the review above.
 
 ## Both Reviews
 
@@ -37,7 +37,7 @@ Run the Code Review Loop of the `software-architect` skill: its aspects, rounds,
 - Give both aspects the procedure step's inputs. The Spec Review aspect takes them as its requirements.
 - Give the Standard Review aspect the items under "What the Standard Review Aspect Adds".
 - Give the Spec Review aspect the items under "What the Spec Review Aspect Checks".
-- Give both aspects the item on rare situations in "Reporting Findings", and tell them to report a problem that they see in the code the branch touches even when `main` already has it, and not to report again a choice that a plan's "決策" or a change's agreed "做法" records, unless it contradicts spec text.
+- Give both aspects the items on recorded choices and on rare situations in "Reporting Findings", and tell them to report a problem that they see in the code the branch touches even when `main` already has it.
 
 The code review's reports do not mark a finding as pre-existing: decide that yourself, by the definition in "Reporting Findings", before handling the finding.
 
@@ -157,7 +157,7 @@ Checklist, each item followed by the label of the findings it produces:
 - The changes hold no rule or scenario that `references/spec-conventions.md` keeps out of a spec, and no rationale that its "Rationales" section says not to write. (Too Detailed)
 - The changes have every diagram that `references/spec-conventions.md` asks for. (Needs a Diagram)
 - Each diagram agrees with the rules it summarizes. (Wrong Behavior)
-- When the inputs include drafts, each draft shows every state that the rules describe for its screen, and nothing in it contradicts a rule. (Wrong Behavior)
+- When the inputs include drafts, each draft shows every state that the rules describe for its screen, and nothing in it contradicts a rule, apart from the differences between a screen and its draft that the inputs list as made by the user's polishing. (Wrong Behavior)
 
 The labels are:
 
