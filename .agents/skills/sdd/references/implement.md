@@ -32,7 +32,11 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
 
    Compute the deviations. Merges of `main` bring other PRs' changes into the branch, so a plain diff from the approval commit is not the list of deviations; compute them by comparing the branch's own changes then and now, `git diff $(git merge-base <approval commit> main) <approval commit>` against `git diff $(git merge-base main HEAD) HEAD`, for example with `git range-diff` or by reading the two diffs side by side.
 
-   If the deviations change spec text, run the spec review (see `references/review.md`) first. Its inputs are the plan as of the approval commit (`git show <approval commit>:docs/plans/<file>`), the drafts the plan lists in "設計稿", and, as the changes, the spec deviations, or all of the branch's changes under `docs/specs/` if a merge of `main` after the approval commit changed a spec file that the branch also changes.
+   Run the spec review (see `references/review.md`) first when either of these holds, with the changes it names:
+   - A merge of `main` after the approval commit changed a spec file that the branch also changes: all of the branch's changes under `docs/specs/`.
+   - Otherwise, when the deviations change spec text: the spec deviations.
+
+   Its other inputs are the plan as of the approval commit (`git show <approval commit>:docs/plans/<file>`) and the drafts the plan lists in "設計稿".
 
    Then run the code review (see `references/review.md`). Its inputs are:
    - The branch's changes.

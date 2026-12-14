@@ -9,7 +9,7 @@ The procedures run two kinds of review. Each procedure step names the review's i
 
 - Start a review only when every agreed edit is in place and no question about the scope of the work is waiting for the user's answer.
 - "The branch's changes" means the working tree compared with the point where the branch left `main`: `git diff $(git merge-base main HEAD)` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists. Do not point a reviewer at a commit range; it misses uncommitted work.
-- When a round's report arrives, and before resolving its findings, commit every change on the branch locally, including new files (`git add -A`), without pushing, with a message that names the review and the round, such as `Spec review round 2`. The next round reads the edits since that commit: `git diff <that commit>` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists.
+- When a round's report arrives, and before resolving its findings, commit every change on the branch locally, including new files (`git add -A`), without pushing, with a message that names the review and the round, such as `Spec review round 2`. "The edits since that commit", which the next round reviews, are `git diff <that commit>` for tracked files, plus the new files that `git ls-files --others --exclude-standard` lists.
 - Once a review loop stops, review the wording of the documents the branch adds or changes, once, with a writing skill for the documents' language if this environment offers one. The wording review changes wording only:
   - Drop every suggestion that would change what a rule, scenario, or decision says.
   - If it shows that a text can be read two ways, rewrite the text to the meaning already decided.
@@ -27,18 +27,20 @@ The procedures run two kinds of review. Each procedure step names the review's i
 
   Keep previous findings and fix summaries in the parent agent. A discovery finding that repeats an earlier finding the user already decided needs no new decision: tell the user so in one line. Unless the edits since then change what the evidence shows, reject a discovery finding that repeats one you rejected in an earlier round, with the same evidence, and tell the user in one line that you did. Handle every other discovery finding as new.
 
-- The loop stops once a round leaves no finding that holds, belongs to the changes rather than being pre-existing, and is a Wrong Behavior finding that is not rare. Such a finding may be new, or an earlier one that the verification sub-agent reports as not resolved or partly resolved. A finding settled without a fix, as the verification item above defines it, such as one the user decided to record in `roadmap.md`, does not count. Once the loop stops, start no further round, even if the round reported other findings, except a round that the wording review starts, which reopens the loop under this stop rule. A reviewer always finds something, and turning every gap into a rule pulls implementation details into the spec, which creates the next round's gaps. So in every round, and in the last one, a finding that asks the specs to gain a rule or scenario they should not hold, such as which field has focus or a boundary that mirrors one with a scenario, adds nothing, as the first case of "Handling Findings" describes.
+- The loop stops once a round leaves no finding that holds, belongs to the changes rather than being pre-existing, and is a Wrong Behavior finding that is not rare. Such a finding may be new, or an earlier one that the verification sub-agent reports as not resolved or partly resolved. A finding settled without a fix, as the verification item above defines it, such as one the user decided to record in `roadmap.md`, does not count. Once the loop stops, start no further round, even if the round reported other findings, except a round that the wording review or a code review fix starts, which reopens the loop under this stop rule. A reviewer always finds something, and turning every gap into a rule pulls implementation details into the spec, which creates the next round's gaps. So in every round, and in the last one, a finding that asks the specs to gain a rule or scenario they should not hold, such as which field has focus or a boundary that mirrors one with a scenario, adds nothing, as the first case of "Handling Findings" describes.
 
 ## Code Review
 
 Run the Code Review Loop of the `software-architect` skill: its aspects, rounds, prompts, report formats, and stop condition apply as that skill describes. When you write each aspect's prompt:
 
-- The command that gives the scope is the one for the branch's changes, as "Both Reviews" describes, and the Verification's command for your fixes is the one for the edits since the commit that the previous round made.
+- The command that gives the scope is the one for the branch's changes, as "Both Reviews" describes, and the Verification's command for your fixes is the one for the edits since the commit that the previous code review round made.
 - Give the Standard Review the items under "What the Standard Review Adds".
 - Give the Spec Review the procedure step's inputs as its requirements, together with the items under "What the Spec Review Checks".
-- Tell both aspects not to report a rare situation, as "Reporting Findings" defines it, unless its result loses the user's data, gets an amount wrong, or breaks access control, and not to report again a choice that a plan's "決策" or a change's agreed "做法" records, unless it contradicts spec text.
+- Tell both aspects to report a problem that they see in the code the branch touches even when `main` already has it, and not to report again a choice that a plan's "決策" or a change's agreed "做法" records, unless it contradicts spec text.
 
 The code review's reports do not mark a finding as pre-existing: decide that yourself, by the definition in "Reporting Findings", before handling the finding.
+
+If resolving a code review finding changes the meaning of spec text, run a spec review round with the edits under `docs/specs/` since the commit that the code review round made as the changes, and the spec review inputs that the procedure step names, before the next code review round.
 
 ### What the Standard Review Adds
 
@@ -49,6 +51,7 @@ The code review's reports do not mark a finding as pre-existing: decide that you
 
 Every code review:
 
+- A rare situation, as "Reporting Findings" defines it, is not reported unless its result loses the user's data, gets an amount wrong, or breaks access control.
 - The code has no correctness problem, such as an unhandled exception, lost data, or a missed permission check.
 - Every test asserts its scenario's 結果; `make check-scenarios` only matches scenario IDs to tests. No scenario that an automated test could assert relies on a `tests/manual/` section alone, as `references/spec-conventions.md` describes for choosing a level.
 - The code respects the constraints recorded where `references/spec-conventions.md` places them, such as checking Free quotas through the entitlements service before a write, and UI code follows `ui-guidelines.md`.
