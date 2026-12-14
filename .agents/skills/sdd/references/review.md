@@ -36,8 +36,8 @@ Run the Code Review Loop of the `software-architect` skill: its aspects, rounds,
 - The command that gives the scope is the one for the branch's changes, as "Both Reviews" describes, and the Verification's command for your fixes is the one for the edits since the commit that the previous code review round made.
 - Give both aspects the procedure step's inputs. The Spec Review aspect takes them as its requirements.
 - Give the Standard Review aspect the items under "What the Standard Review Aspect Adds".
-- Give the Spec Review aspect the items under "What the Spec Review Aspect Checks", and the item on rare situations in "Reporting Findings".
-- Tell both aspects to report a problem that they see in the code the branch touches even when `main` already has it, and not to report again a choice that a plan's "決策" or a change's agreed "做法" records, unless it contradicts spec text.
+- Give the Spec Review aspect the items under "What the Spec Review Aspect Checks".
+- Give both aspects the item on rare situations in "Reporting Findings", and tell them to report a problem that they see in the code the branch touches even when `main` already has it, and not to report again a choice that a plan's "決策" or a change's agreed "做法" records, unless it contradicts spec text.
 
 The code review's reports do not mark a finding as pre-existing: decide that yourself, by the definition in "Reporting Findings", before handling the finding.
 
@@ -45,6 +45,7 @@ If resolving a code review finding changes the meaning of spec text, run a spec 
 
 ### What the Standard Review Aspect Adds
 
+- The code has no correctness problem, such as an unhandled exception, lost data, or a missed permission check.
 - Each decision, constraint, or mechanism that code must keep, or the tested behavior it rests on, that the branch adds or alters is recorded where and as `references/spec-conventions.md` says, and no record of changed or removed code, in a comment or in `architecture.md`, is left out of date.
 - Every screen built from a draft uses the shared components in `frontend/src/components/` and the design tokens in `frontend/src/styles/`, and no class, color, or size value is copied from a draft's own CSS into `frontend/`. A look that the plan approves as a decision belongs in a token or a variant of a shared component, not in a value local to one screen.
 
@@ -52,7 +53,6 @@ If resolving a code review finding changes the meaning of spec text, run a spec 
 
 Every code review:
 
-- The code has no correctness problem, such as an unhandled exception, lost data, or a missed permission check.
 - Every test asserts its scenario's 結果; `make check-scenarios` only matches scenario IDs to tests. No scenario that an automated test could assert relies on a `tests/manual/` section alone, as `references/spec-conventions.md` describes for choosing a level.
 - The code respects the constraints recorded where `references/spec-conventions.md` places them, such as checking Free quotas through the entitlements service before a write, and UI code follows `ui-guidelines.md`.
 - Database migrations and API changes keep the frontend in production working while the API server and the frontend deploy at different times (see the deployment section of `architecture.md`), and match what the plan's "做法要點" or the agreed "做法" says about them.
@@ -61,8 +61,9 @@ Every code review:
 
 For an implementation, also:
 
-- The code carries out every scenario of the specs that this branch changes, as written, and follows the plan's "做法要點".
-- Every screen listed in the plan's "設計稿" has every state that its draft shows, with the draft's copy. Layout and visual details are left to the user's polishing, so the review does not compare them.
+- The code carries out every scenario of the specs that this branch changes, as written.
+- The code follows every risky item of the plan's "做法要點", such as the deploy order or a data migration. A departure from another item that changes no spec'd behavior is an implementation choice, not a gap.
+- Every screen listed in the plan's "設計稿" has every state that its draft shows, with the draft's copy, apart from the differences the user's polishing made. Layout and visual details are left to the user's polishing, so the review does not compare them.
 
 For a change, also:
 
@@ -95,10 +96,10 @@ Handle each finding that holds by the first of these cases that applies. Where t
 - A pre-existing problem: ask the user about each, like an open question, with one of these recommendations:
   - Fold it into this work, when it lies in a part of a document or of the code that the work already adds to or rewrites, such as a requirement, a section, a function, a class, or a style rule, and the fix is small.
   - Otherwise, record it in `roadmap.md` for a later plan (see `references/roadmap-conventions.md`). Record it on the branch you are working on, in the same PR as this work, so the user reviews it with the rest of the PR instead of in a separate one. Only when you are working on `main` itself, record it through its own trivial PR.
-- A code review finding that the code departs from the specs, from other text that the user approved or agreed to, such as the plan or the agreed "做法", or from a recorded constraint, or that it has a correctness problem: fix the branch so that the situation goes right. Where the finding cites a text, fix what departs from it: the code, or, in a change, spec text on the branch that differs from the agreed "Spec 變更". For user-visible behavior that no scenario describes, where `references/spec-conventions.md` lets a spec hold it, settle with the user whether the code or the specs change. In an implementation, a departure from the plan's "做法要點" that changes no spec'd behavior may stay instead; step 7 of `references/implement.md` says which departures the PR body lists.
+- A code review finding that the code departs from the specs, from other text that the user approved or agreed to, such as the plan or the agreed "做法", or from a recorded constraint, or that it has a correctness problem: fix the branch so that the situation goes right. Where the finding cites a text, fix what departs from it: the code, or, in a change, spec text on the branch that differs from the agreed "Spec 變更". For user-visible behavior that no scenario describes, where `references/spec-conventions.md` lets a spec hold it, settle with the user whether the code or the specs change. In an implementation, to keep a departure from a risky item of the plan's "做法要點" that changes no spec'd behavior, ask the user; step 7 of `references/implement.md` lists each kept departure in the PR body.
 - A code review finding that a test does not assert its scenario's 結果, or that a scenario is verified at the wrong level: fix the test so that it asserts the 結果, or verify the scenario at the level that `references/spec-conventions.md` asks for.
 - A code review finding that a record is missing or out of date: write or update the record where `references/spec-conventions.md` places it.
-- A code review finding that a screen leaves out a state that its draft shows, or that its copy differs from the draft's: make the screen match the draft, or keep the difference and list it in the PR body as the procedure describes, with the reason.
+- A code review finding that a screen leaves out a state that its draft shows, or that its copy differs from the draft's: make the screen match the draft. To keep the difference instead, ask the user, stating the reason; the PR body lists a kept difference as the procedure describes.
 - Any other code review finding: handle it as the `software-architect` skill describes.
 - A spec review's other Wrong Behavior or Unverifiable finding, or in a backfill any other gap or contradiction:
   - In a plan, write it into "還沒定案的問題" and settle it with the user like any other open question.

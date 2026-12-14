@@ -17,7 +17,8 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Give every scenario that the branch adds or modifies a test or a `tests/manual/` section, choosing the level as `references/spec-conventions.md` describes. A test names the scenario ID as `references/spec-conventions.md` describes, and a `tests/manual/` section has concrete steps against the actual implementation and the expected result taken from the scenario.
    - Update the steps of every existing section whose scenario the branch changed.
    - Run the checks and make them pass, as `SKILL.md` defines.
-   - Run every manual check you can (start the app with `make start`, open `https://local.taigu.tw`, drive a browser), and fix failures before moving on. If a check fails and you cannot fix it, stop and tell the user.
+   - List every `tests/manual/` section whose scenario the implementation could affect, other than the sections that the branch adds or changes.
+   - Run every manual check you can, including the sections on that list (start the app with `make start`, open `https://local.taigu.tw`, drive a browser), and fix failures before moving on. If a check fails and you cannot fix it, stop and tell the user.
 5. Before the review, make sure the branch contains all of the following, then run the checks again and make them pass:
    - The code, the tests, and the `tests/manual/` sections from step 4.
    - Every deviation, in the specs and the plan.
@@ -42,14 +43,15 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - The branch's changes.
    - The plan and the specs as of the approval commit (`git show <approval commit>:<path>`).
    - The deviations.
+   - The differences between each screen and its draft that the user's polishing made, as the reading of the user's edits above found.
 
-   Handle the findings of both reviews as "Handling Findings" in `references/review.md` describes for an implementation, which includes running the checks and the manual checks again after any fix. List every `tests/manual/` section whose scenario the implementation could affect, other than the sections that the branch adds or changes, and run each one you have not run.
+   Handle the findings of both reviews as "Handling Findings" in `references/review.md` describes for an implementation, which includes running the checks and the manual checks again after any fix.
 
 7. Tell the user the work is ready and stop. When the user instructs a push, commit and push, rewrite the PR body from `templates/pr-plan.md`, and mark the PR ready for review (`gh pr ready`). Write the body against the approval commit, not the branch's history: describe the final state, and leave out problems that were found and fixed on the branch. Write it as "Rules That Apply Everywhere" in `SKILL.md` describes for a PR body.
    - The body keeps the "目標" paragraph, the link to the approval commit, and any section that another rule requires, such as the list of plans that "Rules That Apply Everywhere" in `SKILL.md` asks for when the PR also edits this skill. The link points at the commit, not the branch, because GitHub deletes the branch on merge, and the plan file moves to the archive.
-   - "與 Plan 不同的地方" lists the following, as they stand after the last review round. Draw them from the spec and plan deviations recomputed as step 6 describes, from the differences between a screen and its draft that step 6's reading of the user's edits found or the code review reported, and from the departures from "做法要點" that the code review reported. Leave other implementation choices out: the user does not approve them, and the diff shows them.
+   - "與 Plan 不同的地方" lists the following, as they stand after the last review round. Draw them from the spec and plan deviations recomputed as step 6 describes, from the differences between a screen and its draft that step 6's reading of the user's edits found or that the user decided to keep after the code review, and from the departures from "做法要點" that the user decided to keep after the code review. Leave other implementation choices out: the user does not approve them, and the diff shows them.
      - Each one that changes spec'd behavior.
      - Each difference between a screen and its draft in "設計稿".
      - Each departure from a risky item in "做法要點", such as the deploy order or a data migration.
    - "需要你注意的地方" holds what the user must do after merging, such as rebuilding a dev image, and what a removed `tests/manual/` section checked that no test or other section checks now.
-   - "需要你做的手動檢查" lists each `tests/manual/` section that you could not run and that either the branch adds or changes or step 6 lists as affected, with the steps and expected result from that section and the reason you could not run it.
+   - "需要你做的手動檢查" lists each `tests/manual/` section that you could not run and that either the branch adds or changes or step 4 lists as affected, with the steps and expected result from that section and the reason you could not run it.
