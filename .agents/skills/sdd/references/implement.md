@@ -30,16 +30,16 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Where a screen now differs from its draft in "設計稿", that difference is a deviation too, recorded in the PR body and not by editing the draft.
    - Give every added or changed scenario a test or a `tests/manual/` section as in step 4, run the checks again, and rerun every manual check that the edits could affect.
 
-   Run the code review (see `references/review.md`). Its inputs are:
+   Compute the deviations. Merges of `main` bring other PRs' changes into the branch, so a plain diff from the approval commit is not the list of deviations; compute them by comparing the branch's own changes then and now, `git diff $(git merge-base <approval commit> main) <approval commit>` against `git diff $(git merge-base main HEAD) HEAD`, for example with `git range-diff` or by reading the two diffs side by side.
+
+   If the deviations change spec text, run the spec review (see `references/review.md`) first. Its inputs are the plan as of the approval commit (`git show <approval commit>:docs/plans/<file>`), the drafts the plan lists in "設計稿", and, as the changes, the spec deviations, or all of the branch's changes under `docs/specs/` if a merge of `main` after the approval commit changed a spec file that the branch also changes.
+
+   Then run the code review (see `references/review.md`). Its inputs are:
    - The branch's changes.
    - The plan and the specs as of the approval commit (`git show <approval commit>:<path>`).
-   - The deviations. Merges of `main` bring other PRs' changes into the branch, so a plain diff from the approval commit is not the list of deviations; compute them by comparing the branch's own changes then and now, `git diff $(git merge-base <approval commit> main) <approval commit>` against `git diff $(git merge-base main HEAD) HEAD`, for example with `git range-diff` or by reading the two diffs side by side.
+   - The deviations.
 
-   Give the sub-agent the spec review's checklist as well, and tell it which changes the spec review covers:
-   - Normally, the spec deviations. If there are none, it skips the spec review.
-   - If a merge of `main` after the approval commit changed a spec file that the branch also changes, all of the branch's changes under `docs/specs/`.
-
-   Fix code that does not match its spec, and run every `tests/manual/` section that the code review lists and that you have not run. Handle the findings of both reviews as "Handling Findings" in `references/review.md` describes for an implementation, which includes running the checks and the manual checks again after any fix.
+   Handle the findings of both reviews as "Handling Findings" in `references/review.md` describes for an implementation, which includes running the checks and the manual checks again after any fix. List every `tests/manual/` section whose scenario the implementation could affect, other than the sections that the branch adds or changes, and run each one you have not run.
 
 7. Tell the user the work is ready and stop. When the user instructs a push, commit and push, rewrite the PR body from `templates/pr-plan.md`, and mark the PR ready for review (`gh pr ready`). Write the body against the approval commit, not the branch's history: describe the final state, and leave out problems that were found and fixed on the branch. Write it as "Rules That Apply Everywhere" in `SKILL.md` describes for a PR body.
    - The body keeps the "目標" paragraph, the link to the approval commit, and any section that another rule requires, such as the list of plans that "Rules That Apply Everywhere" in `SKILL.md` asks for when the PR also edits this skill. The link points at the commit, not the branch, because GitHub deletes the branch on merge, and the plan file moves to the archive.
@@ -48,4 +48,4 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
      - Each difference between a screen and its draft in "設計稿".
      - Each departure from a risky item in "做法要點", such as the deploy order or a data migration.
    - "需要你注意的地方" holds what the user must do after merging, such as rebuilding a dev image, and what a removed `tests/manual/` section checked that no test or other section checks now.
-   - "需要你做的手動檢查" lists each `tests/manual/` section that you could not run and that either the branch adds or changes or the code review lists as affected, with the steps and expected result from that section and the reason you could not run it.
+   - "需要你做的手動檢查" lists each `tests/manual/` section that you could not run and that either the branch adds or changes or step 6 lists as affected, with the steps and expected result from that section and the reason you could not run it.

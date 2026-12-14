@@ -35,7 +35,7 @@ A change is made in one session. The user agrees to what it does before any code
 
 5. Implement. While implementing, the following rules apply:
    - If `main` moves, merge it into the branch. A conflict in a spec whose resolution alters the agreed "Spec 變更" is agreed with the user again, as the next item describes.
-   - If the "做法" or the behavior that the "Spec 變更" describes has to change, agree the new text with the user before going on. A spec edit that needs no agreement, as step 3 lists, updates the agreed text in place instead: list the update to the user in one line. The code review in step 7 runs the spec review over every spec change, including ones made after step 4.
+   - If the "做法" or the behavior that the "Spec 變更" describes has to change, agree the new text with the user before going on. A spec edit that needs no agreement, as step 3 lists, updates the agreed text in place instead: list the update to the user in one line. The spec review in step 7 covers every spec change, including ones made after step 4.
    - If the change turns out to need what a plan buys, stop and recommend a plan, as `SKILL.md` describes.
    - In a capability that has no spec yet, the change must keep every behavior other than what the agreed "問題" describes. If it cannot, stop and tell the user that the capability needs a backfill first.
 6. Test the branch:
@@ -45,9 +45,8 @@ A change is made in one session. The user agrees to what it does before any code
    - Run the checks and make them pass, as `SKILL.md` defines.
    - List every scenario in `tests/manual/` whose behavior the change could affect, plus any check the change itself needs. Run every check you can, and fix failures before moving on. If a check fails and you cannot fix it, stop and tell the user.
    - If the branch changes what a screen shows, that is, its layout, states, or copy, tell the user which screens changed, with their URLs on `https://local.taigu.tw`, and wait until the user says they have finished polishing them before step 7. Then read the user's edits, give every added or changed scenario a test or a `tests/manual/` section, run the checks again, and rerun every manual check that the edits could affect. An edit of the user's that changes behavior or copy that a spec states updates the "Spec 變更" with the user's agreement, and a screen that now differs from the draft that the "做法" names is listed in the PR body. Confirm with the user which differences from the draft the polishing made.
-7. Run the code review (see `references/review.md`). Its inputs are the branch's changes, the "問題", "做法", and "Spec 變更" that the user agreed to, word for word, and the differences between each screen and its draft that the user confirmed in step 6. If the branch changes anything under `docs/specs/`, give the sub-agent the spec review's checklist as well, and tell it to run the spec review with all of the branch's changes under `docs/specs/` as the changes. Then:
-   - Fix code that does not match the agreed text or the specs, and run every manual check that the review lists and step 6 missed.
-   - Handle the findings as "Handling Findings" in `references/review.md` describes for a change.
+7. If the branch changes anything under `docs/specs/`, run the spec review (see `references/review.md`) again, with all of the branch's changes under `docs/specs/` as the changes and the inputs that step 4 names. Then run the code review (see `references/review.md`). Its inputs are the branch's changes, the "問題", "做法", and "Spec 變更" that the user agreed to, word for word, and the differences between each screen and its draft that the user confirmed in step 6. Then:
+   - Handle the findings of both reviews as "Handling Findings" in `references/review.md` describes for a change.
    - If a finding shows that the change alters spec'd behavior that the agreed "Spec 變更" does not name, agree it with the user as step 5 describes.
 8. Tell the user the work is ready and stop. When the user instructs a push, commit, push, and open the PR:
    - Title: `<English title>`.

@@ -26,7 +26,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Write a section in `tests/manual/` for every scenario that no test covers.
    - Run the checks and make them pass, as `SKILL.md` defines, and run every manual check you can, as step 4 of `references/implement.md` describes.
    - A manual check that fails means the spec misdescribes `main` or `main` has a bug: fix the spec, or handle the bug as step 4 of this procedure does.
-7. Run the code review (see `references/review.md`). Its inputs are the branch's changes. Handle the findings as "Handling Findings" in `references/review.md` describes for a backfill.
+7. Run the spec review (see `references/review.md`) with every requirement of the new spec as the changes, then the code review, whose input is the branch's changes. Handle the findings of both as "Handling Findings" in `references/review.md` describes for a backfill.
 8. Tell the user the work is ready and stop. When the user instructs a push, commit, push, and open the PR:
    - Title: `[backfill] <English capability name>`.
    - Body: `templates/pr-backfill.md`, written as "Rules That Apply Everywhere" in `SKILL.md` describes for a PR body.
