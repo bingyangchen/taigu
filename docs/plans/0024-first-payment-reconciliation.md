@@ -1,7 +1,7 @@
 ---
 id: "0024"
 title: first-payment-reconciliation
-status: draft
+status: approved
 specs:
   - billing.md
   - admin.md
