@@ -2,7 +2,9 @@
 
 import { expect, test } from "vitest";
 
+import { makeHoldings } from "../testing/holdings";
 import type { MarketSort, StockInfo, TradeRecord } from "../types";
+import { addDays, getTodayDateString } from "./date";
 import {
   makeDailyHistory,
   makeVisibleMarketSids,
@@ -75,7 +77,8 @@ function makeContext(
     tab: "favorites",
     searchText: "",
     sort,
-    stockWarehouse: {},
+    sidInventoryMap: {},
+    sidSharesMap: {},
     favorites: [],
     sidStockInfoMap: {},
     sidTradeRecordsMap: {},
@@ -117,11 +120,11 @@ test("sorts by price in either direction", () => {
 test("[FAV-R8.4] keeps a holding without a price last when market value is reversed", () => {
   const holdings: Partial<MarketStocksContext> = {
     tab: "holding",
-    stockWarehouse: {
-      "2330": Array<number>(500).fill(500),
-      "2317": Array<number>(1000).fill(150),
-      "6789": Array<number>(100).fill(30),
-    },
+    ...makeHoldings({
+      "2330": [[500, 500]],
+      "2317": [[1000, 150]],
+      "6789": [[100, 30]],
+    }),
     sidStockInfoMap: {
       "2330": makeStockInfo("2330", "台積電", 600),
       "2317": makeStockInfo("2317", "鴻海", 200),
@@ -142,11 +145,11 @@ test("[FAV-R8.4] keeps a holding without a price last when market value is rever
 test("[FAV-R8.6] keeps a delisted holding last by the change in either direction", () => {
   const holdings: Partial<MarketStocksContext> = {
     tab: "holding",
-    stockWarehouse: {
-      "2330": Array<number>(1000).fill(500),
-      "2317": Array<number>(1000).fill(150),
-      "2888": Array<number>(1000).fill(10),
-    },
+    ...makeHoldings({
+      "2330": [[1000, 500]],
+      "2317": [[1000, 150]],
+      "2888": [[1000, 10]],
+    }),
     sidStockInfoMap: {
       "2330": makeStockInfo("2330", "台積電", 606, 6),
       "2317": makeStockInfo("2317", "鴻海", 196, -4),
@@ -164,13 +167,7 @@ test("[FAV-R8.6] keeps a delisted holding last by the change in either direction
 
 // Two buys a year ago, since a stock needs at least two trade records for a return rate.
 function makeYearOldBuys(sid: string, shares: number, price: number): TradeRecord[] {
-  const date = new Date();
-  date.setDate(date.getDate() - 365);
-  const dealTime = [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
+  const dealTime = addDays(getTodayDateString(), -365);
   return [1, 2].map((id) => ({
     id,
     deal_time: dealTime,
@@ -186,10 +183,7 @@ test("sorts holdings by their annualized returns", () => {
   // 2317 is worth more, so the order differs from the default sort by market value.
   const holdings: Partial<MarketStocksContext> = {
     tab: "holding",
-    stockWarehouse: {
-      "2330": Array<number>(1000).fill(500),
-      "2317": Array<number>(10000).fill(200),
-    },
+    ...makeHoldings({ "2330": [[1000, 500]], "2317": [[10000, 200]] }),
     sidTradeRecordsMap: {
       "2330": makeYearOldBuys("2330", 1000, 500),
       "2317": makeYearOldBuys("2317", 10000, 200),

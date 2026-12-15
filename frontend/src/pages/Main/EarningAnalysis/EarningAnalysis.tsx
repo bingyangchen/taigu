@@ -28,10 +28,10 @@ import {
 } from "../../../redux/slices/LoadStatusSlice";
 import type { EarningKind } from "../../../types";
 import Api from "../../../utils/api";
+import { getTodayDateString, getYear } from "../../../utils/date";
 import Env from "../../../utils/env";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import { navigateBack } from "../../../utils/router";
-import { getTaiwanYear } from "../../../utils/tradingSession";
 import { useSavedView, useViewSaving } from "../useListViewHistory";
 import {
   type EarningSource,
@@ -124,7 +124,7 @@ function EarningAnalysis() {
     [sidGainMap, sidYearlyGainMap, tradeRecords, cashDividendRecords],
   );
   const companyNames = useCompanyNames(source, loadStatus.status !== "ready");
-  const years = getChartYears(source, getTaiwanYear(new Date()));
+  const years = getChartYears(source, Number(getYear(getTodayDateString())));
   // A kept year that no longer has a column, such as after its records were deleted,
   // falls back to every year.
   const year =

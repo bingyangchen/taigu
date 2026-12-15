@@ -2,11 +2,11 @@
 
 import { describe, expect, test } from "vitest";
 
-import { dateStringToDate, getDateStringList, isWeekend } from "../utils/date";
+import { getDateStringList, isWeekend } from "../utils/date";
 import { makeDateAxisLabel } from "./dateAxisLabel";
 
 function makeDailyDates(firstDate: string, lastDate: string): string[] {
-  return getDateStringList(dateStringToDate(firstDate), dateStringToDate(lastDate));
+  return getDateStringList(firstDate, lastDate);
 }
 
 // Returns each labeled date with its label, in axis order.

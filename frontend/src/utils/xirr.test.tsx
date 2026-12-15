@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { DEVICE_CLOCKS, setTaiwanTime, switchTimeZone } from "../testing/timeZone";
 import type { CashDividendRecord, TradeRecord } from "../types";
 import { calculateXirr } from "./xirr";
 
@@ -112,3 +113,14 @@ test("keeps the terms within floating-point range near −100%", () => {
     calculateXirr([trade(365 * 50, 1000, 100), trade(1, 1000, 100)], [], [], 1),
   ).toBe(-0.99);
 });
+
+test.each(DEVICE_CLOCKS)(
+  "counts the days up to Taiwan's today ($timeZone, $time in Taiwan)",
+  ({ timeZone, time }) => {
+    switchTimeZone(timeZone);
+    setTaiwanTime(`2026-08-03T${time}`);
+    const buy = { ...trade(0, 1000, 100), deal_time: "2025-08-03" };
+
+    expect(calculateXirr([buy], [], [], 110_000)).toBeCloseTo(0.1, 6);
+  },
+);

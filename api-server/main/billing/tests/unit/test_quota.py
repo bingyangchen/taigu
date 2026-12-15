@@ -9,12 +9,12 @@ from django.utils import timezone
 from main.account.models import User
 from main.billing.models import Plan
 from main.billing.services.entitlements import serialize_entitlements
-from main.billing.tests.clock import TAIPEI, freeze_time
 from main.billing.tests.profiles import (
     create_trialing_profile,
     create_unsubscribed_profile,
 )
 from main.cash_dividend.models import CashDividendRecord
+from main.core.tests.clock import TAIPEI, freeze_time
 from main.favorite.models import Favorite
 from main.favorite.views import create_or_delete_favorite, list_favorites
 from main.market.models import Security

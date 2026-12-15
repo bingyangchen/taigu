@@ -9,6 +9,7 @@ import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
 import { store } from "../../redux/store";
 import { queryByCombinedText } from "../../testing/combinedText";
 import { advanceFakeTime } from "../../testing/fakeTime";
+import { makeHoldings } from "../../testing/holdings";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import { stubWorker } from "../../testing/worker";
@@ -129,16 +130,13 @@ beforeAll(() => {
   stubWorker(() => ({
     tradeRecords: hasHolding ? [HOLDING] : [],
     sidTradeRecordsMap: hasHolding ? { "2330": [HOLDING] } : {},
-    stockWarehouse: hasHolding ? { "2330": Array(1000).fill(1000) } : {},
+    ...makeHoldings(hasHolding ? { "2330": [[1000, 1000]] } : {}),
     sidCashInvestedMap: hasHolding ? { "2330": 1_000_000 } : {},
-    sidHandlingFeeMap: hasHolding ? { "2330": 1425 } : {},
     sidGainMap: {},
     sidYearlyGainMap: {},
     totalCashInvested: hasHolding ? 1_000_000 : 0,
     grossHandlingFee: hasHolding ? 1425 : 0,
     cashInvestedChartData: [],
-    tradeVolumeChartData: [],
-    averageCashInvested: 0,
   }));
   const toastRoot = document.createElement("div");
   toastRoot.id = "toast-root";

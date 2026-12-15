@@ -56,7 +56,8 @@ const ONBOARDING_FEATURES = [
 
 function Dashboard() {
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
-  const stockWarehouse = useAppSelector((state) => state.tradeRecord.stockWarehouse);
+  const sidInventoryMap = useAppSelector((state) => state.tradeRecord.sidInventoryMap);
+  const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
   const totalCashInvested = useAppSelector(
     (state) => state.tradeRecord.totalCashInvested,
   );
@@ -96,10 +97,7 @@ function Dashboard() {
   // The charts are built only when their data changes, so the animation above does not
   // make ECharts redraw them on every frame.
   const cashInvestedLineChart = useMemo(() => {
-    const allData = cashInvestedChartData.map((row) => ({
-      date: row[0] as string,
-      value: row[1] as number,
-    }));
+    const allData = cashInvestedChartData.map(([date, value]) => ({ date, value }));
     const filteredData = allData.slice(-Math.min(dashboardDaysToShow, allData.length));
     return (
       <SimpleCashInvestedLineChart
@@ -110,8 +108,8 @@ function Dashboard() {
   }, [cashInvestedChartData, dashboardDaysToShow]);
 
   const sidMarketValueMap = useMemo(
-    () => getSidMarketValueMap(sidStockInfoMap, stockWarehouse),
-    [sidStockInfoMap, stockWarehouse],
+    () => getSidMarketValueMap(sidStockInfoMap, sidInventoryMap, sidSharesMap),
+    [sidStockInfoMap, sidInventoryMap, sidSharesMap],
   );
   const totalMarketValue = useMemo(
     () => getTotalMarketValue(sidMarketValueMap),
@@ -233,7 +231,7 @@ function Dashboard() {
 
   const renderFull = (): ReactElement => {
     // HOLD-R9
-    const hasHoldings = Object.keys(stockWarehouse).length > 0;
+    const hasHoldings = Object.keys(sidInventoryMap).length > 0;
     return (
       <div className={styles.main}>
         <SpeedDial />

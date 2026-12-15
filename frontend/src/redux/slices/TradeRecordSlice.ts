@@ -15,16 +15,14 @@ import type { RootState } from "../store";
 const initialState: TradeRecordState = {
   tradeRecords: [],
   sidTradeRecordsMap: {},
-  sidHandlingFeeMap: {},
+  sidInventoryMap: {},
+  sidSharesMap: {},
+  sidCashInvestedMap: {},
   sidGainMap: {},
   sidYearlyGainMap: {},
-  sidCashInvestedMap: {},
-  stockWarehouse: {},
   totalCashInvested: 0,
   grossHandlingFee: 0,
   cashInvestedChartData: [],
-  tradeVolumeChartData: [],
-  averageCashInvested: 0,
   hasLoaded: false,
   didLoadFail: false,
   isWaiting: false,
@@ -118,18 +116,7 @@ export const tradeRecordSlice = createSlice({
         state.isWaiting = true;
       })
       .addCase(fetchAllTradeRecords.fulfilled, (state, action) => {
-        state.tradeRecords = action.payload.tradeRecords;
-        state.sidTradeRecordsMap = action.payload.sidTradeRecordsMap;
-        state.sidHandlingFeeMap = action.payload.sidHandlingFeeMap;
-        state.sidGainMap = action.payload.sidGainMap;
-        state.sidYearlyGainMap = action.payload.sidYearlyGainMap;
-        state.stockWarehouse = action.payload.stockWarehouse;
-        state.sidCashInvestedMap = action.payload.sidCashInvestedMap;
-        state.totalCashInvested = action.payload.totalCashInvested;
-        state.grossHandlingFee = action.payload.grossHandlingFee;
-        state.cashInvestedChartData = action.payload.cashInvestedChartData;
-        state.tradeVolumeChartData = action.payload.tradeVolumeChartData;
-        state.averageCashInvested = action.payload.averageCashInvested;
+        Object.assign(state, action.payload);
         state.hasLoaded = true;
         state.isWaiting = false;
       })
@@ -142,18 +129,7 @@ export const tradeRecordSlice = createSlice({
         state.isWaiting = true;
       })
       .addCase(createRecord.fulfilled, (state, action) => {
-        state.tradeRecords = action.payload.tradeRecords;
-        state.sidTradeRecordsMap = action.payload.sidTradeRecordsMap;
-        state.sidHandlingFeeMap = action.payload.sidHandlingFeeMap;
-        state.sidGainMap = action.payload.sidGainMap;
-        state.sidYearlyGainMap = action.payload.sidYearlyGainMap;
-        state.stockWarehouse = action.payload.stockWarehouse;
-        state.sidCashInvestedMap = action.payload.sidCashInvestedMap;
-        state.totalCashInvested = action.payload.totalCashInvested;
-        state.grossHandlingFee = action.payload.grossHandlingFee;
-        state.cashInvestedChartData = action.payload.cashInvestedChartData;
-        state.tradeVolumeChartData = action.payload.tradeVolumeChartData;
-        state.averageCashInvested = action.payload.averageCashInvested;
+        Object.assign(state, action.payload);
         state.isWaiting = false;
       })
       .addCase(createRecord.rejected, (state) => {
@@ -164,18 +140,7 @@ export const tradeRecordSlice = createSlice({
         state.isWaiting = true;
       })
       .addCase(updateRecord.fulfilled, (state, action) => {
-        state.tradeRecords = action.payload.tradeRecords;
-        state.sidTradeRecordsMap = action.payload.sidTradeRecordsMap;
-        state.sidHandlingFeeMap = action.payload.sidHandlingFeeMap;
-        state.sidGainMap = action.payload.sidGainMap;
-        state.sidYearlyGainMap = action.payload.sidYearlyGainMap;
-        state.stockWarehouse = action.payload.stockWarehouse;
-        state.sidCashInvestedMap = action.payload.sidCashInvestedMap;
-        state.totalCashInvested = action.payload.totalCashInvested;
-        state.grossHandlingFee = action.payload.grossHandlingFee;
-        state.cashInvestedChartData = action.payload.cashInvestedChartData;
-        state.tradeVolumeChartData = action.payload.tradeVolumeChartData;
-        state.averageCashInvested = action.payload.averageCashInvested;
+        Object.assign(state, action.payload);
         state.isWaiting = false;
       })
       .addCase(updateRecord.rejected, (state) => {
@@ -186,18 +151,7 @@ export const tradeRecordSlice = createSlice({
         state.isWaiting = true;
       })
       .addCase(deleteRecord.fulfilled, (state, action) => {
-        state.tradeRecords = action.payload.tradeRecords;
-        state.sidTradeRecordsMap = action.payload.sidTradeRecordsMap;
-        state.sidHandlingFeeMap = action.payload.sidHandlingFeeMap;
-        state.sidGainMap = action.payload.sidGainMap;
-        state.sidYearlyGainMap = action.payload.sidYearlyGainMap;
-        state.stockWarehouse = action.payload.stockWarehouse;
-        state.sidCashInvestedMap = action.payload.sidCashInvestedMap;
-        state.totalCashInvested = action.payload.totalCashInvested;
-        state.grossHandlingFee = action.payload.grossHandlingFee;
-        state.cashInvestedChartData = action.payload.cashInvestedChartData;
-        state.tradeVolumeChartData = action.payload.tradeVolumeChartData;
-        state.averageCashInvested = action.payload.averageCashInvested;
+        Object.assign(state, action.payload);
         state.isWaiting = false;
       })
       .addCase(deleteRecord.rejected, (state) => {

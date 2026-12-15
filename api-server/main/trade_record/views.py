@@ -1,9 +1,10 @@
 import json
-from datetime import datetime
+from datetime import date, datetime
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.http import HttpRequest, JsonResponse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from main.billing.services.entitlements import (
@@ -19,6 +20,8 @@ from main.market.models import Security
 from main.trade_record.models import TradeRecord
 
 TRADE_RECORD_SUBJECT = DataChangeLog.Subject.TRADE_RECORD
+_INVALID_DEAL_DATE_MESSAGE = "Invalid deal date"
+_FUTURE_DEAL_DATE_MESSAGE = "Deal date must not be later than today"
 
 
 @require_login
@@ -115,6 +118,10 @@ def _create(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"message": "Deal price must be positive"}, status=400)
     if handling_fee < 0:
         return JsonResponse({"message": "Handling fee must be positive"}, status=400)
+    try:
+        deal_date = _parse_deal_date(deal_time)
+    except _InvalidDealDateError as error:
+        return JsonResponse({"message": str(error)}, status=400)
 
     try:
         assert_can_create_trade_record(request.user)
@@ -131,7 +138,7 @@ def _create(request: HttpRequest) -> JsonResponse:
         record = TradeRecord.objects.create(
             owner=request.user,
             security=security,
-            deal_time=datetime.strptime(str(deal_time), "%Y-%m-%d").date(),
+            deal_time=deal_date,
             deal_price=float(deal_price),
             deal_quantity=int(deal_quantity),
             handling_fee=int(handling_fee),
@@ -173,6 +180,10 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
         return JsonResponse({"message": "Deal price must be positive"}, status=400)
     if handling_fee < 0:
         return JsonResponse({"message": "Handling fee must be positive"}, status=400)
+    try:
+        deal_date = _parse_deal_date(deal_time)
+    except _InvalidDealDateError as error:
+        return JsonResponse({"message": str(error)}, status=400)
 
     try:
         security = Security.objects.get(pk=str(sid))
@@ -184,7 +195,7 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
             pk=int(id), owner=request.user
         )
         record.security = security
-        record.deal_time = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
+        record.deal_time = deal_date
         record.deal_price = float(deal_price)
         record.deal_quantity = int(deal_quantity)
         record.handling_fee = int(handling_fee)
@@ -226,6 +237,21 @@ def _full_snapshot_response(request: HttpRequest, last_revision: int) -> JsonRes
             "is_full_snapshot": True,
         }
     )
+
+
+class _InvalidDealDateError(Exception):
+    pass
+
+
+def _parse_deal_date(deal_time: object) -> date:
+    try:
+        deal_date = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
+    except ValueError as error:
+        raise _InvalidDealDateError(_INVALID_DEAL_DATE_MESSAGE) from error
+    # REC-R1 counts today in Taiwan, and TIME_ZONE is Asia/Taipei.
+    if deal_date > timezone.localdate():
+        raise _InvalidDealDateError(_FUTURE_DEAL_DATE_MESSAGE)
+    return deal_date
 
 
 def _serialize_trade_record(record: TradeRecord) -> dict:

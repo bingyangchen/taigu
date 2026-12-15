@@ -17,15 +17,18 @@ import stockInfo from "../../redux/slices/StockInfoSlice";
 import { getByCombinedText } from "../../testing/combinedText";
 import { mockNetworkStatus } from "../../testing/network";
 import { getCurrentPath, pressBack, TestRouter } from "../../testing/router";
+import { DEVICE_CLOCKS, setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
 import { dragByTouch } from "../../testing/touch";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type {
   CashDividendRecord,
+  InventoryLot,
   SecurityType,
   StockInfo,
   TradeRecord,
 } from "../../types";
 import Api from "../../utils/api";
+import { calculateShares, makeStockLedger } from "../../utils/ledger";
 import CashDividendRecordEditor from "../CashDividendRecordEditor/CashDividendRecordEditor";
 import OfflineNotice from "../OfflineNotice/OfflineNotice";
 import TradeRecordEditor from "../TradeRecordEditor/TradeRecordEditor";
@@ -122,18 +125,20 @@ function dividend(sid: string, date: string, amount: number): CashDividendRecord
   };
 }
 
-function getWarehouse(records: TradeRecord[]): { [sid: string]: number[] } {
-  const result: { [sid: string]: number[] } = {};
-  for (const record of [...records].sort(
-    (a, b) => a.deal_time.localeCompare(b.deal_time) || a.id - b.id,
-  )) {
-    result[record.sid] ??= [];
-    if (record.deal_quantity > 0) {
-      result[record.sid].push(...Array(record.deal_quantity).fill(record.deal_price));
-    } else result[record.sid].splice(0, -record.deal_quantity);
+// The share count of each traded stock and the inventory of each holding, from the
+// ledger the trade record worker builds (HOLD-R1, HOLD-R2).
+function makeHoldingMaps(records: TradeRecord[]): {
+  sidSharesMap: { [sid: string]: number };
+  sidInventoryMap: { [sid: string]: InventoryLot[] };
+} {
+  const sidSharesMap: { [sid: string]: number } = {};
+  const sidInventoryMap: { [sid: string]: InventoryLot[] } = {};
+  for (const sid of new Set(records.map((record) => record.sid))) {
+    const ledger = makeStockLedger(records.filter((record) => record.sid === sid));
+    sidSharesMap[sid] = calculateShares(ledger);
+    if (ledger.lots.length > 0) sidInventoryMap[sid] = ledger.lots;
   }
-  for (const sid in result) if (result[sid].length === 0) delete result[sid];
-  return result;
+  return { sidSharesMap, sidInventoryMap };
 }
 
 type RenderOptions = {
@@ -151,7 +156,7 @@ function makeStore(options: RenderOptions) {
     name: "tradeRecord",
     initialState: {
       tradeRecords: trades,
-      stockWarehouse: getWarehouse(trades),
+      ...makeHoldingMaps(trades),
       hasLoaded: options.hasLoaded ?? true,
       didLoadFail: options.didTradesLoadFail ?? false,
       isWaiting: false,
@@ -448,6 +453,39 @@ describe("trade record fields", () => {
     expect(dateInput("交易日期")).toBeVisible();
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
   });
+
+  test("[REC-R1.23] blocks a date that is today east of Taiwan but not in Taiwan", async () => {
+    switchTimeZone("Asia/Tokyo");
+    setTaiwanTime("2026-11-24T23:30");
+    renderTradeEditor();
+    fireEvent.change(dateInput("交易日期"), { target: { value: "2026-11-25" } });
+    expect(
+      within(step("交易日期")).getByText("交易日期不能晚於今天"),
+    ).toBeInTheDocument();
+  });
+
+  test("[REC-R1.24] starts at Taiwan's date west of Taiwan", async () => {
+    switchTimeZone("America/Los_Angeles");
+    setTaiwanTime("2026-11-25T08:00");
+    renderTradeEditor();
+    expect(dateInput("交易日期")).toHaveValue("2026-11-25");
+  });
+
+  test.each(DEVICE_CLOCKS)(
+    "starts both editors at Taiwan's today, which is not later than today ($timeZone, $time in Taiwan)",
+    ({ timeZone, time }) => {
+      switchTimeZone(timeZone);
+      setTaiwanTime(`2026-11-25T${time}`);
+      const { unmount } = renderTradeEditor();
+      expect(dateInput("交易日期")).toHaveValue("2026-11-25");
+      expect(screen.queryByText("交易日期不能晚於今天")).not.toBeInTheDocument();
+      unmount();
+
+      renderDividendEditor();
+      expect(dateInput("入帳日期")).toHaveValue("2026-11-25");
+      expect(screen.queryByText("入帳日期不能晚於今天")).not.toBeInTheDocument();
+    },
+  );
 
   test("[REC-R1.9] rejects zero shares", async () => {
     renderTradeEditor();

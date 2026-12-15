@@ -109,6 +109,22 @@ test("[HOLD-R1.2] leaves out a stock whose shares are all sold", async () => {
   expect(getByCombinedText("持股檔數0")).toBeInTheDocument();
 });
 
+test("[HOLD-R1.4] leaves out a stock bought back after selling beyond the inventory", async () => {
+  renderAppWithRecords("/market", {
+    viewport: PHONE_PORTRAIT,
+    tradeRecords: [
+      trade("2024-01-02", "2330", 100, 1000),
+      trade("2024-02-01", "2330", 110, -1500),
+      trade("2024-03-01", "2330", 105, 500),
+    ],
+    quotes: { "2330": makeQuote("2330", 600, 6) },
+  });
+  await waitForMainToLoad();
+
+  expect(holdingRows()).toEqual([]);
+  expect(getByCombinedText("持股檔數0")).toBeInTheDocument();
+});
+
 test("[HOLD-R1.3] leaves out a stock with only a cash dividend", async () => {
   const dividend: CashDividendRecord = {
     id: 1,

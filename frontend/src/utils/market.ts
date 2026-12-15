@@ -1,36 +1,38 @@
 import type {
   CashDividendRecord,
+  InventoryLot,
   MarketSort,
   MarketSortKey,
   MarketTab,
   StockInfo,
-  StockWarehouse,
   TradePlan,
   TradeRecord,
 } from "../types";
-import { dateStringToDate, dateToDateString } from "./date";
+import { addDays } from "./date";
 import { calculateXirr } from "./xirr";
 
 /**
  * A holding's market value (HOLD-R4), or null while the stock has no price. A stock
- * without shares is worth 0 whether it has a price or not.
+ * without shares, or with fewer than 0, is worth 0 whether it has a price or not.
  */
 export const calculateMarketValue = (
   stockInfo: StockInfo | undefined,
-  inventoryCosts: number[],
+  shares: number,
 ): number | null => {
-  if (inventoryCosts.length === 0) return 0;
+  if (shares <= 0) return 0;
   const close = getClose(stockInfo);
-  return close === null ? null : close * inventoryCosts.length;
+  return close === null ? null : close * shares;
 };
 
+/** The market value of each holding. */
 export const getSidMarketValueMap = (
   sidStockInfoMap: { [sid: string]: StockInfo },
-  stockWarehouse: { [sid: string]: number[] },
+  sidInventoryMap: { [sid: string]: InventoryLot[] },
+  sidSharesMap: { [sid: string]: number },
 ): { [sid: string]: number | null } => {
   const result: { [sid: string]: number | null } = {};
-  for (const [sid, inventoryCosts] of Object.entries(stockWarehouse)) {
-    result[sid] = calculateMarketValue(sidStockInfoMap[sid], inventoryCosts);
+  for (const sid of Object.keys(sidInventoryMap)) {
+    result[sid] = calculateMarketValue(sidStockInfoMap[sid], sidSharesMap[sid]);
   }
   return result;
 };
@@ -52,7 +54,8 @@ export interface MarketStocksContext {
   tab: MarketTab;
   searchText: string;
   sort: MarketSort;
-  stockWarehouse: StockWarehouse;
+  sidInventoryMap: { [sid: string]: InventoryLot[] };
+  sidSharesMap: { [sid: string]: number };
   favorites: string[];
   sidStockInfoMap: { [sid: string]: StockInfo | undefined };
   sidTradeRecordsMap: { [sid: string]: TradeRecord[] };
@@ -61,10 +64,10 @@ export interface MarketStocksContext {
 
 export function getAllMarketSids(
   tab: MarketTab,
-  stockWarehouse: StockWarehouse,
+  sidInventoryMap: { [sid: string]: InventoryLot[] },
   favorites: string[],
 ): string[] {
-  return tab === "holding" ? Object.keys(stockWarehouse) : favorites;
+  return tab === "holding" ? Object.keys(sidInventoryMap) : favorites;
 }
 
 export function getStockName(
@@ -127,12 +130,11 @@ export function sortTradePlansByGap(
 export function getStockXirr(
   sid: string,
   stockInfo: StockInfo | undefined,
-  stockWarehouse: StockWarehouse,
+  sidSharesMap: { [sid: string]: number },
   sidTradeRecordsMap: MarketStocksContext["sidTradeRecordsMap"],
   cashDividendRecords: CashDividendRecord[],
 ): number | null {
-  const inventoryCosts = stockWarehouse[sid] ?? [];
-  const marketValue = calculateMarketValue(stockInfo, inventoryCosts);
+  const marketValue = calculateMarketValue(stockInfo, sidSharesMap[sid] ?? 0);
   return calculateXirr(
     sidTradeRecordsMap[sid] || [],
     [],
@@ -168,7 +170,7 @@ function makeMarketStockValues(
   const fluctPrice = stockInfo?.fluct_price ?? 0;
   const delisted = isDelisted(stockInfo);
   const previousClose = close === null ? 0 : close - fluctPrice;
-  const shares = context.stockWarehouse[sid]?.length ?? 0;
+  const shares = context.sidSharesMap[sid] ?? 0;
   return {
     sid,
     close,
@@ -178,13 +180,13 @@ function makeMarketStockValues(
     absoluteChangeRate:
       delisted || previousClose === 0 ? null : Math.abs(fluctPrice / previousClose),
     shares,
-    marketValue: calculateMarketValue(stockInfo, context.stockWarehouse[sid] ?? []),
+    marketValue: calculateMarketValue(stockInfo, shares),
     xirr:
       includesXirr && context.tab === "holding"
         ? getStockXirr(
             sid,
             stockInfo,
-            context.stockWarehouse,
+            context.sidSharesMap,
             context.sidTradeRecordsMap,
             context.cashDividendRecords,
           )
@@ -224,7 +226,7 @@ export function makeVisibleMarketStocks(
     getStockName(sid, context.sidStockInfoMap, context.sidTradeRecordsMap);
   const visibleStocks = getAllMarketSids(
     context.tab,
-    context.stockWarehouse,
+    context.sidInventoryMap,
     context.favorites,
   )
     .filter((sid) => {
@@ -295,9 +297,7 @@ export function makeDailyHistory(
   const allDates = Object.keys(dateToValue).sort();
   let start = 0;
   if (Number.isFinite(days)) {
-    const firstDay = dateStringToDate(today);
-    firstDay.setDate(firstDay.getDate() - days + 1);
-    const firstDate = dateToDateString(firstDay);
+    const firstDate = addDays(today, -days + 1);
     start = allDates.findIndex((date) => date >= firstDate);
   }
   const dates = start === -1 ? [] : allDates.slice(start);

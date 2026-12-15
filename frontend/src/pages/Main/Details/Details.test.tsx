@@ -10,15 +10,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import {
-  beforeAll,
-  beforeEach,
-  expect,
-  type Mock,
-  onTestFinished,
-  test,
-  vi,
-} from "vitest";
+import { beforeEach, expect, type Mock, onTestFinished, test, vi } from "vitest";
 
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import OfflineNotice from "../../../components/OfflineNotice/OfflineNotice";
@@ -31,13 +23,17 @@ import {
 } from "../../../redux/slices/MainPageSlice";
 import { fetchSingleStockInfo } from "../../../redux/slices/StockInfoSlice";
 import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
-import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
+import {
+  fetchAllTradeRecords,
+  updateRecord,
+} from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import appRoutes from "../../../router";
 import { STANDARD_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { getByCombinedText } from "../../../testing/combinedText";
 import { advanceFakeTime } from "../../../testing/fakeTime";
+import { makeHoldings } from "../../../testing/holdings";
 import { mockNetworkStatus } from "../../../testing/network";
 import { TestRouter } from "../../../testing/router";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
@@ -47,7 +43,7 @@ import {
   PHONE_PORTRAIT,
   type Viewport,
 } from "../../../testing/viewport";
-import { computeTradeRecordState, stubWorker } from "../../../testing/worker";
+import { computeTradeRecordState } from "../../../testing/worker";
 import type {
   CashDividendRecord,
   CompanyInfo,
@@ -92,11 +88,6 @@ const STOCK_NAMES: Record<string, string> = {
   "6488": "環球晶",
 };
 let network: ReturnType<typeof mockNetworkStatus>;
-
-beforeAll(() => {
-  // jsdom has no Worker; the inventory histogram does not matter here.
-  stubWorker(() => []);
-});
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -391,7 +382,7 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
 
 interface TradeRecordResults {
   sidCashInvestedMap?: Record<string, number>;
-  stockWarehouse?: Record<string, number[]>;
+  sidToLots?: Parameters<typeof makeHoldings>[0];
   sidGainMap?: Record<string, number>;
 }
 
@@ -412,34 +403,35 @@ function makeTradeRecord(sid: string, id = 1): TradeRecord {
 // records (STOCK-R6); the cash dividend records load too, with none.
 function putTradeRecordResults({
   sidCashInvestedMap = {},
-  stockWarehouse = {},
+  sidToLots = {},
   sidGainMap = {},
 }: TradeRecordResults): void {
   const sids = new Set([
     ...Object.keys(sidCashInvestedMap),
-    ...Object.keys(stockWarehouse),
+    ...Object.keys(sidToLots),
     ...Object.keys(sidGainMap),
   ]);
   const sidTradeRecordsMap = Object.fromEntries(
     [...sids].map((sid) => [sid, [makeTradeRecord(sid)]]),
   );
+  const { sidInventoryMap, sidSharesMap } = makeHoldings(sidToLots);
   putCashDividendRecords([]);
   putTradeRecordState({
     tradeRecords: Object.values(sidTradeRecordsMap).flat(),
     sidTradeRecordsMap,
-    sidHandlingFeeMap: {},
+    sidInventoryMap,
+    sidSharesMap: Object.fromEntries(
+      [...sids].map((sid) => [sid, sidSharesMap[sid] ?? 0]),
+    ),
+    sidCashInvestedMap,
     sidGainMap,
     sidYearlyGainMap: {},
-    sidCashInvestedMap,
-    stockWarehouse,
     totalCashInvested: Object.values(sidCashInvestedMap).reduce(
       (sum, amount) => sum + amount,
       0,
     ),
     grossHandlingFee: 0,
     cashInvestedChartData: [],
-    tradeVolumeChartData: [],
-    averageCashInvested: 0,
   });
 }
 
@@ -586,7 +578,7 @@ test("[STOCK-R6.1] summarizes a holding", async () => {
   // HOLD-R2 and HOLD-R3 compute these from the scenario's one buy of 1,000 shares at 500.
   putTradeRecordResults({
     sidCashInvestedMap: { "2330": 500_000 },
-    stockWarehouse: { "2330": Array<number>(1000).fill(500) },
+    sidToLots: { "2330": [[1000, 500]] },
   });
   expectDollars("現金投入", "500,000");
   expectDollars("市值", "600,000");
@@ -602,7 +594,7 @@ test("keeps the summary of a known price while the price request is pending", as
   await showStandardDetails("/market/holding/2330", "intraday");
   putTradeRecordResults({
     sidCashInvestedMap: { "2330": 500_000 },
-    stockWarehouse: { "2330": Array<number>(1000).fill(500) },
+    sidToLots: { "2330": [[1000, 500]] },
   });
   const answer = sendRequest.getMockImplementation();
   sendRequest.mockImplementation((endpoint: string) =>
@@ -649,6 +641,63 @@ test("[HOLD-R2.3] orders the buys of one day by when they were added", async () 
   expectDollars("平均成本", "110");
 });
 
+test("[HOLD-R2.4] orders the records by the new date without a reload", async () => {
+  await showStandardDetails("/market/holding/2330", "intraday");
+  await putTradeRecordsOf2330([
+    { dealTime: "2024-01-05", price: 100, shares: 1000 },
+    { dealTime: "2024-01-02", price: 110, shares: 1000 },
+    { dealTime: "2024-01-10", price: 120, shares: -1000 },
+  ]);
+  const editedRecord = {
+    ...store
+      .getState()
+      .tradeRecord.sidTradeRecordsMap["2330"].find((record) => record.id === 1),
+    deal_time: "2024-01-02",
+  };
+  const answer = sendRequest.getMockImplementation();
+  sendRequest.mockImplementation((endpoint: string, method: string) =>
+    endpoint === "trade-records/1" && method === "post"
+      ? editedRecord
+      : answer?.(endpoint),
+  );
+
+  await act(() =>
+    store.dispatch(
+      updateRecord({
+        id: "1",
+        deal_time: "2024-01-02",
+        sid: "2330",
+        deal_price: 100,
+        deal_quantity: 1000,
+        handling_fee: 0,
+      }),
+    ),
+  );
+  expectDollars("平均成本", "110");
+});
+
+test("[HOLD-R2.5] covers the shares sold beyond the inventory with the next buy", async () => {
+  await showStandardDetails("/market/holding/2330", "intraday");
+  await putTradeRecordsOf2330([
+    { dealTime: "2024-01-02", price: 100, shares: 1000 },
+    { dealTime: "2024-02-01", price: 130, shares: -1500 },
+    { dealTime: "2024-03-01", price: 120, shares: 1000 },
+  ]);
+  expect(getByCombinedText("庫存500股")).toBeInTheDocument();
+  expectDollars("現金投入", "60,000");
+  expectDollars("平均成本", "120");
+});
+
+test("[HOLD-R3.2, HOLD-R4.4, HOLD-R10.3] summarizes shares sold beyond every buy", async () => {
+  price = 600;
+  await showStandardDetails("/market/2330", "intraday");
+  await putTradeRecordsOf2330([{ dealTime: "2024-01-02", price: 600, shares: -500 }]);
+  expectDollars("現金投入", "0");
+  expectDollars("市值", "0");
+  expect(getByCombinedText("庫存不足 500股")).toBeInTheDocument();
+  expect(getByCombinedText("平均成本--")).toBeInTheDocument();
+});
+
 test("[HOLD-R3.1] leaves the handling fee out of the cash invested", async () => {
   await showStandardDetails("/market/holding/2330", "intraday");
   await putTradeRecordsOf2330([
@@ -687,8 +736,11 @@ test("rounds an average cost to two decimals", async () => {
   // HOLD-R3 computes these from the scenario's buys: 1,000 shares at 500 and 2,000 at 505.5.
   putTradeRecordResults({
     sidCashInvestedMap: { "2330": 1_511_000 },
-    stockWarehouse: {
-      "2330": [...Array<number>(1000).fill(500), ...Array<number>(2000).fill(505.5)],
+    sidToLots: {
+      "2330": [
+        [1000, 500],
+        [2000, 505.5],
+      ],
     },
   });
   expectDollars("平均成本", "503.67");
@@ -718,7 +770,7 @@ test("[STOCK-R6.4] writes -- for the unrealized gain of a holding with no price"
   await showStandardDetails("/market/2330", "intraday");
   putTradeRecordResults({
     sidCashInvestedMap: { "2330": 300_000 },
-    stockWarehouse: { "2330": Array<number>(500).fill(600) },
+    sidToLots: { "2330": [[500, 600]] },
   });
   expect(getByCombinedText("未實現損益----")).toBeInTheDocument();
 });
@@ -728,7 +780,7 @@ test("[STOCK-R6.5] writes -- for the unrealized rate when nothing was invested",
   await showStandardDetails("/market/2330", "intraday");
   putTradeRecordResults({
     sidCashInvestedMap: { "2330": 0 },
-    stockWarehouse: { "2330": Array<number>(1000).fill(0) },
+    sidToLots: { "2330": [[1000, 0]] },
   });
   expect(getByCombinedText("未實現損益+$600,000--")).toBeInTheDocument();
 });
@@ -906,7 +958,7 @@ test("[STOCK-R8.4] adds a trade record of the stock in the wide layout", async (
   await showStandardDetails("/market/2330", "intraday");
   putTradeRecordResults({
     sidCashInvestedMap: { "2330": 500_000 },
-    stockWarehouse: { "2330": Array<number>(1000).fill(500) },
+    sidToLots: { "2330": [[1000, 500]] },
   });
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const records = screen.getByRole("region", { name: "紀錄與計畫" });
@@ -977,7 +1029,8 @@ function makeFacts(count: number, lastDay = 20): MaterialFact[] {
   return Array.from({ length: count }, (_, index) => {
     const day = lastDay - count + 1 + index;
     return {
-      date_time: `2026-10-${day}T14:30:00+08:00`,
+      // As Django writes an aware time: in UTC, 14:30 in Taiwan.
+      date_time: `2026-10-${day}T06:30:00Z`,
       title: `10 月 ${day} 日的重大消息`,
       description: "第一行說明\n第二行說明",
     };
@@ -1043,7 +1096,7 @@ test("[STOCK-R10.1] lists every material fact after 顯示全部", async () => {
 });
 
 test("[STOCK-R10.2] opens one material fact", async () => {
-  vi.stubEnv("TZ", "Asia/Taipei");
+  switchToTimeZoneWestOfUtc();
   companyInfoOf = (sid) => makeCompanyInfo(sid, makeFacts(1));
   await showStandardDetails("/market/6488", "intraday");
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -1108,11 +1161,7 @@ async function showHolding(path: string, viewport?: Viewport): Promise<void> {
   );
   await showStandardDetails(path, "intraday", viewport);
   putTradeRecordResults({
-    stockWarehouse: {
-      "2330": Array<number>(3000).fill(100),
-      "2454": Array<number>(2000).fill(100),
-      "2317": Array<number>(1000).fill(100),
-    },
+    sidToLots: { "2330": [[3000, 100]], "2454": [[2000, 100]], "2317": [[1000, 100]] },
   });
 }
 
@@ -1160,11 +1209,7 @@ test("[STOCK-R16.3] goes back to the market page after switching", async () => {
   );
   await advanceFakeTime(0);
   putTradeRecordResults({
-    stockWarehouse: {
-      "2330": Array<number>(3000).fill(100),
-      "2454": Array<number>(2000).fill(100),
-      "2317": Array<number>(1000).fill(100),
-    },
+    sidToLots: { "2330": [[3000, 100]], "2454": [[2000, 100]], "2317": [[1000, 100]] },
   });
   // The memory router keeps its history apart from the browser's, whose index tells
   // the back button that a page comes before this one.
