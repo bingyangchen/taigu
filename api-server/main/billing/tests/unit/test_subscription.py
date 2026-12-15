@@ -1242,6 +1242,14 @@ def _run_daily_processing(monkeypatch: pytest.MonkeyPatch, now: datetime) -> Non
     call_command("reconcile_due_billing_profiles", stdout=StringIO())
 
 
+def _get_subscription_log_levels(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.levelname
+        for record in caplog.records
+        if record.name == subscription_service.__name__
+    ]
+
+
 def _create_checkout_at(
     user: User, monkeypatch: pytest.MonkeyPatch, created_at: datetime
 ) -> SubscriptionPayment:
@@ -1326,7 +1334,11 @@ class TestUnpaidCheckoutQuery:
 
     @pytest.mark.scenario("BILL-R29.4")
     def test_timed_out_query_is_retried_the_next_day(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+        self,
+        user: User,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         create_trialing_profile(user, trial_ends_at=_taipei_time(2026, 11, 15, 10, 0))
         payment = _create_checkout_at(
@@ -1344,6 +1356,7 @@ class TestUnpaidCheckoutQuery:
         _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
 
         assert _get_profile(user).subscription_status == SubscriptionStatus.TRIALING
+        assert _get_subscription_log_levels(caplog) == ["WARNING"]
 
         del ecpay.trade_no_to_trade_query_error[payment.provider_request_id]
         _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 23, 3, 40))
@@ -1393,7 +1406,11 @@ class TestUnpaidCheckoutQuery:
 
     @pytest.mark.scenario("BILL-R29.7")
     def test_answer_with_wrong_check_mac_value_is_ignored(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+        self,
+        user: User,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         create_unsubscribed_profile(user)
         payment = _create_checkout_at(
@@ -1411,6 +1428,7 @@ class TestUnpaidCheckoutQuery:
         payment.refresh_from_db()
         assert payment.status != PaymentStatus.PAID
         assert _get_profile(user).subscription_status == SubscriptionStatus.CANCELED
+        assert _get_subscription_log_levels(caplog) == ["ERROR"]
 
         _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 23, 3, 40))
 
@@ -1481,7 +1499,10 @@ class TestUnpaidCheckoutQuery:
         ]
 
     def test_stops_querying_once_ecpay_refuses_calls(
-        self, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+        self,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         users = [
             User.objects.create_user(
@@ -1501,6 +1522,7 @@ class TestUnpaidCheckoutQuery:
         _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
 
         assert skipped.provider_request_id not in ecpay.trade_info_queried_trade_nos
+        assert _get_subscription_log_levels(caplog) == ["ERROR"]
 
     def test_recurring_charge_failures_are_not_queried(
         self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch

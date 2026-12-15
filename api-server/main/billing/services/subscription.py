@@ -24,6 +24,7 @@ from main.billing.services.ecpay import (
     EcpayPaymentOutcome,
     EcpayPaymentResult,
     EcpayRateLimitedError,
+    EcpayUnavailableError,
     generate_merchant_trade_no,
     get_aio_order_result_url,
     get_aio_period_return_url,
@@ -119,11 +120,9 @@ def reconcile_due_billing_profiles(*, now: datetime | None = None) -> int:
     for profile_id in awaiting_profile_ids:
         try:
             _settle_renewal(profile_id, now=now)
-        except EcpayApiError:
-            logger.warning(
-                "Failed to settle the renewal of billing profile %s",
-                profile_id,
-                exc_info=True,
+        except EcpayApiError as error:
+            _log_ecpay_error(
+                error, "Failed to settle the renewal of billing profile %s", profile_id
             )
             continue
         except Exception:
@@ -289,11 +288,11 @@ def _terminate_extra_provider_subscription(payment_id: uuid.UUID) -> bool:
         EcpayClient().cancel_aio_periodic_order(
             merchant_trade_no=payment.provider_subscription_id
         )
-    except EcpayApiError:
-        logger.warning(
+    except EcpayApiError as error:
+        _log_ecpay_error(
+            error,
             "Failed to terminate the ECPay periodic order %s",
             payment.provider_subscription_id,
-            exc_info=True,
         )
         return False
 
@@ -301,6 +300,17 @@ def _terminate_extra_provider_subscription(payment_id: uuid.UUID) -> bool:
         provider_subscription_termination_pending=False, updated_at=timezone.now()
     )
     return True
+
+
+def _log_ecpay_error(error: EcpayApiError, message: str, *args: object) -> None:
+    """
+    The daily processing calls ECPay again the next day, which fixes only an
+    EcpayUnavailableError on its own; every other error needs someone to act.
+    """
+    level = (
+        logging.WARNING if isinstance(error, EcpayUnavailableError) else logging.ERROR
+    )
+    logger.log(level, message, *args, exc_info=error)
 
 
 @transaction.atomic
@@ -375,19 +385,17 @@ def query_unpaid_checkouts(*, now: datetime | None = None) -> int:
             result = ecpay_client.query_aio_trade(
                 merchant_trade_no=payment.provider_request_id
             )
-        except EcpayRateLimitedError:
+        except EcpayRateLimitedError as error:
             # Every call in the next 30 minutes would be refused too.
-            logger.warning(
+            _log_ecpay_error(
+                error,
                 "ECPay refused the trade queries; %s checkouts were left unqueried",
                 len(payments) - index,
-                exc_info=True,
             )
             break
-        except EcpayApiError:
-            logger.warning(
-                "Failed to query the ECPay trade %s",
-                payment.provider_request_id,
-                exc_info=True,
+        except EcpayApiError as error:
+            _log_ecpay_error(
+                error, "Failed to query the ECPay trade %s", payment.provider_request_id
             )
             continue
         answered_count += 1

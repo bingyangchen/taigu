@@ -55,6 +55,13 @@ class EcpayApiError(Exception):
         super().__init__(message)
 
 
+class EcpayUnavailableError(EcpayApiError):
+    """
+    ECPay could not be reached, timed out, or failed on its side, so the same call
+    can succeed later without anyone acting.
+    """
+
+
 class EcpayRateLimitedError(EcpayApiError):
     """
     ECPay answers 403 to a merchant that calls QueryTradeInfo too often, and refuses
@@ -358,6 +365,12 @@ class EcpayClient:
             if response.status_code == 403:
                 raise EcpayRateLimitedError("ECPay refused calls that came too often")
             response.raise_for_status()
+        except (requests.ConnectionError, requests.Timeout) as error:
+            raise EcpayUnavailableError(f"ECPay request failed: {error}") from error
+        except requests.HTTPError as error:
+            if response.status_code >= 500:
+                raise EcpayUnavailableError(f"ECPay request failed: {error}") from error
+            raise EcpayApiError(f"ECPay request failed: {error}") from error
         except requests.RequestException as error:
             raise EcpayApiError(f"ECPay request failed: {error}") from error
         return response.text

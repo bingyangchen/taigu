@@ -21,6 +21,7 @@ from main.billing.models import (
 from main.billing.services.ecpay import (
     EcpayApiError,
     EcpayClient,
+    EcpayUnavailableError,
     generate_check_mac_value,
     generate_merchant_trade_no,
     get_aio_order_result_url,
@@ -373,21 +374,39 @@ class TestEcpayOrderResult:
         _assert_redirected_to_plan_page(_post_order_result({}))
 
 
-def test_periodic_order_http_error_raises_ecpay_api_error(
+@pytest.mark.parametrize(
+    ("answer", "expected_error"),
+    [
+        (requests.Timeout(), EcpayUnavailableError),
+        (requests.ConnectionError(), EcpayUnavailableError),
+        (503, EcpayUnavailableError),
+        (400, EcpayApiError),
+    ],
+)
+def test_failed_request_raises_ecpay_api_error(
     monkeypatch: pytest.MonkeyPatch,
+    answer: Exception | int,
+    expected_error: type[EcpayApiError],
 ) -> None:
     """
     Callers treat EcpayApiError as ECPay being unavailable (BILL-R22, BILL-R23), so
-    an HTTP error must not escape as another exception.
+    a failed request must not escape as another exception, and only a failure that a
+    later call can get past is an EcpayUnavailableError.
     """
-    response = requests.Response()
-    response.status_code = 503
-    monkeypatch.setattr(
-        "main.billing.services.ecpay.requests.post", lambda *args, **kwargs: response
-    )
 
-    with pytest.raises(EcpayApiError):
+    def post(*args: object, **kwargs: object) -> requests.Response:
+        if isinstance(answer, Exception):
+            raise answer
+        response = requests.Response()
+        response.status_code = answer
+        return response
+
+    monkeypatch.setattr("main.billing.services.ecpay.requests.post", post)
+
+    with pytest.raises(EcpayApiError) as error_info:
         ConfiguredEcpayClient().cancel_aio_periodic_order(merchant_trade_no="S123")
+
+    assert type(error_info.value) is expected_error
 
 
 @pytest.mark.django_db
