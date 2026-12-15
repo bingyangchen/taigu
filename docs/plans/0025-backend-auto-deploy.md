@@ -60,7 +60,7 @@ depends_on: []
   1. 每個 push 到 `main` 都 build 並部署。
   2. 用 `paths` 列出影響後端的路徑，push 改到這些路徑才部署。
   3. 用 `paths-ignore` 列出不影響後端的路徑，push 只改到這些路徑時不部署。
-- 取捨：每次部署都會重建全部的 container，有一段時間 request 會失敗，而 2026-11-15 到 2026-12-15 之間 `main` 的 112 個 commit 只有 31 個改到後端、`reverse-proxy/`、`compose.prod.yaml`、`Makefile` 與 prod 用到的腳本。選 2 漏列一個影響後端的路徑時，只改到那個路徑的 merge 不會部署，prod 停在舊版也沒有任何提示；選 3 漏列一個不影響後端的路徑時，只會多部署一次。選 2 與選 3 都讓不部署的 commit 沒有 image，手動部署只能選 GitHub Actions build 過 image 的 commit。
+- 取捨：每次部署都會重建全部的 container，有一段時間 request 會失敗，而 2026-11-15 到 2026-12-15 之間 `main` 的 112 個 commit 只有 31 個改到後端、`reverse-proxy/`、`compose.prod.yaml`、`Makefile` 與 prod 用到的腳本。選 2 漏列一個影響後端的路徑時，只改到那個路徑的 merge 不會部署，prod 停在舊版也沒有任何提示；選 3 漏列一個不影響後端的路徑時，只會多部署一次。選 2 與選 3 都讓不部署的 commit 沒有 image，所以也不能手動部署。
 - 結論：選 3。
 
 ### 部署失敗時
@@ -109,8 +109,8 @@ depends_on: []
 
   README 寫出第 3、4 步的手動做法，部署腳本壞掉時也用這套做法。
 - 實作前向使用者確認 EC2 上 repo 的路徑、擁有這個目錄的 Linux 帳號、AWS 的 region 與 EC2 的 instance ID。SSM Run Command 預設用 root 執行指令，而 `.env`、Docker 的權限與 git 的設定都屬於那個帳號，所以 SSM document 要改用那個帳號執行部署流程。
-- Bash 執行腳本時是一邊執行一邊讀檔，現在的 `deploy.sh` 在執行中途 `git pull`，這次 pull 如果改到 `deploy.sh`，Bash 執行後半段時會讀到新版的內容。所以 repo 切換之前所在 commit 的部署腳本做完 architecture.md 流程圖裡切換 commit 之前的兩項檢查、把 repo 切到要部署的 commit 之後，從 pull image 開始的步驟都交給要部署的 commit 的部署腳本執行。切換 commit 會改到原本那支部署腳本的檔案，所以這支腳本要在切換 commit 之前把整個檔案讀完，例如把內容包在檔案最後才呼叫的函式裡。Commit 如果改到這兩項檢查或切換 commit 的步驟，新版的寫法要到下一次部署才會執行。
-- 連續 merge 時，各個 workflow 的 build 不一定照 merge 的順序完成。EC2 上「由 GitHub Actions 觸發、要部署的 commit 是目前部署的 commit 或它的祖先時跳過」這條檢查讓 prod 不會倒回舊版；workflow 的 concurrency 與 EC2 上的鎖則讓同一時間只有一個部署在執行，鎖也擋下 GitHub Actions 觸發的部署與手動的 `make deploy` 同時執行。
+- Bash 執行腳本時是一邊執行一邊讀檔，所以腳本在執行中途改到自己的檔案時，後半段會讀到新版的內容，例如現在的 `deploy.sh` 在執行中途 `git pull`。因此 repo 切換之前所在 commit 的部署腳本要在切換 commit 之前把整個檔案讀完，例如把內容包在檔案最後才呼叫的函式裡。這支腳本做完 architecture.md 流程圖裡切換 commit 之前的兩項檢查、把 repo 切到要部署的 commit 之後，從 pull image 開始的步驟交給要部署的 commit 的部署腳本執行，這些步驟才會用到新版的寫法。Commit 如果改到這兩項檢查或切換 commit 的步驟，新版的寫法要到下一次部署才會執行。
+- 連續 merge 時，各個 workflow 的 build 不一定照 merge 的順序完成。EC2 上「由 GitHub Actions 觸發、要部署的 commit 是目前部署的 commit 或它的祖先時跳過」這條檢查讓 prod 不會倒回舊版；workflow 的 concurrency 讓同一時間只有一個 workflow run 在部署，EC2 上的鎖再擋下 GitHub Actions 觸發的部署與手動的 `make deploy` 同時執行。
 - 安全設定的細節：
   - IAM role 的 trust policy 只接受 `token.actions.githubusercontent.com` 發的 token，`aud` 是 `sts.amazonaws.com`，`sub` 是 `repo:bingyangchen/taigu:environment:Production`。
   - `Production` environment 的 deployment branch 只允許 `main`。

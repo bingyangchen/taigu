@@ -103,7 +103,7 @@ flowchart LR
 部署後端的 workflow（`.github/workflows/build-and-push-production-images.yaml`）在以下情況執行，GitHub Actions 會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗：
 
 - Push 到 `main`，而且改到影響後端的檔案時，GitHub Actions build image 並部署這個 commit。
-- Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署，所以不是每個 `main` 上的 commit 都有 image。
+- Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署。
 - 開發者要重新部署時，例如部署失敗、修好 AWS 的設定之後，可以在 `main` 上手動觸發這個 workflow，這時 GitHub Actions 不管改到哪些檔案，都 build 並部署 `main` 最新的 commit。
 - 這個 workflow 不在 `main` 以外的分支執行。
 
@@ -132,7 +132,7 @@ flowchart TD
 
   這次部署開始時依上面的順序決定出來的 commit，就是上一個部署的 commit。
 
-- 把 repo 切到要部署的 commit 之前的兩項檢查，以及切換 commit 這一步，由 repo 切換之前所在 commit 的部署腳本執行，不由要部署的 commit 的程式碼執行；GitHub Actions 觸發的部署與手動執行的 `make deploy` 都用這個腳本。要部署的 commit 不在 `origin/main` 上，或部署流程決定不部署時，部署腳本把 repo 切回目前部署的 commit。
+- 把 repo 切到要部署的 commit 之前的兩項檢查，以及切換 commit 這一步，由 repo 切換之前所在 commit 的部署腳本執行；GitHub Actions 觸發的部署與手動執行的 `make deploy` 都用這個腳本。要部署的 commit 不在 `origin/main` 上，或部署流程決定不部署時，部署腳本把 repo 切回目前部署的 commit。
 - 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
 - 從把 repo 切到這個 commit 到確認後端的 container 都正常執行，其中任一步失敗時，repo 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
 - 清掉不用的 image 失敗時，部署仍然是成功的。
@@ -155,7 +155,7 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 - SSM document 只接受要部署的 commit SHA 這一個參數，所以 GitHub Actions 沒辦法略過「是目前部署的 commit 或它的祖先時不部署」這項檢查。
 - EC2 上的部署流程不部署 `origin/main` 以外的 commit。
 
-> 設計理由：不用 AWS 內建的 `AWS-RunShellScript`，因為它執行 caller 傳入的任何指令，拿到這個 IAM role 的人就能在 EC2 上用 root 執行任何指令。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+> 設計理由：不用 AWS 內建的 `AWS-RunShellScript`，因為拿到這個 IAM role 的人就能透過它在 EC2 上用 root 執行任何指令。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
 ### Merge 前的檢查
 
