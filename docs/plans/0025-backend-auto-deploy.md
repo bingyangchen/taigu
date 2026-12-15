@@ -78,7 +78,7 @@ depends_on: []
   2. 用 AWS API 建立 EBS snapshot。
   3. 不備份。
 - 取捨：現在手動部署時，開發者可以在 migration 之前自己備份；自動部署之後，migration 執行前沒有人在場，選 3 時出錯的 migration 就沒有備份可以還原。選 2 的 snapshot 存在 EC2 之外，EC2 的磁碟壞掉時也還在，但還原時要換掉整顆 volume。選 1 可以只還原出問題的 table，但備份跟資料庫在同一顆磁碟上。
-- 結論：選 1。備份失敗時不執行 migration，部署照「部署失敗時」的結論處理。
+- 結論：選 1。部署成功之後備份仍然留著，因為 migration 改錯資料時，部署流程檢查的 health check 與 scheduler 都不會失敗，通常要到部署之後有人用到那些資料才會發現。備份失敗時不執行 migration，部署照「部署失敗時」的結論處理。
 
 ### 部署的時間
 
