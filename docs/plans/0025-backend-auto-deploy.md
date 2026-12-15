@@ -19,7 +19,7 @@ depends_on: []
 - `build-and-push-production-images.yaml` 改名成 `deploy-backend.yaml`，workflow 的 `name` 改成 `Deploy backend`。
 - `deploy-backend.yaml` 的 push trigger 改用 `paths-ignore` 列出不影響後端的路徑，push 只改到這些路徑時不 build 也不部署。
 - `deploy-backend.yaml` 保留手動觸發（`workflow_dispatch`），手動觸發時部署 `main` 最新的 commit。
-- 因為現在從其他分支手動觸發 `build-and-push-production-images.yaml` 時，這個 workflow 會把那個分支的 commit build 成 prod 的 image，再 push 到 Docker Hub，所以 `deploy-backend.yaml` 的 build 與部署的 job 都改成只在 `main` 上執行。
+- `deploy-backend.yaml` 的 build 與部署的 job 都只在 `main` 上執行。現在從其他分支手動觸發 `build-and-push-production-images.yaml` 時，這個 workflow 會把那個分支的 commit build 成 prod 的 image，再 push 到 Docker Hub。
 - 新增部署用的 SSM document，以及 GitHub Actions 用的 IAM role 的 trust policy 與 permission policy，三者都以檔案放在 repo 裡。
 - EC2 上的部署流程照 [architecture.md](../specs/architecture.md) 的「後端的自動部署」改寫成新的 `scripts/prod/deploy.sh`，SSM document 與 [README](../../README.md) 裡在 EC2 上手動部署的指令都用 `git show` 取出 `origin/main` 上的這支腳本來執行，`Makefile` 的 `deploy` target 拿掉。
 - 每個 prod 的腳本都依 EC2 上的 repo 所在的 commit 決定 image tag，取代現在的 `git rev-parse main`。
