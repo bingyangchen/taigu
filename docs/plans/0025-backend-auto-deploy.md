@@ -26,7 +26,7 @@ depends_on: []
 
 ### 刻意不做的事
 
-- 部署期間的停機：`make restart-and-recycle` 用 `--force-recreate` 重建全部的 container（包含 db 與 redis），從 migration 開始到新的 container 通過 health check 之前，request 會失敗，這段時間跟現在手動部署一樣。
+- 部署期間的停機：重啟 container 時，`scripts/restart.sh` 用 `--force-recreate` 重建全部的 container（包含 db 與 redis），從 migration 開始到新的 container 通過 health check 之前，request 會失敗，這段時間跟現在手動部署一樣。
 - 資料庫的定期備份與異地備份：部署前的備份只放在同一台 EC2 上，用來還原這次 migration 造成的錯誤。
 - 部署失敗時倒回 migration。
 
@@ -109,12 +109,13 @@ depends_on: []
 
   README 寫出第 3、4 步的手動做法，部署腳本壞掉時也用這套做法。
 - 實作前向使用者確認 EC2 上 repo 的路徑、擁有這個目錄的 Linux 帳號、AWS 的 region 與 EC2 的 instance ID。SSM Run Command 預設用 root 執行指令，而 `.env`、Docker 的權限與 git 的設定都屬於那個帳號，所以 SSM document 要改用那個帳號執行部署流程。
-- Bash 執行腳本時是一邊執行一邊讀檔，所以腳本在執行中途改到自己的檔案時，後半段會讀到新版的內容，例如現在的 `deploy.sh` 在執行中途 `git pull`。因此部署流程由部署開始時 repo 所在 commit 的部署腳本執行，這支腳本要在切換 commit 之前把整個檔案讀完，例如把內容包在檔案最後才呼叫的函式裡。這支腳本與 repo 切到的 commit 依以下方式分工：
-  - 這支腳本執行 architecture.md 流程圖裡的每一步與每一次切換 commit，包括部署失敗時切回上一個部署的 commit、寫入 `.deployed-commit` 與清掉不用的 image。
-  - Pull image、執行 migration 與重啟 container 這三步，由這支腳本在 repo 切到要部署的 commit 之後，執行那個 commit 的 `make pull-images-prod`、`make migrate-prod` 與 `make restart`，所以這三步用的是要部署的 commit 的寫法。部署失敗、repo 切回上一個部署的 commit 之後，這支腳本用那個 commit 的 `make restart` 還原 container。
-  - 這支腳本每次執行這些 make target 時，都明確把 repo 所在的 commit 傳給 `IMAGE_TAG`，因為手動部署與部署失敗時都可能切到這個 PR 之前的 commit，那些 commit 的腳本沒有設定 `IMAGE_TAG` 時會用 `git rev-parse main` 決定 image tag，而 EC2 上本機的 `main` 不一定指向 repo 所在的 commit。
+- Bash 執行腳本時是一邊執行一邊讀檔，所以腳本在執行中途改到自己的檔案時，後半段會讀到新版的內容，例如現在的 `deploy.sh` 在執行中途 `git pull`。因此部署開始時 repo 所在 commit 的部署腳本要在切換 commit 之前把整個檔案讀完，例如把內容包在檔案最後才呼叫的函式裡。這支腳本與要部署的 commit 的部署腳本依以下方式分工：
+  - 這支腳本只執行切換 commit 之前的檢查、每一次切換 commit，以及部署失敗時還原 container。
+  - 把 repo 切到要部署的 commit 之後，這支腳本用 child process 執行那個 commit 的部署腳本（例如 `scripts/prod/deploy-steps.sh`），由它執行從 pull image 到清掉不用的 image 的步驟，包括寫入 `.deployed-commit`。重啟 container 時不加 `--recycle`，因為 `make restart-and-recycle` 會在 health check 之前清掉上一個部署的 commit 的 image。這樣分工時，某個 commit 改壞這些步驟，只有部署那個 commit 會失敗，修好的 commit 照樣部署得上去。
+  - Child process 失敗時，這支腳本把 repo 切回上一個部署的 commit，再執行那個 commit 的 `make restart` 還原 container，並明確把上一個部署的 commit 傳給 `IMAGE_TAG`，因為這個 PR 之前的 commit 的腳本沒有設定 `IMAGE_TAG` 時會用 `git rev-parse main` 決定 image tag，而 EC2 上本機的 `main` 不一定指向那個 commit。
+  - 這個 PR 之前的 commit 沒有 child process 要執行的部署腳本，所以這支腳本在切換 commit 之前確認要部署的 commit 有這支腳本，沒有就拒絕部署。README 寫出回到這些版本的手動做法：把 repo 切到那個 commit，再帶著 `IMAGE_TAG` 執行 `make pull-images-prod` 與 `make restart`。
 
-  Commit 如果改到這三個 make target 以外的部署步驟，新版的寫法要到下一次部署才會執行。
+  Commit 如果改到切換 commit 之前的檢查、切換 commit 或還原 container 的步驟，新版的寫法要到下一次部署才會執行，這些步驟壞掉時，照 architecture.md 寫的手動做法部署修好的 commit。
 - 連續 merge 時，各個 workflow 的 build 不一定照 merge 的順序完成。EC2 上「由 GitHub Actions 觸發、要部署的 commit 是目前部署的 commit 或它的祖先時跳過」這條檢查讓 prod 不會倒回舊版；workflow 的 concurrency 讓同一時間只有一個 workflow run 在部署，EC2 上的鎖再擋下 GitHub Actions 觸發的部署與手動的 `make deploy` 同時執行。
 - 安全設定的細節：
   - IAM role 的 trust policy 只接受 `token.actions.githubusercontent.com` 發的 token，`aud` 是 `sts.amazonaws.com`，`sub` 是 `repo:bingyangchen/taigu:environment:Production`。
@@ -142,7 +143,7 @@ depends_on: []
   - 手動把 repo 切到其他 commit 之後部署被拒絕。
   - 手動把 repo 切到其他 commit 之後部署失敗。
   - 還沒有 `.deployed-commit` 時部署失敗，也就是這個 PR merge 之後的第一次部署。
-  - 手動部署這個 PR 之前的 commit。
+  - 手動部署這個 PR 之前的 commit 時被拒絕。
 
   驗證不能在 prod 的 EC2 上製造失敗，驗證方式由實作決定。
 - 待驗證：GitHub Actions 的執行失敗時，GitHub 預設會寄信給觸發的人，push 到 `main` 時觸發的人應該是 merge 的人。實作要確認使用者 merge 之後部署失敗時收得到通知，收不到的話，在 PR 裡寫出要在 GitHub 的哪個設定打開通知。
