@@ -110,5 +110,5 @@ depends_on: []
   - EC2 的 IAM instance profile 要有 `AmazonSSMManagedInstanceCore`。
 - Scheduler 的 container 沒有 healthcheck，所以部署流程在重啟 container 之後等一段固定的時間（例如 30 秒），再確認 scheduler 的 container 還在執行、Docker 記錄的重新啟動次數是 0；`main.py` 在啟動時就會失敗的錯誤，例如 import 失敗或設定錯誤，會在這段時間內讓 container 停止或重新啟動。
 - `GetCommandInvocation` 回傳的 stdout 有長度上限（AWS 文件寫的是前 24,000 個字元），所以部署流程的輸出要精簡，例如 `docker pull` 加上 `--quiet`，失敗時的錯誤訊息才不會被截掉。
-- 實作要在 merge 前驗證部署流程的每一條路徑：部署成功、要部署的 commit 不在 `origin/main` 上、由 GitHub Actions 觸發時要部署的 commit 是目前部署的 commit 或它的祖先、手動執行 `make deploy` 時部署目前部署的 commit 或它的祖先、要部署的 commit 沒有 image、備份或 migration 失敗、重啟 container 失敗、`api-server` 沒通過 health check、scheduler 啟動之後停止或重新啟動、清掉不用的 image 失敗、目前的 checkout 沒有新的部署腳本、手動換 checkout 之後部署被拒絕、手動換 checkout 之後部署失敗。驗證不能在 prod 的 EC2 上製造失敗，驗證方式由實作決定。
+- 實作要在 merge 前驗證部署流程的每一條路徑：部署成功、要部署的 commit 不在 `origin/main` 上、由 GitHub Actions 觸發時要部署的 commit 是目前部署的 commit 或它的祖先、手動執行 `make deploy` 時部署目前部署的 commit 或它的祖先、要部署的 commit 沒有 image、備份或 migration 失敗、重啟 container 失敗、`api-server` 沒通過 health check、scheduler 啟動之後停止或重新啟動、清掉不用的 image 失敗、目前的 checkout 沒有新的部署腳本、手動換 checkout 之後部署被拒絕、手動換 checkout 之後部署失敗、還沒有記下目前部署的 commit 的檔案時部署失敗（也就是這個 PR merge 之後的第一次部署）。驗證不能在 prod 的 EC2 上製造失敗，驗證方式由實作決定。
 - 待驗證：GitHub Actions 的執行失敗時，GitHub 預設會寄信給觸發的人，push 到 `main` 時觸發的人應該是 merge 的人。實作要確認使用者 merge 之後部署失敗時收得到通知，收不到的話，在 PR 裡寫出要在 GitHub 的哪個設定打開通知。
