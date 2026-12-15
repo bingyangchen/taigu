@@ -142,7 +142,7 @@ depends_on: []
   - Scheduler 啟動之後停止或重新啟動。
   - 清掉不用的 image 失敗。
   - EC2 上的 repo 停在其他 commit 時部署。
-  - 沒有 `api-server` 的 container 時部署失敗。
+  - 沒有既有的 `api-server` container 時部署失敗。
   - 部署失敗，回到這個 PR 之前的 commit，也就是 merge 之後的第一次部署失敗。
   - 手動部署這個 PR 之前的 commit。
 
