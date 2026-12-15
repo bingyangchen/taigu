@@ -44,7 +44,7 @@ depends_on: []
   - 選 2 時，EC2 的 SSH port 要開給 GitHub-hosted runner 連線，而 runner 的 IP 範圍很大又會變動；SSH key 長期有效，外洩之後到換掉 key 之前，拿到 key 的人都能登入 EC2。
   - 選 3 時，GitHub 的文件建議 public repo 不要用 self-hosted runner，因為別人從 fork 開的 PR 能在 runner 上執行程式碼；runner 也會跟 `api-server` 共用 EC2 的 CPU 與記憶體。
   - 選 4 時，Watchtower 只換 container，不會在換之前執行 migration；部署的結果也不會出現在 GitHub 上，失敗時開發者不會知道。
-  - 選 5 時，CodeDeploy 會記錄每次部署的結果，hook 失敗時重新部署上一個成功的 revision，但要多一個放 revision 的 S3 bucket、在 EC2 上安裝 CodeDeploy agent，跳過目前部署的 commit 的祖先這條檢查，以及 migration 前的備份，仍然要自己寫成 hook 腳本。
+  - 選 5 時，CodeDeploy 會記錄每次部署的結果，hook 失敗時重新部署上一個成功的 revision，但要多一個放 revision 的 S3 bucket、在 EC2 上安裝 CodeDeploy agent，跳過比目前部署的 commit 早 merge 進 `main` 的 commit 這條檢查，以及 migration 前的備份，仍然要自己寫成 hook 腳本。
   - 選 1 時，EC2 的 instance profile 要有 SSM 的權限，EC2 上也要有在執行的 SSM Agent，Ubuntu 的官方 AMI 預先裝好了 SSM Agent。
 - 結論：選 1。EC2 不用開任何 inbound port，GitHub 也不存長期有效的 AWS credential；只有一台 EC2 時，選 5 多出來的設定比它省下的腳本多。
 
@@ -117,7 +117,7 @@ depends_on: []
 - 實作前向使用者確認 EC2 上 repo 的路徑、擁有這個目錄的 Linux 帳號、AWS 的 region 與 EC2 的 instance ID。SSM Run Command 預設用 root 執行指令，而 `.env`、Docker 的權限與 git 的設定都屬於那個帳號，所以 SSM document 要改用那個帳號執行部署流程。
 - 部署腳本自己執行 pull image、migration 與重啟 container，把要部署或要回到的 commit 明確設成 `IMAGE_TAG`，不呼叫 EC2 上的 repo 所在的 commit 裡的 make target，因為部署失敗或手動部署時，repo 可能切到這個 PR 之前的 commit，那些 commit 的腳本沒有設定 `IMAGE_TAG` 時會用 `git rev-parse main` 決定 image tag。重啟 container 時不像現在的 `make restart-and-recycle` 一樣清掉不用的 image，因為 `make restart-and-recycle` 會在 health check 之前就清掉上一個部署的 commit 的 image。
 - EC2 上的 repo 停在這個 PR 之前的 commit 時，那個 commit 的 `Makefile` 還有舊的 `deploy` target，所以 README 寫明手動部署時執行 README 裡的指令，不執行 `make deploy`。
-- 因為連續 merge 時，各個 workflow run 的 build 不一定照 merge 的順序完成，所以要部署的 commit 是目前部署的 commit 的祖先時，EC2 上的部署流程會跳過由 GitHub Actions 觸發的部署，prod 才不會倒回舊版；workflow 的 concurrency 讓同一時間只有一個 workflow run 在部署，EC2 上的鎖再擋下 GitHub Actions 觸發的部署與手動部署同時執行。
+- 因為連續 merge 時，各個 workflow run 的 build 不一定照 merge 的順序完成，所以要部署的 commit 比目前部署的 commit 早 merge 進 `main` 時，EC2 上的部署流程會跳過由 GitHub Actions 觸發的部署，prod 才不會倒回舊版；workflow 的 concurrency 讓同一時間只有一個 workflow run 在部署，EC2 上的鎖再擋下 GitHub Actions 觸發的部署與手動部署同時執行。
 - 安全設定的細節：
   - IAM role 的 trust policy 只接受 `token.actions.githubusercontent.com` 發的 token，`aud` 是 `sts.amazonaws.com`，`sub` 是 `repo:bingyangchen/taigu:environment:Production`。
   - `Production` environment 的 deployment branch 只允許 `main`。
@@ -131,9 +131,9 @@ depends_on: []
 - 實作要在 merge 前驗證部署流程的以下每一條路徑：
   - 部署成功。
   - 要部署的 commit 不在 `origin/main` 上。
-  - 由 GitHub Actions 觸發時，要部署的 commit 是目前部署的 commit 的祖先。
+  - 由 GitHub Actions 觸發時，要部署的 commit 比目前部署的 commit 早 merge 進 `main`。
   - 由 GitHub Actions 觸發時，要部署的 commit 就是目前部署的 commit。
-  - 手動部署目前部署的 commit 的祖先。
+  - 手動部署比目前部署的 commit 早 merge 進 `main` 的 commit。
   - 手動部署目前部署的 commit。
   - 要部署的 commit 沒有 image。
   - 備份或 migration 失敗。
