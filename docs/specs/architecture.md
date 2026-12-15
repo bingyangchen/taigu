@@ -104,10 +104,10 @@ flowchart LR
 
 - Push 到 `main`，而且改到影響後端的檔案時，GitHub Actions build image 並部署這個 commit。
 - Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署。
-- 開發者要重新部署時，例如部署失敗、修好 AWS 的設定之後，可以在 `main` 上手動觸發這個 workflow，這時 GitHub Actions 不管改到哪些檔案，都 build `main` 最新的 commit 並交給 EC2 部署，EC2 一樣照下面的流程判斷要不要跳過。要重新部署目前部署的 commit 時，開發者在 EC2 上執行 `make deploy`。
+- 開發者要重新部署時，例如部署失敗、修好 AWS 的設定之後，可以在 `main` 上手動觸發這個 workflow，這時 GitHub Actions 不管改到哪些檔案，都 build `main` 最新的 commit 並交給 EC2 部署，EC2 一樣照下面的流程判斷要不要跳過。要重新部署目前部署的 commit 時，開發者在 EC2 上手動部署。
 - 這個 workflow 不在 `main` 以外的分支執行。
 
-EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與 `make deploy` 先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。改這支腳本的路徑或參數時，要一起改 SSM document 與 `Makefile` 的 `deploy`，並把 SSM document 套用到 AWS。
+EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與開發者手動部署時執行的指令，都先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。手動部署的指令寫在 README，不放在 `Makefile`，因為 EC2 上的 repo 可能停在比較舊的 commit，那個 commit 的 `Makefile` 不一定跟 `origin/main` 上的部署腳本相符。改這支腳本的路徑或參數時，要一起改 SSM document 與 README 的手動部署指令，並把 SSM document 套用到 AWS。
 
 > 設計理由：不執行 EC2 上的 repo 裡的部署腳本，因為部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；而且某個 commit 改壞部署腳本之後，之後的每次部署都會從壞掉的腳本開始。不執行要部署的 commit 的部署腳本，因為手動回到自動部署上線之前的 commit 時，那些 commit 沒有新的部署腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
@@ -136,8 +136,8 @@ flowchart TD
 - 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
 - 從把 repo 切到這個 commit 到確認後端的 container 都正常執行，其中任一步失敗時，repo 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
 - 清掉不用的 image 失敗時，部署仍然是成功的。
-- GitHub Actions 觸發的部署與手動執行的 `make deploy` 共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
-- 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。
+- GitHub Actions 觸發的部署與手動部署共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
+- 手動部署時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。
 - 手動部署不跳過目前部署的 commit 與它的祖先，所以開發者指定比較舊的 commit，就能手動回到那個版本，但 migration 一樣不倒回。資料庫的修改只保證上一個部署的 commit 能正常運作，所以要回到更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
 - Merge 進 `main` 之後，GitHub Actions build 完 image 就會開始部署，所以要避開盤中重啟後端時，開發者在盤後才 merge。
 
