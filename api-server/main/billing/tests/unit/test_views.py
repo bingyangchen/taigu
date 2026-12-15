@@ -8,6 +8,7 @@ from django.test import RequestFactory
 from django.utils import timezone
 
 from main.account.models import User
+from main.billing import views
 from main.billing.models import (
     BillingInterval,
     BillingProfile,
@@ -107,7 +108,7 @@ class TestCancelSubscriptionView:
 
     @pytest.mark.scenario("BILL-R23.3")
     def test_ecpay_failure_keeps_auto_renewal(
-        self, user: User, ecpay: FakeEcpay
+        self, user: User, ecpay: FakeEcpay, caplog: pytest.LogCaptureFixture
     ) -> None:
         _create_auto_renewing_subscription(user)
         ecpay.termination_rtn_code = TERMINATION_FAILED_RTN_CODE
@@ -121,10 +122,15 @@ class TestCancelSubscriptionView:
         )
         assert profile.subscription_status == SubscriptionStatus.ACTIVE
         assert profile.cancel_at_period_end is False
+        assert [
+            record.levelname
+            for record in caplog.records
+            if record.name == views.__name__
+        ] == ["ERROR"]
 
     @pytest.mark.scenario("BILL-R23.13")
     def test_ecpay_timeout_keeps_auto_renewal(
-        self, user: User, ecpay: FakeEcpay
+        self, user: User, ecpay: FakeEcpay, caplog: pytest.LogCaptureFixture
     ) -> None:
         _create_auto_renewing_subscription(user)
         ecpay.termination_error = requests.Timeout()
@@ -138,6 +144,11 @@ class TestCancelSubscriptionView:
         )
         assert profile.subscription_status == SubscriptionStatus.ACTIVE
         assert profile.cancel_at_period_end is False
+        assert [
+            record.levelname
+            for record in caplog.records
+            if record.name == views.__name__
+        ] == ["WARNING"]
 
 
 def _create_auto_renewing_subscription(user: User) -> datetime:
