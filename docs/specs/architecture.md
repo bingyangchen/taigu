@@ -126,15 +126,15 @@ flowchart TD
 圖上沒畫出來的規則：
 
 - 目前部署的 commit 不從 EC2 上的 checkout 判斷，因為開發者手動換 checkout 之後，checkout 跟 container 不是同一個 commit。部署流程依以下順序決定目前部署的 commit：
-  1. 部署流程在部署成功，或 checkout 與 container 回到上一個部署的 commit 之後，把當時的 commit 記在 EC2 上的一個檔案裡，這個檔案存在時以它為準。
+  1. 讀 EC2 上記錄目前部署的 commit 的檔案。部署成功時，部署流程把這次部署的 commit 寫進這個檔案；部署失敗、checkout 與 container 回到上一個部署的 commit 時，寫進的是上一個部署的 commit。
   2. 這個檔案不存在時，取 `api-server` container 的 image tag，不論 container 是不是在執行。
-  3. EC2 上沒有記下 commit 的檔案，也沒有 `api-server` 的 container 時（例如剛架設好的 EC2），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
+  3. EC2 上沒有這個檔案，也沒有 `api-server` 的 container 時（例如剛架設好的 EC2），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
 
   這次部署開始時依上面的順序決定出來的 commit，就是上一個部署的 commit。
 
 - 換 checkout 之前的兩項檢查與換 checkout 這一步，由目前 checkout 的部署腳本執行，不由要部署的 commit 的程式碼執行；GitHub Actions 觸發的部署與手動執行的 `make deploy` 都用這個腳本。要部署的 commit 不在 `origin/main` 上，或部署流程決定不部署時，部署腳本把 checkout 換回目前部署的 commit。
 - 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
-- Checkout 這個 commit、pull image、備份、migration、重啟 container，或確認後端的 container 都正常執行，這幾步任一步失敗時，checkout 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
+- 從 checkout 這個 commit 到確認後端的 container 都正常執行，其中任一步失敗時，checkout 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
 - 清掉不用的 image 失敗時，部署仍然是成功的。
 - GitHub Actions 觸發的部署與手動執行的 `make deploy` 共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
 - 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。
