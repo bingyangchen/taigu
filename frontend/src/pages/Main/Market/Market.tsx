@@ -165,7 +165,8 @@ function Market() {
   const sidTradeRecordsMap = useAppSelector(
     (state) => state.tradeRecord.sidTradeRecordsMap,
   );
-  const stockWarehouse = useAppSelector((state) => state.tradeRecord.stockWarehouse);
+  const sidInventoryMap = useAppSelector((state) => state.tradeRecord.sidInventoryMap);
+  const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
   const cashDividendRecords = useAppSelector(
     (state) => state.cashDividend.cashDividendRecords,
   );
@@ -196,7 +197,7 @@ function Market() {
   const [isRefreshingFavorites, setIsRefreshingFavorites] = useState(false);
 
   const renderMetrics = (activeTab: MarketTab): React.ReactNode => {
-    const allSids = getAllMarketSids(activeTab, stockWarehouse, favorites);
+    const allSids = getAllMarketSids(activeTab, sidInventoryMap, favorites);
     const upCount = allSids.filter(
       (sid) => getDailyDirection(sidStockInfoMap[sid]) > 0,
     ).length;
@@ -205,7 +206,9 @@ function Market() {
     ).length;
     const countLabel = activeTab === "favorites" ? "關注檔數" : "持股檔數";
     const count =
-      activeTab === "favorites" ? favorites.length : Object.keys(stockWarehouse).length;
+      activeTab === "favorites"
+        ? favorites.length
+        : Object.keys(sidInventoryMap).length;
     return (
       <>
         {renderMetric(countLabel, count.toLocaleString())}
@@ -601,7 +604,7 @@ function Market() {
 
   const activeTab = marketPageSubpageName;
   const loadStatus = useLoadStatus(tabToUsedDataKinds[activeTab]);
-  const allSids = getAllMarketSids(activeTab, stockWarehouse, favorites);
+  const allSids = getAllMarketSids(activeTab, sidInventoryMap, favorites);
   const sort = marketTabToSort[activeTab];
 
   // Kept between renders that change none of these, since each holding's XIRR is costly.
@@ -611,7 +614,8 @@ function Market() {
         tab: activeTab,
         searchText: marketSearchText,
         sort,
-        stockWarehouse,
+        sidInventoryMap,
+        sidSharesMap,
         favorites,
         sidStockInfoMap,
         sidTradeRecordsMap,
@@ -621,7 +625,8 @@ function Market() {
       activeTab,
       marketSearchText,
       sort,
-      stockWarehouse,
+      sidInventoryMap,
+      sidSharesMap,
       favorites,
       sidStockInfoMap,
       sidTradeRecordsMap,

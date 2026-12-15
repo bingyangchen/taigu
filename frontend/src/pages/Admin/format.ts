@@ -19,25 +19,6 @@ export function formatShortMonth(isoMonth: string): string {
   return isoMonth.slice(2).replace("-", "/");
 }
 
-const taiwanDateTimeFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Taipei",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
-export function formatTaiwanDateTime(isoDateTime: string): string {
-  const parts = Object.fromEntries(
-    taiwanDateTimeFormat
-      .formatToParts(new Date(isoDateTime))
-      .map((part) => [part.type, part.value]),
-  );
-  return `${parts.year}/${parts.month}/${parts.day} ${parts.hour}:${parts.minute}`;
-}
-
 export function formatCount(value: number): string {
   return value.toLocaleString();
 }

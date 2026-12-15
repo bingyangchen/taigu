@@ -33,6 +33,7 @@ import {
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
 import { COLORS, FONT_SIZES } from "../../../styles/tokens";
 import type { HandlingFeeDiscount, TradeRecord } from "../../../types";
+import { addDays, getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
 import { getDiscountTitle } from "../../../utils/handlingFeeDiscount";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
@@ -41,6 +42,8 @@ import { useListViewSaving, useSavedListView } from "../useListViewHistory";
 import styles from "./HandlingFee.module.scss";
 
 const TIME_SPAN_OPTIONS_IN_DAYS = [182, 365, 1825, Infinity];
+
+const MONTH_LENGTH = "YYYY-MM".length;
 
 const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "handlingFeeDiscounts"];
 
@@ -310,49 +313,29 @@ function makeHandlingFeeChartOption(
   };
 }
 
+/** Each month's net handling fee within the time span (FEE-R3), oldest first. */
 function getMonthlyHandlingFeeData(
   tradeRecords: TradeRecord[],
   handlingFeeDiscountRecords: HandlingFeeDiscount[],
   daysToShow: number,
 ): { month: string; fee: number }[] {
-  const now = new Date();
-  const cutoffDate = new Date();
-  if (daysToShow !== Infinity) {
-    cutoffDate.setDate(now.getDate() - daysToShow);
-    cutoffDate.setDate(1);
-  } else {
-    cutoffDate.setFullYear(2000, 0, 1);
-  }
+  // Months as YYYY-MM, which sort and compare as text.
+  const firstMonth =
+    daysToShow === Infinity
+      ? null
+      : addDays(getTodayDateString(), -daysToShow).slice(0, MONTH_LENGTH);
+  const monthToFee = new Map<string, number>();
+  const addFee = (date: string, fee: number): void => {
+    const month = date.slice(0, MONTH_LENGTH);
+    if (firstMonth !== null && month < firstMonth) return;
+    monthToFee.set(month, (monthToFee.get(month) ?? 0) + fee);
+  };
+  tradeRecords.forEach((record) => addFee(record.deal_time, record.handling_fee));
+  handlingFeeDiscountRecords.forEach((discount) =>
+    addFee(discount.date, -discount.amount),
+  );
 
-  const monthlyMap: { [month: string]: number } = {};
-
-  tradeRecords.forEach((record) => {
-    const recordDate = new Date(record.deal_time);
-    if (recordDate >= cutoffDate) {
-      const monthKey = `${recordDate.getFullYear()}-${String(recordDate.getMonth() + 1).padStart(2, "0")}`;
-      monthlyMap[monthKey] = (monthlyMap[monthKey] || 0) + record.handling_fee;
-    }
-  });
-
-  handlingFeeDiscountRecords.forEach((discount) => {
-    const discountDate = new Date(discount.date);
-    if (discountDate >= cutoffDate) {
-      const monthKey = `${discountDate.getFullYear()}-${String(discountDate.getMonth() + 1).padStart(2, "0")}`;
-      monthlyMap[monthKey] = (monthlyMap[monthKey] || 0) - discount.amount;
-    }
-  });
-
-  const result = Object.entries(monthlyMap)
-    .map(([month, fee]) => ({
-      month: `${month.split("-")[0]}/${month.split("-")[1]}`,
-      fee,
-    }))
-    .sort((a, b) => {
-      const [yearA, monthA] = a.month.split("/").map(Number);
-      const [yearB, monthB] = b.month.split("/").map(Number);
-      if (yearA !== yearB) return yearA - yearB;
-      return monthA - monthB;
-    });
-
-  return result;
+  return [...monthToFee]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([month, fee]) => ({ month: month.replace("-", "/"), fee }));
 }

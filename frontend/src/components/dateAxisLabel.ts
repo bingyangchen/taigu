@@ -1,4 +1,4 @@
-import { dateStringToDate, getDaysBetween } from "../utils/date";
+import { getDaysBetween, parseDate } from "../utils/date";
 
 type CalendarUnit = "day" | "week" | "month" | "year";
 
@@ -30,7 +30,7 @@ const WIDE_LAYOUT_MAX_LABELS = 9;
 
 interface CalendarDate {
   year: number;
-  // 0 for January, as in Date.
+  // 0 for January, so that periods of several months start in January.
   month: number;
   day: number;
   // Days since 1970-01-01, which was a Thursday.
@@ -140,11 +140,11 @@ function formatDayLabel(calendarDate: CalendarDate): string {
 }
 
 function parseCalendarDate(dateString: string): CalendarDate {
-  const date = dateStringToDate(dateString);
+  const { year, month, day } = parseDate(dateString);
   return {
-    year: date.getFullYear(),
-    month: date.getMonth(),
-    day: date.getDate(),
+    year,
+    month: month - 1,
+    day,
     dayNumber: getDaysBetween("1970-01-01", dateString),
   };
 }

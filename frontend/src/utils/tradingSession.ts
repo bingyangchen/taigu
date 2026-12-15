@@ -1,50 +1,20 @@
 import { useEffect, useState } from "react";
 
+import { getTaiwanTime } from "./date";
 import { MARKET_CLOSE_MINUTE, MARKET_OPEN_MINUTE_OF_DAY } from "./marketIndex";
 
-const TAIWAN_TIME_ZONE = "Asia/Taipei";
 const MILLISECONDS_PER_MINUTE = 60_000;
-
-const taiwanTimeFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: TAIWAN_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
-
-function getTaiwanTime(now: Date): { date: string; millisecondOfDay: number } {
-  const partTypeToValue = Object.fromEntries(
-    taiwanTimeFormat.formatToParts(now).map((part) => [part.type, part.value]),
-  );
-  return {
-    date: `${partTypeToValue.year}-${partTypeToValue.month}-${partTypeToValue.day}`,
-    millisecondOfDay:
-      (Number(partTypeToValue.hour) * 60 + Number(partTypeToValue.minute)) *
-        MILLISECONDS_PER_MINUTE +
-      Number(partTypeToValue.second) * 1000 +
-      now.getMilliseconds(),
-  };
-}
-
-export function getTaiwanDate(now: Date): string {
-  return getTaiwanTime(now).date;
-}
-
-/** The year in Taiwan at `now`, which decides "this year" wherever Taigu shows one. */
-export function getTaiwanYear(now: Date): number {
-  return Number(getTaiwanTime(now).date.slice(0, 4));
-}
 
 function getMillisecondsLeftInSession(
   indexDate: string | null,
   now: Date,
 ): number | null {
-  const { date, millisecondOfDay } = getTaiwanTime(now);
+  const { date, hour, minute, second } = getTaiwanTime(now);
   if (indexDate !== date) return null;
+  const millisecondOfDay =
+    (hour * 60 + minute) * MILLISECONDS_PER_MINUTE +
+    second * 1000 +
+    now.getMilliseconds();
   const start = MARKET_OPEN_MINUTE_OF_DAY * MILLISECONDS_PER_MINUTE;
   const end =
     (MARKET_OPEN_MINUTE_OF_DAY + MARKET_CLOSE_MINUTE) * MILLISECONDS_PER_MINUTE;

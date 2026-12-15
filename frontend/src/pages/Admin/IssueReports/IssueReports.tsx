@@ -18,10 +18,10 @@ import type {
   Platform,
 } from "../../../types";
 import Api from "../../../utils/api";
+import { formatTaiwanDateTime } from "../../../utils/date";
 import { isNotFound, useOnLostAccess } from "../access";
 import { LoadFailure, PageHead, SkeletonRows, StateMessage } from "../components";
 import shared from "../components.module.scss";
-import { formatTaiwanDateTime } from "../format";
 import styles from "./IssueReports.module.scss";
 
 const FILTER_OPTIONS = [

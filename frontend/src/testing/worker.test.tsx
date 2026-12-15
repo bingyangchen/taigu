@@ -28,47 +28,39 @@ const TRADE_RECORD_WORKER_URL = new URL(
   "../workers/tradeRecordWorker.ts",
   import.meta.url,
 );
-const HISTOGRAM_WORKER_URL = new URL(
-  "../workers/histogramChartWorker.ts",
-  import.meta.url,
-);
 
-function askWorker(url: URL, message: unknown): Promise<unknown> {
-  const worker = new Worker(url, { type: "module" });
+function askWorker(message: unknown): Promise<unknown> {
+  const worker = new Worker(TRADE_RECORD_WORKER_URL, { type: "module" });
   return new Promise((resolve) => {
     worker.onmessage = (event) => resolve(event.data);
     worker.postMessage(message);
   });
 }
 
-// A page that starts both workers, such as a stock's details page, must get each
-// worker's own answer, or the histogram draws the trade record state.
-test("each worker the page starts runs the app's own code by default", async () => {
-  expect(await askWorker(HISTOGRAM_WORKER_URL, TRADE_RECORDS)).toEqual([600, 600, 610]);
-  expect(await askWorker(TRADE_RECORD_WORKER_URL, TRADE_RECORDS)).toEqual(
+test("the worker runs the app's own code by default", async () => {
+  expect(await askWorker(TRADE_RECORDS)).toEqual(
     await computeTradeRecordState(TRADE_RECORDS),
   );
+  expect(await askWorker(TRADE_RECORDS)).toMatchObject({ sidSharesMap: { "2330": 3 } });
 });
 
-test("a worker named in the stub answers as stubbed, and the others run the app's", async () => {
-  stubWorker({ histogramChartWorker: () => [1] });
+test("a worker named in the stub answers as stubbed", async () => {
+  stubWorker({ tradeRecordWorker: () => [1] });
 
-  expect(await askWorker(HISTOGRAM_WORKER_URL, TRADE_RECORDS)).toEqual([1]);
-  expect(await askWorker(TRADE_RECORD_WORKER_URL, [])).toEqual(
-    await runAppWorker("tradeRecordWorker", []),
-  );
+  expect(await askWorker(TRADE_RECORDS)).toEqual([1]);
 });
 
 test("a function answers for every worker", async () => {
   stubWorker((message) => ({ echoed: message }));
 
-  expect(await askWorker(HISTOGRAM_WORKER_URL, "a")).toEqual({ echoed: "a" });
-  expect(await askWorker(TRADE_RECORD_WORKER_URL, "b")).toEqual({ echoed: "b" });
+  expect(await askWorker("a")).toEqual({ echoed: "a" });
 });
 
 // The stub of the test above must not answer this test's workers.
 test("a test's stub is undone when the test ends", async () => {
-  expect(await askWorker(HISTOGRAM_WORKER_URL, TRADE_RECORDS)).toEqual([600, 600, 610]);
+  expect(await askWorker(TRADE_RECORDS)).toEqual(
+    await runAppWorker("tradeRecordWorker", TRADE_RECORDS),
+  );
 });
 
 describe("a stub set in beforeEach", () => {
@@ -77,10 +69,12 @@ describe("a stub set in beforeEach", () => {
   });
 
   test("answers the test's workers", async () => {
-    expect(await askWorker(HISTOGRAM_WORKER_URL, TRADE_RECORDS)).toBe("stubbed");
+    expect(await askWorker(TRADE_RECORDS)).toBe("stubbed");
   });
 });
 
 test("a beforeEach stub is undone when its test ends", async () => {
-  expect(await askWorker(HISTOGRAM_WORKER_URL, TRADE_RECORDS)).toEqual([600, 600, 610]);
+  expect(await askWorker(TRADE_RECORDS)).toEqual(
+    await runAppWorker("tradeRecordWorker", TRADE_RECORDS),
+  );
 });

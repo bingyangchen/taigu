@@ -1,14 +1,15 @@
 import type {
   CashDividendRecord,
+  InventoryLot,
   QuantityUnit,
   SecurityType,
   StockInfo,
   StockSuggestions,
-  StockWarehouse,
   TradeRecord,
   TradeSide,
 } from "../types";
-import { dateStringToDate, getDaysBetween, getWeekdayName } from "./date";
+import { getDaysBetween, getWeekdayName, getYear, parseDate } from "./date";
+import { compareTradeRecords } from "./ledger";
 import { isDelisted } from "./market";
 
 export const tradeSideToLabel: Record<TradeSide, string> = {
@@ -34,12 +35,9 @@ const RECENT_STOCK_LIMIT = 5;
 const QUANTITY_UNIT_STORAGE_KEY = "record_editor_quantity_unit";
 
 export function formatEditorDate(dateString: string, todayDateString: string): string {
-  const date = dateStringToDate(dateString);
-  const year =
-    date.getFullYear() === dateStringToDate(todayDateString).getFullYear()
-      ? ""
-      : `${date.getFullYear()}/`;
-  return `${year}${date.getMonth() + 1}/${date.getDate()}（${getWeekdayName(dateString)}）`;
+  const { year, month, day } = parseDate(dateString);
+  const yearPrefix = getYear(dateString) === getYear(todayDateString) ? "" : `${year}/`;
+  return `${yearPrefix}${month}/${day}（${getWeekdayName(dateString)}）`;
 }
 
 export function formatRelativeEditorDate(
@@ -136,11 +134,16 @@ export function formatQuantityWithShares(shares: number, unit: QuantityUnit): st
     : formatQuantityWithUnit(shares, unit);
 }
 
-/** HOLD-R10: held shares are shown in 張 from one lot up, and in 股 below that. */
+/**
+ * HOLD-R10: held shares are shown in 張 from one lot up, and in 股 below that; a count
+ * below 0 is shown as the shares missing, which take their unit the same way.
+ */
 export function splitHeldShares(shares: number): { value: string; unit: string } {
-  const unit: QuantityUnit = shares >= SHARES_PER_LOT ? "lot" : "share";
+  const magnitude = Math.abs(shares);
+  const unit: QuantityUnit = magnitude >= SHARES_PER_LOT ? "lot" : "share";
+  const value = formatQuantityFieldText(magnitude, unit);
   return {
-    value: formatQuantityFieldText(shares, unit),
+    value: shares < 0 ? `不足 ${value}` : value,
     unit: quantityUnitToLabel[unit],
   };
 }
@@ -339,17 +342,13 @@ export function getTotalCashDividend(
 
 export type OversoldSell = { date: string; shortShares: number };
 
-type OrderedTrade = { id: number; date: string; shares: number };
-
-function compareTrades(first: OrderedTrade, second: OrderedTrade): number {
-  return first.date.localeCompare(second.date) || first.id - second.id;
-}
+type OrderedTrade = Pick<TradeRecord, "id" | "deal_time" | "deal_quantity">;
 
 function makeIdToRunningShares(trades: OrderedTrade[]): Map<number, number> {
   const idToRunningShares = new Map<number, number>();
   let runningShares = 0;
-  for (const trade of [...trades].sort(compareTrades)) {
-    runningShares += trade.shares;
+  for (const trade of [...trades].sort(compareTradeRecords)) {
+    runningShares += trade.deal_quantity;
     idToRunningShares.set(trade.id, runningShares);
   }
   return idToRunningShares;
@@ -357,8 +356,8 @@ function makeIdToRunningShares(trades: OrderedTrade[]): Map<number, number> {
 
 function getRunningSharesBefore(trades: OrderedTrade[], target: OrderedTrade): number {
   return trades
-    .filter((trade) => compareTrades(trade, target) < 0)
-    .reduce((sum, trade) => sum + trade.shares, 0);
+    .filter((trade) => compareTradeRecords(trade, target) < 0)
+    .reduce((sum, trade) => sum + trade.deal_quantity, 0);
 }
 
 /**
@@ -378,34 +377,30 @@ export function findOversoldSell({
   signedShares: number;
   editedRecord?: TradeRecord;
 }): OversoldSell | null {
-  const toTrade = (record: TradeRecord): OrderedTrade => ({
-    id: record.id,
-    date: record.deal_time,
-    shares: record.deal_quantity,
-  });
-  const otherTrades = tradeRecords
-    .filter((record) => record.sid === sid && record.id !== editedRecord?.id)
-    .map(toTrade);
+  const otherTrades: OrderedTrade[] = tradeRecords.filter(
+    (record) => record.sid === sid && record.id !== editedRecord?.id,
+  );
+  // A new record has no id yet; it goes after the saved records of its date.
   const thisTrade: OrderedTrade = {
     id: editedRecord?.id ?? Number.POSITIVE_INFINITY,
-    date,
-    shares: signedShares,
+    deal_time: date,
+    deal_quantity: signedShares,
   };
-  const savedTrades =
-    editedRecord?.sid === sid ? [...otherTrades, toTrade(editedRecord)] : otherTrades;
+  const savedTrades: OrderedTrade[] =
+    editedRecord?.sid === sid ? [...otherTrades, editedRecord] : otherTrades;
   const tradesWithThis = [...otherTrades, thisTrade];
   const runningWithThis = makeIdToRunningShares(tradesWithThis);
   const runningSaved = makeIdToRunningShares(savedTrades);
   const fromDate =
     editedRecord && editedRecord.deal_time < date ? editedRecord.deal_time : date;
 
-  for (const trade of [...tradesWithThis].sort(compareTrades)) {
-    if (trade.date < fromDate || trade.shares >= 0) continue;
+  for (const trade of [...tradesWithThis].sort(compareTradeRecords)) {
+    if (trade.deal_time < fromDate || trade.deal_quantity >= 0) continue;
     const running = runningWithThis.get(trade.id) ?? 0;
     const savedRunning =
       runningSaved.get(trade.id) ?? getRunningSharesBefore(savedTrades, trade);
     if (running < 0 && running < savedRunning) {
-      return { date: trade.date, shortShares: -running };
+      return { date: trade.deal_time, shortShares: -running };
     }
   }
   return null;
@@ -441,40 +436,24 @@ export function getRecentlyRecordedSids(tradeRecords: TradeRecord[]): string[] {
   return sids;
 }
 
-/**
- * Sums every trade as the REC-R23 summary does instead of counting the warehouse, so
- * the shares listed in the stock field never disagree with the summary.
- */
+/** The share count of each holding (HOLD-R1). */
 export function makeSidHeldSharesMap(
-  tradeRecords: TradeRecord[],
-  stockWarehouse: StockWarehouse,
+  sidInventoryMap: { [sid: string]: InventoryLot[] },
+  sidSharesMap: { [sid: string]: number },
 ): { [sid: string]: number } {
-  const sidSharesMap: { [sid: string]: number } = {};
-  for (const tradeRecord of tradeRecords) {
-    sidSharesMap[tradeRecord.sid] =
-      (sidSharesMap[tradeRecord.sid] ?? 0) + tradeRecord.deal_quantity;
-  }
-  const result: { [sid: string]: number } = {};
-  for (const sid of Object.keys(stockWarehouse)) {
-    const heldShares = sidSharesMap[sid] ?? 0;
-
-    // A stock sold before its buys were recorded can sum to 0 or less; HOLD-R1 has
-    // no holdings for it, so no count is shown.
-    if (heldShares > 0) result[sid] = heldShares;
-  }
-  return result;
+  return Object.fromEntries(
+    Object.keys(sidInventoryMap).map((sid) => [sid, sidSharesMap[sid]]),
+  );
 }
 
 export function makeStockSuggestions({
   source,
   tradeRecords,
-  stockWarehouse,
   sidHeldSharesMap,
   sidStockInfoMap,
 }: {
   source: "recent" | "holdings";
   tradeRecords: TradeRecord[];
-  stockWarehouse: StockWarehouse;
   sidHeldSharesMap: { [sid: string]: number };
   sidStockInfoMap: { [sid: string]: StockInfo };
 }): StockSuggestions | null {
@@ -485,7 +464,7 @@ export function makeStockSuggestions({
   const [title, sids] =
     source === "recent"
       ? ["最近記過", getRecentlyRecordedSids(tradeRecords)]
-      : ["持股", Object.keys(stockWarehouse).sort()];
+      : ["持股", Object.keys(sidHeldSharesMap).sort()];
   if (sids.length === 0) return null;
   return {
     title,

@@ -8,6 +8,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import loadStatusReducer from "../../redux/slices/LoadStatusSlice";
 import { getByCombinedText } from "../../testing/combinedText";
 import { TestRouter } from "../../testing/router";
+import { DEVICE_CLOCKS, setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { HandlingFeeDiscount } from "../../types";
 import HandlingFeeDiscountEditor from "./HandlingFeeDiscountEditor";
@@ -175,6 +176,17 @@ test("[FEE-R8.2] blocks a date later than today", async () => {
   await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
   expect(mockSaveDiscount).not.toHaveBeenCalled();
 });
+
+test.each(DEVICE_CLOCKS)(
+  "starts at Taiwan's today, which is not later than today ($timeZone, $time in Taiwan)",
+  ({ timeZone, time }) => {
+    switchTimeZone(timeZone);
+    setTaiwanTime(`2026-10-21T${time}`);
+    renderDiscountEditor();
+    expect(field("折讓日期")).toHaveValue("2026-10-21");
+    expect(screen.queryByText("折讓日期不能晚於今天")).not.toBeInTheDocument();
+  },
+);
 
 test("[FEE-R8.3] opens the amount step of a new discount on the narrow page", () => {
   renderDiscountEditor({ isNarrow: true });

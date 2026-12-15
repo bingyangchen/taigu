@@ -79,7 +79,8 @@ function Records() {
     record.deal_time.includes(searchKeyword) ||
     getRecordTypeLabel(record).includes(searchKeyword);
   const filteredRecords = [...tradeRecords, ...cashDividendRecords]
-    .sort((a, b) => Date.parse(b.deal_time) - Date.parse(a.deal_time))
+    // Dates are YYYY-MM-DD, so their text sorts by date.
+    .sort((a, b) => b.deal_time.localeCompare(a.deal_time))
     .filter(matchesSearchKeyword);
   const dateToRecords = makeDateToRecords(filteredRecords);
   const shownDateToRecords = makeDateToRecords(filteredRecords.slice(0, numberToShow));

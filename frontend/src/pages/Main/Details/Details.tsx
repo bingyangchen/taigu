@@ -61,10 +61,15 @@ import {
 } from "../../../redux/slices/StockInfoSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
 import type { RootState } from "../../../redux/store";
-import { store } from "../../../redux/store";
 import { COLORS } from "../../../styles/tokens";
 import type { MarketTab, MaterialFact } from "../../../types";
-import { formatDateWithWeekday } from "../../../utils/date";
+import {
+  formatDateWithWeekday,
+  formatTaiwanDate,
+  formatTaiwanDateTime,
+  getTodayDateString,
+  parseDateTime,
+} from "../../../utils/date";
 import Env from "../../../utils/env";
 import {
   calculateMarketValue,
@@ -86,7 +91,6 @@ import { useMarketRefreshAfterRestore } from "../../../utils/network";
 import { splitHeldShares } from "../../../utils/recordEditor";
 import { navigateBack } from "../../../utils/router";
 import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
-import { getTaiwanDate } from "../../../utils/tradingSession";
 import { useLatestRef } from "../../../utils/useLatestRef";
 import { useMergedState } from "../../../utils/useMergedState";
 import { calculateXirr } from "../../../utils/xirr";
@@ -116,7 +120,8 @@ const selectNavigableSids = createSelector(
     (_state: RootState, tab: MarketTab) => tab,
     (_state: RootState, _tab: MarketTab, searchText: string) => searchText,
     (state: RootState, tab: MarketTab) => state.mainPage.marketTabToSort[tab],
-    (state: RootState) => state.tradeRecord.stockWarehouse,
+    (state: RootState) => state.tradeRecord.sidInventoryMap,
+    (state: RootState) => state.tradeRecord.sidSharesMap,
     (state: RootState) => state.memo.favorites,
     (state: RootState) => state.stockInfo.sidStockInfoMap,
     (state: RootState) => state.tradeRecord.sidTradeRecordsMap,
@@ -128,7 +133,8 @@ const selectNavigableSids = createSelector(
     tab,
     searchText,
     sort,
-    stockWarehouse,
+    sidInventoryMap,
+    sidSharesMap,
     favorites,
     sidStockInfoMap,
     sidTradeRecordsMap,
@@ -138,7 +144,8 @@ const selectNavigableSids = createSelector(
       tab,
       searchText,
       sort,
-      stockWarehouse,
+      sidInventoryMap,
+      sidSharesMap,
       favorites,
       sidStockInfoMap,
       sidTradeRecordsMap,
@@ -162,9 +169,7 @@ function getNavigableSids(
   if (!stockListTab) return NO_SIDS;
   const { marketSearchText, marketTabToSort } = rootState.mainPage;
   const xirrDate =
-    marketTabToSort[stockListTab].key === "xirr"
-      ? new Date().toDateString()
-      : undefined;
+    marketTabToSort[stockListTab].key === "xirr" ? getTodayDateString() : undefined;
   const sids = selectNavigableSids(rootState, stockListTab, marketSearchText, xirrDate);
   if (sids.includes(sid) || !marketSearchText.trim()) return sids;
   return selectNavigableSids(rootState, stockListTab, "", xirrDate);
@@ -172,7 +177,6 @@ function getNavigableSids(
 
 interface DetailsState {
   activeModalName: "updateOrCreateNote" | null;
-  inventoryHistogram: React.ReactElement | null;
   switchDirection: SwitchDirection | null;
   activeMaterialFact: MaterialFact | null;
 
@@ -184,7 +188,6 @@ interface DetailsState {
 
 const INITIAL_STATE: DetailsState = {
   activeModalName: null,
-  inventoryHistogram: null,
   switchDirection: null,
   activeMaterialFact: null,
   areAllMaterialFactsShown: false,
@@ -211,22 +214,6 @@ function makeSwipe(startX: number, startY: number): Swipe {
 // STOCK-R6: the summary waits for both the trade records and the cash dividend records.
 const RECORDS_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
 const TRADE_PLANS_DATA_KINDS: AccountDataKind[] = ["tradePlans"];
-
-const pad = (value: number): string => String(value).padStart(2, "0");
-
-/** A material fact's date as 2026/11/26, the way the page writes its other dates. */
-function formatMaterialFactDate(dateTime: string): string {
-  const date = new Date(Date.parse(dateTime));
-  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())}`;
-}
-
-/** A material fact's publish time as 2026/11/26 14:30:00. */
-function formatMaterialFactDateTime(dateTime: string): string {
-  const date = new Date(Date.parse(dateTime));
-  return `${formatMaterialFactDate(dateTime)} ${pad(date.getHours())}:${pad(
-    date.getMinutes(),
-  )}:${pad(date.getSeconds())}`;
-}
 
 function Details() {
   const params = useParams();
@@ -261,7 +248,10 @@ function Details() {
     (rootState) => rootState.stockInfo.sidHistoricalPricesStatusMap[sid],
   );
   const inventory = useAppSelector(
-    (rootState) => rootState.tradeRecord.stockWarehouse[sid],
+    (rootState) => rootState.tradeRecord.sidInventoryMap[sid],
+  );
+  const shares = useAppSelector(
+    (rootState) => rootState.tradeRecord.sidSharesMap[sid] ?? 0,
   );
   const tradeRecords = useAppSelector(
     (rootState) => rootState.tradeRecord.sidTradeRecordsMap[sid],
@@ -271,9 +261,6 @@ function Details() {
   );
   const realizedGain = useAppSelector(
     (rootState) => rootState.tradeRecord.sidGainMap[sid],
-  );
-  const isWaitingTradeRecord = useAppSelector(
-    (rootState) => rootState.tradeRecord.isWaiting,
   );
   const recordsLoad = useLoadStatus(RECORDS_DATA_KINDS);
   const recordsStatus = recordsLoad.status;
@@ -299,9 +286,13 @@ function Details() {
     useAppSelector((rootState) => rootState.mainPage.stockDetailChartMode),
     isStockDelisted,
   );
+  const inventoryHistogram = useMemo(
+    () => inventory && <InventoryHistogram lots={inventory} />,
+    [inventory],
+  );
   const marketValue = useMemo(
-    () => calculateMarketValue(stockInfo, inventory || []),
-    [stockInfo, inventory],
+    () => calculateMarketValue(stockInfo, shares),
+    [stockInfo, shares],
   );
   const xirr = useMemo(
     () =>
@@ -313,7 +304,7 @@ function Details() {
       ),
     [tradeRecords, cashDividendRecords, sid, marketValue],
   );
-  const today = getTaiwanDate(new Date());
+  const today = getTodayDateString();
   const stockPriceHistory = useMemo(
     () =>
       stockDetailChartMode === "intraday"
@@ -410,7 +401,7 @@ function Details() {
     startFetchStockInfoTimer(currentSid);
   });
 
-  const loadStockDetail = async (loadedSid: string): Promise<void> => {
+  const loadStockDetail = (loadedSid: string): void => {
     const isStale = (): boolean =>
       isUnmountedRef.current || loadedSid !== latestRenderRef.current.sid;
     dispatch(fetchSingleStockInfo(loadedSid))
@@ -425,13 +416,6 @@ function Details() {
     latestRenderRef.current.fetchChartPrices(loadedSid);
     dispatch(fetchCompanyInfo(loadedSid));
     latestRenderRef.current.startFetchStockInfoTimer(loadedSid);
-
-    const inventoryHistogramPrices =
-      await calculateInventoryHistogramChartData(loadedSid);
-    if (isStale()) return;
-    setState({
-      inventoryHistogram: <InventoryHistogram prices={inventoryHistogramPrices} />,
-    });
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
@@ -525,7 +509,7 @@ function Details() {
     // the same component, so the flag has to be cleared here as well.
     isUnmountedRef.current = false;
     const latest = latestRenderRef.current;
-    void latest.loadStockDetail(latest.sid);
+    latest.loadStockDetail(latest.sid);
     return () => {
       isUnmountedRef.current = true;
       if (fetchStockInfoTimerRef.current) {
@@ -535,31 +519,11 @@ function Details() {
     };
   }, [latestRenderRef]);
 
-  const lastCommitRef = useRef({
-    sid,
-    isWaitingTradeRecord,
-    tradeRecords,
-    stockDetailChartMode,
-  });
+  const lastCommitRef = useRef({ sid, stockDetailChartMode });
   useLayoutEffect(() => {
     const previous = lastCommitRef.current;
-    lastCommitRef.current = {
-      sid,
-      isWaitingTradeRecord,
-      tradeRecords,
-      stockDetailChartMode,
-    };
+    lastCommitRef.current = { sid, stockDetailChartMode };
 
-    if (
-      previous.isWaitingTradeRecord !== isWaitingTradeRecord ||
-      previous.tradeRecords !== tradeRecords
-    ) {
-      const updateInventoryHistogram = async (): Promise<void> => {
-        const prices = await calculateInventoryHistogramChartData(sid);
-        setState({ inventoryHistogram: <InventoryHistogram prices={prices} /> });
-      };
-      void updateInventoryHistogram();
-    }
     if (previous.sid !== sid) {
       if (fetchStockInfoTimerRef.current) {
         clearInterval(fetchStockInfoTimerRef.current);
@@ -571,11 +535,10 @@ function Details() {
           activeMaterialFact: null,
           areAllMaterialFactsShown: false,
           didStockInfoFail: false,
-          inventoryHistogram: null,
         },
         () => {
           const latest = latestRenderRef.current;
-          void latest.loadStockDetail(latest.sid);
+          latest.loadStockDetail(latest.sid);
         },
       );
       return;
@@ -587,7 +550,8 @@ function Details() {
   // effect comes after the ones above.
   useLayoutEffect(runAfterCommitCallbacks);
 
-  const hasInventory = Boolean(inventory?.length);
+  // HOLD-R1: only a holding has shares in its inventory.
+  const hasInventory = inventory !== undefined;
   const fluctPrice = stockInfo?.fluct_price || 0;
   const fluctPriceClass = `${styles.price_fluctuation} ${
     styles[isStockDelisted ? "gray" : getTone(fluctPrice)]
@@ -596,23 +560,21 @@ function Details() {
     ? DELISTED_TEXT
     : formatStockChange(fluctPrice, (stockInfo?.close ?? 0) - fluctPrice);
   const tradeVolumeText = formatVolumeLots(stockInfo?.quantity ?? 0);
-  const inventoryLength = inventory?.length ?? 0;
   const shownCashInvested = Math.round(cashInvested ?? 0);
-  const averageCostText: React.ReactNode =
-    !hasInventory || inventoryLength === 0 ? (
-      "--"
-    ) : (
-      <>
-        <DollarSign />
-        {formatPerShareAmount((cashInvested ?? 0) / inventoryLength)}
-      </>
-    );
+  const averageCostText: React.ReactNode = hasInventory ? (
+    <>
+      <DollarSign />
+      {formatPerShareAmount((cashInvested ?? 0) / shares)}
+    </>
+  ) : (
+    "--"
+  );
   // The colors follow the shown, rounded values, so a value shown as 0 stays neutral.
   const shownGain = Math.round(
     (realizedGain ?? 0) + (sidTotalCashDividendMap[sid] || 0),
   );
   const shownXirr = xirr === null ? null : roundRate(xirr);
-  const heldShares = splitHeldShares(inventoryLength);
+  const heldShares = splitHeldShares(shares);
   const summaryRows: { label: string; value: React.ReactNode; tone?: Tone }[] = [
     {
       label: "市值",
@@ -693,7 +655,10 @@ function Details() {
         : "loading";
   const sortedMaterialFacts: MaterialFact[] = [
     ...(companyInfo?.material_facts || []),
-  ].sort((a, b) => Date.parse(b.date_time) - Date.parse(a.date_time));
+  ].sort(
+    (a, b) =>
+      parseDateTime(b.date_time).getTime() - parseDateTime(a.date_time).getTime(),
+  );
   const shownMaterialFacts = state.areAllMaterialFactsShown
     ? sortedMaterialFacts
     : sortedMaterialFacts.slice(0, RECENT_MATERIAL_FACT_COUNT);
@@ -962,7 +927,7 @@ function Details() {
         </h2>
       </div>
       <div className={styles.inventory_histogram_container} ref={inventoryHistogramRef}>
-        {state.inventoryHistogram}
+        {inventoryHistogram}
       </div>
     </section>
   );
@@ -1088,7 +1053,7 @@ function Details() {
                 onClick={() => setState({ activeMaterialFact: materialFact })}
               >
                 <time dateTime={materialFact.date_time}>
-                  {formatMaterialFactDate(materialFact.date_time)}
+                  {formatTaiwanDate(materialFact.date_time)}
                 </time>
                 <span className={styles.material_fact_title}>{materialFact.title}</span>
                 <Icons.IconChevronRight sideLength="14" />
@@ -1140,7 +1105,7 @@ function Details() {
     >
       <div className={styles.title}>{activeMaterialFact.title}</div>
       <div className={styles.date_time}>
-        {formatMaterialFactDateTime(activeMaterialFact.date_time)}
+        {formatTaiwanDateTime(activeMaterialFact.date_time, { withSeconds: true })}
       </div>
       <div className={styles.description}>
         {activeMaterialFact.description.split("\n").map((line, idx) => (
@@ -1305,20 +1270,3 @@ function getTone(shownValue: number): Tone {
 }
 
 export default memo(Details);
-
-async function calculateInventoryHistogramChartData(sid: string): Promise<number[]> {
-  const worker = new Worker(
-    new URL("../../../workers/histogramChartWorker.ts", import.meta.url),
-    // The dev server serves the worker unbundled, so it must run as a module to import.
-    { type: "module" },
-  );
-  // Read from store, not the selected trade records: loadStockDetail awaits this
-  // worker, and the user may navigate to another stock before it finishes.
-  worker.postMessage(store.getState().tradeRecord.sidTradeRecordsMap[sid] ?? []);
-  return await new Promise<number[]>((resolve) => {
-    worker.onmessage = (event) => {
-      worker.terminate();
-      resolve(event.data);
-    };
-  });
-}

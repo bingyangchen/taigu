@@ -148,6 +148,27 @@ export default [
     },
   },
   {
+    // Dates go through src/utils/date.ts, which reads a YYYY-MM-DD date as a Taiwan
+    // date; Date would read it as UTC midnight (docs/specs/architecture.md). Tests
+    // still build instants to set the clock.
+    files: ["src/**/*.{js,jsx,ts,tsx}"],
+    ignores: ["src/utils/date.ts", "src/**/*.test.tsx", "src/testing/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.object.name='Date'][callee.property.name='parse']",
+          message: "Parse dates with the functions of src/utils/date.ts.",
+        },
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=1]",
+          message: "Make dates with the functions of src/utils/date.ts.",
+        },
+      ],
+    },
+  },
+  {
     files: ["src/service-worker.ts"],
     languageOptions: { globals: globals.serviceworker },
   },

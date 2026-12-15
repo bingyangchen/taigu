@@ -23,6 +23,7 @@ import {
   openSidebarMenuItem,
 } from "../../testing/recordPages";
 import { getCurrentPath } from "../../testing/router";
+import { DEVICE_CLOCKS, setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { CashDividendRecord, TradeRecord } from "../../types";
 
@@ -42,7 +43,7 @@ const NAMES: Record<string, string> = {
   "0050": "元大台灣50",
 };
 
-// Monday 2026-08-03, 12:00 in Taiwan: after 08:00, when the chart shows today (PERF-R3).
+// Monday 2026-08-03, 12:00 in Taiwan.
 const NOW = new Date("2026-08-03T04:00:00Z");
 
 const user = userEvent.setup();
@@ -286,25 +287,30 @@ test("[PERF-R2.5] opens the search page from the onboarding card on a phone", as
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("[PERF-R3.1] draws one point a day, weekends included", async () => {
-  stubBackend({
-    trades: [
-      trade("2330", daysAgo(10), 1000, 100, 142),
-      trade("2330", daysAgo(5), 1000, 110, 156),
-    ],
-  });
-  renderApp("/");
-  await user.click(await screen.findByRole("tab", { name: "ALL" }));
+test.each(DEVICE_CLOCKS)(
+  "[PERF-R3.1] draws one point a day, weekends included ($timeZone, $time in Taiwan)",
+  async ({ timeZone, time }) => {
+    switchTimeZone(timeZone);
+    setTaiwanTime(`2026-08-03T${time}`);
+    stubBackend({
+      trades: [
+        trade("2330", daysAgo(10), 1000, 100, 142),
+        trade("2330", daysAgo(5), 1000, 110, 156),
+      ],
+    });
+    renderApp("/");
+    await user.click(await screen.findByRole("tab", { name: "ALL" }));
 
-  await waitFor(() =>
-    expect(getChartPoints()).toEqual([
-      ...[10, 9, 8, 7, 6].map((days) => point(daysAgo(days), "100,000")),
-      ...[5, 4, 3, 2, 1, 0].map((days) => point(daysAgo(days), "210,000")),
-    ]),
-  );
-  // 2026-07-25 and 07-26, a Saturday and a Sunday, are among the points.
-  expect(daysAgo(9)).toBe("2026-07-25");
-});
+    await waitFor(() =>
+      expect(getChartPoints()).toEqual([
+        ...[10, 9, 8, 7, 6].map((days) => point(daysAgo(days), "100,000")),
+        ...[5, 4, 3, 2, 1, 0].map((days) => point(daysAgo(days), "210,000")),
+      ]),
+    );
+    // 2026-07-25 and 07-26, a Saturday and a Sunday, are among the points.
+    expect(daysAgo(9)).toBe("2026-07-25");
+  },
+);
 
 test("[PERF-R4.1] shows the last 30 days when the app opens", async () => {
   stubBackend({ trades: [trade("2330", daysAgo(100), 1000, 100, 142)] });
@@ -372,6 +378,16 @@ test.each([
       dividends: [dividend("2330", daysAgo(0), 5000)],
     }),
     xirr: "+12.87%",
+  },
+  {
+    id: "PERF-R6.3",
+    records: () => ({
+      trades: [
+        trade("2330", daysAgo(365), 1000, 100),
+        trade("2330", daysAgo(0), -1500, 110),
+      ],
+    }),
+    xirr: "+65.00%",
   },
   {
     id: "PERF-R7.1",
@@ -454,7 +470,7 @@ test.each([
     xirr: "--",
   },
 ])(
-  "[PERF-R5.1, PERF-R5.3, PERF-R6.1, PERF-R7.1, PERF-R9.1, PERF-R9.2, PERF-R10.1, PERF-R10.2, PERF-R10.4] shows the dashboard's annualized return ($id)",
+  "[PERF-R5.1, PERF-R5.3, PERF-R6.1, PERF-R6.3, PERF-R7.1, PERF-R9.1, PERF-R9.2, PERF-R10.1, PERF-R10.2, PERF-R10.4] shows the dashboard's annualized return ($id)",
   async ({ records, xirr }) => {
     stubBackend(records());
     renderApp("/");
@@ -523,6 +539,27 @@ test("[PERF-R11.1] matches a sale with the earliest buys", async () => {
   renderApp("/");
 
   await waitFor(() => expect(getFigure("實現損益")).toBe("+$25,000"));
+});
+
+test("[PERF-R11.2] covers the shares sold beyond the inventory with a later buy", async () => {
+  stubBackend({
+    trades: [
+      trade("2330", daysAgo(3), 1000, 100, 142),
+      trade("2330", daysAgo(2), -1500, 130, 1052),
+      trade("2330", daysAgo(1), 1000, 120, 171),
+    ],
+  });
+  renderApp("/");
+
+  await waitFor(() => expect(getFigure("實現損益")).toBe("+$35,000"));
+});
+
+test("[PERF-R11.3] counts no gain for shares sold beyond every buy", async () => {
+  stubBackend({ trades: [trade("2330", daysAgo(1), -500, 130, 288)] });
+  renderApp("/");
+
+  await waitFor(() => expect(store.getState().tradeRecord.hasLoaded).toBe(true));
+  expect(getFigure("實現損益")).toBe("$0");
 });
 
 test("[PERF-R13.1] adds up every stock's realized gain", async () => {

@@ -12,6 +12,7 @@ import type {
   StockIntradayPrices,
 } from "../../types";
 import Api from "../../utils/api";
+import { getTodayDateString } from "../../utils/date";
 import {
   makeMarketIndexQuote,
   MARKET_IDS,
@@ -126,10 +127,9 @@ export const fetchStockInfo = createAsyncThunk(
 export const fetchHoldingStockInfo = createAsyncThunk(
   "stockInfo/fetchHoldingStockInfo",
   async (_: void, { dispatch, getState }): Promise<void> => {
-    const { stockWarehouse } = (getState() as RootState).tradeRecord;
-    const holdingSids = Object.entries(stockWarehouse)
-      .filter(([, warehouse]) => warehouse.length > 0)
-      .map(([sid]) => sid);
+    const holdingSids = Object.keys(
+      (getState() as RootState).tradeRecord.sidInventoryMap,
+    );
     await dispatch(fetchStockInfo(holdingSids)).unwrap();
   },
 );
@@ -229,14 +229,8 @@ export const fetchSingleStockHistoricalPrices = createAsyncThunk(
       `market/historical-prices?sid=${sid}&frequency=${frequency}`,
       "get",
     );
-    const data: { date: string; price: number }[] = response.data.map(
-      (row: { date: string; price: number }) => {
-        return {
-          date: new Date(Date.parse(row.date)).toLocaleDateString("af"),
-          price: row.price,
-        };
-      },
-    );
+    // Each date is the exchange's, YYYY-MM-DD in Taiwan (STOCK-R5).
+    const data: { date: string; price: number }[] = response.data;
     return { sid, frequency, data };
   },
   {
@@ -328,7 +322,7 @@ export const stockInfoSlice = createSlice({
         // without a quote yet has no point (STOCK-R5); a backend older than the date
         // leaves it out.
         if (date !== null) {
-          historicalPrices.daily[date ?? new Date().toLocaleDateString("af")] = close;
+          historicalPrices.daily[date ?? getTodayDateString()] = close;
         }
       })
       .addCase(fetchSingleStockInfo.rejected, (state, action) => {
