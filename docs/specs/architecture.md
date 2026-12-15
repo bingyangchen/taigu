@@ -124,6 +124,7 @@ flowchart TD
 - 清掉不用的 image 失敗時，部署仍然是成功的。
 - GitHub Actions 觸發的部署與手動執行的 `make deploy` 共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
 - 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。手動部署不跳過目前部署的 commit 與它的祖先，所以指定比較舊的 commit 就能手動回到舊版，但 migration 一樣不倒回；資料庫的修改只保證上一個部署的 commit 能正常運作，回到更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
+- 目前 checkout 的部署腳本執行失敗、沒辦法換 checkout 時，例如這段腳本被 merge 進來的 commit 改壞，或 EC2 上還是沒有這段腳本的舊版 checkout，開發者 SSH 進 EC2，手動把 checkout 換到要部署的 commit，再執行 `make deploy`。
 - 部署是 merge 之後立刻開始，所以要避開盤中重啟後端時，開發者在盤後才 merge。
 
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，不用 SSH 連進 EC2，因為那樣 EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key；不在 EC2 上跑 self-hosted runner，因為別人從 fork 開的 PR 能在 public repo 的 self-hosted runner 上執行程式碼；不讓 EC2 自己定時檢查新版本（例如 Watchtower），因為那樣不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
@@ -134,7 +135,7 @@ GitHub Actions 用 OIDC 取得 AWS 的暫時 credential，GitHub 不存 AWS 的 
 
 - IAM role 只接受 `Production` environment 的 job 拿到的 OIDC token，而 `Production` environment 只允許 `main` 分支使用。
 - IAM role 只能對 prod 的 EC2 執行部署用的 SSM document。
-- SSM document 只接受要部署的 commit SHA 這一個參數，所以 GitHub Actions 觸發的部署一定會跳過目前部署的 commit 與它的祖先，不能讓 prod 倒回舊版。
+- SSM document 只接受要部署的 commit SHA 這一個參數，GitHub Actions 沒辦法略過部署流程裡不部署舊 commit 的那項檢查。
 - EC2 上的部署流程不部署 `origin/main` 以外的 commit。
 
 > 設計理由：不用 AWS 內建的 `AWS-RunShellScript`，因為它執行 caller 傳入的任何指令，拿到這個 IAM role 的人就能在 EC2 上用 root 執行任何指令。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。

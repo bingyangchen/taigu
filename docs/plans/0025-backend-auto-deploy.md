@@ -97,7 +97,7 @@ depends_on: []
 ## 做法要點
 
 - 架構上的影響：自動部署之後，能 merge 進 `main` 的人就能在 prod 的 EC2 上執行程式碼。現在的手動部署同樣執行 `main` 上的腳本，但執行前有開發者在場；自動部署之後，只剩 `main` 的 ruleset（PR、required status checks、commit 簽章）把關。
-- 上線順序：使用者在 merge 這個 PR 之前，照 README 完成 AWS 與 GitHub 的一次性設定，包含讓 EC2 上的 `git fetch` 不需要互動就能執行，例如把 remote 改成 HTTPS 的網址。這個 PR 改到 workflow，所以 merge 之後的第一次執行就會部署 merge commit；設定沒做完時，部署的 job 會失敗，prod 停在原本的版本，仍可以 SSH 進 EC2 執行 `make deploy`。
+- 上線順序：使用者在 merge 這個 PR 之前，照 README 完成 AWS 與 GitHub 的一次性設定，包含讓 EC2 上的 `git fetch` 不需要互動就能執行，例如把 remote 改成 HTTPS 的網址。這個 PR 改到 workflow，所以 merge 之後 workflow 會執行一次，但這時 EC2 上的 checkout 還是 merge 之前的 commit，沒有新的部署腳本，SSM document 要在這種情況回報部署失敗、不動 checkout 與 container。所以 merge 之後，使用者照 architecture.md「後端的自動部署」寫的手動做法完成第一次部署：SSH 進 EC2，把 checkout 換到 merge commit，再執行 `make deploy`；之後的部署才會自動進行。README 寫出這套手動做法，第一次部署與部署腳本壞掉時都用它。
 - 實作前向使用者確認 EC2 上 repo 的路徑、擁有這個目錄的 Linux 帳號、AWS 的 region 與 EC2 的 instance ID。SSM Run Command 預設用 root 執行指令，而 `.env`、Docker 的權限與 git 的設定都屬於那個帳號，所以 SSM document 要改用那個帳號執行部署流程。
 - Bash 執行腳本時是一邊執行一邊讀檔，現在的 `deploy.sh` 在執行中途 `git pull`，這次 pull 如果改到 `deploy.sh`，後半段會讀到新版的內容。所以目前 checkout 的部署腳本做完 architecture.md 流程圖裡換 checkout 之前的兩項檢查、換好 checkout 之後，pull image 之後的步驟改由要部署的 commit 的腳本執行，每次部署也就都用要部署的 commit 的部署步驟。換 checkout 會改到正在執行的那個腳本檔，所以這個腳本要在換 checkout 之前把整個檔案讀完，例如把內容包在檔案最後才呼叫的函式裡。改到檢查或換 checkout 的 commit，要到下一次部署才用上新版的檢查。
 - 連續 merge 時，各個 workflow 的 build 不一定照 merge 的順序完成。EC2 上「由 GitHub Actions 觸發、要部署的 commit 是目前部署的 commit 或它的祖先時跳過」這條檢查讓 prod 不會倒回舊版；workflow 的 concurrency 與 EC2 上的鎖則讓同一時間只有一個部署在執行，鎖也擋下 GitHub Actions 觸發的部署與手動的 `make deploy` 同時執行。
@@ -110,5 +110,5 @@ depends_on: []
   - EC2 的 IAM instance profile 要有 `AmazonSSMManagedInstanceCore`。
 - Scheduler 的 container 沒有 healthcheck，所以部署流程在重啟 container 之後等一段固定的時間（例如 30 秒），再確認 scheduler 的 container 還在執行、Docker 記錄的重新啟動次數是 0；`main.py` 在啟動時就會失敗的錯誤，例如 import 失敗或設定錯誤，會在這段時間內讓 container 停止或重新啟動。
 - `GetCommandInvocation` 回傳的 stdout 有長度上限（AWS 文件寫的是前 24,000 個字元），所以部署流程的輸出要精簡，例如 `docker pull` 加上 `--quiet`，失敗時的錯誤訊息才不會被截掉。
-- 實作要在 merge 前驗證部署流程的每一條路徑：部署成功、要部署的 commit 不在 `origin/main` 上、由 GitHub Actions 觸發時要部署的 commit 是目前部署的 commit 或它的祖先、手動執行 `make deploy` 時部署目前部署的 commit 或它的祖先、要部署的 commit 沒有 image、備份或 migration 失敗、重啟 container 失敗、`api-server` 沒通過 health check、scheduler 啟動之後停止或重新啟動、清掉不用的 image 失敗。驗證不能在 prod 的 EC2 上製造失敗，驗證方式由實作決定。
+- 實作要在 merge 前驗證部署流程的每一條路徑：部署成功、要部署的 commit 不在 `origin/main` 上、由 GitHub Actions 觸發時要部署的 commit 是目前部署的 commit 或它的祖先、手動執行 `make deploy` 時部署目前部署的 commit 或它的祖先、要部署的 commit 沒有 image、備份或 migration 失敗、重啟 container 失敗、`api-server` 沒通過 health check、scheduler 啟動之後停止或重新啟動、清掉不用的 image 失敗、目前的 checkout 沒有新的部署腳本。驗證不能在 prod 的 EC2 上製造失敗，驗證方式由實作決定。
 - 待驗證：GitHub Actions 的執行失敗時，GitHub 預設會寄信給觸發的人，push 到 `main` 時觸發的人應該是 merge 的人。實作要確認使用者 merge 之後部署失敗時收得到通知，收不到的話，在 PR 裡寫出要在 GitHub 的哪個設定打開通知。
