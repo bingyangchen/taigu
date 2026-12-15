@@ -100,16 +100,18 @@ flowchart LR
 
 ### 後端的自動部署
 
-部署後端的 workflow（`.github/workflows/build-and-push-production-images.yaml`）在以下情況執行，GitHub Actions 會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗：
+GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/build-and-push-production-images.yaml`）依以下規則決定要不要 build 與部署：
 
 - Push 到 `main`，而且改到影響後端的檔案時，GitHub Actions build image 並部署這個 commit。
 - Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署。
-- 開發者要重新部署時，例如部署失敗、修好 AWS 的設定之後，可以在 `main` 上手動觸發這個 workflow，這時 GitHub Actions 不管改到哪些檔案，都 build `main` 最新的 commit 並交給 EC2 部署，EC2 一樣照下面的流程判斷要不要跳過。要重新部署目前部署的 commit 時，開發者在 EC2 上手動部署。
+- 開發者要重新部署時，例如部署失敗之後，或修好 AWS 的設定之後，可以在 `main` 上手動觸發這個 workflow，這時不管 `main` 最新的 commit 改到哪些檔案，GitHub Actions 都會 build 這個 commit 並交給 EC2 部署，EC2 一樣照下面的流程判斷要不要跳過。要重新部署目前部署的 commit 時，開發者在 EC2 上手動部署。
 - 這個 workflow 不在 `main` 以外的分支執行。
 
-EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與開發者手動部署時執行的指令，都先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。手動部署的指令寫在 README，不放在 `Makefile`，因為 EC2 上的 repo 可能停在比較舊的 commit，那個 commit 的 `Makefile` 不一定跟 `origin/main` 上的部署腳本相符。改這支腳本的路徑或參數時，要一起改 SSM document 與 README 的手動部署指令，並把 SSM document 套用到 AWS。
+EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與開發者手動部署時執行的指令，都先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。手動部署的指令寫在 [README](../../README.md)，不放在 `Makefile`，因為 EC2 上的 repo 可能停在比較舊的 commit，那個 commit 的 `Makefile` 不一定跟 `origin/main` 上的部署腳本相符。
 
-> 設計理由：不執行 EC2 上的 repo 裡的部署腳本，因為部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；而且某個 commit 改壞部署腳本之後，之後的每次部署都會從壞掉的腳本開始。不執行要部署的 commit 的部署腳本，因為手動回到自動部署上線之前的 commit 時，那些 commit 沒有新的部署腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+改這支腳本的路徑或參數時，要一起改 SSM document 與 README 的手動部署指令，並把 SSM document 套用到 AWS。
+
+> 設計理由：不執行 EC2 上的 repo 工作目錄裡的部署腳本，因為部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；而且某個 commit 改壞部署腳本之後，之後的每次部署都會從壞掉的腳本開始。不執行要部署的 commit 裡的部署腳本，因為開發者手動部署自動部署上線之前的 commit 時，那些 commit 沒有新的部署腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
 部署流程如下：
 
@@ -127,25 +129,32 @@ flowchart TD
   running -->|否| rollback("Repo 與 container 回到上一個部署的 commit") --> failed
 ```
 
-> 設計理由：GitHub Actions 觸發的部署遇到目前部署的 commit 或它的祖先時不部署，因為連續 merge 時，各個 workflow run 不一定照 merge 的順序 build 完，比較早 merge 的 commit 如果比較晚 build 完，部署之後 prod 就會換回比較舊的版本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+> 設計理由：要部署的 commit 是目前部署的 commit 或它的祖先時，部署流程跳過由 GitHub Actions 觸發的部署，因為連續 merge 時，各個 workflow run 不一定照 merge 的順序 build 完，比較早 merge 的 commit 如果比較晚 build 完，部署之後 prod 就會換回比較舊的版本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
 圖上沒畫出來的規則：
 
-- 目前部署的 commit 是 `api-server` container 的 image tag，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有 `api-server` 的 container 時（例如剛架設好的 EC2），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
-- 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。要部署的 commit 不在 `origin/main` 上，或部署流程決定不部署時，部署流程不切換 repo。
-- 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
-- 從把 repo 切到這個 commit 到確認後端的 container 都正常執行，其中任一步失敗時，repo 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
+- 部署流程把 `api-server` container 的 image tag 當成目前部署的 commit，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有 `api-server` 的 container 時（例如剛架設好的 EC2），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
+- 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。
+- 圖上的「後端的 container 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
+- 從把 repo 切到要部署的 commit，到確認後端的 container 都正常執行，其中任一步失敗時，repo 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
 - 清掉不用的 image 失敗時，部署仍然是成功的。
 - GitHub Actions 觸發的部署與手動部署共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
 - 手動部署時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。
-- 手動部署不跳過目前部署的 commit 與它的祖先，所以開發者指定比較舊的 commit，就能手動回到那個版本，但 migration 一樣不倒回。資料庫的修改只保證上一個部署的 commit 能正常運作，所以要回到更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
+- 手動部署不跳過目前部署的 commit 與它的祖先，所以開發者指定比較舊的 commit，就能手動回到那個版本，但 migration 一樣不倒回。本節開頭只要求資料庫的修改讓上一個部署的 commit 正常運作，所以要回到比上一個部署的 commit 更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
 - Merge 進 `main` 之後，GitHub Actions build 完 image 就會開始部署，所以要避開盤中重啟後端時，開發者在盤後才 merge。
 
-> 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，不用 SSH 連進 EC2，因為那樣 EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key；不在 EC2 上跑 self-hosted runner，因為別人從 fork 開的 PR 能在 public repo 的 self-hosted runner 上執行程式碼；不讓 EC2 自己定時檢查新版本（例如 Watchtower），因為那樣不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上；不用 AWS CodeDeploy，因為它要多一個放 revision 的 S3 bucket 與 EC2 上的 agent，「不部署比較舊的 commit」與 migration 前的備份仍然要自己寫成 hook 腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+> 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，沒有採用以下做法：
+>
+> - SSH 連進 EC2：EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key。
+> - 在 EC2 上跑 self-hosted runner：別人從 fork 開的 PR 能在 public repo 的 self-hosted runner 上執行程式碼。
+> - 讓 EC2 自己定時檢查新版本（例如 Watchtower）：不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。
+> - AWS CodeDeploy：要多一個放 revision 的 S3 bucket 與 EC2 上的 agent，跳過目前部署的 commit 與它的祖先這條檢查，以及 migration 前的備份，仍然要自己寫成 hook 腳本。
+>
+> 完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
 #### 部署的權限
 
-GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得暫時的 credential。部署用的 SSM document 與 IAM role 的 policy 以檔案放在 repo 裡，套用到 AWS 的步驟寫在 [README](../../README.md)；`Production` environment 則設定在 GitHub 的 repo 設定頁。
+GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得暫時的 credential。部署用的 SSM document 與 IAM role 的 policy 以檔案放在 repo 裡，套用到 AWS 的步驟寫在 README；`Production` environment 則設定在 GitHub 的 repo 設定頁。
 
 以下幾層限制讓 GitHub Actions 只能部署 `main` 上的 commit：
 
@@ -154,7 +163,7 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 - SSM document 只接受要部署的 commit SHA 這一個參數，所以 GitHub Actions 只能讓 EC2 執行部署流程，沒辦法略過部署流程裡的檢查。
 - EC2 上的部署流程不部署 `origin/main` 以外的 commit。
 
-> 設計理由：不用 AWS 內建的 `AWS-RunShellScript`，因為拿到這個 IAM role 的人就能透過它在 EC2 上用 root 執行任何指令。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+> 設計理由：不用 AWS 內建的 `AWS-RunShellScript`，因為拿到這個 IAM role 的人就能透過 `AWS-RunShellScript` 在 EC2 上用 root 執行任何指令。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
 ### Merge 前的檢查
 
