@@ -98,7 +98,7 @@ flowchart LR
 
 ### 後端的自動部署
 
-Push 到 `main` 時，GitHub Actions build 完 image，就透過 SSM Run Command 讓 EC2 部署這個 commit，等 EC2 上的部署流程跑完，部署失敗時把這次執行標成失敗。Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署，所以不是每個 `main` 上的 commit 都有 image。開發者在 `main` 上手動觸發這個 workflow 時，GitHub Actions 不管改到哪些檔案，都 build 並部署 `main` 最新的 commit，例如在部署失敗、修好 AWS 的設定之後重新部署；這個 workflow 不在 `main` 以外的分支執行。
+Push 到 `main` 時，GitHub Actions build 完 image，就透過 SSM Run Command 讓 EC2 部署這個 commit，等 EC2 上的部署流程跑完，部署失敗時把這次執行標成失敗。Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署，所以不是每個 `main` 上的 commit 都有 image。開發者在 `main` 上手動觸發這個 workflow 時，GitHub Actions 不管改到哪些檔案，都 build 並部署 `main` 最新的 commit，就算這個 commit 已經部署過也重新部署，例如在部署失敗、修好 AWS 的設定之後重新部署；這個 workflow 不在 `main` 以外的分支執行。
 
 EC2 上的部署流程如下：
 
@@ -106,7 +106,7 @@ EC2 上的部署流程如下：
 flowchart TD
   start("收到要部署的 commit") --> on_main{"在 origin/main 上？"}
   on_main -->|否| failed("部署失敗")
-  on_main -->|是| ancestor{"自動部署，而且是目前部署的 commit 或它的祖先？"}
+  on_main -->|是| ancestor{"由 push 觸發，而且是目前部署的 commit 或它的祖先？"}
   ancestor -->|是| skipped("不部署，回報成功")
   ancestor -->|否| checkout("Checkout 這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
   pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
@@ -118,11 +118,12 @@ flowchart TD
 
 圖上沒畫出來的規則：
 
+- 換 checkout 之前的兩項檢查，不由要部署的 commit 的程式碼執行：GitHub Actions 觸發的部署由 SSM document 本身執行，手動執行的 `make deploy` 由目前 checkout 的部署腳本執行。被拒絕或不部署時，checkout 停在目前部署的 commit。
 - 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 重新啟動。
 - 從 checkout 這個 commit 到確認後端的 container 都正常執行之間，任一步失敗時，包含 pull image、備份、migration 與重啟 container 本身失敗，checkout 與 container 都回到上一個部署的 commit，再回報部署失敗。
 - 清掉不用的 image 失敗時，部署仍然是成功的。
-- 自動部署與手動執行的 `make deploy` 共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
-- 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。手動部署不跳過目前部署的 commit 與它的祖先，所以指定比較舊的 commit 就能手動回到舊版。
+- GitHub Actions 觸發的部署與手動執行的 `make deploy` 共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
+- 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。手動部署不跳過目前部署的 commit 與它的祖先，所以指定比較舊的 commit 就能手動回到舊版，但 migration 一樣不倒回；資料庫的修改只保證上一個部署的 commit 能正常運作，回到更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
 - 部署是 merge 之後立刻開始，所以要避開盤中重啟後端時，開發者在盤後才 merge。
 
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，不用 SSH 連進 EC2，因為那樣 EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key；不在 EC2 上跑 self-hosted runner，因為別人從 fork 開的 PR 能在 public repo 的 self-hosted runner 上執行程式碼；不讓 EC2 自己定時檢查新版本（例如 Watchtower），因為那樣不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
