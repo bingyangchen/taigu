@@ -18,6 +18,7 @@ from main.billing.models import (
     SubscriptionStatus,
 )
 from main.billing.services.ecpay import (
+    SUCCESS_RTN_CODE,
     EcpayApiError,
     EcpayClient,
     EcpayPaymentOutcome,
@@ -572,7 +573,7 @@ def process_period_payment_callback(
             "Period provider transaction id missing"
         )
 
-    if str(data.get("RtnCode")) != "1":
+    if str(data.get("RtnCode")) != SUCCESS_RTN_CODE:
         _record_period_charge_failure(
             first_payment, provider_transaction_id=provider_transaction_id, data=data
         )

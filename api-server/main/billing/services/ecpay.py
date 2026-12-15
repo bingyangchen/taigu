@@ -23,6 +23,12 @@ ECPAY_PROD_AIO_URL = "https://payment.ecpay.com.tw"
 # query for that order then returned RtnCode 1 with ExecStatus "0".
 _PERIODIC_ORDER_DISABLED_RTN_CODE = "90100149"
 
+# RtnCode of a successful request or payment, in every ECPay API this client uses.
+SUCCESS_RTN_CODE = "1"
+
+# QueryTradeInfo's TradeStatus of a paid trade (https://developers.ecpay.com.tw/2890/).
+_PAID_TRADE_STATUS = "1"
+
 # What AioCheckOut's ReturnURL and OrderResultURL send as RtnCode while the payment
 # result is still awaiting confirmation (交易付款結果待確認中, https://developers.ecpay.com.tw/2878/).
 _AWAITING_CONFIRMATION_RTN_CODE = "10300066"
@@ -169,7 +175,7 @@ def parse_aio_payment_result(data: dict, config: EcpayConfig) -> EcpayPaymentRes
     if not verify_check_mac_value(data, config.hash_key, config.hash_iv):
         raise ValueError("Invalid CheckMacValue")
     rtn_code = str(data.get("RtnCode"))
-    if rtn_code == "1":
+    if rtn_code == SUCCESS_RTN_CODE:
         outcome = EcpayPaymentOutcome.PAID
     elif rtn_code == _AWAITING_CONFIRMATION_RTN_CODE:
         outcome = EcpayPaymentOutcome.AWAITING_CONFIRMATION
@@ -255,7 +261,10 @@ class EcpayClient:
             {"MerchantTradeNo": merchant_trade_no, "Action": "Cancel"},
         )
         payload = dict(urllib.parse.parse_qsl(response_text, keep_blank_values=True))
-        if str(payload.get("RtnCode")) not in {"1", _PERIODIC_ORDER_DISABLED_RTN_CODE}:
+        if str(payload.get("RtnCode")) not in {
+            SUCCESS_RTN_CODE,
+            _PERIODIC_ORDER_DISABLED_RTN_CODE,
+        }:
             raise EcpayApiError(payload.get("RtnMsg") or "ECPay period action error")
 
     def query_aio_periodic_order(self, *, merchant_trade_no: str) -> EcpayPeriodicOrder:
@@ -265,10 +274,12 @@ class EcpayClient:
         )
         try:
             payload = json.loads(response_text)
-            if str(payload.get("RtnCode")) != "1":
+            if str(payload.get("RtnCode")) != SUCCESS_RTN_CODE:
                 raise EcpayApiError(payload.get("RtnMsg") or "ECPay period query error")
             successful_charges = [
-                entry for entry in payload["ExecLog"] if str(entry["RtnCode"]) == "1"
+                entry
+                for entry in payload["ExecLog"]
+                if str(entry["RtnCode"]) == SUCCESS_RTN_CODE
             ]
             latest_charge = max(
                 successful_charges,
@@ -319,7 +330,7 @@ class EcpayClient:
             merchant_trade_no=payload.get("MerchantTradeNo"),
             outcome=(
                 EcpayPaymentOutcome.PAID
-                if payload.get("TradeStatus") == "1"
+                if payload.get("TradeStatus") == _PAID_TRADE_STATUS
                 else EcpayPaymentOutcome.UNPAID
             ),
             message=f"TradeStatus {payload.get('TradeStatus')}",
