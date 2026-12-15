@@ -152,7 +152,7 @@ flowchart TD
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，沒有採用以下做法：
 >
 > - SSH 連進 EC2：EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key。
-> - 在 EC2 上跑 self-hosted runner：別人從 fork 開的 PR 也會觸發 workflow，而且 PR 可以改 workflow 要用哪個 runner，所以 PR 裡的程式碼會在 prod 的 EC2 上執行。GitHub 提供的 runner 則是每個 job 都在用完就丟掉的 VM 上執行，碰不到 prod。
+> - 在 EC2 上跑 self-hosted runner：跑在這個 runner 上的 job 就在 prod 的 EC2 上執行，不用任何 credential 就能操作 EC2。別人從 fork 開的 PR 也會觸發 workflow，而且 PR 可以改 workflow，讓 job 跑在這個 runner 上，PR 裡的程式碼就會在 prod 的 EC2 上執行。GitHub 提供的 runner 則是每個 job 都在用完就丟掉的 VM 上執行，從 fork 開的 PR 也拿不到部署用的 credential。
 > - 讓 EC2 自己定時檢查新版本（例如 Watchtower）：不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。
 > - AWS CodeDeploy：要多一個放 revision 的 S3 bucket 與 EC2 上的 agent，跳過比目前部署的 commit 早 merge 進 `main` 的 commit 這條檢查，以及 migration 前的備份，仍然要自己寫成 hook 腳本。
 >
