@@ -377,7 +377,7 @@ def query_unpaid_checkouts(*, now: datetime | None = None) -> int:
     )
     ecpay_client = EcpayClient()
     answered_count = 0
-    for payment in payments:
+    for index, payment in enumerate(payments):
         try:
             result = ecpay_client.query_aio_trade(
                 merchant_trade_no=payment.provider_request_id
@@ -386,7 +386,7 @@ def query_unpaid_checkouts(*, now: datetime | None = None) -> int:
             # Every call in the next 30 minutes would be refused too.
             logger.warning(
                 "ECPay refused the trade queries; %s checkouts were left unqueried",
-                len(payments) - answered_count,
+                len(payments) - index,
                 exc_info=True,
             )
             break
@@ -494,8 +494,11 @@ def _validate_paid_result(
 
     _validate_trade_no(payment, result.trade_no)
     _validate_amount(payment, result.amount)
+    if result.payment_date is None:
+        raise SubscriptionPaymentValidationError("Payment date missing")
+
     try:
-        paid_at = parse_payment_date(str(result.payment_date))
+        paid_at = parse_payment_date(result.payment_date)
     except ValueError as error:
         raise SubscriptionPaymentValidationError("Payment date is invalid") from error
 

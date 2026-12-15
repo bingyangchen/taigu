@@ -38,7 +38,7 @@ class FakeEcpay:
         self.trade_nos_with_wrong_check_mac_value: set[str] = set()
         self.trade_info_queried_trade_nos: list[str] = []
         self.called_apis: list[str] = []
-        self.trade_no_answered_for: dict[str, str] = {}
+        self.trade_no_to_answered_trade_no: dict[str, str] = {}
 
     def add_trade(
         self,
@@ -134,7 +134,7 @@ class FakeEcpay:
             raise error
         payload = {
             "MerchantID": data["MerchantID"],
-            "MerchantTradeNo": self.trade_no_answered_for.get(
+            "MerchantTradeNo": self.trade_no_to_answered_trade_no.get(
                 merchant_trade_no, merchant_trade_no
             ),
             "StoreID": "",

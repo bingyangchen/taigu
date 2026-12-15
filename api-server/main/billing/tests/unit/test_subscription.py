@@ -1449,7 +1449,7 @@ class TestUnpaidCheckoutQuery:
             trade_status="1",
             payment_date="2026/10/21 10:00:00",
         )
-        ecpay.trade_no_answered_for[payment.provider_request_id] = "S999"
+        ecpay.trade_no_to_answered_trade_no[payment.provider_request_id] = "S999"
 
         _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
 
