@@ -145,7 +145,7 @@ flowchart TD
 - 圖上的「api-server 與 scheduler 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
 - 清掉不用的 image 失敗時，部署仍然算成功。
 - GitHub Actions 觸發的部署與手動部署共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
-- 手動部署時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。
+- 手動部署時要指定要部署的 commit。
 - 手動部署不跳過比目前部署的 commit 早 merge 進 `main` 的 commit，所以開發者指定這樣的 commit，就能手動回到那個版本，但 migration 一樣不倒回。「部署」一節的開頭只要求資料庫的修改讓上一個部署的 commit 正常運作，所以要回到比上一個部署的 commit 更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
 - Merge 進 `main` 之後，GitHub Actions build 完 image 就會開始部署，所以要避開盤中重啟後端時，開發者在盤後才 merge。
 
