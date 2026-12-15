@@ -339,10 +339,6 @@ def _create_pending_subscription_payment(
 def record_payment_result(
     result: EcpayPaymentResult, *, expected_merchant_id: str
 ) -> None:
-    """
-    Records the result of a checkout, whichever of BILL-R14's sources it came from.
-    Raises SubscriptionPayment.DoesNotExist when no checkout has its MerchantTradeNo.
-    """
     payment = SubscriptionPayment.objects.checkouts().get(
         provider_request_id=result.merchant_trade_no
     )
@@ -359,10 +355,6 @@ def record_payment_result(
 
 
 def query_unpaid_checkouts(*, now: datetime | None = None) -> int:
-    """
-    Asks ECPay for the result of each checkout that BILL-R29 names and records it.
-    Returns how many checkouts ECPay answered for.
-    """
     now = now or timezone.now()
     payments = list(
         SubscriptionPayment.objects.checkouts()
@@ -432,17 +424,13 @@ def _record_payment_paid(
     the subscription was already auto-renewing (BILL-R27).
     """
     ensure_billing_profile(payment.user)
-
-    # Locking the profile and then the payment before checking the payment's status
-    # records it once when ReturnURL and OrderResultURL arrive together.
     profile = BillingProfile.objects.select_for_update().get(user=payment.user)
     payment = SubscriptionPayment.objects.select_for_update().get(pk=payment.pk)
     if payment.status == PaymentStatus.PAID:
         return False
 
-    paid_at = _validate_paid_result(
-        payment, result, expected_merchant_id=expected_merchant_id, now=timezone.now()
-    )
+    _validate_paid_result(payment, result, expected_merchant_id=expected_merchant_id)
+    paid_at = _parse_paid_at(payment, result.payment_date, now=timezone.now())
     payment.status = PaymentStatus.PAID
     payment.provider_transaction_id = result.trade_no
     payment.provider_subscription_id = payment.provider_request_id
@@ -487,19 +475,22 @@ def _validate_paid_result(
     result: EcpayPaymentResult,
     *,
     expected_merchant_id: str,
-    now: datetime,
-) -> datetime:
-    """Returns the payment time ECPay recorded (BILL-R16)."""
+) -> None:
     if result.merchant_id != expected_merchant_id:
         raise SubscriptionPaymentValidationError("Payment merchant id mismatch")
 
     _validate_trade_no(payment, result.trade_no)
     _validate_amount(payment, result.amount)
-    if result.payment_date is None:
+
+
+def _parse_paid_at(
+    payment: SubscriptionPayment, payment_date: str | None, *, now: datetime
+) -> datetime:
+    if payment_date is None:
         raise SubscriptionPaymentValidationError("Payment date missing")
 
     try:
-        paid_at = parse_payment_date(result.payment_date)
+        paid_at = parse_payment_date(payment_date)
     except ValueError as error:
         raise SubscriptionPaymentValidationError("Payment date is invalid") from error
 
