@@ -23,7 +23,8 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
 | `design/` | Interactive drafts of screens, served at `/design/` in dev |
 | `docs/` | The specs (`docs/specs/`), plans, and roadmap (`docs/plans/`) |
 | `tests/manual/` | The steps of the spec scenarios that need a manual check |
-| `scripts/` | The scripts behind the Makefile targets |
+| `scripts/` | The scripts behind the Makefile targets, and the production deploy script |
+| `aws/` | The SSM document and IAM policies of the automatic backend deploy |
 
 ### Prerequisites
 
@@ -119,8 +120,8 @@ The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`,
 - **Step 2:** Commit and push your changes as you work, and open a draft pull request on GitHub at the first push.
 - **Step 3:** Once the work is done, mark the pull request ready for review and obtain approval for it.
 - **Step 4:** Merge your branch into `main`.
-- **Step 5:** Wait for the "Build and push production images" workflow on GitHub Actions to push the new images to Docker Hub.
-- **Step 6:** SSH into the EC2 instance and deploy as [Deploying a New Version](#deploying-a-new-version) describes. You're done!
+- **Step 5:** Wait for the "Deploy backend" workflow on GitHub Actions to build the backend images and deploy them, as [Deploying a New Version](#deploying-a-new-version) describes. The frontend deploys on its own on Cloudflare Pages.
+- **Step 6:** Check that the workflow run succeeded. If it failed, the backend is back on the commit it ran before; read the run's log and fix the problem in a new pull request. You're done!
 
 ### Spec-Driven Development
 
@@ -171,7 +172,8 @@ Let's dive deeper into the details of **Step 2** of the development workflow whe
 ### One-Time Setup
 
 ```bash
-git clone git@github.com:bingyangchen/taigu.git
+# HTTPS, so that the automatic deploy can fetch without credentials
+git clone https://github.com/bingyangchen/taigu.git
 cd ~/taigu
 cp example.env .env
 
@@ -193,11 +195,92 @@ make shell-db
     exit
 ```
 
+### Setting Up the Automatic Deploy
+
+The "Deploy backend" workflow deploys through AWS Systems Manager with a short-lived credential that it gets through OIDC; "後端的自動部署" in [`architecture.md`](docs/specs/architecture.md) describes how. Set it up once, and finish before the workflow first runs:
+
+- **Step 1:** On the EC2 instance, let `git fetch` run without credentials, and make sure the working tree has no uncommitted changes:
+
+  ```bash
+  cd ~/taigu
+  git remote set-url origin https://github.com/bingyangchen/taigu.git
+  git fetch origin main
+  git status
+  ```
+
+- **Step 2:** In the AWS console, give the EC2 instance an IAM instance profile with the `AmazonSSMManagedInstanceCore` policy. Ubuntu's AMIs come with the SSM Agent; check that it runs with `sudo snap services amazon-ssm-agent`, and that the instance shows up in Systems Manager > Fleet Manager.
+- **Step 3:** On a machine with AWS CLI credentials that can manage IAM and Systems Manager, run these from the repo root. They create the GitHub OIDC provider (skip it if the account already has one), the SSM document, and the role that GitHub Actions assumes:
+
+  ```bash
+  account_id="$(aws sts get-caller-identity --query Account --output text)"
+  aws iam create-open-id-connect-provider \
+    --url https://token.actions.githubusercontent.com \
+    --client-id-list sts.amazonaws.com
+  aws ssm create-document --region ap-southeast-1 \
+    --name TaiguDeployBackend --document-type Command --document-format YAML \
+    --content file://aws/deploy-backend-ssm-document.yaml
+  aws iam create-role --role-name taigu-github-actions-deploy \
+    --assume-role-policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-trust-policy.json)"
+  aws iam put-role-policy --role-name taigu-github-actions-deploy --policy-name deploy-backend \
+    --policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-policy.json)"
+  echo "arn:aws:iam::$account_id:role/taigu-github-actions-deploy"
+  ```
+
+- **Step 4:** On GitHub, open Settings > Environments, create an environment named `Production`, and set it up:
+  - Under "Deployment branches and tags", choose "Selected branches and tags" and add only `main`.
+  - Leave "Required reviewers" off: merging a pull request into `main` is the approval.
+  - Add the variable `AWS_DEPLOY_ROLE_ARN` with the role ARN that step 3 printed.
+
+After you change a file in `aws/`, apply it again; the workflow does not. For the SSM document, update it and make the new version the default:
+
+```bash
+version="$(aws ssm update-document --region ap-southeast-1 \
+  --name TaiguDeployBackend --document-version '$LATEST' --document-format YAML \
+  --content file://aws/deploy-backend-ssm-document.yaml \
+  --query DocumentDescription.DocumentVersion --output text)"
+aws ssm update-document-default-version --region ap-southeast-1 \
+  --name TaiguDeployBackend --document-version "$version"
+```
+
+For a policy, rerun its `aws iam` command from step 3, with `update-assume-role-policy --policy-document` in place of `create-role --assume-role-policy-document` for the trust policy.
+
 ### Deploying a New Version
+
+Merging into `main` deploys the backend: the "Deploy backend" workflow builds the images and has the EC2 instance run `scripts/prod/deploy.sh` from `origin/main`. It does not run for a push that changes only files in the `paths-ignore` list of `.github/workflows/deploy-backend.yaml`, so such a commit has no images and cannot be deployed. To deploy the latest commit on `main` anyway, run the workflow by hand from the Actions tab.
+
+To go back to an older version, revert the pull request that caused the problem. When you cannot wait for the build, or the workflow cannot deploy, SSH into the EC2 instance and deploy a commit on `main` by hand:
 
 ```bash
 cd ~/taigu
-make deploy
+git fetch origin main
+git show origin/main:scripts/prod/deploy.sh > /tmp/deploy-backend.sh
+bash /tmp/deploy-backend.sh <full SHA of a commit on main>
+```
+
+Run these commands, not `make deploy`, even when the repo is at a commit whose `Makefile` still has the `deploy` target. Unlike the workflow, a deploy by hand also deploys a commit that was merged before the deployed one. Migrations never roll back, so before you deploy a commit older than the one deployed before the current one, make sure that it works with the current database schema.
+
+### Restoring a Pre-Deploy Backup
+
+Before it applies migrations, the deploy backs up the database to `~/deploy-backups/` on the EC2 instance, as `<time>-<commit>.dump`, and keeps the latest 3 backups.
+
+To get back some of the data, such as the rows that a migration changed by mistake, restore the backup into a separate database, then copy what you need from it with `psql`:
+
+```bash
+docker exec taigu-db-1 sh -c 'createdb --username="$POSTGRES_USER" deploy_backup'
+docker exec -i taigu-db-1 sh -c 'pg_restore --username="$POSTGRES_USER" --dbname=deploy_backup --no-owner' \
+  < ~/deploy-backups/<backup>.dump
+# When you are done:
+docker exec taigu-db-1 sh -c 'dropdb --username="$POSTGRES_USER" deploy_backup'
+```
+
+To replace the whole database with the backup, stop the backend first, so that nothing writes to the database meanwhile:
+
+```bash
+docker stop taigu-api-server-1 taigu-scheduler-1
+docker exec -i taigu-db-1 sh -c \
+  'pg_restore --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --clean --if-exists --single-transaction' \
+  < ~/deploy-backups/<backup>.dump
+docker start taigu-api-server-1 taigu-scheduler-1
 ```
 
 ### Managing the Standard Whitelist

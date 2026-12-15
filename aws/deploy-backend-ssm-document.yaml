@@ -1,0 +1,30 @@
+# The SSM document that GitHub Actions runs on the production EC2 instance to deploy the
+# backend. README's "Setting Up the Automatic Deploy" applies it to AWS; apply it again after
+# every change. "後端的自動部署" in docs/specs/architecture.md describes the flow.
+#
+# It takes nothing but the commit, so whoever holds the deploy role can only run the deploy
+# script on origin/main, with all of its checks.
+schemaVersion: "2.2"
+description: Deploy a commit on main to the Taigu backend.
+parameters:
+  commitSha:
+    type: String
+    description: The full SHA of the commit on main to deploy.
+    allowedPattern: "^[0-9a-f]{40}$"
+mainSteps:
+  - action: aws:runShellScript
+    name: deployBackend
+    inputs:
+      timeoutSeconds: "1800"
+      # SSM runs these as root, but the repo, .env, Docker access, and Git config belong to
+      # ubuntu. The deploy script runs from a copy outside the working tree, which it switches
+      # to other commits; keep these steps the same as the manual deploy in README.
+      runCommand:
+        - set -eu
+        - cd /home/ubuntu/taigu
+        - sudo -u ubuntu -H git fetch --quiet origin main
+        - script="$(mktemp)"
+        - trap 'rm -f "$script"' EXIT
+        - sudo -u ubuntu -H git show origin/main:scripts/prod/deploy.sh > "$script"
+        - chmod 644 "$script"
+        - sudo -u ubuntu -H bash "$script" --skip-older {{ commitSha }}

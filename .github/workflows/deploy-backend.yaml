@@ -1,0 +1,127 @@
+name: Deploy backend
+
+# "後端的自動部署" in docs/specs/architecture.md describes when this workflow deploys.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    # Only files that no backend image, production script, or production config reads. A file
+    # missing here costs one extra deploy, while a file wrongly here leaves prod on an old
+    # version without any notice.
+    paths-ignore:
+      - ".agents/**"
+      - ".claude/**"
+      - ".devcontainer/**"
+      - ".impeccable/**"
+      - ".codespellrc"
+      - ".gitignore"
+      - ".github/workflows/lint-and-test.yaml"
+      - "AGENTS.md"
+      - "CLAUDE.md"
+      - "PRODUCT.md"
+      - "README.md"
+      - "aws/**"
+      - "compose.dev.yaml"
+      - "design/**"
+      - "docs/**"
+      - "frontend/**"
+      - "reverse-proxy/nginx.dev.conf"
+      - "scripts/dev/**"
+      - "scripts/sdd/**"
+      - "tests/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-push-images:
+    name: Build and push images
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: Build
+    env:
+      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+      DOCKER_ACCESS_TOKEN: ${{ secrets.DOCKER_ACCESS_TOKEN }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+      - name: Build
+        run: make build-prod IMAGE_TAG=${{ github.sha }}
+      - name: Push
+        run: make push-images-prod IMAGE_TAG=${{ github.sha }}
+
+  deploy:
+    name: Deploy
+    needs: build-and-push-images
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The IAM role trusts only the OIDC token of a job in this environment, which only main
+    # may use.
+    environment: Production
+    # One deploy at a time; the EC2 lock also covers deploys run by hand there.
+    concurrency:
+      group: deploy-backend
+      cancel-in-progress: false
+    timeout-minutes: 45
+    # Only this job may request an OIDC token, and it gets no Docker Hub secret.
+    # (docs/plans/archive/0025-backend-auto-deploy.md)
+    permissions:
+      id-token: write
+    env:
+      AWS_REGION: ap-southeast-1
+      INSTANCE_ID: i-REPLACE_ME
+      # Its parameters are in aws/deploy-backend-ssm-document.yaml.
+      DOCUMENT_NAME: TaiguDeployBackend
+    steps:
+      # Pin every third-party action of this job to a full commit SHA.
+      # (docs/plans/archive/0025-backend-auto-deploy.md)
+      - name: Get AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy on EC2
+        run: |
+          command_id="$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name "$DOCUMENT_NAME" \
+            --parameters "commitSha=$GITHUB_SHA" \
+            --comment "Deploy $GITHUB_SHA" \
+            --timeout-seconds 300 \
+            --query Command.CommandId \
+            --output text)"
+          echo "SSM command ID: $command_id"
+
+          invocation() {
+            aws ssm get-command-invocation \
+              --command-id "$command_id" \
+              --instance-id "$INSTANCE_ID" \
+              --query "$1" \
+              --output text
+          }
+
+          # Right after send-command, get-command-invocation can fail with
+          # InvocationDoesNotExist for a few seconds.
+          failed_reads=0
+          while true; do
+            sleep 10
+            if ! status="$(invocation Status)"; then
+              failed_reads=$((failed_reads + 1))
+              if [ "$failed_reads" -ge 6 ]; then
+                echo "Could not read the result of the SSM command."
+                exit 1
+              fi
+              continue
+            fi
+            failed_reads=0
+            case "$status" in
+              Pending | InProgress | Delayed) ;;
+              *) break ;;
+            esac
+          done
+
+          invocation StandardOutputContent
+          invocation StandardErrorContent
+          echo "SSM command status: $status"
+          [ "$status" = "Success" ]

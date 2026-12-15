@@ -110,7 +110,7 @@ require_head_is_main() {
 resolve_prod_image_tag() {
     local tag="${IMAGE_TAG:-}"
     if [ -z "$tag" ]; then
-        tag=$(git rev-parse main 2>/dev/null || true)
+        tag=$(git rev-parse HEAD 2>/dev/null || true)
     fi
     if [ -z "$tag" ]; then
         printf "${RED} ✗ Set IMAGE_TAG=<full git SHA> (not via .env)${RESET}\n" >&2
