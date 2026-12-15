@@ -107,6 +107,8 @@ GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失
 - 開發者在 `main` 上手動觸發這個 workflow 時，不管 `main` 最新的 commit 改到哪些檔案，GitHub Actions 都會 build 這個 commit 並交給 EC2 部署。
 - 這個 workflow 不在 `main` 以外的分支執行。
 
+> 設計理由：手動觸發這個 workflow 時不能指定 commit。要回到舊版時，開發者 revert 有問題的 PR，讓 `main` 與 prod 維持同一個版本，因為只把 prod 換回舊版的話，`main` 上有問題的修改會在下一次 merge 時再部署出去；急著回到舊版、等不及 build 時，開發者在 EC2 上手動部署。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+
 EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與開發者在 EC2 上手動部署時執行的指令，都先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。手動部署的指令寫在 [README](../../README.md)，不放在 `Makefile`，因為 EC2 上的 repo 可能停在比較舊的 commit，那個 commit 的 `Makefile` 不一定跟 `origin/main` 上的部署腳本相符。
 
 改 `scripts/prod/deploy.sh` 的路徑或參數時，要一起改 SSM document 與 README 裡在 EC2 上手動部署的指令，並把 SSM document 套用到 AWS。

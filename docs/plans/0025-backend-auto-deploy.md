@@ -86,6 +86,14 @@ depends_on: []
 - 取捨：新的 `api-server` 沒通過 health check 時，reverse-proxy 不會啟動，選 2 會讓網站一直連不上，直到開發者看到失敗並處理。選 1 不倒回 migration，因為 architecture.md 的「部署」要求資料庫的修改讓舊版的後端正常運作。
 - 結論：選 1。
 
+### 部署成功之後要回到舊版時
+
+- 選項：
+  1. 開發者 revert 有問題的 PR，merge 之後自動部署；等不及 build 時，開發者在 EC2 上手動部署舊的 commit。
+  2. 手動觸發 `deploy-backend.yaml` 時可以指定 `main` 上的任一 commit。
+- 取捨：選 2 只把 prod 換回舊版，`main` 上仍然有問題的修改會在下一次 merge 時再部署出去，所以開發者仍然要 revert；SSM document 也要多一個參數，讓 GitHub Actions 觸發的部署能略過「比目前部署的 commit 早 merge 進 `main` 時跳過」這條規則。選 1 的 revert 要等 CI 與 build 跑完才會部署，所以急著回到舊版時，開發者要 SSH 進 EC2。
+- 結論：選 1。
+
 ### Migration 前的備份
 
 - 選項：
