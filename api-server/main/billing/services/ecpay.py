@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import urllib.parse
 import uuid
 from dataclasses import dataclass
@@ -60,6 +61,19 @@ class EcpayUnavailableError(EcpayApiError):
     ECPay could not be reached, timed out, or failed on its side, so the same call
     can succeed later without anyone acting.
     """
+
+
+def log_ecpay_error(
+    logger: logging.Logger, error: EcpayApiError, message: str, *args: object
+) -> None:
+    """
+    Only an EcpayUnavailableError goes away when the same call is made again later,
+    so every other error needs someone to act.
+    """
+    level = (
+        logging.WARNING if isinstance(error, EcpayUnavailableError) else logging.ERROR
+    )
+    logger.log(level, message, *args, exc_info=error)
 
 
 class EcpayRateLimitedError(EcpayApiError):
@@ -365,7 +379,11 @@ class EcpayClient:
             if response.status_code == 403:
                 raise EcpayRateLimitedError("ECPay refused calls that came too often")
             response.raise_for_status()
-        except (requests.ConnectionError, requests.Timeout) as error:
+        except (
+            requests.ConnectionError,
+            requests.Timeout,
+            requests.exceptions.ChunkedEncodingError,
+        ) as error:
             raise EcpayUnavailableError(f"ECPay request failed: {error}") from error
         except requests.HTTPError as error:
             if response.status_code >= 500:

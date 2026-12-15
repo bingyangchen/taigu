@@ -10,6 +10,7 @@ from main.billing.services.ecpay import (
     EcpayApiError,
     get_ecpay_checkout_result_url,
     get_ecpay_config,
+    log_ecpay_error,
     parse_aio_payment_result,
     verify_check_mac_value,
 )
@@ -63,9 +64,6 @@ def _start_subscription(request: HttpRequest) -> JsonResponse:
         checkout = create_subscription_checkout(user=request.user, interval=interval)
     except (SubscriptionPaymentNotChargeableError, ValueError) as error:
         return JsonResponse({"message": str(error)}, status=400)
-    except EcpayApiError as error:
-        logger.warning("Failed to create ECPay subscription checkout: %s", error)
-        return JsonResponse({"message": str(error)}, status=502)
     return JsonResponse(checkout)
 
 
@@ -78,7 +76,7 @@ def cancel_subscription(request: HttpRequest) -> JsonResponse:
     except SubscriptionNotRenewingError as error:
         return JsonResponse({"message": str(error)}, status=400)
     except EcpayApiError as error:
-        logger.warning("Failed to stop ECPay auto-renewal: %s", error)
+        log_ecpay_error(logger, error, "Failed to stop ECPay auto-renewal")
         return JsonResponse({"message": "綠界暫時無法處理，請稍後再試。"}, status=502)
     return JsonResponse({"subscription": serialize_entitlements(request.user)})
 

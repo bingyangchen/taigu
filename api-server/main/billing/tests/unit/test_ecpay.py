@@ -379,6 +379,8 @@ class TestEcpayOrderResult:
     [
         (requests.Timeout(), EcpayUnavailableError),
         (requests.ConnectionError(), EcpayUnavailableError),
+        (requests.exceptions.ChunkedEncodingError(), EcpayUnavailableError),
+        (requests.TooManyRedirects(), EcpayApiError),
         (503, EcpayUnavailableError),
         (400, EcpayApiError),
     ],
