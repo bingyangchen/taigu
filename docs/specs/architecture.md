@@ -125,12 +125,10 @@ flowchart TD
 
 圖上沒畫出來的規則：
 
-- 目前部署的 commit 不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。部署流程依以下順序決定目前部署的 commit：
-  1. 讀 EC2 上記錄目前部署的 commit 的檔案。部署成功時，部署流程把這次部署的 commit 寫進這個檔案；部署失敗、repo 與 container 回到上一個部署的 commit 時，寫進的是上一個部署的 commit。
+- 目前部署的 commit 不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。部署流程在開始時依以下順序決定目前部署的 commit，部署失敗時 repo 與 container 就回到這個 commit：
+  1. 讀 EC2 上記錄目前部署的 commit 的檔案。部署成功時，部署流程把這次部署的 commit 寫進這個檔案；部署失敗時，寫進的是 repo 與 container 回到的 commit。
   2. 這個檔案不存在時，取 `api-server` container 的 image tag，不論 container 是不是在執行。
   3. EC2 上沒有這個檔案，也沒有 `api-server` 的 container 時（例如剛架設好的 EC2），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
-
-  這次部署開始時依上面的順序決定出來的 commit，就是上一個部署的 commit。
 
 - 把 repo 切到要部署的 commit 之前的兩項檢查，以及切換 commit 這一步，由 repo 切換之前所在 commit 的部署腳本執行；GitHub Actions 觸發的部署與手動執行的 `make deploy` 都用這個腳本。要部署的 commit 不在 `origin/main` 上，或部署流程決定不部署時，部署腳本把 repo 切回目前部署的 commit。
 - 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
