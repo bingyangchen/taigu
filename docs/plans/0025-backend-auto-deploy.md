@@ -1,7 +1,7 @@
 ---
 id: "0025"
 title: backend-auto-deploy
-status: draft
+status: approved
 specs:
   - docs/specs/architecture.md
 depends_on: []
