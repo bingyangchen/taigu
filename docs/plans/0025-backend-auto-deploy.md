@@ -43,9 +43,9 @@ depends_on: []
   5. 用 AWS CodeDeploy 部署：每個 revision 帶著 `appspec.yml` 與部署用的 hook 腳本，由 EC2 上的 CodeDeploy agent 執行。
 - 取捨：
   - 選 2 時，EC2 的 SSH port 要開給 GitHub-hosted runner 連線，而 runner 的 IP 範圍很大又會變動；SSH key 長期有效，外洩之後到換掉 key 之前，拿到 key 的人都能登入 EC2。
-  - 選 3 時，GitHub 的文件建議 public repo 不要用 self-hosted runner，因為跑在這個 runner 上的 job 就在 prod 的 EC2 上執行，不用任何 credential 就能操作 EC2，而別人從 fork 開的 PR 也會觸發 workflow，PR 還可以改 workflow，讓 job 跑在這個 runner 上；GitHub 提供的 runner 則是每個 job 都在用完就丟掉的 VM 上執行，從 fork 開的 PR 也拿不到部署用的 credential。另外，runner 也會跟 `api-server` 共用 EC2 的 CPU 與記憶體。
+  - 選 3 時，GitHub 的文件建議 public repo 不要用 self-hosted runner。跑在這個 runner 上的 job 就在 prod 的 EC2 上執行，不用任何 credential 就能操作 EC2，而別人從 fork 開的 PR 也會觸發 workflow，PR 還可以改 workflow，讓 job 跑在這個 runner 上，PR 裡的程式碼就會在 prod 的 EC2 上執行；GitHub 提供的 runner 則是每個 job 都在用完就丟掉的 VM 上執行，從 fork 開的 PR 也拿不到部署用的 credential。另外，runner 也會跟 `api-server` 共用 EC2 的 CPU 與記憶體。
   - 選 4 時，Watchtower 只換 container，不會在換之前執行 migration；部署的結果也不會出現在 GitHub 上，失敗時開發者不會知道。
-  - 選 5 時，CodeDeploy 會記錄每次部署的結果，hook 失敗時重新部署上一個成功的 revision，但要多一個放 revision 的 S3 bucket、在 EC2 上安裝 CodeDeploy agent，跳過比目前部署的 commit 早 merge 進 `main` 的 commit 這條檢查，以及 migration 前的備份，仍然要自己寫成 hook 腳本。
+  - 選 5 時，CodeDeploy 會記錄每次部署的結果，hook 失敗時重新部署上一個成功的 revision，但要多一個放 revision 的 S3 bucket、在 EC2 上安裝 CodeDeploy agent，而且「比目前部署的 commit 早 merge 進 `main` 時跳過」這條規則與 migration 前的備份，仍然要自己寫成 hook 腳本。
   - 選 1 時，EC2 的 instance profile 要有 SSM 的權限，EC2 上也要有在執行的 SSM Agent，Ubuntu 的官方 AMI 預先裝好了 SSM Agent。
 - 結論：選 1。EC2 不用開任何 inbound port，GitHub 也不存長期有效的 AWS credential；只有一台 EC2 時，選 5 多出來的設定比它省下的腳本多。
 
@@ -89,9 +89,9 @@ depends_on: []
 ### 部署成功之後要回到舊版時
 
 - 選項：
-  1. 開發者 revert 有問題的 PR，merge 之後自動部署；等不及 build 時，開發者在 EC2 上手動部署舊的 commit。
+  1. 開發者 revert 有問題的 PR，revert 的 commit merge 進 `main` 之後由 GitHub Actions 自動部署；等不及 build 時，開發者在 EC2 上手動部署舊的 commit。
   2. 手動觸發 `deploy-backend.yaml` 時可以指定 `main` 上的任一 commit。
-- 取捨：選 2 只把 prod 換回舊版，`main` 上仍然有問題的修改會在下一次 merge 時再部署出去，所以開發者仍然要 revert；SSM document 也要多一個參數，讓 GitHub Actions 觸發的部署能略過「比目前部署的 commit 早 merge 進 `main` 時跳過」這條規則。選 1 的 revert 要等 CI 與 build 跑完才會部署，所以急著回到舊版時，開發者要 SSH 進 EC2。
+- 取捨：選 2 只把 prod 換回舊版，`main` 上仍然留著有問題的修改，下一次 merge 時會再部署出去，所以開發者仍然要 revert；SSM document 也要多一個參數，讓 GitHub Actions 觸發的部署能略過「比目前部署的 commit 早 merge 進 `main` 時跳過」這條規則。選 1 的 revert 要等 CI 與 build 跑完才會部署，所以急著回到舊版時，開發者要在 EC2 上手動部署。
 - 結論：選 1。
 
 ### Migration 前的備份
