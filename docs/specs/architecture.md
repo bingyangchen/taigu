@@ -118,13 +118,14 @@ flowchart TD
 
 圖上沒畫出來的規則：
 
-- 換 checkout 之前的兩項檢查與換 checkout 這一步，由目前 checkout 的部署腳本執行，不由要部署的 commit 的程式碼執行；GitHub Actions 觸發的部署與手動執行的 `make deploy` 都用這個腳本。被拒絕或不部署時，checkout 停在目前部署的 commit。
+- 目前部署的 commit 指正在執行的 `api-server` container 的 image tag，不從 EC2 上的 checkout 判斷，因為開發者手動換 checkout 之後，checkout 跟正在執行的 container 不是同一個 commit。上一個部署的 commit 也就是部署開始時的目前部署的 commit。
+- 換 checkout 之前的兩項檢查與換 checkout 這一步，由目前 checkout 的部署腳本執行，不由要部署的 commit 的程式碼執行；GitHub Actions 觸發的部署與手動執行的 `make deploy` 都用這個腳本。被拒絕或不部署時，checkout 換回目前部署的 commit。
 - 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 重新啟動。
 - 從 checkout 這個 commit 到確認後端的 container 都正常執行之間，任一步失敗時，包含 pull image、備份、migration 與重啟 container 本身失敗，checkout 與 container 都回到上一個部署的 commit，再回報部署失敗。
 - 清掉不用的 image 失敗時，部署仍然是成功的。
 - GitHub Actions 觸發的部署與手動執行的 `make deploy` 共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
 - 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。手動部署不跳過目前部署的 commit 與它的祖先，所以指定比較舊的 commit 就能手動回到舊版，但 migration 一樣不倒回；資料庫的修改只保證上一個部署的 commit 能正常運作，回到更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
-- 目前 checkout 的部署腳本執行失敗、沒辦法換 checkout 時，例如這段腳本被 merge 進來的 commit 改壞，或 EC2 上還是沒有這段腳本的舊版 checkout，開發者 SSH 進 EC2，手動把 checkout 換到要部署的 commit，再執行 `make deploy`。
+- 目前 checkout 的部署腳本執行失敗、沒辦法換 checkout 時，例如這段腳本被 merge 進來的 commit 改壞，開發者 SSH 進 EC2，手動把 checkout 換到要部署的 commit，再執行 `make deploy`。
 - 部署是 merge 之後立刻開始，所以要避開盤中重啟後端時，開發者在盤後才 merge。
 
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，不用 SSH 連進 EC2，因為那樣 EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key；不在 EC2 上跑 self-hosted runner，因為別人從 fork 開的 PR 能在 public repo 的 self-hosted runner 上執行程式碼；不讓 EC2 自己定時檢查新版本（例如 Watchtower），因為那樣不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
