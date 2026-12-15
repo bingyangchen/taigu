@@ -88,7 +88,7 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 ```mermaid
 flowchart LR
   repo("GitHub 上的 repo") --> pages("Cloudflare Pages<br/>Build 前端並提供網頁")
-  repo --> actions("GitHub Actions<br/>Push 到 main 時 build image")
+  repo --> actions("GitHub Actions<br/>Push 到 main 時 build image 並部署")
   actions --> hub("Docker Hub")
   actions -->|SSM Run Command| ec2("AWS EC2")
   hub --> ec2
@@ -98,7 +98,9 @@ flowchart LR
 
 ### 後端的自動部署
 
-Push 到 `main` 時，GitHub Actions build 完 image，就透過 SSM Run Command 讓 EC2 部署這個 commit；push 只改到不影響後端的檔案時不部署。EC2 上的部署流程如下：
+Push 到 `main` 時，GitHub Actions build 完 image，就透過 SSM Run Command 讓 EC2 部署這個 commit，等 EC2 上的部署流程跑完，部署失敗時把這次執行標成失敗。Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署，所以 `main` 上只有改到後端的 commit 有 image。
+
+EC2 上的部署流程如下：
 
 ```mermaid
 flowchart TD
@@ -109,16 +111,17 @@ flowchart TD
   ancestor -->|否| checkout("Checkout 這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
   pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
   pending -->|否| migrate
-  migrate --> restart("重啟 container") --> health{"經過 reverse-proxy 的 /api/health/ 回 200？"}
-  health -->|是| succeeded("清掉不用的 image，部署成功")
-  health -->|否| rollback("Checkout 與 container 回到上一個部署的 commit") --> failed
+  migrate --> restart("重啟 container") --> running{"後端的 container 都正常執行？"}
+  running -->|是| succeeded("清掉不用的 image，部署成功")
+  running -->|否| rollback("Checkout 與 container 回到上一個部署的 commit") --> failed
 ```
 
 圖上沒畫出來的規則：
 
-- Pull image、備份或 migration 失敗時，checkout 也回到上一個部署的 commit，再回報部署失敗。
+- 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 重新啟動。
+- Checkout 這個 commit 之後的任一步失敗時，包含 pull image、備份、migration 與重啟 container 本身失敗，checkout 與 container 都回到上一個部署的 commit，再回報部署失敗。
 - 自動部署與手動執行的 `make deploy` 共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
-- 手動執行 `make deploy` 時可以部署目前部署的 commit 的祖先，用來手動回到舊版。
+- 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署有 image 的 commit；指定目前部署的 commit 的祖先，就能手動回到舊版。
 - 部署是 merge 之後立刻開始，所以要避開盤中重啟後端時，開發者在盤後才 merge。
 
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，不用 SSH 連進 EC2，因為那樣 EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key；不在 EC2 上跑 self-hosted runner，因為別人從 fork 開的 PR 能在 public repo 的 self-hosted runner 上執行程式碼；不讓 EC2 自己定時檢查新版本（例如 Watchtower），因為那樣不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。

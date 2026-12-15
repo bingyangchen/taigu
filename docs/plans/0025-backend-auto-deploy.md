@@ -58,7 +58,7 @@ depends_on: []
   1. 每個 push 到 `main` 都 build 並部署。
   2. 用 `paths` 列出影響後端的路徑，push 改到這些路徑才部署。
   3. 用 `paths-ignore` 列出不影響後端的路徑，push 只改到這些路徑時不部署。
-- 取捨：每次部署都會重建全部的 container，有一段時間 request 會失敗，而 2026-11-15 到 2026-12-15 之間 `main` 的 112 個 commit 只有 31 個改到後端、`reverse-proxy/`、`compose.prod.yaml`、`Makefile` 與 prod 用到的腳本。選 2 漏列一個影響後端的路徑時，只改到那個路徑的 merge 不會部署，prod 停在舊版也沒有任何提示；選 3 漏列一個不影響後端的路徑時，只會多部署一次。
+- 取捨：每次部署都會重建全部的 container，有一段時間 request 會失敗，而 2026-11-15 到 2026-12-15 之間 `main` 的 112 個 commit 只有 31 個改到後端、`reverse-proxy/`、`compose.prod.yaml`、`Makefile` 與 prod 用到的腳本。選 2 漏列一個影響後端的路徑時，只改到那個路徑的 merge 不會部署，prod 停在舊版也沒有任何提示；選 3 漏列一個不影響後端的路徑時，只會多部署一次。選 2 與選 3 都讓不部署的 commit 沒有 image，手動部署只能選有 image 的 commit。
 - 結論：選 3。
 
 ### 部署失敗時
@@ -108,6 +108,7 @@ depends_on: []
   - Workflow 預設的 `permissions` 只有 `contents: read`，只有部署的 job 有 `id-token: write`，部署的 job 也不拿 Docker Hub 的 secret。
   - 部署的 job 用到的第三方 action，例如 `aws-actions/configure-aws-credentials`，用完整的 commit SHA 固定版本。
   - EC2 的 IAM instance profile 要有 `AmazonSSMManagedInstanceCore`。
+- Scheduler 的 container 沒有 healthcheck，所以部署流程在重啟 container 之後等一段固定的時間（例如 30 秒），再確認 scheduler 的 container 還在執行、Docker 記錄的重新啟動次數是 0；`main.py` 在啟動時就會失敗的錯誤，例如 import 失敗或設定錯誤，會在這段時間內讓 container 停止或重新啟動。
 - `GetCommandInvocation` 回傳的 stdout 有長度上限（AWS 文件寫的是前 24,000 個字元），所以部署流程的輸出要精簡，例如 `docker pull` 加上 `--quiet`，失敗時的錯誤訊息才不會被截掉。
-- 實作要在 merge 前驗證部署流程的每一條路徑：部署成功、要部署的 commit 不在 `origin/main` 上、要部署的 commit 是目前部署的 commit 的祖先、備份或 migration 失敗、container 沒通過 health check。驗證不能在 prod 的 EC2 上製造失敗，驗證方式由實作決定。
+- 實作要在 merge 前驗證部署流程的每一條路徑：部署成功、要部署的 commit 不在 `origin/main` 上、要部署的 commit 是目前部署的 commit 的祖先、要部署的 commit 沒有 image、備份或 migration 失敗、重啟 container 失敗、`api-server` 沒通過 health check、scheduler 啟動之後停止或重新啟動。驗證不能在 prod 的 EC2 上製造失敗，驗證方式由實作決定。
 - 待驗證：GitHub Actions 的執行失敗時，GitHub 預設會寄信給觸發的人，push 到 `main` 時觸發的人應該是 merge 的人。實作要確認使用者 merge 之後部署失敗時收得到通知，收不到的話，在 PR 裡寫出要在 GitHub 的哪個設定打開通知。
