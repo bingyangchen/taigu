@@ -109,7 +109,7 @@ GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失
 
 EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與開發者手動部署時執行的指令，都先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。手動部署的指令寫在 [README](../../README.md)，不放在 `Makefile`，因為 EC2 上的 repo 可能停在比較舊的 commit，那個 commit 的 `Makefile` 不一定跟 `origin/main` 上的部署腳本相符。
 
-改這支腳本的路徑或參數時，要一起改 SSM document 與 README 的手動部署指令，並把 SSM document 套用到 AWS。
+改 `scripts/prod/deploy.sh` 的路徑或參數時，要一起改 SSM document 與 README 的手動部署指令，並把 SSM document 套用到 AWS。
 
 > 設計理由：不執行 EC2 上的 repo 工作目錄裡的部署腳本，因為部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；而且某個 commit 改壞部署腳本之後，之後的每次部署都會從壞掉的腳本開始。不執行要部署的 commit 裡的部署腳本，因為開發者手動部署的如果是自動部署上線之前的 commit，那個 commit 裡沒有新的部署腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 

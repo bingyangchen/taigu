@@ -65,7 +65,7 @@ depends_on: []
 - 取捨：
   - 選 2 時，部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；某個 commit 改壞部署腳本之後，之後的每次部署都從這份壞掉的腳本開始，就算 merge 了修好部署腳本的 commit，部署仍然由壞掉的腳本執行；開發者手動把 repo 切到其他 commit 之後，執行的腳本也跟著變。
   - 選 3 時，如果開發者手動部署這個 PR 之前的 commit，那個 commit 只有舊的 `deploy.sh`，而舊的 `deploy.sh` 會切回 `main` 並 pull，部署出來的就不是開發者指定的 commit；部署失敗時切回上一個 commit 的步驟，也要另外交給一份不會因為切換 commit 而被改到的腳本。
-  - 選 1 時，部署任何 commit 都用最新的部署步驟，所以這份腳本要能部署比較舊的 commit，例如用那個 commit 的 `compose.prod.yaml`；腳本的路徑與參數改變時，要一起改 SSM document 並套用到 AWS。
+  - 選 1 時，部署任何 commit 都用最新的部署步驟，所以 `origin/main` 上的部署腳本要能部署比較舊的 commit，例如用那個 commit 的 `compose.prod.yaml`；腳本的路徑與參數改變時，要一起改 SSM document 並套用到 AWS。
 - 結論：選 1。取出來的腳本不在 repo 的工作目錄裡，切換 commit 不會改到它；某個 commit 改壞部署腳本時，merge 修好的 commit 之後，下一次部署就用修好的腳本。
 
 ### 哪些 Push 會部署
