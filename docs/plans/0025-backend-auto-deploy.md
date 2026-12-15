@@ -109,7 +109,7 @@ depends_on: []
 
   README 寫出第 3、4 步的手動做法，部署腳本壞掉時也用這套做法。
 - 實作前向使用者確認 EC2 上 repo 的路徑、擁有這個目錄的 Linux 帳號、AWS 的 region 與 EC2 的 instance ID。SSM Run Command 預設用 root 執行指令，而 `.env`、Docker 的權限與 git 的設定都屬於那個帳號，所以 SSM document 要改用那個帳號執行部署流程。
-- Bash 執行腳本時是一邊執行一邊讀檔，所以腳本在執行中途改到自己的檔案時，後半段會讀到新版的內容，例如現在的 `deploy.sh` 在執行中途 `git pull`。因此 repo 切換之前所在 commit 的部署腳本要在切換 commit 之前把整個檔案讀完，例如把內容包在檔案最後才呼叫的函式裡。這支腳本做完 architecture.md 流程圖裡切換 commit 之前的兩項檢查、把 repo 切到要部署的 commit 之後，從 pull image 開始的步驟交給要部署的 commit 的部署腳本執行，這些步驟才會用到新版的寫法。Commit 如果改到這兩項檢查或切換 commit 的步驟，新版的寫法要到下一次部署才會執行。
+- Bash 執行腳本時是一邊執行一邊讀檔，所以腳本在執行中途改到自己的檔案時，後半段會讀到新版的內容，例如現在的 `deploy.sh` 在執行中途 `git pull`。因此部署開始時 repo 所在 commit 的部署腳本要在切換 commit 之前把整個檔案讀完，例如把內容包在檔案最後才呼叫的函式裡，而且這次部署裡的每一次切換 commit 都由這支腳本執行，包括部署失敗時切回上一個部署的 commit。這支腳本做完 architecture.md 流程圖裡切換 commit 之前的兩項檢查、把 repo 切到要部署的 commit 之後，用 child process 執行要部署的 commit 的部署腳本，從 pull image 執行到確認後端的 container 都正常執行，這些步驟才會用到新版的寫法；child process 失敗時，由這支腳本把 repo 切回上一個部署的 commit，再還原 container。還原 container 時，這支腳本要明確把上一個部署的 commit 傳給 `IMAGE_TAG`，因為這個 PR merge 之後的第一次部署失敗時，上一個部署的 commit 是這個 PR 之前的 commit，它的腳本沒有設定 `IMAGE_TAG` 時會用 `git rev-parse main` 決定 image tag，而 EC2 上本機的 `main` 不一定指向那個 commit。Commit 如果改到這兩項檢查或切換 commit 的步驟，新版的寫法要到下一次部署才會執行。
 - 連續 merge 時，各個 workflow 的 build 不一定照 merge 的順序完成。EC2 上「由 GitHub Actions 觸發、要部署的 commit 是目前部署的 commit 或它的祖先時跳過」這條檢查讓 prod 不會倒回舊版；workflow 的 concurrency 讓同一時間只有一個 workflow run 在部署，EC2 上的鎖再擋下 GitHub Actions 觸發的部署與手動的 `make deploy` 同時執行。
 - 安全設定的細節：
   - IAM role 的 trust policy 只接受 `token.actions.githubusercontent.com` 發的 token，`aud` 是 `sts.amazonaws.com`，`sub` 是 `repo:bingyangchen/taigu:environment:Production`。
