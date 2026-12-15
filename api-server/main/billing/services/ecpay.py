@@ -67,8 +67,9 @@ def log_ecpay_error(
     logger: logging.Logger, error: EcpayApiError, message: str, *args: object
 ) -> None:
     """
-    Only an EcpayUnavailableError goes away when the same call is made again later,
-    so every other error needs someone to act.
+    Only an EcpayUnavailableError has a cause that goes away without anyone acting.
+    Every other error comes from how the backend calls ECPay or reads its answer, so
+    the same calls keep failing until someone fixes it.
     """
     level = (
         logging.WARNING if isinstance(error, EcpayUnavailableError) else logging.ERROR
@@ -80,6 +81,8 @@ class EcpayRateLimitedError(EcpayApiError):
     """
     ECPay answers 403 to a merchant that calls QueryTradeInfo too often, and refuses
     its calls for the next 30 minutes (https://developers.ecpay.com.tw/2890/).
+    BILL-R29 limits the daily queries so that they stay below this, so a 403 means
+    that limit no longer holds and the next day's queries will be refused too.
     """
 
 

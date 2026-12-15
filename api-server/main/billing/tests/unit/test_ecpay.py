@@ -391,9 +391,9 @@ def test_failed_request_raises_ecpay_api_error(
     expected_error: type[EcpayApiError],
 ) -> None:
     """
-    Callers treat EcpayApiError as ECPay being unavailable (BILL-R22, BILL-R23), so
-    a failed request must not escape as another exception, and only a failure that a
-    later call can get past is an EcpayUnavailableError.
+    Callers keep the current state on any EcpayApiError (BILL-R22, BILL-R23), so a
+    failed request must not escape as another exception. Only a failure whose cause
+    goes away on its own is an EcpayUnavailableError, which is logged as a warning.
     """
 
     def post(*args: object, **kwargs: object) -> requests.Response:
