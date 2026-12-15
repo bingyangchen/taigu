@@ -357,7 +357,7 @@ def record_payment_result(
             pass
 
 
-def query_unpaid_checkouts(*, now: datetime | None = None) -> int:
+def reconcile_unpaid_checkouts(*, now: datetime | None = None) -> int:
     now = now or timezone.now()
     payments = list(
         SubscriptionPayment.objects.checkouts()

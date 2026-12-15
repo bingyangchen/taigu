@@ -2,8 +2,8 @@ from django.core.management.base import BaseCommand
 
 from main.billing.services.subscription import (
     expire_stale_pending_payments,
-    query_unpaid_checkouts,
     reconcile_due_billing_profiles,
+    reconcile_unpaid_checkouts,
     terminate_pending_provider_subscriptions,
 )
 
@@ -15,7 +15,7 @@ class Command(BaseCommand):
 
         # After BILL-R22's queries, so that the trade queries cannot get ECPay to
         # refuse those (BILL-R29).
-        queried_checkouts = query_unpaid_checkouts()
+        queried_checkouts = reconcile_unpaid_checkouts()
         terminated_periodic_orders = terminate_pending_provider_subscriptions()
         self.stdout.write(
             self.style.SUCCESS(

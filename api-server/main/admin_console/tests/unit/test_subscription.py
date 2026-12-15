@@ -25,7 +25,7 @@ from main.billing.models import (
     SubscriptionStatus,
 )
 from main.billing.services.entitlements import TRIAL_LENGTH
-from main.billing.services.subscription import query_unpaid_checkouts
+from main.billing.services.subscription import reconcile_unpaid_checkouts
 from main.billing.tests.ecpay_stage import STAGE_ECPAY_CONFIG
 from main.billing.tests.unit.fake_ecpay import FakeEcpay
 from main.core.tests.clock import freeze_time
@@ -429,7 +429,7 @@ class TestMonthlyPayments:
         ecpay.add_trade("S1", trade_status="1", payment_date="2026/10/31 23:00:00")
         freeze_time(monkeypatch, _taipei(2026, 11, 1, 3, 40))
 
-        query_unpaid_checkouts()
+        reconcile_unpaid_checkouts()
 
         rows = get_monthly_payments(self.TODAY)
         assert _get_row(rows, "2026-10") == {
