@@ -115,31 +115,31 @@ flowchart TD
   on_main -->|否| failed("部署失敗")
   on_main -->|是| ancestor{"由 GitHub Actions 觸發，而且是目前部署的 commit 或它的祖先？"}
   ancestor -->|是| skipped("不部署，回報成功")
-  ancestor -->|否| checkout("Checkout 這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
+  ancestor -->|否| checkout("把 repo 切到這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
   pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
   pending -->|否| migrate
   migrate --> restart("重啟 container") --> running{"後端的 container 都正常執行？"}
   running -->|是| succeeded("部署成功，清掉不用的 image")
-  running -->|否| rollback("Checkout 與 container 回到上一個部署的 commit") --> failed
+  running -->|否| rollback("Repo 與 container 回到上一個部署的 commit") --> failed
 ```
 
 圖上沒畫出來的規則：
 
-- 目前部署的 commit 不從 EC2 上的 checkout 判斷，因為開發者手動換 checkout 之後，checkout 跟 container 不是同一個 commit。部署流程依以下順序決定目前部署的 commit：
-  1. 讀 EC2 上記錄目前部署的 commit 的檔案。部署成功時，部署流程把這次部署的 commit 寫進這個檔案；部署失敗、checkout 與 container 回到上一個部署的 commit 時，寫進的是上一個部署的 commit。
+- 目前部署的 commit 不看 EC2 上的 repo 在哪個 commit，因為開發者手動把 repo 切到其他 commit 之後，repo 跟 container 就不在同一個 commit。部署流程依以下順序決定目前部署的 commit：
+  1. 讀 EC2 上記錄目前部署的 commit 的檔案。部署成功時，部署流程把這次部署的 commit 寫進這個檔案；部署失敗、repo 與 container 回到上一個部署的 commit 時，寫進的是上一個部署的 commit。
   2. 這個檔案不存在時，取 `api-server` container 的 image tag，不論 container 是不是在執行。
   3. EC2 上沒有這個檔案，也沒有 `api-server` 的 container 時（例如剛架設好的 EC2），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
 
   這次部署開始時依上面的順序決定出來的 commit，就是上一個部署的 commit。
 
-- 換 checkout 之前的兩項檢查與換 checkout 這一步，由目前 checkout 的部署腳本執行，不由要部署的 commit 的程式碼執行；GitHub Actions 觸發的部署與手動執行的 `make deploy` 都用這個腳本。要部署的 commit 不在 `origin/main` 上，或部署流程決定不部署時，部署腳本把 checkout 換回目前部署的 commit。
+- 把 repo 切到要部署的 commit 之前的兩項檢查，以及切換 commit 這一步，由 repo 切換之前所在 commit 的部署腳本執行，不由要部署的 commit 的程式碼執行；GitHub Actions 觸發的部署與手動執行的 `make deploy` 都用這個腳本。要部署的 commit 不在 `origin/main` 上，或部署流程決定不部署時，部署腳本把 repo 切回目前部署的 commit。
 - 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
-- 從 checkout 這個 commit 到確認後端的 container 都正常執行，其中任一步失敗時，checkout 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
+- 從把 repo 切到這個 commit 到確認後端的 container 都正常執行，其中任一步失敗時，repo 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
 - 清掉不用的 image 失敗時，部署仍然是成功的。
 - GitHub Actions 觸發的部署與手動執行的 `make deploy` 共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
 - 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。
 - 手動部署不跳過目前部署的 commit 與它的祖先，所以開發者指定比較舊的 commit，就能手動回到那個版本，但 migration 一樣不倒回。資料庫的修改只保證上一個部署的 commit 能正常運作，所以要回到更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
-- 目前 checkout 的部署腳本執行失敗、沒辦法換 checkout 時，例如這段腳本被 merge 進來的 commit 改壞，開發者 SSH 進 EC2，手動把 checkout 換到要部署的 commit，再執行 `make deploy`。
+- Repo 切換之前所在 commit 的部署腳本執行失敗、沒辦法把 repo 切到要部署的 commit 時，例如這段腳本被 merge 進來的 commit 改壞，開發者 SSH 進 EC2，手動把 repo 切到要部署的 commit，再執行 `make deploy`。
 - Merge 進 `main` 之後，GitHub Actions build 完 image 就會開始部署，所以要避開盤中重啟後端時，開發者在盤後才 merge。
 
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，不用 SSH 連進 EC2，因為那樣 EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key；不在 EC2 上跑 self-hosted runner，因為別人從 fork 開的 PR 能在 public repo 的 self-hosted runner 上執行程式碼；不讓 EC2 自己定時檢查新版本（例如 Watchtower），因為那樣不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。

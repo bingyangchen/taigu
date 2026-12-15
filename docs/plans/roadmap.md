@@ -217,7 +217,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 讓開發者在 git worktree 裡也能跑 `make test`。
 
 - `scripts/dev/test.sh` 從 `.env` 讀取 `ENV` 與 `DOCKER_USERNAME`，而 `.env` 不在版本控制裡，所以新建的 worktree 沒有這個檔案，`check_env dev` 會擋下測試。目標是開發者不必先手動複製 `.env`，在 worktree 裡也能跑測試。
-- `compose.dev.yaml` 沒有設定 project name，所以 Docker Compose 用目錄名稱當 project name，在 worktree 裡跑 `make test` 時會另外啟動一組 db 與 redis。這兩個 service 會綁定主機的 5433 與 6380 port，所以主 checkout 的開發環境執行中時，port 已經被占用，worktree 裡的測試可能起不來，這一點還沒實測。目標是主 checkout 的開發環境執行中時，worktree 裡也能跑測試，而且好幾個 worktree 可以同時跑測試。
+- `compose.dev.yaml` 沒有設定 project name，所以 Docker Compose 用目錄名稱當 project name，在 worktree 裡跑 `make test` 時會另外啟動一組 db 與 redis。這兩個 service 會綁定主機的 5433 與 6380 port，所以 main worktree 的開發環境執行中時，port 已經被占用，worktree 裡的測試可能起不來，這一點還沒實測。目標是 main worktree 的開發環境執行中時，worktree 裡也能跑測試，而且好幾個 worktree 可以同時跑測試。
 
 ### 外部服務的 Integration Test
 
