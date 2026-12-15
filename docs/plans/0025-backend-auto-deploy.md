@@ -118,6 +118,7 @@ depends_on: []
   - Workflow 預設的 `permissions` 只有 `contents: read`，只有部署的 job 有 `id-token: write`，部署的 job 也不拿 Docker Hub 的 secret。
   - 部署的 job 用到的第三方 action，例如 `aws-actions/configure-aws-credentials`，用完整的 commit SHA 固定版本。
   - EC2 的 IAM instance profile 要有 `AmazonSSMManagedInstanceCore`。
+- `.deployed-commit` 要加進 `.gitignore`，因為現在的 `deploy.sh` 會用 `git status --porcelain` 確認 repo 沒有未 commit 的修改，沒加進去的話，這個檔案會讓這項檢查失敗。
 - Scheduler 的 container 在 `compose.prod.yaml` 裡沒有設定 `healthcheck`，所以部署流程在重啟 container 之後等一段固定的時間（例如 30 秒），再確認 scheduler 的 container 還在執行，而且 `docker inspect` 回傳的 `RestartCount` 是 0；`main.py` 在啟動時就會失敗的錯誤，例如 import 失敗或設定錯誤，會在這段時間內讓 container 停止或重新啟動。
 - `GetCommandInvocation` 回傳的 stdout 有長度上限（AWS 文件寫的是前 24,000 個字元），所以部署流程的輸出要精簡，例如 `docker pull` 加上 `--quiet`，失敗時的錯誤訊息才不會被截掉。
 - 實作要在 merge 前驗證部署流程的以下每一條路徑：
@@ -134,7 +135,7 @@ depends_on: []
   - EC2 上的 repo 所在的 commit 還沒有新的部署腳本。
   - 手動把 repo 切到其他 commit 之後部署被拒絕。
   - 手動把 repo 切到其他 commit 之後部署失敗。
-  - 還沒有記下目前部署的 commit 的檔案時部署失敗，也就是這個 PR merge 之後的第一次部署。
+  - 還沒有 `.deployed-commit` 時部署失敗，也就是這個 PR merge 之後的第一次部署。
 
   驗證不能在 prod 的 EC2 上製造失敗，驗證方式由實作決定。
 - 待驗證：GitHub Actions 的執行失敗時，GitHub 預設會寄信給觸發的人，push 到 `main` 時觸發的人應該是 merge 的人。實作要確認使用者 merge 之後部署失敗時收得到通知，收不到的話，在 PR 裡寫出要在 GitHub 的哪個設定打開通知。
