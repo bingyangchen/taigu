@@ -161,8 +161,10 @@ def parse_payment_date(value: str) -> datetime:
 
 def parse_aio_payment_result(data: dict, config: EcpayConfig) -> EcpayPaymentResult:
     """
-    Reads what ECPay posts to ReturnURL or, through the browser, to OrderResultURL;
-    both carry the same fields and CheckMacValue.
+    Reads what ECPay posts to ReturnURL or, through the browser, to OrderResultURL.
+    In ECPay's stage environment, OrderResultURL received the same fields as the
+    ReturnURL callback, and its CheckMacValue verified with the merchant's HashKey
+    and HashIV.
     """
     if not verify_check_mac_value(data, config.hash_key, config.hash_iv):
         raise ValueError("Invalid CheckMacValue")

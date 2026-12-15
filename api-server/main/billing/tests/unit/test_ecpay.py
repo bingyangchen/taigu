@@ -233,6 +233,22 @@ class TestEcpayReturn:
         assert response.content == b"1|OK"
         assert serialize_entitlements(user)["status"] == SubscriptionStatus.ACTIVE
 
+    @pytest.mark.scenario("BILL-R15.4")
+    def test_result_awaiting_confirmation_is_not_a_failure(self) -> None:
+        user, payment = _create_trialing_user_with_checkout()
+        data = _make_ecpay_post(
+            payment, RtnCode="10300066", RtnMsg="交易付款結果待確認中"
+        )
+
+        response = views.ecpay_return(
+            RequestFactory().post("/api/billing/ecpay/return", data=data)
+        )
+
+        payment.refresh_from_db()
+        assert response.content == b"1|OK"
+        assert payment.status == PaymentStatus.PENDING
+        assert serialize_entitlements(user)["status"] == SubscriptionStatus.TRIALING
+
     def test_acks_unknown_merchant_trade_no(self) -> None:
         _, payment = _create_trialing_user_with_checkout()
         data = _make_ecpay_post(payment, MerchantTradeNo="X123")

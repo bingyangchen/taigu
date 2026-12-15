@@ -1107,17 +1107,6 @@ class TestSubscriptionPaymentLifecycle:
         assert profile.subscription_status == SubscriptionStatus.ACTIVE
         assert profile.current_period_ends_at == _taipei_time(2026, 11, 21, 10, 0)
 
-    @pytest.mark.scenario("BILL-R15.4")
-    def test_result_awaiting_confirmation_is_not_a_failure(self, user: User) -> None:
-        create_trialing_profile(user, trial_ends_at=timezone.now() + timedelta(days=9))
-        payment = _create_checkout(user)
-
-        _record(_make_failed_result(payment, EcpayPaymentOutcome.AWAITING_CONFIRMATION))
-
-        payment.refresh_from_db()
-        assert payment.status == PaymentStatus.PENDING
-        assert _get_profile(user).subscription_status == SubscriptionStatus.TRIALING
-
     @pytest.mark.scenario("BILL-R18.2")
     def test_stopped_subscription_cannot_be_started_again(self, user: User) -> None:
         create_stopped_profile(user)
@@ -1312,6 +1301,8 @@ class TestUnpaidCheckoutQuery:
         profile = _get_profile(user)
         assert missed.status == PaymentStatus.PAID
         assert ecpay.terminated_trade_nos == [missed.provider_request_id]
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.cancel_at_period_end is False
         assert profile.initial_payment_id == latest.pk
         assert profile.billing_interval == BillingInterval.MONTH
         assert profile.current_period_ends_at == _taipei_time(2026, 11, 21, 10, 30)
