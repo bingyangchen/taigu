@@ -16,7 +16,12 @@ import { formatDate, getFirstPeriodEndDate } from "./date";
 type BillingResponse = {
   subscription: SubscriptionEntitlements;
   prices: { month: number; year: number };
+
+  // The status of the payment the user started last from this page.
+  last_checkout_status: "pending" | "paid" | "failed" | "expired" | null;
 };
+
+type Notice = { type: "success" | "error" | "info"; text: string };
 
 type CheckoutResponse = { action_url: string; params: Record<string, string | number> };
 
@@ -50,10 +55,8 @@ export default function CurrentPlan(): React.ReactElement {
   const [cancelSubscriptionError, setCancelSubscriptionError] = useState<string | null>(
     null,
   );
-  const [notice, setNotice] = useState<{
-    type: "success" | "error" | "info";
-    text: string;
-  } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [isBackFromEcpay, setIsBackFromEcpay] = useState(false);
   const noticeRef = useRef<HTMLDivElement>(null);
 
   const loadBilling = useCallback(async (): Promise<void> => {
@@ -107,23 +110,25 @@ export default function CurrentPlan(): React.ReactElement {
   useEffect(() => {
     const checkout = searchParams.get("checkout");
     if (checkout !== "ecpay") return;
-    setNotice({
-      type: "info",
-      text: "若已完成付款，系統會在收到綠界通知後更新方案狀態。",
-    });
+    setIsBackFromEcpay(true);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("checkout");
     setSearchParams(nextParams, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  const noticeElement = notice && (
+  const shownNotice =
+    notice ??
+    (isBackFromEcpay
+      ? getEcpayReturnNotice(isBillingLoadFailed ? null : billing)
+      : null);
+  const noticeElement = shownNotice && (
     <div
       ref={noticeRef}
-      className={`${styles.notice} ${styles[notice.type]}`}
+      className={`${styles.notice} ${styles[shownNotice.type]}`}
       role="status"
       tabIndex={-1}
     >
-      {notice.text}
+      {shownNotice.text}
     </div>
   );
 
@@ -385,6 +390,7 @@ export default function CurrentPlan(): React.ReactElement {
   async function handleStartSubscription(interval: BillingInterval): Promise<void> {
     setIsWaiting(true);
     setNotice(null);
+    setIsBackFromEcpay(false);
     try {
       const response = (await Api.sendRequest(
         "billing/subscription",
@@ -682,6 +688,21 @@ function getKeyDate(
     };
   }
   return null;
+}
+
+/** Chosen from what the backend recorded, never from the URL (BILL-R19). */
+function getEcpayReturnNotice(billing: BillingResponse | null): Notice {
+  if (
+    billing !== null &&
+    billing.subscription.status === "active" &&
+    !billing.subscription.cancel_at_period_end
+  ) {
+    return { type: "success", text: "付款成功，Standard 方案已開始自動續訂。" };
+  }
+  if (billing?.last_checkout_status === "failed") {
+    return { type: "error", text: "付款沒有成功，請重新付款。" };
+  }
+  return { type: "info", text: "若已完成付款，系統會在收到綠界通知後更新方案狀態。" };
 }
 
 function getStopNotice(subscription: SubscriptionEntitlements): string {

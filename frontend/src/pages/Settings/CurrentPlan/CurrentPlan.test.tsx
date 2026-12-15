@@ -129,8 +129,13 @@ beforeEach(() => {
   mockViewport(PHONE_PORTRAIT);
 });
 
-const answerSubscription = (subscription: SubscriptionEntitlements): Responder => ({
-  body: { subscription, prices: PRICES },
+type CheckoutStatus = "pending" | "paid" | "failed" | "expired" | null;
+
+const answerSubscription = (
+  subscription: SubscriptionEntitlements,
+  lastCheckoutStatus: CheckoutStatus = null,
+): Responder => ({
+  body: { subscription, prices: PRICES, last_checkout_status: lastCheckoutStatus },
 });
 
 function renderPlanPage(responder: Responder, path: string): FetchStub {
@@ -151,8 +156,12 @@ async function waitForPlanLoaded(): Promise<void> {
 async function openPlanPage(
   subscription: SubscriptionEntitlements,
   path = PLAN_PAGE_PATH,
+  lastCheckoutStatus: CheckoutStatus = null,
 ): Promise<FetchStub> {
-  const backend = renderPlanPage(answerSubscription(subscription), path);
+  const backend = renderPlanPage(
+    answerSubscription(subscription, lastCheckoutStatus),
+    path,
+  );
   await waitForPlanLoaded();
   return backend;
 }
@@ -538,10 +547,41 @@ test("[BILL-R17.2] lets the user choose a plan again after coming back from ECPa
 
 const ECPAY_RETURN_NOTICE = "若已完成付款，系統會在收到綠界通知後更新方案狀態。";
 
-test("[BILL-R19.1] shows the payment notice at the top when coming back from ECPay", async () => {
-  await openPlanPage(unsubscribed(), `${PLAN_PAGE_PATH}?checkout=ecpay`);
+const ECPAY_RETURN_PATH = `${PLAN_PAGE_PATH}?checkout=ecpay`;
+const PAYMENT_SUCCEEDED_NOTICE = "付款成功，Standard 方案已開始自動續訂。";
+const PAYMENT_FAILED_NOTICE = "付款沒有成功，請重新付款。";
+
+test("[BILL-R19.1] asks to pay again when the last payment failed", async () => {
+  await openPlanPage(trialing(), ECPAY_RETURN_PATH, "failed");
+
+  expectNoticeAtTopOfPage(PAYMENT_FAILED_NOTICE);
+  expect(within(getBlockContent("目前方案")).getByText("試用中")).toBeInTheDocument();
+});
+
+test("[BILL-R19.2] says the payment succeeded once the subscription renews automatically", async () => {
+  await openPlanPage(autoRenewing(), ECPAY_RETURN_PATH, "paid");
+
+  expectNoticeAtTopOfPage(PAYMENT_SUCCEEDED_NOTICE);
+  expect(queryBlock("方案選擇")).not.toBeInTheDocument();
+});
+
+test("[BILL-R19.3] waits for ECPay when the last payment is not settled", async () => {
+  await openPlanPage(trialing(), ECPAY_RETURN_PATH, "pending");
 
   expectNoticeAtTopOfPage(ECPAY_RETURN_NOTICE);
+});
+
+test("[BILL-R19.4] waits for ECPay when only an earlier payment failed", async () => {
+  await openPlanPage(trialing(), ECPAY_RETURN_PATH, "pending");
+
+  expectNoticeAtTopOfPage(ECPAY_RETURN_NOTICE);
+  expect(screen.queryByText(PAYMENT_FAILED_NOTICE)).not.toBeInTheDocument();
+});
+
+test("shows no payment notice without coming back from ECPay", async () => {
+  await openPlanPage(trialing(), PLAN_PAGE_PATH, "failed");
+
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
 test("[BILL-R23.1] asks before stopping auto-renewal and says until when Standard lasts", async () => {
@@ -741,8 +781,20 @@ test("[BILL-R28.2] shows the plan once the retry succeeds", async () => {
 });
 
 test("[BILL-R28.3] keeps the payment notice above the load failure when coming back from ECPay", async () => {
-  await openFailingPlanPage(`${PLAN_PAGE_PATH}?checkout=ecpay`);
+  await openFailingPlanPage(ECPAY_RETURN_PATH);
 
   expect(getPageTexts()).toEqual([ECPAY_RETURN_NOTICE, LOAD_FAILURE, "重試"]);
   expect(isAtTopOfPage(getNotice())).toBe(true);
+});
+
+test("[BILL-R28.4] says the payment succeeded once the retry loads the plan", async () => {
+  const backend = await openFailingPlanPage(ECPAY_RETURN_PATH);
+  backend.on("get", "billing/subscription", answerSubscription(autoRenewing(), "paid"));
+
+  await user.click(screen.getByRole("button", { name: "重試" }));
+
+  await waitForPlanLoaded();
+  expectNoticeAtTopOfPage(PAYMENT_SUCCEEDED_NOTICE);
+  expect(queryBlock("目前方案")).toBeInTheDocument();
+  expect(queryBlock("方案選擇")).not.toBeInTheDocument();
 });

@@ -1,9 +1,12 @@
+import threading
+import time
 from datetime import datetime, timedelta
 from io import StringIO
 
 import pytest
 import requests
 from django.core.management import call_command
+from django.db import connection
 from django.utils import timezone
 
 from main.account import OAuthOrganization
@@ -17,6 +20,8 @@ from main.billing.models import (
     SubscriptionPayment,
     SubscriptionStatus,
 )
+from main.billing.services import subscription as subscription_service
+from main.billing.services.ecpay import EcpayPaymentOutcome, EcpayPaymentResult
 from main.billing.services.entitlements import serialize_entitlements
 from main.billing.services.subscription import (
     STALE_PAYMENT_FAILURE_MESSAGE,
@@ -27,14 +32,15 @@ from main.billing.services.subscription import (
     _settle_renewal,
     create_subscription_checkout,
     expire_stale_pending_payments,
-    mark_payment_failed,
-    mark_payment_paid,
     process_period_payment_callback,
     reconcile_due_billing_profiles,
+    record_payment_result,
     stop_auto_renewal,
 )
+from main.billing.tests.ecpay_stage import STAGE_ECPAY_CONFIG
 from main.billing.tests.profiles import (
     create_stopped_profile,
+    create_trialing_profile,
     create_unsubscribed_profile,
 )
 from main.billing.tests.unit.fake_ecpay import (
@@ -64,15 +70,58 @@ def _taipei_time(*args: int) -> datetime:
     return datetime(*args, tzinfo=TAIPEI)
 
 
-def _make_return_data(payment: SubscriptionPayment) -> dict:
-    return {
-        "RtnCode": 1,
-        "OrderInfo": {
-            "MerchantTradeNo": payment.provider_request_id,
-            "TradeNo": f"T{payment.provider_request_id}",
-            "TotalAmount": payment.amount,
-        },
-    }
+def _make_paid_result(
+    payment: SubscriptionPayment,
+    *,
+    paid_at: datetime | None = None,
+    merchant_id: str = STAGE_ECPAY_CONFIG.merchant_id,
+    trade_no: str | None = None,
+    amount: int | None = None,
+) -> EcpayPaymentResult:
+    """A paid result as ECPay would send it, paid when the payment was created."""
+    return EcpayPaymentResult(
+        merchant_id=merchant_id,
+        merchant_trade_no=payment.provider_request_id,
+        outcome=EcpayPaymentOutcome.PAID,
+        message="Succeeded",
+        trade_no=trade_no or f"T{payment.provider_request_id}",
+        amount=str(amount or payment.amount),
+        payment_date=timezone.localtime(paid_at or payment.created_at).strftime(
+            "%Y/%m/%d %H:%M:%S"
+        ),
+        raw={},
+    )
+
+
+def _make_failed_result(
+    payment: SubscriptionPayment,
+    outcome: EcpayPaymentOutcome = EcpayPaymentOutcome.FAILED,
+) -> EcpayPaymentResult:
+    return EcpayPaymentResult(
+        merchant_id=STAGE_ECPAY_CONFIG.merchant_id,
+        merchant_trade_no=payment.provider_request_id,
+        outcome=outcome,
+        message="Failed",
+        trade_no=None,
+        amount=str(payment.amount),
+        payment_date=None,
+        raw={},
+    )
+
+
+def _record(result: EcpayPaymentResult) -> None:
+    record_payment_result(result, expected_merchant_id=STAGE_ECPAY_CONFIG.merchant_id)
+
+
+def _create_checkout(
+    user: User, *, interval: BillingInterval = BillingInterval.MONTH
+) -> SubscriptionPayment:
+    return SubscriptionPayment.objects.create(
+        user=user,
+        provider_request_id=f"S{SubscriptionPayment.objects.count() + 1}",
+        billing_interval=interval,
+        amount=STANDARD_PRICES[interval],
+    )
 
 
 def _make_period_callback(
@@ -107,7 +156,7 @@ def _pay(
         billing_interval=interval,
         amount=STANDARD_PRICES[interval],
     )
-    mark_payment_paid(payment, _make_return_data(payment))
+    _record(_make_paid_result(payment))
     payment.refresh_from_db()
     return payment
 
@@ -208,12 +257,28 @@ class TestPeriodEnd:
         payment = _pay(user, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
         freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 10))
 
-        mark_payment_paid(payment, _make_return_data(payment))
+        _record(_make_paid_result(payment))
 
         profile = _get_profile(user)
         assert profile.subscription_status == SubscriptionStatus.ACTIVE
         assert profile.current_period_ends_at == _taipei_time(2026, 11, 21, 10, 0)
         assert ecpay.terminated_trade_nos == []
+
+    @pytest.mark.scenario("BILL-R14.7")
+    def test_period_starts_at_ecpay_payment_date(
+        self, user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 9, 58))
+        payment = _create_checkout(user)
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 20))
+
+        _record(_make_paid_result(payment, paid_at=_taipei_time(2026, 10, 21, 10, 0)))
+
+        payment.refresh_from_db()
+        assert payment.paid_at == _taipei_time(2026, 10, 21, 10, 0)
+        assert _get_profile(user).current_period_ends_at == _taipei_time(
+            2026, 11, 21, 10, 0
+        )
 
     @pytest.mark.scenario("BILL-R15.2")
     def test_failure_callback_after_success_keeps_payment_paid(
@@ -221,7 +286,7 @@ class TestPeriodEnd:
     ) -> None:
         payment = _pay(user, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
 
-        mark_payment_failed(payment.provider_request_id, {"RtnCode": 0, "RtnMsg": "x"})
+        _record(_make_failed_result(payment))
 
         payment.refresh_from_db()
         assert payment.status == PaymentStatus.PAID
@@ -992,39 +1057,21 @@ class TestSubscriptionPaymentLifecycle:
 
     @pytest.mark.scenario("BILL-R14.3")
     def test_late_success_callback_can_mark_expired_payment_paid(
-        self, user: User
+        self, user: User, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        payment = SubscriptionPayment.objects.create(
-            user=user,
-            provider_request_id="S123",
-            plan=Plan.STANDARD,
-            billing_interval=BillingInterval.MONTH,
-            amount=65,
-            status=PaymentStatus.PENDING,
-        )
-        SubscriptionPayment.objects.filter(pk=payment.pk).update(
-            created_at=timezone.now() - timedelta(minutes=31)
-        )
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 0))
+        payment = _create_checkout(user)
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 31))
         assert expire_stale_pending_payments() == 1
         payment.refresh_from_db()
         assert payment.status == PaymentStatus.EXPIRED
 
-        mark_payment_paid(
-            payment,
-            {
-                "RtnCode": 1,
-                "OrderInfo": {
-                    "MerchantTradeNo": payment.provider_request_id,
-                    "TradeNo": "ecpay-trade-no",
-                    "TotalAmount": payment.amount,
-                },
-            },
-        )
+        _record(_make_paid_result(payment, paid_at=timezone.now()))
 
         payment.refresh_from_db()
         profile = _get_profile(user)
         assert payment.status == PaymentStatus.PAID
-        assert payment.provider_transaction_id == "ecpay-trade-no"
+        assert payment.provider_transaction_id == f"T{payment.provider_request_id}"
         assert profile.subscription_status == SubscriptionStatus.ACTIVE
         assert profile.initial_payment == payment
         assert serialize_entitlements(user)["plan"] == Plan.STANDARD
@@ -1032,22 +1079,33 @@ class TestSubscriptionPaymentLifecycle:
     @pytest.mark.scenario("BILL-R15.1")
     def test_failed_payment_leaves_user_unsubscribed(self, user: User) -> None:
         create_unsubscribed_profile(user)
-        payment = SubscriptionPayment.objects.create(
-            user=user,
-            provider_request_id="S123",
-            plan=Plan.STANDARD,
-            billing_interval=BillingInterval.MONTH,
-            amount=65,
-            status=PaymentStatus.PENDING,
-        )
+        payment = _create_checkout(user)
 
-        mark_payment_failed(payment.provider_request_id, {"RtnCode": 0, "RtnMsg": "x"})
+        _record(_make_failed_result(payment))
 
         payment.refresh_from_db()
         profile = _get_profile(user)
         assert payment.status == PaymentStatus.FAILED
         assert profile.subscription_status == SubscriptionStatus.CANCELED
         assert serialize_entitlements(user)["plan"] == Plan.FREE
+
+    @pytest.mark.scenario("BILL-R15.3")
+    def test_success_after_failure_marks_payment_paid(
+        self, user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 9, 55))
+        create_trialing_profile(user, trial_ends_at=_taipei_time(2026, 11, 15, 10, 0))
+        payment = _create_checkout(user)
+        _record(_make_failed_result(payment))
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 1))
+
+        _record(_make_paid_result(payment, paid_at=_taipei_time(2026, 10, 21, 10, 0)))
+
+        payment.refresh_from_db()
+        profile = _get_profile(user)
+        assert payment.status == PaymentStatus.PAID
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.current_period_ends_at == _taipei_time(2026, 11, 21, 10, 0)
 
     @pytest.mark.scenario("BILL-R18.2")
     def test_stopped_subscription_cannot_be_started_again(self, user: User) -> None:
@@ -1067,60 +1125,24 @@ class TestSubscriptionPaymentLifecycle:
 
     @pytest.mark.scenario("BILL-R16.3")
     def test_success_callback_rejects_amount_mismatch(self, user: User) -> None:
-        payment = SubscriptionPayment.objects.create(
-            user=user,
-            provider_request_id="S123",
-            plan=Plan.STANDARD,
-            billing_interval=BillingInterval.MONTH,
-            amount=65,
-            status=PaymentStatus.PENDING,
-        )
+        payment = _create_checkout(user)
 
         with pytest.raises(
             SubscriptionPaymentValidationError, match="Payment amount mismatch"
         ):
-            mark_payment_paid(
-                payment,
-                {
-                    "RtnCode": 1,
-                    "OrderInfo": {
-                        "MerchantTradeNo": payment.provider_request_id,
-                        "TradeNo": "ecpay-trade-no",
-                        "TotalAmount": 700,
-                    },
-                },
-            )
+            _record(_make_paid_result(payment, amount=700))
 
         payment.refresh_from_db()
         assert payment.status == PaymentStatus.PENDING
 
     @pytest.mark.scenario("BILL-R16.2")
     def test_success_callback_rejects_merchant_mismatch(self, user: User) -> None:
-        payment = SubscriptionPayment.objects.create(
-            user=user,
-            provider_request_id="S123",
-            plan=Plan.STANDARD,
-            billing_interval=BillingInterval.MONTH,
-            amount=65,
-            status=PaymentStatus.PENDING,
-        )
+        payment = _create_checkout(user)
 
         with pytest.raises(
             SubscriptionPaymentValidationError, match="Payment merchant id mismatch"
         ):
-            mark_payment_paid(
-                payment,
-                {
-                    "MerchantID": "unexpected-merchant",
-                    "RtnCode": 1,
-                    "OrderInfo": {
-                        "MerchantTradeNo": payment.provider_request_id,
-                        "TradeNo": "ecpay-trade-no",
-                        "TotalAmount": payment.amount,
-                    },
-                },
-                expected_merchant_id="expected-merchant",
-            )
+            _record(_make_paid_result(payment, merchant_id="unexpected-merchant"))
 
         payment.refresh_from_db()
         assert payment.status == PaymentStatus.PENDING
@@ -1132,6 +1154,7 @@ class TestSubscriptionPaymentLifecycle:
         SubscriptionPayment.objects.create(
             user=user,
             provider_request_id="S122",
+            provider_subscription_id="S122",
             provider_transaction_id="ecpay-trade-no",
             plan=Plan.STANDARD,
             billing_interval=BillingInterval.MONTH,
@@ -1139,30 +1162,420 @@ class TestSubscriptionPaymentLifecycle:
             status=PaymentStatus.PAID,
             paid_at=timezone.now(),
         )
-        payment = SubscriptionPayment.objects.create(
-            user=user,
-            provider_request_id="S123",
-            plan=Plan.STANDARD,
-            billing_interval=BillingInterval.MONTH,
-            amount=65,
-            status=PaymentStatus.PENDING,
-        )
+        payment = _create_checkout(user)
 
         with pytest.raises(
             SubscriptionPaymentValidationError,
             match="Payment provider transaction id already used",
         ):
-            mark_payment_paid(
-                payment,
-                {
-                    "RtnCode": 1,
-                    "OrderInfo": {
-                        "MerchantTradeNo": payment.provider_request_id,
-                        "TradeNo": "ecpay-trade-no",
-                        "TotalAmount": payment.amount,
-                    },
-                },
+            _record(_make_paid_result(payment, trade_no="ecpay-trade-no"))
+
+        payment.refresh_from_db()
+        assert payment.status == PaymentStatus.PENDING
+
+    @pytest.mark.scenario("BILL-R16.5")
+    def test_rejects_payment_date_over_five_minutes_after_now(
+        self, user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        create_unsubscribed_profile(user)
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 0))
+        payment = _create_checkout(user)
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 10))
+
+        with pytest.raises(
+            SubscriptionPaymentValidationError, match="Payment date is out of range"
+        ):
+            _record(
+                _make_paid_result(payment, paid_at=_taipei_time(2026, 10, 21, 10, 20))
             )
 
         payment.refresh_from_db()
         assert payment.status == PaymentStatus.PENDING
+        assert _get_profile(user).subscription_status == SubscriptionStatus.CANCELED
+
+    @pytest.mark.scenario("BILL-R16.6")
+    def test_accepts_payment_date_within_five_minutes_after_now(
+        self, user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        create_unsubscribed_profile(user)
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 0))
+        payment = _create_checkout(user)
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 10))
+
+        _record(_make_paid_result(payment, paid_at=_taipei_time(2026, 10, 21, 10, 13)))
+
+        profile = _get_profile(user)
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.current_period_ends_at == _taipei_time(2026, 11, 21, 10, 13)
+
+    def test_rejects_payment_date_over_five_minutes_before_creation(
+        self, user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 0))
+        payment = _create_checkout(user)
+
+        with pytest.raises(
+            SubscriptionPaymentValidationError, match="Payment date is out of range"
+        ):
+            _record(
+                _make_paid_result(payment, paid_at=_taipei_time(2026, 10, 21, 9, 54))
+            )
+
+        payment.refresh_from_db()
+        assert payment.status == PaymentStatus.PENDING
+
+    def test_rejects_paid_result_without_payment_date(self, user: User) -> None:
+        payment = _create_checkout(user)
+        result = _make_paid_result(payment)
+
+        with pytest.raises(
+            SubscriptionPaymentValidationError, match="Payment date missing"
+        ):
+            _record(EcpayPaymentResult(**{**result.__dict__, "payment_date": None}))
+
+        payment.refresh_from_db()
+        assert payment.status == PaymentStatus.PENDING
+
+
+def _run_daily_processing(monkeypatch: pytest.MonkeyPatch, now: datetime) -> None:
+    freeze_time(monkeypatch, now)
+    call_command("reconcile_due_billing_profiles", stdout=StringIO())
+
+
+def _get_subscription_log_levels(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.levelname
+        for record in caplog.records
+        if record.name == subscription_service.__name__
+    ]
+
+
+def _create_checkout_at(
+    user: User, monkeypatch: pytest.MonkeyPatch, created_at: datetime
+) -> SubscriptionPayment:
+    """A checkout whose result the backend never learned, as BILL-R17.1 leaves it."""
+    SubscriptionPayment.objects.filter(user=user, status=PaymentStatus.PENDING).update(
+        status=PaymentStatus.EXPIRED
+    )
+    freeze_time(monkeypatch, created_at)
+    return _create_checkout(user)
+
+
+@pytest.mark.django_db
+class TestUnpaidCheckoutQuery:
+    @pytest.mark.scenario("BILL-R29.1")
+    def test_paid_checkout_the_backend_missed_starts_subscription(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        create_trialing_profile(user, trial_ends_at=_taipei_time(2026, 11, 15, 10, 0))
+        payment = _create_checkout_at(
+            user, monkeypatch, _taipei_time(2026, 10, 21, 9, 58)
+        )
+        ecpay.add_trade(
+            payment.provider_request_id,
+            trade_status="1",
+            payment_date="2026/10/21 10:00:00",
+        )
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        profile = _get_profile(user)
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.initial_payment_id == payment.pk
+        assert profile.current_period_ends_at == _taipei_time(2026, 11, 21, 10, 0)
+
+    @pytest.mark.scenario("BILL-R29.2")
+    def test_paid_checkout_found_while_another_payment_renews(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        create_trialing_profile(user, trial_ends_at=_taipei_time(2026, 11, 15, 10, 0))
+        missed = _create_checkout_at(
+            user, monkeypatch, _taipei_time(2026, 10, 21, 9, 58)
+        )
+        ecpay.add_trade(
+            missed.provider_request_id,
+            trade_status="1",
+            payment_date="2026/10/21 10:00:00",
+        )
+        latest = _create_checkout_at(
+            user, monkeypatch, _taipei_time(2026, 10, 21, 10, 28)
+        )
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 30))
+        _record(_make_paid_result(latest, paid_at=_taipei_time(2026, 10, 21, 10, 30)))
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        missed.refresh_from_db()
+        profile = _get_profile(user)
+        assert missed.status == PaymentStatus.PAID
+        assert ecpay.terminated_trade_nos == [missed.provider_request_id]
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.cancel_at_period_end is False
+        assert profile.initial_payment_id == latest.pk
+        assert profile.billing_interval == BillingInterval.MONTH
+        assert profile.current_period_ends_at == _taipei_time(2026, 11, 21, 10, 30)
+
+    @pytest.mark.scenario("BILL-R29.3")
+    def test_opened_but_unpaid_checkout_stays_unpaid(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        create_trialing_profile(user, trial_ends_at=_taipei_time(2026, 11, 15, 10, 0))
+        payment = _create_checkout_at(
+            user, monkeypatch, _taipei_time(2026, 10, 21, 10, 0)
+        )
+        ecpay.add_trade(payment.provider_request_id, trade_status="0")
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        payment.refresh_from_db()
+        assert ecpay.trade_info_queried_trade_nos == [payment.provider_request_id]
+        assert payment.status == PaymentStatus.EXPIRED
+        assert _get_profile(user).subscription_status == SubscriptionStatus.TRIALING
+
+    @pytest.mark.scenario("BILL-R29.4")
+    def test_timed_out_query_is_retried_the_next_day(
+        self,
+        user: User,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        create_trialing_profile(user, trial_ends_at=_taipei_time(2026, 11, 15, 10, 0))
+        payment = _create_checkout_at(
+            user, monkeypatch, _taipei_time(2026, 10, 21, 9, 58)
+        )
+        ecpay.add_trade(
+            payment.provider_request_id,
+            trade_status="1",
+            payment_date="2026/10/21 10:00:00",
+        )
+        ecpay.trade_no_to_trade_query_error[payment.provider_request_id] = (
+            requests.Timeout()
+        )
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        assert _get_profile(user).subscription_status == SubscriptionStatus.TRIALING
+        assert _get_subscription_log_levels(caplog) == ["WARNING"]
+
+        del ecpay.trade_no_to_trade_query_error[payment.provider_request_id]
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 23, 3, 40))
+
+        assert ecpay.trade_info_queried_trade_nos == [payment.provider_request_id] * 2
+        assert _get_profile(user).subscription_status == SubscriptionStatus.ACTIVE
+
+    @pytest.mark.scenario("BILL-R29.5")
+    def test_checkout_created_over_seven_days_ago_is_not_queried(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        create_unsubscribed_profile(user)
+        _create_checkout_at(user, monkeypatch, _taipei_time(2026, 10, 15, 3, 30))
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        assert ecpay.trade_info_queried_trade_nos == []
+
+    def test_checkout_created_under_seven_days_ago_is_queried(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        create_unsubscribed_profile(user)
+        payment = _create_checkout_at(
+            user, monkeypatch, _taipei_time(2026, 10, 15, 3, 41)
+        )
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        assert ecpay.trade_info_queried_trade_nos == [payment.provider_request_id]
+
+    @pytest.mark.scenario("BILL-R29.6")
+    def test_queries_the_last_three_unpaid_checkouts_of_a_user(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        create_unsubscribed_profile(user)
+        payments = [
+            _create_checkout_at(user, monkeypatch, _taipei_time(2026, 10, 21, 10, i))
+            for i in range(5)
+        ]
+        _record(_make_paid_result(payments[4]))
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        assert ecpay.trade_info_queried_trade_nos == [
+            payment.provider_request_id for payment in payments[1:4]
+        ]
+
+    @pytest.mark.scenario("BILL-R29.7")
+    def test_answer_with_wrong_check_mac_value_is_ignored(
+        self,
+        user: User,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        create_unsubscribed_profile(user)
+        payment = _create_checkout_at(
+            user, monkeypatch, _taipei_time(2026, 10, 21, 9, 58)
+        )
+        ecpay.add_trade(
+            payment.provider_request_id,
+            trade_status="1",
+            payment_date="2026/10/21 10:00:00",
+        )
+        ecpay.trade_nos_with_wrong_check_mac_value.add(payment.provider_request_id)
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        payment.refresh_from_db()
+        assert payment.status != PaymentStatus.PAID
+        assert _get_profile(user).subscription_status == SubscriptionStatus.CANCELED
+        assert _get_subscription_log_levels(caplog) == ["ERROR"]
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 23, 3, 40))
+
+        assert ecpay.trade_info_queried_trade_nos == [payment.provider_request_id] * 2
+
+    def test_failed_checkout_is_queried_and_can_be_paid(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A replayed failure result cannot keep a paid checkout from being found."""
+        create_unsubscribed_profile(user)
+        payment = _create_checkout_at(
+            user, monkeypatch, _taipei_time(2026, 10, 21, 9, 58)
+        )
+        _record(_make_failed_result(payment))
+        ecpay.add_trade(
+            payment.provider_request_id,
+            trade_status="1",
+            payment_date="2026/10/21 10:00:00",
+        )
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        payment.refresh_from_db()
+        assert payment.status == PaymentStatus.PAID
+        assert _get_profile(user).subscription_status == SubscriptionStatus.ACTIVE
+
+    def test_answer_for_another_trade_is_ignored(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        create_unsubscribed_profile(user)
+        payment = _create_checkout_at(
+            user, monkeypatch, _taipei_time(2026, 10, 21, 9, 58)
+        )
+        ecpay.add_trade(
+            payment.provider_request_id,
+            trade_status="1",
+            payment_date="2026/10/21 10:00:00",
+        )
+        ecpay.trade_no_to_answered_trade_no[payment.provider_request_id] = "S999"
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        assert _get_profile(user).subscription_status == SubscriptionStatus.CANCELED
+
+    def test_queries_checkouts_after_settling_renewals(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """
+        A refusal of the trade queries must not keep BILL-R22 from learning whether a
+        renewal was charged, so the trade queries come last.
+        """
+        _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
+        other = User.objects.create_user(
+            oauth_org=OAuthOrganization.GOOGLE,
+            oauth_id="other-oauth-id",
+            email="other@example.com",
+            username="Other User",
+        )
+        create_unsubscribed_profile(other)
+        _create_checkout_at(other, monkeypatch, _taipei_time(2026, 10, 21, 10, 0))
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        assert ecpay.called_apis == [
+            "QueryCreditCardPeriodInfo",
+            "CreditCardPeriodAction",
+            "QueryTradeInfo/V5",
+        ]
+
+    def test_stops_querying_once_ecpay_refuses_calls(
+        self,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        users = [
+            User.objects.create_user(
+                oauth_org=OAuthOrganization.GOOGLE,
+                oauth_id=f"oauth-id-{i}",
+                email=f"test{i}@example.com",
+                username=f"Test User {i}",
+            )
+            for i in range(2)
+        ]
+        refused, skipped = (
+            _create_checkout_at(user, monkeypatch, _taipei_time(2026, 10, 21, 10, i))
+            for i, user in enumerate(users)
+        )
+        ecpay.trade_nos_refused_as_too_frequent.add(refused.provider_request_id)
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        assert skipped.provider_request_id not in ecpay.trade_info_queried_trade_nos
+        assert _get_subscription_log_levels(caplog) == ["ERROR"]
+
+    def test_recurring_charge_failures_are_not_queried(
+        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        order = _subscribe(
+            user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 21, 10, 0)
+        )
+        freeze_time(monkeypatch, _taipei_time(2026, 10, 21, 10, 0))
+        process_period_payment_callback(
+            _make_period_callback(order, total_success_times=1, gwsr="2001", rtn_code=0)
+        )
+
+        _run_daily_processing(monkeypatch, _taipei_time(2026, 10, 22, 3, 40))
+
+        assert ecpay.trade_info_queried_trade_nos == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_concurrent_results_of_one_payment_record_it_once(
+    user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    ReturnURL and OrderResultURL can arrive at once. The subscription is already
+    auto-renewing, so recording the payment twice would terminate its order twice.
+    """
+    _subscribe(user, ecpay, monkeypatch, paid_at=timezone.now() - timedelta(days=1))
+    payment = _create_checkout(user)
+    first_validation_started = threading.Event()
+    original_validate = subscription_service._validate_paid_result
+
+    def validate_slowly(*args: object, **kwargs: object) -> datetime:
+        if not first_validation_started.is_set():
+            first_validation_started.set()
+
+            # The second result arrives while the first holds the locks.
+            time.sleep(0.5)
+        return original_validate(*args, **kwargs)
+
+    monkeypatch.setattr(subscription_service, "_validate_paid_result", validate_slowly)
+
+    def record() -> None:
+        try:
+            _record(_make_paid_result(payment))
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=record) for _ in range(2)]
+    threads[0].start()
+    first_validation_started.wait()
+    threads[1].start()
+    for thread in threads:
+        thread.join()
+
+    payment.refresh_from_db()
+    assert payment.status == PaymentStatus.PAID
+    assert ecpay.terminated_trade_nos == [payment.provider_request_id]
