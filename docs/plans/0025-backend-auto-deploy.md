@@ -126,6 +126,7 @@ depends_on: []
   - 部署的 job 用到的第三方 action，例如 `aws-actions/configure-aws-credentials`，用完整的 commit SHA 固定版本。
   - EC2 的 IAM instance profile 要有 `AmazonSSMManagedInstanceCore`。
 - Scheduler 的 container 在 `compose.prod.yaml` 裡沒有設定 `healthcheck`，所以部署流程在重啟 container 之後等一段固定的時間（例如 30 秒），再確認 scheduler 的 container 還在執行，而且 `docker inspect` 回傳的 `RestartCount` 是 0；讓 `main.py` 一啟動就失敗的錯誤，例如 import 失敗或設定錯誤，會在這段時間內讓 scheduler 的 container 停止或重新啟動。
+- 這個 repo 是 public repo，任何人都看得到 workflow run 的 log，而部署的 job 會把 EC2 上的輸出寫進 log，所以部署腳本不能印出 `.env` 的值或其他 credential，例如不開 `set -x`、不印出環境變數。
 - `GetCommandInvocation` 回傳的 stdout 有長度上限（AWS 文件寫的是前 24,000 個字元），所以部署流程的輸出要精簡，例如 `docker pull` 加上 `--quiet`，失敗時的錯誤訊息才不會被截掉。
 - 實作要在 merge 前驗證部署流程的以下每一條路徑：
   - 部署成功。
