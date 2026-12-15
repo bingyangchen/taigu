@@ -29,7 +29,7 @@ depends_on: []
 ### 刻意不做的事
 
 - 部署期間的停機：重啟 container 時，`scripts/restart.sh` 用 `--force-recreate` 重建全部的 container（包含 db 與 redis），從開始重建到新的 container 通過 health check 之前，request 會失敗，這段時間跟現在 SSH 進 EC2 部署時一樣。
-- 資料庫的定期備份與異地備份：部署前的備份只放在資料庫所在的那台 EC2 上，用來還原這次 migration 造成的錯誤。
+- 資料庫的定期備份與異地備份：EC2 上已經有一支不在這個 repo 的腳本，定期把資料庫的 dump 上傳到 GitHub 上的另一個 repo，這個 plan 不改動它。部署前的備份只放在資料庫所在的那台 EC2 上，用來還原這次 migration 造成的錯誤。
 - 部署失敗時倒回 migration。
 
 ## 決策
