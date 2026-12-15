@@ -120,15 +120,20 @@ flowchart TD
   start("收到要部署的 commit") --> on_main{"在 origin/main 上？"}
   on_main -->|否| failed("部署失敗")
   on_main -->|是| by_actions{"由 GitHub Actions 觸發？"}
-  by_actions -->|否| checkout("把 repo 切到這個 commit")
+  by_actions -->|否| checkout
   by_actions -->|是| older{"比目前部署的 commit 舊？"}
   older -->|是| skipped("不部署，回報成功")
-  older -->|否| checkout --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
-  pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
-  pending -->|否| migrate
-  migrate --> restart("重啟 container") --> running{"後端的 container 都正常執行？"}
+  older -->|否| checkout
+  subgraph steps["部署步驟"]
+    checkout("把 repo 切到這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
+    pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
+    pending -->|否| migrate
+    migrate --> restart("重啟 container") --> running{"api-server 與 scheduler 都正常執行？"}
+  end
   running -->|是| succeeded("部署成功，清掉不用的 image")
-  running -->|否| rollback("Repo 與 container 回到上一個部署的 commit") --> failed
+  running -->|否| rollback("Repo 與 container 回到上一個部署的 commit")
+  steps -->|任一步失敗| rollback
+  rollback --> failed
 ```
 
 > 設計理由：要部署的 commit 比目前部署的 commit 舊時，部署流程跳過由 GitHub Actions 觸發的部署，因為連續 merge 時，各個 workflow run 不一定照 merge 的順序 build 完，比較早 merge 的 commit 如果比較晚 build 完，部署之後 prod 就會換回比較舊的版本。要部署的 commit 就是目前部署的 commit 時不跳過，因為 GitHub Actions 只有在開發者手動觸發或重新執行 workflow 時，才會再部署同一個 commit。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
@@ -138,8 +143,7 @@ flowchart TD
 - 「比目前部署的 commit 舊」指要部署的 commit 是目前部署的 commit 的祖先，而且不是目前部署的 commit 本身。
 - 部署流程把 `api-server` 的 container 的 image tag 當成目前部署的 commit，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有 `api-server` 的 container 時（例如 EC2 剛架設好時），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
 - 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。
-- 圖上的「後端的 container 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
-- 從把 repo 切到要部署的 commit，到確認後端的 container 都正常執行，其中任一步失敗時，repo 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
+- 圖上的「api-server 與 scheduler 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
 - 清掉不用的 image 失敗時，部署仍然是成功的。
 - GitHub Actions 觸發的部署與手動部署共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
 - 手動部署時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。
