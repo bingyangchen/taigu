@@ -15,7 +15,8 @@ depends_on: []
 
 ## 範圍
 
-- `build-and-push-production-images.yaml` 改名成 `deploy-backend.yaml`，workflow 的 `name` 改成 `Deploy backend`，因為這個 workflow 之後除了 build 與 push image，也負責部署。這個 workflow 在 push image 之後多了一個部署的 job：這個 job 用 OIDC 取得 AWS 的暫時 credential，透過 SSM Run Command 對 prod 的 EC2 執行部署用的 SSM document，等 EC2 執行完這份 document，再把 EC2 上的輸出寫進 job 的 log，並依執行結果決定 job 成功或失敗。
+- `build-and-push-production-images.yaml` 這個 workflow 在 push image 之後多了一個部署的 job：這個 job 用 OIDC 取得 AWS 的暫時 credential，透過 SSM Run Command 對 prod 的 EC2 執行部署用的 SSM document，等 EC2 執行完這份 document，再把 EC2 上的輸出寫進 job 的 log，並依執行結果決定 job 成功或失敗。
+- 這個 workflow 改名成 `deploy-backend.yaml`，workflow 的 `name` 改成 `Deploy backend`，因為這個 workflow 之後除了 build 與 push image，也負責部署。
 - 這個 workflow 的 push trigger 改用 `paths-ignore` 列出不影響後端的路徑，push 只改到這些路徑時不 build 也不部署。
 - 保留手動觸發（`workflow_dispatch`），用來在部署失敗之後重新部署 `main` 最新的 commit。
 - 因為現在從其他分支手動觸發這個 workflow 時，workflow 會把那個分支的 commit build 成 prod 的 image，再 push 到 Docker Hub，所以 build 與部署的 job 都改成只在 `main` 上執行。
