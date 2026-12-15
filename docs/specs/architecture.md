@@ -107,15 +107,17 @@ flowchart LR
 - 開發者要重新部署時，例如部署失敗、修好 AWS 的設定之後，可以在 `main` 上手動觸發這個 workflow，這時 GitHub Actions 不管改到哪些檔案，都 build `main` 最新的 commit 並交給 EC2 部署，EC2 一樣照下面的流程判斷要不要跳過。要重新部署目前部署的 commit 時，開發者在 EC2 上執行 `make deploy`。
 - 這個 workflow 不在 `main` 以外的分支執行。
 
-EC2 上的部署流程如下：
+EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與 `make deploy` 先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。改這支腳本的路徑或參數時，要一起改 SSM document 與 `Makefile` 的 `deploy`，並把 SSM document 套用到 AWS。
+
+> 設計理由：不執行 EC2 上的 repo 裡的部署腳本，因為部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；而且某個 commit 改壞部署腳本之後，之後的每次部署都會從壞掉的腳本開始。不執行要部署的 commit 的部署腳本，因為手動回到自動部署上線之前的 commit 時，那些 commit 沒有新的部署腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+
+部署流程如下：
 
 ```mermaid
 flowchart TD
   start("收到要部署的 commit") --> on_main{"在 origin/main 上？"}
   on_main -->|否| failed("部署失敗")
-  on_main -->|是| after_launch{"是自動部署上線之後的 commit？"}
-  after_launch -->|否| failed
-  after_launch -->|是| ancestor{"由 GitHub Actions 觸發，而且是目前部署的 commit 或它的祖先？"}
+  on_main -->|是| ancestor{"由 GitHub Actions 觸發，而且是目前部署的 commit 或它的祖先？"}
   ancestor -->|是| skipped("不部署，回報成功")
   ancestor -->|否| checkout("把 repo 切到這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
   pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
@@ -129,22 +131,17 @@ flowchart TD
 
 圖上沒畫出來的規則：
 
-- 目前部署的 commit 不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。部署流程在開始時依以下順序找出目前部署的 commit，用來判斷要不要跳過這次部署，部署失敗時 repo 與 container 也回到這個 commit：
-  1. 讀 EC2 上 repo 根目錄的 `.deployed-commit`。部署成功後，部署流程會更新這個檔案。
-  2. `.deployed-commit` 不存在時，取 `api-server` container 的 image tag。
-  3. `api-server` 的 container 也不存在時（例如剛架設好的 EC2），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
-
-- 切換 commit 之前的檢查、每一次切換 commit，以及部署失敗時還原 container，由部署開始時 repo 所在 commit 的部署腳本執行；從 pull image 到清掉不用的 image 的其他步驟，由要部署的 commit 的部署腳本執行。GitHub Actions 觸發的部署與手動執行的 `make deploy` 都照這樣分工。要部署的 commit 不在 `origin/main` 上，或部署流程決定不部署時，部署腳本把 repo 切回目前部署的 commit。
+- 目前部署的 commit 是 `api-server` container 的 image tag，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有 `api-server` 的 container 時（例如剛架設好的 EC2），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
+- 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。要部署的 commit 不在 `origin/main` 上，或部署流程決定不部署時，部署流程不切換 repo。
 - 後端的 container 都正常執行，指經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
 - 從把 repo 切到這個 commit 到確認後端的 container 都正常執行，其中任一步失敗時，repo 與 container 都回到上一個部署的 commit，部署流程再回報部署失敗。
 - 清掉不用的 image 失敗時，部署仍然是成功的。
 - GitHub Actions 觸發的部署與手動執行的 `make deploy` 共用 EC2 上的一個鎖，同一時間只有一個部署在執行。
-- 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。自動部署上線之前的 commit 沒有部署流程要執行的部署腳本，要回到那些版本時，開發者照 README 的步驟手動部署。
+- 手動執行 `make deploy` 時要指定要部署的 commit，而且只能部署 GitHub Actions build 過 image 的 commit。
 - 手動部署不跳過目前部署的 commit 與它的祖先，所以開發者指定比較舊的 commit，就能手動回到那個版本，但 migration 一樣不倒回。資料庫的修改只保證上一個部署的 commit 能正常運作，所以要回到更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
-- 部署開始時 repo 所在 commit 的部署腳本執行失敗，讓部署沒辦法完成時，例如這段腳本被 merge 進來的 commit 改壞，開發者 SSH 進 EC2，手動把 repo 切到要部署的 commit，再執行 `make deploy`。
 - Merge 進 `main` 之後，GitHub Actions build 完 image 就會開始部署，所以要避開盤中重啟後端時，開發者在盤後才 merge。
 
-> 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，不用 SSH 連進 EC2，因為那樣 EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key；不在 EC2 上跑 self-hosted runner，因為別人從 fork 開的 PR 能在 public repo 的 self-hosted runner 上執行程式碼；不讓 EC2 自己定時檢查新版本（例如 Watchtower），因為那樣不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+> 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，不用 SSH 連進 EC2，因為那樣 EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key；不在 EC2 上跑 self-hosted runner，因為別人從 fork 開的 PR 能在 public repo 的 self-hosted runner 上執行程式碼；不讓 EC2 自己定時檢查新版本（例如 Watchtower），因為那樣不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上；不用 AWS CodeDeploy，因為它要多一個放 revision 的 S3 bucket 與 EC2 上的 agent，「不部署比較舊的 commit」與 migration 前的備份仍然要自己寫成 hook 腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
 #### 部署的權限
 

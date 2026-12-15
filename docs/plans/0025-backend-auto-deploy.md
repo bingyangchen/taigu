@@ -20,7 +20,7 @@ depends_on: []
 - 保留手動觸發（`workflow_dispatch`），用來在部署失敗之後重新部署 `main` 最新的 commit。
 - 因為現在從其他分支手動觸發這個 workflow 時，workflow 會把那個分支的 commit 當成 prod 的 image push 到 Docker Hub，所以 build 與部署的 job 都改成只在 `main` 上執行。
 - 新增部署用的 SSM document，以及 GitHub Actions 用的 IAM role 的 trust policy 與 permission policy，三者都以檔案放在 repo 裡。
-- EC2 上的部署流程照 [architecture.md](../specs/architecture.md) 的「後端的自動部署」改寫，`make deploy` 也用同一套流程。
+- EC2 上的部署流程照 [architecture.md](../specs/architecture.md) 的「後端的自動部署」改寫成新的 `scripts/prod/deploy.sh`，SSM document 與 `make deploy` 都用 `git show` 取出 `origin/main` 上的這支腳本來執行。
 - 每個 prod 的腳本都依 EC2 上的 repo 所在的 commit 決定 image tag，取代現在的 `git rev-parse main`。
 - [README](../../README.md) 的「The Development Workflow」第 5、6 步與「Deploying a New Version」改寫成自動部署，「Production」加上 AWS 與 GitHub 的一次性設定步驟，以及手動部署與部署前備份的還原方式。
 
@@ -39,20 +39,34 @@ depends_on: []
   2. GitHub Actions 用存在 GitHub secret 的 SSH key 連進 EC2 執行 `make deploy`。
   3. 在 EC2 上跑 GitHub 的 self-hosted runner。
   4. EC2 定時檢查 Docker Hub 有沒有新的 image，自己部署，例如用 Watchtower 或 cron job。
+  5. 用 AWS CodeDeploy 部署：每個 revision 帶著 `appspec.yml` 與部署用的 hook 腳本，由 EC2 上的 CodeDeploy agent 執行。
 - 取捨：
   - 選 2 時，EC2 的 SSH port 要開給 GitHub-hosted runner 連線，而 runner 的 IP 範圍很大又會變動；SSH key 長期有效，外洩之後到換掉 key 之前，拿到 key 的人都能登入 EC2。
   - 選 3 時，GitHub 的文件建議 public repo 不要用 self-hosted runner，因為別人從 fork 開的 PR 能在 runner 上執行程式碼；runner 也會跟 `api-server` 共用 EC2 的 CPU 與記憶體。
   - 選 4 時，Watchtower 只換 container，不會在換之前執行 migration；部署的結果也不會出現在 GitHub 上，失敗時開發者不會知道。
+  - 選 5 時，CodeDeploy 會記錄每次部署的結果，hook 失敗時重新部署上一個成功的 revision，但要多一個放 revision 的 S3 bucket、在 EC2 上安裝 CodeDeploy agent，「不部署比較舊的 commit」與 migration 前的備份仍然要自己寫成 hook 腳本。
   - 選 1 時，EC2 的 instance profile 要有 SSM 的權限，EC2 上也要有在執行的 SSM Agent，Ubuntu 的官方 AMI 預先裝好了 SSM Agent。
-- 結論：選 1。EC2 不用開任何 inbound port，GitHub 也不存長期有效的 AWS credential。
+- 結論：選 1。EC2 不用開任何 inbound port，GitHub 也不存長期有效的 AWS credential；只有一台 EC2 時，選 5 多出來的設定比它省下的腳本多。
 
 ### GitHub Actions 能讓 EC2 執行的指令
 
 - 選項：
   1. 自訂一份 SSM document，只接受要部署的 commit SHA 這一個參數，參數用 `allowedPattern` 限制成 40 個十六進位字元，內容固定是部署流程；IAM role 只能對 prod 的 EC2 執行這份 document。
   2. 用 AWS 內建的 `AWS-RunShellScript`，由 workflow 傳入要執行的指令。
-- 取捨：選 2 時，拿到這個 IAM role 的人能在 EC2 上用 root 執行任何指令。選 1 改 document 時要另外套用到 AWS，但 document 只負責用擁有 repo 的帳號執行 repo 裡的部署腳本，檢查、切換 commit 與部署的步驟都在 repo 的腳本裡修改。
+- 取捨：選 2 時，拿到這個 IAM role 的人能在 EC2 上用 root 執行任何指令。選 1 改 document 時要另外套用到 AWS，但 document 只負責用擁有 repo 的帳號取出並執行 `origin/main` 上的部署腳本，檢查與部署的步驟都在 repo 的腳本裡修改。
 - 結論：選 1。
+
+### 部署時執行哪一份部署腳本
+
+- 選項：
+  1. `origin/main` 最新的 commit 裡的部署腳本，由 SSM document 與 `make deploy` 用 `git show` 取出來執行。
+  2. EC2 上的 repo 所在 commit 的部署腳本，也就是部署開始前已經 checkout 的那一份。
+  3. 要部署的 commit 的部署腳本。
+- 取捨：
+  - 選 2 時，部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；某個 commit 改壞部署腳本之後，之後的每次部署都從這份壞掉的腳本開始，merge 修好的 commit 也部署不上去；開發者手動把 repo 切到其他 commit 之後，執行的腳本也跟著變。
+  - 選 3 時，手動回到這個 PR 之前的 commit 時，那個 commit 只有舊的 `deploy.sh`，會切回 `main` 並 pull，部署出來的不是開發者指定的 commit；部署失敗時切回上一個 commit 的步驟也要另外交給一份不會被切換改到的腳本。
+  - 選 1 時，部署任何 commit 都用最新的部署步驟，所以這份腳本要能部署比較舊的 commit，例如用那個 commit 的 `compose.prod.yaml`；腳本的路徑與參數改變時，要一起改 SSM document 並套用到 AWS。
+- 結論：選 1。取出來的腳本不在 repo 的工作目錄裡，切換 commit 不會改到它；某個 commit 改壞部署腳本時，merge 修好的 commit 之後，下一次部署就用修好的腳本。
 
 ### 哪些 Push 會部署
 
@@ -99,23 +113,10 @@ depends_on: []
 ## 做法要點
 
 - 架構上的影響：自動部署之後，能 merge 進 `main` 的人就能在 prod 的 EC2 上執行程式碼。現在的手動部署同樣執行 `main` 上的腳本，但執行前有開發者在場；自動部署之後，只剩 `main` 的 ruleset（PR、required status checks、commit 簽章）把關。
-- 上線順序：使用者依序做以下幾步，之後的部署才會自動進行。
-  1. 照 README 完成 AWS 與 GitHub 的一次性設定，包含讓 EC2 上的 `git fetch` 不需要互動就能執行，例如把 remote 改成 HTTPS 的網址。
-  2. Merge 這個 PR。
-  3. SSH 進 EC2，把 repo 切到 merge commit。
-  4. 執行 `make deploy`。
-
-  這個 PR 改到 workflow，所以 merge 之後 workflow 會執行一次，但這時 EC2 上的 repo 還在 merge 之前的 commit，沒有新的部署腳本，所以 SSM document 要在這種情況回報部署失敗，不動 repo 與 container。
-
-  README 寫出第 3、4 步的手動做法，部署腳本壞掉時也用這套做法。
+- 上線順序：merge 這個 PR 之前，使用者照 README 完成 AWS 與 GitHub 的一次性設定，包含讓 EC2 上的 `git fetch` 不需要互動就能執行，例如把 remote 改成 HTTPS 的網址。這個 PR 改到 workflow，所以 merge 之後 workflow 會部署 merge commit，這次部署由 `origin/main` 上的新部署腳本執行，部署失敗時回到這個 PR 之前的 commit。
 - 實作前向使用者確認 EC2 上 repo 的路徑、擁有這個目錄的 Linux 帳號、AWS 的 region 與 EC2 的 instance ID。SSM Run Command 預設用 root 執行指令，而 `.env`、Docker 的權限與 git 的設定都屬於那個帳號，所以 SSM document 要改用那個帳號執行部署流程。
-- Bash 執行腳本時是一邊執行一邊讀檔，所以腳本在執行中途改到自己的檔案時，後半段會讀到新版的內容，例如現在的 `deploy.sh` 在執行中途 `git pull`。因此部署開始時 repo 所在 commit 的部署腳本要在切換 commit 之前把整個檔案讀完，例如把內容包在檔案最後才呼叫的函式裡。這支腳本與要部署的 commit 的部署腳本依以下方式分工：
-  - 這支腳本只執行切換 commit 之前的檢查、每一次切換 commit，以及部署失敗時還原 container。
-  - 把 repo 切到要部署的 commit 之後，這支腳本用 child process 執行那個 commit 的部署腳本（例如 `scripts/prod/deploy-steps.sh`），由它執行從 pull image 到清掉不用的 image 的步驟，包括寫入 `.deployed-commit`。重啟 container 時不加 `--recycle`，因為 `make restart-and-recycle` 會在 health check 之前清掉上一個部署的 commit 的 image。這樣分工時，某個 commit 改壞這些步驟，只有部署那個 commit 會失敗，修好的 commit 照樣部署得上去。
-  - Child process 失敗時，這支腳本把 repo 切回上一個部署的 commit，再執行那個 commit 的 `make restart` 還原 container，並明確把上一個部署的 commit 傳給 `IMAGE_TAG`，因為這個 PR 之前的 commit 的腳本沒有設定 `IMAGE_TAG` 時會用 `git rev-parse main` 決定 image tag，而 EC2 上本機的 `main` 不一定指向那個 commit。
-  - 這個 PR 之前的 commit 沒有 child process 要執行的部署腳本，所以這支腳本在切換 commit 之前確認要部署的 commit 有這支腳本，沒有就拒絕部署。README 寫出回到這些版本的手動做法：把 repo 切到那個 commit，再帶著 `IMAGE_TAG` 執行 `make pull-images-prod` 與 `make restart`。
-
-  Commit 如果改到切換 commit 之前的檢查、切換 commit 或還原 container 的步驟，新版的寫法要到下一次部署才會執行，這些步驟壞掉時，照 architecture.md 寫的手動做法部署修好的 commit。
+- 部署腳本自己執行 pull image、migration 與重啟 container，明確把 commit 傳給 `IMAGE_TAG`，不呼叫 repo 切到的 commit 的 make target，因為部署失敗或手動部署時，repo 可能切到這個 PR 之前的 commit，那些 commit 的腳本沒有設定 `IMAGE_TAG` 時會用 `git rev-parse main` 決定 image tag。重啟 container 時不清掉不用的 image，因為 `make restart-and-recycle` 會在 health check 之前清掉上一個部署的 commit 的 image。
+- `Makefile` 的 `deploy` 也用 `git show` 取出 `origin/main` 上的部署腳本來執行。EC2 上的 repo 切到這個 PR 之前的 commit 之後，那個 commit 的 `Makefile` 還是舊的 `deploy`，所以 README 寫出不經過 `make` 的手動部署指令。
 - 連續 merge 時，各個 workflow 的 build 不一定照 merge 的順序完成。EC2 上「由 GitHub Actions 觸發、要部署的 commit 是目前部署的 commit 或它的祖先時跳過」這條檢查讓 prod 不會倒回舊版；workflow 的 concurrency 讓同一時間只有一個 workflow run 在部署，EC2 上的鎖再擋下 GitHub Actions 觸發的部署與手動的 `make deploy` 同時執行。
 - 安全設定的細節：
   - IAM role 的 trust policy 只接受 `token.actions.githubusercontent.com` 發的 token，`aud` 是 `sts.amazonaws.com`，`sub` 是 `repo:bingyangchen/taigu:environment:Production`。
@@ -124,8 +125,6 @@ depends_on: []
   - Workflow 預設的 `permissions` 只有 `contents: read`，只有部署的 job 有 `id-token: write`，部署的 job 也不拿 Docker Hub 的 secret。
   - 部署的 job 用到的第三方 action，例如 `aws-actions/configure-aws-credentials`，用完整的 commit SHA 固定版本。
   - EC2 的 IAM instance profile 要有 `AmazonSSMManagedInstanceCore`。
-- `.deployed-commit` 放在 repo 根目錄，不放在 home directory，因為部署腳本從自己所在的位置就找得到 repo 根目錄，SSM 觸發與手動執行時找到的都是同一個檔案；SSM Run Command 以 root 啟動，換成擁有 repo 的帳號時，`$HOME` 會不會跟著換取決於切換帳號的方式，兩種執行方式可能讀到不同的檔案。
-- `.deployed-commit` 要加進 `.gitignore`，因為現在的 `deploy.sh` 會用 `git status --porcelain` 確認 repo 沒有未 commit 的修改，沒加進去的話，這個檔案會讓這項檢查失敗。
 - Scheduler 的 container 在 `compose.prod.yaml` 裡沒有設定 `healthcheck`，所以部署流程在重啟 container 之後等一段固定的時間（例如 30 秒），再確認 scheduler 的 container 還在執行，而且 `docker inspect` 回傳的 `RestartCount` 是 0；`main.py` 在啟動時就會失敗的錯誤，例如 import 失敗或設定錯誤，會在這段時間內讓 container 停止或重新啟動。
 - `GetCommandInvocation` 回傳的 stdout 有長度上限（AWS 文件寫的是前 24,000 個字元），所以部署流程的輸出要精簡，例如 `docker pull` 加上 `--quiet`，失敗時的錯誤訊息才不會被截掉。
 - 實作要在 merge 前驗證部署流程的以下每一條路徑：
@@ -139,11 +138,10 @@ depends_on: []
   - `api-server` 沒通過 health check。
   - Scheduler 啟動之後停止或重新啟動。
   - 清掉不用的 image 失敗。
-  - EC2 上的 repo 所在的 commit 還沒有新的部署腳本。
-  - 手動把 repo 切到其他 commit 之後部署被拒絕。
-  - 手動把 repo 切到其他 commit 之後部署失敗。
-  - 還沒有 `.deployed-commit` 時部署失敗，也就是這個 PR merge 之後的第一次部署。
-  - 手動部署這個 PR 之前的 commit 時被拒絕。
+  - EC2 上的 repo 停在其他 commit 時部署。
+  - 沒有 `api-server` 的 container 時部署失敗。
+  - 部署失敗，回到這個 PR 之前的 commit，也就是 merge 之後的第一次部署失敗。
+  - 手動部署這個 PR 之前的 commit。
 
   驗證不能在 prod 的 EC2 上製造失敗，驗證方式由實作決定。
 - 待驗證：GitHub Actions 的執行失敗時，GitHub 預設會寄信給觸發的人，push 到 `main` 時觸發的人應該是 merge 的人。實作要確認使用者 merge 之後部署失敗時收得到通知，收不到的話，在 PR 裡寫出要在 GitHub 的哪個設定打開通知。
