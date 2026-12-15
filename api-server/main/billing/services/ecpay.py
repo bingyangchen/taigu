@@ -382,6 +382,9 @@ class EcpayClient:
             if response.status_code == 403:
                 raise EcpayRateLimitedError("ECPay refused calls that came too often")
             response.raise_for_status()
+        except requests.exceptions.SSLError as error:
+            # Such as an outdated CA bundle, which fails every call until it is fixed.
+            raise EcpayApiError(f"ECPay request failed: {error}") from error
         except (
             requests.ConnectionError,
             requests.Timeout,
