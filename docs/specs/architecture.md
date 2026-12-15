@@ -123,6 +123,8 @@ flowchart TD
   running -->|否| rollback("Repo 與 container 回到上一個部署的 commit") --> failed
 ```
 
+> 設計理由：GitHub Actions 觸發的部署遇到目前部署的 commit 或它的祖先時不部署，因為連續 merge 時，各個 workflow run 不一定照 merge 的順序 build 完，比較早 merge 的 commit 如果比較晚 build 完，部署之後 prod 就會換回比較舊的版本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+
 圖上沒畫出來的規則：
 
 - 目前部署的 commit 不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。部署流程在開始時依以下順序決定目前部署的 commit，用來判斷要不要跳過這次部署，部署失敗時 repo 與 container 也回到這個 commit：
