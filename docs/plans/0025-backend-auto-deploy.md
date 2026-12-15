@@ -42,7 +42,7 @@ depends_on: []
   5. 用 AWS CodeDeploy 部署：每個 revision 帶著 `appspec.yml` 與部署用的 hook 腳本，由 EC2 上的 CodeDeploy agent 執行。
 - 取捨：
   - 選 2 時，EC2 的 SSH port 要開給 GitHub-hosted runner 連線，而 runner 的 IP 範圍很大又會變動；SSH key 長期有效，外洩之後到換掉 key 之前，拿到 key 的人都能登入 EC2。
-  - 選 3 時，GitHub 的文件建議 public repo 不要用 self-hosted runner，因為別人從 fork 開的 PR 能在 runner 上執行程式碼；runner 也會跟 `api-server` 共用 EC2 的 CPU 與記憶體。
+  - 選 3 時，GitHub 的文件建議 public repo 不要用 self-hosted runner，因為別人從 fork 開的 PR 也會觸發 workflow，而且 PR 可以改 workflow 要用哪個 runner，PR 裡的程式碼就會在 prod 的 EC2 上執行，而 GitHub 提供的 runner 每個 job 都在用完就丟掉的 VM 上執行，碰不到 prod；runner 也會跟 `api-server` 共用 EC2 的 CPU 與記憶體。
   - 選 4 時，Watchtower 只換 container，不會在換之前執行 migration；部署的結果也不會出現在 GitHub 上，失敗時開發者不會知道。
   - 選 5 時，CodeDeploy 會記錄每次部署的結果，hook 失敗時重新部署上一個成功的 revision，但要多一個放 revision 的 S3 bucket、在 EC2 上安裝 CodeDeploy agent，跳過比目前部署的 commit 早 merge 進 `main` 的 commit 這條檢查，以及 migration 前的備份，仍然要自己寫成 hook 腳本。
   - 選 1 時，EC2 的 instance profile 要有 SSM 的權限，EC2 上也要有在執行的 SSM Agent，Ubuntu 的官方 AMI 預先裝好了 SSM Agent。
