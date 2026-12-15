@@ -147,7 +147,7 @@ flowchart TD
 - GitHub Actions 觸發的部署與開發者在 EC2 上手動執行的部署共用一個鎖，同一時間只有一個部署在執行。
 - 在 EC2 上手動部署時要指定 commit。
 - 在 EC2 上手動部署時不跳過比目前部署的 commit 早 merge 進 `main` 的 commit，所以開發者指定這樣的 commit，就能手動回到那個版本，但 migration 一樣不倒回。「部署」一節的開頭只要求資料庫的修改讓上一個部署的 commit 正常運作，所以要回到比上一個部署的 commit 更舊的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
-- Merge 進 `main` 之後，GitHub Actions build 完 image 就會開始部署。盤中部署時，重啟 container 的期間使用者的 request 會失敗，scheduler 也不會更新即時行情，所以要避開這些影響時，開發者在盤後才 merge。
+- 盤中部署時，重啟 container 的期間使用者的 request 會失敗，scheduler 也不會更新即時行情。
 
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，沒有採用以下做法：
 >
