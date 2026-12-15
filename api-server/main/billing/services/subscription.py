@@ -3,7 +3,8 @@ import uuid
 from datetime import datetime, timedelta
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q, Window
+from django.db.models.functions import RowNumber
 from django.utils import timezone
 
 from main.account.models import User
@@ -19,10 +20,14 @@ from main.billing.models import (
 from main.billing.services.ecpay import (
     EcpayApiError,
     EcpayClient,
+    EcpayPaymentOutcome,
+    EcpayPaymentResult,
+    EcpayRateLimitedError,
     generate_merchant_trade_no,
     get_aio_order_result_url,
     get_aio_period_return_url,
     get_aio_return_url,
+    parse_payment_date,
 )
 from main.billing.services.entitlements import (
     ensure_billing_profile,
@@ -44,6 +49,9 @@ STANDARD_CURRENCY = Currency.TWD
 PENDING_PAYMENT_TTL = timedelta(minutes=30)
 STALE_PAYMENT_FAILURE_MESSAGE = "Payment confirmation timed out"
 SUPERSEDED_PAYMENT_FAILURE_MESSAGE = "Payment checkout was replaced"
+_PAYMENT_DATE_TOLERANCE = timedelta(minutes=5)
+_UNPAID_CHECKOUT_QUERY_WINDOW = timedelta(days=7)
+_UNPAID_CHECKOUT_QUERY_LIMIT_PER_USER = 3
 _PROVIDER_REQUEST_ID_MAX_LENGTH = SubscriptionPayment._meta.get_field(
     "provider_request_id"
 ).max_length
@@ -327,31 +335,118 @@ def _create_pending_subscription_payment(
     )
 
 
-def mark_payment_paid(
-    payment: SubscriptionPayment, data: dict, *, expected_merchant_id: str | None = None
+def record_payment_result(
+    result: EcpayPaymentResult, *, expected_merchant_id: str
 ) -> None:
-    if _record_payment_paid(payment, data, expected_merchant_id=expected_merchant_id):
-        _terminate_extra_provider_subscription(payment.pk)
+    """
+    Records the result of a checkout, whichever of BILL-R14's sources it came from.
+    Raises SubscriptionPayment.DoesNotExist when no checkout has its MerchantTradeNo.
+    """
+    payment = SubscriptionPayment.objects.checkouts().get(
+        provider_request_id=result.merchant_trade_no
+    )
+    match result.outcome:
+        case EcpayPaymentOutcome.PAID:
+            if _record_payment_paid(
+                payment, result, expected_merchant_id=expected_merchant_id
+            ):
+                _terminate_extra_provider_subscription(payment.pk)
+        case EcpayPaymentOutcome.FAILED:
+            _record_payment_failed(payment, result)
+        case EcpayPaymentOutcome.AWAITING_CONFIRMATION | EcpayPaymentOutcome.UNPAID:
+            pass
+
+
+def query_unpaid_checkouts(*, now: datetime | None = None) -> int:
+    """
+    Asks ECPay for the result of each checkout that BILL-R29 names and records it.
+    Returns how many checkouts ECPay answered for.
+    """
+    now = now or timezone.now()
+    payments = list(
+        SubscriptionPayment.objects.checkouts()
+        .filter(plan=Plan.STANDARD, created_at__gt=now - _UNPAID_CHECKOUT_QUERY_WINDOW)
+        .exclude(status=PaymentStatus.PAID)
+        .annotate(
+            rank=Window(
+                RowNumber(), partition_by=F("user_id"), order_by=F("created_at").desc()
+            )
+        )
+        .filter(rank__lte=_UNPAID_CHECKOUT_QUERY_LIMIT_PER_USER)
+        .order_by("created_at")
+    )
+    ecpay_client = EcpayClient()
+    answered_count = 0
+    for payment in payments:
+        try:
+            result = ecpay_client.query_aio_trade(
+                merchant_trade_no=payment.provider_request_id
+            )
+        except EcpayRateLimitedError:
+            # Every call in the next 30 minutes would be refused too.
+            logger.warning(
+                "ECPay refused the trade queries; %s checkouts were left unqueried",
+                len(payments) - answered_count,
+                exc_info=True,
+            )
+            break
+        except EcpayApiError:
+            logger.warning(
+                "Failed to query the ECPay trade %s",
+                payment.provider_request_id,
+                exc_info=True,
+            )
+            continue
+        answered_count += 1
+        try:
+            record_payment_result(
+                result, expected_merchant_id=ecpay_client.config.merchant_id
+            )
+        except Exception:
+            logger.exception(
+                "Failed to record the ECPay trade %s", payment.provider_request_id
+            )
+    return answered_count
+
+
+def get_last_checkout_status(user: User) -> str | None:
+    return (
+        SubscriptionPayment.objects.checkouts()
+        .filter(user=user)
+        .order_by("-created_at")
+        .values_list("status", flat=True)
+        .first()
+    )
 
 
 @transaction.atomic
 def _record_payment_paid(
-    payment: SubscriptionPayment, data: dict, *, expected_merchant_id: str | None
+    payment: SubscriptionPayment,
+    result: EcpayPaymentResult,
+    *,
+    expected_merchant_id: str,
 ) -> bool:
     """
     Returns whether the payment's ECPay periodic order must be terminated, because
     the subscription was already auto-renewing (BILL-R27).
     """
     ensure_billing_profile(payment.user)
+
+    # Locking the profile and then the payment before checking the payment's status
+    # records it once when ReturnURL and OrderResultURL arrive together.
     profile = BillingProfile.objects.select_for_update().get(user=payment.user)
     payment = SubscriptionPayment.objects.select_for_update().get(pk=payment.pk)
     if payment.status == PaymentStatus.PAID:
         return False
 
-    _apply_paid_callback(payment, data, expected_merchant_id=expected_merchant_id)
-    payment.provider_subscription_id = payment.provider_subscription_id or data.get(
-        "OrderInfo", {}
-    ).get("MerchantTradeNo")
+    paid_at = _validate_paid_result(
+        payment, result, expected_merchant_id=expected_merchant_id, now=timezone.now()
+    )
+    payment.status = PaymentStatus.PAID
+    payment.provider_transaction_id = result.trade_no
+    payment.provider_subscription_id = payment.provider_request_id
+    payment.paid_at = paid_at
+    payment.raw_response = result.raw
     if is_auto_renewing(profile):
         payment.provider_subscription_termination_pending = True
         payment.save()
@@ -373,62 +468,55 @@ def _record_payment_paid(
 
 
 @transaction.atomic
-def mark_payment_failed(provider_request_id: str, data: dict) -> None:
-    payment = SubscriptionPayment.objects.select_for_update().get(
-        provider_request_id=provider_request_id
-    )
+def _record_payment_failed(
+    payment: SubscriptionPayment, result: EcpayPaymentResult
+) -> None:
+    payment = SubscriptionPayment.objects.select_for_update().get(pk=payment.pk)
     if payment.status == PaymentStatus.PAID:
         return
 
     payment.status = PaymentStatus.FAILED
-    payment.failure_message = data.get("RtnMsg", "")[:256]
-    payment.raw_response = data
+    payment.failure_message = result.message[:256]
+    payment.raw_response = result.raw
     payment.save()
 
 
-def _apply_paid_callback(
-    payment: SubscriptionPayment, data: dict, *, expected_merchant_id: str | None
-) -> None:
-    order_info = data.get("OrderInfo", {})
-    _validate_paid_payment_callback(
-        payment=payment,
-        data=data,
-        order_info=order_info,
-        expected_merchant_id=expected_merchant_id,
-    )
-    payment.status = PaymentStatus.PAID
-    payment.provider_transaction_id = order_info.get("TradeNo")
-    payment.paid_at = timezone.now()
-    payment.raw_response = data
-
-
-def _validate_paid_payment_callback(
-    *,
+def _validate_paid_result(
     payment: SubscriptionPayment,
-    data: dict,
-    order_info: dict,
-    expected_merchant_id: str | None,
-) -> None:
-    if str(data.get("RtnCode")) != "1":
-        raise SubscriptionPaymentValidationError("Payment callback is not successful")
-
-    if (
-        expected_merchant_id is not None
-        and data.get("MerchantID") != expected_merchant_id
-    ):
+    result: EcpayPaymentResult,
+    *,
+    expected_merchant_id: str,
+    now: datetime,
+) -> datetime:
+    """Returns the payment time ECPay recorded (BILL-R16)."""
+    if result.merchant_id != expected_merchant_id:
         raise SubscriptionPaymentValidationError("Payment merchant id mismatch")
 
-    if order_info.get("MerchantTradeNo") != payment.provider_request_id:
-        raise SubscriptionPaymentValidationError("Payment trade number mismatch")
+    _validate_trade_no(payment, result.trade_no)
+    _validate_amount(payment, result.amount)
+    try:
+        paid_at = parse_payment_date(str(result.payment_date))
+    except ValueError as error:
+        raise SubscriptionPaymentValidationError("Payment date is invalid") from error
 
-    if not order_info.get("TradeNo"):
+    if not (
+        payment.created_at - _PAYMENT_DATE_TOLERANCE
+        <= paid_at
+        <= now + _PAYMENT_DATE_TOLERANCE
+    ):
+        raise SubscriptionPaymentValidationError("Payment date is out of range")
+    return paid_at
+
+
+def _validate_trade_no(payment: SubscriptionPayment, trade_no: str | None) -> None:
+    if not trade_no:
         raise SubscriptionPaymentValidationError(
             "Payment provider transaction id missing"
         )
 
     if (
         SubscriptionPayment.objects.filter(
-            provider_transaction_id=order_info["TradeNo"], status=PaymentStatus.PAID
+            provider_transaction_id=trade_no, status=PaymentStatus.PAID
         )
         .exclude(pk=payment.pk)
         .exists()
@@ -437,19 +525,17 @@ def _validate_paid_payment_callback(
             "Payment provider transaction id already used"
         )
 
-    callback_amount = order_info.get("TotalAmount")
-    if callback_amount is None and expected_merchant_id is not None:
+
+def _validate_amount(payment: SubscriptionPayment, amount: object) -> None:
+    if amount is None:
         raise SubscriptionPaymentValidationError("Payment amount missing")
 
-    if callback_amount is None:
-        return
-
     try:
-        parsed_callback_amount = int(callback_amount)
+        parsed_amount = int(amount)
     except (TypeError, ValueError) as error:
         raise SubscriptionPaymentValidationError("Payment amount is invalid") from error
 
-    if parsed_callback_amount != payment.amount:
+    if parsed_amount != payment.amount:
         raise SubscriptionPaymentValidationError("Payment amount mismatch")
 
 
@@ -534,7 +620,17 @@ def _record_period_charge(
             currency=STANDARD_CURRENCY,
             amount=int(order_info.get("TotalAmount") or first_payment.amount),
         )
-    _apply_paid_callback(payment, data, expected_merchant_id=expected_merchant_id)
+    if expected_merchant_id is not None and data.get("MerchantID") != (
+        expected_merchant_id
+    ):
+        raise SubscriptionPaymentValidationError("Payment merchant id mismatch")
+
+    _validate_trade_no(payment, order_info.get("TradeNo"))
+    _validate_amount(payment, order_info.get("TotalAmount"))
+    payment.status = PaymentStatus.PAID
+    payment.provider_transaction_id = order_info["TradeNo"]
+    payment.paid_at = timezone.now()
+    payment.raw_response = data
     payment.save()
 
     if profile.initial_payment_id == first_payment.pk and is_auto_renewing(profile):

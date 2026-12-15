@@ -10,6 +10,7 @@ from main.billing.services.ecpay import (
     EcpayApiError,
     get_ecpay_checkout_result_url,
     get_ecpay_config,
+    parse_aio_payment_result,
     verify_check_mac_value,
 )
 from main.billing.services.entitlements import serialize_entitlements
@@ -18,9 +19,9 @@ from main.billing.services.subscription import (
     SubscriptionNotRenewingError,
     SubscriptionPaymentNotChargeableError,
     create_subscription_checkout,
-    mark_payment_failed,
-    mark_payment_paid,
+    get_last_checkout_status,
     process_period_payment_callback,
+    record_payment_result,
     stop_auto_renewal,
 )
 from main.core.decorators.auth import require_login
@@ -43,7 +44,11 @@ def handle_subscription(request: HttpRequest) -> JsonResponse:
 def _get_subscription(request: HttpRequest) -> JsonResponse:
     user = request.user
     return JsonResponse(
-        {"subscription": serialize_entitlements(user), "prices": STANDARD_PRICES}
+        {
+            "subscription": serialize_entitlements(user),
+            "prices": STANDARD_PRICES,
+            "last_checkout_status": get_last_checkout_status(user),
+        }
     )
 
 
@@ -82,48 +87,20 @@ def cancel_subscription(request: HttpRequest) -> JsonResponse:
 @require_POST
 def ecpay_return(request: HttpRequest) -> HttpResponse:
     # Ref: https://developers.ecpay.com.tw/2878/
+    config = get_ecpay_config()
     try:
-        data = request.POST.dict()
-        config = get_ecpay_config()
-        if not verify_check_mac_value(data, config.hash_key, config.hash_iv):
-            raise ValueError("Invalid CheckMacValue")
+        result = parse_aio_payment_result(request.POST.dict(), config)
     except Exception:
         logger.exception("Invalid ECPay ReturnURL payload")
         return HttpResponse("1|OK", content_type="text/plain")
 
-    provider_request_id = data.get("MerchantTradeNo")
-    if not provider_request_id:
-        logger.error("ECPay ReturnURL missing MerchantTradeNo: %s", data)
-        return HttpResponse("1|OK", content_type="text/plain")
-
     try:
-        payment = SubscriptionPayment.objects.get(
-            provider_request_id=provider_request_id
-        )
+        record_payment_result(result, expected_merchant_id=config.merchant_id)
     except SubscriptionPayment.DoesNotExist:
-        logger.error("Unknown ECPay MerchantTradeNo: %s", provider_request_id)
+        logger.error("Unknown ECPay MerchantTradeNo: %s", result.merchant_trade_no)
         return HttpResponse("1|OK", content_type="text/plain")
     except Exception:
-        logger.exception("Failed to fetch ECPay payment")
-        return HttpResponse("0|ERROR", content_type="text/plain")
-
-    try:
-        if str(data.get("RtnCode")) == "1":
-            mark_payment_paid(
-                payment,
-                {
-                    **data,
-                    "OrderInfo": {
-                        "MerchantTradeNo": data.get("MerchantTradeNo"),
-                        "TradeNo": data.get("TradeNo"),
-                        "TotalAmount": data.get("TradeAmt"),
-                    },
-                },
-                expected_merchant_id=config.merchant_id,
-            )
-        else:
-            mark_payment_failed(provider_request_id, data)
-    except Exception:
+        # ECPay sends the callback again within the day (BILL-R14).
         logger.exception("Failed to process ECPay ReturnURL")
         return HttpResponse("0|ERROR", content_type="text/plain")
     return HttpResponse("1|OK", content_type="text/plain")
@@ -132,6 +109,20 @@ def ecpay_return(request: HttpRequest) -> HttpResponse:
 @csrf_exempt
 @require_POST
 def ecpay_order_result(request: HttpRequest) -> HttpResponse:
+    """
+    ECPay has the browser post the payment result here (BILL-R19). It takes ECPay's
+    cross-site post, so it cannot check a CSRF token: it acts only on what the
+    CheckMacValue signs, never on the browser's login, and always sends the browser
+    to the same plan page.
+    """
+    config = get_ecpay_config()
+    try:
+        record_payment_result(
+            parse_aio_payment_result(request.POST.dict(), config),
+            expected_merchant_id=config.merchant_id,
+        )
+    except Exception:
+        logger.exception("Failed to process ECPay OrderResultURL")
     response = HttpResponse(status=303)
     response["Location"] = get_ecpay_checkout_result_url()
     return response

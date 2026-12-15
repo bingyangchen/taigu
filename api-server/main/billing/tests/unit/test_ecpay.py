@@ -1,8 +1,11 @@
-from types import SimpleNamespace
+import json
+from datetime import datetime, timedelta
 
 import pytest
 import requests
+from django.http import HttpResponse
 from django.test import RequestFactory
+from django.utils import timezone
 
 from main.account import OAuthOrganization
 from main.account.models import User
@@ -26,6 +29,8 @@ from main.billing.services.ecpay import (
 )
 from main.billing.services.entitlements import serialize_entitlements
 from main.billing.tests.ecpay_stage import STAGE_ECPAY_CONFIG
+from main.billing.tests.profiles import create_trialing_profile
+from main.core.tests.clock import TAIPEI, freeze_time
 
 
 class ConfiguredEcpayClient(EcpayClient):
@@ -62,7 +67,6 @@ def test_ecpay_check_mac_value_round_trip() -> None:
     assert verify_check_mac_value(data, "pwFHCqoQZGmho4w6", "EkRm7iFT261dpevs")
 
 
-@pytest.mark.scenario("BILL-R19.1")
 def test_checkout_result_url_flags_ecpay_checkout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -125,93 +129,232 @@ def test_ecpay_return_acks_invalid_payload() -> None:
     assert response.content == b"1|OK"
 
 
-def test_ecpay_return_acks_missing_merchant_trade_no(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        views,
-        "get_ecpay_config",
-        lambda: SimpleNamespace(hash_key="hash-key", hash_iv="hash-iv"),
-    )
-    monkeypatch.setattr(views, "verify_check_mac_value", lambda *args: True)
-    request = RequestFactory().post("/api/billing/ecpay/return", data={})
-
-    response = views.ecpay_return(request)
-
-    assert response.status_code == 200
-    assert response.content == b"1|OK"
-
-
-def test_ecpay_return_acks_unknown_merchant_trade_no(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        views,
-        "get_ecpay_config",
-        lambda: SimpleNamespace(hash_key="hash-key", hash_iv="hash-iv"),
-    )
-    monkeypatch.setattr(views, "verify_check_mac_value", lambda *args: True)
-    monkeypatch.setattr(
-        views.SubscriptionPayment.objects,
-        "get",
-        lambda **kwargs: (_ for _ in ()).throw(
-            views.SubscriptionPayment.DoesNotExist()
+def _sign(data: dict) -> dict:
+    return {
+        **data,
+        "CheckMacValue": generate_check_mac_value(
+            data, STAGE_ECPAY_CONFIG.hash_key, STAGE_ECPAY_CONFIG.hash_iv
         ),
+    }
+
+
+def _make_ecpay_post(payment: SubscriptionPayment, **fields: str) -> dict:
+    """What ECPay posts to ReturnURL and OrderResultURL, as seen in its stage."""
+    return _sign(
+        {
+            "MerchantID": STAGE_ECPAY_CONFIG.merchant_id,
+            "MerchantTradeNo": payment.provider_request_id,
+            "StoreID": "",
+            "RtnCode": "1",
+            "RtnMsg": "交易成功",
+            "TradeNo": "2610211000001",
+            "TradeAmt": str(payment.amount),
+            "PaymentDate": timezone.localtime(payment.created_at).strftime(
+                "%Y/%m/%d %H:%M:%S"
+            ),
+            "PaymentType": "Credit_CreditCard",
+            "PaymentTypeChargeFee": "1",
+            "TradeDate": timezone.localtime(payment.created_at).strftime(
+                "%Y/%m/%d %H:%M:%S"
+            ),
+            "SimulatePaid": "0",
+            "CustomField1": str(payment.user_id),
+            "CustomField2": "",
+            "CustomField3": "",
+            "CustomField4": "",
+            **fields,
+        }
     )
-    request = RequestFactory().post(
-        "/api/billing/ecpay/return", data={"MerchantTradeNo": "X123", "RtnCode": "1"}
+
+
+def _create_trialing_user_with_checkout() -> tuple[User, SubscriptionPayment]:
+    user = User.objects.create_user(
+        oauth_org=OAuthOrganization.GOOGLE,
+        oauth_id="oauth-id",
+        email="test@example.com",
+        username="Test User",
+    )
+    create_trialing_profile(user, trial_ends_at=timezone.now() + timedelta(days=9))
+    return user, _create_checkout(user)
+
+
+def _create_checkout(user: User) -> SubscriptionPayment:
+    return SubscriptionPayment.objects.create(
+        user=user,
+        provider_request_id=generate_merchant_trade_no("S"),
+        plan=Plan.STANDARD,
+        billing_interval=BillingInterval.MONTH,
+        amount=65,
     )
 
-    response = views.ecpay_return(request)
 
-    assert response.status_code == 200
-    assert response.content == b"1|OK"
-
-
-def test_ecpay_return_requests_retry_when_processing_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        views,
-        "get_ecpay_config",
-        lambda: SimpleNamespace(hash_key="hash-key", hash_iv="hash-iv"),
-    )
-    monkeypatch.setattr(views, "verify_check_mac_value", lambda *args: True)
-    monkeypatch.setattr(
-        views.SubscriptionPayment.objects,
-        "get",
-        lambda **kwargs: (_ for _ in ()).throw(RuntimeError("database unavailable")),
-    )
-    request = RequestFactory().post(
-        "/api/billing/ecpay/return", data={"MerchantTradeNo": "S123", "RtnCode": "1"}
+def _post_order_result(data: dict) -> HttpResponse:
+    return views.ecpay_order_result(
+        RequestFactory().post("/api/billing/ecpay/order-result", data=data)
     )
 
-    response = views.ecpay_return(request)
 
-    assert response.status_code == 200
-    assert response.content == b"0|ERROR"
+def _get_billing(user: User) -> dict:
+    request = RequestFactory().get("/api/billing/subscription")
+    request.user = user
+    return json.loads(views._get_subscription.__wrapped__(request).content)
 
 
-@pytest.mark.scenario("BILL-R19.1")
-def test_ecpay_order_result_redirects_to_checkout_result(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@pytest.fixture
+def stage_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(views, "get_ecpay_config", lambda: STAGE_ECPAY_CONFIG)
     monkeypatch.setattr(
         views,
         "get_ecpay_checkout_result_url",
         lambda: "https://local.taigu.tw/settings/current-plan?checkout=ecpay",
     )
-    request = RequestFactory().post(
-        "/api/billing/ecpay/order-result", data={"MerchantTradeNo": "S123"}
-    )
 
-    response = views.ecpay_order_result(request)
 
+def _assert_redirected_to_plan_page(response: HttpResponse) -> None:
     assert response.status_code == 303
     assert (
         response["Location"]
         == "https://local.taigu.tw/settings/current-plan?checkout=ecpay"
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("stage_config")
+class TestEcpayReturn:
+    def test_success_starts_subscription(self) -> None:
+        user, payment = _create_trialing_user_with_checkout()
+
+        response = views.ecpay_return(
+            RequestFactory().post(
+                "/api/billing/ecpay/return", data=_make_ecpay_post(payment)
+            )
+        )
+
+        assert response.content == b"1|OK"
+        assert serialize_entitlements(user)["status"] == SubscriptionStatus.ACTIVE
+
+    def test_acks_unknown_merchant_trade_no(self) -> None:
+        _, payment = _create_trialing_user_with_checkout()
+        data = _make_ecpay_post(payment, MerchantTradeNo="X123")
+
+        response = views.ecpay_return(
+            RequestFactory().post("/api/billing/ecpay/return", data=data)
+        )
+
+        assert response.content == b"1|OK"
+
+    def test_requests_retry_when_processing_fails(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _, payment = _create_trialing_user_with_checkout()
+
+        def fail(*args: object, **kwargs: object) -> None:
+            raise RuntimeError("database unavailable")
+
+        monkeypatch.setattr(views, "record_payment_result", fail)
+
+        response = views.ecpay_return(
+            RequestFactory().post(
+                "/api/billing/ecpay/return", data=_make_ecpay_post(payment)
+            )
+        )
+
+        assert response.content == b"0|ERROR"
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("stage_config")
+class TestEcpayOrderResult:
+    @pytest.mark.scenario("BILL-R19.1")
+    def test_failure_is_recorded_before_the_plan_page(self) -> None:
+        user, payment = _create_trialing_user_with_checkout()
+
+        response = _post_order_result(
+            _make_ecpay_post(payment, RtnCode="10100248", RtnMsg="拒絕交易")
+        )
+
+        _assert_redirected_to_plan_page(response)
+        billing = _get_billing(user)
+        assert billing["last_checkout_status"] == PaymentStatus.FAILED
+        assert billing["subscription"]["status"] == SubscriptionStatus.TRIALING
+
+    @pytest.mark.scenario("BILL-R19.2")
+    def test_success_is_recorded_before_the_plan_page(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        freeze_time(monkeypatch, datetime(2026, 10, 21, 9, 58, tzinfo=TAIPEI))
+        user, payment = _create_trialing_user_with_checkout()
+        freeze_time(monkeypatch, datetime(2026, 10, 21, 10, 0, 5, tzinfo=TAIPEI))
+
+        response = _post_order_result(
+            _make_ecpay_post(payment, PaymentDate="2026/10/21 10:00:00")
+        )
+
+        _assert_redirected_to_plan_page(response)
+        profile = BillingProfile.objects.get(user=user)
+        assert profile.subscription_status == SubscriptionStatus.ACTIVE
+        assert profile.current_period_ends_at == datetime(
+            2026, 11, 21, 10, 0, tzinfo=TAIPEI
+        )
+        assert _get_billing(user)["last_checkout_status"] == PaymentStatus.PAID
+
+    @pytest.mark.scenario("BILL-R19.3")
+    def test_result_with_wrong_check_mac_value_is_ignored(self) -> None:
+        user, payment = _create_trialing_user_with_checkout()
+        data = {**_make_ecpay_post(payment), "CheckMacValue": "WRONG"}
+
+        response = _post_order_result(data)
+
+        _assert_redirected_to_plan_page(response)
+        payment.refresh_from_db()
+        assert payment.status == PaymentStatus.PENDING
+        assert _get_billing(user)["subscription"]["status"] == (
+            SubscriptionStatus.TRIALING
+        )
+
+    @pytest.mark.scenario("BILL-R19.4")
+    def test_forged_failure_leaves_latest_checkout_unfailed(self) -> None:
+        user, earlier = _create_trialing_user_with_checkout()
+        earlier.status = PaymentStatus.FAILED
+        earlier.save()
+        latest = _create_checkout(user)
+        data = {
+            **_make_ecpay_post(latest, RtnCode="10100248"),
+            "CheckMacValue": "WRONG",
+        }
+
+        response = _post_order_result(data)
+
+        _assert_redirected_to_plan_page(response)
+        assert _get_billing(user)["last_checkout_status"] == PaymentStatus.PENDING
+
+    def test_acts_on_the_signed_payment_not_the_logged_in_user(self) -> None:
+        """
+        The endpoint takes cross-site posts, so a post that another site makes the
+        browser send can only record what ECPay signed, for whoever owns it.
+        """
+        owner, payment = _create_trialing_user_with_checkout()
+        visitor = User.objects.create_user(
+            oauth_org=OAuthOrganization.GOOGLE,
+            oauth_id="visitor-oauth-id",
+            email="visitor@example.com",
+            username="Visitor",
+        )
+        create_trialing_profile(visitor, trial_ends_at=timezone.now() + timedelta(9))
+        request = RequestFactory().post(
+            "/api/billing/ecpay/order-result", data=_make_ecpay_post(payment)
+        )
+        request.user = visitor
+
+        views.ecpay_order_result(request)
+
+        assert serialize_entitlements(owner)["status"] == SubscriptionStatus.ACTIVE
+        assert serialize_entitlements(visitor)["status"] == (
+            SubscriptionStatus.TRIALING
+        )
+
+    def test_post_without_fields_still_goes_to_the_plan_page(self) -> None:
+        _assert_redirected_to_plan_page(_post_order_result({}))
 
 
 def test_periodic_order_http_error_raises_ecpay_api_error(

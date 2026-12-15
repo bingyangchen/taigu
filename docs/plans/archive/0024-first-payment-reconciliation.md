@@ -1,7 +1,7 @@
 ---
 id: "0024"
 title: first-payment-reconciliation
-status: approved
+status: done
 specs:
   - billing.md
   - admin.md
@@ -28,7 +28,7 @@ depends_on: []
 ### 刻意不做的事
 
 - 使用者再點「前往綠界付款」時，後端不先向綠界查詢前一筆付款，理由見「決策」的「後端從哪些來源得知第一次付款的結果」。
-- 這個 plan 不處理 [roadmap](roadmap.md)「訂閱流程少見情況的修正」裡的其他項目，例如付了被取代的舊付款、已停止自動續訂時付款。後端照 BILL-R29 查到付款成功時，訂閱處於這些狀態的話，照現行的 BILL-R14 與 BILL-R27 處理。
+- 這個 plan 不處理 [roadmap](../roadmap.md)「訂閱流程少見情況的修正」裡的其他項目，例如付了被取代的舊付款、已停止自動續訂時付款。後端照 BILL-R29 查到付款成功時，訂閱處於這些狀態的話，照現行的 BILL-R14 與 BILL-R27 處理。
 
 ## 決策
 

@@ -5,6 +5,7 @@ import urllib.parse
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from zoneinfo import ZoneInfo
 
 import requests
@@ -22,10 +23,17 @@ ECPAY_PROD_AIO_URL = "https://payment.ecpay.com.tw"
 # query for that order then returned RtnCode 1 with ExecStatus "0".
 _PERIODIC_ORDER_DISABLED_RTN_CODE = "90100149"
 
+# What AioCheckOut's ReturnURL and OrderResultURL send as RtnCode while the payment
+# result is still awaiting confirmation (交易付款結果待確認中, https://developers.ecpay.com.tw/2878/).
+_AWAITING_CONFIRMATION_RTN_CODE = "10300066"
+
+# ECPay writes payment times as Taiwan time without a time zone.
+_PAYMENT_DATE_FORMAT = "%Y/%m/%d %H:%M:%S"
+
 # (connect, read) seconds. Stopping auto-renewal in the waiting period calls ECPay
 # twice in a row, and both calls must end within gunicorn's 30-second worker timeout,
 # so that the view can still answer with BILL-R23's error message.
-_PERIODIC_ORDER_REQUEST_TIMEOUT = (5, 8)
+_CASHIER_REQUEST_TIMEOUT = (5, 8)
 
 
 class EcpayApiError(Exception):
@@ -39,6 +47,38 @@ class EcpayApiError(Exception):
         self.trans_code = trans_code
         self.rtn_code = rtn_code
         super().__init__(message)
+
+
+class EcpayRateLimitedError(EcpayApiError):
+    """
+    ECPay answers 403 to a merchant that calls QueryTradeInfo too often, and refuses
+    its calls for the next 30 minutes (https://developers.ecpay.com.tw/2890/).
+    """
+
+
+class EcpayPaymentOutcome(StrEnum):
+    PAID = "paid"
+    FAILED = "failed"
+    AWAITING_CONFIRMATION = "awaiting_confirmation"
+    UNPAID = "unpaid"
+
+
+@dataclass(frozen=True)
+class EcpayPaymentResult:
+    """
+    The result of a first payment, whichever way the backend learned it: a ReturnURL
+    callback, the browser's OrderResultURL post, or a QueryTradeInfo query (BILL-R14).
+    The fields hold ECPay's values as sent, which only the caller can judge.
+    """
+
+    merchant_id: str | None
+    merchant_trade_no: str | None
+    outcome: EcpayPaymentOutcome
+    message: str
+    trade_no: str | None
+    amount: str | None
+    payment_date: str | None
+    raw: dict
 
 
 @dataclass(frozen=True)
@@ -115,6 +155,36 @@ def verify_check_mac_value(params: dict, hash_key: str, hash_iv: str) -> bool:
     return hmac.compare_digest(expected, received)
 
 
+def parse_payment_date(value: str) -> datetime:
+    return datetime.strptime(value, _PAYMENT_DATE_FORMAT).replace(tzinfo=TAIPEI)
+
+
+def parse_aio_payment_result(data: dict, config: EcpayConfig) -> EcpayPaymentResult:
+    """
+    Reads what ECPay posts to ReturnURL or, through the browser, to OrderResultURL;
+    both carry the same fields and CheckMacValue.
+    """
+    if not verify_check_mac_value(data, config.hash_key, config.hash_iv):
+        raise ValueError("Invalid CheckMacValue")
+    rtn_code = str(data.get("RtnCode"))
+    if rtn_code == "1":
+        outcome = EcpayPaymentOutcome.PAID
+    elif rtn_code == _AWAITING_CONFIRMATION_RTN_CODE:
+        outcome = EcpayPaymentOutcome.AWAITING_CONFIRMATION
+    else:
+        outcome = EcpayPaymentOutcome.FAILED
+    return EcpayPaymentResult(
+        merchant_id=data.get("MerchantID"),
+        merchant_trade_no=data.get("MerchantTradeNo"),
+        outcome=outcome,
+        message=str(data.get("RtnMsg", "")),
+        trade_no=data.get("TradeNo"),
+        amount=data.get("TradeAmt"),
+        payment_date=data.get("PaymentDate"),
+        raw=data,
+    )
+
+
 def get_aio_return_url() -> str:
     return f"{get_public_api_origin()}/api/billing/ecpay/return"
 
@@ -178,7 +248,7 @@ class EcpayClient:
 
     def cancel_aio_periodic_order(self, *, merchant_trade_no: str) -> None:
         # Ref: https://developers.ecpay.com.tw/2900/
-        response_text = self._post_periodic_order_request(
+        response_text = self._post_cashier_request(
             "CreditCardPeriodAction",
             {"MerchantTradeNo": merchant_trade_no, "Action": "Cancel"},
         )
@@ -188,7 +258,7 @@ class EcpayClient:
 
     def query_aio_periodic_order(self, *, merchant_trade_no: str) -> EcpayPeriodicOrder:
         # Ref: https://developers.ecpay.com.tw/2892/
-        response_text = self._post_periodic_order_request(
+        response_text = self._post_cashier_request(
             "QueryCreditCardPeriodInfo", {"MerchantTradeNo": merchant_trade_no}
         )
         try:
@@ -218,7 +288,46 @@ class EcpayClient:
         except (AttributeError, KeyError, TypeError, ValueError) as error:
             raise EcpayApiError("Malformed ECPay periodic order info") from error
 
-    def _post_periodic_order_request(self, path: str, params: dict) -> str:
+    def query_aio_trade(self, *, merchant_trade_no: str) -> EcpayPaymentResult:
+        # Ref: https://developers.ecpay.com.tw/2890/
+        # BILL-R29 asks this API rather than QueryCreditCardPeriodInfo, whose JSON
+        # answer has no CheckMacValue to prove it came from ECPay, and which answered
+        # an opened but unpaid trade with the same RtnCode 10200047 as a trade that
+        # never reached ECPay in its stage environment. See
+        # docs/plans/archive/0024-first-payment-reconciliation.md.
+        response_text = self._post_cashier_request(
+            "QueryTradeInfo/V5", {"MerchantTradeNo": merchant_trade_no}
+        )
+        payload = dict(urllib.parse.parse_qsl(response_text, keep_blank_values=True))
+
+        # The response is signed like a callback. In ECPay's stage environment, the
+        # CheckMacValue of a response verified with the merchant's HashKey and HashIV.
+        if not verify_check_mac_value(
+            payload, self.config.hash_key, self.config.hash_iv
+        ):
+            raise EcpayApiError("Invalid CheckMacValue in ECPay trade info")
+        if payload.get("MerchantTradeNo") != merchant_trade_no:
+            raise EcpayApiError("ECPay trade info is for another trade")
+
+        # TradeStatus is 0 for a payment page that was opened but not paid, and that
+        # trade already has a TradeNo in ECPay's stage environment, so only
+        # TradeStatus tells a paid trade apart.
+        return EcpayPaymentResult(
+            merchant_id=payload.get("MerchantID"),
+            merchant_trade_no=payload.get("MerchantTradeNo"),
+            outcome=(
+                EcpayPaymentOutcome.PAID
+                if payload.get("TradeStatus") == "1"
+                else EcpayPaymentOutcome.UNPAID
+            ),
+            message=f"TradeStatus {payload.get('TradeStatus')}",
+            trade_no=payload.get("TradeNo"),
+            amount=payload.get("TradeAmt"),
+            payment_date=payload.get("PaymentDate"),
+            raw=payload,
+        )
+
+    def _post_cashier_request(self, path: str, params: dict) -> str:
         params = {
             "MerchantID": self.config.merchant_id,
             **params,
@@ -231,8 +340,10 @@ class EcpayClient:
             response = requests.post(
                 f"{self.config.aio_base_url}/Cashier/{path}",
                 data=params,
-                timeout=_PERIODIC_ORDER_REQUEST_TIMEOUT,
+                timeout=_CASHIER_REQUEST_TIMEOUT,
             )
+            if response.status_code == 403:
+                raise EcpayRateLimitedError("ECPay refused calls that came too often")
             response.raise_for_status()
         except requests.RequestException as error:
             raise EcpayApiError(f"ECPay request failed: {error}") from error

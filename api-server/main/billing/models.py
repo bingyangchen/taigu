@@ -139,6 +139,20 @@ class StandardWhitelist(CreateUpdateDateModel):
         db_table = "standard_whitelist"
 
 
+class SubscriptionPaymentQuerySet(models.QuerySet):
+    def checkouts(self) -> "SubscriptionPaymentQuerySet":
+        """
+        The payments that users started from the plan page, without the recurring
+        charges recorded under them. A checkout's provider_subscription_id stays empty
+        until it is paid and then becomes its own MerchantTradeNo, while a recurring
+        charge holds the first charge's MerchantTradeNo from the start.
+        """
+        return self.filter(
+            models.Q(provider_subscription_id__isnull=True)
+            | models.Q(provider_subscription_id=models.F("provider_request_id"))
+        )
+
+
 class SubscriptionPayment(CreateUpdateDateModel):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(
@@ -169,6 +183,8 @@ class SubscriptionPayment(CreateUpdateDateModel):
     status = models.CharField(
         max_length=16, choices=PaymentStatus.choices, default=PaymentStatus.PENDING
     )
+    # For a checkout, the payment time ECPay recorded (PaymentDate), from which the
+    # periods are counted; for a recurring charge, when the backend recorded it.
     paid_at = models.DateTimeField(blank=True, null=True)
     failure_message = models.CharField(max_length=256, blank=True)
     raw_response = models.JSONField(default=dict, blank=True)
@@ -178,6 +194,8 @@ class SubscriptionPayment(CreateUpdateDateModel):
     provider_subscription_termination_pending = models.BooleanField(
         default=False, db_default=False
     )
+
+    objects = SubscriptionPaymentQuerySet.as_manager()
 
     class Meta:
         db_table = "subscription_payment"

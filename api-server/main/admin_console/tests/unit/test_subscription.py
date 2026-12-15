@@ -25,6 +25,10 @@ from main.billing.models import (
     SubscriptionStatus,
 )
 from main.billing.services.entitlements import TRIAL_LENGTH
+from main.billing.services.subscription import query_unpaid_checkouts
+from main.billing.tests.ecpay_stage import STAGE_ECPAY_CONFIG
+from main.billing.tests.unit.fake_ecpay import FakeEcpay
+from main.core.tests.clock import freeze_time
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 NOW = datetime(2026, 12, 10, 12, tzinfo=TAIPEI)
@@ -409,6 +413,35 @@ class TestMonthlyPayments:
         row = _get_row(get_monthly_payments(self.TODAY), "2026-11")
 
         assert row == {"month": "2026-11", "count": 1, "amount": 65}
+
+    @pytest.mark.scenario("ADMIN-R11.5")
+    def test_payment_found_by_daily_query_counts_in_its_payment_month(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        ecpay = FakeEcpay()
+        monkeypatch.setattr("main.billing.services.ecpay.requests.post", ecpay.post)
+        monkeypatch.setattr(
+            "main.billing.services.ecpay.get_ecpay_config", lambda: STAGE_ECPAY_CONFIG
+        )
+        user = _create_user("a")
+        freeze_time(monkeypatch, _taipei(2026, 10, 31, 22, 58))
+        _pay(user, None, status=PaymentStatus.PENDING, provider_request_id="S1")
+        ecpay.add_trade("S1", trade_status="1", payment_date="2026/10/31 23:00:00")
+        freeze_time(monkeypatch, _taipei(2026, 11, 1, 3, 40))
+
+        query_unpaid_checkouts()
+
+        rows = get_monthly_payments(self.TODAY)
+        assert _get_row(rows, "2026-10") == {
+            "month": "2026-10",
+            "count": 1,
+            "amount": 65,
+        }
+        assert _get_row(rows, "2026-11") == {
+            "month": "2026-11",
+            "count": 0,
+            "amount": 0,
+        }
 
     def test_no_payments(self) -> None:
         assert get_monthly_payments(self.TODAY) == []
