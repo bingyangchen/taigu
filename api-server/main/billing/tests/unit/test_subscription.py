@@ -1229,7 +1229,7 @@ class TestSubscriptionPaymentLifecycle:
         result = _make_paid_result(payment)
 
         with pytest.raises(
-            SubscriptionPaymentValidationError, match="Payment date is invalid"
+            SubscriptionPaymentValidationError, match="Payment date missing"
         ):
             _record(EcpayPaymentResult(**{**result.__dict__, "payment_date": None}))
 
