@@ -119,9 +119,11 @@ EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/de
 flowchart TD
   start("收到要部署的 commit") --> on_main{"在 origin/main 上？"}
   on_main -->|否| failed("部署失敗")
-  on_main -->|是| ancestor{"由 GitHub Actions 觸發，而且比目前部署的 commit 舊？"}
-  ancestor -->|是| skipped("不部署，回報成功")
-  ancestor -->|否| checkout("把 repo 切到這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
+  on_main -->|是| by_actions{"由 GitHub Actions 觸發？"}
+  by_actions -->|否| checkout("把 repo 切到這個 commit")
+  by_actions -->|是| older{"比目前部署的 commit 舊？"}
+  older -->|是| skipped("不部署，回報成功")
+  older -->|否| checkout --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
   pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
   pending -->|否| migrate
   migrate --> restart("重啟 container") --> running{"後端的 container 都正常執行？"}
