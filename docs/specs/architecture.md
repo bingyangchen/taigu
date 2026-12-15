@@ -100,7 +100,7 @@ flowchart LR
 
 ### 後端的自動部署
 
-GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/build-and-push-production-images.yaml`）依以下規則決定要不要 build 與部署：
+GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/deploy-backend.yaml`）依以下規則決定要不要 build 與部署：
 
 - Push 到 `main`，而且改到影響後端的檔案時，GitHub Actions build image 並部署這個 commit。
 - Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署。
