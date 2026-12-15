@@ -125,7 +125,7 @@ flowchart TD
 
 圖上沒畫出來的規則：
 
-- 目前部署的 commit 不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。部署流程在開始時依以下順序決定目前部署的 commit，部署失敗時 repo 與 container 就回到這個 commit：
+- 目前部署的 commit 不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。部署流程在開始時依以下順序決定目前部署的 commit，用來判斷要不要跳過這次部署，部署失敗時 repo 與 container 也回到這個 commit：
   1. 讀 EC2 上記錄目前部署的 commit 的檔案。部署成功時，部署流程把這次部署的 commit 寫進這個檔案；部署失敗時，寫進的是 repo 與 container 回到的 commit。
   2. 這個檔案不存在時，取 `api-server` container 的 image tag，不論 container 是不是在執行。
   3. EC2 上沒有這個檔案，也沒有 `api-server` 的 container 時（例如剛架設好的 EC2），就沒有目前部署的 commit：部署不跳過，失敗時沒有可以回到的 commit，只回報部署失敗。
