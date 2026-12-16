@@ -121,7 +121,7 @@ The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`,
 - **Step 3:** Once the work is done, mark the pull request ready for review and obtain approval for it.
 - **Step 4:** Merge your branch into `main`.
 - **Step 5:** Wait for the "Deploy backend" workflow on GitHub Actions to build the backend images and deploy them, as [Deploying a New Version](#deploying-a-new-version) describes. The frontend deploys on its own on Cloudflare Pages.
-- **Step 6:** Check that the workflow run succeeded. If it failed, the backend is back on the commit it ran before; read the run's log and fix the problem in a new pull request. You're done!
+- **Step 6:** Check that the workflow run succeeded. If it failed, the backend is back on the commit it ran before; read the run's log and fix the problem in a new pull request.
 
 ### Spec-Driven Development
 
@@ -201,7 +201,7 @@ make shell-db
 
 ### Setting Up the Automatic Deploy
 
-The "Deploy backend" workflow deploys through AWS Systems Manager with a short-lived credential that it gets through OIDC; "後端的自動部署" in [`architecture.md`](docs/specs/architecture.md) describes how. Set it up once, and finish before the workflow first runs:
+Set this up once, before the "Deploy backend" workflow first runs. "後端的自動部署" in [`architecture.md`](docs/specs/architecture.md) describes how the deploy works.
 
 - **Step 1:** On the EC2 instance, let `git fetch` run without credentials, and make sure the working tree has no uncommitted changes:
 
@@ -212,7 +212,7 @@ The "Deploy backend" workflow deploys through AWS Systems Manager with a short-l
   git status
   ```
 
-- **Step 2:** On a machine with AWS CLI credentials that can manage IAM, EC2, and Systems Manager, run these from the repo root. They give the EC2 instance a role with the `AmazonSSMManagedInstanceCore` policy, and create the GitHub OIDC provider (skip it if the account already has one), the SSM document, and the role that GitHub Actions assumes:
+- **Step 2:** On a machine with AWS CLI credentials that can manage IAM, EC2, and Systems Manager, run these from the repo root. Skip `create-open-id-connect-provider` if `aws iam list-open-id-connect-providers` already lists `token.actions.githubusercontent.com`:
 
   ```bash
   aws iam create-role --role-name taigu-ec2-ssm \
@@ -273,7 +273,7 @@ For a policy, rerun its `aws iam` command from step 2, with `update-assume-role-
 
 ### Deploying a New Version
 
-Merging into `main` deploys the backend: the "Deploy backend" workflow builds the images and has the EC2 instance run `scripts/prod/deploy.sh` from `origin/main`. It does not run for a push that changes only files in the `paths-ignore` list of `.github/workflows/deploy-backend.yaml`, so such a commit has no images and cannot be deployed. To deploy the latest commit on `main` anyway, run the workflow by hand from the Actions tab.
+Merging into `main` deploys the backend. The "Deploy backend" workflow does not run for a push that changes only files in the `paths-ignore` list of `.github/workflows/deploy-backend.yaml`, so such a commit has no images and cannot be deployed. To deploy the latest commit on `main` anyway, run the workflow by hand from the Actions tab.
 
 To go back to an older version, revert the pull request that caused the problem. When you cannot wait for the build, or the workflow cannot deploy, SSH into the EC2 instance and deploy a commit on `main` by hand:
 
