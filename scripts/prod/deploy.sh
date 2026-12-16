@@ -1,31 +1,31 @@
 #!/usr/bin/env bash
 #
-# "後端的自動部署" in docs/specs/architecture.md describes what this script does, and why it
-# runs from a copy of origin/main's version outside the working tree, as the SSM document in
-# aws/ and the manual command in README run it, as the account that owns the repo. For the
-# same reason it runs from a copy, it sources nothing from the repo.
+# See "後端的自動部署" in docs/specs/architecture.md for what this script does and why it
+# runs from a copy outside the working tree. That is also why it sources nothing from the
+# repo. Run it as the account that owns the repo, the way the SSM document in aws/ and the
+# manual command in README do.
 #
-# The repo is public and GitHub Actions prints this script's output in the workflow log, so
-# never print a value from .env or any other credential, and never turn on `set -x`. Keep the
-# output short too: SSM returns only the first 24,000 characters of it.
-# (docs/plans/archive/0025-backend-auto-deploy.md)
+# The workflow log is public, so never print .env values or other credentials, and never use
+# `set -x`. Keep the output short as well, since SSM returns only its first 24,000
+# characters. See docs/plans/archive/0025-backend-auto-deploy.md.
 
 set -euo pipefail
 
-# Interleave the commands' errors with the rest of the output, which SSM returns as one stream.
+# SSM returns stdout and stderr separately. Send errors to stdout so that the log shows each
+# one next to the step that caused it.
 exec 2>&1
 
 readonly COMPOSE_FILE="compose.prod.yaml"
-# The lock wait and the steps from restarting containers on, rollback included, have limits:
-# keep their sum, with a normal run before that step, within the SSM document's
-# timeoutSeconds ("後端的自動部署" in docs/specs/architecture.md).
+# Keep the lock wait, a normal run, and the limits of the steps from the container restart
+# on, rollback included, under the SSM document's timeoutSeconds. See "後端的自動部署" in
+# docs/specs/architecture.md.
 readonly LOCK_WAIT_SECONDS=600
-# The api-server healthcheck in compose.prod.yaml reports unhealthy within about 75 seconds.
-# `up` applies this limit to each wait in it: for each level of depends_on, then --wait
-# (seen with Docker Compose v5.5.0).
+# The api-server healthcheck in compose.prod.yaml marks it unhealthy within about 75 seconds.
+# `up` applies this limit to each of its waits separately, once per level of depends_on and
+# once more for --wait (tested with Docker Compose v5.5.0).
 readonly UP_WAIT_SECONDS=90
-# compose.prod.yaml gives scheduler no healthcheck: an error that stops main.py at startup,
-# such as a failed import, stops or restarts the container within this time.
+# scheduler has no healthcheck in compose.prod.yaml. If main.py fails at startup, for example
+# on a bad import, the container stops or restarts within this time.
 readonly SCHEDULER_SETTLE_SECONDS=30
 readonly HEALTH_CHECK_ATTEMPTS=10
 readonly HEALTH_CHECK_TIMEOUT_SECONDS=5
@@ -55,9 +55,9 @@ get_env_value() {
     sed -n "s/^$1=//p" .env | tail -n 1
 }
 
-# Runs docker compose with the images of the given commit. Always name the commit, and run no
-# make target or script of the repo: on a commit from before this script, those take the image
-# tag from `git rev-parse main`. (docs/plans/archive/0025-backend-auto-deploy.md)
+# Always pass the commit, and don't call the repo's make targets or scripts instead: on
+# commits older than this script, they set the image tag from `git rev-parse main`. See
+# docs/plans/archive/0025-backend-auto-deploy.md.
 compose_at() {
     local commit="$1"
     shift
@@ -83,7 +83,7 @@ cd "$(git rev-parse --show-toplevel)"
 [ -f .env ] || fail_before_changes "$(pwd)/.env does not exist"
 [ "$(get_env_value ENV)" = "prod" ] || fail_before_changes "ENV in .env is not prod"
 
-# The deploy that the SSM document runs and the one a developer runs by hand share this lock.
+# Deploys from SSM and manual deploys both take this lock, so they never run at once.
 exec 9>"$(git rev-parse --git-path deploy.lock)"
 if ! flock --nonblock 9; then
     log "Waiting for the deploy that is running to finish..."
@@ -101,8 +101,8 @@ fi
 previous=""
 deployed_container="$(compose_at "$target" ps -aq api-server | head -n 1)"
 if [ -n "$deployed_container" ]; then
-    # Not `docker compose ps --format '{{.Image}}'`, which shows an image ID when the image
-    # reference has moved to another image (seen with Docker Compose v5.5.0).
+    # `docker compose ps --format '{{.Image}}'` prints an image ID instead once the tag points
+    # to a newer image (tested with Docker Compose v5.5.0).
     deployed_image="$(docker inspect --format '{{.Config.Image}}' "$deployed_container")"
     previous="${deployed_image##*:}"
     if ! is_full_sha "$previous"; then
@@ -128,13 +128,14 @@ printf '%s' "$(get_env_value DOCKER_ACCESS_TOKEN)" |
 
 containers_replaced=false
 
-# Returns the repo, and the containers if this deploy replaced them, to the deployed commit.
-# Migrations stay applied: architecture.md requires them to keep the previous commit working.
+# Switches the repo back to the deployed commit, and the containers too if this deploy
+# replaced them. Migrations stay applied, since architecture.md requires them to work with
+# the previous commit.
 roll_back() {
     trap - ERR
     set +e
-    # set -E passes the ERR trap into command substitutions and pipelines too: leave the
-    # rollback to the main shell, which fails right after the subshell does.
+    # With set -E, the ERR trap also fires in command substitutions and pipelines. Leave the
+    # rollback to the main shell, which fails right after the subshell.
     if [ "$BASH_SUBSHELL" -gt 0 ]; then
         exit 1
     fi
@@ -179,7 +180,7 @@ if grep -q '^\[ \]' <<<"$migration_plan"; then
         sh -c 'pg_dump --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom' \
         >"$backup.partial"
     mv "$backup.partial" "$backup"
-    # Each name starts with its time, so the glob sorts them from the oldest.
+    # Names start with a timestamp, so the glob lists them oldest first.
     backups=("$BACKUP_DIR"/*.dump)
     if [ "${#backups[@]}" -gt "$BACKUPS_KEPT" ]; then
         rm -f -- "${backups[@]:0:${#backups[@]}-BACKUPS_KEPT}"
@@ -197,8 +198,8 @@ compose_at "$target" up --detach --force-recreate --wait --wait-timeout "$UP_WAI
 log "==> Checking api-server through reverse-proxy"
 api_healthy=false
 for _ in $(seq "$HEALTH_CHECK_ATTEMPTS"); do
-    # --insecure: the reverse proxy serves a Cloudflare origin certificate, which only
-    # Cloudflare trusts.
+    # The reverse proxy uses a Cloudflare origin certificate, which only Cloudflare trusts,
+    # hence --insecure.
     if curl --fail --silent --insecure --output /dev/null \
         --max-time "$HEALTH_CHECK_TIMEOUT_SECONDS" \
         --resolve api.taigu.tw:443:127.0.0.1 https://api.taigu.tw/api/health/; then
@@ -223,8 +224,8 @@ read -r scheduler_running scheduler_restarts <<<"$scheduler_state"
 trap - ERR
 log "✔ Deployed $target"
 
-# Only now: a rollback needs the images of the previously deployed commit.
-# (docs/plans/archive/0025-backend-auto-deploy.md)
+# Prune only after the deploy succeeds, because a rollback needs the images of the previous
+# commit. See docs/plans/archive/0025-backend-auto-deploy.md.
 if pruned="$(docker image prune --all --force)"; then
     log "$(tail -n 1 <<<"$pruned")"
 else
