@@ -25,10 +25,17 @@ set -euo pipefail
 exec 2>&1
 
 readonly COMPOSE_FILE="compose.prod.yaml"
-# With the waits below, these bound how long a run takes: keep the SSM document's
-# timeoutSeconds above that ("後端的自動部署" in docs/specs/architecture.md).
+# Each step that can hang has a limit, so a run, rollback included, takes at most the sum of
+# the limits and waits below: keep the SSM document's timeoutSeconds above that sum
+# ("後端的自動部署" in docs/specs/architecture.md).
 readonly LOCK_WAIT_SECONDS=900
+readonly DOCKER_COMMAND_TIMEOUT_SECONDS=60
+readonly PULL_TIMEOUT_SECONDS=900
+readonly MIGRATION_PLAN_TIMEOUT_SECONDS=300
+readonly BACKUP_TIMEOUT_SECONDS=900
+readonly MIGRATE_TIMEOUT_SECONDS=1200
 readonly UP_WAIT_SECONDS=300
+readonly UP_TIMEOUT_SECONDS=$((UP_WAIT_SECONDS + DOCKER_COMMAND_TIMEOUT_SECONDS))
 # compose.prod.yaml gives scheduler no healthcheck: an error that stops main.py at startup,
 # such as a failed import, stops or restarts the container within this time.
 readonly SCHEDULER_SETTLE_SECONDS=30
@@ -61,13 +68,31 @@ get_env_value() {
     sed -n "s/^$1=//p" .env | tail -n 1
 }
 
-# Runs docker compose with the images of the given commit. Always name the commit, and run no
-# make target or script of the repo: on a commit from before this script, those take the image
-# tag from `git rev-parse main`. (docs/plans/archive/0025-backend-auto-deploy.md)
+# Runs a command for at most the given seconds.
+run_for_at_most() {
+    local seconds="$1"
+    shift
+    local status=0
+    timeout --kill-after=10 "$seconds" "$@" || status=$?
+    if [ "$status" -eq 124 ]; then
+        log "✗ Stopped after $seconds seconds: $*"
+    fi
+    return "$status"
+}
+
+# Runs docker compose, for at most the given seconds, with the images of the given commit.
+# Always name the commit, and run no make target or script of the repo: on a commit from
+# before this script, those take the image tag from `git rev-parse main`.
+# (docs/plans/archive/0025-backend-auto-deploy.md)
+#
+# When the time runs out, `docker compose run` passes the SIGTERM to the process in its
+# container and removes the container, so a migration stops and Postgres rolls back its
+# transaction (seen with Docker Compose v5.5.0).
 compose_at() {
     local commit="$1"
-    shift
-    IMAGE_TAG="$commit" docker compose -f "$COMPOSE_FILE" "$@"
+    local seconds="$2"
+    shift 2
+    IMAGE_TAG="$commit" run_for_at_most "$seconds" docker compose -f "$COMPOSE_FILE" "$@"
 }
 
 skip_older=false
@@ -105,7 +130,8 @@ if ! git cat-file -e "$target^{commit}" 2>/dev/null ||
 fi
 
 previous=""
-deployed_container="$(compose_at "$target" ps --all --quiet api-server | head -n 1)"
+deployed_containers="$(compose_at "$target" "$DOCKER_COMMAND_TIMEOUT_SECONDS" ps -aq api-server)"
+deployed_container="$(head -n 1 <<<"$deployed_containers")"
 if [ -n "$deployed_container" ]; then
     # Not `docker compose ps --format '{{.Image}}'`, which shows an image ID when the image
     # reference has moved to another image.
@@ -129,7 +155,8 @@ if $skip_older && [ -n "$previous" ] && [ "$target" != "$previous" ] &&
 fi
 
 printf '%s' "$(get_env_value DOCKER_ACCESS_TOKEN)" |
-    docker login --username "$(get_env_value DOCKER_USERNAME)" --password-stdin >/dev/null ||
+    run_for_at_most "$DOCKER_COMMAND_TIMEOUT_SECONDS" \
+        docker login --username "$(get_env_value DOCKER_USERNAME)" --password-stdin >/dev/null ||
     fail "could not log in to Docker Hub"
 
 containers_replaced=false
@@ -153,8 +180,8 @@ roll_back() {
         log "✗ Could not switch the repo back to $previous."
         exit 1
     fi
-    if $containers_replaced && ! compose_at "$previous" up --detach --force-recreate \
-        --wait --wait-timeout "$UP_WAIT_SECONDS"; then
+    if $containers_replaced && ! compose_at "$previous" "$UP_TIMEOUT_SECONDS" \
+        up --detach --force-recreate --wait --wait-timeout "$UP_WAIT_SECONDS"; then
         log "✗ Could not start the containers of $previous."
         exit 1
     fi
@@ -175,14 +202,15 @@ log "==> Switching the repo to $target"
 git checkout --quiet --detach "$target"
 
 log "==> Pulling images"
-compose_at "$target" pull --quiet
+compose_at "$target" "$PULL_TIMEOUT_SECONDS" pull --quiet
 
-migration_plan="$(compose_at "$target" run --rm api-server python manage.py showmigrations --plan)"
+show_migrations=(run --rm api-server python manage.py showmigrations --plan)
+migration_plan="$(compose_at "$target" "$MIGRATION_PLAN_TIMEOUT_SECONDS" "${show_migrations[@]}")"
 if grep -q '^\[ \]' <<<"$migration_plan"; then
     log "==> Backing up the database"
     mkdir -p "$BACKUP_DIR"
     backup="$BACKUP_DIR/$(date +%Y%m%d-%H%M%S)-$target.dump"
-    compose_at "$target" exec -T db \
+    compose_at "$target" "$BACKUP_TIMEOUT_SECONDS" exec -T db \
         sh -c 'pg_dump --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom' \
         >"$backup.partial"
     mv "$backup.partial" "$backup"
@@ -195,18 +223,21 @@ if grep -q '^\[ \]' <<<"$migration_plan"; then
 fi
 
 log "==> Applying migrations"
-compose_at "$target" run --rm api-server python manage.py migrate --noinput
+compose_at "$target" "$MIGRATE_TIMEOUT_SECONDS" \
+    run --rm api-server python manage.py migrate --noinput
 
 log "==> Restarting containers"
 containers_replaced=true
-compose_at "$target" up --detach --force-recreate --wait --wait-timeout "$UP_WAIT_SECONDS"
+compose_at "$target" "$UP_TIMEOUT_SECONDS" \
+    up --detach --force-recreate --wait --wait-timeout "$UP_WAIT_SECONDS"
 
 log "==> Checking api-server through reverse-proxy"
 api_healthy=false
 for _ in $(seq "$HEALTH_CHECK_ATTEMPTS"); do
     # --insecure: the reverse proxy serves a Cloudflare origin certificate, which only
     # Cloudflare trusts.
-    if curl --fail --silent --insecure --max-time "$HEALTH_CHECK_TIMEOUT_SECONDS" --output /dev/null \
+    if curl --fail --silent --insecure --output /dev/null \
+        --max-time "$HEALTH_CHECK_TIMEOUT_SECONDS" \
         --resolve api.taigu.tw:443:127.0.0.1 https://api.taigu.tw/api/health/; then
         api_healthy=true
         break
@@ -217,7 +248,7 @@ $api_healthy || abort "/api/health/ did not return 200 through reverse-proxy."
 
 log "==> Checking that scheduler keeps running"
 sleep "$SCHEDULER_SETTLE_SECONDS"
-scheduler_container="$(compose_at "$target" ps --all --quiet scheduler)"
+scheduler_container="$(compose_at "$target" "$DOCKER_COMMAND_TIMEOUT_SECONDS" ps -aq scheduler)"
 [ -n "$scheduler_container" ] || abort "The scheduler container does not exist."
 state_format='{{.State.Running}} {{.RestartCount}}'
 scheduler_state="$(docker inspect --format "$state_format" "$scheduler_container")"

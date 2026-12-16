@@ -219,7 +219,7 @@ The "Deploy backend" workflow deploys through AWS Systems Manager with a short-l
   aws ssm create-document --region ap-southeast-1 \
     --name TaiguDeployBackend --document-type Command --document-format YAML \
     --content file://aws/deploy-backend-ssm-document.yaml
-  aws iam create-role --role-name taigu-github-actions-deploy \
+  aws iam create-role --role-name taigu-github-actions-deploy --max-session-duration 7200 \
     --assume-role-policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-trust-policy.json)"
   aws iam put-role-policy --role-name taigu-github-actions-deploy --policy-name deploy-backend \
     --policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-policy.json)"
