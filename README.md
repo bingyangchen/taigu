@@ -212,10 +212,17 @@ The "Deploy backend" workflow deploys through AWS Systems Manager with a short-l
   git status
   ```
 
-- **Step 2:** In the AWS console, give the EC2 instance an IAM instance profile with the `AmazonSSMManagedInstanceCore` policy. Ubuntu's AMIs come with the SSM Agent; check that it runs with `sudo snap services amazon-ssm-agent`, and that the instance shows up in Systems Manager > Fleet Manager.
-- **Step 3:** On a machine with AWS CLI credentials that can manage IAM and Systems Manager, run these from the repo root. They create the GitHub OIDC provider (skip it if the account already has one), the SSM document, and the role that GitHub Actions assumes:
+- **Step 2:** On a machine with AWS CLI credentials that can manage IAM, EC2, and Systems Manager, run these from the repo root. They give the EC2 instance a role with the `AmazonSSMManagedInstanceCore` policy, and create the GitHub OIDC provider (skip it if the account already has one), the SSM document, and the role that GitHub Actions assumes:
 
   ```bash
+  aws iam create-role --role-name taigu-ec2-ssm \
+    --assume-role-policy-document file://aws/ec2-ssm-role-trust-policy.json
+  aws iam attach-role-policy --role-name taigu-ec2-ssm \
+    --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+  aws iam create-instance-profile --instance-profile-name taigu-ec2-ssm
+  aws iam add-role-to-instance-profile --instance-profile-name taigu-ec2-ssm --role-name taigu-ec2-ssm
+  aws ec2 associate-iam-instance-profile --region ap-southeast-1 \
+    --instance-id i-02a7bfc9bb4c847fa --iam-instance-profile Name=taigu-ec2-ssm
   account_id="$(aws sts get-caller-identity --query Account --output text)"
   aws iam create-open-id-connect-provider \
     --url https://token.actions.githubusercontent.com \
@@ -230,10 +237,26 @@ The "Deploy backend" workflow deploys through AWS Systems Manager with a short-l
   echo "arn:aws:iam::${account_id}:role/taigu-github-actions-deploy"
   ```
 
+  If `associate-iam-instance-profile` reports that the instance profile is invalid, wait a few seconds and run it again: a new instance profile takes a moment to become usable.
+
+- **Step 3:** On the EC2 instance, restart the SSM Agent, which Ubuntu's AMIs come with, so that it picks up the new role:
+
+  ```bash
+  sudo snap restart amazon-ssm-agent
+  ```
+
+  Then, on the machine from step 2, check that Systems Manager reports the instance as `Online`:
+
+  ```bash
+  aws ssm describe-instance-information --region ap-southeast-1 \
+    --filters Key=InstanceIds,Values=i-02a7bfc9bb4c847fa \
+    --query 'InstanceInformationList[].PingStatus' --output text
+  ```
+
 - **Step 4:** On GitHub, open Settings > Environments, create an environment named `Production`, and set it up:
-  - Under "Deployment branches and tags", choose "Selected branches and tags" and add only `main`.
+  - In the "Deployment branches" dropdown, choose "Selected branches and tags", and add a rule for the branch `main` only.
   - Leave "Required reviewers" off: merging a pull request into `main` is the approval.
-  - Add the secret `AWS_DEPLOY_ROLE_ARN` with the role ARN that step 3 printed.
+  - Add the secret `AWS_DEPLOY_ROLE_ARN` with the role ARN that step 2 printed.
 
 After you change a file in `aws/`, apply it again; the workflow does not. For the SSM document, update it and make the new version the default:
 
@@ -246,7 +269,7 @@ aws ssm update-document-default-version --region ap-southeast-1 \
   --name TaiguDeployBackend --document-version "$version"
 ```
 
-For a policy, rerun its `aws iam` command from step 3, with `update-assume-role-policy --policy-document` in place of `create-role --assume-role-policy-document` for the trust policy.
+For a policy, rerun its `aws iam` command from step 2, with `update-assume-role-policy --policy-document` in place of `create-role --assume-role-policy-document` for the trust policy.
 
 ### Deploying a New Version
 
