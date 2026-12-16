@@ -55,7 +55,7 @@ jobs:
     needs: build-and-push-images
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # The IAM role trusts only this environment ("部署的權限" in docs/specs/architecture.md).
+    # Must match the environment in aws/github-actions-deploy-role-trust-policy.json.
     environment: Production
     concurrency:
       group: deploy-backend
