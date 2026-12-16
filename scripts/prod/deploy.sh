@@ -51,8 +51,7 @@ exit_with_usage() {
     exit 2
 }
 
-# For failures before the deploy changes anything.
-fail() {
+fail_before_changes() {
     log "✗ Deploy failed: $*"
     exit 1
 }
@@ -90,22 +89,22 @@ done
 is_full_sha "$target" || exit_with_usage
 
 cd "$(git rev-parse --show-toplevel)"
-[ -f .env ] || fail "$(pwd)/.env does not exist"
-[ "$(get_env_value ENV)" = "prod" ] || fail "ENV in .env is not prod"
+[ -f .env ] || fail_before_changes "$(pwd)/.env does not exist"
+[ "$(get_env_value ENV)" = "prod" ] || fail_before_changes "ENV in .env is not prod"
 
 # The deploy that the SSM document runs and the one a developer runs by hand share this lock.
 exec 9>"$(git rev-parse --git-path deploy.lock)"
 if ! flock --nonblock 9; then
     log "Waiting for the deploy that is running to finish..."
-    flock --wait "$LOCK_WAIT_SECONDS" 9 || fail "another deploy is still running"
+    flock --wait "$LOCK_WAIT_SECONDS" 9 || fail_before_changes "another deploy is still running"
 fi
 
 [ -z "$(git status --porcelain --untracked-files=no)" ] ||
-    fail "the working tree has uncommitted changes"
+    fail_before_changes "the working tree has uncommitted changes"
 
 if ! git cat-file -e "$target^{commit}" 2>/dev/null ||
     ! git merge-base --is-ancestor "$target" origin/main; then
-    fail "$target is not on origin/main"
+    fail_before_changes "$target is not on origin/main"
 fi
 
 previous=""
@@ -134,7 +133,7 @@ fi
 
 printf '%s' "$(get_env_value DOCKER_ACCESS_TOKEN)" |
     docker login --username "$(get_env_value DOCKER_USERNAME)" --password-stdin >/dev/null ||
-    fail "could not log in to Docker Hub"
+    fail_before_changes "could not log in to Docker Hub"
 
 containers_replaced=false
 
@@ -166,8 +165,7 @@ roll_back() {
     exit 1
 }
 
-# For the checks that fail without a failing command.
-abort() {
+fail_and_roll_back() {
     log "✗ $*"
     roll_back
 }
@@ -218,17 +216,18 @@ for _ in $(seq "$HEALTH_CHECK_ATTEMPTS"); do
     fi
     sleep "$HEALTH_CHECK_INTERVAL_SECONDS"
 done
-$api_healthy || abort "/api/health/ did not return 200 through reverse-proxy."
+$api_healthy || fail_and_roll_back "/api/health/ did not return 200 through reverse-proxy."
 
 log "==> Checking that scheduler keeps running"
 sleep "$SCHEDULER_SETTLE_SECONDS"
 scheduler_container="$(compose_at "$target" ps -aq scheduler)"
-[ -n "$scheduler_container" ] || abort "The scheduler container does not exist."
+[ -n "$scheduler_container" ] || fail_and_roll_back "The scheduler container does not exist."
 state_format='{{.State.Running}} {{.RestartCount}}'
 scheduler_state="$(docker inspect --format "$state_format" "$scheduler_container")"
 read -r scheduler_running scheduler_restarts <<<"$scheduler_state"
-[ "$scheduler_running" = "true" ] || abort "scheduler stopped."
-[ "$scheduler_restarts" = "0" ] || abort "Docker restarted scheduler $scheduler_restarts times."
+[ "$scheduler_running" = "true" ] || fail_and_roll_back "scheduler stopped."
+[ "$scheduler_restarts" = "0" ] ||
+    fail_and_roll_back "Docker restarted scheduler $scheduler_restarts times."
 
 trap - ERR
 log "✔ Deployed $target"
