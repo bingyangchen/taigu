@@ -65,7 +65,7 @@ jobs:
       cancel-in-progress: false
     # Above the SSM command's delivery and execution timeouts together, so that the job reports
     # how the deploy ended ("後端的自動部署" in docs/specs/architecture.md).
-    timeout-minutes: 60
+    timeout-minutes: 20
     # Only this job may request an OIDC token, and it gets no Docker Hub secret.
     # (docs/plans/archive/0025-backend-auto-deploy.md)
     permissions:

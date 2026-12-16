@@ -25,8 +25,13 @@ set -euo pipefail
 exec 2>&1
 
 readonly COMPOSE_FILE="compose.prod.yaml"
-readonly LOCK_WAIT_SECONDS=900
-readonly UP_WAIT_SECONDS=300
+# The lock wait and the steps from restarting containers on, rollback included, have limits
+# that keep a run within the SSM document's timeoutSeconds ("後端的自動部署" in
+# docs/specs/architecture.md). The workflow runs one deploy at a time, so only a manual deploy
+# makes an automatic one wait.
+readonly LOCK_WAIT_SECONDS=120
+# The api-server healthcheck in compose.prod.yaml reports unhealthy within about 75 seconds.
+readonly UP_WAIT_SECONDS=90
 # compose.prod.yaml gives scheduler no healthcheck: an error that stops main.py at startup,
 # such as a failed import, stops or restarts the container within this time.
 readonly SCHEDULER_SETTLE_SECONDS=30
