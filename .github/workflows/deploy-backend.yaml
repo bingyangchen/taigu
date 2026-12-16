@@ -49,9 +49,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Build
-        run: make build-prod IMAGE_TAG=${{ github.sha }}
+        run: make build-prod IMAGE_TAG="$GITHUB_SHA"
       - name: Push
-        run: make push-images-prod IMAGE_TAG=${{ github.sha }}
+        run: make push-images-prod IMAGE_TAG="$GITHUB_SHA"
 
   deploy:
     name: Deploy

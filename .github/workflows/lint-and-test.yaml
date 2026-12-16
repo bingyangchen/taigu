@@ -82,8 +82,13 @@ jobs:
       # A draft PR runs the check leniently; see "The Scenario Check" in
       # .agents/skills/sdd/references/spec-conventions.md.
       - name: Run the scenario check
-        run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json ${{ github.event.pull_request.draft && '--allow-untested-scenarios' || '' }}
+        env:
+          DRAFT_FLAG: ${{ github.event.pull_request.draft && '--allow-untested-scenarios' || '' }}
+        run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json ${DRAFT_FLAG:+"$DRAFT_FLAG"}
 
+  # Runs on every PR, without detect-changes: a merge to main deploys the backend, so a newly
+  # published vulnerability in an action that the workflows use must block every merge until
+  # it is fixed.
   lint-workflows:
     name: Lint GitHub Actions workflows
     runs-on: ubuntu-24.04-arm
