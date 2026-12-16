@@ -277,7 +277,7 @@ To go back to an older version, revert the pull request that caused the problem.
 cd ~/taigu
 git fetch origin main
 git show origin/main:scripts/prod/deploy.sh > /tmp/deploy-backend.sh
-bash /tmp/deploy-backend.sh <full SHA of a commit on main>
+bash /tmp/deploy-backend.sh {FULL_SHA_OF_A_COMMIT_ON_MAIN}
 ```
 
 Unlike the workflow, a deploy by hand also deploys a commit that was merged before the deployed one. Migrations never roll back, so before you deploy a commit older than the one deployed before the current one, make sure that this commit works with the current database schema.
