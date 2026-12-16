@@ -222,9 +222,7 @@ migration_plan="$(compose_at "$target" "$MIGRATION_PLAN_TIMEOUT_SECONDS" "${show
 if grep -q '^\[ \]' <<<"$migration_plan"; then
     log "==> Backing up the database"
     mkdir -p "$BACKUP_DIR"
-    # Names the commit whose schema the backup holds, which is the one to deploy after
-    # restoring it.
-    backup="$BACKUP_DIR/$(date +%Y%m%d-%H%M%S)-${previous:-unknown}-to-$target.dump"
+    backup="$BACKUP_DIR/$(date +%Y%m%d-%H%M%S)-$target.dump"
     compose_at "$target" "$BACKUP_TIMEOUT_SECONDS" exec -T db \
         sh -c 'pg_dump --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom' \
         >"$backup.partial"

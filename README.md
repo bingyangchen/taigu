@@ -175,6 +175,10 @@ Let's dive deeper into the details of **Step 2** of the development workflow whe
 # HTTPS, so that the automatic deploy can fetch without credentials
 git clone https://github.com/bingyangchen/taigu.git
 cd ~/taigu
+# The make targets below use the images of the commit the repo is at, and a commit that the
+# "Deploy backend" workflow skipped has none: switch to one that it deployed, such as the
+# commit that was running when the database backup was made.
+git checkout --detach <full SHA of a commit that the "Deploy backend" workflow deployed>
 cp example.env .env
 
 # [ACTION REQUIRED] Update ~/taigu/.env
@@ -261,7 +265,7 @@ Run these commands, not `make deploy`, even when the repo is at a commit whose `
 
 ### Restoring a Pre-Deploy Backup
 
-Before it applies migrations, the deploy backs up the database to `~/deploy-backups/` on the EC2 instance, as `<time>-<deployed commit>-to-<new commit>.dump`, and keeps the latest 3 backups. The backup holds the database schema of the deployed commit.
+Before it applies migrations, the deploy backs up the database to `~/deploy-backups/` on the EC2 instance, as `<time>-<commit being deployed>.dump`, and keeps the latest 3 backups.
 
 To get back some of the data, such as the rows that a migration changed by mistake, restore the backup into a separate database, then copy what you need from it with `psql`:
 
@@ -275,7 +279,7 @@ docker exec taigu-db-1 sh -c 'dropdb --username="$POSTGRES_USER" deploy_backup'
 
 To replace the whole database with the backup:
 
-- **Step 1:** Revert the pull request whose migration caused the problem, so that no later deploy applies that migration again.
+- **Step 1:** Revert the pull request whose migration caused the problem, so that no later deploy applies that migration again, and wait for the "Deploy backend" run of the revert to finish. Merge nothing else into `main` until step 3 finishes, so that no deploy runs during the restore.
 - **Step 2:** Stop the backend, so that nothing writes to the database meanwhile, and replace the database with the backup:
 
   ```bash
@@ -287,7 +291,7 @@ To replace the whole database with the backup:
     < ~/deploy-backups/<backup>.dump
   ```
 
-- **Step 3:** Deploy by hand, as [Deploying a New Version](#deploying-a-new-version) describes, the deployed commit that the backup's name gives, so that the backend runs with the schema it expects. Do not just restart the stopped containers: they run the new commit, which expects the schema after its migrations.
+- **Step 3:** Deploy the latest commit on `main` (`git rev-parse origin/main`) by hand, as [Deploying a New Version](#deploying-a-new-version) describes, so that the backend starts again and applies the migrations that `main` has beyond the backup, if any.
 
 ### Managing the Standard Whitelist
 
