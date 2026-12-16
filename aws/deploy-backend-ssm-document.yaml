@@ -17,7 +17,7 @@ mainSteps:
     inputs:
       # Above the deploy script's lock wait, a normal run, and the limits from restarting
       # containers on, rollback included ("後端的自動部署" in docs/specs/architecture.md).
-      timeoutSeconds: "600"
+      timeoutSeconds: "1800"
       # SSM runs these as root, but the repo, .env, Docker access, and Git config belong to
       # ubuntu. The deploy script runs from a copy outside the working tree, which it switches
       # to other commits; keep these steps the same as the manual deploy in README.

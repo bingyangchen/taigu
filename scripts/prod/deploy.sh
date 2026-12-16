@@ -25,12 +25,13 @@ set -euo pipefail
 exec 2>&1
 
 readonly COMPOSE_FILE="compose.prod.yaml"
-# The lock wait and the steps from restarting containers on, rollback included, have limits
-# that keep a run within the SSM document's timeoutSeconds ("後端的自動部署" in
-# docs/specs/architecture.md). The workflow runs one deploy at a time, so only a manual deploy
-# makes an automatic one wait.
-readonly LOCK_WAIT_SECONDS=120
+# The lock wait and the steps from restarting containers on, rollback included, have limits:
+# keep their sum, with a normal run before that step, within the SSM document's
+# timeoutSeconds ("後端的自動部署" in docs/specs/architecture.md).
+readonly LOCK_WAIT_SECONDS=600
 # The api-server healthcheck in compose.prod.yaml reports unhealthy within about 75 seconds.
+# `up` applies this limit to each wait in it: for each level of depends_on, then --wait
+# (seen with Docker Compose v5.5.0).
 readonly UP_WAIT_SECONDS=90
 # compose.prod.yaml gives scheduler no healthcheck: an error that stops main.py at startup,
 # such as a failed import, stops or restarts the container within this time.
