@@ -88,11 +88,17 @@ run_for_at_most() {
 # When the time runs out, `docker compose run` passes the SIGTERM to the process in its
 # container and removes the container, so a migration stops and Postgres rolls back its
 # transaction (seen with Docker Compose v5.5.0).
+#
+# `timeout` runs the command outside the terminal's foreground process group, where `docker
+# compose run` waits on the terminal until the time runs out when a developer deploys from an
+# SSH session. So give compose no terminal: stdin from /dev/null here, and `run -T`.
+# (seen with GNU coreutils timeout and Docker Compose v5.5.0)
 compose_at() {
     local commit="$1"
     local seconds="$2"
     shift 2
-    IMAGE_TAG="$commit" run_for_at_most "$seconds" docker compose -f "$COMPOSE_FILE" "$@"
+    IMAGE_TAG="$commit" run_for_at_most "$seconds" docker compose -f "$COMPOSE_FILE" "$@" \
+        </dev/null
 }
 
 skip_older=false
@@ -204,7 +210,7 @@ git checkout --quiet --detach "$target"
 log "==> Pulling images"
 compose_at "$target" "$PULL_TIMEOUT_SECONDS" pull --quiet
 
-show_migrations=(run --rm api-server python manage.py showmigrations --plan)
+show_migrations=(run --rm -T api-server python manage.py showmigrations --plan)
 migration_plan="$(compose_at "$target" "$MIGRATION_PLAN_TIMEOUT_SECONDS" "${show_migrations[@]}")"
 if grep -q '^\[ \]' <<<"$migration_plan"; then
     log "==> Backing up the database"
@@ -224,7 +230,7 @@ fi
 
 log "==> Applying migrations"
 compose_at "$target" "$MIGRATE_TIMEOUT_SECONDS" \
-    run --rm api-server python manage.py migrate --noinput
+    run --rm -T api-server python manage.py migrate --noinput
 
 log "==> Restarting containers"
 containers_replaced=true
