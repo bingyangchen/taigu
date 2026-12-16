@@ -89,7 +89,7 @@ Taigu is a stock portfolio tracker for the Taiwan stock market. This README cove
   - `TUNNEL_TOKEN`: the token of your tunnel. Someone who manages `taigu.tw` on Cloudflare creates the tunnel under Networking > Tunnels; copy the token from the install command that the dashboard shows. Each developer needs their own tunnel, because cloudflared processes that run the same token split the tunnel's requests between them.
   - `TUNNEL_HOST`: the tunnel's published application hostname without `https://`, such as `dev.taigu.tw`. Its route sends requests to `https://reverse-proxy:443` with "Disable TLS certificate verification" turned on, because the development server's certificate comes from mkcert.
 
-  The backend accepts requests only from `TUNNEL_HOST`, so after you change it, run `make restart` before `make tunnel`. Open the URL on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入. Google sign-in works there only after someone who manages the Google Cloud project adds `https://<TUNNEL_HOST>/login` and `https://<TUNNEL_HOST>/settings/account-binding` to the authorized redirect URIs of the dev OAuth client, whose ID and secret are in the development `.env`. While the tunnel runs, anyone with the URL can reach the development server.
+  The backend accepts requests only from `TUNNEL_HOST`, so after you change it, run `make restart` before `make tunnel`. Open the URL on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入. Google sign-in works there only after someone who manages the Google Cloud project adds `https://{TUNNEL_HOST}/login` and `https://{TUNNEL_HOST}/settings/account-binding` to the authorized redirect URIs of the dev OAuth client, whose ID and secret are in the development `.env`. While the tunnel runs, anyone with the URL can reach the development server.
 
 - Optional: Fill the Test Account With Data
 
@@ -174,7 +174,7 @@ cd ~/taigu
 # The make targets below use the images of the commit the repo is at. A commit that the
 # "Deploy backend" workflow skipped has no images, so check out one that it deployed, such
 # as the commit that was running when the database backup was made.
-git checkout --detach <full SHA of a commit that the "Deploy backend" workflow deployed>
+git checkout --detach {FULL_SHA_OF_A_COMMIT_THE_WORKFLOW_DEPLOYED}
 cp example.env .env
 
 # [ACTION REQUIRED] Update ~/taigu/.env
@@ -227,9 +227,9 @@ Set this up once, before the "Deploy backend" workflow first runs. "後端的自
     --name TaiguDeployBackend --document-type Command --document-format YAML \
     --content file://aws/deploy-backend-ssm-document.yaml
   aws iam create-role --role-name taigu-github-actions-deploy \
-    --assume-role-policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-trust-policy.json)"
+    --assume-role-policy-document "$(sed "s/{AWS_ACCOUNT_ID}/$account_id/g" aws/github-actions-deploy-role-trust-policy.json)"
   aws iam put-role-policy --role-name taigu-github-actions-deploy --policy-name deploy-backend \
-    --policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-policy.json)"
+    --policy-document "$(sed "s/{AWS_ACCOUNT_ID}/$account_id/g" aws/github-actions-deploy-role-policy.json)"
   echo "arn:aws:iam::${account_id}:role/taigu-github-actions-deploy"
   ```
 
@@ -284,14 +284,14 @@ Unlike the workflow, a deploy by hand also deploys a commit that was merged befo
 
 ### Restoring a Pre-Deploy Backup
 
-Before it applies migrations, the deploy backs up the database to `~/deploy-backups/` on the EC2 instance, as `<time>-<commit being deployed>.dump`, and keeps the latest 3 backups.
+Before it applies migrations, the deploy backs up the database to `~/deploy-backups/` on the EC2 instance, as `{TIME}-{FULL_SHA_OF_THE_COMMIT_BEING_DEPLOYED}.dump`, and keeps the latest 3 backups.
 
 To get back some of the data, such as the rows that a migration changed by mistake, restore the backup into a separate database, then copy what you need from it with `psql`:
 
 ```bash
 docker exec taigu-db-1 sh -c 'createdb --username="$POSTGRES_USER" deploy_backup'
 docker exec -i taigu-db-1 sh -c 'pg_restore --username="$POSTGRES_USER" --dbname=deploy_backup --no-owner' \
-  < ~/deploy-backups/<backup>.dump
+  < ~/deploy-backups/{BACKUP_FILE_NAME}
 # When you are done:
 docker exec taigu-db-1 sh -c 'dropdb --username="$POSTGRES_USER" deploy_backup'
 ```
@@ -304,8 +304,8 @@ Users on the whitelist get the Standard plan without paying (see BILL-R25 in `do
 cd ~/taigu
 make shell-api-server
     # In the api-server container:
-    python manage.py standard_whitelist add <email or user id> --note "<why>"
-    python manage.py standard_whitelist remove <email or user id>
+    python manage.py standard_whitelist add {EMAIL_OR_USER_ID} --note "{REASON}"
+    python manage.py standard_whitelist remove {EMAIL_OR_USER_ID}
     python manage.py standard_whitelist list
     exit
 ```
@@ -320,8 +320,8 @@ Superusers can open the admin console at `/admin` (see ADMIN-R1 and ADMIN-R2 in 
 cd ~/taigu
 make shell-api-server
     # In the api-server container:
-    python manage.py superuser add <email>
-    python manage.py superuser remove <email>
+    python manage.py superuser add {EMAIL}
+    python manage.py superuser remove {EMAIL}
     python manage.py superuser list
     exit
 ```
@@ -331,8 +331,8 @@ make shell-api-server
 These commands fetch from the TWSE and TPEx websites, so they run by hand in production instead of as migrations. You can rerun one after it fails.
 
 - `backfill_securities_history`: run it after the retention period of daily closes (MKT-R9 in `docs/specs/market-data.md`) gets longer, to fill in the closes of the newly retained dates. It takes about 40 minutes per year of closes.
-- `backfill_securities_history <security ID> ...`: run it for securities whose daily closes are missing because the backend fetched them from the wrong market, such as a security that moved from the OTC market to the listed market before `update_securities` followed its market (MKT-R10 in `docs/specs/market-data.md`). For each date in the retention period that a given security has no close for, it looks for the close in both markets.
-- `correct_market_indices_history --since <date>`: run it when the closing indices stored from a date on differ from the ones TWSE and TPEx publish, such as after a bug in the intraday index (MKT-R5 and MKT-R8 in `docs/specs/market-data.md`), to replace them from that date to today. It sends one request per market per month.
+- `backfill_securities_history {SECURITY_ID} ...`: run it for securities whose daily closes are missing because the backend fetched them from the wrong market, such as a security that moved from the OTC market to the listed market before `update_securities` followed its market (MKT-R10 in `docs/specs/market-data.md`). For each date in the retention period that a given security has no close for, it looks for the close in both markets.
+- `correct_market_indices_history --since {DATE}`: run it when the closing indices stored from a date on differ from the ones TWSE and TPEx publish, such as after a bug in the intraday index (MKT-R5 and MKT-R8 in `docs/specs/market-data.md`), to replace them from that date to today. It sends one request per market per month.
 - `backfill_security_types`: run it after the mapping from TWSE security categories to security types (MKT-R23 in `docs/specs/market-data.md`) starts covering a category it did not cover, to classify the stocks still unclassified. It reads the TWSE lists of listed and OTC securities.
 
 ```bash
@@ -340,8 +340,8 @@ cd ~/taigu
 make shell-api-server
     # In the api-server container:
     python manage.py backfill_securities_history
-    python manage.py backfill_securities_history <security ID> ...
-    python manage.py correct_market_indices_history --since <date>
+    python manage.py backfill_securities_history {SECURITY_ID} ...
+    python manage.py correct_market_indices_history --since {DATE}
     python manage.py backfill_security_types
     exit
 ```

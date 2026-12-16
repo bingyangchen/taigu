@@ -6,8 +6,8 @@
       "Effect": "Allow",
       "Action": "ssm:SendCommand",
       "Resource": [
-        "arn:aws:ec2:ap-southeast-1:<AWS_ACCOUNT_ID>:instance/i-02a7bfc9bb4c847fa",
-        "arn:aws:ssm:ap-southeast-1:<AWS_ACCOUNT_ID>:document/TaiguDeployBackend"
+        "arn:aws:ec2:ap-southeast-1:{AWS_ACCOUNT_ID}:instance/i-02a7bfc9bb4c847fa",
+        "arn:aws:ssm:ap-southeast-1:{AWS_ACCOUNT_ID}:document/TaiguDeployBackend"
       ]
     },
     {
