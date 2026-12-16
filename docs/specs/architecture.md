@@ -88,10 +88,94 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 ```mermaid
 flowchart LR
   repo("GitHub 上的 repo") --> pages("Cloudflare Pages<br/>Build 前端並提供網頁")
-  repo --> actions("GitHub Actions<br/>Push 到 main 時 build image") --> hub("Docker Hub") --> ec2("AWS EC2<br/>開發者執行 make deploy")
+  repo --> actions("GitHub Actions<br/>Push 到 main 時 build image 並部署")
+  actions --> hub("Docker Hub")
+  actions -->|SSM Run Command| ec2("AWS EC2")
+  hub --> ec2
 ```
 
-因為前端在 Cloudflare Pages build 完就自動上線，後端（`api-server` 與 scheduler 的 container）則要等開發者執行 `make deploy` 才上線，所以前端與後端的新版本不會同時上線，修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。`make deploy` 先執行 migration 再重啟 container，所以從 migration 完成到 container 重啟之前，舊版的後端會用新的資料庫結構執行，資料庫的修改也要讓舊版的後端正常運作。
+前端在 Cloudflare Pages build 完就自動上線，後端（`api-server` 與 scheduler 的 container）則要等 GitHub Actions build 完 image 之後才部署（見「後端的自動部署」），所以前端與後端的新版本不會同時上線，修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。
+
+部署時先執行 migration 再重啟 container，部署失敗時 container 會回到上一個部署的 commit，但 migration 不會倒回，所以舊版的後端會用新的資料庫結構執行，資料庫的修改也要讓舊版的後端正常運作。
+
+### 後端的自動部署
+
+GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/deploy-backend.yaml`）的規則如下：
+
+- Push 到 `main`，而且改到影響後端的檔案時，GitHub Actions build image 並部署這個 commit。
+- Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署。
+- 開發者在 `main` 上手動觸發這個 workflow 時，不管 `main` 最新的 commit 改到哪些檔案，GitHub Actions 都會 build 這個 commit 並交給 EC2 部署。
+- 這個 workflow 不在 `main` 以外的分支執行。
+
+> 設計理由：手動觸發這個 workflow 時不能指定 commit，因為要回到舊版時，開發者 revert 有問題的 PR，讓 `main` 與 prod 維持同一個版本；只把 prod 換回舊版的話，`main` 上有問題的修改會在下一次 merge 時再部署出去。急著回到舊版、等不及 build 時，開發者在 EC2 上手動部署。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+
+EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與開發者在 EC2 上手動部署時執行的指令，都先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。在 EC2 上手動部署的指令寫在 [README](../../README.md)，不放在 `Makefile`，因為 EC2 上的 repo 可能停在比較舊的 commit，那個 commit 的 `Makefile` 不一定跟 `origin/main` 上的部署腳本相符。
+
+改 `scripts/prod/deploy.sh` 的路徑或參數時，要一起改 SSM document 與 README 裡在 EC2 上手動部署的指令，並把 SSM document 套用到 AWS。
+
+> 設計理由：不執行 EC2 上的 repo 工作目錄裡的部署腳本，因為部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；而且某個 commit 改壞部署腳本之後，之後的每次部署都會從壞掉的腳本開始。不執行要部署的 commit 裡的部署腳本，因為開發者在 EC2 上手動部署的如果是自動部署上線之前的 commit，那個 commit 裡沒有新的部署腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+
+部署流程如下：
+
+```mermaid
+flowchart TD
+  start("收到要部署的 commit") --> on_main{"在 origin/main 上？"}
+  on_main -->|否| failed("部署失敗")
+  on_main -->|是| by_actions{"由 GitHub Actions 觸發？"}
+  by_actions -->|否| checkout
+  by_actions -->|是| older{"比目前部署的 commit 早 merge 進 main？"}
+  older -->|是| skipped("不部署，回報成功")
+  older -->|否| checkout
+  subgraph steps["部署步驟"]
+    checkout("把 repo 切到這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
+    pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
+    pending -->|否| migrate
+    migrate --> restart("重啟 container") --> running{"api-server 與 scheduler 都正常執行？"}
+  end
+  running -->|是| succeeded("部署成功，清掉不用的 image")
+  running -->|否| rollback("Repo 與 container 回到上一個部署的 commit")
+  steps -->|任一步失敗| rollback
+  rollback --> failed
+```
+
+> 設計理由：要部署的 commit 比目前部署的 commit 早 merge 進 `main` 時，部署流程跳過由 GitHub Actions 觸發的部署，因為連續 merge 時，各個 workflow run 不一定照 merge 的順序 build 完，比較早 merge 的 commit 如果比較晚 build 完，部署之後 prod 就會換回比較舊的版本。要部署的 commit 就是目前部署的 commit 時不跳過，因為 GitHub Actions 只有在開發者手動觸發或重新執行 workflow 時，才會再部署同一個 commit。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+
+圖上沒畫出來的規則：
+
+- 部署流程把既有的 `api-server` container 的 image tag 當成目前部署的 commit，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有既有的 `api-server` container 時（例如 EC2 剛架設好時），部署流程照常部署，失敗時只回報部署失敗。
+- 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。
+- 圖上的「api-server 與 scheduler 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
+- 清掉不用的 image 失敗時，部署仍然算成功。
+- GitHub Actions 觸發的部署與開發者在 EC2 上手動執行的部署共用一個鎖，同一時間只有一個部署在執行。
+- 在 EC2 上手動部署時要指定 commit。
+- 在 EC2 上手動部署時不跳過比目前部署的 commit 早 merge 進 `main` 的 commit，所以開發者指定這樣的 commit，就能手動回到那個版本，但 migration 一樣不倒回。「部署」一節的開頭只要求資料庫的修改讓上一個部署的 commit 正常運作，所以要回到比上一個部署的 commit 更早 merge 進 `main` 的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
+- 盤中部署時，重啟 container 的期間使用者的 request 會失敗，scheduler 也不會更新即時行情。
+
+> 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，沒有採用以下做法：
+>
+> - SSH 連進 EC2：EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key。
+> - 在 EC2 上跑 self-hosted runner：跑在這個 runner 上的 job 就在 prod 的 EC2 上執行，不用任何 credential 就能操作 EC2。別人從 fork 開的 PR 也會觸發 workflow，而且 PR 可以改 workflow，讓 job 跑在這個 runner 上，PR 裡的程式碼就會在 prod 的 EC2 上執行。GitHub 提供的 runner 則是每個 job 都在用完就丟掉的 VM 上執行，從 fork 開的 PR 也拿不到部署用的 credential。
+> - 讓 EC2 自己定時檢查新版本（例如 Watchtower）：不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。
+> - AWS CodeDeploy：要多一個放 revision 的 S3 bucket 與 EC2 上的 agent，而且「比目前部署的 commit 早 merge 進 `main` 時跳過」這條規則與 migration 前的備份，仍然要自己寫成 hook 腳本。
+>
+> 完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
+
+SSM 送達指令與執行指令的時限加起來，要比 workflow 的部署 job 的時限短，也要比這個 job 用 OIDC 取得的 AWS credential 的有效時間（1 小時）短，job 才讀得到部署的結果。
+
+部署流程要到「重啟 container」這一步才把 container 換成要部署的 commit，所以 SSM 在這之前中止部署腳本時，prod 仍然執行上一個部署的 commit。從這一步開始的步驟（包含 rollback）都有時限，SSM 的執行時限要比等鎖的時間、一般部署在這一步之前花的時間，以及這些時限加起來長，否則 SSM 可能在 rollback 完成之前中止部署腳本。
+
+#### 部署的權限
+
+GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得暫時的 credential。部署用的 SSM document 與 IAM role 的 policy 以檔案放在 repo 裡，套用到 AWS 的步驟寫在 README；`Production` environment 則設定在 GitHub 的 repo 設定頁。
+
+以下幾層限制讓 GitHub Actions 只能部署 `main` 上的 commit：
+
+- IAM role 只接受 `Production` environment 的 job 拿到的 OIDC token，而 `Production` environment 只允許 `main` 分支使用。
+- IAM role 只能對 prod 的 EC2 執行部署用的 SSM document。
+- SSM document 只接受要部署的 commit SHA 這一個參數，所以 GitHub Actions 只能讓 EC2 執行部署流程，沒辦法略過部署流程裡的檢查。
+- EC2 上的部署流程不部署 `origin/main` 以外的 commit。
+
+> 設計理由：不用 AWS 內建的 `AWS-RunShellScript`，因為拿到這個 IAM role 的人就能透過 `AWS-RunShellScript` 在 EC2 上用 root 執行任何指令。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
 ### Merge 前的檢查
 

@@ -24,10 +24,6 @@ stop:
 restart:
 	$(SHELL) ./scripts/restart.sh
 
-.PHONY: restart-and-recycle
-restart-and-recycle:
-	$(SHELL) ./scripts/restart.sh --recycle
-
 .PHONY: migrate
 migrate:
 	$(SHELL) ./scripts/migrate.sh
@@ -123,7 +119,3 @@ pull-images-dev:
 .PHONY: pull-images-prod
 pull-images-prod:
 	$(SHELL) ./scripts/pull-images.sh prod
-
-.PHONY: deploy
-deploy:
-	$(SHELL) ./scripts/prod/deploy.sh
