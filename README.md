@@ -227,7 +227,7 @@ The "Deploy backend" workflow deploys through AWS Systems Manager with a short-l
     --assume-role-policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-trust-policy.json)"
   aws iam put-role-policy --role-name taigu-github-actions-deploy --policy-name deploy-backend \
     --policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-policy.json)"
-  echo "arn:aws:iam::$account_id:role/taigu-github-actions-deploy"
+  echo "arn:aws:iam::${account_id}:role/taigu-github-actions-deploy"
   ```
 
 - **Step 4:** On GitHub, open Settings > Environments, create an environment named `Production`, and set it up:
