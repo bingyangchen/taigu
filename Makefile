@@ -24,10 +24,6 @@ stop:
 restart:
 	$(SHELL) ./scripts/restart.sh
 
-.PHONY: restart-and-recycle
-restart-and-recycle:
-	$(SHELL) ./scripts/restart.sh --recycle
-
 .PHONY: migrate
 migrate:
 	$(SHELL) ./scripts/migrate.sh

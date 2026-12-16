@@ -26,9 +26,11 @@ exec 2>&1
 
 readonly COMPOSE_FILE="compose.prod.yaml"
 # Each step that can hang has a limit, so a run, rollback included, takes at most the sum of
-# the limits and waits below: keep the SSM document's timeoutSeconds above that sum
+# the limits and waits below, with KILL_AFTER_SECONDS more for each limited step: keep the
+# SSM document's timeoutSeconds above that sum
 # ("後端的自動部署" in docs/specs/architecture.md).
 readonly LOCK_WAIT_SECONDS=900
+readonly KILL_AFTER_SECONDS=10
 readonly DOCKER_COMMAND_TIMEOUT_SECONDS=60
 readonly PULL_TIMEOUT_SECONDS=900
 readonly MIGRATION_PLAN_TIMEOUT_SECONDS=300
@@ -36,6 +38,7 @@ readonly BACKUP_TIMEOUT_SECONDS=900
 readonly MIGRATE_TIMEOUT_SECONDS=1200
 readonly UP_WAIT_SECONDS=300
 readonly UP_TIMEOUT_SECONDS=$((UP_WAIT_SECONDS + DOCKER_COMMAND_TIMEOUT_SECONDS))
+readonly PRUNE_TIMEOUT_SECONDS=300
 # compose.prod.yaml gives scheduler no healthcheck: an error that stops main.py at startup,
 # such as a failed import, stops or restarts the container within this time.
 readonly SCHEDULER_SETTLE_SECONDS=30
@@ -49,7 +52,7 @@ log() {
     printf '%s\n' "$*"
 }
 
-usage() {
+exit_with_usage() {
     log "Usage: deploy.sh [--skip-older] <full SHA of a commit on origin/main>"
     exit 2
 }
@@ -68,14 +71,15 @@ get_env_value() {
     sed -n "s/^$1=//p" .env | tail -n 1
 }
 
-# Runs a command for at most the given seconds.
+# Runs a command for at most the given seconds. Reports a timeout on stderr, which a command
+# substitution around the call does not capture.
 run_for_at_most() {
     local seconds="$1"
     shift
     local status=0
-    timeout --kill-after=10 "$seconds" "$@" || status=$?
+    timeout --kill-after="$KILL_AFTER_SECONDS" "$seconds" "$@" || status=$?
     if [ "$status" -eq 124 ]; then
-        log "✗ Stopped after $seconds seconds: $*"
+        log "✗ Stopped after $seconds seconds: $*" >&2
     fi
     return "$status"
 }
@@ -106,15 +110,15 @@ target=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --skip-older) skip_older=true ;;
-        -*) usage ;;
+        -*) exit_with_usage ;;
         *)
-            [ -z "$target" ] || usage
+            [ -z "$target" ] || exit_with_usage
             target="$1"
             ;;
     esac
     shift
 done
-is_full_sha "$target" || usage
+is_full_sha "$target" || exit_with_usage
 
 cd "$(git rev-parse --show-toplevel)"
 [ -f .env ] || fail "$(pwd)/.env does not exist"
@@ -140,8 +144,11 @@ deployed_containers="$(compose_at "$target" "$DOCKER_COMMAND_TIMEOUT_SECONDS" ps
 deployed_container="$(head -n 1 <<<"$deployed_containers")"
 if [ -n "$deployed_container" ]; then
     # Not `docker compose ps --format '{{.Image}}'`, which shows an image ID when the image
-    # reference has moved to another image.
-    deployed_image="$(docker inspect --format '{{.Config.Image}}' "$deployed_container")"
+    # reference has moved to another image (seen with Docker Compose v5.5.0).
+    deployed_image="$(
+        run_for_at_most "$DOCKER_COMMAND_TIMEOUT_SECONDS" \
+            docker inspect --format '{{.Config.Image}}' "$deployed_container"
+    )"
     previous="${deployed_image##*:}"
     if ! is_full_sha "$previous"; then
         log "The api-server container runs $deployed_image, which is not the image of a commit."
@@ -257,7 +264,10 @@ sleep "$SCHEDULER_SETTLE_SECONDS"
 scheduler_container="$(compose_at "$target" "$DOCKER_COMMAND_TIMEOUT_SECONDS" ps -aq scheduler)"
 [ -n "$scheduler_container" ] || abort "The scheduler container does not exist."
 state_format='{{.State.Running}} {{.RestartCount}}'
-scheduler_state="$(docker inspect --format "$state_format" "$scheduler_container")"
+scheduler_state="$(
+    run_for_at_most "$DOCKER_COMMAND_TIMEOUT_SECONDS" \
+        docker inspect --format "$state_format" "$scheduler_container"
+)"
 read -r scheduler_running scheduler_restarts <<<"$scheduler_state"
 [ "$scheduler_running" = "true" ] || abort "scheduler stopped."
 [ "$scheduler_restarts" = "0" ] || abort "Docker restarted scheduler $scheduler_restarts times."
@@ -267,7 +277,7 @@ log "✔ Deployed $target"
 
 # Only now: a rollback needs the images of the previously deployed commit.
 # (docs/plans/archive/0025-backend-auto-deploy.md)
-if pruned="$(docker image prune --all --force)"; then
+if pruned="$(run_for_at_most "$PRUNE_TIMEOUT_SECONDS" docker image prune --all --force)"; then
     log "$(tail -n 1 <<<"$pruned")"
 else
     log "Warning: removing unused images failed; the deploy still succeeded."

@@ -66,7 +66,7 @@ jobs:
     # This and the AWS credentials' duration stay above the SSM command's delivery and execution
     # timeouts together, so that the job reports how the deploy ended ("後端的自動部署" in
     # docs/specs/architecture.md).
-    timeout-minutes: 100
+    timeout-minutes: 110
     # Only this job may request an OIDC token, and it gets no Docker Hub secret.
     # (docs/plans/archive/0025-backend-auto-deploy.md)
     permissions:
