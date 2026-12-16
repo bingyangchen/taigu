@@ -15,6 +15,7 @@ on:
       - ".impeccable/**"
       - ".codespellrc"
       - ".gitignore"
+      - ".github/dependabot.yml"
       - ".github/workflows/lint-and-test.yaml"
       - "AGENTS.md"
       - "CLAUDE.md"
@@ -44,11 +45,13 @@ jobs:
       DOCKER_ACCESS_TOKEN: ${{ secrets.DOCKER_ACCESS_TOKEN }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Build
-        run: make build-prod IMAGE_TAG=${{ github.sha }}
+        run: make build-prod IMAGE_TAG="$GITHUB_SHA"
       - name: Push
-        run: make push-images-prod IMAGE_TAG=${{ github.sha }}
+        run: make push-images-prod IMAGE_TAG="$GITHUB_SHA"
 
   deploy:
     name: Deploy
@@ -73,8 +76,6 @@ jobs:
       # Its parameters are in aws/deploy-backend-ssm-document.yaml.
       DOCUMENT_NAME: TaiguDeployBackend
     steps:
-      # Pin every third-party action of this job to a full commit SHA.
-      # (docs/plans/archive/0025-backend-auto-deploy.md)
       - name: Get AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:

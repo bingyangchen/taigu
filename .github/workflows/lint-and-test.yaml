@@ -20,9 +20,11 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Check for backend changes
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
         id: filter
         # Each filter must list every file its jobs read: the main ruleset counts a required
         # check that a job's `if:` skips as passed (seen on PR #353), so a missed path lets a
@@ -43,9 +45,11 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.13"
       - name: Install codespell
@@ -58,9 +62,11 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.13"
       - name: Install pytest
@@ -76,7 +82,30 @@ jobs:
       # A draft PR runs the check leniently; see "The Scenario Check" in
       # .agents/skills/sdd/references/spec-conventions.md.
       - name: Run the scenario check
-        run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json ${{ github.event.pull_request.draft && '--allow-untested-scenarios' || '' }}
+        env:
+          DRAFT_FLAG: ${{ github.event.pull_request.draft && '--allow-untested-scenarios' || '' }}
+        run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json ${DRAFT_FLAG:+"$DRAFT_FLAG"}
+
+  # Runs on every PR, without detect-changes, because zizmor also reports vulnerabilities
+  # published after the workflows last changed. Dependabot alerts do not report vulnerable
+  # actions pinned to a commit SHA, so with a path filter nothing would report them until a PR
+  # changed the workflows.
+  lint-workflows:
+    name: Lint GitHub Actions workflows
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Run actionlint
+        run: docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
+      # With a token, unlike `make test`, so that zizmor also runs the audits that need the
+      # GitHub API, such as known vulnerabilities of the actions used.
+      - name: Run zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -e GH_TOKEN zizmor .
 
   lint-backend:
     name: Lint Python with Ruff
@@ -85,9 +114,11 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.13"
       - name: Install Ruff
@@ -104,9 +135,11 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Install Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: frontend/.node-version
       - name: Install only dev dependencies
@@ -129,7 +162,9 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Build Docker image for testing
         run: docker build --target final --build-arg NODE_VERSION="$(cat frontend/.node-version)" -t taigu-frontend-tests frontend
       - name: Run Stylelint
@@ -142,41 +177,59 @@ jobs:
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.backend == 'true' }}
     runs-on: ubuntu-24.04-arm
-    environment: Test
+    # Values for CI only, not GitHub secrets: the unit tests reach no outside service, and the
+    # database is a new container. A workflow run that Dependabot or a fork's PR triggers gets
+    # no Actions secrets, so with secrets this job could not pass on their PRs.
+    env:
+      DOCKER_USERNAME: taigu-ci
+      ENV: dev
+      DB_HOST: db
+      DB_USER: postgres
+      DB_NAME: taigu
+      DB_PASSWORD: ci-only-db-password
+      DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SECRET_KEY: ci-only-secret-key-of-at-least-32-bytes
+      GOOGLE_CLIENT_ID: ci-only
+      GOOGLE_PROJECT_ID: ci-only
+      GOOGLE_CLIENT_SECRET: ci-only
+      ECPAY_MERCHANT_ID: 12345678
+      ECPAY_HASH_KEY: ci-only-hash-key
+      ECPAY_HASH_IV: ci-only-hash-iv
+      LOG_LEVEL: DEBUG
+      SQL_LOG: 1
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Build Docker image for testing
         run: |
           cd api-server
-          docker build --target final --build-arg ENVIRONMENT=dev -t ${{ secrets.DOCKER_USERNAME }}/api-server:dev .
+          docker build --target final --build-arg ENVIRONMENT=dev -t "$DOCKER_USERNAME/api-server:dev" .
       - name: Run pytest
-        env:
-          DB_USER: ${{ vars.DB_USER }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          DB_NAME: ${{ vars.DB_NAME }}
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
         run: |
           docker compose -f compose.dev.yaml --progress quiet run --rm \
-            -e ENV="${{ vars.ENV }}" \
-            -e DB_HOST="${{ vars.DB_HOST }}" \
-            -e DB_USER="${{ vars.DB_USER }}" \
-            -e DB_NAME="${{ vars.DB_NAME }}" \
-            -e DB_PASSWORD="${{ secrets.DB_PASSWORD }}" \
-            -e DB_PORT="${{ vars.DB_PORT }}" \
-            -e REDIS_HOST="${{ vars.REDIS_HOST }}" \
-            -e REDIS_PORT="${{ vars.REDIS_PORT }}" \
-            -e SECRET_KEY="${{ secrets.SECRET_KEY }}" \
-            -e GOOGLE_CLIENT_ID="${{ vars.GOOGLE_CLIENT_ID }}" \
-            -e GOOGLE_PROJECT_ID="${{ vars.GOOGLE_PROJECT_ID }}" \
-            -e GOOGLE_CLIENT_SECRET="${{ secrets.GOOGLE_CLIENT_SECRET }}" \
-            -e ECPAY_MERCHANT_ID="${{ vars.ECPAY_MERCHANT_ID }}" \
-            -e ECPAY_HASH_KEY="${{ secrets.ECPAY_HASH_KEY }}" \
-            -e ECPAY_HASH_IV="${{ secrets.ECPAY_HASH_IV }}" \
-            -e LOG_LEVEL="${{ vars.LOG_LEVEL }}" \
-            -e SQL_LOG="${{ vars.SQL_LOG }}" \
+            -e ENV \
+            -e DB_HOST \
+            -e DB_USER \
+            -e DB_NAME \
+            -e DB_PASSWORD \
+            -e DB_PORT \
+            -e REDIS_HOST \
+            -e REDIS_PORT \
+            -e SECRET_KEY \
+            -e GOOGLE_CLIENT_ID \
+            -e GOOGLE_PROJECT_ID \
+            -e GOOGLE_CLIENT_SECRET \
+            -e ECPAY_MERCHANT_ID \
+            -e ECPAY_HASH_KEY \
+            -e ECPAY_HASH_IV \
+            -e LOG_LEVEL \
+            -e SQL_LOG \
             api-server pytest --ignore-glob="**/tests/integration/*"
       - name: Build the scheduler image for testing
-        run: docker build --target final --build-arg DOCKER_USERNAME=${{ secrets.DOCKER_USERNAME }} -t taigu-scheduler-tests scheduler
+        run: docker build --target final --build-arg DOCKER_USERNAME -t taigu-scheduler-tests scheduler
       - name: Run the scheduler's pytest
         run: docker run --rm -v "$PWD/scheduler:/scheduler:ro" -w /scheduler taigu-scheduler-tests pytest

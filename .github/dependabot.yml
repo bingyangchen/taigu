@@ -1,0 +1,16 @@
+version: 2
+updates:
+  # Workflows pin every action to a commit SHA, which zizmor requires; this keeps the pins
+  # and their version comments up to date.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Proposes only releases at least a week old, so that a malicious release has time to be
+    # found and pulled first.
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns:
+          - "*"

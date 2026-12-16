@@ -5,7 +5,7 @@ source "$(dirname "$(realpath "$0")")/../common.sh"
 
 require_triggered_by_make
 
-CHECKS=(codespell ruff prettier stylelint vitest pytest scenarios eslint)
+CHECKS=(codespell ruff prettier stylelint vitest pytest scenarios eslint actionlint zizmor)
 
 abort_with_usage() {
     printf "${RED} ✗ %s${RESET}\n" "$1" >&2
@@ -134,6 +134,20 @@ fi
 if should_run eslint; then
     printf "${BLUE}Running ESLint...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run lint
+fi
+
+if should_run actionlint; then
+    printf "${BLUE}Running actionlint...${RESET}\n"
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
+    printf "Passed!\n\n"
+fi
+
+if should_run zizmor; then
+    printf "${BLUE}Running zizmor...${RESET}\n"
+    # Offline, so that no GitHub token of the developer's reaches the container. CI also runs
+    # the audits that need the GitHub API.
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline .
+    printf "\n"
 fi
 
 if [ -z "$skipped" ]; then
