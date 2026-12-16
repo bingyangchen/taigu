@@ -233,7 +233,7 @@ The "Deploy backend" workflow deploys through AWS Systems Manager with a short-l
 - **Step 4:** On GitHub, open Settings > Environments, create an environment named `Production`, and set it up:
   - Under "Deployment branches and tags", choose "Selected branches and tags" and add only `main`.
   - Leave "Required reviewers" off: merging a pull request into `main` is the approval.
-  - Add the variable `AWS_DEPLOY_ROLE_ARN` with the role ARN that step 3 printed.
+  - Add the secret `AWS_DEPLOY_ROLE_ARN` with the role ARN that step 3 printed.
 
 After you change a file in `aws/`, apply it again; the workflow does not. For the SSM document, update it and make the new version the default:
 
