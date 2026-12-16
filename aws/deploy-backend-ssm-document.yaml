@@ -1,9 +1,5 @@
-# The SSM document that GitHub Actions runs on the production EC2 instance to deploy the
-# backend. README's "Setting Up the Automatic Deploy" applies it to AWS; apply it again after
-# every change. "後端的自動部署" in docs/specs/architecture.md describes the flow.
-#
-# It takes nothing but the commit, so whoever holds the deploy role can only run the deploy
-# script on origin/main, with all of its checks.
+# README's "Setting Up the Automatic Deploy" applies this to AWS; apply it again after every
+# change. "後端的自動部署" and "部署的權限" in docs/specs/architecture.md describe it.
 schemaVersion: "2.2"
 description: Deploy a commit on main to the Taigu backend.
 parameters:

@@ -55,10 +55,8 @@ jobs:
     needs: build-and-push-images
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # The IAM role trusts only the OIDC token of a job in this environment, which only main
-    # may use.
+    # The IAM role trusts only this environment ("部署的權限" in docs/specs/architecture.md).
     environment: Production
-    # One deploy at a time; the EC2 lock also covers deploys run by hand there.
     concurrency:
       group: deploy-backend
       cancel-in-progress: false
