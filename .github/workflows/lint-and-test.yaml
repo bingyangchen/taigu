@@ -86,9 +86,10 @@ jobs:
           DRAFT_FLAG: ${{ github.event.pull_request.draft && '--allow-untested-scenarios' || '' }}
         run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json ${DRAFT_FLAG:+"$DRAFT_FLAG"}
 
-  # Runs on every PR, without detect-changes: a merge to main deploys the backend, so a newly
-  # published vulnerability in an action that the workflows use must block every merge until
-  # it is fixed.
+  # Runs on every PR, without detect-changes, because zizmor also reports vulnerabilities
+  # published after the workflows last changed. Dependabot alerts do not report vulnerable
+  # actions pinned to a commit SHA, so with a path filter nothing would report them until a PR
+  # changed the workflows.
   lint-workflows:
     name: Lint GitHub Actions workflows
     runs-on: ubuntu-24.04-arm
