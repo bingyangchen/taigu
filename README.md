@@ -261,7 +261,7 @@ Run these commands, not `make deploy`, even when the repo is at a commit whose `
 
 ### Restoring a Pre-Deploy Backup
 
-Before it applies migrations, the deploy backs up the database to `~/deploy-backups/` on the EC2 instance, as `<time>-<commit>.dump`, and keeps the latest 3 backups.
+Before it applies migrations, the deploy backs up the database to `~/deploy-backups/` on the EC2 instance, as `<time>-<deployed commit>-to-<new commit>.dump`, and keeps the latest 3 backups. The backup holds the database schema of the deployed commit.
 
 To get back some of the data, such as the rows that a migration changed by mistake, restore the backup into a separate database, then copy what you need from it with `psql`:
 
@@ -273,15 +273,21 @@ docker exec -i taigu-db-1 sh -c 'pg_restore --username="$POSTGRES_USER" --dbname
 docker exec taigu-db-1 sh -c 'dropdb --username="$POSTGRES_USER" deploy_backup'
 ```
 
-To replace the whole database with the backup, stop the backend first, so that nothing writes to the database meanwhile:
+To replace the whole database with the backup:
 
-```bash
-docker stop taigu-api-server-1 taigu-scheduler-1
-docker exec -i taigu-db-1 sh -c \
-  'pg_restore --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --clean --if-exists --single-transaction' \
-  < ~/deploy-backups/<backup>.dump
-docker start taigu-api-server-1 taigu-scheduler-1
-```
+- **Step 1:** Revert the pull request whose migration caused the problem, so that no later deploy applies that migration again.
+- **Step 2:** Stop the backend, so that nothing writes to the database meanwhile, and replace the database with the backup:
+
+  ```bash
+  docker stop taigu-api-server-1 taigu-scheduler-1
+  docker exec taigu-db-1 sh -c \
+    'dropdb --username="$POSTGRES_USER" --force "$POSTGRES_DB" && createdb --username="$POSTGRES_USER" "$POSTGRES_DB"'
+  docker exec -i taigu-db-1 sh -c \
+    'pg_restore --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --single-transaction' \
+    < ~/deploy-backups/<backup>.dump
+  ```
+
+- **Step 3:** Deploy by hand, as [Deploying a New Version](#deploying-a-new-version) describes, the deployed commit that the backup's name gives, so that the backend runs with the schema it expects. Do not just restart the stopped containers: they run the new commit, which expects the schema after its migrations.
 
 ### Managing the Standard Whitelist
 
