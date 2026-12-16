@@ -160,7 +160,9 @@ flowchart TD
 >
 > 完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
-SSM 送達指令與執行指令的時限加起來，要比 workflow 的部署 job 的時限短，也要比這個 job 用 OIDC 取得的 AWS credential 的有效時間（1 小時）短，job 才讀得到部署的結果。部署流程要到「重啟 container」這一步才把 container 換成要部署的 commit，所以 SSM 在這之前中止部署腳本時，prod 仍然執行上一個部署的 commit。從這一步開始的步驟（包含 rollback）都有時限，SSM 的執行時限要比等鎖的時間、一般部署在這一步之前花的時間，以及這些時限加起來長，否則 SSM 可能在 rollback 完成之前中止部署腳本。
+SSM 送達指令與執行指令的時限加起來，要比 workflow 的部署 job 的時限短，也要比這個 job 用 OIDC 取得的 AWS credential 的有效時間（1 小時）短，job 才讀得到部署的結果。
+
+部署流程要到「重啟 container」這一步才把 container 換成要部署的 commit，所以 SSM 在這之前中止部署腳本時，prod 仍然執行上一個部署的 commit。從這一步開始的步驟（包含 rollback）都有時限，SSM 的執行時限要比等鎖的時間、一般部署在這一步之前花的時間，以及這些時限加起來長，否則 SSM 可能在 rollback 完成之前中止部署腳本。
 
 #### 部署的權限
 
