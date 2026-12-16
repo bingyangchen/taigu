@@ -15,7 +15,9 @@ mainSteps:
   - action: aws:runShellScript
     name: deployBackend
     inputs:
-      timeoutSeconds: "1800"
+      # Above the longest run of the deploy script, lock wait and rollback included, or SSM
+      # stops it before it rolls back ("後端的自動部署" in docs/specs/architecture.md).
+      timeoutSeconds: "3600"
       # SSM runs these as root, but the repo, .env, Docker access, and Git config belong to
       # ubuntu. The deploy script runs from a copy outside the working tree, which it switches
       # to other commits; keep these steps the same as the manual deploy in README.

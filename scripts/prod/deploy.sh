@@ -25,12 +25,16 @@ set -euo pipefail
 exec 2>&1
 
 readonly COMPOSE_FILE="compose.prod.yaml"
+# With the waits below, these bound how long a run takes: keep the SSM document's
+# timeoutSeconds above that ("後端的自動部署" in docs/specs/architecture.md).
 readonly LOCK_WAIT_SECONDS=900
 readonly UP_WAIT_SECONDS=300
 # compose.prod.yaml gives scheduler no healthcheck: an error that stops main.py at startup,
 # such as a failed import, stops or restarts the container within this time.
 readonly SCHEDULER_SETTLE_SECONDS=30
 readonly HEALTH_CHECK_ATTEMPTS=10
+readonly HEALTH_CHECK_TIMEOUT_SECONDS=5
+readonly HEALTH_CHECK_INTERVAL_SECONDS=3
 readonly BACKUP_DIR="$HOME/deploy-backups"
 readonly BACKUPS_KEPT=3
 
@@ -53,7 +57,7 @@ is_full_sha() {
     [[ "$1" =~ ^[0-9a-f]{40}$ ]]
 }
 
-env_value() {
+get_env_value() {
     sed -n "s/^$1=//p" .env | tail -n 1
 }
 
@@ -83,7 +87,7 @@ is_full_sha "$target" || usage
 
 cd "$(git rev-parse --show-toplevel)"
 [ -f .env ] || fail "$(pwd)/.env does not exist"
-[ "$(env_value ENV)" = "prod" ] || fail "ENV in .env is not prod"
+[ "$(get_env_value ENV)" = "prod" ] || fail "ENV in .env is not prod"
 
 # The deploy that the SSM document runs and the one a developer runs by hand share this lock.
 exec 9>"$(git rev-parse --git-path deploy.lock)"
@@ -124,8 +128,8 @@ if $skip_older && [ -n "$previous" ] && [ "$target" != "$previous" ] &&
     exit 0
 fi
 
-printf '%s' "$(env_value DOCKER_ACCESS_TOKEN)" |
-    docker login --username "$(env_value DOCKER_USERNAME)" --password-stdin >/dev/null ||
+printf '%s' "$(get_env_value DOCKER_ACCESS_TOKEN)" |
+    docker login --username "$(get_env_value DOCKER_USERNAME)" --password-stdin >/dev/null ||
     fail "could not log in to Docker Hub"
 
 containers_replaced=false
@@ -202,12 +206,12 @@ api_healthy=false
 for _ in $(seq "$HEALTH_CHECK_ATTEMPTS"); do
     # --insecure: the reverse proxy serves a Cloudflare origin certificate, which only
     # Cloudflare trusts.
-    if curl --fail --silent --insecure --max-time 5 --output /dev/null \
+    if curl --fail --silent --insecure --max-time "$HEALTH_CHECK_TIMEOUT_SECONDS" --output /dev/null \
         --resolve api.taigu.tw:443:127.0.0.1 https://api.taigu.tw/api/health/; then
         api_healthy=true
         break
     fi
-    sleep 3
+    sleep "$HEALTH_CHECK_INTERVAL_SECONDS"
 done
 $api_healthy || abort "/api/health/ did not return 200 through reverse-proxy."
 

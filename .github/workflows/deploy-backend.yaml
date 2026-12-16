@@ -63,7 +63,9 @@ jobs:
     concurrency:
       group: deploy-backend
       cancel-in-progress: false
-    timeout-minutes: 45
+    # Above the SSM command's delivery and execution timeouts together, so that the job
+    # reports how the deploy ended ("後端的自動部署" in docs/specs/architecture.md).
+    timeout-minutes: 70
     # Only this job may request an OIDC token, and it gets no Docker Hub secret.
     # (docs/plans/archive/0025-backend-auto-deploy.md)
     permissions:
@@ -82,18 +84,24 @@ jobs:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
       - name: Deploy on EC2
+        env:
+          DELIVERY_TIMEOUT_SECONDS: 300
+          POLL_INTERVAL_SECONDS: 10
+          # Right after send-command, get-command-invocation can fail with
+          # InvocationDoesNotExist for a few seconds.
+          MAX_FAILED_READS: 6
         run: |
           command_id="$(aws ssm send-command \
             --instance-ids "$INSTANCE_ID" \
             --document-name "$DOCUMENT_NAME" \
             --parameters "commitSha=$GITHUB_SHA" \
             --comment "Deploy $GITHUB_SHA" \
-            --timeout-seconds 300 \
+            --timeout-seconds "$DELIVERY_TIMEOUT_SECONDS" \
             --query Command.CommandId \
             --output text)"
           echo "SSM command ID: $command_id"
 
-          invocation() {
+          get_invocation_field() {
             aws ssm get-command-invocation \
               --command-id "$command_id" \
               --instance-id "$INSTANCE_ID" \
@@ -101,14 +109,12 @@ jobs:
               --output text
           }
 
-          # Right after send-command, get-command-invocation can fail with
-          # InvocationDoesNotExist for a few seconds.
           failed_reads=0
           while true; do
-            sleep 10
-            if ! status="$(invocation Status)"; then
+            sleep "$POLL_INTERVAL_SECONDS"
+            if ! status="$(get_invocation_field Status)"; then
               failed_reads=$((failed_reads + 1))
-              if [ "$failed_reads" -ge 6 ]; then
+              if [ "$failed_reads" -ge "$MAX_FAILED_READS" ]; then
                 echo "Could not read the result of the SSM command."
                 exit 1
               fi
@@ -121,7 +127,7 @@ jobs:
             esac
           done
 
-          invocation StandardOutputContent
-          invocation StandardErrorContent
+          get_invocation_field StandardOutputContent
+          get_invocation_field StandardErrorContent
           echo "SSM command status: $status"
           [ "$status" = "Success" ]
