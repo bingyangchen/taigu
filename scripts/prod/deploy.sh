@@ -1,18 +1,9 @@
 #!/usr/bin/env bash
 #
-# Deploys a commit on origin/main to the production backend, or returns the backend to the
-# previously deployed commit when the deploy fails. "後端的自動部署" in
-# docs/specs/architecture.md describes the flow.
-#
-# Usage: deploy.sh [--skip-older] <full SHA of a commit on origin/main>
-#
-# Run it from the repo on the EC2 instance, as the account that owns the repo, from the copy
-# of origin/main's version that the SSM document in aws/ and the manual command in README
-# write outside the working tree, never from the working tree: architecture.md says why. For
-# the same reason it sources nothing from the repo.
-#
-# --skip-older: skip the deploy when the commit was merged into main before the deployed one.
-# Only the SSM document passes it.
+# "後端的自動部署" in docs/specs/architecture.md describes what this script does, and why it
+# runs from a copy of origin/main's version outside the working tree, as the SSM document in
+# aws/ and the manual command in README run it, as the account that owns the repo. For the
+# same reason it runs from a copy, it sources nothing from the repo.
 #
 # The repo is public and GitHub Actions prints this script's output in the workflow log, so
 # never print a value from .env or any other credential, and never turn on `set -x`. Keep the
