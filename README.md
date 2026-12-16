@@ -8,7 +8,7 @@
 
 ## 🔍 Overview
 
-Taigu is a stock portfolio tracker built for the Taiwan stock market. This README covers how to develop and deploy it. What the product does and how the system is built are in `docs/specs/`: start from [`product.md`](docs/specs/product.md) and [`architecture.md`](docs/specs/architecture.md).
+Taigu is a stock portfolio tracker for the Taiwan stock market. This README covers how to develop and deploy it. For what the product does and how the system is built, read the specs in `docs/specs/`, starting with [`product.md`](docs/specs/product.md) and [`architecture.md`](docs/specs/architecture.md).
 
 ## 🧑🏻‍💻 Development
 
@@ -49,8 +49,7 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
   cp example.env .env
   ```
 
-  Fill in the values for the environment variables.
-  For `GOOGLE_CLIENT_ID`, `GOOGLE_PROJECT_ID`, and `GOOGLE_CLIENT_SECRET`, use the dev OAuth client, not the production one.
+  Then fill in the values. For `GOOGLE_CLIENT_ID`, `GOOGLE_PROJECT_ID`, and `GOOGLE_CLIENT_SECRET`, use the dev OAuth client, not the production one.
 
 - Step 2: Build the images for development
 
@@ -64,10 +63,10 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
   make setup-dev
   ```
 
-  This command will:
-  - Add `local.taigu.tw` to your `/etc/hosts` file (requires `sudo`) so you can access the local server via domain name.
-  - Generate development SSL certificates and keys under `reverse-proxy/` matching `local.taigu.tw` (uses [mkcert](https://github.com/FiloSottile/mkcert) when installed so browsers trust HTTPS and service workers work locally).
-  - Install Git hooks in `.git/hooks/` that block commits on `main`.
+  This command:
+  - Adds `local.taigu.tw` to `/etc/hosts`, which needs `sudo`, so that you can reach the local server by that name.
+  - Generates the SSL certificate and key for `local.taigu.tw` under `reverse-proxy/`. When [mkcert](https://github.com/FiloSottile/mkcert) is installed, it uses mkcert, so that browsers trust the certificate and service workers work locally.
+  - Installs Git hooks in `.git/hooks/` that block commits on `main`.
 
 - Step 4: Run the Development Server
 
@@ -76,7 +75,7 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
   # To stop the server, run `make stop`
   ```
 
-  Once started, the application will automatically open or be accessible at `https://local.taigu.tw` in your browser.
+  It opens `https://local.taigu.tw` in your browser, or prints the URL when it cannot open one.
 
 - Optional: Open the Development Server to Other Devices
 
@@ -85,12 +84,12 @@ Taigu is a stock portfolio tracker built for the Taiwan stock market. This READM
   # To close the tunnel, run `make stop-tunnel`; `make stop` also closes it
   ```
 
-  This command starts [cloudflared](https://developers.cloudflare.com/tunnel/) in a background container to connect the running development server to a Cloudflare Tunnel, and prints the tunnel's public HTTPS URL. Run `docker compose -f compose.dev.yaml logs -f cloudflared` to see its log. It needs two values in `.env`:
+  This command starts [cloudflared](https://developers.cloudflare.com/tunnel/) in a background container, which connects the running development server to a Cloudflare Tunnel, and prints the tunnel's public HTTPS URL. To see its log, run `docker compose -f compose.dev.yaml logs -f cloudflared`. It needs two values in `.env`:
 
-  - `TUNNEL_TOKEN`: the token of your tunnel. Someone who manages `taigu.tw` on Cloudflare creates the tunnel under Networking > Tunnels; copy the token from the install command the dashboard shows. Each developer needs a tunnel of their own: cloudflared processes that run the same token share the tunnel's requests between them.
-  - `TUNNEL_HOST`: the tunnel's published application hostname, such as `dev.taigu.tw`, without `https://`. The route sends it to `https://reverse-proxy:443` with "Disable TLS certificate verification" turned on, because the development server's certificate comes from mkcert.
+  - `TUNNEL_TOKEN`: the token of your tunnel. Someone who manages `taigu.tw` on Cloudflare creates the tunnel under Networking > Tunnels; copy the token from the install command that the dashboard shows. Each developer needs their own tunnel, because cloudflared processes that run the same token split the tunnel's requests between them.
+  - `TUNNEL_HOST`: the tunnel's published application hostname without `https://`, such as `dev.taigu.tw`. Its route sends requests to `https://reverse-proxy:443` with "Disable TLS certificate verification" turned on, because the development server's certificate comes from mkcert.
 
-  The backend accepts requests only from `TUNNEL_HOST`, so after changing it, run `make restart` before `make tunnel`. Open the URL on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入. Google sign-in works there once whoever manages the Google Cloud project adds `https://<TUNNEL_HOST>/login` and `https://<TUNNEL_HOST>/settings/account-binding` to the authorized redirect URIs of the dev OAuth client, the one whose ID and secret go in the development `.env`. Anyone with the URL can reach the development server while the tunnel runs.
+  The backend accepts requests only from `TUNNEL_HOST`, so after you change it, run `make restart` before `make tunnel`. Open the URL on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入. Google sign-in works there only after someone who manages the Google Cloud project adds `https://<TUNNEL_HOST>/login` and `https://<TUNNEL_HOST>/settings/account-binding` to the authorized redirect URIs of the dev OAuth client, whose ID and secret are in the development `.env`. While the tunnel runs, anyone with the URL can reach the development server.
 
 - Optional: Fill the Test Account With Data
 
@@ -118,7 +117,7 @@ The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`,
 
 - **Step 1:** Create a branch from `main`, named as [Spec-Driven Development](#spec-driven-development) describes.
 - **Step 2:** Commit and push your changes as you work, and open a draft pull request on GitHub at the first push.
-- **Step 3:** Once the work is done, mark the pull request ready for review and obtain approval for it.
+- **Step 3:** When the work is done, mark the pull request ready for review and get it approved.
 - **Step 4:** Merge your branch into `main`.
 - **Step 5:** Wait for the "Deploy backend" workflow on GitHub Actions to build the backend images and deploy them, as [Deploying a New Version](#deploying-a-new-version) describes. The frontend deploys on its own on Cloudflare Pages.
 - **Step 6:** Check that the workflow run succeeded. If it failed, the backend is back on the commit it ran before; read the run's log and fix the problem in a new pull request.
@@ -134,30 +133,27 @@ Never rename a branch that has an open PR, even when the work switches paths or 
 
 ### Dependency Management
 
-Let's dive deeper into the details of **Step 2** of the development workflow when you need to add or remove a dependency:
+To add or remove a dependency in step 2 of the development workflow:
 
 #### API Server
 
 - **Step 2-1:** Enter the shell of the API server container.
-- **Step 2-2:** Install/Remove the dependency: `poetry add {DEPENDENCY} --lock` or `poetry remove {DEPENDENCY} --lock`
-  - Note: The `--lock` flag prevents the download of the dependency, only version check will be performed.
+- **Step 2-2:** Add or remove the dependency with `poetry add {DEPENDENCY} --lock` or `poetry remove {DEPENDENCY} --lock`. With `--lock`, Poetry only updates the lock file and installs nothing.
 - **Step 2-3:** Exit the shell and build the images for development.
 - **Step 2-4:** Restart all Docker containers.
 
 #### Frontend
 
 - **Step 2-1:** Enter the shell of the frontend container.
-- **Step 2-2:** Install/Remove the dependency: `npm install {DEPENDENCY} --save` or `npm remove {DEPENDENCY} --save`
+- **Step 2-2:** Add or remove the dependency with `npm install {DEPENDENCY} --save` or `npm remove {DEPENDENCY} --save`.
 - **Step 2-3:** Exit the shell and build the images for development.
 - **Step 2-4:** Restart all Docker containers.
 
 ### Environment Variable Management
 
-- **Step 1:** Define a new environment variable (with no value) in the `example.env` file.
-- **Step 2:** Define the environment variable (with the value) in the `.env` file.
-- **Step 3:** If it is used in the API server, you will also need to define the environment variable in `api-server/main/env.py` and `.github/workflows/lint-and-test.yaml`.
-
-  You will also need to add the new environment variables into the `Test` environment on GitHub repository settings (Settings > Environments > Test > Variables/Secrets).
+- **Step 1:** Add the variable, without a value, to `example.env`.
+- **Step 2:** Add the variable, with its value, to `.env`.
+- **Step 3:** If the API server uses it, also add it to `api-server/main/env.py` and `.github/workflows/lint-and-test.yaml`, and to the `Test` environment in the GitHub repository settings (Settings > Environments > Test > Variables/Secrets).
 
 ## 🚀 Production
 
@@ -175,9 +171,9 @@ Let's dive deeper into the details of **Step 2** of the development workflow whe
 # HTTPS, so that the automatic deploy can fetch without credentials
 git clone https://github.com/bingyangchen/taigu.git
 cd ~/taigu
-# The make targets below use the images of the commit the repo is at, and a commit that the
-# "Deploy backend" workflow skipped has none: switch to one that it deployed, such as the
-# commit that was running when the database backup was made.
+# The make targets below use the images of the commit the repo is at. A commit that the
+# "Deploy backend" workflow skipped has no images, so check out one that it deployed, such
+# as the commit that was running when the database backup was made.
 git checkout --detach <full SHA of a commit that the "Deploy backend" workflow deployed>
 cp example.env .env
 
@@ -237,7 +233,7 @@ Set this up once, before the "Deploy backend" workflow first runs. "後端的自
   echo "arn:aws:iam::${account_id}:role/taigu-github-actions-deploy"
   ```
 
-  If `associate-iam-instance-profile` reports that the instance profile is invalid, wait a few seconds and run it again: a new instance profile takes a moment to become usable.
+  If `associate-iam-instance-profile` reports that the instance profile is invalid, wait a few seconds and run it again, because a new instance profile takes a moment to become usable.
 
 - **Step 3:** On the EC2 instance, restart the SSM Agent, which Ubuntu's AMIs come with, so that it picks up the new role:
 
@@ -255,10 +251,10 @@ Set this up once, before the "Deploy backend" workflow first runs. "後端的自
 
 - **Step 4:** On GitHub, open Settings > Environments, create an environment named `Production`, and set it up:
   - In the "Deployment branches" dropdown, choose "Selected branches and tags", and add a rule for the branch `main` only.
-  - Leave "Required reviewers" off: merging a pull request into `main` is the approval.
+  - Leave "Required reviewers" off, because merging a pull request into `main` is the approval.
   - Add the secret `AWS_DEPLOY_ROLE_ARN` with the role ARN that step 2 printed.
 
-After you change a file in `aws/`, apply it again; the workflow does not. For the SSM document, update it and make the new version the default:
+The workflow does not apply the files in `aws/`, so apply a file again after you change it. For the SSM document, update it and make the new version the default:
 
 ```bash
 version="$(aws ssm update-document --region ap-southeast-1 \
@@ -352,4 +348,4 @@ make shell-api-server
 
 ### Environment Variable Management
 
-You can view `example.env` as the template for environment variable requirements. When you modify the environment variable requirements in `example.env`, you must also update the corresponding environment variables in the `.env` file on the production server.
+`example.env` lists the variables that `.env` must define. When you change it, update the `.env` file on the production server to match.
