@@ -108,6 +108,20 @@ services:
       options:
         max-size: "2m"
         max-file: "1"
+  # Linters for .github/, which `make test` and CI run. A profile, so `make start` does not
+  # start them.
+  actionlint:
+    image: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+    profiles: [tools]
+    volumes:
+      - .:/repo:ro
+    working_dir: /repo
+  zizmor:
+    image: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+    profiles: [tools]
+    volumes:
+      - .:/repo:ro
+    working_dir: /repo
   redis:
     image: redis:7.4.4-alpine
     ports:

@@ -102,7 +102,7 @@ Taigu is a stock portfolio tracker for the Taiwan stock market. This README cove
 
 ### Validation
 
-Run `make test` to check spelling, formatting, lint, backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI when frontend files or the lint-and-test workflow change.
+Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI when frontend files or the lint-and-test workflow change.
 
 To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
 
@@ -111,7 +111,7 @@ make test ONLY=pytest,vitest
 make test SKIP=eslint,prettier
 ```
 
-The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, and `eslint`.
+The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, and `zizmor`.
 
 ### The Development Workflow
 
@@ -153,7 +153,7 @@ To add or remove a dependency in step 2 of the development workflow:
 
 - **Step 1:** Add the variable, without a value, to `example.env`.
 - **Step 2:** Add the variable, with its value, to `.env`.
-- **Step 3:** If the API server uses it, also add it to `api-server/main/env.py` and `.github/workflows/lint-and-test.yaml`, and to the `Test` environment in the GitHub repository settings (Settings > Environments > Test > Variables/Secrets).
+- **Step 3:** If the API server uses it, also add it to `api-server/main/env.py`, and add it with a value for CI only to the `backend-unit-tests` job in `.github/workflows/lint-and-test.yaml`.
 
 ## 🚀 Production
 
