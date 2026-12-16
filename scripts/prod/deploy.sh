@@ -128,9 +128,7 @@ printf '%s' "$(get_env_value DOCKER_ACCESS_TOKEN)" |
 
 containers_replaced=false
 
-# Switches the repo back to the deployed commit, and the containers too if this deploy
-# replaced them. Migrations stay applied, since architecture.md requires them to work with
-# the previous commit.
+# Leaves migrations applied. "部署" in docs/specs/architecture.md says why.
 roll_back() {
     trap - ERR
     set +e
