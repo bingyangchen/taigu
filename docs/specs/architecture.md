@@ -113,7 +113,7 @@ EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/de
 
 改 `scripts/prod/deploy.sh` 的路徑或參數時，要一起改 SSM document 與 README 裡在 EC2 上手動部署的指令，並把 SSM document 套用到 AWS。
 
-部署腳本替每個可能卡住的步驟設了時限，超過時限的步驟算失敗，所以部署腳本的執行時間有上限，包含等鎖與 rollback 的時間。SSM document 的執行時限要比這個上限長，否則 SSM 會在 rollback 之前中止部署腳本，repo 與 container 就停在部署到一半的狀態。Workflow 的部署 job 的時限，以及這個 job 取得的 AWS credential 的有效時間，都要比 SSM 送達指令與執行指令的時限加起來長，job 才讀得到部署的結果。
+SSM 送達指令與執行指令的時限加起來，要比 workflow 的部署 job 的時限短，也要比這個 job 用 OIDC 取得的 AWS credential 的有效時間（1 小時）短，job 才讀得到部署的結果。SSM 在執行時限到時中止部署腳本的話，部署流程不會 rollback，但 container 要到「重啟 container」這一步才換成要部署的 commit，所以在這之前中止時，prod 仍然執行上一個部署的 commit。
 
 > 設計理由：不執行 EC2 上的 repo 工作目錄裡的部署腳本，因為部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；而且某個 commit 改壞部署腳本之後，之後的每次部署都會從壞掉的腳本開始。不執行要部署的 commit 裡的部署腳本，因為開發者在 EC2 上手動部署的如果是自動部署上線之前的 commit，那個 commit 裡沒有新的部署腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 

@@ -223,7 +223,7 @@ The "Deploy backend" workflow deploys through AWS Systems Manager with a short-l
   aws ssm create-document --region ap-southeast-1 \
     --name TaiguDeployBackend --document-type Command --document-format YAML \
     --content file://aws/deploy-backend-ssm-document.yaml
-  aws iam create-role --role-name taigu-github-actions-deploy --max-session-duration 7200 \
+  aws iam create-role --role-name taigu-github-actions-deploy \
     --assume-role-policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-trust-policy.json)"
   aws iam put-role-policy --role-name taigu-github-actions-deploy --policy-name deploy-backend \
     --policy-document "$(sed "s/<AWS_ACCOUNT_ID>/$account_id/g" aws/github-actions-deploy-role-policy.json)"
@@ -276,22 +276,6 @@ docker exec -i taigu-db-1 sh -c 'pg_restore --username="$POSTGRES_USER" --dbname
 # When you are done:
 docker exec taigu-db-1 sh -c 'dropdb --username="$POSTGRES_USER" deploy_backup'
 ```
-
-To replace the whole database with the backup:
-
-- **Step 1:** Revert the pull request whose migration caused the problem, so that no later deploy applies that migration again, and wait for the "Deploy backend" run of the revert to finish. Merge nothing else into `main` until step 3 finishes, so that no deploy runs during the restore.
-- **Step 2:** Stop the backend, so that nothing writes to the database meanwhile, and replace the database with the backup:
-
-  ```bash
-  docker stop taigu-api-server-1 taigu-scheduler-1
-  docker exec taigu-db-1 sh -c \
-    'dropdb --username="$POSTGRES_USER" --force "$POSTGRES_DB" && createdb --username="$POSTGRES_USER" "$POSTGRES_DB"'
-  docker exec -i taigu-db-1 sh -c \
-    'pg_restore --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --single-transaction' \
-    < ~/deploy-backups/<backup>.dump
-  ```
-
-- **Step 3:** Deploy the latest commit on `main` (`git rev-parse origin/main`) by hand, as [Deploying a New Version](#deploying-a-new-version) describes, so that the backend starts again and applies the migrations that `main` has beyond the backup, if any.
 
 ### Managing the Standard Whitelist
 
