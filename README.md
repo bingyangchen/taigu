@@ -280,7 +280,7 @@ git show origin/main:scripts/prod/deploy.sh > /tmp/deploy-backend.sh
 bash /tmp/deploy-backend.sh <full SHA of a commit on main>
 ```
 
-Run these commands, not `make deploy`, even when the repo is at a commit whose `Makefile` still has the `deploy` target. Unlike the workflow, a deploy by hand also deploys a commit that was merged before the deployed one. Migrations never roll back, so before you deploy a commit older than the one deployed before the current one, make sure that this commit works with the current database schema.
+Unlike the workflow, a deploy by hand also deploys a commit that was merged before the deployed one. Migrations never roll back, so before you deploy a commit older than the one deployed before the current one, make sure that this commit works with the current database schema.
 
 ### Restoring a Pre-Deploy Backup
 
