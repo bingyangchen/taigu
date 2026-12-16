@@ -176,40 +176,38 @@ jobs:
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.backend == 'true' }}
     runs-on: ubuntu-24.04-arm
-    environment: Test
+    # Values for CI only, not GitHub secrets: the unit tests reach no outside service, and the
+    # database is a new container. A workflow run that Dependabot or a fork's PR triggers gets
+    # no Actions secrets, so with secrets this job could not pass on their PRs.
+    env:
+      DOCKER_USERNAME: taigu-ci
+      ENV: dev
+      DB_HOST: db
+      DB_USER: postgres
+      DB_NAME: taigu
+      DB_PASSWORD: ci-only-db-password
+      DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SECRET_KEY: ci-only-secret-key-of-at-least-32-bytes
+      GOOGLE_CLIENT_ID: ci-only
+      GOOGLE_PROJECT_ID: ci-only
+      GOOGLE_CLIENT_SECRET: ci-only
+      ECPAY_MERCHANT_ID: 12345678
+      ECPAY_HASH_KEY: ci-only-hash-key
+      ECPAY_HASH_IV: ci-only-hash-iv
+      LOG_LEVEL: DEBUG
+      SQL_LOG: 1
     steps:
       - name: Checkout code
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - name: Build Docker image for testing
-        env:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
         run: |
           cd api-server
           docker build --target final --build-arg ENVIRONMENT=dev -t "$DOCKER_USERNAME/api-server:dev" .
-      # Each `-e NAME` passes the value of the step's environment variable NAME, which keeps
-      # values out of the shell script, where quotes or `$` in a value would break it.
       - name: Run pytest
-        env:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
-          ENV: ${{ vars.ENV }}
-          DB_HOST: ${{ vars.DB_HOST }}
-          DB_USER: ${{ vars.DB_USER }}
-          DB_NAME: ${{ vars.DB_NAME }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-          DB_PORT: ${{ vars.DB_PORT }}
-          REDIS_HOST: ${{ vars.REDIS_HOST }}
-          REDIS_PORT: ${{ vars.REDIS_PORT }}
-          SECRET_KEY: ${{ secrets.SECRET_KEY }}
-          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
-          GOOGLE_PROJECT_ID: ${{ vars.GOOGLE_PROJECT_ID }}
-          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          ECPAY_MERCHANT_ID: ${{ vars.ECPAY_MERCHANT_ID }}
-          ECPAY_HASH_KEY: ${{ secrets.ECPAY_HASH_KEY }}
-          ECPAY_HASH_IV: ${{ secrets.ECPAY_HASH_IV }}
-          LOG_LEVEL: ${{ vars.LOG_LEVEL }}
-          SQL_LOG: ${{ vars.SQL_LOG }}
         run: |
           docker compose -f compose.dev.yaml --progress quiet run --rm \
             -e ENV \
@@ -231,8 +229,6 @@ jobs:
             -e SQL_LOG \
             api-server pytest --ignore-glob="**/tests/integration/*"
       - name: Build the scheduler image for testing
-        env:
-          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
         run: docker build --target final --build-arg DOCKER_USERNAME -t taigu-scheduler-tests scheduler
       - name: Run the scheduler's pytest
         run: docker run --rm -v "$PWD/scheduler:/scheduler:ro" -w /scheduler taigu-scheduler-tests pytest

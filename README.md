@@ -153,7 +153,7 @@ To add or remove a dependency in step 2 of the development workflow:
 
 - **Step 1:** Add the variable, without a value, to `example.env`.
 - **Step 2:** Add the variable, with its value, to `.env`.
-- **Step 3:** If the API server uses it, also add it to `api-server/main/env.py` and `.github/workflows/lint-and-test.yaml`, and to the `Test` environment in the GitHub repository settings (Settings > Environments > Test > Variables/Secrets).
+- **Step 3:** If the API server uses it, also add it to `api-server/main/env.py`, and add it with a value for CI only to the `backend-unit-tests` job in `.github/workflows/lint-and-test.yaml`.
 
 ## 🚀 Production
 
