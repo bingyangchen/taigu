@@ -70,7 +70,7 @@ jobs:
       id-token: write
     env:
       AWS_REGION: ap-southeast-1
-      INSTANCE_ID: i-REPLACE_ME
+      INSTANCE_ID: i-02a7bfc9bb4c847fa
       # Its parameters are in aws/deploy-backend-ssm-document.yaml.
       DOCUMENT_NAME: TaiguDeployBackend
     steps:
