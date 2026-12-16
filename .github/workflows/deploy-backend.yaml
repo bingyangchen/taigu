@@ -6,9 +6,8 @@ on:
   push:
     branches:
       - main
-    # Only files that no backend image, production script, or production config reads. A file
-    # missing here costs one extra deploy, while a file wrongly here leaves prod on an old
-    # version without any notice.
+    # Only files that no backend image, production script, or production config reads.
+    # (docs/plans/archive/0025-backend-auto-deploy.md)
     paths-ignore:
       - ".agents/**"
       - ".claude/**"
