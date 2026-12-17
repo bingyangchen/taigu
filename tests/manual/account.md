@@ -35,33 +35,44 @@
 
 ## ACCT-R17.1 主動登出後換另一個帳號登入
 
-`[ACCT-R17.1]` 的 test 檢查了登出時清除 IndexedDB、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。模擬兩個分頁的 test 檢查了另一個分頁延遲中的回應沒有寫回 IndexedDB、清除途中開啟的分頁會等同一輪清除，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。`service-worker.ts` 的 test 用 Workbox 執行 service worker，檢查了 service worker 不 cache API 的回應、清除時把其他分頁換到登入頁並刪除舊版留下的 API cache，以及新版 service worker 啟用時刪除舊版留下的 API cache。這些 test 的 service worker 與 Cache Storage 都是模擬的，瀏覽器實際從舊版 service worker 更新到新版之後，真的 Cache Storage 裡沒有任何 API 的回應，要在實際的瀏覽器確認。開發用的 dev server 不註冊 service worker，所以這項檢查先把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。舊版指的是 plan 0026 之前、會 cache API 回應的前端（commit `1a2080db`）。
+`[ACCT-R17.1]` 的 test 檢查了登出時清除 IndexedDB、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。模擬兩個分頁的 test 檢查了另一個分頁在登出之後才收到的回應沒有寫回 IndexedDB、清除還沒做完時開啟的分頁會等待同一輪清除做完，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。`service-worker.ts` 的 test 用 Workbox 執行 service worker，檢查了 service worker 不 cache API 的回應、頁面要求清除帳號 A 的資料時把其他分頁換到登入頁並刪除舊版留下的 API cache，以及新版 service worker 啟用時刪除舊版留下的 API cache。這些 test 的 service worker 與 Cache Storage 都是模擬的，所以瀏覽器從舊版 service worker 更新到新版之後，Cache Storage 裡是否沒有任何 API 的回應，要在實際的瀏覽器確認。
+
+舊版指的是 plan 0026 之前、會 cache API 回應的前端（commit `1a2080db`）。開發用的 dev server 不註冊 service worker，所以這項檢查先把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。
 
 1. 執行 `git worktree add ../taigu-before-0026 1a2080db`，取出舊版的程式。
 2. 執行 `docker compose -f compose.dev.yaml stop frontend`。
-3. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview -v "$PWD/../taigu-before-0026/frontend/src:/app/src" frontend sh -c "npm run build && npm run preview"`。這個 container 沿用 `frontend` 的網路名稱，所以 reverse proxy 會把 `https://local.taigu.tw` 的頁面轉給它。
-4. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`，再執行 `docker compose -f compose.dev.yaml restart reverse-proxy`，讓 reverse proxy 連到新的 container。
-5. 開啟 `https://local.taigu.tw/login`，在 DevTools 的 Application > Service workers 確認 `service-worker.js` 的狀態是「activated and is running」。
-6. 用 Google 帳號登入，開啟儀表板，在 DevTools 的 Application > Cache Storage 確認 `api-cache-v2` 裡有 `/api/cash-dividends`。
-7. 執行 `docker stop taigu-preview`，再執行步驟 3 的指令，但拿掉 `-v` 與它後面的路徑，改用目前的程式 build。
-8. 照步驟 4 等 build 完成並重新啟動 reverse proxy。
-9. 重新整理儀表板，在 Application > Service workers 確認目前啟用的 `service-worker.js` 是新的一版。
-10. 開啟歷史紀錄頁，再看 Cache Storage。
-11. 登出，再看 Cache Storage。
-12. 在 DevTools 的 Application > Storage 點「Clear site data」，移除 service worker 與它存的資料。
-13. 執行 `docker stop taigu-preview`。
-14. 執行 `docker compose -f compose.dev.yaml up -d frontend`，等它的狀態變成 healthy。
-15. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`。
-16. 執行 `git worktree remove ../taigu-before-0026`。
+3. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview -v "$PWD/../taigu-before-0026/frontend/src:/app/src" frontend sh -c "npm run build && npm run preview"`。這個 container 沿用 `frontend` 的 network alias，所以 reverse proxy 會把 `https://local.taigu.tw` 頁面的 request 轉給這個 container。
+4. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`。
+5. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`，讓 reverse proxy 連到新的 container。
+6. 開啟 `https://local.taigu.tw/login`。
+7. 在 DevTools 的 Application > Service workers 確認 `service-worker.js` 的狀態是「activated and is running」。
+8. 用 Google 帳號登入。
+9. 開啟儀表板。
+10. 在 DevTools 的 Application > Cache Storage 確認 `api-cache-v2` 裡有 `/api/cash-dividends`。
+11. 執行 `docker stop taigu-preview`。
+12. 再執行一次步驟 3 的指令，但拿掉 `-v` 與它後面的路徑，改用目前的程式 build。
+13. 照步驟 4 與步驟 5 等 build 完成，再重新啟動 reverse proxy。
+14. 重新整理儀表板。
+15. 在 Application > Service workers 確認目前啟用的 `service-worker.js` 是新版。
+16. 開啟歷史紀錄頁。
+17. 看 Cache Storage。
+18. 登出。
+19. 再看 Cache Storage。
+20. 在 DevTools 的 Application > Storage 點「Clear site data」，移除 service worker 與它存的資料。
+21. 執行 `docker stop taigu-preview`。
+22. 執行 `docker compose -f compose.dev.yaml up -d frontend`。
+23. 等 `frontend` container 的狀態變成 healthy。
+24. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`。
+25. 執行 `git worktree remove ../taigu-before-0026`。
 
-預期：步驟 5 的 service worker 已經啟用；步驟 6 的 `api-cache-v2` 裡有 `/api/cash-dividends`；步驟 10 與步驟 11 的 Cache Storage 沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
+預期：步驟 7 的 service worker 已經啟用；步驟 10 的 `api-cache-v2` 裡有 `/api/cash-dividends`；步驟 17 與步驟 19 的 Cache Storage 都沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
 
 ## ACCT-R17.2 登入失效後換另一個帳號登入
 
-`[ACCT-R17.2]` 的 test 檢查了登入失效時清除帳號 A 的資料，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、畫面返回 `/records?sid=2330`。模擬兩個分頁的 test 與 `service-worker.ts` 的 test 檢查的內容見 ACCT-R17.1 一節；瀏覽器實際從舊版 service worker 更新到新版之後，真的 Cache Storage 裡沒有任何 API 的回應，同樣要在實際的瀏覽器用 production build 確認。
+`[ACCT-R17.2]` 的 test 檢查了登入失效時清除帳號 A 的資料，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、畫面返回 `/records?sid=2330`。模擬兩個分頁的 test 與 `service-worker.ts` 的 test 檢查的內容見 ACCT-R17.1 一節；瀏覽器從舊版 service worker 更新到新版之後，Cache Storage 裡是否沒有任何 API 的回應，同樣要在實際的瀏覽器用 production build 確認。
 
-1. 照 ACCT-R17.1 的步驟 1 到 10 操作。
-2. 執行下面的指令，把登入的到期時間改到 1 秒前：
+1. 照 ACCT-R17.1 的步驟 1 到 17 操作。
+2. 執行下面的指令，把這個帳號還有效的 refresh token 的 `expires_at` 欄位改成 1 秒前：
 
    ```bash
    docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from datetime import timedelta; from django.utils import timezone; from main.account.models import RefreshToken; RefreshToken.objects.filter(user__email='<Email>', revoked_at__isnull=True).update(expires_at=timezone.now() - timedelta(seconds=1))"
@@ -70,9 +81,9 @@
 3. 刪除 access token 的 cookie。
 4. 開啟 `https://local.taigu.tw/records?sid=2330`。
 5. 再看 Cache Storage。
-6. 照 ACCT-R17.1 的步驟 12 到 16 換回 dev server。
+6. 照 ACCT-R17.1 的步驟 20 到 25 換回 dev server。
 
-預期：步驟 1 裡 ACCT-R17.1 步驟 6 的 `api-cache-v2` 裡有 `/api/cash-dividends`，ACCT-R17.1 步驟 10 的 Cache Storage 沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目；步驟 5 的 Cache Storage 也一樣。
+預期：本節步驟 1 做到 ACCT-R17.1 的步驟 10 時，`api-cache-v2` 裡有 `/api/cash-dividends`；本節步驟 1 做到 ACCT-R17.1 的步驟 17 時與本節的步驟 5，Cache Storage 都沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
 
 ## ACCT-R18.18 切回時已經恢復網路
 
