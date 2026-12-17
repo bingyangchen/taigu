@@ -12,11 +12,7 @@ permissions:
 # Every job below except detect-changes is a required status check in the main ruleset,
 # matched by job name: update the ruleset when adding a job or renaming one.
 # A draft PR runs no job, because no one reads its results; the jobs that need detect-changes skip
-# with it. Marking the PR ready for review runs the workflow again, but until that run starts, the
-# main ruleset counts the checks that the draft skipped as passed (see the note on the filters in
-# detect-changes). Only the user merges, after the agent tells them that this run passed (see
-# "Rules That Apply Everywhere" in .agents/skills/sdd/SKILL.md), so do not let auto-merge or a bot
-# merge a PR right after it leaves draft.
+# with it. "Merge 前的檢查" in docs/specs/architecture.md says what this means for merging.
 jobs:
   detect-changes:
     name: Detect file changes
