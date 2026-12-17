@@ -70,7 +70,6 @@ let hasHolding: boolean;
 let indexDate: string;
 let failingEndpoint: string | null;
 let stockClose: number;
-let cachedEndpoint: string | null;
 
 function makeQuotes(): MarketIndex {
   return {
@@ -153,14 +152,10 @@ beforeEach(() => {
   hasHolding = true;
   indexDate = TODAY;
   failingEndpoint = null;
-  cachedEndpoint = null;
   stockClose = 100;
-  sendRequest.mockReset().mockImplementation(async (endpoint: string, ...rest) => {
+  sendRequest.mockReset().mockImplementation(async (endpoint: string) => {
     if (failingEndpoint && endpoint.startsWith(failingEndpoint)) {
       throw new TypeError("Failed to fetch");
-    }
-    if (cachedEndpoint && endpoint.startsWith(cachedEndpoint)) {
-      rest[2]?.onCacheFallback?.();
     }
     if (endpoint === "account/me") {
       return { id: "1", email: "a@example.com", username: "A", subscription };
@@ -241,16 +236,6 @@ test("[MKT-R24.4] turns the light off after a failed refresh and on after the ne
   failingEndpoint = null;
   await advanceFakeTime(30_000);
   expect(queryLight("指數")).toBeInTheDocument();
-});
-
-test("[MKT-R24.5] treats a cached index response as a failure", async () => {
-  await renderPage("/");
-  expect(queryLight("指數")).toBeInTheDocument();
-
-  cachedEndpoint = "market/market-index";
-  await advanceFakeTime(30_000);
-  expect(screen.getByText("23,100.5")).toBeInTheDocument();
-  expect(queryLight("指數")).not.toBeInTheDocument();
 });
 
 test("[MKT-R24.6] lights each place by its own prices", async () => {

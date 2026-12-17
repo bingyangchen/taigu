@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-import { clientsClaim, type WorkboxPlugin } from "workbox-core";
+import { clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
 import {
   cleanupOutdatedCaches,
@@ -8,19 +8,14 @@ import {
   precacheAndRoute,
 } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
-import { CacheFirst, NetworkFirst, StaleWhileRevalidate } from "workbox-strategies";
+import { CacheFirst, StaleWhileRevalidate } from "workbox-strategies";
 
 import { PRERENDERED_PATHS } from "./publicPages";
-import {
-  API_CACHE_FALLBACK_HEADER,
-  API_CACHE_NAME,
-  API_CACHE_PATHS,
-  LEGACY_API_CACHE_NAMES,
-} from "./utils/cache";
+import { OLD_API_CACHE_NAMES } from "./utils/cache";
 
 declare const self: ServiceWorkerGlobalScope;
 
-const VERSION = "2026.12.09.01";
+const VERSION = "2026.12.17.01";
 console.log(`Service worker version: ${VERSION}`);
 
 clientsClaim();
@@ -72,15 +67,18 @@ registerRoute(
   }),
 );
 
-const getApiPath = (url: URL): string => url.pathname.replace(/^\/api\/?/, "");
-let accountCacheVersion = 0;
-
 self.addEventListener("message", (event) => {
+  // Pages of a frontend from before plan 0026 ask this before every request and stop
+  // when no answer comes within 2 seconds. Such a page can run under this worker: the
+  // old worker answers a navigation with its precached frontend, and this worker then
+  // takes the page over, which reloads only if it was already listening for the
+  // update. "isolated" is true of a worker that caches no API response. Keep it for
+  // good, since a browser that has not opened Taigu for a long time may still hold
+  // the old frontend. See docs/plans/archive/0026-remove-api-cache.md.
   if (event.data?.type === "CHECK_ACCOUNT_CACHE") {
     event.ports[0]?.postMessage("isolated");
   }
   if (event.data?.type === "CLEAR_ACCOUNT_DATA") {
-    accountCacheVersion += 1;
     event.waitUntil(
       (async () => {
         const clients = await self.clients.matchAll({
@@ -95,80 +93,32 @@ self.addEventListener("message", (event) => {
             await client.navigate("/login");
           }),
         );
-        await caches.delete(API_CACHE_NAME);
+        await deleteOldApiCaches();
         event.ports[0]?.postMessage("cleared");
       })(),
     );
   }
 });
-const apiCacheIsolation: WorkboxPlugin = {
-  handlerWillStart: async ({ state }) => {
-    if (state) state.accountCacheVersion = accountCacheVersion;
-  },
-  cacheWillUpdate: async ({ response, state }) => {
-    return response.status < 400 && state?.accountCacheVersion === accountCacheVersion
-      ? response
-      : null;
-  },
-  cacheDidUpdate: async ({ cacheName, request, state }) => {
-    if (state?.accountCacheVersion !== accountCacheVersion) {
-      const cache = await caches.open(cacheName);
-      await cache.delete(request);
-    }
-  },
-};
-
-const marketIndexApiPaths = new Set([
-  "market/market-index",
-  "market/market-index-historical-prices",
-]);
-
-// No network timeout, and a cached response carries API_CACHE_FALLBACK_HEADER, so the
-// index UI can tell a failed refresh from a response that is still on its way.
-registerRoute(
-  ({ url }) => marketIndexApiPaths.has(getApiPath(url)),
-  new NetworkFirst({
-    cacheName: API_CACHE_NAME,
-    plugins: [
-      apiCacheIsolation,
-      {
-        cachedResponseWillBeUsed: async ({ cachedResponse }) => {
-          if (!cachedResponse) return cachedResponse;
-          const headers = new Headers(cachedResponse.headers);
-          headers.set(API_CACHE_FALLBACK_HEADER, "1");
-          return new Response(cachedResponse.body, {
-            status: cachedResponse.status,
-            statusText: cachedResponse.statusText,
-            headers,
-          });
-        },
-      },
-    ],
-  }),
-);
-
-registerRoute(
-  ({ url }) => API_CACHE_PATHS.has(getApiPath(url)),
-  new NetworkFirst({
-    cacheName: API_CACHE_NAME,
-    networkTimeoutSeconds: 3,
-    plugins: [apiCacheIsolation],
-  }),
-);
 
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
-// Old workers can finish requests after activation, so new code never reads these caches.
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    Promise.all([
-      ...LEGACY_API_CACHE_NAMES.map((name) => caches.delete(name)),
-      deleteCachedVideos(),
-    ]),
-  );
+  event.waitUntil(Promise.all([deleteOldApiCaches(), deleteCachedVideos()]));
 });
+
+/**
+ * Deletes the API responses that workers before plan 0026 cached, which may hold the
+ * last account's data. On activation, because a browser keeps them until a worker
+ * deletes them; again when the account data is cleared, because a replaced worker
+ * still writes the answers to the requests it sent before. Keep it for good: a
+ * browser that has not opened Taigu for a long time still holds them. See
+ * docs/plans/archive/0026-remove-api-cache.md.
+ */
+async function deleteOldApiCaches(): Promise<void> {
+  await Promise.all(OLD_API_CACHE_NAMES.map((name) => caches.delete(name)));
+}
 
 // Workers before 2026.11.27.01 also cached videos with the images, which nothing
 // reads any more.

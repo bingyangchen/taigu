@@ -98,22 +98,6 @@ test("[MKT-R13.3] shows loading slots in the card and the rest of the dashboard 
   expect(backend.requestsTo("get", "market/market-index")).toHaveLength(1);
 });
 
-test("[MKT-R13.7] shows the quotes the service worker answers from its cache", async () => {
-  backend.on("get", "market/market-index", {
-    body: QUOTES,
-    headers: { "X-Taigu-Cache-Fallback": "1" },
-  });
-  renderApp("/");
-
-  const card = await screen.findByRole("link", { name: /大盤指數/ });
-  await within(card).findByText("23,100.5");
-  expect(within(card).getByText("▲100.5 (0.44%)")).toBeVisible();
-  expect(within(card).getByText("252.5")).toBeVisible();
-  expect(within(card).getByText("▲2.5 (1.00%)")).toBeVisible();
-  expect(within(card).getAllByTestId("chart")).toHaveLength(2);
-  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
-});
-
 test.each(["回儀表板", "the browser's Back"])(
   "[MKT-R14.1] opens both summaries and today's charts from the card, then returns by %s",
   async (way) => {

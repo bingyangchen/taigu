@@ -1,30 +1,30 @@
 import { expect, test, vi } from "vitest";
 
-import { API_CACHE_NAME } from "../utils/cache";
+import { OLD_API_CACHE_NAMES } from "../utils/cache";
 import { runServiceWorker } from "./serviceWorkerScope";
 
 const API_URL = `${window.location.origin}/api/cash-dividends`;
+const FONT_URL = `${window.location.origin}/assets/font-1a2b3c.woff2`;
 
 test("runs the app's worker: it answers a page's request and keeps the response", async () => {
   const worker = await runServiceWorker();
 
-  const request = worker.requestFromPage(API_URL);
-  await worker.answerNetwork(Response.json({ data: [] }));
-  expect(await (await request.response)?.json()).toEqual({ data: [] });
+  const request = worker.requestFromPage(FONT_URL);
+  await worker.answerNetwork(new Response("font"));
+  expect(await (await request.response)?.text()).toBe("font");
   await worker.settle(request);
 
-  const cached = await worker.cacheStorage.match(API_URL, {
-    cacheName: API_CACHE_NAME,
-  });
-  expect(await cached?.json()).toEqual({ data: [] });
+  const cached = await worker.cacheStorage.match(FONT_URL, { cacheName: "fonts" });
+  expect(await cached?.text()).toBe("font");
 });
 
 test("passes a page's message to the worker with the open tabs and a reply port", async () => {
   const worker = await runServiceWorker();
   const otherTab = { id: "other", navigate: vi.fn() };
   worker.setClients([{ id: "page", navigate: vi.fn() }, otherTab]);
+  const [oldApiCacheName] = OLD_API_CACHE_NAMES;
   await (
-    await worker.cacheStorage.open(API_CACHE_NAME)
+    await worker.cacheStorage.open(oldApiCacheName)
   ).put(API_URL, Response.json({}));
 
   const { event, port } = worker.messageFromPage({ type: "CLEAR_ACCOUNT_DATA" });
@@ -32,7 +32,6 @@ test("passes a page's message to the worker with the open tabs and a reply port"
 
   expect(otherTab.navigate).toHaveBeenCalledWith("/login");
   expect(port.postMessage).toHaveBeenCalledWith("cleared");
-  expect(await worker.cacheStorage.has(API_CACHE_NAME)).toBe(false);
   expect(await worker.cacheStorage.keys()).toEqual([]);
 });
 

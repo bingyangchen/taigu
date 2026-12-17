@@ -99,7 +99,6 @@ export const login = createAsyncThunk(
   "account/login",
   async (requestBody: URLSearchParams): Promise<void> => {
     await Api.sendRequest("account/login", "post", requestBody);
-    await Api.clearCache();
   },
 );
 
@@ -110,7 +109,6 @@ export const loginWithGoogle = createAsyncThunk(
     await Api.sendRequest("account/google-login", "post", requestBody, {
       silentOnFailure: true,
     });
-    await Api.clearCache();
   },
 );
 
@@ -121,7 +119,6 @@ export const loginWithDevTestAccount = /* @__PURE__ */ createAsyncThunk(
     await Api.sendRequest("account/dev-login", "post", new URLSearchParams(), {
       silentOnFailure: true,
     });
-    await Api.clearCache();
   },
 );
 

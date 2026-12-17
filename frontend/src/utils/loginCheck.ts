@@ -2,11 +2,11 @@ import { type LoaderFunctionArgs, replace } from "react-router-dom";
 
 import { fetchAccountInfo } from "../redux/slices/AccountSlice";
 import { store } from "../redux/store";
-import { ACCOUNT_CACHE_ERROR_NAME } from "./accountCache";
 import { CONNECTION_ERROR_NAME } from "./api";
 import Env from "./env";
 import { addNetworkStatusListener, isOnline } from "./network";
 import { rememberReturnUrl } from "./returnUrl";
+import { SERVICE_WORKER_REPLY_ERROR_NAME } from "./serviceWorkerAccountData";
 
 const ATTEMPT_TIMEOUT_MS = 10_000;
 const AUTO_RESEND_DELAY_MS = 1000;
@@ -75,7 +75,7 @@ export function addLoginCheckScreenListener(listener: () => void): () => void {
 export function retryLoginCheck(): void {
   if (check === null || screenState.isRetrying) return;
 
-  // The service worker never confirmed the account data isolation, and asking again
+  // The service worker never confirmed clearing the account data, and asking again
   // from this page would fail the same way.
   if (check.needsReload) {
     window.location.reload();
@@ -152,7 +152,7 @@ function runAttempt(target: Check, startedBy: Attempt["startedBy"]): void {
         if (check === target && attempt.isActive && isLatest()) await send();
         return;
       }
-      if (errorName === ACCOUNT_CACHE_ERROR_NAME) target.needsReload = true;
+      if (errorName === SERVICE_WORKER_REPLY_ERROR_NAME) target.needsReload = true;
       endAttempt();
       return;
     }

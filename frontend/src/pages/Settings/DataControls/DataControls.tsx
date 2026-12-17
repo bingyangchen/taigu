@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect } from "react";
+import { memo, useLayoutEffect, useState } from "react";
 
 import { BeautifulBlock, BeautifulRow } from "../../../components";
 import { useAppDispatch } from "../../../redux/hooks";
@@ -17,20 +17,49 @@ function DataControls() {
   return (
     <div className={styles.main}>
       <BeautifulBlock title="交易紀錄">
-        <BeautifulRow onClick={handleExportAllTradeRecords}>
-          <div className={styles.blue}>匯出所有交易紀錄</div>
-        </BeautifulRow>
+        <ExportRow label="匯出所有交易紀錄" exportRecords={exportAllTradeRecords} />
       </BeautifulBlock>
       <BeautifulBlock title="現金股利紀錄">
-        <BeautifulRow onClick={handleExportAllCashDividendRecords}>
-          <div className={styles.blue}>匯出所有現金股利紀錄</div>
-        </BeautifulRow>
+        <ExportRow
+          label="匯出所有現金股利紀錄"
+          exportRecords={exportAllCashDividendRecords}
+        />
       </BeautifulBlock>
     </div>
   );
 }
 
 export default memo(DataControls);
+
+const EXPORT_FAILED_MESSAGE = "匯出失敗，請再試一次。";
+
+function ExportRow({
+  label,
+  exportRecords,
+}: {
+  label: string;
+  exportRecords: () => Promise<void>;
+}) {
+  const [status, setStatus] = useState<"idle" | "exporting" | "failed">("idle");
+  const handleClick = async (): Promise<void> => {
+    setStatus("exporting");
+    try {
+      await exportRecords();
+      setStatus("idle");
+    } catch {
+      setStatus("failed");
+    }
+  };
+  return (
+    <BeautifulRow
+      waiting={status === "exporting"}
+      error={status === "failed" ? EXPORT_FAILED_MESSAGE : undefined}
+      onClick={() => void handleClick()}
+    >
+      <div className={styles.blue}>{label}</div>
+    </BeautifulRow>
+  );
+}
 
 function downloadJsonFile(data: unknown, filename: string): void {
   const jsonString = JSON.stringify(data, null, 2);
@@ -45,7 +74,7 @@ function downloadJsonFile(data: unknown, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-async function handleExportAllTradeRecords(): Promise<void> {
+async function exportAllTradeRecords(): Promise<void> {
   const response = (await Api.sendRequest(
     "trade-records",
     "get",
@@ -53,7 +82,7 @@ async function handleExportAllTradeRecords(): Promise<void> {
   downloadJsonFile(response.updates, "trade-records.json");
 }
 
-async function handleExportAllCashDividendRecords(): Promise<void> {
+async function exportAllCashDividendRecords(): Promise<void> {
   const response = await Api.sendRequest("cash-dividends", "get");
   downloadJsonFile(response, "cash-dividend-records.json");
 }
