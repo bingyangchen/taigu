@@ -51,7 +51,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
    - Title: `[NNNN] <English title>`.
    - Body: the plan's "目標" paragraph. Do not link the plan file: the PR's changed files already show it, and GitHub does not resolve relative links in PR descriptions.
 
-   The PR stays a draft until the implementation is done, so CI runs no check on it until then. Then wait for the user to approve the plan.
+   The PR stays a draft until the implementation is done. Then wait for the user to approve the plan.
 
 10. When the user approves the plan in the conversation:
     - Commit every other change on the branch first, if any remains. Then set `status: approved` in the plan file, commit only that change as `Approve plan NNNN`, and push. That commit is the approval commit, which the implementation and its review compare against.
