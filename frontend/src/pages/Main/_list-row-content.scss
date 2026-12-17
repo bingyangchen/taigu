@@ -18,11 +18,30 @@
   }
 }
 
+// The link to the stock's details page (REC-R11). It is positioned so that it sits
+// above the ListRow's button, which covers the whole row, and is only as wide as its
+// text so that the rest of the row still opens the editor.
 @mixin company {
+  position: relative;
   display: flex;
   align-items: baseline;
   gap: var(--space-100);
+  width: fit-content;
+  max-width: 100%;
   min-width: 0;
+  color: inherit;
+  text-decoration: none;
+
+  &:focus-visible {
+    @include ds.focus-ring;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
 }
 
 @mixin sid {
