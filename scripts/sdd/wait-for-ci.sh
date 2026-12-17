@@ -8,6 +8,7 @@
 #   1 when the run ends with another conclusion.
 #   2 when the PR conflicts with its base branch, so no run starts.
 #   3 when the PR is a draft, or no run starts in time.
+# Any other failure of `gh` also ends the script with a nonzero code and `gh`'s own message.
 
 set -euo pipefail
 
@@ -27,7 +28,9 @@ if [ "$is_draft" = true ]; then
 fi
 
 polls=0
-while mergeable="$(gh pr view "$pr" --json mergeable --jq .mergeable)" && [ "$mergeable" = UNKNOWN ]; do
+while true; do
+    mergeable="$(gh pr view "$pr" --json mergeable --jq .mergeable)"
+    [ "$mergeable" != UNKNOWN ] && break
     polls=$((polls + 1))
     if [ "$polls" -ge "$MAX_POLLS" ]; then
         echo "GitHub has not computed whether PR #$pr can merge." >&2
@@ -41,12 +44,20 @@ if [ "$mergeable" = CONFLICTING ]; then
 fi
 
 # Opening the PR, or pushing to it, while it was a draft started runs of the same head commit
-# that skip every job and end as `skipped`, and they may show up only after it became ready.
+# that skip every job and end as `skipped` (seen on PR #368). One of them may still be in
+# progress, with no conclusion yet, when it is listed.
 polls=0
 while true; do
-    run_id="$(gh run list --workflow "$WORKFLOW_FILE" --commit "$head_commit" \
-        --json databaseId,conclusion \
-        --jq 'map(select(.conclusion != "skipped")) | first | .databaseId // empty')"
+    # Newest first, one "<run ID> <conclusion>" per line.
+    runs="$(gh run list --workflow "$WORKFLOW_FILE" --commit "$head_commit" \
+        --json databaseId,conclusion --jq '.[] | "\(.databaseId) \(.conclusion)"')"
+    run_id=""
+    while read -r listed_run_id listed_conclusion; do
+        if [ "$listed_conclusion" != skipped ]; then
+            run_id="$listed_run_id"
+            break
+        fi
+    done <<< "$runs"
     if [ -n "$run_id" ]; then
         gh run watch "$run_id" > /dev/null
         conclusion="$(gh run view "$run_id" --json conclusion --jq .conclusion)"
@@ -55,10 +66,7 @@ while true; do
                 echo "Run $run_id of $head_commit passed."
                 exit 0
                 ;;
-            skipped)
-                # A draft run that was still in progress when it was listed.
-                continue
-                ;;
+            skipped) ;;
             *)
                 echo "Run $run_id of $head_commit ended as $conclusion: gh run view $run_id --log-failed" >&2
                 exit 1
