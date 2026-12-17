@@ -126,7 +126,8 @@ class RealtimeQuoteFetcher:
         url = f"{ThirdPartyApi.realtime['stock']}{'|'.join(self.batches[batch_index])}"
         # Not verifying certificates keeps a request waiting on a reply at about
         # 55 KB instead of 0.72 MB in dev, since verifying loads the CA certificates
-        # for every connection.
+        # for every connection. Full discussion in
+        # docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
         return requests.get(
             url,
             timeout=_REALTIME_REQUEST_TIMEOUT_SECONDS,
