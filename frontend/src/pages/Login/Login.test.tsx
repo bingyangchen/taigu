@@ -58,6 +58,93 @@ test("[ACCT-R1.3] shows 正在登入 without the Google button until the sign-in
   );
 });
 
+function holdLoginCheck(): (account: unknown) => Promise<void> {
+  let resolveAccount: (account: unknown) => void = () => {};
+  sendRequest.mockImplementation((endpoint: string) => {
+    if (endpoint === "account/me") {
+      return new Promise((resolve) => {
+        resolveAccount = resolve;
+      });
+    }
+    return new Promise(() => {});
+  });
+  return (account) => act(async () => resolveAccount(account));
+}
+
+function authorizationRequestCount(): number {
+  return sendRequest.mock.calls.filter(([endpoint]) =>
+    endpoint.startsWith("account/authorization-url"),
+  ).length;
+}
+
+test("[ACCT-R1.4] goes to the dashboard without going to Google when the Google button is clicked during the login check", async () => {
+  const finishLoginCheck = holdLoginCheck();
+  renderLogin("/login");
+  const googleButton = screen.getByRole("button", { name: /使用 Google 帳號繼續/ });
+
+  fireEvent.click(googleButton);
+
+  expect(googleButton).toHaveAttribute("aria-busy", "true");
+  await finishLoginCheck({ id: "account" });
+
+  expect(await screen.findByText("儀表板")).toBeInTheDocument();
+  expect(authorizationRequestCount()).toBe(0);
+});
+
+test("[ACCT-R1.5] goes to Google once the login check finds no login when the Google button is clicked during the check", async () => {
+  const finishLoginCheck = holdLoginCheck();
+  renderLogin("/login");
+
+  fireEvent.click(screen.getByRole("button", { name: /使用 Google 帳號繼續/ }));
+  await act(async () => {});
+
+  expect(authorizationRequestCount()).toBe(0);
+
+  await finishLoginCheck(false);
+
+  await waitFor(() => expect(authorizationRequestCount()).toBe(1));
+});
+
+test("[ACCT-R1.6] goes to Google once the login check fails when the Google button is clicked during the check", async () => {
+  let failLoginCheck: (error: unknown) => void = () => {};
+  sendRequest.mockImplementation((endpoint: string) => {
+    if (endpoint === "account/me") {
+      return new Promise((_, reject) => {
+        failLoginCheck = reject;
+      });
+    }
+    return new Promise(() => {});
+  });
+  renderLogin("/login");
+
+  fireEvent.click(screen.getByRole("button", { name: /使用 Google 帳號繼續/ }));
+  await act(async () => {});
+
+  expect(authorizationRequestCount()).toBe(0);
+
+  await act(async () =>
+    failLoginCheck(new ConnectionError(new TypeError("Failed to fetch"))),
+  );
+
+  await waitFor(() => expect(authorizationRequestCount()).toBe(1));
+});
+
+test("goes to the dashboard without the dev login when the dev button is clicked during the login check", async () => {
+  const finishLoginCheck = holdLoginCheck();
+  renderLogin("/login");
+
+  fireEvent.click(screen.getByRole("button", { name: "以測試帳號登入" }));
+  await finishLoginCheck({ id: "account" });
+
+  expect(await screen.findByText("儀表板")).toBeInTheDocument();
+  expect(sendRequest).not.toHaveBeenCalledWith(
+    "account/dev-login",
+    expect.anything(),
+    expect.anything(),
+    expect.anything(),
+  );
+});
+
 test("[ACCT-R13.6] shows the login failure when checking the login state cannot reach the backend", async () => {
   sendRequest.mockRejectedValue(new ConnectionError(new TypeError("Failed to fetch")));
   renderLogin();
@@ -148,6 +235,7 @@ test("shows no error when the account session changes while starting the login",
 
   const googleButton = screen.getByRole("button", { name: /使用 Google 帳號繼續/ });
   fireEvent.click(googleButton);
+  await waitFor(() => expect(authorizationRequestCount()).toBe(1));
   await act(async () => rejectAuthorizationUrl(new SessionChangedError()));
 
   await waitFor(() => expect(googleButton).not.toHaveAttribute("aria-busy"));

@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import google from "../../assets/google.png";
@@ -57,6 +57,12 @@ function Login() {
   const [isSigningIn, setIsSigningIn] = useState(() => searchParams.has("code"));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isDevLoginWaiting, setIsDevLoginWaiting] = useState(false);
+  const [isAwaitingLoginCheck, setIsAwaitingLoginCheck] = useState(false);
+
+  // Whether the user is logged in, once the check below finishes; a failed check
+  // counts as logged out. A login button clicked before then waits for it, so a
+  // logged-in user goes to the dashboard instead of signing in again (ACCT-R1).
+  const loginCheckRef = useRef<Promise<boolean> | null>(null);
 
   // The sign-in below reads the query string after a request resolves, by which time
   // the URL may have changed.
@@ -70,9 +76,12 @@ function Login() {
         setErrorMessage(LOGIN_FAILED_MESSAGE);
       };
 
+      const loginCheck = Api.sendRequest("account/me", "get").then(Boolean);
+      loginCheckRef.current = loginCheck.catch(() => false);
+
       let isLoggedIn = false;
       try {
-        isLoggedIn = Boolean(await Api.sendRequest("account/me", "get"));
+        isLoggedIn = await loginCheck;
       } catch {
         if (searchParamsRef.current.get("code")) {
           failSignIn();
@@ -108,6 +117,11 @@ function Login() {
 
   const handleClickGoogle = async (): Promise<void> => {
     setErrorMessage(null);
+    setIsAwaitingLoginCheck(true);
+
+    // The check itself sends a logged-in user to the dashboard.
+    if (await loginCheckRef.current) return;
+    setIsAwaitingLoginCheck(false);
     try {
       await startGoogleAuthorization();
     } catch (error) {
@@ -120,6 +134,7 @@ function Login() {
   const handleClickDevTestAccount = async (): Promise<void> => {
     setErrorMessage(null);
     setIsDevLoginWaiting(true);
+    if (await loginCheckRef.current) return;
     try {
       await dispatch(loginWithDevTestAccount()).unwrap();
       navigate(consumeReturnUrl(), { replace: true });
@@ -185,7 +200,7 @@ function Login() {
                 bordered
                 round
                 className={styles.google_button}
-                waiting={isRequestingAuthorizationUrl}
+                waiting={isAwaitingLoginCheck || isRequestingAuthorizationUrl}
                 onClick={handleClickGoogle}
               >
                 <img className={styles.google_logo} src={google} alt="" />
