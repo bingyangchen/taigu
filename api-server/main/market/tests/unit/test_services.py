@@ -437,12 +437,13 @@ class TestFetchAndStoreRealtimeQuotes:
         )
         # The five symbols make one request a round. Each log gives the round, when
         # it started, its requests, the seconds they took to send, the slowest
-        # response, and its connect timeouts, read timeouts, and other failures.
+        # response, its connect timeouts, read timeouts, and other failures, and
+        # the most requests in flight.
         assert [log[1:4] + log[6:] for log in round_logs[:4]] == [
-            (1, "13:59:50", 1, 0, 1, 0),
-            (2, "13:59:51", 1, 1, 0, 0),
-            (3, "13:59:53", 1, 0, 0, 1),
-            (4, "13:59:55", 1, 0, 0, 0),
+            (1, "13:59:50", 1, 0, 1, 0, 1),
+            (2, "13:59:51", 1, 1, 0, 0, 1),
+            (3, "13:59:53", 1, 0, 0, 1, 1),
+            (4, "13:59:55", 1, 0, 0, 0, 1),
         ]
 
 

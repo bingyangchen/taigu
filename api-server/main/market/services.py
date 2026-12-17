@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from datetime import timezone as stdlib_timezone
 from itertools import count
-from threading import BoundedSemaphore, Lock
+from threading import BoundedSemaphore, Condition, Lock
 from time import monotonic, sleep
 from typing import NamedTuple
 
@@ -61,7 +61,13 @@ _REALTIME_BATCH_SIZE = 145
 # dev, 17 requests, takes about 28 seconds, almost all of it spent waiting between
 # requests, so the next round starts right after it (MKT-R1).
 _REALTIME_REQUEST_INTERVAL_SECONDS = 1.7
-# (connect, read) in seconds.
+# (connect, read) in seconds, as long as their costs allow, since a slow response
+# never overwrites newer quotes (MKT-R1). Linux gives up a connect after 6 SYN
+# retransmissions (tcp_syn_retries in dev), about 127 s, so a longer connect
+# timeout changes nothing, and 120 s still ends as a ConnectTimeout. Each request
+# waiting on a reply took about 0.72 MB in dev, mostly the CA certificates loaded
+# for every connection, so a 120 s read keeps the requests in flight under about
+# 100 MB.
 _REALTIME_REQUEST_TIMEOUT_SECONDS = (120, 120)
 # Enough threads that a request seldom waits for one: a request that does is sent
 # late, and the next one an interval after it, so the rate limit still holds.
@@ -226,6 +232,27 @@ class RealtimeQuoteFetcher:
         )
 
 
+class _RequestSlots:
+    """Caps the requests in flight, and counts them."""
+
+    def __init__(self, limit: int) -> None:
+        self._condition = Condition()
+        self._limit = limit
+        self._in_flight = 0
+
+    def take(self) -> int:
+        """Waits for a free slot and returns the requests in flight with it."""
+        with self._condition:
+            self._condition.wait_for(lambda: self._in_flight < self._limit)
+            self._in_flight += 1
+            return self._in_flight
+
+    def give_back(self) -> None:
+        with self._condition:
+            self._in_flight -= 1
+            self._condition.notify()
+
+
 class _RealtimeRound:
     """Tallies one round's requests and logs them once every request has ended."""
 
@@ -235,6 +262,7 @@ class _RealtimeRound:
         self._first_sent_at: datetime | None = None
         self._last_sent_at: datetime | None = None
         self._sent = 0
+        self._most_in_flight = 0
         self._ended = 0
         self._is_sending = True
         self._slowest_response_seconds = 0.0
@@ -242,11 +270,12 @@ class _RealtimeRound:
         self._read_timeouts = 0
         self._other_failures = 0
 
-    def add_request(self, sent_at: datetime) -> None:
+    def add_request(self, sent_at: datetime, in_flight: int) -> None:
         with self._lock:
             self._first_sent_at = self._first_sent_at or sent_at
             self._last_sent_at = sent_at
             self._sent += 1
+            self._most_in_flight = max(self._most_in_flight, in_flight)
 
     def add_response(self, seconds: float) -> None:
         with self._lock:
@@ -281,7 +310,7 @@ class _RealtimeRound:
         logger.info(
             "Realtime round %d started at %s: %d requests sent over %.1f s, slowest "
             "response %.1f s, %d connect timeouts, %d read timeouts, %d other "
-            "failures.",
+            "failures, at most %d requests in flight.",
             self._number,
             self._first_sent_at.strftime("%H:%M:%S"),
             self._sent,
@@ -290,6 +319,7 @@ class _RealtimeRound:
             self._connect_timeouts,
             self._read_timeouts,
             self._other_failures,
+            self._most_in_flight,
         )
 
 
@@ -305,28 +335,28 @@ def fetch_and_store_realtime_quotes() -> None:
         len(fetcher.batches),
         end_at.strftime("%H:%M"),
     )
-    free_threads = BoundedSemaphore(_REALTIME_MAX_REQUESTS_IN_FLIGHT)
+    request_slots = _RequestSlots(_REALTIME_MAX_REQUESTS_IN_FLIGHT)
     next_request_at = monotonic()
     with ThreadPoolExecutor(max_workers=_REALTIME_MAX_REQUESTS_IN_FLIGHT) as executor:
         for round_number in count(1):
             round_ = _RealtimeRound(round_number)
             for batch_index in range(len(fetcher.batches)):
                 sleep(max(0.0, next_request_at - monotonic()))
-                free_threads.acquire()
+                in_flight = request_slots.take()
                 sent_at = timezone.localtime()
                 if sent_at >= end_at:
-                    free_threads.release()
+                    request_slots.give_back()
                     round_.end_sending()
                     logger.info("Stopped sending realtime requests at %s.", end_at)
                     return
-                round_.add_request(sent_at)
+                round_.add_request(sent_at, in_flight)
                 executor.submit(
                     _fetch_and_store_realtime_batch,
                     fetcher,
                     batch_index,
                     sent_at,
                     round_,
-                    free_threads,
+                    request_slots,
                 )
                 next_request_at = monotonic() + _REALTIME_REQUEST_INTERVAL_SECONDS
             round_.end_sending()
@@ -337,7 +367,7 @@ def _fetch_and_store_realtime_batch(
     batch_index: int,
     sent_at: datetime,
     round_: _RealtimeRound,
-    free_threads: BoundedSemaphore,
+    request_slots: _RequestSlots,
 ) -> None:
     try:
         started_at = monotonic()
@@ -361,7 +391,7 @@ def _fetch_and_store_realtime_batch(
         )
     finally:
         connections.close_all()
-        free_threads.release()
+        request_slots.give_back()
         round_.end_request()
 
 
