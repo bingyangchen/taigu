@@ -138,6 +138,12 @@ def test_stops_when_the_pr_conflicts_with_its_base(tmp_path: Path) -> None:
     assert result.returncode == 2
 
 
+def test_stops_when_github_never_computes_mergeable(tmp_path: Path) -> None:
+    result = _run_script(tmp_path, mergeable=["UNKNOWN"])
+
+    assert result.returncode == 3
+
+
 def test_stops_when_the_pr_is_a_draft(tmp_path: Path) -> None:
     result = _run_script(tmp_path, pr_state=[f"true {_HEAD_COMMIT}"])
 

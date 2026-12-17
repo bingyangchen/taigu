@@ -7,7 +7,8 @@
 #   0 when the run ends as `success`.
 #   1 when the run ends with another conclusion.
 #   2 when the PR conflicts with its base branch, so no run starts.
-#   3 when the PR is a draft, its head is not the local HEAD in time, or no run starts in time.
+#   3 when the PR is a draft, or in time its head does not become the local HEAD, GitHub does not
+#     compute whether it can merge, or no run starts.
 # Any other failure of `gh` also ends the script with a nonzero code and `gh`'s own message.
 
 set -euo pipefail

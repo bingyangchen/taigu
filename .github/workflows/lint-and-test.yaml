@@ -82,7 +82,7 @@ jobs:
         run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node --test /workspace/scripts/sdd/frontend_scenarios.test.cjs
       - name: Read frontend scenario references
         run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node /workspace/scripts/sdd/frontend_scenarios.cjs /app > /tmp/frontend-scenarios.json
-      - name: Test the scenario check
+      - name: Test the sdd scripts
         run: pytest -p no:cacheprovider scripts/sdd
       - name: Run the scenario check
         run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json
