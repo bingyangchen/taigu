@@ -7,9 +7,10 @@ from pathlib import Path
 _SCRIPT = Path(__file__).parent / "wait-for-ci.sh"
 _HEAD_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
-# Stands in for `gh`. It checks the arguments that wait-for-ci.sh relies on, and prints what the
-# real `gh` prints after applying each call's `--jq` filter: the next answer of the call's kind
-# from the scenario file, repeating the last one when the list runs out.
+# Stands in for `gh`. It checks that `run list` gets the full head commit and that `run watch` gets
+# no `--exit-status`, and prints what the real `gh` prints after applying each call's `--jq`
+# filter: the next answer of the call's kind from the scenario file, repeating the last one when
+# the list runs out.
 _FAKE_GH = f"""\
 import json
 import sys
@@ -120,7 +121,12 @@ def test_stops_when_only_draft_runs_exist(tmp_path: Path) -> None:
 
 
 def test_stops_when_gh_fails_while_reading_mergeable(tmp_path: Path) -> None:
-    result = _run_script(tmp_path, mergeable=[None])
+    result = _run_script(
+        tmp_path,
+        mergeable=[None],
+        run_list=["222 success"],
+        conclusion_of_222=["success"],
+    )
 
     assert result.returncode not in (0, 2, 3)
     assert "gh failed" in result.stderr
