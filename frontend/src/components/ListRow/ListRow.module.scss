@@ -23,6 +23,8 @@
   & > .content {
     display: contents;
   }
+  // The button covers the whole row but keeps `z-index: auto`, so a positioned
+  // element in the content, such as a link, sits above it and takes its own clicks.
   & > .mask {
     position: absolute;
     top: 0;

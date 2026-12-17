@@ -21,8 +21,8 @@
 // WCAG 2.5.8's minimum target size, which the link's one line of text falls short of.
 $-company-link-min-height: 24px;
 
-// The link to the stock's details page (REC-R11). It is positioned so that it sits
-// above the ListRow's button, which covers the whole row, and is only as wide as its
+// The link to the stock's details page (REC-R11). It is positioned to sit above the
+// ListRow's button (see `.mask` in ListRow.module.scss), and is only as wide as its
 // text so that the rest of the row still opens the editor.
 @mixin company {
   position: relative;
