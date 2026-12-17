@@ -78,7 +78,7 @@ depends_on: []
 ## 做法要點
 
 - 只改前端。
-- 新版 worker 刪除舊 API cache 與回覆 `CHECK_ACCOUNT_CACHE` 的時機與原因，以及這兩段程式要一直保留的原因（見「決策」的「前端不再確認 Service Worker 支援帳號資料隔離」），實作時寫在 `service-worker.ts` 裡負責刪除舊 API cache 的函式旁的註解。
+- 新版 worker 刪除舊 API cache 與回覆 `CHECK_ACCOUNT_CACHE` 的時機與原因，以及這兩段程式要一直保留的原因（見「決策」的「前端不再確認 Service Worker 支援帳號資料隔離」），實作時分別寫在 `service-worker.ts` 裡這兩段程式旁的註解。
 - 舊版 worker 在新版啟用之後，仍可能把進行中的 request 的回應寫進 API cache（見 `service-worker.ts` 的 `activate`），所以新版 worker 除了在啟用時刪除舊的 API cache，收到 `CLEAR_ACCOUNT_DATA` 時也刪除一次，讓登出之後 Cache Storage 裡不留下前一個帳號的回應（ACCT-R17）。兩處呼叫同一個函式。這仍擋不下一種情況（見 architecture.md 的「Service Worker 與帳號資料」）：舊版 worker 在新版啟用之前送出的 request，到使用者登出之後才收到回應，這筆回應會留到下一次清除帳號資料或下一版 worker 啟用時才刪掉。新版 worker 沒辦法讓已經被取代的舊版 worker 停止寫入，而且這只會在新版 worker 啟用時發生一次，所以接受。
 - 舊版前端也可能在新版 worker 底下執行，所以新版 worker 照舊回覆 `CHECK_ACCOUNT_CACHE`。舊版前端的頁面只有在新版 worker 開始安裝之前就設好 `onupdatefound`，才會在新版啟用時重新整理（`serviceWorkerRegistration.ts`），而頁面要等 `load` 與 `register()` 完成才會設好，所以部署之後第一次開啟 Taigu 的那個頁面可能來不及設好。這種頁面送出 request 之前會向新版 worker 確認隔離，新版 worker 不回覆的話，每個 request 都會等 2 秒後失敗，顯示「無法完成操作，請重新整理後再試一次。」。這種情況多常發生還沒實測，所以新版 worker 照舊回覆 `isolated`；新版 worker 不 cache API 回應，這個回覆也符合事實。
 - `CLEAR_ACCOUNT_DATA` 的名稱與回覆的 `cleared` 都不變，這樣新版前端在仍支援隔離的舊版 worker 底下執行時，舊版 worker 也會刪除自己的 API cache。
