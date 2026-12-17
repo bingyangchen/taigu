@@ -328,6 +328,21 @@ describe("editing records", () => {
     expect(field("費用與稅")).toHaveValue("855");
     expect(getCurrentPath()).toBe("/records");
   });
+
+  test("[REC-R11.3] opens the stock's details from the stock in a row", async () => {
+    renderAppWithRecords("/records", { viewport: DESKTOP, ...REC_R15_1_RECORDS });
+    await waitForMainToLoad();
+    const row = (
+      await screen.findByRole("button", { name: /2330台積電買進/u })
+    ).closest("[data-scroll-anchor]") as HTMLElement;
+
+    await user.click(within(row).getByRole("link", { name: /^2330\s*台積電$/u }));
+    // A ripple the click started would open the editor once it ends.
+    endRipples();
+
+    expect(getCurrentPath()).toBe("/market/2330");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });
 
 describe("the add menu", () => {

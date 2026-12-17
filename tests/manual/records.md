@@ -12,7 +12,43 @@
 docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "import datetime; from main.account.models import User; from main.trade_record.models import TradeRecord; from main.cash_dividend.models import CashDividendRecord; from main.core.models import DataChangeLog; u = User.objects.get(email='<你的 email>'); TradeRecord.objects.filter(owner=u).delete(); CashDividendRecord.objects.filter(owner=u).delete(); DataChangeLog.objects.filter(user=u).delete(); [CashDividendRecord.objects.create(owner=u, security_id='2330', deal_time=datetime.date(2024, 1, 1) + datetime.timedelta(days=i), cash_dividend=100 + i) for i in range(40)]"
 ```
 
-下面三節的步驟要數列表的列數時，都在 Chrome DevTools 的 Console 執行 `document.querySelectorAll('[class*="record_row"]').length`。
+REC-R16.1 到 REC-R16.3 的步驟要數列表的列數時，都在 Chrome DevTools 的 Console 執行 `document.querySelectorAll('[class*="record_row"]').length`。
+
+## REC-R11.1 在窄版點歷史紀錄頁的一列
+
+點列之後換到編輯頁，由 unit test 驗證；點證券代號與公司名稱以外的地方時，實際點到的是列而不是連到個股詳情頁的連結，要在真實瀏覽器確認，因為 jsdom 沒有版面，unit test 只能直接點列。
+
+1. 確認帳號有一筆 2330 台積電的交易紀錄，沒有的話先新增一筆。
+2. 用 device toolbar 把可用畫面設成 390 × 844。
+3. 開啟 `https://local.taigu.tw/records`。
+4. 點這一列「台積電」同一行右邊的空白。
+5. 按瀏覽器的上一頁。
+6. 點這一列的買賣別標籤。
+
+預期：第 4 步與第 6 步之後，畫面都換到網址是 `/records/trade/<這筆紀錄的 id>/edit` 的編輯頁。
+
+## REC-R11.2 在寬版點歷史紀錄頁的一列
+
+點列之後開啟編輯器視窗，由 unit test 驗證；點證券代號與公司名稱以外的地方時，實際點到的是列而不是連到個股詳情頁的連結，要在真實瀏覽器確認，因為 jsdom 沒有版面，unit test 只能直接點列。
+
+1. 確認帳號有一筆 2330 台積電的交易紀錄，沒有的話先新增一筆。
+2. 以 1280 × 800 的可用畫面開啟 `https://local.taigu.tw/records`。
+3. 點這一列「台積電」右邊的空白。
+
+預期：歷史紀錄頁上方出現標題是「編輯交易紀錄」的編輯器視窗，網址的路徑仍是 `/records`。
+
+## REC-R11.3 點證券代號或公司名稱
+
+點連結之後換到個股詳情頁、沒有開啟編輯器，由 unit test 驗證；連結實際蓋在列上、點得到，要在真實瀏覽器確認，因為 jsdom 沒有版面，unit test 只能直接點連結。
+
+1. 確認帳號有一筆 2330 台積電的交易紀錄，沒有的話先新增一筆。
+2. 以 1280 × 800 的可用畫面開啟 `https://local.taigu.tw/records`。
+3. 點這一列的「台積電」。
+4. 按瀏覽器的上一頁。
+5. 用 device toolbar 把可用畫面設成 390 × 844。
+6. 點這一列的「台積電」。
+
+預期：第 3 步與第 6 步之後，畫面都換到網址是 `/market/2330` 的個股詳情頁，前端沒有開啟編輯器。
 
 ## REC-R16.1 紀錄超過 15 筆
 
