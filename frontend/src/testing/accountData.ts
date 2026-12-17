@@ -28,8 +28,7 @@ const LEFT_TRADE_RECORD: TradeRecord = {
 /**
  * Leaves in the browser the account data that ACCT-R17 lists, where the app keeps it:
  * the trade records and their sync progress in IndexedDB, a favorite in the store,
- * the recently opened stocks in `localStorage`, and a return URL. The service worker
- * keeps no account data (service-worker.test.tsx).
+ * the recently opened stocks in `localStorage`, and a return URL.
  */
 export async function leaveAccountData(store: AppStore): Promise<void> {
   await LocalDatabase.prepareForAccount(TEST_ACCOUNT.id);

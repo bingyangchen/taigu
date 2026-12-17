@@ -1247,7 +1247,6 @@ function Details() {
                 </RoundButton>
               </div>
             )}
-            {/* FAV-R1: without the favorites, the page cannot tell which heart to show. */}
             {favoritesStatus === "ready" && (
               <RoundButton
                 size="l"

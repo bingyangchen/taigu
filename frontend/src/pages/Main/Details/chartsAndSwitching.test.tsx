@@ -562,7 +562,6 @@ test("[STOCK-R19.2] says the closes could not be fetched", async () => {
   // Today's price alone would draw a point.
   expect(within(chart).queryByTestId("chart")).not.toBeInTheDocument();
   expect(within(chart).queryByText("目前沒有歷史價格資料")).not.toBeInTheDocument();
-  // STOCK-R5's range change would follow the range's name.
   expect(
     document.querySelector(`.${detailsStyles.chart_caption}`),
   ).toBeEmptyDOMElement();

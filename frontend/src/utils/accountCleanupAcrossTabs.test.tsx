@@ -103,8 +103,6 @@ test.each([
 });
 
 test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it without starting another", async () => {
-  // The service worker holds its reply, which holds the cleanup, until the test
-  // releases it.
   let releaseWorkerCleanup = (): void => {};
   const workerCleanup = new Promise<void>(
     (resolve) => (releaseWorkerCleanup = resolve),

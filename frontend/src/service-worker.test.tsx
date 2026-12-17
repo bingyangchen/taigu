@@ -17,7 +17,6 @@ beforeEach(async () => {
   worker = await runServiceWorker();
 });
 
-/** What a worker from before plan 0026 left in the browser for account A. */
 async function leaveOldApiCaches(): Promise<void> {
   for (const name of OLD_API_CACHE_NAMES) {
     await (
@@ -66,8 +65,6 @@ test("[ACCT-R17.1] deletes older workers' API caches when it takes over", async 
   await expectNoOldApiCache();
 });
 
-// A frontend from before plan 0026 asks this before every request, and stops when no
-// answer comes.
 test("tells an older frontend that it keeps no account's responses", async () => {
   const { event, port } = worker.messageFromPage({ type: "CHECK_ACCOUNT_CACHE" });
   await worker.settle(event);

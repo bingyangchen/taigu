@@ -15,7 +15,6 @@ interface Props {
   // loading icon covers its text.
   waiting?: boolean;
 
-  /** Why the row's last action failed, shown under its text. */
   error?: string;
 }
 

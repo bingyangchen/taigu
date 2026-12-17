@@ -33,7 +33,6 @@ export default memo(DataControls);
 
 const EXPORT_FAILED_MESSAGE = "匯出失敗，請再試一次。";
 
-/** A row that downloads the records `exportRecords` reads (REC-R20). */
 function ExportRow({
   label,
   exportRecords,
