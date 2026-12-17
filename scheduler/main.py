@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.jobstores.memory import MemoryJobStore
 from apscheduler.schedulers.background import BackgroundScheduler
-from jobs import add_jobs
+from jobs import add_jobs, stop_long_running_commands
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -21,6 +21,7 @@ shutdown_event = threading.Event()
 def cleanup_threads(signum, frame) -> None:  # noqa: ANN001
     logger.info("Shutting down gracefully...")
     shutdown_event.set()
+    stop_long_running_commands()
     if scheduler:
         scheduler.shutdown(wait=True)
     sys.exit(0)
