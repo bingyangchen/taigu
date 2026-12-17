@@ -11,6 +11,8 @@ permissions:
 
 # Every job below except detect-changes is a required status check in the main ruleset,
 # matched by job name: update the ruleset when adding a job or renaming one.
+# Every job must skip on a draft PR, through the draft `if` or `needs: detect-changes`, because
+# scripts/sdd/wait-for-ci.sh tells a draft run apart by its `skipped` conclusion.
 jobs:
   detect-changes:
     name: Detect file changes

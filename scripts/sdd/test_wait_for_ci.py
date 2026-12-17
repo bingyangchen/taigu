@@ -10,7 +10,8 @@ _HEAD_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 # Stands in for `gh`. It checks that `run list` gets the full head commit and that `run watch` gets
 # no `--exit-status`, and prints what the real `gh` prints after applying each call's `--jq`
 # filter: the next answer of the call's kind from the scenario file, repeating the last one when
-# the list runs out.
+# the list runs out. Like the real `gh`, `run view` gives an empty conclusion until `run watch`
+# has waited for that run.
 _FAKE_GH = f"""\
 import json
 import sys
@@ -32,8 +33,14 @@ elif arguments[:2] == ["run", "list"]:
 elif arguments[:2] == ["run", "watch"]:
     if "--exit-status" in arguments:
         sys.exit("run watch got --exit-status")
+    scenario.setdefault("watched", []).append(arguments[2])
+    with open(scenario_path, "w") as scenario_file:
+        json.dump(scenario, scenario_file)
     sys.exit(0)
 elif arguments[:2] == ["run", "view"]:
+    if arguments[2] not in scenario.get("watched", []):
+        print("")
+        sys.exit(0)
     kind = "conclusion_of_" + arguments[2]
 else:
     sys.exit("unexpected gh call: " + " ".join(arguments))

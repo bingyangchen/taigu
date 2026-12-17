@@ -44,8 +44,8 @@ if [ "$mergeable" = CONFLICTING ]; then
 fi
 
 # Opening the PR, or pushing to it, while it was a draft started runs of the same head commit
-# that skip every job and end as `skipped` (seen on PR #368). One of them may still be in
-# progress, with no conclusion yet, when it is listed.
+# that skip every job, as the workflow's header comment requires, and end as `skipped` (seen on
+# PR #368). One of them may still be in progress, with no conclusion yet, when it is listed.
 polls=0
 while true; do
     # Newest first, one "<run ID> <conclusion>" per line.
