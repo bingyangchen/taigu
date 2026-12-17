@@ -2,12 +2,12 @@
 # Waits for the `Lint and test` run that checks a ready-for-review PR's head commit, for the rule
 # in "Rules That Apply Everywhere" in .agents/skills/sdd/SKILL.md.
 #
-# Usage: scripts/sdd/wait-for-ci.sh <PR number>
+# Usage: scripts/sdd/wait-for-ci.sh <PR number>, run on the branch's local checkout after pushing.
 # Exits with:
 #   0 when the run ends as `success`.
 #   1 when the run ends with another conclusion.
 #   2 when the PR conflicts with its base branch, so no run starts.
-#   3 when the PR is a draft, or no run starts in time.
+#   3 when the PR is a draft, its head is not the local HEAD in time, or no run starts in time.
 # Any other failure of `gh` also ends the script with a nonzero code and `gh`'s own message.
 
 set -euo pipefail
@@ -19,13 +19,27 @@ readonly MAX_POLLS=60
 
 pr="${1:?Usage: $0 <PR number>}"
 
-pr_state="$(gh pr view "$pr" --json isDraft,headRefOid --jq '"\(.isDraft) \(.headRefOid)"')"
-is_draft="${pr_state% *}"
-head_commit="${pr_state#* }"
-if [ "$is_draft" = true ]; then
-    echo "PR #$pr is still a draft, so no job runs." >&2
-    exit 3
-fi
+head_commit="$(git rev-parse HEAD)"
+
+# GitHub moves the PR's head to a pushed commit in the background, so right after a push the PR
+# may still show the previous commit and its runs.
+polls=0
+while true; do
+    pr_state="$(gh pr view "$pr" --json isDraft,headRefOid --jq '"\(.isDraft) \(.headRefOid)"')"
+    is_draft="${pr_state% *}"
+    pr_head="${pr_state#* }"
+    if [ "$is_draft" = true ]; then
+        echo "PR #$pr is still a draft, so no job runs." >&2
+        exit 3
+    fi
+    [ "$pr_head" = "$head_commit" ] && break
+    polls=$((polls + 1))
+    if [ "$polls" -ge "$MAX_POLLS" ]; then
+        echo "PR #$pr's head is $pr_head, not the local HEAD $head_commit. Push the branch first." >&2
+        exit 3
+    fi
+    sleep "$POLL_INTERVAL_SECONDS"
+done
 
 polls=0
 while true; do

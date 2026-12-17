@@ -6,6 +6,7 @@ from pathlib import Path
 
 _SCRIPT = Path(__file__).parent / "wait-for-ci.sh"
 _HEAD_COMMIT = "0123456789abcdef0123456789abcdef01234567"
+_PREVIOUS_COMMIT = "fedcba9876543210fedcba9876543210fedcba98"
 
 # Stands in for `gh`. It checks that `run list` gets the full head commit and that `run watch` gets
 # no `--exit-status`, and prints what the real `gh` prints after applying each call's `--jq`
@@ -63,6 +64,10 @@ def _run_script(
     fake_gh = tmp_path / "gh"
     fake_gh.write_text(f"#!{sys.executable}\n{_FAKE_GH}")
     fake_gh.chmod(0o755)
+    # Stands in for `git rev-parse HEAD` on the pushed branch.
+    fake_git = tmp_path / "git"
+    fake_git.write_text(f"#!/bin/sh\necho {_HEAD_COMMIT}\n")
+    fake_git.chmod(0o755)
     (tmp_path / "gh.json").write_text(json.dumps(scenario))
     return subprocess.run(
         ["bash", str(_SCRIPT), "368"],
@@ -98,6 +103,24 @@ def test_ignores_a_draft_run_that_was_still_in_progress(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert "222" in result.stdout
+
+
+def test_waits_until_the_pr_head_is_the_pushed_commit(tmp_path: Path) -> None:
+    result = _run_script(
+        tmp_path,
+        pr_state=[f"false {_PREVIOUS_COMMIT}", f"false {_HEAD_COMMIT}"],
+        run_list=["222 success"],
+        conclusion_of_222=["success"],
+    )
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_stops_when_the_pr_head_never_becomes_the_local_head(tmp_path: Path) -> None:
+    result = _run_script(tmp_path, pr_state=[f"false {_PREVIOUS_COMMIT}"])
+
+    assert result.returncode == 3
+    assert "Push the branch" in result.stderr
 
 
 def test_fails_when_the_run_fails(tmp_path: Path) -> None:
