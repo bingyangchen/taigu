@@ -12,7 +12,7 @@
 docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "import datetime; from main.account.models import User; from main.trade_record.models import TradeRecord; from main.cash_dividend.models import CashDividendRecord; from main.core.models import DataChangeLog; u = User.objects.get(email='<你的 email>'); TradeRecord.objects.filter(owner=u).delete(); CashDividendRecord.objects.filter(owner=u).delete(); DataChangeLog.objects.filter(user=u).delete(); [CashDividendRecord.objects.create(owner=u, security_id='2330', deal_time=datetime.date(2024, 1, 1) + datetime.timedelta(days=i), cash_dividend=100 + i) for i in range(40)]"
 ```
 
-下面三節的步驟要數列表的列數時，都在 Chrome DevTools 的 Console 執行 `document.querySelectorAll('[class*="record_row"]').length`。
+REC-R16.1 到 REC-R16.3 的步驟要數列表的列數時，都在 Chrome DevTools 的 Console 執行 `document.querySelectorAll('[class*="record_row"]').length`。
 
 ## REC-R11.1 在窄版點歷史紀錄頁的一列
 
