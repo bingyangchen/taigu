@@ -1,7 +1,7 @@
 ---
 id: "0026"
 title: remove-api-cache
-status: draft
+status: approved
 specs:
   - docs/specs/architecture.md
   - docs/specs/market-data.md
