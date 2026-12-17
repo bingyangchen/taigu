@@ -5,7 +5,7 @@ import React, {
   useLayoutEffect,
   useState,
 } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import {
   CashDividendRecordEditor,
@@ -170,12 +170,15 @@ function Records() {
                           editPath={getEditPath(record)}
                         >
                           <div className={styles.record_row}>
-                            <span className={styles.company}>
+                            <Link
+                              className={styles.company}
+                              to={`${Env.frontendRootPath}market/${record.sid}`}
+                            >
                               <span className={styles.sid}>{record.sid}</span>
                               <span className={styles.company_name}>
                                 {record.company_name}
                               </span>
-                            </span>
+                            </Link>
                             <span className={styles.record_metrics}>
                               <span
                                 className={`${styles.record_type} ${

@@ -1,5 +1,5 @@
 import React, { memo, MouseEventHandler, useLayoutEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import {
   DollarSign,
@@ -121,12 +121,15 @@ function Plans() {
                   >
                     <div className={styles.plan_row}>
                       <span className={styles.identity}>
-                        <span className={styles.company}>
+                        <Link
+                          className={styles.company}
+                          to={`${Env.frontendRootPath}market/${plan.sid}`}
+                        >
                           <span className={styles.sid}>{plan.sid}</span>
                           <span className={styles.company_name}>
                             {plan.company_name}
                           </span>
-                        </span>
+                        </Link>
                         <span className={styles.plan_hint}>買賣計畫</span>
                       </span>
                       <span className={styles.plan_metrics}>
