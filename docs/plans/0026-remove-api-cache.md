@@ -26,7 +26,7 @@ depends_on: []
 - 前端移除下面這些只為 API cache 存在的程式：送出 request 前確認 service worker 支援帳號資料隔離的檢查（`ensureAccountCacheIsolation`）、`_account_session` 查詢參數、`API_CACHE_PATHS`、`X-Taigu-Cache-Fallback` 與 `onCacheFallback`、`StockInfoSlice` 依 `isCached` 的處理，以及清除帳號資料時由頁面刪除 API cache 的 `Api.clearCache`。清除帳號資料時，前端照舊通知 service worker 把其他分頁換到登入頁（`CLEAR_ACCOUNT_DATA`），並照舊等它回覆。
 - 大盤指數的盤中行情與歷史收盤指數照 MKT-R13、MKT-R14 與 MKT-R24 處理。
 - 個股詳情頁的走勢圖照 STOCK-R19 顯示取得失敗與「重試」。
-- 個股詳情頁在讀取自選股失敗時，照 FAV-R1 不顯示愛心按鈕；自選股還在載入時，照 `ui-guidelines.md` 的「回饋」在愛心的位置顯示 skeleton。現在這兩種情況都顯示空心愛心，原本 service worker 多半會改用 cache 裡的自選股，所以不常出現，拿掉 cache 之後會更常出現。自選股還在載入的情況，只會發生在使用者在「關注」分頁點「重試」、後端還沒回應前就開啟個股詳情頁時，因為開啟 Taigu 時，`Main` 的 loading 畫面會等自選股有回應才消失。
+- 個股詳情頁在讀取自選股失敗時，照 FAV-R1 不顯示愛心按鈕。現在這種情況顯示空心愛心，原本 service worker 多半會改用 cache 裡的自選股，所以不常出現，拿掉 cache 之後會更常出現。個股詳情頁沒有自選股還在載入的狀態：開啟 Taigu 時，`Main` 的 loading 畫面會等自選股有回應才消失；使用者點「重試」之後、後端回應之前，`selectLoadStatus` 也把自選股算成讀取失敗。
 - 資料控制頁的兩個匯出照 REC-R20 顯示匯出中，讀取失敗時提示匯出失敗。
 - 刪除原本檢查 cache 回應的 test，這些 test 標注的情境 ID（MKT-R13.7、MKT-R24.5、REC-R29.3）已經在這個分支從 spec 拿掉。
 - 改寫 `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2：新版 service worker 不保存帳號資料，原本確認 Cache Storage 裡的 `api-cache-v2` 被刪除的步驟，改成確認更新到新版 worker 之後，Cache Storage 沒有 `api-cache-v2`，也沒有任何 API 的回應。
