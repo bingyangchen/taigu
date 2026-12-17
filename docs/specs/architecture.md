@@ -370,7 +370,7 @@ sequenceDiagram
 
 ### Service Worker 與帳號資料
 
-前端清除帳號資料時，依下圖請 service worker 把其他分頁換到登入頁：
+前端清除帳號資料時，依下圖請 service worker 把其他分頁換到登入頁，並刪除舊版 worker 留下的 API cache：
 
 ```mermaid
 sequenceDiagram
@@ -379,6 +379,7 @@ sequenceDiagram
   participant P as 其他分頁
   F->>W: 通知清除帳號資料
   W->>P: 重新開啟登入頁
+  W->>W: 刪除舊版 worker 留下的 API cache
   alt 確認清除完成
     W-->>F: 回覆清除完成
   else 未確認清除完成
