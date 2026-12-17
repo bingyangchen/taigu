@@ -1,9 +1,9 @@
 """Checks that every requirement in docs/specs/ has a scenario, and every scenario a test
 or a section in tests/manual/.
 
-With --allow-untested-scenarios, as in `make test` and on a draft PR, a scenario with
-neither is only a warning, and plans still in docs/plans/ are accepted. Without the
-option, as on a PR that is ready for review, both are problems.
+With --allow-untested-scenarios, as in `make test`, a scenario with neither is only a
+warning, and plans still in docs/plans/ are accepted. Without the option, as in CI, both
+are problems.
 
 The rules are in .agents/skills/sdd/references/spec-conventions.md.
 """

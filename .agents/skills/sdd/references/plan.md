@@ -42,7 +42,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
 6. Edit the specs on this branch so they read as they will once the plan is done: requirements, scenarios, rationales, glossary rows, diagrams, and `architecture.md` sections, following `references/spec-conventions.md`. Update `roadmap.md` on this branch too, as "Updating the Roadmap for a Plan or a Change" in `references/roadmap-conventions.md` describes, so the plan leaves no roadmap edit to the implementation.
    - Write a decision's rationale where `references/spec-conventions.md` places the decision, next to what it explains, only where "Rationales" in `references/spec-conventions.md` calls for one; a rationale that belongs in a code comment is written by the implementation. Its link to the archived plan opens only after the implementation archives the plan.
    - Leave the code, the tests, and the steps in `tests/manual/` to the implementation, which also updates the steps and the tests' assertions.
-   - Tests and `tests/manual/` sections that name an existing scenario are the one exception, because the scenario check matches them to the specs and would fail on the branch, on a draft PR included:
+   - Tests and `tests/manual/` sections that name an existing scenario are the one exception, because the scenario check matches them to the specs and would fail on the branch, even locally:
      - When the branch renames a scenario, rename its `tests/manual/` heading.
      - When it removes a scenario, or renumbers one because its requirement moves to a split-off spec, remove or rename every test mark and `tests/manual/` section that names it.
 7. Run the doc review (see `references/review.md`) with the branch's changes under `docs/specs/` as the changes. Its inputs are the plan file, those changes, and the drafts the plan lists in "設計稿". Handle the findings as "Handling Findings" in `references/review.md` describes for a plan.
@@ -51,7 +51,7 @@ For `draft`, `approved`, and `done`, the plan's frontmatter `status` is the sour
    - Title: `[NNNN] <English title>`.
    - Body: the plan's "目標" paragraph. Do not link the plan file: the PR's changed files already show it, and GitHub does not resolve relative links in PR descriptions.
 
-   The PR stays a draft until the implementation is done (see `references/spec-conventions.md` for what CI checks while it is a draft). Then wait for the user to approve the plan.
+   The PR stays a draft until the implementation is done, so CI runs no check on it until then. Then wait for the user to approve the plan.
 
 10. When the user approves the plan in the conversation:
     - Commit every other change on the branch first, if any remains. Then set `status: approved` in the plan file, commit only that change as `Approve plan NNNN`, and push. That commit is the approval commit, which the implementation and its review compare against.
