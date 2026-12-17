@@ -67,7 +67,7 @@ _REALTIME_REQUEST_INTERVAL_SECONDS = 1.7
 # timeout changes nothing, and 120 s still ends as a ConnectTimeout. Each request
 # waiting on a reply took about 0.72 MB in dev, mostly the CA certificates loaded
 # for every connection, so a 120 s read keeps the requests in flight under about
-# 100 MB.
+# 100 MB. Full discussion in docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
 _REALTIME_REQUEST_TIMEOUT_SECONDS = (120, 120)
 # Enough threads that a request seldom waits for one: a request that does is sent
 # late, and the next one an interval after it, so the rate limit still holds.
