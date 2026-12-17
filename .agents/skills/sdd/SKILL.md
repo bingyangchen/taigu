@@ -92,12 +92,13 @@ If the list is empty, go on without asking anything. Otherwise settle each item 
 - Never rename a branch that has an open PR, because GitHub closes a PR whose head branch is renamed.
 - Never rebase or force-push a branch that holds a plan, whether a `plan/` branch or a `change/` branch that switched to the plan path: merge `main` into it instead, and on GitHub use only "Update with merge commit". Rebasing rewrites the approval commit that the PR body links and that the implementation's review compares against.
 - Commit and push whenever you consider a piece of work done, without waiting for the user's instruction, including before every round of either review, the doc review or the code review, as `references/review.md` describes.
-- The branch's first push opens its PR as a GitHub draft (`gh pr create --draft`); tell the user each time you open a PR. The PR leaves draft only when the procedure says so.
+- The branch's first push opens its PR as a GitHub draft (`gh pr create --draft`), and the PR leaves draft only when the procedure says so.
+- Tell the user each time you open a PR.
 - After you mark a PR ready for review (`gh pr ready`), tell the user that it is ready for review only once a `Lint and test` run of its head commit ends as `success`. That workflow runs no job on a draft PR, so wait for the run as follows:
-  - Before waiting, check `gh pr view --json mergeable`. No run starts while it shows `CONFLICTING`, so merge `main` into the branch, run the checks again, push, and wait for a run of the new head commit.
+  - Before waiting, check `gh pr view --json mergeable`, again every few seconds while it shows `UNKNOWN`. No run starts while it shows `CONFLICTING`.
   - List the runs with `gh run list --workflow lint-and-test.yaml --commit <head commit> --json databaseId,status,conclusion`, wait for each with `gh run watch <run ID>`, and read its conclusion with `gh run view <run ID> --json conclusion`, not from the exit code. Do not wait with `gh pr checks --watch`, which counts the checks that a draft skipped as passed.
   - A run that ends as `skipped` started while the PR was still a draft, even one that `gh run list` shows only after you marked the PR ready, so wait for the next run.
-  - If the run ends with any conclusion other than `success` or `skipped`, fix the cause, run the checks again, push, and wait for a run of the new head commit.
+  - If it shows `CONFLICTING`, or the run ends with any conclusion other than `success` or `skipped`, fix the cause, by merging `main` into the branch for a conflict, run the checks again, push, and wait for a run of the new head commit.
   - If you cannot resolve the conflict or fix the failure yourself, or the failure does not come from the branch, stop and tell the user.
 - After every PR merges, `main` must work. There is no size cap on a plan or a change; split by what can ship on its own.
 - These rules constrain PR content, not commit structure. Humans may commit on any branch; number and order of commits do not matter.
