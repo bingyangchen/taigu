@@ -305,9 +305,8 @@ def fetch_and_store_realtime_quotes() -> None:
     requests already sent have ended. The scheduler starts it during trading hours.
     """
     fetcher = RealtimeQuoteFetcher()
-    end_at = timezone.localtime().replace(
-        hour=_REALTIME_FETCH_END.hour, minute=0, second=0, microsecond=0
-    )
+    now = timezone.localtime()
+    end_at = datetime.combine(now.date(), _REALTIME_FETCH_END, tzinfo=now.tzinfo)
     logger.info(
         "Fetching realtime quotes in %d batches until %s.",
         len(fetcher.batches),
