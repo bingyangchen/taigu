@@ -1,7 +1,6 @@
 import logging
 import os
 import signal
-import sys
 import threading
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -14,22 +13,16 @@ from jobs import add_jobs, stop_long_running_commands
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-scheduler = None
 shutdown_event = threading.Event()
 
 
-def cleanup_threads(signum, frame) -> None:  # noqa: ANN001
-    logger.info("Shutting down gracefully...")
+def request_shutdown(signum, frame) -> None:  # noqa: ANN001
     shutdown_event.set()
-    stop_long_running_commands()
-    if scheduler:
-        scheduler.shutdown(wait=True)
-    sys.exit(0)
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGINT, cleanup_threads)
-    signal.signal(signal.SIGTERM, cleanup_threads)
+    signal.signal(signal.SIGINT, request_shutdown)
+    signal.signal(signal.SIGTERM, request_shutdown)
 
     timezone = os.environ.get("TZ")
     if timezone is None:
@@ -48,13 +41,12 @@ if __name__ == "__main__":
     )
     add_jobs(scheduler)
 
+    scheduler.start()
+    logger.info("Scheduler started successfully")
     try:
-        scheduler.start()
-        logger.info("Scheduler started successfully")
         while not shutdown_event.is_set():
             shutdown_event.wait(1)
-    except (KeyboardInterrupt, SystemExit):
-        cleanup_threads(None, None)
-    except Exception as e:
-        logger.error(f"Error in main thread: {e}")
-        cleanup_threads(None, None)
+    finally:
+        logger.info("Shutting down gracefully...")
+        stop_long_running_commands()
+        scheduler.shutdown(wait=True)
