@@ -37,6 +37,8 @@ from main.market.models import (
 from main.trade_record.models import TradeRecord
 
 logger = logging.getLogger(__name__)
+# The realtime requests skip certificate verification (see
+# RealtimeQuoteFetcher.request), which would log a warning for each of them.
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 _INDEX_ID_TO_MARKET_ID = {"t00": Market.TSE, "o00": Market.OTC}
@@ -600,11 +602,7 @@ def _get_due_listing(listings: list[_Listing], tomorrow: date) -> _Listing | Non
 
 
 def _fetch_security_list(market: str) -> list[_Listing]:
-    response = requests.get(
-        ThirdPartyApi.security_list[market],
-        timeout=60,
-        verify=False,  # noqa: S501
-    )
+    response = requests.get(ThirdPartyApi.security_list[market], timeout=60)
     response.raise_for_status()
     return _parse_security_list(response.content.decode("ms950"), market)
 
@@ -656,7 +654,6 @@ def _fetch_business(security_id: str) -> str:
                 "off": 1,
             },
             timeout=8,
-            verify=False,  # noqa: S501
         )
         response.raise_for_status()
     except RequestException as e:
@@ -1027,9 +1024,7 @@ def update_material_facts() -> None:
     for market in Market.ALL:
         try:
             response: list[dict[str, str]] = requests.get(
-                ThirdPartyApi.material_fact[market],
-                verify=False,  # noqa: S501
-                timeout=10,
+                ThirdPartyApi.material_fact[market], timeout=10
             ).json()
             _store_material_facts(market, response)
         except Exception as e:
