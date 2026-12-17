@@ -3,6 +3,7 @@ import { type DataRouter, Outlet } from "react-router-dom";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { store } from "../../redux/store";
+import LocalDatabase from "../../storage/localDatabase";
 import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
 import { expectAccountDataCleared, leaveAccountData } from "../../testing/accountData";
 import { openUrl as openUrlInTab } from "../../testing/addressBar";
@@ -19,6 +20,7 @@ import { getCurrentPath } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { Account } from "../../types";
 import { consumeReturnUrl } from "../../utils/returnUrl";
+import { SESSION_CLEANUP_KEY } from "../../utils/session";
 
 // Stand-ins for the pages the login leads to, which would send requests of their own,
 // so a test reads which page the router drew.
@@ -283,11 +285,17 @@ test("[ACCT-R5.4] keeps the login page and clears the account data when the logi
 
   startApp("/login");
 
-  expect(
-    await screen.findByRole("button", { name: /使用 Google 帳號繼續/ }),
-  ).toBeInTheDocument();
-  await waitFor(() => expectAccountDataCleared(store, cacheNames));
+  // Waits on state that reading leaves alone: the assertion below reads the return
+  // URL, which uses it up, so a retry would pass on the second read.
+  await waitFor(async () => {
+    expect(await LocalDatabase.hasAccountData()).toBe(false);
+    expect(localStorage.getItem(SESSION_CLEANUP_KEY)).toBeNull();
+  });
+  await expectAccountDataCleared(store, cacheNames);
   expect(getCurrentPath()).toBe("/login");
+  expect(
+    screen.getByRole("button", { name: /使用 Google 帳號繼續/ }),
+  ).toBeInTheDocument();
 });
 
 describe("ACCT-R17 account data", () => {
