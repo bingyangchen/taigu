@@ -13,7 +13,6 @@ from time import monotonic, sleep
 from typing import NamedTuple
 
 import requests
-import urllib3
 from django.db import connection, connections, transaction
 from django.db.models import BigIntegerField, Max
 from django.db.models.functions import Coalesce, Greatest
@@ -37,7 +36,6 @@ from main.market.models import (
 from main.trade_record.models import TradeRecord
 
 logger = logging.getLogger(__name__)
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 _INDEX_ID_TO_MARKET_ID = {"t00": Market.TSE, "o00": Market.OTC}
 _HISTORY_RETENTION = timedelta(days=365)
@@ -81,9 +79,8 @@ _TWSE_REALTIME_OK = "0000"
 class _RealtimeBatchState:
     """When the fetch that last wrote each record of a batch was sent, so that a
     response to an earlier request never overwrites what a later one wrote
-    (MKT-R1). Only the one running `fetch_and_store_realtime_quotes` writes these
-    records during trading hours, and its requests end with it, so keeping the
-    times in memory is enough.
+    (MKT-R1). Keeping the times in memory relies on the constraint recorded under
+    "Scheduler 執行的 Cron Job" in docs/specs/architecture.md.
     """
 
     def __init__(self) -> None:
@@ -121,11 +118,7 @@ class RealtimeQuoteFetcher:
 
     def request(self, batch_index: int) -> requests.Response:
         url = f"{ThirdPartyApi.realtime['stock']}{'|'.join(self.batches[batch_index])}"
-        return requests.get(
-            url,
-            timeout=_REALTIME_REQUEST_TIMEOUT_SECONDS,
-            verify=False,  # noqa: S501
-        )
+        return requests.get(url, timeout=_REALTIME_REQUEST_TIMEOUT_SECONDS)
 
     def store(
         self, batch_index: int, sent_at: datetime, response: requests.Response
@@ -569,11 +562,7 @@ def _get_due_listing(listings: list[_Listing], tomorrow: date) -> _Listing | Non
 
 
 def _fetch_security_list(market: str) -> list[_Listing]:
-    response = requests.get(
-        ThirdPartyApi.security_list[market],
-        timeout=60,
-        verify=False,  # noqa: S501
-    )
+    response = requests.get(ThirdPartyApi.security_list[market], timeout=60)
     response.raise_for_status()
     return _parse_security_list(response.content.decode("ms950"), market)
 
@@ -625,7 +614,6 @@ def _fetch_business(security_id: str) -> str:
                 "off": 1,
             },
             timeout=8,
-            verify=False,  # noqa: S501
         )
         response.raise_for_status()
     except RequestException as e:
@@ -996,9 +984,7 @@ def update_material_facts() -> None:
     for market in Market.ALL:
         try:
             response: list[dict[str, str]] = requests.get(
-                ThirdPartyApi.material_fact[market],
-                verify=False,  # noqa: S501
-                timeout=10,
+                ThirdPartyApi.material_fact[market], timeout=10
             ).json()
             _store_material_facts(market, response)
         except Exception as e:

@@ -284,6 +284,19 @@ class TestRealtimeQuoteFetcher:
 
         assert _get_points(MarketIndexPerMinute) == [(90, 15010.0), (91, 15020.0)]
 
+    @pytest.mark.scenario("MKT-R6.1")
+    def test_two_fetches_in_one_five_minutes_make_one_point(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+        for minute, price in ((29, "600"), (30, "605")):
+            _fetch_at(
+                13,
+                minute,
+                [_make_realtime_quote("2330", y="590", z=price)],
+                fetcher=fetcher,
+            )
+
+        assert _get_points(StockPricePerMinute) == [(270, 605.0)]
+
     @pytest.mark.scenario("MKT-R6.3")
     def test_second_half_of_10_05_goes_to_the_next_point(self) -> None:
         fetcher = RealtimeQuoteFetcher()
@@ -546,7 +559,6 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
 
 
 class TestGetMinutesAfterOpening:
-    @pytest.mark.scenario("MKT-R5.4")
     @pytest.mark.parametrize(
         ("fetched_at", "expected"),
         [
@@ -569,7 +581,6 @@ class TestGetMinutesAfterOpening:
 
 
 class TestGetIntradayFiveMinuteSlot:
-    @pytest.mark.scenario("MKT-R6.1", "MKT-R6.3")
     @pytest.mark.parametrize(
         ("fetched_at", "expected"),
         [
@@ -601,7 +612,6 @@ class TestBulkStoreStockPricePerMinute:
             id="2330", name="台積電", market=Market.TSE, business="半導體"
         )
 
-    @pytest.mark.scenario("MKT-R6.1")
     @patch("main.market.services.IntradayPricesCacheManager.delete_many")
     def test_bulk_store_security_price_per_minute_upserts_same_day_and_invalidates_cache(
         self, mock_delete_cache: Mock, security: Security
