@@ -79,7 +79,7 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 抓即時行情的 cron job（MKT-R1）執行的 management command 跟其他 cron job 不同，啟動之後一直執行到 14:00 才結束。週一到週五 09:00 到 13:59，scheduler 每分鐘檢查這個 command 有沒有在執行，沒有就啟動它，所以 scheduler 重新啟動（例如部署）或這個 command 中途結束之後，scheduler 會在一分鐘內再啟動這個 command；scheduler 停止時也結束這個 command。
 
-> 設計理由：把抓即時行情的 command 放在自己的 container 裡，在 command 結束時由 Docker 的 restart policy 重新啟動，也能讓這個 command 持續執行，但這樣要多改 compose 檔、部署流程裡檢查「api-server 與 scheduler 都正常執行」的那一步與服務圖，而且這個 command 還要自己判斷交易時段。讓 scheduler 每分鐘直接執行這個 command，並用 APScheduler 的 `max_instances` 略過這個 command 還在執行時的那一次，也能達到同樣的效果，但 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，會蓋掉真正需要處理的 warning。完整討論見 [plan 0027](../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
+> 設計理由：不另外開一個 container 執行這個 command，因為 Docker 的 restart policy 只會在 process 結束時重新啟動它，不知道交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情，抓即時行情的時間就不會跟其他 cron job 一樣寫在 `scheduler/jobs.py` 裡。也不用 APScheduler 的 `max_instances`：這個做法是每分鐘照常執行這個 command，上一次還在執行就略過這一次，但 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，其他 cron job 真的被略過時記下的 warning 就很難找到。完整討論見 [plan 0027](../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
 
 ### 回補資料
 
