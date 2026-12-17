@@ -102,7 +102,7 @@ Taigu is a stock portfolio tracker for the Taiwan stock market. This README cove
 
 ### Validation
 
-Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI when frontend files or the lint-and-test workflow change.
+Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change.
 
 To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
 
