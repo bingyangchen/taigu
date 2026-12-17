@@ -81,7 +81,7 @@ depends_on: []
   - 每輪實際花的秒數約 30 秒。
   - 每檔股票的行情確實約每 30 秒更新一次。
   - 每個 request 從送出到收到回應花了幾秒，以及有幾個 request 發生 connect timeout 或 read timeout，用來確認證交所會不會在某個秒數之後自己斷線或回錯誤。
-- 現在每個 request 的 timeout 是 connect 6 秒、read 24 秒，讓整輪在下一分鐘的 cron job 開始之前結束。一輪接一輪地抓之後，command 不用在一分鐘內結束，而比較早送出的 request 比較晚回應時，MKT-R1 也規定不會蓋掉比較新的行情，所以 timeout 可以拉長，讓回應慢的 request 仍然抓得到行情。規劃時查 dev 在 2026-12-17 記錄的個股盤中走勢，09:00 到 13:30 的 55 個點裡，09:00 那一點沒有任何股票，其餘 54 個點裡有 32 個點存到的股票不到最多的那幾點的 2,423 檔，例如 10:40 那一點只有 259 檔，代表整批沒有抓到行情的情況很常見；dev 的 log 已經因為 rotation 而沒有這段時間的紀錄，看不出是 connect timeout 還是 read timeout。Timeout 的長度依成本決定，不依實測到的最慢回應決定，因為某一天實測到的最慢回應不代表別天不會更慢。Connect 與 read timeout 都設成 120 秒：Linux 重送 SYN 6 次、約 127 秒之後就放棄連線，所以 connect timeout 再長也沒有作用；dev 實測每個在等回應的 request 約占 0.72 MB，read timeout 120 秒時，最壞情況約 143 個 request 同時在等回應，約占 100 MB。上一項的實測如果發現證交所在某個秒數之後就自己斷線或回錯誤，read timeout 改成略高於那個秒數。
+- 現在每個 request 的 timeout 是 connect 6 秒、read 24 秒，讓整輪在下一分鐘的 cron job 開始之前結束。一輪接一輪地抓之後，command 不用在一分鐘內結束，而比較早送出的 request 比較晚回應時，MKT-R1 也規定不會蓋掉比較新的行情，所以 timeout 可以拉長，讓回應慢的 request 仍然抓得到行情。規劃時查 dev 在 2026-12-17 記錄的個股盤中走勢，09:00 到 13:30 的 55 個點裡，09:00 那一點沒有任何股票，其餘 54 個點裡有 32 個點存到的股票不到最多的那幾點的 2,423 檔，例如 10:40 那一點只有 259 檔，代表整批沒有抓到行情的情況很常見；dev 的 log 已經因為 rotation 而沒有這段時間的紀錄，看不出是 connect timeout 還是 read timeout。Timeout 的長度依成本決定，不依實測到的最慢回應決定，因為某一天實測到的最慢回應不代表別天不會更慢。Connect timeout 設成 30 秒，read timeout 設成 90 秒。上一項的實測如果發現證交所在某個秒數之後就自己斷線或回錯誤，read timeout 改成略高於那個秒數。
 - 規劃時在 dev 實測證交所的即時行情（`getStockInfo.jsp`，2026-12-17 收盤後），一個 request 帶的檔數不同時，證交所回應如下：
   - 帶 145、150、160 檔時，每一檔都有資料。
   - 帶 180 到 270 檔時，HTTP status code 是 200，但 `rtcode` 是 `9999`、`rtmessage` 是「參數不足」，沒有任何資料。

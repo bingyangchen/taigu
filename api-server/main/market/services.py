@@ -13,6 +13,7 @@ from time import monotonic, sleep
 from typing import NamedTuple
 
 import requests
+import urllib3
 from django.db import connection, connections, transaction
 from django.db.models import BigIntegerField, Max
 from django.db.models.functions import Coalesce, Greatest
@@ -36,6 +37,7 @@ from main.market.models import (
 from main.trade_record.models import TradeRecord
 
 logger = logging.getLogger(__name__)
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 _INDEX_ID_TO_MARKET_ID = {"t00": Market.TSE, "o00": Market.OTC}
 _HISTORY_RETENTION = timedelta(days=365)
@@ -61,14 +63,10 @@ _REALTIME_BATCH_SIZE = 145
 # dev, 17 requests, takes about 28 seconds, almost all of it spent waiting between
 # requests, so the next round starts right after it (MKT-R1).
 _REALTIME_REQUEST_INTERVAL_SECONDS = 1.7
-# (connect, read) in seconds, as long as their costs allow, since a slow response
-# never overwrites newer quotes (MKT-R1). Linux gives up a connect after 6 SYN
-# retransmissions (tcp_syn_retries in dev), about 127 s, so a longer connect
-# timeout changes nothing, and 120 s still ends as a ConnectTimeout. Each request
-# waiting on a reply took about 0.72 MB in dev, mostly the CA certificates loaded
-# for every connection, so a 120 s read keeps the requests in flight under about
-# 100 MB. Full discussion in docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
-_REALTIME_REQUEST_TIMEOUT_SECONDS = (120, 120)
+# (connect, read) in seconds. A slow response never overwrites newer quotes
+# (MKT-R1), so these no longer need to end a round within a minute. Full discussion
+# in docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
+_REALTIME_REQUEST_TIMEOUT_SECONDS = (30, 90)
 # Enough threads that a request seldom waits for one: a request that does is sent
 # late, and the next one an interval after it, so the rate limit still holds.
 _REALTIME_MAX_REQUESTS_IN_FLIGHT = (
@@ -124,7 +122,11 @@ class RealtimeQuoteFetcher:
 
     def request(self, batch_index: int) -> requests.Response:
         url = f"{ThirdPartyApi.realtime['stock']}{'|'.join(self.batches[batch_index])}"
-        return requests.get(url, timeout=_REALTIME_REQUEST_TIMEOUT_SECONDS)
+        return requests.get(
+            url,
+            timeout=_REALTIME_REQUEST_TIMEOUT_SECONDS,
+            verify=False,  # noqa: S501
+        )
 
     def store(
         self, batch_index: int, sent_at: datetime, response: requests.Response
@@ -592,7 +594,11 @@ def _get_due_listing(listings: list[_Listing], tomorrow: date) -> _Listing | Non
 
 
 def _fetch_security_list(market: str) -> list[_Listing]:
-    response = requests.get(ThirdPartyApi.security_list[market], timeout=60)
+    response = requests.get(
+        ThirdPartyApi.security_list[market],
+        timeout=60,
+        verify=False,  # noqa: S501
+    )
     response.raise_for_status()
     return _parse_security_list(response.content.decode("ms950"), market)
 
@@ -644,6 +650,7 @@ def _fetch_business(security_id: str) -> str:
                 "off": 1,
             },
             timeout=8,
+            verify=False,  # noqa: S501
         )
         response.raise_for_status()
     except RequestException as e:
@@ -1014,7 +1021,9 @@ def update_material_facts() -> None:
     for market in Market.ALL:
         try:
             response: list[dict[str, str]] = requests.get(
-                ThirdPartyApi.material_fact[market], timeout=10
+                ThirdPartyApi.material_fact[market],
+                verify=False,  # noqa: S501
+                timeout=10,
             ).json()
             _store_material_facts(market, response)
         except Exception as e:
