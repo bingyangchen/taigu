@@ -25,6 +25,7 @@ import {
   type Viewport,
 } from "../../../testing/viewport";
 import type { StockInfo, TradeRecord } from "../../../types";
+import detailsStyles from "./Details.module.scss";
 
 const NAMES: Record<string, string> = {
   "2330": "台積電",
@@ -519,4 +520,98 @@ test("[STOCK-R16.7] does not switch on a swipe over the inventory histogram", as
 
   expect(getCurrentPath()).toBe("/market/holding/2330");
   expect(screen.getByRole("heading", { level: 1, name: "台積電" })).toBeVisible();
+});
+
+async function findChartFailure(): Promise<HTMLElement> {
+  await within(await screen.findByLabelText(/^(今日走勢|.+收盤價走勢)$/u)).findByText(
+    "無法取得走勢",
+  );
+  return priceChart();
+}
+
+const QUOTE_OF_2330 = {
+  "2330": {
+    sid: "2330",
+    name: "台積電",
+    close: 23.45,
+    fluct_price: 0.1,
+    quantity: 1000,
+  },
+};
+
+test("[STOCK-R19.1] says the intraday prices could not be fetched", async () => {
+  mockViewport(DESKTOP);
+  backend.on("get", "market/intraday-prices", "network-error");
+  renderApp("/market/2330");
+
+  const chart = await findChartFailure();
+  expect(within(chart).getByRole("button", { name: "重試" })).toBeVisible();
+  expect(within(chart).queryByTestId("chart")).not.toBeInTheDocument();
+  expect(within(chart).queryByText("盤中尚未有成交資料")).not.toBeInTheDocument();
+});
+
+test("[STOCK-R19.2] says the closes could not be fetched", async () => {
+  mockViewport(DESKTOP);
+  backend.on("get", "market/current-stock-info", { body: QUOTE_OF_2330 });
+  backend.on("get", "market/historical-prices", "network-error");
+  renderApp("/market/2330");
+  await selectChartMode("1M");
+
+  const chart = await findChartFailure();
+  expect(within(chart).getByRole("button", { name: "重試" })).toBeVisible();
+  // Today's price alone would draw a point.
+  expect(within(chart).queryByTestId("chart")).not.toBeInTheDocument();
+  expect(within(chart).queryByText("目前沒有歷史價格資料")).not.toBeInTheDocument();
+  expect(
+    document.querySelector(`.${detailsStyles.chart_caption}`),
+  ).toBeEmptyDOMElement();
+});
+
+test("[MKT-R12.7] fetches the intraday prices again on 重試", async () => {
+  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
+  mockViewport(DESKTOP);
+  backend.on("get", "market/intraday-prices", "network-error");
+  renderApp("/market/2330");
+  const chart = await findChartFailure();
+
+  backend.on("get", "market/intraday-prices", {
+    body: { date: "2026-10-21", yesterday_price: 23, last_fluct_price: 0.1, 5: 23.1 },
+  });
+  await user.click(within(chart).getByRole("button", { name: "重試" }));
+
+  await waitFor(() => expect(within(priceChart()).getByTestId("chart")).toBeVisible());
+  expect(backend.requestsTo("get", "market/intraday-prices")).toHaveLength(2);
+  expect(
+    within(priceChart()).queryByRole("button", { name: "重試" }),
+  ).not.toBeInTheDocument();
+});
+
+test("[MKT-R12.8] fetches the closes again on 重試", async () => {
+  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
+  mockViewport(DESKTOP);
+  backend.on("get", "market/current-stock-info", {
+    body: { "2330": { ...QUOTE_OF_2330["2330"], date: "2026-10-21" } },
+  });
+  backend.on("get", "market/historical-prices", "network-error");
+  renderApp("/market/2330");
+  await selectChartMode("1M");
+  const chart = await findChartFailure();
+
+  backend.on("get", "market/historical-prices", {
+    body: { data: [{ date: "2026-10-20", price: 23.35 }] },
+  });
+  await user.click(within(chart).getByRole("button", { name: "重試" }));
+
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-20", 23.35],
+      ["2026-10-21", 23.45],
+    ]),
+  );
+  expect(backend.requestsTo("get", "market/historical-prices")).toHaveLength(2);
+  expect(
+    within(priceChart()).queryByRole("button", { name: "重試" }),
+  ).not.toBeInTheDocument();
 });

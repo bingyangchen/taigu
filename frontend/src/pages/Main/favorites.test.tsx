@@ -154,6 +154,15 @@ test("[FAV-R1.2] empties the heart at once without a confirmation", async () => 
   ).not.toBeInTheDocument();
 });
 
+test("[FAV-R1.3] leaves the heart out when the favorites fail to load", async () => {
+  savedFavorites = ["2330"];
+  backend.on("get", "favorites", "network-error");
+  // Main shows the page once every startup read has answered.
+  await open2330();
+
+  expect(screen.queryByRole("button", { name: /關注/u })).not.toBeInTheDocument();
+});
+
 test("[FAV-R2.1] shows the plan upsell and empties the heart past the quota", async () => {
   savedFavorites = [
     "1101",

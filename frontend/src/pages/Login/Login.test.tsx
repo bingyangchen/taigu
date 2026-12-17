@@ -10,7 +10,7 @@ import Login from "./Login";
 vi.mock("../../utils/api", () => ({
   ApiError: class extends Error {},
   ConnectionError: class extends TypeError {},
-  default: { connectStore: vi.fn(), sendRequest: vi.fn(), clearCache: vi.fn() },
+  default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 
 const sendRequest = vi.mocked(Api.sendRequest);

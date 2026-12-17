@@ -3,21 +3,14 @@ import { pushToast } from "../redux/slices/ToastSlice";
 import type { AppDispatch } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import type { PlanQuotaResource } from "../types";
-import {
-  AccountCacheError,
-  ensureAccountCacheIsolation,
-  invalidateAccountCache,
-} from "./accountCache";
-import {
-  API_CACHE_FALLBACK_HEADER,
-  API_CACHE_NAME,
-  API_CACHE_PATHS,
-  LEGACY_API_CACHE_NAMES,
-} from "./cache";
 import Env from "./env";
 import { requestCloseActiveModal } from "./modal";
 import Nav from "./nav";
 import { clearReturnUrl } from "./returnUrl";
+import {
+  clearServiceWorkerAccountData,
+  ServiceWorkerReplyError,
+} from "./serviceWorkerAccountData";
 import {
   acceptCurrentSession,
   ACCOUNT_DATA_CLEARED,
@@ -104,15 +97,6 @@ export default class Api {
     return Api.storeDispatch;
   }
 
-  public static async clearCache(): Promise<void> {
-    if ("caches" in window) {
-      await Promise.all([
-        caches.delete(API_CACHE_NAME),
-        ...LEGACY_API_CACHE_NAMES.map((name) => caches.delete(name)),
-      ]);
-    }
-  }
-
   public static async clearAccountData({
     preserveReturnUrl = false,
     onlyIfPending = false,
@@ -148,9 +132,9 @@ export default class Api {
     localStorage.removeItem("stock_search_lru_cache");
     localStorage.removeItem("accountId");
     try {
-      await invalidateAccountCache();
+      await clearServiceWorkerAccountData();
     } finally {
-      await Promise.all([Api.clearCache(), LocalDatabase.clearAll()]);
+      await LocalDatabase.clearAll();
     }
   }
 
@@ -181,12 +165,10 @@ export default class Api {
       silentOnFailure = false,
       redirectOnNotFound = true,
       redirectOnUnauthorized = true,
-      onCacheFallback,
     }: {
       silentOnFailure?: boolean;
       redirectOnNotFound?: boolean;
       redirectOnUnauthorized?: boolean;
-      onCacheFallback?: () => void;
     } = {},
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ): Promise<any> {
@@ -210,7 +192,6 @@ export default class Api {
         });
         sessionVersion = getDocumentSessionVersion();
       }
-      await ensureAccountCacheIsolation();
       const recovery = { attempted: false };
       let response = await Api.fetchWithCsrf(
         endpoint,
@@ -239,7 +220,6 @@ export default class Api {
         redirectOnUnauthorized,
       );
       if (result !== undefined) assertCurrentSession(sessionVersion);
-      if (response.headers.has(API_CACHE_FALLBACK_HEADER)) onCacheFallback?.();
       if (sessionEndpoint === "account/me" && result?.id) {
         localStorage.setItem("accountId", result.id);
       }
@@ -253,7 +233,7 @@ export default class Api {
       return needsLock ? await withSessionLock(operation) : await operation();
     } catch (error) {
       if (
-        (method !== "get" || error instanceof AccountCacheError) &&
+        (method !== "get" || error instanceof ServiceWorkerReplyError) &&
         !silentOnFailure &&
         !(error instanceof SessionChangedError)
       ) {
@@ -292,16 +272,7 @@ export default class Api {
       const csrfToken = Api.getCookie("csrftoken");
       if (csrfToken) headers.set("X-CSRFToken", csrfToken);
     }
-    const url = new URL(`${Env.backendUrl}${endpoint}`);
-
-    // A cache write started before cleanup may finish after the next login.
-    if (
-      method === "get" &&
-      API_CACHE_PATHS.has(url.pathname.replace(/^\/api\/?/, ""))
-    ) {
-      url.searchParams.set("_account_session", sessionVersion);
-    }
-    const response = await fetchOrThrowConnectionError(url.href, {
+    const response = await fetchOrThrowConnectionError(`${Env.backendUrl}${endpoint}`, {
       method,
       headers,
       body: requestBody,

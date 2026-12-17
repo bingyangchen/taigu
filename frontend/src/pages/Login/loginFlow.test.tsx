@@ -265,13 +265,13 @@ describe("return URL", () => {
 });
 
 test("[ACCT-R5.2, ACCT-R5.3] clears the account data when the login has ended and returns after logging in again", async () => {
-  const cacheNames = await leaveAccountData(store);
+  await leaveAccountData(store);
 
   startApp("/records");
 
   expect(await screen.findByText("歡迎頁")).toBeInTheDocument();
   expect(getCurrentPath()).toBe("/welcome");
-  await expectAccountDataCleared(store, cacheNames, { isReturnUrlKept: true });
+  await expectAccountDataCleared(store, { isReturnUrlKept: true });
 
   await openUrl("/login");
   await signInWithGoogle();
@@ -281,7 +281,7 @@ test("[ACCT-R5.2, ACCT-R5.3] clears the account data when the login has ended an
 });
 
 test("[ACCT-R5.4] keeps the login page and clears the account data when the login has ended", async () => {
-  const cacheNames = await leaveAccountData(store);
+  await leaveAccountData(store);
 
   startApp("/login");
 
@@ -291,7 +291,7 @@ test("[ACCT-R5.4] keeps the login page and clears the account data when the logi
     expect(await LocalDatabase.hasAccountData()).toBe(false);
     expect(localStorage.getItem(SESSION_CLEANUP_KEY)).toBeNull();
   });
-  await expectAccountDataCleared(store, cacheNames);
+  await expectAccountDataCleared(store);
   expect(getCurrentPath()).toBe("/login");
   expect(
     screen.getByRole("button", { name: /使用 Google 帳號繼續/ }),
@@ -300,33 +300,33 @@ test("[ACCT-R5.4] keeps the login page and clears the account data when the logi
 
 describe("ACCT-R17 account data", () => {
   test("[ACCT-R17.1] clears account A's data on logout before account B logs in", async () => {
-    const cacheNames = await leaveAccountData(store);
+    await leaveAccountData(store);
     stubLoginState(backend, TEST_ACCOUNT);
     startApp("/");
     await expectDashboard();
 
     await logOutFromSettings();
 
-    await expectAccountDataCleared(appStore, cacheNames);
+    await expectAccountDataCleared(appStore);
     answerGoogleLoginWith(ACCOUNT_B);
     await signInWithGoogle();
     // Not account A's return URL.
     await expectDashboard();
-    await expectAccountDataCleared(appStore, cacheNames);
+    await expectAccountDataCleared(appStore);
     expect(await getRecentStocks()).toEqual([]);
   });
 
   test("[ACCT-R17.2] clears account A's data when its login ends before account B logs in", async () => {
-    const cacheNames = await leaveAccountData(store);
+    await leaveAccountData(store);
 
     await openRecordsLoggedOut();
 
-    await expectAccountDataCleared(appStore, cacheNames, { isReturnUrlKept: true });
+    await expectAccountDataCleared(appStore, { isReturnUrlKept: true });
     await goTo("/login");
     answerGoogleLoginWith(ACCOUNT_B);
     await signInWithGoogle();
     await expectRecordsOf2330();
-    await expectAccountDataCleared(appStore, cacheNames);
+    await expectAccountDataCleared(appStore);
     expect(await getRecentStocks()).toEqual([]);
   });
 

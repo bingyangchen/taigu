@@ -396,12 +396,16 @@ $-padding-inline: var(--space-300);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
 
-  span {
+  & > span {
     margin-top: var(--space-075);
     color: var(--color-text-secondary);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-regular);
   }
+}
+
+.chart_retry_button {
+  margin-top: var(--space-150);
 }
 
 .section_header {

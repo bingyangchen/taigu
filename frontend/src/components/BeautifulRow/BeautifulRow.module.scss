@@ -50,15 +50,41 @@
     font-size: var(--font-size-xs);
     white-space: nowrap;
   }
-  & > .value {
+  & > .content {
     flex-grow: 1;
-    word-break: break-all;
-    font-size: var(--font-size-sm);
-    color: var(--color-text-secondary);
-    overflow: hidden;
-    & > .string {
-      min-height: 1rem;
-      overflow-wrap: break-word;
+    min-width: 0;
+    & > .value {
+      position: relative;
+      word-break: break-all;
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      overflow: hidden;
+
+      // The text stays in place under the icon, so the row keeps its height and the
+      // button keeps its name.
+      &[data-waiting] {
+        color: transparent;
+        & > * {
+          opacity: 0;
+        }
+        &::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          // LoadingIcon's 20px, shrunk to fit a single line of text.
+          background: no-repeat left center / auto min(100%, 20px)
+            url("../../assets/loading.svg");
+        }
+      }
+      & > .string {
+        min-height: 1rem;
+        overflow-wrap: break-word;
+      }
+    }
+    & > .error {
+      margin-top: var(--space-075);
+      color: var(--color-text-danger);
+      font-size: var(--font-size-sm);
     }
   }
   & > .tail_mark {

@@ -67,7 +67,7 @@ test("[ACCT-R16.6] gets a new CSRF token while refreshing the access token", asy
 });
 
 test("[ACCT-R16.8] ends the login when the refresh after the CSRF recovery is rejected", async () => {
-  const cacheNames = await leaveAccountData(store);
+  await leaveAccountData(store);
   stubLoginState(backend, null);
   backend.on("get", "account/csrf-token", {});
   let isFirstAttempt = true;
@@ -83,6 +83,6 @@ test("[ACCT-R16.8] ends the login when the refresh after the CSRF recovery is re
   expect(getCurrentPath()).toBe("/welcome");
   expect(backend.requestsTo("get", "account/csrf-token")).toHaveLength(1);
   expect(backend.requestsTo("post", "account/refresh-token")).toHaveLength(2);
-  await expectAccountDataCleared(store, cacheNames, { isReturnUrlKept: true });
+  await expectAccountDataCleared(store, { isReturnUrlKept: true });
   expect(consumeReturnUrl()).toBe("/records");
 });
