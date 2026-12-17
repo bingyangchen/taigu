@@ -15,6 +15,7 @@ depends_on: []
 ## 範圍
 
 - 後端抓即時行情的 management command 改成照 MKT-R1 一輪接一輪地抓，啟動後一直執行到 14:00 才結束。
+- 前端替 MKT-R12.9 補上測試。前端的行為不用改：規劃時用 Vitest 實測，Standard 使用者直接開啟市場頁或個股詳情頁時，前端都每 30 秒重新抓一次價格，因為要登入才能使用的頁面，都要等前端讀完帳號才畫出來（ACCT-R18）。
 - Scheduler 照 architecture.md 的「Scheduler 執行的 Cron Job」，在交易時段每分鐘檢查這個 command 有沒有在執行，沒有就啟動；scheduler 停止時結束這個 command。
 
 ### 刻意不做的事
@@ -66,6 +67,5 @@ depends_on: []
   - 一個 request 帶 145、150、160 檔時，每一檔都有資料；帶 180 到 270 檔時，HTTP 狀態是 200，但 `rtcode` 是 `9999`、`rtmessage` 是「參數不足」，沒有任何資料；帶 285 檔、編碼後網址 4,114 個字元時，HTTP 狀態是 414。
   - 照現在每批 145 檔、每個 request 間隔 1.7 秒，抓完一輪 2,432 檔共 17 個 request，兩次都花約 28 秒，幾乎都花在 request 之間的等待。
   - 實作照 `references/spec-conventions.md` 把這些行為記在每批檔數與 request 間隔這兩個常數旁邊。
-- 同一批的上一個 request 還沒有回應時，後端不送這一批的下一個 request。這樣比較舊的回應就不會晚到、蓋掉比較新的行情，同時進行的 request 也不會超過一輪的批數。
 - Scheduler 停止時（例如部署時 Docker 送出 SIGTERM），要讓這個 command 結束，不要留下沒有人管的 process。
 - 沒有資料 migration，前端與後端的部署順序也不受影響。合併之後自動部署會重新啟動 scheduler，盤中部署的話，一分鐘內就恢復抓即時行情。
