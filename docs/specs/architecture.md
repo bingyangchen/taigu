@@ -181,9 +181,9 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 
 `main` 的 GitHub ruleset 把 `.github/workflows/lint-and-test.yaml` 的 lint 與測試設成 required status checks，所以 PR 要通過這些檢查才能 merge 進 `main`。Ruleset 設定在 GitHub 的 repo 設定頁，不在 repo 的檔案裡。
 
-PR 是 draft 時，`lint-and-test.yaml` 的 job 都不跑。Ruleset 把被跳過的 required status checks 當成通過，PR 剛轉成 ready for review、新的 workflow run 還沒開始時也一樣（用 `main` 的 ruleset 實測），所以不能讓 auto-merge 或 bot 在 PR 剛轉成 ready 時 merge。
-
 > 設計理由：不用 pre-push hook 跑檢查，因為開發者能用 `--no-verify` 跳過 hook，沒在自己的 clone 裝 hook 的開發者 push 時也不會跑檢查，所以 hook 擋不住沒通過檢查的程式碼進到 PR，卻讓每次 push 都要等全部檢查跑完。PR 不是 draft 時，CI 在每次 PR 更新時會跑同樣的檢查，不過不跑 `tests/integration/`，後端與前端的檢查也只在 PR 改到會影響它們的檔案時才跑。
+
+PR 是 draft 時，`lint-and-test.yaml` 的 job 都不跑。Ruleset 把被跳過的 required status checks 當成通過，PR 剛轉成 ready for review、新的 workflow run 還沒開始時也一樣（用 `main` 的 ruleset 實測），所以不能讓 auto-merge 或 bot 在 PR 剛轉成 ready 時 merge。
 
 ### 前端的 Build
 
