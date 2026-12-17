@@ -305,7 +305,7 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 
 - 讀到帳號資料時，畫出頁面。
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
-- 其他失敗時，畫面依 ACCT-R18 顯示，不畫出頁面。前端無法開始讀取帳號資料時，例如 service worker 沒有確認支援帳號資料隔離（見「Service Worker 的帳號資料隔離」），畫面跟讀取失敗時一樣依 ACCT-R18 顯示，只是使用者點「重試」時，前端重新載入整頁。
+- 其他失敗時，畫面依 ACCT-R18 顯示，不畫出頁面。前端無法開始讀取帳號資料時，例如有還沒完成的帳號資料清除，而 service worker 沒有回覆清除完成（見「Service Worker 與帳號資料」），畫面跟讀取失敗時一樣依 ACCT-R18 顯示，只是使用者點「重試」時，前端重新載入整頁。
 
 整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 的 element（`LoginCheckLayout`）會把 `LoginCheckScreen` 疊在原本的頁面上。
 
@@ -386,8 +386,6 @@ sequenceDiagram
     F->>F: 保留待清除標記並停止操作
   end
 ```
-
-舊版 service worker 會把 API 的回應存進 `api-cache-v2`，或更早的 `api-cache` 與 `taigu`。新版 worker 啟用時，以及收到清除帳號資料的通知時，都會刪除這些 cache，因為新版啟用之後，舊版 worker 仍可能把進行中的 request 寫進 cache。
 
 > 設計理由：新版前端仍可能在舊版 worker 底下執行，但前端不像舊版那樣，在送出 request 之前確認 service worker 支援帳號資料隔離，也不再用查詢參數區分不同登入的 cache。這種情況只會發生在 `frontend/src/publicPages.ts` 列的公開頁面，因為其他網址都由舊版 worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 worker 安裝完成為止，因為新版 worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 
@@ -474,7 +472,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - 歷史收盤指數使用交易所日期。舊版曾依瀏覽器時區換算日期，寫入 IndexedDB。新版使用新的 key 前綴，從後端重新取得資料，讓新舊版分頁可各自讀寫歷史行情。IndexedDB 無法讀寫時，前端仍可使用後端回應。
 - 大盤指數頁會並行查詢加權指數與櫃買指數的歷史收盤指數，並分別記錄查詢狀態。歷史查詢每秒補回 2 筆 rate limit 額度，單一帳號最多累積 4 筆，讓兩個分頁可以各查兩個市場。
 - 盤中行情回應的 `dates` 欄位提供各指數的行情日期，`date` 欄位保留給舊版前端。新版前端依 MKT-R14 與 MKT-R15 使用這些日期。
-- 前端新增、修改或刪除資料時都要連上後端。IndexedDB 讓前端只向後端讀取有變動的交易紀錄與歷史收盤指數（見上面的兩項），不是為了讓 Taigu 離線可用：沒有網路時，畫面依 ACCT-R18 顯示。Service worker 只 cache 靜態檔案（見「Service Worker 的更新」），不 cache 任何 API 的回應，所以前端讀到的資料一律是後端這次的回應，後端回應慢時，畫面維持載入中。
+- 前端新增、修改或刪除資料時都要連上後端。IndexedDB 讓前端只向後端讀取有變動的交易紀錄與歷史收盤指數（見上面的兩項），不是為了讓 Taigu 離線可用：沒有網路時，畫面依 ACCT-R18 顯示。Service worker 只 cache 靜態檔案（見「Service Worker 的更新」），不 cache 任何 API 的回應，所以前端向後端讀取時，拿到的一律是後端這次的回應，後端回應慢時，前端就等後端回應。
 
   > 設計理由：後端回應慢或連不上時，service worker 不改用上次的 API 回應。原因是前端寫入資料時，這份回應不會跟著更新，改用它時，畫面會少了剛新增的紀錄、多了剛刪除的紀錄，個股筆記的編輯器也會以舊的筆記為底稿；而用到這些資料的頁面也都用到交易紀錄（見 REC-R29），連不上後端時本來就顯示讀取失敗，改用上次的回應幾乎沒有幫助。大盤指數也一樣：歷史收盤指數已經存在 IndexedDB；盤中行情改用上次的回應時，舊的行情仍會被當成目前的行情。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
