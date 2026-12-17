@@ -1,10 +1,9 @@
-import { expect, onTestFinished } from "vitest";
+import { expect } from "vitest";
 
 import { fakeAddToFavorites } from "../redux/slices/MemoSlice";
 import type { store as appStore } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import type { TradeRecord } from "../types";
-import { API_CACHE_NAME, LEGACY_API_CACHE_NAMES } from "../utils/cache";
 import { consumeReturnUrl, rememberReturnUrl } from "../utils/returnUrl";
 import { SESSION_CLEANUP_KEY } from "../utils/session";
 import { TEST_ACCOUNT } from "./account";
@@ -15,7 +14,6 @@ type AppStore = typeof appStore;
 // the search page lists what `leaveAccountData` leaves here, so the key is the one the
 // page reads.
 const RECENT_STOCKS_KEY = "stock_search_lru_cache";
-const API_CACHE_NAMES = [API_CACHE_NAME, ...LEGACY_API_CACHE_NAMES];
 
 const LEFT_TRADE_RECORD: TradeRecord = {
   id: 1,
@@ -27,30 +25,13 @@ const LEFT_TRADE_RECORD: TradeRecord = {
   handling_fee: 855,
 };
 
-/** Gives jsdom the Cache Storage that the service worker keeps the API responses in. */
-function stubCacheStorage(): Set<string> {
-  const cacheNames = new Set(API_CACHE_NAMES);
-  Object.defineProperty(window, "caches", {
-    configurable: true,
-    value: {
-      delete: async (name: string) => cacheNames.delete(name),
-      has: async (name: string) => cacheNames.has(name),
-      keys: async () => [...cacheNames],
-    },
-  });
-  onTestFinished(() => {
-    delete (window as { caches?: unknown }).caches;
-  });
-  return cacheNames;
-}
-
 /**
  * Leaves in the browser the account data that ACCT-R17 lists, where the app keeps it:
  * the trade records and their sync progress in IndexedDB, a favorite in the store,
- * the API responses in Cache Storage, the recently opened stocks in `localStorage`,
- * and a return URL. Returns the cache names the stubbed Cache Storage still holds.
+ * the recently opened stocks in `localStorage`, and a return URL. The service worker
+ * keeps no account data (service-worker.test.tsx).
  */
-export async function leaveAccountData(store: AppStore): Promise<Set<string>> {
+export async function leaveAccountData(store: AppStore): Promise<void> {
   await LocalDatabase.prepareForAccount(TEST_ACCOUNT.id);
   await LocalDatabase.applyTradeRecordSyncResponse({
     last_revision: 3,
@@ -61,7 +42,6 @@ export async function leaveAccountData(store: AppStore): Promise<Set<string>> {
   store.dispatch(fakeAddToFavorites("2330"));
   localStorage.setItem(RECENT_STOCKS_KEY, JSON.stringify(["2330"]));
   rememberReturnUrl("/plans");
-  return stubCacheStorage();
 }
 
 /**
@@ -73,14 +53,12 @@ export async function leaveAccountData(store: AppStore): Promise<Set<string>> {
  */
 export async function expectAccountDataCleared(
   store: AppStore,
-  cacheNames: Set<string>,
   { isReturnUrlKept = false }: { isReturnUrlKept?: boolean } = {},
 ): Promise<void> {
   expect(await LocalDatabase.getTradeRecords()).toEqual([]);
   expect(await LocalDatabase.getTradeRecordsLastRevision()).toBe(0);
   expect(await LocalDatabase.hasAccountData()).toBe(false);
   expect(store.getState().memo.favorites).toEqual([]);
-  expect(cacheNames).toEqual(new Set());
   expect(localStorage.getItem(RECENT_STOCKS_KEY)).toBeNull();
   expect(localStorage.getItem(SESSION_CLEANUP_KEY)).toBeNull();
 

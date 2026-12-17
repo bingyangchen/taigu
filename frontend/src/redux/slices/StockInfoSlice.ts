@@ -13,11 +13,7 @@ import type {
 } from "../../types";
 import Api from "../../utils/api";
 import { getTodayDateString } from "../../utils/date";
-import {
-  makeMarketIndexQuote,
-  MARKET_IDS,
-  type MarketIndexQuote,
-} from "../../utils/marketIndex";
+import { MARKET_IDS } from "../../utils/marketIndex";
 import { assertCurrentSession, getDocumentSessionVersion } from "../../utils/session";
 import type { RootState } from "../store";
 
@@ -37,20 +33,6 @@ function isMarketIndexRequestPending(status: MarketIndexQueryStatus): boolean {
   return status === "loading" || status === "retrying";
 }
 
-function canReplaceMarketIndexQuote(
-  current: MarketIndexQuote,
-  cached: MarketIndexQuote,
-): boolean {
-  const currentPoint = current.points.at(-1);
-  if (!currentPoint) return true;
-  const cachedPoint = cached.points.at(-1);
-  if (!cachedPoint || !current.date || !cached.date) return false;
-  return (
-    cached.date > current.date ||
-    (cached.date === current.date && cachedPoint[0] > currentPoint[0])
-  );
-}
-
 interface StockInfoState {
   sidStockInfoMap: { [sid: string]: StockInfo };
   sidStockInfoStatusMap: { [sid: string]: RequestStatus };
@@ -64,6 +46,10 @@ interface StockInfoState {
     };
   };
   sidHistoricalPricesStatusMap: { [sid: string]: RequestStatus };
+
+  // Whether the closes have arrived once, since a quote also adds a close to the
+  // daily prices (STOCK-R19).
+  sidHasHistoricalPricesMap: { [sid: string]: boolean };
   marketIndexHistoricalPricesMap: Partial<Record<MarketId, Record<string, number>>>;
   marketIndexHistoricalStatus: Record<MarketId, MarketIndexQueryStatus>;
   marketIndexRealtimeStatus: MarketIndexQueryStatus;
@@ -79,6 +65,7 @@ const initialState: StockInfoState = {
   sidIntradayPricesStatusMap: {},
   sidHistoricalPricesMap: {},
   sidHistoricalPricesStatusMap: {},
+  sidHasHistoricalPricesMap: {},
   marketIndexHistoricalPricesMap: {},
   marketIndexHistoricalStatus: { tse: "idle", otc: "idle" },
   marketIndexRealtimeStatus: "idle",
@@ -89,20 +76,7 @@ const initialState: StockInfoState = {
 
 export const fetchRealtimeMarketIndex = createAsyncThunk(
   "stockInfo/fetchRealtimeMarketIndex",
-  async () => {
-    let isCached = false;
-    const data: MarketIndex = await Api.sendRequest(
-      "market/market-index",
-      "get",
-      undefined,
-      {
-        onCacheFallback: () => {
-          isCached = true;
-        },
-      },
-    );
-    return { data, isCached };
-  },
+  async (): Promise<MarketIndex> => await Api.sendRequest("market/market-index", "get"),
   {
     condition: (_, { getState }) =>
       !isMarketIndexRequestPending(
@@ -168,28 +142,19 @@ export const fetchMarketIndexHistoricalPrices = createAsyncThunk(
       market,
       since_revision: String(cache.lastRevision),
     });
-    let isCached = false;
     const response: MarketIndexHistoricalPricesSyncResponse = await Api.sendRequest(
       `market/market-index-historical-prices?${query.toString()}`,
       "get",
-      undefined,
-      {
-        onCacheFallback: () => {
-          isCached = true;
-        },
-      },
     );
     assertCurrentSession(sessionVersion);
-    if (!isCached) {
-      await LocalDatabase.applyMarketIndexHistoricalPricesSyncResponse(
-        market,
-        response,
-      ).catch((error: unknown) =>
-        console.warn("Could not save cached market index history", error),
-      );
-    }
+    await LocalDatabase.applyMarketIndexHistoricalPricesSyncResponse(
+      market,
+      response,
+    ).catch((error: unknown) =>
+      console.warn("Could not save cached market index history", error),
+    );
     assertCurrentSession(sessionVersion);
-    return { market, data: response.data, isCached };
+    return { market, data: response.data };
   },
   {
     condition: ({ market }, { getState }) =>
@@ -265,25 +230,12 @@ export const stockInfoSlice = createSlice({
           state.marketIndexRealtimeStatus === "failed" ? "retrying" : "loading";
       })
       .addCase(fetchRealtimeMarketIndex.fulfilled, (state, action) => {
-        const { data, isCached } = action.payload;
+        const data = action.payload;
         for (const market of MARKET_IDS) {
-          const date = data.dates?.[market] ?? null;
-          if (
-            isCached &&
-            !canReplaceMarketIndexQuote(
-              makeMarketIndexQuote(
-                state.marketIndexRealtimePrices[market],
-                state.marketIndexRealtimeDates[market],
-              ),
-              makeMarketIndexQuote(data[market], date),
-            )
-          ) {
-            continue;
-          }
-          state.marketIndexRealtimeDates[market] = date;
+          state.marketIndexRealtimeDates[market] = data.dates?.[market] ?? null;
           state.marketIndexRealtimePrices[market] = data[market];
         }
-        state.marketIndexRealtimeStatus = isCached ? "failed" : "ready";
+        state.marketIndexRealtimeStatus = "ready";
       })
       .addCase(fetchRealtimeMarketIndex.rejected, (state) => {
         state.marketIndexRealtimeStatus = "failed";
@@ -376,6 +328,7 @@ export const stockInfoSlice = createSlice({
           });
         }
         state.sidHistoricalPricesStatusMap[sid] = "ready";
+        state.sidHasHistoricalPricesMap[sid] = true;
       })
       .addCase(fetchSingleStockHistoricalPrices.rejected, (state, action) => {
         state.sidHistoricalPricesStatusMap[action.meta.arg.sid] = "failed";
@@ -389,12 +342,12 @@ export const stockInfoSlice = createSlice({
             : "loading";
       })
       .addCase(fetchMarketIndexHistoricalPrices.fulfilled, (state, action) => {
-        const { market, data, isCached } = action.payload;
+        const { market, data } = action.payload;
         const daily = (state.marketIndexHistoricalPricesMap[market] ??= {});
         data.forEach(({ date, price }) => {
-          if (!isCached || !(date in daily)) daily[date] = price;
+          daily[date] = price;
         });
-        state.marketIndexHistoricalStatus[market] = isCached ? "failed" : "ready";
+        state.marketIndexHistoricalStatus[market] = "ready";
       })
       .addCase(fetchMarketIndexHistoricalPrices.rejected, (state, action) => {
         state.marketIndexHistoricalStatus[action.meta.arg.market] = "failed";

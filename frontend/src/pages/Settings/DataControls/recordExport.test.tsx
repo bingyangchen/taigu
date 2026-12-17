@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import loadingIconStyles from "../../../components/LoadingIcon/LoadingIcon.module.scss";
 import { renderAppWithRecords } from "../../../testing/accountRecords";
 import { endRipples } from "../../../testing/animation";
 import {
@@ -78,4 +79,58 @@ test("[REC-R20.2] exports the cash dividend records as the backend lists them", 
   const { filename, content } = await readDownloadedJson();
   expect(filename).toBe("cash-dividend-records.json");
   expect(content).toEqual({ data: REC_R15_1_RECORDS.cashDividendRecords });
+});
+
+test("[REC-R20.3] shows the export as running and exports once", async () => {
+  const { backend } = renderAppWithRecords("/settings/data-controls", {
+    viewport: DESKTOP,
+    ...REC_R15_1_RECORDS,
+  });
+  const row = await screen.findByRole("button", { name: "匯出所有交易紀錄" });
+  const answers: (() => void)[] = [];
+  backend.on(
+    "get",
+    "trade-records",
+    () =>
+      new Promise((resolve) =>
+        answers.push(() =>
+          resolve({
+            body: {
+              last_revision: 3,
+              updates: [SELL_2317, BUY_2317, BUY_2330],
+              deletes: [],
+              is_full_snapshot: true,
+            },
+          }),
+        ),
+      ),
+  );
+
+  await user.click(row);
+  endRipples();
+  await waitFor(() => expect(row).toHaveAttribute("aria-busy", "true"));
+  expect(row.parentElement?.querySelector(`.${loadingIconStyles.main}`)).not.toBeNull();
+  await user.click(row);
+  endRipples();
+  answers.forEach((answer) => answer());
+
+  await readDownloadedJson();
+  await waitFor(() => expect(row).not.toHaveAttribute("aria-busy"));
+  expect(downloads).toHaveLength(1);
+});
+
+test("[REC-R20.4] says the export failed and downloads nothing", async () => {
+  const { backend } = renderAppWithRecords("/settings/data-controls", {
+    viewport: DESKTOP,
+    ...REC_R15_1_RECORDS,
+  });
+  const row = await screen.findByRole("button", { name: "匯出所有現金股利紀錄" });
+  backend.on("get", "cash-dividends", "network-error");
+
+  await user.click(row);
+  endRipples();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("匯出失敗，請再試一次。");
+  expect(row).toHaveAccessibleDescription("匯出失敗，請再試一次。");
+  expect(downloads).toEqual([]);
 });

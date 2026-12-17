@@ -214,6 +214,7 @@ function makeSwipe(startX: number, startY: number): Swipe {
 // STOCK-R6: the summary waits for both the trade records and the cash dividend records.
 const RECORDS_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
 const TRADE_PLANS_DATA_KINDS: AccountDataKind[] = ["tradePlans"];
+const FAVORITES_DATA_KINDS: AccountDataKind[] = ["favorites"];
 
 function Details() {
   const params = useParams();
@@ -247,6 +248,9 @@ function Details() {
   const historicalPricesStatus = useAppSelector(
     (rootState) => rootState.stockInfo.sidHistoricalPricesStatusMap[sid],
   );
+  const hasHistoricalPrices = useAppSelector(
+    (rootState) => rootState.stockInfo.sidHasHistoricalPricesMap[sid] ?? false,
+  );
   const inventory = useAppSelector(
     (rootState) => rootState.tradeRecord.sidInventoryMap[sid],
   );
@@ -279,6 +283,7 @@ function Details() {
     (rootState) => rootState.memo.sidCompanyInfoStatusMap[sid],
   );
   const favorites = useAppSelector((rootState) => rootState.memo.favorites);
+  const favoritesStatus = useLoadStatus(FAVORITES_DATA_KINDS).status;
   const tradePlans = useAppSelector((rootState) => rootState.tradePlan.tradePlans);
   const subscription = useAppSelector((rootState) => rootState.account.subscription);
   const isStockDelisted = isDelisted(stockInfo);
@@ -645,8 +650,8 @@ function Details() {
   const hasAnyRecord = recordCount > 0;
   const tradePlanCount = tradePlans.filter((plan) => plan.sid === sid).length;
 
-  // STOCK-R9: cached company data counts as loaded; a stock the backend has no data
-  // for has loaded too, with nothing to list.
+  // STOCK-R9: data from an earlier request stays shown; a stock the backend has no
+  // data for has loaded too, with nothing to list.
   const companyStatus: LoadStatus =
     companyInfo || companyInfoRequestStatus === "succeeded"
       ? "ready"
@@ -664,11 +669,18 @@ function Details() {
     : sortedMaterialFacts.slice(0, RECENT_MATERIAL_FACT_COUNT);
   const note = companyInfo?.note ?? "";
 
+  // STOCK-R19: a chart that has drawn the stock's prices keeps them when a later
+  // fetch fails.
+  const didChartFail =
+    stockDetailChartMode === "intraday"
+      ? intradayPricesStatus === "failed" && intradayPrices === undefined
+      : historicalPricesStatus === "failed" && !hasHistoricalPrices;
   const historicalChartDateCount = stockPriceHistory?.dates.length ?? 0;
   const showHistoricalPriceEmptyState =
     historicalPricesStatus === "ready" && historicalChartDateCount === 0;
   const showIntradayEmptyState =
     !isWaitingIntradayPrices &&
+    !didChartFail &&
     (intradayPrices === undefined || !hasStockIntradayPlottedData(intradayPrices));
   const showChartLoadingState =
     stockDetailChartMode === "intraday"
@@ -728,7 +740,9 @@ function Details() {
   const rangeCaption: React.ReactNode = (() => {
     if (stockDetailChartMode === "intraday") return <span>今日走勢</span>;
     // STOCK-R5: the change from the chart's first point to its last one.
-    if (!stockPriceHistory || historicalChartDateCount === 0) return null;
+    if (didChartFail || !stockPriceHistory || historicalChartDateCount === 0) {
+      return null;
+    }
     const { values } = stockPriceHistory;
     const first = values[0];
     const change = Math.round((values[values.length - 1] - first) * 100) / 100;
@@ -806,7 +820,21 @@ function Details() {
       >
         {showChartLoadingState && <SkeletonOverlay className={styles.chart_overlay} />}
         <div key={stockDetailChartMode} className={styles.chart_panel}>
-          {stockDetailChartMode === "intraday" ? (
+          {didChartFail ? (
+            <div className={styles.empty_chart} role="status">
+              <div>無法取得走勢</div>
+              <span>可能是網路或服務暫時出了問題。</span>
+              <Button
+                type="button"
+                variant="primary"
+                size="l"
+                className={styles.chart_retry_button}
+                onClick={() => fetchChartPrices(sid)}
+              >
+                重試
+              </Button>
+            </div>
+          ) : stockDetailChartMode === "intraday" ? (
             showIntradayEmptyState ? (
               <div className={styles.empty_chart}>
                 <div>盤中尚未有成交資料</div>
@@ -1219,18 +1247,21 @@ function Details() {
                 </RoundButton>
               </div>
             )}
-            <RoundButton
-              size="l"
-              className={isFavorite ? styles.favorite_active : undefined}
-              hint_text={isFavorite ? "取消關注" : "加入關注"}
-              onClick={changeFavStatus}
-            >
-              {isFavorite ? (
-                <Icons.IconHeartFill sideLength="18" />
-              ) : (
-                <Icons.IconHeart sideLength="18" />
-              )}
-            </RoundButton>
+            {/* FAV-R1: without the favorites, the page cannot tell which heart to show. */}
+            {favoritesStatus === "ready" && (
+              <RoundButton
+                size="l"
+                className={isFavorite ? styles.favorite_active : undefined}
+                hint_text={isFavorite ? "取消關注" : "加入關注"}
+                onClick={changeFavStatus}
+              >
+                {isFavorite ? (
+                  <Icons.IconHeartFill sideLength="18" />
+                ) : (
+                  <Icons.IconHeart sideLength="18" />
+                )}
+              </RoundButton>
+            )}
           </>
         }
       />

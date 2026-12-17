@@ -152,22 +152,6 @@ test("[REC-R29.2] the dashboard keeps only the market index card", async () => {
   }
 });
 
-test("takes the cash dividends stored on this device", async () => {
-  // When the backend is late, the service worker answers with the response it stored
-  // (service-worker.test.tsx), which reaches the page as any other answer does.
-  renderAppWithRecords("/records", {
-    viewport: DESKTOP,
-    cashDividendRecords: [DIVIDEND_2330],
-  });
-
-  await waitFor(() =>
-    expect(readDayGroups().map(({ header }) => header.slice(0, 10))).toEqual([
-      "2026-07-15",
-    ]),
-  );
-  expect(screen.queryByRole("button", { name: "重試" })).not.toBeInTheDocument();
-});
-
 test("[REC-R29.4] the plans page needs the trade records too", async () => {
   await openWithTradeRecordsFailing("/plans", {
     tradeRecords: [BUY_2330],

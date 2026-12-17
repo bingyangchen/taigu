@@ -13,6 +13,9 @@ interface Props {
 
   // Like Button's `waiting`: the row stays a button but ignores clicks.
   waiting?: boolean;
+
+  /** Why the row's last action failed, shown under its text. */
+  error?: string;
 }
 
 export default function BeautifulRow({
@@ -20,6 +23,7 @@ export default function BeautifulRow({
   children,
   onClick,
   waiting = false,
+  error,
 }: Props) {
   const { rippleProps, startRipple } = useRipple();
 
@@ -27,6 +31,7 @@ export default function BeautifulRow({
   const latestPropsRef = useLatestRef({ onClick, waiting });
   const labelId = useId();
   const valueId = useId();
+  const errorId = useId();
 
   const handleClick = (e: MouseEvent<HTMLButtonElement>): void => {
     if (!onClick || waiting) return;
@@ -46,6 +51,7 @@ export default function BeautifulRow({
           type="button"
           className={styles.mask}
           aria-labelledby={label ? `${labelId} ${valueId}` : valueId}
+          aria-describedby={error ? errorId : undefined}
           aria-busy={waiting || undefined}
           aria-disabled={waiting || undefined}
           data-waiting={waiting ? "" : undefined}
@@ -67,12 +73,19 @@ export default function BeautifulRow({
           {label}
         </div>
       )}
-      <div
-        id={valueId}
-        className={styles.value}
-        aria-hidden={isTextInButtonName || undefined}
-      >
-        {typeof children === "string" ? renderLines(children) : children}
+      <div className={styles.content}>
+        <div
+          id={valueId}
+          className={styles.value}
+          aria-hidden={isTextInButtonName || undefined}
+        >
+          {typeof children === "string" ? renderLines(children) : children}
+        </div>
+        {error && (
+          <div id={errorId} className={styles.error} role="alert">
+            {error}
+          </div>
+        )}
       </div>
       {onClick && (
         <div className={styles.tail_mark}>

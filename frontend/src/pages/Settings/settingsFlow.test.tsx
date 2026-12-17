@@ -132,7 +132,7 @@ describe("ACCT-R8 overview", () => {
 
 describe("logout", () => {
   test("[ACCT-R7.1] logs out, clears the account data and goes to the login page", async () => {
-    const cacheNames = await leaveAccountData(store);
+    await leaveAccountData(store);
     answerLogout(backend);
     await openSettings();
 
@@ -140,7 +140,7 @@ describe("logout", () => {
 
     expect(getCurrentPath()).toBe("/login");
     expect(backend.requestsTo("post", "account/logout")).toHaveLength(1);
-    await expectAccountDataCleared(store, cacheNames);
+    await expectAccountDataCleared(store);
     await expectLoggedOut();
   });
 
@@ -157,7 +157,7 @@ describe("logout", () => {
   });
 
   test("[ACCT-R16.7] gets a new CSRF token and sends the logout again", async () => {
-    const cacheNames = await leaveAccountData(store);
+    await leaveAccountData(store);
     await openSettings();
     let isFirstAttempt = true;
     backend.on("post", "account/logout", () => {
@@ -175,7 +175,7 @@ describe("logout", () => {
     expect(getCurrentPath()).toBe("/login");
     expect(backend.requestsTo("get", "account/csrf-token")).toHaveLength(1);
     expect(backend.requestsTo("post", "account/logout")).toHaveLength(2);
-    await expectAccountDataCleared(store, cacheNames);
+    await expectAccountDataCleared(store);
     await expectLoggedOut();
   });
 });

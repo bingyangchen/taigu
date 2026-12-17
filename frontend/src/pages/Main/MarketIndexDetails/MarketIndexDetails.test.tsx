@@ -235,28 +235,6 @@ test("[MKT-R13.5] keeps both summaries without a failure notice when an update f
   expect(screen.getAllByTestId("sparkline")).toHaveLength(2);
 });
 
-test("shows cached quotes without a failure notice when the first read fails", async () => {
-  mockQuotes();
-  sendRequest.mockImplementationOnce(async (_endpoint, _method, _body, options) => {
-    options?.onCacheFallback?.();
-    return quotes;
-  });
-  const testStore = makeStore();
-  await testStore.dispatch(fetchRealtimeMarketIndex());
-  render(
-    <Provider store={testStore}>
-      <MemoryRouter>
-        <MarketIndexSummary />
-      </MemoryRouter>
-    </Provider>,
-  );
-  expect(testStore.getState().stockInfo.marketIndexRealtimeStatus).toBe("failed");
-  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
-  expect(screen.getByText("23,100.5")).toBeVisible();
-  expect(screen.getByText("252.5")).toBeVisible();
-  expect(screen.getAllByTestId("sparkline")).toHaveLength(2);
-});
-
 test("[MKT-R13.6] shows a failed first read", async () => {
   await showPage({ fromDashboard: true, intraday: new Error("offline") });
   expect(screen.getByText("行情載入失敗")).toBeVisible();
@@ -435,47 +413,6 @@ test("[MKT-R14.8] keeps cached historical points without a notice when the updat
     [yesterday, 251],
     [today, 252.5],
   ]);
-});
-
-test("preserves newer intraday charts after a service worker fallback", async () => {
-  const store = await showPage();
-  sendRequest.mockImplementationOnce(async (_endpoint, _method, _body, options) => {
-    options?.onCacheFallback?.();
-    return {
-      ...quotes,
-      dates: { tse: yesterday, otc: null },
-      tse: { 90: 22000 },
-      otc: {},
-    };
-  });
-  await act(async () => {
-    await store.dispatch(fetchRealtimeMarketIndex());
-  });
-
-  expect(screen.getByText("行情日期 2026/11/24")).toBeVisible();
-  expect(screen.getByLabelText("加權指數今日走勢（點）")).toHaveTextContent("23100.5");
-  expect(screen.getByLabelText("櫃買指數今日走勢（點）")).toHaveTextContent("252.5");
-  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
-});
-
-test("uses a newer fallback point per index during repeated slow responses", async () => {
-  const store = await showPage();
-  sendRequest.mockImplementationOnce(async (_endpoint, _method, _body, options) => {
-    options?.onCacheFallback?.();
-    return {
-      ...quotes,
-      dates: { tse: today, otc: yesterday },
-      tse: { ...quotes.tse, 120: 23120 },
-      otc: { ...quotes.otc, 120: 245 },
-    };
-  });
-  await act(async () => {
-    await store.dispatch(fetchRealtimeMarketIndex());
-  });
-
-  expect(screen.getByLabelText("加權指數今日走勢（點）")).toHaveTextContent("23120");
-  expect(screen.getByLabelText("櫃買指數今日走勢（點）")).toHaveTextContent("252.5");
-  expect(screen.queryByText(/失敗/)).not.toBeInTheDocument();
 });
 
 test("renders the network history when IndexedDB cannot read or write", async () => {
@@ -657,8 +594,6 @@ test("[MKT-R15.6] plots a past close that the backend corrected later", async ()
   expect(sendRequest).toHaveBeenCalledWith(
     "market/market-index-historical-prices?market=tse&since_revision=5",
     "get",
-    undefined,
-    expect.anything(),
   );
   expect(writeHistoryCache).toHaveBeenCalledWith(
     "tse",

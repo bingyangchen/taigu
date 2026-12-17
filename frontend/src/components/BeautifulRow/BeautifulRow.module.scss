@@ -50,15 +50,23 @@
     font-size: var(--font-size-xs);
     white-space: nowrap;
   }
-  & > .value {
+  & > .content {
     flex-grow: 1;
-    word-break: break-all;
-    font-size: var(--font-size-sm);
-    color: var(--color-text-secondary);
-    overflow: hidden;
-    & > .string {
-      min-height: 1rem;
-      overflow-wrap: break-word;
+    min-width: 0;
+    & > .value {
+      word-break: break-all;
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      overflow: hidden;
+      & > .string {
+        min-height: 1rem;
+        overflow-wrap: break-word;
+      }
+    }
+    & > .error {
+      margin-top: var(--space-075);
+      color: var(--color-text-danger);
+      font-size: var(--font-size-sm);
     }
   }
   & > .tail_mark {
