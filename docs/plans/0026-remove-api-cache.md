@@ -79,6 +79,6 @@ depends_on: []
 ## 做法要點
 
 - 只改前端。
-- 新版 worker 刪除舊 API cache 的時機與原因，實作時寫在 `service-worker.ts` 裡負責刪除舊 API cache 的函式旁的註解。
+- 新版 worker 刪除舊 API cache 的時機與原因，以及這段程式要一直保留的原因（見「決策」的「前端不再確認 Service Worker 支援帳號資料隔離」），實作時寫在 `service-worker.ts` 裡負責刪除舊 API cache 的函式旁的註解。
 - 舊版 worker 在新版啟用之後，仍可能把進行中的 request 的回應寫進 API cache（見 `service-worker.ts` 的 `activate`），所以新版 worker 除了在啟用時刪除舊的 API cache，收到 `CLEAR_ACCOUNT_DATA` 時也刪除一次，讓登出之後 Cache Storage 裡不留下前一個帳號的回應（ACCT-R17）。兩處呼叫同一個函式。
 - `CLEAR_ACCOUNT_DATA` 的名稱與回覆的 `cleared` 都不變，這樣新版前端在仍支援隔離的舊版 worker 底下執行時，舊版 worker 也會刪除自己的 API cache。

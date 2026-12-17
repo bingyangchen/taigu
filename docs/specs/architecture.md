@@ -387,9 +387,7 @@ sequenceDiagram
   end
 ```
 
-新版 worker 啟用時也刪除一次舊版 worker 留下的 API cache。舊版 worker 在新版啟用之後，仍可能把進行中的 request 的回應寫進 API cache，所以收到清除通知時要再刪除一次。這兩處刪除都要一直保留，因為很久沒開啟 Taigu 的瀏覽器裡，舊版 worker 的 API cache 仍存著前一次登入的帳號資料，要等這個瀏覽器下次開啟 Taigu、新版 worker 啟用時才會刪掉。
-
-> 設計理由：前端送出 request 之前，不確認控制頁面的 service worker 是不是會 cache API 回應的舊版。新版前端只會在 `frontend/src/publicPages.ts` 列的公開頁面，在舊版 worker 底下執行，因為其他網址都由舊版 worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 worker 安裝完成為止，因為新版 worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
+> 設計理由：前端送出 request 之前，不確認控制頁面的 service worker 是不是會 cache API 回應的舊版。新版前端在舊版 worker 底下執行，只會發生在使用者從 `frontend/src/publicPages.ts` 列的公開頁面開啟 Taigu 時，因為其他網址都由舊版 worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 worker 安裝完成為止，因為新版 worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 
 ### 分頁儲存與版本相容性
 
