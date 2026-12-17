@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import loadingIconStyles from "../../../components/LoadingIcon/LoadingIcon.module.scss";
+import beautifulRowStyles from "../../../components/BeautifulRow/BeautifulRow.module.scss";
 import { renderAppWithRecords } from "../../../testing/accountRecords";
 import { endRipples } from "../../../testing/animation";
 import {
@@ -109,7 +109,10 @@ test("[REC-R20.3] shows the export as running and exports once", async () => {
   await user.click(row);
   endRipples();
   await waitFor(() => expect(row).toHaveAttribute("aria-busy", "true"));
-  expect(row.parentElement?.querySelector(`.${loadingIconStyles.main}`)).not.toBeNull();
+  // The row's stylesheet covers its text with the loading icon while it waits.
+  expect(
+    row.parentElement?.querySelector(`.${beautifulRowStyles.value}[data-waiting]`),
+  ).not.toBeNull();
   await user.click(row);
   endRipples();
   answers.forEach((answer) => answer());

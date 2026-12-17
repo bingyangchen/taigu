@@ -1,7 +1,6 @@
-import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import { memo, useLayoutEffect, useState } from "react";
 
-import { BeautifulBlock, BeautifulRow, LoadingIcon } from "../../../components";
+import { BeautifulBlock, BeautifulRow } from "../../../components";
 import { useAppDispatch } from "../../../redux/hooks";
 import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import type { TradeRecordSyncResponse } from "../../../types";
@@ -58,16 +57,7 @@ function ExportRow({
       error={status === "failed" ? EXPORT_FAILED_MESSAGE : undefined}
       onClick={() => void handleClick()}
     >
-      <div className={styles.blue}>
-        {status === "exporting" ? (
-          <>
-            <LoadingIcon />
-            <VisuallyHidden.Root>{label}</VisuallyHidden.Root>
-          </>
-        ) : (
-          label
-        )}
-      </div>
+      <div className={styles.blue}>{label}</div>
     </BeautifulRow>
   );
 }

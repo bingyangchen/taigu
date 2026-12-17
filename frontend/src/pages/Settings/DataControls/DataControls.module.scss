@@ -4,12 +4,6 @@
   width: min(100%, 720px);
   padding: 0 var(--space-250);
   .blue {
-    display: flex;
     color: var(--color-text-accent);
-
-    // The loading icon takes the label's line, so the row keeps its height.
-    img {
-      width: 1lh;
-    }
   }
 }

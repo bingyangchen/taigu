@@ -1,4 +1,3 @@
-import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import { memo, useLayoutEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
@@ -9,7 +8,6 @@ import {
   BottomSheet,
   Button,
   FullLogo,
-  LoadingIcon,
   Modal,
 } from "../../../components";
 import RippleButton from "../../../components/Ripple/RippleButton";
@@ -141,16 +139,7 @@ function AccountBinding() {
             waiting={isWaiting}
             onClick={() => setActiveModalName("changeBinding")}
           >
-            <div className={styles.beautiful_row_content}>
-              {isWaiting ? (
-                <>
-                  <LoadingIcon />
-                  <VisuallyHidden.Root>更換綁定的帳號</VisuallyHidden.Root>
-                </>
-              ) : (
-                "更換綁定的帳號"
-              )}
-            </div>
+            <div className={styles.beautiful_row_content}>更換綁定的帳號</div>
           </BeautifulRow>
         </BeautifulBlock>
       </div>

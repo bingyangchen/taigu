@@ -11,7 +11,8 @@ interface Props {
   children?: React.ReactNode | string;
   onClick?: MouseEventHandler;
 
-  // Like Button's `waiting`: the row stays a button but ignores clicks.
+  // Like Button's `waiting`: the row stays a button but ignores clicks, and a
+  // loading icon covers its text.
   waiting?: boolean;
 
   /** Why the row's last action failed, shown under its text. */
@@ -78,6 +79,7 @@ export default function BeautifulRow({
           id={valueId}
           className={styles.value}
           aria-hidden={isTextInButtonName || undefined}
+          data-waiting={waiting ? "" : undefined}
         >
           {typeof children === "string" ? renderLines(children) : children}
         </div>
