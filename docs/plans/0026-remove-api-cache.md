@@ -26,7 +26,7 @@ depends_on: []
 - 前端移除下面這些只為 API cache 存在的程式：送出 request 前確認 service worker 支援帳號資料隔離的檢查（`ensureAccountCacheIsolation`）、`_account_session` 查詢參數、`API_CACHE_PATHS`、`X-Taigu-Cache-Fallback` 與 `onCacheFallback`、`StockInfoSlice` 依 `isCached` 的處理，以及清除帳號資料時由頁面刪除 API cache 的 `Api.clearCache`。清除帳號資料時，前端照舊通知 service worker 把其他分頁換到登入頁（`CLEAR_ACCOUNT_DATA`），並照舊等它回覆。
 - 大盤指數的盤中行情與歷史收盤指數照 MKT-R13、MKT-R14 與 MKT-R24 處理。
 - 個股詳情頁的走勢圖照 STOCK-R19 顯示取得失敗與「重試」。
-- 個股詳情頁在讀取自選股失敗時，照 FAV-R1 不顯示愛心按鈕。現在這種情況顯示空心愛心，原本 service worker 多半會改用 cache 裡的自選股，所以不常出現，拿掉 cache 之後會更常出現。個股詳情頁沒有自選股還在載入的狀態：開啟 Taigu 時，`Main` 的 loading 畫面會等自選股有回應才消失；使用者點「重試」之後、後端回應之前，`selectLoadStatus` 也把自選股算成讀取失敗。
+- 個股詳情頁在讀取自選股失敗時，照 FAV-R1 不顯示愛心按鈕。目前的程式在這種情況顯示空心愛心，不過讀取自選股失敗時，service worker 多半會改用 cache 裡的自選股回應，所以讀取自選股失敗的情況不常出現，拿掉 cache 之後會更常出現。個股詳情頁沒有自選股還在載入的狀態：開啟 Taigu 時，`Main` 的 loading 畫面要等後端回應自選股的 request 之後才消失；使用者點「重試」之後、後端回應之前，`selectLoadStatus` 也把自選股算成讀取失敗。
 - 資料控制頁的兩個匯出照 REC-R20 顯示匯出中，讀取失敗時提示匯出失敗。
 - 刪除原本檢查 cache 回應的 test，這些 test 標注的情境 ID（MKT-R13.7、MKT-R24.5、REC-R29.3）已經在這個分支從 spec 拿掉。
 - 改寫 `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2：新版 service worker 不保存帳號資料，原本確認 Cache Storage 裡的 `api-cache-v2` 被刪除的步驟，改成確認更新到新版 worker 之後，Cache Storage 沒有 `api-cache-v2`，也沒有任何 API 的回應。
@@ -63,7 +63,7 @@ depends_on: []
   - 新版前端只會在舊版 service worker 底下執行一小段時間。除了 `frontend/src/publicPages.ts` 列的三個公開頁面，舊版 worker 都用自己 precache 的舊版前端回應，而舊版前端本身就有隔離機制。瀏覽器開啟頁面時會檢查 service worker 有沒有新版，新版 worker 安裝完就立刻啟用（`skipWaiting`），並接管已經開著的頁面（`clientsClaim`），所以新版前端在舊版 worker 底下執行的時間，不會超過這次開啟頁面時安裝新版 worker 所需的時間。
   - 選二的風險：在這段時間內，如果控制頁面的是 2026-10-26 之前、沒有隔離機制的 worker，而使用者剛好登出、換另一個帳號登入，後端又超過 3 秒才回應，舊版 worker 可能拿前一個帳號的回應來回覆。不過這種 worker 不會回覆 `CLEAR_ACCOUNT_DATA`，前端收不到回覆，所以清除帳號資料時會停止操作，跟現在遇到這種 worker 時一樣。
   - 選一的代價：前端要一直留著只為舊版 worker 存在的程式，因為沒辦法知道所有裝置上的舊版 worker 什麼時候會全部換掉。
-- 結論：選二。清除帳號資料時通知 service worker 把其他分頁換到登入頁，這件事跟 cache 無關，所以照舊保留。新版 worker 啟用時刪除舊 API cache 的程式要一直保留，因為用過舊版的每個瀏覽器裡，舊的 API cache 都存著上次登入的帳號資料，很久沒開啟 Taigu 的瀏覽器也要等下次開啟 Taigu 才會刪掉；這段程式只在 worker 啟用與收到 `CLEAR_ACCOUNT_DATA` 時執行，不影響每個 request。
+- 結論：選二。清除帳號資料時通知 service worker 把其他分頁換到登入頁，這件事跟 cache 無關，所以照舊保留。新版 worker 啟用時刪除舊 API cache 的程式要一直保留，因為用過舊版的瀏覽器裡，舊的 API cache 可能還存著上次登入的帳號資料，而很久沒開啟 Taigu 的瀏覽器，要等下次開啟 Taigu、新版 worker 啟用時才會刪掉這份 cache；這段程式只在 worker 啟用與收到 `CLEAR_ACCOUNT_DATA` 時執行，不影響每個 request。
 
 ### 讀取自選股失敗時不顯示愛心按鈕
 
@@ -71,14 +71,14 @@ depends_on: []
   - 一、照 `ui-guidelines.md` 的「回饋」，在愛心的位置顯示讀取失敗的提示與重試入口。
   - 二、不顯示愛心按鈕。
 - 取捨：
-  - 選一：愛心是頁首的一個圖示按鈕，放不下讀取失敗的說明，只放得下一個重試圖示，使用者看不出這個圖示重試的是自選股。
-  - 選二：使用者在個股詳情頁不能加入或移除自選股，要重試得到市場頁的「關注」分頁，那裡會照 REC-R29 顯示「重試」。
+  - 選一：愛心是頁首的一個圖示按鈕，放不下讀取失敗的說明，只放得下一個重試圖示，使用者看不出點這個圖示會重新讀取自選股。
+  - 選二：使用者在個股詳情頁不能加入或移除自選股，要重新讀取自選股時，得到市場頁的「關注」分頁點 REC-R29 的「重試」。
 - 結論：選二，並在 FAV-R1 寫下偏離「回饋」預設的設計理由。
 
 ## 做法要點
 
 - 只改前端。
 - 新版 worker 刪除舊 API cache 與回覆 `CHECK_ACCOUNT_CACHE` 的時機與原因，以及這兩段程式要一直保留的原因（見下面兩項與「決策」的「前端不再確認 Service Worker 支援帳號資料隔離」），實作時分別寫在 `service-worker.ts` 裡這兩段程式旁的註解。
-- 舊版 worker 在新版啟用之後，仍可能把進行中的 request 的回應寫進 API cache（見 `service-worker.ts` 的 `activate`），所以新版 worker 除了在啟用時刪除舊的 API cache，收到 `CLEAR_ACCOUNT_DATA` 時也刪除一次，讓登出之後 Cache Storage 裡不留下前一個帳號的回應（ACCT-R17）。兩處呼叫同一個函式。這仍擋不下一種情況（見 ACCT-R17）：舊版 worker 在新版啟用之前送出的 request，到使用者登出之後才收到回應，這筆回應會留到下一次清除帳號資料或下一版 worker 啟用時才刪掉。新版 worker 沒辦法讓已經被取代的舊版 worker 停止寫入，而且這只會在新版 worker 啟用時發生一次，所以接受。
-- 新版 worker 照舊以 `isolated` 回覆 `CHECK_ACCOUNT_CACHE`，而且這段程式要一直保留，因為舊版前端也會在新版 worker 底下執行：瀏覽器開啟 Taigu 時，舊版 worker 先用它 precache 的舊版前端回應，新版 worker 接著啟用並接管這個頁面。這個頁面只有在新版 worker 開始安裝之前就設好 `onupdatefound`，才會在新版啟用時重新整理（`serviceWorkerRegistration.ts`），而頁面要等 `load` 與 `register()` 完成才會設好。來不及設好時，新版 worker 不回覆的話，這個頁面送出 request 之前向 worker 確認隔離會失敗，每個 request 都會等 2 秒後失敗，顯示「無法完成操作，請重新整理後再試一次。」。很久沒開啟 Taigu 的瀏覽器下次開啟時也一樣，所以沒辦法知道什麼時候可以拿掉。新版 worker 不 cache API 回應，回覆 `isolated` 也符合事實。
+- 舊版 worker 在新版啟用之後，仍可能把進行中的 request 的回應寫進 API cache（見 `service-worker.ts` 的 `activate`），所以新版 worker 除了在啟用時刪除舊的 API cache，收到 `CLEAR_ACCOUNT_DATA` 時也刪除一次，讓登出之後 Cache Storage 裡不留下前一個帳號的回應（ACCT-R17），這兩個時機都呼叫同一個刪除舊 API cache 的函式。不過這個做法仍擋不下一種情況（見 ACCT-R17）：舊版 worker 在新版啟用之前送出的 request，到使用者登出之後才收到回應，這筆回應會留到下一次清除帳號資料或下一版 worker 啟用時才刪掉。新版 worker 沒辦法讓已經被取代的舊版 worker 停止寫入 API cache，而且這種情況只會在新版 worker 啟用時發生一次，所以接受這個已知限制。
+- 新版 worker 照舊以 `isolated` 回覆 `CHECK_ACCOUNT_CACHE`，而且這段程式要一直保留，因為舊版前端也會在新版 worker 底下執行：瀏覽器開啟 Taigu 時，舊版 worker 先用它 precache 的舊版前端回應，新版 worker 接著啟用並接管這個頁面。這個頁面只有在新版 worker 開始安裝之前就設好 `onupdatefound`，才會在新版啟用時重新整理（`serviceWorkerRegistration.ts`），而頁面要等 `load` 與 `register()` 完成才會設好。頁面來不及設好 `onupdatefound`，而新版 worker 又不回覆 `CHECK_ACCOUNT_CACHE` 時，這個頁面送出 request 之前向 worker 確認隔離會失敗，每個 request 都會等 2 秒後失敗，顯示「無法完成操作，請重新整理後再試一次。」。很久沒開啟 Taigu 的瀏覽器下次開啟時也一樣，所以沒辦法知道什麼時候可以拿掉。新版 worker 不 cache API 回應，回覆 `isolated` 也符合事實。
 - `CLEAR_ACCOUNT_DATA` 的名稱與回覆的 `cleared` 都不變，這樣新版前端在仍支援隔離的舊版 worker 底下執行時，舊版 worker 也會刪除自己的 API cache。

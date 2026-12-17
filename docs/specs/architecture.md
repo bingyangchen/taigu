@@ -370,7 +370,7 @@ sequenceDiagram
 
 ### Service Worker 與帳號資料
 
-前端清除帳號資料時，依下圖請 service worker 把其他分頁換到登入頁，並刪除舊版 worker 留下的 API cache：
+前端清除帳號資料時，依下圖請 service worker 把其他分頁換到登入頁，並刪除舊版 service worker 留下的 API cache：
 
 ```mermaid
 sequenceDiagram
@@ -379,7 +379,7 @@ sequenceDiagram
   participant P as 其他分頁
   F->>W: 通知清除帳號資料
   W->>P: 重新開啟登入頁
-  W->>W: 刪除舊版 worker 留下的 API cache
+  W->>W: 刪除舊版 service worker 留下的 API cache
   alt 確認清除完成
     W-->>F: 回覆清除完成
   else 未確認清除完成
@@ -387,7 +387,7 @@ sequenceDiagram
   end
 ```
 
-> 設計理由：前端送出 request 之前，不確認控制頁面的 service worker 是不是會 cache API 回應的舊版。新版前端在舊版 worker 底下執行，只會發生在使用者從 `frontend/src/publicPages.ts` 列的公開頁面開啟 Taigu 時，因為其他網址都由舊版 worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 worker 安裝完成為止，因為新版 worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
+> 設計理由：前端送出 request 之前，不確認控制頁面的 service worker 是不是會 cache API 回應的舊版。新版前端在舊版 service worker 底下執行的情況，只會發生在使用者從 `frontend/src/publicPages.ts` 列的公開頁面開啟 Taigu 時，因為其他網址都由舊版 service worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 service worker 安裝完成為止，因為新版 service worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 service worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 service worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 
 ### 分頁儲存與版本相容性
 
@@ -472,7 +472,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - 歷史收盤指數使用交易所日期。舊版曾依瀏覽器時區換算日期，寫入 IndexedDB。新版使用新的 key 前綴，從後端重新取得資料，讓新舊版分頁可各自讀寫歷史行情。IndexedDB 無法讀寫時，前端仍可使用後端回應。
 - 大盤指數頁會並行查詢加權指數與櫃買指數的歷史收盤指數，並分別記錄查詢狀態。歷史查詢每秒補回 2 筆 rate limit 額度，單一帳號最多累積 4 筆，讓兩個分頁可以各查兩個市場。
 - 盤中行情回應的 `dates` 欄位提供各指數的行情日期，`date` 欄位保留給舊版前端。新版前端依 MKT-R14 與 MKT-R15 使用這些日期。
-- 前端新增、修改或刪除資料時都要連上後端。IndexedDB 讓前端只向後端讀取有變動的交易紀錄與歷史收盤指數（見上面的兩項），不是為了讓 Taigu 離線可用：沒有網路時，畫面依 ACCT-R18 顯示。Service worker 只 cache 靜態檔案（見「Service Worker 的更新」）。
+- 前端新增、修改或刪除資料時都要連上後端。前端用 IndexedDB 是為了只向後端讀取有變動的交易紀錄與歷史收盤指數（見上面的兩項），不是為了讓 Taigu 離線可用：沒有網路時，畫面依 ACCT-R18 顯示。Service worker 只 cache 靜態檔案（見「Service Worker 的更新」）。
 
   > 設計理由：Service worker 不 cache 任何後端 API 的回應，因為前端寫入資料之後，cache 裡仍是寫入之前的回應。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
