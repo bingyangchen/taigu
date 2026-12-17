@@ -572,6 +572,10 @@ Google 帶回的是錯誤而不是授權結果時，使用者在 Google 的畫�
 
 主動登出（見 ACCT-R7）或確認登入已失效（見 ACCT-R5）時，前端清除這個瀏覽器保存的帳號資料，包括交易紀錄、同步進度、現金股利紀錄、買賣計畫、自選股、個股筆記、手續費折讓、最近點選過的股票，以及之前記住的登入後返回網址。登入失效後，前端依 ACCT-R5 在清除完成後另行記住這次開啟的網址。
 
+瀏覽器從會 cache API 回應的舊版 service worker 更新時，舊版 service worker 在更新之前送出、還沒收到回應的 request，可能在清除之後才把前一個帳號的回應寫進舊版的 API cache；這筆回應會留到下一次清除帳號資料，或下一次更新 service worker 時才刪掉（見 architecture.md 的「Service Worker 與帳號資料」）。
+
+> 設計理由：新版 service worker 沒辦法讓已經被取代的舊版 service worker 停止寫入。這只會在瀏覽器從舊版更新時發生一次，而且沒有 service worker 會讀取舊版的 API cache。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
+
 - ACCT-R17.1 主動登出後換另一個帳號登入
   - 前提：帳號 A 在瀏覽器中留下上述各種資料。
   - 動作：帳號 A 主動登出，接著從登入頁登入帳號 B。
