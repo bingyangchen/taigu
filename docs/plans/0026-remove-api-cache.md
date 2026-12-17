@@ -26,7 +26,7 @@ depends_on: []
 - 前端移除下面這些只為 API cache 存在的程式：送出 request 前確認 service worker 支援帳號資料隔離的檢查（`ensureAccountCacheIsolation`）、`_account_session` 查詢參數、`API_CACHE_PATHS`、`X-Taigu-Cache-Fallback` 與 `onCacheFallback`、`StockInfoSlice` 依 `isCached` 的處理，以及清除帳號資料時由頁面刪除 API cache 的 `Api.clearCache`。清除帳號資料時，前端照舊通知 service worker 把其他分頁換到登入頁（`CLEAR_ACCOUNT_DATA`），並照舊等它回覆。
 - 大盤指數的盤中行情與歷史收盤指數照 MKT-R13、MKT-R14 與 MKT-R24 處理。
 - 個股詳情頁的走勢圖照 STOCK-R19 顯示取得失敗與「重試」。
-- 個股詳情頁在讀取自選股失敗時，照 FAV-R1 不顯示愛心按鈕。目前的程式在這種情況顯示空心愛心，不過讀取自選股失敗時，service worker 多半會改用 cache 裡的自選股回應，所以讀取自選股失敗的情況不常出現，拿掉 cache 之後會更常出現。個股詳情頁沒有自選股還在載入的狀態：開啟 Taigu 時，`Main` 的 loading 畫面要等後端回應自選股的 request 之後才消失；使用者點「重試」之後、後端回應之前，`selectLoadStatus` 也把自選股算成讀取失敗。
+- 個股詳情頁在 `GET /api/favorites` 失敗時，照 FAV-R1 不顯示愛心按鈕。目前的程式在這種情況顯示空心愛心，不過 `GET /api/favorites` 失敗時，service worker 多半會改用 cache 裡的回應，所以畫面不常顯示成這樣，拿掉 cache 之後會更常出現。個股詳情頁沒有自選股還在載入的狀態：開啟 Taigu 時，不論開的是 `Main` 底下的哪一頁，`Main` 的 loading 畫面都要等 `GET /api/trade-records`（接著是讀取持股價格的 `GET /api/market/current-stock-info`）、`GET /api/cash-dividends`、`GET /api/trade-plans`、`GET /api/handling-fee/discount` 與 `GET /api/favorites` 都有回應才消失；使用者點「重試」之後、`GET /api/favorites` 回應之前，`selectLoadStatus` 也把自選股算成讀取失敗。
 - 資料控制頁的兩個匯出照 REC-R20 顯示匯出中，讀取失敗時提示匯出失敗。
 - 刪除原本檢查 cache 回應的 test，這些 test 標注的情境 ID（MKT-R13.7、MKT-R24.5、REC-R29.3）已經在這個分支從 spec 拿掉。
 - 改寫 `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2：新版 service worker 不保存帳號資料，原本確認 Cache Storage 裡的 `api-cache-v2` 被刪除的步驟，改成確認更新到新版 worker 之後，Cache Storage 沒有 `api-cache-v2`，也沒有任何 API 的回應。
@@ -43,16 +43,15 @@ depends_on: []
 ### 整個移除 API Cache
 
 - 選項：
-  - 一、保留 API cache：這台裝置寫入資料時，更新或作廢 cache 裡受影響的回應；改用 cache 的回應時，畫面一律標示是舊資料；個股筆記的編輯器不以 cache 裡的筆記為底稿。
-  - 二、只保留大盤指數的 cache。
-  - 三、整個移除。
+  - 一、照 plan 0013 的決策保留 API cache，並修正它顯示舊資料的問題：這台裝置寫入資料時，更新或作廢 cache 裡受影響的回應；改用 cache 的回應時，畫面一律標示是舊資料；個股筆記的編輯器不以 cache 裡的筆記為底稿。
+  - 二、整個移除。
 - 取捨：
   - 選一的話，每個寫入資料的地方都要知道哪些 GET 回應會受影響，cache 也只能在寫入成功之後才更新。寫入與 cache 之間沒有單一的負責者，漏掉一處就又會顯示舊資料；每個用到這些資料的畫面也都要加上舊資料的提示。
   - Cache 對帳號資料幾乎沒有幫助：REC-R29 表裡用到現金股利紀錄、買賣計畫、自選股或手續費折讓的頁面，也都用到交易紀錄，而交易紀錄讀取失敗時，即使這台裝置存有交易紀錄也算讀取失敗。所以連不上後端時，這些頁面本來就顯示讀取失敗，cache 只在其他 API 超過 3 秒才回應、交易紀錄卻沒有超過時派得上用場。
   - 大盤指數的 cache 也一樣：歷史收盤指數已經存在 IndexedDB，前端送出 request 之前就先顯示 IndexedDB 裡的資料，cache 的回應只是某個 revision 之後新增的那一段，比 IndexedDB 裡的資料多不出任何東西；盤中行情的 cache 只在第一次讀取就失敗時，讓卡片顯示上次的行情，而且沒有任何提示（原本的 MKT-R13.7）。
   - [plan 0013](archive/0013-offline-screen.md) 決定沒有網路時不顯示舊的數字，因為舊的價格與損益即使加上提示，仍會被當成目前的數字。保留 cache、在沒有提示的情況下顯示舊資料，跟這個原則矛盾。
   - 移除之後，後端回應慢的時候，前端就等後端回應，不會在 3 秒後先改用上次的回應；畫面上還沒有任何資料的地方，會顯示載入中比較久。
-- 結論：選三。這推翻了 plan 0013「保留 API cache」的決策。
+- 結論：選二。這推翻了 plan 0013「保留 API cache」的決策。
 
 ### 前端不再確認 Service Worker 支援帳號資料隔離
 
