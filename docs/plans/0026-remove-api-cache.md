@@ -62,6 +62,7 @@ depends_on: []
 - 取捨：
   - 新版前端只會在舊版 service worker 底下執行一小段時間。除了 `frontend/src/publicPages.ts` 列的三個公開頁面，舊版 worker 都用自己 precache 的舊版前端回應，而舊版前端本身就有隔離機制。瀏覽器開啟頁面時會檢查 service worker 有沒有新版，新版 worker 安裝完就立刻啟用（`skipWaiting`），並接管已經開著的頁面（`clientsClaim`），所以新版前端在舊版 worker 底下執行的時間，不會超過這次開啟頁面時安裝新版 worker 所需的時間。
   - 選二的風險：在這段時間內，如果控制頁面的是 2026-10-26 之前、沒有隔離機制的 worker，而使用者剛好登出、換另一個帳號登入，後端又超過 3 秒才回應，舊版 worker 可能拿前一個帳號的回應來回覆。不過這種 worker 不會回覆 `CLEAR_ACCOUNT_DATA`，前端收不到回覆，所以清除帳號資料時會停止操作，跟現在遇到這種 worker 時一樣。
+  - 反過來，舊版前端也可能在新版 worker 底下執行。新版 worker 啟用時，開著的舊版前端頁面會照 `serviceWorkerRegistration.ts` 重新整理，換成新版前端；如果有頁面沒有重新整理，這個頁面送出 request 之前會向新版 worker 確認隔離（`CHECK_ACCOUNT_CACHE`），新版 worker 不回覆，頁面就顯示「無法完成操作，請重新整理後再試一次。」，使用者重新整理之後就換成新版前端。新版 worker 也可以繼續回覆這個確認，但一樣要一直留著只為舊版前端存在的程式。
   - 選一的代價：前端要一直留著只為舊版 worker 存在的程式，因為沒辦法知道所有裝置上的舊版 worker 什麼時候會全部換掉。
 - 結論：選二。清除帳號資料時通知 service worker 把其他分頁換到登入頁，這件事跟 cache 無關，所以照舊保留。新版 worker 啟用時刪除舊 API cache 的程式要一直保留，因為用過舊版的每個瀏覽器裡，舊的 API cache 都存著上次登入的帳號資料，很久沒開啟 Taigu 的瀏覽器也要等下次開啟 Taigu 才會刪掉；這段程式只在 worker 啟用與收到 `CLEAR_ACCOUNT_DATA` 時執行，不影響每個 request。
 
@@ -79,5 +80,5 @@ depends_on: []
 
 - 只改前端。
 - 新版 worker 刪除舊 API cache 的時機與原因，以及這段程式要一直保留的原因（見「決策」的「前端不再確認 Service Worker 支援帳號資料隔離」），實作時寫在 `service-worker.ts` 裡負責刪除舊 API cache 的函式旁的註解。
-- 舊版 worker 在新版啟用之後，仍可能把進行中的 request 的回應寫進 API cache（見 `service-worker.ts` 的 `activate`），所以新版 worker 除了在啟用時刪除舊的 API cache，收到 `CLEAR_ACCOUNT_DATA` 時也刪除一次，讓登出之後 Cache Storage 裡不留下前一個帳號的回應（ACCT-R17）。兩處呼叫同一個函式。
+- 舊版 worker 在新版啟用之後，仍可能把進行中的 request 的回應寫進 API cache（見 `service-worker.ts` 的 `activate`），所以新版 worker 除了在啟用時刪除舊的 API cache，收到 `CLEAR_ACCOUNT_DATA` 時也刪除一次，讓登出之後 Cache Storage 裡不留下前一個帳號的回應（ACCT-R17）。兩處呼叫同一個函式。這仍擋不下一種情況：舊版 worker 在新版啟用之前送出的 request，到使用者登出之後才收到回應，這筆回應會留到下一版 worker 啟用時才刪掉。新版 worker 沒辦法讓已經被取代的舊版 worker 停止寫入，而且這只會在新版 worker 啟用時發生一次，所以接受。
 - `CLEAR_ACCOUNT_DATA` 的名稱與回覆的 `cleared` 都不變，這樣新版前端在仍支援隔離的舊版 worker 底下執行時，舊版 worker 也會刪除自己的 API cache。
