@@ -278,6 +278,18 @@ test("[ACCT-R5.2, ACCT-R5.3] clears the account data when the login has ended an
   expect(getCurrentPath()).toBe("/records");
 });
 
+test("[ACCT-R5.4] keeps the login page and clears the account data when the login has ended", async () => {
+  const cacheNames = await leaveAccountData(store);
+
+  startApp("/login");
+
+  expect(
+    await screen.findByRole("button", { name: /使用 Google 帳號繼續/ }),
+  ).toBeInTheDocument();
+  await waitFor(() => expectAccountDataCleared(store, cacheNames));
+  expect(getCurrentPath()).toBe("/login");
+});
+
 describe("ACCT-R17 account data", () => {
   test("[ACCT-R17.1] clears account A's data on logout before account B logs in", async () => {
     const cacheNames = await leaveAccountData(store);
