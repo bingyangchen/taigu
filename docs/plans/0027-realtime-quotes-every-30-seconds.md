@@ -62,7 +62,7 @@ depends_on: []
   - 證交所沒有回錯誤，也沒有封鎖。
   - 每輪實際花的秒數約 30 秒。
   - 每檔股票的行情確實照這個間隔更新。
-- 規劃時在 dev 實測的證交所即時行情（`mis.twse.com.tw` 的 `getStockInfo.jsp`，2026-12-17 收盤後）：
+- 規劃時在 dev 實測的證交所即時行情（`getStockInfo.jsp`，2026-12-17 收盤後）：
   - 一個 request 帶 145、150、160 檔時，每一檔都有資料；帶 180 到 270 檔時，HTTP 狀態是 200，但 `rtcode` 是 `9999`、`rtmessage` 是「參數不足」，沒有任何資料；帶 285 檔、編碼後網址 4,114 個字元時，HTTP 狀態是 414。
   - 照現在每批 145 檔、每個 request 間隔 1.7 秒，抓完一輪 2,432 檔共 17 個 request，兩次都花約 28 秒，幾乎都花在 request 之間的等待。
   - 實作照 `references/spec-conventions.md` 把這些行為記在每批檔數與 request 間隔這兩個常數旁邊。
