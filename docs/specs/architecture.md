@@ -77,6 +77,10 @@ Dev 的 `.env` 填的是 dev 專用的 OAuth client，這個 client 登記 `loca
 
 Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command。
 
+抓即時行情的 cron job（MKT-R1）執行的 management command 跟其他 cron job 不同，啟動之後一直執行到 14:00 才結束。週一到週五 09:00 到 13:59，scheduler 每分鐘檢查這個 command 有沒有在執行，沒有就啟動它，所以 scheduler 重新啟動（例如部署）或這個 command 中途結束之後，一分鐘內就恢復抓即時行情；scheduler 停止時也結束這個 command。
+
+> 設計理由：抓即時行情的 command 不放在自己的 container 裡、靠 Docker 的 restart policy 維持執行，因為那樣要多改 compose 檔、部署流程檢查的「api-server 與 scheduler 都正常執行」與服務圖，而且這個 command 還要自己判斷交易時段。Scheduler 也不每分鐘直接執行這個 command、靠 APScheduler 的 `max_instances` 略過還在執行的那一次，因為 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，會蓋掉真正的警告。完整討論見 [0027](../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
+
 ### 回補資料
 
 需要連外部服務才能回補的資料，用 management command 回補，由開發者在 prod 手動執行，什麼時候要執行寫在 README 的「Backfilling Market Data」。股票的收盤價就是這種資料：平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的日期沒有收盤價，要由開發者執行 `backfill_securities_history` 補上。
@@ -666,6 +670,6 @@ sequenceDiagram
 
   > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
-- `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price` 存這檔證券最近一個交易日的行情，盤中每分鐘的 cron job 更新這幾個欄位，`price` 是 MKT-R2 決定的目前價格，收盤後就是收盤價。證券還沒有行情時，這幾個欄位都是 `null`，API 回傳價格、漲跌與成交量時把 `null` 當成 0，行情日期則回傳 `null`；前端照 FAV-R10 把 0 元當成還沒有價格。
+- `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price` 存這檔證券最近一個交易日的行情，盤中抓即時行情的 cron job（MKT-R1）更新這幾個欄位，`price` 是 MKT-R2 決定的目前價格，收盤後就是收盤價。證券還沒有行情時，這幾個欄位都是 `null`，API 回傳價格、漲跌與成交量時把 `null` 當成 0，行情日期則回傳 `null`；前端照 FAV-R10 把 0 元當成還沒有價格。
 - `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 欄位是這一列資料在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
 - `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增；使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄；證券改名時，後端也替這檔證券的交易紀錄記 `upsert`（見上面 `Security` 的那一項）。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。
