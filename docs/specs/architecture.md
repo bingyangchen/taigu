@@ -387,6 +387,8 @@ sequenceDiagram
   end
 ```
 
+新版 worker 啟用之前，舊版 worker 已經送出、還沒收到回應的 request，可能在使用者登出之後才把回應寫進舊的 API cache，新版 worker 擋不下這次寫入，所以這筆回應會留到下一次清除帳號資料或下一版 worker 啟用時才刪掉，這段期間不符合 ACCT-R17。這只會在新版 worker 啟用時發生一次，而且舊的 API cache 已經沒有 worker 會讀取。
+
 > 設計理由：前端送出 request 之前，不確認控制頁面的 service worker 是不是會 cache API 回應的舊版。新版前端在舊版 worker 底下執行，只會發生在使用者從 `frontend/src/publicPages.ts` 列的公開頁面開啟 Taigu 時，因為其他網址都由舊版 worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 worker 安裝完成為止，因為新版 worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 
 ### 分頁儲存與版本相容性
