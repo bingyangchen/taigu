@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Waits for the `Lint and test` run that checks a ready-for-review PR's head commit, for the rule
+# in "Rules That Apply Everywhere" in .agents/skills/sdd/SKILL.md.
+#
+# Usage: scripts/sdd/wait-for-ci.sh <PR number>
+# Exits with:
+#   0 when the run ends as `success`.
+#   1 when the run ends with another conclusion.
+#   2 when the PR conflicts with its base branch, so no run starts.
+#   3 when the PR is a draft, or no run starts in time.
+
+set -euo pipefail
+
+readonly WORKFLOW_FILE="lint-and-test.yaml"
+readonly POLL_INTERVAL_SECONDS="${WAIT_FOR_CI_POLL_INTERVAL_SECONDS:-5}"
+# GitHub computes `mergeable` and starts the run in the background, usually within seconds.
+readonly MAX_POLLS=60
+
+pr="${1:?Usage: $0 <PR number>}"
+
+pr_state="$(gh pr view "$pr" --json isDraft,headRefOid --jq '"\(.isDraft) \(.headRefOid)"')"
+is_draft="${pr_state% *}"
+head_commit="${pr_state#* }"
+if [ "$is_draft" = true ]; then
+    echo "PR #$pr is still a draft, so no job runs." >&2
+    exit 3
+fi
+
+polls=0
+while mergeable="$(gh pr view "$pr" --json mergeable --jq .mergeable)" && [ "$mergeable" = UNKNOWN ]; do
+    polls=$((polls + 1))
+    if [ "$polls" -ge "$MAX_POLLS" ]; then
+        echo "GitHub has not computed whether PR #$pr can merge." >&2
+        exit 3
+    fi
+    sleep "$POLL_INTERVAL_SECONDS"
+done
+if [ "$mergeable" = CONFLICTING ]; then
+    echo "PR #$pr conflicts with its base branch, so no run starts." >&2
+    exit 2
+fi
+
+# Opening the PR, or pushing to it, while it was a draft started runs of the same head commit
+# that skip every job and end as `skipped`, and they may show up only after it became ready.
+polls=0
+while true; do
+    run_id="$(gh run list --workflow "$WORKFLOW_FILE" --commit "$head_commit" \
+        --json databaseId,conclusion \
+        --jq 'map(select(.conclusion != "skipped")) | first | .databaseId // empty')"
+    if [ -n "$run_id" ]; then
+        gh run watch "$run_id" > /dev/null
+        conclusion="$(gh run view "$run_id" --json conclusion --jq .conclusion)"
+        case "$conclusion" in
+            success)
+                echo "Run $run_id of $head_commit passed."
+                exit 0
+                ;;
+            skipped)
+                # A draft run that was still in progress when it was listed.
+                continue
+                ;;
+            *)
+                echo "Run $run_id of $head_commit ended as $conclusion: gh run view $run_id --log-failed" >&2
+                exit 1
+                ;;
+        esac
+    fi
+    polls=$((polls + 1))
+    if [ "$polls" -ge "$MAX_POLLS" ]; then
+        echo "No $WORKFLOW_FILE run of $head_commit started." >&2
+        exit 3
+    fi
+    sleep "$POLL_INTERVAL_SECONDS"
+done
