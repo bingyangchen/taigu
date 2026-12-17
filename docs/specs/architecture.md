@@ -79,7 +79,7 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 抓即時行情的 cron job（MKT-R1）執行的 management command 跟其他 cron job 不同，啟動之後一直執行到 14:00 才結束。週一到週五 09:00 到 13:59，scheduler 每分鐘檢查這個 command 有沒有在執行，沒有就啟動它，所以 scheduler 重新啟動（例如部署）或這個 command 中途結束之後，scheduler 會在一分鐘內再啟動這個 command；scheduler 停止時也結束這個 command。
 
-> 設計理由：抓即時行情的 command 不放在自己的 container 裡、靠 Docker 的 restart policy 維持執行，因為那樣要多改 compose 檔、部署流程檢查的「api-server 與 scheduler 都正常執行」與服務圖，而且這個 command 還要自己判斷交易時段。Scheduler 也不每分鐘直接執行這個 command、靠 APScheduler 的 `max_instances` 略過還在執行的那一次，因為 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，會蓋掉真正需要處理的 warning。完整討論見 [plan 0027](../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
+> 設計理由：把抓即時行情的 command 放在自己的 container 裡，在 command 結束時由 Docker 的 restart policy 重新啟動，也能讓這個 command 持續執行，但這樣要多改 compose 檔、部署流程裡檢查「api-server 與 scheduler 都正常執行」的那一步與服務圖，而且這個 command 還要自己判斷交易時段。讓 scheduler 每分鐘直接執行這個 command，並用 APScheduler 的 `max_instances` 略過這個 command 還在執行時的那一次，也能達到同樣的效果，但 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，會蓋掉真正需要處理的 warning。完整討論見 [plan 0027](../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
 
 ### 回補資料
 
@@ -435,7 +435,7 @@ sequenceDiagram
 
 放 `state` 與 PKCE 的 code verifier 的 cookie 由 Django 的 `SECRET_KEY` 簽章，而且是 HTTP-only，只屬於後端的網域，SameSite 是 `Strict`；cookie 的期限，以及同一個瀏覽器開始好幾次授權時哪一次能通過檢查，見 ACCT-R12。
 
-> 設計理由：`state` 與 code verifier 存在後端簽章的 cookie，而不是 Django session 或前端的 sessionStorage。不用 Django session，是因為後端用 JWT cookie 維持登入，沒有用 Django session，存進 Django session 的話，每次開始授權都要在資料庫寫一筆 session，還要另外清掉過期的 session；不存在前端的 sessionStorage、由前端比對 `state`，是因為這樣後端仍然會拿任何送來的 `code` 去換 token，而且 code verifier 會變成 JavaScript 讀得到的值。放在 SameSite 為 `Strict` 的 cookie 可行，是因為在桌面 Chrome（版本沒有記錄）與 Playwright 1.64 的 Chromium 實測時，頁面從 Google 被帶回之後，前端送給後端的 request 仍帶著這個 cookie，而 prod 的前端與後端分別在 `taigu.tw` 與 `api.taigu.tw`，屬於同一個 site，所以 SameSite 的規則跟 dev 環境一樣。完整討論見 [0001](../plans/archive/0001-oauth-state-check.md)。
+> 設計理由：`state` 與 code verifier 存在後端簽章的 cookie，而不是 Django session 或前端的 sessionStorage。不用 Django session，是因為後端用 JWT cookie 維持登入，沒有用 Django session，存進 Django session 的話，每次開始授權都要在資料庫寫一筆 session，還要另外清掉過期的 session；存在前端的 sessionStorage、由前端比對 `state` 的話，後端仍然會拿任何送來的 `code` 去換 token，而且 code verifier 會變成 JavaScript 讀得到的值。放在 SameSite 為 `Strict` 的 cookie 可行，是因為在桌面 Chrome（版本沒有記錄）與 Playwright 1.64 的 Chromium 實測時，頁面從 Google 被帶回之後，前端送給後端的 request 仍帶著這個 cookie，而 prod 的前端與後端分別在 `taigu.tw` 與 `api.taigu.tw`，屬於同一個 site，所以 SameSite 的規則跟 dev 環境一樣。完整討論見 [0001](../plans/archive/0001-oauth-state-check.md)。
 
 授權沒有完成時，後端把 ACCT-R13 的錯誤提示放在回應的 `message`，前端把 `message` 顯示成錯誤提示。回應的 status code 依原因而不同：
 
@@ -508,7 +508,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 `index.html` 的 head 裡寫著歡迎頁版本的頁面標題、頁面說明、canonical 與分享預覽的 tag（PUB-R7）。前端在第一次 render 之前，移除 head 裡 `PageMeta` 會 render 的每一種 tag（`PageMeta.tsx` 的 `PAGE_META_TAGS`），所以每個頁面都要用 `PageMeta` 寫出頁面標題。Prerender 產生的 HTML 也一樣，前端先移除這幾種 tag，再由 React 插入頁面用 `PageMeta` 寫的 tag。
 
-> 設計理由：`index.html` 要保留預設的 tag，因為不執行 JavaScript 的 client 抓取非公開頁面的網址時，要讀到歡迎頁的版本（PUB-R7）；前端要在第一次 render 之前移除這些 tag，因為 React 不會取代既有的同名 tag：以 React 19.3 實測，head 裡已經有 canonical 時，React 把自己的 canonical 加在 head 的最後面，head 裡就有兩個 canonical。不在預設的 tag 加上標記、等 React 插入同名的 tag 之後再移除，因為第一次 render 之前移除就能讓 head 裡只有一組 tag，不用另外判斷 React 插入了哪些 tag。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
+> 設計理由：`index.html` 要保留預設的 tag，因為不執行 JavaScript 的 client 抓取非公開頁面的網址時，要讀到歡迎頁的版本（PUB-R7）；前端要在第一次 render 之前移除這些 tag，因為 React 不會取代既有的同名 tag：以 React 19.3 實測，head 裡已經有 canonical 時，React 把自己的 canonical 加在 head 的最後面，head 裡就有兩個 canonical。在預設的 tag 加上標記、等 React 插入同名的 tag 之後再移除有標記的 tag 也可行，但第一次 render 之前就移除的話，head 裡只會有一組 tag，不用另外判斷 React 插入了哪些 tag。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
 
 ### 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器
 
@@ -539,7 +539,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 `tokens.module.scss` 用 `:export` 把同一份 map 交給 TypeScript，ECharts 的選項與 SVG 圖示的顏色都從 `styles/tokens.ts` 讀取。
 
-> 設計理由：Token 以 Sass map 定義，從同一份 map 輸出 CSS custom properties 與給 TypeScript 的值，透明色在 Sass 裡算成固定的值。不直接手寫 CSS custom properties、用 `color-mix()` 組出透明色，因為 TypeScript 用 `getComputedStyle` 讀到的是還沒算出結果的 `color-mix(...)` 字串，ECharts 無法使用，而且公開頁面的 prerender 在 Node 裡執行，沒有 `getComputedStyle`。不用 Style Dictionary 從 DTCG 格式的 JSON 產生 token，因為那要多一個 build 步驟與 dependency，而 `main` 上只有網頁一個平台。斷點只留在 Sass，因為 media query 裡不能用 `var()`。完整討論見 [0011](../plans/archive/0011-design-system.md)。
+> 設計理由：Token 以 Sass map 定義，從同一份 map 輸出 CSS custom properties 與給 TypeScript 的值，透明色在 Sass 裡算成固定的值。直接手寫 CSS custom properties、用 `color-mix()` 組出透明色的話，TypeScript 用 `getComputedStyle` 讀到的是還沒算出結果的 `color-mix(...)` 字串，ECharts 無法使用，而且公開頁面的 prerender 在 Node 裡執行，沒有 `getComputedStyle`。不用 Style Dictionary 從 DTCG 格式的 JSON 產生 token，因為那要多一個 build 步驟與 dependency，而 `main` 上只有網頁一個平台。斷點只留在 Sass，因為 media query 裡不能用 `var()`。完整討論見 [0011](../plans/archive/0011-design-system.md)。
 
 每個 SCSS 檔用 `@use "styles" as ds;` 載入 `styles/`，`ds` 只提供 CSS custom properties 做不到的部分：斷點的 `ds.down()`、`ds.up()`、`ds.breakpoint()`，窄版與寬版（見 ui-guidelines.md 的「版面」）的 `ds.narrow-layout` 與 `ds.wide-layout`，以及 `styles/mixins/` 裡的 mixin，例如 focus ring 與只讓 screen reader 讀到內容的 `ds.visually-hidden`。TypeScript 的 media query 由 `utils/mediaQuery.ts` 從同一組值產生，所以跟 SCSS 在同一個像素切換；元件用 `useIsNarrowLayout()` 判斷窄版。
 
