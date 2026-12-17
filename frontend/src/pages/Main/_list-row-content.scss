@@ -18,6 +18,9 @@
   }
 }
 
+// WCAG 2.5.8's minimum target size, which the link's one line of text falls short of.
+$-company-link-min-height: 24px;
+
 // The link to the stock's details page (REC-R11). It is positioned so that it sits
 // above the ListRow's button, which covers the whole row, and is only as wide as its
 // text so that the rest of the row still opens the editor.
@@ -32,14 +35,27 @@
   color: inherit;
   text-decoration: none;
 
+  // Extends the link's target above and below its text without moving the row's
+  // layout.
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: max(100%, #{$-company-link-min-height});
+    transform: translateY(-50%);
+  }
+
   &:focus-visible {
     @include ds.focus-ring;
   }
 
   @media (hover: hover) {
+    // The default underline offset, because a lower underline falls outside the
+    // company name's box, whose `overflow: hidden` clips it.
     &:hover {
       text-decoration: underline;
-      text-underline-offset: 3px;
     }
   }
 }
