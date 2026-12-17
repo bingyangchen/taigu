@@ -11,10 +11,12 @@ permissions:
 
 # Every job below except detect-changes is a required status check in the main ruleset,
 # matched by job name: update the ruleset when adding a job or renaming one.
-# A draft PR runs no job: no one reads the results of a draft, and marking a PR ready for review
-# runs every job, whose results the agent waits for (see "Rules That Apply Everywhere" in
-# .agents/skills/sdd/SKILL.md). The jobs that need detect-changes skip with it. The main ruleset
-# counts the skipped checks as passed, but GitHub does not merge a draft PR.
+# A draft PR runs no job, because no one reads its results; the jobs that need detect-changes skip
+# with it. Marking the PR ready for review runs the workflow again, but until that run starts, the
+# main ruleset counts the checks that the draft skipped as passed (see the note on the filters in
+# detect-changes). Only the user merges, after the agent tells them that this run passed (see
+# "Rules That Apply Everywhere" in .agents/skills/sdd/SKILL.md), so do not let auto-merge or a bot
+# merge a PR right after it leaves draft.
 jobs:
   detect-changes:
     name: Detect file changes
