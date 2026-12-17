@@ -26,7 +26,7 @@ depends_on: []
 - 前端移除下面這些只為 API cache 存在的程式：送出 request 前確認 service worker 支援帳號資料隔離的檢查（`ensureAccountCacheIsolation`）、`_account_session` 查詢參數、`API_CACHE_PATHS`、`X-Taigu-Cache-Fallback` 與 `onCacheFallback`、`StockInfoSlice` 依 `isCached` 的處理，以及清除帳號資料時由頁面刪除 API cache 的 `Api.clearCache`。清除帳號資料時，前端照舊通知 service worker 把其他分頁換到登入頁（`CLEAR_ACCOUNT_DATA`），並照舊等它回覆。
 - 大盤指數的盤中行情與歷史收盤指數照 MKT-R13、MKT-R14 與 MKT-R24 處理。
 - 個股詳情頁的走勢圖照 STOCK-R19 顯示取得失敗與「重試」。
-- 個股詳情頁在自選股還沒載入完或讀取失敗時，照 FAV-R1 不顯示愛心按鈕。
+- 個股詳情頁在讀取自選股失敗時，照 FAV-R1 不顯示愛心按鈕；自選股還在載入時，照 `ui-guidelines.md` 的「回饋」在愛心的位置顯示 skeleton。現在這兩種情況都顯示空心愛心，原本 service worker 多半會改用 cache 裡的自選股，所以不常出現，拿掉 cache 之後會更常出現。自選股還在載入的情況，只會發生在使用者在「關注」分頁點「重試」、後端還沒回應前就開啟個股詳情頁時，因為開啟 Taigu 時，`Main` 的 loading 畫面會等自選股有回應才消失。
 - 資料控制頁的兩個匯出照 REC-R20 顯示匯出中，讀取失敗時提示匯出失敗。
 - 刪除原本檢查 cache 回應的 test，這些 test 標注的情境 ID（MKT-R13.7、MKT-R24.5、REC-R29.3）已經在這個分支從 spec 拿掉。
 - 改寫 `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2：新版 service worker 不保存帳號資料，原本確認 Cache Storage 裡的 `api-cache-v2` 被刪除的步驟，改成確認更新到新版 worker 之後，Cache Storage 沒有 `api-cache-v2`，也沒有任何 API 的回應。
@@ -65,16 +65,15 @@ depends_on: []
   - 選一的代價：前端要一直留著只為舊版 worker 存在的程式，因為沒辦法知道所有裝置上的舊版 worker 什麼時候會全部換掉。
 - 結論：選二。清除帳號資料時通知 service worker 把其他分頁換到登入頁，這件事跟 cache 無關，所以照舊保留。新版 worker 刪除舊 API cache 的程式則要一直保留，因為很久沒開啟 Taigu 的瀏覽器裡，舊的 API cache 仍存著前一次登入的帳號資料，要等這個瀏覽器下次開啟 Taigu 才會刪掉；這段程式只在 worker 啟用與收到 `CLEAR_ACCOUNT_DATA` 時執行，不影響每個 request。
 
-### 自選股還沒載入完或讀取失敗時不顯示愛心按鈕
+### 讀取自選股失敗時不顯示愛心按鈕
 
 - 選項：
-  - 一、照原本的方式，在不知道是不是自選股時顯示空心愛心。
-  - 二、照 `ui-guidelines.md` 的「回饋」，載入中顯示 skeleton，讀取失敗時在愛心的位置顯示失敗與重試。
-  - 三、不顯示愛心按鈕。
+  - 一、照 `ui-guidelines.md` 的「回饋」，在愛心的位置顯示讀取失敗的提示與重試入口。
+  - 二、不顯示愛心按鈕。
 - 取捨：
-  - 選一會讓使用者以為已經加入的股票不是自選股。原本自選股讀取慢或失敗時，service worker 多半會改用 cache 裡的自選股，所以這種情況不常出現；拿掉 cache 之後會更常出現。
-  - 選二：愛心只是頁首的一個圖示按鈕，放不下讀取失敗的說明。自選股在開啟 Taigu 時就開始載入，使用者進入個股詳情頁時多半已經載入完，所以 skeleton 幾乎看不到。讀取失敗時，「關注」分頁已經照 REC-R29 顯示「重試」。
-- 結論：選三，並在 FAV-R1 寫下偏離「回饋」預設的設計理由。
+  - 選一：愛心是頁首的一個圖示按鈕，放不下讀取失敗的說明，只放得下一個重試圖示，使用者看不出這個圖示重試的是自選股。
+  - 選二：使用者在個股詳情頁不能加入或移除自選股，要重試得到市場頁的「關注」分頁，那裡會照 REC-R29 顯示「重試」。
+- 結論：選二，並在 FAV-R1 寫下偏離「回饋」預設的設計理由。
 
 ## 做法要點
 
