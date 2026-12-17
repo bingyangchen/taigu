@@ -63,7 +63,7 @@ depends_on: []
   - 新版前端只會在舊版 service worker 底下執行一小段時間。除了 `frontend/src/publicPages.ts` 列的三個公開頁面，舊版 worker 都用自己 precache 的舊版前端回應，而舊版前端本身就有隔離機制。瀏覽器開啟頁面時會檢查 service worker 有沒有新版，新版 worker 安裝完就立刻啟用（`skipWaiting`），並接管已經開著的頁面（`clientsClaim`），所以新版前端在舊版 worker 底下執行的時間，不會超過這次開啟頁面時安裝新版 worker 所需的時間。
   - 選二的風險：在這段時間內，如果控制頁面的是 2026-10-26 之前、沒有隔離機制的 worker，而使用者剛好登出、換另一個帳號登入，後端又超過 3 秒才回應，舊版 worker 可能拿前一個帳號的回應來回覆。不過這種 worker 不會回覆 `CLEAR_ACCOUNT_DATA`，前端收不到回覆，所以清除帳號資料時會停止操作，跟現在遇到這種 worker 時一樣。
   - 選一的代價：前端要一直留著只為舊版 worker 存在的程式，因為沒辦法知道所有裝置上的舊版 worker 什麼時候會全部換掉。
-- 結論：選二。清除帳號資料時通知 service worker 把其他分頁換到登入頁，這件事跟 cache 無關，所以照舊保留。
+- 結論：選二。清除帳號資料時通知 service worker 把其他分頁換到登入頁，這件事跟 cache 無關，所以照舊保留。新版 worker 刪除舊 API cache 的程式則要一直保留，因為很久沒開啟 Taigu 的瀏覽器裡，舊的 API cache 仍存著前一次登入的帳號資料，要等這個瀏覽器下次開啟 Taigu 才會刪掉；這段程式只在 worker 啟用與收到 `CLEAR_ACCOUNT_DATA` 時執行，不影響每個 request。
 
 ### 自選股還沒載入完或讀取失敗時不顯示愛心按鈕
 

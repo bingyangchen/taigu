@@ -370,7 +370,7 @@ sequenceDiagram
 
 ### Service Worker 與帳號資料
 
-Service worker 不保存任何 API 的回應（見「前端」），所以 service worker 裡沒有帳號資料。前端清除帳號資料時，依下圖請 service worker 把其他分頁換到登入頁：
+前端清除帳號資料時，依下圖請 service worker 把其他分頁換到登入頁，並刪除舊版 worker 留下的 API cache：
 
 ```mermaid
 sequenceDiagram
@@ -387,7 +387,9 @@ sequenceDiagram
   end
 ```
 
-> 設計理由：新版前端仍可能在舊版 worker 底下執行，但前端不像舊版那樣，在送出 request 之前確認 service worker 支援帳號資料隔離，也不再用查詢參數區分不同登入的 cache。這種情況只會發生在 `frontend/src/publicPages.ts` 列的公開頁面，因為其他網址都由舊版 worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 worker 安裝完成為止，因為新版 worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
+新版 worker 啟用時也刪除一次舊版 worker 留下的 API cache。舊版 worker 在新版啟用之後，仍可能把進行中的 request 的回應寫進 API cache，所以收到清除通知時要再刪除一次。這兩處刪除都要一直保留，因為很久沒開啟 Taigu 的瀏覽器裡，舊版 worker 的 API cache 仍存著前一次登入的帳號資料，要等這個瀏覽器下次開啟 Taigu、新版 worker 啟用時才會刪掉。
+
+> 設計理由：前端送出 request 之前，不確認控制頁面的 service worker 是不是會 cache API 回應的舊版。新版前端只會在 `frontend/src/publicPages.ts` 列的公開頁面，在舊版 worker 底下執行，因為其他網址都由舊版 worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 worker 安裝完成為止，因為新版 worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 
 ### 分頁儲存與版本相容性
 
@@ -474,7 +476,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - 盤中行情回應的 `dates` 欄位提供各指數的行情日期，`date` 欄位保留給舊版前端。新版前端依 MKT-R14 與 MKT-R15 使用這些日期。
 - 前端新增、修改或刪除資料時都要連上後端。IndexedDB 讓前端只向後端讀取有變動的交易紀錄與歷史收盤指數（見上面的兩項），不是為了讓 Taigu 離線可用：沒有網路時，畫面依 ACCT-R18 顯示。Service worker 只 cache 靜態檔案（見「Service Worker 的更新」），所以前端向後端讀取時，拿到的一律是後端這次的回應；後端回應慢時，前端就等後端回應。
 
-  > 設計理由：後端回應慢或連不上時，service worker 不改用上次的 API 回應。原因是前端寫入資料時，這份回應不會跟著更新，改用它時，畫面會少了剛新增的紀錄、多了剛刪除的紀錄，個股筆記的編輯器也會以舊的筆記為底稿；而用到現金股利紀錄、買賣計畫、自選股或手續費折讓的頁面也都用到交易紀錄（見 REC-R29），連不上後端時本來就顯示讀取失敗，改用上次的回應幾乎沒有幫助。大盤指數也一樣：歷史收盤指數已經存在 IndexedDB；盤中行情改用上次的回應時，舊的行情仍會被當成目前的行情。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
+  > 設計理由：Service worker 不 cache 任何後端 API 的回應，因為前端寫入資料時，cache 裡的回應不會跟著更新，service worker 用它回覆時，畫面會少了剛新增的紀錄、多了剛刪除的紀錄，個股筆記的編輯器也會以舊的筆記為底稿；而用到現金股利紀錄、買賣計畫、自選股或手續費折讓的頁面也都用到交易紀錄（見 REC-R29），連不上後端時本來就顯示讀取失敗，改用上次的回應幾乎沒有幫助。大盤指數也一樣：歷史收盤指數已經存在 IndexedDB；盤中行情改用上次的回應時，舊的行情仍會被當成目前的行情。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
 - `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，依 [VirtualKeyboard API 的規格](https://www.w3.org/TR/virtual-keyboard/)，這時螢幕鍵盤蓋在頁面上，viewport 不隨鍵盤縮小，所以前端在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect` 判斷要不要隱藏安裝提示，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。`useKeyboardViewport` 只讀 `visualViewport`，所以用它判斷鍵盤有沒有開著的處理（例如窄版編輯頁固定在鍵盤上方、ACCT-R18 在鍵盤開著時收起提示）在這些瀏覽器預期不會作用。這件事還沒實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 - 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。
