@@ -2,7 +2,7 @@
 id: "0027"
 title: realtime-quotes-every-30-seconds
 status: draft
-specs: [market-data, architecture]
+specs: [market-data, favorites, architecture]
 depends_on: []
 ---
 
