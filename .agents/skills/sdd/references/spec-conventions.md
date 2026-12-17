@@ -89,7 +89,7 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
 ## The Scenario Check
 
-`make check-scenarios`, which `make test` and CI run, reads only the specs, the tests, `tests/manual/`, and `docs/plans/`, and runs the checker in `scripts/sdd/` together with that checker's own tests. It fails when any of these holds:
+`make check-scenarios`, which `make test` and CI run, reads only the specs, the tests, `tests/manual/`, and `docs/plans/`, and runs the checker in `scripts/sdd/` together with the tests of the scripts there. It fails when any of these holds:
 
 - A requirement has no scenario.
 - A scenario has neither a test nor a `tests/manual/` section.
@@ -101,8 +101,8 @@ The rule covers the specs, `architecture.md`, a plan's "做法要點", a change'
 
 How strict the check is depends on where it runs:
 
-- Locally, through `make test` and `make check-scenarios`, and on a draft PR in CI, a scenario with neither a test nor a section is only a warning, and a plan still in `docs/plans/` is accepted, so the scenario check exits without an error while a branch's work is unfinished, such as a plan's branch before its implementation, or a change's branch that was pushed for the doc review of its spec edits before its tests exist.
-- Once a PR is ready for review, CI makes the first a failure again, and also fails while any plan is still in `docs/plans/`.
+- Locally, through `make test` and `make check-scenarios`, a scenario with neither a test nor a section is only a warning, and a plan still in `docs/plans/` is accepted, so the scenario check exits without an error while a branch's work is unfinished, such as a plan's branch before its implementation, or a change's branch that was pushed for the doc review of its spec edits before its tests exist.
+- On a PR that is not a draft, CI makes the first a failure, and also fails while any plan is still in `docs/plans/`.
 
 Two things keep a plan's PR from merging before its implementation archives the plan:
 

@@ -3,7 +3,7 @@ name: Lint and test
 on:
   workflow_dispatch:
   pull_request:
-    types: [opened, synchronize, ready_for_review, converted_to_draft]
+    types: [opened, synchronize, ready_for_review]
 
 permissions:
   contents: read
@@ -11,9 +11,12 @@ permissions:
 
 # Every job below except detect-changes is a required status check in the main ruleset,
 # matched by job name: update the ruleset when adding a job or renaming one.
+# Every job must skip on a draft PR, through the draft `if` or `needs: detect-changes`, because
+# scripts/sdd/wait-for-ci.sh tells a draft run apart by its `skipped` conclusion.
 jobs:
   detect-changes:
     name: Detect file changes
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04-arm
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
@@ -42,6 +45,7 @@ jobs:
 
   codespell:
     name: Check code spelling
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
@@ -59,6 +63,7 @@ jobs:
 
   check-scenarios:
     name: Check spec scenarios
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
@@ -77,21 +82,18 @@ jobs:
         run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node --test /workspace/scripts/sdd/frontend_scenarios.test.cjs
       - name: Read frontend scenario references
         run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node /workspace/scripts/sdd/frontend_scenarios.cjs /app > /tmp/frontend-scenarios.json
-      - name: Test the scenario check
+      - name: Test the sdd scripts
         run: pytest -p no:cacheprovider scripts/sdd
-      # A draft PR runs the check leniently; see "The Scenario Check" in
-      # .agents/skills/sdd/references/spec-conventions.md.
       - name: Run the scenario check
-        env:
-          DRAFT_FLAG: ${{ github.event.pull_request.draft && '--allow-untested-scenarios' || '' }}
-        run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json ${DRAFT_FLAG:+"$DRAFT_FLAG"}
+        run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json
 
-  # Runs on every PR, without detect-changes, because zizmor also reports vulnerabilities
-  # published after the workflows last changed. Dependabot alerts do not report vulnerable
-  # actions pinned to a commit SHA, so with a path filter nothing would report them until a PR
-  # changed the workflows.
+  # Runs on every PR that is not a draft, without detect-changes, because zizmor also reports
+  # vulnerabilities published after the workflows last changed. Dependabot alerts do not report
+  # vulnerable actions pinned to a commit SHA, so with a path filter nothing would report them
+  # until a PR changed the workflows.
   lint-workflows:
     name: Lint GitHub Actions workflows
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
