@@ -11,8 +11,6 @@ permissions:
 
 # Every job below except detect-changes is a required status check in the main ruleset,
 # matched by job name: update the ruleset when adding a job or renaming one.
-# A draft PR runs no job, because no one reads its results; the jobs that need detect-changes skip
-# with it. "Merge 前的檢查" in docs/specs/architecture.md says what this means for merging.
 jobs:
   detect-changes:
     name: Detect file changes
