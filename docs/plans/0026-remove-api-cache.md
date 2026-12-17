@@ -1,0 +1,68 @@
+---
+id: "0026"
+title: remove-api-cache
+status: draft
+specs:
+  - docs/specs/architecture.md
+  - docs/specs/market-data.md
+  - docs/specs/records.md
+  - docs/specs/stock-details.md
+  - docs/specs/favorites.md
+  - docs/specs/account.md
+depends_on: []
+---
+
+# 0026 移除 Service Worker 的 API Cache
+
+## 目標
+
+前端讀到的帳號資料、個股走勢與大盤指數，一律是後端這次回應的內容：後端回應慢時，畫面繼續顯示載入中；讀取失敗時，畫面顯示失敗與重試，不再沒有任何提示就改用這台裝置上次存下的回應。使用者因此不會看到列表少了剛新增的紀錄、多了剛刪除的紀錄，或是淨手續費這類數字算錯，也不會以舊的個股筆記為底稿存檔而蓋掉較新的筆記，匯出的現金股利紀錄也一定包含最近的紀錄。走勢圖、愛心按鈕與匯出在讀取失敗時，也都讓使用者看得出失敗。
+
+## 範圍
+
+- Service worker 不再 cache 任何 API 的回應：移除 `frontend/src/service-worker.ts` 的兩個 API route、`apiCacheIsolation` 與 `CHECK_ACCOUNT_CACHE` 的處理。新版 worker 啟用時，以及收到 `CLEAR_ACCOUNT_DATA` 時，刪除 `api-cache-v2` 與 `LEGACY_API_CACHE_NAMES` 列的 cache。
+- 前端移除下面這些只為 API cache 存在的程式：送出 request 前確認 service worker 支援帳號資料隔離的檢查（`ensureAccountCacheIsolation`）、`_account_session` 查詢參數、`API_CACHE_PATHS`、`X-Taigu-Cache-Fallback` 與 `onCacheFallback`、`StockInfoSlice` 依 `isCached` 的處理，以及清除帳號資料時由頁面刪除 API cache 的 `Api.clearCache`。清除帳號資料時，前端照舊通知 service worker 把其他分頁換到登入頁（`CLEAR_ACCOUNT_DATA`），並照舊等它回覆。
+- 大盤指數的盤中行情與歷史收盤指數照 MKT-R13、MKT-R14 與 MKT-R24 處理，不再有 service worker 以 cache 回應的情況。
+- 個股詳情頁的走勢圖照 STOCK-R19 顯示取得失敗與「重試」。
+- 個股詳情頁在自選股還沒載入完或讀取失敗時，照 FAV-R1 不顯示愛心按鈕。
+- 資料控制頁的兩個匯出照 REC-R20 顯示匯出中，讀取失敗時提示匯出失敗。
+- 刪除原本檢查 cache 回應的 test。這個分支已經拿掉它們標的情境 ID（MKT-R13.7、MKT-R24.5、REC-R29.3）。
+- 改寫 `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2：新版 service worker 不保存帳號資料，原本確認 Cache Storage 裡的 `api-cache-v2` 被刪除的步驟，改成確認更新到新版 worker 之後，Cache Storage 沒有 `api-cache-v2`，也沒有任何 API 的回應。
+
+### 刻意不做的事
+
+- 兩台裝置同時開著同一檔股票的個股詳情頁、各自編輯個股筆記時，後存的會蓋掉先存的。這要兩台裝置同時開著才會發生，修法是另外做樂觀鎖，跟 API cache 無關。
+- IndexedDB 存的交易紀錄與歷史收盤指數不動。它們由前端自己寫入，只用來減少向後端讀取的資料量；交易紀錄讀取失敗時照 REC-R29 算讀取失敗，歷史收盤指數照 MKT-R14 處理。
+- 走勢圖已經畫出走勢之後，再抓一次失敗時要不要提示，這個 plan 不處理：拿掉 cache 前後，這種情況的畫面都一樣，都是保留原本的走勢、不提示。
+- 持股價格抓取失敗時沒有標示是舊價格（roadmap 的「介面回饋與導覽修正」）是另一套機制，跟 API cache 無關。
+
+## 決策
+
+### 整個移除 API Cache
+
+- 選項：
+  - 一、保留 API cache：這台裝置寫入資料時，更新或作廢 cache 裡受影響的回應；改用 cache 的回應時，畫面一律標示是舊資料；個股筆記的編輯器不以 cache 裡的筆記為底稿。
+  - 二、只保留大盤指數的 cache。
+  - 三、整個移除。
+- 取捨：
+  - 選一的話，每個寫入資料的地方都要知道哪些 GET 回應會受影響，cache 也只能在寫入成功之後才更新。寫入與 cache 之間沒有單一的負責者，漏掉一處就又會顯示舊資料；每個用到這些資料的畫面也都要加上舊資料的提示。
+  - Cache 對帳號資料幾乎沒有幫助：REC-R29 表裡用到現金股利紀錄、買賣計畫、自選股或手續費折讓的頁面，也都用到交易紀錄，而交易紀錄讀取失敗時，即使這台裝置存有交易紀錄也算讀取失敗。所以連不上後端時，這些頁面本來就顯示讀取失敗，cache 只在其他 API 超過 3 秒才回應、交易紀錄卻沒有超過時派得上用場。
+  - 大盤指數的 cache 也一樣：歷史收盤指數已經存在 IndexedDB，前端送出 request 之前就先顯示 IndexedDB 裡的資料，cache 的回應只是某個 revision 之後新增的那一段，不會多出資料；盤中行情的 cache 只在第一次讀取就失敗時，讓卡片顯示上次的行情，而且沒有任何提示（原本的 MKT-R13.7）。
+  - [0013](archive/0013-offline-screen.md) 決定沒有網路時不顯示舊的數字，因為舊的價格與損益即使加上提示，仍會被當成目前的數字。保留 cache、在沒有提示的情況下顯示舊資料，跟這個原則矛盾。
+  - 移除之後，後端回應慢的時候，畫面會一直顯示載入中，不會在 3 秒後先顯示舊資料。
+- 結論：選三。這推翻了 0013「保留 API cache」的決策。
+
+### 前端不再確認 Service Worker 支援帳號資料隔離
+
+- 選項：一、保留前端這一側的隔離機制，也就是送出 request 前確認 service worker 支援帳號資料隔離，以及 `_account_session` 查詢參數；二、一起移除。
+- 取捨：
+  - 新版前端只會在舊版 service worker 底下執行一小段時間。除了 `frontend/src/publicPages.ts` 列的三個公開頁面，舊版 worker 都用自己 precache 的舊版前端回應，而舊版前端本身就有隔離機制。瀏覽器開啟頁面時會檢查 service worker 有沒有新版，新版 worker 安裝完就立刻啟用（`skipWaiting`），並接管已經開著的頁面（`clientsClaim`），所以新版前端在舊版 worker 底下執行的時間，不會超過這次開啟頁面時安裝新版 worker 所需的時間。
+  - 選二的風險：在這段時間內，如果控制頁面的是 2026-10-26 之前、沒有隔離機制的 worker，而使用者剛好登出、換另一個帳號登入，後端又超過 3 秒才回應，舊版 worker 可能拿前一個帳號的回應來回覆。不過這種 worker 收不到 `CLEAR_ACCOUNT_DATA` 的回覆，所以前端清除帳號資料時會停止操作，跟現在遇到這種 worker 時一樣。
+  - 選一的代價：前端要一直留著只為舊版 worker 存在的程式，因為沒辦法知道所有裝置上的舊版 worker 什麼時候會全部換掉。
+- 結論：選二。清除帳號資料時通知 service worker 把其他分頁換到登入頁，這件事跟 cache 無關，所以照舊保留。仍支援隔離的舊版 worker 收到這個通知時，也會刪除它自己的 API cache。
+
+## 做法要點
+
+- 只改前端，後端不用改。
+- 舊版 worker 在新版啟用之後，仍可能把進行中的 request 寫完（見 `service-worker.ts` 的 `activate`），所以新版 worker 除了在啟用時刪除舊的 API cache，收到 `CLEAR_ACCOUNT_DATA` 時也刪除一次，讓登出之後 Cache Storage 裡不留下前一個帳號的回應（ACCT-R17）。兩處呼叫同一個函式。
+- `CLEAR_ACCOUNT_DATA` 的名稱與回覆的 `cleared` 都不變，這樣新版前端在仍支援隔離的舊版 worker 底下執行時，舊版 worker 也會刪除自己的 API cache。

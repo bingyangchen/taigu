@@ -243,7 +243,7 @@ test("[MKT-R24.4] turns the light off after a failed refresh and on after the ne
   expect(queryLight("指數")).toBeInTheDocument();
 });
 
-test("[MKT-R24.5] treats a cached index response as a failure", async () => {
+test("treats a cached index response as a failure", async () => {
   await renderPage("/");
   expect(queryLight("指數")).toBeInTheDocument();
 

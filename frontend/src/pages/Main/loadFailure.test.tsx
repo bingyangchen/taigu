@@ -152,7 +152,7 @@ test("[REC-R29.2] the dashboard keeps only the market index card", async () => {
   }
 });
 
-test("[REC-R29.3] takes the cash dividends stored on this device", async () => {
+test("takes the cash dividends stored on this device", async () => {
   // When the backend is late, the service worker answers with the response it stored
   // (service-worker.test.tsx), which reaches the page as any other answer does.
   renderAppWithRecords("/records", {

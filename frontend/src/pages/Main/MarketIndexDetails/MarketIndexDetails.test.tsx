@@ -235,7 +235,7 @@ test("[MKT-R13.5] keeps both summaries without a failure notice when an update f
   expect(screen.getAllByTestId("sparkline")).toHaveLength(2);
 });
 
-test("[MKT-R13.7] shows cached quotes without a failure notice when the first read fails", async () => {
+test("shows cached quotes without a failure notice when the first read fails", async () => {
   mockQuotes();
   sendRequest.mockImplementationOnce(async (_endpoint, _method, _body, options) => {
     options?.onCacheFallback?.();

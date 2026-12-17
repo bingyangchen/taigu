@@ -15,7 +15,7 @@ beforeEach(async () => {
   worker = await runServiceWorker();
 });
 
-test("[MKT-R13.7] answers a failed market index request with the last quotes, marked as from the cache", async () => {
+test("answers a failed market index request with the last quotes, marked as from the cache", async () => {
   const first = worker.requestFromPage(MARKET_INDEX_URL);
   await worker.answerNetwork(Response.json(QUOTES));
   const fromNetwork = await first.response;

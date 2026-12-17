@@ -335,7 +335,7 @@ ACCT-R18 的畫面要靠 service worker 與 precache 才會出現：瀏覽器清
 
 主動登出與登入失效時的清除規則見 ACCT-R17。登入時，前端也會清除殘留的舊帳號資料，並保留原分頁有效的返回紀錄。這些操作共用以下跨分頁清除機制。
 
-前端會一併清除 IndexedDB、localStorage、sessionStorage、service worker cache 與記憶體中的帳號資料，避免仍開著的分頁把舊資料重新寫回。
+前端會一併清除 IndexedDB、localStorage、sessionStorage 與記憶體中的帳號資料，避免仍開著的分頁把舊資料重新寫回。
 
 前端在送出 request、重試、處理回應與寫入交易紀錄前檢查登入版本，並透過 Redux 忽略清除前開始的非同步操作結果。跨分頁清除與失敗後接手的流程如下：
 
@@ -368,20 +368,9 @@ sequenceDiagram
   end
 ```
 
-### Service Worker 的帳號資料隔離
+### Service Worker 與帳號資料
 
-前端送出 API request 前，依下圖確認目前的 service worker 是否支援帳號資料隔離：
-
-```mermaid
-flowchart TD
-  check{"目前有 service worker 嗎？"}
-  check -->|沒有| send("前端向後端送出 request")
-  check -->|有| confirm("前端詢問是否支援帳號資料隔離")
-  confirm -->|2 秒內確認支援| send
-  confirm -->|2 秒內未確認支援| stop("前端停止操作並提示重新整理")
-```
-
-支援帳號資料隔離的 service worker 收到清除通知後，依下圖完成清除：
+Service worker 不保存任何 API 的回應（見「前端」），所以 service worker 裡沒有帳號資料。前端清除帳號資料時，依下圖請 service worker 把其他分頁換到登入頁：
 
 ```mermaid
 sequenceDiagram
@@ -390,7 +379,7 @@ sequenceDiagram
   participant P as 其他分頁
   F->>W: 通知清除帳號資料
   W->>P: 重新開啟登入頁
-  W->>W: 清除 API cache
+  W->>W: 刪除舊版 worker 留下的 API cache
   alt 確認清除完成
     W-->>F: 回覆清除完成
   else 未確認清除完成
@@ -398,7 +387,9 @@ sequenceDiagram
   end
 ```
 
-新版 service worker 使用獨立名稱的 API cache，不讀取舊 worker 可能繼續寫入的 cache。前端為可放入 API cache 的 GET request 加上 `_account_session` 查詢參數，以登入版本區分 cache key；後端忽略這個參數。即使舊回應在清除後才完成寫入，新登入的 request 也不會讀到舊版本的 key。
+舊版 service worker 會把 API 的回應存進 `api-cache-v2`，或更早的 `api-cache` 與 `taigu`。新版 worker 啟用時，以及收到清除帳號資料的通知時，都會刪除這些 cache，因為新版啟用之後，舊版 worker 仍可能把進行中的 request 寫進 cache。
+
+> 設計理由：新版前端仍可能在舊版 worker 底下執行，但前端不像舊版那樣，在送出 request 之前確認 service worker 支援帳號資料隔離，也不再用查詢參數區分不同登入的 cache。這種情況只會發生在 `frontend/src/publicPages.ts` 列的公開頁面，因為其他網址都由舊版 worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 worker 安裝完成為止，因為新版 worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 
 ### 分頁儲存與版本相容性
 
@@ -483,10 +474,9 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 - 歷史收盤指數使用交易所日期。舊版曾依瀏覽器時區換算日期，寫入 IndexedDB。新版使用新的 key 前綴，從後端重新取得資料，讓新舊版分頁可各自讀寫歷史行情。IndexedDB 無法讀寫時，前端仍可使用後端回應。
 - 大盤指數頁會並行查詢加權指數與櫃買指數的歷史收盤指數，並分別記錄查詢狀態。歷史查詢每秒補回 2 筆 rate limit 額度，單一帳號最多累積 4 筆，讓兩個分頁可以各查兩個市場。
 - 盤中行情回應的 `dates` 欄位提供各指數的行情日期，`date` 欄位保留給舊版前端。新版前端依 MKT-R14 與 MKT-R15 使用這些日期。
-- Service worker 先向後端查詢大盤指數的盤中行情或歷史收盤指數。網路請求失敗且有可用的 API cache 時，service worker 會在回應加上 `X-Taigu-Cache-Fallback`，前端據此把這次查詢當作失敗（見 MKT-R13、MKT-R14）。畫面已有盤中行情時，前端分別比較各指數的行情日期與最後一筆的時間，只採用比畫面上更新的 cache 資料。
-- 前端新增、修改或刪除資料時都要連上後端。IndexedDB 讓前端只向後端讀取有變動的交易紀錄與歷史收盤指數（見這一節的第一項）；service worker 的 API cache 對 `frontend/src/utils/cache.ts` 的 `API_CACHE_PATHS` 列出的 API 先向後端讀取，request 因連線失敗結束，或後端（大盤指數以外的 API）超過 3 秒才回應時，改用上次的回應，例如 REC-R19 的現金股利紀錄與 MKT-R13 的大盤指數。兩者都不是為了讓 Taigu 離線可用：沒有網路時畫面依 ACCT-R18 顯示，所以使用者不會在沒有網路時修改資料，也就不會跟後端上的資料衝突。
+- 前端新增、修改或刪除資料時都要連上後端。IndexedDB 讓前端只向後端讀取有變動的交易紀錄與歷史收盤指數（見上面的兩項），不是為了讓 Taigu 離線可用：沒有網路時，畫面依 ACCT-R18 顯示。Service worker 只 cache 靜態檔案（見「Service Worker 的更新」），不 cache 任何 API 的回應，所以前端讀到的資料一律是後端這次的回應，後端回應慢時，畫面維持載入中。
 
-  > 設計理由：做了 ACCT-R18 之後仍保留 service worker 的 API cache，因為前端讀到帳號資料之後，後端仍可能回應太慢，前端也可能連不上後端，這時 API cache 讓前端先顯示上次存下的現金股利紀錄（REC-R19），大盤指數也依 MKT-R13 顯示上次的行情。完整討論見 [0013](../plans/archive/0013-offline-screen.md)。
+  > 設計理由：後端回應慢或連不上時，service worker 不改用上次的 API 回應。原因是前端寫入資料時，這份回應不會跟著更新，改用它時，畫面會少了剛新增的紀錄、多了剛刪除的紀錄，個股筆記的編輯器也會以舊的筆記為底稿；而用到這些資料的頁面也都用到交易紀錄（見 REC-R29），連不上後端時本來就顯示讀取失敗，改用上次的回應幾乎沒有幫助。大盤指數也一樣：歷史收盤指數已經存在 IndexedDB；盤中行情改用上次的回應時，舊的行情仍會被當成目前的行情。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
 - `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，依 [VirtualKeyboard API 的規格](https://www.w3.org/TR/virtual-keyboard/)，這時螢幕鍵盤蓋在頁面上，viewport 不隨鍵盤縮小，所以前端在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect` 判斷要不要隱藏安裝提示，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。`useKeyboardViewport` 只讀 `visualViewport`，所以用它判斷鍵盤有沒有開著的處理（例如窄版編輯頁固定在鍵盤上方、ACCT-R18 在鍵盤開著時收起提示）在這些瀏覽器預期不會作用。這件事還沒實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
 - 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。

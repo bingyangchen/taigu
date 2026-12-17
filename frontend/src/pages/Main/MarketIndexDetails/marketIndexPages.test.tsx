@@ -98,7 +98,7 @@ test("[MKT-R13.3] shows loading slots in the card and the rest of the dashboard 
   expect(backend.requestsTo("get", "market/market-index")).toHaveLength(1);
 });
 
-test("[MKT-R13.7] shows the quotes the service worker answers from its cache", async () => {
+test("shows the quotes the service worker answers from its cache", async () => {
   backend.on("get", "market/market-index", {
     body: QUOTES,
     headers: { "X-Taigu-Cache-Fallback": "1" },
