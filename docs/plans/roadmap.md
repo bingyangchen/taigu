@@ -222,11 +222,11 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### 開啟 Taigu 時減少依序送出的 Request
 
-讓開啟 Taigu 時，依序送出的 request 從三批減為兩批。現在前端要等交易紀錄同步完，才知道要抓哪些持股的價格，所以持股價格的 request 排在第三批。目標是後端依登入的帳號判斷持股並回傳持股的價格，讓這個 request 跟交易紀錄的 request 同時送出。前端在 Cloudflare Pages build 完就上線，比後端早，所以新的 endpoint 先在一個 PR 上線，等後端部署完，再用另一個 PR 讓前端改用它。
+讓前端在使用者開啟 Taigu 時依序送出的 request 從三批減為兩批。現在前端先送出確認登入的 request，再同步交易紀錄與讀取其他資料，同步完才知道要抓哪些持股的價格，所以持股價格的 request 排在第三批。目標是後端依登入的帳號判斷持股並回傳持股的價格，讓前端把持股價格的 request 跟交易紀錄的 request 同時送出。前端在 Cloudflare Pages build 完就上線，比後端早，所以後端的新 endpoint 先用一個 PR 上線，等後端部署完，再用另一個 PR 讓前端改用這個 endpoint。
 
 ### Cron Job 失敗的通知
 
-讓 cron job 失敗時不會沒有人發現。後端只把 cron job 失敗的訊息記在 scheduler container 的 log 裡，log 又只保留最近 2 MB，所以 `update_securities` 在 2026 年 12 月連續幾晚被 OOM killer 結束，都沒有人發現。目標是 cron job 失敗時通知開發者。
+讓開發者在 cron job 失敗時收到通知。後端只把 cron job 失敗的訊息記在 scheduler container 的 log 裡，log 又只保留最近 2 MB，所以 `update_securities` 在 2026 年 12 月連續幾晚被 OOM killer 結束，都沒有人發現。
 
 ### API 整理
 
