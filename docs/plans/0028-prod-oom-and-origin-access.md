@@ -64,5 +64,6 @@ depends_on: []
 - 實作完成後，在 dev 用同樣的方式量 `update_securities` 的記憶體，跟改之前的 258 MB 比較。`scheduler/jobs.py` 裡除了 `update_securities` 與 `update_securities_history` 之外的 cron job，記憶體都還沒量過。實作照下面的方式判斷每一組可能同時執行的 cron job 是否符合 architecture.md 的「Prod 的主機」，不符合的 cron job 在這個 PR 一起改成邊讀邊處理：
   - 基準：所有 container 都在執行、沒有任何 cron job 在執行，而且 `free` 的 swap used 是 0 時，`free` 顯示的可用記憶體（available）。12 月 18 日 17:29 量到約 221 MB，那時 swap 剛設定好，還沒被用到。
   - 在 dev 逐一量每個 cron job 的 process 增加的記憶體峰值。
-  - 同時執行的 cron job 增加的記憶體加起來要小於基準，例如交易時段的整點，抓即時行情的 command 與 `update_material_facts` 會同時執行。部署之後，看當晚 22:30 的 `update_securities` 有沒有跑完，以及有沒有用到 swap。
+  - 同時執行的 cron job 增加的記憶體加起來要小於基準，例如交易時段的整點，抓即時行情的 command 與 `update_material_facts` 會同時執行。
+- 部署之後，看當晚 22:30 的 `update_securities` 有沒有跑完，以及有沒有用到 swap。
 - 調查這次 OOM 時順便評估過搬到台北區的機型與購買方式，完整紀錄見 [這個版本的 plan 0028](https://github.com/bingyangchen/taigu/blob/8378b65c8e452a240f34dcaa2f7e9d6614103d30/docs/plans/0028-prod-host.md)。
