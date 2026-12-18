@@ -51,7 +51,6 @@ class TestUpdateMarketIndicesHistory:
         MarketIndexPerMinute.objects.create(
             market=Market.OTC, date=today, number=270, price=220.0, fluct_price=1.5
         )
-
         MarketIndexHistory.objects.create(
             market=Market.TSE,
             date=today - timedelta(days=1),
@@ -81,7 +80,6 @@ class TestUpdateMarketIndicesHistory:
         MarketIndexPerMinute.objects.create(
             market=Market.OTC, date=today, number=270, price=220.0, fluct_price=1.5
         )
-
         MarketIndexHistory.objects.create(
             market=Market.TSE,
             date=today - timedelta(days=1),

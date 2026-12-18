@@ -71,6 +71,7 @@ def update_securities_history() -> None:
         update_fields=["quantity", "close_price"],
         unique_fields=["security_id", "frequency", "date"],
     )
+
     deleted_count, _ = History.objects.filter(
         date__lt=today - _HISTORY_RETENTION
     ).delete()
@@ -81,17 +82,19 @@ def update_securities_history() -> None:
         deleted_count,
         today - _HISTORY_RETENTION,
     )
+
     update_market_indices_history()
 
 
 def backfill_all_securities_history() -> list[tuple[str, date]]:
     today = timezone.localdate()
     since = today - _HISTORY_RETENTION
-    logger.info("Backfilling the daily closes from %s.", since)
     market_to_ids = {
         market: set(Security.objects.filter(market=market).values_list("pk", flat=True))
         for market in Market.ALL
     }
+    logger.info("Backfilling the daily closes from %s.", since)
+
     stored_count = 0
     failures: list[tuple[str, date]] = []
     day = since
@@ -124,14 +127,15 @@ def backfill_all_securities_history() -> list[tuple[str, date]]:
 def backfill_securities_history(security_ids: set[str]) -> list[tuple[str, date]]:
     today = timezone.localdate()
     since = today - _HISTORY_RETENTION
-    logger.info(
-        "Backfilling the daily closes of %s from %s.", sorted(security_ids), since
-    )
     stored = set(
         History.objects.filter(
             security_id__in=security_ids, frequency=Frequency.DAILY, date__gte=since
         ).values_list("security_id", "date")
     )
+    logger.info(
+        "Backfilling the daily closes of %s from %s.", sorted(security_ids), since
+    )
+
     stored_count = 0
     failures: list[tuple[str, date]] = []
     day = since
@@ -198,12 +202,12 @@ def _fetch_daily_quotes(market: str, day: date) -> dict[str, _DailyQuote]:
     )
     response.raise_for_status()
     payload: dict = response.json()
-
     # TWSE sends no tables for a closed date; TPEx sends the tables empty.
     if "tables" not in payload:
         if TWSE_NO_DATA_MESSAGE in payload.get("stat", ""):
             return {}
         raise ValueError(f"Unexpected response: {payload}")
+
     quote_tables = [
         table
         for table in payload["tables"]

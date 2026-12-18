@@ -39,6 +39,7 @@ def update_market_indices_history() -> None:
                     market=market_id, date=row["date"], close_price=row["price"]
                 )
             )
+
     _store_market_index_closes(to_create_batch)
     logger.info(
         "Stored the closing indices of %s: %s.",
@@ -55,6 +56,7 @@ def correct_market_indices_history(since: date) -> None:
     if since > today:
         raise ValueError(f"{since} is after today")
     logger.info("Correcting the closing indices from %s to %s.", since, today)
+
     corrected_closes = []
     month = since.replace(day=1)
     while month <= today:
@@ -66,6 +68,7 @@ def correct_market_indices_history(since: date) -> None:
             )
             sleep(PAST_DATA_REQUEST_INTERVAL_SECONDS)
         month = (month + timedelta(days=31)).replace(day=1)
+
     _store_market_index_closes(corrected_closes)
     logger.info(
         "Wrote %d closing indices from %s to %s.", len(corrected_closes), since, today
@@ -88,7 +91,6 @@ def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
                 f"LOCK TABLE {MarketIndexHistory._meta.db_table} "
                 "IN SHARE ROW EXCLUSIVE MODE"
             )
-
         # The write time keeps revisions growing after the database is restored
         # from a backup, so a client whose revision was taken before the restore
         # still receives later writes. The next number after the largest one
@@ -122,6 +124,7 @@ def _fetch_tse_index_closes(month: date) -> dict[date, float]:
         if TWSE_NO_DATA_MESSAGE in payload.get("stat", ""):
             return {}
         raise ValueError(f"Unexpected response: {payload}")
+
     fields: list[str] = payload["fields"]
     date_index = fields.index("日期")
     close_index = fields.index("收盤指數")
@@ -145,6 +148,7 @@ def _fetch_otc_index_closes(month: date) -> dict[date, float]:
         [table] = payload["tables"]
     except (KeyError, ValueError) as e:
         raise ValueError(f"Unexpected response: {payload}") from e
+
     fields: list[str] = table["fields"]
     date_index = fields.index("日期")
     close_index = fields.index("收市")

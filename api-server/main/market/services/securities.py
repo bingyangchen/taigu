@@ -96,7 +96,6 @@ def update_securities() -> None:
                 subject_id=record.pk,
                 operation=DataChangeLog.Operation.UPSERT,
             )
-
     logger.info(
         "Securities updated. Added: %s. Changed: %s. Renamed: %s.",
         [security.pk for security in to_create],
@@ -188,6 +187,7 @@ def _fetch_business(security_id: str) -> str:
         logger.error("Failed to fetch the business of %s: %s", security_id, e)
         # The security is still added, with no business (STOCK-R11).
         return ""
+
     business = (
         PyQuery(response.text)("tr")
         .filter(lambda _, this: PyQuery(this)("th").text() == "主要經營業務")("td")

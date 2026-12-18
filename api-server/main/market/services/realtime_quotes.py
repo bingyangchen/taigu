@@ -25,17 +25,17 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 _INDEX_ID_TO_MARKET_ID = {"t00": Market.TSE, "o00": Market.OTC}
 _MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 
-# Seen in dev from TWSE's realtime API: a request for 145, 150, or 160 symbols gets
+# Seen from TWSE's realtime API: a request for 145, 150, or 160 symbols gets
 # data for each; one for 180 to 270 symbols gets HTTP 200 with rtcode 9999 and no
 # data; one for 285 symbols, a 4,114-character URL, gets HTTP 414. A batch also
 # carries the two indexes, 147 symbols in all. A larger batch would save at most one
 # request per round. Full discussion in
 # docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
 _REALTIME_STOCKS_PER_BATCH = 145
-# The realtime API allows 3 requests in 5 seconds. Seen in dev at the opening: with
+# The realtime API allows 3 requests in 5 seconds. Seen at the opening: with
 # requests 1.7 seconds apart, TWSE often returned an empty body or cut the
 # connection; whether the interval caused it is not known, so requests keep a
-# margin below the limit. A round of the 2,430 stocks in dev, 17 requests, takes
+# margin below the limit. A round of 2,430 stocks, 17 requests, takes
 # about 34 seconds, almost all of it spent waiting between requests, so the next
 # round starts right after it (MKT-R1).
 _REALTIME_REQUEST_INTERVAL_SECONDS = 2.0
@@ -102,7 +102,7 @@ class RealtimeQuoteFetcher:
     def request(self, batch_index: int) -> requests.Response:
         url = f"{ThirdPartyApi.realtime['stock']}{'|'.join(self.batches[batch_index])}"
         # Not verifying certificates keeps a request waiting on a reply at about
-        # 55 KB instead of 0.72 MB in dev, since verifying loads the CA certificates
+        # 55 KB instead of 0.72 MB, since verifying loads the CA certificates
         # for every connection. Full discussion in
         # docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
         return requests.get(
@@ -138,11 +138,9 @@ class RealtimeQuoteFetcher:
                 security_id = row["c"]
                 if not security_id:
                     continue
-
                 date_ = datetime.strptime(row["d"], "%Y%m%d").date()
                 if date_ != today:
                     continue
-
                 yesterday_price = _parse_quote_price(row.get("y")) or 0.0
                 if (market_id := _INDEX_ID_TO_MARKET_ID.get(security_id)) is not None:
                     # An index takes only the value TWSE reports (MKT-R5). The stock
@@ -166,11 +164,9 @@ class RealtimeQuoteFetcher:
                         )
                         index_state.mark_written([index_point], sent_at)
                     continue
-
                 price = _determine_price(row)
                 if price is None:
                     continue
-
                 fluct_price = round(price - yesterday_price, 2)
                 if state.is_newer(("quote", security_id), sent_at):
                     lots = row.get("v")
@@ -222,6 +218,7 @@ def fetch_and_store_realtime_quotes() -> None:
         len(fetcher.batches),
         end_at.strftime("%H:%M"),
     )
+
     request_slots = _RequestSlots(_REALTIME_MAX_REQUESTS_IN_FLIGHT)
     next_request_at = monotonic()
     with ThreadPoolExecutor(max_workers=_REALTIME_MAX_REQUESTS_IN_FLIGHT) as executor:
@@ -390,7 +387,6 @@ def _parse_quote_prices(value: str | None) -> list[float]:
 def _determine_price(row: dict) -> float | None:
     if (current_dealt_price := _parse_quote_price(row.get("z"))) is not None:
         return current_dealt_price
-
     ask_prices = _parse_quote_prices(row.get("a"))
     bid_prices = _parse_quote_prices(row.get("b"))
     if ask_prices and bid_prices:
@@ -410,7 +406,6 @@ def _get_minutes_after_opening(fetched_at: datetime) -> int | None:
     minutes_after_opening = (rounded.hour - 9) * 60 + rounded.minute
     if minutes_after_opening < 0:
         return None
-
     # Every fetch after 13:30 updates the 13:30 point (MKT-R5, MKT-R6).
     return min(minutes_after_opening, _MARKET_CLOSE_MINUTE)
 
@@ -427,7 +422,6 @@ def _bulk_store_security_price_per_minute(
 ) -> None:
     if not to_store_batch:
         return
-
     security_ids = list({record.security_id for record in to_store_batch})
     trading_date = to_store_batch[0].date
     with transaction.atomic():
