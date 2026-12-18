@@ -125,6 +125,7 @@ class TestRealtimeQuoteFetcher:
         )
 
         [batch] = RealtimeQuoteFetcher().batches
+
         assert sorted(batch) == [
             "otc_o00.tw",
             "tse_2317.tw",
@@ -292,6 +293,7 @@ class TestRealtimeQuoteFetcher:
     @pytest.mark.scenario("MKT-R5.4")
     def test_index_fetch_time_is_rounded_to_the_minute(self) -> None:
         fetcher = RealtimeQuoteFetcher()
+
         for minute, second, index in (
             (29, 45, "15000"),
             (30, 15, "15010"),
@@ -310,6 +312,7 @@ class TestRealtimeQuoteFetcher:
     @pytest.mark.scenario("MKT-R6.1")
     def test_two_fetches_in_one_five_minutes_make_one_point(self) -> None:
         fetcher = RealtimeQuoteFetcher()
+
         for minute, price in ((29, "600"), (30, "605")):
             _fetch_at(
                 13,
@@ -323,6 +326,7 @@ class TestRealtimeQuoteFetcher:
     @pytest.mark.scenario("MKT-R6.3")
     def test_second_half_of_10_05_goes_to_the_next_point(self) -> None:
         fetcher = RealtimeQuoteFetcher()
+
         for minute, second, price in ((5, 5, "600"), (5, 35, "601"), (6, 5, "602")):
             _fetch_at(
                 10,
@@ -578,9 +582,11 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
         )
 
         _fetch_at(13, 45, [_make_realtime_quote("2330", z="1003.0", y="1000.0")])
+
         assert list(points.all()) == [(270, 1003.0)]
 
         _fetch_at(13, 59, [_make_realtime_quote("2330", z="1005.0", y="1000.0")])
+
         assert list(points.all()) == [(270, 1005.0)]
 
 
@@ -603,6 +609,7 @@ class TestGetMinutesAfterOpening:
         self, fetched_at: time, expected: int | None
     ) -> None:
         moment = datetime.combine(date(2023, 12, 1), fetched_at, tzinfo=TAIPEI)
+
         assert _get_minutes_after_opening(moment) == expected
 
 
@@ -627,6 +634,7 @@ class TestGetIntradayFiveMinuteSlot:
         self, fetched_at: time, expected: int | None
     ) -> None:
         moment = datetime.combine(date(2023, 12, 1), fetched_at, tzinfo=TAIPEI)
+
         assert _get_intraday_five_minute_slot(moment) == expected
 
 
@@ -643,6 +651,7 @@ class TestBulkStoreStockPricePerMinute:
         self, mock_delete_cache: Mock, security: Security
     ) -> None:
         test_date = date(2023, 12, 1)
+
         _bulk_store_security_price_per_minute(
             [
                 StockPricePerMinute(
@@ -763,4 +772,5 @@ class TestBulkStoreStockPricePerMinute:
         self, mock_delete_cache: Mock
     ) -> None:
         _bulk_store_security_price_per_minute([])
+
         mock_delete_cache.assert_not_called()

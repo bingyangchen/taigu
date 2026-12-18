@@ -67,15 +67,15 @@ class _RealtimeWriteState:
 
     def __init__(self) -> None:
         self.lock = Lock()
-        self._sent_at_by_record: dict[tuple, datetime] = {}
+        self._record_to_sent_at: dict[tuple, datetime] = {}
 
     def is_newer(self, record: tuple, sent_at: datetime) -> bool:
-        last_sent_at = self._sent_at_by_record.get(record)
+        last_sent_at = self._record_to_sent_at.get(record)
         return last_sent_at is None or sent_at > last_sent_at
 
     def mark_written(self, records: Iterable[tuple], sent_at: datetime) -> None:
         for record in records:
-            self._sent_at_by_record[record] = sent_at
+            self._record_to_sent_at[record] = sent_at
 
 
 class RealtimeQuoteFetcher:
@@ -193,7 +193,6 @@ class RealtimeQuoteFetcher:
                     )
             except Exception:
                 logger.exception("Skipped a realtime row: %s", row)
-                continue
 
         Security.objects.bulk_update(
             quotes, ["quote_date", "quantity", "price", "fluct_price"]
