@@ -2,22 +2,24 @@ import logging
 import math
 import re
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from datetime import timezone as stdlib_timezone
-from threading import BoundedSemaphore, Condition
+from itertools import count
+from threading import BoundedSemaphore, Condition, Lock
 from time import monotonic, sleep
 from typing import NamedTuple
 
 import requests
 import urllib3
-from django.db import close_old_connections, connection, connections, transaction
+from django.db import connection, connections, transaction
 from django.db.models import BigIntegerField, Max
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 from pyquery import PyQuery
-from requests import ConnectTimeout, JSONDecodeError, ReadTimeout, RequestException
+from requests import ConnectTimeout, ReadTimeout, RequestException
 
 from main.core.data_change import append_data_change_log
 from main.core.models import DataChangeLog
@@ -35,6 +37,8 @@ from main.market.models import (
 from main.trade_record.models import TradeRecord
 
 logger = logging.getLogger(__name__)
+# The realtime requests skip certificate verification (see
+# RealtimeQuoteFetcher.request), which would log a warning for each of them.
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 _INDEX_ID_TO_MARKET_ID = {"t00": Market.TSE, "o00": Market.OTC}
@@ -51,141 +55,146 @@ _PAST_DATA_REQUEST_INTERVAL_SECONDS = 2
 _BUSINESS_REQUEST_INTERVAL_SECONDS = 1.5
 
 
-class OutBoundRequestRateLimiter:
-    def __init__(self, interval: float = 1.7) -> None:
-        self.interval = interval
-        self.condition = Condition()
-        self.next_batch_index = 0
-        self.next_request_at = monotonic()
-
-    def wait(self, batch_index: int) -> None:
-        with self.condition:
-            self.condition.wait_for(lambda: batch_index == self.next_batch_index)
-            wait_time = self.next_request_at - monotonic()
-            if wait_time > 0:
-                sleep(wait_time)
-            self.next_request_at = monotonic() + self.interval
-            self.next_batch_index += 1
-            self.condition.notify_all()
-
-
-def fetch_and_store_realtime_quotes() -> None:
-    batch_size = 145
-    wait_interval = 1.7  # There's a 3 requests per 5 seconds API rate limit.
-    db_connection_count = 4
-    logger.info("Start fetching realtime sotck info. Batch size: %d", batch_size)
-
-    query_set = Security.objects.filter(market__isnull=False, is_delisted=False).values(
-        "pk", "market"
+# Seen in dev from TWSE's realtime API: a request for 145, 150, or 160 symbols gets
+# data for each; one for 180 to 270 symbols gets HTTP 200 with rtcode 9999 and no
+# data; one for 285 symbols, a 4,114-character URL, gets HTTP 414. A larger batch
+# would save at most one request per round. Full discussion in
+# docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
+_REALTIME_BATCH_SIZE = 145
+# The realtime API allows 3 requests in 5 seconds. A round of the 2,432 symbols in
+# dev, 17 requests, takes about 28 seconds, almost all of it spent waiting between
+# requests, so the next round starts right after it (MKT-R1).
+_REALTIME_REQUEST_INTERVAL_SECONDS = 1.7
+# (connect, read) in seconds. A slow response never overwrites newer quotes
+# (MKT-R1), so these no longer need to end a round within a minute; a longer wait
+# holds a thread and a connection for each request waiting on a reply, and these
+# keep them to about 72. Full discussion in
+# docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
+_REALTIME_REQUEST_TIMEOUT_SECONDS = (30, 90)
+# Enough threads that a request seldom waits for one: a request that does is sent
+# late, and the next one an interval after it, so the rate limit still holds.
+_REALTIME_MAX_REQUESTS_IN_FLIGHT = (
+    math.ceil(
+        sum(_REALTIME_REQUEST_TIMEOUT_SECONDS) / _REALTIME_REQUEST_INTERVAL_SECONDS
     )
-    symbols = [
-        f"{market_id}_{index_id}.tw"
-        for index_id, market_id in _INDEX_ID_TO_MARKET_ID.items()
-    ] + [f"{x['market']}_{x['pk']}.tw" for x in query_set]
-    batches = [symbols[i : i + batch_size] for i in range(0, len(symbols), batch_size)]
-    batch_count = len(batches)
-    logger.info(f"# of threads: {batch_count}")
+    + 1
+)
+_REALTIME_DB_CONNECTION_COUNT = 4
+_REALTIME_FETCH_END = time(14, 0)
+_TWSE_REALTIME_OK = "0000"
 
-    rate_limiter = OutBoundRequestRateLimiter(interval=wait_interval)
-    db_semaphore = BoundedSemaphore(db_connection_count)
-    futures = {}
-    with ThreadPoolExecutor(max_workers=batch_count) as executor:
-        for batch_index, batch in enumerate(batches):
-            future = executor.submit(
-                _fetch_and_store_realtime_quote_batch,
-                batch,
-                batch_index,
-                rate_limiter,
-                db_semaphore,
-            )
-            futures[future] = batch_index + 1
 
-        failed_batches = 0
-        for future in as_completed(futures):
-            batch_number = futures[future]
-            try:
-                future.result()
-            except ConnectTimeout:
-                failed_batches += 1
-                logger.warning("ConnectTimeout: batch %s", batch_number)
-            except ReadTimeout:
-                failed_batches += 1
-                logger.warning("ReadTimeout: batch %s", batch_number)
-            except JSONDecodeError:
-                failed_batches += 1
-                logger.warning("JSONDecodeError: batch %s", batch_number)
-            except Exception:
-                failed_batches += 1
-                logger.exception("Failed to process batch %s", batch_number)
+class _RealtimeBatchState:
+    """When the fetch that last wrote each record of a batch was sent, so that a
+    response to an earlier request never overwrites what a later one wrote
+    (MKT-R1). Keeping the times in memory relies on the constraint recorded under
+    "Scheduler 執行的 Cron Job" in docs/specs/architecture.md.
+    """
 
-    if failed_batches:
-        logger.warning(
-            "Realtime stock info update completed with %s failed batches.",
-            failed_batches,
+    def __init__(self) -> None:
+        self.lock = Lock()
+        self._sent_at_by_record: dict[tuple, datetime] = {}
+
+    def is_newer(self, record: tuple, sent_at: datetime) -> bool:
+        last_sent_at = self._sent_at_by_record.get(record)
+        return last_sent_at is None or sent_at > last_sent_at
+
+    def mark_written(self, records: Iterable[tuple], sent_at: datetime) -> None:
+        for record in records:
+            self._sent_at_by_record[record] = sent_at
+
+
+class RealtimeQuoteFetcher:
+    def __init__(self) -> None:
+        securities = Security.objects.filter(
+            market__isnull=False, is_delisted=False
+        ).values("pk", "market")
+        symbols = [
+            f"{market_id}_{index_id}.tw"
+            for index_id, market_id in _INDEX_ID_TO_MARKET_ID.items()
+        ] + [f"{x['market']}_{x['pk']}.tw" for x in securities]
+        self.batches = [
+            symbols[i : i + _REALTIME_BATCH_SIZE]
+            for i in range(0, len(symbols), _REALTIME_BATCH_SIZE)
+        ]
+        self._states = [_RealtimeBatchState() for _ in self.batches]
+        self._db_semaphore = BoundedSemaphore(_REALTIME_DB_CONNECTION_COUNT)
+
+    def request(self, batch_index: int) -> requests.Response:
+        url = f"{ThirdPartyApi.realtime['stock']}{'|'.join(self.batches[batch_index])}"
+        # Not verifying certificates keeps a request waiting on a reply at about
+        # 55 KB instead of 0.72 MB in dev, since verifying loads the CA certificates
+        # for every connection. Full discussion in
+        # docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
+        return requests.get(
+            url,
+            timeout=_REALTIME_REQUEST_TIMEOUT_SECONDS,
+            verify=False,  # noqa: S501
         )
-    else:
-        logger.info("All realtime stock info updated!")
 
+    def store(
+        self, batch_index: int, sent_at: datetime, response: requests.Response
+    ) -> None:
+        response.raise_for_status()
+        json_data = response.json()
+        if json_data.get("rtcode") != _TWSE_REALTIME_OK:
+            raise ValueError(
+                f"rtcode {json_data.get('rtcode')}: {json_data.get('rtmessage')}"
+            )
 
-def _fetch_and_store_realtime_quote_batch(
-    batch: list[str],
-    batch_index: int,
-    rate_limiter: OutBoundRequestRateLimiter,
-    db_semaphore: BoundedSemaphore,
-) -> None:
-    url = f"{ThirdPartyApi.realtime['stock']}{'|'.join(batch)}"
-    rate_limiter.wait(batch_index)
-    response = requests.get(url, timeout=(6, 24), verify=False)  # noqa: S501
-    response.raise_for_status()
-    json_data = response.json()
-    received_at = timezone.localtime()
-    with db_semaphore:
-        close_old_connections()
-        try:
-            to_update_batch = []
-            to_store_stock_price_batch = []
-            minutes_after_opening = _get_minutes_after_opening(received_at)
-            intraday_slot_number = _get_intraday_five_minute_slot(received_at)
-            today = timezone.localdate(received_at)
-            for row in json_data["msgArray"]:
-                try:
-                    security_id = row["c"]
-                    if not security_id:
-                        continue
+        state = self._states[batch_index]
+        with state.lock, self._db_semaphore:
+            self._store_rows(json_data["msgArray"], sent_at, state)
 
-                    date_ = datetime.strptime(row["d"], "%Y%m%d").date()
-                    if date_ != today:
-                        continue
+    def _store_rows(
+        self, rows: list[dict], sent_at: datetime, state: _RealtimeBatchState
+    ) -> None:
+        today = sent_at.date()
+        minutes_after_opening = _get_minutes_after_opening(sent_at)
+        intraday_slot_number = _get_intraday_five_minute_slot(sent_at)
+        quotes: list[Security] = []
+        stock_points: list[StockPricePerMinute] = []
+        for row in rows:
+            try:
+                security_id = row["c"]
+                if not security_id:
+                    continue
 
-                    yesterday_price = _parse_quote_price(row.get("y")) or 0.0
+                date_ = datetime.strptime(row["d"], "%Y%m%d").date()
+                if date_ != today:
+                    continue
+
+                yesterday_price = _parse_quote_price(row.get("y")) or 0.0
+                if (market_id := _INDEX_ID_TO_MARKET_ID.get(security_id)) is not None:
+                    # An index takes only the value TWSE reports (MKT-R5). The stock
+                    # fallback of MKT-R2 would end at yesterday's close, because an
+                    # index quote has only "z" and "y" (seen in the TWSE realtime
+                    # API), and overwrite the closing point.
+                    index_value = _parse_quote_price(row.get("z"))
+                    index_point = ("index_point", market_id, minutes_after_opening)
                     if (
-                        market_id := _INDEX_ID_TO_MARKET_ID.get(security_id)
-                    ) is not None:
-                        # An index takes only the value TWSE reports (MKT-R5). The
-                        # stock fallback of MKT-R2 would end at yesterday's close,
-                        # because an index quote has only "z" and "y" (seen in the
-                        # TWSE realtime API), and overwrite the closing point.
-                        index_value = _parse_quote_price(row.get("z"))
-                        if (
-                            index_value is not None
-                            and minutes_after_opening is not None
-                        ):
-                            _store_market_index_per_minute(
-                                market_id=market_id,
-                                date_=date_,
-                                minutes_after_opening=minutes_after_opening,
-                                price=index_value,
-                                fluct_price=round(index_value - yesterday_price, 2),
-                            )
-                        continue
+                        index_value is not None
+                        and minutes_after_opening is not None
+                        and state.is_newer(index_point, sent_at)
+                    ):
+                        _store_market_index_per_minute(
+                            market_id=market_id,
+                            date_=date_,
+                            minutes_after_opening=minutes_after_opening,
+                            price=index_value,
+                            fluct_price=round(index_value - yesterday_price, 2),
+                        )
+                        state.mark_written([index_point], sent_at)
+                    continue
 
-                    price = _determine_price(row)
-                    if price is None:
-                        continue
+                price = _determine_price(row)
+                if price is None:
+                    continue
 
-                    fluct_price = round(price - yesterday_price, 2)
+                fluct_price = round(price - yesterday_price, 2)
+                if state.is_newer(("quote", security_id), sent_at):
                     lots = row.get("v")
-                    to_update_batch.append(
+                    quotes.append(
                         Security(
                             pk=security_id,
                             quote_date=date_,
@@ -194,27 +203,190 @@ def _fetch_and_store_realtime_quote_batch(
                             fluct_price=fluct_price,
                         )
                     )
-                    if intraday_slot_number is not None:
-                        to_store_stock_price_batch.append(
-                            StockPricePerMinute(
-                                security_id=security_id,
-                                date=date_,
-                                number=intraday_slot_number,
-                                price=price,
-                                fluct_price=fluct_price,
-                            )
+                if intraday_slot_number is not None and state.is_newer(
+                    ("stock_point", security_id, intraday_slot_number), sent_at
+                ):
+                    stock_points.append(
+                        StockPricePerMinute(
+                            security_id=security_id,
+                            date=date_,
+                            number=intraday_slot_number,
+                            price=price,
+                            fluct_price=fluct_price,
                         )
-                except Exception as e:
-                    logger.error(f"<{type(e).__name__}>: {e}")
-                    logger.error(f"Row: {row}")
-                    continue
+                    )
+            except Exception as e:
+                logger.error(f"<{type(e).__name__}>: {e}")
+                logger.error(f"Row: {row}")
+                continue
 
-            Security.objects.bulk_update(
-                to_update_batch, ["quote_date", "quantity", "price", "fluct_price"]
+        Security.objects.bulk_update(
+            quotes, ["quote_date", "quantity", "price", "fluct_price"]
+        )
+        state.mark_written([("quote", quote.pk) for quote in quotes], sent_at)
+        _bulk_store_security_price_per_minute(stock_points)
+        state.mark_written(
+            [
+                ("stock_point", point.security_id, point.number)
+                for point in stock_points
+            ],
+            sent_at,
+        )
+
+
+class _RequestSlots:
+    def __init__(self, limit: int) -> None:
+        self._condition = Condition()
+        self._limit = limit
+        self._in_flight = 0
+
+    def take(self) -> int:
+        with self._condition:
+            self._condition.wait_for(lambda: self._in_flight < self._limit)
+            self._in_flight += 1
+            return self._in_flight
+
+    def give_back(self) -> None:
+        with self._condition:
+            self._in_flight -= 1
+            self._condition.notify()
+
+
+class _RealtimeRound:
+    def __init__(self, number: int) -> None:
+        self._lock = Lock()
+        self._number = number
+        self._first_sent_at: datetime | None = None
+        self._last_sent_at: datetime | None = None
+        self._sent = 0
+        self._most_in_flight = 0
+        self._ended = 0
+        self._is_sending = True
+        self._slowest_response_seconds = 0.0
+        self._connect_timeouts = 0
+        self._read_timeouts = 0
+        self._other_failures = 0
+
+    def add_request(self, sent_at: datetime, in_flight: int) -> None:
+        with self._lock:
+            self._first_sent_at = self._first_sent_at or sent_at
+            self._last_sent_at = sent_at
+            self._sent += 1
+            self._most_in_flight = max(self._most_in_flight, in_flight)
+
+    def add_response(self, seconds: float) -> None:
+        with self._lock:
+            self._slowest_response_seconds = max(
+                self._slowest_response_seconds, seconds
             )
-            _bulk_store_security_price_per_minute(to_store_stock_price_batch)
-        finally:
-            connections.close_all()
+
+    def add_failure(self, error: Exception) -> None:
+        with self._lock:
+            if isinstance(error, ConnectTimeout):
+                self._connect_timeouts += 1
+            elif isinstance(error, ReadTimeout):
+                self._read_timeouts += 1
+            else:
+                self._other_failures += 1
+
+    def end_request(self) -> None:
+        with self._lock:
+            self._ended += 1
+            self._log_if_done()
+
+    def end_sending(self) -> None:
+        with self._lock:
+            self._is_sending = False
+            self._log_if_done()
+
+    def _log_if_done(self) -> None:
+        if self._is_sending or self._ended < self._sent:
+            return
+        if self._first_sent_at is None or self._last_sent_at is None:
+            return
+        logger.info(
+            "Realtime round %d started at %s: %d requests sent over %.1f s, slowest "
+            "response %.1f s, %d connect timeouts, %d read timeouts, %d other "
+            "failures, at most %d requests in flight.",
+            self._number,
+            self._first_sent_at.strftime("%H:%M:%S"),
+            self._sent,
+            (self._last_sent_at - self._first_sent_at).total_seconds(),
+            self._slowest_response_seconds,
+            self._connect_timeouts,
+            self._read_timeouts,
+            self._other_failures,
+            self._most_in_flight,
+        )
+
+
+def fetch_and_store_realtime_quotes() -> None:
+    fetcher = RealtimeQuoteFetcher()
+    now = timezone.localtime()
+    end_at = datetime.combine(now.date(), _REALTIME_FETCH_END, tzinfo=now.tzinfo)
+    logger.info(
+        "Fetching realtime quotes in %d batches until %s.",
+        len(fetcher.batches),
+        end_at.strftime("%H:%M"),
+    )
+    request_slots = _RequestSlots(_REALTIME_MAX_REQUESTS_IN_FLIGHT)
+    next_request_at = monotonic()
+    with ThreadPoolExecutor(max_workers=_REALTIME_MAX_REQUESTS_IN_FLIGHT) as executor:
+        for round_number in count(1):
+            round_ = _RealtimeRound(round_number)
+            for batch_index in range(len(fetcher.batches)):
+                sleep(max(0.0, next_request_at - monotonic()))
+                in_flight = request_slots.take()
+                sent_at = timezone.localtime()
+                if sent_at >= end_at:
+                    request_slots.give_back()
+                    round_.end_sending()
+                    logger.info("Stopped sending realtime requests at %s.", end_at)
+                    return
+                round_.add_request(sent_at, in_flight)
+                executor.submit(
+                    _fetch_and_store_realtime_batch,
+                    fetcher,
+                    batch_index,
+                    sent_at,
+                    round_,
+                    request_slots,
+                )
+                next_request_at = monotonic() + _REALTIME_REQUEST_INTERVAL_SECONDS
+            round_.end_sending()
+
+
+def _fetch_and_store_realtime_batch(
+    fetcher: RealtimeQuoteFetcher,
+    batch_index: int,
+    sent_at: datetime,
+    round_: _RealtimeRound,
+    request_slots: _RequestSlots,
+) -> None:
+    try:
+        started_at = monotonic()
+        response = fetcher.request(batch_index)
+        round_.add_response(monotonic() - started_at)
+        fetcher.store(batch_index, sent_at, response)
+    except (ConnectTimeout, ReadTimeout) as e:
+        round_.add_failure(e)
+        logger.warning(
+            "%s: realtime batch %d sent at %s",
+            type(e).__name__,
+            batch_index + 1,
+            sent_at.strftime("%H:%M:%S"),
+        )
+    except Exception as e:
+        round_.add_failure(e)
+        logger.exception(
+            "Failed realtime batch %d sent at %s",
+            batch_index + 1,
+            sent_at.strftime("%H:%M:%S"),
+        )
+    finally:
+        connections.close_all()
+        request_slots.give_back()
+        round_.end_request()
 
 
 def _parse_quote_price(value: str | None) -> float | None:
@@ -253,8 +425,12 @@ def _determine_price(row: dict) -> float | None:
     return _parse_quote_price(row.get("y"))
 
 
-def _get_minutes_after_opening(now: datetime) -> int | None:
-    minutes_after_opening = (now.hour - 9) * 60 + now.minute
+def _get_minutes_after_opening(fetched_at: datetime) -> int | None:
+    """The intraday minute a fetch goes to: its time rounded to the nearest minute,
+    counted from 09:00 (MKT-R5).
+    """
+    rounded = fetched_at + timedelta(seconds=30)
+    minutes_after_opening = (rounded.hour - 9) * 60 + rounded.minute
     if minutes_after_opening < 0:
         return None
 
@@ -262,8 +438,8 @@ def _get_minutes_after_opening(now: datetime) -> int | None:
     return min(minutes_after_opening, _MARKET_CLOSE_MINUTE)
 
 
-def _get_intraday_five_minute_slot(now: datetime) -> int | None:
-    minutes_after_opening = _get_minutes_after_opening(now)
+def _get_intraday_five_minute_slot(fetched_at: datetime) -> int | None:
+    minutes_after_opening = _get_minutes_after_opening(fetched_at)
     if minutes_after_opening is None:
         return None
     return math.ceil(minutes_after_opening / 5) * 5
@@ -410,11 +586,7 @@ def _get_due_listing(listings: list[_Listing], tomorrow: date) -> _Listing | Non
 
 
 def _fetch_security_list(market: str) -> list[_Listing]:
-    response = requests.get(
-        ThirdPartyApi.security_list[market],
-        timeout=60,
-        verify=False,  # noqa: S501
-    )
+    response = requests.get(ThirdPartyApi.security_list[market], timeout=60)
     response.raise_for_status()
     return _parse_security_list(response.content.decode("ms950"), market)
 
@@ -466,7 +638,6 @@ def _fetch_business(security_id: str) -> str:
                 "off": 1,
             },
             timeout=8,
-            verify=False,  # noqa: S501
         )
         response.raise_for_status()
     except RequestException as e:
@@ -837,9 +1008,7 @@ def update_material_facts() -> None:
     for market in Market.ALL:
         try:
             response: list[dict[str, str]] = requests.get(
-                ThirdPartyApi.material_fact[market],
-                verify=False,  # noqa: S501
-                timeout=10,
+                ThirdPartyApi.material_fact[market], timeout=10
             ).json()
             _store_material_facts(market, response)
         except Exception as e:
