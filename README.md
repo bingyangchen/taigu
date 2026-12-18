@@ -226,7 +226,7 @@ for port in 80 443; do
 done
 ```
 
-When Cloudflare changes its ranges, run the loop again, which reports each range already allowed as a duplicate, and revoke each range that Cloudflare no longer lists.
+The EC2 instance of leechai.app shares this security group, and it also takes requests only through Cloudflare, so the rules hold for both instances. When Cloudflare changes its ranges, run the loop again, which reports each range already allowed as a duplicate, and revoke each range that Cloudflare no longer lists.
 
 ### Setting Up the Automatic Deploy
 

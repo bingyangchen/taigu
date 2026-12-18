@@ -1,7 +1,7 @@
 ---
 id: "0028"
 title: prod-oom-and-origin-access
-status: approved
+status: done
 specs:
   - docs/specs/architecture.md
 depends_on: []
