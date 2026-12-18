@@ -177,3 +177,23 @@ test("[MKT-R12.1] refreshes the favorites every 30 seconds only on the 關注 ta
   await advanceFakeTime(60_000);
   expect(countPriceRequests("2317", "2454")).toBe(before + 3);
 });
+
+test("[MKT-R12.9] refreshes every 30 seconds on a market page opened directly", async () => {
+  stubBackend(STANDARD_ACCOUNT, ["2317"]);
+  renderApp("/market");
+  await settleUntil(() =>
+    expect(screen.getByRole("tab", { name: "關注" })).toBeVisible(),
+  );
+  await user.click(screen.getByRole("tab", { name: "關注" }));
+  await settleUntil(() => expect(countPriceRequests("2317")).toBe(1));
+
+  const requestTimes: number[] = [];
+  for (let elapsed = 0; elapsed < 70_000; elapsed += 1_000) {
+    const before = countPriceRequests("2317");
+    await advanceFakeTime(1_000);
+    if (countPriceRequests("2317") > before) requestTimes.push(Date.now());
+  }
+
+  expect(requestTimes).toHaveLength(2);
+  expect(requestTimes[1] - requestTimes[0]).toBe(30_000);
+});

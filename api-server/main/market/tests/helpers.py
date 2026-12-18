@@ -13,13 +13,13 @@ from django.test import RequestFactory
 from main.account import OAuthOrganization
 from main.account.models import User
 from main.market import Market, ThirdPartyApi
-from main.market.services import fetch_and_store_realtime_quotes, update_securities
+from main.market.services import RealtimeQuoteFetcher, update_securities
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 
 
-def taipei_time(day: date, hour: int, minute: int = 0) -> datetime:
-    return datetime.combine(day, time(hour, minute), tzinfo=TAIPEI)
+def taipei_time(day: date, hour: int, minute: int = 0, second: int = 0) -> datetime:
+    return datetime.combine(day, time(hour, minute, second), tzinfo=TAIPEI)
 
 
 @contextmanager
@@ -43,15 +43,27 @@ def make_realtime_quote(symbol: str, day: date, **fields: str) -> dict:
     } | fields
 
 
-def fetch_realtime_at(moment: datetime, quotes: list[dict]) -> Mock:
+def make_realtime_response(quotes: list[dict]) -> Mock:
     response = Mock()
-    response.json.return_value = {"msgArray": quotes}
+    response.json.return_value = {"rtcode": "0000", "msgArray": quotes}
+    return response
+
+
+def fetch_realtime_at(
+    moment: datetime, quotes: list[dict], fetcher: RealtimeQuoteFetcher | None = None
+) -> Mock:
+    """Sends one request for each batch at `moment`; pass `fetcher` to keep what an
+    earlier call wrote, as one run of the command does."""
     with (
-        received_at(moment),
-        patch("main.market.services.requests.get", return_value=response) as get,
+        patch(
+            "main.market.services.requests.get",
+            return_value=make_realtime_response(quotes),
+        ) as get,
         patch("main.market.services.IntradayPricesCacheManager"),
     ):
-        fetch_and_store_realtime_quotes()
+        fetcher = fetcher or RealtimeQuoteFetcher()
+        for batch_index in range(len(fetcher.batches)):
+            fetcher.store(batch_index, moment, fetcher.request(batch_index))
     return get
 
 

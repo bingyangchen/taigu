@@ -77,6 +77,12 @@ Dev 的 `.env` 填的是 dev 專用的 OAuth client，這個 client 登記 `loca
 
 Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command。
 
+抓即時行情的 cron job（MKT-R1）執行的 management command 跟其他 cron job 不同，啟動之後一直執行到 14:00 才結束。週一到週五 09:00 到 13:59，scheduler 每分鐘檢查這個 command 有沒有在執行，沒有就啟動它，所以 scheduler 重新啟動（例如部署）或這個 command 中途結束之後，scheduler 會在一分鐘內再啟動這個 command；scheduler 停止時也結束這個 command。
+
+這個 command 在記憶體裡記下每一筆行情與盤中走勢的點是哪一次送出的 request 抓到的，用來確保比較早送出的 request 不會蓋掉比較晚送出的 request 抓到的行情（MKT-R1）。所以同一時間只能有一個這個 command 的 process 在執行，舊的 process 結束之前，scheduler 不能啟動新的 process；交易時段也只有這個 command 寫入 `Security` 的行情欄位、`StockPricePerMinute` 與 `MarketIndexPerMinute`。
+
+> 設計理由：不另外開一個 container 執行這個 command，因為 Docker 的 restart policy 只會在 process 結束時重新啟動它，不知道交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情，抓即時行情的時間就不會跟其他 cron job 一樣寫在 `scheduler/jobs.py` 裡。也不用 APScheduler 的 `max_instances`：這個做法是每分鐘照常執行這個 command，上一次還在執行就略過這一次，但 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，其他 cron job 真的被略過時記下的 warning 就很難找到。完整討論見 [plan 0027](../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
+
 ### 回補資料
 
 需要連外部服務才能回補的資料，用 management command 回補，由開發者在 prod 手動執行，什麼時候要執行寫在 README 的「Backfilling Market Data」。股票的收盤價就是這種資料：平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的日期沒有收盤價，要由開發者執行 `backfill_securities_history` 補上。
@@ -431,7 +437,7 @@ sequenceDiagram
 
 放 `state` 與 PKCE 的 code verifier 的 cookie 由 Django 的 `SECRET_KEY` 簽章，而且是 HTTP-only，只屬於後端的網域，SameSite 是 `Strict`；cookie 的期限，以及同一個瀏覽器開始好幾次授權時哪一次能通過檢查，見 ACCT-R12。
 
-> 設計理由：`state` 與 code verifier 存在後端簽章的 cookie，而不是 Django session 或前端的 sessionStorage。不用 Django session，是因為後端用 JWT cookie 維持登入，沒有用 Django session，存進 Django session 的話，每次開始授權都要在資料庫寫一筆 session，還要另外清掉過期的 session；不存在前端的 sessionStorage、由前端比對 `state`，是因為這樣後端仍然會拿任何送來的 `code` 去換 token，而且 code verifier 會變成 JavaScript 讀得到的值。放在 SameSite 為 `Strict` 的 cookie 可行，是因為在桌面 Chrome（版本沒有記錄）與 Playwright 1.64 的 Chromium 實測時，頁面從 Google 被帶回之後，前端送給後端的 request 仍帶著這個 cookie，而 prod 的前端與後端分別在 `taigu.tw` 與 `api.taigu.tw`，屬於同一個 site，所以 SameSite 的規則跟 dev 環境一樣。完整討論見 [0001](../plans/archive/0001-oauth-state-check.md)。
+> 設計理由：`state` 與 code verifier 存在後端簽章的 cookie，而不是 Django session 或前端的 sessionStorage。不用 Django session，是因為後端用 JWT cookie 維持登入，沒有用 Django session，存進 Django session 的話，每次開始授權都要在資料庫寫一筆 session，還要另外清掉過期的 session；存在前端的 sessionStorage、由前端比對 `state` 的話，後端仍然會拿任何送來的 `code` 去換 token，而且 code verifier 會變成 JavaScript 讀得到的值。放在 SameSite 為 `Strict` 的 cookie 可行，是因為在桌面 Chrome（版本沒有記錄）與 Playwright 1.64 的 Chromium 實測時，頁面從 Google 被帶回之後，前端送給後端的 request 仍帶著這個 cookie，而 prod 的前端與後端分別在 `taigu.tw` 與 `api.taigu.tw`，屬於同一個 site，所以 SameSite 的規則跟 dev 環境一樣。完整討論見 [0001](../plans/archive/0001-oauth-state-check.md)。
 
 授權沒有完成時，後端把 ACCT-R13 的錯誤提示放在回應的 `message`，前端把 `message` 顯示成錯誤提示。回應的 status code 依原因而不同：
 
@@ -504,7 +510,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 `index.html` 的 head 裡寫著歡迎頁版本的頁面標題、頁面說明、canonical 與分享預覽的 tag（PUB-R7）。前端在第一次 render 之前，移除 head 裡 `PageMeta` 會 render 的每一種 tag（`PageMeta.tsx` 的 `PAGE_META_TAGS`），所以每個頁面都要用 `PageMeta` 寫出頁面標題。Prerender 產生的 HTML 也一樣，前端先移除這幾種 tag，再由 React 插入頁面用 `PageMeta` 寫的 tag。
 
-> 設計理由：`index.html` 要保留預設的 tag，因為不執行 JavaScript 的 client 抓取非公開頁面的網址時，要讀到歡迎頁的版本（PUB-R7）；前端要在第一次 render 之前移除這些 tag，因為 React 不會取代既有的同名 tag：以 React 19.3 實測，head 裡已經有 canonical 時，React 把自己的 canonical 加在 head 的最後面，head 裡就有兩個 canonical。不在預設的 tag 加上標記、等 React 插入同名的 tag 之後再移除，因為第一次 render 之前移除就能讓 head 裡只有一組 tag，不用另外判斷 React 插入了哪些 tag。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
+> 設計理由：`index.html` 要保留預設的 tag，因為不執行 JavaScript 的 client 抓取非公開頁面的網址時，要讀到歡迎頁的版本（PUB-R7）；前端要在第一次 render 之前移除這些 tag，因為 React 不會取代既有的同名 tag：以 React 19.3 實測，head 裡已經有 canonical 時，React 把自己的 canonical 加在 head 的最後面，head 裡就有兩個 canonical。在預設的 tag 加上標記、等 React 插入同名的 tag 之後再移除有標記的 tag 也可行，但第一次 render 之前就移除的話，head 裡只會有一組 tag，不用另外判斷 React 插入了哪些 tag。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
 
 ### 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器
 
@@ -535,7 +541,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 `tokens.module.scss` 用 `:export` 把同一份 map 交給 TypeScript，ECharts 的選項與 SVG 圖示的顏色都從 `styles/tokens.ts` 讀取。
 
-> 設計理由：Token 以 Sass map 定義，從同一份 map 輸出 CSS custom properties 與給 TypeScript 的值，透明色在 Sass 裡算成固定的值。不直接手寫 CSS custom properties、用 `color-mix()` 組出透明色，因為 TypeScript 用 `getComputedStyle` 讀到的是還沒算出結果的 `color-mix(...)` 字串，ECharts 無法使用，而且公開頁面的 prerender 在 Node 裡執行，沒有 `getComputedStyle`。不用 Style Dictionary 從 DTCG 格式的 JSON 產生 token，因為那要多一個 build 步驟與 dependency，而 `main` 上只有網頁一個平台。斷點只留在 Sass，因為 media query 裡不能用 `var()`。完整討論見 [0011](../plans/archive/0011-design-system.md)。
+> 設計理由：Token 以 Sass map 定義，從同一份 map 輸出 CSS custom properties 與給 TypeScript 的值，透明色在 Sass 裡算成固定的值。直接手寫 CSS custom properties、用 `color-mix()` 組出透明色的話，TypeScript 用 `getComputedStyle` 讀到的是還沒算出結果的 `color-mix(...)` 字串，ECharts 無法使用，而且公開頁面的 prerender 在 Node 裡執行，沒有 `getComputedStyle`。不用 Style Dictionary 從 DTCG 格式的 JSON 產生 token，因為那要多一個 build 步驟與 dependency，而 `main` 上只有網頁一個平台。斷點只留在 Sass，因為 media query 裡不能用 `var()`。完整討論見 [0011](../plans/archive/0011-design-system.md)。
 
 每個 SCSS 檔用 `@use "styles" as ds;` 載入 `styles/`，`ds` 只提供 CSS custom properties 做不到的部分：斷點的 `ds.down()`、`ds.up()`、`ds.breakpoint()`，窄版與寬版（見 ui-guidelines.md 的「版面」）的 `ds.narrow-layout` 與 `ds.wide-layout`，以及 `styles/mixins/` 裡的 mixin，例如 focus ring 與只讓 screen reader 讀到內容的 `ds.visually-hidden`。TypeScript 的 media query 由 `utils/mediaQuery.ts` 從同一組值產生，所以跟 SCSS 在同一個像素切換；元件用 `useIsNarrowLayout()` 判斷窄版。
 
@@ -666,6 +672,6 @@ sequenceDiagram
 
   > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
-- `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price` 存這檔證券最近一個交易日的行情，盤中每分鐘的 cron job 更新這幾個欄位，`price` 是 MKT-R2 決定的目前價格，收盤後就是收盤價。證券還沒有行情時，這幾個欄位都是 `null`，API 回傳價格、漲跌與成交量時把 `null` 當成 0，行情日期則回傳 `null`；前端照 FAV-R10 把 0 元當成還沒有價格。
+- `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price` 存這檔證券最近一個交易日的行情，盤中抓即時行情的 cron job（MKT-R1）更新這幾個欄位，`price` 是 MKT-R2 決定的目前價格，收盤後就是收盤價。證券還沒有行情時，這幾個欄位都是 `null`，API 回傳價格、漲跌與成交量時把 `null` 當成 0，行情日期則回傳 `null`；前端照 FAV-R10 把 0 元當成還沒有價格。
 - `StockPricePerMinute` 與 `MarketIndexPerMinute` 存盤中的走勢，保留期間見 MKT-R7。`number` 欄位是這一列資料在盤中的時間：`MarketIndexPerMinute` 是從 09:00 起算的分鐘數，`StockPricePerMinute` 則是 5 分鐘一格，值是 0、5、10 到 270。
 - `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見「前端」一節。`revision` 在同一位使用者的同一種資料裡從 1 開始遞增；使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄；證券改名時，後端也替這檔證券的交易紀錄記 `upsert`（見上面 `Security` 的那一項）。每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆；前端送來的 revision 之後的紀錄已經被刪掉時，後端回傳全部的交易紀錄。

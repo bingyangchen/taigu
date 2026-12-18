@@ -1,8 +1,10 @@
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import date, datetime, time, timedelta
+from itertools import pairwise
+from threading import Lock
 from time import time_ns
-from typing import Any
+from typing import NamedTuple
 from unittest.mock import Mock, patch
 
 import pytest
@@ -22,6 +24,8 @@ from main.market.models import (
     StockPricePerMinute,
 )
 from main.market.services import (
+    _REALTIME_REQUEST_INTERVAL_SECONDS,
+    RealtimeQuoteFetcher,
     _bulk_store_security_price_per_minute,
     _get_intraday_five_minute_slot,
     _get_minutes_after_opening,
@@ -40,453 +44,11 @@ from main.market.tests.helpers import (
     call_view,
     fetch_realtime_at,
     make_realtime_quote,
+    make_realtime_response,
     received_at,
     taipei_time,
 )
 from main.stock_memo.views import list_company_info
-
-
-@pytest.mark.django_db
-class TestFetchAndStoreRealtimeStockInfo:
-    @pytest.fixture
-    def mock_securities(self) -> list[Security]:
-        securities = []
-        for i, market in enumerate([Market.TSE, Market.OTC]):
-            security = Security.objects.create(
-                id=f"123{i}",
-                name=f"Test Company {i}",
-                market=market,
-                business="Test business",
-            )
-            securities.append(security)
-        return securities
-
-    @pytest.fixture
-    def mock_json_response(self) -> dict[str, Any]:
-        return {
-            "msgArray": [
-                {
-                    "c": "1234",
-                    "d": "20231201",
-                    "v": "1000",
-                    "y": "100.0",
-                    "z": "102.5",
-                    "a": "104.0_104.5",
-                    "b": "101.5_102.0",
-                    "u": "110.0",
-                    "w": "90.0",
-                },
-                {
-                    "c": "t00",
-                    "d": "20231201",
-                    "v": "5000",
-                    "y": "15000.0",
-                    "z": "15050.0",
-                    "a": "15055.0",
-                    "b": "15045.0",
-                    "u": "16500.0",
-                    "w": "13500.0",
-                },
-            ]
-        }
-
-    @pytest.mark.scenario("MKT-R2.1")
-    @patch("main.market.services._bulk_store_security_price_per_minute")
-    @patch("main.market.services.requests.get")
-    @patch("main.market.services._store_market_index_per_minute")
-    @patch("main.market.services.Security.objects.bulk_update")
-    @patch("main.market.services.Security.objects.filter")
-    @patch("main.market.services.logger")
-    def test_fetch_and_store_realtime_quotes_success(
-        self,
-        mock_logger: Mock,
-        mock_filter: Mock,
-        mock_bulk_update: Mock,
-        mock_store_market: Mock,
-        mock_get: Mock,
-        mock_store_stock_price: Mock,
-        mock_securities: list[Security],
-        mock_json_response: dict[str, Any],
-    ) -> None:
-        mock_filter.return_value.values.return_value = [
-            {"pk": "1234", "market": Market.TSE}
-        ]
-
-        mock_response = Mock()
-        mock_response.json.return_value = mock_json_response
-        mock_get.return_value = mock_response
-
-        with (
-            patch(
-                "main.market.services.timezone.localdate",
-                return_value=date(2023, 12, 1),
-            ),
-            patch("main.market.services._get_minutes_after_opening", return_value=90),
-            patch(
-                "main.market.services._get_intraday_five_minute_slot", return_value=90
-            ),
-        ):
-            fetch_and_store_realtime_quotes()
-
-        mock_logger.info.assert_any_call(
-            "Start fetching realtime sotck info. Batch size: %d", 145
-        )
-        mock_logger.info.assert_any_call("All realtime stock info updated!")
-
-        mock_store_market.assert_called_once_with(
-            market_id=Market.TSE,
-            date_=date(2023, 12, 1),
-            minutes_after_opening=90,
-            price=15050.0,
-            fluct_price=50.0,
-        )
-        mock_bulk_update.assert_called_once()
-        mock_store_stock_price.assert_called_once()
-        stock_price_batch = mock_store_stock_price.call_args[0][0]
-        assert len(stock_price_batch) == 1
-        assert stock_price_batch[0].security_id == "1234"
-        assert stock_price_batch[0].number == 90
-        assert stock_price_batch[0].price == 102.5
-
-    @patch("main.market.services._bulk_store_security_price_per_minute")
-    @patch("main.market.services.requests.get")
-    @patch("main.market.services._store_market_index_per_minute")
-    @patch("main.market.services.Security.objects.bulk_update")
-    @patch("main.market.services.Security.objects.filter")
-    def test_fetch_passes_empty_stock_price_batch_when_intraday_slot_is_none(
-        self,
-        mock_filter: Mock,
-        mock_bulk_update: Mock,
-        mock_store_market: Mock,
-        mock_get: Mock,
-        mock_store_stock_price: Mock,
-        mock_json_response: dict[str, Any],
-    ) -> None:
-        mock_filter.return_value.values.return_value = [
-            {"pk": "1234", "market": Market.TSE}
-        ]
-        mock_response = Mock()
-        mock_response.json.return_value = mock_json_response
-        mock_get.return_value = mock_response
-
-        with (
-            patch(
-                "main.market.services.timezone.localdate",
-                return_value=date(2023, 12, 1),
-            ),
-            patch(
-                "main.market.services._get_intraday_five_minute_slot", return_value=None
-            ),
-        ):
-            fetch_and_store_realtime_quotes()
-
-        mock_bulk_update.assert_called_once()
-        mock_store_stock_price.assert_called_once()
-        assert mock_store_stock_price.call_args[0][0] == []
-
-    @pytest.mark.scenario("MKT-R2.2")
-    @patch("main.market.services._bulk_store_security_price_per_minute")
-    @patch("main.market.services.requests.get")
-    @patch("main.market.services._store_market_index_per_minute")
-    @patch("main.market.services.Security.objects.bulk_update")
-    @patch("main.market.services.Security.objects.filter")
-    def test_fetch_stores_stock_price_from_bid_ask_without_deal_price(
-        self,
-        mock_filter: Mock,
-        mock_bulk_update: Mock,
-        mock_store_market: Mock,
-        mock_get: Mock,
-        mock_store_stock_price: Mock,
-    ) -> None:
-        mock_filter.return_value.values.return_value = [
-            {"pk": "1234", "market": Market.TSE}
-        ]
-        mock_response = Mock()
-        mock_response.json.return_value = {
-            "msgArray": [
-                {
-                    "c": "1234",
-                    "d": "20231201",
-                    "v": "1000",
-                    "y": "100.0",
-                    "a": "0.0000_103.0_103.5",
-                    "b": "0.0000_101.5_102.0",
-                    "u": "110.0",
-                    "w": "90.0",
-                }
-            ]
-        }
-        mock_get.return_value = mock_response
-
-        with (
-            patch(
-                "main.market.services.timezone.localdate",
-                return_value=date(2023, 12, 1),
-            ),
-            patch(
-                "main.market.services._get_intraday_five_minute_slot", return_value=90
-            ),
-        ):
-            fetch_and_store_realtime_quotes()
-
-        stock_price_batch = mock_store_stock_price.call_args[0][0]
-        assert len(stock_price_batch) == 1
-        assert stock_price_batch[0].security_id == "1234"
-        assert stock_price_batch[0].number == 90
-        assert stock_price_batch[0].price == 102.5
-        assert stock_price_batch[0].fluct_price == 2.5
-
-    @patch("main.market.services._bulk_store_security_price_per_minute")
-    @patch("main.market.services.requests.get")
-    @patch("main.market.services._store_market_index_per_minute")
-    @patch("main.market.services.Security.objects.bulk_update")
-    @patch("main.market.services.Security.objects.filter")
-    def test_fetch_uses_lower_price_bound_when_ask_has_zero_placeholder(
-        self,
-        mock_filter: Mock,
-        mock_bulk_update: Mock,
-        mock_store_market: Mock,
-        mock_get: Mock,
-        mock_store_stock_price: Mock,
-    ) -> None:
-        mock_filter.return_value.values.return_value = [
-            {"pk": "5274", "market": Market.OTC}
-        ]
-        mock_response = Mock()
-        mock_response.json.return_value = {
-            "msgArray": [
-                {
-                    "c": "5274",
-                    "d": "20231119",
-                    "v": "262",
-                    "y": "9700.0",
-                    "z": "-",
-                    "a": "0.0000_8730.0000_8740.0000_",
-                    "b": "-",
-                    "u": "10670.0",
-                    "w": "8730.0",
-                }
-            ]
-        }
-        mock_get.return_value = mock_response
-
-        with (
-            patch(
-                "main.market.services.timezone.localdate",
-                return_value=date(2023, 11, 19),
-            ),
-            patch(
-                "main.market.services._get_intraday_five_minute_slot", return_value=90
-            ),
-        ):
-            fetch_and_store_realtime_quotes()
-
-        stock_price_batch = mock_store_stock_price.call_args[0][0]
-        assert len(stock_price_batch) == 1
-        assert stock_price_batch[0].security_id == "5274"
-        assert stock_price_batch[0].price == 8730.0
-        assert stock_price_batch[0].fluct_price == -970.0
-
-    @pytest.mark.scenario("MKT-R2.5")
-    @patch("main.market.services._bulk_store_security_price_per_minute")
-    @patch("main.market.services.requests.get")
-    @patch("main.market.services._store_market_index_per_minute")
-    @patch("main.market.services.Security.objects.bulk_update")
-    @patch("main.market.services.Security.objects.filter")
-    def test_fetch_skips_stock_price_when_price_unavailable(
-        self,
-        mock_filter: Mock,
-        mock_bulk_update: Mock,
-        mock_store_market: Mock,
-        mock_get: Mock,
-        mock_store_stock_price: Mock,
-    ) -> None:
-        mock_filter.return_value.values.return_value = [
-            {"pk": "1234", "market": Market.TSE}
-        ]
-        mock_response = Mock()
-        mock_response.json.return_value = {
-            "msgArray": [
-                {
-                    "c": "1234",
-                    "d": "20231201",
-                    "v": "-",
-                    "y": "-",
-                    "z": "-",
-                    "a": "-",
-                    "b": "-",
-                    "u": "-",
-                    "w": "-",
-                }
-            ]
-        }
-        mock_get.return_value = mock_response
-
-        with (
-            patch(
-                "main.market.services.timezone.localdate",
-                return_value=date(2023, 12, 1),
-            ),
-            patch(
-                "main.market.services._get_intraday_five_minute_slot", return_value=90
-            ),
-        ):
-            fetch_and_store_realtime_quotes()
-
-        mock_bulk_update.assert_called_once_with(
-            [], ["quote_date", "quantity", "price", "fluct_price"]
-        )
-        assert mock_store_stock_price.call_args[0][0] == []
-
-    @pytest.mark.scenario("MKT-R4.1")
-    @patch("main.market.services._bulk_store_security_price_per_minute")
-    @patch("main.market.services.requests.get")
-    @patch("main.market.services._store_market_index_per_minute")
-    @patch("main.market.services.Security.objects.bulk_update")
-    @patch("main.market.services.Security.objects.filter")
-    def test_fetch_skips_stock_price_when_date_not_today(
-        self,
-        mock_filter: Mock,
-        mock_bulk_update: Mock,
-        mock_store_market: Mock,
-        mock_get: Mock,
-        mock_store_stock_price: Mock,
-    ) -> None:
-        mock_filter.return_value.values.return_value = [
-            {"pk": "1234", "market": Market.TSE}
-        ]
-        mock_response = Mock()
-        mock_response.json.return_value = {
-            "msgArray": [
-                {
-                    "c": "1234",
-                    "d": "20231130",
-                    "v": "1000",
-                    "y": "100.0",
-                    "z": "102.5",
-                    "a": "103.0_103.5",
-                    "b": "101.5_102.0",
-                    "u": "110.0",
-                    "w": "90.0",
-                }
-            ]
-        }
-        mock_get.return_value = mock_response
-
-        with (
-            patch(
-                "main.market.services.timezone.localdate",
-                return_value=date(2023, 12, 1),
-            ),
-            patch(
-                "main.market.services._get_intraday_five_minute_slot", return_value=90
-            ),
-        ):
-            fetch_and_store_realtime_quotes()
-
-        mock_bulk_update.assert_called_once_with(
-            [], ["quote_date", "quantity", "price", "fluct_price"]
-        )
-        assert mock_store_stock_price.call_args[0][0] == []
-
-    @pytest.mark.django_db(transaction=True)
-    @pytest.mark.scenario("MKT-R2.1")
-    @patch("main.market.services.IntradayPricesCacheManager.delete_many")
-    @patch("main.market.services.requests.get")
-    @patch("main.market.services._store_market_index_per_minute")
-    @patch("main.market.services.Security.objects.filter")
-    def test_fetch_persists_stock_price_per_minute(
-        self,
-        mock_filter: Mock,
-        mock_store_market: Mock,
-        mock_get: Mock,
-        mock_delete_cache: Mock,
-    ) -> None:
-        security = Security.objects.create(
-            id="1234", name="Test Company", market=Market.TSE, business="Test business"
-        )
-        mock_filter.return_value.values.return_value = [
-            {"pk": security.pk, "market": Market.TSE}
-        ]
-        mock_response = Mock()
-        mock_response.json.return_value = {
-            "msgArray": [
-                {
-                    "c": security.pk,
-                    "d": "20231201",
-                    "v": "1000",
-                    "y": "100.0",
-                    "z": "102.5",
-                    "a": "104.0_104.5",
-                    "b": "101.5_102.0",
-                    "u": "110.0",
-                    "w": "90.0",
-                }
-            ]
-        }
-        mock_get.return_value = mock_response
-
-        with (
-            patch(
-                "main.market.services.timezone.localdate",
-                return_value=date(2023, 12, 1),
-            ),
-            patch(
-                "main.market.services._get_intraday_five_minute_slot", return_value=90
-            ),
-        ):
-            fetch_and_store_realtime_quotes()
-
-        record = StockPricePerMinute.objects.get(
-            security=security, date=date(2023, 12, 1), number=90
-        )
-        assert record.price == 102.5
-        assert record.fluct_price == 2.5
-        mock_delete_cache.assert_called_once_with([security.pk])
-
-    @patch("main.market.services.requests.get")
-    @patch("main.market.services.Security.objects.filter")
-    @patch("main.market.services.logger")
-    def test_fetch_and_store_realtime_quotes_error_handling(
-        self, mock_logger: Mock, mock_filter: Mock, mock_get: Mock
-    ) -> None:
-        mock_filter.return_value.values.return_value = []
-
-        errors = [ReadTimeout(), ConnectTimeout(), JSONDecodeError("msg", "doc", 0)]
-
-        for error in errors:
-            if isinstance(error, JSONDecodeError):
-                mock_response = Mock()
-                mock_response.json.side_effect = error
-                mock_get.return_value = mock_response
-            else:
-                mock_get.side_effect = error
-
-            fetch_and_store_realtime_quotes()
-
-            assert mock_logger.warning.called or mock_logger.error.called
-
-    @patch("main.market.services.requests.get")
-    @patch("main.market.services.Security.objects.filter")
-    @patch("main.market.services.logger")
-    def test_fetch_and_store_realtime_quotes_invalid_row_data(
-        self, mock_logger: Mock, mock_filter: Mock, mock_get: Mock
-    ) -> None:
-        mock_filter.return_value.values.return_value = []
-
-        invalid_response = {
-            "msgArray": [
-                {"c": "1234", "d": "invalid_date"}  # Invalid date format
-            ]
-        }
-
-        mock_response = Mock()
-        mock_response.json.return_value = invalid_response
-        mock_get.return_value = mock_response
-
-        fetch_and_store_realtime_quotes()
-
-        assert mock_logger.error.called
 
 
 @pytest.mark.django_db
@@ -544,11 +106,385 @@ def _received_at(hour: int, minute: int) -> AbstractContextManager[None]:
     return received_at(taipei_time(_TRADING_DATE, hour, minute))
 
 
-def _fetch_at(hour: int, minute: int, quotes: list[dict]) -> None:
-    fetch_realtime_at(taipei_time(_TRADING_DATE, hour, minute), quotes)
+def _fetch_at(
+    hour: int,
+    minute: int,
+    quotes: list[dict],
+    second: int = 0,
+    fetcher: RealtimeQuoteFetcher | None = None,
+) -> None:
+    fetch_realtime_at(taipei_time(_TRADING_DATE, hour, minute, second), quotes, fetcher)
+
+
+def _get_quote(security_id: str) -> tuple:
+    return Security.objects.values_list("price", "fluct_price").get(pk=security_id)
+
+
+def _get_points(model: type[StockPricePerMinute] | type[MarketIndexPerMinute]) -> list:
+    return list(model.objects.order_by("number").values_list("number", "price"))
+
+
+@pytest.mark.django_db
+class TestRealtimeQuoteFetcher:
+    @pytest.fixture(autouse=True)
+    def security(self) -> Security:
+        return Security.objects.create(
+            id="2330", name="台積電", market=Market.TSE, business="半導體"
+        )
+
+    def test_requests_the_indexes_and_securities_not_delisted(self) -> None:
+        Security.objects.create(id="2317", name="鴻海", market=Market.TSE)
+        Security.objects.create(
+            id="1234", name="已下市", market=Market.TSE, is_delisted=True
+        )
+
+        [batch] = RealtimeQuoteFetcher().batches
+        assert sorted(batch) == [
+            "otc_o00.tw",
+            "tse_2317.tw",
+            "tse_2330.tw",
+            "tse_t00.tw",
+        ]
+
+    @pytest.mark.scenario("MKT-R2.1")
+    def test_deal_price_is_the_price(self) -> None:
+        _fetch_at(
+            10,
+            30,
+            [
+                _make_realtime_quote(
+                    "2330", y="100.0", z="102.5", a="104.0_104.5", b="101.5_102.0"
+                )
+            ],
+        )
+
+        assert _get_quote("2330") == (102.5, 2.5)
+        assert _get_points(StockPricePerMinute) == [(90, 102.5)]
+
+    @pytest.mark.scenario("MKT-R2.2")
+    def test_no_deal_takes_the_bid_and_ask_average(self) -> None:
+        _fetch_at(
+            10,
+            30,
+            [
+                _make_realtime_quote(
+                    "2330", y="100.0", a="0.0000_103.0_103.5", b="0.0000_101.5_102.0"
+                )
+            ],
+        )
+
+        assert _get_quote("2330") == (102.5, 2.5)
+
+    def test_only_ask_with_a_zero_placeholder_takes_the_lower_limit(self) -> None:
+        _fetch_at(
+            10,
+            30,
+            [
+                _make_realtime_quote(
+                    "2330", y="9700.0", a="0.0000_8730.0000_8740.0000_", w="8730.0"
+                )
+            ],
+        )
+
+        assert _get_quote("2330") == (8730.0, -970.0)
+
+    @pytest.mark.scenario("MKT-R2.5")
+    def test_no_price_at_all_keeps_the_price(self) -> None:
+        Security.objects.filter(pk="2330").update(price=98.0, fluct_price=0.0)
+
+        _fetch_at(10, 30, [_make_realtime_quote("2330", v="-")])
+
+        assert _get_quote("2330") == (98.0, 0.0)
+        assert _get_points(StockPricePerMinute) == []
+
+    def test_fetch_before_the_open_adds_no_point(self) -> None:
+        _fetch_at(8, 59, [_make_realtime_quote("2330", y="100", z="101")], second=29)
+
+        assert _get_quote("2330") == (101.0, 1.0)
+        assert _get_points(StockPricePerMinute) == []
+
+    @patch("main.market.services.logger")
+    def test_a_bad_row_does_not_stop_the_others(self, mock_logger: Mock) -> None:
+        _fetch_at(
+            10,
+            30,
+            [
+                {"c": "2317", "d": "invalid_date"},
+                _make_realtime_quote("2330", y="100", z="101"),
+            ],
+        )
+
+        assert mock_logger.error.called
+        assert _get_quote("2330") == (101.0, 1.0)
+
+    @pytest.mark.scenario("MKT-R1.4")
+    @patch("main.market.services._REALTIME_STOCKS_PER_BATCH", 1)
+    def test_index_point_comes_from_any_batch(self) -> None:
+        Security.objects.create(id="2317", name="鴻海", market=Market.TSE)
+        fetcher = RealtimeQuoteFetcher()
+        assert all({"tse_t00.tw", "otc_o00.tw"} <= set(b) for b in fetcher.batches)
+
+        # The first batch's request failed, so only the second batch is stored.
+        with patch("main.market.services.IntradayPricesCacheManager"):
+            fetcher.store(
+                1,
+                taipei_time(_TRADING_DATE, 10, 30, 2),
+                make_realtime_response(
+                    [_make_realtime_quote("t00", y="22900", z="23000")]
+                ),
+            )
+
+        assert _get_points(MarketIndexPerMinute) == [(90, 23000.0)]
+
+    @patch("main.market.services._REALTIME_STOCKS_PER_BATCH", 1)
+    def test_an_earlier_batch_answered_later_does_not_overwrite_the_index(self) -> None:
+        Security.objects.create(id="2317", name="鴻海", market=Market.TSE)
+        fetcher = RealtimeQuoteFetcher()
+
+        with patch("main.market.services.IntradayPricesCacheManager"):
+            for batch_index, second, index in ((1, 4, "23010"), (0, 2, "23000")):
+                fetcher.store(
+                    batch_index,
+                    taipei_time(_TRADING_DATE, 10, 30, second),
+                    make_realtime_response(
+                        [_make_realtime_quote("t00", y="22900", z=index)]
+                    ),
+                )
+
+        assert _get_points(MarketIndexPerMinute) == [(90, 23010.0)]
+
+    def test_an_error_rtcode_raises(self) -> None:
+        response = make_realtime_response([])
+        response.json.return_value = {"rtcode": "9999", "rtmessage": "參數不足"}
+        fetcher = RealtimeQuoteFetcher()
+
+        with pytest.raises(ValueError, match="9999"):
+            fetcher.store(0, taipei_time(_TRADING_DATE, 10), response)
+
+    @pytest.mark.scenario("MKT-R1.3")
+    def test_an_earlier_request_answered_later_does_not_overwrite(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+
+        _fetch_at(
+            10,
+            1,
+            [_make_realtime_quote("2330", y="100", z="601")],
+            second=35,
+            fetcher=fetcher,
+        )
+        _fetch_at(
+            10,
+            1,
+            [_make_realtime_quote("2330", y="100", z="600")],
+            second=5,
+            fetcher=fetcher,
+        )
+
+        assert _get_quote("2330") == (601.0, 501.0)
+        assert _get_points(StockPricePerMinute) == [(65, 601.0)]
+
+    def test_an_earlier_request_answered_later_fills_its_own_point(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+
+        _fetch_at(
+            10,
+            4,
+            [_make_realtime_quote("t00", y="14950", z="15010")],
+            second=40,
+            fetcher=fetcher,
+        )
+        _fetch_at(
+            10,
+            4,
+            [_make_realtime_quote("t00", y="14950", z="15000")],
+            second=10,
+            fetcher=fetcher,
+        )
+
+        assert _get_points(MarketIndexPerMinute) == [(64, 15000.0), (65, 15010.0)]
+
+    @pytest.mark.scenario("MKT-R5.4")
+    def test_index_fetch_time_is_rounded_to_the_minute(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+        for minute, second, index in (
+            (29, 45, "15000"),
+            (30, 15, "15010"),
+            (30, 45, "15020"),
+        ):
+            _fetch_at(
+                10,
+                minute,
+                [_make_realtime_quote("t00", y="14950", z=index)],
+                second=second,
+                fetcher=fetcher,
+            )
+
+        assert _get_points(MarketIndexPerMinute) == [(90, 15010.0), (91, 15020.0)]
+
+    @pytest.mark.scenario("MKT-R6.1")
+    def test_two_fetches_in_one_five_minutes_make_one_point(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+        for minute, price in ((29, "600"), (30, "605")):
+            _fetch_at(
+                13,
+                minute,
+                [_make_realtime_quote("2330", y="590", z=price)],
+                fetcher=fetcher,
+            )
+
+        assert _get_points(StockPricePerMinute) == [(270, 605.0)]
+
+    @pytest.mark.scenario("MKT-R6.3")
+    def test_second_half_of_10_05_goes_to_the_next_point(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+        for minute, second, price in ((5, 5, "600"), (5, 35, "601"), (6, 5, "602")):
+            _fetch_at(
+                10,
+                minute,
+                [_make_realtime_quote("2330", y="590", z=price)],
+                second=second,
+                fetcher=fetcher,
+            )
+
+        assert _get_points(StockPricePerMinute) == [(65, 600.0), (70, 602.0)]
+
+
+class _FakeClock:
+    def __init__(self, start: datetime) -> None:
+        self.now = start
+        self._lock = Lock()
+
+    def localtime(self, *_args: object) -> datetime:
+        with self._lock:
+            return self.now
+
+    def monotonic(self) -> float:
+        with self._lock:
+            return self.now.timestamp()
+
+    def sleep(self, seconds: float) -> None:
+        with self._lock:
+            self.now += timedelta(seconds=seconds)
+
+
+class _InlineExecutor:
+    """Runs each request at once in the caller's thread, so a request is sent before
+    the fake clock moves on."""
+
+    def __init__(self, **_kwargs: object) -> None:
+        pass
+
+    def __enter__(self) -> "_InlineExecutor":
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        pass
+
+    def submit(self, fn: Callable[..., None], *args: object) -> None:
+        fn(*args)
+
+
+class _SentRequest(NamedTuple):
+    sent_at: datetime
+    symbols: list[str]
+
+
+def _run_realtime_command(
+    start: datetime, get: Callable[..., Mock] | None = None
+) -> list[_SentRequest]:
+    clock = _FakeClock(start)
+    sent: list[_SentRequest] = []
+    prefix = ThirdPartyApi.realtime["stock"]
+
+    def record_request(url: str, **kwargs: object) -> Mock:
+        sent.append(_SentRequest(clock.now, url.removeprefix(prefix).split("|")))
+        if get is not None:
+            return get(url, **kwargs)
+        return make_realtime_response([])
+
+    with (
+        patch("main.market.services.timezone.localtime", clock.localtime),
+        patch("main.market.services.monotonic", clock.monotonic),
+        patch("main.market.services.sleep", clock.sleep),
+        patch("main.market.services.ThreadPoolExecutor", _InlineExecutor),
+        patch("main.market.services.requests.get", side_effect=record_request),
+        patch("main.market.services.IntradayPricesCacheManager"),
+    ):
+        fetch_and_store_realtime_quotes()
+    return sent
 
 
 @pytest.mark.django_db(transaction=True)
+class TestFetchAndStoreRealtimeQuotes:
+    @pytest.fixture(autouse=True)
+    def securities(self) -> None:
+        for security_id in ("2330", "2317", "2454"):
+            Security.objects.create(id=security_id, name=security_id, market="tse")
+
+    @pytest.mark.scenario("MKT-R1.1")
+    def test_fetches_until_14_00_and_ends(self) -> None:
+        sent = _run_realtime_command(taipei_time(_TRADING_DATE, 13, 59))
+
+        close = taipei_time(_TRADING_DATE, 14)
+        assert all(request.sent_at < close for request in sent)
+        assert sent[-1].sent_at >= close - timedelta(
+            seconds=_REALTIME_REQUEST_INTERVAL_SECONDS
+        )
+
+    @pytest.mark.scenario("MKT-R1.2")
+    @patch("main.market.services._REALTIME_STOCKS_PER_BATCH", 2)
+    def test_next_round_follows_at_the_same_interval(self) -> None:
+        sent = _run_realtime_command(taipei_time(_TRADING_DATE, 13, 59, 50))
+
+        # Three stocks in batches of 2, each with the two indexes: two requests a
+        # round.
+        assert [len(request.symbols) for request in sent[:3]] == [4, 3, 4]
+        assert sent[2].symbols == sent[0].symbols
+        gaps = [
+            (later.sent_at - earlier.sent_at).total_seconds()
+            for earlier, later in pairwise(sent)
+        ]
+        assert gaps == pytest.approx([_REALTIME_REQUEST_INTERVAL_SECONDS] * len(gaps))
+
+    @patch("main.market.services.logger")
+    def test_logs_failed_requests_and_keeps_going(self, mock_logger: Mock) -> None:
+        errors = iter([ReadTimeout(), ConnectTimeout(), requests.HTTPError("503")])
+
+        def fail_first_requests(url: str, **_kwargs: object) -> Mock:
+            error = next(errors, None)
+            if isinstance(error, requests.HTTPError):
+                response = make_realtime_response([])
+                response.raise_for_status.side_effect = error
+                return response
+            if error is not None:
+                raise error
+            return make_realtime_response([])
+
+        sent = _run_realtime_command(
+            taipei_time(_TRADING_DATE, 13, 59, 50), fail_first_requests
+        )
+
+        assert len(sent) == 5
+        assert mock_logger.warning.call_count == 2
+        mock_logger.exception.assert_called_once()
+        round_logs = sorted(
+            call.args
+            for call in mock_logger.info.call_args_list
+            if call.args[0].startswith("Realtime round")
+        )
+        # The three stocks and two indexes make one request a round. Each log gives
+        # the round, when it started, its requests, the seconds they took to send,
+        # the slowest response, its connect timeouts, read timeouts, and other
+        # failures, and the most requests in flight.
+        assert [log[1:4] + log[6:] for log in round_logs[:4]] == [
+            (1, "13:59:50", 1, 0, 1, 0, 1),
+            (2, "13:59:52", 1, 1, 0, 0, 1),
+            (3, "13:59:54", 1, 0, 0, 1, 1),
+            (4, "13:59:56", 1, 0, 0, 0, 1),
+        ]
+
+
+@pytest.mark.django_db
 class TestFetchAndStoreRealtimeStockInfoInDatabase:
     @pytest.fixture
     def security(self) -> Security:
@@ -600,7 +536,9 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
 
     @pytest.mark.scenario("MKT-R5.1")
     def test_index_fetched_at_minute_adds_point(self) -> None:
-        _fetch_at(10, 30, [_make_realtime_quote("t00", z="15000.0", y="14950.0")])
+        _fetch_at(
+            10, 30, [_make_realtime_quote("t00", z="15000.0", y="14950.0")], second=10
+        )
 
         assert list(
             MarketIndexPerMinute.objects.filter(market=Market.TSE).values_list(
@@ -660,45 +598,48 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
 
 class TestGetMinutesAfterOpening:
     @pytest.mark.parametrize(
-        ("hour", "minute", "expected"),
+        ("fetched_at", "expected"),
         [
-            (8, 59, None),
-            (9, 0, 0),
-            (10, 30, 90),
-            (13, 30, 270),
-            (13, 45, 270),
-            (13, 59, 270),
+            (time(8, 59, 29), None),
+            (time(8, 59, 30), 0),
+            (time(9, 0), 0),
+            (time(10, 30, 29, 999999), 90),
+            (time(10, 30, 30), 91),
+            (time(13, 29, 29), 269),
+            (time(13, 29, 30), 270),
+            (time(13, 45), 270),
+            (time(13, 59, 59), 270),
         ],
     )
-    def test_get_minutes_after_opening(
-        self, hour: int, minute: int, expected: int | None
+    def test_rounds_to_the_nearest_minute(
+        self, fetched_at: time, expected: int | None
     ) -> None:
-        now = datetime(2023, 12, 1, hour, minute, tzinfo=TAIPEI)
-        assert _get_minutes_after_opening(now) == expected
+        moment = datetime.combine(date(2023, 12, 1), fetched_at, tzinfo=TAIPEI)
+        assert _get_minutes_after_opening(moment) == expected
 
 
 class TestGetIntradayFiveMinuteSlot:
-    @pytest.mark.scenario("MKT-R6.1")
     @pytest.mark.parametrize(
-        ("hour", "minute", "expected"),
+        ("fetched_at", "expected"),
         [
-            (8, 30, None),
-            (8, 59, None),
-            (9, 0, 0),
-            (9, 3, 5),
-            (10, 30, 90),
-            (13, 25, 265),
-            (13, 29, 270),
-            (13, 30, 270),
-            (13, 45, 270),
-            (13, 59, 270),
+            (time(8, 30), None),
+            (time(8, 59, 29), None),
+            (time(9, 0), 0),
+            (time(9, 0, 30), 5),
+            (time(9, 3), 5),
+            (time(10, 5, 29), 65),
+            (time(10, 5, 30), 70),
+            (time(13, 25), 265),
+            (time(13, 29), 270),
+            (time(13, 30), 270),
+            (time(13, 59, 59), 270),
         ],
     )
     def test_get_intraday_five_minute_slot(
-        self, hour: int, minute: int, expected: int | None
+        self, fetched_at: time, expected: int | None
     ) -> None:
-        now = datetime(2023, 12, 1, hour, minute, tzinfo=TAIPEI)
-        assert _get_intraday_five_minute_slot(now) == expected
+        moment = datetime.combine(date(2023, 12, 1), fetched_at, tzinfo=TAIPEI)
+        assert _get_intraday_five_minute_slot(moment) == expected
 
 
 @pytest.mark.django_db
@@ -709,7 +650,6 @@ class TestBulkStoreStockPricePerMinute:
             id="2330", name="台積電", market=Market.TSE, business="半導體"
         )
 
-    @pytest.mark.scenario("MKT-R6.1")
     @patch("main.market.services.IntradayPricesCacheManager.delete_many")
     def test_bulk_store_security_price_per_minute_upserts_same_day_and_invalidates_cache(
         self, mock_delete_cache: Mock, security: Security
