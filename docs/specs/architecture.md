@@ -106,9 +106,9 @@ flowchart LR
 
 ### Prod 的主機
 
-Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 記憶體，另外設定了 1 GB 的 swap，所以每個 cron job 的 process 佔用的記憶體最多約 150 MB；外部資料大到整份載入就會超過這個上限時（例如證交所的證券清單），cron job 要邊讀邊處理，不把整份資料一次載入記憶體。
+Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 記憶體，另外設定了 1 GB 的 swap，所有 container 與同時執行的 cron job 佔用的記憶體加起來，要放得進 1 GB 的實體記憶體，不靠 swap；外部資料大到整份載入就放不進去時（例如證交所的證券清單），cron job 要邊讀邊處理，不把整份資料一次載入記憶體。
 
-> 設計理由：cron job 的記憶體上限是約 150 MB，因為 container 都在執行時，這台 EC2 閒置時可用的記憶體只有約 250 MB，`update_securities` 曾經在把整份證券清單建成 DOM 樹時，被 OOM killer 結束。Swap 只用來應付作業系統更新這類短暫的記憶體尖峰，不用來支撐每天都會執行的 cron job，因為用到 swap 時，同一台 EC2 上的 API 與資料庫都會變慢。完整討論見 [plan 0028](../plans/archive/0028-prod-oom-and-origin-access.md)。
+> 設計理由：cron job 要放得進實體記憶體，因為 container 都在執行時，這台 EC2 可用的記憶體只剩幾百 MB，`update_securities` 曾經在把整份證券清單建成 DOM 樹時，被 OOM killer 結束。Swap 只用來應付作業系統更新這類短暫的記憶體尖峰，不用來支撐每天都會執行的 cron job，因為用到 swap 時，同一台 EC2 上的 API 與資料庫都會變慢。完整討論見 [plan 0028](../plans/archive/0028-prod-oom-and-origin-access.md)。
 
 #### 只接受經過 Cloudflare 的連線
 
