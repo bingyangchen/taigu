@@ -52,6 +52,7 @@ depends_on: []
 
 - 選項：只靠 swap、改成邊讀邊解析證券清單。
 - 取捨：在 dev 實測，證交所上市證券清單的 HTML 約 10 MB，`update_securities` 用 PyQuery 把它整份建成 DOM 樹時，process 的記憶體從 97 MB 漲到 258 MB，最後只留下 1,407 筆證券。只靠 swap 的話，這個 job 每晚仍會短暫佔用約 260 MB，每晚都要用到 swap，同一台 EC2 上的 API 與資料庫也會跟著變慢。
+  - 其他 cron job 下載的資料小得多：在 dev 實測，`update_securities_history` 抓上市與上櫃的每日收盤行情時，process 的記憶體從 62 MB 只漲到 83 MB。所以 architecture.md 把每個 cron job 的記憶體上限訂在約 150 MB，而不是要求每個 cron job 都邊讀邊處理。
 - 結論：改成邊讀邊解析，解析完的資料只留下需要的欄位。
 
 ## 做法要點
