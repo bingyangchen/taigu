@@ -142,10 +142,10 @@ def _fetch_security_list(market: str) -> list[_Listing]:
 
 
 def _parse_security_list(html: str, market: str) -> list[_Listing]:
-    """TWSE's ISIN list groups securities by 有價證券別, and a row with a single cell names the
-    group below it. A security's row holds its code and its name, separated by a
-    full-width space, its ISIN code, its listing date, such as 2026/12/15, and more.
-    The listed list also holds the 創新板 stocks, whose 市場別 is 上市臺灣創新板.
+    """TWSE's ISIN list groups securities by 有價證券別, and a row with a single cell
+    names the group below it. A security's row holds its code and its name, separated
+    by a full-width space, its ISIN code, its listing date, such as 2026/12/15, and
+    more. The listed list also holds the 創新板 stocks, whose 市場別 is 上市臺灣創新板.
     """
     result = []
     category = ""
