@@ -106,9 +106,15 @@ flowchart LR
 
 ### Prod 的主機
 
-Prod 的所有 container 都在同一台 EC2 上執行，這台 EC2 是 AWS 台北區（`ap-east-2`）的 `t4g.micro`（Graviton2，2 vCPU、1 GB 記憶體），另外設定 1 GB 的 swap。`t4g` 是 ARM 架構，所以 GitHub Actions 在 ARM 的 runner 上 build prod 的 `api-server` 與 scheduler 的 image，而且只 build `linux/arm64` 版本。`api-server` 的 gunicorn 固定開 3 個 worker。
+Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 記憶體，另外設定了 1 GB 的 swap，所以 cron job 處理證券清單這類大型的外部資料時，要邊讀邊處理，不把整份資料一次載入記憶體。
 
-> 設計理由：記憶體維持 1 GB，因為後端只有 `update_securities` 這個 cron job 會在執行時佔用大量記憶體，而 `update_securities` 改成邊讀邊解析證券清單之後，EC2 就不需要更多記憶體；作業系統更新這類操作造成的短暫記憶體尖峰，則由 swap 應付。換成 `t4g.micro`，因為同樣 1 GB 記憶體，它比原本的 `t2.micro` 便宜，而且有專用的 EBS 頻寬，用到 swap 時比較不會拖慢其他 process。選台北區，因為使用者在台灣，而且同樣的機型比新加坡區便宜。gunicorn 的 worker 數不依 CPU 數計算，因為瓶頸是記憶體：`gunicorn.conf.py` 照 CPU 數算的話，2 vCPU 會開 5 個 worker，1 GB 記憶體放不下。完整討論見 [plan 0028](../plans/archive/0028-prod-host.md)。
+> 設計理由：cron job 要邊讀邊處理，因為 container 都在執行時，這台 EC2 閒置時可用的記憶體只剩幾百 MB，`update_securities` 曾經在把整份證券清單建成 DOM 樹時，被 OOM killer 結束。Swap 只用來應付作業系統更新這類短暫的記憶體尖峰，不用來支撐每天都會執行的 cron job，因為用到 swap 時，同一台 EC2 上的 API 與資料庫都會變慢。完整討論見 [plan 0028](../plans/archive/0028-prod-oom-and-origin-access.md)。
+
+#### 只接受經過 Cloudflare 的連線
+
+`api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy，瀏覽器的 request 先到 Cloudflare 的節點，再由 Cloudflare 轉給 EC2。EC2 的 security group 只讓 Cloudflare 公布的 IP 範圍連到 80 與 443 port，所以 request 沒辦法繞過 Cloudflare 直接連到 reverse-proxy；Cloudflare 公布的 IP 範圍改變時，開發者要一起更新 security group。
+
+> 設計理由：API 不改成 DNS only、讓瀏覽器直接連到 EC2，因為那樣 API 就沒有 Cloudflare 的 WAF，Cloudflare 也不再替 API 擋應用層的 DDoS 攻擊。代價是實測時，Cloudflare（Free 方案）把中華電信固網的 request 導到聖荷西的節點，每個 API request 都要往返美國一次，往返的時間遠多於後端處理 request 的時間；改用手機的行動網路連線時，Cloudflare 則把 request 導到台北的節點。完整討論見 [plan 0028](../plans/archive/0028-prod-oom-and-origin-access.md)。
 
 ### 後端的自動部署
 
@@ -161,9 +167,6 @@ flowchart TD
 - GitHub Actions 觸發的部署與開發者在 EC2 上手動執行的部署共用一個鎖，同一時間只有一個部署在執行。
 - 在 EC2 上手動部署時要指定 commit。
 - 在 EC2 上手動部署時不跳過比目前部署的 commit 早 merge 進 `main` 的 commit，所以開發者指定這樣的 commit，就能手動回到那個版本，但 migration 一樣不倒回。「部署」一節的開頭只要求資料庫的修改讓上一個部署的 commit 正常運作，所以要回到比上一個部署的 commit 更早 merge 進 `main` 的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
-- 在 EC2 上手動部署時，只能部署 GitHub Actions build 過 image 的 commit（GitHub Actions 什麼時候 build image，見上面部署後端的 workflow 的規則）。
-- 在 EC2 上手動部署時，只能部署 [plan 0028](../plans/archive/0028-prod-host.md) 的 PR merge 之後的 commit，因為更早的 commit 的 image 只有 amd64 版本，在 ARM 的 EC2 上無法執行。
-- 要回到 plan 0028 的 PR merge 之前的版本時，開發者在 `main` 上 revert 有問題的程式碼，讓 GitHub Actions 在 ARM 的 runner 上重新 build 並部署；revert plan 0028 或更早的修改時，revert 之後的程式碼仍要符合「Prod 的主機」的所有規定，部署後端的 workflow 也仍要部署到目前這台 EC2。
 - 盤中部署時，重啟 container 的期間使用者的 request 會失敗，scheduler 也不會更新即時行情。
 
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，沒有採用以下做法：
