@@ -1,12 +1,16 @@
-from datetime import date
+from datetime import date, timedelta
+from time import time_ns
 from unittest.mock import Mock, patch
 
 import pytest
 from requests import ReadTimeout
 
 from main.market import Market
-from main.market.models import MarketIndexHistory
-from main.market.services.market_index_history import correct_market_indices_history
+from main.market.models import MarketIndexHistory, MarketIndexPerMinute
+from main.market.services.market_index_history import (
+    correct_market_indices_history,
+    update_market_indices_history,
+)
 from main.market.tests.helpers import TWSE_CLOSED_RESPONSE, make_json_response
 
 
@@ -32,6 +36,66 @@ def _make_tpex_index_month_response(rows: list[list[str]]) -> Mock:
             ],
         }
     )
+
+
+@pytest.mark.django_db
+class TestUpdateMarketIndicesHistory:
+    def test_update_market_indices_history(self) -> None:
+        """Today's closes share one revision taken from the write time, so it keeps
+        growing after a database restore and a client that synced up to an earlier
+        revision receives them."""
+        today = date.today()
+        MarketIndexPerMinute.objects.create(
+            market=Market.TSE, date=today, number=270, price=15000.0, fluct_price=50.0
+        )
+        MarketIndexPerMinute.objects.create(
+            market=Market.OTC, date=today, number=270, price=220.0, fluct_price=1.5
+        )
+
+        MarketIndexHistory.objects.create(
+            market=Market.TSE,
+            date=today - timedelta(days=1),
+            close_price=14950.0,
+            revision=3,
+        )
+        microseconds_before_write = time_ns() // 1_000
+
+        update_market_indices_history()
+
+        rows = sorted(
+            MarketIndexHistory.objects.filter(date=today).values_list(
+                "market", "close_price", "revision"
+            )
+        )
+        [(_, _, otc_revision), (_, _, tse_revision)] = rows
+        assert [row[:2] for row in rows] == [(Market.OTC, 220.0), (Market.TSE, 15000.0)]
+        assert otc_revision == tse_revision >= microseconds_before_write
+
+    def test_update_market_indices_history_after_the_clock_moves_back(self) -> None:
+        """A revision above the write time, left by a clock that moved back, still
+        gets a larger one, so a client that synced up to it receives the closes."""
+        today = date.today()
+        MarketIndexPerMinute.objects.create(
+            market=Market.TSE, date=today, number=270, price=15000.0, fluct_price=50.0
+        )
+        MarketIndexPerMinute.objects.create(
+            market=Market.OTC, date=today, number=270, price=220.0, fluct_price=1.5
+        )
+
+        MarketIndexHistory.objects.create(
+            market=Market.TSE,
+            date=today - timedelta(days=1),
+            close_price=14950.0,
+            revision=10**17,
+        )
+
+        update_market_indices_history()
+
+        assert set(
+            MarketIndexHistory.objects.filter(date=today).values_list(
+                "revision", flat=True
+            )
+        ) == {10**17 + 1}
 
 
 @pytest.mark.django_db
