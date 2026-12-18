@@ -226,7 +226,3 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 - 大盤指數的盤中行情 API 暫時保留共用的 `date` 欄位給舊版前端，新版前端從 `dates` 讀取各指數的日期。等新版前端上線，確認受支援的網頁與 PWA 版本，以及預定用於回滾的前端版本都已改讀 `dates`，再移除 `date`。寫 plan 時要說明怎麼驗證仍開著的舊分頁與已安裝的 PWA 已更新。
 - 後端收到不合法的 request 時一律回 400，沒有區分格式錯誤（例如日期格式不對、缺少必填欄位）與內容不符合規則（例如金額不是正數、證券代號不存在）。目標是在 plan 裡決定要不要把內容不符合規則的情況改成回 422；決定要改的話，在 `architecture.md` 寫下 400 與 422 的分界，整個 API 一起改，前端也照新的 status code 處理。
-
-### 拆分 Market App 的 Services
-
-讓 market app 的後端程式依工作分成好幾個 module，找程式碼時不用在一個大檔案裡來回跳。`api-server/main/market/services.py` 約 1,100 行，放了即時行情、股票清單與產業別、大盤指數歷史、個股每日收盤價與重大訊息五種彼此獨立的工作，只共用少數幾個 helper；`account`、`billing`、`admin_console` 都已經改成 `services/` package，一種工作一個 module。目標是把 `services.py` 照同樣的方式拆成 `services/` package，`tests/unit/test_services.py` 跟著拆，測試裡 patch 的路徑改成那個名字實際被使用的 module，行為不變。
