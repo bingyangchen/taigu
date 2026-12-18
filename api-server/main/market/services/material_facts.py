@@ -22,17 +22,19 @@ def update_material_facts() -> None:
             response: list[dict[str, str]] = requests.get(
                 ThirdPartyApi.material_fact[market], timeout=10
             ).json()
-            _store_material_facts(market, response)
-        except Exception as e:
-            logger.error(f"<{type(e).__name__}>: {e}")
+            stored_count = _store_material_facts(market, response)
+        except Exception:
+            logger.exception("Failed to update the material facts of %s.", market)
+        else:
+            logger.info("Stored %d material facts of %s.", stored_count, market)
 
-    MaterialFact.objects.filter(
+    deleted_count, _ = MaterialFact.objects.filter(
         date_time__lt=timezone.now() - _MATERIAL_FACT_RETENTION
     ).delete()
-    logger.info("Material facts updated!")
+    logger.info("Deleted %d expired material facts.", deleted_count)
 
 
-def _store_material_facts(market: str, rows: list[dict[str, str]]) -> None:
+def _store_material_facts(market: str, rows: list[dict[str, str]]) -> int:
     id_key = "公司代號" if market == Market.TSE else "SecuritiesCompanyCode"
     # The TWSE key really ends with a space; the TPEx key does not.
     title_key = "主旨 " if market == Market.TSE else "主旨"
@@ -81,3 +83,4 @@ def _store_material_facts(market: str, rows: list[dict[str, str]]) -> None:
         update_fields=["title", "description"],
         unique_fields=["security_id", "date_time"],
     )
+    return len(key_to_fact)

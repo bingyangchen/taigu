@@ -23,7 +23,7 @@ class TestUpdateMaterialFacts:
 
         update_material_facts()
 
-        assert mock_logger.error.called
+        assert mock_logger.exception.called
 
 
 def _make_material_fact(

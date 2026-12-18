@@ -200,7 +200,7 @@ class TestRealtimeQuoteFetcher:
             ],
         )
 
-        assert mock_logger.error.called
+        assert mock_logger.exception.called
         assert _get_quote("2330") == (101.0, 1.0)
 
     @pytest.mark.scenario("MKT-R1.4")

@@ -195,9 +195,8 @@ class RealtimeQuoteFetcher:
                             fluct_price=fluct_price,
                         )
                     )
-            except Exception as e:
-                logger.error(f"<{type(e).__name__}>: {e}")
-                logger.error(f"Row: {row}")
+            except Exception:
+                logger.exception("Skipped a realtime row: %s", row)
                 continue
 
         Security.objects.bulk_update(
