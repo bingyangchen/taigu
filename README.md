@@ -206,27 +206,13 @@ make shell-db
     exit
 ```
 
-Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudflare's published IP ranges reach ports 80 and 443 ("只接受經過 Cloudflare 的連線" in [`architecture.md`](docs/specs/architecture.md)):
+Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudflare's published IP ranges reach ports 80 and 443 ("只接受經過 Cloudflare 的連線" in [`architecture.md`](docs/specs/architecture.md)). Run the same command again whenever Cloudflare changes its ranges:
 
 ```bash
-group_id="$(aws ec2 describe-instances --region ap-southeast-1 \
-  --instance-ids i-02a7bfc9bb4c847fa \
-  --query 'Reservations[0].Instances[0].SecurityGroups[0].GroupId' --output text)"
-for port in 80 443; do
-  for cidr in $(curl -fsS https://www.cloudflare.com/ips-v4); do
-    aws ec2 authorize-security-group-ingress --region ap-southeast-1 --group-id "$group_id" \
-      --ip-permissions "IpProtocol=tcp,FromPort=$port,ToPort=$port,IpRanges=[{CidrIp=$cidr,Description=Cloudflare}]"
-  done
-  for cidr in $(curl -fsS https://www.cloudflare.com/ips-v6); do
-    aws ec2 authorize-security-group-ingress --region ap-southeast-1 --group-id "$group_id" \
-      --ip-permissions "IpProtocol=tcp,FromPort=$port,ToPort=$port,Ipv6Ranges=[{CidrIpv6=$cidr,Description=Cloudflare}]"
-  done
-  aws ec2 revoke-security-group-ingress --region ap-southeast-1 --group-id "$group_id" \
-    --ip-permissions "IpProtocol=tcp,FromPort=$port,ToPort=$port,IpRanges=[{CidrIp=0.0.0.0/0}],Ipv6Ranges=[{CidrIpv6=::/0}]"
-done
+./scripts/prod/allow-only-cloudflare.sh
 ```
 
-The EC2 instance of leechai.app shares this security group, and it also takes requests only through Cloudflare, so the rules hold for both instances. When Cloudflare changes its ranges, run the loop again, which reports each range already allowed as a duplicate, and revoke each range that Cloudflare no longer lists.
+The EC2 instance of leechai.app shares this security group, and it also takes requests only through Cloudflare, so the rules hold for both instances.
 
 ### Setting Up the Automatic Deploy
 
