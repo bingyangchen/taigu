@@ -61,5 +61,5 @@ depends_on: []
 - 這台 EC2 有公開的 IPv6 位址，所以 security group 的 IPv4 與 IPv6 規則都要限制成 Cloudflare 公布的範圍（`https://www.cloudflare.com/ips-v4` 與 `https://www.cloudflare.com/ips-v6`）。
 - 改 security group 會影響 prod：規則設錯的話，所有使用者都連不到 API。所以改之前先取得開發者同意，改完立刻從瀏覽器開啟 https://taigu.tw/ 確認 API 正常，並確認直接連 EC2 的 IP 已經連不上。實作要用 AWS CLI 時，先請開發者執行 `aws sso login`（原本的 SSO token 已經過期）。
 - Security group 改成只收 Cloudflare 的 IP 之前，先確認 `api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy。
-- 實作完成後，在 dev 用同樣的方式量 `update_securities` 的記憶體，跟改之前的 258 MB 比較。部署之後，看當晚 22:30 的 `update_securities` 有沒有跑完，以及有沒有用到 swap。
+- 實作完成後，在 dev 用同樣的方式量 `update_securities` 的記憶體，跟改之前的 258 MB 比較。`scheduler/jobs.py` 裡其他 cron job 的記憶體這次還沒量過，實作也要逐一量，超過 architecture.md 的約 150 MB 上限的，在這個 PR 一起改成邊讀邊處理。部署之後，看當晚 22:30 的 `update_securities` 有沒有跑完，以及有沒有用到 swap。
 - 調查這次 OOM 時順便評估過搬到台北區的機型與購買方式，完整紀錄見 [這個版本的 plan 0028](https://github.com/bingyangchen/taigu/blob/8378b65c8e452a240f34dcaa2f7e9d6614103d30/docs/plans/0028-prod-host.md)。
