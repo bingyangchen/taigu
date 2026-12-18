@@ -1,6 +1,8 @@
+import codecs
 import logging
 import re
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from datetime import date, datetime, timedelta
 from time import sleep
 from typing import NamedTuple
@@ -8,6 +10,7 @@ from typing import NamedTuple
 import requests
 from django.db import transaction
 from django.utils import timezone
+from lxml import etree
 from pyquery import PyQuery
 from requests import RequestException
 
@@ -19,6 +22,8 @@ from main.market.services.exchange_api import BUSINESS_REQUEST_INTERVAL_SECONDS
 from main.trade_record.models import TradeRecord
 
 logger = logging.getLogger(__name__)
+
+_SECURITY_LIST_CHUNK_BYTES = 64 * 1024
 
 
 class _Listing(NamedTuple):
@@ -136,25 +141,32 @@ def _get_due_listing(listings: list[_Listing], tomorrow: date) -> _Listing | Non
 
 
 def _fetch_security_list(market: str) -> list[_Listing]:
-    response = requests.get(ThirdPartyApi.security_list[market], timeout=60)
-    response.raise_for_status()
-    return _parse_security_list(response.content.decode("ms950"), market)
+    with requests.get(
+        ThirdPartyApi.security_list[market], timeout=60, stream=True
+    ) as response:
+        response.raise_for_status()
+        return _parse_security_list(
+            response.iter_content(chunk_size=_SECURITY_LIST_CHUNK_BYTES), market
+        )
 
 
-def _parse_security_list(html: str, market: str) -> list[_Listing]:
+def _parse_security_list(chunks: Iterable[bytes], market: str) -> list[_Listing]:
     """TWSE's ISIN list groups securities by 有價證券別, and a row with a single cell
     names the group below it. A security's row holds its code and its name, separated
     by a full-width space, its ISIN code, its listing date, such as 2026/12/15, and
     more. The listed list also holds the 創新板 stocks, whose 市場別 is 上市臺灣創新板.
+
+    The list is parsed as it downloads, and each row is dropped once read, because the
+    listed list is about 10 MB of HTML, too large to build whole as a DOM tree on the
+    prod host ("Prod 的主機" in docs/specs/architecture.md).
     """
     result = []
     category = ""
-    for row in PyQuery(html)("tr").items():
-        cells = row("td")
+    for cells in _iter_rows(chunks):
         if len(cells) == 1:
-            category = cells.text().strip()
+            category = cells[0].strip()
         elif len(cells) > 2 and category and not category.endswith("權證"):
-            security_id, _, name = cells.eq(0).text().partition("\u3000")
+            security_id, _, name = cells[0].partition("\u3000")
             if security_id.strip():
                 result.append(
                     _Listing(
@@ -162,12 +174,34 @@ def _parse_security_list(html: str, market: str) -> list[_Listing]:
                         name=name.strip(),
                         category=category,
                         listing_date=datetime.strptime(
-                            cells.eq(2).text().strip(), "%Y/%m/%d"
+                            cells[2].strip(), "%Y/%m/%d"
                         ).date(),
                         market=market,
                     )
                 )
     return result
+
+
+def _iter_rows(chunks: Iterable[bytes]) -> Iterator[list[str]]:
+    decoder = codecs.getincrementaldecoder("ms950")()
+    parser = etree.HTMLPullParser(events=("end",), tag="tr")
+    for chunk in chunks:
+        parser.feed(decoder.decode(chunk))
+        yield from _read_rows(parser)
+    parser.feed(decoder.decode(b"", final=True))
+    parser.close()
+    yield from _read_rows(parser)
+
+
+def _read_rows(parser: etree.HTMLPullParser) -> Iterator[list[str]]:
+    for _, row in parser.read_events():
+        cells = ["".join(cell.itertext()) for cell in row.iter("td")]
+        # Drop the row and the rows before it, so the tree never holds a row once it
+        # is read.
+        row.clear(keep_tail=True)
+        while (previous := row.getprevious()) is not None:
+            row.getparent().remove(previous)
+        yield cells
 
 
 def _fetch_business(security_id: str) -> str:

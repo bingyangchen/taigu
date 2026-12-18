@@ -8,7 +8,12 @@ from django.core.management import call_command
 from main.market import Market, SecurityType
 from main.market.models import Security
 from main.market.services.securities import backfill_security_types
-from main.market.tests.helpers import IsinRow, make_security_list, update_securities_on
+from main.market.tests.helpers import (
+    IsinRow,
+    make_security_list,
+    make_security_list_response,
+    update_securities_on,
+)
 
 _TODAY = date(2026, 12, 13)
 _LISTED_BEFORE = date(2020, 7, 20)
@@ -93,14 +98,16 @@ class TestBackfillSecurityTypes:
         )
         Security.objects.create(id="T01", name="測試股票")
         mock_get.side_effect = [
-            Mock(
-                content=make_security_list(
+            make_security_list_response(
+                make_security_list(
                     _make_listed_row("2330", "股票"),
                     _make_listed_row("0050", "ETF"),
                     _make_listed_row("030000", "上市認購(售)權證"),
                 )
             ),
-            Mock(content=make_security_list(_make_listed_row("00679B", "ETF"))),
+            make_security_list_response(
+                make_security_list(_make_listed_row("00679B", "ETF"))
+            ),
         ]
 
         count = backfill_security_types()
@@ -115,8 +122,10 @@ class TestBackfillSecurityTypes:
     def test_command_prints_how_many_it_wrote(self, mock_get: Mock) -> None:
         Security.objects.create(id="2330", name="台積電", market=Market.TSE)
         mock_get.side_effect = [
-            Mock(content=make_security_list(_make_listed_row("2330", "股票"))),
-            Mock(content=make_security_list()),
+            make_security_list_response(
+                make_security_list(_make_listed_row("2330", "股票"))
+            ),
+            make_security_list_response(make_security_list()),
         ]
         stdout = StringIO()
 

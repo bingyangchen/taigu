@@ -23,7 +23,7 @@ Taigu is a stock portfolio tracker for the Taiwan stock market. This README cove
 | `design/` | Interactive drafts of screens, served at `/design/` in dev |
 | `docs/` | The specs (`docs/specs/`), plans, and roadmap (`docs/plans/`) |
 | `tests/manual/` | The steps of the spec scenarios that need a manual check |
-| `scripts/` | The scripts behind the Makefile targets, and the production deploy script |
+| `scripts/` | The scripts behind the Makefile targets, and the scripts run against production, such as the deploy script |
 | `aws/` | The SSM document and IAM policies of the automatic backend deploy |
 
 ### Prerequisites
@@ -183,6 +183,17 @@ cp example.env .env
 sudo usermod -aG docker $USER
 newgrp docker
 
+# 1 GB of swap, for short memory spikes such as system updates ("Prod 的主機" in
+# docs/specs/architecture.md)
+sudo fallocate -l 1G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+# Reclaim the file cache before swapping out the containers' memory
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf
+sudo sysctl -p /etc/sysctl.d/99-swappiness.conf
+
 make pull-images-prod
 sudo timedatectl set-timezone Asia/Taipei
 make start
@@ -193,6 +204,12 @@ make shell-db
     # In the db container:
     psql taigu < /backup.sql
     exit
+```
+
+Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudflare's published IP ranges reach ports 80 and 443 ("只接受經過 Cloudflare 的連線" in [`architecture.md`](docs/specs/architecture.md)). Run the same command again whenever Cloudflare changes its ranges:
+
+```bash
+./scripts/prod/allow-only-cloudflare.sh
 ```
 
 ### Setting Up the Automatic Deploy

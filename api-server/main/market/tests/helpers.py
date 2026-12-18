@@ -1,3 +1,4 @@
+import io
 import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -7,6 +8,7 @@ from typing import Any, NamedTuple
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
+import requests
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
 
@@ -118,18 +120,34 @@ def make_security_list(*rows: IsinRow) -> bytes:
     return page.encode("ms950")
 
 
+class _OneByteReader(io.BytesIO):
+    def read(self, size: int | None = -1) -> bytes:
+        return super().read(1 if size is None or size < 0 else min(size, 1))
+
+
+def make_security_list_response(content: bytes) -> requests.Response:
+    """Serves the list one byte per read, so every multi-byte character is split
+    across chunks, as a character in a large list can be at a chunk's edge."""
+    response = requests.Response()
+    response.status_code = 200
+    response.raw = _OneByteReader(content)
+    return response
+
+
 SecurityList = bytes | Exception
 
 
-def fake_security_lists(tse: SecurityList, otc: SecurityList) -> Callable[..., Mock]:
-    def get(url: str, **_kwargs: object) -> Mock:
+def fake_security_lists(
+    tse: SecurityList, otc: SecurityList
+) -> Callable[..., requests.Response]:
+    def get(url: str, **_kwargs: object) -> requests.Response:
         content = {
             ThirdPartyApi.security_list[Market.TSE]: tse,
             ThirdPartyApi.security_list[Market.OTC]: otc,
         }[url]
         if isinstance(content, Exception):
             raise content
-        return Mock(content=content)
+        return make_security_list_response(content)
 
     return get
 
