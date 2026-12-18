@@ -105,10 +105,6 @@ class _RealtimeBatchState:
 
 
 class RealtimeQuoteFetcher:
-    """Fetches the realtime quotes of the two indexes and every security not
-    delisted from TWSE, one batch of symbols per request, and stores them.
-    """
-
     def __init__(self) -> None:
         securities = Security.objects.filter(
             market__isnull=False, is_delisted=False
@@ -139,10 +135,6 @@ class RealtimeQuoteFetcher:
     def store(
         self, batch_index: int, sent_at: datetime, response: requests.Response
     ) -> None:
-        """`sent_at` is when the request was sent, which decides what the quotes
-        may overwrite and which intraday points they go to (MKT-R1, MKT-R5,
-        MKT-R6).
-        """
         response.raise_for_status()
         json_data = response.json()
         if json_data.get("rtcode") != _TWSE_REALTIME_OK:
@@ -249,7 +241,6 @@ class _RequestSlots:
         self._in_flight = 0
 
     def take(self) -> int:
-        """Waits for a free slot and returns the requests in flight with it."""
         with self._condition:
             self._condition.wait_for(lambda: self._in_flight < self._limit)
             self._in_flight += 1
@@ -262,8 +253,6 @@ class _RequestSlots:
 
 
 class _RealtimeRound:
-    """Tallies one round's requests and logs them once every request has ended."""
-
     def __init__(self, number: int) -> None:
         self._lock = Lock()
         self._number = number
@@ -332,9 +321,6 @@ class _RealtimeRound:
 
 
 def fetch_and_store_realtime_quotes() -> None:
-    """Fetches round after round until 14:00 (MKT-R1) and returns once the
-    requests already sent have ended. The scheduler starts it during trading hours.
-    """
     fetcher = RealtimeQuoteFetcher()
     now = timezone.localtime()
     end_at = datetime.combine(now.date(), _REALTIME_FETCH_END, tzinfo=now.tzinfo)

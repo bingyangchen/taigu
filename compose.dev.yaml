@@ -3,7 +3,6 @@ x-logging: &logging
   options:
     # With the DEBUG and SQL logging of a usual dev .env, the scheduler logs about
     # 3.4 MB a minute during trading hours, so this keeps a whole trading session.
-    # Rotated files are gzipped, which keeps the disk use far below the limit.
     max-size: "100m"
     max-file: "15"
     compress: "true"

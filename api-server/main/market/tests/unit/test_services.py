@@ -313,8 +313,6 @@ class TestRealtimeQuoteFetcher:
 
 
 class _FakeClock:
-    """Stands in for both the wall clock and `monotonic`, moving only on `sleep`."""
-
     def __init__(self, start: datetime) -> None:
         self.now = start
         self._lock = Lock()
@@ -357,7 +355,6 @@ class _SentRequest(NamedTuple):
 def _run_realtime_command(
     start: datetime, get: Callable[..., Mock] | None = None
 ) -> list[_SentRequest]:
-    """Runs `fetch_and_store_realtime_quotes` from `start` until it ends."""
     clock = _FakeClock(start)
     sent: list[_SentRequest] = []
     prefix = ThirdPartyApi.realtime["stock"]

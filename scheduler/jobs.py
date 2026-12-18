@@ -21,9 +21,6 @@ def _run_management_command(command: str) -> None:
 
 
 class _LongRunningCommand:
-    """A management command that keeps running until it ends on its own. Its job
-    only starts it when it is not running, so the job ends at once."""
-
     def __init__(self, command: str) -> None:
         self._command = command
         self._lock = Lock()
@@ -61,7 +58,6 @@ class _LongRunningCommand:
 # APScheduler 3's from_crontab reads day_of_week 0 as Monday, not Sunday as cron
 # does, so write days by name.
 
-# Each is checked every minute in its hours and started when it is not running.
 _LONG_RUNNING_JOBS = (
     (
         "fetch_realtime_quotes",
