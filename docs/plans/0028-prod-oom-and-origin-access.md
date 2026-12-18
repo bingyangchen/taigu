@@ -52,7 +52,7 @@ depends_on: []
 
 - 選項：只靠 swap、改成邊讀邊解析證券清單。
 - 取捨：在 dev 實測，證交所上市證券清單的 HTML 約 10 MB，`update_securities` 用 PyQuery 把它整份建成 DOM 樹時，process 的記憶體從 97 MB 漲到 258 MB，最後只留下 1,407 筆證券。只靠 swap 的話，這個 job 每晚仍會短暫佔用約 260 MB，每晚都要用到 swap，同一台 EC2 上的 API 與資料庫也會跟著變慢。
-  - 其他 cron job 下載的資料小得多：在 dev 實測，`update_securities_history` 抓上市與上櫃的每日收盤行情時，process 的記憶體從 62 MB 只漲到 83 MB。所以 architecture.md 規定的是同時執行的 cron job 加起來要小於 prod 可用的記憶體，而不是要求每個 cron job 都邊讀邊處理。
+  - 其他 cron job 下載的資料小得多：在 dev 實測，`update_securities_history` 抓上市與上櫃的每日收盤行情時，process 的記憶體從 62 MB 只漲到 83 MB。所以 architecture.md 規定的是作業系統、所有 container 與同時執行的 cron job 加起來要放得進實體記憶體，而不是要求每個 cron job 都邊讀邊處理。
 - 結論：改成邊讀邊解析，解析完的資料只留下需要的欄位。
 
 ## 做法要點
@@ -61,5 +61,8 @@ depends_on: []
 - 這台 EC2 有公開的 IPv6 位址，所以 security group 的 IPv4 與 IPv6 規則都要限制成 Cloudflare 公布的範圍（`https://www.cloudflare.com/ips-v4` 與 `https://www.cloudflare.com/ips-v6`）。
 - 改 security group 會影響 prod：規則設錯的話，所有使用者都連不到 API。所以改之前先取得開發者同意，改完立刻從瀏覽器開啟 https://taigu.tw/ 確認 API 正常，並確認直接連 EC2 的 IP 已經連不上。實作要用 AWS CLI 時，先請開發者執行 `aws sso login`（原本的 SSO token 已經過期）。
 - Security group 改成只收 Cloudflare 的 IP 之前，先確認 `api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy。
-- 實作完成後，在 dev 用同樣的方式量 `update_securities` 的記憶體，跟改之前的 258 MB 比較。`scheduler/jobs.py` 裡除了 `update_securities` 與 `update_securities_history` 之外的 cron job，記憶體都還沒量過，實作要在 dev 逐一量 process 的記憶體峰值。上面「約 250 MB 可用」是在交易時段外量的，那時抓即時行情的 command 沒有在執行，所以實作也要在交易時段的整點（抓即時行情的 command 與 `update_material_facts` 同時執行時），用 `free` 看 prod 可用的記憶體。照 architecture.md 的「Prod 的主機」超過可用記憶體的 cron job，在這個 PR 一起改成邊讀邊處理。部署之後，看當晚 22:30 的 `update_securities` 有沒有跑完，以及有沒有用到 swap。
+- 實作完成後，在 dev 用同樣的方式量 `update_securities` 的記憶體，跟改之前的 258 MB 比較。`scheduler/jobs.py` 裡除了 `update_securities` 與 `update_securities_history` 之外的 cron job，記憶體都還沒量過。實作照下面的方式判斷每一組可能同時執行的 cron job 是否符合 architecture.md 的「Prod 的主機」，不符合的 cron job 在這個 PR 一起改成邊讀邊處理：
+  - 基準：所有 container 都在執行、沒有任何 cron job 在執行，而且 `free` 的 swap used 是 0 時，`free` 顯示的可用記憶體（available）。12 月 18 日 17:29 量到約 221 MB，那時 swap 剛設定好，還沒被用到。
+  - 在 dev 逐一量每個 cron job 的 process 增加的記憶體峰值。
+  - 同時執行的 cron job 增加的記憶體加起來要小於基準，例如交易時段的整點，抓即時行情的 command 與 `update_material_facts` 會同時執行。部署之後，看當晚 22:30 的 `update_securities` 有沒有跑完，以及有沒有用到 swap。
 - 調查這次 OOM 時順便評估過搬到台北區的機型與購買方式，完整紀錄見 [這個版本的 plan 0028](https://github.com/bingyangchen/taigu/blob/8378b65c8e452a240f34dcaa2f7e9d6614103d30/docs/plans/0028-prod-host.md)。
