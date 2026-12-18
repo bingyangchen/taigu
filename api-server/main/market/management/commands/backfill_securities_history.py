@@ -1,7 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from main.market.models import Security
-from main.market.services import (
+from main.market.services.securities_history import (
     backfill_all_securities_history,
     backfill_securities_history,
 )

@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from main.market.services import backfill_security_types
+from main.market.services.securities import backfill_security_types
 
 
 class Command(BaseCommand):

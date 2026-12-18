@@ -2,7 +2,7 @@ from datetime import date
 
 from django.core.management.base import BaseCommand, CommandParser
 
-from main.market.services import correct_market_indices_history
+from main.market.services.market_index_history import correct_market_indices_history
 
 
 class Command(BaseCommand):

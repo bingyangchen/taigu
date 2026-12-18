@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from main.market.services import update_material_facts
+from main.market.services.material_facts import update_material_facts
 
 
 class Command(BaseCommand):
