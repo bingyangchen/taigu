@@ -56,8 +56,7 @@ class _LongRunningCommand:
 
 
 # APScheduler 3's from_crontab reads day_of_week 0 as Monday, not Sunday as cron
-# does, so write days by name.
-
+# does, so write days by name in both lists below.
 _LONG_RUNNING_JOBS = (
     (
         "fetch_realtime_quotes",
