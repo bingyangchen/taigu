@@ -91,7 +91,7 @@ depends_on: []
 ## 做法要點
 
 - 搬遷是有風險、難以復原的操作，照這個順序做：
-  1. 在這個分支上改好 workflow、`aws/`、README、`gunicorn.conf.py` 與 `update_securities`。PR merge 之後，workflow 就改成對新的 EC2 部署，所以要等新的 EC2 準備好才能 merge。
+  1. 在這個分支上改好 workflow、`scripts/build.sh`、`aws/`、README、`gunicorn.conf.py` 與 `update_securities`。PR merge 之後，workflow 就改成對新的 EC2 部署，所以要等新的 EC2 準備好才能 merge。
   2. 在新的 EC2 上照 README 架好環境。
   3. 在新的 EC2 上用這個分支 build 的 arm64 image 啟動 container。
   4. 確認新的 EC2 的 `/api/health/` 回 200。
