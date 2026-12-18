@@ -51,6 +51,7 @@ def _store_material_facts(market: str, rows: list[dict[str, str]]) -> int:
         if security_id not in known_ids:
             logger.info("Skipped a material fact of %s: not a security.", security_id)
             continue
+
         try:
             fact = MaterialFact(
                 security_id=security_id,

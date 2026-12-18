@@ -55,6 +55,7 @@ def correct_market_indices_history(since: date) -> None:
     today = timezone.localdate()
     if since > today:
         raise ValueError(f"{since} is after today")
+
     logger.info("Correcting the closing indices from %s to %s.", since, today)
 
     corrected_closes = []
@@ -82,6 +83,7 @@ def get_last_market_index_history_revision() -> int:
 def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
     if not closes:
         return
+
     with transaction.atomic():
         # Writers take revisions and commit one at a time, so a client never
         # misses a write whose revision is below the one it has synced to.
@@ -91,6 +93,7 @@ def _store_market_index_closes(closes: list[MarketIndexHistory]) -> None:
                 f"LOCK TABLE {MarketIndexHistory._meta.db_table} "
                 "IN SHARE ROW EXCLUSIVE MODE"
             )
+
         # The write time keeps revisions growing after the database is restored
         # from a backup, so a client whose revision was taken before the restore
         # still receives later writes. The next number after the largest one
@@ -120,6 +123,7 @@ def _fetch_tse_index_closes(month: date) -> dict[date, float]:
     )
     response.raise_for_status()
     payload: dict = response.json()
+
     if "data" not in payload:
         if TWSE_NO_DATA_MESSAGE in payload.get("stat", ""):
             return {}
@@ -144,6 +148,7 @@ def _fetch_otc_index_closes(month: date) -> dict[date, float]:
     )
     response.raise_for_status()
     payload: dict = response.json()
+
     try:
         [table] = payload["tables"]
     except (KeyError, ValueError) as e:

@@ -104,6 +104,7 @@ def backfill_all_securities_history() -> list[tuple[str, date]]:
                 security__market=market, frequency=Frequency.DAILY, date=day
             ).exists():
                 continue
+
             try:
                 id_to_quote = _fetch_daily_quotes(market, day)
             # Only a failed request is left for a rerun; a response in an unknown
@@ -145,11 +146,13 @@ def backfill_securities_history(security_ids: set[str]) -> list[tuple[str, date]
             for security_id in security_ids
             if (security_id, day) not in stored
         }
+
         # Either market may quote a security on a date, such as one that moved from
         # the OTC market to the listed market.
         for market in Market.ALL:
             if not missing_ids:
                 break
+
             try:
                 id_to_quote = _fetch_daily_quotes(market, day)
             # Left for a rerun, as in backfill_all_securities_history.
@@ -202,6 +205,7 @@ def _fetch_daily_quotes(market: str, day: date) -> dict[str, _DailyQuote]:
     )
     response.raise_for_status()
     payload: dict = response.json()
+
     # TWSE sends no tables for a closed date; TPEx sends the tables empty.
     if "tables" not in payload:
         if TWSE_NO_DATA_MESSAGE in payload.get("stat", ""):

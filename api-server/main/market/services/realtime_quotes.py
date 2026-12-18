@@ -88,12 +88,14 @@ class RealtimeQuoteFetcher:
             for index_id, market_id in _INDEX_ID_TO_MARKET_ID.items()
         ]
         stock_symbols = [f"{x['market']}_{x['pk']}.tw" for x in securities]
+
         # Every batch carries the indexes (MKT-R1), and with no stocks one batch
         # still does.
         self.batches = [
             index_symbols + stock_symbols[i : i + _REALTIME_STOCKS_PER_BATCH]
             for i in range(0, max(len(stock_symbols), 1), _REALTIME_STOCKS_PER_BATCH)
         ]
+
         self._states = [_RealtimeWriteState() for _ in self.batches]
         # Every batch writes the same index points, so their write times are shared.
         self._index_state = _RealtimeWriteState()
@@ -101,6 +103,7 @@ class RealtimeQuoteFetcher:
 
     def request(self, batch_index: int) -> requests.Response:
         url = f"{ThirdPartyApi.realtime['stock']}{'|'.join(self.batches[batch_index])}"
+
         # Not verifying certificates keeps a request waiting on a reply at about
         # 55 KB instead of 0.72 MB, since verifying loads the CA certificates
         # for every connection. Full discussion in
@@ -141,6 +144,7 @@ class RealtimeQuoteFetcher:
                 date_ = datetime.strptime(row["d"], "%Y%m%d").date()
                 if date_ != today:
                     continue
+
                 yesterday_price = _parse_quote_price(row.get("y")) or 0.0
                 if (market_id := _INDEX_ID_TO_MARKET_ID.get(security_id)) is not None:
                     # An index takes only the value TWSE reports (MKT-R5). The stock
@@ -150,6 +154,7 @@ class RealtimeQuoteFetcher:
                     index_value = _parse_quote_price(row.get("z"))
                     if index_value is None or minutes_after_opening is None:
                         continue
+
                     index_point = ("index_point", market_id, minutes_after_opening)
                     index_state = self._index_state
                     with index_state.lock:
@@ -164,9 +169,11 @@ class RealtimeQuoteFetcher:
                         )
                         index_state.mark_written([index_point], sent_at)
                     continue
+
                 price = _determine_price(row)
                 if price is None:
                     continue
+
                 fluct_price = round(price - yesterday_price, 2)
                 if state.is_newer(("quote", security_id), sent_at):
                     lots = row.get("v")
@@ -232,6 +239,7 @@ def fetch_and_store_realtime_quotes() -> None:
                     round_.end_sending()
                     logger.info("Stopped sending realtime requests at %s.", end_at)
                     return
+
                 round_.add_request(sent_at, in_flight)
                 executor.submit(
                     _fetch_and_store_realtime_batch,
@@ -315,6 +323,7 @@ class _RealtimeRound:
             return
         if self._first_sent_at is None or self._last_sent_at is None:
             return
+
         logger.info(
             "Realtime round %d started at %s: %d requests sent over %.1f s, slowest "
             "response %.1f s, %d connect timeouts, %d read timeouts, %d other "
@@ -405,6 +414,7 @@ def _get_minutes_after_opening(fetched_at: datetime) -> int | None:
     minutes_after_opening = (rounded.hour - 9) * 60 + rounded.minute
     if minutes_after_opening < 0:
         return None
+
     # Every fetch after 13:30 updates the 13:30 point (MKT-R5, MKT-R6).
     return min(minutes_after_opening, _MARKET_CLOSE_MINUTE)
 
@@ -421,6 +431,7 @@ def _bulk_store_security_price_per_minute(
 ) -> None:
     if not to_store_batch:
         return
+
     security_ids = list({record.security_id for record in to_store_batch})
     trading_date = to_store_batch[0].date
     with transaction.atomic():

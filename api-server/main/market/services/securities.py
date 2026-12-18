@@ -37,6 +37,7 @@ def update_securities() -> None:
         if not listings:
             # Going on would mark every security of the market delisted.
             raise ValueError(f"The {market} list has no securities.")
+
         for listing in listings:
             id_to_listings[listing.security_id].append(listing)
 
@@ -55,6 +56,7 @@ def update_securities() -> None:
             security.is_delisted,
         ):
             continue
+
         if name != security.name:
             renamed_ids.append(security.pk)
         security.name, security.market, security.is_delisted = (
@@ -69,6 +71,7 @@ def update_securities() -> None:
         due_listing = _get_due_listing(listings, tomorrow)
         if due_listing is None:
             continue
+
         to_create.append(
             Security(
                 pk=security_id,
@@ -85,6 +88,7 @@ def update_securities() -> None:
         Security.objects.bulk_update(
             to_update, ["name", "market", "is_delisted"], batch_size=500
         )
+
         # The frontend keeps each trade record with its security's name, so it
         # downloads the renamed securities' records again on its next sync.
         for record in TradeRecord.objects.filter(
