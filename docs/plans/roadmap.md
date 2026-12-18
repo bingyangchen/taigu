@@ -222,15 +222,21 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### Prod 搬到台北區的 `t4g.micro`
 
-讓 prod 用更便宜、離使用者更近的主機。Prod 現在是新加坡區的 `t2.micro`，開發者買的 `t2` 的 1 年期 EC2 Instance Savings Plan 在 2027 年 3 月到期。目標是到期前把 prod 搬到台北區的 `t4g.micro`：記憶體一樣是 1 GB，比 `t2.micro` 便宜，而且有專用的 EBS 頻寬；`t4g` 是 ARM 架構，所以 prod 的 image 要改成只 build `linux/arm64` 版本。`t4g.micro` 有 2 vCPU，gunicorn 依 CPU 數算會開 5 個 worker，1 GB 記憶體放不下，所以 worker 數要固定為 3 個。搬遷之後先用 on-demand 跑 1 到 2 週，確認記憶體夠用，開發者再購買 1 年期、全額預付的 EC2 Instance Savings Plan。調查紀錄見[這個版本的 plan 0028](https://github.com/bingyangchen/taigu/blob/8378b65c8e452a240f34dcaa2f7e9d6614103d30/docs/plans/0028-prod-host.md)。
+讓 prod 用更便宜、離使用者更近的主機。Prod 現在用新加坡區的 `t2.micro`，開發者買的 `t2` 的 1 年期 EC2 Instance Savings Plan 在 2027 年 3 月到期。目標是到期前把 prod 搬到台北區的 `t4g.micro`，`t4g.micro` 的記憶體一樣是 1 GB，比 `t2.micro` 便宜，而且有專用的 EBS 頻寬。搬到 `t4g.micro` 時要一起做下面這些事：
+
+- `t4g` 是 ARM 架構，所以 prod 的 image 改成只 build `linux/arm64` 版本。
+- `t4g.micro` 有 2 vCPU，gunicorn 依 CPU 數算出的 worker 數是 5 個，1 GB 記憶體放不下，所以 worker 數固定為 3 個。
+- 開發者先用 on-demand 執行 1 到 2 週，確認記憶體夠用之後，再購買 1 年期、全額預付的 EC2 Instance Savings Plan。
+
+調查紀錄見[這個版本的 plan 0028](https://github.com/bingyangchen/taigu/blob/8378b65c8e452a240f34dcaa2f7e9d6614103d30/docs/plans/0028-prod-host.md)。
 
 ### 開啟 Taigu 時減少依序送出的 Request
 
-讓前端在使用者開啟 Taigu 時依序送出的 request 從三批減為兩批。現在前端先送出確認登入的 request，再同步交易紀錄與讀取其他資料，同步完才知道要抓哪些持股的價格，所以持股價格的 request 排在第三批。目標是後端依登入的帳號判斷持股並回傳持股的價格，讓前端把持股價格的 request 跟交易紀錄的 request 同時送出。前端在 Cloudflare Pages build 完就上線，比後端早，所以後端的新 endpoint 先用一個 PR 上線，等後端部署完，再用另一個 PR 讓前端改用這個 endpoint。
+讓前端在使用者開啟 Taigu 時依序送出的 request 從三批減為兩批。現在前端先送出確認登入的 request，再同步交易紀錄與讀取其他資料，同步完才知道要抓哪些持股的價格，所以持股價格的 request 排在第三批。目標是後端依登入的帳號判斷持股並回傳持股的價格，讓前端把持股價格的 request 跟交易紀錄的 request 同時送出。前端在 Cloudflare Pages build 完就上線，比後端早，所以先用一個 PR 讓後端加上新的 endpoint，等這個 PR 部署完，再用另一個 PR 讓前端改用這個 endpoint。
 
 ### Cron Job 失敗的通知
 
-讓開發者在 cron job 失敗時收到通知。後端只把 cron job 失敗的訊息記在 scheduler container 的 log 裡，log 又只保留最近 2 MB，所以 `update_securities` 在 2026 年 12 月連續幾晚被 OOM killer 結束，都沒有人發現。
+讓開發者在 cron job 失敗時收到通知。後端只把 cron job 失敗的訊息記在 scheduler 的 container 的 log 裡，log 又只保留最近 2 MB，所以 `update_securities` 在 2026 年 12 月連續幾晚被 OOM killer 結束，都沒有人發現。
 
 ### API 整理
 

@@ -32,38 +32,48 @@ depends_on: []
 
 - 選項：維持新加坡區的 `t2.micro` 並加上 swap、現在就搬到台北區的 `t4g.micro`、現在就搬到台北區的 `t4g.small`。
 - 取捨：
-  - 2026 年 12 月 14、16、17 日 22:30 的 `update_securities` 都被 OOM killer 結束，被結束時各佔用約 220 到 240 MB。`t2.micro` 只有 1 GB 記憶體，那時沒有 swap，閒置時約有 235 到 250 MB 可用。12 月 18 日 12:53 也有一個佔用 124 MB 的 python process 被結束，但 Ubuntu 的 `apt-daily`（每天自動下載系統更新的 job）在前一分鐘開始執行，所以這次比較可能是 `apt-daily` 造成的短暫尖峰，不是交易時段的流量。
-  - `update_securities` 改成邊讀邊解析之後，就不再一次佔用大量記憶體；短暫的尖峰造成記憶體不夠時，kernel 可以先把資料換到 swap。所以 1 GB 記憶體加上 swap 應該就不會再發生 OOM，目前的證據不足以支持需要 2 GB。
-  - 開發者已經買了新加坡區 `t2` 的 1 年期 EC2 Instance Savings Plan，2027 年 3 月到期，現在搬走就用不到。
+  - 2026 年 12 月 14、16、17 日 22:30 的 `update_securities` 都被 OOM killer 結束，被結束時各佔用約 220 到 240 MB；`t2.micro` 只有 1 GB 記憶體，那時沒有 swap，閒置時約有 235 到 250 MB 可用。
+  - 12 月 18 日 12:53 也有一個佔用 124 MB 的 Python process 被結束，但 Ubuntu 的 `apt-daily`（每天自動下載系統更新的 job）在前一分鐘開始執行，所以這次比較可能是 `apt-daily` 造成的短暫尖峰，不是交易時段的流量。
+  - `update_securities` 改成邊讀邊解析之後，就不再一次佔用大量記憶體；短暫的尖峰造成記憶體不夠時，kernel 可以先把資料換到 swap。所以 1 GB 記憶體加上 swap 應該就不會再發生 OOM，目前的證據不足以支持換成有 2 GB 記憶體的 `t4g.small`。
+  - 開發者已經買了新加坡區 `t2` 的 1 年期 EC2 Instance Savings Plan，2027 年 3 月到期，現在搬到台北區的話，這份 Savings Plan 剩下的期間就用不到。
 - 結論：先維持 `t2.micro`，加上 swap。搬到台北區的 `t4g.micro` 記在 roadmap 的「技術改善」，等 Savings Plan 快到期時再做。
 
 ### API 是否經過 Cloudflare Proxy
 
 - 選項：
-  - 維持 Cloudflare proxy，並把 EC2 的 security group 限制成只收 Cloudflare 的 IP。
+  - 維持 Cloudflare proxy，並把 EC2 的 security group 改成只讓 Cloudflare 公布的 IP 範圍連到 80 與 443 port。
   - 改成 DNS only，讓瀏覽器直接連到 EC2，origin 改用 Let's Encrypt 的憑證。
 - 取捨：
-  - 2026 年 12 月 18 日的實測：從中華電信固網連 `api.taigu.tw`，Cloudflare 回的 `cf-ray` 是 `SJC`（聖荷西），光是建立到 Cloudflare 節點的 TCP 連線就要 133 ms，每個 API request 約 330 到 490 ms，後端處理每個 request 只用 2 到 6 ms。開發者的手機改用行動網路時，Cloudflare 的節點是 `TPE`（台北）。
-  - DNS only 可以讓中華電信固網使用者的每個 API request 從約 350 ms 降到一兩次網路來回的時間（從中華電信的網路連到 AWS 新加坡區，一次網路來回約 60 ms），但 API 就沒有 Cloudflare 的 WAF，Cloudflare 也不再替 API 擋應用層的 DDoS 攻擊；AWS Shield Standard 只自動防護網路層與傳輸層的攻擊。
-  - 原本的 EC2 的 443 port 對所有 IP 開放，所以任何人只要知道 EC2 的 IP，就能繞過 Cloudflare 直接連到 reverse-proxy。維持 proxy 時要一起補上這個缺口，Cloudflare 的防護才有效。
-- 結論：維持 Cloudflare proxy，security group 只收 Cloudflare 的 IP。實測中被導到美國的是中華電信固網，行動網路連到台北節點，為了一部分使用者的速度，讓所有使用者失去應用層的防護，不划算。
+  - 2026 年 12 月 18 日的實測：從中華電信固網連 `api.taigu.tw`，Cloudflare 回應的 `cf-ray` header 結尾是 `SJC`（聖荷西），光是建立到 Cloudflare 節點的 TCP 連線就要 133 ms，每個 API request 從送出到收到回應約 330 到 490 ms，後端處理每個 request 只用 2 到 6 ms。開發者的手機改用行動網路時，`cf-ray` header 結尾是 `TPE`（台北）。
+  - DNS only 可以讓中華電信固網使用者的每個 API request 從約 330 到 490 ms 降到一兩次網路來回的時間（從中華電信的網路連到 AWS 新加坡區，一次網路來回約 60 ms），但 API 就沒有 Cloudflare 的 WAF，Cloudflare 也不再替 API 擋應用層的 DDoS 攻擊；AWS Shield Standard 只自動防護網路層與傳輸層的攻擊。
+  - EC2 的 443 port 目前對所有 IP 開放，所以任何人只要知道 EC2 的 IP，就能繞過 Cloudflare 直接連到 reverse-proxy。維持 proxy 時要一起補上這個缺口，Cloudflare 的防護才有效。
+- 結論：維持 Cloudflare proxy，security group 只讓 Cloudflare 公布的 IP 範圍連到 80 與 443 port。實測中只有中華電信固網的連線被導到聖荷西的節點，開發者手機的行動網路連到台北的節點；為了一部分使用者的速度，讓所有使用者的 API 失去應用層的防護，不划算。
 
 ### `update_securities` 的記憶體
 
 - 選項：只靠 swap、改成邊讀邊解析證券清單。
-- 取捨：在 dev 實測，證交所上市證券清單的 HTML 約 10 MB，`update_securities` 用 PyQuery 把它整份建成 DOM 樹時，process 的記憶體從 97 MB 漲到 258 MB，最後只留下 1,407 筆證券。只靠 swap 的話，這個 job 每晚仍會短暫佔用約 260 MB，每晚都要用到 swap，同一台 EC2 上的 API 與資料庫也會跟著變慢。
-  - 其他 cron job 下載的資料小得多：在 dev 實測，`update_securities_history` 抓上市與上櫃的每日收盤行情時，process 的記憶體從 62 MB 只漲到 83 MB。所以 architecture.md 規定的是作業系統、所有 container 與同時執行的 cron job 加起來要放得進實體記憶體，而不是要求每個 cron job 都邊讀邊處理。
+- 取捨：
+  - 在 dev 實測，證交所上市證券清單的 HTML 約 10 MB，`update_securities` 用 PyQuery 把它整份建成 DOM 樹時，process 的記憶體從 97 MB 漲到 258 MB，但解析完只用到其中 1,407 筆證券的資料。
+  - 只靠 swap 的話，這個 job 每晚仍會短暫佔用約 260 MB 並用到 swap，同一台 EC2 上的 API 與資料庫也會跟著變慢。
+  - `update_securities_history` 下載的資料小得多：在 dev 實測，`update_securities_history` 抓上市與上櫃的每日收盤行情時，process 的記憶體從 62 MB 只漲到 83 MB。所以 architecture.md 規定的是作業系統、所有 container 與同時執行的 cron job 加起來要放得進實體記憶體，而不是要求每個 cron job 都邊讀邊處理。
 - 結論：改成邊讀邊解析，解析完的資料只留下需要的欄位。
 
 ## 做法要點
 
 - Prod 的 EC2 已經在 2026 年 12 月 18 日手動設定了 1 GB 的 swap，`vm.swappiness` 也設成 10，並寫進 `/etc/fstab` 與 `/etc/sysctl.d/99-swappiness.conf`，所以實作只要把同樣的步驟寫進 README。
 - 這台 EC2 有公開的 IPv6 位址，所以 security group 的 IPv4 與 IPv6 規則都要限制成 Cloudflare 公布的範圍（`https://www.cloudflare.com/ips-v4` 與 `https://www.cloudflare.com/ips-v6`）。
-- 改 security group 會影響 prod：規則設錯的話，所有使用者都連不到 API。所以改之前先取得開發者同意，改完立刻從瀏覽器開啟 https://taigu.tw/ 確認 API 正常，並確認直接連 EC2 的 IP 已經連不上。實作要用 AWS CLI 時，先請開發者執行 `aws sso login`（原本的 SSO token 已經過期）。
-- Security group 改成只收 Cloudflare 的 IP 之前，先確認 `api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy。
-- 實作完成後，在 dev 用同樣的方式量 `update_securities` 的記憶體，跟改之前的 258 MB 比較。`scheduler/jobs.py` 裡除了 `update_securities` 與 `update_securities_history` 之外的 cron job，記憶體都還沒量過。實作照下面的方式判斷每一組可能同時執行的 cron job 是否符合 architecture.md 的「Prod 的主機」，不符合的 cron job 在這個 PR 一起改成邊讀邊處理：
-  - 基準：所有 container 都在執行、沒有任何 cron job 在執行，而且 `free` 的 swap used 是 0 時，`free` 顯示的可用記憶體（available）。12 月 18 日 17:29 量到約 221 MB，那時 swap 剛設定好，還沒被用到。
-  - 在 dev 逐一量每個 cron job 的 process 從啟動到結束的記憶體峰值。每個 cron job 都是另外啟動的 process，所以要量整個 process 的記憶體，包括 Python 與 Django 啟動時就佔用的部分，不能只量啟動之後增加的量。抓即時行情的 command 從開盤執行到 14:00，記住的資料會一直增加，所以要量到它結束前。
-  - 同時執行的 cron job 的記憶體峰值加起來要小於基準，例如交易時段的整點，抓即時行情的 command 與 `update_material_facts` 會同時執行。
-- 部署之後，看當晚 22:30 的 `update_securities` 有沒有跑完，並從 22:30 到它結束，用 `vmstat` 看 swap 的 `si` 與 `so` 是不是都是 0。不看 `free` 的 swap used，因為之前換到 swap 的資料會一直算在裡面。
+- 改 security group 會影響 prod：規則設錯的話，所有使用者都連不到 API。實作照下面的順序改：
+  1. 如果要用 AWS CLI，先請開發者執行 `aws sso login`（原本的 SSO token 已經過期）。
+  2. 確認 `api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy。
+  3. 取得開發者同意。
+  4. 把 security group 的 80 與 443 port 改成只讓 Cloudflare 公布的 IP 範圍連入。
+  5. 從瀏覽器開啟 https://taigu.tw/，確認 API 正常。
+  6. 從開發者的電腦直接連 EC2 的 IP，確認已經連不上。
+- 實作完成後，在 dev 量 `update_securities` 的 process 從啟動到結束的記憶體峰值，跟改之前的 258 MB 比較。
+- `scheduler/jobs.py` 裡除了 `update_securities` 與 `update_securities_history` 之外的 cron job，記憶體都還沒量過。實作照下面的方式判斷每一組可能同時執行的 cron job 是否符合 architecture.md 的「Prod 的主機」，不符合的 cron job 在這個 PR 一起改成邊讀邊處理：
+  - 基準：在 prod 的 EC2 上，所有 container 都在執行、沒有任何 cron job 在執行，而且 `free` 的 swap used 是 0 時，`free` 顯示的可用記憶體（available）。12 月 18 日 17:29 swap 剛設定好時，量到約 221 MB。
+  - 在 dev 逐一量每個 cron job 的 process 從啟動到結束的記憶體峰值。每個 cron job 都是另外啟動的 process，所以要量整個 process 的記憶體，包括 Python 與 Django 啟動時就佔用的部分。`fetch_and_store_realtime_quotes` 從開盤執行到 14:00，留在記憶體裡的資料會一直增加，所以要量到它結束為止。
+  - 同時執行的 cron job 的記憶體峰值加起來要小於基準，例如交易時段的整點，`fetch_and_store_realtime_quotes` 與 `update_material_facts` 會同時執行。
+- 部署之後，在 prod 的 EC2 上確認當晚 22:30 的 `update_securities` 有跑完。
+- 從 22:30 到 `update_securities` 結束，用 `vmstat` 看 swap 的 `si` 與 `so` 是不是都是 0。不看 `free` 的 swap used，因為之前換到 swap 的資料會一直算在裡面。
 - 調查這次 OOM 時順便評估過搬到台北區的機型與購買方式，完整紀錄見 [這個版本的 plan 0028](https://github.com/bingyangchen/taigu/blob/8378b65c8e452a240f34dcaa2f7e9d6614103d30/docs/plans/0028-prod-host.md)。
