@@ -222,7 +222,10 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### Prod 換到更便宜、離使用者更近的主機
 
-讓 prod 用更便宜、離使用者更近的主機。Prod 現在用新加坡區的 `t2.micro`，開發者買的 `t2` 的 1 年期 EC2 Instance Savings Plan 在 2027 年 3 月到期，所以要在到期前，重新比較當時 AWS 各 region 的機型與價格，再決定換到哪一台。換到 ARM 架構的機型時，prod 的 image 要改成 build `linux/arm64` 版本；換到 vCPU 比較多的機型時，gunicorn 依 CPU 數算出的 worker 數會跟著變多，要確認記憶體放得下。
+讓 prod 用更便宜、離使用者更近的主機。Prod 現在用新加坡區的 `t2.micro`，開發者買的 `t2` 的 1 年期 EC2 Instance Savings Plan 在 2027 年 3 月到期，所以要在到期前，重新比較當時 AWS 各 region 的機型與價格，再決定換到哪一台。換機型時要注意：
+
+- 換到 ARM 架構的機型時，prod 的 image 要改成 build `linux/arm64` 版本。
+- 換到 vCPU 比較多的機型時，gunicorn 依 CPU 數算出的 worker 數會跟著變多，要確認多出來的 worker 放得進記憶體。
 
 ### 開啟 Taigu 時減少依序送出的 Request
 
