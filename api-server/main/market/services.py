@@ -62,12 +62,12 @@ _BUSINESS_REQUEST_INTERVAL_SECONDS = 1.5
 # request per round. Full discussion in
 # docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
 _REALTIME_STOCKS_PER_BATCH = 145
-# The realtime API allows 3 requests in 5 seconds. At 1.7 seconds apart, on the
-# opening of 2026-12-18, TWSE often returned an empty body or cut the connection;
-# whether the interval caused it is not known, so requests keep a margin below the
-# limit. A round of the 2,430 stocks in dev, 17 requests, takes about 34 seconds,
-# almost all of it spent waiting between requests, so the next round starts right
-# after it (MKT-R1).
+# The realtime API allows 3 requests in 5 seconds. Seen in dev at the opening: with
+# requests 1.7 seconds apart, TWSE often returned an empty body or cut the
+# connection; whether the interval caused it is not known, so requests keep a
+# margin below the limit. A round of the 2,430 stocks in dev, 17 requests, takes
+# about 34 seconds, almost all of it spent waiting between requests, so the next
+# round starts right after it (MKT-R1).
 _REALTIME_REQUEST_INTERVAL_SECONDS = 2.0
 # (connect, read) in seconds. A slow response never overwrites newer quotes
 # (MKT-R1), so these no longer need to end a round within a minute; a longer wait
