@@ -23,7 +23,7 @@ Taigu is a stock portfolio tracker for the Taiwan stock market. This README cove
 | `design/` | Interactive drafts of screens, served at `/design/` in dev |
 | `docs/` | The specs (`docs/specs/`), plans, and roadmap (`docs/plans/`) |
 | `tests/manual/` | The steps of the spec scenarios that need a manual check |
-| `scripts/` | The scripts behind the Makefile targets, and the production deploy script |
+| `scripts/` | The scripts behind the Makefile targets, and the scripts run against production, such as the deploy script |
 | `aws/` | The SSM document and IAM policies of the automatic backend deploy |
 
 ### Prerequisites

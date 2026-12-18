@@ -6,6 +6,10 @@
 # changes its ranges. It allows every range before it revokes any other rule of the two
 # ports, so that Cloudflare keeps reaching the instance while it runs, and it stops before
 # changing anything if it cannot read the ranges.
+#
+# The EC2 instance of leechai.app shares the security group, so every rule this script
+# changes applies to that instance too. That instance also takes requests only through
+# Cloudflare.
 
 set -euo pipefail
 
@@ -18,6 +22,14 @@ get_rules() {
     aws ec2 describe-security-group-rules --region "$REGION" \
         --filters "Name=group-id,Values=$group_id" \
         --query "SecurityGroupRules[?!IsEgress && IpProtocol=='tcp' && FromPort==\`$port\` && ToPort==\`$port\`].[SecurityGroupRuleId, CidrIpv4 || CidrIpv6]" \
+        --output text
+}
+
+get_wide_rules() {
+    local port="$1"
+    aws ec2 describe-security-group-rules --region "$REGION" \
+        --filters "Name=group-id,Values=$group_id" \
+        --query "SecurityGroupRules[?!IsEgress && (IpProtocol=='-1' || (FromPort!=ToPort && FromPort<=\`$port\` && ToPort>=\`$port\`))].[SecurityGroupRuleId, IpProtocol, FromPort, ToPort, CidrIpv4 || CidrIpv6]" \
         --output text
 }
 
@@ -37,6 +49,17 @@ if [[ -z "$group_id" || "$group_id" == *[[:space:]]* ]]; then
     exit 1
 fi
 
+for port in "${PORTS[@]}"; do
+    wide_rules="$(get_wide_rules "$port")"
+    # Such a rule may also open other ports that leechai.app needs, so it is left to the
+    # developer.
+    if [[ -n "$wide_rules" ]]; then
+        printf "These rules open port %s beyond what this script manages:\n%s\n" \
+            "$port" "$wide_rules" >&2
+        exit 1
+    fi
+done
+
 ipv4_ranges="$(curl -fsS https://www.cloudflare.com/ips-v4)"
 ipv6_ranges="$(curl -fsS https://www.cloudflare.com/ips-v6)"
 if [[ -z "$ipv4_ranges" || -z "$ipv6_ranges" ]]; then
@@ -55,11 +78,15 @@ for port in "${PORTS[@]}"; do
 done
 
 for port in "${PORTS[@]}"; do
+    rules="$(get_rules "$port")"
+    if [[ -z "$rules" ]]; then
+        continue
+    fi
     while read -r rule_id cidr; do
         if ! grep -qxF "$cidr" <<<"$ipv4_ranges"$'\n'"$ipv6_ranges"; then
             aws ec2 revoke-security-group-ingress --region "$REGION" --group-id "$group_id" \
                 --security-group-rule-ids "$rule_id" >/dev/null
             echo "Revoked $cidr on port $port."
         fi
-    done < <(get_rules "$port")
+    done <<<"$rules"
 done
