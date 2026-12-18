@@ -63,7 +63,7 @@ depends_on: []
 - Security group 改成只收 Cloudflare 的 IP 之前，先確認 `api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy。
 - 實作完成後，在 dev 用同樣的方式量 `update_securities` 的記憶體，跟改之前的 258 MB 比較。`scheduler/jobs.py` 裡除了 `update_securities` 與 `update_securities_history` 之外的 cron job，記憶體都還沒量過。實作照下面的方式判斷每一組可能同時執行的 cron job 是否符合 architecture.md 的「Prod 的主機」，不符合的 cron job 在這個 PR 一起改成邊讀邊處理：
   - 基準：所有 container 都在執行、沒有任何 cron job 在執行，而且 `free` 的 swap used 是 0 時，`free` 顯示的可用記憶體（available）。12 月 18 日 17:29 量到約 221 MB，那時 swap 剛設定好，還沒被用到。
-  - 在 dev 逐一量每個 cron job 的 process 增加的記憶體峰值。
-  - 同時執行的 cron job 增加的記憶體加起來要小於基準，例如交易時段的整點，抓即時行情的 command 與 `update_material_facts` 會同時執行。
-- 部署之後，看當晚 22:30 的 `update_securities` 有沒有跑完，以及有沒有用到 swap。
+  - 在 dev 逐一量每個 cron job 的 process 從啟動到結束的記憶體峰值。每個 cron job 都是另外啟動的 process，所以要量整個 process 的記憶體，包括 Python 與 Django 啟動時就佔用的部分，不能只量啟動之後增加的量。抓即時行情的 command 從開盤執行到 14:00，記住的資料會一直增加，所以要量到它結束前。
+  - 同時執行的 cron job 的記憶體峰值加起來要小於基準，例如交易時段的整點，抓即時行情的 command 與 `update_material_facts` 會同時執行。
+- 部署之後，看當晚 22:30 的 `update_securities` 有沒有跑完，並從 22:30 到它結束，用 `vmstat` 看 swap 的 `si` 與 `so` 是不是都是 0。不看 `free` 的 swap used，因為之前換到 swap 的資料會一直算在裡面。
 - 調查這次 OOM 時順便評估過搬到台北區的機型與購買方式，完整紀錄見 [這個版本的 plan 0028](https://github.com/bingyangchen/taigu/blob/8378b65c8e452a240f34dcaa2f7e9d6614103d30/docs/plans/0028-prod-host.md)。
