@@ -30,14 +30,12 @@ class _Listing(NamedTuple):
 
 
 def update_securities() -> None:
-    """Raises without changing the table when a list cannot be fetched or lists no
-    security.
-    """
     logger.info("Start updating securities.")
     id_to_listings: dict[str, list[_Listing]] = defaultdict(list)
     for market in Market.ALL:
         listings = _fetch_security_list(market)
         if not listings:
+            # Going on would mark every security of the market delisted.
             raise ValueError(f"The {market} list has no securities.")
         for listing in listings:
             id_to_listings[listing.security_id].append(listing)
@@ -107,6 +105,28 @@ def update_securities() -> None:
     )
 
 
+def backfill_security_types() -> int:
+    unclassified_ids = set(
+        Security.objects.filter(security_type__isnull=True).values_list("pk", flat=True)
+    )
+    id_to_security_type: dict[str, str] = {}
+    for market in Market.ALL:
+        for listing in _fetch_security_list(market):
+            if listing.security_id in unclassified_ids and (
+                security_type := SecurityType.classify(
+                    listing.category, listing.security_id
+                )
+            ):
+                id_to_security_type[listing.security_id] = security_type
+
+    to_update = [
+        Security(pk=security_id, security_type=security_type)
+        for security_id, security_type in id_to_security_type.items()
+    ]
+    Security.objects.bulk_update(to_update, ["security_type"], batch_size=500)
+    return len(to_update)
+
+
 def _get_due_listing(listings: list[_Listing], tomorrow: date) -> _Listing | None:
     due_listings = [listing for listing in listings if listing.listing_date <= tomorrow]
     return max(due_listings, key=lambda listing: listing.listing_date, default=None)
@@ -148,9 +168,6 @@ def _parse_security_list(html: str, market: str) -> list[_Listing]:
 
 
 def _fetch_business(security_id: str) -> str:
-    """Return the 主要經營業務 that MOPS lists for a company, or "" when the request
-    fails or MOPS lists none (STOCK-R11).
-    """
     try:
         response = requests.post(
             ThirdPartyApi.company_business,
@@ -169,6 +186,7 @@ def _fetch_business(security_id: str) -> str:
         response.raise_for_status()
     except RequestException as e:
         logger.error(f"Failed to fetch the business of {security_id}: {e}")
+        # The security is still added, with no business (STOCK-R11).
         return ""
     business = (
         PyQuery(response.text)("tr")
@@ -176,26 +194,3 @@ def _fetch_business(security_id: str) -> str:
         .text()
     )
     return re.sub(r"\s+", "", str(business))
-
-
-def backfill_security_types() -> int:
-    """Returns how many securities it classified."""
-    unclassified_ids = set(
-        Security.objects.filter(security_type__isnull=True).values_list("pk", flat=True)
-    )
-    id_to_security_type: dict[str, str] = {}
-    for market in Market.ALL:
-        for listing in _fetch_security_list(market):
-            if listing.security_id in unclassified_ids and (
-                security_type := SecurityType.classify(
-                    listing.category, listing.security_id
-                )
-            ):
-                id_to_security_type[listing.security_id] = security_type
-
-    to_update = [
-        Security(pk=security_id, security_type=security_type)
-        for security_id, security_type in id_to_security_type.items()
-    ]
-    Security.objects.bulk_update(to_update, ["security_type"], batch_size=500)
-    return len(to_update)

@@ -1,3 +1,4 @@
+import logging
 from datetime import date, datetime, timedelta
 from time import sleep
 
@@ -19,6 +20,8 @@ from main.market.services.exchange_api import (
     roc_date_string_to_date,
 )
 
+logger = logging.getLogger(__name__)
+
 
 def update_market_indices_history() -> None:
     today = timezone.localdate()
@@ -37,18 +40,21 @@ def update_market_indices_history() -> None:
                 )
             )
     _store_market_index_closes(to_create_batch)
+    logger.info(
+        "Stored the closing indices of %s: %s.",
+        today,
+        {close.market: close.close_price for close in to_create_batch},
+    )
 
 
 def correct_market_indices_history(since: date) -> None:
-    """Replace the closing indices from `since` to today with the ones TWSE and
-    TPEx publish after the market closes.
-
-    Fetches every month before writing anything, so a failed request leaves the
-    stored closing indices as they were.
+    """Fetches every month before writing anything, so that a failed request leaves
+    the stored closing indices as they were.
     """
     today = timezone.localdate()
     if since > today:
         raise ValueError(f"{since} is after today")
+    logger.info("Correcting the closing indices from %s to %s.", since, today)
     corrected_closes = []
     month = since.replace(day=1)
     while month <= today:
@@ -61,6 +67,12 @@ def correct_market_indices_history(since: date) -> None:
             sleep(PAST_DATA_REQUEST_INTERVAL_SECONDS)
         month = (month + timedelta(days=31)).replace(day=1)
     _store_market_index_closes(corrected_closes)
+    logger.info(
+        "Corrected %d closing indices from %s to %s.",
+        len(corrected_closes),
+        since,
+        today,
+    )
 
 
 def get_last_market_index_history_revision() -> int:

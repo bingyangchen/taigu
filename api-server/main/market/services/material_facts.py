@@ -33,9 +33,6 @@ def update_material_facts() -> None:
 
 
 def _store_material_facts(market: str, rows: list[dict[str, str]]) -> None:
-    """A fact is identified by its security and publish time, so of two facts with
-    the same ones, the one later in `rows` is kept.
-    """
     id_key = "公司代號" if market == Market.TSE else "SecuritiesCompanyCode"
     # The TWSE key really ends with a space; the TPEx key does not.
     title_key = "主旨 " if market == Market.TSE else "主旨"

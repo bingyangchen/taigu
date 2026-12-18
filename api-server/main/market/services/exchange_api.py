@@ -1,5 +1,3 @@
-"""What the market services share about the TWSE, TPEx, and MOPS APIs."""
-
 from datetime import date, datetime
 
 TWSE_NO_DATA_MESSAGE = "沒有符合條件的資料"
