@@ -41,7 +41,7 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 #### 從其他裝置連到 Dev 環境
 
-開發者執行 `make tunnel` 時，Cloudflare 把 `.env` 的 `TUNNEL_HOST` 這個 `taigu.tw` 子網域（以下稱 tunnel 網址）收到的 request 轉給 dev 的 reverse proxy，tunnel 的設定步驟寫在 [README](../../README.md)。其他裝置在 tunnel 網址上可以登入測試帳號（見「Dev 環境的測試帳號登入」）。
+開發者執行 `make tunnel` 時，Cloudflare 把 `.env` 的 `TUNNEL_HOST` 這個 `taigu.tw` 子網域（以下稱 tunnel 網址）收到的 request 轉給 dev 的 reverse proxy，tunnel 的設定步驟寫在 [`docs/guides/development.md`](../guides/development.md)。其他裝置在 tunnel 網址上可以登入測試帳號（見「Dev 環境的測試帳號登入」）。
 
 Google 登入與更換綁定的 Google 帳號在 tunnel 網址上也能用，因為 dev 的 OAuth client 登記了 tunnel 網址的 `/login` 與 `/settings/account-binding` 這兩個 redirect URI（見「Dev 與 Prod 用不同的 OAuth Client」）。
 
@@ -85,7 +85,7 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 ### 回補資料
 
-需要連外部服務才能回補的資料，用 management command 回補，由開發者在 prod 手動執行，什麼時候要執行寫在 README 的「Backfilling Market Data」。股票的收盤價就是這種資料：平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的日期沒有收盤價，要由開發者執行 `backfill_securities_history` 補上。
+需要連外部服務才能回補的資料，用 management command 回補，由開發者在 prod 手動執行，什麼時候要執行寫在 [`docs/guides/operations.md`](../guides/operations.md) 的「Backfilling Market Data」。股票的收盤價就是這種資料：平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），所以保留期間（MKT-R9）延長時，新納入保留期間的日期沒有收盤價，要由開發者執行 `backfill_securities_history` 補上。
 
 > 設計理由：回補不寫成 Django 的 data migration，因為 migration 也會在 CI 與測試這些不該連外部服務的環境執行。完整討論見 [0015](../plans/archive/0015-securities-tax-rates.md)。
 
@@ -129,9 +129,9 @@ GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失
 
 > 設計理由：手動觸發這個 workflow 時不能指定 commit，因為要回到舊版時，開發者 revert 有問題的 PR，讓 `main` 與 prod 維持同一個版本；只把 prod 換回舊版的話，`main` 上有問題的修改會在下一次 merge 時再部署出去。急著回到舊版、等不及 build 時，開發者在 EC2 上手動部署。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
-EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與開發者在 EC2 上手動部署時執行的指令，都先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。在 EC2 上手動部署的指令寫在 [README](../../README.md)，不放在 `Makefile`，因為 EC2 上的 repo 可能停在比較舊的 commit，那個 commit 的 `Makefile` 不一定跟 `origin/main` 上的部署腳本相符。
+EC2 上的部署流程由 `origin/main` 最新的 commit 裡的 `scripts/prod/deploy.sh` 執行：SSM document 與開發者在 EC2 上手動部署時執行的指令，都先 `git fetch`，再用 `git show` 取出這支腳本執行，並把要部署的 commit SHA 傳給它。在 EC2 上手動部署的指令寫在 [`docs/guides/operations.md`](../guides/operations.md)，不放在 `Makefile`，因為 EC2 上的 repo 可能停在比較舊的 commit，那個 commit 的 `Makefile` 不一定跟 `origin/main` 上的部署腳本相符。
 
-改 `scripts/prod/deploy.sh` 的路徑或參數時，要一起改 SSM document 與 README 裡在 EC2 上手動部署的指令，並把 SSM document 套用到 AWS。
+改 `scripts/prod/deploy.sh` 的路徑或參數時，要一起改 SSM document 與 `docs/guides/operations.md` 裡在 EC2 上手動部署的指令，並把 SSM document 套用到 AWS。
 
 > 設計理由：不執行 EC2 上的 repo 工作目錄裡的部署腳本，因為部署途中切換 commit 會改到正在執行的檔案，而 Bash 是一邊執行一邊讀檔；而且某個 commit 改壞部署腳本之後，之後的每次部署都會從壞掉的腳本開始。不執行要部署的 commit 裡的部署腳本，因為開發者在 EC2 上手動部署的如果是自動部署上線之前的 commit，那個 commit 裡沒有新的部署腳本。完整討論見 [0025](../plans/archive/0025-backend-auto-deploy.md)。
 
@@ -186,7 +186,7 @@ SSM 送達指令與執行指令的時限加起來，要比 workflow 的部署 jo
 
 #### 部署的權限
 
-GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得暫時的 credential。部署用的 SSM document 與 IAM role 的 policy 以檔案放在 repo 裡，套用到 AWS 的步驟寫在 README；`Production` environment 則設定在 GitHub 的 repo 設定頁。
+GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得暫時的 credential。部署用的 SSM document 與 IAM role 的 policy 以檔案放在 repo 裡，套用到 AWS 的步驟寫在 `docs/guides/operations.md`；`Production` environment 則設定在 GitHub 的 repo 設定頁。
 
 以下幾層限制讓 GitHub Actions 只能部署 `main` 上的 commit：
 
