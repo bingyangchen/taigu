@@ -45,8 +45,8 @@ class _LongRunningCommand:
             )
 
     def stop(self) -> None:
-        """Ends the command and keeps `ensure_running` from starting it again."""
         with self._lock:
+            # The scheduler may still run `ensure_running` before it shuts down.
             self._is_stopped = True
             if self._process is None or self._process.poll() is not None:
                 return

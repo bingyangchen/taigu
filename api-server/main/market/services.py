@@ -243,8 +243,6 @@ class RealtimeQuoteFetcher:
 
 
 class _RequestSlots:
-    """Caps the requests in flight, and counts them."""
-
     def __init__(self, limit: int) -> None:
         self._condition = Condition()
         self._limit = limit
