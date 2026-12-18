@@ -70,12 +70,16 @@ depends_on: []
 - 改 security group 會影響 prod：規則設錯的話，所有使用者都連不到 API。實作照下面的順序改：
   1. 如果要用 AWS CLI，先請開發者執行 `aws sso login`（原本的 SSO token 已經過期）。
   2. 確認 `api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy。
-  3. 不經過 Cloudflare，直接用 EC2 的 IPv4 位址連 `https://api.taigu.tw/api/health/`，確認回 `200`。指令用 `curl --insecure --resolve api.taigu.tw:443:<EC2 的 IPv4 位址>`：reverse-proxy 用的是只有 Cloudflare 信任的 origin certificate，不加 `--insecure` 的話，curl 會在驗證憑證時失敗，跟被 security group 擋下分不出來。如果這一步就沒有回 `200`，後面改完之後連不上，就證明不了是 security group 擋下的。
+  3. 不經過 Cloudflare，直接連 EC2 的 IPv4 位址，確認 80 與 443 port 現在都連得上。實作的機器如果有全域的 IPv6 位址，也對 EC2 的 IPv6 位址做同樣的確認（開發者的 Mac 目前只有 `fd07:` 開頭的 ULA 位址，連不到 EC2 的 IPv6 位址）。
+     - 443 port：`curl --insecure --resolve api.taigu.tw:443:<EC2 的位址> https://api.taigu.tw/api/health/` 要回 `200`。reverse-proxy 用的是只有 Cloudflare 信任的 origin certificate，不加 `--insecure` 的話，curl 會在驗證憑證時失敗，跟被 security group 擋下分不出來。
+     - 80 port：`curl --resolve api.taigu.tw:80:<EC2 的位址> http://api.taigu.tw/` 要回 reverse-proxy 的 `301`。
+
+     這一步沒有連上的位址或 port，改完之後連不上，也證明不了是 security group 擋下的。
   4. 取得開發者同意。
   5. 把 security group 的 80 與 443 port 改成只讓 Cloudflare 公布的 IP 範圍連入。
   6. 從瀏覽器開啟 https://taigu.tw/，確認 API 正常。
-  7. 用第 3 步的指令再連一次，確認 curl 在建立 TCP 連線時就逾時。
-  8. 實作的機器如果有全域的 IPv6 位址，用同樣的方式對 EC2 的 IPv6 位址做第 3 步與第 7 步的確認；沒有的話（開發者的 Mac 目前只有 `fd07:` 開頭的 ULA 位址，連不到 EC2 的 IPv6 位址），改用 `aws ec2 describe-security-groups` 確認 80 與 443 port 的 IPv6 規則只有 Cloudflare 公布的範圍，沒有 `::/0`。
+  7. 再執行一次第 3 步的指令，確認每個都在建立 TCP 連線時就逾時。
+  8. 用 `aws ec2 describe-security-groups` 確認 80 與 443 port 的 IPv4 與 IPv6 規則都只有 Cloudflare 公布的範圍，沒有 `0.0.0.0/0` 或 `::/0`。第 7 步只確認了實作的機器連得到的位址，這一步確認其餘的規則。
 - 實作完成後，在 dev 量 `update_securities` 的 process 從啟動到結束的記憶體峰值，跟改之前的 258 MB 比較。
 - `scheduler/jobs.py` 裡除了 `update_securities` 與 `update_securities_history` 之外的 cron job，記憶體都還沒量過。實作照下面的方式判斷每一組可能同時執行的 cron job 是否符合 architecture.md 的「Prod 的主機」，不符合的 cron job 在這個 PR 一起改成邊讀邊處理：
   - 基準：在 prod 的 EC2 上，所有 container 都在執行、沒有任何 cron job 在執行，而且 `free` 的 swap used 是 0 時，`free` 顯示的可用記憶體（available）。12 月 18 日 17:29 swap 剛設定好時，量到約 221 MB。
