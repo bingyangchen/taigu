@@ -54,9 +54,7 @@ def make_json_response(payload: dict) -> Mock:
 
 
 def make_realtime_response(quotes: list[dict]) -> Mock:
-    response = Mock()
-    response.json.return_value = {"rtcode": "0000", "msgArray": quotes}
-    return response
+    return make_json_response({"rtcode": "0000", "msgArray": quotes})
 
 
 def fetch_realtime_at(
