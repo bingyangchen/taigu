@@ -108,13 +108,13 @@ flowchart LR
 
 Prod 的所有 container 都在同一台 EC2 上執行，這台 EC2 是 AWS 台北區（`ap-east-2`）的 `t4g.small`（Graviton2，2 vCPU、2 GB 記憶體），另外設定 1 GB 的 swap。`t4g` 是 ARM 架構，所以 GitHub Actions 在 ARM 的 runner 上 build `api-server` 與 scheduler 的 image。
 
-> 設計理由：選 `t4g.small`，因為後端的瓶頸是記憶體而不是 CPU：只有 1 GB 記憶體時，cron job 執行到一半就會被 OOM killer 結束，CPU 的使用率卻遠低於一顆 vCPU。同樣 2 GB 的 `t3.small`、`t3a.small` 比較貴；`t4g.medium` 的 4 GB 用不到，價格卻是兩倍。選台北區，因為使用者在台灣，而且同樣的機型比新加坡區便宜。完整討論見 [0028](../plans/archive/0028-prod-host-and-api-latency.md)。
+> 設計理由：選 `t4g.small`，因為後端的瓶頸是記憶體而不是 CPU：只有 1 GB 記憶體時，`update_securities` 這個 cron job 執行到一半就會被 OOM killer 結束，CPU 的使用率卻遠低於一顆 vCPU。同樣 2 GB 的 `t3.small`、`t3a.small` 比較貴；`t4g.medium` 的 4 GB 用不到，價格卻是兩倍。選台北區，因為使用者在台灣，而且同樣的機型比新加坡區便宜。完整討論見 [0028](../plans/archive/0028-prod-host-and-api-latency.md)。
 
 #### 只接受經過 Cloudflare 的連線
 
-`api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy，瀏覽器的 request 先到 Cloudflare 的節點，再由 Cloudflare 轉給 EC2。EC2 的 security group 只讓 Cloudflare 公布的 IP 範圍連到 80 與 443 port，所以 request 沒辦法繞過 Cloudflare 直接連到 reverse-proxy；Cloudflare 公布的 IP 範圍改變時，security group 要一起更新。
+`api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy，瀏覽器的 request 先到 Cloudflare 的節點，再由 Cloudflare 轉給 EC2。EC2 的 security group 只讓 Cloudflare 公布的 IP 範圍連到 80 與 443 port，所以 request 沒辦法繞過 Cloudflare 直接連到 reverse-proxy；Cloudflare 公布的 IP 範圍改變時，開發者要一起更新 security group。
 
-> 設計理由：API 不改成 DNS only、讓瀏覽器直接連到 EC2，因為那樣 API 就失去 Cloudflare 對應用層 DDoS 攻擊的防護與 WAF。代價是 Cloudflare（Free 方案）把中華電信固網的 request 導到聖荷西的節點，每個 API request 都要往返美國一次，等待的時間遠多於後端處理的時間；同一支手機改用行動網路時，Cloudflare 的節點則在台北。完整討論見 [0028](../plans/archive/0028-prod-host-and-api-latency.md)。
+> 設計理由：API 不改成 DNS only、讓瀏覽器直接連到 EC2，因為那樣 API 就沒有 Cloudflare 的 WAF，Cloudflare 也不再替 API 擋應用層的 DDoS 攻擊。代價是 Cloudflare（Free 方案）把中華電信固網的 request 導到聖荷西的節點，每個 API request 都要往返美國一次，等待的時間遠多於後端處理的時間；用手機的行動網路連線時，Cloudflare 則把 request 導到台北的節點。完整討論見 [0028](../plans/archive/0028-prod-host-and-api-latency.md)。
 
 ### 後端的自動部署
 

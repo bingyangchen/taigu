@@ -222,7 +222,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### Cron Job 失敗的通知
 
-讓開發者在 cron job 失敗時知道。Scheduler 只把失敗的 cron job 記在 container 的 log 裡，log 又只保留最近 2 MB，所以 `update_securities` 在 2026 年 12 月連續幾晚被 OOM killer 結束，都沒有人發現。目標是 cron job 失敗時通知開發者。
+讓 cron job 失敗時不會沒有人發現。後端只把 cron job 失敗的訊息記在 scheduler container 的 log 裡，log 又只保留最近 2 MB，所以 `update_securities` 在 2026 年 12 月連續幾晚被 OOM killer 結束，都沒有人發現。目標是 cron job 失敗時通知開發者。
 
 ### API 整理
 
