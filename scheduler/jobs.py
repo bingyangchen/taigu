@@ -9,17 +9,6 @@ logger = logging.getLogger(__name__)
 
 _STOP_TIMEOUT_SECONDS = 5
 
-# APScheduler 3's from_crontab reads day_of_week 0 as Monday, not Sunday as cron
-# does, so write days by name.
-_JOBS = (
-    ("update_securities_history", "0 15 * * mon-fri", "update_securities_history"),
-    ("update_securities", "30 22 * * *", "update_securities"),
-    ("update_material_facts", "0 * * * *", "update_material_facts"),
-    ("cleanup_data_change_logs", "20 3 * * *", "cleanup_data_change_logs"),
-    ("cleanup_expired_refresh_tokens", "30 3 * * *", "cleanup_expired_refresh_tokens"),
-    ("reconcile_due_billing_profiles", "40 3 * * *", "reconcile_due_billing_profiles"),
-)
-
 
 def _run_management_command(command: str) -> None:
     try:
@@ -69,6 +58,9 @@ class _LongRunningCommand:
                 self._process.wait()
 
 
+# APScheduler 3's from_crontab reads day_of_week 0 as Monday, not Sunday as cron
+# does, so write days by name.
+
 # Each is checked every minute in its hours and started when it is not running.
 _LONG_RUNNING_JOBS = (
     (
@@ -76,6 +68,15 @@ _LONG_RUNNING_JOBS = (
         "* 9-13 * * mon-fri",
         _LongRunningCommand("fetch_and_store_realtime_quotes"),
     ),
+)
+
+_JOBS = (
+    ("update_securities_history", "0 15 * * mon-fri", "update_securities_history"),
+    ("update_securities", "30 22 * * *", "update_securities"),
+    ("update_material_facts", "0 * * * *", "update_material_facts"),
+    ("cleanup_data_change_logs", "20 3 * * *", "cleanup_data_change_logs"),
+    ("cleanup_expired_refresh_tokens", "30 3 * * *", "cleanup_expired_refresh_tokens"),
+    ("reconcile_due_billing_profiles", "40 3 * * *", "reconcile_due_billing_profiles"),
 )
 
 
