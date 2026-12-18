@@ -168,7 +168,7 @@ flowchart TD
 - 在 EC2 上手動部署時要指定 commit。
 - 在 EC2 上手動部署時不跳過比目前部署的 commit 早 merge 進 `main` 的 commit，所以開發者指定這樣的 commit，就能手動回到那個版本，但 migration 一樣不倒回。「部署」一節的開頭只要求資料庫的修改讓上一個部署的 commit 正常運作，所以要回到比上一個部署的 commit 更早 merge 進 `main` 的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
 - 在 EC2 上手動部署時，只能部署 GitHub Actions build 過 image 的 commit（什麼時候 build 見上面部署後端的 workflow 的規則）。
-- 在 EC2 上手動部署時，只能部署 [0028](../plans/archive/0028-prod-host.md) merge 之後的 commit，因為更早的 commit 的 image 只有 amd64 版本，在 ARM 的 EC2 上無法執行。要回到更早的版本時，開發者在 `main` 上 revert 有問題的程式碼，讓 GitHub Actions 在 ARM 的 runner 上重新 build 並部署；revert 0028 或更早的修改時，要保留「Prod 的主機」對 image 的規定，部署後端的 workflow 也仍對目前這台 EC2 部署。
+- 在 EC2 上手動部署時，只能部署 [0028](../plans/archive/0028-prod-host.md) merge 之後的 commit，因為更早的 commit 的 image 只有 amd64 版本，在 ARM 的 EC2 上無法執行。要回到更早的版本時，開發者在 `main` 上 revert 有問題的程式碼，讓 GitHub Actions 在 ARM 的 runner 上重新 build 並部署；revert 0028 或更早的修改時，revert 之後仍要符合「Prod 的主機」的所有規定，部署後端的 workflow 也仍對目前這台 EC2 部署。
 - 盤中部署時，重啟 container 的期間使用者的 request 會失敗，scheduler 也不會更新即時行情。
 
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，沒有採用以下做法：
