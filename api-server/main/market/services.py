@@ -57,18 +57,22 @@ _BUSINESS_REQUEST_INTERVAL_SECONDS = 1.5
 
 # Seen in dev from TWSE's realtime API: a request for 145, 150, or 160 symbols gets
 # data for each; one for 180 to 270 symbols gets HTTP 200 with rtcode 9999 and no
-# data; one for 285 symbols, a 4,114-character URL, gets HTTP 414. A larger batch
-# would save at most one request per round. Full discussion in
+# data; one for 285 symbols, a 4,114-character URL, gets HTTP 414. A batch also
+# carries the two indexes, 147 symbols in all. A larger batch would save at most one
+# request per round. Full discussion in
 # docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
-_REALTIME_BATCH_SIZE = 145
-# The realtime API allows 3 requests in 5 seconds. A round of the 2,432 symbols in
-# dev, 17 requests, takes about 28 seconds, almost all of it spent waiting between
-# requests, so the next round starts right after it (MKT-R1).
-_REALTIME_REQUEST_INTERVAL_SECONDS = 1.7
+_REALTIME_STOCKS_PER_BATCH = 145
+# The realtime API allows 3 requests in 5 seconds. Seen in dev at the opening: with
+# requests 1.7 seconds apart, TWSE often returned an empty body or cut the
+# connection; whether the interval caused it is not known, so requests keep a
+# margin below the limit. A round of the 2,430 stocks in dev, 17 requests, takes
+# about 34 seconds, almost all of it spent waiting between requests, so the next
+# round starts right after it (MKT-R1).
+_REALTIME_REQUEST_INTERVAL_SECONDS = 2.0
 # (connect, read) in seconds. A slow response never overwrites newer quotes
 # (MKT-R1), so these no longer need to end a round within a minute; a longer wait
 # holds a thread and a connection for each request waiting on a reply, and these
-# keep them to about 72. Full discussion in
+# keep them to about 61. Full discussion in
 # docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
 _REALTIME_REQUEST_TIMEOUT_SECONDS = (30, 90)
 # Enough threads that a request seldom waits for one: a request that does is sent
@@ -84,8 +88,8 @@ _REALTIME_FETCH_END = time(14, 0)
 _TWSE_REALTIME_OK = "0000"
 
 
-class _RealtimeBatchState:
-    """When the fetch that last wrote each record of a batch was sent, so that a
+class _RealtimeWriteState:
+    """When the fetch that last wrote each record was sent, so that a
     response to an earlier request never overwrites what a later one wrote
     (MKT-R1). Keeping the times in memory relies on the constraint recorded under
     "Scheduler 執行的 Cron Job" in docs/specs/architecture.md.
@@ -109,15 +113,20 @@ class RealtimeQuoteFetcher:
         securities = Security.objects.filter(
             market__isnull=False, is_delisted=False
         ).values("pk", "market")
-        symbols = [
+        index_symbols = [
             f"{market_id}_{index_id}.tw"
             for index_id, market_id in _INDEX_ID_TO_MARKET_ID.items()
-        ] + [f"{x['market']}_{x['pk']}.tw" for x in securities]
-        self.batches = [
-            symbols[i : i + _REALTIME_BATCH_SIZE]
-            for i in range(0, len(symbols), _REALTIME_BATCH_SIZE)
         ]
-        self._states = [_RealtimeBatchState() for _ in self.batches]
+        stock_symbols = [f"{x['market']}_{x['pk']}.tw" for x in securities]
+        # Every batch carries the indexes (MKT-R1), and with no stocks one batch
+        # still does.
+        self.batches = [
+            index_symbols + stock_symbols[i : i + _REALTIME_STOCKS_PER_BATCH]
+            for i in range(0, max(len(stock_symbols), 1), _REALTIME_STOCKS_PER_BATCH)
+        ]
+        self._states = [_RealtimeWriteState() for _ in self.batches]
+        # Every batch writes the same index points, so their write times are shared.
+        self._index_state = _RealtimeWriteState()
         self._db_semaphore = BoundedSemaphore(_REALTIME_DB_CONNECTION_COUNT)
 
     def request(self, batch_index: int) -> requests.Response:
@@ -147,7 +156,7 @@ class RealtimeQuoteFetcher:
             self._store_rows(json_data["msgArray"], sent_at, state)
 
     def _store_rows(
-        self, rows: list[dict], sent_at: datetime, state: _RealtimeBatchState
+        self, rows: list[dict], sent_at: datetime, state: _RealtimeWriteState
     ) -> None:
         today = sent_at.date()
         minutes_after_opening = _get_minutes_after_opening(sent_at)
@@ -171,12 +180,13 @@ class RealtimeQuoteFetcher:
                     # index quote has only "z" and "y" (seen in the TWSE realtime
                     # API), and overwrite the closing point.
                     index_value = _parse_quote_price(row.get("z"))
+                    if index_value is None or minutes_after_opening is None:
+                        continue
                     index_point = ("index_point", market_id, minutes_after_opening)
-                    if (
-                        index_value is not None
-                        and minutes_after_opening is not None
-                        and state.is_newer(index_point, sent_at)
-                    ):
+                    index_state = self._index_state
+                    with index_state.lock:
+                        if not index_state.is_newer(index_point, sent_at):
+                            continue
                         _store_market_index_per_minute(
                             market_id=market_id,
                             date_=date_,
@@ -184,7 +194,7 @@ class RealtimeQuoteFetcher:
                             price=index_value,
                             fluct_price=round(index_value - yesterday_price, 2),
                         )
-                        state.mark_written([index_point], sent_at)
+                        index_state.mark_written([index_point], sent_at)
                     continue
 
                 price = _determine_price(row)

@@ -24,6 +24,7 @@ from main.market.models import (
     StockPricePerMinute,
 )
 from main.market.services import (
+    _REALTIME_REQUEST_INTERVAL_SECONDS,
     RealtimeQuoteFetcher,
     _bulk_store_security_price_per_minute,
     _get_intraday_five_minute_slot,
@@ -216,6 +217,42 @@ class TestRealtimeQuoteFetcher:
         assert mock_logger.error.called
         assert _get_quote("2330") == (101.0, 1.0)
 
+    @pytest.mark.scenario("MKT-R1.4")
+    @patch("main.market.services._REALTIME_STOCKS_PER_BATCH", 1)
+    def test_index_point_comes_from_any_batch(self) -> None:
+        Security.objects.create(id="2317", name="鴻海", market=Market.TSE)
+        fetcher = RealtimeQuoteFetcher()
+        assert all({"tse_t00.tw", "otc_o00.tw"} <= set(b) for b in fetcher.batches)
+
+        # The first batch's request failed, so only the second batch is stored.
+        with patch("main.market.services.IntradayPricesCacheManager"):
+            fetcher.store(
+                1,
+                taipei_time(_TRADING_DATE, 10, 30, 2),
+                make_realtime_response(
+                    [_make_realtime_quote("t00", y="22900", z="23000")]
+                ),
+            )
+
+        assert _get_points(MarketIndexPerMinute) == [(90, 23000.0)]
+
+    @patch("main.market.services._REALTIME_STOCKS_PER_BATCH", 1)
+    def test_an_earlier_batch_answered_later_does_not_overwrite_the_index(self) -> None:
+        Security.objects.create(id="2317", name="鴻海", market=Market.TSE)
+        fetcher = RealtimeQuoteFetcher()
+
+        with patch("main.market.services.IntradayPricesCacheManager"):
+            for batch_index, second, index in ((1, 4, "23010"), (0, 2, "23000")):
+                fetcher.store(
+                    batch_index,
+                    taipei_time(_TRADING_DATE, 10, 30, second),
+                    make_realtime_response(
+                        [_make_realtime_quote("t00", y="22900", z=index)]
+                    ),
+                )
+
+        assert _get_points(MarketIndexPerMinute) == [(90, 23010.0)]
+
     def test_an_error_rtcode_raises(self) -> None:
         response = make_realtime_response([])
         response.json.return_value = {"rtcode": "9999", "rtmessage": "參數不足"}
@@ -390,21 +427,24 @@ class TestFetchAndStoreRealtimeQuotes:
 
         close = taipei_time(_TRADING_DATE, 14)
         assert all(request.sent_at < close for request in sent)
-        assert sent[-1].sent_at > close - timedelta(seconds=1.7)
+        assert sent[-1].sent_at >= close - timedelta(
+            seconds=_REALTIME_REQUEST_INTERVAL_SECONDS
+        )
 
     @pytest.mark.scenario("MKT-R1.2")
-    @patch("main.market.services._REALTIME_BATCH_SIZE", 2)
+    @patch("main.market.services._REALTIME_STOCKS_PER_BATCH", 2)
     def test_next_round_follows_at_the_same_interval(self) -> None:
         sent = _run_realtime_command(taipei_time(_TRADING_DATE, 13, 59, 50))
 
-        # Five symbols in batches of 2: three requests a round.
-        assert [len(request.symbols) for request in sent[:4]] == [2, 2, 1, 2]
-        assert sent[3].symbols == sent[0].symbols
+        # Three stocks in batches of 2, each with the two indexes: two requests a
+        # round.
+        assert [len(request.symbols) for request in sent[:3]] == [4, 3, 4]
+        assert sent[2].symbols == sent[0].symbols
         gaps = [
             (later.sent_at - earlier.sent_at).total_seconds()
             for earlier, later in pairwise(sent)
         ]
-        assert gaps == pytest.approx([1.7] * len(gaps))
+        assert gaps == pytest.approx([_REALTIME_REQUEST_INTERVAL_SECONDS] * len(gaps))
 
     @patch("main.market.services.logger")
     def test_logs_failed_requests_and_keeps_going(self, mock_logger: Mock) -> None:
@@ -424,7 +464,7 @@ class TestFetchAndStoreRealtimeQuotes:
             taipei_time(_TRADING_DATE, 13, 59, 50), fail_first_requests
         )
 
-        assert len(sent) == 6
+        assert len(sent) == 5
         assert mock_logger.warning.call_count == 2
         mock_logger.exception.assert_called_once()
         round_logs = sorted(
@@ -432,15 +472,15 @@ class TestFetchAndStoreRealtimeQuotes:
             for call in mock_logger.info.call_args_list
             if call.args[0].startswith("Realtime round")
         )
-        # The five symbols make one request a round. Each log gives the round, when
-        # it started, its requests, the seconds they took to send, the slowest
-        # response, its connect timeouts, read timeouts, and other failures, and
-        # the most requests in flight.
+        # The three stocks and two indexes make one request a round. Each log gives
+        # the round, when it started, its requests, the seconds they took to send,
+        # the slowest response, its connect timeouts, read timeouts, and other
+        # failures, and the most requests in flight.
         assert [log[1:4] + log[6:] for log in round_logs[:4]] == [
             (1, "13:59:50", 1, 0, 1, 0, 1),
-            (2, "13:59:51", 1, 1, 0, 0, 1),
-            (3, "13:59:53", 1, 0, 0, 1, 1),
-            (4, "13:59:55", 1, 0, 0, 0, 1),
+            (2, "13:59:52", 1, 1, 0, 0, 1),
+            (3, "13:59:54", 1, 0, 0, 1, 1),
+            (4, "13:59:56", 1, 0, 0, 0, 1),
         ]
 
 
