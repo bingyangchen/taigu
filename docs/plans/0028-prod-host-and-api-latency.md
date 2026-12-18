@@ -73,7 +73,7 @@ depends_on: []
 - 取捨：
   - 開啟儀表板時，request 分成三批依序送出：登入確認的 `/api/account/me`；交易紀錄、現金股利紀錄、買賣計畫、手續費折讓、自選股、大盤指數與 `open-session`；交易紀錄同步完之後的持股價格。每一批在中華電信固網上都要約 350 ms，整體約 1.2～1.4 秒（5 次實測）。
   - 前端在 IndexedDB 存著上次同步的交易紀錄，開啟時就算得出持股，所以第三批可以跟第二批同時送出。同步多出前端還沒抓價格的持股時再抓一次，只在其他裝置新增了新股票的紀錄時才會發生。
-  - 後端算持股的話，前端與後端要各維護一份持股的算法，而且仍要等登入確認之後才能送出。
+  - 後端判斷持股並回傳價格的話，連剛登入、這個瀏覽器還沒存下任何交易紀錄時，也只要兩批 request。但前端在 Cloudflare Pages build 完就上線，比後端早，後端部署之前新的 endpoint 會回 404，而前端目前收到 404 就會換到 404 頁面（roadmap「介面回饋與導覽修正」），前端得另外寫退回舊做法的程式。依這個瀏覽器存下的交易紀錄先抓，已經涵蓋最常見的情況：同一個瀏覽器再次開啟 Taigu，而且持股沒有在其他裝置增加。剛登入時（ACCT-R17 在登出時清掉 IndexedDB 的交易紀錄）與其他裝置新增了新股票時，仍是三批，跟現在一樣。
   - 在登入確認之前讀取帳號的資料，可能用到 localStorage 裡上一個帳號的 id，把另一個帳號的資料存進這個帳號在 IndexedDB 的資料；要避免就得在登入確認之後比對帳號、丟掉不符的資料，複雜度高，只省一批 request。
 - 結論：只做第一個選項，開啟儀表板從三批 request 減為兩批。
 
@@ -102,6 +102,6 @@ depends_on: []
 - Origin 繼續用 Cloudflare 的 origin certificate；security group 改成只收 Cloudflare 的 IP 之前，先確認 `api.taigu.tw` 已經指向新的 EC2，而且 proxy 是開著的。
 - 部署的 workflow 改在 ARM runner 上 build 之後，image 只有 arm64，所以 merge 之後就不能再部署到舊的 x86 EC2。
 - 換成 2 vCPU 之後，`gunicorn.conf.py` 的 worker 數依 `os.cpu_count()` 從 3 個變成 5 個，每個約 80 MB。實作要在新的 EC2 上，確認交易時段與 22:30 的 `update_securities` 執行時，可用的記憶體仍有餘裕。
-- 開啟 Taigu 時，`Main` 的 loading 畫面目前會等到持股價格抓完才消失（`LoadStatusSlice` 的 `fetchAccountData` 在交易紀錄讀取完之後 `await` 持股價格）。改成跟交易紀錄同時抓之後，loading 畫面仍等開啟時的第一次持股價格抓完，儀表板才不會先顯示「--」再換成價格。
+- 開啟 Taigu 時，`Main` 的 loading 畫面目前會等到持股價格抓完才消失（`LoadStatusSlice` 的 `fetchAccountData` 在交易紀錄讀取完之後 `await` 持股價格）。改了之後，loading 畫面仍要等到涵蓋同步後所有持股的那一次抓取結束：同步後持股沒有多出剛才沒抓價格的股票時，等第一次；有的話，等 HOLD-R5 多抓的那一次。這樣儀表板不會先顯示「--」或少算一檔的市值，再換成正確的數字。這個瀏覽器沒有存下任何持股時，前端不送第一次抓取。
 - 這次的 request 時間是用測試帳號在 https://taigu.tw/ 量的：瀏覽器的 Performance API 量每個 `/api/` request，`api-server` 的 container 裡用 Django 的 `RequestFactory` 直接呼叫 view 量後端處理的時間。實作完成後用同樣的方式量一次開啟儀表板的時間。
 - EC2 的購買方式由使用者在搬遷 1～2 週之後自己購買，實作不購買。

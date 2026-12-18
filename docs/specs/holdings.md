@@ -127,7 +127,7 @@ flowchart LR
 
 MKT-R11 開啟 Taigu 時抓持股的價格，前端依這個瀏覽器上次同步存下的交易紀錄判斷持股，不等這次同步交易紀錄的回應就抓；同步完成後，持股裡有剛才沒有抓價格的股票時，前端再抓一次所有持股的價格，這一次也算開啟 Taigu 時的抓取。
 
-> 設計理由：開啟時不等交易紀錄同步完就抓價格，因為 Cloudflare 把中華電信固網的 request 導到美國的節點，每多一批依序送出的 request，就要多等 300 ms 以上（見 architecture.md 的「只接受經過 Cloudflare 的連線」）。不改由後端算出持股並回傳價格，因為前端與後端就要各維護一份持股的算法。完整討論見 [0028](../plans/archive/0028-prod-host-and-api-latency.md)。
+> 設計理由：開啟時不等交易紀錄同步完就抓價格，因為 Cloudflare 把中華電信固網的 request 導到美國的節點，每多一批依序送出的 request，就多一次往返美國的等待（見 architecture.md 的「只接受經過 Cloudflare 的連線」）。不改由後端判斷持股並回傳價格，因為前端會比後端先上線（見 architecture.md 的「部署」），後端部署之前，新的 endpoint 會回 404；依這個瀏覽器存下的交易紀錄先抓，已經涵蓋使用者在同一個瀏覽器再次開啟 Taigu 的情況。完整討論見 [0028](../plans/archive/0028-prod-host-and-api-latency.md)。
 
 - HOLD-R5.1 價格改變
   - 前提：「持股」分頁顯示 2330 的價格是 600，之後 2330 的價格變成 610 元。
