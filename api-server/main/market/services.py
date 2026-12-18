@@ -72,7 +72,7 @@ _REALTIME_REQUEST_INTERVAL_SECONDS = 2.0
 # (connect, read) in seconds. A slow response never overwrites newer quotes
 # (MKT-R1), so these no longer need to end a round within a minute; a longer wait
 # holds a thread and a connection for each request waiting on a reply, and these
-# keep them to about 72. Full discussion in
+# keep them to about 61. Full discussion in
 # docs/plans/archive/0027-realtime-quotes-every-30-seconds.md.
 _REALTIME_REQUEST_TIMEOUT_SECONDS = (30, 90)
 # Enough threads that a request seldom waits for one: a request that does is sent
