@@ -8,7 +8,7 @@ PAST_DATA_REQUEST_INTERVAL_SECONDS = 2
 BUSINESS_REQUEST_INTERVAL_SECONDS = 1.5
 
 
-def roc_date_string_to_date(roc_date_string: str) -> date:
+def parse_roc_date(roc_date_string: str) -> date:
     return datetime(
         int(roc_date_string[:3]) + 1911,
         int(roc_date_string[3:5]),

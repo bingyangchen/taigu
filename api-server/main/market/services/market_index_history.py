@@ -17,7 +17,7 @@ from main.market.models import (
 from main.market.services.exchange_api import (
     PAST_DATA_REQUEST_INTERVAL_SECONDS,
     TWSE_NO_DATA_MESSAGE,
-    roc_date_string_to_date,
+    parse_roc_date,
 )
 
 logger = logging.getLogger(__name__)
@@ -126,7 +126,7 @@ def _fetch_tse_index_closes(month: date) -> dict[date, float]:
     date_index = fields.index("日期")
     close_index = fields.index("收盤指數")
     return {
-        roc_date_string_to_date(row[date_index].replace("/", "")): float(
+        parse_roc_date(row[date_index].replace("/", "")): float(
             row[close_index].replace(",", "")
         )
         for row in payload["data"]

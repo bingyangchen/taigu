@@ -106,7 +106,7 @@ def backfill_all_securities_history() -> list[tuple[str, date]]:
             # Only a failed request is left for a rerun; a response in an unknown
             # format raises, because a rerun cannot fix it.
             except RequestException as e:
-                logger.error(f"<{type(e).__name__}> {market} {day}: {e}")
+                logger.error("<%s> %s %s: %s", type(e).__name__, market, day, e)
                 failures.append((market, day))
                 continue
             finally:
@@ -150,7 +150,7 @@ def backfill_securities_history(security_ids: set[str]) -> list[tuple[str, date]
                 id_to_quote = _fetch_daily_quotes(market, day)
             # Left for a rerun, as in backfill_all_securities_history.
             except RequestException as e:
-                logger.error(f"<{type(e).__name__}> {market} {day}: {e}")
+                logger.error("<%s> %s %s: %s", type(e).__name__, market, day, e)
                 failures.append((market, day))
                 continue
             finally:

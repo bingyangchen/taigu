@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from main.market import Market, ThirdPartyApi
 from main.market.models import MaterialFact, Security
-from main.market.services.exchange_api import roc_date_string_to_date
+from main.market.services.exchange_api import parse_roc_date
 
 logger = logging.getLogger(__name__)
 
@@ -46,16 +46,16 @@ def _store_material_facts(market: str, rows: list[dict[str, str]]) -> int:
     key_to_fact: dict[tuple[str, datetime], MaterialFact] = {}
     for row in rows:
         if (security_id := row.get(id_key)) is None:
-            logger.error(f"Skipped a material fact without {id_key}: {row}")
+            logger.error("Skipped a material fact without %s: %s", id_key, row)
             continue
         if security_id not in known_ids:
-            logger.info(f"Skipped a material fact of {security_id}: not a security.")
+            logger.info("Skipped a material fact of %s: not a security.", security_id)
             continue
         try:
             fact = MaterialFact(
                 security_id=security_id,
                 date_time=datetime.combine(
-                    roc_date_string_to_date(row["發言日期"]),
+                    parse_roc_date(row["發言日期"]),
                     time(
                         int(row["發言時間"][-6:-4] or 0),
                         int(row["發言時間"][-4:-2] or 0),
@@ -67,13 +67,16 @@ def _store_material_facts(market: str, rows: list[dict[str, str]]) -> int:
                 description=row["說明"],
             )
         except (KeyError, ValueError) as e:
-            logger.error(f"Skipped a material fact <{type(e).__name__}>: {e} {row}")
+            logger.error(
+                "Skipped a material fact <%s>: %s %s", type(e).__name__, e, row
+            )
             continue
         key = (security_id, fact.date_time)
         if key in key_to_fact:
             logger.warning(
-                f"Two material facts of {security_id} at {fact.date_time}; "
-                "kept the later one in the data."
+                "Two material facts of %s at %s; kept the later one in the data.",
+                security_id,
+                fact.date_time,
             )
         key_to_fact[key] = fact
 

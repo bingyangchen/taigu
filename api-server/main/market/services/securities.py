@@ -185,7 +185,7 @@ def _fetch_business(security_id: str) -> str:
         )
         response.raise_for_status()
     except RequestException as e:
-        logger.error(f"Failed to fetch the business of {security_id}: {e}")
+        logger.error("Failed to fetch the business of %s: %s", security_id, e)
         # The security is still added, with no business (STOCK-R11).
         return ""
     business = (
