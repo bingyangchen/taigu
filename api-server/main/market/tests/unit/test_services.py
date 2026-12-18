@@ -472,10 +472,10 @@ class TestFetchAndStoreRealtimeQuotes:
             for call in mock_logger.info.call_args_list
             if call.args[0].startswith("Realtime round")
         )
-        # The three stocks and two indexes make one request a round. Each log gives the round, when
-        # it started, its requests, the seconds they took to send, the slowest
-        # response, its connect timeouts, read timeouts, and other failures, and
-        # the most requests in flight.
+        # The three stocks and two indexes make one request a round. Each log gives
+        # the round, when it started, its requests, the seconds they took to send,
+        # the slowest response, its connect timeouts, read timeouts, and other
+        # failures, and the most requests in flight.
         assert [log[1:4] + log[6:] for log in round_logs[:4]] == [
             (1, "13:59:50", 1, 0, 1, 0, 1),
             (2, "13:59:52", 1, 1, 0, 0, 1),
