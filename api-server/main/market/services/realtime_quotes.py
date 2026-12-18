@@ -160,6 +160,7 @@ class RealtimeQuoteFetcher:
                     with index_state.lock:
                         if not index_state.is_newer(index_point, sent_at):
                             continue
+
                         _store_market_index_per_minute(
                             market_id=market_id,
                             date_=date_,
@@ -219,12 +220,12 @@ def fetch_and_store_realtime_quotes() -> None:
     fetcher = RealtimeQuoteFetcher()
     now = timezone.localtime()
     end_at = datetime.combine(now.date(), _REALTIME_FETCH_END, tzinfo=now.tzinfo)
+
     logger.info(
         "Fetching realtime quotes in %d batches until %s.",
         len(fetcher.batches),
         end_at.strftime("%H:%M"),
     )
-
     request_slots = _RequestSlots(_REALTIME_MAX_REQUESTS_IN_FLIGHT)
     next_request_at = monotonic()
     with ThreadPoolExecutor(max_workers=_REALTIME_MAX_REQUESTS_IN_FLIGHT) as executor:

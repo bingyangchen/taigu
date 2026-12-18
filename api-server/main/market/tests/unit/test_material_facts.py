@@ -111,6 +111,7 @@ class TestUpdateMaterialFactsInDatabase:
     @pytest.mark.scenario("STOCK-R12.2")
     def test_updates_a_fact_fetched_again(self) -> None:
         _fetch_material_facts([], [_make_otc_material_fact("修改前的標題")])
+
         _fetch_material_facts([], [_make_otc_material_fact("修改後的標題")])
 
         assert _get_listed_fact_titles("6488") == ["修改後的標題"]

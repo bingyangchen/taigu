@@ -556,6 +556,7 @@ class TestFetchAndStoreRealtimeStockInfoInDatabase:
         """A fetch without the index must not overwrite the close with yesterday's
         index, which the stock fallback of MKT-R2 would pick."""
         _fetch_at(13, 45, [_make_realtime_quote("t00", z="15020.0", y="14950.0")])
+
         _fetch_at(13, 59, [_make_realtime_quote("t00", y="14950.0")])
 
         assert list(

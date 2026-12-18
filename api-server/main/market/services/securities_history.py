@@ -93,8 +93,8 @@ def backfill_all_securities_history() -> list[tuple[str, date]]:
         market: set(Security.objects.filter(market=market).values_list("pk", flat=True))
         for market in Market.ALL
     }
-    logger.info("Backfilling the daily closes from %s.", since)
 
+    logger.info("Backfilling the daily closes from %s.", since)
     stored_count = 0
     failures: list[tuple[str, date]] = []
     day = since
@@ -115,6 +115,7 @@ def backfill_all_securities_history() -> list[tuple[str, date]]:
                 continue
             finally:
                 sleep(PAST_DATA_REQUEST_INTERVAL_SECONDS)
+
             stored_count += len(
                 _store_daily_closes(day, id_to_quote, market_to_ids[market])
             )
@@ -133,10 +134,10 @@ def backfill_securities_history(security_ids: set[str]) -> list[tuple[str, date]
             security_id__in=security_ids, frequency=Frequency.DAILY, date__gte=since
         ).values_list("security_id", "date")
     )
+
     logger.info(
         "Backfilling the daily closes of %s from %s.", sorted(security_ids), since
     )
-
     stored_count = 0
     failures: list[tuple[str, date]] = []
     day = since
@@ -162,6 +163,7 @@ def backfill_securities_history(security_ids: set[str]) -> list[tuple[str, date]
                 continue
             finally:
                 sleep(PAST_DATA_REQUEST_INTERVAL_SECONDS)
+
             stored_ids = _store_daily_closes(day, id_to_quote, missing_ids)
             stored_count += len(stored_ids)
             missing_ids -= stored_ids
@@ -205,7 +207,6 @@ def _fetch_daily_quotes(market: str, day: date) -> dict[str, _DailyQuote]:
     )
     response.raise_for_status()
     payload: dict = response.json()
-
     # TWSE sends no tables for a closed date; TPEx sends the tables empty.
     if "tables" not in payload:
         if TWSE_NO_DATA_MESSAGE in payload.get("stat", ""):
@@ -231,6 +232,7 @@ def _fetch_daily_quotes(market: str, day: date) -> dict[str, _DailyQuote]:
                 close_price = float(row[close_price_index].replace(",", ""))
             except ValueError:  # "--" or "---" when the stock did not trade
                 continue
+
             sid_to_quote[row[sid_index].strip()] = _DailyQuote(
                 quantity=int(row[quantity_index].replace(",", "")),
                 close_price=close_price,

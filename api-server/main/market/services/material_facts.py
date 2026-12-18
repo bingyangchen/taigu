@@ -72,6 +72,7 @@ def _store_material_facts(market: str, rows: list[dict[str, str]]) -> int:
                 "Skipped a material fact <%s>: %s %s", type(e).__name__, e, row
             )
             continue
+
         key = (security_id, fact.date_time)
         if key in key_to_fact:
             logger.warning(

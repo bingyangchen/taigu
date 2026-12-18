@@ -57,7 +57,6 @@ def correct_market_indices_history(since: date) -> None:
         raise ValueError(f"{since} is after today")
 
     logger.info("Correcting the closing indices from %s to %s.", since, today)
-
     corrected_closes = []
     month = since.replace(day=1)
     while month <= today:
@@ -123,7 +122,6 @@ def _fetch_tse_index_closes(month: date) -> dict[date, float]:
     )
     response.raise_for_status()
     payload: dict = response.json()
-
     if "data" not in payload:
         if TWSE_NO_DATA_MESSAGE in payload.get("stat", ""):
             return {}
@@ -148,7 +146,6 @@ def _fetch_otc_index_closes(month: date) -> dict[date, float]:
     )
     response.raise_for_status()
     payload: dict = response.json()
-
     try:
         [table] = payload["tables"]
     except (KeyError, ValueError) as e:
