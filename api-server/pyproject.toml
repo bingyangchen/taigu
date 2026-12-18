@@ -27,6 +27,7 @@ dependencies = [
     # google-auth verifies Google ID tokens with cryptography when it is installed and
     # otherwise falls back to the pure-Python rsa package.
     "cryptography (==50.0.2)",
+    "lxml (==6.1.3)",
 ]
 
 [build-system]

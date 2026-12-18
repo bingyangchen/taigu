@@ -183,6 +183,17 @@ cp example.env .env
 sudo usermod -aG docker $USER
 newgrp docker
 
+# 1 GB of swap, for short memory spikes such as system updates ("Prod 的主機" in
+# docs/specs/architecture.md)
+sudo fallocate -l 1G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+# Reclaim the file cache before swapping out the containers' memory
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf
+sudo sysctl -p /etc/sysctl.d/99-swappiness.conf
+
 make pull-images-prod
 sudo timedatectl set-timezone Asia/Taipei
 make start
@@ -194,6 +205,28 @@ make shell-db
     psql taigu < /backup.sql
     exit
 ```
+
+Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudflare's published IP ranges reach ports 80 and 443 ("只接受經過 Cloudflare 的連線" in [`architecture.md`](docs/specs/architecture.md)):
+
+```bash
+group_id="$(aws ec2 describe-instances --region ap-southeast-1 \
+  --instance-ids i-02a7bfc9bb4c847fa \
+  --query 'Reservations[0].Instances[0].SecurityGroups[0].GroupId' --output text)"
+for port in 80 443; do
+  for cidr in $(curl -fsS https://www.cloudflare.com/ips-v4); do
+    aws ec2 authorize-security-group-ingress --region ap-southeast-1 --group-id "$group_id" \
+      --ip-permissions "IpProtocol=tcp,FromPort=$port,ToPort=$port,IpRanges=[{CidrIp=$cidr,Description=Cloudflare}]"
+  done
+  for cidr in $(curl -fsS https://www.cloudflare.com/ips-v6); do
+    aws ec2 authorize-security-group-ingress --region ap-southeast-1 --group-id "$group_id" \
+      --ip-permissions "IpProtocol=tcp,FromPort=$port,ToPort=$port,Ipv6Ranges=[{CidrIpv6=$cidr,Description=Cloudflare}]"
+  done
+  aws ec2 revoke-security-group-ingress --region ap-southeast-1 --group-id "$group_id" \
+    --ip-permissions "IpProtocol=tcp,FromPort=$port,ToPort=$port,IpRanges=[{CidrIp=0.0.0.0/0}],Ipv6Ranges=[{CidrIpv6=::/0}]"
+done
+```
+
+When Cloudflare changes its ranges, run the loop again, which reports each range already allowed as a duplicate, and revoke each range that Cloudflare no longer lists.
 
 ### Setting Up the Automatic Deploy
 
