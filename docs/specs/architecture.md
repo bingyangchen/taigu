@@ -110,12 +110,6 @@ Prod 的所有 container 都在同一台 EC2 上執行，這台 EC2 是 AWS 台�
 
 > 設計理由：記憶體維持 1 GB，因為後端只有 `update_securities` 這個 cron job 會在執行時佔用大量記憶體，而 `update_securities` 改成邊讀邊解析證券清單之後，EC2 就不需要更多記憶體；作業系統更新這類操作造成的短暫記憶體尖峰，則由 swap 應付。換成 `t4g.micro`，因為同樣 1 GB 記憶體，它比原本的 `t2.micro` 便宜，而且有專用的 EBS 頻寬，用到 swap 時比較不會拖慢其他 process。選台北區，因為使用者在台灣，而且同樣的機型比新加坡區便宜。gunicorn 的 worker 數不依 CPU 數計算，因為瓶頸是記憶體：`gunicorn.conf.py` 照 CPU 數算的話，2 vCPU 會開 5 個 worker，1 GB 記憶體放不下。完整討論見 [plan 0028](../plans/archive/0028-prod-host.md)。
 
-#### 只接受經過 Cloudflare 的連線
-
-`api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy，瀏覽器的 request 先到 Cloudflare 的節點，再由 Cloudflare 轉給 EC2。EC2 的 security group 只讓 Cloudflare 公布的 IP 範圍連到 80 與 443 port，所以 request 沒辦法繞過 Cloudflare 直接連到 reverse-proxy；Cloudflare 公布的 IP 範圍改變時，開發者要一起更新 security group。
-
-> 設計理由：API 不改成 DNS only、讓瀏覽器直接連到 EC2，因為那樣 API 就沒有 Cloudflare 的 WAF，Cloudflare 也不再替 API 擋應用層的 DDoS 攻擊。代價是實測時，Cloudflare（Free 方案）把中華電信固網的 request 導到聖荷西的節點，每個 API request 都要往返美國一次，往返的時間遠多於後端處理 request 的時間；改用手機的行動網路連線時，Cloudflare 則把 request 導到台北的節點。完整討論見 [plan 0028](../plans/archive/0028-prod-host.md)。
-
 ### 後端的自動部署
 
 GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/deploy-backend.yaml`）的規則如下：
