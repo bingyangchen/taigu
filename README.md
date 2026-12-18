@@ -212,8 +212,6 @@ Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudf
 ./scripts/prod/allow-only-cloudflare.sh
 ```
 
-The EC2 instance of leechai.app shares this security group, and it also takes requests only through Cloudflare, so the rules hold for both instances.
-
 ### Setting Up the Automatic Deploy
 
 Set this up once, before the "Deploy backend" workflow first runs. "後端的自動部署" in [`architecture.md`](docs/specs/architecture.md) describes how the deploy works.

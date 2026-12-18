@@ -7,9 +7,8 @@
 # ports, so that Cloudflare keeps reaching the instance while it runs, and it stops before
 # changing anything if it cannot read the ranges.
 #
-# The EC2 instance of leechai.app shares the security group, so every rule this script
-# changes applies to that instance too. That instance also takes requests only through
-# Cloudflare.
+# The security group is shared with another instance; see the same section of
+# architecture.md.
 
 set -euo pipefail
 
