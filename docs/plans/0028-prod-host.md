@@ -17,6 +17,7 @@ depends_on: []
 
 - 在 AWS 台北區（`ap-east-2`）開一台 `t4g.micro` 的 EC2，設定 1 GB 的 swap，照 README 架好部署環境，把資料庫從新加坡區的 EC2 搬過來，再把 Cloudflare 上 `api.taigu.tw` 的 DNS 紀錄改指向新的 EC2；確認新的 EC2 正常運作之後，停止並刪除舊的 EC2。
 - 新的 EC2 的 security group 只讓 Cloudflare 公布的 IP 範圍連到 80 與 443 port。
+- `scripts/build.sh` build prod 的 `api-server` 與 scheduler 的 image 時，platform 從 `linux/amd64` 改成 `linux/arm64`。
 - 部署後端的 workflow 改在 GitHub Actions 的 ARM runner 上 build `api-server` 與 scheduler 的 image，並改成對台北區的新 EC2 部署；`aws/` 的 IAM policy、SSM document 的套用步驟與 README 裡的 region、instance ID 一起改。
 - `update_securities` 解析證交所的證券清單時，改成邊讀邊解析，不先把整份 HTML 建成 DOM 樹。
 - `gunicorn.conf.py` 的 worker 數固定為 3 個，不再依 `os.cpu_count()` 計算。

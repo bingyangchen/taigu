@@ -106,7 +106,7 @@ flowchart LR
 
 ### Prod 的主機
 
-Prod 的所有 container 都在同一台 EC2 上執行，這台 EC2 是 AWS 台北區（`ap-east-2`）的 `t4g.micro`（Graviton2，2 vCPU、1 GB 記憶體），另外設定 1 GB 的 swap。`t4g` 是 ARM 架構，所以 GitHub Actions 在 ARM 的 runner 上 build `api-server` 與 scheduler 的 image。`api-server` 的 gunicorn 固定開 3 個 worker，不依 CPU 數增減。
+Prod 的所有 container 都在同一台 EC2 上執行，這台 EC2 是 AWS 台北區（`ap-east-2`）的 `t4g.micro`（Graviton2，2 vCPU、1 GB 記憶體），另外設定 1 GB 的 swap。`t4g` 是 ARM 架構，所以 prod 的 `api-server` 與 scheduler 的 image 只 build `linux/arm64` 版本，GitHub Actions 也在 ARM 的 runner 上 build。`api-server` 的 gunicorn 固定開 3 個 worker，不依 CPU 數增減。
 
 > 設計理由：記憶體維持 1 GB，因為後端只有 `update_securities` 這個 cron job 會一次佔用大量記憶體，改成邊讀邊解析證券清單之後就不再需要更多記憶體；系統更新這類短暫的記憶體尖峰交給 swap。換成 `t4g.micro`，因為同樣 1 GB 記憶體，它比原本的 `t2.micro` 便宜，而且有專用的 EBS 頻寬，用到 swap 時比較不會拖慢其他 process。選台北區，因為使用者在台灣，而且同樣的機型比新加坡區便宜。gunicorn 的 worker 數不依 CPU 數計算，因為瓶頸是記憶體：照 CPU 數算的話，2 vCPU 會開 5 個 worker，1 GB 記憶體放不下。完整討論見 [0028](../plans/archive/0028-prod-host.md)。
 
@@ -167,7 +167,8 @@ flowchart TD
 - GitHub Actions 觸發的部署與開發者在 EC2 上手動執行的部署共用一個鎖，同一時間只有一個部署在執行。
 - 在 EC2 上手動部署時要指定 commit。
 - 在 EC2 上手動部署時不跳過比目前部署的 commit 早 merge 進 `main` 的 commit，所以開發者指定這樣的 commit，就能手動回到那個版本，但 migration 一樣不倒回。「部署」一節的開頭只要求資料庫的修改讓上一個部署的 commit 正常運作，所以要回到比上一個部署的 commit 更早 merge 進 `main` 的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
-- 在 EC2 上手動部署時，只能部署 [0028](../plans/archive/0028-prod-host.md) merge 之後的 commit，因為更早的 commit 的 image 只有 amd64 版本，在 ARM 的 EC2 上無法執行。要回到更早的版本時，開發者在 `main` 上 revert，讓 GitHub Actions 在 ARM 的 runner 上重新 build 並部署。
+- 在 EC2 上手動部署時，只能部署 GitHub Actions build 過 image 的 commit；只改到不影響後端的檔案的 commit 沒有 image，所以不能部署。
+- 在 EC2 上手動部署時，只能部署 [0028](../plans/archive/0028-prod-host.md) merge 之後的 commit，因為更早的 commit 的 image 只有 amd64 版本，在 ARM 的 EC2 上無法執行。要回到更早的版本時，開發者在 `main` 上 revert 有問題的程式碼，讓 GitHub Actions 在 ARM 的 runner 上重新 build 並部署；revert 0028 或更早的修改時，部署後端的 workflow 仍要在 ARM 的 runner 上 build，並對目前這台 EC2 部署。
 - 盤中部署時，重啟 container 的期間使用者的 request 會失敗，scheduler 也不會更新即時行情。
 
 > 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，沒有採用以下做法：
