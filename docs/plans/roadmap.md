@@ -220,15 +220,9 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 讓文件跟介面用同一個說法稱呼使用者在個股詳情頁點愛心加入追蹤的股票。介面上叫「關注」，`docs/specs/` 與 `product.md` 的術語表卻叫「自選股」，讀 spec 的人要先知道兩者是同一件事。目標是 spec、術語表與之後寫的文件一律寫「關注的股票」，不再用「自選股」。
 
-### Prod 搬到台北區的 `t4g.micro`
+### Prod 換到更便宜、離使用者更近的主機
 
-讓 prod 用更便宜、離使用者更近的主機。Prod 現在用新加坡區的 `t2.micro`，開發者買的 `t2` 的 1 年期 EC2 Instance Savings Plan 在 2027 年 3 月到期。目標是到期前把 prod 搬到台北區的 `t4g.micro`，`t4g.micro` 的記憶體一樣是 1 GB，比 `t2.micro` 便宜，而且有專用的 EBS 頻寬。搬到 `t4g.micro` 時要一起做下面這些事：
-
-- `t4g` 是 ARM 架構，所以 prod 的 image 改成只 build `linux/arm64` 版本。
-- `t4g.micro` 有 2 vCPU，gunicorn 依 CPU 數算出的 worker 數是 5 個，1 GB 記憶體放不下，所以 worker 數固定為 3 個。
-- 開發者先用 on-demand 執行 1 到 2 週，確認記憶體夠用之後，再購買 1 年期、全額預付的 EC2 Instance Savings Plan。
-
-調查紀錄見[這個版本的 plan 0028](https://github.com/bingyangchen/taigu/blob/8378b65c8e452a240f34dcaa2f7e9d6614103d30/docs/plans/0028-prod-host.md)。
+讓 prod 用更便宜、離使用者更近的主機。Prod 現在用新加坡區的 `t2.micro`，開發者買的 `t2` 的 1 年期 EC2 Instance Savings Plan 在 2027 年 3 月到期，所以要在到期前，重新比較當時 AWS 各 region 的機型與價格，再決定換到哪一台。換到 ARM 架構的機型時，prod 的 image 要改成 build `linux/arm64` 版本；換到 vCPU 比較多的機型時，gunicorn 依 CPU 數算出的 worker 數會跟著變多，要確認記憶體放得下。
 
 ### 開啟 Taigu 時減少依序送出的 Request
 
