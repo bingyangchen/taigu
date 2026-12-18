@@ -1,5 +1,6 @@
-# README's "Setting Up the Automatic Deploy" applies this to AWS; apply it again after every
-# change. "後端的自動部署" and "部署的權限" in docs/specs/architecture.md describe it.
+# "Setting Up the Automatic Deploy" in docs/guides/operations.md applies this to AWS; apply it
+# again after every change. "後端的自動部署" and "部署的權限" in docs/specs/architecture.md
+# describe it.
 schemaVersion: "2.2"
 description: Deploy a commit on main to the Taigu backend.
 parameters:
@@ -16,7 +17,8 @@ mainSteps:
       timeoutSeconds: "1800"
       # SSM runs these as root, but the repo, .env, Docker access, and Git config belong to
       # ubuntu. The deploy script runs from a copy outside the working tree, which it switches
-      # to other commits; keep these steps the same as the manual deploy in README.
+      # to other commits; keep these steps the same as the manual deploy in
+      # docs/guides/operations.md.
       runCommand:
         - set -eu
         - cd /home/ubuntu/taigu

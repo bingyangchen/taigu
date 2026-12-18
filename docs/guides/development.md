@@ -1,0 +1,144 @@
+# Development
+
+## Repository Layout
+
+| Directory | What it holds |
+| --- | --- |
+| `api-server/` | The Django API server, including the management commands that the scheduler runs |
+| `frontend/` | The React web app, which Cloudflare Pages builds and serves |
+| `scheduler/` | The APScheduler process that runs api-server management commands on a schedule |
+| `reverse-proxy/` | The Nginx configs for dev and prod |
+| `design/` | Interactive drafts of screens, served at `/design/` in dev |
+| `docs/` | The specs (`docs/specs/`), plans and roadmap (`docs/plans/`), and the development and operations guides (`docs/guides/`) |
+| `tests/manual/` | The steps of the spec scenarios that need a manual check |
+| `scripts/` | The scripts behind the Makefile targets, and the scripts run against production, such as the deploy script |
+| `aws/` | The SSM document and IAM policies of the automatic backend deploy |
+
+## Prerequisites
+
+- Operating System: MacOS or Linux
+- Git (>=2.34.0)
+- GNU Make (>=3.81.0)
+- Docker (>=27.4.0)
+- Visual Studio Code (or any other editor that supports devcontainer)
+
+## Quick Start
+
+- Step 0: Clone the repository
+
+  ```bash
+  git clone git@github.com:bingyangchen/taigu.git
+  cd taigu
+  ```
+
+- Step 1: Create .env file
+
+  ```bash
+  cp example.env .env
+  ```
+
+  Then fill in the values. For `GOOGLE_CLIENT_ID`, `GOOGLE_PROJECT_ID`, and `GOOGLE_CLIENT_SECRET`, use the dev OAuth client, not the production one.
+
+- Step 2: Build the images for development
+
+  ```bash
+  make build-dev
+  ```
+
+- Step 3: Initialize Development Environment
+
+  ```bash
+  make setup-dev
+  ```
+
+  This command:
+  - Adds `local.taigu.tw` to `/etc/hosts`, which needs `sudo`, so that you can reach the local server by that name.
+  - Generates the SSL certificate and key for `local.taigu.tw` under `reverse-proxy/`. When [mkcert](https://github.com/FiloSottile/mkcert) is installed, it uses mkcert, so that browsers trust the certificate and service workers work locally.
+  - Installs Git hooks in `.git/hooks/` that block commits on `main`.
+
+- Step 4: Run the Development Server
+
+  ```bash
+  make start
+  # To stop the server, run `make stop`
+  ```
+
+  It opens `https://local.taigu.tw` in your browser, or prints the URL when it cannot open one.
+
+- Optional: Open the Development Server to Other Devices
+
+  ```bash
+  make tunnel
+  # To close the tunnel, run `make stop-tunnel`; `make stop` also closes it
+  ```
+
+  This command starts [cloudflared](https://developers.cloudflare.com/tunnel/) in a background container, which connects the running development server to a Cloudflare Tunnel, and prints the tunnel's public HTTPS URL. To see its log, run `docker compose -f compose.dev.yaml logs -f cloudflared`. It needs two values in `.env`:
+
+  - `TUNNEL_TOKEN`: the token of your tunnel. Someone who manages `taigu.tw` on Cloudflare creates the tunnel under Networking > Tunnels; copy the token from the install command that the dashboard shows. Each developer needs their own tunnel, because cloudflared processes that run the same token split the tunnel's requests between them.
+  - `TUNNEL_HOST`: the tunnel's published application hostname without `https://`, such as `dev.taigu.tw`. Its route sends requests to `https://reverse-proxy:443` with "Disable TLS certificate verification" turned on, because the development server's certificate comes from mkcert.
+
+  The backend accepts requests only from `TUNNEL_HOST`, so after you change it, run `make restart` before `make tunnel`. Open the URL on a phone or another device, on Wi-Fi or a mobile network, and sign in with 以測試帳號登入. Google sign-in works there only after someone who manages the Google Cloud project adds `https://{TUNNEL_HOST}/login` and `https://{TUNNEL_HOST}/settings/account-binding` to the authorized redirect URIs of the dev OAuth client, whose ID and secret are in the development `.env`. While the tunnel runs, anyone with the URL can reach the development server.
+
+- Optional: Fill the Test Account With Data
+
+  ```bash
+  make seed-test-account
+  # To delete the data, run `make clear-test-account`
+  ```
+
+  This command replaces the user data of the account that 以測試帳號登入 signs in to with a fixed set: about a year of trade records, cash dividends, handling fee discounts, trade plans, favorites, and stock memos. The records, trade plans, and handling fee discounts are long enough to load more as you scroll. It prices the trades with the daily closes in the database, so the market data must cover the past year. `make clear-test-account` deletes the account's user data and keeps the account, its plan, and its trial.
+
+## Validation
+
+Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change.
+
+To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
+
+```bash
+make test ONLY=pytest,vitest
+make test SKIP=eslint,prettier
+```
+
+The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, and `zizmor`.
+
+## The Development Workflow
+
+- **Step 1:** Create a branch from `main`, named as [Spec-Driven Development](#spec-driven-development) describes.
+- **Step 2:** Commit and push your changes as you work, and open a draft pull request on GitHub at the first push.
+- **Step 3:** When the work is done, mark the pull request ready for review and get it approved.
+- **Step 4:** Merge your branch into `main`.
+- **Step 5:** Wait for the "Deploy backend" workflow on GitHub Actions to build the backend images and deploy them, as [Deploying a New Version](operations.md#deploying-a-new-version) describes. The frontend deploys on its own on Cloudflare Pages.
+- **Step 6:** Check that the workflow run succeeded. If it failed, the backend is back on the commit it ran before; read the run's log and fix the problem in a new pull request.
+
+## Spec-Driven Development
+
+This repo uses spec-driven development; the workflow is in [`.agents/skills/sdd/SKILL.md`](../../.agents/skills/sdd/SKILL.md). Name your branch by the path the work takes:
+
+- A plan: `plan/NNNN-xxx`.
+- A change: `change/xxx`.
+
+Never rename a branch that has an open PR, even when the work switches paths or a plan is renumbered, because GitHub closes a PR whose branch is renamed.
+
+## Dependency Management
+
+To add or remove a dependency in step 2 of the development workflow:
+
+### API Server
+
+- **Step 2-1:** Enter the shell of the API server container.
+- **Step 2-2:** Add or remove the dependency with `poetry add {DEPENDENCY} --lock` or `poetry remove {DEPENDENCY} --lock`. With `--lock`, Poetry only updates the lock file and installs nothing.
+- **Step 2-3:** Exit the shell and build the images for development.
+- **Step 2-4:** Restart all Docker containers.
+
+### Frontend
+
+- **Step 2-1:** Enter the shell of the frontend container.
+- **Step 2-2:** Add or remove the dependency with `npm install {DEPENDENCY} --save` or `npm remove {DEPENDENCY} --save`.
+- **Step 2-3:** Exit the shell and build the images for development.
+- **Step 2-4:** Restart all Docker containers.
+
+## Environment Variable Management
+
+- **Step 1:** Add the variable, without a value, to `example.env`.
+- **Step 2:** Add the variable, with its value, to `.env`.
+- **Step 3:** If the API server uses it, also add it to `api-server/main/env.py`, and add it with a value for CI only to the `backend-unit-tests` job in `.github/workflows/lint-and-test.yaml`.

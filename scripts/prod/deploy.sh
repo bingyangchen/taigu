@@ -3,7 +3,7 @@
 # See "後端的自動部署" in docs/specs/architecture.md for what this script does and why it
 # runs from a copy outside the working tree. That is also why it sources nothing from the
 # repo. Run it as the account that owns the repo, the way the SSM document in aws/ and the
-# manual command in README do.
+# manual command in docs/guides/operations.md do.
 #
 # The workflow log is public, so never print .env values or other credentials, and never use
 # `set -x`. Keep the output short as well, since SSM returns only its first 24,000
