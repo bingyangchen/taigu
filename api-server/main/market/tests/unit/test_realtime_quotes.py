@@ -477,7 +477,7 @@ class TestFetchAndStoreRealtimeQuotes:
 
 
 @pytest.mark.django_db
-class TestFetchAndStoreRealtimeStockInfoInDatabase:
+class TestRealtimeQuoteFetcherStore:
     @pytest.fixture
     def security(self) -> Security:
         return Security.objects.create(
@@ -640,7 +640,7 @@ class TestGetIntradayFiveMinuteSlot:
 
 
 @pytest.mark.django_db
-class TestBulkStoreStockPricePerMinute:
+class TestBulkStoreSecurityPricePerMinute:
     @pytest.fixture
     def security(self) -> Security:
         return Security.objects.create(

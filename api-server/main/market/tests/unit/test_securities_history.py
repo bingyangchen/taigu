@@ -25,7 +25,7 @@ _TRADING_DATE = date(2023, 12, 1)
 
 
 @pytest.mark.django_db
-class TestUpdateAllStocksHistory:
+class TestUpdateSecuritiesHistory:
     @pytest.mark.scenario("MKT-R8.1")
     @patch("django.utils.timezone.localdate", return_value=_TRADING_DATE)
     def test_writes_closes_and_closing_index_from_last_point(
@@ -129,7 +129,7 @@ def _make_otc_quotes_response(rows: list[list[str]]) -> Mock:
 @patch("main.market.services.securities_history.sleep")
 @patch("django.utils.timezone.localdate", return_value=date(2026, 10, 21))
 @patch("main.market.services.securities_history._HISTORY_RETENTION", timedelta(days=2))
-class TestBackfillAllStocksHistory:
+class TestBackfillAllSecuritiesHistory:
     @pytest.fixture(autouse=True)
     def securities(self) -> None:
         Security.objects.create(id="2330", market=Market.TSE)
@@ -371,7 +371,7 @@ class TestBackfillSecuritiesHistory:
 
 
 @pytest.mark.django_db
-class TestBackfillAllStocksHistoryCommand:
+class TestBackfillSecuritiesHistoryCommand:
     @patch("requests.get")
     def test_rejects_ids_not_in_the_security_table(self, mock_get: Mock) -> None:
         Security.objects.create(id="6589", market=Market.TSE)

@@ -19,10 +19,10 @@ def update_material_facts() -> None:
     logger.info("Start fetching material facts.")
     for market in Market.ALL:
         try:
-            response: list[dict[str, str]] = requests.get(
+            rows: list[dict[str, str]] = requests.get(
                 ThirdPartyApi.material_fact[market], timeout=10
             ).json()
-            stored_count = _store_material_facts(market, response)
+            stored_count = _store_material_facts(market, rows)
         except Exception:
             logger.exception("Failed to update the material facts of %s.", market)
         else:
