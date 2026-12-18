@@ -214,6 +214,42 @@ class RealtimeQuoteFetcher:
         )
 
 
+def fetch_and_store_realtime_quotes() -> None:
+    fetcher = RealtimeQuoteFetcher()
+    now = timezone.localtime()
+    end_at = datetime.combine(now.date(), _REALTIME_FETCH_END, tzinfo=now.tzinfo)
+    logger.info(
+        "Fetching realtime quotes in %d batches until %s.",
+        len(fetcher.batches),
+        end_at.strftime("%H:%M"),
+    )
+    request_slots = _RequestSlots(_REALTIME_MAX_REQUESTS_IN_FLIGHT)
+    next_request_at = monotonic()
+    with ThreadPoolExecutor(max_workers=_REALTIME_MAX_REQUESTS_IN_FLIGHT) as executor:
+        for round_number in count(1):
+            round_ = _RealtimeRound(round_number)
+            for batch_index in range(len(fetcher.batches)):
+                sleep(max(0.0, next_request_at - monotonic()))
+                in_flight = request_slots.take()
+                sent_at = timezone.localtime()
+                if sent_at >= end_at:
+                    request_slots.give_back()
+                    round_.end_sending()
+                    logger.info("Stopped sending realtime requests at %s.", end_at)
+                    return
+                round_.add_request(sent_at, in_flight)
+                executor.submit(
+                    _fetch_and_store_realtime_batch,
+                    fetcher,
+                    batch_index,
+                    sent_at,
+                    round_,
+                    request_slots,
+                )
+                next_request_at = monotonic() + _REALTIME_REQUEST_INTERVAL_SECONDS
+            round_.end_sending()
+
+
 class _RequestSlots:
     def __init__(self, limit: int) -> None:
         self._condition = Condition()
@@ -300,42 +336,6 @@ class _RealtimeRound:
         )
 
 
-def fetch_and_store_realtime_quotes() -> None:
-    fetcher = RealtimeQuoteFetcher()
-    now = timezone.localtime()
-    end_at = datetime.combine(now.date(), _REALTIME_FETCH_END, tzinfo=now.tzinfo)
-    logger.info(
-        "Fetching realtime quotes in %d batches until %s.",
-        len(fetcher.batches),
-        end_at.strftime("%H:%M"),
-    )
-    request_slots = _RequestSlots(_REALTIME_MAX_REQUESTS_IN_FLIGHT)
-    next_request_at = monotonic()
-    with ThreadPoolExecutor(max_workers=_REALTIME_MAX_REQUESTS_IN_FLIGHT) as executor:
-        for round_number in count(1):
-            round_ = _RealtimeRound(round_number)
-            for batch_index in range(len(fetcher.batches)):
-                sleep(max(0.0, next_request_at - monotonic()))
-                in_flight = request_slots.take()
-                sent_at = timezone.localtime()
-                if sent_at >= end_at:
-                    request_slots.give_back()
-                    round_.end_sending()
-                    logger.info("Stopped sending realtime requests at %s.", end_at)
-                    return
-                round_.add_request(sent_at, in_flight)
-                executor.submit(
-                    _fetch_and_store_realtime_batch,
-                    fetcher,
-                    batch_index,
-                    sent_at,
-                    round_,
-                    request_slots,
-                )
-                next_request_at = monotonic() + _REALTIME_REQUEST_INTERVAL_SECONDS
-            round_.end_sending()
-
-
 def _fetch_and_store_realtime_batch(
     fetcher: RealtimeQuoteFetcher,
     batch_index: int,
@@ -406,10 +406,7 @@ def _determine_price(row: dict) -> float | None:
 
 
 def _get_minutes_after_opening(fetched_at: datetime) -> int | None:
-    """The intraday minute a fetch goes to: its time rounded to the nearest minute,
-    counted from 09:00 (MKT-R5).
-    """
-    rounded = fetched_at + timedelta(seconds=30)
+    rounded = fetched_at + timedelta(seconds=30)  # to the nearest minute
     minutes_after_opening = (rounded.hour - 9) * 60 + rounded.minute
     if minutes_after_opening < 0:
         return None

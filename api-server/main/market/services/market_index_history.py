@@ -68,10 +68,7 @@ def correct_market_indices_history(since: date) -> None:
         month = (month + timedelta(days=31)).replace(day=1)
     _store_market_index_closes(corrected_closes)
     logger.info(
-        "Corrected %d closing indices from %s to %s.",
-        len(corrected_closes),
-        since,
-        today,
+        "Wrote %d closing indices from %s to %s.", len(corrected_closes), since, today
     )
 
 
