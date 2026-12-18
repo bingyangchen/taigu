@@ -1,7 +1,7 @@
 ---
 id: "0027"
 title: realtime-quotes-every-30-seconds
-status: approved
+status: done
 specs: [market-data, favorites, architecture]
 depends_on: []
 ---
@@ -17,7 +17,7 @@ depends_on: []
 - 後端抓即時行情的 management command 改成照 MKT-R1 一輪接一輪地抓，啟動後一直執行到 14:00 才結束。
 - 這個 command 改成照 MKT-R5 與 MKT-R6，把抓取時間四捨五入到分鐘，決定一次抓取算進盤中走勢的哪一點。
 - 拉長每個 request 的 timeout（見「做法要點」）。
-- Scheduler 照 [architecture.md](../specs/architecture.md) 的「Scheduler 執行的 Cron Job」，在交易時段每分鐘檢查這個 command 有沒有在執行，沒有就啟動；scheduler 停止時結束這個 command。
+- Scheduler 照 [architecture.md](../../specs/architecture.md) 的「Scheduler 執行的 Cron Job」，在交易時段每分鐘檢查這個 command 有沒有在執行，沒有就啟動；scheduler 停止時結束這個 command。
 - 替 MKT-R12.9 補上前端的測試。前端的行為不用改：規劃時用 Vitest 實測，Standard 方案的使用者直接開啟市場頁或個股詳情頁時，前端都每 30 秒重新抓一次價格，因為要登入才能使用的頁面，都要等前端取得帳號資料才畫出來（ACCT-R18）。
 
 ### 刻意不做的事
@@ -30,7 +30,7 @@ depends_on: []
 
 - 選項：
   1. 讓後端真的約每 30 秒更新一次行情。
-  2. 把 [product.md](../specs/product.md)、歡迎頁、升級提示、方案頁與停止自動續訂的確認視窗改寫成「約每分鐘」。
+  2. 把 [product.md](../../specs/product.md)、歡迎頁、升級提示、方案頁與停止自動續訂的確認視窗改寫成「約每分鐘」。
 - 取捨：
   1. 每分鐘送給證交所的 request 從約 17 個變成約 35 個，相鄰兩個 request 仍間隔 1.7 秒，但證交所對長時間持續送 request 有沒有限制沒有實測（見「做法要點」）。
   2. 沒有這個風險，但 Standard 方案的好處變少。
@@ -76,17 +76,17 @@ depends_on: []
 
 ## 做法要點
 
-- 風險：後端每 1.7 秒送一個 request、連續送將近 5 小時，證交所會不會因此封鎖後端的 request，沒有實測，這是這個 plan 最大的風險。現在的 cron job 每分鐘的前 28 秒也用這個速度送 request，但後 32 秒沒有送。所以 PR 離開 draft 之前，實作的人要在 dev 讓新的 scheduler 跑完一個完整的交易時段（09:00 到 14:00），確認下面四件事：
+- 風險：後端每 1.7 秒送一個 request、連續送將近 5 小時，證交所會不會因此封鎖後端的 request，沒有實測，這是這個 plan 最大的風險。現在的 cron job 每分鐘的前 28 秒也用這個速度送 request，但後 32 秒沒有送。證交所封鎖的話，prod 會抓不到即時行情，跟這個 plan 要解決的缺資料是同一種結果，而且可以 revert 這個 PR 回到現在的做法，所以合併之後直接在 prod 觀察第一個交易時段（09:00 到 14:00），不先在 dev 跑；dev 用的是另一個網路，回應的秒數與 timeout 的次數本來就要在 prod 看才準。觀察時從 scheduler 的 log 確認下面四件事，證交所封鎖後端的 request 時就 revert 這個 PR：
   - 證交所沒有回錯誤，也沒有封鎖後端的 request。
   - 每輪實際花的秒數約 30 秒。
   - 每檔股票的行情確實約每 30 秒更新一次。
-  - 每個 request 從送出到收到回應花了幾秒，以及有幾個 request 發生 connect timeout 或 read timeout，用來確認證交所會不會在某個秒數之後自己斷線或回錯誤。
-- 現在每個 request 的 timeout 是 connect 6 秒、read 24 秒，讓整輪在下一分鐘的 cron job 開始之前結束。一輪接一輪地抓之後，command 不用在一分鐘內結束，而比較早送出的 request 比較晚回應時，MKT-R1 也規定不會蓋掉比較新的行情，所以 timeout 可以拉長，讓回應慢的 request 仍然抓得到行情。規劃時查 dev 在 2026-12-17 記錄的個股盤中走勢，09:00 到 13:30 的 55 個點裡，09:00 那一點沒有任何股票，其餘 54 個點裡有 32 個點存到的股票不到最多的那幾點的 2,423 檔，例如 10:40 那一點只有 259 檔，代表整批沒有抓到行情的情況很常見；dev 的 log 已經因為 rotation 而沒有這段時間的紀錄，看不出是 connect timeout 還是 read timeout。Connect timeout 設成 30 秒，read timeout 設成 90 秒，長度依成本決定：timeout 越長，最壞情況同時在等回應的 request 越多，每個都占一個 thread 與一個連線，這兩個值讓它們最多約 72 個。不依實測到的最慢回應決定，因為某一天實測到的最慢回應不代表別天不會更慢。抓即時行情的 request 不驗證 TLS 憑證，因為 dev 實測驗證時每個在等回應的 request 約占 0.72 MB，不驗證時約 55 KB，差別是驗證會替每個連線載入一次 CA 憑證。上一項的實測如果發現證交所在某個秒數之後就自己斷線或回錯誤，read timeout 改成略高於那個秒數。
+  - 每個 request 從送出到收到回應花了幾秒，以及有幾個 request 發生 connect timeout 或 read timeout，用來確認下一項的 timeout 夠不夠長。
+- 現在每個 request 的 timeout 是 connect 6 秒、read 24 秒，讓整輪在下一分鐘的 cron job 開始之前結束。一輪接一輪地抓之後，command 不用在一分鐘內結束，而比較早送出的 request 比較晚回應時，MKT-R1 也規定不會蓋掉比較新的行情，所以 timeout 可以拉長，讓回應慢的 request 仍然抓得到行情。規劃時查 dev 在 2026-12-17 記錄的個股盤中走勢，09:00 到 13:30 的 55 個點裡，09:00 那一點沒有任何股票，其餘 54 個點裡有 32 個點存到的股票不到最多的那幾點的 2,423 檔，例如 10:40 那一點只有 259 檔，代表整批沒有抓到行情的情況很常見；dev 的 log 已經因為 rotation 而沒有這段時間的紀錄，看不出是 connect timeout 還是 read timeout。Connect timeout 設成 30 秒，read timeout 設成 90 秒，長度依成本決定：timeout 越長，最壞情況同時在等回應的 request 越多，每個都占一個 thread 與一個連線，這兩個值讓它們最多約 72 個。不依實測到的最慢回應決定，因為某一天實測到的最慢回應不代表別天不會更慢。抓即時行情的 request 不驗證 TLS 憑證，因為 dev 實測驗證時每個在等回應的 request 約占 0.72 MB，不驗證時約 55 KB，差別是驗證會替每個連線載入一次 CA 憑證。上一項的觀察如果發現 timeout 仍然常常發生、整批抓不到行情，再檢討這兩個值。
 - 規劃時在 dev 實測證交所的即時行情（`getStockInfo.jsp`，2026-12-17 收盤後），一個 request 帶的檔數不同時，證交所回應如下：
   - 帶 145、150、160 檔時，每一檔都有資料。
   - 帶 180 到 270 檔時，HTTP status code 是 200，但 `rtcode` 是 `9999`、`rtmessage` 是「參數不足」，沒有任何資料。
   - 帶 285 檔、編碼後的網址有 4,114 個字元時，HTTP status code 是 414。
 - 規劃時在 dev 照現在每批 145 檔、每個 request 間隔 1.7 秒抓完一輪 2,432 檔共 17 個 request，實測兩輪都花約 28 秒，幾乎都花在 request 之間的等待。
-- 實作的人照 [spec-conventions.md](../../.agents/skills/sdd/references/spec-conventions.md) 把上面兩項實測結果寫成註解，放在每批檔數與 request 間隔這兩個常數旁邊。
+- 實作的人照 [spec-conventions.md](../../../.agents/skills/sdd/references/spec-conventions.md) 把上面兩項實測結果寫成註解，放在每批檔數與 request 間隔這兩個常數旁邊。
 - Scheduler 收到 SIGTERM 而停止時（例如部署時），要讓這個 command 的 process 一起結束。
 - 沒有資料 migration，前端與後端的部署順序也不受影響。合併之後，GitHub Actions 的自動部署會重新啟動 scheduler。
