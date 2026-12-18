@@ -405,9 +405,8 @@ def _determine_price(row: dict) -> float | None:
 
 
 def _get_minutes_after_opening(fetched_at: datetime) -> int | None:
-    rounded = fetched_at + timedelta(
-        seconds=30
-    )  # Rounded to the nearest minute (MKT-R5).
+    # Rounded to the nearest minute (MKT-R5).
+    rounded = fetched_at + timedelta(seconds=30)
     minutes_after_opening = (rounded.hour - 9) * 60 + rounded.minute
     if minutes_after_opening < 0:
         return None
