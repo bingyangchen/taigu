@@ -141,6 +141,7 @@ class RealtimeQuoteFetcher:
                 security_id = row["c"]
                 if not security_id:
                     continue
+
                 date_ = datetime.strptime(row["d"], "%Y%m%d").date()
                 if date_ != today:
                     continue

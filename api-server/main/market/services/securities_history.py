@@ -230,7 +230,8 @@ def _fetch_daily_quotes(market: str, day: date) -> dict[str, _DailyQuote]:
         for row in table["data"]:
             try:
                 close_price = float(row[close_price_index].replace(",", ""))
-            except ValueError:  # "--" or "---" when the stock did not trade
+            # For a stock that did not trade, TWSE sends "--" and TPEx sends " ---".
+            except ValueError:
                 continue
 
             sid_to_quote[row[sid_index].strip()] = _DailyQuote(
