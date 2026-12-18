@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 
-from main.market.services import update_securities_history
+from main.market.services.securities_history import update_securities_history
 
 
 class Command(BaseCommand):

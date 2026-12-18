@@ -11,7 +11,7 @@ from main.core.data_change import append_data_change_log
 from main.core.models import DataChangeLog
 from main.market import Market, SecurityType
 from main.market.models import History, Security
-from main.market.services import update_securities_history
+from main.market.services.securities_history import update_securities_history
 from main.market.tests.helpers import (
     IsinRow,
     call_view,

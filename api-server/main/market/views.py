@@ -15,7 +15,9 @@ from main.market.models import (
     Security,
     StockPricePerMinute,
 )
-from main.market.services import get_last_market_index_history_revision
+from main.market.services.market_index_history import (
+    get_last_market_index_history_revision,
+)
 
 logger = logging.getLogger(__name__)
 

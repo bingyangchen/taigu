@@ -1,5 +1,5 @@
 from main.market import Market
-from main.market.services import _fetch_business, _fetch_security_list
+from main.market.services.securities import _fetch_business, _fetch_security_list
 
 
 def test_listed_list_holds_tsmc_and_innovation_board_stocks() -> None:

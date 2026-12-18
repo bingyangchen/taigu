@@ -7,7 +7,7 @@ from django.core.management import call_command
 
 from main.market import Market, SecurityType
 from main.market.models import Security
-from main.market.services import backfill_security_types
+from main.market.services.securities import backfill_security_types
 from main.market.tests.helpers import IsinRow, make_security_list, update_securities_on
 
 _TODAY = date(2026, 12, 13)
@@ -82,7 +82,7 @@ class TestClassify:
 
 @pytest.mark.django_db
 class TestBackfillSecurityTypes:
-    @patch("main.market.services.requests.get")
+    @patch("requests.get")
     def test_writes_security_types_of_unclassified_stocks_only(
         self, mock_get: Mock
     ) -> None:
@@ -111,7 +111,7 @@ class TestBackfillSecurityTypes:
         assert Security.objects.get(pk="0050").security_type == SecurityType.STOCK
         assert Security.objects.get(pk="T01").security_type is None
 
-    @patch("main.market.services.requests.get")
+    @patch("requests.get")
     def test_command_prints_how_many_it_wrote(self, mock_get: Mock) -> None:
         Security.objects.create(id="2330", name="台積電", market=Market.TSE)
         mock_get.side_effect = [

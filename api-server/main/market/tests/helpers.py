@@ -13,7 +13,8 @@ from django.test import RequestFactory
 from main.account import OAuthOrganization
 from main.account.models import User
 from main.market import Market, ThirdPartyApi
-from main.market.services import RealtimeQuoteFetcher, update_securities
+from main.market.services.realtime_quotes import RealtimeQuoteFetcher
+from main.market.services.securities import update_securities
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 
@@ -25,7 +26,7 @@ def taipei_time(day: date, hour: int, minute: int = 0, second: int = 0) -> datet
 @contextmanager
 def received_at(moment: datetime) -> Iterator[None]:
     """Pin the current time, which `timezone.localdate()` also reads."""
-    with patch("main.market.services.timezone.localtime", return_value=moment):
+    with patch("django.utils.timezone.localtime", return_value=moment):
         yield
 
 
@@ -43,10 +44,17 @@ def make_realtime_quote(symbol: str, day: date, **fields: str) -> dict:
     } | fields
 
 
-def make_realtime_response(quotes: list[dict]) -> Mock:
+TWSE_CLOSED_RESPONSE = {"stat": "很抱歉，沒有符合條件的資料!"}
+
+
+def make_json_response(payload: dict) -> Mock:
     response = Mock()
-    response.json.return_value = {"rtcode": "0000", "msgArray": quotes}
+    response.json.return_value = payload
     return response
+
+
+def make_realtime_response(quotes: list[dict]) -> Mock:
+    return make_json_response({"rtcode": "0000", "msgArray": quotes})
 
 
 def fetch_realtime_at(
@@ -55,11 +63,8 @@ def fetch_realtime_at(
     """Sends one request for each batch at `moment`; pass `fetcher` to keep what an
     earlier call wrote, as one run of the command does."""
     with (
-        patch(
-            "main.market.services.requests.get",
-            return_value=make_realtime_response(quotes),
-        ) as get,
-        patch("main.market.services.IntradayPricesCacheManager"),
+        patch("requests.get", return_value=make_realtime_response(quotes)) as get,
+        patch("main.market.services.realtime_quotes.IntradayPricesCacheManager"),
     ):
         fetcher = fetcher or RealtimeQuoteFetcher()
         for batch_index in range(len(fetcher.batches)):
@@ -148,12 +153,9 @@ def update_securities_on(
 
     with (
         received_at(taipei_time(day, 22, 30)),
-        patch(
-            "main.market.services.requests.get",
-            side_effect=fake_security_lists(tse, otc),
-        ),
-        patch("main.market.services.requests.post", side_effect=post) as mock_post,
-        patch("main.market.services.sleep"),
+        patch("requests.get", side_effect=fake_security_lists(tse, otc)),
+        patch("requests.post", side_effect=post) as mock_post,
+        patch("main.market.services.securities.sleep"),
     ):
         update_securities()
     return mock_post
