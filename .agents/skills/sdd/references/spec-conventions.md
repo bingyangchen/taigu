@@ -99,7 +99,7 @@ Spec 要寫出每件事是哪個元件做的。當 spec 文字寫的是系統做
 - 設計理由要寫出選擇這個選項的原因，以及每個被放棄的選項是被哪些事實排除的，讓未來的 agent 不會再提出它們。只在做決定的過程中有用的東西不寫，包括逐一比較選項的過程、研究筆記，以及讀者從選擇本身就推得出來的東西。行為上的取捨寫在能力的 spec；技術上的取捨，和那項技術決策寫在同一個地方，位置照「Spec 寫哪些東西」的規定。
 - 設計理由的格式如下：
   - 不論在能力的 spec 還是 `architecture.md`，都寫成以 `> 設計理由：` 開頭的引用區塊，讓讀者一眼就認得出來，也能用一次 grep 找到全部。
-  - 來自 plan 的設計理由，結尾寫 `完整討論見 [NNNN](<封存的 plan 的相對路徑>)。`。能力的 spec 放在 `docs/specs/capabilities/`，路徑寫 `../../plans/archive/NNNN-slug.md`；`architecture.md` 放在 `docs/specs/`，路徑寫 `../plans/archive/NNNN-slug.md`。
+  - 來自 plan 的設計理由，結尾寫 `完整討論見 [NNNN](<封存的 plan 的相對路徑>)。`。`docs/specs/capabilities/` 裡的檔案，路徑寫 `../../plans/archive/NNNN-slug.md`；直接放在 `docs/specs/` 的檔案，例如 `architecture.md`，路徑寫 `../plans/archive/NNNN-slug.md`。
   - 沒有 plan 的設計理由，例如 change 寫的，寫完最後一個理由就結束。
   - 每則設計理由只講一個決策，緊接在它解釋的段落、表格或標題後面，讓讀者在讀設計理由之前，就知道它在講什麼。
   - 不要讓好幾則設計理由一則接一則疊在一起：幾則設計理由會相鄰的時候，就各自放在一個小節裡，小節標題寫出它解釋的是什麼。
