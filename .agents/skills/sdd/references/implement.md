@@ -30,7 +30,7 @@ Preconditions, all of which must hold; otherwise stop and tell the user:
    - Where a screen now differs from its draft in "設計稿", that difference is a deviation too, recorded in the PR body and not by editing the draft.
    - Give every added or changed scenario a test or a `tests/manual/` section as in step 4, run the checks again, and run again every manual check of the branch, as `SKILL.md` defines them, that the edits could affect.
 
-   Compute the deviations. Merges of `main` bring other PRs' changes into the branch, so a plain diff from the approval commit is not the list of deviations; compute them by comparing the branch's own changes then and now, after `git fetch origin main`: `git diff $(git merge-base <approval commit> origin/main) <approval commit>` against `git diff $(git merge-base origin/main HEAD) HEAD`, for example with `git range-diff` or by reading the two diffs side by side.
+   Compute the deviations. Merges of `main` bring other PRs' changes into the branch, so a plain diff from the approval commit is not the list of deviations; compute them by comparing the branch's own changes then and now, `git diff $(git merge-base <approval commit> main) <approval commit>` against `git diff $(git merge-base main HEAD) HEAD`, for example with `git range-diff` or by reading the two diffs side by side.
 
    Run the doc review (see `references/review.md`) first when either of these holds, with the changes it names:
    - A merge of `main` after the approval commit changed a spec file that the branch also changes: all of the branch's changes under `docs/specs/`.
