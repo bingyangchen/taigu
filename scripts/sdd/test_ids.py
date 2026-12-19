@@ -103,12 +103,14 @@ def _check(
     branch: dict[int, list[int]],
     *,
     main: dict[int, list[int]],
+    base: dict[int, list[int]] | None = None,
     others: str = "",
     prefix: str = "DEMO",
     main_prefix: str = "DEMO",
 ) -> Report:
     return check_branch_ids(
         branch_specs=[parse_spec("demo.md", _make_spec_text(prefix, branch))],
+        base=_make_usage(main_prefix, main if base is None else base),
         main=_make_usage(main_prefix, main),
         others=make_diff_usage(others),
         branch_plan_ids=[],
@@ -134,6 +136,34 @@ def test_check_moves_branch_ids_off_numbers_another_pull_request_uses() -> None:
         "DEMO-R2.1": "DEMO-R3.1",
         "DEMO-R2.2": "DEMO-R3.2",
     }
+
+
+def test_check_moves_branch_ids_off_numbers_main_took_since_the_branch_merged_it() -> (
+    None
+):
+    report = _check({1: [1, 2], 2: [1]}, main={1: [1, 2], 2: []}, base={1: [1]})
+
+    assert report.old_id_to_new_id == {
+        "DEMO-R1.2": "DEMO-R1.3",
+        "DEMO-R2": "DEMO-R3",
+        "DEMO-R2.1": "DEMO-R3.1",
+    }
+
+
+def test_check_reports_an_id_that_merging_main_left_twice() -> None:
+    text = _make_spec_text("DEMO", {1: [1, 2]}) + "\n- DEMO-R1.2 另一個情境"
+
+    report = check_branch_ids(
+        branch_specs=[parse_spec("demo.md", text)],
+        base=_make_usage("DEMO", {1: [1, 2]}),
+        main=_make_usage("DEMO", {1: [1, 2]}),
+        others=IdUsage(),
+        branch_plan_ids=[],
+        plan_ids_used_elsewhere=set(),
+    )
+
+    assert len(report.problems) == 1
+    assert "DEMO-R1.2" in report.problems[0]
 
 
 def test_check_closes_gaps_and_keeps_ids_that_are_already_right() -> None:
@@ -169,6 +199,7 @@ def test_check_reports_a_prefix_another_pull_request_declares() -> None:
 def test_check_reports_a_plan_id_used_elsewhere_with_the_next_free_one() -> None:
     report = check_branch_ids(
         branch_specs=[],
+        base=IdUsage(),
         main=IdUsage(),
         others=IdUsage(),
         branch_plan_ids=[29],

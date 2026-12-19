@@ -13,17 +13,20 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from spec_syntax import (
+    PREFIX_LINE,
+    REQUIREMENT_HEADING,
+    SCENARIO_ID,
+    SCENARIO_LINE,
+    parse_lines_outside_code,
+)
+
 _SPECS_DIRECTORY = Path("docs/specs/capabilities")
 _ARCHIVED_PLANS_DIRECTORY = "docs/plans/archive/"
 
-_FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
-_PREFIX_LINE = re.compile(r"^prefix:\s*([A-Z]+)\s*$")
-_REQUIREMENT_HEADING = re.compile(r"^### ([A-Z]+)-R(\d+)(?: |$)")
-_SCENARIO_LINE = re.compile(r"^- ([A-Z]+-R\d+)\.(\d+) ")
 _PLAN_FILE = re.compile(r"(?:^|/)(\d{4})-[^/]*\.md$")
 _PULL_REQUEST_PLAN_ID = re.compile(r"^\[(?:plan |impl )?(\d{4})\]")
 _REQUIREMENT_ID = re.compile(r"^([A-Z]+)-R(\d+)$")
-_SCENARIO_ID = re.compile(r"^([A-Z]+-R\d+)\.(\d+)$")
 _PREFIX = re.compile(r"^[A-Z]+$")
 # A requirement ID, or a scenario ID, that does not continue another word or number.
 _ID_TOKEN = re.compile(r"(?<![A-Za-z0-9-])([A-Z]+-R\d+)(?:\.(\d+))?")
@@ -75,20 +78,15 @@ class Report:
 def parse_spec(path: str, text: str) -> Spec:
     prefix = None
     requirements: list[Requirement] = []
-    in_code = False
-    for line in text.splitlines():
-        if _FENCE.match(line):
-            in_code = not in_code
-            continue
-        if in_code:
-            continue
-        if prefix is None and (prefix_line := _PREFIX_LINE.match(line)):
-            prefix = prefix_line.group(1)
-        elif heading := _REQUIREMENT_HEADING.match(line):
-            requirements.append(Requirement(f"{heading[1]}-R{heading[2]}", []))
-        elif (scenario := _SCENARIO_LINE.match(line)) and requirements:
-            if scenario[1] == requirements[-1].id:
-                requirements[-1].scenario_numbers.append(int(scenario[2]))
+    lines, _ = parse_lines_outside_code(text)
+    for _, line in lines:
+        if prefix is None and (prefix_line := PREFIX_LINE.match(line)):
+            prefix = prefix_line[1]
+        elif heading := REQUIREMENT_HEADING.match(line):
+            requirements.append(Requirement(heading[1], []))
+        elif (scenario := _parse_scenario_line(line)) and requirements:
+            if scenario[0] == requirements[-1].id:
+                requirements[-1].scenario_numbers.append(scenario[1])
     return Spec(path, prefix, requirements)
 
 
@@ -116,12 +114,12 @@ def make_diff_usage(diff: str) -> IdUsage:
         if not in_spec or not line.startswith("+"):
             continue
         added = line[1:]
-        if prefix_line := _PREFIX_LINE.match(added):
-            usage.prefixes.add(prefix_line.group(1))
-        elif heading := _REQUIREMENT_HEADING.match(added):
-            usage.add_requirement(heading[1], int(heading[2]))
-        elif scenario := _SCENARIO_LINE.match(added):
-            usage.add_scenario(scenario[1], int(scenario[2]))
+        if prefix_line := PREFIX_LINE.match(added):
+            usage.prefixes.add(prefix_line[1])
+        elif heading := REQUIREMENT_HEADING.match(added):
+            usage.add_requirement(*_parse_requirement_id(heading[1]))
+        elif scenario := _parse_scenario_line(added):
+            usage.add_scenario(*scenario)
     return usage
 
 
@@ -195,6 +193,7 @@ def find_prefix_users(
 def check_branch_ids(
     *,
     branch_specs: list[Spec],
+    base: IdUsage,
     main: IdUsage,
     others: IdUsage,
     branch_plan_ids: list[int],
@@ -203,12 +202,21 @@ def check_branch_ids(
     """Checks the IDs that the branch adds, and says how to renumber the spec IDs that break the
     rules.
 
-    The rules leave open the order of the IDs that a branch adds after the largest number in use,
-    so these only have to take the lowest numbers that main and the other open pull requests leave
-    free. The IDs under a new spec or a new requirement have to count from 1 in list order.
+    The branch adds the IDs that its specs have and base, the main it last merged, does not: main
+    may have taken the same IDs since. The rules leave open the order of the IDs that a branch
+    adds after the largest number in use, so these only have to take the lowest numbers that main
+    and the other open pull requests leave free. The IDs under a new spec or a new requirement
+    have to count from 1 in list order.
     """
     problems: list[str] = []
     old_id_to_new_id: dict[str, str] = {}
+
+    # Merging a main that took an ID the branch also added leaves the ID twice, and renaming
+    # would rename both.
+    problems.extend(
+        f"{spec_id} appears more than once in the specs; give the one this branch added the ID that `scripts/sdd/ids.sh next` prints, by hand"
+        for spec_id in _find_duplicate_ids(branch_specs)
+    )
 
     for plan_id in branch_plan_ids:
         if plan_id in plan_ids_used_elsewhere:
@@ -220,16 +228,16 @@ def check_branch_ids(
         if spec.prefix is None:
             problems.append(f"{spec.path} declares no prefix")
             continue
-        is_new_spec = spec.prefix not in main.prefixes
-        if is_new_spec and spec.prefix in others.prefixes:
+        is_new_spec = spec.prefix not in base.prefixes
+        if is_new_spec and spec.prefix in main.prefixes | others.prefixes:
             problems.append(
-                f"{spec.path} declares {spec.prefix}, which another open pull request also declares"
+                f"{spec.path} declares {spec.prefix}, which main or another open pull request also declares"
             )
 
         added_requirements = [
             requirement
             for requirement in spec.requirements
-            if requirement.id not in main.requirement_to_scenario_numbers
+            if requirement.id not in base.requirement_to_scenario_numbers
         ]
         added_numbers = [_parse_requirement_id(r.id)[1] for r in added_requirements]
         if is_new_spec:
@@ -257,13 +265,14 @@ def check_branch_ids(
                 )
                 scenario_numbers = requirement.scenario_numbers
             else:
-                main_numbers = main.get_scenario_numbers(requirement.id)
+                base_numbers = base.get_scenario_numbers(requirement.id)
                 scenario_numbers = [
-                    n for n in requirement.scenario_numbers if n not in main_numbers
+                    n for n in requirement.scenario_numbers if n not in base_numbers
                 ]
                 new_scenario_numbers = _make_lowest_free_numbers(
                     scenario_numbers,
-                    taken=main_numbers | others.get_scenario_numbers(requirement.id),
+                    taken=main.get_scenario_numbers(requirement.id)
+                    | others.get_scenario_numbers(requirement.id),
                 )
             if new_requirement != requirement.id:
                 old_id_to_new_id[requirement.id] = new_requirement
@@ -338,10 +347,32 @@ def _parse_requirement_id(requirement: str) -> tuple[str, int]:
     return match[1], int(match[2])
 
 
+def _parse_scenario_line(line: str) -> tuple[str, int] | None:
+    """Gives the requirement ID and the number of the scenario on a scenario line."""
+    scenario_line = SCENARIO_LINE.match(line)
+    scenario_id = SCENARIO_ID.match(scenario_line[1]) if scenario_line else None
+    return (scenario_id[1], int(scenario_id[2])) if scenario_id else None
+
+
+def _find_duplicate_ids(specs: list[Spec]) -> list[str]:
+    seen: set[str] = set()
+    duplicates: list[str] = []
+    for spec in specs:
+        for requirement in spec.requirements:
+            ids = [requirement.id] + [
+                f"{requirement.id}.{number}" for number in requirement.scenario_numbers
+            ]
+            for spec_id in ids:
+                if spec_id in seen and spec_id not in duplicates:
+                    duplicates.append(spec_id)
+                seen.add(spec_id)
+    return duplicates
+
+
 def _get_id_kind(text: str) -> str | None:
     if _REQUIREMENT_ID.match(text):
         return "requirement"
-    if _SCENARIO_ID.match(text):
+    if SCENARIO_ID.match(text):
         return "scenario"
     return None
 
@@ -380,9 +411,7 @@ def _read_specs(specs_root: Path, relative_to: Path) -> list[Spec]:
 
 
 def _read_collected(collected: Path) -> tuple[IdUsage, dict[int, IdUsage], list[dict]]:
-    main = make_spec_usage(
-        _read_specs(collected / "main" / _SPECS_DIRECTORY, collected / "main")
-    )
+    main = _read_spec_usage(collected / "main")
     pull_request_to_usage = {
         int(diff.stem): make_diff_usage(diff.read_text(encoding="utf-8"))
         for diff in sorted((collected / "open-pull-request-diffs").glob("*.diff"))
@@ -391,6 +420,10 @@ def _read_collected(collected: Path) -> tuple[IdUsage, dict[int, IdUsage], list[
         (collected / "pull-requests.json").read_text(encoding="utf-8")
     )
     return main, pull_request_to_usage, pull_requests
+
+
+def _read_spec_usage(tree: Path) -> IdUsage:
+    return make_spec_usage(_read_specs(tree / _SPECS_DIRECTORY, tree))
 
 
 def _rename_and_report(
@@ -474,6 +507,7 @@ def main() -> int:
         ]
         report = check_branch_ids(
             branch_specs=branch_specs,
+            base=_read_spec_usage(args.collected / "base"),
             main=main_usage,
             others=others,
             branch_plan_ids=branch_plan_ids,

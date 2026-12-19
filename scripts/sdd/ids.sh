@@ -32,8 +32,10 @@ git ls-files --cached --others --exclude-standard --deduplicate > "$collected/fi
 
 if [ "$command" != rename ]; then
     git fetch --quiet origin main
-    mkdir -p "$collected/main" "$collected/open-pull-request-diffs"
+    mkdir -p "$collected/main" "$collected/base" "$collected/open-pull-request-diffs"
     git archive origin/main docs/specs | tar -x -C "$collected/main"
+    # The main that the branch last merged, which tells the IDs the branch adds.
+    git archive "$(git merge-base origin/main HEAD)" docs/specs | tar -x -C "$collected/base"
     git ls-tree -r --name-only origin/main docs/plans > "$collected/main-plans.txt"
     branch="$(git branch --show-current)"
     gh pr list --state all --limit 100000 --json number,title,headRefName \

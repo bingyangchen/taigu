@@ -150,17 +150,29 @@ make_files_hash() {
 print_dev_image_inputs() {
     local image="$1"
     printf '%s\n' "$image/Dockerfile" scripts/build.sh
-    # Every source that a COPY names, other than another stage and the whole build context.
+    # Every source that a COPY before the last RUN names, other than another stage: a RUN can
+    # build from those. The files copied after it only ship as source, and compose.dev.yaml mounts
+    # each of them over its copy in dev.
     awk -v directory="$image/" '
+        $1 == "RUN" { last_run = NR }
         $1 == "COPY" && $0 !~ /--from=/ {
             first = 2
             while (first <= NF && $first ~ /^--/) first++
-            for (i = first; i < NF; i++) if ($i != ".") print directory $i
+            for (i = first; i < NF; i++) sources[NR] = sources[NR] " " directory $i
+        }
+        END {
+            for (line in sources) {
+                if (line + 0 < last_run) {
+                    count = split(sources[line], paths, " ")
+                    for (i = 1; i <= count; i++) print paths[i]
+                }
+            }
         }
     ' "$image/Dockerfile"
-    # The files that scripts/build.sh reads into build arguments.
     case "$image" in
+        # scripts/build.sh reads it into a build argument.
         frontend) echo frontend/.node-version ;;
+        # The scheduler image builds on the api-server image.
         scheduler) print_dev_image_inputs api-server ;;
     esac
 }

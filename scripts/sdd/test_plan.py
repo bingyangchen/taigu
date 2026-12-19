@@ -3,7 +3,7 @@ from plan import (
     FileChange,
     add_approval_link,
     find_implementation_start,
-    is_scenario_id_change_only,
+    is_id_change_only,
     parse_approval_commit,
     parse_plan,
     set_plan_status,
@@ -93,19 +93,37 @@ def test_parse_approval_commit_needs_the_plan_id() -> None:
             'test("[DEMO-R1.1, DEMO-R1.2] adds a record", () => {});\n',
             'test("adds a record", () => {});\n',
         ),
+        (
+            "# Deletes the cookie (ACCT-R12) whatever the response is.\n",
+            "# Deletes the cookie (ACCT-R10) whatever the response is.\n",
+        ),
     ],
 )
-def test_renaming_or_deleting_scenario_ids_is_an_id_change_only(
+def test_renaming_or_deleting_ids_is_an_id_change_only(old: str, new: str) -> None:
+    assert is_id_change_only(old, new)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (
+            '@pytest.mark.scenario("DEMO-R1.1")\ndef test_a():\n    assert 1\n',
+            '@pytest.mark.scenario("DEMO-R2.1")\ndef test_a():\n    assert 2\n',
+        ),
+        (
+            "def test_a():\n    pass\n",
+            '@pytest.mark.scenario("DEMO-R1.1")\ndef test_a():\n    pass\n',
+        ),
+        (
+            'test("adds a record", () => {});\n',
+            'test("[DEMO-R1.1] adds a record", () => {});\n',
+        ),
+    ],
+)
+def test_changing_code_or_adding_ids_is_more_than_an_id_change(
     old: str, new: str
 ) -> None:
-    assert is_scenario_id_change_only(old, new)
-
-
-def test_changing_a_test_body_is_more_than_an_id_change() -> None:
-    old = '@pytest.mark.scenario("DEMO-R1.1")\ndef test_a():\n    assert 1\n'
-    new = '@pytest.mark.scenario("DEMO-R2.1")\ndef test_a():\n    assert 2\n'
-
-    assert not is_scenario_id_change_only(old, new)
+    assert not is_id_change_only(old, new)
 
 
 def test_implementation_starts_at_the_first_change_outside_the_plan_stage() -> None:
@@ -125,6 +143,15 @@ def test_implementation_starts_at_the_first_change_outside_the_plan_stage() -> N
         ),
         FileChange("d", "api-server/main/demo/views.py", "x", "y"),
     ]
+    changes.insert(
+        2,
+        FileChange(
+            "b",
+            "api-server/main/demo/views.py",
+            "# DEMO-R1 says why.\n",
+            "# DEMO-R2 says why.\n",
+        ),
+    )
 
     assert find_implementation_start(changes) == "c"
     assert find_implementation_start(changes[:2]) is None

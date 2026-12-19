@@ -10,15 +10,13 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# A commit that changes only these, or only the scenario IDs that tests name, does not start the
-# implementation: the plan stage writes them.
+# A commit that changes only these, or only renames or deletes the requirement and scenario IDs
+# that other files name, does not start the implementation: the plan stage writes them.
 _PLAN_STAGE_DIRECTORIES = ("docs/plans/", "docs/specs/", "design/", "tests/manual/")
-_PYTEST_FILE = re.compile(r"(?:^|/)test_[^/]*\.py$")
-_FRONTEND_TEST_FILE = re.compile(r"\.(?:test|spec)\.[jt]sx?$")
 _SCENARIO_MARK_LINE = re.compile(r"^\s*@pytest\.mark\.scenario\(.*\)\s*$")
 _SCENARIO_ID = r"[A-Z]+-R\d+\.\d+"
 _TITLE_SCENARIO_IDS = re.compile(rf"\[{_SCENARIO_ID}(?:,\s*{_SCENARIO_ID})*\]\s*")
-_ANY_SCENARIO_ID = re.compile(_SCENARIO_ID)
+_ANY_ID = re.compile(r"[A-Z]+-R\d+(?:\.\d+)?")
 
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 _STATUS_LINE = re.compile(r"^status:.*$", re.MULTILINE)
@@ -45,11 +43,13 @@ class PlanSummary:
     has_open_questions: bool
 
 
-def is_scenario_id_change_only(old_text: str, new_text: str) -> bool:
-    """Tells whether a test file differs only in the scenario IDs it names, as when the plan
-    stage renames or deletes a scenario. Adding a scenario mark or ID passes too, so a commit that
-    only tags existing tests does not start the implementation."""
-    return _strip_scenario_ids(old_text) == _strip_scenario_ids(new_text)
+def is_id_change_only(old_text: str, new_text: str) -> bool:
+    """Tells whether a file differs only by renamed or deleted requirement and scenario IDs, as
+    when the plan stage renumbers or deletes them. A file that names more IDs than before, such as
+    a test that gets a scenario mark, is implementation work."""
+    return len(_ANY_ID.findall(new_text)) <= len(
+        _ANY_ID.findall(old_text)
+    ) and _strip_ids(old_text) == _strip_ids(new_text)
 
 
 def find_implementation_start(changes: list[FileChange]) -> str | None:
@@ -58,14 +58,10 @@ def find_implementation_start(changes: list[FileChange]) -> str | None:
     for change in changes:
         if change.path.startswith(_PLAN_STAGE_DIRECTORIES):
             continue
-        is_test = _PYTEST_FILE.search(change.path) or _FRONTEND_TEST_FILE.search(
-            change.path
-        )
         if (
-            is_test
-            and change.old_text is not None
+            change.old_text is not None
             and change.new_text is not None
-            and is_scenario_id_change_only(change.old_text, change.new_text)
+            and is_id_change_only(change.old_text, change.new_text)
         ):
             continue
         return change.commit
@@ -119,10 +115,11 @@ def add_approval_link(body: str, link_line: str) -> str:
     return "\n\n".join([paragraphs[0], link_line, *paragraphs[1:]]) + "\n"
 
 
-def _strip_scenario_ids(text: str) -> str:
+def _strip_ids(text: str) -> str:
+    # Deleting every ID of a mark or a title deletes the mark line or the bracket too.
     lines = [line for line in text.splitlines() if not _SCENARIO_MARK_LINE.match(line)]
     stripped = _TITLE_SCENARIO_IDS.sub("", "\n".join(lines))
-    return _ANY_SCENARIO_ID.sub("", stripped)
+    return _ANY_ID.sub("", stripped)
 
 
 def _has_open_questions(text: str) -> bool:

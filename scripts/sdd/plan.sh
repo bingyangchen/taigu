@@ -9,7 +9,8 @@
 #                                        working tree has changes, the plan is not a draft, or
 #                                        「還沒定案的問題」 is not empty.
 #   scripts/sdd/plan.sh started <NNNN>   Prints the commit that started the implementation, or
-#                                        nothing when it has not started.
+#                                        nothing when it has not started or the plan was never
+#                                        approved.
 #   scripts/sdd/plan.sh ready <NNNN>     Checks that the implementation can start.
 #   scripts/sdd/plan.sh deviation <NNNN> Prints how the plan and the specs differ from the approved
 #                                        ones, and which scope the doc review takes. Reads HEAD,
@@ -20,8 +21,6 @@
 
 set -euo pipefail
 source "$(dirname "$(realpath "$0")")/../common.sh"
-
-readonly PLAN_STAGE_PATHS=(docs/plans docs/specs design tests/manual)
 
 usage="Usage: $0 approve | started | ready | deviation | archive <NNNN>"
 command="${1:-}"
@@ -82,6 +81,13 @@ find_approval_commit() {
         fail "The PR body links no approval commit of plan $plan_id."
 }
 
+# Prints the tree that merging the two commits gives, with conflict markers in the files that
+# conflict, and then the paths of those files, one per line.
+merge_trees() {
+    # Exits with 1 when the merge conflicts, which is an answer here, not an error.
+    git merge-tree --write-tree --name-only --no-messages "$1" "$2" || [ $? -eq 1 ]
+}
+
 # Prints the commit that started the implementation, as references/plan.md defines it.
 find_implementation_start() {
     local approval_commit="$1"
@@ -99,8 +105,7 @@ find_implementation_start() {
                 rm -f "$work/changes/$index.old"
             git show "$commit:$path" > "$work/changes/$index.new" 2>/dev/null ||
                 rm -f "$work/changes/$index.new"
-        done < <(git diff-tree --no-commit-id -r --name-only "$commit" -- . \
-            $(printf ":(exclude)%s " "${PLAN_STAGE_PATHS[@]}"))
+        done < <(git diff-tree --no-commit-id -r --name-only "$commit")
     done
     run_plan_py find-start /work/changes
 }
@@ -133,7 +138,15 @@ approve() {
 }
 
 started() {
+    local plan
     git fetch --quiet origin main
+    plan="$(find_plan)"
+    fetch_pull_request_body
+    if ! run_plan_py approval-commit /work/body.md "$plan_id" > /dev/null &&
+        [ "$(describe_plan "$plan" status)" = draft ]; then
+        # The implementation starts after an approval, and this plan has none yet.
+        return
+    fi
     find_implementation_start "$(find_approval_commit)"
 }
 
@@ -142,6 +155,8 @@ ready() {
     local approval_commit
     local dependency
     local archived
+    local commit
+    local merged_tree
     local -a problems=()
     git fetch --quiet origin main
     if [ "$(gh pr view --json state --jq .state 2>/dev/null)" != OPEN ]; then
@@ -160,12 +175,16 @@ ready() {
     elif [ -z "$(find_implementation_start "$approval_commit")" ]; then
         # Once the implementation starts, references/implement.md step 3 governs plan changes.
         if [ -n "$(git log --no-merges --format=%h "$approval_commit..HEAD" --not origin/main \
-            -- docs/plans docs/specs)" ]; then
-            problems+=("Commits after the approval commit change docs/plans/ or docs/specs/: modify the plan as references/plan.md「修改 Plan」says.")
+            -- docs/specs "$plan")" ]; then
+            problems+=("Commits after the approval commit change $plan or docs/specs/: modify the plan as references/plan.md「修改 Plan」says.")
         fi
         for commit in $(git rev-list --merges "$approval_commit..HEAD" --not origin/main); do
-            if [ -n "$(git diff-tree --cc --name-only "$commit" -- docs/plans docs/specs | tail -n +2)" ]; then
-                problems+=("Merge $commit resolves a conflict in docs/plans/ or docs/specs/, which changes the plan: modify it as references/plan.md「修改 Plan」says.")
+            # A merge changes the plan when its result differs from what git merges by itself:
+            # a resolved conflict, or one side's changes dropped. `git diff-tree --cc` would miss
+            # the second and also list files that merged cleanly.
+            merged_tree="$(merge_trees "$commit^1" "$commit^2" | head -n 1)"
+            if ! git diff --quiet "$merged_tree" "$commit" -- docs/specs "$plan"; then
+                problems+=("Merge $commit resolves $plan or docs/specs/ differently from git's own merge, which changes the plan: modify it as references/plan.md「修改 Plan」says.")
             fi
         done
     fi
@@ -192,6 +211,7 @@ deviation() {
     local approval_base
     local expected_tree
     local main_touched_specs
+    local merge_output
     local spec_deviation
     git fetch --quiet origin main
     plan="$(find_plan)"
@@ -213,7 +233,9 @@ deviation() {
     echo
     echo "## The specs, against the approved ones with the main merged in since"
     # What the branch would hold without deviations: the approval commit merged with that main.
-    if expected_tree="$(git merge-tree --write-tree "$approval_commit" "$main_in_branch" 2>/dev/null)"; then
+    merge_output="$(merge_trees "$approval_commit" "$main_in_branch")"
+    expected_tree="$(head -n 1 <<< "$merge_output")"
+    if ! tail -n +2 <<< "$merge_output" | grep -q '^docs/specs/'; then
         spec_deviation="$(git diff "$expected_tree" HEAD -- docs/specs)"
         echo "$spec_deviation"
     else

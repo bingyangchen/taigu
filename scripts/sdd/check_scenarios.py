@@ -16,6 +16,13 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from spec_syntax import (
+    REQUIREMENT_HEADING,
+    SCENARIO_ID,
+    SCENARIO_LINE,
+    parse_lines_outside_code,
+)
+
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 _SPECS_DIRECTORY = Path("docs/specs")
 _PYTEST_DIRECTORIES = (Path("api-server"), Path("scheduler"))
@@ -25,12 +32,8 @@ _PLANS_DIRECTORY = Path("docs/plans")
 _MARKDOWN_FILE = re.compile(r"\.md$")
 _TEST_FILE = re.compile(r"^test_.*\.py$")
 
-_FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
-_REQUIREMENT_HEADING = re.compile(r"^### ([A-Z]+-R\d+)(?: |$)")
-_SCENARIO_LINE = re.compile(r"^- (\S+) (.+)$")
 _SCENARIO_FIRST_DETAIL = re.compile(r"^\s+- 前提[:：]")
 _SCENARIO_ID_LIKE = re.compile(r"^- [A-Z]+-R\d+\.\d")
-_SCENARIO_ID = re.compile(r"^([A-Z]+-R\d+)\.[1-9]\d*$")
 _MANUAL_HEADING = re.compile(r"^## (\S+) (.+)$")
 _PLAN_FILE = re.compile(r"^\d{4}-.*\.md$")
 
@@ -205,7 +208,7 @@ def _parse_scenarios(
         if text.strip()
     ]
     for index, (line_number, text) in enumerate(lines):
-        heading = _REQUIREMENT_HEADING.match(text)
+        heading = REQUIREMENT_HEADING.match(text)
         if heading is not None:
             requirement_id = heading.group(1)
             if requirement_id in requirement_id_to_line:
@@ -229,8 +232,8 @@ def _parse_scenarios(
             _SCENARIO_FIRST_DETAIL.match(next_text) or _SCENARIO_ID_LIKE.match(text)
         ):
             continue
-        scenario_line = _SCENARIO_LINE.match(text)
-        id_match = _SCENARIO_ID.match(scenario_line.group(1)) if scenario_line else None
+        scenario_line = SCENARIO_LINE.match(text)
+        id_match = SCENARIO_ID.match(scenario_line.group(1)) if scenario_line else None
         if scenario_line is None or id_match is None:
             problems.append(
                 Problem(
@@ -300,7 +303,7 @@ def _parse_test_references(
             if (
                 isinstance(argument, ast.Constant)
                 and isinstance(argument.value, str)
-                and _SCENARIO_ID.match(argument.value)
+                and SCENARIO_ID.match(argument.value)
             ):
                 references.append(
                     ScenarioReference(test_file.path, argument.lineno, argument.value)
@@ -333,7 +336,7 @@ def _parse_manual_sections(
         if not text.startswith("## "):
             continue
         heading = _MANUAL_HEADING.match(text)
-        if heading is None or not _SCENARIO_ID.match(heading.group(1)):
+        if heading is None or not SCENARIO_ID.match(heading.group(1)):
             problems.append(
                 Problem(
                     manual_file.path,
@@ -355,34 +358,16 @@ def _parse_lines_outside_code(
 ) -> list[tuple[int, str]]:
     """Returns each line outside fenced code blocks, with its 1-based line number, and
     reports a code block that never closes."""
-    lines: list[tuple[int, str]] = []
-    opening_fence: str | None = None
-    opening_line_number = 0
-    for index, line in enumerate(markdown_file.text.split("\n")):
-        fence = _FENCE.match(line)
-        if opening_fence is None:
-            if fence is None:
-                lines.append((index + 1, line))
-            else:
-                opening_fence = fence.group(1)
-                opening_line_number = index + 1
-        elif _is_closing_fence(line.strip(), opening_fence):
-            opening_fence = None
-    if opening_fence is not None:
+    lines, unclosed_line_number = parse_lines_outside_code(markdown_file.text)
+    if unclosed_line_number is not None:
         problems.append(
             Problem(
                 markdown_file.path,
-                opening_line_number,
+                unclosed_line_number,
                 "The code block that starts here never closes, so the check skips every line after it",
             )
         )
     return lines
-
-
-def _is_closing_fence(stripped_line: str, opening_fence: str) -> bool:
-    return len(stripped_line) >= len(opening_fence) and stripped_line == (
-        opening_fence[0] * len(stripped_line)
-    )
 
 
 def _read_files(directory: Path, name_pattern: re.Pattern[str]) -> list[SourceFile]:
