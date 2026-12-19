@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Gives out and checks plan, requirement, and scenario IDs, and renames IDs, by the rules in
+# "檔案與 ID" in .agents/skills/sdd/references/spec-conventions.md and step 2 of
+# .agents/skills/sdd/references/plan.md. "main" is origin/main after a fetch, and the open pull
+# requests are those of other branches.
+#
+# Usage, from the repository root:
+#   scripts/sdd/ids.sh next-plan             Prints the next plan ID.
+#   scripts/sdd/ids.sh next <PREFIX>         Prints the next requirement ID of a prefix.
+#   scripts/sdd/ids.sh next <requirement ID> Prints the next scenario ID of a requirement.
+#   scripts/sdd/ids.sh check-prefix <PREFIX> Exits with 1 when main or an open pull request
+#                                            already declares the prefix.
+#   scripts/sdd/ids.sh check [--fix]         Checks the IDs that the branch adds. Exits with 1 when
+#                                            one breaks the rules, after printing how to renumber;
+#                                            with --fix, renumbers the spec IDs instead, and exits
+#                                            with 1 only for what it cannot renumber.
+#   scripts/sdd/ids.sh rename OLD=NEW ...    Renames IDs in every file but the archived plans.
+# Exits with 2 when the arguments are wrong.
+
+set -euo pipefail
+source "$(dirname "$(realpath "$0")")/../common.sh"
+
+load_env_vars
+check_env dev
+
+command="${1:?Usage: $0 next-plan | next <PREFIX or requirement ID> | check-prefix <PREFIX> | check [--fix] | rename OLD=NEW ...}"
+
+collected="$(mktemp -d)"
+trap 'rm -rf "$collected"' EXIT
+
+git ls-files --cached --others --exclude-standard --deduplicate > "$collected/files.txt"
+
+if [ "$command" != rename ]; then
+    git fetch --quiet origin main
+    mkdir -p "$collected/main" "$collected/open-pull-request-diffs"
+    git archive origin/main docs/specs | tar -x -C "$collected/main"
+    git ls-tree -r --name-only origin/main docs/plans > "$collected/main-plans.txt"
+    branch="$(git branch --show-current)"
+    gh pr list --state all --limit 100000 --json number,title,headRefName \
+        > "$collected/pull-requests.json"
+    for number in $(gh pr list --state open --limit 100000 --json number,headRefName \
+        --jq ".[] | select(.headRefName != \"$branch\") | .number"); do
+        gh pr diff "$number" > "$collected/open-pull-request-diffs/$number.diff"
+    done
+fi
+
+docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -T \
+    -v "$(pwd):/workspace" -v "$collected:/collected:ro" -e PYTHONDONTWRITEBYTECODE=1 \
+    api-server python /workspace/scripts/sdd/ids.py --root /workspace --collected /collected \
+    --branch "${branch:-}" --files /collected/files.txt "$@"
