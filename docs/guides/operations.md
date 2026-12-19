@@ -158,7 +158,7 @@ docker exec taigu-db-1 sh -c 'dropdb --username="$POSTGRES_USER" deploy_backup'
 
 ## Managing the Standard Whitelist
 
-Users on the whitelist get the Standard plan without paying (see BILL-R25 in `docs/specs/billing.md`).
+Users on the whitelist get the Standard plan without paying (see BILL-R25 in `docs/specs/capabilities/billing.md`).
 
 ```bash
 cd ~/taigu
@@ -174,7 +174,7 @@ Adding a user does not cancel their ECPay periodic charge. If `add` prints a war
 
 ## Managing Superusers
 
-Superusers can open the admin console at `/admin` (see ADMIN-R1 and ADMIN-R2 in `docs/specs/admin.md`). The user must have signed in to Taigu at least once, so that the account exists.
+Superusers can open the admin console at `/admin` (see ADMIN-R1 and ADMIN-R2 in `docs/specs/capabilities/admin.md`). The user must have signed in to Taigu at least once, so that the account exists.
 
 ```bash
 cd ~/taigu
@@ -190,10 +190,10 @@ make shell-api-server
 
 These commands fetch from the TWSE and TPEx websites, so they run by hand in production instead of as migrations. You can rerun one after it fails.
 
-- `backfill_securities_history`: run it after the retention period of daily closes (MKT-R9 in `docs/specs/market-data.md`) gets longer, to fill in the closes of the newly retained dates. It takes about 40 minutes per year of closes.
-- `backfill_securities_history {SECURITY_ID} ...`: run it for securities whose daily closes are missing because the backend fetched them from the wrong market, such as a security that moved from the OTC market to the listed market before `update_securities` followed its market (MKT-R10 in `docs/specs/market-data.md`). For each date in the retention period that a given security has no close for, it looks for the close in both markets.
-- `correct_market_indices_history --since {DATE}`: run it when the closing indices stored from a date on differ from the ones TWSE and TPEx publish, such as after a bug in the intraday index (MKT-R5 and MKT-R8 in `docs/specs/market-data.md`), to replace them from that date to today. It sends one request per market per month.
-- `backfill_security_types`: run it after the mapping from TWSE security categories to security types (MKT-R23 in `docs/specs/market-data.md`) starts covering a category it did not cover, to classify the stocks still unclassified. It reads the TWSE lists of listed and OTC securities.
+- `backfill_securities_history`: run it after the retention period of daily closes (MKT-R9 in `docs/specs/capabilities/market-data.md`) gets longer, to fill in the closes of the newly retained dates. It takes about 40 minutes per year of closes.
+- `backfill_securities_history {SECURITY_ID} ...`: run it for securities whose daily closes are missing because the backend fetched them from the wrong market, such as a security that moved from the OTC market to the listed market before `update_securities` followed its market (MKT-R10 in `docs/specs/capabilities/market-data.md`). For each date in the retention period that a given security has no close for, it looks for the close in both markets.
+- `correct_market_indices_history --since {DATE}`: run it when the closing indices stored from a date on differ from the ones TWSE and TPEx publish, such as after a bug in the intraday index (MKT-R5 and MKT-R8 in `docs/specs/capabilities/market-data.md`), to replace them from that date to today. It sends one request per market per month.
+- `backfill_security_types`: run it after the mapping from TWSE security categories to security types (MKT-R23 in `docs/specs/capabilities/market-data.md`) starts covering a category it did not cover, to classify the stocks still unclassified. It reads the TWSE lists of listed and OTC securities.
 
 ```bash
 cd ~/taigu

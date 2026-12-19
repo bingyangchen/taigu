@@ -67,4 +67,4 @@ Free 方案的額度限制每月新增的交易紀錄與現金股利紀錄合計
 | 試用期 | 每個 Taigu 帳號一次、免費使用 Standard 方案的期間，見 BILL-R2。 |
 | 白名單 | 開發者指定、不用付費就能使用 Standard 方案的使用者名單，見 BILL-R25。 |
 | Superuser | 開發者指定、可以使用後台的使用者，見 ADMIN-R1 與 ADMIN-R2。 |
-| 後台 | 只有 superuser 能使用的 `/admin` 底下的頁面，見 [admin.md](admin.md)。 |
+| 後台 | 只有 superuser 能使用的 `/admin` 底下的頁面，見 [admin.md](capabilities/admin.md)。 |
