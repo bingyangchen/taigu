@@ -657,22 +657,22 @@ sequenceDiagram
 
 | 能力 | 網址 | Spec |
 | --- | --- | --- |
-| 交易紀錄與現金股利 | `/`、`/records`、`/records/trade/new`、`/records/trade/:recordId/edit`、`/records/cash-dividend/new`、`/records/cash-dividend/:recordId/edit`、`/settings/data-controls` | [records.md](records.md) |
-| 持股 | `/`、`/market`、`/market/holding/:sid` | [holdings.md](holdings.md) |
-| 投資績效 | `/`、`/earning-analysis`、`/market`、`/market/:sid` | [performance.md](performance.md) |
-| 費用與稅 | `/`、`/handling-fee`、`/handling-fee/discounts/new`、`/handling-fee/discounts/:discountId/edit` | [handling-fees.md](handling-fees.md) |
-| 市場行情 | `/`、`/market-index`、`/search`、`/market`、`/market/:sid`，以及各編輯器的「股票」欄位 | [market-data.md](market-data.md) |
-| 個股詳情 | `/market/:sid`、`/market/holding/:sid`、`/market/favorites/:sid` | [stock-details.md](stock-details.md) |
-| 自選股 | `/market`、`/market/favorites/:sid` | [favorites.md](favorites.md) |
-| 買賣計畫 | `/plans`、`/plans/new`、`/plans/:planId/edit`、`/market` | [trade-plans.md](trade-plans.md) |
-| 前台導覽 | NAV-R2 列出的頁面 | [navigation.md](navigation.md) |
-| 帳號 | `/login`、`/settings`、`/settings/user-info`、`/settings/account-binding`，以及 ACCT-R18 適用的頁面 | [account.md](account.md) |
-| 方案與付款 | `/settings/current-plan` | [billing.md](billing.md) |
-| 問題回報 | `/settings`、`/settings/issue-report` | [issue-reports.md](issue-reports.md) |
-| 使用統計 | 要登入才能使用的頁面（見 ACCT-R3），後台 `/admin` 底下的頁面除外 | [usage-stats.md](usage-stats.md) |
-| 安裝 Taigu | NAV-R2 列出的頁面、`/settings`、`/welcome` | [app-install.md](app-install.md) |
-| 後台 | `/admin`、`/admin/usage`、`/admin/subscriptions`、`/admin/issue-reports`、`/settings` | [admin.md](admin.md) |
-| 公開頁面 | `/welcome`、`/privacy-policy`、`/terms-of-service`，以及其他找不到的網址 | [public-pages.md](public-pages.md) |
+| 交易紀錄與現金股利 | `/`、`/records`、`/records/trade/new`、`/records/trade/:recordId/edit`、`/records/cash-dividend/new`、`/records/cash-dividend/:recordId/edit`、`/settings/data-controls` | [records.md](capabilities/records.md) |
+| 持股 | `/`、`/market`、`/market/holding/:sid` | [holdings.md](capabilities/holdings.md) |
+| 投資績效 | `/`、`/earning-analysis`、`/market`、`/market/:sid` | [performance.md](capabilities/performance.md) |
+| 費用與稅 | `/`、`/handling-fee`、`/handling-fee/discounts/new`、`/handling-fee/discounts/:discountId/edit` | [handling-fees.md](capabilities/handling-fees.md) |
+| 市場行情 | `/`、`/market-index`、`/search`、`/market`、`/market/:sid`，以及各編輯器的「股票」欄位 | [market-data.md](capabilities/market-data.md) |
+| 個股詳情 | `/market/:sid`、`/market/holding/:sid`、`/market/favorites/:sid` | [stock-details.md](capabilities/stock-details.md) |
+| 自選股 | `/market`、`/market/favorites/:sid` | [favorites.md](capabilities/favorites.md) |
+| 買賣計畫 | `/plans`、`/plans/new`、`/plans/:planId/edit`、`/market` | [trade-plans.md](capabilities/trade-plans.md) |
+| 前台導覽 | NAV-R2 列出的頁面 | [navigation.md](capabilities/navigation.md) |
+| 帳號 | `/login`、`/settings`、`/settings/user-info`、`/settings/account-binding`，以及 ACCT-R18 適用的頁面 | [account.md](capabilities/account.md) |
+| 方案與付款 | `/settings/current-plan` | [billing.md](capabilities/billing.md) |
+| 問題回報 | `/settings`、`/settings/issue-report` | [issue-reports.md](capabilities/issue-reports.md) |
+| 使用統計 | 要登入才能使用的頁面（見 ACCT-R3），後台 `/admin` 底下的頁面除外 | [usage-stats.md](capabilities/usage-stats.md) |
+| 安裝 Taigu | NAV-R2 列出的頁面、`/settings`、`/welcome` | [app-install.md](capabilities/app-install.md) |
+| 後台 | `/admin`、`/admin/usage`、`/admin/subscriptions`、`/admin/issue-reports`、`/settings` | [admin.md](capabilities/admin.md) |
+| 公開頁面 | `/welcome`、`/privacy-policy`、`/terms-of-service`，以及其他找不到的網址 | [public-pages.md](capabilities/public-pages.md) |
 
 ## Data Model
 
