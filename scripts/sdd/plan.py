@@ -105,14 +105,20 @@ def parse_approval_commit(body: str, plan_id: str) -> str | None:
 
 
 def add_approval_link(body: str, link_line: str) -> str:
-    """Puts the link after the body's first paragraph, the plan's 目標, in place of an earlier
-    link."""
-    paragraphs = [
-        paragraph
-        for paragraph in re.split(r"\n\s*\n", body.strip("\n"))
-        if not paragraph.startswith(_APPROVAL_LINE_PREFIX)
-    ]
-    return "\n\n".join([paragraphs[0], link_line, *paragraphs[1:]]) + "\n"
+    """Replaces an earlier approval link where it is. When the body has none, puts the link after
+    the plan's 目標, which is everything before the body's first heading."""
+    lines = body.strip("\n").split("\n")
+    for index, line in enumerate(lines):
+        if line.startswith(_APPROVAL_LINE_PREFIX):
+            lines[index] = link_line
+            return "\n".join(lines) + "\n"
+    heading_index = next(
+        (index for index, line in enumerate(lines) if line.startswith("## ")),
+        len(lines),
+    )
+    goal = "\n".join(lines[:heading_index]).strip("\n")
+    rest = "\n".join(lines[heading_index:])
+    return "\n\n".join(part for part in (goal, link_line, rest) if part) + "\n"
 
 
 def _strip_ids(text: str) -> str:

@@ -429,10 +429,20 @@ def _read_specs(specs_root: Path, relative_to: Path) -> list[Spec]:
     ]
 
 
-def _read_collected(
-    collected: Path,
-) -> tuple[IdUsage, dict[int, IdUsage], list[str], list[dict]]:
-    main = merge_usages(
+@dataclass(frozen=True)
+class _Collected:
+    """What scripts/sdd/ids.sh collected from main and from the repository's pull requests."""
+
+    main_usage: IdUsage
+    pull_request_to_usage: dict[int, IdUsage]
+    main_plan_paths: list[str]
+    # The docs/plans/ files that the open pull requests add or change.
+    pull_request_plan_paths: list[str]
+    pull_requests: list[dict]
+
+
+def _read_collected(collected: Path) -> _Collected:
+    main_usage = merge_usages(
         [
             _read_spec_usage(collected / "main"),
             make_diff_usage(
@@ -447,14 +457,19 @@ def _read_collected(
     pull_request_to_usage = {
         number: make_diff_usage(diff) for number, diff in diffs.items()
     }
-    plan_paths = (collected / "main-plans.txt").read_text(encoding="utf-8").splitlines()
-    plan_paths += [
-        path for diff in diffs.values() for path in list_diff_plan_paths(diff)
-    ]
-    pull_requests = json.loads(
-        (collected / "pull-requests.json").read_text(encoding="utf-8")
+    return _Collected(
+        main_usage=main_usage,
+        pull_request_to_usage=pull_request_to_usage,
+        main_plan_paths=(collected / "main-plans.txt")
+        .read_text(encoding="utf-8")
+        .splitlines(),
+        pull_request_plan_paths=[
+            path for diff in diffs.values() for path in list_diff_plan_paths(diff)
+        ],
+        pull_requests=json.loads(
+            (collected / "pull-requests.json").read_text(encoding="utf-8")
+        ),
     )
-    return main, pull_request_to_usage, plan_paths, pull_requests
 
 
 def _read_spec_usage(tree: Path) -> IdUsage:
@@ -502,12 +517,12 @@ def main() -> int:
             _rename_and_report(args.root, args.files, old_id_to_new_id)
             return 0
 
-        main_usage, pull_request_to_usage, plan_paths, pull_requests = _read_collected(
-            args.collected
-        )
-        others = merge_usages(pull_request_to_usage.values())
+        collected = _read_collected(args.collected)
+        main_usage = collected.main_usage
+        others = merge_usages(collected.pull_request_to_usage.values())
+        plan_paths = collected.main_plan_paths + collected.pull_request_plan_paths
         if args.command == "next-plan":
-            titles = [pull_request["title"] for pull_request in pull_requests]
+            titles = [pull_request["title"] for pull_request in collected.pull_requests]
             sys.stdout.write(
                 f"{make_next_plan_id(parse_plan_ids(plan_paths, titles))}\n"
             )
@@ -519,7 +534,9 @@ def main() -> int:
             sys.stdout.write(f"{make_next_id(args.target, used)}\n")
             return 0
         if args.command == "check-prefix":
-            users = find_prefix_users(args.prefix, main_usage, pull_request_to_usage)
+            users = find_prefix_users(
+                args.prefix, main_usage, collected.pull_request_to_usage
+            )
             if users:
                 sys.stdout.write(
                     f"{args.prefix} is already declared on {', '.join(users)}\n"
@@ -529,12 +546,10 @@ def main() -> int:
 
         other_titles = [
             pull_request["title"]
-            for pull_request in pull_requests
+            for pull_request in collected.pull_requests
             if pull_request["headRefName"] != args.branch
         ]
-        main_plan_paths = set(
-            (args.collected / "main-plans.txt").read_text(encoding="utf-8").splitlines()
-        )
+        main_plan_paths = set(collected.main_plan_paths)
         # Archived ones count too: a plan's branch archives it before the PR is ready for review.
         branch_plan_ids = [
             int(match[1])

@@ -64,14 +64,33 @@ def test_set_plan_status_rejects_a_plan_without_status() -> None:
         set_plan_status("# 沒有 frontmatter\n", "approved")
 
 
-def test_add_approval_link_follows_the_goal_and_replaces_an_earlier_link() -> None:
-    old_link = _LINK.replace(_COMMIT, "f" * 40)
-    body = f"目標的段落。\n\n{old_link}\n\n## 需要你注意的地方\n\n- 一件事\n"
+def test_add_approval_link_follows_a_goal_of_several_paragraphs() -> None:
+    body = "目標的第一段。\n\n目標的第二段。\n\n## 需要你注意的地方\n\n- 一件事\n"
 
     changed = add_approval_link(body, _LINK)
 
-    assert changed == f"目標的段落。\n\n{_LINK}\n\n## 需要你注意的地方\n\n- 一件事\n"
+    assert changed == (
+        f"目標的第一段。\n\n目標的第二段。\n\n{_LINK}\n\n## 需要你注意的地方\n\n- 一件事\n"
+    )
+
+
+def test_add_approval_link_replaces_an_earlier_link_where_it_is() -> None:
+    old_link = _LINK.replace(_COMMIT, "f" * 40)
+    body = (
+        f"目標。\n\n{old_link}\n\n目標之後被移到這裡的段落。\n\n## 需要你注意的地方\n"
+    )
+
+    changed = add_approval_link(body, _LINK)
+
+    assert (
+        changed
+        == f"目標。\n\n{_LINK}\n\n目標之後被移到這裡的段落。\n\n## 需要你注意的地方\n"
+    )
     assert parse_approval_commit(changed, "0030") == _COMMIT
+
+
+def test_add_approval_link_ends_a_body_without_headings() -> None:
+    assert add_approval_link("目標。\n", _LINK) == f"目標。\n\n{_LINK}\n"
 
 
 def test_parse_approval_commit_needs_the_plan_id() -> None:

@@ -18,6 +18,10 @@ print_check_inputs() {
         prettier | stylelint | vitest | eslint) echo frontend ;;
         actionlint | zizmor) echo .github ;;
         shellcheck) printf '%s\n' "${SHELL_SCRIPT_PATHSPECS[@]}" .shellcheckrc ;;
+        *)
+            print_in_color "$RED" " ✗ print_check_inputs lists no inputs for the check '$1'." >&2
+            exit 1
+            ;;
     esac
 }
 
@@ -244,6 +248,10 @@ run_check() {
             print_in_color "$BLUE" "Running ShellCheck..."
             bash ./scripts/dev/lint-shell.sh
             printf "Passed!\n\n"
+            ;;
+        *)
+            print_in_color "$RED" " ✗ run_check has no way to run the check '$1'." >&2
+            exit 1
             ;;
     esac
 }

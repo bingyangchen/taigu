@@ -62,7 +62,7 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
 
 10. 使用者在對話裡核准 plan 之後：
     1. 如果分支上還有其他修改，先 commit。
-    2. 執行 `scripts/sdd/plan.sh approve NNNN`。這個 script 會把 plan 設成 `status: approved`，單獨 commit 這個修改並 push，再在 PR 內文「目標」那一段後面加上這個 commit 的連結。這個 commit 就是核准 commit：實作階段算偏差、實作的 review 檢查分支，都以它為準。
+    2. 執行 `scripts/sdd/plan.sh approve NNNN`。它建立的 commit 就是核准 commit：實作階段算偏差、實作的 review 檢查分支，都以它為準。
     3. 停下來，請使用者開一個新的 session 執行 `/sdd implement NNNN`。
 
     GitHub 不讓 PR 的作者核准自己的 PR，所以核准指的是使用者在對話裡說的話，而不是 GitHub 上的 review 或 PR 留言。
