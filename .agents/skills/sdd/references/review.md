@@ -9,12 +9,13 @@ The procedures run two kinds of review. Each procedure step names the review's i
 
 - Start a review only when every agreed edit is in place and no question about the scope of the work is waiting for the user's answer.
 - "The branch's changes" means the working tree compared with the point where the branch left `main`: `git diff $(git merge-base main HEAD)`.
-- Before each round of either review, run a prose review. It reads the edits to documents since the previous round's commit, whichever review that round belonged to. If the branch has had no round yet, it reads every document the branch adds or changes. When the last review loop of a procedure step stops, run the prose review once more only if a document changed after the commit of that loop's last round.
+- "A round's commit" is the commit made right before that round starts. "The edits since a round's commit" are the branch's own edits after it, without anything a merge of `main` brought in. If `main` has not been merged into the branch since that commit, they are `git diff <that commit>`.
+- Before each round of either review, run a prose review. It reads the edits to documents since the previous round's commit, whichever review that round belonged to. If the branch has had no round yet, it reads the branch's changes to documents. When the last review loop of a procedure step stops, run the prose review once more only if a document changed after the commit of that loop's last round.
 - Use a writing skill for the documents' language if this environment offers one; otherwise review the text yourself. The prose review never changes what a rule, scenario, or decision says:
   - Drop every prose review finding that would change what one says.
   - When the prose review finds text that can be read two ways, reword it so that it says only the meaning already decided.
-  - When that meaning was never decided, ask the user. Their answer is an edit like any other. If the step's last review loop has already stopped, reopen that loop with another round.
-- Before each round starts, once its prose review is done, commit every change on the branch, including new files (`git add -A`), with a message that names the review and the round, such as `Doc review round 2`, and push it. "The edits since the commit that the previous round made", which the next round reviews, are `git diff <that commit>`.
+  - When that meaning was never decided, ask the user. Their answer is an edit like any other.
+- Before each round starts, and after its prose review, commit every change on the branch, new files included (`git add -A`), with a message that names the review and the round, such as `Doc review round 2`. Push that commit.
 - Tell every reviewer not to report word choice, phrasing, or punctuation: the reviews check substance, and the prose review checks how the text reads.
 
 ## Running a Doc Review
@@ -26,25 +27,31 @@ The procedures run two kinds of review. Each procedure step names the review's i
 - Check every finding against the documents and code. Never drop a finding silently: for each one you reject, tell the user why in one sentence that cites what shows it does not hold, such as the file and line that already handles the situation, or a check you ran and its result.
 - If resolving findings changes the meaning of spec text, start a new round with fresh sub-agents and no inherited conversation. Each new round runs two sub-agents in parallel, because a sub-agent that starts from the previous report spends its attention on the earlier findings and misses new problems in the edits:
   - The verification sub-agent gets every earlier finding that is still open, verbatim, taken from the report that first reported it (round 1's report, or the discovery report of a later round). A finding is still open when it held, no verification report has called it resolved, and it was not settled without a fix. A finding is settled without a fix when you set it aside as adding nothing, kept it under an option that "Handling Findings" allows, or the user left it as it is or recorded it elsewhere. For a finding that an earlier verification report called not resolved or partly resolved, the sub-agent also gets the latest such report's statement of what is still unresolved. It gets them together with the round's inputs, and reports under each finding's number whether it is resolved, partly resolved, or not resolved. For a resolved finding, it writes only the number and `resolved`, with no reasoning. For one not resolved or partly resolved, it also states what is still unresolved; when the finding described a situation in which the specs go wrong, it states this as such a situation. It does not look for new findings.
-  - The discovery sub-agent gets every input that the procedure step names and the checklist, but not the previous report or any summary of earlier rounds. Only the changes it reviews differ: they are the edits since the commit that the previous round made, as "Both Reviews" describes. These edits replace the changes that the procedure step names, and they include edits to every file of the round, not only `docs/specs/`, such as the plan file and drafts.
+  - The discovery sub-agent gets every input that the procedure step names and the checklist, but not the previous report or any summary of earlier rounds. Only the changes it reviews differ: they are the edits since the previous round's commit, as "Both Reviews" describes. These edits replace the changes that the procedure step names, and they include edits to every file of the round, not only `docs/specs/`, such as the plan file and drafts.
 
   Keep previous findings and fix summaries in the parent agent. A discovery finding that repeats an earlier finding the user already decided needs no new decision: tell the user so in one line. Unless the edits since then change what the evidence shows, reject a discovery finding that repeats one you rejected in an earlier round, with the same evidence, and tell the user in one line that you did. Handle every other discovery finding as new.
 
-- The loop stops once a round leaves no finding that holds, belongs to the changes rather than being pre-existing, and is a Wrong Behavior finding that is not rare. Such a finding may be new, or an earlier one that the verification sub-agent reports as not resolved or partly resolved. A finding settled without a fix, as the verification item above defines it, such as one the user decided to record in `roadmap.md`, does not count. Once the loop stops, start no further round, even if the round reported other findings, except a round that the prose review or a code review fix starts, which reopens the loop under this stop rule. A reviewer always finds something, and turning every gap into a rule pulls implementation details into the spec, which creates the next round's gaps. So in every round, and in the last one, a finding that asks the specs to gain a rule or scenario they should not hold, such as which field has focus or a boundary that mirrors one with a scenario, adds nothing, as the first case of "Handling Findings" describes.
+- The loop stops after a round in which no finding meets all three of these:
+  - It holds.
+  - It belongs to the changes; it is not pre-existing.
+  - It is a Wrong Behavior finding about a situation that is not rare.
+
+  The finding may be new, or an earlier one that the verification sub-agent reports as not resolved or partly resolved. A finding settled without a fix, as the verification item above defines it, such as one the user decided to record in `roadmap.md`, does not count.
+
+- Once the loop has stopped, start no further round, even if its last round reported other findings. The one exception is a later edit in the same procedure step that changes the meaning of spec text, such as a fix for a code review finding or the user's answer to a prose review question. Review that edit in one more round before the next round of either review starts, or before the step ends if no round follows. The round's changes are the edits under `docs/specs/` since the previous round's commit, whichever review that round belonged to, and its other inputs are the ones the procedure step names. It reopens the loop under the same stop rule.
+- A reviewer always finds something. Turning every gap into a rule pulls implementation details into the spec, and those details create the next round's gaps. So in every round, the last one included, a finding that asks the specs to gain a rule or scenario they should not hold, such as which field has focus or a boundary that mirrors one with a scenario, adds nothing, as the first case of "Handling Findings" describes.
 
 ## Code Review
 
 Run the Code Review Loop of the `software-architect` skill: its aspects, rounds, prompts, report formats, and stop condition apply as that skill describes. If this environment does not offer that skill, stop and tell the user. When you write each aspect's prompt:
 
-- The command that gives the scope is the one for the branch's changes, as "Both Reviews" describes, and the Verification's command for your fixes is the one for the edits since the commit that the previous code review round made.
+- The command that gives the scope is the one for the branch's changes, as "Both Reviews" describes, and the Verification's command for your fixes is the one for the edits since the previous code review round's commit.
 - Give both aspects the procedure step's inputs. The Spec Review aspect takes them as its requirements.
 - Give the Standard Review aspect the items under "What the Standard Review Aspect Adds".
 - Give the Spec Review aspect the items under "What the Spec Review Aspect Checks".
 - Give both aspects the items on recorded choices and on rare situations in "Reporting Findings", and tell them to report a problem that they see in the code the branch touches even when `main` already has it.
 
 The code review's reports do not mark a finding as pre-existing or rare: decide both yourself, by the definitions in "Reporting Findings", before handling the finding.
-
-If resolving a code review finding changes the meaning of spec text, run a doc review round with the edits under `docs/specs/` since the commit that the code review round made as the changes, and the doc review inputs that the procedure step names, before the next code review round.
 
 ### What the Standard Review Aspect Adds
 
