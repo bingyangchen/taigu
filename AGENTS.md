@@ -5,7 +5,7 @@ This file defines project-level guidance for coding agents working in this repos
 ## Language
 
 - Write code, identifiers, code comments, and commit messages in English.
-- Write the README, the guides in `docs/guides/`, and agent skills in English, except the `sdd` skill's templates, which follow the language of the documents they produce.
+- Write the README, the guides in `docs/guides/`, and agent skills in English, except the `sdd` skill, which is written in Traditional Chinese (Taiwan usage).
 
 ## Spec-Driven Development
 

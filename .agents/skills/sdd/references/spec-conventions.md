@@ -1,110 +1,149 @@
-# Spec Conventions
+# Spec 慣例
 
-These conventions cover the capability specs, `architecture.md`, the code comments that record a technical decision, constraint, or mechanism that code must keep, or tested behavior, the tests that name scenarios, and `tests/manual/`. The requirement format is in `templates/spec.md`.
+本檔的慣例涵蓋以下幾種東西：
 
-## Files and IDs
+- 能力的 spec。
+- `architecture.md`。
+- 程式碼註解：記錄實測行為的，以及記錄程式碼必須維持的技術決策、限制或機制的。
+- 標註情境的測試。
+- `tests/manual/`。
 
-- One spec file per product capability that a user would recognize (`trade-records.md`, `billing.md`), not per page or technical module. Split a file into smaller capabilities when it grows too large.
-- A new spec file gets a row in the capability map of `architecture.md` that links it.
-- The frontmatter declares `prefix` (for example `TRADE`), and every requirement in the file uses it. Never change it, even if the file is renamed, so existing IDs stay valid. A new spec file, including one split from another, declares a prefix that no spec on `main` and no spec change of an open PR uses. Splitting a file also does the following:
-  - Renumber the requirements moved into it under that prefix in their order in the new file, and number each one's scenarios from 1.
-  - In the same PR, rename the matching scenario IDs in tests and `tests/manual/` sections, and every reference to the old IDs in specs and in the plans and specs of open PRs.
-- Requirement IDs are `<PREFIX>-R<n>`.
-- A new requirement or scenario takes one more than the largest number its prefix or requirement has in `docs/specs/` on `main` and in the spec changes of every open PR, for example `grep -rhoE 'TRADE-R9\.[0-9]+' docs/specs` on `main`, plus the same grep over the diff of each open PR that changes `docs/specs/`. Open PRs count because a plan or a change claims its numbers on its branch before they reach `main`.
-- Scenario IDs are `<requirement ID>.<n>` and start the scenario's line, followed by the scenario's name, as in `- TRADE-R8.11 在手機上刪除紀錄`. Plans, PR bodies, tests, and `tests/manual/` refer to a scenario by its ID, so a grep for the ID from any of them finds the scenario. Number a new requirement's scenarios from 1 in order. A scenario added to an existing requirement takes the next number as above, wherever it goes in the list.
-- The requirement and scenario IDs that a branch adds are not final until its PR merges: whenever the branch adds or removes one, renumber the IDs it added so they have no gaps:
-  - In a new spec or under a new requirement, they run from 1 in list order.
-  - Elsewhere, they start at one more than the largest number that `docs/specs/` on `main` and the other open PRs have for that prefix or requirement.
+需求的格式寫在 `templates/spec.md`。
 
-  Update every reference to them at the same time, in the plan, the specs, tests, and `tests/manual/` on the branch. If two branches still claim the same ID before either reaches a spec on `main`, the later of the two to merge renumbers its own IDs, along with every reference to them on its branch.
+## 檔案與 ID
 
-- Once an ID is in a spec on `main`, never renumber it, even while a branch modifies it, except when its requirement moves to a split-off spec: a scenario keeps its ID when its content changes, and a removed scenario leaves a gap, so a test that names an ID keeps pointing at the scenario it was written for.
+- 每項使用者認得出來的產品能力寫成一份 spec 檔（`trade-records.md`、`billing.md`），而不是每個頁面或每個技術模組一份。檔案太大時，拆成幾項比較小的能力。
+- 新的 spec 檔要在 `architecture.md` 的「能力與網址對照」表加一列，連到這份 spec。
+- Frontmatter 要宣告 `prefix`（例如 `TRADE`），檔案裡的每條需求都用這個 prefix。
+- 即使檔案改名，也不要改 prefix，這樣既有的 ID 才會繼續有效。
+- 新的 spec 檔，包括從其他檔案拆出來的，要宣告一個 `main` 上的 spec 和 open PR 的 spec 修改都沒用過的 prefix。
+- 拆檔時還要做以下的事：
+  - 搬到新檔案的需求，用新的 prefix、依它們在新檔案裡的順序重新編號，每條需求底下的情境都從 1 開始編號。
+  - 在同一個 PR 裡，把測試與 `tests/manual/` 段落裡對應的情境 ID 改成新的 ID，也把這個分支上的 spec，以及 open PR 的 plan 與 spec 裡引用舊 ID 的地方，都改成新的 ID。
+- 需求 ID 的格式是 `<PREFIX>-R<n>`。
+- 新增需求或情境時，編號的取法如下：新需求的編號，取這個 prefix 目前最大的需求編號再加 1；新情境的編號，取這條需求目前最大的情境編號再加 1。「目前最大」要同時看 `main` 上的 `docs/specs/`，以及每個 open PR 的 spec 修改。例如在 `main` 上執行 `grep -rhoE 'TRADE-R9\.[0-9]+' docs/specs`，再對每個改到 `docs/specs/` 的 open PR 的 diff 做同樣的 grep。Open PR 也要算進來，因為 plan 或 change 在編號進到 `main` 之前，就已經在自己的分支上用掉這些編號了。
+- 情境 ID 的格式是 `<需求 ID>.<n>`，放在情境那一行的開頭，後面接情境名稱，例如 `- TRADE-R8.11 在手機上刪除紀錄`。Plan、PR 內文、測試與 `tests/manual/` 都用 ID 指稱情境，所以從其中任何一處 grep 那個 ID，都找得到情境。
+- 新需求的情境依序從 1 開始編號；加到既有需求的情境，不論放在清單的哪個位置，都照上面的方式取下一個編號。
+- 分支新增的需求 ID 與情境 ID，在 PR merge 之前都可能再變動。每當分支新增或刪除 ID，都要重新編號分支新增的 ID，讓編號沒有空缺：
+  - 新的 spec 或新的需求底下的 ID，依清單順序從 1 開始。
+  - 其他情況的 ID，從這個 prefix 或這條需求目前最大的編號再加 1 開始；「目前最大」要看 `main` 上的 `docs/specs/` 與其他 open PR。
 
-## Who Does What
+  重新編號時，同時更新分支上的 plan、spec、測試與 `tests/manual/` 裡每個引用這些 ID 的地方。如果兩個分支各自新增了同一個 ID，而且都還沒進到 `main` 的 spec，比較晚 merge 的那個要重新編號自己的 ID，並更新分支上每個引用這些 ID 的地方。
 
-Name the component that does each thing. When spec text says what the system does, such as accepting or rejecting a request, recording, computing, or deleting data, fetching from an outside service, or deciding where to send the user, the subject is one of these:
+- ID 一旦進到 `main` 的 spec，就不要再重新編號，即使有分支正在修改它也一樣。唯一的例外，是需求搬到拆出去的 spec 時。所以情境內容改變時，保留原本的 ID；情境被刪掉時，留下空號。這樣標註某個 ID 的測試，才會一直指向它當初要驗證的情境。
 
-- `前端`: the React app in `frontend/`.
-- `後端`: the Django service in `api-server/` together with the cron jobs that scheduler runs, which are its management commands.
+## 由誰負責
 
-When both components take part, give each part its own subject. The reason: where a rule runs decides whether it holds for a request sent from outside the frontend, what happens when one side fails, and which test level can verify it, and `Taigu` as the subject hides all three. The following words have narrower uses:
+Spec 要寫出每件事是哪個元件做的。當 spec 文字寫的是系統做了什麼，例如接受或拒絕 request、記錄、計算或刪除資料、從外部服務抓資料，或決定要把使用者帶到哪裡，主詞要用以下其中之一：
 
-- A sentence about what the screen shows, such as 「畫面換到登入頁」, needs no subject, because only the frontend draws screens.
-- `api-server` is only the name of the service, always in backticks: its container, its directory, the service diagram in `architecture.md`, and text that has to tell it apart from scheduler, such as deployment. The same goes for `frontend`.
-- `Taigu` is only the product's name: what the user opens, uses, or holds an account in, and its pages and URLs. It is never the subject that does something or has a state; write the state itself, as in 「這檔股票還沒有價格」.
-- `瀏覽器` is only the user's browser: what the user does with it, what the browser itself does, such as keeping an HTTP-only cookie that the frontend's JavaScript cannot read, and the browser that a login or locally stored data belongs to.
-- `伺服器` and `系統` are not used for either component.
+- `前端`：`frontend/` 裡的 React app。
+- `後端`：`api-server/` 裡的 Django 服務，以及 scheduler 執行的 cron job（也就是後端的 management command）。
 
-The rule covers the specs, `architecture.md`, a plan's "做法要點", a change's "做法", `roadmap.md`, and `tests/manual/`. The positioning, target users, scope, and non-goals in `product.md`, `ui-guidelines.md`, and "功能願景" in `roadmap.md` describe the intended product, where the split between the components may not be decided yet, so they may use `Taigu` as the subject.
+兩個元件都有參與時，各自負責的部分各寫各的主詞。原因是規則在哪裡執行，決定了三件事：不是從前端送來的 request 是否也受這條規則限制、前端或後端其中一邊失敗時會怎樣，以及要用哪一種層級的測試才能驗證。用 `Taigu` 當主詞，這三件事都會看不出來。
 
-## What a Spec Holds
+以下是其他關於主詞與用詞的規定：
 
-- A spec holds only the rules that do at least one of the following, because tests and reviews check every rule a spec holds, and each extra detail becomes one more scenario to test and one more gap for the next review:
-  - Decides what is stored, or a number the screen shows, such as an amount or a share count.
-  - Blocks or allows an action, or decides which screen the user ends up on.
-  - Keeps the user from losing what they entered or from saving a wrong record, such as Enter submitting a half-filled form.
-  - Carries out a decision that the spec records as a rationale, such as one from a plan's "決策".
-  - Records an exception to a 預設 rule of `ui-guidelines.md`, which that file requires the capability's spec to record.
+- 描述畫面顯示什麼的句子，例如「畫面換到登入頁」，不需要主詞，因為只有前端會畫畫面。
+- `api-server` 只在以下地方當作這個服務的名稱使用，而且一律放在反引號裡：它的 container、它的目錄、`architecture.md` 的服務圖，以及需要和 scheduler 分開講的內容，例如部署。`frontend` 也一樣。
+- `Taigu` 只當作產品名稱，用在以下地方：使用者打開、使用或在上面有帳號的產品，以及它的頁面與網址。不要讓 `Taigu` 當執行動作的主詞，也不要說 Taigu 處於什麼狀態，而是直接寫出狀態本身，例如「這檔股票還沒有價格」。
+- `瀏覽器` 只指使用者的瀏覽器：使用者用瀏覽器做的事、瀏覽器本身做的事（例如保存前端 JavaScript 讀不到的 HTTP-only cookie），以及登入或存在本機的資料屬於哪個瀏覽器。
+- 不用 `伺服器` 或 `系統` 指這兩個元件。
 
-  Leave every other detail of a screen to the draft and the code: which element has focus, keyboard behavior inside one control that follows the platform's convention, whether an input ignores a keystroke or shows an error for it, placeholder and empty-state copy, which fields a hint or summary lists and in what order, and what a small viewport hides. A detail on this list that also does one of the things above stays in the spec, such as an ignored keystroke that turns 1.5 into 15, or a delete action that a phone screen hides. A rule that `ui-guidelines.md` already states, such as moving focus to the first field with an error, is not written again either.
+這些規則適用於 spec、`architecture.md`、plan 的「做法要點」、change 的「做法」、`roadmap.md` 與 `tests/manual/`。`product.md` 的定位、目標使用者、範圍與不做的事、`ui-guidelines.md`，以及 `roadmap.md` 的「功能願景」，描述的是預期中的產品，各元件怎麼分工可能還沒決定，所以可以用 `Taigu` 當主詞。
 
-- When the rules, or a glossary row in `product.md` that they use, need a name for a set of records that no screen names, such as every security the backend knows of, name its table, as in `` `security` table ``, instead of coining a glossary term for it, because a reader would otherwise have to learn that the term means that table. The table's columns and other implementation details stay in the code.
-- Give a boundary of a rule its own scenario only where an implementation could plausibly get that boundary wrong, such as where a running total drops below zero or how an amount is rounded. A boundary that mirrors one that already has a scenario, such as the lower limit of a range whose upper limit has one, gets no scenario.
-- Write no scenario that another scenario already covers: one that takes the same branch of the rule as an existing scenario, or one whose 動作 and 結果 another scenario contains with one more step or condition on the same path. For example, saving the name 「小明」 adds nothing beside saving 「 小明 」 and seeing 「小明」, and a page that loads once the network is back adds nothing beside one that still loads after the first request fails. Keep the scenario that checks more.
-- Every requirement has at least one scenario. A scenario's 前提 and 結果 name only what the spec holds, such as a list with no records rather than the list's empty-state copy. When you remove a rule or a scenario, search the other specs and `tests/manual/` for text that quotes or cites it.
-- State each rule in one place: the requirement whose topic it is, which also holds the scenarios that test it. Anywhere else, including other specs and `architecture.md`, cite it by ID in one clause, without restating its conditions and details or narrowing it to some of its cases. A requirement that cites another requirement or a section of `ui-guidelines.md` gets no scenario for the cited rule, even where that rule applies to its own screen. A test written for the citing requirement that checks the cited rule there carries a scenario ID only if it asserts all or part of the 結果 of a scenario of the requirement that states the rule; "Verifying Scenarios" says when the rest needs a manual check. A spec's opening summary, a glossary definition, and a flowchart or state diagram may describe a rule in general terms, but leave its conditions and details to the requirement. The positioning, target users, scope, and non-goals in `product.md`, and `ui-guidelines.md`, describe the intended product, so what they state does not count as a restatement.
-- Draw a Mermaid diagram wherever it clearly makes the rules easier for a person to understand, however few conditions they have, for example: states that change into one another (`stateDiagram-v2`), a decision with several branches (`flowchart`), or the order of requests between the frontend, the backend, and outside services (`sequenceDiagram`). Put the diagram before the rules it summarizes, name its states, branches, and steps with the terms the spec defines, and write under it, in a sentence, whatever it leaves out. The rules and scenarios stay in text, because tests and `tests/manual/` sections refer to them by ID; the diagram describes the rules in general terms, as the previous item allows.
-- Specs never defer work. When a plan leaves an issue for a later stage, record it in that stage's line in `roadmap.md`, as `references/roadmap-conventions.md` describes. A cost written in a rationale reads as accepted, so a later plan that removes it would have to treat that as reversing a decision.
-- A technical decision, constraint, or mechanism that code must keep is recorded where everyone who must keep it will read it, including whoever writes code that does not exist yet:
-  - In a comment beside the code, when only existing code must keep it and every change to that code passes through one place: the one file it is about, or the state or constant that the files share. The comment goes away with the code. A rationale there is plain comment text with the code it explains, and one that comes from a plan ends with the archived plan's path. Code that states the contract itself, such as one shared constant, needs no comment for it.
-  - Otherwise in `architecture.md`, for example the shape of the system, such as its services, its deployment, and its data model, where the data model records what the models do not show, such as a field's unit, what a value means, which job writes or deletes a table's rows, and a rule that every new table follows; a mechanism that spans layers or services, such as holdings computed both in the frontend and in the backend; a rule that code not written yet must follow, such as a marker every new page or field sets; and a decision about a file that cannot hold a comment, such as a JSON config.
+## Spec 寫哪些東西
 
-  A behavior decision stays in its capability spec, wherever its code is. `architecture.md` also holds the capability map, which lists each capability's URLs and the spec that describes it, because which spec covers a page cannot be read from the code. It restates a command, config value, or identifier from the code only as context for one of its records.
-- Tested behavior of a browser or an outside service is recorded only beside the decision, constraint, or mechanism that rests on it, wherever that is recorded, as its result and where it was seen: the browser and its version, or the outside service and its environment, so a reader can tell when to test it again. A check that something works, and the date, steps, and measurements of a test, are not recorded, except a number that explains a threshold in the code. Behavior not tested yet goes in `roadmap.md` when users would hit it in normal use.
+- 測試和 review 會檢查 spec 寫的每一條規則，多寫一個細節，就多一個要測的情境，下一輪 review 也多一個可能挑出問題的地方。所以 spec 只寫至少符合以下一項的規則：
+  - 決定要儲存什麼，或決定畫面上顯示的某個數字，例如金額或股數。
+  - 擋下或允許某個操作，或決定使用者最後到哪個畫面。
+  - 防止使用者輸入的東西遺失，或防止存下錯誤的紀錄，例如按 Enter 就送出只填了一半的表單。
+  - 實現 spec 用設計理由記錄下來的決策，例如來自 plan「決策」段落的選擇。
+  - 記錄 `ui-guidelines.md` 某條「預設」規則的例外，因為那份文件要求在能力的 spec 裡記錄這種例外。
 
-## Rationales
+  畫面的其他細節都交給設計稿和程式碼，例如：哪個元素取得焦點、單一控制項裡依照平台慣例的鍵盤操作、輸入框是忽略某個按鍵還是顯示錯誤、placeholder 與空狀態的文案、提示或摘要列出哪些欄位、以什麼順序列出，以及小螢幕上隱藏什麼。不過，這些細節如果同時符合上面的某一項，還是要寫進 spec，例如某個被忽略的按鍵會讓 1.5 變成 15，或手機畫面隱藏了刪除操作。`ui-guidelines.md` 已經寫過的規則，例如把焦點移到第一個有錯誤的欄位，也不要再寫一次。
 
-- Write a rationale only where a future agent reading the text would plausibly propose a rejected option again, or take the choice for a mistake and fix it, such as two related rules that treat similar cases differently, or a choice that overrides a framework's default. Every rationale is one more paragraph that a reader goes through to find the decisions that matter. So write none in either of these cases:
-  - The choice is what anyone would think of first, such as disabling a button while its request runs, computing a derived value when it is read instead of storing it, or following a framework's default.
-  - Every rejected option is clearly worse than the choice to a reader who does not know the discussion behind it, such as a shared axis for two indexes whose values differ by two orders of magnitude.
+- 規則或規則用到的 `product.md` 術語，需要指稱一組沒有任何畫面命名過的資料時，例如後端知道的所有證券，就直接寫出 table 名稱，例如「`security` table」，不要另外創造一個術語。否則讀者還得先搞懂這個術語指的就是那個 table。Table 的欄位和其他實作細節，留在程式碼裡。
+- 只在實作可能弄錯某個邊界時，才替那個邊界寫情境，例如累計值降到 0 以下的時候，或金額怎麼四捨五入。和已經有情境的邊界相對稱的另一個邊界不寫情境，例如某個範圍的上限已經有情境，下限就不寫。
+- 不寫另一個情境已經涵蓋的情境。已經涵蓋的情況有兩種：和既有情境經過規則的同一個分支；或者另一個情境的「動作」和「結果」已經包含它，只是在同一條路徑上多了一個步驟或條件。例如已經有「存入『 小明 』、看到『小明』」的情境時，「存入『小明』」就沒有必要；已經有「第一個 request 失敗後，頁面仍然載入成功」的情境時，「網路恢復之後頁面載入成功」也沒有必要。兩個情境之中，保留檢查得比較多的那一個。
+- 每條需求至少有一個情境。
+- 情境的「前提」與「結果」只寫 spec 有寫的東西，例如寫「清單裡沒有任何紀錄」，而不是清單的空狀態文案。
+- 刪掉某條規則或某個情境時，要搜尋其他 spec 和 `tests/manual/`，看有沒有引述或引用它的文字。
+- 每條規則只寫在一個地方，也就是以這條規則為主題的需求，測試這條規則的情境也放在這條需求底下。
+  - 其他地方，包括其他 spec 和 `architecture.md`，都用一個子句以 ID 引用這條規則，不重述它的條件與細節，也不把它限縮成其中幾種情況。
+  - 某條需求引用了另一條需求，或引用了 `ui-guidelines.md` 的某一節時，不替被引用的規則寫情境，即使那條規則也適用於這條需求的畫面。
+  - 替引用方的需求寫的測試，有時也會順便檢查被引用的規則。這時只有在測試 assert 了被引用需求底下某個情境的全部或部分「結果」時，才標註那個情境的 ID。其餘部分什麼時候需要手動檢查，見「驗證情境」。
+  - Spec 開頭的摘要、術語的定義，以及 flowchart 或狀態圖，可以概括地描述規則，但條件與細節要留給需求。
+  - `product.md` 的定位、目標使用者、範圍與不做的事，以及 `ui-guidelines.md`，描述的是預期中的產品，所以它們寫的內容不算重述。
+- 只要 Mermaid 圖明顯能讓人更容易理解規則，就畫圖，不論規則的條件有多少，例如會互相轉換的狀態（`stateDiagram-v2`）、有好幾個分支的判斷（`flowchart`），或前端、後端與外部服務之間的 request 順序（`sequenceDiagram`）。圖要放在它摘要的規則前面，狀態、分支與步驟的名稱都用 spec 定義的術語；圖沒有表達到的東西，在圖下面用一句話補充。規則和情境仍然要寫成文字，因為測試和 `tests/manual/` 段落是用 ID 指稱它們的；如同上面說過的，圖只是概括地描述規則。
+- Spec 不寫「之後再做」的工作。Plan 把某個問題留給之後的階段時，照 `references/roadmap-conventions.md` 的描述，記在 `roadmap.md` 那個階段的那一行。留下來的問題是一種代價。如果把代價寫在設計理由裡，讀起來會像是已經決定接受它，之後想消除它的 plan，就得當成是在推翻一個決策。
+- 程式碼必須維持的技術決策、限制或機制，要記錄在每個必須遵守它的人都會讀到的地方，包括之後才會寫新程式碼的人：
+  - 如果只有既有的程式碼必須遵守它，而且對這些程式碼的每個修改都會經過同一個地方，就寫在程式碼旁邊的註解。這個地方可以是這項決策所講的那個檔案，或是那些檔案共用的狀態或常數。這樣程式碼刪掉時，註解也會跟著消失。設計理由寫在註解裡時，就是一般的註解文字，和它解釋的程式碼放在一起；來自 plan 的設計理由，最後要寫上封存 plan 的路徑。如果程式碼本身就表達了這項決策、限制或機制，例如一個共用的常數，就不需要為此寫註解。
+  - 其他情況寫在 `architecture.md`，例如：
+    - 系統的結構，像是服務、部署與 data model。Data model 記錄的是從 model 看不出來的東西，例如欄位的單位、某個值代表什麼、哪個 job 會寫入或刪除某個 table 的資料，以及每個新的 table 都要遵守的規則。
+    - 跨越好幾層或好幾個服務的機制，例如前端和後端都會計算的持股。
+    - 還沒寫出來的程式碼也必須遵守的規則，例如每個新頁面或新欄位都要設定的標記。
+    - 關於沒辦法寫註解的檔案（例如 JSON 設定檔）的決策。
 
-  A choice that departs from a 預設 rule of `ui-guidelines.md` always gets a rationale: that file asks for a concrete reason for every departure, and without it a later agent reads the exception as a screen that breaks the rule.
-- Write the reason for the chosen option and, for each rejected option, the facts that rule it out, so a future agent does not propose it again. Leave out what mattered only while deciding: the option-by-option comparison, research notes, and anything the reader can infer from the choice itself. Behavior trade-offs go in the capability spec; technical trade-offs go with the decision, where "What a Spec Holds" places it.
-- Write every rationale, in capability specs and `architecture.md` alike, as a blockquote that starts with `> 設計理由：`, so readers recognize it at a glance and one grep finds them all. Such a rationale that comes from a plan ends with `完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。`; a rationale recorded without a plan, such as one that a change writes, ends with its last reason. Each rationale covers one decision and follows the paragraph, table, or heading it explains, so the reader knows what it is about before reading it. Never stack rationales back to back: when several would end up adjacent, give each its own subsection under a heading that names what it explains.
+  行為的決策，不論程式碼在哪裡，都寫在該能力的 spec。
 
-## Verifying Scenarios
+  `architecture.md` 也放「能力與網址對照」表，列出每項能力的網址與描述它的 spec，因為從程式碼看不出哪份 spec 涵蓋哪個頁面。`architecture.md` 只在替它記錄的某項內容交代背景時，才重述程式碼裡的指令、設定值或 identifier。
+- 瀏覽器或外部服務的實測行為，只寫在依據這個行為的決策、限制或機制旁邊，不論那個決策、限制或機制寫在哪裡。要寫出實測的結果，以及在哪裡看到的：瀏覽器與版本，或外部服務與它的環境，讓讀者知道什麼時候需要重新實測。確認功能可以正常運作的檢查，以及測試的日期、步驟與量測數據，都不記錄；唯一的例外，是用來解釋程式碼裡某個門檻值的數字。還沒實測的行為，如果使用者在正常使用時會碰到，就記到 `roadmap.md`。
 
-- A scenario is verified at one or more of these levels:
-  - `unit`: a pytest test under an `api-server` app's `tests/unit/` or under `scheduler/tests/unit/`, or a frontend Vitest test under `frontend/src/`.
-  - `integration`: a pytest test under `tests/integration/`, which calls outside services and which CI does not run.
-  - `手動`: a section in `tests/manual/`.
+## 設計理由
 
-  Use an automated test whenever one can assert the scenario's 結果, and a manual check only for what no automated test here can assert, such as touch gestures, a real device, or the PWA; the code review checks this choice. Frontend Vitest tests run in Docker through `make test` and CI; the scenario checker reads both backend and frontend tests. The repo has no E2E test setup; a plan that needs E2E tests proposes it as a decision.
+- 只在未來讀到這段文字的 agent 很可能再次提出被放棄的選項，或以為這個選擇是錯的而去修正時，才寫設計理由，例如兩條相關的規則對類似的情況有不同的處理，或某個選擇推翻了 framework 的預設值。讀者為了找出重要的決策，每多一則設計理由就得多讀一段，所以以下兩種情況都不寫：
+  - 這個選擇是任何人都會先想到的，例如 request 送出期間讓按鈕不能按、在讀取時才計算衍生值而不是存起來，或照 framework 的預設值。
+  - 對不知道背後討論的讀者來說，每個被放棄的選項都明顯比較差，例如讓數值差了兩個數量級的兩個指數共用同一個座標軸。
 
-- A backend test that carries out a scenario takes the `scenario` mark with literal IDs, as in `@pytest.mark.scenario("TRADE-R8.1")` or `@pytest.mark.scenario("BILL-R2.1", "BILL-R2.2")`.
-- For frontend scenario tests (for example, `frontend/src/example.test.tsx`), call `test` or `it` directly at module scope or inside an inline `describe` callback. Use an inline test callback and a literal title starting with `[ID]` or `[ID, ID]`, followed by the test name, as in `test("[MKT-R22.2] selects the earlier quote", () => { ... })`. With `test.each` or `describe.each`, keep IDs in the literal test title.
-- The scenario checker rejects Vitest `.only` tests and suites.
-- When a frontend test covers only part of a scenario's result, keep a manual check for the rest.
-- Every scenario that needs a manual check, alone or on top of automated tests, has a section in the file of `tests/manual/` named after its spec, headed `## <scenario ID> <scenario name>`. The section states why the check is manual, then gives the steps and the expected result. Setup that every section of a file shares goes before its first section, without a `##` heading of its own. When a scenario changes or is removed, update or remove its section in the same PR.
+  偏離 `ui-guidelines.md` 某條「預設」規則的選擇，一定要寫設計理由：那份文件要求每次偏離都要有具體的原因；沒有寫的話，後來的 agent 會以為這是違反規則的畫面。
+- 設計理由要寫出選擇這個選項的原因，以及每個被放棄的選項是被哪些事實排除的，讓未來的 agent 不會再提出它們。只在做決定的過程中有用的東西不寫，包括逐一比較選項的過程、研究筆記，以及讀者從選擇本身就推得出來的東西。行為上的取捨寫在能力的 spec；技術上的取捨，和那項技術決策寫在同一個地方，位置照「Spec 寫哪些東西」的規定。
+- 設計理由的格式如下：
+  - 不論在能力的 spec 還是 `architecture.md`，都寫成以 `> 設計理由：` 開頭的引用區塊，讓讀者一眼就認得出來，也能用一次 grep 找到全部。
+  - 來自 plan 的設計理由，結尾寫 `完整討論見 [NNNN](../plans/archive/NNNN-slug.md)。`；沒有 plan 的設計理由，例如 change 寫的，寫完最後一個理由就結束。
+  - 每則設計理由只講一個決策，緊接在它解釋的段落、表格或標題後面，讓讀者在讀設計理由之前，就知道它在講什麼。
+  - 不要讓好幾則設計理由一則接一則疊在一起：幾則設計理由會相鄰的時候，就各自放在一個小節裡，小節標題寫出它解釋的是什麼。
 
-## The Scenario Check
+## 驗證情境
 
-`make check-scenarios`, which `make test` and CI run, reads only the specs, the tests, `tests/manual/`, and `docs/plans/`, and runs the checker in `scripts/sdd/` together with the tests of the scripts there. It fails when any of these holds:
+- 情境可以用以下一種或多種層級驗證：
+  - `unit`：放在 `api-server` 某個 app 的 `tests/unit/`、`scheduler/tests/unit/` 底下的 pytest 測試，或放在 `frontend/src/` 底下的前端 Vitest 測試。
+  - `integration`：放在 `tests/integration/` 底下的 pytest 測試，會呼叫外部服務，CI 不跑。
+  - `手動`：`tests/manual/` 裡的一個段落。
 
-- A requirement has no scenario.
-- A scenario has neither a test nor a `tests/manual/` section.
-- A test or a section names an ID that no spec has.
-- A section's name or file does not match its scenario.
-- A scenario line, a `scenario` mark, or a section heading breaks the formats above.
-- A scenario ID is used twice, or a requirement ID is used twice in one spec.
-- A code block in a spec or a `tests/manual/` file never closes.
+  只要自動測試能 assert 情境的「結果」，就用自動測試；只有這個 repo 的自動測試都沒辦法 assert 的東西，才用手動檢查，例如觸控手勢、實機或 PWA。Code review 會檢查這個選擇。
 
-How strict the check is depends on where it runs:
+  前端的 Vitest 測試透過 `make test` 和 CI 在 Docker 裡跑，情境檢查也會讀後端和前端的測試。
 
-- Locally, through `make test` and `make check-scenarios`, a scenario with neither a test nor a section is only a warning, and a plan still in `docs/plans/` is accepted, so the scenario check exits without an error while a branch's work is unfinished, such as a plan's branch before its implementation, or a change's branch that was pushed for the doc review of its spec edits before its tests exist.
-- On a PR that is not a draft, CI makes the first a failure, and also fails while any plan is still in `docs/plans/`.
+  這個 repo 沒有 E2E test 的設定；需要 E2E test 的 plan，要把它當成一個決策提出來。
 
-Two things keep a plan's PR from merging before its implementation archives the plan:
+- 實現某個情境的後端測試，要加上 `scenario` 標註，並直接把 ID 寫成字串，例如 `@pytest.mark.scenario("TRADE-R8.1")` 或 `@pytest.mark.scenario("BILL-R2.1", "BILL-R2.2")`。
+- 前端的情境測試（例如 `frontend/src/example.test.tsx`），要在 module 最外層，或在直接寫在 `describe` call 裡的 callback 中，call `test` 或 `it`。測試的 callback 也要直接寫在 `test` 或 `it` 的 call 裡，不要傳入在別處定義的函式；標題要直接寫成字串，以 `[ID]` 或 `[ID, ID]` 開頭，後面接測試名稱，例如 `test("[MKT-R22.2] selects the earlier quote", () => { ... })`。使用 `test.each` 或 `describe.each` 時，ID 也要直接寫在測試標題的字串裡。
+- 情境檢查不接受 Vitest 的 `.only` 測試與 suite。
+- 前端測試只涵蓋情境結果的一部分時，其餘部分保留手動檢查。
+- 每個需要手動檢查的情境，不論是只靠手動檢查，還是在自動測試之外再加上手動檢查，都要在 `tests/manual/` 裡、以它的 spec 命名的檔案中有一個段落，標題是 `## <情境 ID> <情境名稱>`。段落先寫為什麼要手動檢查，再寫步驟與預期結果。同一個檔案的每個段落都要做的準備步驟，放在第一個段落之前，不另外加 `##` 標題。情境修改或刪除時，在同一個 PR 裡更新或刪除它的段落。
 
-- The PR stays a GitHub draft until then.
-- The ruleset of `main` requires the scenario check to pass.
+## 情境檢查
+
+`make check-scenarios` 由 `make test` 和 CI 執行。它只讀 spec、測試、`tests/manual/` 與 `docs/plans/`，並執行 `scripts/sdd/` 裡的檢查程式，以及那裡的 script 的測試。符合以下任一條件時，情境檢查就會失敗：
+
+- 某條需求沒有情境。
+- 某個情境既沒有測試，也沒有 `tests/manual/` 段落。
+- 某個測試或段落標註的 ID，在任何 spec 裡都找不到。
+- 某個段落的名稱或所在的檔案，和它的情境對不上。
+- 情境那一行、`scenario` 標註或段落標題不符合上面的格式。
+- 某個情境 ID 用了兩次，或某條需求 ID 在同一份 spec 裡用了兩次。
+- Spec 或 `tests/manual/` 檔案裡，有某個 code block 沒有結束。
+
+檢查的嚴格程度，取決於在哪裡跑：
+
+- 在本機透過 `make test` 或 `make check-scenarios` 跑時，有兩個地方比較寬鬆：
+  - 既沒有測試、也沒有段落的情境，只會發出 warning。
+  - 還在 `docs/plans/` 裡的 plan 不算錯誤。
+
+  所以分支上的工作還沒完成時，情境檢查也不會以錯誤結束，例如 plan 的分支在實作之前，或 change 的分支為了讓 spec 修改先跑 doc review，在測試寫好之前就 push。
+- 在不是 draft 的 PR 上，CI 會把「既沒有測試、也沒有段落的情境」當成失敗，而且只要 `docs/plans/` 裡還有任何 plan，也會失敗。
+
+為了讓 plan 的 PR 在實作階段封存 plan 之前沒辦法 merge，有兩道保護：
+
+- 在那之前，PR 都維持 GitHub 的 draft。
+- `main` 的 ruleset 要求情境檢查必須通過。
