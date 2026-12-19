@@ -20,7 +20,13 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
 1. 讀文件，並談定路徑：
    - 讀 `product.md`、`architecture.md`、每份受影響的 spec、`roadmap.md`，以及 `gh pr list --state open` 列出的 open PR 清單。Open PR 可能在自己分支的 `roadmap.md` 新增了「已知問題」或「技術改善」，這些內容也要看。Plan 會新增或修改畫面或 UI 文案時，也要讀 `ui-guidelines.md`。
    - 使用者沒有指定要選 plan 時，先照 `SKILL.md`「選擇路徑」的描述跟使用者談定路徑。
-2. 用 `scripts/sdd/ids.sh next-plan` 取得 plan 的 ID。之後 `scripts/sdd/ids.sh check` 回報這個 ID 也被別的 plan 用了時，就照它給的 ID 重新編號，要改的有：plan 的檔名與 `id`、PR 標題、分支名稱（只在分支沒有 open PR 時才改，見 `SKILL.md`「每條路徑都適用的規則」），以及這個 plan 寫的設計理由裡連到封存 plan 的連結與路徑。
+2. 決定 ID：
+   - 用 `scripts/sdd/ids.sh next-plan` 取得 plan 的 ID。
+   - 之後如果 `scripts/sdd/ids.sh check` 回報別的 plan 也用了這個 ID，就換成它給的 ID。要改的有：
+     - plan 的檔名與 `id`。
+     - PR 標題。
+     - 分支名稱，只在分支沒有 open PR 時才改（見 `SKILL.md`「每條路徑都適用的規則」）。
+     - 這個 plan 寫的設計理由裡，連到封存的 plan 的連結與路徑。
 3. 建立分支與 plan 檔：
    - 從最新的 `main` 開 `plan/NNNN-slug` 分支。
    - 把 `templates/plan.md` 複製成 `docs/plans/NNNN-slug.md`。
@@ -56,14 +62,14 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
 
 10. 使用者在對話裡核准 plan 之後：
     1. 如果分支上還有其他修改，先 commit。
-    2. 執行 `scripts/sdd/plan.sh approve NNNN`。它會在一個只改這件事的 commit 裡把 plan 設成 `status: approved`，push 之後，在 PR 內文的「目標」那一段後面加上這個 commit 的連結。這個 commit 就是核准 commit，實作階段與實作的 review 都會拿它來比對。
+    2. 執行 `scripts/sdd/plan.sh approve NNNN`。這個 script 會把 plan 設成 `status: approved`，單獨 commit 這個修改並 push，再在 PR 內文「目標」那一段後面加上這個 commit 的連結。這個 commit 就是核准 commit：實作階段算偏差、實作的 review 檢查分支，都以它為準。
     3. 停下來，請使用者開一個新的 session 執行 `/sdd implement NNNN`。
 
     GitHub 不讓 PR 的作者核准自己的 PR，所以核准指的是使用者在對話裡說的話，而不是 GitHub 上的 review 或 PR 留言。
 
 ## 修改 Plan
 
-修改 plan 的方式，取決於實作開始了沒有。`scripts/sdd/plan.sh started NNNN` 印出 commit 時，實作就已經開始了。兩種情況的做法如下：
+修改 plan 的方式，取決於實作開始了沒有。`scripts/sdd/plan.sh started NNNN` 印出某個 commit 的 hash 時，實作就已經開始了。兩種情況的做法如下：
 
 - 實作開始之前，依序做以下的事：
   1. 如果 plan 已經核准，先把狀態設回 `status: draft`。

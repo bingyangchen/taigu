@@ -101,13 +101,13 @@ make test SKIP=eslint,prettier
 
 The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, and `zizmor`.
 
-`make test` skips a check when none of the files it reads, the dev images it runs in, or `.env` has changed since it last passed in this working tree; the spec scenario check always runs. To run every selected check anyway, add `FORCE=1`:
+`make test` skips a check when nothing the check depends on has changed since it last passed in this working tree: the files it reads, the dev images it runs in, and `.env`. The spec scenario check always runs. To run the selected checks even when nothing changed, add `FORCE=1`:
 
 ```bash
 make test FORCE=1
 ```
 
-Before running anything, `make test`, `make start`, and `make restart` rebuild the dev images if any of them was built from other Dockerfiles, dependency manifests, lock files, or Node.js version than the working tree has, for example on another branch.
+Before they run anything, `make test`, `make start`, and `make restart` rebuild the dev images when an image no longer matches its Dockerfile, dependency manifest, lock file, or Node.js version in the working tree, for example because it was built on another branch.
 
 ## The Development Workflow
 

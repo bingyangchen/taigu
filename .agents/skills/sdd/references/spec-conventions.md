@@ -21,7 +21,7 @@
 - 需求 ID 的格式是 `<PREFIX>-R<n>`。
 - 情境 ID 的格式是 `<需求 ID>.<n>`，放在情境那一行的開頭，後面接情境名稱，例如 `- TRADE-R8.11 在手機上刪除紀錄`。Plan、PR 內文、測試與 `tests/manual/` 都用 ID 指稱情境，所以從其中任何一處 grep 那個 ID，都找得到情境。
 - 新增需求時，用 `scripts/sdd/ids.sh next <PREFIX>` 取得需求 ID；新增情境時，用 `scripts/sdd/ids.sh next <需求 ID>` 取得情境 ID。新需求底下的情境依序從 1 開始編號。
-- 分支新增的需求 ID 與情境 ID，在 PR merge 之前都可能再變動。每次新增或刪除 ID 之後，以及 PR 離開 draft 之前，都執行 `scripts/sdd/ids.sh check --fix`。分支新增的 ID 有空號，或和 `main`、其他 open PR 用了同一個 ID 時，它會重新編號這些 ID，並改掉分支上每個引用它們的地方。它回報 plan ID 或 prefix 的問題時，照本節與 `references/plan.md` 第 2 步自己處理。
+- 分支新增的需求 ID 與情境 ID，在 PR merge 之前都可能再變動。每次新增或刪除 ID 之後，以及 PR 標成 ready for review 之前，都執行 `scripts/sdd/ids.sh check --fix`。分支新增的 ID 編號不連續，或和 `main`、其他 open PR 用了同一個 ID 時，這個 script 會重新編號這些 ID，並改掉分支上每個引用它們的地方。它回報 plan ID 或 prefix 的問題時，照本節與 `references/plan.md` 第 2 步自己處理。
 - ID 一旦進到 `main` 的 spec，就不要再重新編號，即使有分支正在修改它也一樣。唯一的例外，是需求搬到拆出去的 spec 時。所以情境內容改變時，保留原本的 ID；情境被刪掉時，留下空號。這樣標註某個 ID 的測試，才會一直指向它當初要驗證的情境。
 
 ## 由誰負責
