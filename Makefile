@@ -105,18 +105,10 @@ cert-dev:
 setup-hosts:
 	$(SHELL) ./scripts/dev/setup-hosts.sh
 
-.PHONY: push-images-dev
-push-images-dev:
-	$(SHELL) ./scripts/dev/push-images.sh dev
-
 .PHONY: push-images-prod
 push-images-prod:
-	$(SHELL) ./scripts/dev/push-images.sh prod
-
-.PHONY: pull-images-dev
-pull-images-dev:
-	$(SHELL) ./scripts/pull-images.sh dev
+	$(SHELL) ./scripts/dev/push-images.sh
 
 .PHONY: pull-images-prod
 pull-images-prod:
-	$(SHELL) ./scripts/pull-images.sh prod
+	$(SHELL) ./scripts/pull-images.sh
