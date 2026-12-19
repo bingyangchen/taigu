@@ -48,12 +48,14 @@ if [ "$command" != rename ]; then
     git archive "$base" docs/specs | tar -x -C "$collected/base"
     git ls-tree -r --name-only origin/main docs/plans > "$collected/main-plans.txt"
     branch="$(git branch --show-current)"
-    gh pr list --state all --limit 100000 --json number,title,headRefName \
+    gh pr list --state all --limit 100000 --json number,title,headRefName,isCrossRepository \
         > "$collected/pull-requests.json"
     # Written to a file first: in a for loop's word list, a failing gh would go unnoticed and
     # leave out every open pull request.
-    gh pr list --state open --limit 100000 --json number,headRefName \
-        --jq ".[] | select(.headRefName != \"$branch\") | .number" \
+    # A fork's pull request can have the same branch name.
+    BRANCH="$branch" gh pr list --state open --limit 100000 \
+        --json number,headRefName,isCrossRepository \
+        --jq '.[] | select(.isCrossRepository or .headRefName != env.BRANCH) | .number' \
         > "$collected/open-pull-requests.txt"
     while IFS= read -r number; do
         # Not `gh pr diff`, which GitHub refuses for a diff over its size limit.

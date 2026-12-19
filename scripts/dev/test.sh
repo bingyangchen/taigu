@@ -85,7 +85,8 @@ for argument in "$@"; do
     case "$argument" in
         --only=*) select_checks only "${argument#--only=}" ;;
         --skip=*) select_checks skip "${argument#--skip=}" ;;
-        --force) force=true ;;
+        --force=1) force=true ;;
+        --force=*) abort_with_usage "FORCE takes only 1, not '${argument#--force=}'." ;;
         *) abort_with_usage "Unknown argument: '$argument'." ;;
     esac
 done

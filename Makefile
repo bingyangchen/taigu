@@ -65,7 +65,7 @@ test:
 	$(SHELL) ./scripts/dev/test.sh \
 		$(if $(filter command line,$(origin ONLY)),'--only=$(ONLY)') \
 		$(if $(filter command line,$(origin SKIP)),'--skip=$(SKIP)') \
-		$(if $(filter command line,$(origin FORCE)),$(if $(filter 1,$(FORCE)),'--force'))
+		$(if $(filter command line,$(origin FORCE)),'--force=$(FORCE)')
 
 .PHONY: check-scenarios
 check-scenarios:

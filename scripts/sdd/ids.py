@@ -547,7 +547,8 @@ def main() -> int:
         other_titles = [
             pull_request["title"]
             for pull_request in collected.pull_requests
-            if pull_request["headRefName"] != args.branch
+            if pull_request["isCrossRepository"]
+            or pull_request["headRefName"] != args.branch
         ]
         main_plan_paths = set(collected.main_plan_paths)
         # Archived ones count too: a plan's branch archives it before the PR is ready for review.
