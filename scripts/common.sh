@@ -9,6 +9,9 @@ RESET='\033[0m'
 
 SERVICES=(api-server frontend reverse-proxy db redis scheduler)
 DEPLOYMENT_ENVIRONMENTS=(dev prod)
+# In the order scripts/build.sh builds them.
+DEV_IMAGES=(api-server frontend scheduler)
+DEV_IMAGE_INPUTS_LABEL="tw.taigu.dev-image-inputs"
 
 require_triggered_by_make() {
     if [ -z "${MAKELEVEL:-}" ]; then
@@ -117,4 +120,77 @@ resolve_prod_image_tag() {
         exit 1
     fi
     echo "$tag"
+}
+
+# Prints a hash of the paths and contents of the files that git does not ignore under the given
+# pathspecs.
+make_files_hash() {
+    local file
+    local files
+    files="$(
+        git ls-files -z --cached --others --exclude-standard --deduplicate -- "$@" |
+            while IFS= read -r -d '' file; do
+                # A tracked file deleted from the working tree is still listed.
+                if [ -f "$file" ]; then
+                    printf '%s\n' "$file"
+                fi
+            done |
+            LC_ALL=C sort
+    )"
+    if [ -z "$files" ]; then
+        printf '' | git hash-object --stdin
+        return
+    fi
+    paste <(printf '%s\n' "$files") <(printf '%s\n' "$files" | git hash-object --stdin-paths) |
+        git hash-object --stdin
+}
+
+# Prints the files that the build of a dev image reads, except what `COPY . .` copies: the dev
+# containers read those files from compose.dev.yaml's mounts instead.
+print_dev_image_inputs() {
+    local image="$1"
+    printf '%s\n' "$image/Dockerfile" scripts/build.sh
+    # Every source that a COPY names, other than another stage and the whole build context.
+    awk -v directory="$image/" '
+        $1 == "COPY" && $0 !~ /--from=/ {
+            first = 2
+            while (first <= NF && $first ~ /^--/) first++
+            for (i = first; i < NF; i++) if ($i != ".") print directory $i
+        }
+    ' "$image/Dockerfile"
+    # The files that scripts/build.sh reads into build arguments.
+    case "$image" in
+        frontend) echo frontend/.node-version ;;
+        scheduler) print_dev_image_inputs api-server ;;
+    esac
+}
+
+make_dev_image_inputs_hash() {
+    local -a inputs=()
+    local input
+    while IFS= read -r input; do
+        inputs+=("$input")
+    done < <(print_dev_image_inputs "$1")
+    make_files_hash "${inputs[@]}"
+}
+
+# Rebuilds the dev images when any of them was built from inputs other than the current ones,
+# such as on another branch or before a lockfile changed.
+ensure_dev_images_are_current() {
+    local image
+    local built_from
+    local stale_images=""
+    for image in "${DEV_IMAGES[@]}"; do
+        built_from="$(docker image inspect \
+            --format "{{ index .Config.Labels \"$DEV_IMAGE_INPUTS_LABEL\" }}" \
+            "$DOCKER_USERNAME/$image:dev" 2>/dev/null || true)"
+        if [ "$built_from" != "$(make_dev_image_inputs_hash "$image")" ]; then
+            stale_images="$stale_images $image"
+        fi
+    done
+    if [ -n "$stale_images" ]; then
+        printf "${BLUE}Rebuilding the dev images, since these do not match their inputs:%s${RESET}\n" \
+            "$stale_images"
+        bash ./scripts/build.sh dev
+    fi
 }

@@ -9,6 +9,8 @@ load_env_vars
 deployment_environment="${ENV:?Set ENV=dev or prod in .env or environment}"
 if [ "$deployment_environment" = "prod" ]; then
     export IMAGE_TAG="$(resolve_prod_image_tag)"
+else
+    ensure_dev_images_are_current
 fi
 
 file_name="compose.$deployment_environment.yaml"

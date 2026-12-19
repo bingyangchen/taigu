@@ -6,10 +6,35 @@ source "$(dirname "$(realpath "$0")")/../common.sh"
 require_triggered_by_make
 
 CHECKS=(codespell ruff prettier stylelint vitest pytest scenarios eslint actionlint zizmor)
+# How many keys of passed runs each check keeps, so that switching between branches still finds
+# the key of each branch.
+PASSED_KEYS_KEPT=20
+SHARED_INPUTS=(scripts/dev/test.sh scripts/common.sh compose.dev.yaml)
+
+# Prints the paths that a check reads besides SHARED_INPUTS and its images. A path missing here
+# lets the check be skipped after only that path changed. The keys hash only the files git does
+# not ignore, because CI checks a new checkout, which has none of the ignored files.
+print_check_inputs() {
+    case "$1" in
+        codespell) echo . ;;
+        ruff | pytest) printf '%s\n' api-server scheduler ;;
+        prettier | stylelint | vitest | eslint) echo frontend ;;
+        actionlint | zizmor) echo .github ;;
+    esac
+}
+
+# Prints the dev images that a check runs in. compose.dev.yaml pins the version of every other image.
+print_check_images() {
+    case "$1" in
+        codespell | ruff) echo api-server ;;
+        pytest) printf '%s\n' api-server scheduler ;;
+        prettier | stylelint | vitest | eslint) echo frontend ;;
+    esac
+}
 
 abort_with_usage() {
     printf "${RED} ✗ %s${RESET}\n" "$1" >&2
-    printf "Usage: make test [ONLY=<checks>] [SKIP=<checks>]\n" >&2
+    printf "Usage: make test [ONLY=<checks>] [SKIP=<checks>] [FORCE=1]\n" >&2
     printf "<checks> is a comma-separated list of: %s\n" "${CHECKS[*]}" >&2
     exit 1
 }
@@ -21,6 +46,7 @@ validate_check() {
 }
 
 mode=""
+force=false
 
 # Padded with spaces so that should_run can match a whole name with " $1 ".
 listed=" "
@@ -49,6 +75,7 @@ for argument in "$@"; do
     case "$argument" in
         --only=*) select_checks only "${argument#--only=}" ;;
         --skip=*) select_checks skip "${argument#--skip=}" ;;
+        --force) force=true ;;
         *) abort_with_usage "Unknown argument: '$argument'." ;;
     esac
 done
@@ -80,79 +107,172 @@ fi
 
 load_env_vars
 check_env dev
+ensure_dev_images_are_current
 
-if should_run codespell; then
+passed_keys_directory="$(git rev-parse --git-path taigu-test-passed-keys)"
+mkdir -p "$passed_keys_directory"
+pending_keys_directory="$(mktemp -d)"
+trap 'rm -rf "$pending_keys_directory"' EXIT
+
+# Prints a key of everything a check's result depends on.
+make_check_key() {
+    local check="$1"
+    local image
+    local -a inputs=()
+    local input
+    while IFS= read -r input; do
+        inputs+=("$input")
+    done < <(print_check_inputs "$check")
+    {
+        echo "$check"
+        make_files_hash "${SHARED_INPUTS[@]}"
+        make_files_hash "${inputs[@]}"
+        # Ignored by git, so make_files_hash leaves it out, but the containers read it.
+        if [ -f .env ]; then
+            git hash-object .env
+        fi
+        for image in $(print_check_images "$check"); do
+            docker image inspect --format '{{.Id}}' "$DOCKER_USERNAME/$image:dev"
+        done
+    } | git hash-object --stdin
+}
+
+has_passed() {
+    grep -qxF "$2" "$passed_keys_directory/$1" 2>/dev/null
+}
+
+record_pass() {
+    local check="$1"
+    local passed_keys_file="$passed_keys_directory/$check"
+    local key
+    local kept_keys
+    key="$(cat "$pending_keys_directory/$check")"
+    kept_keys="$( (grep -vxF "$key" "$passed_keys_file" 2>/dev/null || true) |
+        tail -n $((PASSED_KEYS_KEPT - 1)))"
+    printf '%s\n' "$kept_keys" "$key" | sed '/^$/d' > "$passed_keys_file"
+}
+
+# The keys are made before any check runs, so that a file edited during the run changes the key of
+# the next run instead of being recorded as passed. The scenario check always runs: it passes with
+# warnings about scenarios that have neither a test nor a manual section, which a skipped run would
+# hide.
+unchanged=""
+to_run=" "
+for check in $selected; do
+    if [ "$check" = scenarios ]; then
+        to_run="$to_run$check "
+        continue
+    fi
+    key="$(make_check_key "$check")"
+    if ! $force && has_passed "$check" "$key"; then
+        unchanged="$unchanged $check"
+    else
+        to_run="$to_run$check "
+        echo "$key" > "$pending_keys_directory/$check"
+    fi
+done
+
+is_to_run() {
+    case "$to_run" in
+        *" $1 "*) true ;;
+        *) false ;;
+    esac
+}
+
+if [ -n "$unchanged" ]; then
+    unchanged="${unchanged# }"
+    printf "${YELLOW}Not running %s: nothing they depend on changed since they last passed. Run with FORCE=1 to run them anyway.${RESET}\n\n" \
+        "${unchanged// /, }"
+fi
+
+if is_to_run codespell; then
     printf "${BLUE}Running codespell...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$(pwd):/app:ro" \
       api-server codespell --config=.codespellrc
     printf "Passed!\n\n"
+    record_pass codespell
 fi
 
-if should_run ruff; then
+if is_to_run ruff; then
     printf "${BLUE}Running Ruff...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$(pwd):/app:ro" \
       api-server ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$(pwd):/app:ro" \
       api-server ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
     printf "\n"
+    record_pass ruff
 fi
 
-if should_run prettier; then
+if is_to_run prettier; then
     printf "${BLUE}Running Prettier...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run format:check
     printf "\n"
+    record_pass prettier
 fi
 
-if should_run stylelint; then
+if is_to_run stylelint; then
     printf "${BLUE}Running Stylelint...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
       frontend npm run lint:style
     printf "Passed!\n\n"
+    record_pass stylelint
 fi
 
-if should_run vitest; then
+if is_to_run vitest; then
     printf "${BLUE}Running frontend tests...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
       frontend npm test -- --run
     printf "\n"
+    record_pass vitest
 fi
 
-if should_run pytest; then
+if is_to_run pytest; then
     printf "${BLUE}Running Pytest...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run --rm api-server pytest
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
       -v "$(pwd)/scheduler:/scheduler:ro" -w /scheduler scheduler pytest
     printf "\n"
+    record_pass pytest
 fi
 
-if should_run scenarios; then
+if is_to_run scenarios; then
     printf "${BLUE}Checking spec scenarios...${RESET}\n"
     bash ./scripts/dev/check-scenarios.sh
     printf "\n"
 fi
 
-if should_run eslint; then
+if is_to_run eslint; then
     printf "${BLUE}Running ESLint...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run lint
+    record_pass eslint
 fi
 
-if should_run actionlint; then
+if is_to_run actionlint; then
     printf "${BLUE}Running actionlint...${RESET}\n"
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
     printf "Passed!\n\n"
+    record_pass actionlint
 fi
 
-if should_run zizmor; then
+if is_to_run zizmor; then
     printf "${BLUE}Running zizmor...${RESET}\n"
     # Offline, so that no GitHub token of the developer's reaches the container. CI also runs
     # the audits that need the GitHub API.
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline .
     printf "\n"
+    record_pass zizmor
 fi
 
-if [ -z "$skipped" ]; then
+if [ -z "$skipped" ] && [ -z "$unchanged" ]; then
     printf "${GREEN} ✔ All tests passed${RESET}\n"
 else
-    skipped="${skipped# }"
-    printf "${GREEN} ✔ All selected checks passed${RESET} ${YELLOW}(skipped: %s)${RESET}\n" "${skipped// /, }"
+    notes=""
+    if [ -n "$skipped" ]; then
+        skipped="${skipped# }"
+        notes="skipped: ${skipped// /, }"
+    fi
+    if [ -n "$unchanged" ]; then
+        notes="${notes:+$notes; }unchanged since they last passed: ${unchanged// /, }"
+    fi
+    printf "${GREEN} ✔ All selected checks passed${RESET} ${YELLOW}(%s)${RESET}\n" "$notes"
 fi
