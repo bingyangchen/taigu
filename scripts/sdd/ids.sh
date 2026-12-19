@@ -34,6 +34,11 @@ if [ "$command" != rename ]; then
     git fetch --quiet origin main
     mkdir -p "$collected/main" "$collected/base" "$collected/open-pull-request-diffs"
     git archive origin/main docs/specs | tar -x -C "$collected/main"
+    # What every change merged into main added to the specs, so that a deleted ID stays taken.
+    # The options pin the diff format that ids.py reads, whatever the user's git config says.
+    git log --first-parent --diff-merges=first-parent --format= -p --no-renames --no-color \
+        --no-ext-diff --src-prefix=a/ --dst-prefix=b/ origin/main -- docs/specs \
+        > "$collected/main-history.diff"
     # The main that the branch last merged, which tells the IDs the branch adds.
     git archive "$(git merge-base origin/main HEAD)" docs/specs | tar -x -C "$collected/base"
     git ls-tree -r --name-only origin/main docs/plans > "$collected/main-plans.txt"
@@ -44,7 +49,8 @@ if [ "$command" != rename ]; then
         --jq ".[] | select(.headRefName != \"$branch\") | .number"); do
         # Not `gh pr diff`, which GitHub refuses for a diff over its size limit.
         git fetch --quiet origin "pull/$number/head"
-        git diff "$(git merge-base origin/main FETCH_HEAD)" FETCH_HEAD -- docs/specs \
+        # diff-tree, unlike git diff, ignores the user's diff config, such as diff.noprefix.
+        git diff-tree -p "$(git merge-base origin/main FETCH_HEAD)" FETCH_HEAD -- docs/specs \
             > "$collected/open-pull-request-diffs/$number.diff"
     done
 fi

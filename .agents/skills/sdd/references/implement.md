@@ -16,7 +16,7 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
    - 分支上新增或修改的情境，每個都要有測試或 `tests/manual/` 段落，驗證層級照 `references/spec-conventions.md` 選。測試照 `references/spec-conventions.md` 的格式標註情境 ID。`tests/manual/` 段落的步驟要照實際做出來的東西寫，預期結果則從情境來。
    - 既有的 `tests/manual/` 段落，如果它的情境被改過，步驟也要跟著更新。
    - 照 `SKILL.md` 的定義跑自動檢查，直到通過。
-   - 照 `SKILL.md` 的定義，把分支上你能跑的手動檢查都跑一遍：用 `make start` 啟動 app，打開 `https://local.taigu.tw`，操作瀏覽器。哪項失敗就先修好再往下；修不好的話，停下來告訴使用者。
+   - 照 `SKILL.md` 的定義，把分支上你能跑的手動檢查都跑一遍：打開 `https://local.taigu.tw`，操作瀏覽器。哪項失敗就先修好再往下；修不好的話，停下來告訴使用者。
 5. 進 review 之前，確認分支上這些東西都齊了，再跑一次自動檢查，直到通過：
    - 程式碼，以及第 4 步寫的測試與 `tests/manual/` 段落。
    - 每個偏差都已經寫回 spec 和 plan。

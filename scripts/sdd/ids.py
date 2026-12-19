@@ -104,12 +104,13 @@ def make_spec_usage(specs: Iterable[Spec]) -> IdUsage:
 
 
 def make_diff_usage(diff: str) -> IdUsage:
-    """Collects the IDs on the lines that a pull request's diff adds to docs/specs/."""
+    """Collects the IDs on the lines that a diff adds to docs/specs/. Every spec there counts,
+    since the capability specs once sat in docs/specs/ itself."""
     usage = IdUsage()
     in_spec = False
     for line in diff.splitlines():
         if line.startswith("+++ "):
-            in_spec = line.startswith(f"+++ b/{_SPECS_DIRECTORY}/")
+            in_spec = line.startswith("+++ b/docs/specs/")
             continue
         if not in_spec or not line.startswith("+"):
             continue
@@ -161,18 +162,18 @@ def make_next_plan_id(used_plan_ids: set[int]) -> str:
 # Open pull requests count too, because a plan or change uses up its IDs on its own branch before
 # they reach main.
 def make_next_id(target: str, used: IdUsage) -> str:
-    """Gives the next requirement ID of a prefix, or the next scenario ID of a requirement."""
+    """Gives the lowest free requirement ID of a prefix, or scenario ID of a requirement."""
     if _PREFIX.match(target):
         if (
             target not in used.prefixes
             and target not in used.prefix_to_requirement_numbers
         ):
             raise ValueError(f"No spec declares the prefix {target}")
-        return f"{target}-R{max(used.get_requirement_numbers(target), default=0) + 1}"
+        return f"{target}-R{_list_lowest_free_numbers(1, taken=used.get_requirement_numbers(target))[0]}"
     if _REQUIREMENT_ID.match(target):
         if target not in used.requirement_to_scenario_numbers:
             raise ValueError(f"No spec has {target}")
-        return f"{target}.{max(used.get_scenario_numbers(target), default=0) + 1}"
+        return f"{target}.{_list_lowest_free_numbers(1, taken=used.get_scenario_numbers(target))[0]}"
     raise ValueError(
         f"{target} is neither a prefix, such as TRADE, nor a requirement ID, such as TRADE-R9"
     )
@@ -203,10 +204,10 @@ def check_branch_ids(
     rules.
 
     The branch adds the IDs that its specs have and base, the main it last merged, does not: main
-    may have taken the same IDs since. The rules leave open the order of the IDs that a branch
-    adds after the largest number in use, so these only have to take the lowest numbers that main
-    and the other open pull requests leave free. The IDs under a new spec or a new requirement
-    have to count from 1 in list order.
+    may have taken the same IDs since. Main holds every ID its specs ever had, so that a deleted
+    ID stays a gap. The rules leave open the order of the IDs that a branch adds, so these only
+    have to take the lowest numbers that main and the other open pull requests leave free. The
+    IDs under a new spec or a new requirement have to count from 1 in list order.
     """
     problems: list[str] = []
     old_id_to_new_id: dict[str, str] = {}
@@ -382,19 +383,22 @@ def _get_id_kind(text: str) -> str | None:
     return None
 
 
-def _make_lowest_free_numbers(numbers: list[int], *, taken: set[int]) -> list[int]:
-    """Gives each number its new number: the numbers must be the lowest ones above the largest
-    taken one that no one else takes. A number already among them stays; the others take the
-    rest in order."""
-    if not numbers:
-        return []
-    largest_taken = max(taken, default=0)
-    allowed: list[int] = []
-    candidate = largest_taken
-    while len(allowed) < len(numbers):
+def _list_lowest_free_numbers(count: int, *, taken: set[int]) -> list[int]:
+    free_numbers: list[int] = []
+    candidate = 0
+    while len(free_numbers) < count:
         candidate += 1
         if candidate not in taken:
-            allowed.append(candidate)
+            free_numbers.append(candidate)
+    return free_numbers
+
+
+def _make_lowest_free_numbers(numbers: list[int], *, taken: set[int]) -> list[int]:
+    """Gives each number its new number: the numbers must be the lowest ones that no one else
+    takes. A number already among them stays; the others take the rest in order."""
+    if not numbers:
+        return []
+    allowed = _list_lowest_free_numbers(len(numbers), taken=taken)
     kept = set(numbers) & set(allowed)
     free = iter(n for n in allowed if n not in kept)
     new_numbers: list[int] = []
@@ -416,7 +420,14 @@ def _read_specs(specs_root: Path, relative_to: Path) -> list[Spec]:
 
 
 def _read_collected(collected: Path) -> tuple[IdUsage, dict[int, IdUsage], list[dict]]:
-    main = _read_spec_usage(collected / "main")
+    main = merge_usages(
+        [
+            _read_spec_usage(collected / "main"),
+            make_diff_usage(
+                (collected / "main-history.diff").read_text(encoding="utf-8")
+            ),
+        ]
+    )
     pull_request_to_usage = {
         int(diff.stem): make_diff_usage(diff.read_text(encoding="utf-8"))
         for diff in sorted((collected / "open-pull-request-diffs").glob("*.diff"))

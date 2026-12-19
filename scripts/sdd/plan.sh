@@ -7,7 +7,8 @@
 #   scripts/sdd/plan.sh approve <NNNN>   Sets the plan to approved in a commit of its own, pushes,
 #                                        and links the commit in the PR body. Refuses when the
 #                                        working tree has changes, the plan is not a draft, or
-#                                        「還沒定案的問題」 is not empty.
+#                                        「還沒定案的問題」 is not empty. Run it again to finish a
+#                                        run that stopped after its commit.
 #   scripts/sdd/plan.sh started <NNNN>   Prints the commit that started the implementation, or
 #                                        nothing when it has not started or the plan was never
 #                                        approved.
@@ -121,21 +122,39 @@ find_implementation_start() {
 
 approve() {
     local plan
+    local status
     local approval_commit
     local repository
     plan="$(find_plan)"
+    # Everything that can stop the steps below is checked first, so that a failure leaves no
+    # approval commit without its link.
+    if [ "$(gh pr view --json state --jq .state 2>/dev/null)" != OPEN ]; then
+        fail "The branch has no open PR."
+    fi
     if [ -n "$(git status --porcelain)" ]; then
         fail "Commit the branch's other changes first, so that the approval commit changes only the plan's status."
     fi
-    if [ "$(describe_plan "$plan" status)" != draft ]; then
-        fail "$plan is not a draft."
+    git fetch --quiet origin
+    if ! git rev-parse --verify --quiet '@{upstream}' > /dev/null; then
+        fail "The branch tracks no remote branch: push it with \`git push -u origin HEAD\` first."
     fi
-    if [ "$(describe_plan "$plan" open_questions)" = yes ]; then
-        fail "「還沒定案的問題」 in $plan is not empty."
+    if ! git merge-base --is-ancestor '@{upstream}' HEAD; then
+        fail "The remote branch has commits that this one lacks: merge them in first, so that the push goes through."
     fi
-    run_plan_py set-status "/workspace/$plan" approved
-    git add "$plan"
-    git commit --quiet -m "Approve plan $plan_id"
+    status="$(describe_plan "$plan" status)"
+    if [ "$status" = approved ] && [ "$(git log -1 --format=%s)" = "Approve plan $plan_id" ]; then
+        echo "Finishing the approval that an earlier run committed."
+    else
+        if [ "$status" != draft ]; then
+            fail "$plan is not a draft."
+        fi
+        if [ "$(describe_plan "$plan" open_questions)" = yes ]; then
+            fail "「還沒定案的問題」 in $plan is not empty."
+        fi
+        run_plan_py set-status "/workspace/$plan" approved
+        git add "$plan"
+        git commit --quiet -m "Approve plan $plan_id"
+    fi
     git push --quiet
     approval_commit="$(git rev-parse HEAD)"
     repository="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"

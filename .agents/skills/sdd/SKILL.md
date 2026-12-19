@@ -114,6 +114,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
   - 這個分支本身的工作需要的其他檢查，例如執行分支上改過的開發用 script。
 
   什麼時候跑、怎麼寫進 PR：
+  - 跑手動檢查之前，先執行 `make start`，讓 app 用最新的 image 執行。
   - PR 離開 draft 之前，把分支上你能跑的手動檢查全部跑完。
   - 之後每次 push 之前，把這次 push 的修改可能影響到的檢查再跑一次。
   - 你跑過而且通過的檢查，PR 內文一個字都不提。

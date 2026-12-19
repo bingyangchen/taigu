@@ -179,7 +179,8 @@ print_dev_image_inputs() {
 
 # Fails on the Dockerfile syntax that print_dev_image_inputs cannot read, which would make it miss
 # inputs and leave a stale image passing as current: ADD, a COPY in JSON form, over several lines,
-# or with a heredoc, and a RUN that mounts files from the build context.
+# or with a heredoc, and any mount but a cache, tmpfs, secret, or ssh one, since it may read the
+# build context.
 check_dev_image_dockerfile() {
     awk '
         {
@@ -192,11 +193,19 @@ check_dev_image_dockerfile() {
         }
         instruction == "ADD" ||
             (instruction == "COPY" && (arguments ~ /^\[/ || $0 ~ /\\[[:space:]]*$/ || $0 ~ /<</)) ||
-            (instruction == "RUN" && $0 ~ /--mount=[^[:space:]]*(type=bind|source=)/) {
+            reads_context_mount($0) {
             printf "%s:%d: print_dev_image_inputs in scripts/common.sh cannot read this line.\n", FILENAME, NR > "/dev/stderr"
             unsupported = 1
         }
         END { exit unsupported }
+        function reads_context_mount(line, mount) {
+            while (match(line, /--mount=[^[:space:]]*/)) {
+                mount = substr(line, RSTART, RLENGTH)
+                if (mount !~ /type=(cache|tmpfs|secret|ssh)/) return 1
+                line = substr(line, RSTART + RLENGTH)
+            }
+            return 0
+        }
     ' "$1/Dockerfile"
 }
 

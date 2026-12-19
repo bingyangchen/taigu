@@ -47,9 +47,11 @@ def test_parse_spec_skips_code_blocks() -> None:
     ]
 
 
-def test_diff_usage_reads_only_lines_added_to_capability_specs() -> None:
+def test_diff_usage_reads_only_lines_added_to_specs() -> None:
     diff = "\n".join(
         [
+            "+++ b/docs/specs/old.md",
+            "+### OLD-R2 拆檔之前的規則",
             "+++ b/docs/specs/capabilities/demo.md",
             "+prefix: NEW",
             "+### DEMO-R4 新規則",
@@ -66,6 +68,7 @@ def test_diff_usage_reads_only_lines_added_to_capability_specs() -> None:
     assert usage.get_requirement_numbers("DEMO") == {4}
     assert usage.get_scenario_numbers("DEMO-R4") == {1}
     assert usage.get_scenario_numbers("DEMO-R3") == set()
+    assert usage.get_requirement_numbers("OLD") == {2}
 
 
 def test_next_plan_id_counts_closed_pull_requests_and_old_title_formats() -> None:
@@ -89,8 +92,21 @@ def test_next_id_counts_main_open_pull_requests_and_the_branch() -> None:
     )
 
     assert make_next_id("DEMO", used) == "DEMO-R4"
-    assert make_next_id("DEMO-R1", used) == "DEMO-R1.6"
+    assert make_next_id("DEMO-R1", used) == "DEMO-R1.3"
     assert make_next_id("DEMO-R3", used) == "DEMO-R3.2"
+
+
+def test_next_id_skips_an_id_that_main_deleted() -> None:
+    used = merge_usages(
+        [
+            _make_usage("DEMO", {1: [1, 2]}),
+            make_diff_usage(
+                "+++ b/docs/specs/capabilities/demo.md\n+- DEMO-R1.3 刪掉的情境"
+            ),
+        ]
+    )
+
+    assert make_next_id("DEMO-R1", used) == "DEMO-R1.4"
 
 
 @pytest.mark.parametrize("target", ["NOPE", "DEMO-R9", "demo"])
@@ -164,6 +180,20 @@ def test_check_reports_an_id_that_merging_main_left_twice() -> None:
 
     assert len(report.problems) == 1
     assert "DEMO-R1.2" in report.problems[0]
+
+
+def test_check_keeps_ids_that_no_one_else_uses_below_another_pull_requests() -> None:
+    others = "+++ b/docs/specs/capabilities/demo.md\n+### DEMO-R3 別的 PR"
+
+    report = _check({1: [1], 2: [1]}, main={1: [1]}, others=others)
+
+    assert report.old_id_to_new_id == {}
+
+
+def test_check_keeps_an_id_that_main_skipped_by_merging_a_higher_one_first() -> None:
+    report = _check({1: [1], 2: [1]}, main={1: [1], 3: []}, base={1: [1]})
+
+    assert report.old_id_to_new_id == {}
 
 
 def test_check_closes_gaps_and_keeps_ids_that_are_already_right() -> None:
