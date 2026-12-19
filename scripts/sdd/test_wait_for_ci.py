@@ -69,8 +69,9 @@ def _run_script(
     fake_git.write_text(f"#!/bin/sh\necho {_HEAD_COMMIT}\n")
     fake_git.chmod(0o755)
     (tmp_path / "gh.json").write_text(json.dumps(scenario))
-    return subprocess.run(
-        ["bash", str(_SCRIPT), "368"],
+    # bash comes from PATH on purpose, and every argument is fixed.
+    return subprocess.run(  # noqa: S603
+        ["bash", str(_SCRIPT), "368"],  # noqa: S607
         env={
             **os.environ,
             "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",

@@ -14,12 +14,13 @@ SHARED_INPUTS=(scripts/dev/test.sh scripts/common.sh compose.dev.yaml)
 print_check_inputs() {
     case "$1" in
         codespell) echo . ;;
-        ruff | pytest) printf '%s\n' api-server scheduler ;;
+        ruff) printf '%s\n' api-server scheduler scripts/sdd ;;
+        pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | vitest | eslint) echo frontend ;;
         actionlint | zizmor) echo .github ;;
         shellcheck) printf '%s\n' "${SHELL_SCRIPT_PATHSPECS[@]}" .shellcheckrc ;;
         *)
-            print_in_color "$RED" " ✗ print_check_inputs lists no inputs for the check '$1'." >&2
+            print_in_color "$RED" " ✗ print_check_inputs does not list the check '$1'." >&2
             exit 1
             ;;
     esac
@@ -32,6 +33,11 @@ print_check_images() {
         codespell | ruff) echo api-server ;;
         pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | vitest | eslint) echo frontend ;;
+        scenarios | actionlint | zizmor | shellcheck) ;;
+        *)
+            print_in_color "$RED" " ✗ print_check_images does not list the check '$1'." >&2
+            exit 1
+            ;;
     esac
 }
 
@@ -194,9 +200,9 @@ run_check() {
         ruff)
             print_in_color "$BLUE" "Running Ruff..."
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
-              api-server ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
+              api-server ruff check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
-              api-server ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
+              api-server ruff format --check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
             printf "\n"
             ;;
         prettier)

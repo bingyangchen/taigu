@@ -16,6 +16,13 @@ DEV_IMAGE_INPUTS_LABEL="tw.taigu.dev-image-inputs"
 # The shell scripts that scripts/dev/lint-shell.sh checks.
 SHELL_SCRIPT_PATHSPECS=('*.sh' scripts/dev/git-hooks)
 
+# By default git quotes a path that has non-ASCII characters, such as a Chinese file name under
+# design/, and the scripts would then not find the file. These variables make git print paths as
+# they are. The setting goes after those that GIT_CONFIG_COUNT already holds, so they still apply.
+git_config_index="${GIT_CONFIG_COUNT:-0}"
+export "GIT_CONFIG_KEY_$git_config_index=core.quotePath" "GIT_CONFIG_VALUE_$git_config_index=false"
+export GIT_CONFIG_COUNT="$((git_config_index + 1))"
+
 # Prints the text in the color, such as "$GREEN", and then a line break.
 print_in_color() {
     printf '%s%s%s\n' "$1" "$2" "$RESET"

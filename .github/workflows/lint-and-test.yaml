@@ -123,10 +123,11 @@ jobs:
       - name: Run ShellCheck
         run: bash scripts/dev/lint-shell.sh
 
+  # Without detect-changes, since Ruff takes seconds. It also checks scripts/sdd/, which the backend
+  # filter leaves out.
   lint-backend:
     name: Lint Python with Ruff
-    needs: detect-changes
-    if: ${{ needs.detect-changes.outputs.backend == 'true' }}
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
@@ -140,9 +141,9 @@ jobs:
       - name: Install Ruff
         run: pip install ruff==0.12.8
       - name: Run Ruff lint check
-        run: ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
+        run: ruff check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
       - name: Run Ruff format check
-        run: ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
+        run: ruff format --check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
 
   lint-frontend:
     name: Lint frontend with ESLint
