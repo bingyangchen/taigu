@@ -11,11 +11,12 @@ The procedures run two kinds of review. Each procedure step names the review's i
 - "The branch's changes" means the working tree compared with the point where the branch left `main`: `git diff $(git merge-base main HEAD)`.
 - "A round's commit" is the commit made just before the round starts.
 - "The edits since a round's commit" are what the branch itself changed after that commit, leaving out anything that merging `main` brought in. Get them with `git diff $(git merge-tree --write-tree <that commit> $(git merge-base main HEAD) | head -1)`: it merges that commit with the newest `main` commit the branch contains and compares the working tree with the result, so whatever came from `main` cancels out.
+- These commands need an up-to-date local `main`, so run `git fetch origin main:main` before using them. When the branch takes in new `main` commits through GitHub or from `origin/main`, the local `main` does not get them, and `git merge-base` would return an older fork point.
 - Before each round of either review, run a prose review. It reads the edits to documents since the previous round's commit, whichever review that round belonged to. If the branch has had no round yet, it reads the branch's changes to documents. When the last review loop of a procedure step stops, run the prose review once more only if a document changed after the commit of that loop's last round.
-- Follow the review procedure of the `write-better` skill; if this environment does not offer that skill, review the text yourself. When you act on its findings, keep every rule, scenario, and decision saying what it says now:
-  - Drop any finding whose fix would change what one of them says.
-  - When a finding shows text that can be read two ways, reword it to say only the meaning that was already decided.
-  - When no one has decided which meaning is meant, ask the user and edit the text to match the answer. That edit is reviewed like any other.
+- To run a prose review, first stage every change with `git add -A`, so that the commands above also show new files. Then follow the review procedure of the `write-better` skill. If this environment does not have that skill, review the text yourself for how easily a person can read it. While fixing what the review finds, do not change the meaning of any rule, scenario, or decision:
+  - Skip a finding whose fix would change that meaning.
+  - When text can be read two ways and the specs, the plan, or the user have already settled which reading is meant, reword it so that only that reading is left.
+  - When nothing has settled it, ask the user and rewrite the text to match the answer. That rewrite goes into the next round like any other edit.
 - Before each round starts, and after its prose review, commit every change on the branch, new files included (`git add -A`), with a message that names the review and the round, such as `Doc review round 2`. Push that commit.
 - Tell every reviewer not to report word choice, phrasing, or punctuation: the reviews check substance, and the prose review checks how the text reads.
 
@@ -40,7 +41,10 @@ The procedures run two kinds of review. Each procedure step names the review's i
   The finding may be new, or an earlier one that the verification sub-agent reports as not resolved or partly resolved. A finding settled without a fix, as the verification item above defines it, such as one the user decided to record in `roadmap.md`, does not count.
 
 - Once the loop has stopped, start no further round, even if its last round reported other findings, except as the next item describes.
-- Run a doc review round for any edit made outside the doc review loop that changes the meaning of spec text, such as a fix for a code review finding or the user's answer to a prose review question. Run it before the next code review round starts, or, if the procedure step has no code review round left, before the step ends. Its changes are the edits under `docs/specs/` since the previous round's commit, of either review, and its other inputs are those the procedure step names. If the step's doc review loop has stopped, this round reopens it; if the step has not run a doc review yet, this round starts one. Either way, the loop then stops by the same rule as any doc review loop.
+- Two kinds of edit can change the meaning of spec text from outside the doc review loop: a fix for a code review finding, and the user's answer to a prose review question. After either one, run a doc review round:
+  - Run it before the next code review round starts. If the procedure step has no code review round left, run it before the step ends.
+  - The changes it reviews are the edits under `docs/specs/` since the previous round's commit, whichever review that round belonged to. Its other inputs are the ones the procedure step names.
+  - If the step's doc review loop has stopped, the round reopens it. If the step has not run a doc review yet, the round starts one. Either way, the loop stops by the stop rule above.
 - A reviewer always finds something. Turning every gap into a rule pulls implementation details into the spec, and those details create the next round's gaps. So in every round, the last one included, a finding that asks the specs to gain a rule or scenario they should not hold, such as which field has focus or a boundary that mirrors one with a scenario, adds nothing, as the first case of "Handling Findings" describes.
 
 ## Code Review
