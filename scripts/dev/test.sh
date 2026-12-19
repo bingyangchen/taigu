@@ -17,11 +17,12 @@ print_check_inputs() {
         ruff | pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | vitest | eslint) echo frontend ;;
         actionlint | zizmor) echo .github ;;
-        shellcheck) printf '%s\n' '*.sh' scripts/dev/git-hooks .shellcheckrc ;;
+        shellcheck) printf '%s\n' "${SHELL_SCRIPT_PATHSPECS[@]}" .shellcheckrc ;;
     esac
 }
 
-# Prints the dev images that a check runs in. compose.dev.yaml pins the version of every other image.
+# Prints the dev images that a check runs in. compose.dev.yaml pins the version of every other
+# image.
 print_check_images() {
     case "$1" in
         codespell | ruff) echo api-server ;;
@@ -38,6 +39,7 @@ abort_with_usage() {
 }
 
 validate_check() {
+    # shellcheck disable=SC2310 # is_one_of only compares strings, so nothing in it can fail.
     if ! is_one_of "$1" "${CHECKS[@]}"; then
         abort_with_usage "Unknown check: '$1'."
     fi
@@ -46,7 +48,7 @@ validate_check() {
 mode=""
 force=false
 
-# Padded with spaces so that should_run can match a whole name with " $1 ".
+# Padded with spaces so that " $check " matches only a whole name.
 listed=" "
 
 select_checks() {
@@ -78,26 +80,17 @@ for argument in "$@"; do
     esac
 done
 
-should_run() {
-    local is_listed=false
-    case "$listed" in
-        *" $1 "*) is_listed=true ;;
-    esac
-    case "$mode" in
-        only) $is_listed ;;
-        skip) ! $is_listed ;;
-        *) true ;;
-    esac
-}
-
 selected=""
 skipped=""
 for check in "${CHECKS[@]}"; do
-    if should_run "$check"; then
-        selected="$selected $check"
-    else
-        skipped="$skipped $check"
-    fi
+    is_listed=false
+    case "$listed" in
+        *" $check "*) is_listed=true ;;
+    esac
+    case "$mode:$is_listed" in
+        only:false | skip:true) skipped="$skipped $check" ;;
+        *) selected="$selected $check" ;;
+    esac
 done
 if [ -z "$selected" ]; then
     abort_with_usage "SKIP leaves no check to run."
@@ -109,6 +102,9 @@ ensure_dev_images_are_current
 
 passed_keys_directory="$(git rev-parse --git-path taigu-test-passed-keys)"
 mkdir -p "$passed_keys_directory"
+for check in "${CHECKS[@]}"; do
+    touch "$passed_keys_directory/$check"
+done
 pending_keys_directory="$(mktemp -d)"
 trap 'rm -rf "$pending_keys_directory"' EXIT
 
@@ -139,10 +135,6 @@ make_check_key() {
     git hash-object "$pending_keys_directory/$check.contents"
 }
 
-has_passed() {
-    grep -qxF "$2" "$passed_keys_directory/$1" 2>/dev/null
-}
-
 # Records that the check passed, under the key it had before it ran. If the key is different now,
 # the check ran on other files or images than the key stands for, so nothing is recorded. That
 # happens when a file is edited during the run, or when another worktree rebuilds a dev image,
@@ -157,37 +149,29 @@ record_pass() {
         print_in_color "$YELLOW" "Not recording that $check passed: something it depends on changed while it ran."
         return
     fi
-    if ! has_passed "$check" "$key"; then
+    if ! grep -qxF "$key" "$passed_keys_directory/$check"; then
         echo "$key" >> "$passed_keys_directory/$check"
     fi
 }
 
 # The keys are made before any check runs, so that record_pass can tell whether one changed during
-# the run. The scenario check always runs: it passes with
-# warnings about scenarios that have neither a test nor a manual section, which a skipped run would
-# hide.
+# the run. The scenario check always runs: it passes with warnings about scenarios that have
+# neither a test nor a manual section, which a skipped run would hide.
 unchanged=""
-to_run=" "
+to_run=""
 for check in $selected; do
     if [ "$check" = scenarios ]; then
-        to_run="$to_run$check "
+        to_run="$to_run $check"
         continue
     fi
     key="$(set -e; make_check_key "$check")"
-    if ! $force && has_passed "$check" "$key"; then
+    if ! $force && grep -qxF "$key" "$passed_keys_directory/$check"; then
         unchanged="$unchanged $check"
     else
-        to_run="$to_run$check "
+        to_run="$to_run $check"
         echo "$key" > "$pending_keys_directory/$check"
     fi
 done
-
-is_to_run() {
-    case "$to_run" in
-        *" $1 "*) true ;;
-        *) false ;;
-    esac
-}
 
 if [ -n "$unchanged" ]; then
     unchanged="${unchanged# }"
@@ -195,90 +179,81 @@ if [ -n "$unchanged" ]; then
     echo
 fi
 
-if is_to_run codespell; then
-    print_in_color "$BLUE" "Running codespell..."
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
-      api-server codespell --config=.codespellrc
-    printf "Passed!\n\n"
-    record_pass codespell
-fi
+run_check() {
+    case "$1" in
+        codespell)
+            print_in_color "$BLUE" "Running codespell..."
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
+              api-server codespell --config=.codespellrc
+            printf "Passed!\n\n"
+            ;;
+        ruff)
+            print_in_color "$BLUE" "Running Ruff..."
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
+              api-server ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
+              api-server ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
+            printf "\n"
+            ;;
+        prettier)
+            print_in_color "$BLUE" "Running Prettier..."
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run format:check
+            printf "\n"
+            ;;
+        stylelint)
+            print_in_color "$BLUE" "Running Stylelint..."
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
+              frontend npm run lint:style
+            printf "Passed!\n\n"
+            ;;
+        vitest)
+            print_in_color "$BLUE" "Running frontend tests..."
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
+              frontend npm test -- --run
+            printf "\n"
+            ;;
+        pytest)
+            print_in_color "$BLUE" "Running Pytest..."
+            docker compose -f compose.dev.yaml --progress quiet run --rm api-server pytest
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
+              -v "$PWD/scheduler:/scheduler:ro" -w /scheduler scheduler pytest
+            printf "\n"
+            ;;
+        scenarios)
+            print_in_color "$BLUE" "Checking spec scenarios..."
+            bash ./scripts/dev/check-scenarios.sh
+            printf "\n"
+            ;;
+        eslint)
+            print_in_color "$BLUE" "Running ESLint..."
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run lint
+            ;;
+        actionlint)
+            print_in_color "$BLUE" "Running actionlint..."
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
+            printf "Passed!\n\n"
+            ;;
+        zizmor)
+            print_in_color "$BLUE" "Running zizmor..."
+            # Offline, so that no GitHub token of the developer's reaches the container. CI also
+            # runs the audits that need the GitHub API.
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline .
+            printf "\n"
+            ;;
+        shellcheck)
+            print_in_color "$BLUE" "Running ShellCheck..."
+            bash ./scripts/dev/lint-shell.sh
+            printf "Passed!\n\n"
+            ;;
+    esac
+}
 
-if is_to_run ruff; then
-    print_in_color "$BLUE" "Running Ruff..."
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
-      api-server ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
-      api-server ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
-    printf "\n"
-    record_pass ruff
-fi
-
-if is_to_run prettier; then
-    print_in_color "$BLUE" "Running Prettier..."
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run format:check
-    printf "\n"
-    record_pass prettier
-fi
-
-if is_to_run stylelint; then
-    print_in_color "$BLUE" "Running Stylelint..."
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
-      frontend npm run lint:style
-    printf "Passed!\n\n"
-    record_pass stylelint
-fi
-
-if is_to_run vitest; then
-    print_in_color "$BLUE" "Running frontend tests..."
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
-      frontend npm test -- --run
-    printf "\n"
-    record_pass vitest
-fi
-
-if is_to_run pytest; then
-    print_in_color "$BLUE" "Running Pytest..."
-    docker compose -f compose.dev.yaml --progress quiet run --rm api-server pytest
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
-      -v "$PWD/scheduler:/scheduler:ro" -w /scheduler scheduler pytest
-    printf "\n"
-    record_pass pytest
-fi
-
-if is_to_run scenarios; then
-    print_in_color "$BLUE" "Checking spec scenarios..."
-    bash ./scripts/dev/check-scenarios.sh
-    printf "\n"
-fi
-
-if is_to_run eslint; then
-    print_in_color "$BLUE" "Running ESLint..."
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run lint
-    record_pass eslint
-fi
-
-if is_to_run actionlint; then
-    print_in_color "$BLUE" "Running actionlint..."
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
-    printf "Passed!\n\n"
-    record_pass actionlint
-fi
-
-if is_to_run zizmor; then
-    print_in_color "$BLUE" "Running zizmor..."
-    # Offline, so that no GitHub token of the developer's reaches the container. CI also runs
-    # the audits that need the GitHub API.
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline .
-    printf "\n"
-    record_pass zizmor
-fi
-
-if is_to_run shellcheck; then
-    print_in_color "$BLUE" "Running ShellCheck..."
-    bash ./scripts/dev/lint-shell.sh
-    printf "Passed!\n\n"
-    record_pass shellcheck
-fi
+for check in $to_run; do
+    run_check "$check"
+    if [ "$check" != scenarios ]; then
+        record_pass "$check"
+    fi
+done
 
 if [ -z "$skipped" ] && [ -z "$unchanged" ]; then
     print_in_color "$GREEN" " ✔ All tests passed"

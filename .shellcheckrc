@@ -6,10 +6,5 @@
 # failure a substitution hides (SC2312).
 enable=check-set-e-suppressed
 enable=check-extra-masked-returns
-# Bash also turns `set -e` off inside a function called as a condition, as in `if is_one_of ...`,
-# and SC2310 reports every such call. Calling a yes-or-no function that way is the point of
-# writing one, so the rule here is instead: such a function answers with its last command, and no
-# command before that may fail in a way that should stop the script.
-disable=SC2310
 
 external-sources=true

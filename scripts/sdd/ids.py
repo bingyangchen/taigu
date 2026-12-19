@@ -124,6 +124,16 @@ def make_diff_usage(diff: str) -> IdUsage:
     return usage
 
 
+def list_diff_plan_paths(diff: str) -> list[str]:
+    """Lists the files under docs/plans/ that a diff adds or changes. Their names give a pull
+    request's plan ID when its title does not."""
+    return [
+        line.removeprefix("+++ b/")
+        for line in diff.splitlines()
+        if line.startswith("+++ b/docs/plans/")
+    ]
+
+
 def merge_usages(usages: Iterable[IdUsage]) -> IdUsage:
     merged = IdUsage()
     for usage in usages:
@@ -142,10 +152,10 @@ def merge_usages(usages: Iterable[IdUsage]) -> IdUsage:
 # Closed pull requests count too: an abandoned plan leaves nothing on main, so a later plan that
 # reused its ID would share the ID with the abandoned plan's PR.
 def parse_plan_ids(
-    main_plan_paths: Iterable[str], pull_request_titles: Iterable[str]
+    plan_paths: Iterable[str], pull_request_titles: Iterable[str]
 ) -> set[int]:
     plan_ids = {
-        int(match[1]) for path in main_plan_paths if (match := _PLAN_FILE.search(path))
+        int(match[1]) for path in plan_paths if (match := _PLAN_FILE.search(path))
     }
     plan_ids.update(
         int(match[1])
@@ -419,7 +429,9 @@ def _read_specs(specs_root: Path, relative_to: Path) -> list[Spec]:
     ]
 
 
-def _read_collected(collected: Path) -> tuple[IdUsage, dict[int, IdUsage], list[dict]]:
+def _read_collected(
+    collected: Path,
+) -> tuple[IdUsage, dict[int, IdUsage], list[str], list[dict]]:
     main = merge_usages(
         [
             _read_spec_usage(collected / "main"),
@@ -428,14 +440,21 @@ def _read_collected(collected: Path) -> tuple[IdUsage, dict[int, IdUsage], list[
             ),
         ]
     )
-    pull_request_to_usage = {
-        int(diff.stem): make_diff_usage(diff.read_text(encoding="utf-8"))
+    diffs = {
+        int(diff.stem): diff.read_text(encoding="utf-8")
         for diff in sorted((collected / "open-pull-request-diffs").glob("*.diff"))
     }
+    pull_request_to_usage = {
+        number: make_diff_usage(diff) for number, diff in diffs.items()
+    }
+    plan_paths = (collected / "main-plans.txt").read_text(encoding="utf-8").splitlines()
+    plan_paths += [
+        path for diff in diffs.values() for path in list_diff_plan_paths(diff)
+    ]
     pull_requests = json.loads(
         (collected / "pull-requests.json").read_text(encoding="utf-8")
     )
-    return main, pull_request_to_usage, pull_requests
+    return main, pull_request_to_usage, plan_paths, pull_requests
 
 
 def _read_spec_usage(tree: Path) -> IdUsage:
@@ -483,17 +502,14 @@ def main() -> int:
             _rename_and_report(args.root, args.files, old_id_to_new_id)
             return 0
 
-        main_usage, pull_request_to_usage, pull_requests = _read_collected(
+        main_usage, pull_request_to_usage, plan_paths, pull_requests = _read_collected(
             args.collected
         )
         others = merge_usages(pull_request_to_usage.values())
-        main_plan_paths = (
-            (args.collected / "main-plans.txt").read_text(encoding="utf-8").splitlines()
-        )
         if args.command == "next-plan":
             titles = [pull_request["title"] for pull_request in pull_requests]
             sys.stdout.write(
-                f"{make_next_plan_id(parse_plan_ids(main_plan_paths, titles))}\n"
+                f"{make_next_plan_id(parse_plan_ids(plan_paths, titles))}\n"
             )
             return 0
 
@@ -516,6 +532,9 @@ def main() -> int:
             for pull_request in pull_requests
             if pull_request["headRefName"] != args.branch
         ]
+        main_plan_paths = set(
+            (args.collected / "main-plans.txt").read_text(encoding="utf-8").splitlines()
+        )
         # Archived ones count too: a plan's branch archives it before the PR is ready for review.
         branch_plan_ids = [
             int(match[1])
@@ -529,7 +548,7 @@ def main() -> int:
             main=main_usage,
             others=others,
             branch_plan_ids=branch_plan_ids,
-            plan_ids_used_elsewhere=parse_plan_ids(main_plan_paths, other_titles),
+            plan_ids_used_elsewhere=parse_plan_ids(plan_paths, other_titles),
         )
     except ValueError as error:
         sys.stderr.write(f"{error}\n")

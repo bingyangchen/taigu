@@ -32,6 +32,7 @@ readonly HEALTH_CHECK_TIMEOUT_SECONDS=5
 readonly HEALTH_CHECK_INTERVAL_SECONDS=3
 readonly BACKUP_DIR="$HOME/deploy-backups"
 readonly BACKUPS_KEPT=3
+readonly FULL_SHA_PATTERN='^[0-9a-f]{40}$'
 
 log() {
     printf '%s\n' "$*"
@@ -45,10 +46,6 @@ exit_with_usage() {
 fail_before_changes() {
     log "✗ Deploy failed: $*"
     exit 1
-}
-
-is_full_sha() {
-    [[ "$1" =~ ^[0-9a-f]{40}$ ]]
 }
 
 get_env_value() {
@@ -77,7 +74,7 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-is_full_sha "$target" || exit_with_usage
+[[ "$target" =~ $FULL_SHA_PATTERN ]] || exit_with_usage
 
 repository_root="$(git rev-parse --show-toplevel)"
 cd "$repository_root"
@@ -108,7 +105,7 @@ if [ -n "$deployed_container" ]; then
     # to a newer image (tested with Docker Compose v5.5.0).
     deployed_image="$(docker inspect --format '{{.Config.Image}}' "$deployed_container")"
     previous="${deployed_image##*:}"
-    if ! is_full_sha "$previous"; then
+    if ! [[ "$previous" =~ $FULL_SHA_PATTERN ]]; then
         log "The api-server container runs $deployed_image, which is not the image of a commit."
         previous=""
     fi
@@ -151,6 +148,7 @@ roll_back() {
         log "✗ Could not switch the repo back to $previous."
         exit 1
     fi
+    # shellcheck disable=SC2310 # roll_back has already turned set -e off.
     if $containers_replaced && ! compose_at "$previous" up --detach --force-recreate \
         --wait --wait-timeout "$UP_WAIT_SECONDS"; then
         log "✗ Could not start the containers of $previous."

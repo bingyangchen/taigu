@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# The functions below rely on these options, which every script that sources this file sets too.
+set -euo pipefail
 
 RED=$'\033[0;31m'
 GREEN=$'\033[0;32m'
@@ -11,6 +13,8 @@ DEPLOYMENT_ENVIRONMENTS=(dev prod)
 # In the order scripts/build.sh builds them.
 DEV_IMAGES=(api-server frontend scheduler)
 DEV_IMAGE_INPUTS_LABEL="tw.taigu.dev-image-inputs"
+# The shell scripts that scripts/dev/lint-shell.sh checks.
+SHELL_SCRIPT_PATHSPECS=('*.sh' scripts/dev/git-hooks)
 
 # Prints the text in the color, such as "$GREEN", and then a line break.
 print_in_color() {
@@ -80,6 +84,7 @@ is_one_of() {
 
 validate_service() {
     local service="${1:-}"
+    # shellcheck disable=SC2310 # is_one_of only compares strings, so nothing in it can fail.
     if ! is_one_of "$service" "${SERVICES[@]}"; then
         print_in_color "$RED" " ✗ Error: '$service' is not a valid service." >&2
         print_in_color "$RED" "Must be one of: ${SERVICES[*]}" >&2
@@ -90,6 +95,7 @@ validate_service() {
 validate_environment() {
     local environment="${1:-}"
     local usage="${DEPLOYMENT_ENVIRONMENTS[*]}"
+    # shellcheck disable=SC2310 # is_one_of only compares strings, so nothing in it can fail.
     if ! is_one_of "$environment" "${DEPLOYMENT_ENVIRONMENTS[@]}"; then
         print_in_color "$RED" " ✗ Usage: $0 <${usage// /|}>" >&2
         exit 1
@@ -132,39 +138,31 @@ resolve_prod_image_tag() {
     echo "$tag"
 }
 
-# Prints a hash of the paths and contents of the files that git does not ignore under the given
-# pathspecs.
-make_files_hash() {
-    local listing
+# Prints the paths of the files under the given pathspecs that git does not ignore, one per line
+# and sorted, so that the order does not depend on how git lists them.
+print_files() {
     local file
-    local paths=""
+    git ls-files -z --cached --others --exclude-standard --deduplicate -- "$@" |
+        while IFS= read -r -d '' file; do
+            # A tracked file deleted from the working tree is still listed.
+            if [ -f "$file" ]; then
+                printf '%s\n' "$file"
+            fi
+        done |
+        LC_ALL=C sort
+}
+
+# Prints a hash of the paths and contents of the files that print_files lists.
+make_files_hash() {
+    local paths
     local hashes
-    local hash
-    local entries=""
-    listing="$(mktemp)"
-    if ! git ls-files -z --cached --others --exclude-standard --deduplicate -- "$@" > "$listing"; then
-        rm -f "$listing"
-        return 1
+    paths="$(set -e; print_files "$@")"
+    if [ -z "$paths" ]; then
+        git hash-object --stdin < /dev/null
+        return
     fi
-    while IFS= read -r -d '' file; do
-        # A tracked file deleted from the working tree is still listed.
-        if [ -f "$file" ]; then
-            paths="$paths$file"$'\n'
-        fi
-    done < "$listing"
-    rm -f "$listing"
-    if [ -n "$paths" ]; then
-        # So that the hash does not depend on the order that git lists them in.
-        paths="$(LC_ALL=C sort <<< "${paths%$'\n'}")"
-        hashes="$(git hash-object --stdin-paths <<< "$paths")"
-        paths="$paths"$'\n'
-        while IFS= read -r hash; do
-            file="${paths%%$'\n'*}"
-            paths="${paths#*$'\n'}"
-            entries="$entries$file"$'\t'"$hash"$'\n'
-        done <<< "$hashes"
-    fi
-    git hash-object --stdin <<< "$entries"
+    hashes="$(git hash-object --stdin-paths <<< "$paths")"
+    paste <(printf '%s\n' "$paths") <(printf '%s\n' "$hashes") | git hash-object --stdin
 }
 
 # Prints the files that the dev image is built from. A missed file would let a stale image pass as

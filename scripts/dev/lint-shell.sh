@@ -3,8 +3,9 @@
 # do.
 
 set -euo pipefail
+source ./scripts/common.sh
 
-listing="$(git ls-files -- '*.sh' scripts/dev/git-hooks)"
+listing="$(set -e; print_files "${SHELL_SCRIPT_PATHSPECS[@]}")"
 files=()
 while IFS= read -r file; do
     files+=("$file")

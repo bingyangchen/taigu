@@ -5,6 +5,7 @@ from ids import (
     IdUsage,
     Report,
     check_branch_ids,
+    list_diff_plan_paths,
     make_diff_usage,
     make_next_id,
     make_next_plan_id,
@@ -78,6 +79,28 @@ def test_next_plan_id_counts_closed_pull_requests_and_old_title_formats() -> Non
     )
 
     assert make_next_plan_id(plan_ids) == "0016"
+
+
+def test_next_plan_id_counts_a_plan_that_an_open_pull_request_adds() -> None:
+    diff = "\n".join(
+        [
+            "diff --git a/docs/plans/0020-b.md b/docs/plans/0020-b.md",
+            "new file mode 100644",
+            "--- /dev/null",
+            "+++ b/docs/plans/0020-b.md",
+            "@@ -0,0 +1 @@",
+            "+# B",
+            "--- a/docs/specs/demo.md",
+            "+++ b/docs/specs/demo.md",
+        ]
+    )
+
+    plan_ids = parse_plan_ids(
+        ["docs/plans/archive/0012-a.md", *list_diff_plan_paths(diff)],
+        ["Change something"],
+    )
+
+    assert make_next_plan_id(plan_ids) == "0021"
 
 
 def test_next_id_counts_main_open_pull_requests_and_the_branch() -> None:

@@ -60,7 +60,7 @@ if [ "$command" != rename ]; then
         git fetch --quiet origin "pull/$number/head"
         # diff-tree, unlike git diff, ignores the user's diff config, such as diff.noprefix.
         pull_request_base="$(git merge-base origin/main FETCH_HEAD)"
-        git diff-tree -p "$pull_request_base" FETCH_HEAD -- docs/specs \
+        git diff-tree -p "$pull_request_base" FETCH_HEAD -- docs/specs docs/plans \
             > "$collected/open-pull-request-diffs/$number.diff"
     done < "$collected/open-pull-requests.txt"
 fi
