@@ -88,16 +88,25 @@ merge_trees() {
     git merge-tree --write-tree --name-only --no-messages "$1" "$2" || [ $? -eq 1 ]
 }
 
+# Fails unless the commit exists and is on the branch.
+check_approval_commit_is_on_branch() {
+    if ! git cat-file -e "$1^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$1" HEAD; then
+        fail "The approval commit $1 is not on the branch."
+    fi
+}
+
 # Prints the commit that started the implementation, as references/plan.md defines it.
 find_implementation_start() {
     local approval_commit="$1"
+    local commits
     local commit
     local path
     local index=0
     mkdir -p "$work/changes"
     : > "$work/changes/changes.tsv"
     # Merge commits are left out: merging main does not start the implementation.
-    for commit in $(git rev-list --reverse --no-merges "$approval_commit..HEAD" --not origin/main); do
+    commits="$(git rev-list --reverse --no-merges "$approval_commit..HEAD" --not origin/main)"
+    for commit in $commits; do
         while IFS= read -r path; do
             index=$((index + 1))
             printf '%s\t%s\t%s\n' "$index" "$commit" "$path" >> "$work/changes/changes.tsv"
@@ -139,6 +148,7 @@ approve() {
 
 started() {
     local plan
+    local approval_commit
     git fetch --quiet origin main
     plan="$(find_plan)"
     fetch_pull_request_body
@@ -147,7 +157,9 @@ started() {
         # The implementation starts after an approval, and this plan has none yet.
         return
     fi
-    find_implementation_start "$(find_approval_commit)"
+    approval_commit="$(find_approval_commit)"
+    check_approval_commit_is_on_branch "$approval_commit"
+    find_implementation_start "$approval_commit"
 }
 
 ready() {
@@ -157,6 +169,7 @@ ready() {
     local archived
     local commit
     local merged_tree
+    local implementation_start
     local -a problems=()
     git fetch --quiet origin main
     if [ "$(gh pr view --json state --jq .state 2>/dev/null)" != OPEN ]; then
@@ -167,21 +180,23 @@ ready() {
         problems+=("$plan is not approved.")
     fi
     approval_commit="$(find_approval_commit)"
-    if ! git cat-file -e "$approval_commit^{commit}" 2>/dev/null ||
-        ! git merge-base --is-ancestor "$approval_commit" HEAD; then
-        problems+=("The approval commit $approval_commit is not on the branch.")
-    elif [ "$(git log -1 --format=%s "$approval_commit")" != "Approve plan $plan_id" ]; then
-        problems+=("The approval commit $approval_commit is not the commit that approves plan $plan_id.")
-    elif [ -z "$(find_implementation_start "$approval_commit")" ]; then
-        # Once the implementation starts, references/implement.md step 3 governs plan changes.
+    check_approval_commit_is_on_branch "$approval_commit"
+    if [ "$(git log -1 --format=%s "$approval_commit")" != "Approve plan $plan_id" ]; then
+        fail "The approval commit $approval_commit is not the commit that approves plan $plan_id."
+    fi
+    implementation_start="$(find_implementation_start "$approval_commit")"
+    # Once the implementation starts, references/implement.md step 3 governs plan changes.
+    if [ -z "$implementation_start" ]; then
         if [ -n "$(git log --no-merges --format=%h "$approval_commit..HEAD" --not origin/main \
-            -- docs/specs "$plan")" ]; then
-            problems+=("Commits after the approval commit change $plan or docs/specs/: modify the plan as references/plan.md「修改 Plan」says.")
+            -- docs/plans docs/specs)" ]; then
+            problems+=("Commits after the approval commit change docs/plans/ or docs/specs/: modify the plan as references/plan.md「修改 Plan」says.")
         fi
         for commit in $(git rev-list --merges "$approval_commit..HEAD" --not origin/main); do
             # A merge changes the plan when its result differs from what git merges by itself:
             # a resolved conflict, or one side's changes dropped. `git diff-tree --cc` would miss
-            # the second and also list files that merged cleanly.
+            # the second and also list files that merged cleanly. Only the specs and the plan
+            # count, as references/implement.md step 1 says: other files in docs/plans/, such as
+            # roadmap.md, often conflict with main without changing the plan.
             merged_tree="$(merge_trees "$commit^1" "$commit^2" | head -n 1)"
             if ! git diff --quiet "$merged_tree" "$commit" -- docs/specs "$plan"; then
                 problems+=("Merge $commit resolves $plan or docs/specs/ differently from git's own merge, which changes the plan: modify it as references/plan.md「修改 Plan」says.")

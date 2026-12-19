@@ -154,8 +154,8 @@ print_dev_image_inputs() {
     # build from those. The files copied after it only ship as source, and compose.dev.yaml mounts
     # each of them over its copy in dev.
     awk -v directory="$image/" '
-        $1 == "RUN" { last_run = NR }
-        $1 == "COPY" && $0 !~ /--from=/ {
+        toupper($1) == "RUN" { last_run = NR }
+        toupper($1) == "COPY" && $0 !~ /--from=/ {
             first = 2
             while (first <= NF && $first ~ /^--/) first++
             for (i = first; i < NF; i++) sources[NR] = sources[NR] " " directory $i
@@ -177,6 +177,29 @@ print_dev_image_inputs() {
     esac
 }
 
+# Fails on the Dockerfile syntax that print_dev_image_inputs cannot read, which would make it miss
+# inputs and leave a stale image passing as current: ADD, a COPY in JSON form, over several lines,
+# or with a heredoc, and a RUN that mounts files from the build context.
+check_dev_image_dockerfile() {
+    awk '
+        {
+            instruction = toupper($1)
+            arguments = $0
+            sub(/^[[:space:]]*[^[:space:]]+[[:space:]]+/, "", arguments)
+            while (arguments ~ /^--[^[:space:]]+[[:space:]]+/) {
+                sub(/^--[^[:space:]]+[[:space:]]+/, "", arguments)
+            }
+        }
+        instruction == "ADD" ||
+            (instruction == "COPY" && (arguments ~ /^\[/ || $0 ~ /\\[[:space:]]*$/ || $0 ~ /<</)) ||
+            (instruction == "RUN" && $0 ~ /--mount=[^[:space:]]*(type=bind|source=)/) {
+            printf "%s:%d: print_dev_image_inputs in scripts/common.sh cannot read this line.\n", FILENAME, NR > "/dev/stderr"
+            unsupported = 1
+        }
+        END { exit unsupported }
+    ' "$1/Dockerfile"
+}
+
 make_dev_image_inputs_hash() {
     local -a inputs=()
     local input
@@ -193,6 +216,7 @@ ensure_dev_images_are_current() {
     local built_from
     local stale_images=""
     for image in "${DEV_IMAGES[@]}"; do
+        check_dev_image_dockerfile "$image" || exit 1
         built_from="$(docker image inspect \
             --format "{{ index .Config.Labels \"$DEV_IMAGE_INPUTS_LABEL\" }}" \
             "$DOCKER_USERNAME/$image:dev" 2>/dev/null || true)"

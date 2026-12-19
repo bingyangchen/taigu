@@ -27,6 +27,9 @@ if [ "$target_env" == "prod" ]; then
 else
     # A build argument read from a file must also be listed in print_dev_image_inputs in
     # scripts/common.sh, so that changing the file rebuilds the image.
+    for image in "${DEV_IMAGES[@]}"; do
+        check_dev_image_dockerfile "$image" || exit 1
+    done
     arch=$(uname -m)
     echo "Building api-server..."
     docker build -t "$DOCKER_USERNAME/api-server:$target_env" --target final \

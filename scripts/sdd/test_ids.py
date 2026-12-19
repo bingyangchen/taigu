@@ -210,6 +210,20 @@ def test_check_reports_a_plan_id_used_elsewhere_with_the_next_free_one() -> None
     assert "0030" in report.problems[0]
 
 
+def test_check_reports_a_plan_id_that_leaves_a_gap() -> None:
+    report = check_branch_ids(
+        branch_specs=[],
+        base=IdUsage(),
+        main=IdUsage(),
+        others=IdUsage(),
+        branch_plan_ids=[31],
+        plan_ids_used_elsewhere={28, 29},
+    )
+
+    assert len(report.problems) == 1
+    assert "0030" in report.problems[0]
+
+
 def test_rename_swaps_ids_and_carries_scenarios_with_their_requirement() -> None:
     mapping = parse_mapping(
         ["DEMO-R1=DEMO-R2", "DEMO-R2=DEMO-R1", "DEMO-R1.3=DEMO-R2.9"]

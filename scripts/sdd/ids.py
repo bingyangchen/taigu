@@ -218,10 +218,15 @@ def check_branch_ids(
         for spec_id in _find_duplicate_ids(branch_specs)
     )
 
+    all_plan_ids = plan_ids_used_elsewhere | set(branch_plan_ids)
     for plan_id in branch_plan_ids:
         if plan_id in plan_ids_used_elsewhere:
             problems.append(
-                f"Plan {plan_id:04d} is also used on main or by another pull request; the next free ID is {make_next_plan_id(plan_ids_used_elsewhere | set(branch_plan_ids))}. Renumber the plan as step 2 of references/plan.md says"
+                f"Plan {plan_id:04d} is also used on main or by another pull request; the next free ID is {make_next_plan_id(all_plan_ids)}. Renumber the plan as step 2 of references/plan.md says"
+            )
+        elif plan_id > 1 and plan_id - 1 not in all_plan_ids:
+            problems.append(
+                f"No plan uses {plan_id - 1:04d}, so plan {plan_id:04d} leaves a gap; the next free ID is {make_next_plan_id(all_plan_ids - {plan_id})}. Renumber the plan as step 2 of references/plan.md says"
             )
 
     for spec in branch_specs:
@@ -500,10 +505,12 @@ def main() -> int:
             for pull_request in pull_requests
             if pull_request["headRefName"] != args.branch
         ]
+        # Archived ones count too: a plan's branch archives it before the PR is ready for review.
         branch_plan_ids = [
             int(match[1])
-            for path in sorted((args.root / "docs/plans").glob("*.md"))
-            if (match := _PLAN_FILE.search(path.name))
+            for path in sorted((args.root / "docs/plans").rglob("*.md"))
+            if str(path.relative_to(args.root)) not in main_plan_paths
+            and (match := _PLAN_FILE.search(path.name))
         ]
         report = check_branch_ids(
             branch_specs=branch_specs,

@@ -6,9 +6,6 @@ source "$(dirname "$(realpath "$0")")/../common.sh"
 require_triggered_by_make
 
 CHECKS=(codespell ruff prettier stylelint vitest pytest scenarios eslint actionlint zizmor)
-# How many keys of passed runs each check keeps, so that switching between branches still finds
-# the key of each branch.
-PASSED_KEYS_KEPT=20
 SHARED_INPUTS=(scripts/dev/test.sh scripts/common.sh compose.dev.yaml)
 
 # Prints the paths that a check reads besides SHARED_INPUTS and its images. A path missing here
@@ -114,10 +111,17 @@ mkdir -p "$passed_keys_directory"
 pending_keys_directory="$(mktemp -d)"
 trap 'rm -rf "$pending_keys_directory"' EXIT
 
+# Prints the IDs of the images that a check runs in.
+print_check_image_ids() {
+    local image
+    for image in $(print_check_images "$1"); do
+        docker image inspect --format '{{.Id}}' "$DOCKER_USERNAME/$image:dev"
+    done
+}
+
 # Prints a key of everything a check's result depends on.
 make_check_key() {
     local check="$1"
-    local image
     local -a inputs=()
     local input
     while IFS= read -r input; do
@@ -131,9 +135,7 @@ make_check_key() {
         if [ -f .env ]; then
             git hash-object .env
         fi
-        for image in $(print_check_images "$check"); do
-            docker image inspect --format '{{.Id}}' "$DOCKER_USERNAME/$image:dev"
-        done
+        cat "$pending_keys_directory/$check.images"
     } | git hash-object --stdin
 }
 
@@ -143,13 +145,17 @@ has_passed() {
 
 record_pass() {
     local check="$1"
-    local passed_keys_file="$passed_keys_directory/$check"
     local key
-    local kept_keys
+    # Every worktree shares the dev image tags, so another worktree may have rebuilt an image while
+    # the check ran: then the check did not run in the images that its key names.
+    if [ "$(print_check_image_ids "$check")" != "$(cat "$pending_keys_directory/$check.images")" ]; then
+        printf "${YELLOW}Not recording that %s passed: its images were rebuilt while it ran.${RESET}\n" "$check"
+        return
+    fi
     key="$(cat "$pending_keys_directory/$check")"
-    kept_keys="$( (grep -vxF "$key" "$passed_keys_file" 2>/dev/null || true) |
-        tail -n $((PASSED_KEYS_KEPT - 1)))"
-    printf '%s\n' "$kept_keys" "$key" | sed '/^$/d' > "$passed_keys_file"
+    if ! has_passed "$check" "$key"; then
+        echo "$key" >> "$passed_keys_directory/$check"
+    fi
 }
 
 # The keys are made before any check runs, so that a file edited during the run changes the key of
@@ -163,6 +169,7 @@ for check in $selected; do
         to_run="$to_run$check "
         continue
     fi
+    print_check_image_ids "$check" > "$pending_keys_directory/$check.images"
     key="$(make_check_key "$check")"
     if ! $force && has_passed "$check" "$key"; then
         unchanged="$unchanged $check"

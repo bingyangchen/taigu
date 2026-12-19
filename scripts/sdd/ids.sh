@@ -42,7 +42,10 @@ if [ "$command" != rename ]; then
         > "$collected/pull-requests.json"
     for number in $(gh pr list --state open --limit 100000 --json number,headRefName \
         --jq ".[] | select(.headRefName != \"$branch\") | .number"); do
-        gh pr diff "$number" > "$collected/open-pull-request-diffs/$number.diff"
+        # Not `gh pr diff`, which GitHub refuses for a diff over its size limit.
+        git fetch --quiet origin "pull/$number/head"
+        git diff "$(git merge-base origin/main FETCH_HEAD)" FETCH_HEAD -- docs/specs \
+            > "$collected/open-pull-request-diffs/$number.diff"
     done
 fi
 
