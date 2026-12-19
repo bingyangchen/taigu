@@ -23,7 +23,11 @@ source "$(dirname "$(realpath "$0")")/../common.sh"
 load_env_vars
 check_env dev
 
-command="${1:?Usage: $0 next-plan | next <PREFIX or requirement ID> | check-prefix <PREFIX> | check [--fix] | rename OLD=NEW ...}"
+if [ $# -eq 0 ]; then
+    echo "Usage: $0 next-plan | next <PREFIX or requirement ID> | check-prefix <PREFIX> | check [--fix] | rename OLD=NEW ..." >&2
+    exit 2
+fi
+command="$1"
 
 collected="$(mktemp -d)"
 trap 'rm -rf "$collected"' EXIT
@@ -45,14 +49,18 @@ if [ "$command" != rename ]; then
     branch="$(git branch --show-current)"
     gh pr list --state all --limit 100000 --json number,title,headRefName \
         > "$collected/pull-requests.json"
-    for number in $(gh pr list --state open --limit 100000 --json number,headRefName \
-        --jq ".[] | select(.headRefName != \"$branch\") | .number"); do
+    # Written to a file first: in a for loop's word list, a failing gh would go unnoticed and
+    # leave out every open pull request.
+    gh pr list --state open --limit 100000 --json number,headRefName \
+        --jq ".[] | select(.headRefName != \"$branch\") | .number" \
+        > "$collected/open-pull-requests.txt"
+    while IFS= read -r number; do
         # Not `gh pr diff`, which GitHub refuses for a diff over its size limit.
         git fetch --quiet origin "pull/$number/head"
         # diff-tree, unlike git diff, ignores the user's diff config, such as diff.noprefix.
         git diff-tree -p "$(git merge-base origin/main FETCH_HEAD)" FETCH_HEAD -- docs/specs \
             > "$collected/open-pull-request-diffs/$number.diff"
-    done
+    done < "$collected/open-pull-requests.txt"
 fi
 
 docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -T \

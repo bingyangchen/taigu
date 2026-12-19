@@ -189,6 +189,7 @@ ready() {
     local commit
     local merged_tree
     local implementation_start
+    local merges
     local -a problems=()
     git fetch --quiet origin main
     if [ "$(gh pr view --json state --jq .state 2>/dev/null)" != OPEN ]; then
@@ -210,7 +211,8 @@ ready() {
             -- docs/plans docs/specs)" ]; then
             problems+=("Commits after the approval commit change docs/plans/ or docs/specs/: modify the plan as references/plan.md「修改 Plan」says.")
         fi
-        for commit in $(git rev-list --merges "$approval_commit..HEAD" --not origin/main); do
+        merges="$(git rev-list --merges "$approval_commit..HEAD" --not origin/main)"
+        for commit in $merges; do
             # A merge changes the plan when its result differs from what git merges by itself:
             # a resolved conflict, or one side's changes dropped. `git diff-tree --cc` would miss
             # the second and also list files that merged cleanly. Only the specs and the plan

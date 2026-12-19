@@ -249,7 +249,7 @@ def check_branch_ids(
         if is_new_spec:
             new_numbers = list(range(1, len(added_numbers) + 1))
         else:
-            new_numbers = _make_lowest_free_numbers(
+            new_numbers = _renumber_to_lowest_free(
                 added_numbers,
                 taken=main.get_requirement_numbers(spec.prefix)
                 | others.get_requirement_numbers(spec.prefix),
@@ -275,7 +275,7 @@ def check_branch_ids(
                 scenario_numbers = [
                     n for n in requirement.scenario_numbers if n not in base_numbers
                 ]
-                new_scenario_numbers = _make_lowest_free_numbers(
+                new_scenario_numbers = _renumber_to_lowest_free(
                     scenario_numbers,
                     taken=main.get_scenario_numbers(requirement.id)
                     | others.get_scenario_numbers(requirement.id),
@@ -393,7 +393,7 @@ def _list_lowest_free_numbers(count: int, *, taken: set[int]) -> list[int]:
     return free_numbers
 
 
-def _make_lowest_free_numbers(numbers: list[int], *, taken: set[int]) -> list[int]:
+def _renumber_to_lowest_free(numbers: list[int], *, taken: set[int]) -> list[int]:
     """Gives each number its new number: the numbers must be the lowest ones that no one else
     takes. A number already among them stays; the others take the rest in order."""
     if not numbers:
