@@ -101,6 +101,14 @@ make test SKIP=eslint,prettier
 
 The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, and `zizmor`.
 
+`make test` skips a check when none of the files it reads, the dev images it runs in, or `.env` has changed since it last passed in this working tree; the spec scenario check always runs. To run every selected check anyway, add `FORCE=1`:
+
+```bash
+make test FORCE=1
+```
+
+Before running anything, `make test`, `make start`, and `make restart` rebuild the dev images if any of them was built from other Dockerfiles, dependency manifests, lock files, or Node.js version than the working tree has, for example on another branch.
+
 ## The Development Workflow
 
 - **Step 1:** Create a branch from `main`, named as [Spec-Driven Development](#spec-driven-development) describes.
@@ -127,15 +135,13 @@ To add or remove a dependency in step 2 of the development workflow:
 
 - **Step 2-1:** Enter the shell of the API server container.
 - **Step 2-2:** Add or remove the dependency with `poetry add {DEPENDENCY} --lock` or `poetry remove {DEPENDENCY} --lock`. With `--lock`, Poetry only updates the lock file and installs nothing.
-- **Step 2-3:** Exit the shell and build the images for development.
-- **Step 2-4:** Restart all Docker containers.
+- **Step 2-3:** Exit the shell and run `make restart`, which rebuilds the images for development from the new lock file and restarts all Docker containers.
 
 ### Frontend
 
 - **Step 2-1:** Enter the shell of the frontend container.
 - **Step 2-2:** Add or remove the dependency with `npm install {DEPENDENCY} --save` or `npm remove {DEPENDENCY} --save`.
-- **Step 2-3:** Exit the shell and build the images for development.
-- **Step 2-4:** Restart all Docker containers.
+- **Step 2-3:** Exit the shell and run `make restart`, which rebuilds the images for development from the new lock file and restarts all Docker containers.
 
 ## Environment Variable Management
 

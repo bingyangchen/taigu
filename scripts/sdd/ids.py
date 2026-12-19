@@ -140,6 +140,8 @@ def merge_usages(usages: Iterable[IdUsage]) -> IdUsage:
     return merged
 
 
+# Closed pull requests count too: an abandoned plan leaves nothing on main, so a later plan that
+# reused its ID would share the ID with the abandoned plan's PR.
 def parse_plan_ids(
     main_plan_paths: Iterable[str], pull_request_titles: Iterable[str]
 ) -> set[int]:
@@ -158,6 +160,8 @@ def make_next_plan_id(used_plan_ids: set[int]) -> str:
     return f"{max(used_plan_ids, default=0) + 1:04d}"
 
 
+# Open pull requests count too, because a plan or change uses up its IDs on its own branch before
+# they reach main.
 def make_next_id(target: str, used: IdUsage) -> str:
     """Gives the next requirement ID of a prefix, or the next scenario ID of a requirement."""
     if _PREFIX.match(target):

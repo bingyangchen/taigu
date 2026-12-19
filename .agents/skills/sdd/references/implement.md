@@ -2,13 +2,9 @@
 
 實作要在一個沒寫過、也沒改過這份 plan 的 session 裡做。Plan 有缺口，通常要到實作時才看得出來；還記得規劃過程的 agent 會憑記憶把缺口補起來，而不是回頭從 plan 和 spec 找答案。所以如果這段對話寫過或改過 plan NNNN，就停下來，請使用者開一個新的 session。
 
-開始之前，先確認下面每一件事都成立；只要有一件不成立，就停下來告訴使用者：
+Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它回報任何問題時，就停下來告訴使用者。
 
-- 有一個 open PR，它的分支上有 `status: approved` 的 `docs/plans/NNNN-*.md`，PR 內文也連到了核准 commit。
-- 核准 commit 之後，分支上沒有任何對 `docs/plans/` 或 `docs/specs/` 的修改，merge `main` 帶進來的不算。如果實作已經開始了，就不用管這一條。
-- `depends_on` 裡的每個 plan，都已經在 `main` 上以 `done` 封存。
-
-1. Checkout PR 的分支，並讓它跟上 `main`：
+1. 讓分支跟上 `main`：
    - 分支從 `main` 分出來之後，如果 `main` 又有新的 commit，就把 `main` merge 進來。絕對不要 rebase，因為 rebase 會改寫核准 commit。
    - 同樣的道理，也要提醒使用者：GitHub 提供更新分支的按鈕時，只能選「Update with merge commit」。
    - 如果 spec 檔有 merge 衝突，表示 `main` 和 plan 對不上，解衝突就等於修改 plan，要照第 3 步處理。
@@ -26,7 +22,7 @@
    - 每個偏差都已經寫回 spec 和 plan。
    - 實作新增或修改了程式碼必須維持的決策、限制或機制，或它們依據的實測行為（plan「決策」和「做法要點」裡的也算），都照 `references/spec-conventions.md` 規定的位置與方式記錄了；程式碼改過或刪掉的地方，相關紀錄也更新了。
    - 「做法要點」列出的法律頁面，都換上了新的條文。
-   - Plan 已經設成 `status: done`，並用 `git mv` 搬進 `docs/plans/archive/`。PR 標成 ready for review 之後，只要 `docs/plans/` 裡還留著任何 plan，CI 就會失敗。
+   - 已經用 `scripts/sdd/plan.sh archive NNNN` 封存 plan。PR 標成 ready for review 之後，只要 `docs/plans/` 裡還留著任何 plan，CI 就會失敗。
    - 偏差如果改變了這個 plan 要完成的 roadmap 工作，`roadmap.md` 也跟著改了。
 
    Roadmap 的其他修改，plan 階段就做完了。這次實作的 review 在分支上記下的問題和改善，照 `references/review.md`「處理 Finding」處理，不算偏差。
@@ -37,13 +33,7 @@
    - 再跑一次自動檢查。
    - 照 `SKILL.md` 的定義，把這些修改可能影響到的手動檢查再跑一次。
 
-   然後算出偏差。Merge `main` 會把別的 PR 的修改帶進分支，所以直接跟核准 commit 做 diff，得到的並不是偏差。該比的是「核准時分支自己的修改」和「現在分支自己的修改」：`git diff $(git merge-base <approval commit> main) <approval commit>` 對上 `git diff $(git merge-base main HEAD) HEAD`，可以用 `git range-diff`，或把兩份 diff 並排讀。
-
-   有下面任一種情況時，先跑 doc review（見 `references/review.md`）。兩種情況的 review 範圍不同：
-   - 核准 commit 之後 merge `main` 時，`main` 的修改碰到了分支也改過的 spec 檔。這時範圍是分支在 `docs/specs/` 底下的所有修改。
-   - 不是上一種情況，但有偏差改到了 spec 文字。這時範圍是 spec 文字的偏差。
-
-   Doc review 還要拿到這些輸入：
+   然後 commit，再用 `scripts/sdd/plan.sh deviation NNNN` 算出偏差。它也會說要不要跑 doc review（見 `references/review.md`），以及範圍是什麼。要跑的話，doc review 還要拿到這些輸入：
    - 核准 commit 當時的 plan（`git show <approval commit>:docs/plans/<file>`）。
    - 偏差。
    - Plan「設計稿」段落列出的設計稿。

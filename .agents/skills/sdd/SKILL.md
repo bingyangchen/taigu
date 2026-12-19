@@ -98,17 +98,12 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
   - Exit code 是 0：告訴使用者 PR 可以 review 了。在這之前不要這樣說。
   - Exit code 不是 0：處理 script 回報的問題，如果是衝突，就把 `main` merge 進分支。接著重跑自動檢查並 push，再執行一次 script。
   - 問題沒辦法解決，或不是這個分支造成的：停下來告訴使用者。
-- 每個 PR merge 之後，`main` 都必須能正常運作。Plan 和 change 都沒有大小上限，PR 要依「哪些部分可以單獨上線」來拆。
+- 每個 PR merge 之後，`main` 都必須能正常運作。Plan 和 change 都沒有大小上限，也不必拆成好幾個 PR；要拆的話，拆出來的每個 PR 都要能單獨上線。
 - 本節的規則規範的是 PR 的內容，不是 commit 的結構。人類開發者（包括使用者）可以在任何分支上 commit，commit 的數量與順序都不重要。
-- 流程要求跑自動檢查時，自己挑要跑哪幾項，不要整個 `make test` 都跑。挑選的方式如下：
-  - 自動檢查會用每個分支共用的開發 image 啟動新的 container。Container 會掛載工作目錄裡的程式碼與設定，其他東西則在 image 裡，例如安裝好的 dependency 和 Node 的版本。Image 的內容由 dependency manifest 或 lockfile、Dockerfile、`frontend/.node-version` 與 `scripts/build.sh` 決定。
-  - 跑任何檢查之前，如果分支在 image build 好之後改過上面這些檔案，或 image 可能是在別的分支上 build 的（例如 session 剛開始時），先執行 `make build-dev`。
-  - 某項檢查上次在這個分支上通過之後，分支上只要有任何改過的檔案會影響這項檢查的結果，就用 `make test ONLY=<checks>` 跑這項檢查。沒有任何改過的檔案會影響任何檢查時，就一項都不用跑。
-  - 檢查會讀、會執行或執行時會用到的檔案，都會影響這項檢查，例如測試執行的程式碼、工具的設定、`compose.dev.yaml`、`scripts/dev/test.sh`。上面那些決定 image 內容的檔案，會影響所有在那個 image 裡跑的檢查。要知道有哪些檔案，就讀 `scripts/dev/test.sh` 和它執行的每個工具的設定。
-  - 沒有任何改過的檔案會影響的檢查，結果會和在 `main` 上一樣。判斷不出某個改過的檔案會不會影響某項檢查時，就跑那項檢查。
-  - 你跑的每項檢查都順利跑完、沒有報錯，而且如果跑了情境檢查，它也沒有回報任何既沒有測試、也沒有 `tests/manual/` 段落的情境，自動檢查才算通過。`main` 上不會有這種情境，所以回報出來的每一個都是這個分支造成的。例外是 plan 的分支在實作之前：它新增的情境會等到實作時才補上測試。
+- 流程要求跑自動檢查時，跑 `make test`。開發用的 image 跟目前的 dependency 或 Dockerfile 對不上時，它會先重新 build image；上次通過之後讀到的檔案都沒變的檢查，它會跳過。想全部重跑時，用 `make test FORCE=1`。
+  - 每項檢查都跑完、沒有報錯，而且情境檢查沒有回報任何既沒有測試、也沒有 `tests/manual/` 段落的情境，自動檢查才算通過。`main` 上不會有這種情境，所以回報出來的每一個都是這個分支造成的。例外是 plan 的分支在實作之前：它新增的情境會等到實作時才補上測試。
+  - 情境檢查在本機遇到這種情境時只會發出 warning（見 `references/spec-conventions.md`），exit code 仍然是 0，所以要讀它的輸出。
   - 其他工具的 warning 不算，例如 pytest 裡某個 library 的 deprecation warning。
-  - 在本機跑情境檢查時，遇到既沒有測試、也沒有 `tests/manual/` 段落的情境，情境檢查只會發出 warning（見 `references/spec-conventions.md`）。所以就算 exit code 是 0，也不代表每個情境都有測試或段落。
 - PR 內文是寫給使用者看的，使用者靠它決定要不要 merge，以及 merge 之後要做什麼。所以只有在使用者沒讀到某一句就可能做出不同決定或行動時，才寫那一句。PR 內文不寫：
   - 看 diff 或 CI 就知道的事，例如改了哪些檔案、測試怎麼運作、每個測試涵蓋什麼、有幾個測試通過。
   - 工作的過程，例如怎麼發現問題、一開始怎麼判斷、用了哪些工具。
