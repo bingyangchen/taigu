@@ -87,7 +87,7 @@
 
 ## ACCT-R18.18 切回時已經恢復網路
 
-`[ACCT-R18.18]` 的 test 用模擬的 `visibilitychange` 與 `navigator.onLine` 檢查，但加到手機主畫面的 Taigu 在背景時，切回來那一刻瀏覽器怎麼回報網路狀態，只能在真的手機確認。iOS 26.2 模擬器的 Safari 與加到主畫面的網頁 App 在 Wi-Fi 打開之後一分鐘內都沒有送出 `online`（見 [ACCT-R18 的設計理由](../../docs/specs/account.md#acct-r18-沒有網路或連不上後端時的畫面)），模擬器的設定也沒有飛航模式或 Wi-Fi 的開關，所以不能用模擬器。
+`[ACCT-R18.18]` 的 test 用模擬的 `visibilitychange` 與 `navigator.onLine` 檢查，但加到手機主畫面的 Taigu 在背景時，切回來那一刻瀏覽器怎麼回報網路狀態，只能在真的手機確認。iOS 26.2 模擬器的 Safari 與加到主畫面的網頁 App 在 Wi-Fi 打開之後一分鐘內都沒有送出 `online`（見 [ACCT-R18 的設計理由](../../docs/specs/capabilities/account.md#acct-r18-沒有網路或連不上後端時的畫面)），模擬器的設定也沒有飛航模式或 Wi-Fi 的開關，所以不能用模擬器。
 
 1. 執行 `make seed-test-account`，讓測試帳號持有 2330。
 2. 執行 `docker compose -f compose.dev.yaml exec api-server python manage.py shell -c "from main.account.models import User; from main.billing.models import BillingProfile; u = User.objects.get(email='test@local.taigu.tw'); BillingProfile.objects.update_or_create(user=u, defaults={'plan': 'free', 'subscription_status': 'canceled'})"`，把測試帳號改成 Free 方案。
