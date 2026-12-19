@@ -12,7 +12,10 @@ The procedures run two kinds of review. Each procedure step names the review's i
 - "The edits since the commit that the previous round made" are `git diff <that commit>`, where that commit is the one made just before the previous round started, as the next item describes.
 - Before each round starts:
   1. Stage every change on the branch with `git add -A`. Without it, `git diff` leaves out new files.
-  2. Run a prose review of the document changes that the round is about to review.
+  2. Run a prose review. Which document edits it reads depends on the round:
+     - Before a session's first round, it reads the branch's changes.
+     - An implementation session is the exception. Before its first round, the prose review reads only the document edits that the branch made after the approval commit, without those that merges of `main` brought in; step 6 of `references/implement.md` shows how to tell them apart. The planning session's prose reviews already read everything older.
+     - Before each later round, it reads the edits since the commit that the previous round made, whether that round was a doc review or a code review.
   3. Stage again, commit with a message that names the review and the round, such as `Doc review round 2`, and push.
 - When the last review loop of a procedure step has stopped, check whether any document changed after the commit made before that loop's last round. If one did, run a prose review of those changes.
 - To run a prose review, follow the review procedure of the `write-better` skill. If this environment doesn't have that skill, read the text yourself and fix whatever makes it hard to read.
