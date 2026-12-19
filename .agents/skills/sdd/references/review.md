@@ -1,6 +1,6 @@
 # 獨立 Review
 
-流程裡會跑兩種 review：doc review 和 code review。每次 review 拿到什麼輸入，由叫你來跑 review 的那個步驟決定，例如 `references/change.md` 第 4 步；本檔說的「流程那一步」，就是指這個步驟。
+流程裡會跑兩種 review：doc review 和 code review。每次 review 拿到什麼輸入，由叫你來跑 review 的那個步驟決定；本檔說的「流程那一步」，就是指這個步驟。
 
 Doc review 找 spec 修改裡的缺口與矛盾，跑法寫在「執行 Doc Review」，檢查什麼寫在「Doc Review 的檢查項目與標籤」。Code review 檢查分支有沒有照使用者核准或同意的內容做，用的是 `software-architect` skill 的 Code Review Loop，再加上本檔「Code Review」一節替各個 aspect 補充的項目。其中 Spec Review aspect 拿分支去比對交給它的需求，比對哪些東西，列在「Spec Review Aspect 檢查的事」。
 
@@ -12,7 +12,7 @@ Doc review 找 spec 修改裡的缺口與矛盾，跑法寫在「執行 Doc Revi
   - Prose review 只看上一次 prose review 之後你寫的或改的文件文字，沒有這種文字就跳過。環境裡有 `write-better` skill 的話，就用它來跑。
   - Prose review 只能改措辭。它的建議如果會改變規則、情境或決策的意思，一律不採用。
   - 它指出某段文字可以讀成兩種意思時，改成已經決定的那一種。要是哪個意思才對從來沒人決定過，就當成還沒定案的問題去問使用者；照答案改過的文字，跟其他修改一樣，要由涵蓋這段文字的那種 review 再檢查一輪。
-- 每一輪 review 開始前，prose review 做完之後，用 `git add -A` 把分支上的所有修改（新檔案也算）commit 起來，再 push。Commit 訊息寫明是哪一種 review 的第幾輪，例如 `Doc review round 2`。下一輪要看的「上一輪 commit 之後的修改」，就是 `git diff <那個 commit>`。
+- 每一輪 review 開始前，prose review 做完之後，用 `git add -A` 把分支上的所有修改（新檔案也算）commit 起來，再 push。Commit 訊息寫明是哪一種 review 的第幾輪，例如 `Doc review round 2`。下一輪要看的「上一輪 commit 之後的修改」，就是 `git diff <commit>`，`<commit>` 是那一輪的 commit。
 - 跟每個 reviewer 說，不要回報文件的措辭或標點。Review 看的是內容，措辭交給 prose review。
 
 ## 執行 Doc Review
