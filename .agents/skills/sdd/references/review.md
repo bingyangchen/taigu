@@ -9,7 +9,7 @@ The procedures run two kinds of review. Each procedure step names the review's i
 
 - Start a review only when every agreed edit is in place and no question about the scope of the work is waiting for the user's answer.
 - "The branch's changes" means the working tree compared with the point where the branch left `main`: `git diff $(git merge-base main HEAD)`.
-- Run a prose review before each round starts, and again before the procedure's final commit, the one you push before telling the user the work is ready. It covers the document text you have written or changed since the last one. Use the `write-better` skill if this environment has it. A prose review changes wording only:
+- Run a prose review before each round starts, and again before the procedure's final commit, the one you push before telling the user the work is ready. It covers the document text you have written or changed since the last one, and is skipped when there is none. Use the `write-better` skill if this environment has it. A prose review changes wording only:
   - Drop every suggestion that would change what a rule, scenario, or decision says.
   - If it shows that a text can be read two ways, rewrite the text to the meaning already decided.
   - If that meaning was never decided, ask the user, as an open question, and handle the answer like any other change, which starts another round of the review that covers the text.
