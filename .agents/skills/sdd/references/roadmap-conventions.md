@@ -1,18 +1,18 @@
-# Roadmap Conventions
+# Roadmap 慣例
 
-`roadmap.md` has three sections:
+`roadmap.md` 分成三個章節：
 
-- "功能願景" holds one subsection per unfinished feature that adds capabilities.
-- "已知問題" holds one subsection per unfinished group of fixes that only fix behavior `main` already has, such as spec gaps, wrong behaviors, and screens or copy that break `ui-guidelines.md`.
-- "技術改善" holds one subsection per unfinished group of work that neither adds a capability nor fixes a wrong behavior, such as dev tooling, tests, dependencies, API design, and refactors of the code or the specs.
+- 「功能願景」：每個還沒完成、會讓產品多一項能力的功能，各寫一個小節。
+- 「已知問題」：還沒完成、只修正 `main` 上現有行為的工作，每一組寫一個小節，例如 spec 的缺口、錯誤的行為，以及違反 `ui-guidelines.md` 的畫面或文案。
+- 「技術改善」：既不讓產品多一項能力、也不修正錯誤行為、還沒完成的工作，每一組寫一個小節，例如開發工具、測試、dependency、API 設計，以及程式碼或 spec 的重構。
 
-## Dependencies
+## 相依關係
 
-The roadmap holds only work that is not done, so every dependency it records is between such work:
+Roadmap 只放還沒完成的工作，所以它記錄的都是這些工作彼此之間的相依關係：
 
-- Each stage of a feature waits for the stage before it in the list, unless its line says it waits for another earlier stage or for none, such as `這個階段只要等年繳方案完成。` or `這個階段不用等其他階段。`.
-- Work that waits for work in another subsection says so in one sentence that links that subsection, such as `要等[訂閱流程修正](#訂閱流程修正)完成。` or `要等[後台](#後台)的依平台分開的統計完成。`.
-- A feature has a Mermaid graph before its stage list only while one of its stages waits directly for two or more of its stages. The graph then states the dependencies between the feature's stages, in place of the list order and the exceptions on the stage lines.
+- 功能的各個階段在清單裡各佔一行。每個階段都要等清單裡的前一個階段完成；如果某個階段要等的是另一個更早的階段，或不用等任何階段，就在那個階段的那一行寫出來，例如 `這個階段只要等年繳方案完成。` 或 `這個階段不用等其他階段。`。
+- 不論是階段、問題還是改善，要等另一個小節的工作完成時，都用一句話寫出來，並連到那個小節，例如 `要等[訂閱流程修正](#訂閱流程修正)完成。` 或 `要等[後台](#後台)的依平台分開的統計完成。`。
+- 只有在功能的某個階段直接要等同一個功能裡兩個以上的階段時，才在階段清單前面放一張 Mermaid 圖。這時改由這張圖表示各階段之間的相依關係，清單的順序，以及階段那一行寫的「只要等某個階段」或「不用等其他階段」，都不再適用。
 
 ````markdown
 ```mermaid
@@ -25,25 +25,25 @@ flowchart TD
 ```
 ````
 
-- Use `flowchart TD`, with one rounded node, `("...")`, per stage, labeled with the stage name alone and given a snake_case ID that names the stage.
-- `A --> B` means B depends on A. Draw only direct dependencies: leave out `A --> C` when another path already leads from A to C.
+- 用 `flowchart TD`，每個階段一個圓角 node `("...")`，標籤只寫階段名稱，ID 用 snake_case 寫出是哪個階段。
+- `A --> B` 表示 B 要等 A。只畫直接的相依關係：如果已經有其他路徑從 A 通到 C，就不畫 `A --> C`。
 
-## Vision, Known Issues, and Technical Improvements
+## 功能願景、已知問題與技術改善
 
-A subsection whose list would hold one stage, issue, or improvement skips the list and writes it, with its plan links, in the same paragraph as the opening sentence.
+每個小節都先寫一句開頭，再列清單。如果清單只會有一個階段、一個問題或一項改善，就不列清單，就在開頭那句的同一段裡，直接寫出那個項目，以及連到它的 plan 的連結。
 
-- A vision subsection states the goal and scope of the feature's remaining stages, then lists them in order. It follows these rules:
-  - A stage with one plan links it from the stage name, and a stage with several plans names each one after the stage name, as in `年繳方案（[plan 0005](archive/0005-annual-billing.md)、[plan 0006](archive/0006-annual-billing-proration.md)）`.
-  - Keep it at the level of goals and stages; details belong in the stage's plan when it is written.
-  - Decisions the user has already made for an unplanned stage may be recorded in that stage's line, one sentence each, so they survive until the stage's plan is written.
-  - An issue that a plan leaves for a later stage goes in that stage's line, as a short paragraph stating the situation and what the stage must decide.
-- A known-issue subsection states in one sentence what its fixes achieve, then lists each issue as a short paragraph stating the situation and the intended result. A spec gap on `main` that the user decided to fix later goes in the most related subsection of "已知問題"; if none fits, add a subsection.
-- A technical-improvement subsection states in one sentence what its improvements achieve, then lists each improvement as a short paragraph stating the current situation and the intended result. Work that neither adds a capability nor fixes a wrong behavior, that the user decided to do later, goes in the most related subsection of "技術改善"; if none fits, add a subsection.
-- When a stage or subsection is renamed, split, or removed, update every reference to its name in `docs/specs/` and every dependency sentence and graph that names it, in the same PR.
+- 功能願景的小節，開頭寫出這個功能剩下的階段要達成什麼、範圍到哪裡，再依序列出各個階段。遵守以下規則：
+  - 只有一個 plan 的階段，從階段名稱連到那個 plan；有好幾個 plan 的階段，在階段名稱後面列出每個 plan，例如 `年繳方案（[plan 0005](archive/0005-annual-billing.md)、[plan 0006](archive/0006-annual-billing-proration.md)）`。
+  - 只寫到目標與階段的層次；細節等到寫那個階段的 plan 時，再寫進 plan。
+  - 使用者已經替某個還沒規劃的階段做了決定時，可以在那個階段的那一行，把每個決定各用一句話記下來，保留到這個階段的 plan 寫出來為止。
+  - Plan 留給之後某個階段處理的問題，寫在那個階段的那一行，用幾句話寫出情況，以及到時候要決定什麼。
+- 已知問題的小節，開頭用一句話寫出修好這些問題要達到什麼，再把每個問題寫成一小段，寫出情況與預期的結果。`main` 上的 spec 缺口，如果使用者決定晚點再修，就放進「已知問題」最相關的小節；沒有適合的小節時，就新增一個。
+- 技術改善的小節，開頭用一句話寫出這些改善要達到什麼，再把每項改善寫成一小段，寫出目前的情況與預期的結果。既不讓產品多一項能力、也不修正錯誤行為的工作，如果使用者決定晚點再做，就放進「技術改善」最相關的小節；沒有適合的小節時，就新增一個。
+- 階段或小節改名、拆分或刪除時，在同一個 PR 裡更新 `docs/specs/` 裡每個提到它名稱的地方，以及每個提到它的相依關係句子與 Mermaid 圖。
 
-## Updating the Roadmap for a Plan or a Change
+## Plan 或 Change 怎麼更新 Roadmap
 
-The roadmap on `main` changes only when the work merges: a plan or a change in an open PR updates `roadmap.md` on its own branch. A plan updates it in the plan stage, together with the specs, so the user approves the roadmap edits with the plan; a change updates it together with its code.
+`main` 上的 `roadmap.md` 只在工作 merge 時才會改變。Plan 或 change 的 PR 還沒 merge 時，`roadmap.md` 只在它自己的分支上更新。Plan 的 roadmap 修改，在寫 plan 時就和 spec 一起完成，讓使用者核准 plan 時一併核准；change 的 roadmap 修改，則和程式碼一起做。
 
-- A plan's branch, as step 6 of `references/plan.md` requires, adds the stages and the subsection that its feature still needs once the plan is done, if the roadmap lacks them. If the plan delivers part of a stage, the branch links the plan from that stage at its archive path `archive/NNNN-slug.md`, because the implementation archives the plan in the same PR.
-- Every PR removes the work it finished, whether issues, improvements, stages, or the part of a stage it delivered, and removes each subsection that no work remains in. It then makes the list order, the graphs, and the dependency sentences state correctly what the remaining work waits for.
+- 照 `references/plan.md` 第 6 步的要求，在 plan 的分支上補齊功能的階段與小節：plan 完成之後功能還需要、但 roadmap 上還沒有的，都要加上去。Plan 只交付某個階段的一部分時，在分支上從那個階段連到 plan 的封存路徑 `archive/NNNN-slug.md`，因為實作時會在同一個 PR 裡封存 plan。
+- 每個 PR 都要從 roadmap 刪掉這個 PR 完成的工作，不論是問題、改善、整個階段，或某個階段已經交付的那一部分；如果某個小節已經沒有任何工作，也要把整個小節刪掉。接著確認清單順序、Mermaid 圖與相依關係的句子，都正確表示剩下的工作要等什麼。

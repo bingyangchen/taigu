@@ -1,23 +1,29 @@
-# Document Model
+# 文件模型
 
-This file says what each document under `docs/`, `tests/manual/`, and `design/` holds, and which ones describe current behavior. Read it before reading or writing any of them, whether or not the work changes anything. Paths to files of the `sdd` skill, such as `references/spec-conventions.md`, are relative to the skill's directory, `.agents/skills/sdd/`.
+本檔說明 `docs/`、`tests/manual/`、`design/` 底下每份文件放什麼，以及哪些描述的是目前的行為。讀或寫其中任何一份之前都要先讀本檔，不論這次的工作會不會修改這些文件。本檔提到的 `sdd` skill 檔案路徑，例如 `references/spec-conventions.md`，都是相對於 skill 的目錄 `.agents/skills/sdd/`。
 
 <!-- prettier-ignore -->
-| Path | Contains | Does Not Contain (Belongs In) |
+| 路徑 | 放什麼 | 不放什麼（放在哪裡） |
 | --- | --- | --- |
-| `docs/specs/product.md` | Positioning, target users, scope (including what each pricing plan offers), non-goals, glossary | Behavior requirements (capability spec); technical choices (`architecture.md`); feature timelines (`roadmap.md`) |
-| `docs/specs/architecture.md` | Current technical architecture, with inline rationale: services, deployment, data model, and the other technical decisions, constraints, and mechanisms that `references/spec-conventions.md` does not place in a code comment, and the capability map | User-visible behavior of a capability (capability spec); planned architecture (the branch of the plan or change that makes it); full decision discussions (archived plan or PR); checks that something works, and the steps of tests (not recorded); what an agent can read from the repo's files, such as commands, config values, and CI job steps (those files); technical decisions, constraints, and mechanisms that `references/spec-conventions.md` places in a code comment, and the tested behavior they rest on (that comment) |
-| `docs/specs/ui-guidelines.md` | Rules that every screen and every piece of UI copy follow | Behavior of one capability (capability spec); how to design a screen (`product-designer` skill) |
-| `docs/specs/<capability>.md` | Implemented behavior of one product capability | Planned behavior (the spec files on the branch of the plan or change that makes it, until its PR merges); issues left for a later plan (`roadmap.md`); a rule another requirement states (that requirement, cited by ID); technical structure (`architecture.md`); implementation details such as columns, classes, libraries (code; a capability spec, and the glossary in `product.md`, name a table only as "What a Spec Holds" in `references/spec-conventions.md` allows); the text of the legal pages (code) |
-| `docs/plans/NNNN-slug.md` | A plan whose PR has not merged; it exists only on that PR's branch, never on `main` | Step-by-step implementation (left to the implementer); test names (test code); manual check steps (`tests/manual/`) |
-| `docs/plans/archive/NNNN-slug.md` | Done plans, and plans abandoned before each plan had a single PR | Any edit after the PR that archives it merges; current behavior (specs) |
-| `docs/plans/roadmap.md` | Vision for unfinished features with the dependencies between unfinished work, known issues on `main` awaiting a fix, and technical improvements that neither add a capability nor fix a wrong behavior | Detailed requirements (the stage's plan); work in progress (its open PR); finished features' descriptions (specs) |
-| `docs/guides/<topic>.md` | Steps that people and agents carry out by hand: setting up the development environment and the daily development workflow (`development.md`), and setting up, deploying, and operating production (`operations.md`) | Why the system and its deployment work the way they do (`architecture.md`); product behavior (capability spec); the spec-driven workflow itself (`sdd` skill) |
-| `tests/manual/<capability>.md` | Steps and expected results for the scenarios of `<capability>.md` that need a manual check | Results of a check (not recorded); scenarios that automated tests cover fully (test code) |
-| `design/<feature>.html` | Interactive drafts of screens, made with the `product-designer` skill, including the details of a screen that `references/spec-conventions.md` keeps out of a spec | Rules that `references/spec-conventions.md` lets a spec hold (capability spec); production code (`frontend/`); how a screen looks once its implementation starts (`frontend/`; the draft is never updated to match the implementation, including changes made while polishing) |
+| `docs/specs/product.md` | 定位、目標使用者、範圍（包括每個方案提供什麼）、不做的事、術語表 | 行為的需求（能力的 spec）；技術選擇（`architecture.md`）；功能的時程（`roadmap.md`） |
+| `docs/specs/architecture.md` | 目前的技術架構，附上設計理由：服務、部署、data model，以及 `references/spec-conventions.md` 規定不寫在程式碼註解裡的其他技術決策、限制與機制；還有「能力與網址對照」表 | 每項能力中使用者看得到的行為（能力的 spec）；規劃中的架構（實現它的 plan 或 change 的分支）；決策的完整討論（封存的 plan 或 PR）；確認功能可以正常運作的檢查，以及測試的步驟（不記錄）；agent 能從 repo 檔案讀到的東西，例如指令、設定值、CI job 的步驟（那些檔案）；`references/spec-conventions.md` 規定寫在程式碼註解裡的技術決策、限制與機制，以及它們所依據的實測行為（那則註解） |
+| `docs/specs/ui-guidelines.md` | 每個畫面與每段 UI 文案都要遵守的規則 | 單一能力的行為（能力的 spec）；怎麼設計畫面（`product-designer` skill） |
+| `docs/specs/<capability>.md` | 一項產品能力已經實作的行為 | 規劃中的行為（在 PR merge 之前，放在實現它的 plan 或 change 的分支上的 spec 檔）；留給之後的 plan 處理的問題（`roadmap.md`）；另一條需求已經寫的規則（那條需求，用 ID 引用）；技術結構（`architecture.md`）；欄位、class、library 這類實作細節（程式碼；能力的 spec 與 `product.md` 的術語表只在 `references/spec-conventions.md`「Spec 寫哪些東西」允許時提到 table 名稱）；法律頁面的文字（程式碼） |
+| `docs/plans/NNNN-slug.md` | PR 還沒 merge 的 plan，只存在那個 PR 的分支上 | 實作步驟（交給實作的人）；測試名稱（測試程式碼）；手動檢查的步驟（`tests/manual/`） |
+| `docs/plans/archive/NNNN-slug.md` | 完成的 plan，以及在 plan 與實作還分成兩個 PR 的時期就放棄的 plan | 封存它的 PR merge 之後的任何修改；目前的行為（spec） |
+| `docs/plans/roadmap.md` | 還沒完成的功能的願景、`main` 上等待修正的已知問題、既不新增能力也不修正錯誤行為的技術改善，以及這些還沒完成的工作之間的相依關係 | 詳細的需求（功能那個階段的 plan）；進行中的工作（它的 open PR）；已完成功能的描述（spec） |
+| `docs/guides/<topic>.md` | 人和 agent 要手動執行的步驟：設定開發環境與日常開發流程（`development.md`），以及設定、部署與維運 prod（`operations.md`） | 系統與部署為什麼這樣運作（`architecture.md`）；產品行為（能力的 spec）；spec-driven 流程本身（`sdd` skill） |
+| `tests/manual/<capability>.md` | `docs/specs/<capability>.md` 中需要手動檢查的情境，每個情境的步驟與預期結果 | 檢查的結果（不記錄）；自動測試已經完整涵蓋的情境（測試程式碼） |
+| `design/<feature>.html` | 用 `product-designer` skill 做的互動式畫面設計稿，包括 `references/spec-conventions.md` 規定不寫進 spec 的畫面細節 | `references/spec-conventions.md` 允許寫進 spec 的規則（能力的 spec）；正式的程式碼（`frontend/`）；實作開始之後畫面的樣子（`frontend/`；設計稿不會跟著實作更新，使用者微調畫面時改了什麼，設計稿也不會跟著改） |
 
-Specs on the `main` branch describe only what the code on `main` implements. Two parts are the exception: the positioning, target users, scope, and non-goals in `product.md`, and the whole of `ui-guidelines.md`. They describe the intended product and bound every plan and change. A screen on `main` that breaks a rule of `ui-guidelines.md` has a bug, and fixing it restores spec'd behavior. A plan or a change writes future behavior into the spec files on its branch, and that text reaches `main` only when the PR merges together with the code that implements it.
+`main` 分支上的 spec 只描述 `main` 上的程式碼實作了什麼。有兩個部分例外：`product.md` 裡的定位、目標使用者、範圍與不做的事，以及整份 `ui-guidelines.md`。這兩部分描述的是預期中的產品，每個 plan 和 change 都必須符合它們。`main` 上違反 `ui-guidelines.md` 某條規則的畫面就是有 bug，修好它就是讓行為回到 spec 寫的樣子。Plan 或 change 會把未來的行為寫進分支上的 spec 檔，這些文字要等 PR merge，才會和實作這些行為的程式碼一起進到 `main`。
 
-Archived plans are history. Never treat them as current guidance; read them only to understand why something is the way it is. The requirement and scenario IDs in them, and in merged PR descriptions, are the IDs of their time: an ID may since have been removed, moved to another spec, or reused.
+封存的 plan 是歷史紀錄。絕對不要把它們當成目前的指引，只有想了解某件事為什麼是現在這樣時才讀。封存的 plan 和已 merge 的 PR 內文裡的需求 ID 與情境 ID，都是當時的 ID：這些 ID 後來可能已經被刪除、被搬到另一份 spec，或被重新使用。
 
-Nothing in `docs/specs/` or `roadmap.md` is final. If you see a better approach than what they describe, including a decision the user already made, propose it before acting on it: state the trade-offs, address any recorded reason the alternative was rejected, and let the user decide. Until the user agrees, follow the documents as written.
+`docs/specs/` 和 `roadmap.md` 寫的都不是定案。如果你看到比文件描述的更好的做法，就算那件事使用者已經做過決定，也要先提出來，不要直接動手：
+
+- 說明取捨。
+- 不採用這個做法的理由如果曾經被記錄下來，不論記在哪裡，都要回應那個理由。
+- 讓使用者決定。
+
+使用者同意之前，照文件寫的做。

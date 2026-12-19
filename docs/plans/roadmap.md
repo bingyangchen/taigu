@@ -1,6 +1,6 @@
 # Roadmap
 
-<!-- 功能願景、已知問題、技術改善與依賴關係的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
+<!-- 功能願景、已知問題、技術改善與相依關係的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
 
 ## 功能願景
 
