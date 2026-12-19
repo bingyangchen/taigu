@@ -16,20 +16,12 @@
 - 新的 spec 檔要在 `architecture.md` 的「能力與網址對照」表加一列，連到這份 spec。
 - Frontmatter 要宣告 `prefix`（例如 `TRADE`），檔案裡的每條需求都用這個 prefix。
 - 即使檔案改名，也不要改 prefix，這樣既有的 ID 才會繼續有效。
-- 新的 spec 檔，包括從其他檔案拆出來的，要宣告一個 `main` 上的 spec 和 open PR 的 spec 修改都沒用過的 prefix。
-- 拆檔時還要做以下的事：
-  - 搬到新檔案的需求，用新的 prefix、依它們在新檔案裡的順序重新編號，每條需求底下的情境都從 1 開始編號。
-  - 在同一個 PR 裡，把測試與 `tests/manual/` 段落裡對應的情境 ID 改成新的 ID，也把這個分支上的 spec，以及 open PR 的 plan 與 spec 裡引用舊 ID 的地方，都改成新的 ID。
+- 新的 spec 檔，包括從其他檔案拆出來的，要宣告一個 `main` 和 open PR 都沒用過的 prefix，用 `scripts/sdd/ids.sh check-prefix <PREFIX>` 確認。
+- 拆檔時，搬到新檔案的需求要用新的 prefix 重新編號，再用 `scripts/sdd/ids.sh rename <舊 ID>=<新 ID> ...` 把這個分支上每個引用舊 ID 的地方改成新的 ID。Open PR 的 plan 與 spec 裡引用舊 ID 的地方，要到那些 PR 的分支上改。
 - 需求 ID 的格式是 `<PREFIX>-R<n>`。
-- 新增需求或情境時，編號的取法如下：新需求的編號，取這個 prefix 目前最大的需求編號再加 1；新情境的編號，取這條需求目前最大的情境編號再加 1。「目前最大」要同時看 `main` 上的 `docs/specs/`，以及每個 open PR 的 spec 修改。例如在 `main` 上執行 `grep -rhoE 'TRADE-R9\.[0-9]+' docs/specs`，再對每個改到 `docs/specs/` 的 open PR 的 diff 做同樣的 grep。Open PR 也要算進來，因為 plan 或 change 在編號進到 `main` 之前，就已經在自己的分支上用掉這些編號了。
 - 情境 ID 的格式是 `<需求 ID>.<n>`，放在情境那一行的開頭，後面接情境名稱，例如 `- TRADE-R8.11 在手機上刪除紀錄`。Plan、PR 內文、測試與 `tests/manual/` 都用 ID 指稱情境，所以從其中任何一處 grep 那個 ID，都找得到情境。
-- 新需求的情境依序從 1 開始編號；加到既有需求的情境，不論放在清單的哪個位置，都照上面的方式取下一個編號。
-- 分支新增的需求 ID 與情境 ID，在 PR merge 之前都可能再變動。每當分支新增或刪除 ID，都要重新編號分支新增的 ID，讓編號沒有空缺：
-  - 新的 spec 或新的需求底下的 ID，依清單順序從 1 開始。
-  - 其他情況的 ID，從這個 prefix 或這條需求目前最大的編號再加 1 開始；「目前最大」要看 `main` 上的 `docs/specs/` 與其他 open PR。
-
-  重新編號時，同時更新分支上的 plan、spec、測試與 `tests/manual/` 裡每個引用這些 ID 的地方。如果兩個分支各自新增了同一個 ID，而且都還沒進到 `main` 的 spec，比較晚 merge 的那個要重新編號自己的 ID，並更新分支上每個引用這些 ID 的地方。
-
+- 新增需求時，用 `scripts/sdd/ids.sh next <PREFIX>` 取得需求 ID；新增情境時，用 `scripts/sdd/ids.sh next <需求 ID>` 取得情境 ID。新需求底下的情境依序從 1 開始編號。
+- 分支新增的需求 ID 與情境 ID，在 PR merge 之前都可能再變動。每次新增或刪除 ID 之後，以及 PR 標成 ready for review 之前，都執行 `scripts/sdd/ids.sh check --fix`。它回報 plan ID 或 prefix 的問題時，照本節與 `references/plan.md` 第 2 步自己處理。
 - ID 一旦進到 `main` 的 spec，就不要再重新編號，即使有分支正在修改它也一樣。唯一的例外，是需求搬到拆出去的 spec 時。所以情境內容改變時，保留原本的 ID；情境被刪掉時，留下空號。這樣標註某個 ID 的測試，才會一直指向它當初要驗證的情境。
 
 ## 由誰負責

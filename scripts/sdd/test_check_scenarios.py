@@ -261,12 +261,7 @@ def test_reports_a_requirement_without_a_scenario() -> None:
 def test_ignores_scenario_lines_in_code_blocks(fence_lines: list[str]) -> None:
     *opening_lines, closing_line = fence_lines
     spec = _make_spec(
-        [
-            *opening_lines,
-            "- DEMO-R1.1 範例",
-            "  - 前提：使用者已經登入",
-            closing_line,
-        ]
+        [*opening_lines, "- DEMO-R1.1 範例", "  - 前提：使用者已經登入", closing_line]
     )
 
     report = check_scenarios(specs=[spec], tests=[], manuals=[])
@@ -276,13 +271,7 @@ def test_ignores_scenario_lines_in_code_blocks(fence_lines: list[str]) -> None:
 
 
 def test_reports_a_code_block_that_never_closes() -> None:
-    spec = _make_spec(
-        [
-            "```markdown",
-            "- DEMO-R1.1 範例",
-            "  - 前提：使用者已經登入",
-        ]
-    )
+    spec = _make_spec(["```markdown", "- DEMO-R1.1 範例", "  - 前提：使用者已經登入"])
 
     report = check_scenarios(specs=[spec], tests=[], manuals=[])
 

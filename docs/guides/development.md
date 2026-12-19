@@ -90,7 +90,7 @@
 
 ## Validation
 
-Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change.
+Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows and the shell scripts), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change.
 
 To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
 
@@ -99,7 +99,15 @@ make test ONLY=pytest,vitest
 make test SKIP=eslint,prettier
 ```
 
-The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, and `zizmor`.
+The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
+
+`make test` skips a check when nothing the check depends on has changed since it last passed in this working tree: the files it reads, the dev images it runs in, and `.env`. The spec scenario check always runs. To run the selected checks even when nothing changed, add `FORCE=1`:
+
+```bash
+make test FORCE=1
+```
+
+Before they run anything, `make test`, `make start`, and `make restart` rebuild the dev images when an image no longer matches its Dockerfile, dependency manifest, lock file, or Node.js version in the working tree, for example because it was built on another branch.
 
 ## The Development Workflow
 
@@ -127,15 +135,13 @@ To add or remove a dependency in step 2 of the development workflow:
 
 - **Step 2-1:** Enter the shell of the API server container.
 - **Step 2-2:** Add or remove the dependency with `poetry add {DEPENDENCY} --lock` or `poetry remove {DEPENDENCY} --lock`. With `--lock`, Poetry only updates the lock file and installs nothing.
-- **Step 2-3:** Exit the shell and build the images for development.
-- **Step 2-4:** Restart all Docker containers.
+- **Step 2-3:** Exit the shell and run `make restart`, which rebuilds the images for development from the new lock file and restarts all Docker containers.
 
 ### Frontend
 
 - **Step 2-1:** Enter the shell of the frontend container.
 - **Step 2-2:** Add or remove the dependency with `npm install {DEPENDENCY} --save` or `npm remove {DEPENDENCY} --save`.
-- **Step 2-3:** Exit the shell and build the images for development.
-- **Step 2-4:** Restart all Docker containers.
+- **Step 2-3:** Exit the shell and run `make restart`, which rebuilds the images for development from the new lock file and restarts all Docker containers.
 
 ## Environment Variable Management
 

@@ -21,12 +21,13 @@ jobs:
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      python: ${{ steps.filter.outputs.python }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Check for backend changes
+      - name: Check which parts changed
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         # Each filter must list every file its jobs read: the main ruleset counts a required
@@ -41,6 +42,11 @@ jobs:
               - '.github/workflows/lint-and-test.yaml'
             frontend:
               - 'frontend/**'
+              - '.github/workflows/lint-and-test.yaml'
+            python:
+              - 'api-server/**'
+              - 'scheduler/**'
+              - 'scripts/sdd/**'
               - '.github/workflows/lint-and-test.yaml'
 
   codespell:
@@ -109,10 +115,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -e GH_TOKEN zizmor .
 
+  # Without detect-changes, since shell scripts can be anywhere in the repository and ShellCheck
+  # takes seconds.
+  lint-shell-scripts:
+    name: Lint shell scripts
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run ShellCheck
+        run: bash scripts/dev/lint-shell.sh
+
   lint-backend:
     name: Lint Python with Ruff
     needs: detect-changes
-    if: ${{ needs.detect-changes.outputs.backend == 'true' }}
+    if: ${{ needs.detect-changes.outputs.python == 'true' }}
     runs-on: ubuntu-24.04-arm
     steps:
       - name: Checkout code
@@ -126,9 +146,9 @@ jobs:
       - name: Install Ruff
         run: pip install ruff==0.12.8
       - name: Run Ruff lint check
-        run: ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
+        run: ruff check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
       - name: Run Ruff format check
-        run: ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
+        run: ruff format --check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
 
   lint-frontend:
     name: Lint frontend with ESLint

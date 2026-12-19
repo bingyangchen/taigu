@@ -21,9 +21,12 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
    - 讀 `product.md`、`architecture.md`、每份受影響的 spec、`roadmap.md`，以及 `gh pr list --state open` 列出的 open PR 清單。Open PR 可能在自己分支的 `roadmap.md` 新增了「已知問題」或「技術改善」，這些內容也要看。Plan 會新增或修改畫面或 UI 文案時，也要讀 `ui-guidelines.md`。
    - 使用者沒有指定要選 plan 時，先照 `SKILL.md`「選擇路徑」的描述跟使用者談定路徑。
 2. 決定 ID：
-   - 找出 `main` 上 `docs/plans/**/*.md` 裡最大的 `NNNN`，以及所有 PR 標題裡最大的 `NNNN`，不論 PR 是 open 還是已關閉（`gh pr list --state all --limit 1000`），兩者取較大的再加 1。PR 標題的格式可能是 `[NNNN]`，也可能是舊格式的 `[plan NNNN]` 或 `[impl NNNN]`。
-   - 已關閉的 PR 也要算進來，因為被放棄的 plan 不會在 `main` 留下任何東西，如果重複使用它的編號，它的 PR 就會和後來的 plan 共用同一個 ID。
-   - 兩個 plan 最後拿到同一個 ID 時，比較晚 merge 的那個要重新編號，要改的有：plan 的檔名與 `id`、PR 標題、分支名稱（只在分支沒有 open PR 時才改，見 `SKILL.md`「每條路徑都適用的規則」），以及這個 plan 寫的設計理由裡連到封存 plan 的連結與路徑。
+   - 用 `scripts/sdd/ids.sh next-plan` 取得 plan 的 ID。
+   - 之後如果 `scripts/sdd/ids.sh check` 回報別的 plan 也用了這個 ID，就換成它給的 ID。要改的有：
+     - plan 的檔名與 `id`。
+     - PR 標題。
+     - 分支名稱，只在分支沒有 open PR 時才改（見 `SKILL.md`「每條路徑都適用的規則」）。
+     - 這個 plan 寫的設計理由裡，連到封存的 plan 的連結與路徑。
 3. 建立分支與 plan 檔：
    - 從最新的 `main` 開 `plan/NNNN-slug` 分支。
    - 把 `templates/plan.md` 複製成 `docs/plans/NNNN-slug.md`。
@@ -59,26 +62,18 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
 
 10. 使用者在對話裡核准 plan 之後：
     1. 如果分支上還有其他修改，先 commit。
-    2. 在 plan 檔設定 `status: approved`，只 commit 這個修改，commit 訊息寫 `Approve plan NNNN`。這個 commit 就是核准 commit，實作階段與實作的 review 都會拿它來比對。
-    3. Push。
-    4. 在 PR 內文的「目標」那一段後面加上這一行：`核准的 plan：[plan NNNN](https://github.com/bingyangchen/taigu/blob/<approval commit>/docs/plans/NNNN-slug.md)`。
-    5. 停下來，請使用者開一個新的 session 執行 `/sdd implement NNNN`。
+    2. 執行 `scripts/sdd/plan.sh approve NNNN`。它建立的 commit 就是核准 commit：實作階段算偏差、實作的 review 檢查分支，都以它為準。
+    3. 停下來，請使用者開一個新的 session 執行 `/sdd implement NNNN`。
 
     GitHub 不讓 PR 的作者核准自己的 PR，所以核准指的是使用者在對話裡說的話，而不是 GitHub 上的 review 或 PR 留言。
 
 ## 修改 Plan
 
-修改 plan 的方式，取決於實作開始了沒有。核准 commit 之後，只要有某個 commit 符合下面所有條件，就代表實作已經開始了：
-
-- 不是 merge `main` 的 commit。
-- 改到了 `docs/plans/`、`docs/specs/`、`design/`、`tests/manual/` 以外的檔案。
-- 改的不只是把測試標註的情境 ID 改名或刪掉。
-
-兩種情況的做法如下：
+修改 plan 的方式，取決於實作開始了沒有。`scripts/sdd/plan.sh started NNNN` 印出某個 commit 的 hash 時，實作就已經開始了。兩種情況的做法如下：
 
 - 實作開始之前，依序做以下的事：
   1. 如果 plan 已經核准，先把狀態設回 `status: draft`。
   2. 在 plan 的分支上修改 plan 和 spec。
   3. 跑 doc review，範圍是修改過的部分。
-  4. 照「撰寫 Plan」第 10 步再請使用者核准一次。這會產生新的核准 commit，PR 內文裡的連結也要換成新的。
+  4. 照「撰寫 Plan」第 10 步再請使用者核准一次，產生新的核准 commit。
 - 實作開始之後，透過 `references/implement.md` 的第 3 步修改 plan。
