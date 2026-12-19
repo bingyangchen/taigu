@@ -79,9 +79,11 @@ while [ $# -gt 0 ]; do
 done
 is_full_sha "$target" || exit_with_usage
 
-cd "$(git rev-parse --show-toplevel)"
-[ -f .env ] || fail_before_changes "$(pwd)/.env does not exist"
-[ "$(get_env_value ENV)" = "prod" ] || fail_before_changes "ENV in .env is not prod"
+repository_root="$(git rev-parse --show-toplevel)"
+cd "$repository_root"
+[ -f .env ] || fail_before_changes "$PWD/.env does not exist"
+environment="$(set -e; get_env_value ENV)"
+[ "$environment" = "prod" ] || fail_before_changes "ENV in .env is not prod"
 
 # Deploys from SSM and manual deploys both take this lock, so they never run at once.
 exec 9>"$(git rev-parse --git-path deploy.lock)"
@@ -90,8 +92,8 @@ if ! flock --nonblock 9; then
     flock --wait "$LOCK_WAIT_SECONDS" 9 || fail_before_changes "another deploy is still running"
 fi
 
-[ -z "$(git status --porcelain --untracked-files=no)" ] ||
-    fail_before_changes "the working tree has uncommitted changes"
+changes="$(git status --porcelain --untracked-files=no)"
+[ -z "$changes" ] || fail_before_changes "the working tree has uncommitted changes"
 
 if ! git cat-file -e "$target^{commit}" 2>/dev/null ||
     ! git merge-base --is-ancestor "$target" origin/main; then
@@ -99,7 +101,8 @@ if ! git cat-file -e "$target^{commit}" 2>/dev/null ||
 fi
 
 previous=""
-deployed_container="$(compose_at "$target" ps -aq api-server | head -n 1)"
+api_server_containers="$(set -e; compose_at "$target" ps -aq api-server)"
+deployed_container="${api_server_containers%%$'\n'*}"
 if [ -n "$deployed_container" ]; then
     # `docker compose ps --format '{{.Image}}'` prints an image ID instead once the tag points
     # to a newer image (tested with Docker Compose v5.5.0).
@@ -122,8 +125,10 @@ if $skip_older && [ -n "$previous" ] && [ "$target" != "$previous" ] &&
     exit 0
 fi
 
-printf '%s' "$(get_env_value DOCKER_ACCESS_TOKEN)" |
-    docker login --username "$(get_env_value DOCKER_USERNAME)" --password-stdin >/dev/null ||
+docker_username="$(set -e; get_env_value DOCKER_USERNAME)"
+docker_access_token="$(set -e; get_env_value DOCKER_ACCESS_TOKEN)"
+printf '%s' "$docker_access_token" |
+    docker login --username "$docker_username" --password-stdin >/dev/null ||
     fail_before_changes "could not log in to Docker Hub"
 
 containers_replaced=false
@@ -169,7 +174,7 @@ git checkout --quiet --detach "$target"
 log "==> Pulling images"
 compose_at "$target" pull --quiet
 
-migration_plan="$(compose_at "$target" run --rm api-server python manage.py showmigrations --plan)"
+migration_plan="$(set -e; compose_at "$target" run --rm api-server python manage.py showmigrations --plan)"
 if grep -q '^\[ \]' <<<"$migration_plan"; then
     log "==> Backing up the database"
     mkdir -p "$BACKUP_DIR"
@@ -210,7 +215,7 @@ $api_healthy || fail_and_roll_back "/api/health/ did not return 200 through reve
 
 log "==> Checking that scheduler keeps running"
 sleep "$SCHEDULER_SETTLE_SECONDS"
-scheduler_container="$(compose_at "$target" ps -aq scheduler)"
+scheduler_container="$(set -e; compose_at "$target" ps -aq scheduler)"
 [ -n "$scheduler_container" ] || fail_and_roll_back "The scheduler container does not exist."
 state_format='{{.State.Running}} {{.RestartCount}}'
 scheduler_state="$(docker inspect --format "$state_format" "$scheduler_container")"
@@ -225,7 +230,7 @@ log "✔ Deployed $target"
 # Prune only after the deploy succeeds, because a rollback needs the images of the previous
 # commit. See docs/plans/archive/0025-backend-auto-deploy.md.
 if pruned="$(docker image prune --all --force)"; then
-    log "$(tail -n 1 <<<"$pruned")"
+    log "${pruned##*$'\n'}"
 else
     log "Warning: removing unused images failed; the deploy still succeeded."
 fi

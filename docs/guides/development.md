@@ -90,7 +90,7 @@
 
 ## Validation
 
-Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change.
+Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows and the shell scripts), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change.
 
 To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
 
@@ -99,7 +99,7 @@ make test ONLY=pytest,vitest
 make test SKIP=eslint,prettier
 ```
 
-The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, and `zizmor`.
+The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
 
 `make test` skips a check when nothing the check depends on has changed since it last passed in this working tree: the files it reads, the dev images it runs in, and `.env`. The spec scenario check always runs. To run the selected checks even when nothing changed, add `FORCE=1`:
 

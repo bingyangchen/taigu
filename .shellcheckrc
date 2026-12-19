@@ -1,0 +1,15 @@
+# Read by scripts/dev/lint-shell.sh, which must run from the repository root.
+
+# Bash turns `set -e` off inside a function that a command substitution calls. Bash 3.2, the macOS
+# default, has no inherit_errexit to turn it back on, so a command that fails inside such a
+# function goes unnoticed. These two checks report those calls (SC2311) and the commands whose
+# failure a substitution hides (SC2312).
+enable=check-set-e-suppressed
+enable=check-extra-masked-returns
+# Bash also turns `set -e` off inside a function called as a condition, as in `if is_one_of ...`,
+# and SC2310 reports every such call. Calling a yes-or-no function that way is the point of
+# writing one, so the rule here is instead: such a function answers with its last command, and no
+# command before that may fail in a way that should stop the script.
+disable=SC2310
+
+external-sources=true

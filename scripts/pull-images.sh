@@ -1,7 +1,7 @@
 #! /usr/bin/env bash
 
 set -euo pipefail
-source "$(dirname "$(realpath "$0")")/common.sh"
+source ./scripts/common.sh
 
 require_triggered_by_make
 load_env_vars
@@ -12,7 +12,7 @@ validate_environment "$target_env"
 echo "$DOCKER_ACCESS_TOKEN" | docker login --username "$DOCKER_USERNAME" --password-stdin
 
 if [ "$target_env" == "prod" ]; then
-    tag="$(resolve_prod_image_tag)"
+    tag="$(set -e; resolve_prod_image_tag)"
     remote_images=("$DOCKER_USERNAME/api-server:$tag" "$DOCKER_USERNAME/scheduler:$tag")
 else
     remote_images=("$DOCKER_USERNAME/api-server:$target_env" "$DOCKER_USERNAME/frontend:$target_env" "$DOCKER_USERNAME/scheduler:$target_env")
@@ -22,4 +22,4 @@ for image in "${remote_images[@]}"; do
     docker pull "$image"
 done
 
-printf "${GREEN} ✔ All images pulled from the registry${RESET}\n"
+print_in_color "$GREEN" " ✔ All images pulled from the registry"

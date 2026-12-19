@@ -18,7 +18,7 @@
 # Exits with 2 when the arguments are wrong.
 
 set -euo pipefail
-source "$(dirname "$(realpath "$0")")/../common.sh"
+source ./scripts/common.sh
 
 load_env_vars
 check_env dev
@@ -44,7 +44,8 @@ if [ "$command" != rename ]; then
         --no-ext-diff --src-prefix=a/ --dst-prefix=b/ origin/main -- docs/specs \
         > "$collected/main-history.diff"
     # The main that the branch last merged, which tells the IDs the branch adds.
-    git archive "$(git merge-base origin/main HEAD)" docs/specs | tar -x -C "$collected/base"
+    base="$(git merge-base origin/main HEAD)"
+    git archive "$base" docs/specs | tar -x -C "$collected/base"
     git ls-tree -r --name-only origin/main docs/plans > "$collected/main-plans.txt"
     branch="$(git branch --show-current)"
     gh pr list --state all --limit 100000 --json number,title,headRefName \
@@ -58,12 +59,13 @@ if [ "$command" != rename ]; then
         # Not `gh pr diff`, which GitHub refuses for a diff over its size limit.
         git fetch --quiet origin "pull/$number/head"
         # diff-tree, unlike git diff, ignores the user's diff config, such as diff.noprefix.
-        git diff-tree -p "$(git merge-base origin/main FETCH_HEAD)" FETCH_HEAD -- docs/specs \
+        pull_request_base="$(git merge-base origin/main FETCH_HEAD)"
+        git diff-tree -p "$pull_request_base" FETCH_HEAD -- docs/specs \
             > "$collected/open-pull-request-diffs/$number.diff"
     done < "$collected/open-pull-requests.txt"
 fi
 
 docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -T \
-    -v "$(pwd):/workspace" -v "$collected:/collected:ro" -e PYTHONDONTWRITEBYTECODE=1 \
+    -v "$PWD:/workspace" -v "$collected:/collected:ro" -e PYTHONDONTWRITEBYTECODE=1 \
     api-server python /workspace/scripts/sdd/ids.py --root /workspace --collected /collected \
     --branch "${branch:-}" --files /collected/files.txt "$@"

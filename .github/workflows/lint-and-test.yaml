@@ -109,6 +109,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -e GH_TOKEN zizmor .
 
+  # Without detect-changes, since shell scripts can be anywhere in the repository and ShellCheck
+  # takes seconds.
+  lint-shell-scripts:
+    name: Lint shell scripts
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run ShellCheck
+        run: bash scripts/dev/lint-shell.sh
+
   lint-backend:
     name: Lint Python with Ruff
     needs: detect-changes

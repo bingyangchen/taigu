@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 
-WHITE='\033[0;37m'
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[0;33m'
-BLUE='\033[0;34m'
-RESET='\033[0m'
+RED=$'\033[0;31m'
+GREEN=$'\033[0;32m'
+YELLOW=$'\033[0;33m'
+BLUE=$'\033[0;34m'
+RESET=$'\033[0m'
 
 SERVICES=(api-server frontend reverse-proxy db redis scheduler)
 DEPLOYMENT_ENVIRONMENTS=(dev prod)
@@ -13,9 +12,14 @@ DEPLOYMENT_ENVIRONMENTS=(dev prod)
 DEV_IMAGES=(api-server frontend scheduler)
 DEV_IMAGE_INPUTS_LABEL="tw.taigu.dev-image-inputs"
 
+# Prints the text in the color, such as "$GREEN", and then a line break.
+print_in_color() {
+    printf '%s%s%s\n' "$1" "$2" "$RESET"
+}
+
 require_triggered_by_make() {
     if [ -z "${MAKELEVEL:-}" ]; then
-        printf "${YELLOW}This script can only be run from a Makefile.${RESET}\n"
+        print_in_color "$YELLOW" "This script can only be run from a Makefile."
         exit 1
     fi
 }
@@ -30,13 +34,14 @@ load_env_vars() {
                     continue
                     ;;
                 *)
+                    # shellcheck disable=SC2163 # The line is a whole KEY=value pair.
                     export "$line" 2>/dev/null || true
                     ;;
             esac
         done < .env
         set +a
     else
-        printf "${YELLOW}Warning: .env file not found, using default values${RESET}\n"
+        print_in_color "$YELLOW" "Warning: .env file not found, using default values"
     fi
 }
 
@@ -44,7 +49,7 @@ check_env() {
     local environment="${ENV:-}"
     local expected_environment="${1:-}"
     if [ "$environment" != "$expected_environment" ]; then
-        printf "${RED} ✗ This is a %s-only script, aborting...${RESET}\n" "$expected_environment" >&2
+        print_in_color "$RED" " ✗ This is a $expected_environment-only script, aborting..." >&2
         exit 1
     fi
 }
@@ -76,7 +81,8 @@ is_one_of() {
 validate_service() {
     local service="${1:-}"
     if ! is_one_of "$service" "${SERVICES[@]}"; then
-        printf "${RED} ✗ Error: '%s' is not a valid service.\nMust be one of: %s${RESET}\n" "$service" "${SERVICES[*]}" >&2
+        print_in_color "$RED" " ✗ Error: '$service' is not a valid service." >&2
+        print_in_color "$RED" "Must be one of: ${SERVICES[*]}" >&2
         exit 1
     fi
 }
@@ -85,27 +91,31 @@ validate_environment() {
     local environment="${1:-}"
     local usage="${DEPLOYMENT_ENVIRONMENTS[*]}"
     if ! is_one_of "$environment" "${DEPLOYMENT_ENVIRONMENTS[@]}"; then
-        printf "${RED} ✗ Usage: %s <%s>${RESET}\n" "$0" "${usage// /|}" >&2
+        print_in_color "$RED" " ✗ Usage: $0 <${usage// /|}>" >&2
         exit 1
     fi
 }
 
 require_clean_working_tree() {
-    if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
-        printf "${RED} ✗ Working directory has uncommitted changes. Commit or stash them first so the image tag matches its contents.${RESET}\n" >&2
+    local changes
+    changes="$(git status --porcelain)"
+    if [ -n "$changes" ]; then
+        print_in_color "$RED" " ✗ Working directory has uncommitted changes. Commit or stash them first so the image tag matches its contents." >&2
         exit 1
     fi
 }
 
 require_head_is_main() {
     local main_sha
+    local head_sha
     main_sha="$(git rev-parse main 2>/dev/null || true)"
     if [ -z "$main_sha" ]; then
-        printf "${RED} ✗ Cannot resolve the 'main' branch.${RESET}\n" >&2
+        print_in_color "$RED" " ✗ Cannot resolve the 'main' branch." >&2
         exit 1
     fi
-    if [ "$(git rev-parse HEAD)" != "$main_sha" ]; then
-        printf "${RED} ✗ Production images must be built from 'main'. Run 'git switch main' first.${RESET}\n" >&2
+    head_sha="$(git rev-parse HEAD)"
+    if [ "$head_sha" != "$main_sha" ]; then
+        print_in_color "$RED" " ✗ Production images must be built from 'main'. Run 'git switch main' first." >&2
         exit 1
     fi
 }
@@ -116,7 +126,7 @@ resolve_prod_image_tag() {
         tag=$(git rev-parse HEAD 2>/dev/null || true)
     fi
     if [ -z "$tag" ]; then
-        printf "${RED} ✗ Set IMAGE_TAG=<full git SHA> (not via .env)${RESET}\n" >&2
+        print_in_color "$RED" " ✗ Set IMAGE_TAG=<full git SHA> (not via .env)" >&2
         exit 1
     fi
     echo "$tag"
@@ -125,64 +135,49 @@ resolve_prod_image_tag() {
 # Prints a hash of the paths and contents of the files that git does not ignore under the given
 # pathspecs.
 make_files_hash() {
+    local listing
     local file
-    local files
-    files="$(
-        git ls-files -z --cached --others --exclude-standard --deduplicate -- "$@" |
-            while IFS= read -r -d '' file; do
-                # A tracked file deleted from the working tree is still listed.
-                if [ -f "$file" ]; then
-                    printf '%s\n' "$file"
-                fi
-            done |
-            LC_ALL=C sort
-    )"
-    if [ -z "$files" ]; then
-        printf '' | git hash-object --stdin
-        return
+    local paths=""
+    local hashes
+    local hash
+    local entries=""
+    listing="$(mktemp)"
+    if ! git ls-files -z --cached --others --exclude-standard --deduplicate -- "$@" > "$listing"; then
+        rm -f "$listing"
+        return 1
     fi
-    paste <(printf '%s\n' "$files") <(printf '%s\n' "$files" | git hash-object --stdin-paths) |
-        git hash-object --stdin
+    while IFS= read -r -d '' file; do
+        # A tracked file deleted from the working tree is still listed.
+        if [ -f "$file" ]; then
+            paths="$paths$file"$'\n'
+        fi
+    done < "$listing"
+    rm -f "$listing"
+    if [ -n "$paths" ]; then
+        # So that the hash does not depend on the order that git lists them in.
+        paths="$(LC_ALL=C sort <<< "${paths%$'\n'}")"
+        hashes="$(git hash-object --stdin-paths <<< "$paths")"
+        paths="$paths"$'\n'
+        while IFS= read -r hash; do
+            file="${paths%%$'\n'*}"
+            paths="${paths#*$'\n'}"
+            entries="$entries$file"$'\t'"$hash"$'\n'
+        done <<< "$hashes"
+    fi
+    git hash-object --stdin <<< "$entries"
 }
 
-# Prints the files that the build of a dev image reads, except what `COPY . .` copies: the dev
-# containers read those files from compose.dev.yaml's mounts instead.
+# Prints the files that the dev image is built from. A missed file would let a stale image pass as
+# current, so it fails on the Dockerfile lines it cannot read: ADD; a COPY in JSON form, split over
+# several lines, or with a heredoc; and a mount other than cache, tmpfs, secret, or ssh, which may
+# read the build context.
 print_dev_image_inputs() {
     local image="$1"
-    printf '%s\n' "$image/Dockerfile" scripts/build.sh
+    local copied
     # Every source that a COPY before the last RUN names, other than another stage: a RUN can
     # build from those. The files copied after it only ship as source, and compose.dev.yaml mounts
     # each of them over its copy in dev.
-    awk -v directory="$image/" '
-        toupper($1) == "RUN" { last_run = NR }
-        toupper($1) == "COPY" && $0 !~ /--from=/ {
-            first = 2
-            while (first <= NF && $first ~ /^--/) first++
-            for (i = first; i < NF; i++) sources[NR] = sources[NR] " " directory $i
-        }
-        END {
-            for (line in sources) {
-                if (line + 0 < last_run) {
-                    count = split(sources[line], paths, " ")
-                    for (i = 1; i <= count; i++) print paths[i]
-                }
-            }
-        }
-    ' "$image/Dockerfile"
-    case "$image" in
-        # scripts/build.sh reads it into a build argument.
-        frontend) echo frontend/.node-version ;;
-        # The scheduler image builds on the api-server image.
-        scheduler) print_dev_image_inputs api-server ;;
-    esac
-}
-
-# Fails on the Dockerfile syntax that print_dev_image_inputs cannot read, which would make it miss
-# inputs and leave a stale image passing as current: ADD, a COPY in JSON form, over several lines,
-# or with a heredoc, and any mount but a cache, tmpfs, secret, or ssh one, since it may read the
-# build context.
-check_dev_image_dockerfile() {
-    awk '
+    copied="$(awk -v directory="$image/" '
         {
             instruction = toupper($1)
             arguments = $0
@@ -197,7 +192,20 @@ check_dev_image_dockerfile() {
             printf "%s:%d: print_dev_image_inputs in scripts/common.sh cannot read this line.\n", FILENAME, NR > "/dev/stderr"
             unsupported = 1
         }
-        END { exit unsupported }
+        instruction == "RUN" { last_run = NR }
+        instruction == "COPY" && $0 !~ /--from=/ {
+            count = split(arguments, sources, /[[:space:]]+/)
+            for (i = 1; i < count; i++) copied[NR] = copied[NR] " " directory sources[i]
+        }
+        END {
+            if (unsupported) exit 1
+            for (line in copied) {
+                if (line + 0 < last_run) {
+                    count = split(copied[line], paths, " ")
+                    for (i = 1; i <= count; i++) print paths[i]
+                }
+            }
+        }
         function reads_context_mount(line, mount) {
             while (match(line, /--mount=[^[:space:]]*/)) {
                 mount = substr(line, RSTART, RLENGTH)
@@ -206,15 +214,27 @@ check_dev_image_dockerfile() {
             }
             return 0
         }
-    ' "$1/Dockerfile"
+    ' "$image/Dockerfile")"
+    printf '%s\n' "$image/Dockerfile" scripts/build.sh
+    if [ -n "$copied" ]; then
+        printf '%s\n' "$copied"
+    fi
+    case "$image" in
+        # scripts/build.sh reads it into a build argument.
+        frontend) echo frontend/.node-version ;;
+        # The scheduler image builds on the api-server image.
+        scheduler) print_dev_image_inputs api-server ;;
+    esac
 }
 
 make_dev_image_inputs_hash() {
-    local -a inputs=()
+    local listed
     local input
+    local -a inputs=()
+    listed="$(set -e; print_dev_image_inputs "$1")"
     while IFS= read -r input; do
         inputs+=("$input")
-    done < <(print_dev_image_inputs "$1")
+    done <<< "$listed"
     make_files_hash "${inputs[@]}"
 }
 
@@ -223,19 +243,20 @@ make_dev_image_inputs_hash() {
 ensure_dev_images_are_current() {
     local image
     local built_from
+    local inputs_hash
     local stale_images=""
     for image in "${DEV_IMAGES[@]}"; do
-        check_dev_image_dockerfile "$image" || exit 1
+        # Empty for an image that does not exist or has no label, which then counts as stale.
         built_from="$(docker image inspect \
             --format "{{ index .Config.Labels \"$DEV_IMAGE_INPUTS_LABEL\" }}" \
             "$DOCKER_USERNAME/$image:dev" 2>/dev/null || true)"
-        if [ "$built_from" != "$(make_dev_image_inputs_hash "$image")" ]; then
+        inputs_hash="$(set -e; make_dev_image_inputs_hash "$image")"
+        if [ "$built_from" != "$inputs_hash" ]; then
             stale_images="$stale_images $image"
         fi
     done
     if [ -n "$stale_images" ]; then
-        printf "${BLUE}Rebuilding the dev images, since these do not match their inputs:%s${RESET}\n" \
-            "$stale_images"
+        print_in_color "$BLUE" "Rebuilding the dev images, since these do not match their inputs:$stale_images"
         bash ./scripts/build.sh dev
     fi
 }

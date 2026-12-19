@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
-source "$(dirname "$(realpath "$0")")/../common.sh"
+source ./scripts/common.sh
 
 require_triggered_by_make
 
-CHECKS=(codespell ruff prettier stylelint vitest pytest scenarios eslint actionlint zizmor)
+CHECKS=(codespell ruff prettier stylelint vitest pytest scenarios eslint actionlint zizmor shellcheck)
 SHARED_INPUTS=(scripts/dev/test.sh scripts/common.sh compose.dev.yaml)
 
 # Prints the paths that a check reads besides SHARED_INPUTS and its images. A path missing here
@@ -17,6 +17,7 @@ print_check_inputs() {
         ruff | pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | vitest | eslint) echo frontend ;;
         actionlint | zizmor) echo .github ;;
+        shellcheck) printf '%s\n' '*.sh' scripts/dev/git-hooks .shellcheckrc ;;
     esac
 }
 
@@ -30,7 +31,7 @@ print_check_images() {
 }
 
 abort_with_usage() {
-    printf "${RED} ✗ %s${RESET}\n" "$1" >&2
+    print_in_color "$RED" " ✗ $1" >&2
     printf "Usage: make test [ONLY=<checks>] [SKIP=<checks>] [FORCE=1]\n" >&2
     printf "<checks> is a comma-separated list of: %s\n" "${CHECKS[*]}" >&2
     exit 1
@@ -111,22 +112,18 @@ mkdir -p "$passed_keys_directory"
 pending_keys_directory="$(mktemp -d)"
 trap 'rm -rf "$pending_keys_directory"' EXIT
 
-# Prints the IDs of the images that a check runs in.
-print_check_image_ids() {
-    local image
-    for image in $(print_check_images "$1"); do
-        docker image inspect --format '{{.Id}}' "$DOCKER_USERNAME/$image:dev"
-    done
-}
-
 # Prints a key of everything a check's result depends on.
 make_check_key() {
     local check="$1"
-    local -a inputs=()
+    local listing
     local input
+    local image
+    local -a inputs=()
+    listing="$(set -e; print_check_inputs "$check")"
     while IFS= read -r input; do
         inputs+=("$input")
-    done < <(print_check_inputs "$check")
+    done <<< "$listing"
+    listing="$(set -e; print_check_images "$check")"
     {
         echo "$check"
         make_files_hash "${SHARED_INPUTS[@]}"
@@ -135,31 +132,38 @@ make_check_key() {
         if [ -f .env ]; then
             git hash-object .env
         fi
-        cat "$pending_keys_directory/$check.images"
-    } | git hash-object --stdin
+        for image in $listing; do
+            docker image inspect --format '{{.Id}}' "$DOCKER_USERNAME/$image:dev"
+        done
+    } > "$pending_keys_directory/$check.contents"
+    git hash-object "$pending_keys_directory/$check.contents"
 }
 
 has_passed() {
     grep -qxF "$2" "$passed_keys_directory/$1" 2>/dev/null
 }
 
+# Records that the check passed, under the key it had before it ran. If the key is different now,
+# the check ran on other files or images than the key stands for, so nothing is recorded. That
+# happens when a file is edited during the run, or when another worktree rebuilds a dev image,
+# since every worktree uses the same image tags.
 record_pass() {
     local check="$1"
     local key
-    # Every worktree shares the dev image tags, so another worktree may have rebuilt an image while
-    # the check ran: then the check did not run in the images that its key names.
-    if [ "$(print_check_image_ids "$check")" != "$(cat "$pending_keys_directory/$check.images")" ]; then
-        printf "${YELLOW}Not recording that %s passed: its images were rebuilt while it ran.${RESET}\n" "$check"
+    local key_before
+    read -r key_before < "$pending_keys_directory/$check"
+    key="$(set -e; make_check_key "$check")"
+    if [ "$key" != "$key_before" ]; then
+        print_in_color "$YELLOW" "Not recording that $check passed: something it depends on changed while it ran."
         return
     fi
-    key="$(cat "$pending_keys_directory/$check")"
     if ! has_passed "$check" "$key"; then
         echo "$key" >> "$passed_keys_directory/$check"
     fi
 }
 
-# The keys are made before any check runs, so that a file edited during the run changes the key of
-# the next run instead of being recorded as passed. The scenario check always runs: it passes with
+# The keys are made before any check runs, so that record_pass can tell whether one changed during
+# the run. The scenario check always runs: it passes with
 # warnings about scenarios that have neither a test nor a manual section, which a skipped run would
 # hide.
 unchanged=""
@@ -169,8 +173,7 @@ for check in $selected; do
         to_run="$to_run$check "
         continue
     fi
-    print_check_image_ids "$check" > "$pending_keys_directory/$check.images"
-    key="$(make_check_key "$check")"
+    key="$(set -e; make_check_key "$check")"
     if ! $force && has_passed "$check" "$key"; then
         unchanged="$unchanged $check"
     else
@@ -188,37 +191,37 @@ is_to_run() {
 
 if [ -n "$unchanged" ]; then
     unchanged="${unchanged# }"
-    printf "${YELLOW}Not running %s: nothing they depend on changed since they last passed. Run with FORCE=1 to run them anyway.${RESET}\n\n" \
-        "${unchanged// /, }"
+    print_in_color "$YELLOW" "Not running ${unchanged// /, }: nothing they depend on changed since they last passed. Run with FORCE=1 to run them anyway."
+    echo
 fi
 
 if is_to_run codespell; then
-    printf "${BLUE}Running codespell...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$(pwd):/app:ro" \
+    print_in_color "$BLUE" "Running codespell..."
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
       api-server codespell --config=.codespellrc
     printf "Passed!\n\n"
     record_pass codespell
 fi
 
 if is_to_run ruff; then
-    printf "${BLUE}Running Ruff...${RESET}\n"
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$(pwd):/app:ro" \
+    print_in_color "$BLUE" "Running Ruff..."
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
       api-server ruff check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
-    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$(pwd):/app:ro" \
+    docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
       api-server ruff format --check ./api-server/ ./scheduler/ --config=./api-server/ruff.toml --no-cache
     printf "\n"
     record_pass ruff
 fi
 
 if is_to_run prettier; then
-    printf "${BLUE}Running Prettier...${RESET}\n"
+    print_in_color "$BLUE" "Running Prettier..."
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run format:check
     printf "\n"
     record_pass prettier
 fi
 
 if is_to_run stylelint; then
-    printf "${BLUE}Running Stylelint...${RESET}\n"
+    print_in_color "$BLUE" "Running Stylelint..."
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
       frontend npm run lint:style
     printf "Passed!\n\n"
@@ -226,7 +229,7 @@ if is_to_run stylelint; then
 fi
 
 if is_to_run vitest; then
-    printf "${BLUE}Running frontend tests...${RESET}\n"
+    print_in_color "$BLUE" "Running frontend tests..."
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
       frontend npm test -- --run
     printf "\n"
@@ -234,35 +237,35 @@ if is_to_run vitest; then
 fi
 
 if is_to_run pytest; then
-    printf "${BLUE}Running Pytest...${RESET}\n"
+    print_in_color "$BLUE" "Running Pytest..."
     docker compose -f compose.dev.yaml --progress quiet run --rm api-server pytest
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
-      -v "$(pwd)/scheduler:/scheduler:ro" -w /scheduler scheduler pytest
+      -v "$PWD/scheduler:/scheduler:ro" -w /scheduler scheduler pytest
     printf "\n"
     record_pass pytest
 fi
 
 if is_to_run scenarios; then
-    printf "${BLUE}Checking spec scenarios...${RESET}\n"
+    print_in_color "$BLUE" "Checking spec scenarios..."
     bash ./scripts/dev/check-scenarios.sh
     printf "\n"
 fi
 
 if is_to_run eslint; then
-    printf "${BLUE}Running ESLint...${RESET}\n"
+    print_in_color "$BLUE" "Running ESLint..."
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run lint
     record_pass eslint
 fi
 
 if is_to_run actionlint; then
-    printf "${BLUE}Running actionlint...${RESET}\n"
+    print_in_color "$BLUE" "Running actionlint..."
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
     printf "Passed!\n\n"
     record_pass actionlint
 fi
 
 if is_to_run zizmor; then
-    printf "${BLUE}Running zizmor...${RESET}\n"
+    print_in_color "$BLUE" "Running zizmor..."
     # Offline, so that no GitHub token of the developer's reaches the container. CI also runs
     # the audits that need the GitHub API.
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline .
@@ -270,8 +273,15 @@ if is_to_run zizmor; then
     record_pass zizmor
 fi
 
+if is_to_run shellcheck; then
+    print_in_color "$BLUE" "Running ShellCheck..."
+    bash ./scripts/dev/lint-shell.sh
+    printf "Passed!\n\n"
+    record_pass shellcheck
+fi
+
 if [ -z "$skipped" ] && [ -z "$unchanged" ]; then
-    printf "${GREEN} ✔ All tests passed${RESET}\n"
+    print_in_color "$GREEN" " ✔ All tests passed"
 else
     notes=""
     if [ -n "$skipped" ]; then
@@ -281,5 +291,5 @@ else
     if [ -n "$unchanged" ]; then
         notes="${notes:+$notes; }unchanged since they last passed: ${unchanged// /, }"
     fi
-    printf "${GREEN} ✔ All selected checks passed${RESET} ${YELLOW}(%s)${RESET}\n" "$notes"
+    printf '%s ✔ All selected checks passed%s %s(%s)%s\n' "$GREEN" "$RESET" "$YELLOW" "$notes" "$RESET"
 fi

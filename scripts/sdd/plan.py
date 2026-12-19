@@ -190,9 +190,8 @@ def main() -> int:
             commit = parse_approval_commit(
                 args.body.read_text(encoding="utf-8"), args.plan_id
             )
-            if commit is None:
-                return 1
-            sys.stdout.write(f"{commit}\n")
+            if commit is not None:
+                sys.stdout.write(f"{commit}\n")
         elif args.command == "add-approval-link":
             body = args.body.read_text(encoding="utf-8")
             args.body.write_text(
