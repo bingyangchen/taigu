@@ -64,13 +64,13 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
 
    然後：
    - 照 `references/review.md`「處理 Finding」裡寫給 change 的規則，處理兩種 review 的 finding。
-   - Finding 顯示 change 改變了某個 spec 行為，而使用者同意的「Spec 變更」沒有寫到時，照第 5 步的方式跟使用者談定新的文字。
+   - Finding 顯示 change 改變了 spec 描述的某個行為，而使用者同意的「Spec 變更」沒有寫到時，照第 5 步的方式跟使用者談定新的文字。
 8. Commit 並 push，確認 PR 的標題與內文符合以下規則，然後把 PR 標成 ready for review（`gh pr ready`）：
    - 標題：`<English title>`。
    - 內文：照 `templates/pr-change.md` 描述最終的狀態，並照 `SKILL.md`「每條路徑都適用的規則」對 PR 內文的要求寫。其他規則要求的段落也要加上，例如 PR 修改本 skill 時，`SKILL.md`「每條路徑都適用的規則」要求列出的 plan 清單。
    - 看 diff 就知道 change 怎麼運作、改了 spec 的哪些地方，所以內文不重述「做法」或「Spec 變更」。
    - 「需要你注意的地方」只寫看 diff 看不出來的事，有以下幾種：
-     - Change 改到在 prod 執行的程式碼、設定或 dependency，而這些東西也用在「Spec 變更」以外的 spec 行為上時，如果只看 diff 看不出那些行為為什麼不變，就寫出原因。
+     - Change 改到在 prod 執行的程式碼、設定或 dependency，而這些東西也用在「Spec 變更」以外、spec 描述的行為上時，如果只看 diff 看不出那些行為為什麼不變，就寫出原因。
      - 有風險或難以復原的操作，例如資料 migration，或前端與 API server 必須照特定順序部署。
      - Merge 之後使用者要做的事。
      - 為什麼選這個做法，而不是另一個看起來也可行的做法。
