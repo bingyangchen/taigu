@@ -33,7 +33,7 @@ print_check_images() {
         codespell | ruff) echo api-server ;;
         pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | vitest | eslint) echo frontend ;;
-        scenarios | actionlint | zizmor | shellcheck) ;;
+        actionlint | zizmor | shellcheck) ;;
         *)
             print_in_color "$RED" " ✗ print_check_images does not list the check '$1'." >&2
             exit 1
