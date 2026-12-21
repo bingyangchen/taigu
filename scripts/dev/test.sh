@@ -308,9 +308,10 @@ run_check() {
         zizmor)
             # Unlike CI, this passes no GitHub token, so that the developer's token never enters the
             # container. Without one, zizmor can run only the audits that make no GitHub API
-            # requests, and CI runs the rest. --offline makes that mode explicit; without it, zizmor
-            # warns on every run that it fell back to offline mode. With --strict-collection, zizmor
-            # fails on a file that it cannot parse, instead of skipping it with a warning.
+            # requests, and CI runs the rest. --offline turns on offline mode explicitly; without
+            # it, zizmor falls back to offline mode anyway and warns about it on every run. With
+            # --strict-collection, zizmor fails on a file that it cannot parse, instead of skipping
+            # it with a warning.
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline --strict-collection .
             ;;
         shellcheck)
