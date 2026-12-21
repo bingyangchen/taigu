@@ -211,13 +211,18 @@ print_check_label() {
     esac
 }
 
-# Prints the warnings in the output of a check that passed, or nothing when there are none. Only
-# the checks that can pass with warnings are listed.
+# Prints the warnings in the output of a check that passed, or nothing when there are none.
 print_check_warnings() {
     local check="$1"
     local output="$2"
     local plain_output
     case "$check" in
+        # These print nothing when they pass, so anything they print is a warning, such as a file
+        # that codespell cannot decode or a rule that Stylelint reports at the warning severity.
+        codespell | stylelint) grep -v -e '^> ' -e '^$' "$output" || true ;;
+        ruff) grep '^warning:' "$output" || true ;;
+        prettier) grep -F '[warn]' "$output" || true ;;
+        zizmor) grep -F ' WARN ' "$output" || true ;;
         # The scenario check also runs the tests of scripts/sdd/.
         scenarios)
             print_pytest_warnings "$output"
@@ -229,13 +234,20 @@ print_check_warnings() {
             fi
             ;;
         pytest) print_pytest_warnings "$output" ;;
-        # React's warnings, such as an update not wrapped in act(), go to stderr. Vitest marks each
-        # block it prints from stderr, in color even without a terminal.
+        # React's warnings, such as an update not wrapped in act(), go to stderr. Vitest prints each
+        # of them under a line that starts with "stderr | ", and colors that line even without a
+        # terminal.
         vitest)
             plain_output="$(sed $'s/\033\\[[0-9;]*m//g' "$output")"
             if grep -q '^stderr | ' <<< "$plain_output"; then
                 cat "$output"
             fi
+            ;;
+        # These fail on every finding.
+        actionlint | shellcheck) ;;
+        *)
+            print_in_color "$RED" " ✗ print_check_warnings does not list the check '$check'." >&2
+            exit 1
             ;;
     esac
 }

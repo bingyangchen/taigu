@@ -212,13 +212,13 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - `scripts/dev/test.sh` 從 `.env` 讀取 `ENV` 與 `DOCKER_USERNAME`，而 `.env` 不在版本控制裡，所以新建的 worktree 沒有這個檔案，`check_env dev` 會擋下測試。目標是開發者不必先手動複製 `.env`，在 worktree 裡也能跑測試。
 - `compose.dev.yaml` 沒有設定 project name，所以 Docker Compose 用目錄名稱當 project name，在 worktree 裡跑 `make test` 時會另外啟動一組 db 與 redis。這兩個 service 會綁定主機的 5433 與 6380 port，所以 main worktree 的開發環境執行中時，port 已經被占用，worktree 裡的測試可能起不來，這一點還沒實測。目標是 main worktree 的開發環境執行中時，worktree 裡也能跑測試，而且好幾個 worktree 可以同時跑測試。
 
-### 前端測試的 Warning
+### 前端測試遇到 Warning 就失敗
 
-讓前端測試跟後端的 pytest 一樣，出現 warning 就失敗。目前前端測試通過時仍會印出 React 的 warning，`make test` 把它標成 ⚠，但測試本身不會失敗。
+讓前端測試跟後端的 pytest 一樣，印出預期之外的 `console.error` 或 `console.warn` 就失敗。目前前端測試印出 warning 時仍然通過，`make test` 只把前端測試這項檢查標成 ⚠。改之前，要先處理現有的三種 warning：
 
-- `[REC-R13.9]`、`[ISSUE-R6.3]`、`[STOCK-R17.4]` 的 test 有狀態更新沒有包在 `act()` 裡，React 印出「not wrapped in act(...)」與「the `act` call was not awaited」。目標是這些 test 不再印出 warning。
+- `[REC-R13.9]`、`[ISSUE-R6.3]`、`[STOCK-R17.4]` 的 test 有狀態更新沒有包在 `act()` 裡，React 印出「not wrapped in act(...)」與「the `act` call was not awaited」。這些 warning 只在某些次執行時出現，所以修好的標準是連續跑好幾次都沒有出現。
+- Redux Toolkit 在開發模式下檢查 state 的 middleware 花超過 32ms 時，會印出「ImmutableStateInvariantMiddleware took …ms」或「SerializableStateInvariantMiddleware took …ms」，例如 `[STOCK-R16.4]`、`[HOLD-R4.1]`、`[INSTALL-R1.2]` 的 test。印不印取決於機器當下多忙，所以 console 的 warning 讓測試失敗之前，要先讓測試用的 store 不再印出這種 warning，否則前端測試會隨機失敗。
 - 隱私權政策與服務條款頁面在 `<p>` 裡放了 `<ul>`，這不是合法的 HTML，所以 `[USAGE-R1.10]`、`[PUB-R3.2]`、`[PUB-R3.3]` 的 test 開啟這兩頁時，React 印出「In HTML, `<ul>` cannot be a descendant of `<p>`」。目標是這兩頁的 HTML 結構合法，畫面跟文字不變。
-- 上面兩項修好之後，讓前端測試在印出預期之外的 `console.error` 或 `console.warn` 時失敗，之後新增的 warning 就會直接擋下測試。
 
 ### 外部服務的 Integration Test
 
