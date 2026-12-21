@@ -229,12 +229,11 @@ print_check_warnings() {
         # a deprecated rule, so whoever upgrades ESLint or one of its plugins has to look for such
         # rules in the changelog.
         eslint | stylelint) print_node_warnings "$output" ;;
-        # The scenario check also runs the scripts in scripts/sdd/ and their tests. Its Node scripts
-        # fail on a deprecated API instead (see check-scenarios.sh), so their output is not
-        # searched for Node's warnings.
+        # The scenario check also runs the scripts in scripts/sdd/ and their tests.
         scenarios)
             print_pytest_warnings "$output"
             grep -F ': warning: ' "$output" || true
+            print_node_warnings "$output"
             ;;
         pytest) print_pytest_warnings "$output" ;;
         # Reading the warnings out of Vitest's output is a workaround. Once the roadmap's
