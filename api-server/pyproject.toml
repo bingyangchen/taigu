@@ -17,7 +17,7 @@ dependencies = [
     "python-dateutil (==2.8.2)",
     "google-api-python-client (==2.137.0)",
     "google-auth (==2.32.0)",
-    "google-auth-oauthlib (==1.2.1)",
+    "google-auth-oauthlib (==1.6.0)",
     "google-auth-httplib2 (==0.2.0)",
     "redis (==5.0.8)",
     "pydantic (==2.8.2)",
@@ -44,6 +44,9 @@ pytest-django = "4.8.0"
 python_files = "test_*.py"
 DJANGO_SETTINGS_MODULE = "main.settings"
 addopts = "-p no:cacheprovider --cache-clear"
+# To let through a warning that no library release fixes yet, add a filter for it after "error"
+# with the action "default". pytest then lists the warning without failing.
+filterwarnings = ["error"]
 markers = [
     "scenario(*ids): the spec scenarios the test carries out; see the sdd skill",
 ]

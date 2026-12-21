@@ -49,7 +49,7 @@ if [[ -z "$group_id" || "$group_id" == *[[:space:]]* ]]; then
 fi
 
 for port in "${PORTS[@]}"; do
-    wide_rules="$(get_wide_rules "$port")"
+    wide_rules="$(set -e; get_wide_rules "$port")"
     # Such a rule may also open other ports that leechai.app needs, so it is left to the
     # developer.
     if [[ -n "$wide_rules" ]]; then
@@ -67,7 +67,8 @@ if [[ -z "$ipv4_ranges" || -z "$ipv6_ranges" ]]; then
 fi
 
 for port in "${PORTS[@]}"; do
-    allowed_cidrs="$(get_rules "$port" | cut -f2)"
+    rules="$(set -e; get_rules "$port")"
+    allowed_cidrs="$(cut -f2 <<<"$rules")"
     for cidr in $ipv4_ranges; do
         grep -qxF "$cidr" <<<"$allowed_cidrs" || allow "$port" IpRanges CidrIp "$cidr"
     done
@@ -77,7 +78,7 @@ for port in "${PORTS[@]}"; do
 done
 
 for port in "${PORTS[@]}"; do
-    rules="$(get_rules "$port")"
+    rules="$(set -e; get_rules "$port")"
     if [[ -z "$rules" ]]; then
         continue
     fi

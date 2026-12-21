@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
-source "$(dirname "$(realpath "$0")")/common.sh"
+source ./scripts/common.sh
 
 require_triggered_by_make
 service="${1:-}"
@@ -11,7 +11,8 @@ clear_screen
 
 deployment_environment="${ENV:?Set ENV=dev or prod in .env or environment}"
 if [ "$deployment_environment" = "prod" ]; then
-    export IMAGE_TAG="$(resolve_prod_image_tag)"
+    IMAGE_TAG="$(set -e; resolve_prod_image_tag)"
+    export IMAGE_TAG
 fi
 
 # db and redis use exec instead of run: a new container would not run the postgres or

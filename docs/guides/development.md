@@ -90,7 +90,7 @@
 
 ## Validation
 
-Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change.
+Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows and the shell scripts), backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change.
 
 To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
 
@@ -99,7 +99,21 @@ make test ONLY=pytest,vitest
 make test SKIP=eslint,prettier
 ```
 
-The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, and `zizmor`.
+The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
+
+`make test` runs the checks one at a time and prints one line for each check it runs:
+
+- ✔: the check passed.
+- ⚠: the check did not fail but reported warnings, which are printed under its line. Such a check is not recorded as passed, so `make test` runs it every time until the warnings are fixed.
+- ✗: the check failed. Its whole output is printed under its line, and `make test` stops without running the remaining checks.
+
+`make test` does not run a check that has already passed in this working tree with exactly the same inputs: the files it reads, the dev images it runs in, and `.env`. The summary at the end names these checks, and the checks that `ONLY` or `SKIP` left out. To run the selected checks anyway, add `FORCE=1`:
+
+```bash
+make test FORCE=1
+```
+
+Before they run anything, `make test`, `make start`, and `make restart` check whether each dev image still matches the files in the working tree that it is built from. If one does not, for example because it was built on another branch, they rebuild all the dev images. The files an image is built from include its Dockerfile, its dependency manifest and lock file, and, for the frontend image, `frontend/.node-version`.
 
 ## The Development Workflow
 
@@ -127,15 +141,15 @@ To add or remove a dependency in step 2 of the development workflow:
 
 - **Step 2-1:** Enter the shell of the API server container.
 - **Step 2-2:** Add or remove the dependency with `poetry add {DEPENDENCY} --lock` or `poetry remove {DEPENDENCY} --lock`. With `--lock`, Poetry only updates the lock file and installs nothing.
-- **Step 2-3:** Exit the shell and build the images for development.
-- **Step 2-4:** Restart all Docker containers.
+- **Step 2-3:** Exit the shell and run `make restart`, which rebuilds the images for development from the new lock file and restarts all Docker containers.
 
 ### Frontend
 
 - **Step 2-1:** Enter the shell of the frontend container.
 - **Step 2-2:** Add or remove the dependency with `npm install {DEPENDENCY} --save` or `npm remove {DEPENDENCY} --save`.
-- **Step 2-3:** Exit the shell and build the images for development.
-- **Step 2-4:** Restart all Docker containers.
+- **Step 2-3:** Exit the shell and run `make restart`, which rebuilds the images for development from the new lock file and restarts all Docker containers.
+
+When you upgrade ESLint or one of its plugins, read the changelog for rules that the new version deprecates and that `frontend/eslint.config.js` still uses. ESLint prints no warning for them, so no check catches them.
 
 ## Environment Variable Management
 

@@ -212,6 +212,15 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - `scripts/dev/test.sh` 從 `.env` 讀取 `ENV` 與 `DOCKER_USERNAME`，而 `.env` 不在版本控制裡，所以新建的 worktree 沒有這個檔案，`check_env dev` 會擋下測試。目標是開發者不必先手動複製 `.env`，在 worktree 裡也能跑測試。
 - `compose.dev.yaml` 沒有設定 project name，所以 Docker Compose 用目錄名稱當 project name，在 worktree 裡跑 `make test` 時會另外啟動一組 db 與 redis。這兩個 service 會綁定主機的 5433 與 6380 port，所以 main worktree 的開發環境執行中時，port 已經被占用，worktree 裡的測試可能起不來，這一點還沒實測。目標是 main worktree 的開發環境執行中時，worktree 裡也能跑測試，而且好幾個 worktree 可以同時跑測試。
 
+### 前端測試遇到 Warning 就失敗
+
+讓前端測試跟後端的 pytest 一樣，印出預期之外的 `console.error` 或 `console.warn` 就失敗。目前前端測試印出 warning 時，exit code 仍然是 0，`make test` 只把前端測試這項檢查標成 ⚠。改成遇到 warning 就失敗之前，要先處理現有的這些 warning：
+
+- `[REC-R13.9]`、`[ISSUE-R6.3]`、`[STOCK-R17.4]` 的測試裡，有些會改變 React state 的操作沒有包在 `act()` 裡，React 印出「not wrapped in act(...)」與「the `act` call was not awaited」。這些 warning 不是每次都會出現，所以要連續跑好幾次前端測試都沒有再出現，才算修好。
+- `[STOCK-R16.4]`、`[HOLD-R4.1]`、`[INSTALL-R1.2]` 等測試會印出 Redux Toolkit 的「ImmutableStateInvariantMiddleware took …ms」或「SerializableStateInvariantMiddleware took …ms」。Redux Toolkit 在開發模式下會用 middleware 檢查 state，middleware 花超過 32ms 就印出這個 warning，所以印不印取決於機器當下多忙。目標是測試用的 store 不再印出這種 warning，不然改成遇到 warning 就失敗之後，前端測試會隨機失敗。
+- 測試用到 jsdom 沒有實作的 API 時，jsdom 會印出「Not implemented: …」，例如圖表呼叫 canvas 的 `getContext()`、`FeatureStory.tsx` 呼叫影片的 `pause()`、頁面呼叫 `scrollTo()` 捲動，以及頁面換到另一個網址。目標是測試不再印出這些訊息，做法可以是在 `src/setupTests.ts` 替這些 API 換上測試用的實作。
+- 隱私權政策與服務條款頁面在 `<p>` 裡放了 `<ul>`，這不是合法的 HTML，所以 `[USAGE-R1.10]`、`[PUB-R3.2]`、`[PUB-R3.3]` 的測試開啟這兩頁時，React 印出「In HTML, `<ul>` cannot be a descendant of `<p>`」。目標是這兩頁的 HTML 結構合法，畫面跟文字不變。
+
 ### 外部服務的 Integration Test
 
 讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，例如證交所與櫃買中心的收盤行情、即時行情與重大消息 API，以及證交所國際證券辨識號碼一覽表，Google 的 token endpoint，以及綠界定期扣款的查詢與終止，格式與 error code 目前只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`、終止已經終止的定期扣款時綠界回 `RtnCode` `90100149`，而 `tests/integration/` 只有 `market` 的一個檔案，驗證上市與上櫃的國際證券辨識號碼一覽表列得出證券，以及公開資訊觀測站的公司營業項目不是空的。目標是替後端解析的每個外部服務回應補上 `tests/integration/` 的 test，並在 sdd skill 規定之後新增的解析程式也要補上 test。寫 change 時要決定綠界的 test 用哪個 stage 環境的測試特店，以及要先建立哪些定期扣款才能重複執行。
