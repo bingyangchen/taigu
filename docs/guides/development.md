@@ -101,7 +101,7 @@ make test SKIP=eslint,prettier
 
 The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
 
-`make test` prints one line for each check and shows a check's output only when the check fails or reports warnings. A check with warnings is marked ⚠, and `make test` runs it every time until the warnings are fixed, even when nothing it depends on has changed.
+`make test` prints one line for each check. Below that line, it shows the whole output of a check that fails, and the warnings of a check that passes with warnings. A check with warnings is marked ⚠, and `make test` runs it every time until the warnings are fixed, even when nothing it depends on has changed.
 
 `make test` skips a check when nothing the check depends on has changed since it last passed in this working tree: the files it reads, the dev images it runs in, and `.env`. To run the selected checks even when nothing changed, add `FORCE=1`:
 

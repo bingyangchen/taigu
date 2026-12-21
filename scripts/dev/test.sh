@@ -212,7 +212,6 @@ print_check_label() {
 print_check_warnings() {
     local check="$1"
     local output="$2"
-    local plain_output
     case "$check" in
         # These print nothing when they pass, so anything they print is a warning, such as a file
         # that codespell cannot decode or a rule that Stylelint reports at the warning severity.
@@ -235,11 +234,14 @@ print_check_warnings() {
         # of them under a line that starts with "stderr | ", and colors that line even without a
         # terminal. When a test calls an API that jsdom does not implement, such as a canvas's
         # getContext(), jsdom prints a line of its own that starts with "Not implemented: ".
+        # A block from stderr runs until Vitest prints the next test file, the next block, or the
+        # summary, and can hold blank lines.
         vitest)
-            plain_output="$(sed $'s/\033\\[[0-9;]*m//g' "$output")"
-            if grep -qE '^(stderr \| |Not implemented: )' <<< "$plain_output"; then
-                cat "$output"
-            fi
+            sed $'s/\033\\[[0-9;]*m//g' "$output" | awk '
+                /^stderr \| / { in_block = 1; print; next }
+                /^stdout \| / || /^ +(✓|×|↓|❯) / || /^ Test Files / { in_block = 0; next }
+                /^Not implemented: / || in_block { print }
+            '
             ;;
         # These fail on every finding, so they never pass with warnings.
         actionlint | shellcheck) ;;
@@ -306,8 +308,8 @@ run_check() {
     esac
 }
 
-# A check's output shows only when it fails or reports warnings; a check that passes cleanly
-# prints one line. The key of a check that reports warnings is not added to the passed keys, which
+# A check that fails shows its whole output, a check with warnings shows the warnings, and a check
+# that passes cleanly prints one line. The key of a check that reports warnings is not added to the passed keys, which
 # makes every later run repeat the check and show the warnings until someone fixes them.
 warned=""
 for check in $to_run; do
