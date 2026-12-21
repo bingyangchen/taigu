@@ -85,11 +85,11 @@ jobs:
       - name: Build frontend image for scenario parsing
         run: docker build --target final --build-arg NODE_VERSION="$(cat frontend/.node-version)" -t taigu-frontend-tests frontend
       - name: Test the frontend scenario parser
-        run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node --test /workspace/scripts/sdd/frontend_scenarios.test.cjs
+        run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node --throw-deprecation --test /workspace/scripts/sdd/frontend_scenarios.test.cjs
       - name: Read frontend scenario references
-        run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node /workspace/scripts/sdd/frontend_scenarios.cjs /app > /tmp/frontend-scenarios.json
+        run: docker run --rm -v "$PWD:/workspace:ro" taigu-frontend-tests node --throw-deprecation /workspace/scripts/sdd/frontend_scenarios.cjs /app > /tmp/frontend-scenarios.json
       - name: Test the sdd scripts
-        run: pytest -p no:cacheprovider scripts/sdd
+        run: pytest scripts/sdd
       - name: Run the scenario check
         run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json
 
