@@ -1,4 +1,3 @@
-
 # Bash turns `set -e` off inside a function that a command substitution calls. Bash 3.2, the macOS
 # default, has no inherit_errexit to turn it back on, so a command that fails inside such a
 # function goes unnoticed. These two checks report those calls (SC2311) and the commands whose
