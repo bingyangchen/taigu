@@ -129,7 +129,7 @@ jobs:
       - name: Run ShellCheck
         run: bash scripts/dev/lint-shell.sh
 
-  lint-backend:
+  lint-python:
     name: Lint Python with Ruff
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.python == 'true' }}
