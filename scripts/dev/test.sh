@@ -220,8 +220,7 @@ print_check_warnings() {
         # A lint rule's warning already fails ESLint and Stylelint (`--max-warnings 0`, see
         # frontend/package.json), so only Node's warnings are left to print. Stylelint emits one
         # when its config uses a deprecated rule. ESLint prints nothing when eslint.config.js uses
-        # a deprecated rule, so whoever upgrades ESLint or one of its plugins has to look for such
-        # rules in the changelog.
+        # one (see "Dependency Management" in docs/guides/development.md).
         eslint | stylelint) print_node_warnings "$output" ;;
         # The scenario check also runs the scripts in scripts/sdd/ and their tests.
         scenarios)

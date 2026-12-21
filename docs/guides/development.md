@@ -145,6 +145,8 @@ To add or remove a dependency in step 2 of the development workflow:
 - **Step 2-2:** Add or remove the dependency with `npm install {DEPENDENCY} --save` or `npm remove {DEPENDENCY} --save`.
 - **Step 2-3:** Exit the shell and run `make restart`, which rebuilds the images for development from the new lock file and restarts all Docker containers.
 
+When you upgrade ESLint or one of its plugins, read the changelog for rules that the new version deprecates and that `frontend/eslint.config.js` still uses. ESLint prints no warning for them, so no check catches them.
+
 ## Environment Variable Management
 
 - **Step 1:** Add the variable, without a value, to `example.env`.
