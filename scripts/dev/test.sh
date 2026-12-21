@@ -306,8 +306,8 @@ run_check() {
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
             ;;
         zizmor)
-            # Offline, so that the developer's GitHub token never reaches the container. This skips
-            # the audits that need the GitHub API, which CI runs. With --strict-collection, zizmor
+            # --offline keeps the developer's GitHub token out of the container. It also skips the
+            # audits that need the GitHub API; CI runs those. With --strict-collection, zizmor
             # fails on a file that it cannot parse, instead of skipping it with only a warning.
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline --strict-collection .
             ;;
@@ -371,5 +371,5 @@ if [ -n "$skipped" ]; then
 fi
 if [ -n "$unchanged" ]; then
     unchanged="${unchanged# }"
-    print_in_color "$YELLOW" "   Unchanged since they last passed, so not run: ${unchanged// /, } (FORCE=1 runs them anyway)"
+    print_in_color "$YELLOW" "   Already passed with the same inputs, so not run: ${unchanged// /, } (FORCE=1 runs them anyway)"
 fi

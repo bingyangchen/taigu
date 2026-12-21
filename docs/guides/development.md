@@ -103,7 +103,7 @@ The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`,
 
 `make test` prints one line for each check. Below that line, it shows the whole output of a check that fails, and the warnings of a check that passes with warnings. A check with warnings is marked ⚠, and `make test` runs it every time until the warnings are fixed, even when nothing it depends on has changed.
 
-`make test` skips a check when nothing the check depends on has changed since it last passed in this working tree: the files it reads, the dev images it runs in, and `.env`. To run the selected checks even when nothing changed, add `FORCE=1`:
+`make test` skips a check that has already passed in this working tree with the same inputs: the files it reads, the dev images it runs in, and `.env`. To run the selected checks anyway, add `FORCE=1`:
 
 ```bash
 make test FORCE=1
