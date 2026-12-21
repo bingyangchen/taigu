@@ -1,6 +1,5 @@
-# ruff: noqa: ANN401
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -38,7 +37,7 @@ class TestCheckLoginStatusMiddleware:
     def create_valid_token(self, user: User) -> str:
         payload = {
             "id": str(user.id),
-            "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
+            "exp": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
         }
         return jwt.encode(
             payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
@@ -95,7 +94,7 @@ class TestCheckLoginStatusMiddleware:
     ) -> None:
         payload = {
             "id": str(user.id),
-            "exp": int((datetime.now() - timedelta(days=1)).timestamp()),
+            "exp": int((datetime.now(UTC) - timedelta(days=1)).timestamp()),
         }
         expired_token = jwt.encode(
             payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
@@ -113,8 +112,7 @@ class TestCheckLoginStatusMiddleware:
         self, request_obj: HttpRequest, user: User
     ) -> None:
         def mock_get_response_401(request: HttpRequest) -> HttpResponse:
-            response = HttpResponse("Unauthorized", status=401)
-            return response
+            return HttpResponse("Unauthorized", status=401)
 
         middleware = check_login_status_middleware(mock_get_response_401)
         token = self.create_valid_token(user)

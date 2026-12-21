@@ -1,6 +1,6 @@
 import base64
 import hmac
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -37,7 +37,7 @@ class TestMyBackend:
     ) -> None:
         payload = {
             "id": str(user.id),
-            "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
+            "exp": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
         }
         token = jwt.encode(
             payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
@@ -52,7 +52,7 @@ class TestMyBackend:
     ) -> None:
         payload = {
             "id": str(user.id),
-            "exp": int((datetime.now() - timedelta(days=1)).timestamp()),
+            "exp": int((datetime.now(UTC) - timedelta(days=1)).timestamp()),
         }
         token = jwt.encode(
             payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
@@ -77,7 +77,7 @@ class TestMyBackend:
     ) -> None:
         payload = {
             "id": str(user.id),
-            "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
+            "exp": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
         }
         token = jwt.encode(
             payload, "wrong_secret_key", algorithm=settings.JWT_ALGORITHM
@@ -90,7 +90,7 @@ class TestMyBackend:
     def test_authenticate_missing_user_id(
         self, backend: MyBackend, request_obj: HttpRequest, user: User
     ) -> None:
-        payload = {"exp": int((datetime.now() + timedelta(days=30)).timestamp())}
+        payload = {"exp": int((datetime.now(UTC) + timedelta(days=30)).timestamp())}
         token = jwt.encode(
             payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
         )
@@ -116,7 +116,7 @@ class TestMyBackend:
     ) -> None:
         payload = {
             "id": "00000000-0000-0000-0000-000000000000",
-            "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
+            "exp": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
         }
         token = jwt.encode(
             payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
@@ -134,7 +134,7 @@ class TestMyBackend:
 
         payload = {
             "id": str(user.id),
-            "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
+            "exp": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
         }
         token = jwt.encode(
             payload, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM
@@ -161,7 +161,7 @@ class TestMyBackend:
         so a hand-built token in its exact format has to authenticate.
         """
         header = _encode_segment(b'{"alg":"HS256","typ":"JWT"}')
-        exp = int((datetime.now() + timedelta(minutes=15)).timestamp())
+        exp = int((datetime.now(UTC) + timedelta(minutes=15)).timestamp())
         payload = _encode_segment(f'{{"id":"{user.id}","exp":{exp}}}'.encode())
         signature = hmac.new(
             settings.SECRET_KEY.encode(), f"{header}.{payload}".encode(), "sha256"
@@ -183,7 +183,7 @@ class TestMyBackend:
         """
         payload = {
             "id": str(user.id),
-            "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
+            "exp": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
         }
         token = jwt.encode(payload, settings.SECRET_KEY, algorithm=algorithm)
 
@@ -196,7 +196,7 @@ class TestMyBackend:
     ) -> None:
         payload = {
             "id": str(user.id),
-            "exp": int((datetime.now() + timedelta(days=30)).timestamp()),
+            "exp": int((datetime.now(UTC) + timedelta(days=30)).timestamp()),
         }
         token = jwt.encode(payload, None, algorithm="none")
 

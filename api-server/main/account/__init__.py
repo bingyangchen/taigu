@@ -1,8 +1,8 @@
 class OAuthOrganization:
     GOOGLE = "google"
     FACEGOOK = "facebook"
-    ALL = [GOOGLE, FACEGOOK]
-    CHOICES = [(GOOGLE, GOOGLE), (FACEGOOK, FACEGOOK)]
+    ALL = (GOOGLE, FACEGOOK)
+    CHOICES = ((GOOGLE, GOOGLE), (FACEGOOK, FACEGOOK))
 
 
 ACCESS_COOKIE_NAME = "__Host-access_token"

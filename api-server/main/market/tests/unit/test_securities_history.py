@@ -140,8 +140,10 @@ class TestBackfillAllSecuritiesHistory:
     def test_fills_in_missing_closes(
         self, mock_get: Mock, _mock_localdate: Mock, mock_sleep: Mock
     ) -> None:
-        """Only the missing closes are fetched, so a rerun is cheap and never
-        replaces a close the daily cron job stored."""
+        """
+        Only the missing closes are fetched, so a rerun is cheap and never
+        replaces a close the daily cron job stored.
+        """
         History.objects.create(
             security_id="2330",
             frequency=Frequency.DAILY,
@@ -206,8 +208,10 @@ class TestBackfillAllSecuritiesHistory:
     def test_reports_failed_requests_and_keeps_going(
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
-        """A rerun fills in what failed, so one failed request must not stop the
-        rest of the year from being fetched."""
+        """
+        A rerun fills in what failed, so one failed request must not stop the
+        rest of the year from being fetched.
+        """
         not_json = Mock()
         not_json.json.side_effect = JSONDecodeError("Expecting value", "", 0)
         otc_quotes = _make_otc_quotes_response([["6488", "環球晶", "376.00", "1,000"]])
@@ -234,11 +238,13 @@ class TestBackfillAllSecuritiesHistory:
     def test_stops_at_a_response_in_an_unknown_format(
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock, payload: dict
     ) -> None:
-        """A rerun cannot fix a changed format, so the backfill stops instead of
-        logging the same failure for every date."""
+        """
+        A rerun cannot fix a changed format, so the backfill stops instead of
+        logging the same failure for every date.
+        """
         mock_get.return_value = make_json_response(payload)
 
-        with pytest.raises(ValueError, match="Unexpected response|No table"):
+        with pytest.raises(ValueError, match=r"Unexpected response|No table"):
             backfill_all_securities_history()
 
 

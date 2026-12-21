@@ -15,8 +15,7 @@ def require_login(func: Callable) -> Callable:
             and request.user.is_authenticated
         ):
             return func(request, *args, **kwargs)
-        else:
-            return JsonResponse({"message": "Login Required"}, status=401)
+        return JsonResponse({"message": "Login Required"}, status=401)
 
     return wrap
 

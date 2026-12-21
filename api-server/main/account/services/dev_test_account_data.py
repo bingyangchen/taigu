@@ -3,6 +3,7 @@ A fixed set of user data for the dev test account, large enough that every scree
 has something to show and every infinite-scroll list loads more than once.
 """
 
+import math
 import random
 from collections import defaultdict
 from dataclasses import dataclass
@@ -29,29 +30,29 @@ from main.trade_record.models import TradeRecord
 class _Position:
     security_id: str
     trade_count: int
-
-    # A closed position is sold off in its last trade.
-    is_closed: bool
     ex_dividend_months: tuple[int, ...]
     cash_dividend_per_share: Decimal
 
+    # A closed position is sold off in its last trade.
+    is_closed: bool = False
+
 
 _POSITIONS = (
-    _Position("2330", 18, False, (3, 6, 9, 12), Decimal("5")),
-    _Position("2317", 12, False, (7,), Decimal("5.8")),
-    _Position("2454", 12, False, (1, 7), Decimal("27")),
-    _Position("0050", 16, False, (1, 7), Decimal("0.5")),
-    _Position("0056", 12, False, (1, 4, 7, 10), Decimal("0.8")),
-    _Position("00878", 14, False, (2, 5, 8, 11), Decimal("0.4")),
-    _Position("2412", 8, False, (7,), Decimal("4.7")),
-    _Position("2881", 10, False, (7,), Decimal("3.5")),
-    _Position("2882", 10, False, (7,), Decimal("3")),
-    _Position("2886", 10, False, (8,), Decimal("1.6")),
-    _Position("1301", 6, True, (7,), Decimal("0.4")),
-    _Position("2603", 8, True, (7,), Decimal("10")),
-    _Position("3008", 6, False, (7,), Decimal("60")),
-    _Position("2308", 8, False, (7,), Decimal("7")),
-    _Position("006208", 10, True, (7, 11), Decimal("2")),
+    _Position("2330", 18, (3, 6, 9, 12), Decimal(5)),
+    _Position("2317", 12, (7,), Decimal("5.8")),
+    _Position("2454", 12, (1, 7), Decimal(27)),
+    _Position("0050", 16, (1, 7), Decimal("0.5")),
+    _Position("0056", 12, (1, 4, 7, 10), Decimal("0.8")),
+    _Position("00878", 14, (2, 5, 8, 11), Decimal("0.4")),
+    _Position("2412", 8, (7,), Decimal("4.7")),
+    _Position("2881", 10, (7,), Decimal("3.5")),
+    _Position("2882", 10, (7,), Decimal(3)),
+    _Position("2886", 10, (8,), Decimal("1.6")),
+    _Position("1301", 6, (7,), Decimal("0.4"), is_closed=True),
+    _Position("2603", 8, (7,), Decimal(10), is_closed=True),
+    _Position("3008", 6, (7,), Decimal(60)),
+    _Position("2308", 8, (7,), Decimal(7)),
+    _Position("006208", 10, (7, 11), Decimal(2), is_closed=True),
 )
 _WATCHED_ONLY_SECURITY_IDS = ("2357", "2382", "3711", "2891", "00919")
 _SECURITY_ID_TO_MEMO = {
@@ -86,6 +87,17 @@ _SECURITY_TYPE_TO_SELL_TAX_RATE_NUMERATOR = {
 
 # A 2.8 折 broker refunds the other 72% of each trading day's handling fees.
 _HANDLING_FEE_REFUND_PERCENT = 72
+
+# The exchange's tick sizes, each for the prices below its limit.
+_ETF_PRICE_LIMITS_AND_TICKS = ((50, Decimal("0.01")), (math.inf, Decimal("0.05")))
+_STOCK_PRICE_LIMITS_AND_TICKS = (
+    (10, Decimal("0.01")),
+    (50, Decimal("0.05")),
+    (100, Decimal("0.1")),
+    (500, Decimal("0.5")),
+    (1000, Decimal(1)),
+    (math.inf, Decimal(5)),
+)
 
 # Trades fall within this many days up to the latest daily close.
 _TRADING_SPAN = timedelta(days=365)
@@ -257,8 +269,9 @@ def _make_trades(
 
                 # A sale takes at most half of the holding, so only the last trade of
                 # a closed position sells everything.
-                if held >= 2 and random_generator.random() < _SELL_PROBABILITY:
-                    quantity = -min(quantity, held // 2)
+                most_sold = held // 2
+                if most_sold > 0 and random_generator.random() < _SELL_PROBABILITY:
+                    quantity = -min(quantity, most_sold)
             held += quantity
             trades.append(
                 _make_trade(
@@ -417,19 +430,11 @@ def _make_trade_plans(
 
 def _round_to_tick(price: float, security_type: str) -> float:
     """Rounds to a price the exchange accepts, given its tick size at that price."""
-    if security_type == SecurityType.ETF:
-        tick = Decimal("0.01") if price < 50 else Decimal("0.05")
-    elif price < 10:
-        tick = Decimal("0.01")
-    elif price < 50:
-        tick = Decimal("0.05")
-    elif price < 100:
-        tick = Decimal("0.1")
-    elif price < 500:
-        tick = Decimal("0.5")
-    elif price < 1000:
-        tick = Decimal("1")
-    else:
-        tick = Decimal("5")
-    ticks = (Decimal(str(price)) / tick).to_integral_value(ROUND_HALF_UP)
-    return float(ticks * tick)
+    price_limits_and_ticks = (
+        _ETF_PRICE_LIMITS_AND_TICKS
+        if security_type == SecurityType.ETF
+        else _STOCK_PRICE_LIMITS_AND_TICKS
+    )
+    tick = next(tick for limit, tick in price_limits_and_ticks if price < limit)
+    tick_count = (Decimal(str(price)) / tick).to_integral_value(ROUND_HALF_UP)
+    return float(tick_count * tick)

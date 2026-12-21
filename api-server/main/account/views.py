@@ -3,6 +3,7 @@ import logging
 from collections.abc import Callable
 from datetime import timedelta
 from functools import partial, wraps
+from http import HTTPStatus
 
 import requests
 from django.conf import settings
@@ -30,7 +31,7 @@ from main.account.cookies import (
     set_auth_cookies,
     set_oauth_cookie,
 )
-from main.account.models import User
+from main.account.models import USERNAME_MAX_LENGTH, User
 from main.account.services.dev_test_account import get_or_create_dev_test_account
 from main.account.services.tokens import (
     InvalidRefreshTokenError,
@@ -81,7 +82,7 @@ class TokenVerificationResult(BaseModel):
     picture: str = ""
 
     def get_username(self) -> str:
-        return self.name[:64] if self.name.strip() else "使用者"
+        return self.name[:USERNAME_MAX_LENGTH] if self.name.strip() else "使用者"
 
 
 class GoogleAuthorizationError(Exception):
@@ -96,10 +97,10 @@ def _raise_for_rejected_authorization(response: requests.Response) -> requests.R
     turn a 5xx body into an OAuth error. Errors other than `invalid_grant`, such as
     `invalid_client` from a wrong client secret, are left to raise.
     """
-    if response.status_code >= 500:
+    if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
         response.raise_for_status()
     if (
-        response.status_code == 400
+        response.status_code == HTTPStatus.BAD_REQUEST
         and (body := response.json()).get("error") == "invalid_grant"
     ):
         logger.warning("Google rejected the authorization: %s", body)
@@ -374,7 +375,7 @@ def update(request: HttpRequest) -> JsonResponse:
         user: User = request.user  # type: ignore
         if (username := payload.get("username")) is not None:
             trimmed_username = username.strip() if isinstance(username, str) else ""
-            if not 1 <= len(trimmed_username) <= 64:
+            if not 1 <= len(trimmed_username) <= USERNAME_MAX_LENGTH:
                 return JsonResponse({"message": "名字需為 1 到 64 個字。"}, status=400)
             user.username = trimmed_username
         if avatar_url := payload.get("avatar_url"):

@@ -1,4 +1,8 @@
+from datetime import timedelta
+from unittest.mock import patch
+
 import pytest
+from django.utils import timezone
 
 from main.account import OAuthOrganization
 from main.account.models import RefreshToken, User
@@ -53,11 +57,6 @@ class TestRefreshTokenRotation:
 @pytest.mark.scenario("ACCT-R5.2")
 def test_rotation_keeps_original_deadline_and_rejects_at_expiry() -> None:
     """Daily use must not extend a browser's original 30-day login."""
-    from datetime import timedelta
-    from unittest.mock import patch
-
-    from django.utils import timezone
-
     user = User.objects.create_user(
         oauth_org=OAuthOrganization.GOOGLE,
         oauth_id="deadline-user",

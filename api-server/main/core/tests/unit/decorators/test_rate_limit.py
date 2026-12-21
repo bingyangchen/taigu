@@ -1,4 +1,3 @@
-# ruff: noqa: ANN401
 import importlib.util
 import inspect
 import json

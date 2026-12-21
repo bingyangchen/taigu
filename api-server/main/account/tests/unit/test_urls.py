@@ -2,6 +2,7 @@ import pytest
 from django.urls import Resolver404, resolve
 
 from main.account import views
+from main.account.urls import urlpatterns
 
 
 class TestAccountUrls:
@@ -34,20 +35,17 @@ class TestAccountUrls:
             assert resolver.func == expected_view
 
     def test_url_patterns_configuration(self) -> None:
-        from main.account.urls import urlpatterns
-
         assert len(urlpatterns) == 10
 
-        patterns = []
-        for pattern in urlpatterns:
-            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex"):
-                patterns.append(pattern.pattern._regex)
+        patterns = [
+            pattern.pattern._regex
+            for pattern in urlpatterns
+            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex")
+        ]
 
         assert len(patterns) == len(set(patterns))
 
     def test_url_patterns_regex_format(self) -> None:
-        from main.account.urls import urlpatterns
-
         expected_patterns = [
             r"^csrf-token[/]?$",
             r"^authorization-url[/]?$",
@@ -61,10 +59,11 @@ class TestAccountUrls:
             r"^dev-login[/]?$",
         ]
 
-        actual_patterns = []
-        for pattern in urlpatterns:
-            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex"):
-                actual_patterns.append(pattern.pattern._regex)
+        actual_patterns = [
+            pattern.pattern._regex
+            for pattern in urlpatterns
+            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex")
+        ]
 
         expected_patterns.sort()
         actual_patterns.sort()

@@ -7,6 +7,7 @@ import pytest
 from _pytest.monkeypatch import MonkeyPatch
 from django.http import JsonResponse
 from django.test import RequestFactory
+from django.utils import timezone
 
 from main.account import OAuthOrganization
 from main.account.models import User
@@ -230,7 +231,7 @@ class TestCurrentStockInfoView:
                 name="Company B",
                 market=Market.OTC,
                 business="Business B",
-                quote_date=date.today(),
+                quote_date=timezone.localdate(),
                 quantity=2000000,
                 price=50.25,
                 fluct_price=-1.5,
@@ -264,8 +265,10 @@ class TestCurrentStockInfoView:
     def test_current_stock_info_of_a_security_without_a_quote(
         self, request_factory: RequestFactory, user: User
     ) -> None:
-        """A security joins the table before its first quote, and the frontend
-        reads a price of 0 as no price."""
+        """
+        A security joins the table before its first quote, and the frontend
+        reads a price of 0 as no price.
+        """
         Security.objects.create(id="00993B", name="新債券ETF", market=Market.OTC)
         request = request_factory.get("/api/market/current-stock-info/?sids=00993B")
         request.user = user
@@ -569,9 +572,11 @@ class TestMarketIndexHistoricalPricesView:
         since_revision: int,
         expected_response: dict,
     ) -> None:
-        """A client gets only the closes written after the revision it has, which
+        """
+        A client gets only the closes written after the revision it has, which
         include a past close corrected later, and keeps its revision when nothing
-        changed."""
+        changed.
+        """
         MarketIndexHistory.objects.create(
             market=Market.TSE, date=date(2023, 12, 1), close_price=14990.0, revision=3
         )
@@ -779,7 +784,7 @@ class TestSearchView:
                 name=name,
                 market=Market.TSE,
                 business="Technology",
-                quote_date=date.today(),
+                quote_date=timezone.localdate(),
                 quantity=1000000,
                 price=100.0,
                 fluct_price=2.0,
@@ -844,8 +849,10 @@ class TestSearchView:
     def test_search_finds_a_security_without_a_quote(
         self, request_factory: RequestFactory, user: User
     ) -> None:
-        """A security joins the table before its first quote and must be
-        searchable from then on."""
+        """
+        A security joins the table before its first quote and must be
+        searchable from then on.
+        """
         Security.objects.create(id="00993B", name="新債券ETF", market=Market.OTC)
 
         assert self._search(request_factory, user, "00993B") == [

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -127,7 +127,7 @@ class TestPermission:
         browser = Client()
         browser.cookies[REFRESH_COOKIE_NAME] = issue_token_pair(superuser).refresh_token
         browser.cookies[ACCESS_COOKIE_NAME] = jwt.encode(
-            {"id": str(superuser.id), "exp": int(datetime.now().timestamp()) - 60},
+            {"id": str(superuser.id), "exp": int(datetime.now(UTC).timestamp()) - 60},
             settings.SECRET_KEY,
             algorithm=settings.JWT_ALGORITHM,
         )

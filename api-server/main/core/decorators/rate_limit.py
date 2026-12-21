@@ -64,14 +64,13 @@ end
 
 def rate_limit(rate: float, capacity: int | None = None) -> Callable:
     """
-    Algorithm: Token Bucket
+    Limits requests with the token bucket algorithm.
 
     - rate: request per second
     - capacity: "burst size" (the maximum number of requests allowed in a moment)
 
     On an endpoint that requires login, put it below @require_login.
     """
-
     if capacity is None:
         capacity = math.ceil(rate)
 
@@ -91,8 +90,7 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
             allowed = LUA_SCRIPT(keys=[make_key(request)], args=[rate, capacity])
             if bool(int(allowed)):
                 return func(request, *args, **kwargs)
-            else:
-                return JsonResponse({"message": "Rate Limit Exceeded"}, status=429)
+            return JsonResponse({"message": "Rate Limit Exceeded"}, status=429)
 
         return wrap
 

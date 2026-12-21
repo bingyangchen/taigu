@@ -21,10 +21,9 @@ from main.market.models import Security
 def create_or_list(request: HttpRequest) -> JsonResponse:
     if request.method == "GET":
         return _list(request)
-    elif request.method == "POST":
+    if request.method == "POST":
         return _create(request)
-    else:
-        return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return JsonResponse({"message": "Method Not Allowed"}, status=405)
 
 
 def _list(request: HttpRequest) -> JsonResponse:
@@ -106,16 +105,17 @@ def _create(request: HttpRequest) -> JsonResponse:
 @require_login
 @rate_limit(rate=1)
 @require_http_methods(["POST", "DELETE"])
-def update_or_delete(request: HttpRequest, id: str | int) -> JsonResponse:
+def update_or_delete(
+    request: HttpRequest, cash_dividend_record_id: str | int
+) -> JsonResponse:
     if request.method == "POST":
-        return _update(request, id)
-    elif request.method == "DELETE":
-        return _delete(request, id)
-    else:
-        return JsonResponse({"message": "Method Not Allowed"}, status=405)
+        return _update(request, cash_dividend_record_id)
+    if request.method == "DELETE":
+        return _delete(request, cash_dividend_record_id)
+    return JsonResponse({"message": "Method Not Allowed"}, status=405)
 
 
-def _update(request: HttpRequest, id: str | int) -> JsonResponse:
+def _update(request: HttpRequest, cash_dividend_record_id: str | int) -> JsonResponse:
     payload = json.loads(request.body)
     if (
         (not (deal_time := payload.get("deal_time")))
@@ -133,7 +133,9 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
     except ObjectDoesNotExist:
         return JsonResponse({"message": "Unknown Stock ID"}, status=400)
 
-    record = CashDividendRecord.objects.get(pk=int(id), owner=request.user)
+    record = CashDividendRecord.objects.get(
+        pk=int(cash_dividend_record_id), owner=request.user
+    )
     record.security = security
     record.deal_time = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
     record.cash_dividend = cash_dividend
@@ -149,6 +151,8 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
     )
 
 
-def _delete(request: HttpRequest, id: str | int) -> JsonResponse:
-    CashDividendRecord.objects.get(pk=int(id), owner=request.user).delete()
+def _delete(request: HttpRequest, cash_dividend_record_id: str | int) -> JsonResponse:
+    CashDividendRecord.objects.get(
+        pk=int(cash_dividend_record_id), owner=request.user
+    ).delete()
     return JsonResponse({})

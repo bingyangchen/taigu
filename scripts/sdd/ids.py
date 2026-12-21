@@ -1,4 +1,5 @@
-"""Gives out and checks plan, requirement, and scenario IDs, and renames IDs, by the rules in
+"""
+Gives out and checks plan, requirement, and scenario IDs, and renames IDs, by the rules in
 "檔案與 ID" in .agents/skills/sdd/references/spec-conventions.md and step 2 of
 .agents/skills/sdd/references/plan.md.
 
@@ -82,9 +83,12 @@ def parse_spec(path: str, text: str) -> Spec:
             prefix = prefix_line[1]
         elif heading := REQUIREMENT_HEADING.match(line):
             requirements.append(Requirement(heading[1], []))
-        elif (scenario := _parse_scenario_line(line)) and requirements:
-            if scenario[0] == requirements[-1].id:
-                requirements[-1].scenario_numbers.append(scenario[1])
+        elif (
+            (scenario := _parse_scenario_line(line))
+            and requirements
+            and scenario[0] == requirements[-1].id
+        ):
+            requirements[-1].scenario_numbers.append(scenario[1])
     return Spec(path, prefix, requirements)
 
 
@@ -102,8 +106,10 @@ def make_spec_usage(specs: Iterable[Spec]) -> IdUsage:
 
 
 def make_diff_usage(diff: str) -> IdUsage:
-    """Collects the IDs on the lines that a diff adds to docs/specs/. Every spec there counts,
-    since the capability specs once sat in docs/specs/ itself."""
+    """
+    Collects the IDs on the lines that a diff adds to docs/specs/. Every spec there counts,
+    since the capability specs once sat in docs/specs/ itself.
+    """
     usage = IdUsage()
     in_spec = False
     for line in diff.splitlines():
@@ -123,8 +129,10 @@ def make_diff_usage(diff: str) -> IdUsage:
 
 
 def list_diff_plan_paths(diff: str) -> list[str]:
-    """Lists the files under docs/plans/ that a diff adds or changes. Their names give a pull
-    request's plan ID when its title does not."""
+    """
+    Lists the files under docs/plans/ that a diff adds or changes. Their names give a pull
+    request's plan ID when its title does not.
+    """
     return [
         line.removeprefix("+++ b/")
         for line in diff.splitlines()
@@ -208,7 +216,8 @@ def check_branch_ids(
     branch_plan_ids: list[int],
     plan_ids_used_elsewhere: set[int],
 ) -> Report:
-    """Checks the IDs that the branch adds, and says how to renumber the spec IDs that break the
+    """
+    Checks the IDs that the branch adds, and says how to renumber the spec IDs that break the
     rules.
 
     The branch adds the IDs that its specs have and base, the main it last merged, does not: main
@@ -317,8 +326,10 @@ def parse_mapping(pairs: Iterable[str]) -> dict[str, str]:
 
 
 def rename_ids(text: str, old_id_to_new_id: dict[str, str]) -> str:
-    """Renames every ID at once, so that swapping two IDs works. Renaming a requirement also
-    renames its scenarios, unless a scenario has a new ID of its own."""
+    """
+    Renames every ID at once, so that swapping two IDs works. Renaming a requirement also
+    renames its scenarios, unless a scenario has a new ID of its own.
+    """
 
     def rename(match: re.Match[str]) -> str:
         requirement, scenario_number = match[1], match[2]
@@ -401,8 +412,10 @@ def _list_lowest_free_numbers(count: int, *, taken: set[int]) -> list[int]:
 
 
 def _renumber_to_lowest_free(numbers: list[int], *, taken: set[int]) -> list[int]:
-    """Gives each number its new number: the numbers must be the lowest ones that no one else
-    takes. A number already among them stays; the others take the rest in order."""
+    """
+    Gives each number its new number: the numbers must be the lowest ones that no one else
+    takes. A number already among them stays; the others take the rest in order.
+    """
     if not numbers:
         return []
     allowed = _list_lowest_free_numbers(len(numbers), taken=taken)

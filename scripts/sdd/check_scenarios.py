@@ -1,4 +1,5 @@
-"""Checks that every requirement in docs/specs/ has a scenario, and every scenario a test
+"""
+Checks that every requirement in docs/specs/ has a scenario, and every scenario a test
 or a section in tests/manual/.
 
 With --allow-untested-scenarios, as in `make test`, a scenario with neither is only a
@@ -356,8 +357,10 @@ def _parse_manual_sections(
 def _parse_lines_outside_code(
     markdown_file: SourceFile, problems: list[Problem]
 ) -> list[tuple[int, str]]:
-    """Returns each line outside fenced code blocks, with its 1-based line number, and
-    reports a code block that never closes."""
+    """
+    Returns each line outside fenced code blocks, with its 1-based line number, and
+    reports a code block that never closes.
+    """
     lines, unclosed_line_number = parse_lines_outside_code(markdown_file.text)
     if unclosed_line_number is not None:
         problems.append(
@@ -371,8 +374,10 @@ def _parse_lines_outside_code(
 
 
 def _read_files(directory: Path, name_pattern: re.Pattern[str]) -> list[SourceFile]:
-    """Skips files and directories whose names start with a dot, such as virtual
-    environments."""
+    """
+    Skips files and directories whose names start with a dot, such as virtual
+    environments.
+    """
     absolute_directory = _REPOSITORY_ROOT / directory
     if not absolute_directory.is_dir():
         raise FileNotFoundError(f"{absolute_directory} is not a directory")

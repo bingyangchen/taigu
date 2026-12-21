@@ -78,6 +78,7 @@ def _run_script(
             "WAIT_FOR_CI_POLL_INTERVAL_SECONDS": "0",
         },
         capture_output=True,
+        check=False,
         text=True,
     )
 

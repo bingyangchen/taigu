@@ -34,23 +34,161 @@ indent-width = 4
 target-version = "py313"
 
 [lint]
+# Holds every stable rule that improves this codebase. A linter or rule that is left out has
+# its reason in "Linters left out" or in `ignore` below; when Ruff is upgraded, new stable
+# rules of a selected linter apply at once, and new linters have to be judged here.
+#
+# Linters left out:
+# - For libraries, features, or Python versions this repo does not use: Airflow (AIR),
+#   flake8-2020 (YTT), flake8-async (ASYNC), flake8-future-annotations (FA), flake8-gettext
+#   (INT), flake8-import-conventions (ICN), FastAPI (FAST), NumPy (NPY), pandas-vet (PD).
+# - Already done by `ruff format`, which Ruff's documentation says not to combine them with:
+#   flake8-quotes (Q).
+# - flake8-copyright (CPY): the repo puts no copyright notice in its files.
+# - flake8-errmsg (EM): it moves each exception message to a variable only to keep it from
+#   appearing twice in a traceback.
+# - flake8-fixme (FIX): it bans every TODO, while TD checks that they are well-formed.
+# - flynt (FLY): it turns a joined list of lines or columns into one long string.
+# - mccabe (C901): like PLR09 below, a fixed limit on size says nothing about whether
+#   splitting a function makes it clearer; code review judges that.
 select = [
+    "A",  # flake8-builtins
     "ANN",  # flake8-annotations
+    "ARG",  # flake8-unused-arguments
     "B",  # flake8-bugbear
+    "BLE",  # flake8-blind-except
     "C4",  # flake8-comprehensions
+    "COM",  # flake8-commas
+    "D",  # pydocstyle
+    "DJ",  # flake8-django
+    "DTZ",  # flake8-datetimez
     "E",  # pycodestyle-error
+    "ERA",  # eradicate
+    "EXE",  # flake8-executable
     "F",  # Pyflakes
+    "FBT",  # flake8-boolean-trap
+    "FURB",  # refurb
+    "G",  # flake8-logging-format
     "I",  # isort
+    "INP",  # flake8-no-pep420
+    "ISC",  # flake8-implicit-str-concat
+    "LOG",  # flake8-logging
     "N",  # pep8-naming
+    "PERF",  # Perflint
+    "PGH",  # pygrep-hooks
+    "PIE",  # flake8-pie
+    "PL",  # Pylint
+    "PT",  # flake8-pytest-style
+    "PTH",  # flake8-use-pathlib
+    "PYI",  # flake8-pyi
+    "RET",  # flake8-return
+    "RSE",  # flake8-raise
+    "RUF",  # Ruff-specific rules
     "S",  # flake8-bandit
-    "TID",  # flake8-tidy-imports
+    "SIM",  # flake8-simplify
+    "SLF",  # flake8-self
+    "SLOT",  # flake8-slots
+    "T10",  # flake8-debugger
     "T20",  # flake8-print
+    "TC",  # flake8-type-checking
+    "TD",  # flake8-todos
+    "TID",  # flake8-tidy-imports
+    "TRY",  # tryceratops
     "UP",  # pyupgrade
     "W",  # pycodestyle-warning
 ]
 ignore = [
+    # `ruff format` already settles these, and Ruff's documentation says to turn them off
+    # when the formatter is used.
+    "COM812",  # missing-trailing-comma
+    "COM819",  # unnecessary-trailing-comma
+    "D203",  # incorrect-blank-line-before-class-docstring; also contradicts D211
+    "D206",  # docstring-tab-indentation
+    "D300",  # unconventional-docstring-quotes
+    "W191",  # tab-indentation
+
+    # The formatter already wraps the code it can. What it leaves too long is mostly strings,
+    # which are harder to read and search for when split.
     "E501",  # line-too-long
+
+    # The caller sets the signatures they flag: Django for views and commands, the signal
+    # module for handlers, pytest for fixtures, and the mocked function for mocks.
+    "ARG001",  # unused-function-parameter
+    "ARG002",  # unused-method-parameter
+    "ARG005",  # unused-lambda-parameter
+
+    # Docstrings here carry only what the code cannot say, as plain paragraphs, so most
+    # definitions have none, and the rest have no separate summary line and no sections.
+    "D1",  # undocumented-*
+    "D205",  # incorrect-blank-line-after-docstring-summary
+    "D212",  # multiline-docstring-summary-on-separate-line; contradicts D213
+    "D214",  # over-indented-docstring-section
+    "D215",  # over-indented-docstring-section-underline
+    "D401",  # non-imperative-docstring-summary
+    "D404",  # docstring-starts-with-this
+    "D405",  # incorrectly-capitalized-docstring-section-name
+    "D406",  # missing-newline-after-docstring-section-name
+    "D407",  # missing-docstring-section-underline
+    "D408",  # blank-line-before-docstring-section-underline
+    "D409",  # incorrect-docstring-section-underline-length
+    "D410",  # missing-blank-line-after-docstring-section
+    "D411",  # missing-blank-line-before-docstring-section
+    "D412",  # extra-blank-line-before-docstring-section-content
+    "D413",  # missing-blank-line-after-last-docstring-section
+    "D414",  # empty-docstring-section
+    "D415",  # docstring-summary-without-terminal-punctuation; D400 is stricter
+    "D416",  # docstring-section-name-without-colon
+    "D417",  # undocumented-parameter
+
+    # These columns use NULL for "no value", and a CHECK constraint relies on it. Changing them
+    # to "" would take a migration of prod data and gain nothing.
+    "DJ001",  # django-nullable-model-string-field
+
+    # Every strptime() here parses a calendar date and calls .date(), which has no time zone.
+    # A naive datetime that reaches the database fails the tests, because pytest turns
+    # Django's warning about it into an error.
+    "DTZ007",  # call-datetime-strptime-without-zone
+
+    # Enforced only below Python 3.11, which made `try` free when nothing is raised.
+    "PERF203",  # try-except-in-loop
+
+    # No type checker runs on this repo, so nothing can tell which code to write, or that a
+    # code is still right.
+    "PGH003",  # blanket-type-ignore
+
+    # Fixed limits on size. See mccabe above.
+    "PLR0911",  # too-many-return-statements
+    "PLR0912",  # too-many-branches
+    "PLR0913",  # too-many-parameters
+    "PLR0915",  # too-many-statements
+    "PLR0917",  # too-many-positional-parameters
+
+    # It mistakes the unused mocks that @patch passes in, such as `_mock_sleep`, for fixtures.
+    "PT019",  # pytest-fixture-parameter-without-value
+
+    # They move imports that only annotations use, or quote types, to save a negligible amount
+    # of import time. The TC rules that catch a NameError or TypeError at runtime stay on.
+    "TC001",  # typing-only-first-party-import
+    "TC002",  # typing-only-third-party-import
+    "TC003",  # typing-only-standard-library-import
+    "TC006",  # cast-with-unquoted-type
+
+    # Git records who wrote a TODO, and docs/plans/roadmap.md tracks work instead of issues.
+    "TD002",  # missing-todo-author
+    "TD003",  # missing-todo-link
+
+    # An exception class for each message, and a function for each `raise` in a `try`, add
+    # indirection without making an error easier to handle.
+    "TRY003",  # raise-exception-with-message
+    "TRY301",  # raise-within-try
+
+    # The expected failures of outside services are logged on one line with their type and
+    # message; a traceback for each would bury the rest of the log.
+    "TRY400",  # logging-error-instead-of-exception
 ]
+
+# Full-width punctuation that Chinese text uses.
+allowed-confusables = ["（", "）", "，", "：", "；", "？", "！", "～"]
 
 fixable = ["ALL"]
 unfixable = []
@@ -59,8 +197,20 @@ unfixable = []
 dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 
 [lint.per-file-ignores]
-"**/tests/*.py" = ["S101"]
-"**/scripts/sdd/test_*.py" = ["S101"]
+# Tests use bare asserts, compare against literal values, reach into private members, and get
+# boolean parameters by name from pytest.
+"**/tests/*.py" = ["FBT001", "PLR2004", "S101", "SLF001"]
+"**/scripts/sdd/test_*.py" = ["FBT001", "PLR2004", "S101", "SLF001"]
+# Django's own convention writes `REQUIRED_FIELDS` and the options in `Meta` as lists.
+"**/models.py" = ["RUF012"]
+# Scripts that run from their own directory, not packages.
+"api-server/{gunicorn.conf,manage}.py" = ["INP001"]
+"scheduler/**" = ["INP001"]
+"scripts/sdd/**" = ["INP001"]
+
+[lint.flake8-self]
+# Django documents `Model._meta` as public.
+extend-ignore-names = ["_meta"]
 
 [lint.flake8-tidy-imports]
 ban-relative-imports = "all"

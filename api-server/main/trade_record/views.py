@@ -30,10 +30,9 @@ _FUTURE_DEAL_DATE_MESSAGE = "Deal date must not be later than today"
 def create_or_list(request: HttpRequest) -> JsonResponse:
     if request.method == "GET":
         return _list(request)
-    elif request.method == "POST":
+    if request.method == "POST":
         return _create(request)
-    else:
-        return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return JsonResponse({"message": "Method Not Allowed"}, status=405)
 
 
 def _list(request: HttpRequest) -> JsonResponse:
@@ -155,16 +154,15 @@ def _create(request: HttpRequest) -> JsonResponse:
 @require_login
 @rate_limit(rate=1)
 @require_http_methods(["POST", "DELETE"])
-def update_or_delete(request: HttpRequest, id: str | int) -> JsonResponse:
+def update_or_delete(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     if request.method == "POST":
-        return _update(request, id)
-    elif request.method == "DELETE":
-        return _delete(request, id)
-    else:
-        return JsonResponse({"message": "Method Not Allowed"}, status=405)
+        return _update(request, trade_record_id)
+    if request.method == "DELETE":
+        return _delete(request, trade_record_id)
+    return JsonResponse({"message": "Method Not Allowed"}, status=405)
 
 
-def _update(request: HttpRequest, id: str | int) -> JsonResponse:
+def _update(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     payload = json.loads(request.body)
 
     if (
@@ -192,7 +190,7 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
 
     with transaction.atomic():
         record = TradeRecord.objects.select_for_update().get(
-            pk=int(id), owner=request.user
+            pk=int(trade_record_id), owner=request.user
         )
         record.security = security
         record.deal_time = deal_date
@@ -209,10 +207,10 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
     return JsonResponse(_serialize_trade_record(record))
 
 
-def _delete(request: HttpRequest, id: str | int) -> JsonResponse:
+def _delete(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     with transaction.atomic():
         record = TradeRecord.objects.select_for_update().get(
-            pk=int(id), owner=request.user
+            pk=int(trade_record_id), owner=request.user
         )
         record_id = record.pk
         record.delete()

@@ -1,4 +1,3 @@
-# ruff: noqa: ANN401
 import uuid
 from typing import Any
 

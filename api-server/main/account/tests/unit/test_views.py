@@ -33,7 +33,12 @@ from main.account.cookies import (
     OAUTH_COOKIE_SALT,
 )
 from main.account.models import RefreshToken, User
-from main.account.services.tokens import REFRESH_TOKEN_MAX_AGE, issue_token_pair
+from main.account.services.tokens import (
+    REFRESH_TOKEN_MAX_AGE,
+    InvalidRefreshTokenError,
+    issue_token_pair,
+    rotate_refresh_token,
+)
 from main.account.views import (
     GOOGLE_BINDING_FAILED_MESSAGE,
     GOOGLE_LOGIN_FAILED_MESSAGE,
@@ -52,6 +57,7 @@ from main.billing.models import (
     StandardWhitelist,
     SubscriptionStatus,
 )
+from main.billing.services.entitlements import ensure_billing_profile
 from main.billing.tests.profiles import create_unsubscribed_profile
 from main.env import Env, env
 from main.usage.models import DailyActivity
@@ -374,7 +380,7 @@ class TestGoogleLoginView:
     def test_google_login_rejects_authorization_older_than_10_minutes(
         self, google: FakeGoogle
     ) -> None:
-        started_at = datetime.now().timestamp() - OAUTH_COOKIE_MAX_AGE - 1
+        started_at = datetime.now(UTC).timestamp() - OAUTH_COOKIE_MAX_AGE - 1
         with patch("django.core.signing.time.time", return_value=started_at):
             state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
 
@@ -389,7 +395,7 @@ class TestGoogleLoginView:
     def test_google_login_accepts_authorization_just_under_10_minutes(
         self, google: FakeGoogle
     ) -> None:
-        started_at = datetime.now().timestamp() - OAUTH_COOKIE_MAX_AGE + 5
+        started_at = datetime.now(UTC).timestamp() - OAUTH_COOKIE_MAX_AGE + 5
         with patch("django.core.signing.time.time", return_value=started_at):
             state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
 
@@ -764,7 +770,7 @@ class TestChangeGoogleBindingView:
         browser = Client()
         browser.cookies[REFRESH_COOKIE_NAME] = issue_token_pair(user).refresh_token
         browser.cookies[ACCESS_COOKIE_NAME] = jwt.encode(
-            {"id": str(user.id), "exp": int(datetime.now().timestamp()) - 60},
+            {"id": str(user.id), "exp": int(datetime.now(UTC).timestamp()) - 60},
             settings.SECRET_KEY,
             algorithm=settings.JWT_ALGORITHM,
         )
@@ -1410,13 +1416,6 @@ class TestLoginAccountFixes:
     def test_binding_replaces_only_current_family_and_preserves_deadlines(
         self, google: FakeGoogle, user: User
     ) -> None:
-        from main.account.models import RefreshToken
-        from main.account.services.tokens import (
-            InvalidRefreshTokenError,
-            rotate_refresh_token,
-        )
-        from main.billing.services.entitlements import ensure_billing_profile
-
         browser = self._make_browser(user)
         other_browser = self._make_browser(user)
         old_token = browser.cookies[REFRESH_COOKIE_NAME].value
@@ -1520,8 +1519,6 @@ class TestLoginAccountFixes:
     def test_old_google_identity_gets_a_separate_trial(
         self, google: FakeGoogle, user: User
     ) -> None:
-        from main.billing.services.entitlements import ensure_billing_profile
-
         profile = ensure_billing_profile(user)
         profile.trial_started_at = timezone.now() - timedelta(days=40)
         profile.trial_ends_at = timezone.now() - timedelta(days=9)

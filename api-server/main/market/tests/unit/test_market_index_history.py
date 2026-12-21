@@ -3,6 +3,7 @@ from time import time_ns
 from unittest.mock import Mock, patch
 
 import pytest
+from django.utils import timezone
 from requests import ReadTimeout
 
 from main.market import Market
@@ -41,10 +42,12 @@ def _make_tpex_index_month_response(rows: list[list[str]]) -> Mock:
 @pytest.mark.django_db
 class TestUpdateMarketIndicesHistory:
     def test_update_market_indices_history(self) -> None:
-        """Today's closes share one revision taken from the write time, so it keeps
+        """
+        Today's closes share one revision taken from the write time, so it keeps
         growing after a database restore and a client that synced up to an earlier
-        revision receives them."""
-        today = date.today()
+        revision receives them.
+        """
+        today = timezone.localdate()
         MarketIndexPerMinute.objects.create(
             market=Market.TSE, date=today, number=270, price=15000.0, fluct_price=50.0
         )
@@ -71,9 +74,11 @@ class TestUpdateMarketIndicesHistory:
         assert otc_revision == tse_revision >= microseconds_before_write
 
     def test_update_market_indices_history_after_the_clock_moves_back(self) -> None:
-        """A revision above the write time, left by a clock that moved back, still
-        gets a larger one, so a client that synced up to it receives the closes."""
-        today = date.today()
+        """
+        A revision above the write time, left by a clock that moved back, still
+        gets a larger one, so a client that synced up to it receives the closes.
+        """
+        today = timezone.localdate()
         MarketIndexPerMinute.objects.create(
             market=Market.TSE, date=today, number=270, price=15000.0, fluct_price=50.0
         )
@@ -104,9 +109,11 @@ class TestCorrectMarketIndicesHistory:
     def test_replaces_closes_from_since_date(
         self, mock_get: Mock, _mock_localdate: Mock, mock_sleep: Mock
     ) -> None:
-        """A closing index taken from a wrong intraday point is replaced, so the
+        """
+        A closing index taken from a wrong intraday point is replaced, so the
         index history page shows the close TWSE and TPEx publish, while closes
-        before the given date, which nobody asked to correct, stay as they were."""
+        before the given date, which nobody asked to correct, stay as they were.
+        """
         MarketIndexHistory.objects.create(
             market=Market.TSE, date=date(2026, 11, 27), close_price=1.0, revision=1
         )
@@ -158,8 +165,10 @@ class TestCorrectMarketIndicesHistory:
     def test_skips_a_month_twse_has_no_data_for(
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
-        """Before the first trading day of a month TWSE sends no data instead of an
-        empty list, which is not an error."""
+        """
+        Before the first trading day of a month TWSE sends no data instead of an
+        empty list, which is not an error.
+        """
         month_to_response = {
             "20261201": make_json_response(TWSE_CLOSED_RESPONSE),
             "2026/12/01": _make_tpex_index_month_response([]),
@@ -175,9 +184,11 @@ class TestCorrectMarketIndicesHistory:
     def test_rejects_a_date_after_today(
         self, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
-        """A mistyped date after today would otherwise correct nothing and still
-        look like a successful run."""
-        with pytest.raises(ValueError):
+        """
+        A mistyped date after today would otherwise correct nothing and still
+        look like a successful run.
+        """
+        with pytest.raises(ValueError, match="is after today"):
             correct_market_indices_history(date(2026, 12, 11))
 
     @pytest.mark.parametrize(
@@ -196,8 +207,10 @@ class TestCorrectMarketIndicesHistory:
         tpex_response: object,
         expected_error: type[Exception],
     ) -> None:
-        """A failed month stops the command before it writes anything, so the
-        stored closes stay consistent and a rerun starts over."""
+        """
+        A failed month stops the command before it writes anything, so the
+        stored closes stay consistent and a rerun starts over.
+        """
         MarketIndexHistory.objects.create(
             market=Market.TSE, date=date(2026, 12, 10), close_price=39006.05, revision=1
         )

@@ -15,6 +15,8 @@ from django.db.models.deletion import CASCADE
 
 from main.account import OAuthOrganization
 
+USERNAME_MAX_LENGTH = 64
+
 
 class UserManager(BaseUserManager):
     def create_user(
@@ -22,6 +24,7 @@ class UserManager(BaseUserManager):
         oauth_org: str,
         oauth_id: str,
         email: str,
+        *,
         is_superuser: bool = False,
         **extra_fields,  # noqa: ANN003
     ) -> "User":
@@ -43,7 +46,9 @@ class UserManager(BaseUserManager):
         email: str,
         **extra_fields,  # noqa: ANN003
     ) -> "User":
-        return self.create_user(oauth_org, oauth_id, email, True, **extra_fields)
+        return self.create_user(
+            oauth_org, oauth_id, email, is_superuser=True, **extra_fields
+        )
 
 
 class User(AbstractUser):
@@ -51,7 +56,7 @@ class User(AbstractUser):
     oauth_org = CharField(max_length=8, choices=OAuthOrganization.CHOICES)
     oauth_id = CharField(max_length=64)
     email = EmailField(max_length=256, unique=True)
-    username = CharField(max_length=64)
+    username = CharField(max_length=USERNAME_MAX_LENGTH)
     avatar_url = CharField(max_length=2048, blank=True, null=True)
     is_active = BooleanField(db_default=True)  # type: ignore
 
@@ -84,3 +89,6 @@ class RefreshToken(Model):
 
     class Meta:
         db_table = "refresh_token"
+
+    def __str__(self) -> str:
+        return f"{self.user_id}_{self.created_at}"

@@ -172,7 +172,7 @@ class TestCashDividendRecordListView:
         request = request_factory.get("/api/cash-dividends/?deal_times=invalid")
         request.user = user
 
-        with pytest.raises(ValueError):
+        with pytest.raises(json.JSONDecodeError):
             list_view(request)
 
     @patch("main.core.decorators.auth.require_login")
@@ -347,7 +347,7 @@ class TestCashDividendRecordCreateView:
         )
         request.user = user
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="does not match format"):
             create(request)
 
 
