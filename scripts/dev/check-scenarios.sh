@@ -9,8 +9,8 @@ check_env dev
 frontend_report=$(mktemp)
 trap 'rm -f "$frontend_report"' EXIT
 
-# --throw-deprecation fails the Node scripts on a deprecated API, as filterwarnings = error does
-# for the Python ones. CI runs them the same way.
+# With --throw-deprecation, a Node script fails as soon as it calls a deprecated API, so the
+# branch has to fix the call. CI runs the scripts the same way.
 docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/workspace:ro" \
   frontend node --throw-deprecation --test /workspace/scripts/sdd/frontend_scenarios.test.cjs
 docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/workspace:ro" \

@@ -223,13 +223,15 @@ print_check_warnings() {
             print_node_warnings "$output"
             ;;
         zizmor) grep -F ' WARN ' "$output" || true ;;
-        # ESLint and Stylelint fail when a lint rule reports a warning (`--max-warnings 0`, see
-        # frontend/package.json). When Stylelint's config uses a deprecated rule, Stylelint emits a
-        # Node warning. ESLint prints nothing in that case, so whoever upgrades ESLint or one of
-        # its plugins has to check the changelog for deprecated rules that eslint.config.js uses.
+        # A lint rule's warning already fails ESLint and Stylelint (`--max-warnings 0`, see
+        # frontend/package.json), so only Node's warnings are left to print. Stylelint emits one
+        # when its config uses a deprecated rule. ESLint prints nothing when eslint.config.js uses
+        # a deprecated rule, so whoever upgrades ESLint or one of its plugins has to look for such
+        # rules in the changelog.
         eslint | stylelint) print_node_warnings "$output" ;;
-        # The scenario check also runs the tests of scripts/sdd/, whose Node scripts fail on a
-        # deprecated API (see check-scenarios.sh).
+        # The scenario check also runs the scripts in scripts/sdd/ and their tests. Its Node scripts
+        # need no check for Node's warnings here: they fail as soon as they call a deprecated API
+        # (see check-scenarios.sh).
         scenarios)
             print_pytest_warnings "$output"
             grep -F ': warning: ' "$output" || true
@@ -312,8 +314,9 @@ run_check() {
             ;;
         zizmor)
             # Offline, so that no GitHub token of the developer's reaches the container. CI also
-            # runs the audits that need the GitHub API.
-            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline .
+            # runs the audits that need the GitHub API. --strict-collection fails on a file that
+            # zizmor cannot parse, which it would otherwise skip with only a warning.
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline --strict-collection .
             ;;
         shellcheck)
             bash ./scripts/dev/lint-shell.sh

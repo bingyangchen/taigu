@@ -113,7 +113,7 @@ jobs:
       - name: Run zizmor
         env:
           GH_TOKEN: ${{ github.token }}
-        run: docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -e GH_TOKEN zizmor .
+        run: docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -e GH_TOKEN zizmor --strict-collection .
 
   # Without detect-changes, since shell scripts can be anywhere in the repository and ShellCheck
   # takes seconds.
