@@ -12,6 +12,7 @@ services:
     image: ${DOCKER_USERNAME}/api-server:dev
     volumes:
       - ./api-server:/app:cached
+      - ./ruff.toml:/app/ruff.toml:ro
     command: ["gunicorn"]
     env_file:
       - path: .env
