@@ -113,7 +113,7 @@ The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`,
 make test FORCE=1
 ```
 
-Before they run anything, `make test`, `make start`, and `make restart` rebuild a dev image when the files it is built from, such as its Dockerfile, dependency manifest, lock file, and Node.js version, are not the same in the working tree as when the image was built, for example because it was built on another branch.
+Before they run anything, `make test`, `make start`, and `make restart` rebuild all the dev images when any of them no longer matches the files in the working tree that it is built from, for example because it was built on another branch. Those files include the image's Dockerfile, dependency manifest, and lock file, and `frontend/.node-version` for the frontend image.
 
 ## The Development Workflow
 
