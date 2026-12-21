@@ -13,7 +13,7 @@ SHARED_INPUTS=(scripts/dev/test.sh scripts/common.sh compose.dev.yaml)
 # not ignore, because CI checks a new checkout, which has none of the ignored files.
 print_check_inputs() {
     case "$1" in
-        # The scenario check reads specs, plans, manual checks, and the tests of every service.
+        # The scenario check reads specs, plans, tests/manual/, and the tests of every service.
         codespell | scenarios) echo . ;;
         ruff) printf '%s\n' api-server scheduler scripts/sdd ;;
         pytest) printf '%s\n' api-server scheduler ;;
@@ -213,29 +213,25 @@ print_check_warnings() {
     local check="$1"
     local output="$2"
     case "$check" in
-        # These print nothing when they pass, so anything they print is a warning, such as a file
-        # that codespell cannot decode or a rule that Stylelint reports at the warning severity.
-        codespell | stylelint) grep -v -e '^> ' -e '^$' "$output" || true ;;
+        # Each of these prints a warning on a line marked with its log level, such as an invalid
+        # `# noqa` comment in Ruff or a file that codespell cannot decode.
+        codespell) grep '^WARNING:' "$output" || true ;;
         ruff) grep '^warning:' "$output" || true ;;
-        prettier) grep -F '[warn]' "$output" || true ;;
+        prettier) grep '^\[warn\]' "$output" || true ;;
         zizmor) grep -F ' WARN ' "$output" || true ;;
         # The scenario check also runs the tests of scripts/sdd/.
         scenarios)
             print_pytest_warnings "$output"
             grep -F ': warning: ' "$output" || true
             ;;
-        eslint)
-            if grep -qE '\([0-9]+ errors?, [0-9]+ warnings?\)' "$output"; then
-                cat "$output"
-            fi
-            ;;
         pytest) print_pytest_warnings "$output" ;;
-        # React's warnings, such as an update not wrapped in act(), go to stderr. Vitest prints each
-        # of them under a line that starts with "stderr | ", and colors that line even without a
-        # terminal. When a test calls an API that jsdom does not implement, such as a canvas's
+        # Workaround until the roadmap's "前端測試遇到 Warning 就失敗" is done: the frontend tests will
+        # then fail on these warnings, and this branch can go. React's warnings, such as an update
+        # not wrapped in act(), go to stderr. Vitest prints each of them under a line that starts
+        # with "stderr | ", and colors that line even without a terminal. The block runs until the
+        # result line of the next test file, the next block, or the summary, and can hold blank
+        # lines. When a test calls an API that jsdom does not implement, such as a canvas's
         # getContext(), jsdom prints a line of its own that starts with "Not implemented: ".
-        # A block from stderr runs until Vitest prints the next test file, the next block, or the
-        # summary, and can hold blank lines.
         vitest)
             sed $'s/\033\\[[0-9;]*m//g' "$output" | awk '
                 /^stderr \| / { in_block = 1; print; next }
@@ -243,8 +239,9 @@ print_check_warnings() {
                 /^Not implemented: / || in_block { print }
             '
             ;;
-        # These fail on every finding, so they never pass with warnings.
-        actionlint | shellcheck) ;;
+        # These report every problem they find by failing. ESLint and Stylelint run with
+        # --max-warnings 0 (see frontend/package.json).
+        eslint | stylelint | actionlint | shellcheck) ;;
         *)
             print_in_color "$RED" " ✗ print_check_warnings does not list the check '$check'." >&2
             exit 1
@@ -308,9 +305,10 @@ run_check() {
     esac
 }
 
-# A check that fails shows its whole output, a check with warnings shows the warnings, and a check
-# that passes cleanly prints one line. The key of a check that reports warnings is not added to the passed keys, which
-# makes every later run repeat the check and show the warnings until someone fixes them.
+# Each check gets one line. Below it, the loop prints the whole output of a check that fails, and
+# the warnings of a check that passes with warnings. The key of a check that reports warnings is
+# not added to the passed keys, which makes every later run repeat the check and show the warnings
+# until someone fixes them.
 warned=""
 for check in $to_run; do
     label="$(set -e; print_check_label "$check")"

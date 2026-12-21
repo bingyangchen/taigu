@@ -47,9 +47,9 @@
     "postbuild": "node scripts/prerender.mjs",
     "preview": "vite preview",
     "test": "vitest",
-    "lint": "eslint src",
+    "lint": "eslint src --max-warnings 0",
     "lint:fix": "eslint src --fix",
-    "lint:style": "stylelint \"src/**/*.scss\"",
+    "lint:style": "stylelint \"src/**/*.scss\" --max-warnings 0",
     "format": "prettier --write src/**/*.{js,jsx,ts,tsx,scss,css,json}",
     "format:check": "prettier --check src/**/*.{js,jsx,ts,tsx,scss,css,json}"
   },
