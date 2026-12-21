@@ -234,13 +234,13 @@ print_check_warnings() {
         # "前端測試遇到 Warning 就失敗" is done, the frontend tests will fail on warnings, and only
         # the call to print_node_warnings will need to stay.
         #
-        # React's warnings, such as one about an update not wrapped in `act()`, go to stderr. Vitest prints
-        # what a test writes to stderr below a line that starts with "stderr | ", and colors that
-        # line even without a terminal. The text below it may contain blank lines, and ends at
-        # the result line of the next test file, the next "stdout | " or "stderr | " line, or the
-        # summary. When a test calls an API that jsdom does not implement, such as a canvas's
-        # `getContext()`, jsdom prints a line that starts with "Not implemented: ", outside any
-        # "stderr | " block.
+        # React's warnings, such as one about an update not wrapped in `act()`, go to stderr.
+        # Vitest prints what a test writes to stderr below a line that starts with "stderr | ", and
+        # colors that line even without a terminal. The text below it may contain blank lines, and
+        # ends at the result line of the next test file, the next "stdout | " or "stderr | " line,
+        # or the summary. When a test calls an API that jsdom does not implement, such as a
+        # canvas's `getContext()`, jsdom prints a line that starts with "Not implemented: ",
+        # outside any "stderr | " block.
         vitest)
             sed $'s/\033\\[[0-9;]*m//g' "$output" | awk '
                 /^stderr \| / { in_block = 1; print; next }
@@ -306,9 +306,9 @@ run_check() {
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
             ;;
         zizmor)
-            # Offline, so that the developer's GitHub token never reaches the container. CI also
-            # runs the audits that need the GitHub API. With --strict-collection, zizmor fails on a
-            # file that it cannot parse, instead of skipping the file with only a warning.
+            # Offline, so that the developer's GitHub token never reaches the container. This skips
+            # the audits that need the GitHub API, which CI runs. With --strict-collection, zizmor
+            # fails on a file that it cannot parse, instead of skipping it with only a warning.
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline --strict-collection .
             ;;
         shellcheck)
@@ -371,5 +371,5 @@ if [ -n "$skipped" ]; then
 fi
 if [ -n "$unchanged" ]; then
     unchanged="${unchanged# }"
-    print_in_color "$YELLOW" "   Not run because nothing they depend on changed: ${unchanged// /, } (FORCE=1 runs them anyway)"
+    print_in_color "$YELLOW" "   Unchanged since they last passed, so not run: ${unchanged// /, } (FORCE=1 runs them anyway)"
 fi
