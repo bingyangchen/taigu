@@ -13,7 +13,8 @@ SHARED_INPUTS=(scripts/dev/test.sh scripts/common.sh compose.dev.yaml)
 # not ignore, because CI checks a new checkout, which has none of the ignored files.
 print_check_inputs() {
     case "$1" in
-        codespell) echo . ;;
+        # The scenario check reads specs, plans, manual checks, and the tests of every service.
+        codespell | scenarios) echo . ;;
         ruff) printf '%s\n' api-server scheduler scripts/sdd ;;
         pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | vitest | eslint) echo frontend ;;
@@ -33,6 +34,7 @@ print_check_images() {
         codespell | ruff) echo api-server ;;
         pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | vitest | eslint) echo frontend ;;
+        scenarios) printf '%s\n' api-server frontend ;;
         actionlint | zizmor | shellcheck) ;;
         *)
             print_in_color "$RED" " ✗ print_check_images does not list the check '$1'." >&2
@@ -166,15 +168,10 @@ record_pass() {
 }
 
 # The keys are made before any check runs, so that record_pass can tell whether one changed during
-# the run. The scenario check always runs: it passes with warnings about scenarios that have
-# neither a test nor a manual section, which a skipped run would hide.
+# the run.
 unchanged=""
 to_run=""
 for check in $selected; do
-    if [ "$check" = scenarios ]; then
-        to_run="$to_run $check"
-        continue
-    fi
     key="$(set -e; make_check_key "$check")"
     if ! $force && grep -qxF "$key" "$passed_keys_directory/$check"; then
         unchanged="$unchanged $check"
@@ -236,8 +233,8 @@ print_check_warnings() {
         pytest) print_pytest_warnings "$output" ;;
         # React's warnings, such as an update not wrapped in act(), go to stderr. Vitest prints each
         # of them under a line that starts with "stderr | ", and colors that line even without a
-        # terminal. jsdom reports an API that it does not implement, such as a canvas's
-        # getContext(), on a line of its own that starts with "Not implemented: ".
+        # terminal. When a test calls an API that jsdom does not implement, such as a canvas's
+        # getContext(), jsdom prints a line of its own that starts with "Not implemented: ".
         vitest)
             plain_output="$(sed $'s/\033\\[[0-9;]*m//g' "$output")"
             if grep -qE '^(stderr \| |Not implemented: )' <<< "$plain_output"; then
@@ -337,9 +334,7 @@ for check in $to_run; do
         warned="$warned $check"
     else
         print_in_color "$GREEN" "$label ✔"
-        if [ "$check" != scenarios ]; then
-            record_pass "$check"
-        fi
+        record_pass "$check"
     fi
 done
 if [ -n "$to_run" ]; then
