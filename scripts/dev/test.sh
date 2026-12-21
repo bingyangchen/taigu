@@ -236,14 +236,15 @@ print_check_warnings() {
         pytest) print_pytest_warnings "$output" ;;
         # React's warnings, such as an update not wrapped in act(), go to stderr. Vitest prints each
         # of them under a line that starts with "stderr | ", and colors that line even without a
-        # terminal.
+        # terminal. jsdom reports an API that it does not implement, such as a canvas's
+        # getContext(), on a line of its own that starts with "Not implemented: ".
         vitest)
             plain_output="$(sed $'s/\033\\[[0-9;]*m//g' "$output")"
-            if grep -q '^stderr | ' <<< "$plain_output"; then
+            if grep -qE '^(stderr \| |Not implemented: )' <<< "$plain_output"; then
                 cat "$output"
             fi
             ;;
-        # These fail on every finding.
+        # These fail on every finding, so they never pass with warnings.
         actionlint | shellcheck) ;;
         *)
             print_in_color "$RED" " ✗ print_check_warnings does not list the check '$check'." >&2

@@ -214,10 +214,11 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### 前端測試遇到 Warning 就失敗
 
-讓前端測試跟後端的 pytest 一樣，印出預期之外的 `console.error` 或 `console.warn` 就失敗。目前前端測試印出 warning 時仍然通過，`make test` 只把前端測試這項檢查標成 ⚠。改之前，要先處理現有的三種 warning：
+讓前端測試跟後端的 pytest 一樣，印出預期之外的 `console.error` 或 `console.warn` 就失敗。目前前端測試印出 warning 時仍然通過，`make test` 只把前端測試這項檢查標成 ⚠。改成遇到 warning 就失敗之前，要先處理現有的這些 warning：
 
-- `[REC-R13.9]`、`[ISSUE-R6.3]`、`[STOCK-R17.4]` 的 test 有狀態更新沒有包在 `act()` 裡，React 印出「not wrapped in act(...)」與「the `act` call was not awaited」。這些 warning 只在某些次執行時出現，所以修好的標準是連續跑好幾次都沒有出現。
-- Redux Toolkit 在開發模式下檢查 state 的 middleware 花超過 32ms 時，會印出「ImmutableStateInvariantMiddleware took …ms」或「SerializableStateInvariantMiddleware took …ms」，例如 `[STOCK-R16.4]`、`[HOLD-R4.1]`、`[INSTALL-R1.2]` 的 test。印不印取決於機器當下多忙，所以 console 的 warning 讓測試失敗之前，要先讓測試用的 store 不再印出這種 warning，否則前端測試會隨機失敗。
+- `[REC-R13.9]`、`[ISSUE-R6.3]`、`[STOCK-R17.4]` 的 test 裡，有些會改變 React state 的操作沒有包在 `act()` 裡，React 印出「not wrapped in act(...)」與「the `act` call was not awaited」。這些 warning 有時候出現、有時候不出現，所以要連續跑好幾次前端測試都沒有再出現，才算修好。
+- `[STOCK-R16.4]`、`[HOLD-R4.1]`、`[INSTALL-R1.2]` 等 test 會印出 Redux Toolkit 的「ImmutableStateInvariantMiddleware took …ms」或「SerializableStateInvariantMiddleware took …ms」。Redux Toolkit 在開發模式下會用 middleware 檢查 state，檢查花超過 32ms 就印出這個 warning，所以印不印取決於機器當下多忙。目標是測試用的 store 不再印出這種 warning，不然改成遇到 warning 就失敗之後，前端測試會隨機失敗。
+- 測試用到 jsdom 沒有實作的 API 時，jsdom 會印出「Not implemented: …」，例如圖表呼叫 canvas 的 `getContext()`、`FeatureStory.tsx` 呼叫影片的 `pause()`、`window.scrollTo()`，以及換到另一個網頁。目標是測試不再印出這些訊息，例如在 `src/setupTests.ts` 替這些 API 換上測試用的實作。
 - 隱私權政策與服務條款頁面在 `<p>` 裡放了 `<ul>`，這不是合法的 HTML，所以 `[USAGE-R1.10]`、`[PUB-R3.2]`、`[PUB-R3.3]` 的 test 開啟這兩頁時，React 印出「In HTML, `<ul>` cannot be a descendant of `<p>`」。目標是這兩頁的 HTML 結構合法，畫面跟文字不變。
 
 ### 外部服務的 Integration Test
