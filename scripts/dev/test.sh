@@ -116,8 +116,8 @@ mkdir -p "$passed_keys_directory"
 for check in "${CHECKS[@]}"; do
     touch "$passed_keys_directory/$check"
 done
-pending_keys_directory="$(mktemp -d)"
-trap 'rm -rf "$pending_keys_directory"' EXIT
+work_directory="$(mktemp -d)"
+trap 'rm -rf "$work_directory"' EXIT
 
 # Prints a key of everything a check's result depends on.
 make_check_key() {
@@ -142,8 +142,8 @@ make_check_key() {
         for image in $listing; do
             docker image inspect --format '{{.Id}}' "$DOCKER_USERNAME/$image:dev"
         done
-    } > "$pending_keys_directory/$check.contents"
-    git hash-object "$pending_keys_directory/$check.contents"
+    } > "$work_directory/$check.contents"
+    git hash-object "$work_directory/$check.contents"
 }
 
 # Records that the check passed, under the key it had before it ran. If the key is different now,
@@ -154,7 +154,7 @@ record_pass() {
     local check="$1"
     local key
     local key_before
-    read -r key_before < "$pending_keys_directory/$check"
+    read -r key_before < "$work_directory/$check.key"
     key="$(set -e; make_check_key "$check")"
     if [ "$key" != "$key_before" ]; then
         print_in_color "$YELLOW" "Not recording that $check passed: something it depends on changed while it ran."
@@ -180,7 +180,7 @@ for check in $selected; do
         unchanged="$unchanged $check"
     else
         to_run="$to_run $check"
-        echo "$key" > "$pending_keys_directory/$check"
+        echo "$key" > "$work_directory/$check.key"
     fi
 done
 
@@ -190,71 +190,87 @@ if [ -n "$unchanged" ]; then
     echo
 fi
 
+# Prints the line that names a check while the check runs.
+print_check_label() {
+    case "$1" in
+        codespell) echo "Running codespell..." ;;
+        ruff) echo "Running Ruff..." ;;
+        prettier) echo "Running Prettier..." ;;
+        stylelint) echo "Running Stylelint..." ;;
+        vitest) echo "Running frontend tests..." ;;
+        pytest) echo "Running Pytest..." ;;
+        scenarios) echo "Checking spec scenarios..." ;;
+        eslint) echo "Running ESLint..." ;;
+        actionlint) echo "Running actionlint..." ;;
+        zizmor) echo "Running zizmor..." ;;
+        shellcheck) echo "Running ShellCheck..." ;;
+        *)
+            print_in_color "$RED" " ✗ print_check_label does not list the check '$1'." >&2
+            exit 1
+            ;;
+    esac
+}
+
+# Prints the warnings in the output of a check that passed, or nothing when it has none. Only the
+# tools that can pass with warnings are listed.
+print_check_warnings() {
+    local check="$1"
+    local output="$2"
+    case "$check" in
+        scenarios) grep -F ': warning: ' "$output" || true ;;
+        eslint)
+            if grep -qE '\([0-9]+ errors?, [0-9]+ warnings?\)' "$output"; then
+                cat "$output"
+            fi
+            ;;
+        pytest) sed -n '/=\{3,\} warnings summary =\{3,\}/,/^-- Docs: /p' "$output" ;;
+    esac
+}
+
 run_check() {
     case "$1" in
         codespell)
-            print_in_color "$BLUE" "Running codespell..."
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
               api-server codespell --config=.codespellrc
-            printf "Passed!\n\n"
             ;;
         ruff)
-            print_in_color "$BLUE" "Running Ruff..."
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
               api-server ruff check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
               api-server ruff format --check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
-            printf "\n"
             ;;
         prettier)
-            print_in_color "$BLUE" "Running Prettier..."
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run format:check
-            printf "\n"
             ;;
         stylelint)
-            print_in_color "$BLUE" "Running Stylelint..."
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
               frontend npm run lint:style
-            printf "Passed!\n\n"
             ;;
         vitest)
-            print_in_color "$BLUE" "Running frontend tests..."
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
               frontend npm test -- --run
-            printf "\n"
             ;;
         pytest)
-            print_in_color "$BLUE" "Running Pytest..."
             docker compose -f compose.dev.yaml --progress quiet run --rm api-server pytest
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
               -v "$PWD/scheduler:/scheduler:ro" -w /scheduler scheduler pytest
-            printf "\n"
             ;;
         scenarios)
-            print_in_color "$BLUE" "Checking spec scenarios..."
             bash ./scripts/dev/check-scenarios.sh
-            printf "\n"
             ;;
         eslint)
-            print_in_color "$BLUE" "Running ESLint..."
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run lint
             ;;
         actionlint)
-            print_in_color "$BLUE" "Running actionlint..."
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
-            printf "Passed!\n\n"
             ;;
         zizmor)
-            print_in_color "$BLUE" "Running zizmor..."
             # Offline, so that no GitHub token of the developer's reaches the container. CI also
             # runs the audits that need the GitHub API.
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline .
-            printf "\n"
             ;;
         shellcheck)
-            print_in_color "$BLUE" "Running ShellCheck..."
             bash ./scripts/dev/lint-shell.sh
-            printf "Passed!\n\n"
             ;;
         *)
             print_in_color "$RED" " ✗ run_check has no way to run the check '$1'." >&2
@@ -263,23 +279,56 @@ run_check() {
     esac
 }
 
+# A check's output shows only when it fails or has warnings, so that a passing run prints one line
+# per check. A check with warnings is not recorded as passed, so that it runs and shows them again
+# until they are fixed.
+warned=""
 for check in $to_run; do
-    run_check "$check"
-    if [ "$check" != scenarios ]; then
-        record_pass "$check"
+    label="$(set -e; print_check_label "$check")"
+    output="$work_directory/$check.output"
+    printf '%s%s%s' "$BLUE" "$label" "$RESET"
+    # The check runs in a subshell that turns `set -e` back on, as a command of its own: bash would
+    # ignore `set -e` in a command that `if` or `||` tests. The `set +e` around it keeps a failing
+    # check from ending the script before its output is printed.
+    set +e
+    (set -e; run_check "$check") > "$output" 2>&1
+    status=$?
+    set -e
+    printf '\r'
+    if [ "$status" -ne 0 ]; then
+        print_in_color "$RED" "$label ✗"
+        cat "$output"
+        exit "$status"
+    fi
+    warnings="$(set -e; print_check_warnings "$check" "$output")"
+    if [ -n "$warnings" ]; then
+        print_in_color "$YELLOW" "$label ⚠"
+        printf '%s\n' "$warnings"
+        warned="$warned $check"
+    else
+        print_in_color "$GREEN" "$label ✔"
+        if [ "$check" != scenarios ]; then
+            record_pass "$check"
+        fi
     fi
 done
+if [ -n "$to_run" ]; then
+    echo
+fi
 
 if [ -z "$skipped" ] && [ -z "$unchanged" ]; then
     print_in_color "$GREEN" " ✔ All tests passed"
 else
-    notes=""
-    if [ -n "$skipped" ]; then
-        skipped="${skipped# }"
-        notes="skipped: ${skipped// /, }"
-    fi
-    if [ -n "$unchanged" ]; then
-        notes="${notes:+$notes; }unchanged since they last passed: ${unchanged// /, }"
-    fi
-    printf '%s ✔ All selected checks passed%s %s(%s)%s\n' "$GREEN" "$RESET" "$YELLOW" "$notes" "$RESET"
+    print_in_color "$GREEN" " ✔ All selected checks passed"
+fi
+if [ -n "$warned" ]; then
+    warned="${warned# }"
+    print_in_color "$YELLOW" "   With warnings: ${warned// /, }"
+fi
+if [ -n "$skipped" ]; then
+    skipped="${skipped# }"
+    print_in_color "$YELLOW" "   Not selected by ONLY or SKIP: ${skipped// /, }"
+fi
+if [ -n "$unchanged" ]; then
+    print_in_color "$YELLOW" "   Not run, since nothing they depend on changed: ${unchanged// /, }"
 fi
