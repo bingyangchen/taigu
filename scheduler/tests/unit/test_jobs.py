@@ -1,11 +1,13 @@
+import logging
 import subprocess
 from datetime import datetime
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
+import pytest
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.base import BaseTrigger
-from jobs import _LongRunningCommand, add_jobs
+from jobs import _LongRunningCommand, _run_management_command, add_jobs
 
 _TAIPEI = ZoneInfo("Asia/Taipei")
 
@@ -35,6 +37,19 @@ def test_checks_the_realtime_quote_command_every_minute_until_13_59() -> None:
         datetime(2026, 12, 9, 13, 58, tzinfo=_TAIPEI),
         datetime(2026, 12, 9, 13, 59, tzinfo=_TAIPEI),
         datetime(2026, 12, 10, 9, 0, tzinfo=_TAIPEI),
+    ]
+
+
+@patch("jobs.subprocess.run")
+def test_logs_the_exit_code_of_a_command_that_fails(
+    run: Mock, caplog: pytest.LogCaptureFixture
+) -> None:
+    run.side_effect = subprocess.CalledProcessError(1, "python")
+
+    _run_management_command("update_securities")
+
+    assert caplog.record_tuples == [
+        ("jobs", logging.ERROR, "update_securities exited with code 1")
     ]
 
 

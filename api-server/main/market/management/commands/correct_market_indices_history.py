@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Any
 
 from django.core.management.base import BaseCommand, CommandParser
 
@@ -19,5 +20,5 @@ class Command(BaseCommand):
             help="The first date to correct, such as 2026-06-13.",
         )
 
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
+    def handle(self, *args: Any, **options: Any) -> None:
         correct_market_indices_history(options["since"])

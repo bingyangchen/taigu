@@ -3,6 +3,7 @@ import os
 import signal
 import threading
 from datetime import datetime
+from types import FrameType
 from zoneinfo import ZoneInfo
 
 from apscheduler.executors.pool import ThreadPoolExecutor
@@ -16,7 +17,7 @@ logger = logging.getLogger(__name__)
 shutdown_event = threading.Event()
 
 
-def request_shutdown(signum, frame) -> None:  # noqa: ANN001
+def request_shutdown(signum: int, frame: FrameType | None) -> None:
     shutdown_event.set()
 
 

@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db.models import (
@@ -26,7 +27,7 @@ class UserManager(BaseUserManager):
         email: str,
         *,
         is_superuser: bool = False,
-        **extra_fields,  # noqa: ANN003
+        **extra_fields: Any,
     ) -> "User":
         email = UserManager.normalize_email(email)
         user = self.model(
@@ -40,11 +41,7 @@ class UserManager(BaseUserManager):
         return user
 
     def create_superuser(
-        self,
-        oauth_org: str,
-        oauth_id: str,
-        email: str,
-        **extra_fields,  # noqa: ANN003
+        self, oauth_org: str, oauth_id: str, email: str, **extra_fields: Any
     ) -> "User":
         return self.create_user(
             oauth_org, oauth_id, email, is_superuser=True, **extra_fields

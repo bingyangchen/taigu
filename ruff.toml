@@ -124,8 +124,6 @@ ignore = [
     "D212",  # multiline-docstring-summary-on-separate-line; contradicts D213
     "D214",  # over-indented-docstring-section
     "D215",  # over-indented-docstring-section-underline
-    "D401",  # non-imperative-docstring-summary
-    "D404",  # docstring-starts-with-this
     "D405",  # incorrectly-capitalized-docstring-section-name
     "D406",  # missing-newline-after-docstring-section-name
     "D407",  # missing-docstring-section-underline
@@ -139,6 +137,10 @@ ignore = [
     "D415",  # docstring-summary-without-terminal-punctuation; D400 is stricter
     "D416",  # docstring-section-name-without-colon
     "D417",  # undocumented-parameter
+
+    # Docstrings here describe in the third person ("Returns ..."). Switching them all to the
+    # imperative would change the tone and nothing else.
+    "D401",  # non-imperative-docstring-summary
 
     # The nullable string columns, such as `User.avatar_url`, already use NULL for "no value".
     # Changing it to "" would take a migration of prod data and gain nothing.
@@ -184,8 +186,8 @@ ignore = [
     "TRY003",  # raise-exception-with-message
     "TRY301",  # raise-within-try
 
-    # The expected failures of outside services are logged on one line with their type and
-    # message; a traceback for each would bury the rest of the log.
+    # The errors it flags are expected failures, such as a request that times out, whose one
+    # line in the log already says what failed. A traceback for each would bury the rest.
     "TRY400",  # logging-error-instead-of-exception
 ]
 
@@ -206,9 +208,14 @@ dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
 # Django's own convention writes `REQUIRED_FIELDS` and the options in `Meta` as lists.
 "**/models.py" = ["RUF012"]
 # Scripts that run from their own directory, not packages.
-"api-server/{gunicorn.conf,manage}.py" = ["INP001"]
+# Matched by file name, because the api-server container lints api-server/ as the root.
+"{gunicorn.conf,manage}.py" = ["INP001"]
 "scheduler/**" = ["INP001"]
 "scripts/sdd/**" = ["INP001"]
+
+[lint.flake8-annotations]
+# `*args` and `**kwargs` that are only passed on, or that Django defines, can hold anything.
+allow-star-arg-any = true
 
 [lint.flake8-self]
 # Django documents `Model._meta` as public.

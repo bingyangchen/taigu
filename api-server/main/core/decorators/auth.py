@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from functools import wraps
+from typing import Any
 
 from django.http import Http404, HttpRequest, JsonResponse
 
@@ -8,7 +9,7 @@ from main.account.models import User
 
 def require_login(func: Callable) -> Callable:
     @wraps(func)
-    def wrap(request: HttpRequest, *args, **kwargs) -> JsonResponse:  # noqa: ANN002, ANN003
+    def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
         if (
             hasattr(request, "user")
             and isinstance(request.user, User)
@@ -27,7 +28,7 @@ def require_superuser(func: Callable) -> Callable:
     """
 
     @wraps(func)
-    def wrap(request: HttpRequest, *args, **kwargs) -> JsonResponse:  # noqa: ANN002, ANN003
+    def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
         if not request.user.is_superuser:
             raise Http404
         return func(request, *args, **kwargs)

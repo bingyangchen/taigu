@@ -2,6 +2,7 @@ import logging
 import math
 from collections.abc import Callable
 from functools import wraps
+from typing import Any
 
 from django.http import HttpRequest, JsonResponse
 
@@ -86,7 +87,7 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
             return f"rate_limit:{request.method}:{request.path}:{user_id}"
 
         @wraps(func)
-        def wrap(request: HttpRequest, *args, **kwargs) -> JsonResponse:  # noqa: ANN002, ANN003
+        def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
             allowed = LUA_SCRIPT(keys=[make_key(request)], args=[rate, capacity])
             if bool(int(allowed)):
                 return func(request, *args, **kwargs)

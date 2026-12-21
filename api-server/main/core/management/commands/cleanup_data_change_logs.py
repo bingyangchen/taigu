@@ -1,6 +1,7 @@
 from datetime import timedelta
+from typing import Any
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandParser
 from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
@@ -10,10 +11,10 @@ from main.core.models import DataChangeLog
 class Command(BaseCommand):
     help = "Delete data change logs older than the retention window."
 
-    def add_arguments(self, parser) -> None:  # noqa: ANN001
+    def add_arguments(self, parser: CommandParser) -> None:
         parser.add_argument("--days", type=int, default=90)
 
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
+    def handle(self, *args: Any, **options: Any) -> None:
         cutoff = timezone.now() - timedelta(days=options["days"])
 
         # Keep the newest row per (user, subject) even past the cutoff: the next

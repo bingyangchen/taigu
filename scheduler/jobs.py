@@ -16,8 +16,8 @@ def _run_management_command(command: str) -> None:
             ["python", "manage.py", command],  # noqa: S607
             check=True,
         )
-    except Exception:
-        logger.exception("Error in %s", command)
+    except subprocess.CalledProcessError as error:
+        logger.error("%s exited with code %d", command, error.returncode)
 
 
 class _LongRunningCommand:
