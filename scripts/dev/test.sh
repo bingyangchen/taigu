@@ -208,8 +208,8 @@ print_check_label() {
     esac
 }
 
-# Prints the warnings in the output of a check that passed, or nothing when there are none. The
-# checks that run on Node also print the warnings that Node prints, such as for a deprecated rule.
+# Prints the warnings in the output of a check that passed, or nothing when there are none. For a
+# check that runs on Node, it also prints Node's warnings, such as one about a deprecated rule.
 print_check_warnings() {
     local check="$1"
     local output="$2"
@@ -224,23 +224,26 @@ print_check_warnings() {
             ;;
         zizmor) grep -F ' WARN ' "$output" || true ;;
         # ESLint and Stylelint fail on a rule's warning (--max-warnings 0, see frontend/package.json).
+        # Stylelint has Node print a warning about a deprecated rule, but ESLint prints nothing
+        # about one, so a deprecated ESLint rule has to be caught when ESLint is upgraded.
         eslint | stylelint) print_node_warnings "$output" ;;
-        # The scenario check also runs the tests of scripts/sdd/, and two scripts on Node.
+        # The scenario check also runs the tests of scripts/sdd/ and two Node scripts.
         scenarios)
             print_pytest_warnings "$output"
             grep -F ': warning: ' "$output" || true
             print_node_warnings "$output"
             ;;
         pytest) print_pytest_warnings "$output" ;;
-        # Workaround: once the roadmap's "前端測試遇到 Warning 就失敗" is done, the frontend tests
-        # fail on warnings, and only the call to print_node_warnings needs to stay.
+        # Reading the warnings out of Vitest's output is a workaround. Once the roadmap's
+        # "前端測試遇到 Warning 就失敗" is done, the frontend tests will fail on warnings, and only
+        # the call to print_node_warnings will need to stay.
         #
         # React's warnings, such as an update not wrapped in act(), go to stderr. Vitest prints
-        # what a test writes to stderr under a line that starts with "stderr | ", and colors that
-        # line even without a terminal. What follows that line can hold blank lines, and ends at
+        # what a test writes to stderr below a line that starts with "stderr | ", and colors that
+        # line even without a terminal. The text below it may contain blank lines, and ends at
         # the result line of the next test file, the next "stdout | " or "stderr | " line, or the
         # summary. When a test calls an API that jsdom does not implement, such as a canvas's
-        # getContext(), jsdom prints a line of its own that starts with "Not implemented: ".
+        # getContext(), jsdom prints a separate line that starts with "Not implemented: ".
         vitest)
             sed $'s/\033\\[[0-9;]*m//g' "$output" | awk '
                 /^stderr \| / { in_block = 1; print; next }
