@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
-source "$(dirname "$(realpath "$0")")/../common.sh"
+source ./scripts/common.sh
 
 require_triggered_by_make
 load_env_vars

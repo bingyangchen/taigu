@@ -38,7 +38,6 @@ export default [
       "no-redeclare": "error",
       "no-constant-condition": "error",
       "no-empty": "error",
-      "no-extra-semi": "error",
       "no-func-assign": "error",
       "no-inner-declarations": "error",
       "no-irregular-whitespace": "error",

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
-source "$(dirname "$(realpath "$0")")/common.sh"
+source ./scripts/common.sh
 
 require_triggered_by_make
 load_env_vars
@@ -14,8 +14,8 @@ if [ "$target_env" == "prod" ]; then
     if [ -z "${IMAGE_TAG:-}" ]; then
         require_head_is_main
     fi
-    tag="$(resolve_prod_image_tag)"
-    printf "${BLUE}Production image tag: ${tag}${RESET}\n"
+    tag="$(set -e; resolve_prod_image_tag)"
+    print_in_color "$BLUE" "Production image tag: ${tag}"
     echo "Building api-server..."
     docker build -t "$DOCKER_USERNAME/api-server:$tag" --target final \
         --build-arg ENVIRONMENT="$target_env" --platform linux/amd64 ./api-server
@@ -25,20 +25,30 @@ if [ "$target_env" == "prod" ]; then
         --build-arg DOCKER_USERNAME="$DOCKER_USERNAME" \
         --build-arg API_SERVER_IMAGE_TAG="$tag" --platform linux/amd64 ./scheduler
 else
-    arch=$(uname -m)
+    # Made before building anything, so that a Dockerfile that print_dev_image_inputs cannot
+    # read stops the build before it starts.
+    api_server_inputs_hash="$(set -e; make_dev_image_inputs_hash api-server)"
+    frontend_inputs_hash="$(set -e; make_dev_image_inputs_hash frontend)"
+    scheduler_inputs_hash="$(set -e; make_dev_image_inputs_hash scheduler)"
+    # A build argument read from a file must also be listed in print_dev_image_inputs in
+    # scripts/common.sh, so that changing the file rebuilds the image.
+    node_version="$(cat frontend/.node-version)"
+    platform="linux/$(uname -m)"
     echo "Building api-server..."
     docker build -t "$DOCKER_USERNAME/api-server:$target_env" --target final \
-        --build-arg ENVIRONMENT="$target_env" --platform linux/$arch ./api-server
+        --label "$DEV_IMAGE_INPUTS_LABEL=$api_server_inputs_hash" \
+        --build-arg ENVIRONMENT="$target_env" --platform "$platform" ./api-server
 
     echo "Building frontend..."
     docker build -t "$DOCKER_USERNAME/frontend:$target_env" --target final \
-        --build-arg NODE_VERSION="$(cat frontend/.node-version)" \
-        --platform linux/$arch ./frontend
+        --label "$DEV_IMAGE_INPUTS_LABEL=$frontend_inputs_hash" \
+        --build-arg NODE_VERSION="$node_version" --platform "$platform" ./frontend
 
     echo "Building scheduler..."
     docker build -t "$DOCKER_USERNAME/scheduler:$target_env" --target final \
+        --label "$DEV_IMAGE_INPUTS_LABEL=$scheduler_inputs_hash" \
         --build-arg DOCKER_USERNAME="$DOCKER_USERNAME" \
-        --build-arg API_SERVER_IMAGE_TAG="$target_env" --platform linux/$arch ./scheduler
+        --build-arg API_SERVER_IMAGE_TAG="$target_env" --platform "$platform" ./scheduler
 fi
 
-printf "${GREEN} ✔ All images built${RESET}\n"
+print_in_color "$GREEN" " ✔ All images built"

@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
-source "$(dirname "$(realpath "$0")")/common.sh"
+source ./scripts/common.sh
 
 require_triggered_by_make
 load_env_vars
 
 deployment_environment="${ENV:?Set ENV=dev or prod in .env or environment}"
 if [ "$deployment_environment" = "prod" ]; then
-    export IMAGE_TAG="$(resolve_prod_image_tag)"
+    IMAGE_TAG="$(set -e; resolve_prod_image_tag)"
+    export IMAGE_TAG
+else
+    ensure_dev_images_are_current
 fi
 
 file_name="compose.$deployment_environment.yaml"
