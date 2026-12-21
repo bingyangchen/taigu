@@ -12,6 +12,8 @@ services:
     image: ${DOCKER_USERNAME}/api-server:dev
     volumes:
       - ./api-server:/app:cached
+      # Not /app/ruff.toml: Docker would create that mount point on the host as an empty
+      # api-server/ruff.toml, which Ruff would read in place of this config.
       - ./ruff.toml:/ruff.toml:ro
     command: ["gunicorn"]
     env_file:
