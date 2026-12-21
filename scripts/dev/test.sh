@@ -208,7 +208,8 @@ print_check_label() {
     esac
 }
 
-# Prints the warnings in the output of a check that passed, or nothing when there are none.
+# Prints the warnings in the output of a check that passed, or nothing when there are none. The
+# checks that run on Node also print the warnings that Node prints, such as for a deprecated rule.
 print_check_warnings() {
     local check="$1"
     local output="$2"
@@ -217,20 +218,28 @@ print_check_warnings() {
         # `# noqa` comment in Ruff or a file that codespell cannot decode.
         codespell) grep '^WARNING:' "$output" || true ;;
         ruff) grep '^warning:' "$output" || true ;;
-        prettier) grep '^\[warn\]' "$output" || true ;;
+        prettier)
+            grep '^\[warn\]' "$output" || true
+            print_node_warnings "$output"
+            ;;
         zizmor) grep -F ' WARN ' "$output" || true ;;
-        # The scenario check also runs the tests of scripts/sdd/.
+        # ESLint and Stylelint fail on a rule's warning (--max-warnings 0, see frontend/package.json).
+        eslint | stylelint) print_node_warnings "$output" ;;
+        # The scenario check also runs the tests of scripts/sdd/, and two scripts on Node.
         scenarios)
             print_pytest_warnings "$output"
             grep -F ': warning: ' "$output" || true
+            print_node_warnings "$output"
             ;;
         pytest) print_pytest_warnings "$output" ;;
-        # Workaround until the roadmap's "前端測試遇到 Warning 就失敗" is done: the frontend tests will
-        # then fail on these warnings, and this branch can go. React's warnings, such as an update
-        # not wrapped in act(), go to stderr. Vitest prints each of them under a line that starts
-        # with "stderr | ", and colors that line even without a terminal. The block runs until the
-        # result line of the next test file, the next block, or the summary, and can hold blank
-        # lines. When a test calls an API that jsdom does not implement, such as a canvas's
+        # Workaround: once the roadmap's "前端測試遇到 Warning 就失敗" is done, the frontend tests
+        # fail on warnings, and only the call to print_node_warnings needs to stay.
+        #
+        # React's warnings, such as an update not wrapped in act(), go to stderr. Vitest prints
+        # what a test writes to stderr under a line that starts with "stderr | ", and colors that
+        # line even without a terminal. What follows that line can hold blank lines, and ends at
+        # the result line of the next test file, the next "stdout | " or "stderr | " line, or the
+        # summary. When a test calls an API that jsdom does not implement, such as a canvas's
         # getContext(), jsdom prints a line of its own that starts with "Not implemented: ".
         vitest)
             sed $'s/\033\\[[0-9;]*m//g' "$output" | awk '
@@ -238,15 +247,21 @@ print_check_warnings() {
                 /^stdout \| / || /^ +(✓|×|↓|❯) / || /^ Test Files / { in_block = 0; next }
                 /^Not implemented: / || in_block { print }
             '
+            print_node_warnings "$output"
             ;;
-        # These report every problem they find by failing. ESLint and Stylelint run with
-        # --max-warnings 0 (see frontend/package.json).
-        eslint | stylelint | actionlint | shellcheck) ;;
+        # These fail on any problem they find, so a pass has no warnings to print.
+        actionlint | shellcheck) ;;
         *)
             print_in_color "$RED" " ✗ print_check_warnings does not list the check '$check'." >&2
             exit 1
             ;;
     esac
+}
+
+# Node prints a warning, such as a DeprecationWarning, on a line that starts with
+# "(node:<process id>) ".
+print_node_warnings() {
+    grep -E '^\(node:[0-9]+\) ' "$1" || true
 }
 
 print_pytest_warnings() {
