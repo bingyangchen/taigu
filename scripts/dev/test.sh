@@ -216,6 +216,7 @@ print_check_label() {
 print_check_warnings() {
     local check="$1"
     local output="$2"
+    local plain_output
     case "$check" in
         # The scenario check also runs the tests of scripts/sdd/.
         scenarios)
@@ -228,6 +229,14 @@ print_check_warnings() {
             fi
             ;;
         pytest) print_pytest_warnings "$output" ;;
+        # React's warnings, such as an update not wrapped in act(), go to stderr. Vitest marks each
+        # block it prints from stderr, in color even without a terminal.
+        vitest)
+            plain_output="$(sed $'s/\033\\[[0-9;]*m//g' "$output")"
+            if grep -q '^stderr | ' <<< "$plain_output"; then
+                cat "$output"
+            fi
+            ;;
     esac
 }
 
@@ -302,7 +311,7 @@ for check in $to_run; do
     (set -e; run_check "$check") > "$output" 2>&1
     status=$?
     set -e
-    printf '\r'
+    clear_current_line
     if [ "$status" -ne 0 ]; then
         print_in_color "$RED" "$label ✗"
         cat "$output"

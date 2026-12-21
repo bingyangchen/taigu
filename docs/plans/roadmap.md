@@ -212,6 +212,14 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - `scripts/dev/test.sh` 從 `.env` 讀取 `ENV` 與 `DOCKER_USERNAME`，而 `.env` 不在版本控制裡，所以新建的 worktree 沒有這個檔案，`check_env dev` 會擋下測試。目標是開發者不必先手動複製 `.env`，在 worktree 裡也能跑測試。
 - `compose.dev.yaml` 沒有設定 project name，所以 Docker Compose 用目錄名稱當 project name，在 worktree 裡跑 `make test` 時會另外啟動一組 db 與 redis。這兩個 service 會綁定主機的 5433 與 6380 port，所以 main worktree 的開發環境執行中時，port 已經被占用，worktree 裡的測試可能起不來，這一點還沒實測。目標是 main worktree 的開發環境執行中時，worktree 裡也能跑測試，而且好幾個 worktree 可以同時跑測試。
 
+### 前端測試的 Warning
+
+讓前端測試跟後端的 pytest 一樣，出現 warning 就失敗。目前前端測試通過時仍會印出 React 的 warning，`make test` 把它標成 ⚠，但測試本身不會失敗。
+
+- `[REC-R13.9]`、`[ISSUE-R6.3]`、`[STOCK-R17.4]` 的 test 有狀態更新沒有包在 `act()` 裡，React 印出「not wrapped in act(...)」與「the `act` call was not awaited」。目標是這些 test 不再印出 warning。
+- 隱私權政策與服務條款頁面在 `<p>` 裡放了 `<ul>`，這不是合法的 HTML，所以 `[USAGE-R1.10]`、`[PUB-R3.2]`、`[PUB-R3.3]` 的 test 開啟這兩頁時，React 印出「In HTML, `<ul>` cannot be a descendant of `<p>`」。目標是這兩頁的 HTML 結構合法，畫面跟文字不變。
+- 上面兩項修好之後，讓前端測試在印出預期之外的 `console.error` 或 `console.warn` 時失敗，之後新增的 warning 就會直接擋下測試。
+
 ### 外部服務的 Integration Test
 
 讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，例如證交所與櫃買中心的收盤行情、即時行情與重大消息 API，以及證交所國際證券辨識號碼一覽表，Google 的 token endpoint，以及綠界定期扣款的查詢與終止，格式與 error code 目前只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`、終止已經終止的定期扣款時綠界回 `RtnCode` `90100149`，而 `tests/integration/` 只有 `market` 的一個檔案，驗證上市與上櫃的國際證券辨識號碼一覽表列得出證券，以及公開資訊觀測站的公司營業項目不是空的。目標是替後端解析的每個外部服務回應補上 `tests/integration/` 的 test，並在 sdd skill 規定之後新增的解析程式也要補上 test。寫 change 時要決定綠界的 test 用哪個 stage 環境的測試特店，以及要先建立哪些定期扣款才能重複執行。
