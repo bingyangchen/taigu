@@ -211,20 +211,28 @@ print_check_label() {
     esac
 }
 
-# Prints the warnings in the output of a check that passed, or nothing when it has none. Only the
-# tools that can pass with warnings are listed.
+# Prints the warnings in the output of a check that passed, or nothing when there are none. Only
+# the checks that can pass with warnings are listed.
 print_check_warnings() {
     local check="$1"
     local output="$2"
     case "$check" in
-        scenarios) grep -F ': warning: ' "$output" || true ;;
+        # The scenario check also runs the tests of scripts/sdd/.
+        scenarios)
+            print_pytest_warnings "$output"
+            grep -F ': warning: ' "$output" || true
+            ;;
         eslint)
             if grep -qE '\([0-9]+ errors?, [0-9]+ warnings?\)' "$output"; then
                 cat "$output"
             fi
             ;;
-        pytest) sed -n '/=\{3,\} warnings summary =\{3,\}/,/^-- Docs: /p' "$output" ;;
+        pytest) print_pytest_warnings "$output" ;;
     esac
+}
+
+print_pytest_warnings() {
+    sed -n '/=\{3,\} warnings summary =\{3,\}/,/^-- Docs: /p' "$1"
 }
 
 run_check() {
@@ -279,16 +287,16 @@ run_check() {
     esac
 }
 
-# A check's output shows only when it fails or has warnings, so that a passing run prints one line
-# per check. A check with warnings is not recorded as passed, so that it runs and shows them again
-# until they are fixed.
+# A check's output shows only when it fails or reports warnings; a check that passes cleanly
+# prints one line. The key of a check that reports warnings is not added to the passed keys, which
+# makes every later run repeat the check and show the warnings until someone fixes them.
 warned=""
 for check in $to_run; do
     label="$(set -e; print_check_label "$check")"
     output="$work_directory/$check.output"
     printf '%s%s%s' "$BLUE" "$label" "$RESET"
-    # The check runs in a subshell that turns `set -e` back on, as a command of its own: bash would
-    # ignore `set -e` in a command that `if` or `||` tests. The `set +e` around it keeps a failing
+    # `if` and `||` would make bash ignore `set -e` in the check, so the check runs as a plain
+    # command, in a subshell that turns `set -e` back on. The `set +e` around it keeps a failing
     # check from ending the script before its output is printed.
     set +e
     (set -e; run_check "$check") > "$output" 2>&1
@@ -316,19 +324,18 @@ if [ -n "$to_run" ]; then
     echo
 fi
 
-if [ -z "$skipped" ] && [ -z "$unchanged" ]; then
+if [ -n "$warned" ]; then
+    warned="${warned# }"
+    print_in_color "$YELLOW" " ⚠ No check failed, but some reported warnings: ${warned// /, }"
+elif [ -z "$skipped" ] && [ -z "$unchanged" ]; then
     print_in_color "$GREEN" " ✔ All tests passed"
 else
     print_in_color "$GREEN" " ✔ All selected checks passed"
-fi
-if [ -n "$warned" ]; then
-    warned="${warned# }"
-    print_in_color "$YELLOW" "   With warnings: ${warned// /, }"
 fi
 if [ -n "$skipped" ]; then
     skipped="${skipped# }"
     print_in_color "$YELLOW" "   Not selected by ONLY or SKIP: ${skipped// /, }"
 fi
 if [ -n "$unchanged" ]; then
-    print_in_color "$YELLOW" "   Not run, since nothing they depend on changed: ${unchanged// /, }"
+    print_in_color "$YELLOW" "   Not run because nothing they depend on changed: ${unchanged// /, }"
 fi

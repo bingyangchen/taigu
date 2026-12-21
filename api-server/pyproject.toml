@@ -44,8 +44,9 @@ pytest-django = "4.8.0"
 python_files = "test_*.py"
 DJANGO_SETTINGS_MODULE = "main.settings"
 addopts = "-p no:cacheprovider --cache-clear"
-# A warning fails the test, so that it gets fixed. One from a library that no version fixes yet
-# goes in this list after "error" with the action "default", which shows it without failing.
+# Any warning fails the tests. A warning from a library that no release fixes yet can be let
+# through: add a filter for it after "error" with the action "default", and pytest lists the
+# warning without failing.
 filterwarnings = ["error"]
 markers = [
     "scenario(*ids): the spec scenarios the test carries out; see the sdd skill",

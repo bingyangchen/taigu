@@ -102,8 +102,11 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - 本節的規則規範的是 PR 的內容，不是 commit 的結構。人類開發者（包括使用者）可以在任何分支上 commit，commit 的數量與順序都不重要。
 - 流程要求跑自動檢查時，跑 `make test`。
   - 每項檢查都跑完、沒有報錯，自動檢查才算通過。情境檢查回報了沒有測試、也沒有 `tests/manual/` 段落的情境時，也不算通過。`main` 上不會有這種情境，所以回報出來的每一個都是這個分支造成的。例外是 plan 的分支在實作之前：它新增的情境會等到實作時才補上測試。
-  - 情境檢查在本機遇到這種情境時只會發出 warning（見 `references/spec-conventions.md`），exit code 仍然是 0。`make test` 會把有 warning 的檢查標成黃色的 ⚠，並印出 warning。
-  - 其他工具的 warning，分支新增或修改的程式碼造成的要修掉，修掉之前自動檢查不算通過；其餘的不影響是否通過。
+  - 情境檢查遇到沒有測試、也沒有 `tests/manual/` 段落的情境時，在本機只會發出 warning（見 `references/spec-conventions.md`），exit code 仍然是 0。`make test` 會把這項檢查標成黃色的 ⚠，並印出 warning。
+  - 其他工具的 warning：
+    - 這個分支新增或修改的程式碼造成的，要修掉才算通過。
+    - pytest 把任何 warning 都當成失敗。第三方 library 造成的 warning，有新版修掉就升級那個 library；沒有的話，照 `api-server/pyproject.toml` 裡 `filterwarnings` 的註解列為例外。
+    - 除此之外的 warning 不影響是否通過。
 - PR 內文是寫給使用者看的，使用者靠它決定要不要 merge，以及 merge 之後要做什麼。所以只有在使用者沒讀到某一句就可能做出不同決定或行動時，才寫那一句。PR 內文不寫：
   - 看 diff 或 CI 就知道的事，例如改了哪些檔案、測試怎麼運作、每個測試涵蓋什麼、有幾個測試通過。
   - 工作的過程，例如怎麼發現問題、一開始怎麼判斷、用了哪些工具。
