@@ -181,12 +181,6 @@ for check in $selected; do
     fi
 done
 
-if [ -n "$unchanged" ]; then
-    unchanged="${unchanged# }"
-    print_in_color "$YELLOW" "Not running ${unchanged// /, }: nothing they depend on changed since they last passed. Run with FORCE=1 to run them anyway."
-    echo
-fi
-
 # Prints the line that names a check while the check runs.
 print_check_label() {
     case "$1" in
@@ -313,8 +307,8 @@ run_check() {
             ;;
         zizmor)
             # Offline, so that the developer's GitHub token never reaches the container. CI also
-            # runs the audits that need the GitHub API. --strict-collection fails on a file that
-            # zizmor cannot parse, which it would otherwise skip with only a warning.
+            # runs the audits that need the GitHub API. With --strict-collection, zizmor fails on a
+            # file that it cannot parse, instead of skipping the file with only a warning.
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline --strict-collection .
             ;;
         shellcheck)
@@ -376,5 +370,6 @@ if [ -n "$skipped" ]; then
     print_in_color "$YELLOW" "   Not selected by ONLY or SKIP: ${skipped// /, }"
 fi
 if [ -n "$unchanged" ]; then
-    print_in_color "$YELLOW" "   Not run because nothing they depend on changed: ${unchanged// /, }"
+    unchanged="${unchanged# }"
+    print_in_color "$YELLOW" "   Not run because nothing they depend on changed: ${unchanged// /, } (FORCE=1 runs them anyway)"
 fi
