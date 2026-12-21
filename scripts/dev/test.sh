@@ -27,8 +27,7 @@ print_check_inputs() {
     esac
 }
 
-# Prints the dev images that a check runs in. compose.dev.yaml pins the version of every other
-# image.
+# Only the dev images: compose.dev.yaml, a shared input, pins the version of every other image.
 print_check_images() {
     case "$1" in
         codespell | ruff) echo api-server ;;
@@ -181,7 +180,6 @@ for check in $selected; do
     fi
 done
 
-# Prints the line that names a check while the check runs.
 print_check_label() {
     case "$1" in
         codespell) echo "Running codespell..." ;;
@@ -202,8 +200,6 @@ print_check_label() {
     esac
 }
 
-# Prints the warnings in the output of a check that passed, or nothing when there are none. For a
-# check that runs on Node, it also prints Node's warnings, such as one about a deprecated rule.
 print_check_warnings() {
     local check="$1"
     local output="$2"
@@ -217,11 +213,7 @@ print_check_warnings() {
             print_node_warnings "$output"
             ;;
         zizmor) grep -F ' WARN ' "$output" || true ;;
-        # ESLint and Stylelint already fail on a lint rule's warning (`--max-warnings 0`, see
-        # frontend/package.json), so this branch prints only Node's warnings. Stylelint prints a
-        # Node warning when its config uses a deprecated rule, but ESLint prints none in that case,
-        # which is why "Dependency Management" in docs/guides/development.md asks whoever upgrades
-        # ESLint or one of its plugins to read the changelog.
+        # A lint rule's warning already fails these (`--max-warnings 0` in frontend/package.json).
         eslint | stylelint) print_node_warnings "$output" ;;
         # The scenario check also runs the scripts in scripts/sdd/ and their tests.
         scenarios)
@@ -258,8 +250,6 @@ print_check_warnings() {
     esac
 }
 
-# Node prints a warning, such as a DeprecationWarning, on a line that starts with
-# "(node:<process id>) ".
 print_node_warnings() {
     grep -E '^\(node:[0-9]+\) ' "$1" || true
 }

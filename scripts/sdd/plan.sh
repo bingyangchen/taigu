@@ -42,14 +42,12 @@ fail() {
     exit 1
 }
 
-# Runs scripts/sdd/plan.py with the working tree at /workspace and the scratch files at /work.
 run_plan_py() {
     docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -T \
         -v "$PWD:/workspace" -v "$work:/work" -e PYTHONDONTWRITEBYTECODE=1 \
         api-server python /workspace/scripts/sdd/plan.py "$@"
 }
 
-# Prints the plan's path, in docs/plans/ or, once archived, in docs/plans/archive/.
 find_plan() {
     local -a paths=()
     local path
@@ -99,7 +97,6 @@ merge_trees() {
     git merge-tree --write-tree --name-only --no-messages "$1" "$2" || [ $? -eq 1 ]
 }
 
-# Fails unless the commit exists and is on the branch.
 check_approval_commit_is_on_branch() {
     if ! git cat-file -e "$1^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$1" HEAD; then
         fail "The approval commit $1 is not on the branch."

@@ -1,4 +1,3 @@
-# Read by scripts/dev/lint-shell.sh, which must run from the repository root.
 
 # Bash turns `set -e` off inside a function that a command substitution calls. Bash 3.2, the macOS
 # default, has no inherit_errexit to turn it back on, so a command that fails inside such a

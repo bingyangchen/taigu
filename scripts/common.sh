@@ -10,10 +10,8 @@ RESET=$'\033[0m'
 
 SERVICES=(api-server frontend reverse-proxy db redis scheduler)
 DEPLOYMENT_ENVIRONMENTS=(dev prod)
-# In the order scripts/build.sh builds them.
 DEV_IMAGES=(api-server frontend scheduler)
 DEV_IMAGE_INPUTS_LABEL="tw.taigu.dev-image-inputs"
-# The shell scripts that scripts/dev/lint-shell.sh checks.
 SHELL_SCRIPT_PATHSPECS=('*.sh' scripts/dev/git-hooks)
 
 # By default git quotes a path that has non-ASCII characters, such as a Chinese file name under
@@ -23,7 +21,6 @@ git_config_index="${GIT_CONFIG_COUNT:-0}"
 export "GIT_CONFIG_KEY_$git_config_index=core.quotePath" "GIT_CONFIG_VALUE_$git_config_index=false"
 export GIT_CONFIG_COUNT="$((git_config_index + 1))"
 
-# Prints the text in the color, such as "$GREEN", and then a line break.
 print_in_color() {
     printf '%s%s%s\n' "$1" "$2" "$RESET"
 }
@@ -159,7 +156,6 @@ print_files() {
         LC_ALL=C sort
 }
 
-# Prints a hash of the paths and contents of the files that print_files lists.
 make_files_hash() {
     local paths
     local hashes
@@ -243,8 +239,6 @@ make_dev_image_inputs_hash() {
     make_files_hash "${inputs[@]}"
 }
 
-# Rebuilds the dev images when any of them was built from inputs other than the current ones,
-# such as on another branch or before a lockfile changed.
 ensure_dev_images_are_current() {
     local image
     local built_from

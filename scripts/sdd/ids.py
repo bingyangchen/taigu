@@ -34,8 +34,6 @@ _ID_TOKEN = re.compile(r"(?<![A-Za-z0-9-])([A-Z]+-R\d+)(?:\.(\d+))?")
 
 @dataclass
 class IdUsage:
-    """The prefixes and the requirement and scenario numbers that a set of specs uses."""
-
     prefixes: set[str] = field(default_factory=set)
     prefix_to_requirement_numbers: dict[str, set[int]] = field(default_factory=dict)
     requirement_to_scenario_numbers: dict[str, set[int]] = field(default_factory=dict)
@@ -364,7 +362,6 @@ def _parse_requirement_id(requirement: str) -> tuple[str, int]:
 
 
 def _parse_scenario_line(line: str) -> tuple[str, int] | None:
-    """Gives the requirement ID and the number of the scenario on a scenario line."""
     scenario_line = SCENARIO_LINE.match(line)
     scenario_id = SCENARIO_ID.match(scenario_line[1]) if scenario_line else None
     return (scenario_id[1], int(scenario_id[2])) if scenario_id else None
@@ -436,7 +433,6 @@ class _Collected:
     main_usage: IdUsage
     pull_request_to_usage: dict[int, IdUsage]
     main_plan_paths: list[str]
-    # The docs/plans/ files that the open pull requests add or change.
     pull_request_plan_paths: list[str]
     pull_requests: list[dict]
 

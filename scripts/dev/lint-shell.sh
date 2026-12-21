@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Runs ShellCheck over every shell script. Run it from the repository root, as `make test` and CI
-# do.
 
 set -euo pipefail
 source ./scripts/common.sh
