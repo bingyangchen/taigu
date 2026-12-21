@@ -217,10 +217,10 @@ print_check_warnings() {
             print_node_warnings "$output"
             ;;
         zizmor) grep -F ' WARN ' "$output" || true ;;
-        # A lint rule's warning already makes the ESLint and Stylelint checks fail
-        # (`--max-warnings 0`, see frontend/package.json), so only Node's warnings are left to
-        # print, such as the one Stylelint prints when its config uses a deprecated rule. ESLint
-        # prints no warning for a deprecated rule (see "Dependency Management" in
+        # ESLint and Stylelint already fail on a lint rule's warning (`--max-warnings 0`, see
+        # frontend/package.json), so this prints only Node's warnings, such as the one Stylelint
+        # prints when its config uses a deprecated rule. ESLint prints no such warning, so nothing
+        # here catches a deprecated rule in eslint.config.js (see "Dependency Management" in
         # docs/guides/development.md).
         eslint | stylelint) print_node_warnings "$output" ;;
         # The scenario check also runs the scripts in scripts/sdd/ and their tests.
