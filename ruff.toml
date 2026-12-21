@@ -42,8 +42,8 @@ target-version = "py313"
 # - For libraries, features, or Python versions this repo does not use: Airflow (AIR),
 #   flake8-2020 (YTT), flake8-async (ASYNC), flake8-future-annotations (FA), flake8-gettext
 #   (INT), flake8-import-conventions (ICN), FastAPI (FAST), NumPy (NPY), pandas-vet (PD).
-# - Already done by `ruff format`, which Ruff's documentation says not to combine them with:
-#   flake8-quotes (Q).
+# - flake8-quotes (Q): `ruff format` already settles quotes, and Ruff's documentation says to
+#   turn this linter off when the formatter is used.
 # - flake8-copyright (CPY): the repo puts no copyright notice in its files.
 # - flake8-errmsg (EM): it moves each exception message to a variable only to keep it from
 #   appearing twice in a traceback.
@@ -111,14 +111,14 @@ ignore = [
     # which are harder to read and search for when split.
     "E501",  # line-too-long
 
-    # The caller sets the signatures they flag: Django for views and commands, the signal
-    # module for handlers, pytest for fixtures, and the mocked function for mocks.
+    # Unused arguments here are ones the function has to accept: Django passes them to views and
+    # commands, Python to signal handlers, pytest to tests, and the tested code to mocks.
     "ARG001",  # unused-function-parameter
     "ARG002",  # unused-method-parameter
     "ARG005",  # unused-lambda-parameter
 
-    # Docstrings here carry only what the code cannot say, as plain paragraphs, so most
-    # definitions have none, and the rest have no separate summary line and no sections.
+    # Docstrings here carry only what the code cannot say, so most definitions have none. The
+    # ones that exist are plain paragraphs, with no separate summary line and no sections.
     "D1",  # undocumented-*
     "D205",  # incorrect-blank-line-after-docstring-summary
     "D212",  # multiline-docstring-summary-on-separate-line; contradicts D213
@@ -140,20 +140,21 @@ ignore = [
     "D416",  # docstring-section-name-without-colon
     "D417",  # undocumented-parameter
 
-    # These columns use NULL for "no value", and a CHECK constraint relies on it. Changing them
-    # to "" would take a migration of prod data and gain nothing.
+    # The nullable string columns, such as `User.avatar_url`, already use NULL for "no value".
+    # Changing it to "" would take a migration of prod data and gain nothing.
     "DJ001",  # django-nullable-model-string-field
 
-    # Every strptime() here parses a calendar date and calls .date(), which has no time zone.
-    # A naive datetime that reaches the database fails the tests, because pytest turns
-    # Django's warning about it into an error.
+    # It flags a strptime() even when the code keeps only the calendar date, which has no time
+    # zone, and every strptime() it flags here is one of those. A naive datetime that a test
+    # saves still fails, because pytest turns Django's warning about it into an error.
     "DTZ007",  # call-datetime-strptime-without-zone
 
-    # Enforced only below Python 3.11, which made `try` free when nothing is raised.
+    # Does nothing on this repo's Python version: Ruff enforces it only below Python 3.11, which
+    # made `try` free when nothing is raised.
     "PERF203",  # try-except-in-loop
 
-    # No type checker runs on this repo, so nothing can tell which code to write, or that a
-    # code is still right.
+    # It asks for an error code in every `type: ignore`, but no type checker runs on this repo
+    # to say which error code is right.
     "PGH003",  # blanket-type-ignore
 
     # Fixed limits on size. See mccabe above.
@@ -166,14 +167,15 @@ ignore = [
     # It mistakes the unused mocks that @patch passes in, such as `_mock_sleep`, for fixtures.
     "PT019",  # pytest-fixture-parameter-without-value
 
-    # They move imports that only annotations use, or quote types, to save a negligible amount
-    # of import time. The TC rules that catch a NameError or TypeError at runtime stay on.
+    # Moving the imports that only annotations use, and quoting the types in cast(), saves a
+    # negligible amount of time. The TC rules that catch errors at runtime stay on.
     "TC001",  # typing-only-first-party-import
     "TC002",  # typing-only-third-party-import
     "TC003",  # typing-only-standard-library-import
     "TC006",  # cast-with-unquoted-type
 
-    # Git records who wrote a TODO, and docs/plans/roadmap.md tracks work instead of issues.
+    # Git records who wrote a TODO, and planned work is tracked in docs/plans/roadmap.md,
+    # not in issues that a TODO could link to.
     "TD002",  # missing-todo-author
     "TD003",  # missing-todo-link
 
