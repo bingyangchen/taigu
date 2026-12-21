@@ -230,8 +230,8 @@ print_check_warnings() {
         # rules in the changelog.
         eslint | stylelint) print_node_warnings "$output" ;;
         # The scenario check also runs the scripts in scripts/sdd/ and their tests. Its Node scripts
-        # need no check for Node's warnings here: they fail as soon as they call a deprecated API
-        # (see check-scenarios.sh).
+        # fail on a deprecated API instead (see check-scenarios.sh), so their output is not
+        # searched for Node's warnings.
         scenarios)
             print_pytest_warnings "$output"
             grep -F ': warning: ' "$output" || true
@@ -313,7 +313,7 @@ run_check() {
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps actionlint
             ;;
         zizmor)
-            # Offline, so that no GitHub token of the developer's reaches the container. CI also
+            # Offline, so that the developer's GitHub token never reaches the container. CI also
             # runs the audits that need the GitHub API. --strict-collection fails on a file that
             # zizmor cannot parse, which it would otherwise skip with only a warning.
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline --strict-collection .
