@@ -246,7 +246,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 ### 保留 Prod 的 Log
 
-讓開發者在 prod 出問題之後，還查得到事發當時的 log。Prod 的 container 都用 Docker 的 `json-file` logging driver 記 log，每個 container 最多留 2 MB，container 一被刪掉，它的 log 也跟著消失。部署時重建 container，就是先刪掉舊的再建新的：api-server 與 scheduler 每次都換成新 commit 的 image，本來就會重建，`scripts/prod/deploy.sh` 又加了 `--force-recreate`，連 image 沒變的 reverse-proxy、db 與 redis 也一起重建。結果部署一完成，所有 container 在部署之前記下的錯誤與 request 就都查不到了。目標是部署不會清掉 log，而且每個 container 的 log 都保留一段固定的時間，這段時間的 log 要放得進 EC2 的磁碟。
+讓開發者在 prod 出問題之後，還查得到事發當時的 log。Prod 的 container 都用 Docker 的 `json-file` logging driver 記 log，每個 container 最多留 2 MB，container 一被刪掉，它的 log 也跟著消失。部署時，api-server 與 scheduler 每次都換成新 commit 的 image，本來就會刪掉舊的 container 再建新的；`scripts/prod/deploy.sh` 執行 `docker compose up` 時又帶了 `--force-recreate`，連 image 沒變的 reverse-proxy、db 與 redis 也一起重建。結果部署一完成，所有 container 在部署之前的 log 就都查不到了，包括 API 的錯誤。目標是部署不會清掉 log，而且每個 container 的 log 都保留一段固定的時間，這段時間的 log 要放得進 EC2 的磁碟。
 
 ### API 整理
 
