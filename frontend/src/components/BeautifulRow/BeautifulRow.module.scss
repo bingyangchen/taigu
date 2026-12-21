@@ -2,6 +2,7 @@
 
 .main {
   position: relative;
+  isolation: isolate;
   display: flex;
   justify-content: space-between;
   width: 100%;
@@ -20,8 +21,13 @@
       }
     }
   }
+  // The button sits above the row's content so that it takes every click on the
+  // row, even on content that is positioned, such as the value or an element the
+  // caller passes in. The row isolates this z-index, so it never competes with the
+  // rest of the page.
   & > .mask {
     position: absolute;
+    z-index: 1;
     top: 0;
     left: 0;
     width: 100%;
