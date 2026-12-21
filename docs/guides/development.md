@@ -101,9 +101,13 @@ make test SKIP=eslint,prettier
 
 The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
 
-`make test` prints one line for each check. Under the line of a check that fails, it shows the check's whole output; under the line of a check that passes with warnings, it shows the warnings. A check with warnings is marked ⚠. It is not recorded as passed, so `make test` runs it every time until the warnings are fixed.
+`make test` runs the checks one at a time and prints one line for each check it runs:
 
-`make test` skips a check that has already passed in this working tree with the same inputs: the files it reads, the dev images it runs in, and `.env`. To run the selected checks anyway, add `FORCE=1`:
+- ✔: the check passed.
+- ⚠: the check passed but reported warnings, which are printed under its line. A check with warnings is not recorded as passed, so `make test` runs it every time until the warnings are fixed.
+- ✗: the check failed. Its whole output is printed under its line, and `make test` stops without running the remaining checks.
+
+`make test` does not run a check that has already passed in this working tree with exactly the same inputs: the files it reads, the dev images it runs in, and `.env`. The summary at the end names these checks, and the checks that `ONLY` or `SKIP` left out. To run the selected checks anyway, add `FORCE=1`:
 
 ```bash
 make test FORCE=1
