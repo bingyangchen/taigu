@@ -244,6 +244,10 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 讓開發者在 cron job 失敗時收到通知。後端只把 cron job 失敗的訊息記在 scheduler 的 container 的 log 裡，log 又只保留最近 2 MB，所以 `update_securities` 在 2026 年 12 月連續幾晚被 OOM killer 結束，都沒有人發現。
 
+### 保留 Prod 的 Log
+
+讓開發者在 prod 出問題之後，還查得到事發當時的 log。Prod 的 container 都用 Docker 的 `json-file` logging driver 記 log，每個 container 最多留 2 MB，而且 log 跟著 container 存放；部署時，`scripts/prod/deploy.sh` 用 `--force-recreate` 重建所有 container，舊 container 連同它的 log 一起被刪掉。所以 api-server、scheduler、reverse-proxy、db 與 redis 在部署之前的錯誤與 request，部署一完成就查不到了。目標是部署不會清掉 log，而且每個 container 的 log 都保留一段固定的時間，這段時間的 log 要放得進 EC2 的磁碟。
+
 ### API 整理
 
 讓 API 回應的 status code 有明確的分界，並移除只為了相容舊版前端而留下的欄位。
