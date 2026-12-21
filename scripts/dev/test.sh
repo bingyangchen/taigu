@@ -169,12 +169,12 @@ record_pass() {
 
 # The keys are made before any check runs, so that record_pass can tell whether one changed during
 # the run.
-unchanged=""
+already_passed=""
 to_run=""
 for check in $selected; do
     key="$(set -e; make_check_key "$check")"
     if ! $force && grep -qxF "$key" "$passed_keys_directory/$check"; then
-        unchanged="$unchanged $check"
+        already_passed="$already_passed $check"
     else
         to_run="$to_run $check"
         echo "$key" > "$work_directory/$check.key"
@@ -307,10 +307,10 @@ run_check() {
             ;;
         zizmor)
             # Unlike CI, this passes no GitHub token, so that the developer's token never enters the
-            # container. Without one, zizmor can run only the audits that need no GitHub API, and
-            # CI runs the rest. --offline makes that mode explicit; without it, zizmor warns on
-            # every run that it fell back to offline mode. With --strict-collection, zizmor fails
-            # on a file that it cannot parse, instead of skipping it with a warning.
+            # container. Without one, zizmor can run only the audits that make no GitHub API
+            # requests, and CI runs the rest. --offline makes that mode explicit; without it, zizmor
+            # warns on every run that it fell back to offline mode. With --strict-collection, zizmor
+            # fails on a file that it cannot parse, instead of skipping it with a warning.
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps zizmor --offline --strict-collection .
             ;;
         shellcheck)
@@ -362,7 +362,7 @@ fi
 if [ -n "$warned" ]; then
     warned="${warned# }"
     print_in_color "$YELLOW" " ⚠ No check failed, but some reported warnings: ${warned// /, }"
-elif [ -z "$skipped" ] && [ -z "$unchanged" ]; then
+elif [ -z "$skipped" ] && [ -z "$already_passed" ]; then
     print_in_color "$GREEN" " ✔ All tests passed"
 else
     print_in_color "$GREEN" " ✔ All selected checks passed"
@@ -371,7 +371,7 @@ if [ -n "$skipped" ]; then
     skipped="${skipped# }"
     print_in_color "$YELLOW" "   Not selected by ONLY or SKIP: ${skipped// /, }"
 fi
-if [ -n "$unchanged" ]; then
-    unchanged="${unchanged# }"
-    print_in_color "$YELLOW" "   Already passed with the same inputs, so not run: ${unchanged// /, } (FORCE=1 runs them anyway)"
+if [ -n "$already_passed" ]; then
+    already_passed="${already_passed# }"
+    print_in_color "$YELLOW" "   Already passed with the same inputs, so not run: ${already_passed// /, } (FORCE=1 runs them anyway)"
 fi
