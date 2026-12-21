@@ -104,7 +104,7 @@ The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`,
 `make test` runs the checks one at a time and prints one line for each check it runs:
 
 - ✔: the check passed.
-- ⚠: the check passed but reported warnings, which are printed under its line. A check with warnings is not recorded as passed, so `make test` runs it every time until the warnings are fixed.
+- ⚠: the check did not fail but reported warnings, which are printed under its line. Such a check is not recorded as passed, so `make test` runs it every time until the warnings are fixed.
 - ✗: the check failed. Its whole output is printed under its line, and `make test` stops without running the remaining checks.
 
 `make test` does not run a check that has already passed in this working tree with exactly the same inputs: the files it reads, the dev images it runs in, and `.env`. The summary at the end names these checks, and the checks that `ONLY` or `SKIP` left out. To run the selected checks anyway, add `FORCE=1`:
@@ -113,7 +113,7 @@ The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `vitest`, `pytest`,
 make test FORCE=1
 ```
 
-Before they run anything, `make test`, `make start`, and `make restart` rebuild the dev images when an image no longer matches its Dockerfile, dependency manifest, lock file, or Node.js version in the working tree, for example because it was built on another branch.
+Before they run anything, `make test`, `make start`, and `make restart` rebuild a dev image when the files it is built from, such as its Dockerfile, dependency manifest, lock file, and Node.js version, are not the same in the working tree as when the image was built, for example because it was built on another branch.
 
 ## The Development Workflow
 

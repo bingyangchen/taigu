@@ -217,11 +217,11 @@ print_check_warnings() {
             print_node_warnings "$output"
             ;;
         zizmor) grep -F ' WARN ' "$output" || true ;;
-        # A lint rule's warning already fails ESLint and Stylelint (`--max-warnings 0`, see
-        # frontend/package.json), so only Node's warnings are left to print. Stylelint emits a Node
-        # warning when its config uses a deprecated rule. ESLint prints nothing when
-        # eslint.config.js uses a deprecated rule (see "Dependency Management" in
-        # docs/guides/development.md).
+        # A lint rule's warning already makes the ESLint and Stylelint checks fail
+        # (`--max-warnings 0`, see frontend/package.json), so only Node's warnings are left to
+        # print. Stylelint emits a Node warning when its config uses a deprecated rule. ESLint
+        # prints nothing when eslint.config.js uses a deprecated rule (see "Dependency Management"
+        # in docs/guides/development.md).
         eslint | stylelint) print_node_warnings "$output" ;;
         # The scenario check also runs the scripts in scripts/sdd/ and their tests.
         scenarios)
@@ -324,8 +324,7 @@ run_check() {
     esac
 }
 
-# "Validation" in docs/guides/development.md describes what this prints, and why a check with
-# warnings is not recorded as passed.
+# "Validation" in docs/guides/development.md describes what this loop prints.
 warned=""
 for check in $to_run; do
     label="$(set -e; print_check_label "$check")"
