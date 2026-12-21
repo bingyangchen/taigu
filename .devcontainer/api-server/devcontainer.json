@@ -30,10 +30,7 @@
         "files.trimFinalNewlines": true,
         "files.trimTrailingWhitespace": true,
         "python.defaultInterpreterPath": "/usr/local/bin/python",
-        "ruff.organizeImports": true,
-        "ruff.settings": {
-          "config": "/app/api-server/ruff.toml"
-        }
+        "ruff.organizeImports": true
       },
       "extensions": [
         "ms-python.python",

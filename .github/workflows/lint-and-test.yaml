@@ -47,6 +47,7 @@ jobs:
               - 'api-server/**'
               - 'scheduler/**'
               - 'scripts/sdd/**'
+              - 'ruff.toml'
               - '.github/workflows/lint-and-test.yaml'
 
   codespell:
@@ -146,9 +147,9 @@ jobs:
       - name: Install Ruff
         run: pip install ruff==0.12.8
       - name: Run Ruff lint check
-        run: ruff check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
+        run: ruff check ./api-server/ ./scheduler/ ./scripts/sdd/ --no-cache
       - name: Run Ruff format check
-        run: ruff format --check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
+        run: ruff format --check ./api-server/ ./scheduler/ ./scripts/sdd/ --no-cache
 
   lint-frontend:
     name: Lint frontend with ESLint

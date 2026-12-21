@@ -15,7 +15,7 @@ print_check_inputs() {
     case "$1" in
         # The scenario check reads specs, plans, tests/manual/, and the tests of every service.
         codespell | scenarios) echo . ;;
-        ruff) printf '%s\n' api-server scheduler scripts/sdd ;;
+        ruff) printf '%s\n' api-server scheduler scripts/sdd ruff.toml ;;
         pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | vitest | eslint) echo frontend ;;
         actionlint | zizmor) echo .github ;;
@@ -266,9 +266,9 @@ run_check() {
             ;;
         ruff)
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
-              api-server ruff check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
+              api-server ruff check ./api-server/ ./scheduler/ ./scripts/sdd/ --no-cache
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
-              api-server ruff format --check ./api-server/ ./scheduler/ ./scripts/sdd/ --config=./api-server/ruff.toml --no-cache
+              api-server ruff format --check ./api-server/ ./scheduler/ ./scripts/sdd/ --no-cache
             ;;
         prettier)
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps frontend npm run format:check
