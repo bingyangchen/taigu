@@ -5,8 +5,6 @@ or a section in tests/manual/.
 With --allow-untested-scenarios, as in `make test`, a scenario with neither is only a
 warning, and plans still in docs/plans/ are accepted. Without the option, as in CI, both
 are problems.
-
-The rules are in .agents/skills/sdd/references/spec-conventions.md.
 """
 
 import argparse
@@ -437,9 +435,7 @@ def main() -> int:
     for problem in report.problems:
         sys.stderr.write(f"{problem.path}:{problem.line}: {problem.message}\n")
     if report.problems:
-        sys.stderr.write(
-            f"{len(report.problems)} problem(s). The rules are in .agents/skills/sdd/references/spec-conventions.md.\n"
-        )
+        sys.stderr.write(f"{len(report.problems)} problem(s).\n")
         return 1
     for warning in report.warnings:
         sys.stderr.write(f"{warning.path}:{warning.line}: warning: {warning.message}\n")

@@ -3,7 +3,9 @@ const { createRequire } = require("node:module");
 const path = require("node:path");
 
 const SCENARIO_ID = /^[A-Z]+-R\d+\.[1-9]\d*$/;
-const SCENARIO_PREFIX = /^\[[A-Z]+-R/;
+// Matches the source text of a title, so it also finds titles that are not literals.
+const MARKED_TITLE = /^["'`]\[[A-Z]+-R/;
+const NOT_RUN_MODIFIERS = ["skip", "todo", "failing"];
 const TEST_FILE = /\.(?:test|spec)\.[jt]sx?$/;
 const SOURCE_FILE = /\.[jt]sx?$/;
 
@@ -67,19 +69,41 @@ function parseTestReferences(source, ts) {
       message: ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
     });
   }
-  function checkFocusedTests(node) {
-    if (
-      ts.isCallExpression(node) &&
-      getRegistration(node.expression, ts)?.modifiers.includes("only")
-    ) {
-      problem(
-        node,
-        "Focused Vitest tests or suites (.only) can omit scenario coverage",
-      );
-    }
-    ts.forEachChild(node, checkFocusedTests);
+  const visitedRegistrations = new Set();
+  function isMarkedTest(node, name) {
+    return (
+      name !== "describe" &&
+      MARKED_TITLE.test(node.arguments[0]?.getText(tree) ?? "")
+    );
   }
-  checkFocusedTests(tree);
+  function reportMisplacedTest(node) {
+    problem(
+      node,
+      "Register scenario tests unconditionally, at module scope or in a callback written inside the describe call; use test.each for several inputs",
+    );
+  }
+  // Covers the whole file, including the places that visit() does not read.
+  function checkEveryRegistration(node) {
+    const registration =
+      ts.isCallExpression(node) && getRegistration(node.expression, ts);
+    if (registration) {
+      const { name, modifiers } = registration;
+      if (modifiers.includes("only")) {
+        problem(
+          node,
+          "Focused Vitest tests or suites (.only) can omit scenario coverage",
+        );
+      }
+      if (
+        !visitedRegistrations.has(node) &&
+        !modifiers.some((modifier) => NOT_RUN_MODIFIERS.includes(modifier)) &&
+        isMarkedTest(node, name)
+      ) {
+        reportMisplacedTest(node);
+      }
+    }
+    ts.forEachChild(node, checkEveryRegistration);
+  }
   function containsReturn(node) {
     if (ts.isFunctionLike(node)) return false;
     return (
@@ -102,26 +126,19 @@ function parseTestReferences(source, ts) {
     if (ts.isCallExpression(node)) {
       const registration = getRegistration(node.expression, ts);
       if (registration) {
+        visitedRegistrations.add(node);
         const { name, modifiers } = registration;
         skipped ||= modifiers.some((modifier) =>
-          ["skip", "todo", "failing"].includes(modifier),
+          NOT_RUN_MODIFIERS.includes(modifier),
         );
         const title = node.arguments[0];
         const literal =
           title &&
           (ts.isStringLiteral(title) ||
             ts.isNoSubstitutionTemplateLiteral(title));
-        const titleText = literal ? title.text : title?.getText(tree) || "";
-        if (
-          !skipped &&
-          name !== "describe" &&
-          (SCENARIO_PREFIX.test(titleText) || /^`\[[A-Z]+-R\d/.test(titleText))
-        ) {
+        if (!skipped && isMarkedTest(node, name)) {
           if (conditional) {
-            problem(
-              node,
-              "Register scenario tests unconditionally at module scope or inside describe callbacks",
-            );
+            reportMisplacedTest(node);
           } else if (!literal) {
             problem(
               title,
@@ -172,6 +189,7 @@ function parseTestReferences(source, ts) {
     }
   }
   visit(tree);
+  checkEveryRegistration(tree);
   return { references, problems };
 }
 
