@@ -25,7 +25,7 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
    - 已經用 `scripts/sdd/plan.sh archive NNNN` 封存 plan。PR 標成 ready for review 之後，只要 `docs/plans/` 裡還留著任何 plan，CI 就會失敗。
    - 偏差如果改變了這個 plan 要完成的 roadmap 工作，`roadmap.md` 也跟著改了。
 
-   Roadmap 的其他修改，plan 階段就做完了。這次實作的 review 在分支上記下的問題和改善，照 `references/review.md`「處理 Finding」處理，不算偏差。
+   Roadmap 的其他修改，plan 階段就做完了。這次實作的 review 在分支上記下的問題和改善，不算偏差。
 6. 分支新增或修改了前端畫面時，先別開始 doc review 或 code review。告訴使用者改了哪些畫面，附上它們在 `https://local.taigu.tw` 的網址，然後等使用者說畫面微調好了。這段時間使用者可能會改這個分支上的程式碼，所以接著要讀過使用者的修改：
    - 使用者的修改如果動到了 spec 寫的行為或文案，跟使用者確認之後，在這個分支上更新 spec，讓兩邊一致。這也算偏差。
    - 畫面如果和 plan「設計稿」段落列出的設計稿不一樣了，這些不同之處也算偏差，寫進 PR 內文，設計稿本身不要改。
@@ -48,8 +48,6 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
    - 核准 commit 當時的 plan 與 spec（`git show <approval commit>:<path>`）。
    - 偏差。
    - 讀使用者修改時找到的、因為微調而和設計稿不同之處。
-
-   兩種 review 的 finding，都照 `references/review.md`「處理 Finding」裡寫給實作階段的規則處理。修完之後要重跑自動檢查和手動檢查，這也是那些規則的一部分。
 
 7. Commit 並 push，確認 PR 內文符合 `templates/pr-plan.md`，再把 PR 標成 ready for review（`gh pr ready`）。內文是對照核准 commit 寫的，不是對照分支的歷史：寫最後的狀態，在分支上發現又修好的問題不用提。內文也要符合 `SKILL.md`「每條路徑都適用的規則」對 PR 內文的要求。
    - 「目標」那一段、核准 commit 的連結，以及其他規則要求的段落都要留著，例如 PR 也改到本 skill 時，`SKILL.md`「每條路徑都適用的規則」要求列出的 plan 清單。連結要指向 commit 而不是分支，因為 merge 時 GitHub 會刪掉分支，plan 檔也會搬進封存目錄。

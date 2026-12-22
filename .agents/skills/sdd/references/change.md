@@ -49,7 +49,7 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - 分支在 `docs/specs/` 底下的修改。
    - 「做法」指定的設計稿（如果有的話）。
 
-   處理 finding 的方式，照 `references/review.md`「處理 Finding」裡寫給 change 的規則。開始第 5 步之前，把處理 finding 時改的東西都 commit，因為第 7 步會拿第 5 步之前的最後一個 commit 當起點，找出後來的 spec 修改。
+   開始第 5 步之前，把處理 finding 時改的東西都 commit，因為第 7 步會拿第 5 步之前的最後一個 commit 當起點，找出後來的 spec 修改。
 
 5. 實作。實作期間適用以下規則：
    - `main` 有新的 commit 時，把 `main` merge 進分支。解完 spec 的衝突之後，如果結果會改變使用者同意的「Spec 變更」，照下一項的方式跟使用者重新談定文字。
@@ -74,10 +74,6 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - 分支的修改。
    - 使用者同意的「問題」、「做法」與「Spec 變更」的原文。
    - 使用者在第 6 步確認的、每個畫面與設計稿的不同之處。
-
-   然後：
-   - 照 `references/review.md`「處理 Finding」裡寫給 change 的規則，處理兩種 review 的 finding。
-   - Finding 顯示 change 改變了 spec 描述的某個行為，而使用者同意的「Spec 變更」沒有寫到時，照第 5 步的方式跟使用者談定新的文字。
 8. Commit 並 push，確認 PR 的標題與內文符合以下規則，然後把 PR 標成 ready for review（`gh pr ready`）：
    - 標題：`<English title>`。
    - 內文：照 `templates/pr-change.md` 描述最終的狀態，並照 `SKILL.md`「每條路徑都適用的規則」對 PR 內文的要求寫。其他規則要求的段落也要加上，例如 PR 修改本 skill 時，`SKILL.md`「每條路徑都適用的規則」要求列出的 plan 清單。

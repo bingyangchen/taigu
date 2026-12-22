@@ -52,7 +52,7 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
    - 唯一的例外，是標註既有情境的測試與 `tests/manual/` 段落。情境檢查會拿它們比對 spec，所以 spec 改了而它們沒跟著改，分支上的自動檢查就會失敗。這種情況要在這一步改好：
      - 分支改了某個情境的名稱時，也改掉這個情境的 `tests/manual/` 段落標題。
      - 分支刪掉某個情境，或因為情境的需求搬到拆出去的 spec 而重新編號時，刪掉或改名測試上每個標註它的情境 ID，以及每個寫到它的 `tests/manual/` 段落。
-7. 跑 doc review（見 `references/review.md`）。Review 的範圍是分支在 `docs/specs/` 底下的修改，輸入是 plan 檔、這些 spec 修改，以及 plan「設計稿」段落列出的設計稿。處理 finding 的方式，照 `references/review.md`「處理 Finding」裡寫給 plan 的規則。
+7. 跑 doc review（見 `references/review.md`）。Review 的範圍是分支在 `docs/specs/` 底下的修改，輸入是 plan 檔、這些 spec 修改，以及 plan「設計稿」段落列出的設計稿。
 8. 如果分支從 `main` 分出來之後，`main` 又有新的 commit，就把 `main` merge 進分支（絕對不要 rebase，見 `references/implement.md`）。Spec 檔的衝突要當成修改 plan 來解，讓使用者核准的 spec 和 `main` 一致。
 9. Commit 並 push。PR 的標題與內文要符合以下規則：
     - 標題：`[NNNN] <English title>`。
