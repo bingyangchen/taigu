@@ -66,9 +66,9 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
      2. 讀使用者的修改。修改如果改變了 spec 寫的行為或文案，經使用者同意後更新「Spec 變更」。
      3. 替每個新增或修改的情境加上測試或 `tests/manual/` 段落，再跑一次自動檢查，並照 `SKILL.md` 的定義，再跑一次這些修改可能影響到的每項手動檢查。
      4. 跟使用者確認，畫面和「做法」指定的設計稿有哪些不同之處是微調時改的。微調之後和設計稿不一樣的畫面，要列在 PR 內文。
-7. 需要時先跑 doc review（見 `references/review.md`），輸入是第 4 步列的 doc review 輸入，再加上使用者在第 6 步確認的、每個畫面與設計稿的不同之處：
-   - 第 4 步跑過 doc review：最後一輪的 commit 之後，如果 `docs/specs/` 又有修改（從 `main` merge 進來的修改也算），就接著跑下一輪。
-   - 第 4 步沒有跑過 doc review：如果分支改了 `docs/specs/`，就從第 1 輪開始跑。
+7. 第 4 步的最後一個 commit 之後，如果 `docs/specs/` 又有修改，就從第 1 輪開始重新跑一次 doc review（見 `references/review.md`）。為了處理第 4 步的 finding 而做的修改，都屬於第 4 步，要在開始第 5 步之前 commit。
+   - 範圍是那個 commit 之後，分支在 `docs/specs/` 底下的修改。`main` 帶進來的修改，只有動到這個分支也改過的 spec 檔時才算。
+   - 輸入是第 4 步列的 doc review 輸入，再加上使用者在第 6 步確認的、每個畫面與設計稿的不同之處。
 
    接著跑 code review（見 `references/review.md`），輸入是：
    - 分支的修改。
