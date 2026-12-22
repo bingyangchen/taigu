@@ -5,7 +5,7 @@
 - Doc review 找 spec 修改裡的矛盾與缺口。
 - Code review 檢查分支有沒有照使用者核准或同意的內容做，以及程式碼寫得好不好。
 
-兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，它的輪次、停止條件與報告格式都照用，從第 2 輪開始也一樣 review 完整的範圍。環境裡沒有這個 skill 時，停下來告訴使用者。
+兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，它的輪次、停止條件、報告格式與最後的回報方式都照用，從第 2 輪開始也一樣 review 完整的範圍。環境裡沒有這個 skill 時，停下來告訴使用者。
 
 ## 處理 Finding
 
@@ -14,18 +14,16 @@
 
 以下的 finding 要先問使用者，並附上你的建議：
 
-- 解決方式會改變 spec 描述的行為、change 的「做法」，或法律頁面的條文。
+- 不論修或不修，結果會改變 spec 描述的行為、change 的「做法」，或法律頁面的條文。
 - Finding 是既有問題，也就是出在分支沒有新增或改寫的地方，而且在 `main` 上同樣會發生。給使用者的建議依情況選一種：
   - 問題就在這次本來要改的段落或函式裡，而且不難修：併進這次的工作。
   - 其他情況：照 `references/roadmap-conventions.md` 記到這個分支的 `roadmap.md`。
-
-最後告訴使用者哪些 finding 沒有修，各用一句話寫出原因。
 
 ## 每一輪怎麼跑
 
 1. 這一輪之前寫了或改了文件的文字時，先跑 prose review，有 `write-better` skill 就用它。Prose review 只改措辭，不改變規則、情境或決策的意思。
 2. 把分支上的所有修改 commit 並 push，commit 訊息寫出是哪一種 review 的第幾輪，例如 `Doc review round 2`。這樣下一輪驗證 finding 有沒有解決時，用 `git diff <這個 commit>` 就能看到你的修正。
-3. 開全新的 sub-agent 來 review，不要自己 review。只給它流程指定的輸入，以及本檔要求交給它的內容，不要附上你對這件工作的摘要或看法，因為 review 的價值就在於 sub-agent 沒有參與過這件工作。你用的工具沒辦法開 sub-agent 時，寫好指示，請使用者在新的 session 裡跑。
+3. 開全新的 sub-agent 來 review，不要自己 review。除了 Code Review Loop 規定 Verification 要拿到的內容，只給它流程指定的輸入，以及本檔要求交給它的內容，不要附上你對這件工作的摘要或看法，因為 review 的價值就在於 sub-agent 沒有參與過這件工作。你用的工具沒辦法開 sub-agent 時，寫好指示，請使用者在新的 session 裡跑。
 4. 處理 finding。程式碼已經寫出來之後，只要改到 spec、測試或程式碼，就要補上情境的測試或 `tests/manual/` 段落，再跑一次自動檢查，以及可能受影響的手動檢查。
 
 最後一輪之後如果又改了文件的文字，最後一次 push 之前也要跑 prose review。
@@ -36,7 +34,7 @@
 git fetch origin main && git diff $(git merge-base origin/main HEAD)
 ```
 
-不論哪一種 review，都要把以下幾點交給 sub-agent：
+不論哪一種 review，都要把以下幾點交給負責找 finding 的 sub-agent：
 
 - 只回報 finding，不要改檔案，也不要回報措辭或標點。
 - 每個 finding 寫出檔案與行號，以及在什麼具體情況下會出什麼問題。
@@ -78,4 +76,4 @@ Standard Review 另外檢查：
 - 程式碼必須維持的決策、限制與機制，以及它們依據的實測行為，都記錄在 `references/spec-conventions.md` 規定的地方，過時的紀錄也更新了。
 - 畫面用的是共用元件與 design token，沒有抄設計稿自己的 CSS。
 
-Code review 的修正如果改變了 spec 文字的意思，下一輪 code review 之前，先對這些 spec 修改跑一輪 doc review。
+Code review 的修正如果改變了 spec 文字的意思，下一輪 code review 之前，先對這些 spec 修改跑 doc review。
