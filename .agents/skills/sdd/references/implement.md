@@ -14,7 +14,7 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
    - 既有的 `tests/manual/` 段落，如果它的情境被改過，步驟也要跟著更新。
    - 照 `SKILL.md` 的規則跑 `make test`。
    - 照 `SKILL.md` 的定義，把分支上你能跑的手動檢查都跑一遍：打開 `https://local.taigu.tw`，操作瀏覽器。哪項失敗就先修好再往下；修不好的話，停下來告訴使用者。
-5. 進 review 之前，跑 `make test`，並確認分支上這些東西都齊了：
+5. 進 review 之前，確認分支上這些東西都齊了：
    - 程式碼，以及第 4 步寫的測試與 `tests/manual/` 段落。
    - 每個偏差都已經寫回 spec 和 plan。
    - 實作新增或修改了程式碼必須維持的決策、限制或機制，或它們依據的實測行為（plan「決策」和「做法要點」裡的也算），都照 `references/spec-conventions.md` 規定的位置與方式記錄了；程式碼改過或刪掉的地方，相關紀錄也更新了。
@@ -23,6 +23,8 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
    - 偏差如果改變了這個 plan 要完成的 roadmap 工作，`roadmap.md` 也跟著改了。
 
    Roadmap 的其他修改，plan 階段就做完了。這次實作的 review 在分支上記下的問題和改善，不算偏差。
+
+   清單上的東西都齊了之後，跑 `make test`。
 6. 分支新增或修改了前端畫面時，先別開始 doc review 或 code review。告訴使用者改了哪些畫面，附上它們在 `https://local.taigu.tw` 的網址，然後等使用者說畫面微調好了。這段時間使用者可能會改這個分支上的程式碼，所以接著要讀過使用者的修改：
    - 使用者的修改如果和 spec 或 plan 寫的不同，就在這個分支上更新 spec 和 plan，讓它們和程式碼一致。這也算偏差。
    - 畫面如果和 plan「設計稿」段落列出的設計稿不一樣了，這些不同之處也算偏差，寫進 PR 內文，設計稿本身不要改。
