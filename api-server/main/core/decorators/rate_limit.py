@@ -1,4 +1,3 @@
-import logging
 import math
 from collections.abc import Callable
 from functools import wraps
@@ -8,8 +7,6 @@ from django.http import HttpRequest, JsonResponse
 
 from main.account.models import User
 from main.core.cache import get_redis_connection
-
-logger = logging.getLogger(__name__)
 
 redis = get_redis_connection()
 LUA_SCRIPT = redis.register_script("""

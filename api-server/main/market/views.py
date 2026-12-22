@@ -1,5 +1,3 @@
-import logging
-
 from django.db.models import Q
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET
@@ -18,8 +16,6 @@ from main.market.models import (
 from main.market.services.market_index_history import (
     get_last_market_index_history_revision,
 )
-
-logger = logging.getLogger(__name__)
 
 
 @require_GET
