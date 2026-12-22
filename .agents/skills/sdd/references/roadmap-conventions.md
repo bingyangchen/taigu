@@ -43,7 +43,7 @@ flowchart TD
 
 ## Plan 或 Change 怎麼更新 Roadmap
 
-`main` 上的 `roadmap.md` 只在工作 merge 時才會改變。Plan 或 change 的 PR 還沒 merge 時，`roadmap.md` 只在它自己的分支上更新。Plan 的 roadmap 修改，在寫 plan 時就和 spec 一起完成；change 的 roadmap 修改，則和程式碼一起做。
+`main` 上的 `roadmap.md` 只在工作 merge 時才會改變。Plan 或 change 的 PR 還沒 merge 時，`roadmap.md` 只在它自己的分支上更新。Plan 的 roadmap 修改，在寫 plan 時就和 spec 一起完成；如果實作時的偏差改變了 plan 要完成的工作，就再更新一次 `roadmap.md`。Change 的 roadmap 修改，則和程式碼一起做。
 
 - 照 `references/plan.md` 第 6 步的要求，在 plan 的分支上補齊功能的階段與小節：plan 完成之後功能還需要、但 roadmap 上還沒有的，都要加上去。Plan 只交付某個階段的一部分時，在分支上從那個階段連到 plan 的封存路徑 `archive/NNNN-slug.md`。
 - 每個 PR 都要從 roadmap 刪掉這個 PR 完成的工作，不論是問題、改善、整個階段，或某個階段已經交付的那一部分；如果某個小節已經沒有任何工作，也要把整個小節刪掉。接著確認清單順序、Mermaid 圖與相依關係的句子，都正確表示剩下的工作要等什麼。
