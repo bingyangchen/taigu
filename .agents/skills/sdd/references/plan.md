@@ -54,7 +54,7 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
      - 分支刪掉某個情境，或因為情境的需求搬到拆出去的 spec 而重新編號時，刪掉或改名測試上每個標註它的情境 ID，以及每個寫到它的 `tests/manual/` 段落。
 7. 跑 doc review（見 `references/review.md`）。Review 的範圍是分支在 `docs/specs/` 底下的修改，輸入是 plan 檔、這些 spec 修改，以及 plan「設計稿」段落列出的設計稿。
 8. 如果分支從 `main` 分出來之後，`main` 又有新的 commit，就把 `main` merge 進分支（絕對不要 rebase）。Spec 檔的衝突要當成修改 plan 來解。
-9. Commit 並 push。PR 的標題與內文要符合以下規則：
+9. 跑 `make test`，再 commit 並 push。PR 的標題與內文要符合以下規則：
     - 標題：`[NNNN] <English title>`。
     - 內文：plan 的「目標」那一段。不需要放 plan 檔的連結。
 

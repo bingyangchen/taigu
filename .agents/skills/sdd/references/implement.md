@@ -37,14 +37,15 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
    2. 執行 `scripts/sdd/plan.sh deviation NNNN`。輸出除了偏差，也寫出要不要跑 doc review（見 `references/review.md`），以及 review 的範圍。
 
    要跑 doc review 的話，doc review 還要拿到這些輸入：
-   - 核准 commit 當時的 plan（`git show <approval commit>:docs/plans/<file>`）。
+   - 分支上目前的 plan，用來檢查 spec 有沒有照 plan 寫。
+   - 核准 commit 當時的 plan（`git show <approval commit>:docs/plans/<file>`），用來看出 plan 後來改了哪些地方。
    - 最新的偏差，每一輪都重新執行 `scripts/sdd/plan.sh deviation NNNN` 取得。
    - Plan「設計稿」段落列出的設計稿。
    - 讀使用者修改時找到的、因為微調而和設計稿不同之處。
 
    接著跑 code review（見 `references/review.md`），輸入是：
    - 分支的修改。
-   - 核准 commit 當時的 plan 與 spec（`git show <approval commit>:<path>`）。
+   - 核准 commit 當時的 plan 與 spec（`git show <approval commit>:<path>`），用來看出後來改了哪些地方。
    - 最新的偏差，取得方式和 doc review 一樣。
    - 讀使用者修改時找到的、因為微調而和設計稿不同之處。
 
