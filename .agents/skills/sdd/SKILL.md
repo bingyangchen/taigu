@@ -92,7 +92,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - 使用者同意 plan 或 change 之後，spec、plan（或 change 已同意的文字）與 PR 內文都要和實作保持一致。發現實作需要和同意的版本不同時：
   - 有一個做法明顯比較好，而且沒有風險，就直接照做。各個選項都有取捨，或做法有風險時，才先問使用者，並附上你的建議。
   - 不論有沒有先問使用者，都要在同一個分支上更新受影響的 spec 和 plan（或 change 已同意的文字），並在 PR 內文寫出和同意的版本不同、而且可能影響使用者要不要 merge 的地方。
-- 分支有 open PR 時，絕對不要改分支名稱，因為 GitHub 會把 head branch 被改名的 PR 關掉。
+- 分支有 open PR 時，絕對不要改分支名稱。
 - 分支上有 plan 時，不論是 `plan/` 分支，還是後來換成 plan 路徑的 `change/` 分支，都絕對不要 rebase 或 force-push，而是把 `main` merge 進來；在 GitHub 上也只能用「Update with merge commit」。Rebase 會改寫 PR 內文連到的核准 commit，而實作的 review 要拿這個 commit 來比對。
 - 只要你認為一段工作完成了，就 commit 並 push，不用等使用者指示。每一輪 review（doc review 或 code review）開始之前也要這麼做，詳見 `references/review.md`。
 - 分支第一次 push 時，用 draft 開 PR（`gh pr create --draft`）。PR 只在流程指定的時候離開 draft。
@@ -129,7 +129,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - 你開的每個 PR 都要 assign 給要你做這件工作的使用者：`gh pr create --assignee @me`，`@me` 會解析成 `gh` 登入的帳號。`gh` 登入的是 bot 或其他人時，問使用者要 assign 給誰。
 - 每次 push 新內容到有 open PR 的分支時，檢查 PR 的標題與內文是否還符合分支目前的狀態，不符合就更新。
 - 每次更新 PR 標題或內文之前，都要先從 GitHub 抓最新的版本（`gh pr view <number> --json title,body`），在那個版本上修改，就算你覺得自己很清楚上次寫了什麼也一樣。其他人可能同時在編輯同一個 PR。
-- 工作改到任何法律頁面描述的東西時，例如 Taigu 記錄哪些資料、保存多久，或付費方案，同一個 PR 就要更新每個受影響的法律頁面，而且使用者要在任何程式碼寫出來之前同意新的條文：plan 把條文寫在「做法要點」，change 寫在「做法」。Spec 不描述法律頁面的文字，所以除了這條規則，沒有其他機制能發現法律頁面已經過時。
+- 工作改到任何法律頁面描述的東西時，例如 Taigu 記錄哪些資料、保存多久，或付費方案，同一個 PR 就要更新每個受影響的法律頁面，而且使用者要在任何程式碼寫出來之前同意新的條文：plan 把條文寫在「做法要點」，change 寫在「做法」。
 - 除非使用者明確要求，絕對不要修改 `product.md` 裡的定位、目標使用者、範圍與不做的事，也不要修改 `ui-guidelines.md`。
 - Plan 或 change 會和 `product.md` 的定位、目標使用者、範圍、不做的事，或和 `ui-guidelines.md` 衝突時，停下來告訴使用者。
 - `product.md` 的定位、目標使用者、範圍或不做的事用到的術語，要和用到它的那段文字一起加進術語表。除此之外，新增或修改術語表的內容，都算是 plan 或 change 分支上的 spec 修改。

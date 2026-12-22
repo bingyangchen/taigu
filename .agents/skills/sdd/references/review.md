@@ -19,7 +19,7 @@ Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定�
 
 1. 這一輪之前寫了或改了文件的文字時，先照 `write-better` skill 跑 prose review。Prose review 只改措辭，不改變規則、情境或決策的意思。
 2. 把分支上的所有修改 commit 並 push，commit 訊息寫出是哪一種 review 的第幾輪，例如 `Doc review round 2`。這樣下一輪驗證 finding 有沒有解決時，用 `git diff <這個 commit>` 就能看到你的修正。
-3. 開全新的 sub-agent 來 review。Prompt 照 Code Review Loop 裡各個面向的範本寫，再加上流程指定的輸入，以及本檔要求交給 sub-agent 的內容。不要附上其他東西，例如你對這件工作的摘要或看法，因為 review 的價值就在於 sub-agent 沒有參與過這件工作。
+3. 開全新的 sub-agent 來 review。Prompt 照 Code Review Loop 裡各個面向的範本寫，再加上流程指定的輸入，以及本檔要求交給 sub-agent 的內容。不要附上其他東西，例如你對這件工作的摘要或看法。
 4. 處理 finding。
 5. 如果程式碼已經寫出來，而且第 4 步改到了 spec、測試或程式碼，依序做以下的事：
    1. 替新增或修改的情境補上測試或 `tests/manual/` 段落。
@@ -34,7 +34,7 @@ git fetch origin main && git diff $(git merge-base origin/main HEAD)
 
 Standard Review 和 Spec Review 的 prompt 都要寫進以下幾點：
 
-- 用詞和標點符號的問題不用回報，因為 prose review 已經檢查過了。
+- 用詞和標點符號的問題不用回報。
 - 每個 finding 寫出檔案與行號，以及在什麼具體情況下會出什麼問題。
 - 既有問題也要回報，並標明是既有問題。
 - 使用者已經決定的事不要回報，例如 plan 的「決策」，或 change 裡使用者同意的內容，除非這個決定和 spec 矛盾。
@@ -67,7 +67,7 @@ Spec Review 檢查以下幾點：
 - 程式碼的行為符合分支改過的每份 spec 裡的每個情境。
 - Spec 描述的其他行為沒有改變。
 - 程式碼遵守 `ui-guidelines.md`，以及 `architecture.md` 與程式碼註解記錄的限制，例如寫入資料之前要先檢查 Free 方案的額度。
-- 每個測試都 assert 了情境的「結果」，因為 `make check-scenarios` 只檢查情境有沒有對應的測試。
+- 每個測試都 assert 了情境的「結果」。
 - 自動測試能驗證的情境，都有自動測試，而不是只有手動檢查。
 - 使用者看得到的新行為，只要 `references/spec-conventions.md` 允許寫進 spec，就有情境描述它。
 - 資料庫 migration 與 API 的修改，在前端和後端部署時間錯開的那段期間，也不會讓 prod 出錯。
