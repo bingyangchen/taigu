@@ -2,15 +2,10 @@
 
 流程裡有以下兩種 review：
 
-- Doc review 找 spec 修改裡的矛盾與缺口。
-- Code review 檢查分支有沒有照使用者核准或同意的內容做，以及程式碼寫得好不好。
+- Doc review 檢查 spec 的修改寫得好不好，以及有沒有照 plan 或使用者同意的內容寫。
+- Code review 檢查程式碼寫得好不好，以及有沒有照 plan 或使用者同意的內容，還有分支上的 spec 做。
 
-Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定。兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，它的面向、輪次、停止條件、報告格式與最後的回報方式都照用，從第 2 輪開始也一樣 review 完整的範圍。環境裡沒有這個 skill 時，停下來告訴使用者。
-
-Standard Review 和 Spec Review 都要拿到流程指定的輸入。Spec Review 要比對的對象，依是哪一種 review 而定：
-
-- Doc review 拿 spec 的修改，比對 plan 或使用者同意的內容。
-- Code review 拿程式碼，比對 plan 或使用者同意的內容，以及分支上的 spec。
+Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定。兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，每一輪都 review 完整的範圍。環境裡沒有這個 skill 時，停下來告訴使用者。
 
 ## 處理 Finding
 
@@ -70,12 +65,7 @@ Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下
 - 需求符合 `product.md`、`ui-guidelines.md`，以及 `architecture.md` 與程式碼註解記錄的限制。
 - 該有的情境與圖都有，也沒有寫進不該寫的規則、情境或設計理由。
 
-Spec Review 檢查以下幾點：
-
-- Plan 或使用者同意的內容提到的行為，只要 `references/spec-conventions.md` 允許寫進 spec，spec 都寫了，而且意思相同。實作階段的偏差，以及「做法要點」裡註明還沒實測的行為除外。
-- Spec 沒有改變其他行為。
-
-結果取決於瀏覽器或外部服務還沒實測過的行為時，不要把猜測寫成規則。寫 plan 時，在「做法要點」寫出應該達到的結果，實作時再去實測這個行為。實作 plan 或進行 change 時，處理 finding 時就去實測。
+結果取決於瀏覽器或外部服務還沒實測過的行為時，不要把猜測寫成規則：寫 plan 時，把應該達到的結果寫在「做法要點」，留到實作時再實測；其他時候先實測再寫。
 
 ## Code Review
 
