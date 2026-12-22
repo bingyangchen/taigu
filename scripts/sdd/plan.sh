@@ -103,7 +103,8 @@ check_approval_commit_is_on_branch() {
     fi
 }
 
-# Prints the commit that started the implementation, as references/plan.md defines it.
+# Prints the commit that started the implementation, as find_implementation_start in plan.py
+# defines it.
 find_implementation_start() {
     local approval_commit="$1"
     local commits
