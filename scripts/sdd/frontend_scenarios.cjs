@@ -70,7 +70,7 @@ function parseTestReferences(source, ts) {
   function reportMisplacedTest(node) {
     problem(
       node,
-      "Register scenario tests unconditionally, at module scope or in a callback written inside the describe call; use test.each for several inputs",
+      "Register scenario tests unconditionally, at module scope or in the inline callback of a describe call that takes no options; use test.each for several inputs",
     );
   }
   // Covers the whole file, including the places that visit() does not read.
@@ -127,14 +127,12 @@ function parseTestReferences(source, ts) {
         conditional ||= modifiers.some((modifier) =>
           CONDITIONAL_FACTORIES.includes(modifier),
         );
-        // An options object can come between the title and the callback.
-        const callback = node.arguments
-          .slice(1)
-          .find(
-            (argument) =>
-              ts.isArrowFunction(argument) || ts.isFunctionExpression(argument),
-          );
-        const title = node.arguments[0];
+        // Vitest also takes an options object before the callback. The check rejects it,
+        // since options such as { skip: true } can keep the test from verifying anything.
+        const [title, callback] = node.arguments;
+        const hasInlineCallback =
+          callback &&
+          (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback));
         const literal =
           title &&
           (ts.isStringLiteral(title) ||
@@ -157,8 +155,11 @@ function parseTestReferences(source, ts) {
                 title,
                 "Start the Vitest title with '[DEMO-R1.1]' or '[DEMO-R1.1, DEMO-R1.2]', followed by its name",
               );
-            } else if (!callback) {
-              problem(node, "A scenario test needs an inline test callback");
+            } else if (!hasInlineCallback) {
+              problem(
+                node,
+                "A scenario test needs an inline callback as its second argument, not an options object",
+              );
             } else {
               for (const id of ids) {
                 references.push({
@@ -172,7 +173,7 @@ function parseTestReferences(source, ts) {
             }
           }
         }
-        if (name === "describe" && callback) {
+        if (name === "describe" && hasInlineCallback) {
           visit(callback.body, skipped, conditional);
         }
         return;

@@ -91,16 +91,18 @@ test("rejects a marker without a test callback", () => {
   assert.deepEqual(report.references, []);
 });
 
-test("accepts options between the title and the callback", () => {
+test("rejects options, which can skip a marked test or expect it to fail", () => {
   const report = parse(`
-describe("suite", { timeout: 1 }, () => {
-  test("[DEMO-R1.1] saves", { timeout: 1 }, () => {});
+test("[DEMO-R1.1] saves", { skip: true }, () => {});
+test("[DEMO-R1.1] saves", { fails: true }, () => {});
+describe("suite", { skip: true }, () => {
+  test("[DEMO-R1.1] saves", () => {});
 });`);
-  assert.deepEqual(report.problems, []);
   assert.deepEqual(
-    report.references.map((reference) => reference.id),
-    ["DEMO-R1.1"],
+    report.problems.map((problem) => problem.line),
+    [2, 3, 5],
   );
+  assert.deepEqual(report.references, []);
 });
 
 test("rejects marked tests that a condition can skip", () => {
