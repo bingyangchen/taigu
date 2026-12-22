@@ -5,7 +5,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 # Spec-Driven Development
 
-只要修改會改變 spec 描述的行為，就要和對應的 spec 文字放在同一個 PR merge 進 `main`，這樣 `main` 上的 spec 才會和 `main` 上的程式碼一致。本檔寫的是每件工作都需要知道的事：怎麼選路徑，以及每條路徑都適用的規則。各種文件放在哪裡、各個流程與各項慣例，則寫在 `references/`。進行下表列出的步驟之前，先讀完整份對應的檔案；如果已經記不得原文，例如對話被壓縮過，就再讀一次。本 skill 裡所有檔案的路徑，例如 `references/plan.md`、`templates/plan.md`，都是相對於本 skill 的目錄。
+只要修改會改變 spec 描述的行為，就要和對應的 spec 文字放在同一個 PR merge 進 `main`。本檔寫的是每件工作都需要知道的事：怎麼選路徑，以及每條路徑都適用的規則。各種文件放在哪裡、各個流程與各項慣例，則寫在 `references/`。進行下表列出的步驟之前，先讀完整份對應的檔案；如果已經記不得原文，例如對話被壓縮過，就再讀一次。本 skill 裡所有檔案的路徑，例如 `references/plan.md`、`templates/plan.md`，都是相對於本 skill 的目錄。
 
 <!-- prettier-ignore -->
 | 檔案 | 什麼時候要先讀 |
@@ -52,7 +52,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 判斷不出來時，建議選 plan，並說明是什麼讓你拿不定主意。
 
-能力的 spec 裡如果沒有任何需求涵蓋某個情況，那麼修正這個情況的行為，就等於補上 spec 的缺口，所以不論選哪條路徑，都要把相應的規則與情境加進 spec。
+要修正的行為如果沒有任何 spec 的需求涵蓋，不論選哪條路徑，都要把相應的規則與情境加進 spec。
 
 ### 建議路徑
 
@@ -91,9 +91,9 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - 絕對不要 push 到 `main`，也絕對不要 merge PR。PR 由使用者 merge，merge 就代表使用者核准。
 - 使用者同意 plan 或 change 之後，spec、plan（或 change 已同意的文字）與 PR 內文都要和實作保持一致。發現實作需要和同意的版本不同時：
   - 有一個做法明顯比較好，而且沒有風險，就直接照做。各個選項都有取捨，或做法有風險時，才先問使用者，並附上你的建議。
-  - 不論有沒有先問使用者，都要在同一個分支上更新受影響的 spec 和 plan（或 change 已同意的文字），並在 PR 內文寫出和同意的版本不同、而且可能影響使用者要不要 merge 的地方。
+  - 在同一個分支上更新受影響的 spec 和 plan（或 change 已同意的文字），並在 PR 內文寫出和同意的版本不同、而且可能影響使用者要不要 merge 的地方。
 - 分支有 open PR 時，絕對不要改分支名稱。
-- 分支上有 plan 時，不論是 `plan/` 分支，還是後來換成 plan 路徑的 `change/` 分支，都絕對不要 rebase 或 force-push，而是把 `main` merge 進來；在 GitHub 上也只能用「Update with merge commit」。Rebase 會改寫 PR 內文連到的核准 commit，而實作的 review 要拿這個 commit 來比對。
+- 分支上有 plan 時，絕對不要 rebase 或 force-push，而是把 `main` merge 進來；在 GitHub 上也只能用「Update with merge commit」。
 - 只要你認為一段工作完成了，就 commit 並 push，不用等使用者指示。每一輪 review（doc review 或 code review）開始之前也要這麼做，詳見 `references/review.md`。
 - 分支第一次 push 時，用 draft 開 PR（`gh pr create --draft`）。PR 只在流程指定的時候離開 draft。
 - 每次開 PR 都要告訴使用者。
@@ -124,11 +124,11 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
   - PR 離開 draft 之前，把分支上你能跑的手動檢查全部跑完。
   - 之後每次 push 之前，把這次 push 的修改可能影響到的檢查再跑一次。
   - 你跑過而且通過的檢查，PR 內文一個字都不提。
-  - PR 內文的手動檢查清單，只列你跑不了的檢查，例如需要實機、使用者自己的帳號或真的付款的檢查。每一項底下寫出原因，讓使用者知道還剩哪些要自己做。
+  - PR 內文的手動檢查清單，只列你跑不了的檢查，例如需要實機、使用者自己的帳號或真的付款的檢查。每一項底下寫出原因。
   - 如果只能用和檢查原本不同的步驟來跑，例如調整 iframe 的大小而不是瀏覽器視窗，只有在這些步驟抓得到原本步驟會抓到的所有問題時，才算通過。否則就列為跑不了的檢查，原因寫「能跑的步驟可能漏掉問題」。
 - 你開的每個 PR 都要 assign 給要你做這件工作的使用者：`gh pr create --assignee @me`，`@me` 會解析成 `gh` 登入的帳號。`gh` 登入的是 bot 或其他人時，問使用者要 assign 給誰。
 - 每次 push 新內容到有 open PR 的分支時，檢查 PR 的標題與內文是否還符合分支目前的狀態，不符合就更新。
-- 每次更新 PR 標題或內文之前，都要先從 GitHub 抓最新的版本（`gh pr view <number> --json title,body`），在那個版本上修改，就算你覺得自己很清楚上次寫了什麼也一樣。其他人可能同時在編輯同一個 PR。
+- 每次更新 PR 標題或內文之前，都要先從 GitHub 抓最新的版本（`gh pr view <number> --json title,body`），在那個版本上修改。
 - 工作改到任何法律頁面描述的東西時，例如 Taigu 記錄哪些資料、保存多久，或付費方案，同一個 PR 就要更新每個受影響的法律頁面，而且使用者要在任何程式碼寫出來之前同意新的條文：plan 把條文寫在「做法要點」，change 寫在「做法」。
 - 除非使用者明確要求，絕對不要修改 `product.md` 裡的定位、目標使用者、範圍與不做的事，也不要修改 `ui-guidelines.md`。
 - Plan 或 change 會和 `product.md` 的定位、目標使用者、範圍、不做的事，或和 `ui-guidelines.md` 衝突時，停下來告訴使用者。

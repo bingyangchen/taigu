@@ -49,7 +49,7 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
 
 7. Commit 並 push，確認 PR 內文符合 `templates/pr-plan.md`，再把 PR 標成 ready for review（`gh pr ready`）。內文是對照核准 commit 寫的，不是對照分支的歷史：寫最後的狀態，在分支上發現又修好的問題不用提。內文也要符合 `SKILL.md`「每條路徑都適用的規則」對 PR 內文的要求。
    - 「目標」那一段、核准 commit 的連結，以及其他規則要求的段落都要留著，例如 PR 也改到本 skill 時，`SKILL.md`「每條路徑都適用的規則」要求列出的 plan 清單。連結要指向 commit 而不是分支。
-   - 「與 Plan 不同的地方」列出以下項目，以最後一輪 review 之後的狀態為準。其他實作上的選擇不用列，看 diff 就看得出來。
+   - 「與 Plan 不同的地方」列出以下項目，以最後一輪 review 之後的狀態為準。其他實作上的選擇不用列。
      - 可能影響使用者要不要 merge 的偏差。
      - 畫面和 plan「設計稿」段落列出的設計稿之間的不同之處。
 
