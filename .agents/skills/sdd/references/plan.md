@@ -80,5 +80,5 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
   1. 如果 plan 已經核准，先把狀態設回 `status: draft`。
   2. 在 plan 的分支上修改 plan 和 spec。
   3. 跑 doc review，範圍是修改過的部分。
-  4. 照「撰寫 Plan」第 10 步再請使用者核准一次，產生新的核准 commit。
+  4. 把「撰寫 Plan」第 9 步和第 10 步再做一次。
 - 實作開始之後，透過 `references/implement.md` 的第 3 步修改 plan。
