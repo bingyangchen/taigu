@@ -26,7 +26,7 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
      - 照 `references/spec-conventions.md` 的要求，重新編號分支上新增的 ID。
    - `references/spec-conventions.md` 規定了某些限制要記錄在哪裡，例如「每次寫入都要經過某個 service」這種限制。這個 change 新增或修改這類限制時，寫在「做法」裡，讓使用者同意。
    - Change 對畫面的修改，如果是 `product-designer` skill 會畫設計稿的那一種，先畫好設計稿，並在「做法」裡寫出設計稿的位置；使用者同意「做法」，就等於同意了設計稿。
-   - Change 讓某個法律頁面過時時，照 `SKILL.md` 的要求，在「做法」寫出那個頁面與新的條文。
+   - 如果 change 讓某個法律頁面過時，在「做法」寫出那個頁面與新的條文。
 
    使用者同意之後，先把這四段的原文存到 PR 的留言，再開始第 4 步。做法如下：
    1. 分支上還沒有自己的 commit 時，用 `git commit --allow-empty` 建立一個空的 commit。
@@ -59,13 +59,15 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - 分支上新增或修改的每個情境，都要有測試或 `tests/manual/` 段落，驗證層級照 `references/spec-conventions.md` 的描述選。情境被改過的既有 `tests/manual/` 段落，也要更新步驟。
    - Change 讓某個 `tests/manual/` 段落的步驟過時時，例如改了某個指令的名稱，在這個分支上更新那個段落。
    - 照 `references/roadmap-conventions.md` 的描述更新 `roadmap.md`：刪掉這個 change 修掉的已知問題與完成的技術改善，並把第 3 步或 review 決定要記錄的問題或改善，記到「已知問題」或「技術改善」。如果某個被修掉的問題或完成的改善只記錄在另一個 open PR 的分支上，要告訴使用者，因為那個 PR merge 時還是會把它加進 `roadmap.md`。
-   - 跑 `make test`，直到通過（怎樣算通過見 `SKILL.md`）。
+   - 照 `SKILL.md` 的規則跑 `make test`。
    - 照 `SKILL.md` 的定義，跑分支上所有你能跑的手動檢查，失敗的先修好再往下做。檢查失敗而且你修不好時，停下來告訴使用者。
    - 分支改變了畫面顯示的東西，也就是版面、狀態或文案時，依序做完以下的事，才進行第 7 步：
      1. 告訴使用者哪些畫面改了，附上它們在 `https://local.taigu.tw` 的網址，等使用者說畫面微調完。
      2. 讀使用者的修改。修改如果和 spec 或已同意的文字寫的不同，就在這個分支上更新 spec 和已同意的文字，讓它們和程式碼一致。
-     3. 替每個新增或修改的情境加上測試或 `tests/manual/` 段落，重跑 `make test`，直到通過，並照 `SKILL.md` 的定義，再跑一次這些修改可能影響到的每項手動檢查。
-     4. 從使用者的修改找出畫面和「做法」指定的設計稿有哪些不同之處，並列在 PR 內文。
+     3. 替每個新增或修改的情境加上測試或 `tests/manual/` 段落。
+     4. 跑 `make test`。
+     5. 照 `SKILL.md` 的定義，再跑一次這些修改可能影響到的每項手動檢查。
+     6. 從使用者的修改找出畫面和「做法」指定的設計稿有哪些不同之處，並列在 PR 內文。
 7. 如果第 5 步開始之後，`docs/specs/` 又有修改，就從第 1 輪開始重新跑一次 doc review（見 `references/review.md`）。
    - 範圍是分支在 `docs/specs/` 底下的修改，從第 5 步之前的最後一個 commit 算起。`main` 帶進來的修改，只有動到這個分支也改過的 spec 檔時才算。
    - 輸入是第 4 步列的 doc review 輸入，再加上第 6 步找到的、每個畫面與設計稿的不同之處。

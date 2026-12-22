@@ -42,7 +42,7 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
    - 「做法要點」寫以下這些，不寫逐步的實作清單：
      - 使用者核准之前要知道的事：對架構的影響，以及有風險或難以復原的操作（資料 migration、不相容的 API 變更，或前端與 API server 必須照特定順序部署）。
      - 實作需要知道、但只記錄在這段對話裡、spec 也沒寫的事，例如使用者提出的限制，或規劃時實測過的 library、瀏覽器或外部服務的行為。
-     - 照 `SKILL.md` 的要求，寫出這個 plan 會讓哪些法律頁面過時，以及新的條文。
+     - 這個 plan 會讓哪些法律頁面過時，以及新的條文。
    - 「還沒定案的問題」放第 4 步之後才出現的問題，包括處理 doc review 的 finding 時，發現需要使用者決定的事。每一輪 doc review 開始之前，先逐一問使用者這些問題，把每個答案寫進 spec 或 plan 裡它所屬的段落，讓這一段變成空的。
 6. 在這個分支上修改 spec 與 roadmap：
    - 修改 spec，讓它讀起來就是 plan 完成之後的樣子：需求、情境、設計理由、術語、圖，以及 `architecture.md` 的段落，都照 `references/spec-conventions.md` 寫。
@@ -56,7 +56,7 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
 8. 如果分支從 `main` 分出來之後，`main` 又有新的 commit，就把 `main` merge 進分支（絕對不要 rebase）。Spec 檔的衝突要當成修改 plan 來解。
 9. Commit 並 push。PR 的標題與內文要符合以下規則：
     - 標題：`[NNNN] <English title>`。
-    - 內文：plan 的「目標」那一段。不須要在以連結的方式連到 plan 檔。
+    - 內文：plan 的「目標」那一段。不需要放 plan 檔的連結。
 
     PR 要維持 draft，直到實作完成。Push 之後，告訴使用者 plan 寫好了，等使用者核准。
 

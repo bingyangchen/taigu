@@ -99,17 +99,19 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - 每次開 PR 都要告訴使用者。
 - PR 離開 draft（`gh pr ready`）之後，執行 `scripts/sdd/wait-for-ci.sh <PR number>`。這個 script 會等 PR head commit 的 `Lint and test` 跑完：
   - Exit code 是 0：告訴使用者 PR 可以 review 了。在這之前不要這樣說。
-  - Exit code 不是 0：處理 script 回報的問題，如果是衝突，就把 `main` merge 進分支。接著重跑 `make test` 並 push，再執行一次 script。
+  - Exit code 不是 0：處理 script 回報的問題，如果是衝突，就把 `main` merge 進分支。接著跑 `make test` 並 push，再執行一次 script。
   - 問題沒辦法解決，或不是這個分支造成的：停下來告訴使用者。
 - 每個 PR merge 之後，`main` 都必須能正常運作。Plan 和 change 都沒有大小上限，也不必拆成好幾個 PR；要拆的話，拆出來的每個 PR 都要能單獨上線。
 - 本節的規則規範的是 PR 的內容，不是 commit 的結構。人類開發者（包括使用者）可以在任何分支上 commit，commit 的數量與順序都不重要。
-- `make test` 會跑所有自動測試，以及 lint、格式、拼字和情境檢查。判斷有沒有通過時，照以下規則：
-  - 每項檢查都跑完、沒有報錯，才算通過。
+- `make test` 會跑所有自動測試，以及 lint、格式、拼字和情境檢查。已經通過的檢查，如果它讀的檔案都沒有再改過，就會自動跳過。流程要求跑 `make test` 時，照以下規則：
+  - 完整的 `make test` 沒有任何檢查報錯，才算通過。
   - 有情境既沒有測試、也沒有 `tests/manual/` 段落時，不算通過。情境檢查在本機遇到這種情境只會發出 warning（見 `references/spec-conventions.md`），exit code 仍然是 0，所以要看它的輸出。`main` 上不會有這種情境，所以回報出來的每一個都是這個分支造成的。例外是 plan 的分支在實作之前：它新增的情境會等到實作時才補上測試。
   - 其他工具的 warning：
     - 這個分支新增或修改的程式碼造成的，要修掉才算通過。
     - pytest 把任何 warning 都當成失敗。第三方 library 造成的 warning，有新版修掉就升級那個 library；沒有的話，照 `api-server/pyproject.toml` 裡 `filterwarnings` 的註解列為例外。
     - 除此之外的 warning 不影響是否通過。
+  - 沒有通過時，找出原因並修好。修的時候用 `make test ONLY=<檢查名稱>`，只跑相關的檢查。
+  - 修好之後再跑一次完整的 `make test`，通過了才往下做。
 - PR 內文是寫給使用者看的，使用者靠它決定要不要 merge，以及 merge 之後要做什麼。所以只有在使用者沒讀到某一句就可能做出不同決定或行動時，才寫那一句。PR 內文不寫：
   - 看 diff 或 CI 就知道的事，例如改了哪些檔案、測試怎麼運作、每個測試涵蓋什麼、有幾個測試通過。
   - 工作的過程，例如怎麼發現問題、一開始怎麼判斷、用了哪些工具。
