@@ -44,13 +44,18 @@ Plan 和 change 的程式碼寫好之後，都照本檔的步驟做，直到 PR 
    4. 用 `gh pr ready` 把 PR 標成 ready for review。
    5. 執行 `scripts/sdd/wait-for-ci.sh <PR number>`，等 PR head commit 的 `Lint and test` 跑完，再依結果處理：
       - Exit code 是 0：告訴使用者 PR 可以 review 了。在這之前不要這樣說。
-      - Exit code 不是 0，而且問題是這個分支造成的：
-        1. 把問題修好。如果問題是分支和 `main` 有衝突，就把 `main` merge 進分支。
-        2. 跑 `make test`。
-        3. 如果修正問題或解衝突時，改變了 spec 文字的意思或程式碼的行為，就回到上面跑 review 的第 4 步，再跑一次 review。
-        4. Push。
-        5. 再執行一次 script。
+      - Exit code 不是 0，原因是這個分支造成的問題，或分支和 `main` 的衝突：照下面「PR 標成 Ready 之後又要修改」處理。
       - Exit code 不是 0，但問題沒辦法解決，或不是這個分支造成的：停下來告訴使用者。
+
+## PR 標成 Ready 之後又要修改
+
+不管是 CI 沒過、分支和 `main` 有衝突，還是使用者要求修改，都照以下步驟做：
+
+1. 做需要的修改。如果是和 `main` 有衝突，就把 `main` merge 進分支。
+2. 跑 `make test`，以及這次的修改可能影響到的手動檢查。
+3. 看這次的修改有沒有改變 spec 文字的意思或程式碼的行為：
+   - 有：用 `gh pr ready --undo` 把 PR 改回 draft，再從本檔的第 4 步（跑 review）重新往下做。
+   - 沒有：push，再執行一次 `scripts/sdd/wait-for-ci.sh <PR number>`。
 
 ## 怎麼跑 `make test`
 

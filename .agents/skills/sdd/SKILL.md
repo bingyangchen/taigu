@@ -18,7 +18,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 | `references/plan.md` | 寫 plan 或改 plan 之前 |
 | `references/implement.md` | 實作已核准的 plan 之前 |
 | `references/change.md` | 建議選 change，或開始做 change 之前 |
-| `references/finish.md` | 程式碼寫好，準備收尾時；跑 `make test`、跑手動檢查或寫 PR 內文之前 |
+| `references/finish.md` | 程式碼寫好，準備收尾時；PR 標成 ready 之後又要修改時；跑 `make test`、跑手動檢查或寫 PR 內文之前 |
 | `references/review.md` | 跑流程要求的 review，或處理 review 的 finding 之前 |
 | `references/spec-conventions.md` | 改 `docs/specs/` 或 `tests/manual/` 之前；替情境寫測試之前；寫程式碼註解來說明實測行為，或程式碼必須維持的技術決策、限制或機制之前 |
 | `references/roadmap-conventions.md` | 改 `docs/plans/roadmap.md` 之前 |
