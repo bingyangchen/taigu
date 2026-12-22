@@ -45,7 +45,7 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - 分支改了某個情境的名稱或刪掉某個情境時，同時改名或刪除測試上每個標註它的情境 ID，以及每個寫到它的 `tests/manual/` 段落。
 
    這一步有改任何東西的話，就跑 doc review（見 `references/review.md`）；沒有的話，之後的 spec 修改由第 7 步的 doc review 檢查。Doc review 的輸入是：
-   - 用第 3 步的指令讀到的「問題」、「做法」與「Spec 變更」。
+   - 最新一則「使用者同意的內容」留言裡的「問題」、「做法」與「Spec 變更」。
    - 分支在 `docs/specs/` 底下的修改。
    - 「做法」指定的設計稿（如果有的話）。
 
@@ -72,7 +72,7 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
 
    接著跑 code review（見 `references/review.md`），輸入是：
    - 分支的修改。
-   - 用第 3 步的指令讀到的「問題」、「做法」與「Spec 變更」。
+   - 最新一則「使用者同意的內容」留言裡的「問題」、「做法」與「Spec 變更」。
    - 第 6 步找到的、每個畫面與設計稿的不同之處。
 8. Commit 並 push，確認 PR 的標題與內文符合以下規則，然後把 PR 標成 ready for review（`gh pr ready`）：
    - 標題：`<English title>`。
