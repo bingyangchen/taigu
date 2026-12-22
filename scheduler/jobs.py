@@ -16,8 +16,8 @@ def _run_management_command(command: str) -> None:
             ["python", "manage.py", command],  # noqa: S607
             check=True,
         )
-    except Exception as e:
-        logger.error(f"Error in {command}: {e}")
+    except subprocess.CalledProcessError as error:
+        logger.error("%s exited with code %d", command, error.returncode)
 
 
 class _LongRunningCommand:
@@ -36,7 +36,7 @@ class _LongRunningCommand:
                 if return_code is None:
                     return
                 if return_code != 0:
-                    logger.error(f"{self._command} exited with code {return_code}")
+                    logger.error("%s exited with code %d", self._command, return_code)
             self._process = subprocess.Popen(  # noqa: S603
                 ["python", "manage.py", self._command]  # noqa: S607
             )
@@ -76,8 +76,10 @@ _JOBS = (
 
 
 def add_jobs(scheduler: BaseScheduler) -> None:
-    """The cron times are in the process's local time zone, which the `TZ`
-    environment variable sets."""
+    """
+    The cron times are in the process's local time zone, which the `TZ`
+    environment variable sets.
+    """
     for name, crontab, command in _JOBS:
         scheduler.add_job(
             _run_management_command,

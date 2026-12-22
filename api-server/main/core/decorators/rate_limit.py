@@ -1,14 +1,13 @@
-import logging
 import math
 from collections.abc import Callable
 from functools import wraps
+from http import HTTPStatus
+from typing import Any
 
 from django.http import HttpRequest, JsonResponse
 
 from main.account.models import User
 from main.core.cache import get_redis_connection
-
-logger = logging.getLogger(__name__)
 
 redis = get_redis_connection()
 LUA_SCRIPT = redis.register_script("""
@@ -64,14 +63,13 @@ end
 
 def rate_limit(rate: float, capacity: int | None = None) -> Callable:
     """
-    Algorithm: Token Bucket
+    Limits requests with the token bucket algorithm.
 
     - rate: request per second
     - capacity: "burst size" (the maximum number of requests allowed in a moment)
 
     On an endpoint that requires login, put it below @require_login.
     """
-
     if capacity is None:
         capacity = math.ceil(rate)
 
@@ -87,12 +85,13 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
             return f"rate_limit:{request.method}:{request.path}:{user_id}"
 
         @wraps(func)
-        def wrap(request: HttpRequest, *args, **kwargs) -> JsonResponse:  # noqa: ANN002, ANN003
+        def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
             allowed = LUA_SCRIPT(keys=[make_key(request)], args=[rate, capacity])
             if bool(int(allowed)):
                 return func(request, *args, **kwargs)
-            else:
-                return JsonResponse({"message": "Rate Limit Exceeded"}, status=429)
+            return JsonResponse(
+                {"message": "Rate Limit Exceeded"}, status=HTTPStatus.TOO_MANY_REQUESTS
+            )
 
         return wrap
 

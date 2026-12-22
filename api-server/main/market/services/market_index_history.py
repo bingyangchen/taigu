@@ -49,7 +49,8 @@ def update_market_indices_history() -> None:
 
 
 def correct_market_indices_history(since: date) -> None:
-    """Fetches every month before writing anything, so that a failed request leaves
+    """
+    Fetches every month before writing anything, so that a failed request leaves
     the stored closing indices as they were.
     """
     today = timezone.localdate()

@@ -2,6 +2,7 @@ import pytest
 from django.urls import Resolver404, resolve
 
 from main.handling_fee import views
+from main.handling_fee.urls import urlpatterns
 
 
 class TestHandlingFeeUrls:
@@ -18,26 +19,24 @@ class TestHandlingFeeUrls:
             assert resolver.func == expected_view
 
     def test_url_patterns_configuration(self) -> None:
-        from main.handling_fee.urls import urlpatterns
-
         assert len(urlpatterns) == 2
 
-        patterns = []
-        for pattern in urlpatterns:
-            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex"):
-                patterns.append(pattern.pattern._regex)
+        patterns = [
+            pattern.pattern._regex
+            for pattern in urlpatterns
+            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex")
+        ]
 
         assert len(patterns) == len(set(patterns))
 
     def test_url_patterns_regex_format(self) -> None:
-        from main.handling_fee.urls import urlpatterns
+        expected_patterns = [r"^discount[/]?$", r"^discount/(?P<discount_id>\w+)[/]?$"]
 
-        expected_patterns = [r"^discount[/]?$", r"^discount/(?P<id>\w+)[/]?$"]
-
-        actual_patterns = []
-        for pattern in urlpatterns:
-            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex"):
-                actual_patterns.append(pattern.pattern._regex)
+        actual_patterns = [
+            pattern.pattern._regex
+            for pattern in urlpatterns
+            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex")
+        ]
 
         expected_patterns.sort()
         actual_patterns.sort()

@@ -1,10 +1,7 @@
-import logging
 import os
 from enum import StrEnum
 
 from pydantic import BaseModel
-
-logger = logging.getLogger(__name__)
 
 
 class Env(StrEnum):

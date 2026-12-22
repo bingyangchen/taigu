@@ -1,6 +1,4 @@
-# ruff: noqa: ANN401
-from typing import Any
-
+import pytest
 from django.http import HttpRequest, HttpResponse
 
 from main.account import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME
@@ -34,9 +32,13 @@ class TestSetAuthCookies:
         assert refresh["domain"] == ""
         assert refresh["path"] == REFRESH_COOKIE_PATH
 
-    def test_cookies_stay_host_only_in_prod(self, monkeypatch: Any) -> None:
-        """Prod shares the CSRF cookie with the frontend's domain; the JWT cookies
-        must still belong to the backend's host alone."""
+    def test_cookies_stay_host_only_in_prod(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """
+        Prod shares the CSRF cookie with the frontend's domain; the JWT cookies
+        must still belong to the backend's host alone.
+        """
         monkeypatch.setattr(env, "ENV", Env.PROD)
 
         response = set_auth_cookies(HttpResponse(), "access", "refresh")
@@ -54,9 +56,13 @@ class TestDeleteAuthCookies:
             assert response.cookies[name]["max-age"] == 0
         assert response.cookies[REFRESH_COOKIE_NAME]["path"] == REFRESH_COOKIE_PATH
 
-    def test_deletion_stays_host_only_in_prod(self, monkeypatch: Any) -> None:
-        """A deletion only reaches a cookie set for the same domain, so it must match
-        the host-only cookies that set_auth_cookies issues."""
+    def test_deletion_stays_host_only_in_prod(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """
+        A deletion only reaches a cookie set for the same domain, so it must match
+        the host-only cookies that set_auth_cookies issues.
+        """
         monkeypatch.setattr(env, "ENV", Env.PROD)
 
         response = delete_auth_cookies(HttpResponse())

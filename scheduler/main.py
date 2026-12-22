@@ -3,6 +3,7 @@ import os
 import signal
 import threading
 from datetime import datetime
+from types import FrameType
 from zoneinfo import ZoneInfo
 
 from apscheduler.executors.pool import ThreadPoolExecutor
@@ -16,7 +17,7 @@ logger = logging.getLogger(__name__)
 shutdown_event = threading.Event()
 
 
-def request_shutdown(signum, frame) -> None:  # noqa: ANN001
+def request_shutdown(signum: int, frame: FrameType | None) -> None:
     shutdown_event.set()
 
 
@@ -24,11 +25,12 @@ if __name__ == "__main__":
     signal.signal(signal.SIGINT, request_shutdown)
     signal.signal(signal.SIGTERM, request_shutdown)
 
-    timezone = os.environ.get("TZ")
-    if timezone is None:
+    timezone_name = os.environ.get("TZ")
+    if timezone_name is None:
         raise ValueError("TZ environment variable is not set")
-    logger.info(f"Timezone: {timezone}")
-    logger.info(f"Current time: {datetime.now()}")
+    timezone = ZoneInfo(timezone_name)
+    logger.info("Timezone: %s", timezone)
+    logger.info("Current time: %s", datetime.now(timezone))
 
     jobstores = {"default": MemoryJobStore()}
     executors = {"default": ThreadPoolExecutor(20)}
@@ -37,7 +39,7 @@ if __name__ == "__main__":
         jobstores=jobstores,
         executors=executors,
         job_defaults=job_defaults,
-        timezone=ZoneInfo(timezone),
+        timezone=timezone,
     )
     add_jobs(scheduler)
 

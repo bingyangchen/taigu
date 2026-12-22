@@ -62,7 +62,7 @@ class TestTradePlanModel:
         assert TradePlan.objects.count() == 2
 
     def test_trade_plan_relationships(
-        self, user: User, security: Security, trade_plan_data: dict[str, Any]
+        self, user: User, trade_plan_data: dict[str, Any]
     ) -> None:
         plan = TradePlan.objects.create(**trade_plan_data)
 

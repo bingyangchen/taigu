@@ -41,3 +41,6 @@ class DataChangeLog(models.Model):
         indexes = [
             models.Index(fields=["created_at"], name="data_change_log_created_at_idx")
         ]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}_{self.subject}_{self.revision}"

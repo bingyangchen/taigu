@@ -1,5 +1,7 @@
-"""Reads the spec syntax that .agents/skills/sdd/references/spec-conventions.md defines, for the
-scripts in scripts/sdd/, so that they all read a spec the same way."""
+"""
+Reads the spec syntax that .agents/skills/sdd/references/spec-conventions.md defines,
+for the scripts in scripts/sdd/, so that they all read a spec the same way.
+"""
 
 import re
 
@@ -13,8 +15,10 @@ _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
 def parse_lines_outside_code(text: str) -> tuple[list[tuple[int, str]], int | None]:
-    """Returns each line outside fenced code blocks, with its 1-based line number, and the line
-    number of a code block that never closes, if there is one."""
+    """
+    Returns each line outside fenced code blocks, with its 1-based line number, and the
+    line number of a code block that never closes, if there is one.
+    """
     lines: list[tuple[int, str]] = []
     opening_fence: str | None = None
     opening_line_number = 0

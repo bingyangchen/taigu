@@ -3,7 +3,7 @@ from contextlib import AbstractContextManager
 from datetime import date, datetime, time, timedelta
 from itertools import pairwise
 from threading import Lock
-from typing import NamedTuple
+from typing import NamedTuple, Self
 from unittest.mock import Mock, patch
 
 import pytest
@@ -358,13 +358,15 @@ class _FakeClock:
 
 
 class _InlineExecutor:
-    """Runs each request at once in the caller's thread, so a request is sent before
-    the fake clock moves on."""
+    """
+    Runs each request at once in the caller's thread, so a request is sent before
+    the fake clock moves on.
+    """
 
     def __init__(self, **_kwargs: object) -> None:
         pass
 
-    def __enter__(self) -> "_InlineExecutor":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_args: object) -> None:
@@ -540,8 +542,10 @@ class TestRealtimeQuoteFetcherStore:
 
     @pytest.mark.scenario("MKT-R5.2")
     def test_index_fetched_after_close_updates_closing_point(self) -> None:
-        """Each fetch after 13:30 updates the 13:30 point, so the point holds the
-        close once any fetch after TWSE publishes it succeeds."""
+        """
+        Each fetch after 13:30 updates the 13:30 point, so the point holds the
+        close once any fetch after TWSE publishes it succeeds.
+        """
         _fetch_at(13, 30, [_make_realtime_quote("t00", z="15000.0", y="14950.0")])
         _fetch_at(13, 45, [_make_realtime_quote("t00", z="15020.0", y="14950.0")])
 
@@ -553,8 +557,10 @@ class TestRealtimeQuoteFetcherStore:
 
     @pytest.mark.scenario("MKT-R5.3")
     def test_index_without_value_keeps_closing_point(self) -> None:
-        """A fetch without the index must not overwrite the close with yesterday's
-        index, which the stock fallback of MKT-R2 would pick."""
+        """
+        A fetch without the index must not overwrite the close with yesterday's
+        index, which the stock fallback of MKT-R2 would pick.
+        """
         _fetch_at(13, 45, [_make_realtime_quote("t00", z="15020.0", y="14950.0")])
 
         _fetch_at(13, 59, [_make_realtime_quote("t00", y="14950.0")])
@@ -569,8 +575,10 @@ class TestRealtimeQuoteFetcherStore:
     def test_stock_price_fetched_after_close_updates_closing_point(
         self, security: Security
     ) -> None:
-        """A failed fetch after 13:30 must not leave the 13:30 point at a price from
-        before the close, so every later fetch updates it."""
+        """
+        A failed fetch after 13:30 must not leave the 13:30 point at a price from
+        before the close, so every later fetch updates it.
+        """
         StockPricePerMinute.objects.create(
             security=security,
             date=_TRADING_DATE,

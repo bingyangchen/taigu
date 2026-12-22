@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from http import HTTPStatus
 
 from django.contrib.auth import authenticate
 from django.http import HttpRequest, HttpResponse
@@ -20,11 +21,12 @@ def check_login_status_middleware(
 
         response = get_response(request)
 
-        if response.status_code == 401:
+        if response.status_code == HTTPStatus.UNAUTHORIZED or (
+            not has_auth_cookie_been_handled(response)
+            and get_access_token(request)
+            and not token
+        ):
             response = delete_access_cookie(response)
-        elif not has_auth_cookie_been_handled(response):
-            if get_access_token(request) and not token:
-                response = delete_access_cookie(response)
 
         return response
 

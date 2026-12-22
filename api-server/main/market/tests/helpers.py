@@ -27,7 +27,7 @@ def taipei_time(day: date, hour: int, minute: int = 0, second: int = 0) -> datet
 
 @contextmanager
 def received_at(moment: datetime) -> Iterator[None]:
-    """Pin the current time, which `timezone.localdate()` also reads."""
+    """Pins the current time, which `timezone.localdate()` also reads."""
     with patch("django.utils.timezone.localtime", return_value=moment):
         yield
 
@@ -62,8 +62,10 @@ def make_realtime_response(quotes: list[dict]) -> Mock:
 def fetch_realtime_at(
     moment: datetime, quotes: list[dict], fetcher: RealtimeQuoteFetcher | None = None
 ) -> Mock:
-    """Sends one request for each batch at `moment`; pass `fetcher` to keep what an
-    earlier call wrote, as one run of the command does."""
+    """
+    Sends one request for each batch at `moment`; pass `fetcher` to keep what an
+    earlier call wrote, as one run of the command does.
+    """
     with (
         patch("requests.get", return_value=make_realtime_response(quotes)) as get,
         patch("main.market.services.realtime_quotes.IntradayPricesCacheManager"),
@@ -93,11 +95,13 @@ class IsinRow(NamedTuple):
 
 def make_security_list(*rows: IsinRow) -> bytes:
     html_rows = [
-        "<tr align=center><td bgcolor=#D5FFD5>有價證券代號及名稱 </td>"
-        "<td bgcolor=#D5FFD5>國際證券辨識號碼(ISIN Code)</td>"
-        "<td bgcolor=#D5FFD5>上市日</td><td bgcolor=#D5FFD5>市場別</td>"
-        "<td bgcolor=#D5FFD5>產業別</td><td bgcolor=#D5FFD5>CFICode</td>"
-        "<td bgcolor=#D5FFD5>備註</td></tr>"
+        (
+            "<tr align=center><td bgcolor=#D5FFD5>有價證券代號及名稱 </td>"
+            "<td bgcolor=#D5FFD5>國際證券辨識號碼(ISIN Code)</td>"
+            "<td bgcolor=#D5FFD5>上市日</td><td bgcolor=#D5FFD5>市場別</td>"
+            "<td bgcolor=#D5FFD5>產業別</td><td bgcolor=#D5FFD5>CFICode</td>"
+            "<td bgcolor=#D5FFD5>備註</td></tr>"
+        )
     ]
     for category, group in groupby(rows, key=lambda row: row.category):
         html_rows.append(
@@ -126,8 +130,10 @@ class _OneByteReader(io.BytesIO):
 
 
 def make_security_list_response(content: bytes) -> requests.Response:
-    """Serves the list one byte per read, so every multi-byte character is split
-    across chunks, as a character in a large list can be at a chunk's edge."""
+    """
+    Serves the list one byte per read, so every multi-byte character is split
+    across chunks, as a character in a large list can be at a chunk's edge.
+    """
     response = requests.Response()
     response.status_code = 200
     response.raw = _OneByteReader(content)

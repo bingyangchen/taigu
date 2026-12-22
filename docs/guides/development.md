@@ -143,6 +143,8 @@ To add or remove a dependency in step 2 of the development workflow:
 - **Step 2-2:** Add or remove the dependency with `poetry add {DEPENDENCY} --lock` or `poetry remove {DEPENDENCY} --lock`. With `--lock`, Poetry only updates the lock file and installs nothing.
 - **Step 2-3:** Exit the shell and run `make restart`, which rebuilds the images for development from the new lock file and restarts all Docker containers.
 
+When you upgrade Ruff, also change its version in the `lint-python` job in `.github/workflows/lint-and-test.yaml`, and read the changelog for linters and rules that became stable. Rules of a linter that `ruff.toml` already selects apply at once; add each new linter to `select` there, or to its "Linters left out" comment with the reason.
+
 ### Frontend
 
 - **Step 2-1:** Enter the shell of the frontend container.

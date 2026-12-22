@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from main.market.models import Security
@@ -24,7 +26,7 @@ class Command(BaseCommand):
             ),
         )
 
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
+    def handle(self, *args: Any, **options: Any) -> None:
         security_ids = set(options["security_ids"])
         if unknown_ids := security_ids - set(
             Security.objects.filter(pk__in=security_ids).values_list("pk", flat=True)

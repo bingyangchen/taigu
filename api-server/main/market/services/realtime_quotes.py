@@ -59,7 +59,8 @@ _TWSE_REALTIME_OK = "0000"
 
 
 class _RealtimeWriteState:
-    """When the fetch that last wrote each record was sent, so that a
+    """
+    When the fetch that last wrote each record was sent, so that a
     response to an earlier request never overwrites what a later one wrote
     (MKT-R1). Keeping the times in memory relies on the constraint recorded under
     "Scheduler 執行的 Cron Job" in docs/specs/architecture.md.
@@ -382,7 +383,8 @@ def _parse_quote_price(value: str | None) -> float | None:
 
 
 def _parse_quote_prices(value: str | None) -> list[float]:
-    """Return the prices of a TWSE bid or ask list, such as "0.0000_101.5_102.0_",
+    """
+    Returns the prices of a TWSE bid or ask list, such as "0.0000_101.5_102.0_",
     where a 0 is not a price.
     """
     if value in (None, "-"):

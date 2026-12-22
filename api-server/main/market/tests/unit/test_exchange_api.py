@@ -22,5 +22,5 @@ class TestParseRocDate:
         assert result == date(2020, 2, 29)
 
     def test_invalid_format(self) -> None:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="invalid literal for int"):
             parse_roc_date("invalid")

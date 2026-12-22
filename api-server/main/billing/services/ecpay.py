@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from http import HTTPStatus
 from zoneinfo import ZoneInfo
 
 import requests
@@ -379,7 +380,7 @@ class EcpayClient:
                 data=params,
                 timeout=_CASHIER_REQUEST_TIMEOUT,
             )
-            if response.status_code == 403:
+            if response.status_code == HTTPStatus.FORBIDDEN:
                 raise EcpayRateLimitedError("ECPay refused calls that came too often")
             response.raise_for_status()
         except requests.exceptions.SSLError as error:
@@ -392,7 +393,7 @@ class EcpayClient:
         ) as error:
             raise EcpayUnavailableError(f"ECPay request failed: {error}") from error
         except requests.HTTPError as error:
-            if response.status_code >= 500:
+            if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
                 raise EcpayUnavailableError(f"ECPay request failed: {error}") from error
             raise EcpayApiError(f"ECPay request failed: {error}") from error
         except requests.RequestException as error:

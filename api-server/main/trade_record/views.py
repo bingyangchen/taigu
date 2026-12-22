@@ -1,5 +1,6 @@
 import json
 from datetime import date, datetime
+from http import HTTPStatus
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
@@ -30,10 +31,7 @@ _FUTURE_DEAL_DATE_MESSAGE = "Deal date must not be later than today"
 def create_or_list(request: HttpRequest) -> JsonResponse:
     if request.method == "GET":
         return _list(request)
-    elif request.method == "POST":
-        return _create(request)
-    else:
-        return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return _create(request)
 
 
 def _list(request: HttpRequest) -> JsonResponse:
@@ -112,16 +110,22 @@ def _create(request: HttpRequest) -> JsonResponse:
         or ((deal_quantity := payload.get("deal_quantity")) is None)
         or ((handling_fee := payload.get("handling_fee")) is None)
     ):
-        return JsonResponse({"message": "Data Not Sufficient"}, status=400)
+        return JsonResponse(
+            {"message": "Data Not Sufficient"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     if deal_price < 0:
-        return JsonResponse({"message": "Deal price must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Deal price must be positive"}, status=HTTPStatus.BAD_REQUEST
+        )
     if handling_fee < 0:
-        return JsonResponse({"message": "Handling fee must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Handling fee must be positive"}, status=HTTPStatus.BAD_REQUEST
+        )
     try:
         deal_date = _parse_deal_date(deal_time)
     except _InvalidDealDateError as error:
-        return JsonResponse({"message": str(error)}, status=400)
+        return JsonResponse({"message": str(error)}, status=HTTPStatus.BAD_REQUEST)
 
     try:
         assert_can_create_trade_record(request.user)
@@ -132,7 +136,9 @@ def _create(request: HttpRequest) -> JsonResponse:
     try:
         security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
-        return JsonResponse({"message": "Unknown Stock ID"}, status=400)
+        return JsonResponse(
+            {"message": "Unknown Stock ID"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     with transaction.atomic():
         record = TradeRecord.objects.create(
@@ -155,16 +161,13 @@ def _create(request: HttpRequest) -> JsonResponse:
 @require_login
 @rate_limit(rate=1)
 @require_http_methods(["POST", "DELETE"])
-def update_or_delete(request: HttpRequest, id: str | int) -> JsonResponse:
+def update_or_delete(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     if request.method == "POST":
-        return _update(request, id)
-    elif request.method == "DELETE":
-        return _delete(request, id)
-    else:
-        return JsonResponse({"message": "Method Not Allowed"}, status=405)
+        return _update(request, trade_record_id)
+    return _delete(request, trade_record_id)
 
 
-def _update(request: HttpRequest, id: str | int) -> JsonResponse:
+def _update(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     payload = json.loads(request.body)
 
     if (
@@ -174,25 +177,33 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
         or ((deal_quantity := payload.get("deal_quantity")) is None)
         or ((handling_fee := payload.get("handling_fee")) is None)
     ):
-        return JsonResponse({"message": "Data Not Sufficient"}, status=400)
+        return JsonResponse(
+            {"message": "Data Not Sufficient"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     if deal_price < 0:
-        return JsonResponse({"message": "Deal price must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Deal price must be positive"}, status=HTTPStatus.BAD_REQUEST
+        )
     if handling_fee < 0:
-        return JsonResponse({"message": "Handling fee must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Handling fee must be positive"}, status=HTTPStatus.BAD_REQUEST
+        )
     try:
         deal_date = _parse_deal_date(deal_time)
     except _InvalidDealDateError as error:
-        return JsonResponse({"message": str(error)}, status=400)
+        return JsonResponse({"message": str(error)}, status=HTTPStatus.BAD_REQUEST)
 
     try:
         security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
-        return JsonResponse({"message": "Unknown Stock ID"}, status=400)
+        return JsonResponse(
+            {"message": "Unknown Stock ID"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     with transaction.atomic():
         record = TradeRecord.objects.select_for_update().get(
-            pk=int(id), owner=request.user
+            pk=int(trade_record_id), owner=request.user
         )
         record.security = security
         record.deal_time = deal_date
@@ -209,10 +220,10 @@ def _update(request: HttpRequest, id: str | int) -> JsonResponse:
     return JsonResponse(_serialize_trade_record(record))
 
 
-def _delete(request: HttpRequest, id: str | int) -> JsonResponse:
+def _delete(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     with transaction.atomic():
         record = TradeRecord.objects.select_for_update().get(
-            pk=int(id), owner=request.user
+            pk=int(trade_record_id), owner=request.user
         )
         record_id = record.pk
         record.delete()

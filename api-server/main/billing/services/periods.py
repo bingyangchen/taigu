@@ -8,7 +8,7 @@ from main.billing.models import BillingInterval, BillingProfile, SubscriptionPay
 
 def get_period_end(first_paid_at: datetime, interval: str, period: int) -> datetime:
     """
-    Calculate the period end using Taiwan calendar dates.
+    Calculates the period end using Taiwan calendar dates.
 
     Adding calendar months or years in UTC can shift the billing date.
     For a first payment at 2026-10-01 02:00 UTC+8

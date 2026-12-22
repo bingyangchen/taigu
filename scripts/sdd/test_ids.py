@@ -132,9 +132,16 @@ def test_next_id_skips_an_id_that_main_deleted() -> None:
     assert make_next_id("DEMO-R1", used) == "DEMO-R1.4"
 
 
-@pytest.mark.parametrize("target", ["NOPE", "DEMO-R9", "demo"])
-def test_next_id_rejects_unknown_targets(target: str) -> None:
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize(
+    ("target", "message"),
+    [
+        ("NOPE", "No spec declares the prefix NOPE"),
+        ("DEMO-R9", "No spec has DEMO-R9"),
+        ("demo", "demo is neither a prefix"),
+    ],
+)
+def test_next_id_rejects_unknown_targets(target: str, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
         make_next_id(target, _make_usage("DEMO", {1: [1]}))
 
 
@@ -297,7 +304,7 @@ def test_rename_swaps_ids_and_carries_scenarios_with_their_requirement() -> None
     "pair", ["DEMO-R1=DEMO-R2.1", "DEMO-R1", "demo-R1=DEMO-R2", "DEMO-R1.1=DEMO-R1.x"]
 )
 def test_parse_mapping_rejects_malformed_pairs(pair: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="is not OLD=NEW"):
         parse_mapping([pair])
 
 

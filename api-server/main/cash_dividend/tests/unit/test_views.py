@@ -172,7 +172,7 @@ class TestCashDividendRecordListView:
         request = request_factory.get("/api/cash-dividends/?deal_times=invalid")
         request.user = user
 
-        with pytest.raises(ValueError):
+        with pytest.raises(json.JSONDecodeError):
             list_view(request)
 
     @patch("main.core.decorators.auth.require_login")
@@ -336,7 +336,7 @@ class TestCashDividendRecordCreateView:
         assert data["message"] == "Unknown Stock ID"
 
     def test_create_invalid_date_format(
-        self, request_factory: RequestFactory, user: User, security: Security
+        self, request_factory: RequestFactory, user: User
     ) -> None:
         payload = {"deal_time": "invalid-date", "sid": "1234", "cash_dividend": 1500}
 
@@ -347,7 +347,7 @@ class TestCashDividendRecordCreateView:
         )
         request.user = user
 
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="does not match format"):
             create(request)
 
 
@@ -395,7 +395,6 @@ class TestCashDividendRecordUpdateOrDeleteView:
         self,
         request_factory: RequestFactory,
         user: User,
-        security: Security,
         cash_dividend_record: CashDividendRecord,
     ) -> None:
         payload = {"deal_time": "2023-12-02", "sid": "1234", "cash_dividend": 2000}
@@ -528,10 +527,7 @@ class TestCashDividendRecordUpdateOrDeleteView:
 
     @pytest.mark.scenario("REC-R6.1")
     def test_delete_other_users_record(
-        self,
-        request_factory: RequestFactory,
-        security: Security,
-        cash_dividend_record: CashDividendRecord,
+        self, request_factory: RequestFactory, cash_dividend_record: CashDividendRecord
     ) -> None:
         other_user = User.objects.create_user(
             oauth_org=OAuthOrganization.GOOGLE,

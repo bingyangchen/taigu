@@ -1,4 +1,4 @@
-# ruff: noqa: ANN401
+import json
 from unittest.mock import Mock
 
 import pytest
@@ -44,8 +44,6 @@ class TestRequireLoginDecorator:
 
         assert isinstance(response, JsonResponse)
         assert response.status_code == 200
-        import json
-
         response_data = json.loads(response.content.decode("utf-8"))
         assert response_data["message"] == "success"
 
@@ -61,7 +59,5 @@ class TestRequireLoginDecorator:
 
         assert isinstance(response, JsonResponse)
         assert response.status_code == 401
-        import json
-
         response_data = json.loads(response.content.decode("utf-8"))
         assert response_data["message"] == "Login Required"

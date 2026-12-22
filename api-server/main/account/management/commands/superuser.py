@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from main.account.models import User
@@ -16,7 +18,7 @@ class Command(BaseCommand):
         remove_parser.add_argument("email", help="The user's email.")
         subparsers.add_parser("list", help="List the superusers.")
 
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
+    def handle(self, *args: Any, **options: Any) -> None:
         match options["subcommand"]:
             case "add":
                 self._set_superuser(options["email"], is_superuser=True)
