@@ -40,12 +40,12 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    ```
 
 4. Change 會改到 `docs/specs/` 底下的東西時，先在這個分支上修改 spec，讓它讀起來就是 change merge 之後的樣子：需求、情境、設計理由、術語、圖，以及 `architecture.md` 的段落，都照 `references/spec-conventions.md` 寫。
-   - 有兩種紀錄是例外，要等記錄的對象存在之後再寫：實測行為的紀錄，等你實測過再寫；程式碼新增機制的紀錄，等程式碼寫出來再寫。第 7 步的 review 會檢查這些紀錄。
+   - 有兩種紀錄是例外，要等記錄的對象存在之後再寫：實測行為的紀錄，等你實測過再寫；程式碼新增機制的紀錄，等程式碼寫出來再寫。
    - 只在 `references/spec-conventions.md`「設計理由」要求時才寫設計理由，而且不加「完整討論見」那一句。
    - 分支改了某個情境的名稱或刪掉某個情境時，同時改名或刪除測試上每個標註它的情境 ID，以及每個寫到它的 `tests/manual/` 段落。
 
-   這一步有改任何東西的話，就跑 doc review（見 `references/review.md`）；沒有的話，之後的 spec 修改由第 7 步的 doc review 檢查。Doc review 的輸入是：
-   - 第 3 步的指令讀到的兩則「使用者同意的內容」留言。最新一則用來檢查 spec 和程式碼有沒有照同意的內容寫，第一則用來看出同意的內容後來改了哪些地方。
+   這一步有改任何東西的話，就跑 doc review（見 `references/review.md`），輸入是：
+   - 第 3 步的指令讀到的兩則「使用者同意的內容」留言。最新一則用來檢查 spec 有沒有照同意的內容寫，第一則用來看出同意的內容後來改了哪些地方。
    - 分支在 `docs/specs/` 底下的修改。
    - 「做法」指定的設計稿（如果有的話）。
 
@@ -55,36 +55,4 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - `main` 有新的 commit 時，把 `main` merge 進分支。解完 spec 的衝突之後，如果結果會改變使用者同意的「Spec 變更」，照下一項處理。
    - 「做法」或「Spec 變更」需要改變時，照 `SKILL.md`「每條路徑都適用的規則」處理，並更新已同意的文字。
    - 發現這個 change 其實需要 plan 才有的好處時（見 `SKILL.md`「Plan 還是 Change」），停下來，照 `SKILL.md` 的描述建議改用 plan 路徑。
-6. 測試這個分支：
-   - 分支上新增或修改的每個情境，都要有測試或 `tests/manual/` 段落，驗證層級照 `references/spec-conventions.md` 的描述選。情境被改過的既有 `tests/manual/` 段落，也要更新步驟。
-   - Change 讓某個 `tests/manual/` 段落的步驟過時時，例如改了某個指令的名稱，在這個分支上更新那個段落。
-   - 照 `references/roadmap-conventions.md` 的描述更新 `roadmap.md`：刪掉這個 change 修掉的已知問題與完成的技術改善，並把第 3 步或 review 決定要記錄的問題或改善，記到「已知問題」或「技術改善」。如果某個被修掉的問題或完成的改善只記錄在另一個 open PR 的分支上，要告訴使用者，因為那個 PR merge 時還是會把它加進 `roadmap.md`。
-   - 照 `SKILL.md` 的規則跑 `make test`。
-   - 照 `SKILL.md` 的定義，跑分支上所有你能跑的手動檢查，失敗的先修好再往下做。檢查失敗而且你修不好時，停下來告訴使用者。
-   - 分支改變了畫面顯示的東西，也就是版面、狀態或文案時，依序做完以下的事，才進行第 7 步：
-     1. 告訴使用者哪些畫面改了，附上它們在 `https://local.taigu.tw` 的網址，等使用者說畫面微調完。
-     2. 讀使用者的修改。修改如果和 spec 或已同意的文字寫的不同，就在這個分支上更新 spec 和已同意的文字，讓它們和程式碼一致。
-     3. 替每個新增或修改的情境加上測試或 `tests/manual/` 段落。
-     4. 跑 `make test`。
-     5. 照 `SKILL.md` 的定義，再跑一次這些修改可能影響到的每項手動檢查。
-     6. 從使用者的修改找出畫面和「做法」指定的設計稿有哪些不同之處，並列在 PR 內文。
-7. 如果第 5 步開始之後，`docs/specs/` 又有修改，就從第 1 輪開始重新跑一次 doc review（見 `references/review.md`）。
-   - 範圍是分支在 `docs/specs/` 底下的修改，從第 5 步之前的最後一個 commit 算起。`main` 帶進來的修改，只有動到這個分支也改過的 spec 檔時才算。
-   - 輸入是第 4 步列的 doc review 輸入，再加上第 6 步找到的、每個畫面與設計稿的不同之處。
-
-   接著跑 code review（見 `references/review.md`），輸入是：
-   - 分支的修改。
-   - 兩則「使用者同意的內容」留言，用途和第 4 步的 doc review 一樣。
-   - 第 6 步找到的、每個畫面與設計稿的不同之處。
-8. Commit 並 push，確認 PR 的標題與內文符合以下規則，然後把 PR 標成 ready for review（`gh pr ready`）：
-   - 標題：`<English title>`。
-   - 內文：照 `templates/pr-change.md` 描述最終的狀態，並照 `SKILL.md`「每條路徑都適用的規則」對 PR 內文的要求寫。其他規則要求的段落也要加上，例如 PR 修改本 skill 時，`SKILL.md`「每條路徑都適用的規則」要求列出的 plan 清單。
-   - 內文不重述「做法」或「Spec 變更」。
-   - 「需要你注意的地方」只寫看 diff 看不出來的事，有以下幾種：
-     - 「做法」或「Spec 變更」和使用者原本同意的版本（第 3 步的第一則留言）不同，而且可能影響使用者要不要 merge 的地方。
-     - Change 改到在 prod 執行的程式碼、設定或 dependency，而這些東西也用在「Spec 變更」以外、spec 描述的行為上時，如果只看 diff 看不出那些行為為什麼不變，就寫出原因。
-     - 有風險或難以復原的操作，例如資料 migration，或前端與 API server 必須照特定順序部署。
-     - Merge 之後使用者要做的事。
-     - 為什麼選這個做法，而不是另一個看起來也可行的做法。
-     - 這個 PR 刪掉的 `tests/manual/` 段落原本檢查的事，如果現在沒有任何測試或其他段落檢查，就寫出來。
-   - 手動檢查清單就是 `SKILL.md` 描述的那一份。對應 `tests/manual/` 段落的項目，步驟與預期結果照那個段落寫。
+6. 照 `references/finish.md` 收尾。

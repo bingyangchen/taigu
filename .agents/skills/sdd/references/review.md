@@ -21,10 +21,7 @@ Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定�
 2. 把分支上的所有修改 commit 並 push，commit 訊息寫出是哪一種 review 的第幾輪，例如 `Doc review round 2`。這樣下一輪驗證 finding 有沒有解決時，用 `git diff <這個 commit>` 就能看到你的修正。
 3. 開全新的 sub-agent 來 review。Prompt 照 Code Review Loop 裡各個面向的範本寫，再加上流程指定的輸入，以及本檔要求交給 sub-agent 的內容。不要附上其他東西，例如你對這件工作的摘要或看法。
 4. 處理 finding。
-5. 如果程式碼已經寫出來，而且第 4 步改到了 spec、測試或程式碼，依序做以下的事：
-   1. 替新增或修改的情境補上測試或 `tests/manual/` 段落。
-   2. 跑 `make test`。
-   3. 再跑一次可能受影響的手動檢查。
+5. 如果程式碼已經寫出來，而且第 4 步改到了 spec、測試或程式碼，就照 `references/finish.md` 第 1 步和第 2 步，再檢查一次這些修改影響到的地方。
 
 分支的修改用以下指令取得：
 
@@ -72,7 +69,7 @@ Spec Review 檢查以下幾點：
 - 使用者看得到的新行為，只要 `references/spec-conventions.md` 允許寫進 spec，就有情境描述它。
 - 資料庫 migration 與 API 的修改，在前端和後端部署時間錯開的那段期間，也不會讓 prod 出錯。
 - 因為這次修改而過時的法律頁面，都換上了使用者同意的條文。
-- 畫面有設計稿畫出的每個狀態，文案也相同，使用者微調過的地方除外。
+- 畫面有設計稿畫出的每個狀態，文案也相同。以下地方可以和設計稿不同：使用者微調過的，以及分支上的 plan 或最新一則「使用者同意的內容」留言已經改掉的。
 - 在 plan 裡，程式碼和分支上的 plan 一致；在 change 裡，程式碼和最新一則「使用者同意的內容」留言一致。
 
 Standard Review 除了 `software-architect` 的標準，還要檢查以下幾點：
