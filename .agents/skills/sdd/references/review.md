@@ -3,7 +3,7 @@
 流程裡有以下兩種 review：
 
 - Doc review 檢查 spec 的修改寫得好不好，以及有沒有照 plan 或使用者同意的內容寫。
-- Code review 檢查程式碼寫得好不好，以及有沒有照 plan 或使用者同意的內容，還有分支上的 spec 做。
+- Code review 檢查程式碼寫得好不好，以及有沒有照分支上的 spec 做。Plan 或使用者同意的內容，也要一併比對。
 
 Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定。兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，每一輪都 review 完整的範圍。環境裡沒有這個 skill 時，停下來告訴使用者。
 
@@ -55,7 +55,7 @@ git fetch origin main && git diff $(git merge-base origin/main HEAD)
 
 Spec 的修改都沒有改變文字的意思時，例如修錯字，不用跑 doc review。
 
-除了流程指定的範圍，也要 review 和這些修改處理同一個輸入、狀態或術語的既有需求。
+除了流程指定的範圍，也要 review 相關的既有需求，也就是修改到的需求處理哪個輸入、狀態或術語，就把處理同一個東西的其他需求也一起看。
 
 Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下幾點：
 
@@ -63,9 +63,13 @@ Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下
 - 每個情境的「結果」都能從需求推導出來，也判斷得出有沒有達成。
 - 定義、圖與設計稿都和需求一致。
 - 需求符合 `product.md`、`ui-guidelines.md`，以及 `architecture.md` 與程式碼註解記錄的限制。
-- 該有的情境與圖都有，也沒有寫進不該寫的規則、情境或設計理由。
+- 該有的情境與圖都有。
+- Spec 裡沒有不該寫的規則、情境或設計理由。
 
-結果取決於瀏覽器或外部服務還沒實測過的行為時，不要把猜測寫成規則：寫 plan 時，把應該達到的結果寫在「做法要點」，留到實作時再實測；其他時候先實測再寫。
+結果取決於瀏覽器或外部服務還沒實測過的行為時，不要把猜測寫成規則：
+
+- 寫 plan 時，把應該達到的結果寫在「做法要點」，留到實作時再實測。
+- 其他時候先實測，再照實測到的行為寫 spec。
 
 ## Code Review
 

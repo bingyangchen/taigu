@@ -43,7 +43,7 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
      - 使用者核准之前要知道的事：對架構的影響，以及有風險或難以復原的操作（資料 migration、不相容的 API 變更，或前端與 API server 必須照特定順序部署）。
      - 實作需要知道、但只記錄在這段對話裡、spec 也沒寫的事，例如使用者提出的限制，或規劃時實測過的 library、瀏覽器或外部服務的行為。
      - 照 `SKILL.md` 的要求，寫出這個 plan 會讓哪些法律頁面過時，以及新的條文。
-   - 「還沒定案的問題」放第 4 步之後才出現的問題。請使用者核准之前，先把這些問題逐一問完，把每個答案寫進 spec 或 plan 裡它所屬的段落，讓這一段變成空的。
+   - 「還沒定案的問題」放第 4 步之後才出現的問題。開始第 7 步之前，先逐一問使用者這些問題，把每個答案寫進 spec 或 plan 裡它所屬的段落，讓這一段變成空的。
 6. 在這個分支上修改 spec 與 roadmap：
    - 修改 spec，讓它讀起來就是 plan 完成之後的樣子：需求、情境、設計理由、術語、圖，以及 `architecture.md` 的段落，都照 `references/spec-conventions.md` 寫。
    - 照 `references/roadmap-conventions.md`「Plan 或 Change 怎麼更新 Roadmap」更新 `roadmap.md`。這樣 plan 就不會把 roadmap 的修改留給實作階段。
