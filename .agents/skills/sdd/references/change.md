@@ -49,7 +49,7 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - 分支在 `docs/specs/` 底下的修改。
    - 「做法」指定的設計稿（如果有的話）。
 
-   處理 finding 的方式，照 `references/review.md`「處理 Finding」裡寫給 change 的規則。Doc review 停止、finding 也都處理完之後，用 `git commit --allow-empty -m "Finish the doc review of the spec changes"` commit 並 push，沒有新的修改也要 commit。第 7 步會從這個 commit 開始找後來的 spec 修改。
+   處理 finding 的方式，照 `references/review.md`「處理 Finding」裡寫給 change 的規則。
 
 5. 實作。實作期間適用以下規則：
    - `main` 有新的 commit 時，把 `main` merge 進分支。解完 spec 的衝突之後，如果結果會改變使用者同意的「Spec 變更」，照下一項的方式跟使用者重新談定文字。
@@ -66,13 +66,9 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
      2. 讀使用者的修改。修改如果改變了 spec 寫的行為或文案，經使用者同意後更新「Spec 變更」。
      3. 替每個新增或修改的情境加上測試或 `tests/manual/` 段落，再跑一次自動檢查，並照 `SKILL.md` 的定義，再跑一次這些修改可能影響到的每項手動檢查。
      4. 跟使用者確認，畫面和「做法」指定的設計稿有哪些不同之處是微調時改的。微調之後和設計稿不一樣的畫面，要列在 PR 內文。
-7. 分支改到 `docs/specs/` 底下的東西時，照下面第一個符合的情況，決定要不要跑 doc review（見 `references/review.md`）以及 review 的範圍：
-   - 第 4 步沒有跑過 doc review：範圍是分支在 `docs/specs/` 底下的所有修改。
-   - 第 4 步的 `Finish the doc review of the spec changes` commit 之後 merge 過 `main`，而且 `main` 帶進來的修改和這個分支動到同一份 spec 檔：範圍同樣是分支在 `docs/specs/` 底下的所有修改，因為兩邊的規則放在一起時可能互相矛盾。
-   - 這個分支在 `Finish the doc review of the spec changes` commit 之後，又改了 `docs/specs/` 底下的東西：範圍是這個 commit 之後的修改，不包括 `main` 帶進來的。
-   - 其他情況：不跑 doc review，因為第 4 步已經檢查過同樣的 spec 文字。
-
-   要跑的話，輸入是第 4 步列的那些，其中 spec 修改換成上面決定的範圍，再加上使用者在第 6 步確認的、每個畫面與設計稿的不同之處。
+7. 需要時先跑 doc review（見 `references/review.md`），輸入是第 4 步列的 doc review 輸入，再加上使用者在第 6 步確認的、每個畫面與設計稿的不同之處：
+   - 第 4 步跑過 doc review：最後一輪的 commit 之後，如果 `docs/specs/` 又有修改（從 `main` merge 進來的修改也算），就接著跑下一輪。
+   - 第 4 步沒有跑過 doc review：如果分支改了 `docs/specs/`，就從第 1 輪開始跑。
 
    接著跑 code review（見 `references/review.md`），輸入是：
    - 分支的修改。
