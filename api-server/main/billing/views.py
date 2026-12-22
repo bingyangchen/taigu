@@ -1,5 +1,6 @@
 import json
 import logging
+from http import HTTPStatus
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -56,12 +57,14 @@ def _start_subscription(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body or "{}")
     plan = payload.get("plan")
     if plan != Plan.STANDARD:
-        return JsonResponse({"message": "Unsupported subscription plan"}, status=400)
+        return JsonResponse(
+            {"message": "Unsupported subscription plan"}, status=HTTPStatus.BAD_REQUEST
+        )
     interval = payload.get("billing_interval", BillingInterval.MONTH)
     try:
         checkout = create_subscription_checkout(user=request.user, interval=interval)
     except (SubscriptionPaymentNotChargeableError, ValueError) as error:
-        return JsonResponse({"message": str(error)}, status=400)
+        return JsonResponse({"message": str(error)}, status=HTTPStatus.BAD_REQUEST)
     return JsonResponse(checkout)
 
 
@@ -72,10 +75,12 @@ def cancel_subscription(request: HttpRequest) -> JsonResponse:
     try:
         stop_auto_renewal(request.user)
     except SubscriptionNotRenewingError as error:
-        return JsonResponse({"message": str(error)}, status=400)
+        return JsonResponse({"message": str(error)}, status=HTTPStatus.BAD_REQUEST)
     except EcpayApiError as error:
         log_ecpay_error(logger, error, "Failed to stop ECPay auto-renewal")
-        return JsonResponse({"message": "綠界暫時無法處理，請稍後再試。"}, status=502)
+        return JsonResponse(
+            {"message": "綠界暫時無法處理，請稍後再試。"}, status=HTTPStatus.BAD_GATEWAY
+        )
     return JsonResponse({"subscription": serialize_entitlements(request.user)})
 
 
@@ -119,7 +124,7 @@ def ecpay_order_result(request: HttpRequest) -> HttpResponse:
         )
     except Exception:
         logger.exception("Failed to process ECPay OrderResultURL")
-    response = HttpResponse(status=303)
+    response = HttpResponse(status=HTTPStatus.SEE_OTHER)
     response["Location"] = get_ecpay_checkout_result_url()
     return response
 

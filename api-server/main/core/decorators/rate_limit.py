@@ -1,6 +1,7 @@
 import math
 from collections.abc import Callable
 from functools import wraps
+from http import HTTPStatus
 from typing import Any
 
 from django.http import HttpRequest, JsonResponse
@@ -88,7 +89,9 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
             allowed = LUA_SCRIPT(keys=[make_key(request)], args=[rate, capacity])
             if bool(int(allowed)):
                 return func(request, *args, **kwargs)
-            return JsonResponse({"message": "Rate Limit Exceeded"}, status=429)
+            return JsonResponse(
+                {"message": "Rate Limit Exceeded"}, status=HTTPStatus.TOO_MANY_REQUESTS
+            )
 
         return wrap
 

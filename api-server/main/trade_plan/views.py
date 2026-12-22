@@ -1,4 +1,5 @@
 import json
+from http import HTTPStatus
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest, JsonResponse
@@ -33,11 +34,16 @@ def create_trade_plan(request: HttpRequest) -> JsonResponse:
         or ((target_price := payload.get("target_price")) is None)
         or ((target_quantity := payload.get("target_quantity")) is None)
     ):
-        return JsonResponse({"message": "Data Not Sufficient"}, status=400)
+        return JsonResponse(
+            {"message": "Data Not Sufficient"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     target_quantity = int(target_quantity)
     if target_quantity < 0:
-        return JsonResponse({"message": "Target quantity must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Target quantity must be positive"},
+            status=HTTPStatus.BAD_REQUEST,
+        )
 
     try:
         assert_can_create_trade_plan(request.user)
@@ -47,7 +53,9 @@ def create_trade_plan(request: HttpRequest) -> JsonResponse:
     try:
         security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
-        return JsonResponse({"message": "Unknown Stock ID"}, status=400)
+        return JsonResponse(
+            {"message": "Unknown Stock ID"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     plan = TradePlan.objects.create(
         owner=request.user,
@@ -117,16 +125,23 @@ def _update_trade_plan(request: HttpRequest, trade_plan_id: str | int) -> JsonRe
         or ((target_price := payload.get("target_price")) is None)
         or ((target_quantity := payload.get("target_quantity")) is None)
     ):
-        return JsonResponse({"message": "Data Not Sufficient"}, status=400)
+        return JsonResponse(
+            {"message": "Data Not Sufficient"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     target_quantity = int(target_quantity)
     if target_quantity < 0:
-        return JsonResponse({"message": "Target quantity must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Target quantity must be positive"},
+            status=HTTPStatus.BAD_REQUEST,
+        )
 
     try:
         security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
-        return JsonResponse({"message": "Unknown Stock ID"}, status=400)
+        return JsonResponse(
+            {"message": "Unknown Stock ID"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     plan = TradePlan.objects.get(pk=int(trade_plan_id), owner=request.user)
     plan.security = security

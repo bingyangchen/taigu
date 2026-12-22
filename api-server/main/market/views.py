@@ -1,3 +1,5 @@
+from http import HTTPStatus
+
 from django.db.models import Q
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET
@@ -89,14 +91,16 @@ def _serialize_quote(security: Security) -> dict:
 def market_index_historical_prices(request: HttpRequest) -> JsonResponse:
     market = request.GET.get("market")
     if not market:
-        return JsonResponse({"error": "Missing market"}, status=400)
+        return JsonResponse({"error": "Missing market"}, status=HTTPStatus.BAD_REQUEST)
     if market not in Market.ALL:
-        return JsonResponse({"error": "Invalid market"}, status=400)
+        return JsonResponse({"error": "Invalid market"}, status=HTTPStatus.BAD_REQUEST)
 
     try:
         since_revision = int(request.GET.get("since_revision", 0))
     except ValueError:
-        return JsonResponse({"error": "Invalid since_revision"}, status=400)
+        return JsonResponse(
+            {"error": "Invalid since_revision"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     # Read before the closes, so a write committed in between is sent again
     # next time instead of being skipped.
@@ -117,10 +121,12 @@ def market_index_historical_prices(request: HttpRequest) -> JsonResponse:
 @rate_limit(rate=3)
 def intraday_prices(request: HttpRequest) -> JsonResponse:
     if not (sid := request.GET.get("sid")):
-        return JsonResponse({"error": "Missing sid"}, status=400)
+        return JsonResponse({"error": "Missing sid"}, status=HTTPStatus.BAD_REQUEST)
 
     if not Security.objects.filter(pk=sid).exists():
-        return JsonResponse({"error": "Unknown Stock ID"}, status=400)
+        return JsonResponse(
+            {"error": "Unknown Stock ID"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     if (cache_result := IntradayPricesCacheManager.get(sid)) is not None:
         data: dict = cache_result.model_dump()["data"]
@@ -158,10 +164,12 @@ def intraday_prices(request: HttpRequest) -> JsonResponse:
 @rate_limit(rate=3)
 def historical_prices(request: HttpRequest) -> JsonResponse:
     if not (sid := request.GET.get("sid")):
-        return JsonResponse({"error": "Missing sid"}, status=400)
+        return JsonResponse({"error": "Missing sid"}, status=HTTPStatus.BAD_REQUEST)
 
     if not Security.objects.filter(pk=sid).exists():
-        return JsonResponse({"error": "Unknown Stock ID"}, status=400)
+        return JsonResponse(
+            {"error": "Unknown Stock ID"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     result = {"data": []}
     for h in History.objects.filter(

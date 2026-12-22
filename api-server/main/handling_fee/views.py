@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from http import HTTPStatus
 
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_http_methods
@@ -35,15 +36,21 @@ def _create_discount(request: HttpRequest) -> JsonResponse:
     if (date := payload.get("date")) is None or (
         amount := payload.get("amount")
     ) is None:
-        return JsonResponse({"message": "Data Not Sufficient"}, status=400)
+        return JsonResponse(
+            {"message": "Data Not Sufficient"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     if amount < 0:
-        return JsonResponse({"message": "Amount must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Amount must be positive"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     try:
         date = datetime.strptime(str(date), "%Y-%m-%d").date()
     except ValueError:
-        return JsonResponse({"message": "Invalid Date Format"}, status=400)
+        return JsonResponse(
+            {"message": "Invalid Date Format"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     discount = HandlingFeeDiscountRecord.objects.create(
         owner=request.user, date=date, amount=amount, memo=payload.get("memo", "")
@@ -73,9 +80,13 @@ def _update_discount(request: HttpRequest, discount_id: str | int) -> JsonRespon
         try:
             date = datetime.strptime(str(date), "%Y-%m-%d").date()
         except ValueError:
-            return JsonResponse({"message": "Invalid Date Format"}, status=400)
+            return JsonResponse(
+                {"message": "Invalid Date Format"}, status=HTTPStatus.BAD_REQUEST
+            )
     if (amount := payload.get("amount")) is not None and amount < 0:
-        return JsonResponse({"message": "Amount must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Amount must be positive"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     discount = HandlingFeeDiscountRecord.objects.get(
         pk=int(discount_id), owner=request.user

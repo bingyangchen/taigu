@@ -1,5 +1,6 @@
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
+from http import HTTPStatus
 from typing import Literal
 
 from django.db.models import Sum
@@ -77,7 +78,7 @@ class QuotaExceededError(Exception):
                 "resource": self.resource,
                 "message": self.message,
             },
-            status=402,
+            status=HTTPStatus.PAYMENT_REQUIRED,
         )
 
 

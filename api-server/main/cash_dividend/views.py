@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from http import HTTPStatus
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest, JsonResponse
@@ -66,12 +67,16 @@ def _create(request: HttpRequest) -> JsonResponse:
         or (not (sid := payload.get("sid")))
         or ((cash_dividend := payload.get("cash_dividend")) is None)
     ):
-        return JsonResponse({"message": "Data Not Sufficient"}, status=400)
+        return JsonResponse(
+            {"message": "Data Not Sufficient"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     deal_time = datetime.strptime(str(deal_time), "%Y-%m-%d").date()
     cash_dividend = int(cash_dividend)
     if cash_dividend < 0:
-        return JsonResponse({"message": "Cash dividend must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Cash dividend must be positive"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     try:
         assert_can_create_cash_dividend_record(request.user)
@@ -81,7 +86,9 @@ def _create(request: HttpRequest) -> JsonResponse:
     try:
         security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
-        return JsonResponse({"message": "Unknown Stock ID"}, status=400)
+        return JsonResponse(
+            {"message": "Unknown Stock ID"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     record = CashDividendRecord.objects.create(
         owner=request.user,
@@ -118,16 +125,22 @@ def _update(request: HttpRequest, cash_dividend_record_id: str | int) -> JsonRes
         or (not (sid := payload.get("sid")))
         or ((cash_dividend := payload.get("cash_dividend")) is None)
     ):
-        return JsonResponse({"message": "Data Not Sufficient"}, status=400)
+        return JsonResponse(
+            {"message": "Data Not Sufficient"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     cash_dividend = int(cash_dividend)
     if cash_dividend < 0:
-        return JsonResponse({"message": "Cash dividend must be positive"}, status=400)
+        return JsonResponse(
+            {"message": "Cash dividend must be positive"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     try:
         security = Security.objects.get(pk=str(sid))
     except ObjectDoesNotExist:
-        return JsonResponse({"message": "Unknown Stock ID"}, status=400)
+        return JsonResponse(
+            {"message": "Unknown Stock ID"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     record = CashDividendRecord.objects.get(
         pk=int(cash_dividend_record_id), owner=request.user

@@ -1,4 +1,5 @@
 import json
+from http import HTTPStatus
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest, JsonResponse
@@ -19,7 +20,9 @@ def update_or_create_stock_memo(request: HttpRequest, sid: str) -> JsonResponse:
     try:
         security = Security.objects.get(pk=sid)
     except ObjectDoesNotExist:
-        return JsonResponse({"message": "Unknown Stock ID"}, status=400)
+        return JsonResponse(
+            {"message": "Unknown Stock ID"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     memo, _created = StockMemo.objects.update_or_create(
         owner=request.user, security=security, defaults={"note": note}
@@ -40,7 +43,9 @@ def update_or_create_stock_memo(request: HttpRequest, sid: str) -> JsonResponse:
 def list_company_info(request: HttpRequest) -> JsonResponse:
     sids = [sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid]
     if not sids:
-        return JsonResponse({"message": "sids is required."}, status=400)
+        return JsonResponse(
+            {"message": "sids is required."}, status=HTTPStatus.BAD_REQUEST
+        )
 
     security_query_set = Security.objects.prefetch_related("material_facts").filter(
         pk__in=sids
