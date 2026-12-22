@@ -6,10 +6,9 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
 
 1. 讓分支跟上 `main`：
    - 分支從 `main` 分出來之後，如果 `main` 又有新的 commit，就把 `main` merge 進來。絕對不要 rebase。
-   - 提醒使用者：GitHub 提供更新分支的按鈕時，只能選「Update with merge commit」。
    - 如果 spec 檔有 merge 衝突，表示 `main` 和 plan 對不上，解衝突就等於修改 plan，要照第 3 步處理。
 2. 照分支上的 spec 寫程式碼。Plan「設計稿」段落列出的畫面，照 `product-designer` skill 說的方式，依設計稿一個一個做出來。
-3. 發現 plan 或 spec 寫錯，或有更好的做法時，照 `SKILL.md`「每條路徑都適用的規則」處理，並在這個分支上更新 plan 和 spec。核准 commit 之後，plan 或 spec 的任何修改都算偏差；哪些偏差要讓使用者知道，第 7 步會列出來。
+3. 發現 plan 或 spec 寫錯，或有更好的做法時，照 `SKILL.md`「每條路徑都適用的規則」處理，並在這個分支上更新 plan 和 spec。核准 commit 之後，plan 或 spec 的任何修改都算偏差（第 7 步會列哪些偏差要讓使用者知道）。
 4. 測試這個分支：
    - 分支上新增或修改的情境，每個都要有測試或 `tests/manual/` 段落，驗證層級照 `references/spec-conventions.md` 選。測試照 `references/spec-conventions.md` 的格式標註情境 ID。`tests/manual/` 段落的步驟要照實際做出來的東西寫，預期結果則從情境來。
    - 既有的 `tests/manual/` 段落，如果它的情境被改過，步驟也要跟著更新。

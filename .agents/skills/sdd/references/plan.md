@@ -56,7 +56,7 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
 8. 如果分支從 `main` 分出來之後，`main` 又有新的 commit，就把 `main` merge 進分支（絕對不要 rebase）。Spec 檔的衝突要當成修改 plan 來解。
 9. Commit 並 push。PR 的標題與內文要符合以下規則：
     - 標題：`[NNNN] <English title>`。
-    - 內文：plan 的「目標」那一段。不要連到 plan 檔。
+    - 內文：plan 的「目標」那一段。不須要在以連結的方式連到 plan 檔。
 
     PR 要維持 draft，直到實作完成。Push 之後，告訴使用者 plan 寫好了，等使用者核准。
 
