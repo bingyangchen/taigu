@@ -101,7 +101,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
   - 問題沒辦法解決，或不是這個分支造成的：停下來告訴使用者。
 - 每個 PR merge 之後，`main` 都必須能正常運作。Plan 和 change 都沒有大小上限，也不必拆成好幾個 PR；要拆的話，拆出來的每個 PR 都要能單獨上線。
 - 本節的規則規範的是 PR 的內容，不是 commit 的結構。人類開發者（包括使用者）可以在任何分支上 commit，commit 的數量與順序都不重要。
-- `make test` 會跑所有自動化測試，以及 lint、格式、拼字和情境檢查。判斷有沒有通過時，照以下規則：
+- `make test` 會跑所有自動測試，以及 lint、格式、拼字和情境檢查。判斷有沒有通過時，照以下規則：
   - 每項檢查都跑完、沒有報錯，才算通過。
   - 有情境既沒有測試、也沒有 `tests/manual/` 段落時，不算通過。情境檢查在本機遇到這種情境只會發出 warning（見 `references/spec-conventions.md`），exit code 仍然是 0，所以要看它的輸出。`main` 上不會有這種情境，所以回報出來的每一個都是這個分支造成的。例外是 plan 的分支在實作之前：它新增的情境會等到實作時才補上測試。
   - 其他工具的 warning：
