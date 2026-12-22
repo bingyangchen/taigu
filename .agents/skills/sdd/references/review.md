@@ -17,7 +17,7 @@ Review 的範圍，以及要給 sub-agent 哪些輸入，寫在要求你跑 revi
 2. 把分支上的所有修改 commit 並 push。Commit 訊息寫出是哪一種 review 的第幾輪，例如 `Doc review round 2`。下一輪要驗證 finding 有沒有解決時，用 `git diff <這個 commit>` 就能看到你的修正。
 3. 開全新的 sub-agent 來 review。Prompt 只寫以下內容，不要附上你對這件工作的摘要或看法：
    - Code Review Loop 裡 Standard Review、Spec Review 或 Verification 的範本。
-   - 要求你跑 review 的步驟所指定的範圍與輸入。
+   - 要求你跑 review 的步驟所指定的範圍與輸入。Doc review 的範圍還要加上下面「Doc Review」說的既有需求。
    - 下面「Prompt 要寫進哪些規則」，以及「Doc Review」或「Code Review」列出的檢查項目。
 4. 處理 finding。
 5. 如果程式碼已經寫出來，而且第 4 步改到了 spec、測試或程式碼，就照 `references/finish.md` 第 1 步和第 2 步，再檢查一次這些修改影響到的地方。
@@ -42,7 +42,7 @@ Standard Review 和 Spec Review 的 prompt 都要寫進以下幾點：
 
 - 動手修之前，先查文件與程式碼，確認 finding 是對的。
 - 能靠刪除或改寫既有的文字解決，就不要新增規則。
-- 有些 finding 是既有問題，也就是不是這個分支造成的，在 `main` 上同樣會發生。依情況處理：
+- 有些 finding 是既有問題，也就是出在分支沒有新增或改寫的地方，而且在 `main` 上同樣會發生。依情況處理：
   - 問題就在這次本來要改的段落或函式裡，而且不難修：在這次一起修。
   - 其他情況：照 `references/roadmap-conventions.md` 記到這個分支的 `roadmap.md`。
 
@@ -50,7 +50,7 @@ Standard Review 和 Spec Review 的 prompt 都要寫進以下幾點：
 
 如果 spec 的修改都沒有改變文字的意思，例如只是修錯字，就不用跑 doc review。
 
-既有的需求如果和這次修改的規則用到相同的輸入、狀態或術語，也要一起 review。
+除了步驟指定的範圍，有些既有需求也要一起 review，也就是和這次修改的規則用到相同輸入、狀態或術語的那些。
 
 Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下幾點：
 
@@ -61,7 +61,7 @@ Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下
 - 該有的情境與圖都有。
 - Spec 裡沒有不該寫的規則、情境或設計理由。
 
-處理 finding 時，你可能會發現某條規則的結果要看瀏覽器或外部服務怎麼運作，但還沒有人實測過。這時不要把猜測寫成 spec 的規則：
+不論什麼時候改 spec，如果某條規則的結果要看瀏覽器或外部服務怎麼運作，而且還沒實測過，就不要把猜測寫成規則：
 
 - 寫 plan 時，把應該達到的結果寫在「做法要點」，留到實作時再實測。
 - 其他時候先實測，再照實測到的行為寫 spec。
