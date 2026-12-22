@@ -41,8 +41,6 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
 
 4. Change 會改到 `docs/specs/` 底下的東西時，先在這個分支上修改 spec，讓它讀起來就是 change merge 之後的樣子：需求、情境、設計理由、術語、圖，以及 `architecture.md` 的段落，都照 `references/spec-conventions.md` 寫。
    - 有兩種紀錄是例外，要等記錄的對象存在之後再寫：實測行為的紀錄，等你實測過再寫；程式碼新增機制的紀錄，等程式碼寫出來再寫。
-   - 只在 `references/spec-conventions.md`「設計理由」要求時才寫設計理由，而且不加「完整討論見」那一句。
-   - 分支改了某個情境的名稱或刪掉某個情境時，同時改名或刪除測試上每個標註它的情境 ID，以及每個寫到它的 `tests/manual/` 段落。
 
    這一步有改任何東西的話，就跑 doc review（見 `references/review.md`），輸入是：
    - 第 3 步的指令讀到的兩則「使用者同意的內容」留言。最新一則用來檢查 spec 有沒有照同意的內容寫，第一則用來看出同意的內容後來改了哪些地方。
@@ -54,5 +52,5 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
 5. 實作。實作期間適用以下規則：
    - `main` 有新的 commit 時，把 `main` merge 進分支。解完 spec 的衝突之後，如果結果會改變使用者同意的「Spec 變更」，照下一項處理。
    - 「做法」或「Spec 變更」需要改變時，照 `SKILL.md`「每條路徑都適用的規則」處理，並更新已同意的文字。
-   - 發現這個 change 其實需要 plan 才有的好處時（見 `SKILL.md`「Plan 還是 Change」），停下來，照 `SKILL.md` 的描述建議改用 plan 路徑。
+   - 實作到一半才出現 `SKILL.md`「Plan 還是 Change」列的訊號時，停下來，建議改用 plan 路徑。
 6. 照 `references/finish.md` 收尾。
