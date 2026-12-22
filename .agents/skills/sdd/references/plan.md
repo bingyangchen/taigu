@@ -18,14 +18,14 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
 ## 撰寫 Plan
 
 1. 讀文件，並談定路徑：
-   - 讀 `product.md`、`architecture.md`、每份受影響的 spec、`roadmap.md`，以及 `gh pr list --state open` 列出的 open PR 清單。Open PR 可能在自己分支的 `roadmap.md` 新增了「已知問題」或「技術改善」，這些內容也要看。Plan 會新增或修改畫面或 UI 文案時，也要讀 `ui-guidelines.md`。
+   - 照 `SKILL.md`「建議路徑」列的項目，讀 plan 會碰到的東西。Open PR 可能在自己分支的 `roadmap.md` 新增了「已知問題」或「技術改善」，這些內容也要看。
    - 使用者沒有指定要選 plan 時，先照 `SKILL.md`「選擇路徑」的描述跟使用者談定路徑。
 2. 決定 ID：
    - 用 `scripts/sdd/ids.sh next-plan` 取得 plan 的 ID。
    - 之後如果 `scripts/sdd/ids.sh check` 回報別的 plan 也用了這個 ID，就換成它給的 ID。要改的有：
      - plan 的檔名與 `id`。
      - PR 標題。
-     - 分支名稱，只在分支沒有 open PR 時才改（見 `SKILL.md`「每條路徑都適用的規則」）。
+     - 分支名稱，只在分支沒有 open PR 時才改。
      - 這個 plan 寫的設計理由裡，連到封存的 plan 的連結與路徑。
 3. 建立分支與 plan 檔：
    - 從最新的 `main` 開 `plan/NNNN-slug` 分支。
@@ -47,13 +47,10 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
 6. 在這個分支上修改 spec 與 roadmap：
    - 修改 spec，讓它讀起來就是 plan 完成之後的樣子：需求、情境、設計理由、術語、圖，以及 `architecture.md` 的段落，都照 `references/spec-conventions.md` 寫。
    - 照 `references/roadmap-conventions.md`「Plan 或 Change 怎麼更新 Roadmap」更新 `roadmap.md`。
-   - 設計理由只在 `references/spec-conventions.md`「設計理由」要求時才寫，位置是 `references/spec-conventions.md` 規定記錄那個決策的地方，緊接在設計理由要解釋的內容後面。應該寫在程式碼註解裡的設計理由，留到實作階段再寫。設計理由裡連到封存 plan 的連結，要等實作階段把 plan 封存之後才會有效。
-   - 程式碼、測試，以及 `tests/manual/` 裡的步驟，都留給實作階段寫或更新。
-   - 上一點有一個例外：以下情況要在這一步就改好標註既有情境的測試與 `tests/manual/` 段落：
-     - 分支改了某個情境的名稱時，也改掉這個情境的 `tests/manual/` 段落標題。
-     - 分支刪掉某個情境，或因為情境的需求搬到拆出去的 spec 而重新編號時，刪掉或改名測試上每個標註它的情境 ID，以及每個寫到它的 `tests/manual/` 段落。
+   - 應該寫在程式碼註解裡的設計理由，留到實作階段再寫。設計理由裡連到封存 plan 的連結，要等實作階段把 plan 封存之後才會有效。
+   - 程式碼、測試，以及 `tests/manual/` 裡的步驟，都留給實作階段寫或更新。例外是情境改名、刪除或換 ID 時，照 `references/spec-conventions.md`「驗證情境」馬上更新或刪除測試上的標註與段落。
 7. 跑 doc review（見 `references/review.md`）。Review 的範圍是分支在 `docs/specs/` 底下的修改，輸入是 plan 檔、這些 spec 修改，以及 plan「設計稿」段落列出的設計稿。
-8. 如果分支從 `main` 分出來之後，`main` 又有新的 commit，就把 `main` merge 進分支（絕對不要 rebase）。Spec 檔的衝突要當成修改 plan 來解。
+8. 如果分支從 `main` 分出來之後，`main` 又有新的 commit，就把 `main` merge 進分支（不要用 rebase 的）。Spec 檔的衝突要當成修改 plan 來解。
 9. 照 `references/finish.md` 的規則跑 `make test`，再 commit 並 push。PR 的標題與內文要符合以下規則：
     - 標題：`[NNNN] <English title>`。
     - 內文：plan 的「目標」那一段。不需要放 plan 檔的連結。

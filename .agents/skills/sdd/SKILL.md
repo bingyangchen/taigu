@@ -28,30 +28,15 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 ### Plan 還是 Change
 
-和 change 比起來，plan 多了以下好處：
+出現以下任一訊號時，通常建議選 plan：
 
-- 使用者在任何程式碼寫出來之前，就核准了 spec 文字與每個決策，所以就算方向錯了，損失的也只是文件。
-- 實作的人手上只有文件。規劃時的對話會憑記憶補上的缺口，因此會在 plan 還能修改時就暴露出來。
-- 後來的 agent 可能想重新討論的決策，plan 的「決策」段落都保留了完整的討論，spec 裡的設計理由也連到那裡。
+- 工作會導致須要在 docs/specs/capabilities/ 底下新增一個 capability file。
+- 工作是要交付 roadmap 裡的某個「功能願景」。
+- 工作會改變架構。例如服務、部署、data model，或 `architecture.md` 記錄的限制。
+- 工作包含有風險或難以復原的操作。例如資料 migration、不相容的 API 變更，或前端與 API server 必須照特定順序部署。
+- Spec 的修改橫跨好幾項 capabilities。
 
-代價是要開兩個 session、使用者要停下來處理兩次，而且核准之前要跑 doc review。工作需要上面這些好處時，就建議選 plan。出現以下訊號時，通常就是需要：
-
-- 工作會新增一項能力，也就是新的 spec 檔，或要交付 roadmap「功能願景」裡的某個階段。
-- 工作會改變架構，例如服務、部署、data model，或 `architecture.md` 記錄的限制。
-- 工作包含有風險或難以復原的操作，例如資料 migration、不相容的 API 變更，或前端與 API server 必須照特定順序部署。
-- 工作會留下需要使用者決定、而且各個選項都有取捨的問題，之後的 agent 可能又會提出來，值得把討論留下來。
-- Spec 的修改橫跨好幾項能力，或多到使用者沒辦法在一則訊息裡看完並同意。
-
-沒有任何訊號時就建議選 change，不論工作有沒有改變 spec 描述的行為，例如：
-
-- 在一項能力裡新增一條規則。
-- 修 bug。
-- 重構或改善效能。
-- 修改開發工具或 CI 設定。
-- 升級 dependency。
-- 修改畫面上的細節，而且 `references/spec-conventions.md` 規定這種細節不寫進 spec。
-
-判斷不出來時，建議選 plan，並說明是什麼讓你拿不定主意。
+沒有任何訊號時就建議選 change，不論工作有沒有改變 spec 描述的行為。判斷不出來時，建議選 plan，並說明是什麼讓你拿不定主意。
 
 要修正的行為如果還沒有任何 spec 需求涵蓋，而且 `references/spec-conventions.md` 允許寫進 spec，那麼不論選哪條路徑，都要把相應的規則與情境加進 spec。
 
@@ -72,7 +57,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 ### 換路徑
 
-工作做到一半，發現另一條路徑比較適合時，就建議換。使用者同意之後，在同一個分支上照新的路徑繼續做，已經完成的東西都保留，例如 spec 的修改、程式碼，以及使用者給過的答案。分支還沒開 PR 時，照新路徑的命名方式替分支改名；已經開了 PR，就照「每條路徑都適用的規則」保留原本的名稱。
+工作做到一半，發現另一條路徑比較適合時，就建議換。使用者同意之後，在同一個分支上照新的路徑繼續做，已經完成的東西都保留，例如 spec 的修改、程式碼，以及使用者給過的答案。分支還沒開 PR 時，照新路徑的命名方式替分支改名。
 
 ## 釐清還沒定案的問題
 
@@ -81,30 +66,22 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - 使用者的要求裡不清楚的地方。
 - 從文件、程式碼與最佳實踐都找不到答案的選擇。
 
-清單是空的就直接往下做，不用問使用者任何問題。否則用 `grilling` skill 跟使用者逐項釐清；環境裡沒有這個 skill 時，就直接問。釐清時要注意：
+清單是空的就直接往下做，不用問使用者任何問題。否則用 `grilling` skill 跟使用者逐項釐清。釐清時要注意：
 
 - 只問清單上的項目。事實自己查；文件或最佳實踐已經有答案的事，自己決定。
 - 清單上的項目都釐清了就停，即使照 `grilling` skill 的做法還會繼續往下追問。
-- 每個答案都寫在流程指定的地方。
 
 ## 每條路徑都適用的規則
 
-- 絕對不要 push 到 `main`，也絕對不要 merge PR。PR 由使用者 merge，merge 就代表使用者核准。
-- 使用者同意 plan 或 change 之後，spec、plan（或 change 已同意的文字）與 PR 內文都要和實作保持一致。發現實作需要和同意的版本不同時：
-  - 有一個做法明顯比較好，而且沒有風險，就直接照做。各個選項都有取捨，或做法有風險時，才先問使用者，並附上你的建議。
-  - 在同一個分支上更新受影響的 spec、plan（或 change 已同意的文字）與 PR 內文。
+- 絕對不要 push 到 `main`，也絕對不要 merge PR，PR 一律由使用者 merge。
+- 使用者同意 plan 或 change 之後，spec、plan（或 change 已同意的文字），以及 PR 的標題與內文，都要和實作保持一致。
+- 實作需要和使用者同意的版本不同時，如果有一個做法明顯比較好，而且沒有風險，就直接照做。各個選項都有取捨，或做法有風險時，才先問使用者，並附上你的建議。
 - 分支有 open PR 時，絕對不要改分支名稱。
 - 分支上有 plan 時，絕對不要 rebase 或 force-push，而是把 `main` merge 進來；在 GitHub 上也只能用「Update with merge commit」。
-- 只要你認為一段工作完成了，就 commit 並 push，不用等使用者指示。每一輪 review（doc review 或 code review）開始之前也要這麼做，詳見 `references/review.md`。
-- 分支第一次 push 時，用 draft 開 PR（`gh pr create --draft`）。PR 只在流程指定的時候離開 draft。
-- 每次開 PR 都要告訴使用者。
-- 每個 PR merge 之後，`main` 都必須能正常運作。Plan 和 change 都沒有大小上限，也不必拆成好幾個 PR；要拆的話，拆出來的每個 PR 都要能單獨上線。
-- 本節的規則規範的是 PR 的內容，不是 commit 的結構。人類開發者（包括使用者）可以在任何分支上 commit，commit 的數量與順序都不重要。
-- 你開的每個 PR 都要 assign 給要你做這件工作的使用者：`gh pr create --assignee @me`，`@me` 會解析成 `gh` 登入的帳號。`gh` 登入的是 bot 或其他人時，問使用者要 assign 給誰。
-- 每次 push 新內容到有 open PR 的分支時，檢查 PR 的標題與內文是否還符合分支目前的狀態，不符合就更新。
+- 只要你認為一段工作完成了，就 commit 並 push，不用等使用者指示。
+- 分支第一次 push 時，用 `gh pr create --draft --assignee @me` 開 PR，並告訴使用者。PR 只在流程指定的時候離開 draft。
 - 每次更新 PR 標題或內文之前，都要先從 GitHub 抓最新的版本（`gh pr view <number> --json title,body`），看看那個版本有沒有新增一些你需要知道的資訊。
-- 除非使用者明確要求，絕對不要修改 `product.md` 裡的定位、目標使用者、範圍與不做的事，也不要修改 `ui-guidelines.md`。
-- Plan 或 change 會和 `product.md` 的定位、目標使用者、範圍、不做的事，或和 `ui-guidelines.md` 衝突時，停下來告訴使用者。
-- `product.md` 的定位、目標使用者、範圍或不做的事用到的術語，要和用到它的那段文字一起加進術語表。除此之外，新增或修改術語表的內容，都算是 plan 或 change 分支上的 spec 修改。
-- 修改本 skill 或它的 templates 時，如果改變了 plan 必須包含的內容，或 plan 必須通過的 review，要在這次修改的 PR 內文列出目前所有 open PR 裡的 plan，並寫出使用者對每個 plan 的決定：照新規則更新，或維持原樣。要更新的 plan，在它自己的分支上照 `references/plan.md` 修改 plan 的方式更新，這會讓已核准的 plan 回到使用者手上重新核准。如果某個 plan 從來沒通過新規則要求的某種 review，就像對待新的 plan 一樣完整跑那種 review，而不是只 review 修改過的部分。
+- Plan 和 change 都沒有大小上限，如果適合放在一起就不必硬拆；要拆的話，每個 PR merge 之後，`main` 都要能正常運作。
+- 除非使用者明確要求，否則絕對不要擅自修改 `ui-guidelines.md`，以及 `product.md` 裡的定位、目標使用者、範圍與不做的事。Plan 或 change 會和它們衝突時，停下來告訴使用者。
+- 修改本 skill 或它的 templates 時，如果改變了 plan 必須包含的內容，或 plan 必須通過的 review，就問使用者 open PR 裡的每個 plan 要不要照新規則更新。
 - 語言：spec、plan、roadmap、PR 內文與 `tests/manual/` 用繁體中文（台灣用語）寫。PR 標題、檔名、frontmatter 的 key 與 value、需求 ID、情境 ID、分支名稱與 Mermaid 的 node ID 用英文。

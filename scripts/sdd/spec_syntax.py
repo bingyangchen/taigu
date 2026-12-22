@@ -1,6 +1,6 @@
 """
-Reads the spec syntax that .agents/skills/sdd/references/spec-conventions.md defines,
-for the scripts in scripts/sdd/, so that they all read a spec the same way.
+Defines the spec syntax that .agents/skills/sdd/templates/spec.md shows, for the scripts
+in scripts/sdd/, so that they all read a spec the same way.
 """
 
 import re
