@@ -5,7 +5,7 @@
 - **Doc review**：檢查 spec 的修改寫得好不好，以及有沒有照 plan 或使用者同意的內容寫。
 - **Code review**：檢查程式碼寫得好不好，以及有沒有照分支上的 spec 做。也要和 plan 或使用者同意的內容比對。
 
-兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑。每一輪都由不同的 sub-agent 分別做 Standard Review（寫得好不好）和 Spec Review（有沒有照該照的內容做），而且都要 review 完整的範圍。
+兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，每一輪都要 review 完整的範圍。上面說的「寫得好不好」由 Loop 裡的 Standard Review 檢查，「有沒有照著寫或照著做」由 Spec Review 檢查。
 
 Review 的範圍，以及要給 sub-agent 哪些輸入，寫在要求你跑 review 的那個步驟裡。
 

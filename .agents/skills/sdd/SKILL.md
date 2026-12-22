@@ -7,9 +7,9 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 只要你的修改會改變 spec 描述的行為，就要在同一個 PR 裡一起改 spec。
 
-本檔寫的是每件工作都要知道的事：怎麼選路徑，以及不管選哪條路徑都要遵守的規則。其他內容放在 `references/`，先依下表找到現在該讀的檔案，整份讀完再動手。如果對話被壓縮過，記不得原文了，就再讀一次。
+本檔寫的是每件工作都要知道的事：怎麼選工作流程，以及不管選哪一種都要遵守的規則。其他內容放在 `references/`，先依下表找到現在該讀的檔案，整份讀完再動手。如果對話被壓縮過，記不得原文了，就再讀一次。
 
-`references/` 與 `templates/` 開頭的路徑，都從本 skill 的目錄算起。其他路徑從 repo 的根目錄算起。
+`references/` 與 `templates/` 開頭的檔案路徑，從本 skill 的目錄算起；`docs/`、`scripts/` 等其他目錄開頭的，從 repo 的根目錄算起。只寫檔名的文件，例如 `product.md`、`roadmap.md`，位置見 `references/document-model.md`。
 
 <!-- prettier-ignore -->
 | 檔案 | 什麼時候要先讀 |
@@ -23,9 +23,9 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 | `references/spec-conventions.md` | 改 `docs/specs/` 或 `tests/manual/` 之前；替情境寫測試之前；寫程式碼註解來說明實測行為，或程式碼必須維持的技術決策、限制或機制之前 |
 | `references/roadmap-conventions.md` | 改 `docs/plans/roadmap.md` 之前 |
 
-## 選擇路徑
+## 選擇工作流程
 
-每件工作都從下面兩條路徑選一條。選哪一條要看「Plan 還是 Change」列的訊號，而不是看工作有沒有動到 spec。
+每件工作都要從下面兩種工作流程中選一種。選哪一種要看「Plan 還是 Change」列的訊號，而不是看工作有沒有動到 spec。
 
 - **Plan**：分成兩個 session 做。第一個 session 在分支上寫好 plan，並修改 spec。使用者核准之後，才由另一個沒有參與寫 plan 的 session，在同一個 PR 裡寫程式碼。核准之前要通過 doc review，PR 離開 draft 之前要通過 code review。寫 plan 時讀 `references/plan.md`，實作時讀 `references/implement.md`。
 - **Change**：在一個 session 裡做完。先用文字跟使用者講清楚問題、原因、做法，以及 spec 要怎麼改，使用者同意之後才開始改 spec、寫程式碼。PR 離開 draft 之前，spec 與程式碼都要通過獨立的 review。讀 `references/change.md`。
@@ -42,11 +42,11 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 這些訊號都沒有出現時，就建議選 change，即使工作會改變 spec 描述的行為也一樣。判斷不出來時，建議選 plan，並告訴使用者你在猶豫什麼。
 
-不管選哪條路徑，如果你要修正的行為還沒有任何 spec 寫過，就把規則與情境補進去。`references/spec-conventions.md` 規定不寫進 spec 的行為除外。
+不管選哪一種工作流程，如果你要修正的行為還沒有任何 spec 寫過，就把規則與情境補進去。`references/spec-conventions.md` 規定不寫進 spec 的行為除外。
 
-### 建議路徑
+### 向使用者建議工作流程
 
-建議路徑之前，先讀這件工作會碰到的東西：
+提出建議之前，先讀這件工作會碰到的東西：
 
 - 程式碼。
 - 每份描述到相關行為的 spec。
@@ -54,14 +54,14 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - `ui-guidelines.md`（工作會改變畫面或 UI 文案時）。
 - 目前的 open PR（`gh pr list --state open`）。
 
-讀完之後，用一兩句話告訴使用者你建議哪條路徑、看到了哪些訊號。等使用者同意，再開始釐清還沒定案的問題。以下情況例外：
+讀完之後，用一兩句話告訴使用者你建議哪一種工作流程、看到了哪些訊號。等使用者同意，再開始釐清還沒定案的問題。以下情況例外：
 
-- 使用者已經指定路徑，例如用了 `/sdd plan` 或 `/sdd change`：照指定的路徑做。如果你認為另一條比較適合，開始之前說一次，並附上理由。
+- 使用者已經指定工作流程，例如用了 `/sdd plan` 或 `/sdd change`：照指定的做。如果你認為另一種比較適合，開始之前說一次，並附上理由。
 - 你建議選 change，沒有任何事需要釐清，也不需要畫設計稿：先讀 `references/change.md`，再把你的建議，連同「問題」、「原因」、「做法」、「Spec 變更」這四段，寫在同一則訊息裡。
 
-### 換路徑
+### 改用另一種工作流程
 
-做到一半發現另一條路徑比較適合時，就建議使用者換。使用者同意之後，在同一個分支上照新的路徑繼續做。已經完成的東西都留著，例如改好的 spec、寫好的程式碼，以及使用者回答過的問題。如果分支還沒開 PR，就照新路徑的命名方式替分支改名。
+做到一半發現另一種工作流程比較適合時，就建議使用者換。使用者同意之後，在同一個分支上照新的工作流程繼續做。已經完成的東西都留著，例如改好的 spec、寫好的程式碼，以及使用者回答過的問題。如果分支還沒開 PR，就照新工作流程的命名方式替分支改名。
 
 ## 釐清還沒定案的問題
 
@@ -75,7 +75,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - 只問清單上的事。查得到的事實自己查，文件或最佳實踐已經有答案的事自己決定。
 - 清單上的事都釐清了就停，即使 `grilling` skill 要你繼續追問也一樣。
 
-## 每條路徑都適用的規則
+## 每種工作流程都適用的規則
 
 ### 分支與 PR
 

@@ -46,8 +46,10 @@ Plan 和 change 的程式碼寫好之後，都照本檔的步驟做，直到 PR 
       - Exit code 是 0：告訴使用者 PR 可以 review 了。在這之前不要這樣說。
       - Exit code 不是 0，而且問題是這個分支造成的：
         1. 把問題修好。如果問題是分支和 `main` 有衝突，就把 `main` merge 進分支。
-        2. 跑 `make test`，再 push。
-        3. 再執行一次 script。
+        2. 跑 `make test`。
+        3. 如果修正問題或解衝突時，改變了 spec 文字的意思或程式碼的行為，就回到上面跑 review 的第 4 步，再跑一次 review。
+        4. Push。
+        5. 再執行一次 script。
       - Exit code 不是 0，但問題沒辦法解決，或不是這個分支造成的：停下來告訴使用者。
 
 ## 怎麼跑 `make test`

@@ -5,7 +5,7 @@
 - **規劃階段**：你在分支上寫 plan 檔，並修改 spec，讓它讀起來就是 plan 完成之後的樣子。
 - **實作階段**：由另一個沒有參與寫 plan 的 agent，把程式碼加到同一個分支與 PR（見 `references/implement.md`）。
 
-分支通常叫 `plan/NNNN-slug`。如果是開了 PR 之後才從 change 換成 plan，就沿用原本的 `change/` 分支（見 `SKILL.md`「換路徑」）。
+分支通常叫 `plan/NNNN-slug`。如果是開了 PR 之後才從 change 換成 plan，就沿用原本的 `change/` 分支（見 `SKILL.md`「改用另一種工作流程」）。
 
 PR merge 之前，plan 檔只存在這個分支上。等到 merge 時，plan 檔已經封存，狀態是 `done`。
 
@@ -26,9 +26,9 @@ PR merge 之前，plan 檔只存在這個分支上。等到 merge 時，plan 檔
 
 ## 撰寫 Plan
 
-1. 讀資料，並談定路徑：
-   - 讀 `SKILL.md`「建議路徑」列的東西。Open PR 可能在自己分支的 `roadmap.md` 新增了「已知問題」或「技術改善」，這些內容也要看。
-   - 使用者沒有指定要選 plan 時，先照 `SKILL.md`「選擇路徑」跟使用者談定路徑。
+1. 讀資料，並談定工作流程：
+   - 讀 `SKILL.md`「向使用者建議工作流程」列的東西。Open PR 可能在自己分支的 `roadmap.md` 新增了「已知問題」或「技術改善」，這些內容也要看。
+   - 使用者沒有指定要選 plan 時，先照 `SKILL.md`「選擇工作流程」跟使用者談定。
 2. 決定 ID：
    - 用 `scripts/sdd/ids.sh next-plan` 取得 plan 的 ID。
    - 之後如果 `scripts/sdd/ids.sh check` 回報別的 plan 也用了這個 ID，就換成它給的 ID。要改的地方有：
