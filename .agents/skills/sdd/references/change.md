@@ -27,7 +27,17 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - `references/spec-conventions.md` 規定了某些限制要記錄在哪裡，例如「每次寫入都要經過某個 service」這種限制。這個 change 新增或修改這類限制時，寫在「做法」裡，讓使用者同意。
    - Change 對畫面的修改，如果是 `product-designer` skill 會畫設計稿的那一種，先畫好設計稿，並在「做法」裡寫出設計稿的位置；使用者同意「做法」，就等於同意了設計稿。
    - Change 讓某個法律頁面過時時，照 `SKILL.md` 的要求，在「做法」寫出那個頁面與新的條文。
-   - 後面的步驟需要用到這幾段，而你已經記不得原文時，例如對話被壓縮過，就把「問題」、「做法」與「Spec 變更」重新寫一次，再請使用者同意一次。
+
+   使用者同意之後，先把同意的內容存到 PR 的留言，再開始第 4 步。只存在對話裡的話，對話被壓縮之後就拿不回原文，而後面的 review 要拿原文來比對。做法如下：
+   1. 分支還沒有 PR 時，先開 draft PR。如果分支上還沒有任何 commit，就先用 `git commit --allow-empty` 建立一個空的 commit，因為 GitHub 不接受沒有 commit 的 PR。
+   2. 用 `gh pr comment --body-file <file>` 留言。第一行寫 `## 使用者同意的內容`，接著一字不改地貼上「問題」、「原因」、「做法」與「Spec 變更」。
+
+   之後每次改到已同意的文字，不論需不需要使用者同意，都再留一則完整的新留言，不要編輯舊的留言。最新的一則就是已同意的原文，後面的步驟用以下指令讀取。指令只讀你自己的 `gh` 帳號留的言，因為其他人也可以在 PR 上留言：
+
+   ```bash
+   gh pr view --json comments --jq '[.comments[] | select(.viewerDidAuthor and (.body | startswith("## 使用者同意的內容")))] | last | .body'
+   ```
+
 4. Change 會改到 `docs/specs/` 底下的東西時，先在這個分支上修改 spec，讓它讀起來就是 change merge 之後的樣子：需求、情境、設計理由、術語、圖，以及 `architecture.md` 的段落，都照 `references/spec-conventions.md` 寫。
    - 有兩種紀錄是例外，要等記錄的對象存在之後再寫：實測行為的紀錄，等你實測過再寫；程式碼新增機制的紀錄，等程式碼寫出來再寫。第 7 步的 review 會檢查這些紀錄。
    - 只在 `references/spec-conventions.md`「設計理由」要求時才寫設計理由。Change 沒有 plan 來保存完整的討論，所以設計理由寫完最後一個理由就結束，不加「完整討論見」那一句。
@@ -38,11 +48,11 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - 分支在 `docs/specs/` 底下的修改。
    - 「做法」指定的設計稿（如果有的話）。
 
-   處理 finding 的方式，照 `references/review.md`「處理 Finding」裡寫給 change 的規則。
+   處理 finding 的方式，照 `references/review.md`「處理 Finding」裡寫給 change 的規則。Doc review 停止、finding 也都處理完之後，用 `git commit --allow-empty -m "Finish the doc review of the spec changes"` commit 並 push，沒有新的修改也要 commit。第 7 步會從這個 commit 開始找後來的 spec 修改。
 
 5. 實作。實作期間適用以下規則：
    - `main` 有新的 commit 時，把 `main` merge 進分支。解完 spec 的衝突之後，如果結果會改變使用者同意的「Spec 變更」，照下一項的方式跟使用者重新談定文字。
-   - 「做法」必須改變，或「Spec 變更」描述的行為必須改變時，先跟使用者談定新的文字再繼續。如果是第 3 步列出的、不需要同意的 spec 修改，就直接更新已同意的文字，再用一行告訴使用者改了什麼。第 7 步的每一輪 doc review 都會檢查所有的 spec 修改，包括第 4 步之後才改的。
+   - 「做法」必須改變，或「Spec 變更」描述的行為必須改變時，先跟使用者談定新的文字再繼續。如果是第 3 步列出的、不需要同意的 spec 修改，就直接更新已同意的文字，再用一行告訴使用者改了什麼。
    - 發現這個 change 其實需要 plan 才有的好處時（見 `SKILL.md`「Plan 還是 Change」），停下來，照 `SKILL.md` 的描述建議改用 plan 路徑。
 6. 測試這個分支：
    - 分支上新增或修改的每個情境，都要有測試或 `tests/manual/` 段落，驗證層級照 `references/spec-conventions.md` 的描述選。情境被改過的既有 `tests/manual/` 段落，也要更新步驟。
@@ -55,7 +65,13 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
      2. 讀使用者的修改。修改如果改變了 spec 寫的行為或文案，經使用者同意後更新「Spec 變更」。
      3. 替每個新增或修改的情境加上測試或 `tests/manual/` 段落，再跑一次自動檢查，並照 `SKILL.md` 的定義，再跑一次這些修改可能影響到的每項手動檢查。
      4. 跟使用者確認，畫面和「做法」指定的設計稿有哪些不同之處是微調時改的。微調之後和設計稿不一樣的畫面，要列在 PR 內文。
-7. 分支改到 `docs/specs/` 底下的任何東西時，再跑一次 doc review（見 `references/review.md`）。這次 review 的範圍是分支在 `docs/specs/` 底下的所有修改，輸入是第 4 步列的那些，再加上使用者在第 6 步確認的、每個畫面與設計稿的不同之處。
+7. 分支改到 `docs/specs/` 底下的東西時，照下面第一個符合的情況，決定要不要跑 doc review（見 `references/review.md`）以及 review 的範圍：
+   - 第 4 步沒有跑過 doc review：範圍是分支在 `docs/specs/` 底下的所有修改。
+   - 第 4 步的 `Finish the doc review of the spec changes` commit 之後，從 `main` merge 進來的 commit 改了這個分支也有改的 spec 檔：範圍同樣是分支在 `docs/specs/` 底下的所有修改，因為兩邊的規則放在一起時可能互相矛盾。
+   - 那個 commit 之後，這個分支又改了 `docs/specs/` 底下的東西：範圍是那之後的修改，不包括從 `main` merge 進來的。
+   - 其他情況：不跑 doc review，因為第 4 步已經檢查過同樣的 spec 文字。
+
+   要跑的話，輸入是第 4 步列的那些，其中 spec 修改換成上面決定的範圍，再加上使用者在第 6 步確認的、每個畫面與設計稿的不同之處。
 
    接著跑 code review（見 `references/review.md`），輸入是：
    - 分支的修改。
