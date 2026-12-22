@@ -28,13 +28,13 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 ### Plan 還是 Change
 
-出現以下訊號時，通常建議選 plan：
+出現以下任一訊號時，通常建議選 plan：
 
-- 工作會新增一項能力，也就是新的 spec 檔，或要交付 roadmap「功能願景」裡的某個階段。
-- 工作會改變架構，例如服務、部署、data model，或 `architecture.md` 記錄的限制。
-- 工作包含有風險或難以復原的操作，例如資料 migration、不相容的 API 變更，或前端與 API server 必須照特定順序部署。
-- 工作會留下需要使用者決定、而且各個選項都有取捨的問題，之後的 agent 可能又會提出來，值得把討論留下來。
-- Spec 的修改橫跨好幾項能力，或多到使用者沒辦法在一則訊息裡看完並同意。
+- 工作會導致須要在 docs/specs/capabilities/ 底下新增一個 capability file。
+- 工作是要交付 roadmap 裡的某個「功能願景」。
+- 工作會改變架構。例如服務、部署、data model，或 `architecture.md` 記錄的限制。
+- 工作包含有風險或難以復原的操作。例如資料 migration、不相容的 API 變更，或前端與 API server 必須照特定順序部署。
+- Spec 的修改橫跨好幾項 capabilities。
 
 沒有任何訊號時就建議選 change，不論工作有沒有改變 spec 描述的行為。判斷不出來時，建議選 plan，並說明是什麼讓你拿不定主意。
 
@@ -81,7 +81,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - 只要你認為一段工作完成了，就 commit 並 push，不用等使用者指示。
 - 分支第一次 push 時，用 `gh pr create --draft --assignee @me` 開 PR，並告訴使用者。PR 只在流程指定的時候離開 draft。
 - 每次更新 PR 標題或內文之前，都要先從 GitHub 抓最新的版本（`gh pr view <number> --json title,body`），看看那個版本有沒有新增一些你需要知道的資訊。
-- Plan 和 change 都沒有大小上限，不必拆成好幾個 PR；要拆的話，每個 PR merge 之後，`main` 都要能正常運作。
-- 除非使用者明確要求，絕對不要修改 `ui-guidelines.md`，以及 `product.md` 裡的定位、目標使用者、範圍與不做的事。Plan 或 change 會和它們衝突時，停下來告訴使用者。
+- Plan 和 change 都沒有大小上限，如果適合放在一起就不必硬拆；要拆的話，每個 PR merge 之後，`main` 都要能正常運作。
+- 除非使用者明確要求，否則絕對不要擅自修改 `ui-guidelines.md`，以及 `product.md` 裡的定位、目標使用者、範圍與不做的事。Plan 或 change 會和它們衝突時，停下來告訴使用者。
 - 修改本 skill 或它的 templates 時，如果改變了 plan 必須包含的內容，或 plan 必須通過的 review，就問使用者 open PR 裡的每個 plan 要不要照新規則更新。
 - 語言：spec、plan、roadmap、PR 內文與 `tests/manual/` 用繁體中文（台灣用語）寫。PR 標題、檔名、frontmatter 的 key 與 value、需求 ID、情境 ID、分支名稱與 Mermaid 的 node ID 用英文。

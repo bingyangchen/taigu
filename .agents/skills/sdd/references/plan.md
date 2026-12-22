@@ -50,7 +50,7 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
    - 應該寫在程式碼註解裡的設計理由，留到實作階段再寫。設計理由裡連到封存 plan 的連結，要等實作階段把 plan 封存之後才會有效。
    - 程式碼、測試，以及 `tests/manual/` 裡的步驟，都留給實作階段寫或更新。例外是情境改名、刪除或換 ID 時，照 `references/spec-conventions.md`「驗證情境」馬上更新或刪除測試上的標註與段落。
 7. 跑 doc review（見 `references/review.md`）。Review 的範圍是分支在 `docs/specs/` 底下的修改，輸入是 plan 檔、這些 spec 修改，以及 plan「設計稿」段落列出的設計稿。
-8. 如果分支從 `main` 分出來之後，`main` 又有新的 commit，就把 `main` merge 進分支。Spec 檔的衝突要當成修改 plan 來解。
+8. 如果分支從 `main` 分出來之後，`main` 又有新的 commit，就把 `main` merge 進分支（不要用 rebase 的）。Spec 檔的衝突要當成修改 plan 來解。
 9. 照 `references/finish.md` 的規則跑 `make test`，再 commit 並 push。PR 的標題與內文要符合以下規則：
     - 標題：`[NNNN] <English title>`。
     - 內文：plan 的「目標」那一段。不需要放 plan 檔的連結。
