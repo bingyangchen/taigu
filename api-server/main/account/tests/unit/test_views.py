@@ -125,7 +125,7 @@ def google(monkeypatch: pytest.MonkeyPatch) -> FakeGoogle:
 
 def _start_authorization(redirect_uri: str) -> tuple[str, str]:
     """
-    Start an authorization the way the frontend does, and return the state that
+    Starts an authorization the way the frontend does, and returns the state that
     Google will bring back and the cookie the browser keeps.
     """
     request = HttpRequest()

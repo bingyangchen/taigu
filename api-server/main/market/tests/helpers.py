@@ -27,7 +27,7 @@ def taipei_time(day: date, hour: int, minute: int = 0, second: int = 0) -> datet
 
 @contextmanager
 def received_at(moment: datetime) -> Iterator[None]:
-    """Pin the current time, which `timezone.localdate()` also reads."""
+    """Pins the current time, which `timezone.localdate()` also reads."""
     with patch("django.utils.timezone.localtime", return_value=moment):
         yield
 
