@@ -8,11 +8,11 @@ _SCRIPT = Path(__file__).parent / "wait-for-ci.sh"
 _HEAD_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 _PREVIOUS_COMMIT = "fedcba9876543210fedcba9876543210fedcba98"
 
-# Stands in for `gh`. It checks that `run list` gets the full head commit and that `run watch` gets
-# no `--exit-status`, and prints what the real `gh` prints after applying each call's `--jq`
-# filter: the next answer of the call's kind from the scenario file, repeating the last one when
-# the list runs out. Like the real `gh`, `run view` gives an empty conclusion until `run watch`
-# has waited for that run.
+# Stands in for `gh`. It checks that `run list` gets the full head commit and that `run
+# watch` gets no `--exit-status`, and prints what the real `gh` prints after applying
+# each call's `--jq` filter: the next answer of the call's kind from the scenario file,
+# repeating the last one when the list runs out. Like the real `gh`, `run view` gives an
+# empty conclusion until `run watch` has waited for that run.
 _FAKE_GH = f"""\
 import json
 import sys

@@ -30,9 +30,7 @@ _FUTURE_DEAL_DATE_MESSAGE = "Deal date must not be later than today"
 def create_or_list(request: HttpRequest) -> JsonResponse:
     if request.method == "GET":
         return _list(request)
-    if request.method == "POST":
-        return _create(request)
-    return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return _create(request)
 
 
 def _list(request: HttpRequest) -> JsonResponse:
@@ -157,9 +155,7 @@ def _create(request: HttpRequest) -> JsonResponse:
 def update_or_delete(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     if request.method == "POST":
         return _update(request, trade_record_id)
-    if request.method == "DELETE":
-        return _delete(request, trade_record_id)
-    return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return _delete(request, trade_record_id)
 
 
 def _update(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:

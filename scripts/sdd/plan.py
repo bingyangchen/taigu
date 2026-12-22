@@ -1,6 +1,7 @@
 """
 Reads and edits plan files and PR bodies, and finds the commit that started a plan's
-implementation, for scripts/sdd/plan.sh, which collects from git and GitHub what this reads.
+implementation, for scripts/sdd/plan.sh, which collects from git and GitHub what this
+reads.
 
 The rules are in .agents/skills/sdd/references/plan.md and references/implement.md.
 """
@@ -11,8 +12,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-# A commit that changes only these, or only renames or deletes the requirement and scenario IDs
-# that other files name, does not start the implementation: the plan stage writes them.
+# A commit that changes only these, or only renames or deletes the requirement and
+# scenario IDs that other files name, does not start the implementation: the plan stage
+# writes them.
 _PLAN_STAGE_DIRECTORIES = ("docs/plans/", "docs/specs/", "design/", "tests/manual/")
 _SCENARIO_MARK_LINE = re.compile(r"^\s*@pytest\.mark\.scenario\(.*\)\s*$")
 _SCENARIO_ID = r"[A-Z]+-R\d+\.\d+"
@@ -48,9 +50,9 @@ class PlanSummary:
 
 def is_id_change_only(old_text: str, new_text: str) -> bool:
     """
-    Tells whether a file differs only by renamed or deleted requirement and scenario IDs, as
-    when the plan stage renumbers or deletes them. A file that names more IDs than before, such as
-    a test that gets a scenario mark, is implementation work.
+    Tells whether a file differs only by renamed or deleted requirement and scenario
+    IDs, as when the plan stage renumbers or deletes them. A file that names more IDs
+    than before, such as a test that gets a scenario mark, is implementation work.
     """
     return len(_ANY_ID.findall(new_text)) <= len(
         _ANY_ID.findall(old_text)
@@ -59,8 +61,8 @@ def is_id_change_only(old_text: str, new_text: str) -> bool:
 
 def find_implementation_start(changes: list[FileChange]) -> str | None:
     """
-    Gives the first commit, of changes in commit order, that changes a file the plan stage
-    does not write.
+    Gives the first commit, of changes in commit order, that changes a file the plan
+    stage does not write.
     """
     for change in changes:
         if change.path.startswith(_PLAN_STAGE_DIRECTORIES):
@@ -113,8 +115,8 @@ def parse_approval_commit(body: str, plan_id: str) -> str | None:
 
 def add_approval_link(body: str, link_line: str) -> str:
     """
-    Replaces an earlier approval link where it is. When the body has none, puts the link after
-    the plan's 目標, which is everything before the body's first heading.
+    Replaces an earlier approval link where it is. When the body has none, puts the link
+    after the plan's 目標, which is everything before the body's first heading.
     """
     lines = body.strip("\n").split("\n")
     for index, line in enumerate(lines):
@@ -152,8 +154,9 @@ def _has_open_questions(text: str) -> bool:
 
 def _read_changes(directory: Path) -> list[FileChange]:
     r"""
-    Reads the changes that scripts/sdd/plan.sh writes: changes.tsv lists, in commit order,
-    `<index>\t<commit>\t<path>`, and <index>.old and <index>.new hold the texts that existed.
+    Reads the changes that scripts/sdd/plan.sh writes: changes.tsv lists, in commit
+    order, `<index>\t<commit>\t<path>`, and <index>.old and <index>.new hold the texts
+    that existed.
     """
     changes = []
     for line in (directory / "changes.tsv").read_text(encoding="utf-8").splitlines():

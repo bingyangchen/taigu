@@ -669,11 +669,7 @@ class TestTradeRecordUpdateOrDeleteView:
 
     @pytest.mark.scenario("REC-R8.1")
     def test_update_or_delete_post_method(
-        self,
-        request_factory: RequestFactory,
-        user: User,
-        security: Security,
-        trade_record: TradeRecord,
+        self, request_factory: RequestFactory, user: User, trade_record: TradeRecord
     ) -> None:
         payload = {
             "deal_time": "2023-12-02",
@@ -788,7 +784,6 @@ class TestTradeRecordUpdateOrDeleteView:
         monkeypatch: pytest.MonkeyPatch,
         request_factory: RequestFactory,
         user: User,
-        security: Security,
         trade_record: TradeRecord,
     ) -> None:
         freeze_time(monkeypatch, datetime(2026, 11, 24, 23, 30, tzinfo=TAIPEI))
@@ -906,10 +901,7 @@ class TestTradeRecordUpdateOrDeleteView:
 
     @pytest.mark.scenario("REC-R6.1")
     def test_delete_other_users_record(
-        self,
-        request_factory: RequestFactory,
-        security: Security,
-        trade_record: TradeRecord,
+        self, request_factory: RequestFactory, trade_record: TradeRecord
     ) -> None:
         other_user = User.objects.create_user(
             oauth_org=OAuthOrganization.GOOGLE,

@@ -41,7 +41,7 @@ target-version = "py313"
 # Linters left out:
 # - For libraries, features, or Python versions this repo does not use: Airflow (AIR),
 #   flake8-2020 (YTT), flake8-async (ASYNC), flake8-future-annotations (FA), flake8-gettext
-#   (INT), flake8-import-conventions (ICN), FastAPI (FAST), NumPy (NPY), pandas-vet (PD).
+#   (INT), FastAPI (FAST), NumPy (NPY), pandas-vet (PD).
 # - flake8-quotes (Q): `ruff format` already settles quotes, and Ruff's documentation says to
 #   turn this linter off when the formatter is used.
 # - flake8-copyright (CPY): the repo puts no copyright notice in its files.
@@ -70,6 +70,7 @@ select = [
     "FURB",  # refurb
     "G",  # flake8-logging-format
     "I",  # isort
+    "ICN",  # flake8-import-conventions
     "INP",  # flake8-no-pep420
     "ISC",  # flake8-implicit-str-concat
     "LOG",  # flake8-logging
@@ -107,12 +108,13 @@ ignore = [
     "D300",  # unconventional-docstring-quotes
     "W191",  # tab-indentation
 
-    # The formatter already wraps the code it can. What it leaves too long is mostly strings,
-    # which are harder to read and search for when split.
+    # The formatter already wraps the code it can, and W505 covers comments and docstrings.
+    # What is left is almost all strings, which are harder to read and search for when split.
     "E501",  # line-too-long
 
     # Unused arguments here are ones the function has to accept: Django passes them to views and
-    # commands, Python to signal handlers, pytest to tests, and the tested code to mocks.
+    # commands, Python to signal handlers, and the tested code to mocks. Tests also name a
+    # fixture only for the data or the patch it sets up.
     "ARG001",  # unused-function-parameter
     "ARG002",  # unused-method-parameter
     "ARG005",  # unused-lambda-parameter
@@ -226,6 +228,10 @@ ban-relative-imports = "all"
 
 [lint.isort]
 split-on-trailing-comma = false
+
+[lint.pycodestyle]
+# W505 checks nothing without it.
+max-doc-length = 88
 
 [format]
 quote-style = "double"

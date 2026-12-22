@@ -1,4 +1,3 @@
-# ruff: noqa: ANN401, S105
 import hashlib
 import json
 from base64 import urlsafe_b64encode
@@ -70,7 +69,7 @@ BINDING_REDIRECT_URI = "https://local.taigu.tw/settings/account-binding"
 class FakeGoogle:
     def __init__(self) -> None:
         self.token_status = 200
-        self.token_error_code = "invalid_grant"
+        self.token_error_code = "invalid_grant"  # noqa: S105
         self.token_error: Exception | None = None
         self.verify_error: Exception | None = None
         self.claims = {
@@ -109,7 +108,7 @@ class FakeGoogle:
 
 
 @pytest.fixture
-def google(monkeypatch: Any) -> FakeGoogle:
+def google(monkeypatch: pytest.MonkeyPatch) -> FakeGoogle:
     fake = FakeGoogle()
 
     # requests-oauthlib sends the token request through requests.Session.request.
@@ -506,7 +505,7 @@ class TestGoogleLoginView:
         error instead of a message asking the user to log in again.
         """
         google.token_status = 401
-        google.token_error_code = "invalid_client"
+        google.token_error_code = "invalid_client"  # noqa: S105
         state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
 
         with pytest.raises(Exception, match="invalid_client"):
@@ -1243,7 +1242,7 @@ class TestUpdateView:
             update(request_obj)
 
     def test_update_validation_error(
-        self, monkeypatch: Any, request_obj: HttpRequest
+        self, monkeypatch: pytest.MonkeyPatch, request_obj: HttpRequest
     ) -> None:
         mock_save = Mock()
         mock_save.side_effect = ValidationError("Invalid username")
@@ -1546,7 +1545,7 @@ class TestLoginAccountFixes:
 
     @pytest.mark.scenario("ACCT-R6.2")
     def test_session_probes_do_not_consume_account_read_quota(self, user: User) -> None:
-        """Waiting tabs must not spend the quota needed by the original account reads."""
+        """Waiting tabs must not spend the quota that the original reads need."""
         browser = self._make_browser(user)
         with patch(
             "main.core.decorators.rate_limit.LUA_SCRIPT", return_value=0

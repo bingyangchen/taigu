@@ -18,9 +18,7 @@ from main.trade_plan.models import TradePlan
 def create_or_list_trade_plans(request: HttpRequest) -> JsonResponse:
     if request.method == "GET":
         return list_trade_plans(request)
-    if request.method == "POST":
-        return create_trade_plan(request)
-    return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return create_trade_plan(request)
 
 
 @require_POST
@@ -107,9 +105,7 @@ def update_or_delete_trade_plan(
 ) -> JsonResponse:
     if request.method == "POST":
         return _update_trade_plan(request, trade_plan_id)
-    if request.method == "DELETE":
-        return _delete_trade_plan(request, trade_plan_id)
-    return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return _delete_trade_plan(request, trade_plan_id)
 
 
 def _update_trade_plan(request: HttpRequest, trade_plan_id: str | int) -> JsonResponse:

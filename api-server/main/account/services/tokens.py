@@ -84,7 +84,7 @@ def revoke_refresh_token(raw_token: str) -> None:
 
 
 def replace_refresh_token(user: User, raw_token: str) -> TokenPair:
-    """Run inside the binding transaction so identity and token changes commit together."""
+    """Run inside the binding transaction so identity and tokens change together."""
     current_token = _get_refresh_token(raw_token)
     now = timezone.now()
     if (

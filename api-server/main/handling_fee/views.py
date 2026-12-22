@@ -18,9 +18,7 @@ logger = logging.getLogger(__name__)
 def create_or_list_discount(request: HttpRequest) -> JsonResponse:
     if request.method == "POST":
         return _create_discount(request)
-    if request.method == "GET":
-        return _list_discounts(request)
-    return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return _list_discounts(request)
 
 
 @require_http_methods(["PUT", "DELETE"])
@@ -31,9 +29,7 @@ def update_or_delete_discount(
 ) -> JsonResponse:
     if request.method == "PUT":
         return _update_discount(request, discount_id)
-    if request.method == "DELETE":
-        return _delete_discount(request, discount_id)
-    return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return _delete_discount(request, discount_id)
 
 
 def _create_discount(request: HttpRequest) -> JsonResponse:
