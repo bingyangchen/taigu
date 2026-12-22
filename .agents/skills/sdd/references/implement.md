@@ -33,20 +33,20 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
    - 再跑一次自動檢查。
    - 照 `SKILL.md` 的定義，把這些修改可能影響到的手動檢查再跑一次。
 
-   處理 finding 時可能又改了 spec 或 plan，所以每一輪 review 開始之前，都要照以下步驟重新算出偏差：
+   然後算出偏差：
    1. Commit 分支上的修改。
    2. 執行 `scripts/sdd/plan.sh deviation NNNN`。輸出除了偏差，也寫出要不要跑 doc review（見 `references/review.md`），以及 review 的範圍。
 
    要跑 doc review 的話，doc review 還要拿到這些輸入：
    - 核准 commit 當時的 plan（`git show <approval commit>:docs/plans/<file>`）。
-   - 偏差。
+   - 最新的偏差，每一輪都重新執行 `scripts/sdd/plan.sh deviation NNNN` 取得。
    - Plan「設計稿」段落列出的設計稿。
    - 讀使用者修改時找到的、因為微調而和設計稿不同之處。
 
    接著跑 code review（見 `references/review.md`），輸入是：
    - 分支的修改。
    - 核准 commit 當時的 plan 與 spec（`git show <approval commit>:<path>`）。
-   - 偏差。
+   - 最新的偏差，取得方式和 doc review 一樣。
    - 讀使用者修改時找到的、因為微調而和設計稿不同之處。
 
 7. Commit 並 push，確認 PR 內文符合 `templates/pr-plan.md`，再把 PR 標成 ready for review（`gh pr ready`）。內文是對照核准 commit 寫的，不是對照分支的歷史：寫最後的狀態，在分支上發現又修好的問題不用提。內文也要符合 `SKILL.md`「每條路徑都適用的規則」對 PR 內文的要求。

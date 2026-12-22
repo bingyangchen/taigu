@@ -91,4 +91,4 @@ Standard Review 除了 `software-architect` 的標準，還要檢查以下幾點
 - 程式碼必須維持的決策、限制與機制，以及它們依據的實測行為，都記錄在 `references/spec-conventions.md` 規定的地方，過時的紀錄也更新了。
 - 畫面用的是共用元件與 design token，沒有抄設計稿自己的 CSS。
 
-Code review 的修正如果改變了 spec 文字的意思，下一輪 code review 之前，先對這些 spec 修改跑 doc review。
+處理 code review 的 finding 時，如果改變了 spec 文字的意思，下一輪 code review 之前，先照流程指定的範圍與輸入再跑一次 doc review。
