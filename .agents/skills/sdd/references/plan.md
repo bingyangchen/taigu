@@ -69,7 +69,12 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
 
 ## 修改 Plan
 
-修改 plan 的方式，取決於實作開始了沒有。`scripts/sdd/plan.sh started NNNN` 印出某個 commit 的 hash 時，實作就已經開始了。兩種情況的做法如下：
+修改 plan 的方式，取決於實作開始了沒有。符合以下任一條件，實作就已經開始了：
+
+- 你是負責實作的 session，而且 `scripts/sdd/plan.sh ready NNNN` 已經通過。
+- `scripts/sdd/plan.sh started NNNN` 印出某個 commit 的 hash。
+
+實作開始前後，分別照以下方式修改：
 
 - 實作開始之前，依序做以下的事：
   1. 如果 plan 已經核准，先把狀態設回 `status: draft`。
