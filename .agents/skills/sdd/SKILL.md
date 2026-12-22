@@ -52,7 +52,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 判斷不出來時，建議選 plan，並說明是什麼讓你拿不定主意。
 
-要修正的行為如果沒有任何 spec 的需求涵蓋，不論選哪條路徑，都要把相應的規則與情境加進 spec。
+要修正的行為如果還沒有任何 spec 需求涵蓋，而且 `references/spec-conventions.md` 允許寫進 spec，那麼不論選哪條路徑，都要把相應的規則與情境加進 spec。
 
 ### 建議路徑
 
@@ -129,7 +129,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 - 你開的每個 PR 都要 assign 給要你做這件工作的使用者：`gh pr create --assignee @me`，`@me` 會解析成 `gh` 登入的帳號。`gh` 登入的是 bot 或其他人時，問使用者要 assign 給誰。
 - 每次 push 新內容到有 open PR 的分支時，檢查 PR 的標題與內文是否還符合分支目前的狀態，不符合就更新。
 - 每次更新 PR 標題或內文之前，都要先從 GitHub 抓最新的版本（`gh pr view <number> --json title,body`），在那個版本上修改。
-- 工作改到任何法律頁面描述的東西時，例如 Taigu 記錄哪些資料、保存多久，或付費方案，同一個 PR 就要更新每個受影響的法律頁面，而且使用者要在任何程式碼寫出來之前同意新的條文：plan 把條文寫在「做法要點」，change 寫在「做法」。
+- 工作改到任何法律頁面描述的東西時，例如 Taigu 記錄哪些資料、保存多久，或付費方案，同一個 PR 就要更新每個受影響的法律頁面，而且新的條文要先經過使用者同意，才能寫進頁面。要給使用者看的條文，plan 寫在「做法要點」，change 寫在「做法」。
 - 除非使用者明確要求，絕對不要修改 `product.md` 裡的定位、目標使用者、範圍與不做的事，也不要修改 `ui-guidelines.md`。
 - Plan 或 change 會和 `product.md` 的定位、目標使用者、範圍、不做的事，或和 `ui-guidelines.md` 衝突時，停下來告訴使用者。
 - `product.md` 的定位、目標使用者、範圍或不做的事用到的術語，要和用到它的那段文字一起加進術語表。除此之外，新增或修改術語表的內容，都算是 plan 或 change 分支上的 spec 修改。

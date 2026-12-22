@@ -133,8 +133,3 @@ Spec 要寫出每件事是哪個元件做的。當 spec 文字寫的是系統做
   - 既沒有測試、也沒有段落的情境，只會發出 warning。
   - 還在 `docs/plans/` 裡的 plan 不算錯誤。
 - 在不是 draft 的 PR 上，CI 會把「既沒有測試、也沒有段落的情境」當成失敗，而且只要 `docs/plans/` 裡還有任何 plan，也會失敗。
-
-為了讓 plan 的 PR 在實作階段封存 plan 之前沒辦法 merge，有兩道保護：
-
-- 在那之前，PR 都維持 GitHub 的 draft。
-- `main` 的 ruleset 要求情境檢查必須通過。
