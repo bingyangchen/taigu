@@ -3,42 +3,35 @@ const { createRequire } = require("node:module");
 const path = require("node:path");
 
 const SCENARIO_ID = /^[A-Z]+-R\d+\.[1-9]\d*$/;
-const SCENARIO_PREFIX = /^\[[A-Z]+-R/;
+// Matches the source text of a title, so it also finds titles that are not literals.
+const MARKED_TITLE = /^["'`]\[[A-Z]+-R/;
+// A test with one of these modifiers does not fail when the behavior it names breaks.
+const UNVERIFIED_MODIFIERS = ["skip", "todo", "fails"];
+const CONDITIONAL_FACTORIES = ["skipIf", "runIf"];
+// These take their own arguments and return the function that registers the test, as in
+// `test.each([1, 2])("title", callback)`.
+const FACTORIES = ["each", "for", ...CONDITIONAL_FACTORIES];
 const TEST_FILE = /\.(?:test|spec)\.[jt]sx?$/;
 const SOURCE_FILE = /\.[jt]sx?$/;
 
 function getRegistration(expression, ts) {
-  if (
-    ts.isCallExpression(expression) ||
-    ts.isTaggedTemplateExpression(expression)
-  ) {
-    const factory = expression.expression || expression.tag;
+  const modifiers = [];
+  while (!ts.isIdentifier(expression)) {
+    const isFactoryCall =
+      ts.isCallExpression(expression) ||
+      ts.isTaggedTemplateExpression(expression);
+    const property = isFactoryCall
+      ? expression.expression || expression.tag
+      : expression;
     if (
-      !ts.isPropertyAccessExpression(factory) ||
-      factory.name.text !== "each"
+      !ts.isPropertyAccessExpression(property) ||
+      FACTORIES.includes(property.name.text) !== isFactoryCall
     ) {
       return null;
     }
-    expression = factory.expression;
+    modifiers.push(property.name.text);
+    expression = property.expression;
   }
-  const modifiers = [];
-  while (ts.isPropertyAccessExpression(expression)) {
-    modifiers.push(expression.name.text);
-    expression = expression.expression;
-  }
-  if (modifiers.includes("each")) return null;
-  if (!ts.isIdentifier(expression)) return null;
-  const aliases = {
-    fit: ["it", "only"],
-    fdescribe: ["describe", "only"],
-    xit: ["it", "skip"],
-    xtest: ["test", "skip"],
-    xdescribe: ["describe", "skip"], // codespell:ignore xdescribe
-  };
-  const alias = Object.hasOwn(aliases, expression.text)
-    ? aliases[expression.text]
-    : null;
-  if (alias) return { name: alias[0], modifiers: [...modifiers, alias[1]] };
   return ["test", "it", "describe"].includes(expression.text)
     ? { name: expression.text, modifiers }
     : null;
@@ -67,19 +60,43 @@ function parseTestReferences(source, ts) {
       message: ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
     });
   }
-  function checkFocusedTests(node) {
-    if (
-      ts.isCallExpression(node) &&
-      getRegistration(node.expression, ts)?.modifiers.includes("only")
-    ) {
-      problem(
-        node,
-        "Focused Vitest tests or suites (.only) can omit scenario coverage",
-      );
-    }
-    ts.forEachChild(node, checkFocusedTests);
+  const visitedRegistrations = new Set();
+  function isMarkedTest(node, name) {
+    return (
+      name !== "describe" &&
+      MARKED_TITLE.test(node.arguments[0]?.getText(tree) ?? "")
+    );
   }
-  checkFocusedTests(tree);
+  function reportMisplacedTest(node) {
+    problem(
+      node,
+      "Register scenario tests unconditionally, at module scope or in the inline callback of a describe call that takes no options; use test.each for several inputs",
+    );
+  }
+  // Covers the whole file, including the places that visit() does not read.
+  function checkEveryRegistration(node) {
+    const registration =
+      ts.isCallExpression(node) && getRegistration(node.expression, ts);
+    if (registration) {
+      const { name, modifiers } = registration;
+      if (modifiers.includes("only")) {
+        problem(
+          node,
+          "Focused Vitest tests or suites (.only) can omit scenario coverage",
+        );
+      }
+      if (
+        !visitedRegistrations.has(node) &&
+        !modifiers.some((modifier) =>
+          UNVERIFIED_MODIFIERS.includes(modifier),
+        ) &&
+        isMarkedTest(node, name)
+      ) {
+        reportMisplacedTest(node);
+      }
+    }
+    ts.forEachChild(node, checkEveryRegistration);
+  }
   function containsReturn(node) {
     if (ts.isFunctionLike(node)) return false;
     return (
@@ -102,26 +119,27 @@ function parseTestReferences(source, ts) {
     if (ts.isCallExpression(node)) {
       const registration = getRegistration(node.expression, ts);
       if (registration) {
+        visitedRegistrations.add(node);
         const { name, modifiers } = registration;
         skipped ||= modifiers.some((modifier) =>
-          ["skip", "todo", "failing"].includes(modifier),
+          UNVERIFIED_MODIFIERS.includes(modifier),
         );
-        const title = node.arguments[0];
+        conditional ||= modifiers.some((modifier) =>
+          CONDITIONAL_FACTORIES.includes(modifier),
+        );
+        // Vitest also takes an options object before the callback. The check rejects it,
+        // since options such as { skip: true } can keep the test from verifying anything.
+        const [title, callback] = node.arguments;
+        const hasInlineCallback =
+          callback &&
+          (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback));
         const literal =
           title &&
           (ts.isStringLiteral(title) ||
             ts.isNoSubstitutionTemplateLiteral(title));
-        const titleText = literal ? title.text : title?.getText(tree) || "";
-        if (
-          !skipped &&
-          name !== "describe" &&
-          (SCENARIO_PREFIX.test(titleText) || /^`\[[A-Z]+-R\d/.test(titleText))
-        ) {
+        if (!skipped && isMarkedTest(node, name)) {
           if (conditional) {
-            problem(
-              node,
-              "Register scenario tests unconditionally at module scope or inside describe callbacks",
-            );
+            reportMisplacedTest(node);
           } else if (!literal) {
             problem(
               title,
@@ -137,14 +155,11 @@ function parseTestReferences(source, ts) {
                 title,
                 "Start the Vitest title with '[DEMO-R1.1]' or '[DEMO-R1.1, DEMO-R1.2]', followed by its name",
               );
-            } else if (
-              !node.arguments[1] ||
-              !(
-                ts.isArrowFunction(node.arguments[1]) ||
-                ts.isFunctionExpression(node.arguments[1])
-              )
-            ) {
-              problem(node, "A scenario test needs an inline test callback");
+            } else if (!hasInlineCallback) {
+              problem(
+                node,
+                "A scenario test needs an inline callback as its second argument, not an options object",
+              );
             } else {
               for (const id of ids) {
                 references.push({
@@ -158,20 +173,15 @@ function parseTestReferences(source, ts) {
             }
           }
         }
-        if (name === "describe") {
-          const callback = node.arguments[1];
-          if (
-            callback &&
-            (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
-          ) {
-            visit(callback.body, skipped, conditional);
-          }
+        if (name === "describe" && hasInlineCallback) {
+          visit(callback.body, skipped, conditional);
         }
         return;
       }
     }
   }
   visit(tree);
+  checkEveryRegistration(tree);
   return { references, problems };
 }
 

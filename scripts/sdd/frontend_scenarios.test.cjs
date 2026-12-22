@@ -31,11 +31,12 @@ test("recognizes parameterized suites, tests, and tagged tables", () => {
 describe.each([[1]])("suite", () => {
   test.each([[1]])("[DEMO-R1.1] saves %s", () => {});
   it.each\`value\n\${1}\`('[DEMO-R1.2] saves $value', function () {});
+  test.for([1])("[DEMO-R1.3] saves %s", () => {});
 });`);
   assert.deepEqual(report.problems, []);
   assert.deepEqual(
     report.references.map((reference) => reference.id),
-    ["DEMO-R1.1", "DEMO-R1.2"],
+    ["DEMO-R1.1", "DEMO-R1.2", "DEMO-R1.3"],
   );
 });
 
@@ -47,11 +48,11 @@ describe("[DEMO-R1.1] suite", () => { test("unmarked", () => {}); });`);
   assert.deepEqual(report, { references: [], problems: [] });
 });
 
-test("does not count skipped, todo, failing, or skipped-suite tests", () => {
+test("does not count skipped, todo, expected-failure, or skipped-suite tests", () => {
   const report = parse(`
 test.skip("[DEMO-R1.1] saves", () => {});
 it.todo("[DEMO-R1.1] saves");
-test.failing("[DEMO-R1.1] saves", () => {});
+test.fails("[DEMO-R1.1] saves", () => {});
 describe.skip.each([[1]])("suite", () => { test("[DEMO-R1.1] saves", () => {}); });`);
   assert.deepEqual(report, { references: [], problems: [] });
 });
@@ -78,8 +79,9 @@ test("rejects malformed IDs and dynamic marked titles", () => {
 test("[DEMO-R1] saves", () => {});
 test("[DEMO-R1.0] saves", () => {});
 test("[DEMO-R1.1, invalid] saves", () => {});
-test(\`[DEMO-R1.1] saves \${value}\`, () => {});`);
-  assert.equal(report.problems.length, 4);
+test(\`[DEMO-R1.1] saves \${value}\`, () => {});
+test("[DEMO-R1.1] saves " + value, () => {});`);
+  assert.equal(report.problems.length, 5);
   assert.deepEqual(report.references, []);
 });
 
@@ -89,17 +91,32 @@ test("rejects a marker without a test callback", () => {
   assert.deepEqual(report.references, []);
 });
 
-test("recognizes skipped and focused Jest aliases", () => {
-  const skipped = parse(`
-xit("[DEMO-R1.1] saves", () => {});
-xtest("[DEMO-R1.1] saves", () => {});
-xdescribe("suite", () => { test("[DEMO-R1.1] saves", () => {}); }); // codespell:ignore xdescribe
-`);
-  assert.deepEqual(skipped, { references: [], problems: [] });
-  const focused = parse(
-    `fit("unmarked", () => {}); fdescribe("suite", () => {});`,
+test("rejects options, which can skip a marked test or expect it to fail", () => {
+  const report = parse(`
+test("[DEMO-R1.1] saves", { skip: true }, () => {});
+test("[DEMO-R1.1] saves", { fails: true }, () => {});
+describe("suite", { skip: true }, () => {
+  test("[DEMO-R1.1] saves", () => {});
+});`);
+  assert.deepEqual(
+    report.problems.map((problem) => problem.line),
+    [2, 3, 5],
   );
-  assert.equal(focused.problems.length, 2);
+  assert.deepEqual(report.references, []);
+});
+
+test("rejects marked tests that a condition can skip", () => {
+  const report = parse(`
+test.skipIf(process.env.CI)("[DEMO-R1.1] saves", () => {});
+test.runIf(process.env.CI).each([[1]])("[DEMO-R1.1] saves %s", () => {});
+describe.skipIf(process.env.CI)("suite", () => {
+  test("[DEMO-R1.1] saves", () => {});
+});`);
+  assert.deepEqual(
+    report.problems.map((problem) => problem.line),
+    [2, 3, 5],
+  );
+  assert.deepEqual(report.references, []);
 });
 
 test("scans Vitest test locations including hidden files, while ignoring other source", () => {
@@ -142,27 +159,40 @@ test("scans Vitest test locations including hidden files, while ignoring other s
   }
 });
 
-test("ignores unused functions and hook callbacks", () => {
+test("rejects marked tests registered where the check cannot tell whether they run", () => {
   const report = parse(`
 export function registerLater() { test("[DEMO-R1.1] saves", () => {}); }
-const unused = () => { test("[DEMO-R1.1] saves", () => {}); };
 beforeAll(() => { test("[DEMO-R1.1] saves", () => {}); });
-test("ordinary", () => { test("[DEMO-R1.1] saves", () => {}); });`);
-  assert.deepEqual(report, { references: [], problems: [] });
-});
-
-test("does not count conditional scenario registrations that may not run", () => {
-  const report = parse(`
-if (false) test("[DEMO-R1.1] saves", () => {});
-false && test("[DEMO-R1.1] saves", () => {});`);
-  assert.deepEqual(report.problems, []);
+test("ordinary", () => { test("[DEMO-R1.1] saves", () => {}); });
+if (process.env.FEATURE) test("[DEMO-R1.1] saves", () => {});
+process.env.FEATURE && test("[DEMO-R1.1] saves", () => {});
+for (const value of [1, 2]) test("[DEMO-R1.1] saves", () => {});
+[1, 2].forEach(() => { test("[DEMO-R1.1] saves", () => {}); });
+try {} catch (error) { test("[DEMO-R1.1] saves", () => {}); }`);
+  assert.deepEqual(
+    report.problems.map((problem) => problem.line),
+    [2, 3, 4, 5, 6, 7, 8, 9],
+  );
   assert.deepEqual(report.references, []);
 });
 
-test("does not count class fields or catch branches as registrations", () => {
+test("rejects marked tests in a suite whose callback is defined elsewhere", () => {
   const report = parse(`
-class Unused { field = test("[DEMO-R1.1] saves", () => {}); }
-try {} catch (error) { test("[DEMO-R1.1] saves", () => {}); }`);
+const suite = () => { test("[DEMO-R1.1] saves", () => {}); };
+describe("suite", suite);`);
+  assert.deepEqual(
+    report.problems.map((problem) => problem.line),
+    [2],
+  );
+  assert.deepEqual(report.references, []);
+});
+
+test("ignores unmarked and skipped tests registered in helpers", () => {
+  const report = parse(`
+function registerLater() {
+  test("unmarked", () => {});
+  test.skip("[DEMO-R1.1] saves", () => {});
+}`);
   assert.deepEqual(report, { references: [], problems: [] });
 });
 
