@@ -28,11 +28,12 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - Change 對畫面的修改，如果是 `product-designer` skill 會畫設計稿的那一種，先畫好設計稿，並在「做法」裡寫出設計稿的位置；使用者同意「做法」，就等於同意了設計稿。
    - Change 讓某個法律頁面過時時，照 `SKILL.md` 的要求，在「做法」寫出那個頁面與新的條文。
 
-   使用者同意之後，先把同意的內容存到 PR 的留言，再開始第 4 步。只存在對話裡的話，對話被壓縮之後就拿不回原文，而後面的 review 要拿原文來比對。做法如下：
-   1. 分支還沒有 PR 時，先開 draft PR。如果分支上還沒有任何 commit，就先用 `git commit --allow-empty` 建立一個空的 commit，因為 GitHub 不接受沒有 commit 的 PR。
-   2. 用 `gh pr comment --body-file <file>` 留言。第一行寫 `## 使用者同意的內容`，接著一字不改地貼上「問題」、「原因」、「做法」與「Spec 變更」。
+   使用者同意之後，先把這四段的原文存到 PR 的留言，再開始第 4 步。後面的 review 要拿原文來比對，但對話被壓縮之後，就沒辦法從對話裡找回原文。做法如下：
+   1. 分支上還沒有自己的 commit 時，用 `git commit --allow-empty` 建立一個空的 commit，因為分支和 `main` 沒有差別時，GitHub 不讓你開 PR。
+   2. 分支還沒有 PR 時，push 並開 draft PR。
+   3. 用 `gh pr comment --body-file <file>` 留言。第一行寫 `## 使用者同意的內容`，接著一字不改地貼上「問題」、「原因」、「做法」與「Spec 變更」。
 
-   之後每次改到已同意的文字，不論需不需要使用者同意，都再留一則完整的新留言，不要編輯舊的留言。最新的一則就是已同意的原文，後面的步驟用以下指令讀取。指令只讀你自己的 `gh` 帳號留的言，因為其他人也可以在 PR 上留言：
+   之後每次改到已同意的文字，不論需不需要使用者同意，都再留一則完整的新留言，不要編輯舊的留言。最新的一則就是已同意的文字，後面的步驟用以下指令讀取。這個指令只讀你自己的 `gh` 帳號留的言，因為其他人也可以在 PR 上留言：
 
    ```bash
    gh pr view --json comments --jq '[.comments[] | select(.viewerDidAuthor and (.body | startswith("## 使用者同意的內容")))] | last | .body'
@@ -67,8 +68,8 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
      4. 跟使用者確認，畫面和「做法」指定的設計稿有哪些不同之處是微調時改的。微調之後和設計稿不一樣的畫面，要列在 PR 內文。
 7. 分支改到 `docs/specs/` 底下的東西時，照下面第一個符合的情況，決定要不要跑 doc review（見 `references/review.md`）以及 review 的範圍：
    - 第 4 步沒有跑過 doc review：範圍是分支在 `docs/specs/` 底下的所有修改。
-   - 第 4 步的 `Finish the doc review of the spec changes` commit 之後，從 `main` merge 進來的 commit 改了這個分支也有改的 spec 檔：範圍同樣是分支在 `docs/specs/` 底下的所有修改，因為兩邊的規則放在一起時可能互相矛盾。
-   - 那個 commit 之後，這個分支又改了 `docs/specs/` 底下的東西：範圍是那之後的修改，不包括從 `main` merge 進來的。
+   - 第 4 步的 `Finish the doc review of the spec changes` commit 之後 merge 過 `main`，而且 `main` 帶進來的修改和這個分支動到同一份 spec 檔：範圍同樣是分支在 `docs/specs/` 底下的所有修改，因為兩邊的規則放在一起時可能互相矛盾。
+   - 這個分支在 `Finish the doc review of the spec changes` commit 之後，又改了 `docs/specs/` 底下的東西：範圍是這個 commit 之後的修改，不包括 `main` 帶進來的。
    - 其他情況：不跑 doc review，因為第 4 步已經檢查過同樣的 spec 文字。
 
    要跑的話，輸入是第 4 步列的那些，其中 spec 修改換成上面決定的範圍，再加上使用者在第 6 步確認的、每個畫面與設計稿的不同之處。
