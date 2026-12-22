@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -248,9 +248,6 @@ class TestHistoryModel:
     def test_history_frequency_choices(self, history_data: dict[str, Any]) -> None:
         for frequency in [Frequency.DAILY, Frequency.WEEKLY, Frequency.MONTHLY]:
             history_data["frequency"] = frequency
-            history_data["date"] = timezone.localdate() - timedelta(
-                days=len(Frequency.ALL)
-            )
             history = History.objects.create(**history_data)
             assert history.frequency == frequency
 

@@ -5,7 +5,6 @@ class Frequency:
     DAILY = "DAILY"
     WEEKLY = "WEEKLY"
     MONTHLY = "MONTHLY"
-    ALL = (DAILY, WEEKLY, MONTHLY)
     CHOICES = ((DAILY, DAILY), (WEEKLY, WEEKLY), (MONTHLY, MONTHLY))
 
 
