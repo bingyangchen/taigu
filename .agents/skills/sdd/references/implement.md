@@ -33,7 +33,7 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
    - 再跑一次自動檢查。
    - 照 `SKILL.md` 的定義，把這些修改可能影響到的手動檢查再跑一次。
 
-   然後算出偏差：
+   處理 finding 時可能又改了 spec 或 plan，所以每一輪 review 開始之前，都要照以下步驟重新算出偏差：
    1. Commit 分支上的修改。
    2. 執行 `scripts/sdd/plan.sh deviation NNNN`。輸出除了偏差，也寫出要不要跑 doc review（見 `references/review.md`），以及 review 的範圍。
 

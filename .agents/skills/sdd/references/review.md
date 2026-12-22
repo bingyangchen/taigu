@@ -14,7 +14,7 @@ Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定�
 
 以下的 finding 要先問使用者，並附上你的建議：
 
-- 你打算採取的處理方式（包括不修這個 finding）會改變 spec 描述的行為、change 的「做法」，或法律頁面的條文。
+- 你打算採取的處理方式（包括不修這個 finding），會讓以下任何一項和使用者同意過的內容不同：spec 描述的行為、change 的「做法」、法律頁面的條文。
 - Finding 是既有問題，也就是出在分支沒有新增或改寫的地方，而且在 `main` 上同樣會發生。給使用者的建議依情況選一種：
   - 問題就在這次本來要改的段落或函式裡，而且不難修：併進這次的工作。
   - 其他情況：照 `references/roadmap-conventions.md` 記到這個分支的 `roadmap.md`。
@@ -55,7 +55,7 @@ git fetch origin main && git diff $(git merge-base origin/main HEAD)
 
 Spec 的修改都沒有改變文字的意思時，例如修錯字，不用跑 doc review。
 
-除了流程指定的範圍，也要 review 相關的既有需求，也就是修改到的需求處理哪個輸入、狀態或術語，就把處理同一個東西的其他需求也一起看。
+除了流程指定的範圍，也要 review 用到同一個輸入、狀態或術語的既有需求。
 
 Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下幾點：
 
