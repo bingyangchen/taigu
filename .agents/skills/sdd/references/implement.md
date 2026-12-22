@@ -15,9 +15,9 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
 4. 測試這個分支：
    - 分支上新增或修改的情境，每個都要有測試或 `tests/manual/` 段落，驗證層級照 `references/spec-conventions.md` 選。測試照 `references/spec-conventions.md` 的格式標註情境 ID。`tests/manual/` 段落的步驟要照實際做出來的東西寫，預期結果則從情境來。
    - 既有的 `tests/manual/` 段落，如果它的情境被改過，步驟也要跟著更新。
-   - 照 `SKILL.md` 的定義跑自動檢查，直到通過。
+   - 跑 `make test`，直到通過（怎樣算通過見 `SKILL.md`）。
    - 照 `SKILL.md` 的定義，把分支上你能跑的手動檢查都跑一遍：打開 `https://local.taigu.tw`，操作瀏覽器。哪項失敗就先修好再往下；修不好的話，停下來告訴使用者。
-5. 進 review 之前，確認分支上這些東西都齊了，再跑一次自動檢查，直到通過：
+5. 進 review 之前，確認分支上這些東西都齊了，重跑 `make test`，直到通過：
    - 程式碼，以及第 4 步寫的測試與 `tests/manual/` 段落。
    - 每個偏差都已經寫回 spec 和 plan。
    - 實作新增或修改了程式碼必須維持的決策、限制或機制，或它們依據的實測行為（plan「決策」和「做法要點」裡的也算），都照 `references/spec-conventions.md` 規定的位置與方式記錄了；程式碼改過或刪掉的地方，相關紀錄也更新了。
@@ -30,7 +30,7 @@ Checkout PR 的分支之後，先執行 `scripts/sdd/plan.sh ready NNNN`。它�
    - 使用者的修改如果和 spec 或 plan「決策」寫的不同，跟使用者確認之後，在這個分支上更新 spec 和 plan，讓它們和程式碼一致。這也算偏差。
    - 畫面如果和 plan「設計稿」段落列出的設計稿不一樣了，這些不同之處也算偏差，寫進 PR 內文，設計稿本身不要改。
    - 照第 4 步，替新增或修改的情境補上測試或 `tests/manual/` 段落。
-   - 再跑一次自動檢查。
+   - 重跑 `make test`，直到通過。
    - 照 `SKILL.md` 的定義，把這些修改可能影響到的手動檢查再跑一次。
 
    然後算出偏差：

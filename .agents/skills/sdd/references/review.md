@@ -5,12 +5,12 @@
 - Doc review 檢查 spec 的修改寫得好不好，以及有沒有照 plan 或使用者同意的內容寫。
 - Code review 檢查程式碼寫得好不好，以及有沒有照分支上的 spec 做。Plan 或使用者同意的內容，也要一併比對。
 
-Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定。兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，每一輪都 review 完整的範圍。環境裡沒有這個 skill 時，停下來告訴使用者。
+Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定。兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，每一輪都 review 完整的範圍。環境裡沒有 `software-architect` 或 `write-better` skill 時，停下來告訴使用者。
 
 ## 處理 Finding
 
 - 修之前，先拿文件與程式碼查證 finding 是否成立。
-- 能靠刪除或改寫既有的文字解決，就不要新增規則，因為新規則很容易帶出下一輪的 finding。
+- 能靠刪除或改寫既有的文字解決，就不要新增規則。
 
 以下的 finding 要先問使用者，並附上你的建議：
 
@@ -21,18 +21,14 @@ Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定�
 
 ## 每一輪怎麼跑
 
-1. 這一輪之前寫了或改了文件的文字時，先跑 prose review，有 `write-better` skill 就用它。Prose review 只改措辭，不改變規則、情境或決策的意思。
+1. 這一輪之前寫了或改了文件的文字時，先照 `write-better` skill 跑 prose review。Prose review 只改措辭，不改變規則、情境或決策的意思。
 2. 把分支上的所有修改 commit 並 push，commit 訊息寫出是哪一種 review 的第幾輪，例如 `Doc review round 2`。這樣下一輪驗證 finding 有沒有解決時，用 `git diff <這個 commit>` 就能看到你的修正。
-3. 開全新的 sub-agent 來 review。你用的工具沒辦法開 sub-agent 時，寫好指示，請使用者在新的 session 裡跑。
-
-   Prompt 照 Code Review Loop 裡各個面向的範本寫，再加上流程指定的輸入，以及本檔要求交給 sub-agent 的內容。不要附上其他東西，例如你對這件工作的摘要或看法，因為 review 的價值就在於 sub-agent 沒有參與過這件工作。
+3. 開全新的 sub-agent 來 review。Prompt 照 Code Review Loop 裡各個面向的範本寫，再加上流程指定的輸入，以及本檔要求交給 sub-agent 的內容。不要附上其他東西，例如你對這件工作的摘要或看法，因為 review 的價值就在於 sub-agent 沒有參與過這件工作。
 4. 處理 finding。
 5. 如果程式碼已經寫出來，而且第 4 步改到了 spec、測試或程式碼，依序做以下的事：
    1. 替新增或修改的情境補上測試或 `tests/manual/` 段落。
-   2. 再跑一次自動檢查。
+   2. 重跑 `make test`，直到通過。
    3. 再跑一次可能受影響的手動檢查。
-
-最後一輪之後如果又改了文件的文字，最後一次 push 之前也要跑 prose review。
 
 分支的修改用以下指令取得：
 
@@ -40,13 +36,13 @@ Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定�
 git fetch origin main && git diff $(git merge-base origin/main HEAD)
 ```
 
-不論哪一種 review，都要把以下幾點交給負責找 finding 的 sub-agent：
+Standard Review 和 Spec Review 的 prompt 都要寫進以下幾點：
 
-- 只回報 finding，不要改檔案，也不要回報措辭或標點。
+- 用詞和標點符號的問題不用回報，因為 prose review 已經檢查過了。
 - 每個 finding 寫出檔案與行號，以及在什麼具體情況下會出什麼問題。
 - 既有問題也要回報，並標明是既有問題。
-- 使用者已經決定的事不要回報，例如 plan 的「決策」，或 change 裡使用者同意的內容，除非它和 spec 矛盾。
-- 好幾個不常見的條件同時成立才會出現的問題，只有在會讓使用者的資料遺失、金額算錯或存取控制失效時才回報。
+- 使用者已經決定的事不要回報，例如 plan 的「決策」，或 change 裡使用者同意的內容，除非這個決定和 spec 矛盾。
+- 好幾個不常見的條件同時成立才會出現的問題，只有後果嚴重時才回報。
 
 ## Doc Review
 

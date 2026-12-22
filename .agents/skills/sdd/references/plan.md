@@ -49,7 +49,7 @@ Plan 的狀態列在下表。其中 `draft`、`approved`、`done` 這三種，�
    - 照 `references/roadmap-conventions.md`「Plan 或 Change 怎麼更新 Roadmap」更新 `roadmap.md`。這樣 plan 就不會把 roadmap 的修改留給實作階段。
    - 設計理由只在 `references/spec-conventions.md`「設計理由」要求時才寫，位置是 `references/spec-conventions.md` 規定記錄那個決策的地方，緊接在設計理由要解釋的內容後面。應該寫在程式碼註解裡的設計理由，留到實作階段再寫。設計理由裡連到封存 plan 的連結，要等實作階段把 plan 封存之後才會有效。
    - 程式碼、測試，以及 `tests/manual/` 裡的步驟，都留給實作階段寫或更新。
-   - 唯一的例外，是標註既有情境的測試與 `tests/manual/` 段落。情境檢查會拿它們比對 spec，所以 spec 改了而它們沒跟著改，分支上的自動檢查就會失敗。這種情況要在這一步改好：
+   - 唯一的例外，是標註既有情境的測試與 `tests/manual/` 段落。情境檢查會拿它們比對 spec，所以 spec 改了而它們沒跟著改，分支上的 `make test` 就會失敗。這種情況要在這一步改好：
      - 分支改了某個情境的名稱時，也改掉這個情境的 `tests/manual/` 段落標題。
      - 分支刪掉某個情境，或因為情境的需求搬到拆出去的 spec 而重新編號時，刪掉或改名測試上每個標註它的情境 ID，以及每個寫到它的 `tests/manual/` 段落。
 7. 跑 doc review（見 `references/review.md`）。Review 的範圍是分支在 `docs/specs/` 底下的修改，輸入是 plan 檔、這些 spec 修改，以及 plan「設計稿」段落列出的設計稿。
