@@ -72,7 +72,7 @@ Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下
 
 Spec Review 檢查以下幾點：
 
-- Plan 或使用者同意的內容提到的行為，spec 都寫了，而且意思相同。實作階段的偏差除外。
+- Plan 或使用者同意的內容提到的行為，只要 `references/spec-conventions.md` 允許寫進 spec，spec 都寫了，而且意思相同。實作階段的偏差，以及「做法要點」裡註明還沒實測的行為除外。
 - Spec 沒有改變其他行為。
 
 結果取決於瀏覽器或外部服務還沒實測過的行為時，不要把猜測寫成規則。寫 plan 時，在「做法要點」寫出應該達到的結果，實作時再去實測這個行為。實作 plan 或進行 change 時，處理 finding 時就去實測。
