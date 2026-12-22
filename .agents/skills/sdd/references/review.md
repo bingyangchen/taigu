@@ -7,19 +7,21 @@
 
 ## 哪些 Finding 要修，什麼時候停
 
-Reviewer 每一輪都找得到東西。如果每個 finding 都用一條新規則來補，新規則又會帶出下一輪的 finding，review 就停不下來。所以兩種 review 都照以下的標準，不照 `software-architect` skill 的停止條件：
+Reviewer 每一輪都找得到新的 finding。如果每個 finding 都用一條新規則來補，新規則又會帶出下一輪的 finding，review 就停不下來。所以兩種 review 都照以下的標準，不照 `software-architect` skill 的停止條件：
 
 - 會造成錯誤結果的 finding 一定要修，例如：程式碼和 spec 或 change 的「做法」不同、照 spec 做會算錯金額、兩條規則對同一個情況給出不同的結果，或測試沒有驗證情境的「結果」。使用者決定這次不修的除外。
 - 其他 finding 由你判斷值不值得修。
 - 修之前，先拿文件與程式碼查證 finding 是否成立。
 - 能靠刪除或改寫既有的文字解決，就不要新增規則。
-- 某一輪的 finding 查證之後，如果沒有一個是一定要修的，就停。這一輪的其他修改不用再 review，除非改動大到可能造成新的錯誤。
+- 某一輪的 finding 查證之後，如果沒有一個是一定要修的，就停。為其他 finding 做的修改不用再 review，除非改動大到可能造成新的錯誤。
 - 同一種 review 跑了 5 輪還停不下來，就先不要再跑，告訴使用者為什麼停不下來，由使用者決定怎麼做。
 
 以下的 finding 要先問使用者，並附上你的建議：
 
 - 解決方式會改變 spec 描述的行為、change 的「做法」，或法律頁面的條文。
-- Finding 是既有問題，也就是出在分支沒有新增或改寫的地方，而且在 `main` 上同樣會發生。如果問題就在這次本來要改的段落或函式裡，而且不難修，就建議併進這次的工作；否則建議照 `references/roadmap-conventions.md` 記到這個分支的 `roadmap.md`。
+- Finding 是既有問題，也就是出在分支沒有新增或改寫的地方，而且在 `main` 上同樣會發生。給使用者的建議依情況選一種：
+  - 問題就在這次本來要改的段落或函式裡，而且不難修：併進這次的工作。
+  - 其他情況：照 `references/roadmap-conventions.md` 記到這個分支的 `roadmap.md`。
 
 最後告訴使用者哪些 finding 沒有修，各用一句話寫出原因。
 
