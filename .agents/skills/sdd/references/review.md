@@ -5,7 +5,7 @@
 - **Doc review**：檢查 spec 的修改寫得好不好，以及有沒有照 plan 或使用者同意的內容寫。
 - **Code review**：檢查程式碼寫得好不好，以及有沒有照分支上的 spec 做。也要和 plan 或使用者同意的內容比對。
 
-兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，每一輪都要 review 完整的範圍。上面說的「寫得好不好」由 Loop 裡的 Standard Review 檢查，「有沒有照著寫或照著做」由 Spec Review 檢查。
+兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，每一輪都要 review 完整的範圍。
 
 Review 的範圍，以及要給 sub-agent 哪些輸入，寫在要求你跑 review 的那個步驟裡。
 
@@ -17,8 +17,8 @@ Review 的範圍，以及要給 sub-agent 哪些輸入，寫在要求你跑 revi
 2. 把分支上的所有修改 commit 並 push。Commit 訊息寫出是哪一種 review 的第幾輪，例如 `Doc review round 2`。下一輪要驗證 finding 有沒有解決時，用 `git diff <這個 commit>` 就能看到你的修正。
 3. 開全新的 sub-agent 來 review。Prompt 只寫以下內容，不要附上你對這件工作的摘要或看法：
    - Code Review Loop 裡 Standard Review、Spec Review 或 Verification 的範本。
-   - 要求你跑 review 的步驟所指定的範圍與輸入。Doc review 的範圍還要加上下面「Doc Review」說的既有需求。
-   - 下面「Prompt 要寫進哪些規則」，以及「Doc Review」或「Code Review」列出的檢查項目。
+   - 要求你跑 review 的步驟所指定的範圍與輸入。
+   - 下面「Prompt 要寫進哪些規則」，以及「Doc Review」或「Code Review」要求檢查的範圍與項目。
 4. 處理 finding。
 5. 如果程式碼已經寫出來，而且第 4 步改到了 spec、測試或程式碼，就照 `references/finish.md` 第 1 步和第 2 步，再檢查一次這些修改影響到的地方。
 
@@ -61,7 +61,7 @@ Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下
 - 該有的情境與圖都有。
 - Spec 裡沒有不該寫的規則、情境或設計理由。
 
-不論什麼時候改 spec，如果某條規則的結果要看瀏覽器或外部服務怎麼運作，而且還沒實測過，就不要把猜測寫成規則：
+如果某條規則的結果要看瀏覽器或外部服務怎麼運作，而且還沒實測過，就不要把猜測寫成規則：
 
 - 寫 plan 時，把應該達到的結果寫在「做法要點」，留到實作時再實測。
 - 其他時候先實測，再照實測到的行為寫 spec。
