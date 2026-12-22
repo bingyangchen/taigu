@@ -51,6 +51,7 @@ target-version = "py313"
 # - flynt (FLY): it turns a joined list of lines or columns into one long string.
 # - mccabe (C901): like PLR09 below, a fixed limit on size says nothing about whether
 #   splitting a function makes it clearer; code review judges that.
+# - pydoclint (DOC): all of its rules are still in preview.
 select = [
     "A",  # flake8-builtins
     "ANN",  # flake8-annotations
@@ -105,6 +106,8 @@ ignore = [
     "COM819",  # unnecessary-trailing-comma
     "D203",  # incorrect-blank-line-before-class-docstring; also contradicts D211
     "D206",  # docstring-tab-indentation
+    "D207",  # under-indented-docstring-line
+    "D208",  # over-indented-docstring-line
     "D300",  # unconventional-docstring-quotes
     "W191",  # tab-indentation
 

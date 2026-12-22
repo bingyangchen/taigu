@@ -376,7 +376,10 @@ def update(request: HttpRequest) -> JsonResponse:
         if (username := payload.get("username")) is not None:
             trimmed_username = username.strip() if isinstance(username, str) else ""
             if not 1 <= len(trimmed_username) <= USERNAME_MAX_LENGTH:
-                return JsonResponse({"message": "名字需為 1 到 64 個字。"}, status=400)
+                return JsonResponse(
+                    {"message": f"名字需為 1 到 {USERNAME_MAX_LENGTH} 個字。"},
+                    status=400,
+                )
             user.username = trimmed_username
         if avatar_url := payload.get("avatar_url"):
             user.avatar_url = avatar_url

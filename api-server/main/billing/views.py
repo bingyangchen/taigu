@@ -36,9 +36,7 @@ logger = logging.getLogger(__name__)
 def handle_subscription(request: HttpRequest) -> JsonResponse:
     if request.method == "GET":
         return _get_subscription(request)
-    if request.method == "POST":
-        return _start_subscription(request)
-    return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return _start_subscription(request)
 
 
 @rate_limit(rate=3)
