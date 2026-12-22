@@ -19,7 +19,7 @@ Plan 和 change 的程式碼寫好之後，都照本檔做到 PR 可以讓使用
 3. 分支改變了畫面的版面、狀態或文案時，讓使用者微調畫面：
    1. 告訴使用者哪些畫面改了，附上它們在 `https://local.taigu.tw` 的網址，等使用者說微調完。
    2. 讀使用者的修改，再照第 1 步和第 2 步檢查一次這些修改影響到的地方。
-   3. 使用者微調過之後，畫面和設計稿不同的地方，都寫進 PR 內文。設計稿本身不要改。
+   3. 使用者微調過的地方如果和設計稿不同，就寫進 PR 內文。設計稿本身不要改。
 4. 跑 review（見 `references/review.md`）。先判斷要不要跑 doc review：
    - Plan：commit 之後執行 `scripts/sdd/plan.sh deviation NNNN`。輸出會列出偏差、要不要跑 doc review，以及 review 的範圍。
    - Change：開始寫程式碼之後，`docs/specs/` 又有修改才跑，而且從第 1 輪開始。範圍是分支在這段期間對 `docs/specs/` 的修改。`main` 帶進來的修改，只有動到這個分支也改過的 spec 檔時，才算在範圍裡。
