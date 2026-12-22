@@ -2,6 +2,7 @@ import pytest
 from django.urls import Resolver404, resolve
 
 from main.trade_plan import views
+from main.trade_plan.urls import urlpatterns
 
 
 class TestTradePlanUrls:
@@ -31,13 +32,12 @@ class TestTradePlanUrls:
             resolve("/api/trade-plan/123/")
 
     def test_url_patterns_regex_format(self) -> None:
-        from main.trade_plan.urls import urlpatterns
+        expected_patterns = [r"^$", r"^(?P<trade_plan_id>\w+)[/]?$"]
 
-        expected_patterns = [r"^$", r"^(?P<id>\w+)[/]?$"]
-
-        actual_patterns = []
-        for pattern in urlpatterns:
-            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex"):
-                actual_patterns.append(pattern.pattern._regex)
+        actual_patterns = [
+            pattern.pattern._regex
+            for pattern in urlpatterns
+            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex")
+        ]
 
         assert sorted(actual_patterns) == sorted(expected_patterns)

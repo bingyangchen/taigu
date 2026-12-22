@@ -60,7 +60,7 @@ def test_set_plan_status_changes_only_the_frontmatter() -> None:
 
 
 def test_set_plan_status_rejects_a_plan_without_status() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="has no status"):
         set_plan_status("# 沒有 frontmatter\n", "approved")
 
 

@@ -2,6 +2,7 @@ import pytest
 from django.urls import Resolver404, resolve
 
 from main.favorite import views
+from main.favorite.urls import urlpatterns
 
 
 class TestFavoriteUrls:
@@ -28,13 +29,12 @@ class TestFavoriteUrls:
             resolve("/api/favorite/2330/")
 
     def test_url_patterns_regex_format(self) -> None:
-        from main.favorite.urls import urlpatterns
-
         expected_patterns = [r"^$", r"^(?P<sid>\w+)[/]?$"]
 
-        actual_patterns = []
-        for pattern in urlpatterns:
-            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex"):
-                actual_patterns.append(pattern.pattern._regex)
+        actual_patterns = [
+            pattern.pattern._regex
+            for pattern in urlpatterns
+            if hasattr(pattern, "pattern") and hasattr(pattern.pattern, "_regex")
+        ]
 
         assert sorted(actual_patterns) == sorted(expected_patterns)

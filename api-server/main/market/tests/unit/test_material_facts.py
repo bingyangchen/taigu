@@ -148,8 +148,10 @@ class TestUpdateMaterialFactsInDatabase:
     def test_keeps_one_of_two_facts_with_the_same_publish_time(
         self, mock_logger: Mock
     ) -> None:
-        """The data holds the two facts in the order they were published, so the
-        later one in the data is the one to keep."""
+        """
+        The data holds the two facts in the order they were published, so the
+        later one in the data is the one to keep.
+        """
         published_at = datetime.combine(
             timezone.localdate(), time(14, 30), tzinfo=TAIPEI
         )

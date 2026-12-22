@@ -1,4 +1,5 @@
 import json
+from http import HTTPStatus
 
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_POST
@@ -28,7 +29,7 @@ def create_issue_report(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
     body = _parse_plain_text_body(payload)
     if body is None:
-        return JsonResponse({"message": "Invalid body"}, status=400)
+        return JsonResponse({"message": "Invalid body"}, status=HTTPStatus.BAD_REQUEST)
 
     platform = payload.get("platform")
     report = IssueReport.objects.create(

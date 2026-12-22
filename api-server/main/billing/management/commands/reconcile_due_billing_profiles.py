@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.core.management.base import BaseCommand
 
 from main.billing.services.subscription import (
@@ -9,7 +11,7 @@ from main.billing.services.subscription import (
 
 
 class Command(BaseCommand):
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
+    def handle(self, *args: Any, **options: Any) -> None:
         expired_payments = expire_stale_pending_payments()
         billing_profile_updates = reconcile_due_billing_profiles()
 

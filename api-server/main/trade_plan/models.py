@@ -25,4 +25,4 @@ class TradePlan(CreateUpdateDateModel):
         db_table = "trade_plan"
 
     def __str__(self) -> str:
-        return f"{self.owner.username}_{self.security_id}_${self.target_price}_{self.plan_type}_{self.target_quantity}"  # noqa 1501
+        return f"{self.owner.username}_{self.security_id}_${self.target_price}_{self.plan_type}_{self.target_quantity}"

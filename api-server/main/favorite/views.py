@@ -17,10 +17,7 @@ from main.market.models import Security
 def create_or_delete_favorite(request: HttpRequest, sid: str) -> JsonResponse:
     if request.method == "POST":
         return _create_favorite(request, sid)
-    elif request.method == "DELETE":
-        return _delete_favorite(request, sid)
-    else:
-        return JsonResponse({"message": "Method Not Allowed"}, status=405)
+    return _delete_favorite(request, sid)
 
 
 def _create_favorite(request: HttpRequest, sid: str) -> JsonResponse:

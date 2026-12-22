@@ -1,4 +1,4 @@
-from typing import TypeVar, get_args
+from typing import Any, TypeVar, get_args
 
 import redis
 from django.core.cache import cache
@@ -29,7 +29,7 @@ def get_redis_connection() -> redis.Redis:
 class BaseCacheManager[T: BaseModel]:
     _value_validator_model: type[BaseModel]
 
-    def __init_subclass__(cls, **kwargs) -> None:  # noqa: ANN003
+    def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         orig_bases = getattr(cls, "__orig_bases__", ())
         for base in orig_bases:

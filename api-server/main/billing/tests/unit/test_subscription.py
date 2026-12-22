@@ -2,6 +2,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from io import StringIO
+from typing import Any
 
 import pytest
 import requests
@@ -55,7 +56,7 @@ class FakeEcpayClient:
     def __init__(self) -> None:
         self.calls = 0
 
-    def build_aio_periodic_checkout_form(self, **kwargs) -> dict:  # noqa: ANN003
+    def build_aio_periodic_checkout_form(self, **kwargs: Any) -> dict:
         self.calls += 1
         return {
             "action_url": "https://payment-stage.ecpay.com.tw/Cashier/AioCheckOut/V5",

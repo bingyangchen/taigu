@@ -1,4 +1,3 @@
-# ruff: noqa: ANN401
 import uuid
 from typing import Any
 
@@ -124,10 +123,10 @@ class TestUserModel:
 
         user_data2 = user_data.copy()
         user_data2["oauth_id"] = "facebook_oauth_id"
-        user_data2["oauth_org"] = OAuthOrganization.FACEGOOK
+        user_data2["oauth_org"] = OAuthOrganization.FACEBOOK
         user_data2["email"] = "test2@example.com"
         user2 = User.objects.create_user(**user_data2)
-        assert user2.oauth_org == OAuthOrganization.FACEGOOK
+        assert user2.oauth_org == OAuthOrganization.FACEBOOK
 
     def test_user_get_or_create(self) -> None:
         user, created = User.objects.get_or_create(

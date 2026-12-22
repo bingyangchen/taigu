@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.utils import timezone
@@ -21,7 +22,7 @@ class Command(BaseCommand):
         remove_parser.add_argument("user", help="The user's email or user id.")
         subparsers.add_parser("list", help="List the users on the whitelist.")
 
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
+    def handle(self, *args: Any, **options: Any) -> None:
         match options["subcommand"]:
             case "add":
                 self._add(options["user"], options["note"])

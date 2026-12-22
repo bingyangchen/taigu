@@ -36,7 +36,7 @@ def create_unsubscribed_profile(user: User) -> BillingProfile:
 
 
 def create_paid_profile(user: User, *, period_ends_at: datetime) -> BillingProfile:
-    """A monthly subscription renewing automatically, paid for the period ending then."""
+    """An auto-renewing monthly subscription, paid for the period ending then."""
     period_started_at = period_ends_at - timedelta(days=31)
     initial_payment = SubscriptionPayment.objects.create(
         user=user,

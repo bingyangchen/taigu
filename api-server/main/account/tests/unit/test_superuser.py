@@ -58,7 +58,7 @@ class TestSuperuserCommand:
         _create_user("dev@example.com")
         _create_user("ops@example.com", is_superuser=True)
 
-        with pytest.raises(CommandError, match="nobody@example.com"):
+        with pytest.raises(CommandError, match=r"nobody@example\.com"):
             _run_command("add", "nobody@example.com")
 
         assert list(

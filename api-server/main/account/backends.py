@@ -1,5 +1,5 @@
 from contextlib import suppress
-from datetime import datetime
+from datetime import UTC, datetime
 
 import jwt
 from django.conf import settings
@@ -16,7 +16,7 @@ class MyBackend(BaseBackend):
             claims = jwt.decode(
                 token, settings.SECRET_KEY, algorithms=[settings.JWT_ALGORITHM]
             )
-            if claims["exp"] > datetime.now().timestamp():
+            if claims["exp"] > datetime.now(UTC).timestamp():
                 # TODO: read from cache
                 db_user: User = User.objects.get(pk=claims["id"], is_active=True)
                 user = db_user

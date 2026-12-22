@@ -1,8 +1,9 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from django.db import DataError, IntegrityError
+from django.utils import timezone
 
 from main.account import OAuthOrganization
 from main.account.models import User
@@ -88,7 +89,7 @@ class TestMarketIndexPerMinuteModel:
     def market_index_data(self) -> dict[str, Any]:
         return {
             "market": Market.TSE,
-            "date": date.today(),
+            "date": timezone.localdate(),
             "number": 30,
             "price": 15000.5,
             "fluct_price": 50.2,
@@ -98,7 +99,7 @@ class TestMarketIndexPerMinuteModel:
         market_index = MarketIndexPerMinute.objects.create(**market_index_data)
 
         assert market_index.market == Market.TSE
-        assert market_index.date == date.today()
+        assert market_index.date == timezone.localdate()
         assert market_index.number == 30
         assert market_index.price == 15000.5
         assert market_index.fluct_price == 50.2
@@ -134,7 +135,7 @@ class TestStockPricePerMinuteModel:
     def stock_price_data(self, security: Security) -> dict[str, Any]:
         return {
             "security": security,
-            "date": date.today(),
+            "date": timezone.localdate(),
             "number": 30,
             "price": 600.0,
             "fluct_price": 5.0,
@@ -146,7 +147,7 @@ class TestStockPricePerMinuteModel:
         stock_price = StockPricePerMinute.objects.create(**stock_price_data)
 
         assert stock_price.security.pk == "2330"
-        assert stock_price.date == date.today()
+        assert stock_price.date == timezone.localdate()
         assert stock_price.number == 30
         assert stock_price.price == 600.0
         assert stock_price.fluct_price == 5.0
@@ -176,7 +177,7 @@ class TestMarketIndexHistoryModel:
     def market_index_history_data(self) -> dict[str, Any]:
         return {
             "market": Market.TSE,
-            "date": date.today(),
+            "date": timezone.localdate(),
             "close_price": 15000.5,
             "revision": 1,
         }
@@ -189,7 +190,7 @@ class TestMarketIndexHistoryModel:
         )
 
         assert market_index_history.market == Market.TSE
-        assert market_index_history.date == date.today()
+        assert market_index_history.date == timezone.localdate()
         assert market_index_history.close_price == 15000.5
 
     def test_market_index_history_unique_constraint(
@@ -214,7 +215,7 @@ class TestHistoryModel:
         return {
             "security": security,
             "frequency": Frequency.DAILY,
-            "date": date.today(),
+            "date": timezone.localdate(),
             "quantity": 1000000,
             "close_price": 100.5,
         }
@@ -224,7 +225,7 @@ class TestHistoryModel:
 
         assert history.security.pk == "1234"
         assert history.frequency == Frequency.DAILY
-        assert history.date == date.today()
+        assert history.date == timezone.localdate()
         assert history.quantity == 1000000
         assert history.close_price == 100.5
 
@@ -247,7 +248,6 @@ class TestHistoryModel:
     def test_history_frequency_choices(self, history_data: dict[str, Any]) -> None:
         for frequency in [Frequency.DAILY, Frequency.WEEKLY, Frequency.MONTHLY]:
             history_data["frequency"] = frequency
-            history_data["date"] = date.today() - timedelta(days=len(Frequency.ALL))
             history = History.objects.create(**history_data)
             assert history.frequency == frequency
 
@@ -310,7 +310,7 @@ class TestTradeRecordModel:
         return {
             "owner": user,
             "security": security,
-            "deal_time": date.today(),
+            "deal_time": timezone.localdate(),
             "deal_price": 100.5,
             "deal_quantity": 1000,
             "handling_fee": 50,
@@ -321,7 +321,7 @@ class TestTradeRecordModel:
 
         assert trade_record.owner.username == "testuser"
         assert trade_record.security.pk == "1234"
-        assert trade_record.deal_time == date.today()
+        assert trade_record.deal_time == timezone.localdate()
         assert trade_record.deal_price == 100.5
         assert trade_record.deal_quantity == 1000
         assert trade_record.handling_fee == 50
@@ -368,7 +368,7 @@ class TestCashDividendRecordModel:
         return {
             "owner": user,
             "security": security,
-            "deal_time": date.today(),
+            "deal_time": timezone.localdate(),
             "cash_dividend": 500,
         }
 
@@ -379,7 +379,7 @@ class TestCashDividendRecordModel:
 
         assert cash_dividend.owner.username == "testuser"
         assert cash_dividend.security.pk == "1234"
-        assert cash_dividend.deal_time == date.today()
+        assert cash_dividend.deal_time == timezone.localdate()
         assert cash_dividend.cash_dividend == 500
 
     def test_cash_dividend_record_security_protect_delete(

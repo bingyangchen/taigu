@@ -1,4 +1,3 @@
-# ruff: noqa: ANN401, S105
 import hashlib
 import json
 from base64 import urlsafe_b64encode
@@ -33,7 +32,12 @@ from main.account.cookies import (
     OAUTH_COOKIE_SALT,
 )
 from main.account.models import RefreshToken, User
-from main.account.services.tokens import REFRESH_TOKEN_MAX_AGE, issue_token_pair
+from main.account.services.tokens import (
+    REFRESH_TOKEN_MAX_AGE,
+    InvalidRefreshTokenError,
+    issue_token_pair,
+    rotate_refresh_token,
+)
 from main.account.views import (
     GOOGLE_BINDING_FAILED_MESSAGE,
     GOOGLE_LOGIN_FAILED_MESSAGE,
@@ -52,6 +56,7 @@ from main.billing.models import (
     StandardWhitelist,
     SubscriptionStatus,
 )
+from main.billing.services.entitlements import ensure_billing_profile
 from main.billing.tests.profiles import create_unsubscribed_profile
 from main.env import Env, env
 from main.usage.models import DailyActivity
@@ -64,7 +69,7 @@ BINDING_REDIRECT_URI = "https://local.taigu.tw/settings/account-binding"
 class FakeGoogle:
     def __init__(self) -> None:
         self.token_status = 200
-        self.token_error_code = "invalid_grant"
+        self.token_error_code = "invalid_grant"  # noqa: S105
         self.token_error: Exception | None = None
         self.verify_error: Exception | None = None
         self.claims = {
@@ -103,7 +108,7 @@ class FakeGoogle:
 
 
 @pytest.fixture
-def google(monkeypatch: Any) -> FakeGoogle:
+def google(monkeypatch: pytest.MonkeyPatch) -> FakeGoogle:
     fake = FakeGoogle()
 
     # requests-oauthlib sends the token request through requests.Session.request.
@@ -120,7 +125,7 @@ def google(monkeypatch: Any) -> FakeGoogle:
 
 def _start_authorization(redirect_uri: str) -> tuple[str, str]:
     """
-    Start an authorization the way the frontend does, and return the state that
+    Starts an authorization the way the frontend does, and returns the state that
     Google will bring back and the cookie the browser keeps.
     """
     request = HttpRequest()
@@ -374,7 +379,7 @@ class TestGoogleLoginView:
     def test_google_login_rejects_authorization_older_than_10_minutes(
         self, google: FakeGoogle
     ) -> None:
-        started_at = datetime.now().timestamp() - OAUTH_COOKIE_MAX_AGE - 1
+        started_at = datetime.now(UTC).timestamp() - OAUTH_COOKIE_MAX_AGE - 1
         with patch("django.core.signing.time.time", return_value=started_at):
             state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
 
@@ -389,7 +394,7 @@ class TestGoogleLoginView:
     def test_google_login_accepts_authorization_just_under_10_minutes(
         self, google: FakeGoogle
     ) -> None:
-        started_at = datetime.now().timestamp() - OAUTH_COOKIE_MAX_AGE + 5
+        started_at = datetime.now(UTC).timestamp() - OAUTH_COOKIE_MAX_AGE + 5
         with patch("django.core.signing.time.time", return_value=started_at):
             state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
 
@@ -500,7 +505,7 @@ class TestGoogleLoginView:
         error instead of a message asking the user to log in again.
         """
         google.token_status = 401
-        google.token_error_code = "invalid_client"
+        google.token_error_code = "invalid_client"  # noqa: S105
         state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
 
         with pytest.raises(Exception, match="invalid_client"):
@@ -764,7 +769,7 @@ class TestChangeGoogleBindingView:
         browser = Client()
         browser.cookies[REFRESH_COOKIE_NAME] = issue_token_pair(user).refresh_token
         browser.cookies[ACCESS_COOKIE_NAME] = jwt.encode(
-            {"id": str(user.id), "exp": int(datetime.now().timestamp()) - 60},
+            {"id": str(user.id), "exp": int(datetime.now(UTC).timestamp()) - 60},
             settings.SECRET_KEY,
             algorithm=settings.JWT_ALGORITHM,
         )
@@ -1237,7 +1242,7 @@ class TestUpdateView:
             update(request_obj)
 
     def test_update_validation_error(
-        self, monkeypatch: Any, request_obj: HttpRequest
+        self, monkeypatch: pytest.MonkeyPatch, request_obj: HttpRequest
     ) -> None:
         mock_save = Mock()
         mock_save.side_effect = ValidationError("Invalid username")
@@ -1410,13 +1415,6 @@ class TestLoginAccountFixes:
     def test_binding_replaces_only_current_family_and_preserves_deadlines(
         self, google: FakeGoogle, user: User
     ) -> None:
-        from main.account.models import RefreshToken
-        from main.account.services.tokens import (
-            InvalidRefreshTokenError,
-            rotate_refresh_token,
-        )
-        from main.billing.services.entitlements import ensure_billing_profile
-
         browser = self._make_browser(user)
         other_browser = self._make_browser(user)
         old_token = browser.cookies[REFRESH_COOKIE_NAME].value
@@ -1520,8 +1518,6 @@ class TestLoginAccountFixes:
     def test_old_google_identity_gets_a_separate_trial(
         self, google: FakeGoogle, user: User
     ) -> None:
-        from main.billing.services.entitlements import ensure_billing_profile
-
         profile = ensure_billing_profile(user)
         profile.trial_started_at = timezone.now() - timedelta(days=40)
         profile.trial_ends_at = timezone.now() - timedelta(days=9)
@@ -1549,7 +1545,7 @@ class TestLoginAccountFixes:
 
     @pytest.mark.scenario("ACCT-R6.2")
     def test_session_probes_do_not_consume_account_read_quota(self, user: User) -> None:
-        """Waiting tabs must not spend the quota needed by the original account reads."""
+        """Waiting tabs must not spend the quota that the original reads need."""
         browser = self._make_browser(user)
         with patch(
             "main.core.decorators.rate_limit.LUA_SCRIPT", return_value=0

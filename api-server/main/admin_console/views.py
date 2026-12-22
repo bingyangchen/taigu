@@ -1,5 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
+from http import HTTPStatus
 
 from django.db import connection
 from django.db.models import BooleanField
@@ -89,7 +90,9 @@ def list_issue_reports(request: HttpRequest) -> JsonResponse:
             request.GET.get("filter", _IssueReportFilter.UNHANDLED)
         )
     except ValueError:
-        return JsonResponse({"message": "Invalid filter"}, status=400)
+        return JsonResponse(
+            {"message": "Invalid filter"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     reports = IssueReport.objects.select_related("user").order_by("-created_at", "-id")
     if report_filter == _IssueReportFilter.UNHANDLED:
@@ -97,7 +100,9 @@ def list_issue_reports(request: HttpRequest) -> JsonResponse:
     if cursor_text := request.GET.get("cursor"):
         cursor = _parse_cursor(cursor_text)
         if cursor is None:
-            return JsonResponse({"message": "Invalid cursor"}, status=400)
+            return JsonResponse(
+                {"message": "Invalid cursor"}, status=HTTPStatus.BAD_REQUEST
+            )
 
         created_at, report_id = cursor
 
@@ -137,7 +142,9 @@ def count_unhandled_issue_reports(request: HttpRequest) -> JsonResponse:
 def update_issue_report_handled(request: HttpRequest, report_id: str) -> JsonResponse:
     is_handled = _BOOLEAN_STRINGS.get(request.POST.get("is_handled", ""))
     if is_handled is None:
-        return JsonResponse({"message": "Invalid is_handled"}, status=400)
+        return JsonResponse(
+            {"message": "Invalid is_handled"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     report = get_object_or_404(IssueReport.objects.select_related("user"), pk=report_id)
     if (report.handled_at is not None) != is_handled:

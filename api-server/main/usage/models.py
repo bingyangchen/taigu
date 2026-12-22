@@ -29,3 +29,6 @@ class DailyActivity(models.Model):
             )
         ]
         indexes = [models.Index(fields=["date"], name="daily_activity_date_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}_{self.date}_{self.platform}"

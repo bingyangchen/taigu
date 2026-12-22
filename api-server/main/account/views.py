@@ -3,6 +3,7 @@ import logging
 from collections.abc import Callable
 from datetime import timedelta
 from functools import partial, wraps
+from http import HTTPStatus
 
 import requests
 from django.conf import settings
@@ -30,7 +31,7 @@ from main.account.cookies import (
     set_auth_cookies,
     set_oauth_cookie,
 )
-from main.account.models import User
+from main.account.models import USERNAME_MAX_LENGTH, User
 from main.account.services.dev_test_account import get_or_create_dev_test_account
 from main.account.services.tokens import (
     InvalidRefreshTokenError,
@@ -81,7 +82,7 @@ class TokenVerificationResult(BaseModel):
     picture: str = ""
 
     def get_username(self) -> str:
-        return self.name[:64] if self.name.strip() else "使用者"
+        return self.name[:USERNAME_MAX_LENGTH] if self.name.strip() else "使用者"
 
 
 class GoogleAuthorizationError(Exception):
@@ -96,14 +97,14 @@ def _raise_for_rejected_authorization(response: requests.Response) -> requests.R
     turn a 5xx body into an OAuth error. Errors other than `invalid_grant`, such as
     `invalid_client` from a wrong client secret, are left to raise.
     """
-    if response.status_code >= 500:
+    if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
         response.raise_for_status()
     if (
-        response.status_code == 400
+        response.status_code == HTTPStatus.BAD_REQUEST
         and (body := response.json()).get("error") == "invalid_grant"
     ):
         logger.warning("Google rejected the authorization: %s", body)
-        raise GoogleAuthorizationError(status=400)
+        raise GoogleAuthorizationError(status=HTTPStatus.BAD_REQUEST)
     return response
 
 
@@ -128,10 +129,10 @@ def _verify_with_code_flow(
     # TransportError subclasses GoogleAuthError, so it must be caught first.
     except (requests.RequestException, google_auth_exceptions.TransportError) as e:
         logger.warning("Failed to reach Google: %s", e)
-        raise GoogleAuthorizationError(status=502) from e
+        raise GoogleAuthorizationError(status=HTTPStatus.BAD_GATEWAY) from e
     except (google_auth_exceptions.GoogleAuthError, ValueError) as e:
         logger.warning("Failed to verify the ID token from Google: %s", e)
-        raise GoogleAuthorizationError(status=400) from e
+        raise GoogleAuthorizationError(status=HTTPStatus.BAD_REQUEST) from e
     return TokenVerificationResult.model_validate(verified_result)
 
 
@@ -142,13 +143,17 @@ def _require_google_authorization(failure_message: str) -> Callable:
             code = request.POST.get("code")
             redirect_uri = request.POST.get("redirect_uri")
             if not code or not redirect_uri:
-                return JsonResponse({"message": "Data Not Sufficient"}, status=400)
+                return JsonResponse(
+                    {"message": "Data Not Sufficient"}, status=HTTPStatus.BAD_REQUEST
+                )
 
             code_verifier = get_oauth_code_verifier(
                 request, request.POST.get("state", "")
             )
             if code_verifier is None:
-                return JsonResponse({"message": failure_message}, status=400)
+                return JsonResponse(
+                    {"message": failure_message}, status=HTTPStatus.BAD_REQUEST
+                )
 
             try:
                 google_account = _verify_with_code_flow(
@@ -188,7 +193,9 @@ def _set_new_token_pair(response: JsonResponse, user: User) -> JsonResponse:
 def get_authorization_url(request: HttpRequest) -> JsonResponse:
     redirect_uri = request.GET.get("redirect_uri")
     if not redirect_uri:
-        return JsonResponse({"message": "redirect_uri is required"}, status=400)
+        return JsonResponse(
+            {"message": "redirect_uri is required"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     flow = google_oauth_flow.Flow.from_client_config(
         GOOGLE_CLIENT_CONFIG, scopes=SCOPES, autogenerate_code_verifier=True
@@ -226,7 +233,7 @@ def google_login(
 @csrf_exempt
 def dev_login(request: HttpRequest) -> JsonResponse:
     if env.ENV != Env.DEV:
-        return JsonResponse({}, status=404)
+        return JsonResponse({}, status=HTTPStatus.NOT_FOUND)
     return _dev_login(request)
 
 
@@ -259,13 +266,15 @@ def change_google_binding(
                         "code": "GOOGLE_ALREADY_BOUND",
                         "message": "目前已綁定這個 Google 帳號，無需更換。",
                     },
-                    status=400,
+                    status=HTTPStatus.BAD_REQUEST,
                 )
 
             if User.objects.filter(
                 oauth_org=OAuthOrganization.GOOGLE, oauth_id=google_account.sub
             ).exists():
-                return JsonResponse({"message": already_bound_message}, status=400)
+                return JsonResponse(
+                    {"message": already_bound_message}, status=HTTPStatus.BAD_REQUEST
+                )
 
             token_pair = replace_refresh_token(user, get_refresh_token(request))
             user.oauth_org = OAuthOrganization.GOOGLE
@@ -276,7 +285,7 @@ def change_google_binding(
             user.save()
             response = JsonResponse(_serialize_account(user))
     except InvalidRefreshTokenError:
-        return delete_auth_cookies(JsonResponse({}, status=401))
+        return delete_auth_cookies(JsonResponse({}, status=HTTPStatus.UNAUTHORIZED))
     except IntegrityError:
         # A different account can bind the same Google identity after the check.
         if (
@@ -286,7 +295,9 @@ def change_google_binding(
             .exclude(pk=request.user.pk)
             .exists()
         ):
-            return JsonResponse({"message": already_bound_message}, status=400)
+            return JsonResponse(
+                {"message": already_bound_message}, status=HTTPStatus.BAD_REQUEST
+            )
         raise
     return set_auth_cookies(response, token_pair.access_token, token_pair.refresh_token)
 
@@ -306,7 +317,7 @@ def csrf_failure(request: HttpRequest, reason: str = "") -> JsonResponse:
             else "CSRF_FAILED",
             "message": "無法完成操作，請重新整理後再試一次。",
         },
-        status=403,
+        status=HTTPStatus.FORBIDDEN,
     )
 
 
@@ -335,7 +346,9 @@ def _get_account(request: HttpRequest) -> JsonResponse:
 def open_session(request: HttpRequest) -> JsonResponse:
     platform = request.POST.get("platform")
     if platform is not None and platform not in Platform.values:
-        return JsonResponse({"message": "Invalid platform"}, status=400)
+        return JsonResponse(
+            {"message": "Invalid platform"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     now = timezone.now()
     update_before = now - OPEN_SESSION_LAST_LOGIN_UPDATE_INTERVAL
@@ -353,7 +366,7 @@ def refresh_token(request: HttpRequest) -> JsonResponse:
     try:
         token_pair = rotate_refresh_token(get_refresh_token(request))
     except InvalidRefreshTokenError:
-        return delete_auth_cookies(JsonResponse({}, status=401))
+        return delete_auth_cookies(JsonResponse({}, status=HTTPStatus.UNAUTHORIZED))
     return set_auth_cookies(
         JsonResponse({}), token_pair.access_token, token_pair.refresh_token
     )
@@ -374,8 +387,11 @@ def update(request: HttpRequest) -> JsonResponse:
         user: User = request.user  # type: ignore
         if (username := payload.get("username")) is not None:
             trimmed_username = username.strip() if isinstance(username, str) else ""
-            if not 1 <= len(trimmed_username) <= 64:
-                return JsonResponse({"message": "名字需為 1 到 64 個字。"}, status=400)
+            if not 1 <= len(trimmed_username) <= USERNAME_MAX_LENGTH:
+                return JsonResponse(
+                    {"message": f"名字需為 1 到 {USERNAME_MAX_LENGTH} 個字。"},
+                    status=HTTPStatus.BAD_REQUEST,
+                )
             user.username = trimmed_username
         if avatar_url := payload.get("avatar_url"):
             user.avatar_url = avatar_url
@@ -384,4 +400,4 @@ def update(request: HttpRequest) -> JsonResponse:
         user.save()
         return JsonResponse(_serialize_account(user))
     except ValidationError as e:
-        return JsonResponse({"message": e.messages[0]}, status=400)
+        return JsonResponse({"message": e.messages[0]}, status=HTTPStatus.BAD_REQUEST)

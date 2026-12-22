@@ -24,6 +24,7 @@ from main.trade_record.models import TradeRecord
 logger = logging.getLogger(__name__)
 
 _SECURITY_LIST_CHUNK_BYTES = 64 * 1024
+_LISTING_DATE_CELL_INDEX = 2
 
 
 class _Listing(NamedTuple):
@@ -151,7 +152,8 @@ def _fetch_security_list(market: str) -> list[_Listing]:
 
 
 def _parse_security_list(chunks: Iterable[bytes], market: str) -> list[_Listing]:
-    """TWSE's ISIN list groups securities by 有價證券別, and a row with a single cell
+    """
+    TWSE's ISIN list groups securities by 有價證券別, and a row with a single cell
     names the group below it. A security's row holds its code and its name, separated
     by a full-width space, its ISIN code, its listing date, such as 2026/12/15, and
     more. The listed list also holds the 創新板 stocks, whose 市場別 is 上市臺灣創新板.
@@ -165,7 +167,11 @@ def _parse_security_list(chunks: Iterable[bytes], market: str) -> list[_Listing]
     for cells in _iter_rows(chunks):
         if len(cells) == 1:
             category = cells[0].strip()
-        elif len(cells) > 2 and category and not category.endswith("權證"):
+        elif (
+            len(cells) > _LISTING_DATE_CELL_INDEX
+            and category
+            and not category.endswith("權證")
+        ):
             security_id, _, name = cells[0].partition("\u3000")
             if security_id.strip():
                 result.append(
@@ -174,7 +180,7 @@ def _parse_security_list(chunks: Iterable[bytes], market: str) -> list[_Listing]
                         name=name.strip(),
                         category=category,
                         listing_date=datetime.strptime(
-                            cells[2].strip(), "%Y/%m/%d"
+                            cells[_LISTING_DATE_CELL_INDEX].strip(), "%Y/%m/%d"
                         ).date(),
                         market=market,
                     )

@@ -145,7 +145,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install Ruff
-        run: pip install ruff==0.12.8
+        run: pip install ruff==0.17.7
       - name: Run Ruff lint check
         run: ruff check ./api-server/ ./scheduler/ ./scripts/sdd/ --no-cache
       - name: Run Ruff format check

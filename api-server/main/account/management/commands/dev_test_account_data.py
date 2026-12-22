@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from main.account.services.dev_test_account import (
@@ -25,7 +27,7 @@ class Command(BaseCommand):
             help="Delete the test account's user data, keeping the account and plan.",
         )
 
-    def handle(self, *args, **options) -> None:  # noqa: ANN002, ANN003
+    def handle(self, *args: Any, **options: Any) -> None:
         if env.ENV != Env.DEV:
             raise CommandError("The test account exists only in the dev environment.")
         match options["subcommand"]:
