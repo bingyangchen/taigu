@@ -5,42 +5,33 @@ const path = require("node:path");
 const SCENARIO_ID = /^[A-Z]+-R\d+\.[1-9]\d*$/;
 // Matches the source text of a title, so it also finds titles that are not literals.
 const MARKED_TITLE = /^["'`]\[[A-Z]+-R/;
-const NOT_RUN_MODIFIERS = ["skip", "todo", "failing"];
+// A test with one of these modifiers does not fail when the behavior it names breaks.
+const UNVERIFIED_MODIFIERS = ["skip", "todo", "fails"];
+const CONDITIONAL_FACTORIES = ["skipIf", "runIf"];
+// These take their own arguments and return the function that registers the test, as in
+// `test.each([1, 2])("title", callback)`.
+const FACTORIES = ["each", "for", ...CONDITIONAL_FACTORIES];
 const TEST_FILE = /\.(?:test|spec)\.[jt]sx?$/;
 const SOURCE_FILE = /\.[jt]sx?$/;
 
 function getRegistration(expression, ts) {
-  if (
-    ts.isCallExpression(expression) ||
-    ts.isTaggedTemplateExpression(expression)
-  ) {
-    const factory = expression.expression || expression.tag;
+  const modifiers = [];
+  while (!ts.isIdentifier(expression)) {
+    const isFactoryCall =
+      ts.isCallExpression(expression) ||
+      ts.isTaggedTemplateExpression(expression);
+    const property = isFactoryCall
+      ? expression.expression || expression.tag
+      : expression;
     if (
-      !ts.isPropertyAccessExpression(factory) ||
-      factory.name.text !== "each"
+      !ts.isPropertyAccessExpression(property) ||
+      FACTORIES.includes(property.name.text) !== isFactoryCall
     ) {
       return null;
     }
-    expression = factory.expression;
+    modifiers.push(property.name.text);
+    expression = property.expression;
   }
-  const modifiers = [];
-  while (ts.isPropertyAccessExpression(expression)) {
-    modifiers.push(expression.name.text);
-    expression = expression.expression;
-  }
-  if (modifiers.includes("each")) return null;
-  if (!ts.isIdentifier(expression)) return null;
-  const aliases = {
-    fit: ["it", "only"],
-    fdescribe: ["describe", "only"],
-    xit: ["it", "skip"],
-    xtest: ["test", "skip"],
-    xdescribe: ["describe", "skip"], // codespell:ignore xdescribe
-  };
-  const alias = Object.hasOwn(aliases, expression.text)
-    ? aliases[expression.text]
-    : null;
-  if (alias) return { name: alias[0], modifiers: [...modifiers, alias[1]] };
   return ["test", "it", "describe"].includes(expression.text)
     ? { name: expression.text, modifiers }
     : null;
@@ -96,7 +87,9 @@ function parseTestReferences(source, ts) {
       }
       if (
         !visitedRegistrations.has(node) &&
-        !modifiers.some((modifier) => NOT_RUN_MODIFIERS.includes(modifier)) &&
+        !modifiers.some((modifier) =>
+          UNVERIFIED_MODIFIERS.includes(modifier),
+        ) &&
         isMarkedTest(node, name)
       ) {
         reportMisplacedTest(node);
@@ -129,8 +122,18 @@ function parseTestReferences(source, ts) {
         visitedRegistrations.add(node);
         const { name, modifiers } = registration;
         skipped ||= modifiers.some((modifier) =>
-          NOT_RUN_MODIFIERS.includes(modifier),
+          UNVERIFIED_MODIFIERS.includes(modifier),
         );
+        conditional ||= modifiers.some((modifier) =>
+          CONDITIONAL_FACTORIES.includes(modifier),
+        );
+        // An options object can come between the title and the callback.
+        const callback = node.arguments
+          .slice(1)
+          .find(
+            (argument) =>
+              ts.isArrowFunction(argument) || ts.isFunctionExpression(argument),
+          );
         const title = node.arguments[0];
         const literal =
           title &&
@@ -154,13 +157,7 @@ function parseTestReferences(source, ts) {
                 title,
                 "Start the Vitest title with '[DEMO-R1.1]' or '[DEMO-R1.1, DEMO-R1.2]', followed by its name",
               );
-            } else if (
-              !node.arguments[1] ||
-              !(
-                ts.isArrowFunction(node.arguments[1]) ||
-                ts.isFunctionExpression(node.arguments[1])
-              )
-            ) {
+            } else if (!callback) {
               problem(node, "A scenario test needs an inline test callback");
             } else {
               for (const id of ids) {
@@ -175,14 +172,8 @@ function parseTestReferences(source, ts) {
             }
           }
         }
-        if (name === "describe") {
-          const callback = node.arguments[1];
-          if (
-            callback &&
-            (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
-          ) {
-            visit(callback.body, skipped, conditional);
-          }
+        if (name === "describe" && callback) {
+          visit(callback.body, skipped, conditional);
         }
         return;
       }

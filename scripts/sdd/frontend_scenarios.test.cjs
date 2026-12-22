@@ -31,11 +31,12 @@ test("recognizes parameterized suites, tests, and tagged tables", () => {
 describe.each([[1]])("suite", () => {
   test.each([[1]])("[DEMO-R1.1] saves %s", () => {});
   it.each\`value\n\${1}\`('[DEMO-R1.2] saves $value', function () {});
+  test.for([1])("[DEMO-R1.3] saves %s", () => {});
 });`);
   assert.deepEqual(report.problems, []);
   assert.deepEqual(
     report.references.map((reference) => reference.id),
-    ["DEMO-R1.1", "DEMO-R1.2"],
+    ["DEMO-R1.1", "DEMO-R1.2", "DEMO-R1.3"],
   );
 });
 
@@ -47,11 +48,11 @@ describe("[DEMO-R1.1] suite", () => { test("unmarked", () => {}); });`);
   assert.deepEqual(report, { references: [], problems: [] });
 });
 
-test("does not count skipped, todo, failing, or skipped-suite tests", () => {
+test("does not count skipped, todo, expected-failure, or skipped-suite tests", () => {
   const report = parse(`
 test.skip("[DEMO-R1.1] saves", () => {});
 it.todo("[DEMO-R1.1] saves");
-test.failing("[DEMO-R1.1] saves", () => {});
+test.fails("[DEMO-R1.1] saves", () => {});
 describe.skip.each([[1]])("suite", () => { test("[DEMO-R1.1] saves", () => {}); });`);
   assert.deepEqual(report, { references: [], problems: [] });
 });
@@ -90,17 +91,30 @@ test("rejects a marker without a test callback", () => {
   assert.deepEqual(report.references, []);
 });
 
-test("recognizes skipped and focused Jest aliases", () => {
-  const skipped = parse(`
-xit("[DEMO-R1.1] saves", () => {});
-xtest("[DEMO-R1.1] saves", () => {});
-xdescribe("suite", () => { test("[DEMO-R1.1] saves", () => {}); }); // codespell:ignore xdescribe
-`);
-  assert.deepEqual(skipped, { references: [], problems: [] });
-  const focused = parse(
-    `fit("unmarked", () => {}); fdescribe("suite", () => {});`,
+test("accepts options between the title and the callback", () => {
+  const report = parse(`
+describe("suite", { timeout: 1 }, () => {
+  test("[DEMO-R1.1] saves", { timeout: 1 }, () => {});
+});`);
+  assert.deepEqual(report.problems, []);
+  assert.deepEqual(
+    report.references.map((reference) => reference.id),
+    ["DEMO-R1.1"],
   );
-  assert.equal(focused.problems.length, 2);
+});
+
+test("rejects marked tests that a condition can skip", () => {
+  const report = parse(`
+test.skipIf(process.env.CI)("[DEMO-R1.1] saves", () => {});
+test.runIf(process.env.CI).each([[1]])("[DEMO-R1.1] saves %s", () => {});
+describe.skipIf(process.env.CI)("suite", () => {
+  test("[DEMO-R1.1] saves", () => {});
+});`);
+  assert.deepEqual(
+    report.problems.map((problem) => problem.line),
+    [2, 3, 5],
+  );
+  assert.deepEqual(report.references, []);
 });
 
 test("scans Vitest test locations including hidden files, while ignoring other source", () => {
