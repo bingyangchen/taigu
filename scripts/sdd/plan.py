@@ -3,7 +3,8 @@ Reads and edits plan files and PR bodies, and finds the commit that started a pl
 implementation, for scripts/sdd/plan.sh, which collects from git and GitHub what this
 reads.
 
-The rules are in .agents/skills/sdd/references/plan.md and references/implement.md.
+The rules are in plan.md, implement.md, and finish.md in
+.agents/skills/sdd/references/.
 """
 
 import argparse

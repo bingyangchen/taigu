@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Waits for the `Lint and test` run that checks a ready-for-review PR's head commit, for the rule
-# in "每條路徑都適用的規則" in .agents/skills/sdd/SKILL.md.
+# Waits for the `Lint and test` run that checks a ready-for-review PR's head commit, for step 5
+# of .agents/skills/sdd/references/finish.md.
 #
 # Usage: scripts/sdd/wait-for-ci.sh <PR number>, run on the branch's local checkout after pushing.
 # Exits with:

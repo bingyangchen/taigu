@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs the mechanical steps of a plan's life on its branch, by the rules in
-# .agents/skills/sdd/references/plan.md and references/implement.md. "main" is origin/main after a
-# fetch, and the approval commit is the one the branch's PR body links to.
+# Runs the mechanical steps of a plan's life on its branch, by the rules in plan.md, implement.md,
+# and finish.md in .agents/skills/sdd/references/. "main" is origin/main after a fetch, and the
+# approval commit is the one the branch's PR body links to.
 #
 # Usage, from the repository root on the plan's branch:
 #   scripts/sdd/plan.sh approve <NNNN>   Sets the plan to approved in a commit of its own, pushes,

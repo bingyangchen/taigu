@@ -47,3 +47,4 @@ flowchart TD
 
 - 照 `references/plan.md` 第 6 步的要求，在 plan 的分支上補齊功能的階段與小節：plan 完成之後功能還需要、但 roadmap 上還沒有的，都要加上去。Plan 只交付某個階段的一部分時，在分支上從那個階段連到 plan 的封存路徑 `archive/NNNN-slug.md`。
 - 每個 PR 都要從 roadmap 刪掉這個 PR 完成的工作，不論是問題、改善、整個階段，或某個階段已經交付的那一部分；如果某個小節已經沒有任何工作，也要把整個小節刪掉。接著確認清單順序、Mermaid 圖與相依關係的句子，都正確表示剩下的工作要等什麼。
+- 如果 PR 完成的工作只記錄在另一個 open PR 的 `roadmap.md`，就告訴使用者，那個 PR 也要從 `roadmap.md` 刪掉這項工作。

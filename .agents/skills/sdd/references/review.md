@@ -21,10 +21,7 @@ Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定�
 2. 把分支上的所有修改 commit 並 push，commit 訊息寫出是哪一種 review 的第幾輪，例如 `Doc review round 2`。這樣下一輪驗證 finding 有沒有解決時，用 `git diff <這個 commit>` 就能看到你的修正。
 3. 開全新的 sub-agent 來 review。Prompt 照 Code Review Loop 裡各個面向的範本寫，再加上流程指定的輸入，以及本檔要求交給 sub-agent 的內容。不要附上其他東西，例如你對這件工作的摘要或看法。
 4. 處理 finding。
-5. 如果程式碼已經寫出來，而且第 4 步改到了 spec、測試或程式碼，依序做以下的事：
-   1. 替新增或修改的情境補上測試或 `tests/manual/` 段落。
-   2. 跑 `make test`。
-   3. 再跑一次可能受影響的手動檢查。
+5. 如果程式碼已經寫出來，而且第 4 步改到了 spec、測試或程式碼，就照 `references/finish.md` 第 1 步和第 2 步，再檢查一次這些修改影響到的地方。
 
 分支的修改用以下指令取得：
 
