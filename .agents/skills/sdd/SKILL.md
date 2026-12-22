@@ -89,7 +89,9 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 ## 每條路徑都適用的規則
 
 - 絕對不要 push 到 `main`，也絕對不要 merge PR。PR 由使用者 merge，merge 就代表使用者核准。
-- 「需要使用者同意的內容」是指 spec 描述的行為，以及其他該由使用者決定的事，例如 plan 的「決策」、使用者提出的限制、change 的「做法」和法律頁面的條文。使用者同意之後，不論在哪個階段，只要你打算做的事會讓這些內容和同意的版本不同，就要先問使用者：列出選項和取捨，再給你的建議。
+- 使用者同意 plan 或 change 之後，spec、plan（或 change 已同意的文字）與 PR 內文都要和實作保持一致。發現實作需要和同意的版本不同時：
+  - 有一個做法明顯比較好，而且沒有風險，就直接照做。各個選項都有取捨，或做法有風險時，才先問使用者，並附上你的建議。
+  - 不論有沒有先問使用者，都要在同一個分支上更新受影響的 spec 和 plan（或 change 已同意的文字），並在 PR 內文寫出和同意的版本不同、而且可能影響使用者要不要 merge 的地方。
 - 分支有 open PR 時，絕對不要改分支名稱，因為 GitHub 會把 head branch 被改名的 PR 關掉。
 - 分支上有 plan 時，不論是 `plan/` 分支，還是後來換成 plan 路徑的 `change/` 分支，都絕對不要 rebase 或 force-push，而是把 `main` merge 進來；在 GitHub 上也只能用「Update with merge commit」。Rebase 會改寫 PR 內文連到的核准 commit，而實作的 review 要拿這個 commit 來比對。
 - 只要你認為一段工作完成了，就 commit 並 push，不用等使用者指示。每一輪 review（doc review 或 code review）開始之前也要這麼做，詳見 `references/review.md`。
