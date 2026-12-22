@@ -14,7 +14,7 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - 「Spec 變更」寫行為上的變化：這個 change 新增、修改或刪除的每條需求與每個情境，有 ID 的寫出 ID，並寫出規則會變成什麼。沒有改變任何 spec 描述的行為時寫「無」，並在「做法」說明行為為什麼維持原樣。
 
    寫這四段時，還要注意以下幾點：
-   - 使用者要求修改 `ui-guidelines.md`，或 `product.md` 的定位、目標使用者、範圍、不做的事時，把這些修改連同新的規則文字寫在「Spec 變更」。新的 UI 規則如果讓 `main` 上的某些畫面違規，由使用者逐一決定每個畫面要在這個 change 裡修（寫在「問題」），還是在這個分支上記到「已知問題」。
+   - 使用者要求修改 `ui-guidelines.md`，或 `product.md` 的定位、目標使用者、範圍、不做的事時，把這些修改連同新的規則文字寫在「Spec 變更」。新的 UI 規則如果讓 `main` 上的某些畫面違規，就在「問題」寫出要在這個 change 裡修哪些畫面，以及要在這個分支上把哪些畫面記到「已知問題」。
    - 這個 change 新增的術語，以及意思有變的術語或 spec 裡的定義，也寫在「Spec 變更」，放在用到這些術語或定義的需求底下。
    - 只要改了需求或情境的規則，就要寫在「Spec 變更」，即使程式碼的行為已經和新的文字一樣。
    - Spec 和程式碼不一致時，在「問題」寫出哪裡不一致，由使用者確認哪一邊才是對的：如果程式碼才是對的，change 就修改 spec；如果 spec 才是對的，change 就是修 bug，讓程式碼回到 spec 寫的樣子。
@@ -33,10 +33,10 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    2. 分支還沒有 PR 時，push 並開 draft PR。
    3. 用 `gh pr comment --body-file <file>` 留言。第一行寫 `## 使用者同意的內容`，接著一字不改地貼上「問題」、「原因」、「做法」與「Spec 變更」。
 
-   之後每次改到已同意的文字，不論有沒有先問使用者，都再留一則完整的新留言，不要編輯舊的留言。最新的一則就是已同意的文字，後面的步驟用以下指令讀取。這個指令只讀你自己的 `gh` 帳號留的言，因為其他人也可以在 PR 上留言：
+   之後每次改到已同意的文字，不論有沒有先問使用者，都再留一則完整的新留言，不要編輯舊的留言。這種留言的第一則是使用者原本同意的版本，最新的一則是目前的版本。後面的步驟用以下指令讀取這兩則。這個指令只讀你自己的 `gh` 帳號留的言，因為其他人也可以在 PR 上留言：
 
    ```bash
-   gh pr view --json comments --jq '[.comments[] | select(.viewerDidAuthor and (.body | startswith("## 使用者同意的內容")))] | last | .body'
+   gh pr view --json comments --jq '[.comments[] | select(.viewerDidAuthor and (.body | startswith("## 使用者同意的內容")))] | first, last | .body'
    ```
 
 4. Change 會改到 `docs/specs/` 底下的東西時，先在這個分支上修改 spec，讓它讀起來就是 change merge 之後的樣子：需求、情境、設計理由、術語、圖，以及 `architecture.md` 的段落，都照 `references/spec-conventions.md` 寫。
@@ -45,7 +45,7 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
    - 分支改了某個情境的名稱或刪掉某個情境時，同時改名或刪除測試上每個標註它的情境 ID，以及每個寫到它的 `tests/manual/` 段落。
 
    這一步有改任何東西的話，就跑 doc review（見 `references/review.md`）；沒有的話，之後的 spec 修改由第 7 步的 doc review 檢查。Doc review 的輸入是：
-   - 使用者同意的「問題」、「做法」與「Spec 變更」的原文。
+   - 用第 3 步的指令讀到的「問題」、「做法」與「Spec 變更」，包括使用者原本同意的版本與目前的版本。
    - 分支在 `docs/specs/` 底下的修改。
    - 「做法」指定的設計稿（如果有的話）。
 
@@ -72,14 +72,14 @@ Change 在一個 session 裡完成。寫任何程式碼或 spec 文字之前，�
 
    接著跑 code review（見 `references/review.md`），輸入是：
    - 分支的修改。
-   - 使用者同意的「問題」、「做法」與「Spec 變更」的原文。
+   - 用第 3 步的指令讀到的「問題」、「做法」與「Spec 變更」，包括使用者原本同意的版本與目前的版本。
    - 第 6 步找到的、每個畫面與設計稿的不同之處。
 8. Commit 並 push，確認 PR 的標題與內文符合以下規則，然後把 PR 標成 ready for review（`gh pr ready`）：
    - 標題：`<English title>`。
    - 內文：照 `templates/pr-change.md` 描述最終的狀態，並照 `SKILL.md`「每條路徑都適用的規則」對 PR 內文的要求寫。其他規則要求的段落也要加上，例如 PR 修改本 skill 時，`SKILL.md`「每條路徑都適用的規則」要求列出的 plan 清單。
    - 看 diff 就知道 change 怎麼運作、改了 spec 的哪些地方，所以內文不重述「做法」或「Spec 變更」。
    - 「需要你注意的地方」只寫看 diff 看不出來的事，有以下幾種：
-     - 「做法」或「Spec 變更」和使用者原本同意的版本不同，而且可能影響使用者要不要 merge 的地方。
+     - 「做法」或「Spec 變更」和使用者原本同意的版本（第 3 步的第一則留言）不同，而且可能影響使用者要不要 merge 的地方。
      - Change 改到在 prod 執行的程式碼、設定或 dependency，而這些東西也用在「Spec 變更」以外、spec 描述的行為上時，如果只看 diff 看不出那些行為為什麼不變，就寫出原因。
      - 有風險或難以復原的操作，例如資料 migration，或前端與 API server 必須照特定順序部署。
      - Merge 之後使用者要做的事。
