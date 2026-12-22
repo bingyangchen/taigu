@@ -5,7 +5,12 @@
 - Doc review 找 spec 修改裡的矛盾與缺口。
 - Code review 檢查分支有沒有照使用者核准或同意的內容做，以及程式碼寫得好不好。
 
-Review 的範圍與輸入，都由要求跑 review 的那個步驟指定。兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，它的輪次、停止條件、報告格式與最後的回報方式都照用，從第 2 輪開始也一樣 review 完整的範圍。環境裡沒有這個 skill 時，停下來告訴使用者。
+Review 的範圍與輸入，由流程裡要求跑 review 的那個步驟指定。兩種 review 都照 `software-architect` skill 的 Code Review Loop 跑，它的面向、輪次、停止條件、報告格式與最後的回報方式都照用，從第 2 輪開始也一樣 review 完整的範圍。環境裡沒有這個 skill 時，停下來告訴使用者。
+
+Standard Review 和 Spec Review 都要拿到流程指定的輸入。Spec Review 要比對的對象，依是哪一種 review 而定：
+
+- Doc review 拿 spec 的修改，比對 plan 或使用者同意的內容。
+- Code review 拿程式碼，比對 plan 或使用者同意的內容，以及分支上的 spec。
 
 ## 處理 Finding
 
@@ -55,32 +60,39 @@ git fetch origin main && git diff $(git merge-base origin/main HEAD)
 
 Spec 的修改都沒有改變文字的意思時，例如修錯字，不用跑 doc review。
 
-Doc review 不分 Standard Review 和 Spec Review，每一輪由一個 sub-agent 照本節的檢查項目 review，並用 Spec Review 的報告格式。從第 2 輪開始，再照 Code Review Loop 另外開一個負責 Verification 的 sub-agent。
+除了流程指定的範圍，也要 review 和這些修改處理同一個輸入、狀態或術語的既有需求。
 
-Review 的範圍除了流程指定的修改，也包括和這些修改處理同一個輸入、狀態或術語的既有需求。檢查項目如下：
+Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下幾點：
 
 - 每個輸入與狀態，同時套用所有相關的規則之後，都剛好得到一個正確的結果。
 - 每個情境的「結果」都能從需求推導出來，也判斷得出有沒有達成。
 - 定義、圖與設計稿都和需求一致。
 - 需求符合 `product.md`、`ui-guidelines.md`，以及 `architecture.md` 與程式碼註解記錄的限制。
-- 該有的情境與圖都有，也沒有寫進不該寫的規則、情境或設計理由，標準見 `references/spec-conventions.md`。
+- 該有的情境與圖都有，也沒有寫進不該寫的規則、情境或設計理由。
 
-結果取決於瀏覽器或外部服務還沒實測過的行為時，不要把猜測寫成規則。Plan 在「做法要點」寫出應該達到的結果，留到實作時實測；其他流程現在就實測。
+Spec Review 檢查以下幾點：
+
+- Plan 或使用者同意的內容提到的行為，spec 都寫了，而且意思相同。實作階段的偏差除外。
+- Spec 沒有改變其他行為。
+
+結果取決於瀏覽器或外部服務還沒實測過的行為時，不要把猜測寫成規則。寫 plan 時，在「做法要點」寫出應該達到的結果，實作時再去實測這個行為。實作 plan 或進行 change 時，處理 finding 時就去實測。
 
 ## Code Review
 
-流程指定的輸入，Standard Review 和 Spec Review 兩個 aspect 都要拿到。Spec Review 拿這些輸入當作需求來比對，並檢查以下幾點：
+Spec Review 檢查以下幾點：
 
-- 分支改過的 spec 裡，程式碼的行為都符合每個情境，而 spec 描述的其他行為沒有改變。
+- 程式碼的行為符合分支改過的每份 spec 裡的每個情境。
+- Spec 描述的其他行為沒有改變。
 - 程式碼遵守 `ui-guidelines.md`，以及 `architecture.md` 與程式碼註解記錄的限制，例如寫入資料之前要先檢查 Free 方案的額度。
-- 每個測試都 assert 了情境的「結果」。`make check-scenarios` 只檢查情境有沒有對應的測試。自動測試做得到的，沒有只靠手動檢查。
+- 每個測試都 assert 了情境的「結果」，因為 `make check-scenarios` 只檢查情境有沒有對應的測試。
+- 自動測試能驗證的情境，都有自動測試，而不是只有手動檢查。
 - 使用者看得到的新行為，只要 `references/spec-conventions.md` 允許寫進 spec，就有情境描述它。
 - 資料庫 migration 與 API 的修改，在前端和後端部署時間錯開的那段期間，也不會讓 prod 出錯。
 - 因為這次修改而過時的法律頁面，都換上了使用者同意的條文。
 - 畫面有設計稿畫出的每個狀態，文案也相同，使用者微調過的地方除外。
-- 有 plan 時，程式碼遵守「做法要點」裡有風險的項目。其他和 plan 不同、但沒有改變 spec 描述的行為的地方，是實作上的選擇，不用回報。
+- 有 plan 時，程式碼照「做法要點」處理有風險的項目，例如部署順序與資料 migration。程式碼在其他地方和 plan 不同，但沒有改變 spec 描述的行為時，不用回報。
 
-Standard Review 另外檢查：
+Standard Review 除了 `software-architect` 的標準，還要檢查以下幾點：
 
 - 程式碼必須維持的決策、限制與機制，以及它們依據的實測行為，都記錄在 `references/spec-conventions.md` 規定的地方，過時的紀錄也更新了。
 - 畫面用的是共用元件與 design token，沒有抄設計稿自己的 CSS。
