@@ -124,12 +124,12 @@ prefix: PUB
 
 ### PUB-R8 分享預覽的圖片與結構化資料
 
-每個網址回傳的 HTML 都讓分享預覽使用同一張封面圖 `https://taigu.tw/cover.jpg`（1200×900 像素），網站名稱是 Taigu，並帶有兩段 schema.org 的結構化資料：`WebApplication` 列出 Free（價格 0）與 Standard（價格 65）兩個方案，幣別都是 TWD，`Organization` 列出名稱 Taigu、標誌 `https://taigu.tw/logo-l.png` 與聯絡信箱 `taigu.tw@gmail.com`。
+每個網址回傳的 HTML 都讓分享預覽使用同一張封面圖 `https://taigu.tw/cover.jpg?v=2`（1200×630 像素），網站名稱是 Taigu，並帶有兩段 schema.org 的結構化資料：`WebApplication` 列出 Free（價格 0）與 Standard（價格 65）兩個方案，幣別都是 TWD，`Organization` 列出名稱 Taigu、標誌 `https://taigu.tw/logo-l.png` 與聯絡信箱 `taigu.tw@gmail.com`。
 
 - PUB-R8.1 查看首頁的分享資訊與結構化資料
   - 前提：無。
   - 動作：用不執行 JavaScript 的 client 抓取首頁 `/`。
-  - 結果：回傳的 HTML 的 `og:image` 是 `https://taigu.tw/cover.jpg`，`og:image:width` 是 1200，`og:image:height` 是 900，`og:site_name` 是 Taigu；`@type` 是 `WebApplication` 的結構化資料在 `offers` 列出 `name` 是 Free、`price` 是 0 與 `name` 是 Standard、`price` 是 65 的兩個方案，`priceCurrency` 都是 TWD；`@type` 是 `Organization` 的結構化資料的 `name` 是 Taigu，`logo` 是 `https://taigu.tw/logo-l.png`，`email` 是 `taigu.tw@gmail.com`。
+  - 結果：回傳的 HTML 的 `og:image` 是 `https://taigu.tw/cover.jpg?v=2`，`og:image:width` 是 1200，`og:image:height` 是 630，`og:site_name` 是 Taigu；`@type` 是 `WebApplication` 的結構化資料在 `offers` 列出 `name` 是 Free、`price` 是 0 與 `name` 是 Standard、`price` 是 65 的兩個方案，`priceCurrency` 都是 TWD；`@type` 是 `Organization` 的結構化資料的 `name` 是 Taigu，`logo` 是 `https://taigu.tw/logo-l.png`，`email` 是 `taigu.tw@gmail.com`。
 
 ### PUB-R9 robots.txt 擋下的路徑
 
