@@ -1,6 +1,6 @@
 # Change
 
-Change 從頭到尾只用一個 session、一個分支和一個 PR。使用者先同意這個 change 要做什麼，你才能開始寫程式碼或改 spec。Change 也可以改變 spec 描述的行為；什麼時候比較適合選 plan，見 `SKILL.md`「選擇工作流程」。
+Change 從頭到尾只用一個 session、一個分支和一個 PR。使用者先同意這個 change 要做什麼，你才能開始寫程式碼或改 spec。Change 也可以改變 spec 描述的行為。
 
 1. 讀資料：
    - 讀 `SKILL.md`「向使用者建議工作流程」列的東西。
