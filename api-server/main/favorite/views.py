@@ -12,7 +12,7 @@ from main.market.models import Security
 
 
 @require_login
-@rate_limit(rate=1)
+@rate_limit(rate=1, capacity=5)
 @require_http_methods(["POST", "DELETE"])
 def create_or_delete_favorite(request: HttpRequest, sid: str) -> JsonResponse:
     if request.method == "POST":

@@ -1,17 +1,20 @@
 import importlib.util
 import inspect
 import json
+import uuid
 from collections.abc import Callable, Iterator
 from unittest.mock import Mock, patch
 
 import pytest
 from django.apps import apps
 from django.http import HttpRequest, JsonResponse
+from django.test import RequestFactory
+from django.urls import URLPattern, URLResolver, get_resolver
 
 from main.account import OAuthOrganization
 from main.account.models import User
 from main.core.decorators.auth import require_login
-from main.core.decorators.rate_limit import rate_limit
+from main.core.decorators.rate_limit import rate_limit, redis
 
 
 @pytest.mark.django_db
@@ -30,7 +33,6 @@ class TestRateLimitDecorator:
         request = HttpRequest()
         request.user = authenticated_user  # type: ignore[attr-defined]
         request.method = "GET"  # type: ignore[assignment]
-        request.path = "/api/test"
         return request
 
     @pytest.fixture
@@ -39,14 +41,12 @@ class TestRateLimitDecorator:
         request.user = Mock()  # type: ignore[attr-defined]
         request.user.is_authenticated = False  # type: ignore[attr-defined]
         request.method = "POST"  # type: ignore[assignment]
-        request.path = "/api/test"
         return request
 
     @pytest.fixture
     def anonymous_user_request(self) -> HttpRequest:
         request = HttpRequest()  # No user attribute
         request.method = "GET"  # type: ignore[assignment]
-        request.path = "/api/test"
         return request
 
     @patch("main.core.decorators.rate_limit.LUA_SCRIPT")
@@ -67,8 +67,6 @@ class TestRateLimitDecorator:
         assert response_data["message"] == "success"
         mock_lua_script.assert_called_once()
         call_args = mock_lua_script.call_args
-        expected_key = f"rate_limit:GET:/api/test:{authenticated_request.user.id}"
-        assert call_args.kwargs["keys"] == [expected_key]
         assert call_args.kwargs["args"] == [10.0, 20]
 
     @patch("main.core.decorators.rate_limit.LUA_SCRIPT")
@@ -104,7 +102,8 @@ class TestRateLimitDecorator:
         assert isinstance(response, JsonResponse)
         assert response.status_code == 200
         call_args = mock_lua_script.call_args
-        assert call_args.kwargs["keys"] == ["rate_limit:GET:/api/test:anonymous"]
+        [key] = call_args.kwargs["keys"]
+        assert key.endswith(":anonymous")
         assert call_args.kwargs["args"] == [5.0, 10]
 
     @patch("main.core.decorators.rate_limit.LUA_SCRIPT")
@@ -122,34 +121,9 @@ class TestRateLimitDecorator:
         assert isinstance(response, JsonResponse)
         assert response.status_code == 200
         call_args = mock_lua_script.call_args
-        assert call_args.kwargs["keys"] == ["rate_limit:POST:/api/test:anonymous"]
+        [key] = call_args.kwargs["keys"]
+        assert key.endswith(":anonymous")
         assert call_args.kwargs["args"] == [5.0, 5]
-
-    @patch("main.core.decorators.rate_limit.LUA_SCRIPT")
-    def test_rate_limit_key_includes_method_and_path(
-        self, mock_lua_script: Mock, authenticated_user: User
-    ) -> None:
-        mock_lua_script.return_value = 1
-
-        @rate_limit(rate=10.0)
-        def test_view(request: HttpRequest) -> JsonResponse:
-            return JsonResponse({"message": "success"})
-
-        for method, path in [
-            ("GET", "/api/users"),
-            ("POST", "/api/users"),
-            ("GET", "/api/posts"),
-        ]:
-            request = HttpRequest()
-            request.user = authenticated_user  # type: ignore[attr-defined]
-            request.method = method  # type: ignore[assignment]
-            request.path = path
-
-            test_view(request)
-
-            call_args = mock_lua_script.call_args
-            expected_key = f"rate_limit:{method}:{path}:{authenticated_user.id}"
-            assert call_args.kwargs["keys"] == [expected_key]
 
     @patch("main.core.decorators.rate_limit.LUA_SCRIPT")
     def test_rate_limit_default_capacity(
@@ -219,12 +193,10 @@ class TestRateLimitDecorator:
         request1 = HttpRequest()
         request1.user = authenticated_user  # type: ignore[attr-defined]
         request1.method = "GET"  # type: ignore[assignment]
-        request1.path = "/api/test"
 
         request2 = HttpRequest()
         request2.user = user2  # type: ignore[attr-defined]
         request2.method = "GET"  # type: ignore[assignment]
-        request2.path = "/api/test"
 
         test_view(request1)
         test_view(request2)
@@ -235,6 +207,92 @@ class TestRateLimitDecorator:
         assert call1_key != call2_key
         assert f":{authenticated_user.id}" in call1_key
         assert f":{user2.id}" in call2_key
+
+
+def _make_view(
+    *, rate: float, capacity: int, module: str = __name__
+) -> Callable[[HttpRequest], JsonResponse]:
+    def view(request: HttpRequest) -> JsonResponse:
+        return JsonResponse({})
+
+    view.__module__ = module
+    return rate_limit(rate=rate, capacity=capacity)(view)
+
+
+def _make_request(user: User, path: str, method: str = "POST") -> HttpRequest:
+    request = RequestFactory().generic(method, path)
+    request.user = user
+    return request
+
+
+def _send(view: Callable, user: User, *, times: int) -> list[int]:
+    return [view(_make_request(user, "/api/records")).status_code for _ in range(times)]
+
+
+def _get_key(user: User) -> str:
+    [key] = redis.scan_iter(match=f"rate_limit:*:{user.id}", count=1000)
+    return key
+
+
+def _let_time_pass(user: User, *, seconds: int) -> None:
+    redis.hincrby(_get_key(user), "timestamp_ms", -seconds * 1000)
+
+
+class TestQuotaInRedis:
+    @pytest.fixture
+    def user(self) -> User:
+        return User(id=uuid.uuid4())
+
+    def test_ids_in_the_url_share_one_quota(self, user: User) -> None:
+        """Otherwise a user gets around the limit by changing the ID."""
+        view = _make_view(rate=1, capacity=2)
+
+        status_codes = [
+            view(_make_request(user, f"/api/records/{record_id}")).status_code
+            for record_id in range(3)
+        ]
+
+        assert status_codes == [200, 200, 429]
+
+    def test_users_methods_and_endpoints_have_separate_quotas(self, user: User) -> None:
+        """
+        Views in different apps share names, such as `update_or_delete` for trade
+        records and for cash dividends.
+        """
+        path = "/api/records/1"
+        view = _make_view(rate=1, capacity=1, module="main.trade_record.views")
+        same_name_view = _make_view(
+            rate=1, capacity=1, module="main.cash_dividend.views"
+        )
+        assert view(_make_request(user, path)).status_code == 200
+        assert view(_make_request(user, path)).status_code == 429
+
+        assert view(_make_request(User(id=uuid.uuid4()), path)).status_code == 200
+        assert view(_make_request(user, path, "DELETE")).status_code == 200
+        assert same_name_view(_make_request(user, path)).status_code == 200
+
+    def test_quota_refills_at_the_rate(self, user: User) -> None:
+        view = _make_view(rate=2, capacity=5)
+        assert _send(view, user, times=6) == [200] * 5 + [429]
+
+        _let_time_pass(user, seconds=1)
+
+        assert _send(view, user, times=3) == [200, 200, 429]
+
+    def test_quota_never_exceeds_the_capacity(self, user: User) -> None:
+        view = _make_view(rate=1, capacity=5)
+        assert _send(view, user, times=1) == [200]
+
+        _let_time_pass(user, seconds=4)
+
+        assert _send(view, user, times=6) == [200] * 5 + [429]
+
+    def test_key_expires_once_the_quota_would_be_full(self, user: User) -> None:
+        """Redis in production has no memory limit, so no key may stay forever."""
+        view = _make_view(rate=0.5, capacity=2)
+        for expected_status_code in (200, 200, 429):
+            assert _send(view, user, times=1) == [expected_status_code]
+            assert 3000 < redis.pttl(_get_key(user)) <= 4000
 
 
 def _get_view_functions() -> Iterator[Callable]:
@@ -249,6 +307,21 @@ def _get_view_functions() -> Iterator[Callable]:
                 yield function
 
 
+def _get_layers(view: Callable) -> Iterator[Callable]:
+    layer: Callable | None = view
+    while layer is not None:
+        yield layer
+        layer = getattr(layer, "__wrapped__", None)
+
+
+def _get_url_patterns(resolver: URLResolver) -> Iterator[URLPattern]:
+    for pattern in resolver.url_patterns:
+        if isinstance(pattern, URLResolver):
+            yield from _get_url_patterns(pattern)
+        else:
+            yield pattern
+
+
 def test_rate_limit_never_runs_before_login_check() -> None:
     """
     A request whose access token has expired must get 401, so the frontend
@@ -259,12 +332,28 @@ def test_rate_limit_never_runs_before_login_check() -> None:
     rate_limit_code = rate_limit(rate=1)(lambda request: None).__code__
 
     for function in _get_view_functions():
-        layer_codes = []
-        layer: Callable | None = function
-        while layer is not None:
-            layer_codes.append(layer.__code__)
-            layer = getattr(layer, "__wrapped__", None)
+        layer_codes = [layer.__code__ for layer in _get_layers(function)]
         if require_login_code in layer_codes and rate_limit_code in layer_codes:
             assert layer_codes.index(require_login_code) < layer_codes.index(
                 rate_limit_code
             ), f"{function.__module__}.{function.__qualname__}"
+
+
+def test_endpoints_with_an_id_in_the_path_allow_a_burst() -> None:
+    """
+    All IDs share one quota, so with a capacity of 1, a user who changes two records
+    within a second would get a 429.
+    """
+    rate_limit_code = rate_limit(rate=1)(lambda request: None).__code__
+    capacities = {
+        f"{pattern.callback.__module__}.{pattern.callback.__qualname__}": (
+            inspect.getclosurevars(layer).nonlocals["capacity"]
+        )
+        for pattern in _get_url_patterns(get_resolver())
+        if pattern.pattern.regex.groupindex
+        for layer in _get_layers(pattern.callback)
+        if layer.__code__ is rate_limit_code
+    }
+
+    assert capacities
+    assert {view for view, capacity in capacities.items() if capacity <= 1} == set()
