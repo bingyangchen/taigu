@@ -13,7 +13,7 @@ from main.stock_memo.models import StockMemo
 
 @require_POST
 @require_login
-@rate_limit(rate=1)
+@rate_limit(rate=1, capacity=5)
 def update_or_create_stock_memo(request: HttpRequest, sid: str) -> JsonResponse:
     note = json.loads(request.body)["note"] or ""
 

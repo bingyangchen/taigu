@@ -21,7 +21,7 @@ def create_or_list_discount(request: HttpRequest) -> JsonResponse:
 
 @require_http_methods(["PUT", "DELETE"])
 @require_login
-@rate_limit(rate=1)
+@rate_limit(rate=1, capacity=5)
 def update_or_delete_discount(
     request: HttpRequest, discount_id: str | int
 ) -> JsonResponse:

@@ -159,7 +159,7 @@ def _create(request: HttpRequest) -> JsonResponse:
 
 
 @require_login
-@rate_limit(rate=1)
+@rate_limit(rate=1, capacity=5)
 @require_http_methods(["POST", "DELETE"])
 def update_or_delete(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     if request.method == "POST":
