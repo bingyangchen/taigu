@@ -26,7 +26,7 @@ Change 從頭到尾只用一個 session、一個分支和一個 PR。使用者�
 5. 實作。過程中可能遇到以下情況：
    - `main` 有新的 commit：把 `main` merge 進分支。如果解完 spec 的衝突之後，使用者同意的「Spec 變更」必須跟著改變，就照下一項處理。
    - 「做法」或「Spec 變更」需要改變：照 `SKILL.md`「每種工作流程都適用的規則」處理。內容改了，就照下面「把使用者同意的內容存到 PR」留一則新的留言。
-   - 開始實作之後，才出現 `SKILL.md`「Plan 還是 Change」列的訊號：停下來，建議使用者改用 plan。
+   - 開始實作之後，才出現 `SKILL.md`「選 Plan 還是 Change？」列的訊號：停下來，建議使用者改用 plan。
 6. 照 `references/finish.md` 收尾。
 
 ## 請使用者同意的內容怎麼寫
