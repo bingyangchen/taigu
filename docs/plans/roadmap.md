@@ -368,7 +368,7 @@ Prod 的主機與網站照公認的建議設定，其中一層出錯時，損害
 - `taigu.tw` 與 `api.taigu.tw` 都沒有 HSTS，`taigu.tw` 也沒有設定 CSP 與 `frame-ancestors`。登入的 cookie 都有 `Secure`、`HttpOnly` 與 `SameSite=Strict`，所以 2026-12-23 檢查時，沒有找到攻擊者能利用的方式。
 
   目標：加上 HSTS 與 `frame-ancestors`。CSP 先用 report-only 觀察，確認不影響 Gravatar、綠界付款與圖表之後再啟用。
-- 主機、container 與備份還有其他要檢查的設定。因為這個 repo 是公開的，清單由開發者另外保存，動手前先向開發者索取。
+- 主機、container 與備份還有其他要檢查的設定。因為這個 repo 是公開的，清單寫在開發者電腦上的 `docs/plans/secret_roadmap.md`，沒有 commit。找不到這個檔案時，先向開發者索取再動手。
 
   目標：清單上的設定都符合 AWS 與 Docker 的安全建議。
 
