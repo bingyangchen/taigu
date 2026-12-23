@@ -272,10 +272,10 @@ class TestQuotaInRedis:
         assert same_name_view(_make_request(user, path)).status_code == 200
 
     def test_quota_refills_at_the_rate(self, user: User) -> None:
-        view = _make_view(rate=1, capacity=5)
+        view = _make_view(rate=2, capacity=5)
         assert _send(view, user, times=6) == [200] * 5 + [429]
 
-        _let_time_pass(user, seconds=2)
+        _let_time_pass(user, seconds=1)
 
         assert _send(view, user, times=3) == [200, 200, 429]
 
@@ -289,10 +289,10 @@ class TestQuotaInRedis:
 
     def test_key_expires_once_the_quota_would_be_full(self, user: User) -> None:
         """Redis in production has no memory limit, so no key may stay forever."""
-        view = _make_view(rate=0.5, capacity=1)
-        for expected_status_code in (200, 429):
+        view = _make_view(rate=0.5, capacity=2)
+        for expected_status_code in (200, 200, 429):
             assert _send(view, user, times=1) == [expected_status_code]
-            assert 1000 < redis.pttl(_get_key(user)) <= 2000
+            assert 3000 < redis.pttl(_get_key(user)) <= 4000
 
 
 def _get_view_functions() -> Iterator[Callable]:
