@@ -48,8 +48,8 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
         capacity = math.ceil(rate)
 
     def decorator(func: Callable) -> Callable:
-        # Not the URL, whose IDs would each get a quota of their own. See
-        # "需要登入的 Endpoint 的 Rate Limit" in docs/specs/architecture.md.
+        # Not the URL. See "需要登入的 Endpoint 的 Rate Limit" in
+        # docs/specs/architecture.md.
         endpoint = f"{func.__module__}.{func.__qualname__}"
 
         def make_key(request: HttpRequest) -> str:

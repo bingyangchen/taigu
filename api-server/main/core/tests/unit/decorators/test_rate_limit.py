@@ -1,7 +1,6 @@
 import importlib.util
 import inspect
 import json
-import time
 import uuid
 from collections.abc import Callable, Iterator
 from unittest.mock import Mock, patch
@@ -34,7 +33,6 @@ class TestRateLimitDecorator:
         request = HttpRequest()
         request.user = authenticated_user  # type: ignore[attr-defined]
         request.method = "GET"  # type: ignore[assignment]
-        request.path = "/api/test"
         return request
 
     @pytest.fixture
@@ -43,14 +41,12 @@ class TestRateLimitDecorator:
         request.user = Mock()  # type: ignore[attr-defined]
         request.user.is_authenticated = False  # type: ignore[attr-defined]
         request.method = "POST"  # type: ignore[assignment]
-        request.path = "/api/test"
         return request
 
     @pytest.fixture
     def anonymous_user_request(self) -> HttpRequest:
         request = HttpRequest()  # No user attribute
         request.method = "GET"  # type: ignore[assignment]
-        request.path = "/api/test"
         return request
 
     @patch("main.core.decorators.rate_limit.LUA_SCRIPT")
@@ -197,12 +193,10 @@ class TestRateLimitDecorator:
         request1 = HttpRequest()
         request1.user = authenticated_user  # type: ignore[attr-defined]
         request1.method = "GET"  # type: ignore[assignment]
-        request1.path = "/api/test"
 
         request2 = HttpRequest()
         request2.user = user2  # type: ignore[attr-defined]
         request2.method = "GET"  # type: ignore[assignment]
-        request2.path = "/api/test"
 
         test_view(request1)
         test_view(request2)
@@ -229,6 +223,19 @@ def _make_request(user: User, path: str, method: str = "POST") -> HttpRequest:
     request = RequestFactory().generic(method, path)
     request.user = user
     return request
+
+
+def _send(view: Callable, user: User, *, times: int) -> list[int]:
+    return [view(_make_request(user, "/api/records")).status_code for _ in range(times)]
+
+
+def _get_key(user: User) -> str:
+    [key] = redis.scan_iter(match=f"rate_limit:*:{user.id}", count=1000)
+    return key
+
+
+def _let_time_pass(user: User, *, seconds: int) -> None:
+    redis.hincrby(_get_key(user), "timestamp_ms", -seconds * 1000)
 
 
 class TestQuotaInRedis:
@@ -264,24 +271,28 @@ class TestQuotaInRedis:
         assert view(_make_request(user, path, "DELETE")).status_code == 200
         assert same_name_view(_make_request(user, path)).status_code == 200
 
-    def test_quota_refills_over_time(self, user: User) -> None:
-        view = _make_view(rate=20, capacity=2)
-        for _ in range(2):
-            view(_make_request(user, "/api/records"))
+    def test_quota_refills_at_the_rate(self, user: User) -> None:
+        view = _make_view(rate=1, capacity=5)
+        assert _send(view, user, times=6) == [200] * 5 + [429]
 
-        time.sleep(0.06)
+        _let_time_pass(user, seconds=2)
 
-        assert view(_make_request(user, "/api/records")).status_code == 200
+        assert _send(view, user, times=3) == [200, 200, 429]
+
+    def test_quota_never_exceeds_the_capacity(self, user: User) -> None:
+        view = _make_view(rate=1, capacity=5)
+        assert _send(view, user, times=1) == [200]
+
+        _let_time_pass(user, seconds=4)
+
+        assert _send(view, user, times=6) == [200] * 5 + [429]
 
     def test_key_expires_once_the_quota_would_be_full(self, user: User) -> None:
         """Redis in production has no memory limit, so no key may stay forever."""
         view = _make_view(rate=0.5, capacity=1)
         for expected_status_code in (200, 429):
-            response = view(_make_request(user, "/api/records"))
-            assert response.status_code == expected_status_code
-
-            [key] = redis.scan_iter(match=f"rate_limit:*:{user.id}", count=1000)
-            assert 0 < redis.pttl(key) <= 2000
+            assert _send(view, user, times=1) == [expected_status_code]
+            assert 1000 < redis.pttl(_get_key(user)) <= 2000
 
 
 def _get_view_functions() -> Iterator[Callable]:
