@@ -1,6 +1,6 @@
 # Roadmap
 
-<!-- 功能願景、問題與改善，以及相依關係的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
+<!-- 這份檔案的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
 
 每一章的小節都依緊急程度與重要程度綜合排序，越前面的越先做。
 
