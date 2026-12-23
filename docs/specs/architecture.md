@@ -528,6 +528,12 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 > 設計理由：`index.html` 要保留預設的 tag，因為不執行 JavaScript 的 client 抓取非公開頁面的網址時，要讀到歡迎頁的版本（PUB-R7）；前端要在第一次 render 之前移除這些 tag，因為 React 不會取代既有的同名 tag：以 React 19.3 實測，head 裡已經有 canonical 時，React 把自己的 canonical 加在 head 的最後面，head 裡就有兩個 canonical。在預設的 tag 加上標記、等 React 插入同名的 tag 之後再移除有標記的 tag 也可行，但第一次 render 之前就移除的話，head 裡只會有一組 tag，不用另外判斷 React 插入了哪些 tag。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
 
+#### 封面圖的版本號
+
+分享預覽的封面圖網址帶有版本號（PUB-R8）。換掉 `frontend/public/cover.jpg` 時，要同時把 `index.html` 裡 `og:image` 與 `twitter:image` 的版本號加一。
+
+> 設計理由：圖片的網址沒變時，Facebook 會沿用之前抓過的圖，所以[官方文件](https://developers.facebook.com/docs/sharing/webmasters/images)要求換圖時也換網址。版本號放在 query string，不放在檔名裡，這樣 `https://taigu.tw/cover.jpg` 這個舊網址也會回傳新圖。
+
 ### 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器
 
 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的編輯器（`frontend/src/components/TradeRecordEditor/`、`CashDividendRecordEditor/`、`TradePlanEditor/`、`HandlingFeeDiscountEditor/`）共用 `frontend/src/components/RecordEditor/` 的段落、日期欄位、金額摘要與完成畫面。交易紀錄、現金股利紀錄與買賣計畫的編輯器的「股票」欄位都是 `StockPicker`，MKT-R20 的處理寫在 `StockPicker` 裡面。
