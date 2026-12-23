@@ -8,9 +8,9 @@ const WELCOME_TITLE = "Taigu | 台股記帳 | 專業投資組合管理，精準�
 
 const indexPage = new DOMParser().parseFromString(indexHtml, "text/html");
 
-function getMetaContent(property: string): string | null | undefined {
+function getMetaContent(key: string): string | null | undefined {
   return indexPage
-    .querySelector(`meta[property="${property}"]`)
+    .querySelector(`meta[property="${key}"], meta[name="${key}"]`)
     ?.getAttribute("content");
 }
 
@@ -29,6 +29,7 @@ test("[PUB-R7.2] returns the welcome page's metadata and only the JavaScript not
 
 test("[PUB-R8.1] returns the cover image and structured data for /", () => {
   expect(getMetaContent("og:image")).toBe("https://taigu.tw/cover.jpg?v=2");
+  expect(getMetaContent("twitter:image")).toBe("https://taigu.tw/cover.jpg?v=2");
   expect(getMetaContent("og:image:width")).toBe("1200");
   expect(getMetaContent("og:image:height")).toBe("630");
   expect(getMetaContent("og:site_name")).toBe("Taigu");
