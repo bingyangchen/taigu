@@ -546,3 +546,6 @@ FodyWeavers.xsd
 
 *.pem
 *.pem
+
+# Work that must not be described in this public repo
+docs/plans/secret_roadmap.md
