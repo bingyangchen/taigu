@@ -27,7 +27,7 @@ PR merge 之前，plan 檔只存在這個分支上。等到 merge 時，plan 檔
 ## 撰寫 Plan
 
 1. 讀資料，並談定工作流程：
-   - 讀 `SKILL.md`「向使用者建議工作流程」列的東西。Open PR 可能在自己分支的 `roadmap.md` 新增了「已知問題」或「技術改善」，這些內容也要看。
+   - 讀 `SKILL.md`「向使用者建議工作流程」列的東西。Open PR 可能在自己分支的 `roadmap.md` 新增了「問題與改善」的項目，這些內容也要看。
    - 使用者沒有指定要選 plan 時，先照 `SKILL.md`「選擇工作流程」跟使用者談定。
 2. 決定 ID：
    - 用 `scripts/sdd/ids.sh next-plan` 取得 plan 的 ID。
