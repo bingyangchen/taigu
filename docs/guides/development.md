@@ -126,12 +126,12 @@ Before they run anything, `make test`, `make start`, and `make restart` check wh
 
 ## Spec-Driven Development
 
-This repo uses spec-driven development; the workflow is in [`.agents/skills/sdd/SKILL.md`](../../.agents/skills/sdd/SKILL.md). Name your branch by the path the work takes:
+This repo uses spec-driven development; the workflow is in [`.agents/skills/sdd/SKILL.md`](../../.agents/skills/sdd/SKILL.md). Name your branch by whether the work is a plan or a change:
 
 - A plan: `plan/NNNN-xxx`.
 - A change: `change/xxx`.
 
-Never rename a branch that has an open PR, even when the work switches paths or a plan is renumbered, because GitHub closes a PR whose branch is renamed.
+Never rename a branch that has an open PR, even when the work switches between a plan and a change or a plan is renumbered, because GitHub closes a PR whose branch is renamed.
 
 ## Dependency Management
 
