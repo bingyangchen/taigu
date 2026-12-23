@@ -480,6 +480,8 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 > 設計理由：Rate limit 把所有未登入的 request 算在同一個 key，所以 rate limit 放在確認登入狀態之前的話，access token 過期的 request 會跟其他未登入的 request 共用額度，剛好有其他未登入的 request 用完額度時，這個 request 會得到 429，前端也不會更新 access token 再重送。沒有改成在遇到未登入的 request 時用 IP 當 key，因為同一個 IP 後面的使用者（例如同一個公司網路裡的人）仍會共用 rate limit 的額度，而且 access token 過期的 request 會先用掉一次額度、得到 401，更新 access token 之後重送時再用一次。完整討論見 [0001](../plans/archive/0001-oauth-state-check.md)。
 
+後端依使用者、endpoint 與 HTTP method 分開計算額度。網址裡有資料 ID 的 endpoint，不同的 ID 也共用同一份額度，否則使用者換一個 ID 就能得到新的額度。因為額度共用，這些 endpoint 的 `rate_limit` decorator 要把 `capacity`（能連續送出的 request 數）設得比 `rate`（每秒補回的額度）大，使用者才能連續操作好幾筆資料。
+
 ## 前端
 
 - 持股與投資績效由前端計算，後端不存這些結果。逐筆累計交易紀錄的部分，例如庫存與投入成本，在 Web Worker（`frontend/src/workers/tradeRecordWorker.ts`）裡算；其他數字，例如市值、年化報酬率與已實現損益（PERF-R12、PERF-R13），由各頁面在主執行緒用 Web Worker 的結果算出。
