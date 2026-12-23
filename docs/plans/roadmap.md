@@ -1,34 +1,6 @@
 # Roadmap
 
-<!-- 功能願景、已知問題、技術改善與相依關係的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
-
-「已知問題」與「技術改善」的小節，依緊急程度與重要程度綜合排序如下，越前面的越先做。各章節裡的小節，以及每個小節裡的項目，也照同樣的方式排序。
-
-1. [可靠的資料庫備份](#可靠的資料庫備份)
-2. [避免單一使用者或來源拖慢整個服務](#避免單一使用者或來源拖慢整個服務)
-3. [行情與搜尋修正](#行情與搜尋修正)
-4. [套件與 Base Image 的安全性更新](#套件與-base-image-的安全性更新)
-5. [Prod 出問題時的通知](#prod-出問題時的通知)
-6. [保留 Prod 的 Log](#保留-prod-的-log)
-7. [介面回饋與導覽修正](#介面回饋與導覽修正)
-8. [訂閱流程少見情況的修正](#訂閱流程少見情況的修正)
-9. [調整後端的 Process 與連線設定](#調整後端的-process-與連線設定)
-10. [減少首次開啟 Taigu 的下載量](#減少首次開啟-taigu-的下載量)
-11. [加強 Prod 的安全設定](#加強-prod-的安全設定)
-12. [Prod 換到更便宜、離使用者更近的主機](#prod-換到更便宜離使用者更近的主機)
-13. [開啟 Taigu 時減少依序送出的 Request](#開啟-taigu-時減少依序送出的-request)
-14. [介面文案與數字格式修正](#介面文案與數字格式修正)
-15. [資料驗證與資料處理修正](#資料驗證與資料處理修正)
-16. [外部服務的 Integration Test](#外部服務的-integration-test)
-17. [手續費修正](#手續費修正)
-18. [開發環境的 Port 只開給本機](#開發環境的-port-只開給本機)
-19. [後端套件管理改用 uv](#後端套件管理改用-uv)
-20. [只在需要時抓取與寫入行情](#只在需要時抓取與寫入行情)
-21. [前端測試遇到 Warning 就失敗](#前端測試遇到-warning-就失敗)
-22. [在 Git Worktree 跑 `make test`](#在-git-worktree-跑-make-test)
-23. [API 整理](#api-整理)
-24. [後端效能分析工具](#後端效能分析工具)
-25. [統一「關注的股票」的說法](#統一關注的股票的說法)
+<!-- 功能願景、問題與改善，以及相依關係的寫法見 sdd skill 的 `references/roadmap-conventions.md`。 -->
 
 ## 功能願景
 
@@ -99,7 +71,23 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 
 App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修正](#資料驗證與資料處理修正)裡「前端已經擋下的一些值，後端沒有擋下」那一項完成。
 
-## 已知問題
+## 問題與改善
+
+小節依緊急程度與重要程度綜合排序，越前面的越先做。每個小節裡的項目也照同樣的方式排序。做法在寫 plan 或 change 時再決定。
+
+### 可靠的資料庫備份
+
+Prod 的主機或資料庫故障時，資料救得回來。每天的備份已經存到主機以外的地方，但還有這些問題：
+
+- 備份的程式是開發者手動啟動的，主機重新開機之後不會自動執行，程式也不在這個 repo 裡。
+
+  目標：主機重新開機之後備份照常執行，而且備份程式納入版本控制。
+- `docs/guides/operations.md` 的還原步驟用 `psql` 匯入 `backup.sql`，但每天的備份是 `pg_dump` 的 custom format，要用 `pg_restore` 還原，所以照著步驟做會失敗。
+
+  目標：改正步驟，並照新的步驟實際還原一次，確認備份可以用。
+- 備份沒有規定保留多久，所以使用者的帳號刪除之後，資料仍留在舊的備份裡。
+
+  目標：規定保留期間並寫進隱私權政策，過期的備份會真的刪除。
 
 ### 避免單一使用者或來源拖慢整個服務
 
@@ -138,6 +126,45 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 - 證交所回報一檔股票或一個大盤指數的行情卻沒有昨收價時，後端把整個價格記成漲跌。
 
   目標：沒有昨收價時不記漲跌。
+
+### 套件與 Base Image 的安全性更新
+
+安全性更新公布之後，prod 很快就會套用。
+
+- Django 5.2.19 有已經公布的安全漏洞，5.2.20 已經修正。Taigu 的程式碼目前沒有用到受影響的功能，但之後新增的程式碼可能會用到。
+
+  目標：升級到 5.2 的最新版本。
+- Dependabot 從 2025 年 7 月之後就沒有替 Python 套件開過 PR，查得到的執行紀錄都是失敗，所以有安全性更新時只有 GitHub 的 alert，沒有 PR。原因是 `api-server/pyproject.toml` 的 `requires-python` 寫死成 `==3.13.3`，而 Dependabot 用的是比較新的 3.13 版。
+
+  目標：`requires-python` 改成接受 3.13 的每個版本，並確認 Dependabot 能開 PR。
+- Python、PostgreSQL、Redis 與 nginx 的 image 都固定在某個版本，沒有工具提醒開發者更新，現在用的都不是最新的修正版本，例如 PostgreSQL 用 16.8，而 16 版已經出到 16.16。
+
+  目標：都更新到最新的修正版本，之後由 Dependabot 定期開 PR，這要在 `.github/dependabot.yml` 加上 Docker 的設定。更新 Python 的 image 之前，要先改好 `requires-python`。
+
+### Prod 出問題時的通知
+
+Prod 出問題時，開發者會收到通知，不必等使用者回報。這些通知可以跟[後台](#後台)的「問題回報通知」用同一個 Telegram bot。
+
+- 後端只把 cron job 失敗的訊息記在 log 裡，所以 `update_securities` 在 2026 年 12 月有三個晚上被 OOM killer 結束，都沒有人發現。有些 cron job 只有一部分失敗時，exit code 仍然是 0，例如查詢某位使用者的定期扣款失敗，或抓不到其中一個市場的重大消息。
+
+  目標：Cron job 失敗時通知開發者，只有一部分失敗時也要通知。
+- API 停止回應，或是一直回 500 時，沒有人會收到通知。
+
+  目標：開發者在幾分鐘內收到通知。
+- 每天的資料庫備份停止執行或失敗時，也沒有人會收到通知。
+
+  目標：超過一天沒有新的備份時通知開發者。
+
+### 保留 Prod 的 Log
+
+Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 container 都用 Docker 的 `json-file` logging driver 記 log，每個 container 最多留 2 MB。
+
+- 部署時每個 container 都會重建，而 container 一被刪掉，它的 log 也跟著消失，所以部署一完成，之前的 log 就都查不到了。Api-server 與 scheduler 是因為換成新 commit 的 image 而重建，reverse-proxy、db 與 redis 則是因為 `scripts/prod/deploy.sh` 用了 `--force-recreate`。
+
+  目標：部署不會清掉 log。
+- 抓即時行情的 request 因為回應是空的或連線中斷而失敗時，scheduler 每次都記下一整段 traceback。2026-12-23 盤中 33 分鐘就寫了約 790 KB，照這個速度不到一個半小時就會寫滿 2 MB，蓋掉前一晚其他 cron job 的 log。
+
+  目標：這類失敗只記一行，而且每個 container 的 log 都保留一段固定的時間，這段時間的 log 要放得進 EC2 的磁碟。
 
 ### 介面回饋與導覽修正
 
@@ -291,6 +318,84 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 
   目標：在桌面與手機的瀏覽器上確認 BILL-R17.2 的結果。
 
+### 調整後端的 Process 與連線設定
+
+外部服務或 Redis 出問題時 API 仍能回應，1 vCPU、1 GB 記憶體的主機也處理得了更多 request。下面的時間與記憶體，除了 nginx 重新連線的時間，都是在開發者的電腦上量的。
+
+- Prod 的 gunicorn 有 3 個 sync worker，每個 worker 一次只處理一個 request，而登入、更換綁定的 Google 帳號與停止自動續訂都在 request 裡等 Google 或綠界回應。實測 Google 不回應時，只要同時有 3 個人登入，其他 request 就要等將近 10 秒。
+
+  目標：外部服務沒有回應時，其他 request 照常處理，例如改用 gthread worker。Google 登入等待的總時間也要低於 gunicorn 的 timeout。
+- Gunicorn 沒有開啟 `preload_app`，每個 worker 各自載入一份程式碼。實測開啟之後，api-server 用的記憶體從 184 MB 降到 131 MB。
+
+  目標：Prod 的 worker 共用啟動時載入的程式碼。
+- Redis 只存 rate limit 的次數與行情的 cache，但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
+
+  目標：Redis 不能用時，後端記下 log 並放行，cache 當成沒有資料，等待的時間縮短到約 1 秒。`core/cache.py` 設定的重試沒有作用，可以順便刪掉。
+- 後端每處理一個 request 就重新連線到 PostgreSQL。實測沿用連線之後，處理一個小的 request 從 4.4 ms 降到 0.8 ms，用的 CPU 時間也少了約七成。
+
+  目標：Worker 沿用資料庫連線，並開啟 `CONN_HEALTH_CHECKS`，讓資料庫重新啟動之後的第一個 request 不會失敗。
+- Container 沒有設定記憶體上限，所以某個 container 用掉太多記憶體時，被系統終止的可能是資料庫。
+
+  目標：api-server 與 scheduler 有記憶體上限，超過時不會影響其他 container。
+- Nginx 在連線閒置 65 秒後就關閉連線，而 Cloudflare 最多會保留 900 秒，所以下一個 request 可能要重新連線，實測多花約 0.5 秒。
+
+  目標：nginx 保留連線的時間比 Cloudflare 長，並在 prod 量出改善多少。
+- Cloudflare 送給瀏覽器的回應有壓縮，但 nginx 送給 Cloudflare 的回應沒有。使用者第一次在一台裝置上同步時，後端會一次回傳全部的交易紀錄。模擬 EC2 到 Cloudflare 的網路延遲，5,000 筆交易紀錄的回應原本要 1.4～2.2 秒，壓縮之後約 0.7 秒。交易紀錄少的使用者幾乎沒有差別。
+
+  目標：nginx 壓縮 JSON 的回應，並在 prod 量出改善多少。
+
+### 減少首次開啟 Taigu 的下載量
+
+新使用者與新裝置第一次開啟 Taigu 時，更快看到完整的畫面。2026-12-23 用沒有 cache 的瀏覽器開啟 prod 的歡迎頁，下載了 2.8 MB 的字型，以及 740 KB 的 JS 與 CSS。
+
+- 中文字型分成 118 個檔案，瀏覽器只下載頁面上出現的字所在的檔案。但歡迎頁的字分散在 13 個檔案裡，有些檔案只用到一兩個字，也要下載整個檔案。
+
+  目標：介面上固定會出現的字集中在少數幾個檔案，股票名稱與使用者輸入的其他字才用現有的檔案補上。
+- 除了後台，所有頁面與整包 ECharts 都在第一次載入的 JS 裡，所以歡迎頁、登入頁與法律頁面也會下載圖表與登入後才用到的程式碼。ECharts 跟共用元件又在同一個檔案裡，每次改版都要重新下載。
+
+  目標：不用登入的頁面不下載 ECharts 與登入後才用到的頁面；ECharts 只引入用到的圖表，而且放在自己的檔案裡。
+
+  Service worker 會在背景下載 `assets/` 底下幾乎所有的檔案，所以只拆檔案還不夠，要決定哪些檔案不放進 precache。但後台的檔案是刻意留在 precache 的，因為排除的話，舊版頁面要用到舊檔案時，Cloudflare Pages 上已經沒有了（見 architecture.md 與 [plan 0004](archive/0004-admin-console.md)）。所以寫 plan 時，也要決定舊版頁面載入不到檔案時怎麼處理，而且不能丟掉使用者還沒存的內容。
+- 檔名帶 hash 的 JS 與 CSS 內容不會改變，卻只 cache 4 小時。
+
+  目標：長期 cache 這些檔案。`assets/` 底下的檔案不存在時，Cloudflare Pages 目前回 200 與 HTML，要先改成回 404，否則瀏覽器可能把這份 HTML 當成 JS 長期 cache。
+
+### 加強 Prod 的安全設定
+
+Prod 的主機與網站照公認的建議設定，其中一層出錯時，損害不會擴大。
+
+- Prod 主機沒有固定的重新開機時間，而作業系統的 kernel 這類更新要重新開機才會生效。
+
+  目標：主機安裝了這類更新之後，在固定的離峰時間自動重新開機。要等[可靠的資料庫備份](#可靠的資料庫備份)裡「備份的程式是開發者手動啟動的」那一項完成，否則重新開機之後就不會再備份。
+- `taigu.tw` 與 `api.taigu.tw` 都沒有 HSTS，`taigu.tw` 也沒有設定 CSP 與 `frame-ancestors`。登入的 cookie 都有 `Secure`、`HttpOnly` 與 `SameSite=Strict`，所以 2026-12-23 檢查時，沒有找到攻擊者能利用的方式。
+
+  目標：加上 HSTS 與 `frame-ancestors`。CSP 先用 report-only 觀察，確認不影響 Gravatar、綠界付款與圖表之後再啟用。
+- 主機、container 與備份還有其他要檢查的設定。因為這個 repo 是公開的，清單由開發者另外保存，動手前先向開發者索取。
+
+  目標：清單上的設定都符合 AWS 與 Docker 的安全建議。
+
+### Prod 換到更便宜、離使用者更近的主機
+
+Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 年期 EC2 Instance Savings Plan 在 2027 年 3 月到期，所以要在到期前，重新比較當時 AWS 各 region 的機型與價格，再決定換到哪一台。換機型時要注意：
+
+- 換到 ARM 架構的機型時，prod 的 image 要改成 build `linux/arm64` 版本，GitHub Actions 也要改用 ARM 的 runner 或用 QEMU build。
+- 換到 vCPU 比較多的機型時，gunicorn 依 CPU 數算出的 worker 數會跟著變多，要確認多出來的 worker 放得進記憶體。
+- Region 與 instance ID 寫在 `.github/workflows/deploy-backend.yaml`、`scripts/prod/allow-only-cloudflare.sh`、`aws/` 與 `docs/guides/operations.md`，要一起改。
+- 現在的 security group 也套用在另一個專案的 EC2 上（見 architecture.md 的「只接受經過 Cloudflare 的連線」），換主機之後不能刪掉。
+
+### 開啟 Taigu 時減少依序送出的 Request
+
+使用者開啟 Taigu 時，更快看到持股的價格。
+
+- 前端依序送出三批 request：先確認登入，再同步交易紀錄與讀取其他資料，同步完才知道要抓哪些持股的價格。
+
+  目標：減為兩批。寫 plan 時比較這些做法：
+  - 後端加上新的 endpoint，依登入的帳號判斷持股並回傳持股的價格。前端在 Cloudflare Pages build 完就上線，比後端早，所以要先用一個 PR 讓後端加上 endpoint，等這個 PR 部署完，再用另一個 PR 讓前端改用。
+  - 前端先用上次存在 IndexedDB 的交易紀錄算出持股，在同步的同時就抓價格，同步完再補抓新增的持股。這個做法不用改後端，但使用者第一次在一台裝置上開啟時仍是三批。
+- 瀏覽器要等 JS 下載並執行完，才開始跟 `api.taigu.tw` 建立連線。
+
+  目標：用 `preconnect` 讓瀏覽器在下載 JS 時就先建立連線。
+
 ### 介面文案與數字格式修正
 
 介面上的說法跟實際的行為一致，數字與文案照 ui-guidelines.md 的「漲跌」、「數字」與「文案」顯示，法律頁面的 HTML 也合乎規範。
@@ -382,147 +487,6 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 
   目標：兩個檔案的格式一致。
 
-### 手續費修正
-
-讓交易紀錄的預設手續費照實際的規則計算。預設手續費最低 1 元，但多數券商的整股交易最低收 20 元。
-
-目標是 1,000 股以上的預設手續費最低 20 元，零股最低 1 元，這會改到 REC-R3，買賣計畫的預估費用與稅（PLAN-R7）也會跟著改變。費率維持 0.1425%，Taigu 不提供手續費折數的設定，使用者照舊把券商退還的手續費記成手續費折讓。
-
-## 技術改善
-
-這一章列的都是不增加功能、也不修正錯誤行為的技術工作。做法在寫 plan 或 change 時再決定。
-
-### 可靠的資料庫備份
-
-Prod 的主機或資料庫故障時，資料救得回來。每天的備份已經存到主機以外的地方，但還有這些問題：
-
-- 備份的程式是開發者手動啟動的，主機重新開機之後不會自動執行，程式也不在這個 repo 裡。
-
-  目標：主機重新開機之後備份照常執行，而且備份程式納入版本控制。
-- `docs/guides/operations.md` 的還原步驟用 `psql` 匯入 `backup.sql`，但每天的備份是 `pg_dump` 的 custom format，要用 `pg_restore` 還原，所以照著步驟做會失敗。
-
-  目標：改正步驟，並照新的步驟實際還原一次，確認備份可以用。
-- 備份沒有規定保留多久，所以使用者的帳號刪除之後，資料仍留在舊的備份裡。
-
-  目標：規定保留期間並寫進隱私權政策，過期的備份會真的刪除。
-
-### 套件與 Base Image 的安全性更新
-
-安全性更新公布之後，prod 很快就會套用。
-
-- Django 5.2.19 有已經公布的安全漏洞，5.2.20 已經修正。Taigu 的程式碼目前沒有用到受影響的功能，但之後新增的程式碼可能會用到。
-
-  目標：升級到 5.2 的最新版本。
-- Dependabot 從 2025 年 7 月之後就沒有替 Python 套件開過 PR，查得到的執行紀錄都是失敗，所以有安全性更新時只有 GitHub 的 alert，沒有 PR。原因是 `api-server/pyproject.toml` 的 `requires-python` 寫死成 `==3.13.3`，而 Dependabot 用的是比較新的 3.13 版。
-
-  目標：`requires-python` 改成接受 3.13 的每個版本，並確認 Dependabot 能開 PR。
-- Python、PostgreSQL、Redis 與 nginx 的 image 都固定在某個版本，沒有工具提醒開發者更新，現在用的都不是最新的修正版本，例如 PostgreSQL 用 16.8，而 16 版已經出到 16.16。
-
-  目標：都更新到最新的修正版本，之後由 Dependabot 定期開 PR，這要在 `.github/dependabot.yml` 加上 Docker 的設定。更新 Python 的 image 之前，要先改好 `requires-python`。
-
-### Prod 出問題時的通知
-
-Prod 出問題時，開發者會收到通知，不必等使用者回報。這些通知可以跟[後台](#後台)的「問題回報通知」用同一個 Telegram bot。
-
-- 後端只把 cron job 失敗的訊息記在 log 裡，所以 `update_securities` 在 2026 年 12 月有三個晚上被 OOM killer 結束，都沒有人發現。有些 cron job 只有一部分失敗時，exit code 仍然是 0，例如查詢某位使用者的定期扣款失敗，或抓不到其中一個市場的重大消息。
-
-  目標：Cron job 失敗時通知開發者，只有一部分失敗時也要通知。
-- API 停止回應，或是一直回 500 時，沒有人會收到通知。
-
-  目標：開發者在幾分鐘內收到通知。
-- 每天的資料庫備份停止執行或失敗時，也沒有人會收到通知。
-
-  目標：超過一天沒有新的備份時通知開發者。
-
-### 保留 Prod 的 Log
-
-Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 container 都用 Docker 的 `json-file` logging driver 記 log，每個 container 最多留 2 MB。
-
-- 部署時每個 container 都會重建，而 container 一被刪掉，它的 log 也跟著消失，所以部署一完成，之前的 log 就都查不到了。Api-server 與 scheduler 是因為換成新 commit 的 image 而重建，reverse-proxy、db 與 redis 則是因為 `scripts/prod/deploy.sh` 用了 `--force-recreate`。
-
-  目標：部署不會清掉 log。
-- 抓即時行情的 request 因為回應是空的或連線中斷而失敗時，scheduler 每次都記下一整段 traceback。2026-12-23 盤中 33 分鐘就寫了約 790 KB，照這個速度不到一個半小時就會寫滿 2 MB，蓋掉前一晚其他 cron job 的 log。
-
-  目標：這類失敗只記一行，而且每個 container 的 log 都保留一段固定的時間，這段時間的 log 要放得進 EC2 的磁碟。
-
-### 調整後端的 Process 與連線設定
-
-外部服務或 Redis 出問題時 API 仍能回應，1 vCPU、1 GB 記憶體的主機也處理得了更多 request。下面的時間與記憶體，除了 nginx 重新連線的時間，都是在開發者的電腦上量的。
-
-- Prod 的 gunicorn 有 3 個 sync worker，每個 worker 一次只處理一個 request，而登入、更換綁定的 Google 帳號與停止自動續訂都在 request 裡等 Google 或綠界回應。實測 Google 不回應時，只要同時有 3 個人登入，其他 request 就要等將近 10 秒。
-
-  目標：外部服務沒有回應時，其他 request 照常處理，例如改用 gthread worker。Google 登入等待的總時間也要低於 gunicorn 的 timeout。
-- Gunicorn 沒有開啟 `preload_app`，每個 worker 各自載入一份程式碼。實測開啟之後，api-server 用的記憶體從 184 MB 降到 131 MB。
-
-  目標：Prod 的 worker 共用啟動時載入的程式碼。
-- Redis 只存 rate limit 的次數與行情的 cache，但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
-
-  目標：Redis 不能用時，後端記下 log 並放行，cache 當成沒有資料，等待的時間縮短到約 1 秒。`core/cache.py` 設定的重試沒有作用，可以順便刪掉。
-- 後端每處理一個 request 就重新連線到 PostgreSQL。實測沿用連線之後，處理一個小的 request 從 4.4 ms 降到 0.8 ms，用的 CPU 時間也少了約七成。
-
-  目標：Worker 沿用資料庫連線，並開啟 `CONN_HEALTH_CHECKS`，讓資料庫重新啟動之後的第一個 request 不會失敗。
-- Container 沒有設定記憶體上限，所以某個 container 用掉太多記憶體時，被系統終止的可能是資料庫。
-
-  目標：api-server 與 scheduler 有記憶體上限，超過時不會影響其他 container。
-- Nginx 在連線閒置 65 秒後就關閉連線，而 Cloudflare 最多會保留 900 秒，所以下一個 request 可能要重新連線，實測多花約 0.5 秒。
-
-  目標：nginx 保留連線的時間比 Cloudflare 長，並在 prod 量出改善多少。
-- Cloudflare 送給瀏覽器的回應有壓縮，但 nginx 送給 Cloudflare 的回應沒有。使用者第一次在一台裝置上同步時，後端會一次回傳全部的交易紀錄。模擬 EC2 到 Cloudflare 的網路延遲，5,000 筆交易紀錄的回應原本要 1.4～2.2 秒，壓縮之後約 0.7 秒。交易紀錄少的使用者幾乎沒有差別。
-
-  目標：nginx 壓縮 JSON 的回應，並在 prod 量出改善多少。
-
-### 減少首次開啟 Taigu 的下載量
-
-新使用者與新裝置第一次開啟 Taigu 時，更快看到完整的畫面。2026-12-23 用沒有 cache 的瀏覽器開啟 prod 的歡迎頁，下載了 2.8 MB 的字型，以及 740 KB 的 JS 與 CSS。
-
-- 中文字型分成 118 個檔案，瀏覽器只下載頁面上出現的字所在的檔案。但歡迎頁的字分散在 13 個檔案裡，有些檔案只用到一兩個字，也要下載整個檔案。
-
-  目標：介面上固定會出現的字集中在少數幾個檔案，股票名稱與使用者輸入的其他字才用現有的檔案補上。
-- 除了後台，所有頁面與整包 ECharts 都在第一次載入的 JS 裡，所以歡迎頁、登入頁與法律頁面也會下載圖表與登入後才用到的程式碼。ECharts 跟共用元件又在同一個檔案裡，每次改版都要重新下載。
-
-  目標：不用登入的頁面不下載 ECharts 與登入後才用到的頁面；ECharts 只引入用到的圖表，而且放在自己的檔案裡。
-
-  Service worker 會在背景下載 `assets/` 底下幾乎所有的檔案，所以只拆檔案還不夠，要決定哪些檔案不放進 precache。但後台的檔案是刻意留在 precache 的，因為排除的話，舊版頁面要用到舊檔案時，Cloudflare Pages 上已經沒有了（見 architecture.md 與 [plan 0004](archive/0004-admin-console.md)）。所以寫 plan 時，也要決定舊版頁面載入不到檔案時怎麼處理，而且不能丟掉使用者還沒存的內容。
-- 檔名帶 hash 的 JS 與 CSS 內容不會改變，卻只 cache 4 小時。
-
-  目標：長期 cache 這些檔案。`assets/` 底下的檔案不存在時，Cloudflare Pages 目前回 200 與 HTML，要先改成回 404，否則瀏覽器可能把這份 HTML 當成 JS 長期 cache。
-
-### 加強 Prod 的安全設定
-
-Prod 的主機與網站照公認的建議設定，其中一層出錯時，損害不會擴大。
-
-- Prod 主機沒有固定的重新開機時間，而作業系統的 kernel 這類更新要重新開機才會生效。
-
-  目標：主機安裝了這類更新之後，在固定的離峰時間自動重新開機。要等[可靠的資料庫備份](#可靠的資料庫備份)裡「備份的程式是開發者手動啟動的」那一項完成，否則重新開機之後就不會再備份。
-- `taigu.tw` 與 `api.taigu.tw` 都沒有 HSTS，`taigu.tw` 也沒有設定 CSP 與 `frame-ancestors`。登入的 cookie 都有 `Secure`、`HttpOnly` 與 `SameSite=Strict`，所以 2026-12-23 檢查時，沒有找到攻擊者能利用的方式。
-
-  目標：加上 HSTS 與 `frame-ancestors`。CSP 先用 report-only 觀察，確認不影響 Gravatar、綠界付款與圖表之後再啟用。
-- 主機、container 與備份還有其他要檢查的設定。因為這個 repo 是公開的，清單由開發者另外保存，動手前先向開發者索取。
-
-  目標：清單上的設定都符合 AWS 與 Docker 的安全建議。
-
-### Prod 換到更便宜、離使用者更近的主機
-
-Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 年期 EC2 Instance Savings Plan 在 2027 年 3 月到期，所以要在到期前，重新比較當時 AWS 各 region 的機型與價格，再決定換到哪一台。換機型時要注意：
-
-- 換到 ARM 架構的機型時，prod 的 image 要改成 build `linux/arm64` 版本，GitHub Actions 也要改用 ARM 的 runner 或用 QEMU build。
-- 換到 vCPU 比較多的機型時，gunicorn 依 CPU 數算出的 worker 數會跟著變多，要確認多出來的 worker 放得進記憶體。
-- Region 與 instance ID 寫在 `.github/workflows/deploy-backend.yaml`、`scripts/prod/allow-only-cloudflare.sh`、`aws/` 與 `docs/guides/operations.md`，要一起改。
-- 現在的 security group 也套用在另一個專案的 EC2 上（見 architecture.md 的「只接受經過 Cloudflare 的連線」），換主機之後不能刪掉。
-
-### 開啟 Taigu 時減少依序送出的 Request
-
-使用者開啟 Taigu 時，更快看到持股的價格。
-
-- 前端依序送出三批 request：先確認登入，再同步交易紀錄與讀取其他資料，同步完才知道要抓哪些持股的價格。
-
-  目標：減為兩批。寫 plan 時比較這些做法：
-  - 後端加上新的 endpoint，依登入的帳號判斷持股並回傳持股的價格。前端在 Cloudflare Pages build 完就上線，比後端早，所以要先用一個 PR 讓後端加上 endpoint，等這個 PR 部署完，再用另一個 PR 讓前端改用。
-  - 前端先用上次存在 IndexedDB 的交易紀錄算出持股，在同步的同時就抓價格，同步完再補抓新增的持股。這個做法不用改後端，但使用者第一次在一台裝置上開啟時仍是三批。
-- 瀏覽器要等 JS 下載並執行完，才開始跟 `api.taigu.tw` 建立連線。
-
-  目標：用 `preconnect` 讓瀏覽器在下載 JS 時就先建立連線。
-
 ### 外部服務的 Integration Test
 
 讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，格式與 error code 有些只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`，以及後端要求終止已經終止的定期扣款時，綠界回 `RtnCode` `90100149`。
@@ -532,6 +496,12 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - 證交所與櫃買中心的即時行情、收盤行情、重大消息，以及大盤指數的歷史資料。
 - 查詢與終止綠界的定期扣款時，綠界的回應。寫 change 時要決定先在 stage 環境的測試特店建立哪些定期扣款，才能重複執行。
 - Google 的 token endpoint。
+
+### 手續費修正
+
+讓交易紀錄的預設手續費照實際的規則計算。預設手續費最低 1 元，但多數券商的整股交易最低收 20 元。
+
+目標是 1,000 股以上的預設手續費最低 20 元，零股最低 1 元，這會改到 REC-R3，買賣計畫的預估費用與稅（PLAN-R7）也會跟著改變。費率維持 0.1425%，Taigu 不提供手續費折數的設定，使用者照舊把券商退還的手續費記成手續費折讓。
 
 ### 開發環境的 Port 只開給本機
 
