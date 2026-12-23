@@ -467,7 +467,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - Nginx 在連線閒置 65 秒後就關閉連線，而 Cloudflare 最多會保留 900 秒，所以下一個 request 可能要重新連線，實測多花約 0.5 秒。
 
   目標：nginx 保留連線的時間比 Cloudflare 長，並在 prod 量出改善多少。
-- Cloudflare 送給瀏覽器的回應有壓縮，但 nginx 送給 Cloudflare 的回應沒有。模擬 EC2 到 Cloudflare 的網路延遲時，壓縮之後，5,000 筆交易紀錄的回應從 1.4 到 2.2 秒降到約 0.7 秒。交易紀錄少的使用者幾乎沒有差別。
+- Cloudflare 送給瀏覽器的回應有壓縮，但 nginx 送給 Cloudflare 的回應沒有。使用者第一次在一台裝置上同步時，後端會一次回傳全部的交易紀錄。模擬 EC2 到 Cloudflare 的網路延遲，5,000 筆交易紀錄的回應原本要 1.4～2.2 秒，壓縮之後約 0.7 秒。交易紀錄少的使用者幾乎沒有差別。
 
   目標：nginx 壓縮 JSON 的回應，並在 prod 量出改善多少。
 
@@ -525,7 +525,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 ### 外部服務的 Integration Test
 
-讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，格式與 error code 有些只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`、定期扣款已經終止、後端又要求終止時，綠界回 `RtnCode` `90100149`。
+讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，格式與 error code 有些只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`，以及後端要求終止已經終止的定期扣款時，綠界回 `RtnCode` `90100149`。
 
 目標是在 sdd skill 規定，新增解析外部服務回應的程式時要補上 `tests/integration/` 的 test，並替這些還沒有 test 的回應補上：
 
@@ -577,9 +577,9 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - `compose.dev.yaml` 沒有設定 project name，所以 Docker Compose 用目錄名稱當 project name，在 worktree 裡跑 `make test` 的 `pytest` 檢查時會另外啟動一組 db 與 redis。這兩個 service 會綁定主機的 5433 與 6380 port，所以 main worktree 的開發環境執行中時，`pytest` 檢查會因為 port 已經被占用而失敗。
 
   目標：main worktree 的開發環境執行中時，worktree 裡也能跑測試，好幾個 worktree 也可以同時跑。
-- 在 worktree 裡跑完 `pytest` 檢查之後，會留下這個 worktree 的 network 與 volume。
+- 在 worktree 裡跑完 `pytest` 檢查之後，這個 worktree 的 db 與 redis 還在執行，繼續占用上面的兩個 port，network 與 volume 也會留下來。
 
-  目標：跑完之後不留下 network 與 volume。
+  目標：跑完之後停止並刪除這些 container、network 與 volume。
 
 ### API 整理
 
