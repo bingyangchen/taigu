@@ -247,7 +247,7 @@ ready() {
             # A merge changes the plan when its result differs from what git merges by itself:
             # a resolved conflict, or one side's changes dropped. `git diff-tree --cc` would miss
             # the second and also list files that merged cleanly. Only the specs and the plan
-            # count, as references/implement.md step 1 says: other files in docs/plans/, such as
+            # count, as references/implement.md step 3 says: other files in docs/plans/, such as
             # roadmap.md, often conflict with main without changing the plan.
             merge_output="$(set -e; merge_trees "$commit^1" "$commit^2")"
             merged_tree="${merge_output%%$'\n'*}"
