@@ -10,7 +10,7 @@ depends_on: []
 
 ## 目標
 
-<寫法見 sdd skill 的 `references/plan.md`「撰寫 Plan」第 5 步，以下各段也一樣。>
+<每一段的寫法，見 sdd skill 的 `references/plan.md`「Plan 的每一段怎麼寫」。>
 
 ## 範圍
 
