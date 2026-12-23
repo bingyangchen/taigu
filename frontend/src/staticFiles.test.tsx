@@ -30,7 +30,7 @@ test("[PUB-R7.2] returns the welcome page's metadata and only the JavaScript not
 test("[PUB-R8.1] returns the cover image and structured data for /", () => {
   expect(getMetaContent("og:image")).toBe("https://taigu.tw/cover.jpg");
   expect(getMetaContent("og:image:width")).toBe("1200");
-  expect(getMetaContent("og:image:height")).toBe("900");
+  expect(getMetaContent("og:image:height")).toBe("630");
   expect(getMetaContent("og:site_name")).toBe("Taigu");
 
   const structuredData = [
