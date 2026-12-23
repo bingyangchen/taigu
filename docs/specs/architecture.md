@@ -476,11 +476,11 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 ### 需要登入的 Endpoint 的 Rate Limit
 
-需要登入的 endpoint 都先確認登入狀態，再套用 rate limit，所以未登入的 request 在確認登入狀態時就得到 401，不會用掉 rate limit 的額度。
+需要登入、又有 rate limit 的 endpoint 都先確認登入狀態，再套用 rate limit，所以未登入的 request 在確認登入狀態時就得到 401，不會用掉 rate limit 的額度。
 
-> 設計理由：Rate limit 把所有未登入的 request 算在同一個 key，所以 rate limit 放在確認登入狀態之前的話，access token 過期的 request 會跟其他未登入的 request 共用額度，剛好有其他未登入的 request 用完額度時，這個 request 會得到 429，前端也不會更新 access token 再重送。沒有改成在遇到未登入的 request 時用 IP 當 key，因為同一個 IP 後面的使用者（例如同一個公司網路裡的人）仍會共用 rate limit 的額度，而且 access token 過期的 request 會先用掉一次額度、得到 401，更新 access token 之後重送時再用一次。完整討論見 [0001](../plans/archive/0001-oauth-state-check.md)。
+> 設計理由：Rate limit 把同一個 endpoint 收到的未登入 request 都算在同一個 key，所以 rate limit 放在確認登入狀態之前的話，access token 過期的 request 會跟其他未登入的 request 共用額度，剛好有其他未登入的 request 用完額度時，這個 request 會得到 429，前端也不會更新 access token 再重送。沒有改成在遇到未登入的 request 時用 IP 當 key，因為同一個 IP 後面的使用者（例如同一個公司網路裡的人）仍會共用 rate limit 的額度，而且 access token 過期的 request 會先用掉一次額度、得到 401，更新 access token 之後重送時再用一次。完整討論見 [0001](../plans/archive/0001-oauth-state-check.md)。
 
-後端依使用者、endpoint 與 HTTP method 分開計算額度。網址裡有資料 ID 的 endpoint，不同的 ID 也共用同一份額度，否則使用者換一個 ID 就能得到新的額度。因為額度共用，這些 endpoint 的 `rate_limit` decorator 要把 `capacity`（能連續送出的 request 數）設得比 `rate`（每秒補回的額度）大，使用者才能連續操作好幾筆資料。
+後端依使用者、endpoint 與 HTTP method 分開計算額度。網址路徑裡有資料 ID 的 endpoint，不同的 ID 也共用同一份額度，否則使用者換一個 ID 就能得到新的額度。因為額度共用，這些 endpoint 的 `rate_limit` decorator 要把 `capacity`（能連續送出的 request 數）設得比 `rate`（每秒補回的額度）大，使用者才能連續操作好幾筆資料。
 
 ## 前端
 
