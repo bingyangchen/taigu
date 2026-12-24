@@ -1284,6 +1284,23 @@ class TestUpdateView:
         assert user.username == "New Username"
         assert user.avatar_url == "https://example.com/new_avatar.jpg"
 
+    def test_update_keeps_a_google_account_bound_during_the_request(
+        self, request_obj: HttpRequest, user: User
+    ) -> None:
+        User.objects.filter(pk=user.pk).update(
+            oauth_id="new_oauth_id", email="new@example.com"
+        )
+        request_obj.method = "POST"
+        request_obj._body = json.dumps({"username": "New Username"}).encode()
+
+        response = update(request_obj)
+
+        assert response.status_code == 200
+        user.refresh_from_db()
+        assert user.username == "New Username"
+        assert user.oauth_id == "new_oauth_id"
+        assert user.email == "new@example.com"
+
     def test_update_no_fields(self, request_obj: HttpRequest) -> None:
         request_obj.method = "POST"
         body_data = json.dumps({}).encode()

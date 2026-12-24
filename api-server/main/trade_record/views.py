@@ -50,7 +50,9 @@ def _list(request: HttpRequest) -> JsonResponse | StreamingHttpResponse:
             return _make_changes_response(request.user, changes, last_revision)
     return stream_json_list(
         "updates",
-        _select_response_fields(request.user.trade_records),
+        _select_response_fields(
+            request.user.trade_records.order_by("-deal_time", "-created_at")
+        ),
         last_revision=last_revision,
         deletes=[],
         is_full_snapshot=True,
@@ -86,7 +88,9 @@ def _make_changes_response(
         for change in changes
         if change.operation == DataChangeLog.Operation.DELETE
     ]
-    updated_records = user.trade_records.filter(pk__in=updated_record_ids)
+    updated_records = user.trade_records.filter(pk__in=updated_record_ids).order_by(
+        "-deal_time", "-created_at"
+    )
     return JsonResponse(
         {
             "last_revision": last_revision,
@@ -255,7 +259,7 @@ def _parse_deal_date(deal_time: object) -> date:
 
 
 def _select_response_fields(records: QuerySet[TradeRecord]) -> QuerySet:
-    return records.order_by("-deal_time", "-created_at").values(
+    return records.values(
         "id",
         "deal_time",
         "deal_price",

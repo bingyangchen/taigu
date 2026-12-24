@@ -399,7 +399,7 @@ def update(request: HttpRequest) -> JsonResponse:
             user.avatar_url = (
                 clean_text(avatar_url, "頭像位置", AVATAR_URL_MAX_LENGTH) or None
             )
-        user.save()
+        user.save(update_fields=["username", "avatar_url"])
         return JsonResponse(_serialize_account(user))
     except ValidationError as e:
         return JsonResponse({"message": e.messages[0]}, status=HTTPStatus.BAD_REQUEST)
