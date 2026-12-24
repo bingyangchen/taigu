@@ -241,7 +241,7 @@ test("[ACCT-R9.5] saves the name and the avatar location without their surroundi
   expect(getUpdateBodies()).toEqual([{ username: "小明", avatar_url: NEW_AVATAR_URL }]);
 });
 
-test("saves an avatar location of only spaces as blank", async () => {
+test("[ACCT-R9.3] saves an avatar location of only spaces as blank", async () => {
   await openUserInfo();
 
   await replaceText(avatarField(), "  ");

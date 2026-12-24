@@ -102,7 +102,7 @@ flowchart LR
 
 前端在 Cloudflare Pages build 完就自動上線，後端（`api-server` 與 scheduler 的 container）則要等 GitHub Actions build 完 image 之後才部署（見「後端的自動部署」），所以前端與後端的新版本不會同時上線，修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。
 
-部署時先執行 migration 再重啟 container，部署失敗時 container 會回到上一個部署的 commit，但 migration 不會倒回，所以舊版的後端會用新的資料庫結構執行，資料庫的修改也要讓舊版的後端正常運作。
+部署時先執行 migration 再重啟 container。部署失敗時，container 會回到上一個部署的 commit，但 migration 不會倒回，舊版後端就會用新的資料庫結構執行。所以修改資料庫時，也要讓舊版後端能正常運作。唯一的例外是新版後端也會拒絕的資料，例如超過新字數上限的文字，舊版後端儲存這種資料時可以失敗。
 
 ### Prod 的主機
 
@@ -511,6 +511,8 @@ Prod 的前端與後端屬於不同的 origin，所以 reverse-proxy 自己回�
 - 使用者能自由輸入的文字都有字數上限，前端、後端與資料庫的欄位都用同一個上限（例如 ACCT-R9、FEE-R8、STOCK-R14 與 ISSUE-R2）。前後的空白不算進字數時，後端儲存之前也要去掉這些空白，否則使用者不經過編輯器就能存下大量的空白。
 - 字數是文字裡 Unicode code point 的數量：中文字、英文字母、數字、標點、空白、換行與大部分的 emoji 都算 1 個字，由好幾個 code point 組成的 emoji 照組成的數量計算。前端不能用字串的 `length` 計算，因為 JavaScript 的 `length` 會把「😀」這類 emoji 算成 2 個字。
 - 使用者能一直新增的資料都有新增速度的上限，不只限制每秒的次數，也限制長時間累積下來的筆數（例如 REC-R30、ISSUE-R8 與 BILL-R18）。
+
+替既有的 `TextField` 加上字數上限時，migration 要用 `AlterFieldWithoutCast`（`api-server/main/core/migration_operations.py`），這樣遇到太長的內容時，migration 就會失敗。不能用 Django 的 `AlterField`，因為它產生的 SQL 會用 `USING` 轉換型別，讓 PostgreSQL 把太長的內容截斷，而且不會報錯。
 
 ### 回傳大量資料的 Endpoint
 

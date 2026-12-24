@@ -1208,7 +1208,7 @@ class TestUpdateView:
                 "https://example.com/new_avatar.jpg",
                 marks=pytest.mark.scenario("ACCT-R9.5"),
             ),
-            ("  ", None),
+            pytest.param("  ", None, marks=pytest.mark.scenario("ACCT-R9.3")),
         ],
     )
     def test_update_strips_the_avatar_url(

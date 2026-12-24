@@ -27,9 +27,8 @@ class RerunnableAddIndexConcurrently(AddIndexConcurrently):
 
 class AlterFieldWithoutCast(AlterField):
     """
-    `AlterField` from a `TextField` to a `CharField` casts the column explicitly, which
-    makes PostgreSQL cut longer values short without an error. This changes only the
-    type, so a value that is too long fails the migration instead.
+    An `AlterField` that fails the migration when a value is too long for the new type,
+    instead of cutting it short. See "使用者能存多少資料" in docs/specs/architecture.md.
     """
 
     def database_forwards(
