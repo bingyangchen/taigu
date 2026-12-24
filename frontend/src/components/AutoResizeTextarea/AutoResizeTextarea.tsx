@@ -48,7 +48,13 @@ export default function AutoResizeTextarea({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
       />
-      {error && <NoticeText notice={{ tone: "error", text: error }} id={errorId} />}
+      {error && (
+        <NoticeText
+          notice={{ tone: "error", text: error }}
+          id={errorId}
+          className={styles.error}
+        />
+      )}
     </div>
   );
 }

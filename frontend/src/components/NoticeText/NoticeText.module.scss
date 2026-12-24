@@ -10,6 +10,7 @@
     padding: 0 var(--space-150);
     font-size: var(--font-size-xs);
     line-height: var(--line-height-normal);
+    text-wrap: pretty;
 
     & > svg {
       flex: none;
