@@ -43,7 +43,7 @@ depends_on: []
 - Prod 的 nginx 直接回應 CORS preflight，不轉給後端（見 architecture.md 的「Reverse-Proxy 對來源的限制」）。Dev 的前端與後端是同一個 origin，瀏覽器不會送 preflight，所以 dev 不用設定。
 - Dev 的 nginx 也套用上面的速度與大小限制，但只限制 `/api`，因為 Vite 的 dev server 開一次頁面就會送出大量 request。
 - 後端因為 rate limit 回 429 時，`message` 從英文改成「操作太頻繁，請稍後再試。」，nginx 也用同一句。
-- 前端更新 access token，或在更新之前確認登入狀態時，如果得到 429，就照 ACCT-R5 顯示回應的 `message`，不再顯示「無法完成操作，請重新整理後再試一次。」，因為重新整理只會送出更多 request。
+- 前端更新 access token，或在更新之前確認登入狀態時，如果得到 429，需要這個 access token 的操作就算是失敗，失敗的原因用回應的 `message`（ACCT-R5），不再用「無法完成操作，請重新整理後再試一次。」，因為重新整理只會送出更多 request。
 - 更新隱私權政策（條文見「做法要點」）。
 
 ### 刻意不做的事
@@ -143,6 +143,7 @@ depends_on: []
   - Preflight 的 CORS header 寫在 `server`，因為 `server` 裡的 `if` 不能寫 `add_header`。這些 header 的值要用 `map` 設成只有 `OPTIONS` 時才有值，其他時候是空字串，這樣 nginx 就不會加上這些 header。否則後端的回應會有兩份 CORS header，瀏覽器會拒絕這種回應。
   - Preflight 的回應要跟現在 django-cors-headers 回的一樣，也就是允許的 origin、header、method、credentials 與 86,400 秒的 max age。
   - Dev 的 request 沒有 `CF-Connecting-IP`，這時 nginx 用連線本身的 IP。
+- ACCT-R13.8 原本寫的是 reverse-proxy 回 502，但 prod 的前端讀不到這種回應，會當成連不上後端，所以 spec 改成後端回 500。這個情境的測試也要跟著改，前端的行為不變。
 - 綠界的付款通知也算在「所有 API request」的限制裡，不另外排除，因為綠界不會在短時間內送出這麼多通知。
 - 隱私權政策要補上 IP 位址，因為 nginx 會用 IP 計算次數，現有的連線紀錄也已經有使用者的 IP。除了更新「最後更新日期」，還要加上以下條文：
   - 「個人資料之蒐集」的清單加上：「您連線到本網站時使用的 IP 位址。」
