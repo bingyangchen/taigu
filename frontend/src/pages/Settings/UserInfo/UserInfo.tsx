@@ -1,5 +1,6 @@
 import MD5 from "crypto-js/md5";
-import { memo, useEffect, useLayoutEffect, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -14,7 +15,6 @@ import {
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { updateAccountInfo } from "../../../redux/slices/AccountSlice";
 import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
-import { pushToast } from "../../../redux/slices/ToastSlice";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import { returnToSettings } from "../../../utils/router";
 import { countCharacters } from "../../../utils/text";
@@ -23,6 +23,24 @@ import styles from "./UserInfo.module.scss";
 
 const USERNAME_MAX_LENGTH = 64;
 const AVATAR_URL_MAX_LENGTH = 2048;
+
+function getUsernameProblem(trimmedUsername: string): string | null {
+  const length = countCharacters(trimmedUsername);
+  return length === 0 || length > USERNAME_MAX_LENGTH
+    ? "名字需為 1 到 64 個字。"
+    : null;
+}
+
+function getAvatarUrlProblem(
+  avatarUrl: string,
+  validatedAvatarUrl: string | null,
+): string | null {
+  if (avatarUrl === "") return null;
+  if (validatedAvatarUrl === null) return "無效的頭像 URL，請檢查格式是否正確";
+  return countCharacters(validatedAvatarUrl) > AVATAR_URL_MAX_LENGTH
+    ? "頭像位置不能超過 2,048 個字。"
+    : null;
+}
 
 function UserInfo() {
   const savedAvatarUrl = useAppSelector((state) => state.account.avatar_url);
@@ -38,6 +56,14 @@ function UserInfo() {
   const [username, setUsername] = useState(savedUsername);
   const [activeModalName, setActiveModalName] = useState<"gravatar" | null>(null);
   const [shouldBlinkAvatarInput, setShouldBlinkAvatarInput] = useState(false);
+  const [isShowingErrors, setIsShowingErrors] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const usernameInputRef = useRef<HTMLInputElement>(null);
+
+  const trimmedUsername = username.trim();
+  const usernameProblem = getUsernameProblem(trimmedUsername);
+  const validatedAvatarUrl = Util.validateAndSanitizeUrl(avatarUrl);
+  const avatarUrlProblem = getAvatarUrlProblem(avatarUrl, validatedAvatarUrl);
 
   useLayoutEffect(() => {
     dispatch(updateHeaderTitle("頭像與名字"));
@@ -74,27 +100,10 @@ function UserInfo() {
   };
 
   const handleClickSave = async (): Promise<void> => {
-    const trimmedUsername = username.trim();
-    if (
-      trimmedUsername === "" ||
-      countCharacters(trimmedUsername) > USERNAME_MAX_LENGTH
-    ) {
-      dispatch(pushToast({ type: "error", text: "名字需為 1 到 64 個字。" }));
-      return;
-    }
-    const validatedAvatarUrl = Util.validateAndSanitizeUrl(avatarUrl);
-
-    if (avatarUrl && !validatedAvatarUrl) {
-      dispatch(
-        pushToast({ type: "error", text: "無效的頭像 URL，請檢查格式是否正確" }),
-      );
-      return;
-    }
-    if (
-      validatedAvatarUrl &&
-      countCharacters(validatedAvatarUrl) > AVATAR_URL_MAX_LENGTH
-    ) {
-      dispatch(pushToast({ type: "error", text: "頭像位置不能超過 2,048 個字。" }));
+    if (avatarUrlProblem !== null || usernameProblem !== null) {
+      // Shown before the focus moves, so a screen reader reads the error with the field.
+      flushSync(() => setIsShowingErrors(true));
+      (avatarUrlProblem === null ? usernameInputRef : avatarInputRef).current?.focus();
       return;
     }
 
@@ -196,7 +205,9 @@ function UserInfo() {
               <LabeledInputV2
                 title="頭像位置"
                 type="text"
-                value={avatarUrl || ""}
+                value={avatarUrl}
+                error={isShowingErrors ? avatarUrlProblem : null}
+                inputRef={avatarInputRef}
                 onChange={setAvatarUrl}
                 autoFocus
               />
@@ -205,6 +216,8 @@ function UserInfo() {
               title="名字"
               type="text"
               value={username}
+              error={isShowingErrors ? usernameProblem : null}
+              inputRef={usernameInputRef}
               onChange={setUsername}
             />
           </BeautifulBlock>

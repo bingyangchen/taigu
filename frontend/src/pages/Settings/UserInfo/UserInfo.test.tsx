@@ -25,6 +25,7 @@ const NEW_AVATAR_URL = "https://example.com/new-avatar.png";
 const ACCOUNT: Account = { ...TEST_ACCOUNT, avatar_url: SAVED_AVATAR_URL };
 const GRAVATAR_ADDRESS = `https://www.gravatar.com/avatar/${MD5(ACCOUNT.email).toString()}`;
 const NAME_LENGTH_MESSAGE = "名字需為 1 到 64 個字。";
+const AVATAR_FORMAT_MESSAGE = "無效的頭像 URL，請檢查格式是否正確";
 const CSRF_FAILED_MESSAGE = "無法完成操作，請重新整理後再試一次。";
 
 const user = userEvent.setup({ delay: null });
@@ -97,6 +98,16 @@ async function expectErrorToast(text: string): Promise<void> {
   await waitFor(() => expect(getToasts()).toEqual([["alert", text]]));
 }
 
+function expectFieldError(field: HTMLElement, text: string): void {
+  expect(field).toBeInvalid();
+  expect(field).toHaveAccessibleDescription(text);
+}
+
+function expectNoFieldError(field: HTMLElement): void {
+  expect(field).toBeValid();
+  expect(field).not.toHaveAccessibleDescription();
+}
+
 function holdGravatarAnswer(): (response: StubbedResponse) => Promise<void> {
   let answer: ((response: StubbedResponse) => void) | null = null;
   backend.on(
@@ -164,7 +175,8 @@ test("[ACCT-R9.4] rejects an avatar location that is not an http or https URL", 
   await replaceText(avatarField(), "ftp://example.com/avatar.png");
   await save();
 
-  await expectErrorToast("無效的頭像 URL，請檢查格式是否正確");
+  expectFieldError(avatarField(), AVATAR_FORMAT_MESSAGE);
+  expect(avatarField()).toHaveFocus();
   expectInputKept("測試", "ftp://example.com/avatar.png");
   expect(getUpdateBodies()).toEqual([]);
 });
@@ -177,9 +189,31 @@ test("[ACCT-R9.10] rejects an avatar location over 2,048 characters", async () =
   fireEvent.change(avatarField(), { target: { value: longUrl } });
   await save();
 
-  await expectErrorToast("頭像位置不能超過 2,048 個字。");
+  expectFieldError(avatarField(), "頭像位置不能超過 2,048 個字。");
   expectInputKept("測試", longUrl);
   expect(getUpdateBodies()).toEqual([]);
+});
+
+test("[ACCT-R9.11] shows an error at each field that breaks its limit", async () => {
+  await openUserInfo();
+
+  await replaceText(avatarField(), "avatar.png");
+  await replaceText(nameField(), "");
+  expectNoFieldError(avatarField());
+  expectNoFieldError(nameField());
+  await save();
+
+  expectFieldError(avatarField(), AVATAR_FORMAT_MESSAGE);
+  expectFieldError(nameField(), NAME_LENGTH_MESSAGE);
+  expect(avatarField()).toHaveFocus();
+  expect(getToasts()).toEqual([]);
+  expectInputKept("", "avatar.png");
+  expect(getUpdateBodies()).toEqual([]);
+
+  await replaceText(avatarField(), NEW_AVATAR_URL);
+
+  expectNoFieldError(avatarField());
+  expectFieldError(nameField(), NAME_LENGTH_MESSAGE);
 });
 
 test("[ACCT-R9.5] saves the name without its surrounding spaces", async () => {
@@ -202,7 +236,8 @@ describe("name length", () => {
     await replaceText(nameField(), "   ");
     await save();
 
-    await expectErrorToast(NAME_LENGTH_MESSAGE);
+    expectFieldError(nameField(), NAME_LENGTH_MESSAGE);
+    expect(nameField()).toHaveFocus();
     expectInputKept("   ", NEW_AVATAR_URL);
     expect(getUpdateBodies()).toEqual([]);
   });
@@ -216,7 +251,7 @@ describe("name length", () => {
       fireEvent.change(nameField(), { target: { value: name } });
       await save();
 
-      await expectErrorToast(NAME_LENGTH_MESSAGE);
+      expectFieldError(nameField(), NAME_LENGTH_MESSAGE);
       expectInputKept(name, SAVED_AVATAR_URL);
       expect(getUpdateBodies()).toEqual([]);
     },

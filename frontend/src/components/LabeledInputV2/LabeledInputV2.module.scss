@@ -1,17 +1,15 @@
 .main {
-  position: relative;
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 0;
   background-color: var(--color-bg-surface);
-  padding: 0;
-  height: 3.8rem;
-  transition-duration: var(--duration-fast);
   &:not(:last-child) {
     border-bottom: 1px solid var(--color-border-subtle);
   }
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 3.8rem;
   & > .label {
     padding: 0 var(--space-250);
     flex-shrink: 0;
@@ -42,4 +40,9 @@
       }
     }
   }
+}
+
+// Lines the message up with the label above it.
+.error {
+  padding: 0 var(--space-250) var(--space-150);
 }
