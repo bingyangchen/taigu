@@ -162,11 +162,9 @@ Google 把使用者帶回登入頁、網址帶著授權結果之後，前端處�
 
 ### ACCT-R5 連續 30 天沒有讀寫資料時登入狀態到期
 
-每個瀏覽器的登入狀態分開計算，前端在一個瀏覽器裡連續 30 天沒有向後端讀寫資料時，那個瀏覽器的登入狀態才會到期。使用者登入、前端更新 access token，以及使用者更換綁定的 Google 帳號時，後端都會發出新的 refresh token，並重新計算 30 天。Access token 發出 15 分鐘後就過期，前端下一次讀寫資料時會先更新它，所以持續使用 Taigu 的使用者不會因為到期而被登出。Taigu 的分頁開著、前端還在定時更新行情（見 MKT-R11）時，就算沒有人操作，登入狀態也不會到期。
+前端在同一個瀏覽器裡連續 30 天沒有向後端讀寫資料時，登入狀態就到期。只要還在讀寫資料，登入狀態就會一直延續，前端在開著的分頁裡定時更新行情（見 MKT-R11）也算。到期之前，使用者關閉瀏覽器或閒置都不必重新登入。
 
-> 設計理由：30 天從前端最後一次讀寫資料開始計算，而不是從登入那天，否則每天都使用 Taigu 的人也要每 30 天重新登入一次。登入狀態也沒有另外的總期限，因為加上總期限的話，持續使用的人還是要定期重新登入，只是間隔比較長。代價是 refresh token 遭竊之後，如果後端一直沒有照 ACCT-R6 發現這件事，偷走的人可以一直維持登入。完整討論見 [0029](../../plans/archive/0029-limit-single-source-load.md)。
-
-到期之前，使用者關閉瀏覽器或閒置都不必重新登入，除非使用者已經登出（見 ACCT-R7），或舊的 refresh token 被重複使用（見 ACCT-R6）。
+> 設計理由：如果從登入那天開始計算 30 天，或另外設總期限，每天使用 Taigu 的人都會定期被登出。代價是 refresh token 遭竊時，如果後端沒有機會照 ACCT-R6 結束那次登入，偷走的人可以一直維持登入。完整討論見 [0029](../../plans/archive/0029-limit-single-source-load.md)。
 
 登入狀態因為到期、舊的 refresh token 被重複使用，或瀏覽器的登入 cookie 被清除而結束後，前端下一次向後端讀寫資料時，先依 ACCT-R17 清除帳號資料，再依畫面所在的頁面處理：
 
@@ -177,16 +175,16 @@ Google 把使用者帶回登入頁、網址帶著授權結果之後，前端處�
 
 - CSRF 檢查失敗：前端依 ACCT-R16 處理。
 - 連線失敗，或後端暫時無法使用。
-- Access token 過期，前端更新 access token 時因為 request 送得太頻繁而得到 429。
+- 前端更新 access token 時得到 429。
 
-更新 access token 得到 429 時，前端沒辦法繼續原本的操作，所以那個操作也算失敗。這時的畫面跟那個操作因為其他原因失敗時一樣，如果畫面會寫出失敗的原因，就寫「操作太頻繁，請稍後再試。」。例如使用者儲存紀錄時，前端顯示原因並保留填好的內容（REC-R4）；前端在背景記錄使用情況時，不顯示提示（USAGE-R1）。
+使用者操作時，如果前端要先更新 access token，卻得到 429，這次操作就算失敗，畫面跟這次操作因為其他原因失敗時一樣。如果畫面會寫出失敗的原因，就寫「操作太頻繁，請稍後再試。」。
 
 - ACCT-R5.1 閒置並關閉瀏覽器後再開啟
   - 前提：使用者 1 小時前登入，之後關閉了瀏覽器。
   - 動作：開啟瀏覽器，開啟歷史紀錄頁（`/records`）。
   - 結果：畫面顯示歷史紀錄頁，不必重新登入。
 - ACCT-R5.2 連續 30 天沒有開啟 Taigu
-  - 前提：使用者已經登入，31 天前關閉了瀏覽器裡所有的 Taigu 分頁，之後沒有再用這個瀏覽器開啟 Taigu。
+  - 前提：使用者已經登入，31 天前關閉 Taigu，之後沒有再開啟。
   - 動作：開啟歷史紀錄頁（`/records`），被導到歡迎頁後在原分頁未滿 30 分鐘時重新登入。
   - 結果：前端依 ACCT-R17 清除帳號資料，畫面先換到歡迎頁（`/welcome`），重新登入後換回 `/records`。
 - ACCT-R5.3 瀏覽器的登入 cookie 被清除
@@ -194,7 +192,7 @@ Google 把使用者帶回登入頁、網址帶著授權結果之後，前端處�
   - 動作：開啟歷史紀錄頁（`/records`），被導到歡迎頁後在原分頁未滿 30 分鐘時重新登入。
   - 結果：前端依 ACCT-R17 清除帳號資料，畫面先換到歡迎頁（`/welcome`），重新登入後換回 `/records`。
 - ACCT-R5.4 登入結束後開啟登入頁
-  - 前提：使用者已經登入，31 天前關閉了瀏覽器裡所有的 Taigu 分頁，之後沒有再用這個瀏覽器開啟 Taigu，瀏覽器內還留著帳號資料。
+  - 前提：使用者已經登入，31 天前關閉 Taigu，之後沒有再開啟，瀏覽器內還留著帳號資料。
   - 動作：開啟登入頁（`/login`）。
   - 結果：前端依 ACCT-R17 清除帳號資料，畫面留在登入頁並顯示 Google 登入按鈕。
 - ACCT-R5.5 更新 Access Token 時得到 429
@@ -208,34 +206,18 @@ Google 把使用者帶回登入頁、網址帶著授權結果之後，前端處�
 
 ### ACCT-R6 舊的 Refresh Token 被重複使用時結束那次登入
 
-瀏覽器保存一份 refresh token，用來向後端取得新的 access token，以維持登入狀態。後端收到 refresh token 時，依以下情況處理：
+瀏覽器保存一份 refresh token，用來向後端取得新的 access token，以維持登入狀態。每個 refresh token 在發出 30 天後過期，之後後端就不認得它了。後端接受 refresh token 時，會發出新的 access token 與 refresh token，並讓舊的 refresh token 失效。收到已經失效的舊 refresh token 時，後端拒絕這次要求，並讓同一次登入發出過的所有 refresh token 都失效，使用那次登入的瀏覽器之後要重新登入。
 
-- 這個 refresh token 還有效：後端發出新的 access token 與 refresh token，並讓收到的這個 refresh token 失效。
-- 這個 refresh token 已經失效，但從發出到現在還沒滿 30 天：後端拒絕這次要求，並讓同一次登入發出過的所有 refresh token 都失效，使用那次登入的瀏覽器之後要重新登入。
-- 這個 refresh token 從發出到現在已滿 30 天：後端只拒絕這次要求，不影響同一次登入的其他 refresh token。
-
-> 設計理由：有人使用已滿 30 天的 refresh token 時，就算它以前被替換過，後端也只拒絕這次要求。後端每天會刪除滿 30 天的 refresh token，刪除之後就認不出它屬於哪一次登入。如果規定同一次登入的其他 refresh token 也要失效，後端只有在刪除之前才做得到，同樣的情況就會有時登出使用者、有時不會。完整討論見 [0029](../../plans/archive/0029-limit-single-source-load.md)。
-
-同一個瀏覽器的多個 Taigu 分頁同時需要更新 access token 時，前端協調更新 access token 的操作，讓等待中的分頁使用更新後的登入狀態，不因正常的同時更新 access token 而觸發上述規則。
-
-使用者更換綁定的 Google 帳號時，後端也會檢查瀏覽器的 refresh token。這個 refresh token 還有效時，後端照 ACCT-R11 替換它；已經失效或已滿 30 天時，後端照這一節開頭列出的情況處理，也不更換綁定的 Google 帳號，使用者在這個瀏覽器的登入狀態就此結束。
+同一個瀏覽器的多個 Taigu 分頁同時需要更新 access token 時，前端協調更新 access token 的操作，讓等待中的分頁使用更新後的登入狀態，不因正常的同時更新 access token 而觸發上述規則。更換綁定的 Google 帳號時替換 refresh token 的規則見 ACCT-R11。
 
 - ACCT-R6.1 有人重複使用舊的 Refresh Token
-  - 前提：使用者昨天登入，之後瀏覽器已經用 refresh token 維持過一次登入狀態，保存的是替換後的新 refresh token。
+  - 前提：使用者登入後，瀏覽器已經用 refresh token 維持過一次登入狀態，保存的是替換後的新 refresh token。
   - 動作：有人拿替換之前的舊 refresh token 向後端要求維持登入狀態。
   - 結果：後端拒絕這次要求，瀏覽器保存的新 refresh token 也一起失效。
 - ACCT-R6.2 多個分頁同時更新 Access Token
   - 前提：同一個瀏覽器有多個已登入的 Taigu 分頁，access token 已過期，登入狀態還沒到期。
   - 動作：多個分頁同時讀取需要登入的資料，更新 access token 與重送的 request 都正常收到回應。
   - 結果：各分頁都取得資料並維持登入，不因同時更新 access token 而結束登入。
-- ACCT-R6.3 有人使用 31 天前發出的 Refresh Token
-  - 前提：使用者 31 天前登入，期間每天都使用 Taigu，瀏覽器保存的是替換後的新 refresh token。
-  - 動作：有人拿 31 天前登入時發出的 refresh token 向後端要求維持登入狀態。
-  - 結果：後端拒絕這次要求，瀏覽器保存的新 refresh token 仍可用來更新 access token。
-- ACCT-R6.4 更換綁定的 Google 帳號時 Refresh Token 已經失效
-  - 前提：使用者 5 分鐘前在一個瀏覽器登入。有人偷走這個瀏覽器保存的 refresh token，已經用它更新過 access token，並拿到新的 refresh token。
-  - 動作：使用者在這個瀏覽器的帳號綁定頁開始更換綁定的帳號，在 Google 的畫面選擇一個還沒有綁定任何 Taigu 帳號的 Google 帳號並同意授權。
-  - 結果：畫面換到歡迎頁，綁定的 Google 帳號不變，偷走的人拿到的新 refresh token 也失效。
 
 > 設計理由：同一個瀏覽器的多個分頁同時更新 access token 時，由前端協調成同一時間只有一個分頁更新，後端不讓替換掉的 refresh token 在之後的一小段期間內仍可使用，因為這段期間也會讓遭竊的舊 refresh token 繼續可用。代價是後端已經發出新的 token、瀏覽器卻沒收到回應時，使用者仍可能要重新登入。完整討論見 [0005](../../plans/archive/0005-login-account-fixes.md)。
 
@@ -338,20 +320,19 @@ Google 把使用者帶回登入頁、網址帶著授權結果之後，前端處�
 
 使用者可以在帳號綁定頁（`/settings/account-binding`）選擇另一個還沒有綁定任何 Taigu 帳號的 Google 帳號，取代目前綁定的 Google 帳號。更換成功後，之後要用新的 Google 帳號登入，帳號的 Email 換成新 Google 帳號的 Email，名字與頭像依 ACCT-R15 取得，使用者改過的名字與頭像不會保留。
 
-更換綁定的 Google 帳號成功時，後端作廢目前瀏覽器這次登入的所有 refresh token，並發出新的 access token 與 refresh token。新的 refresh token 屬於新的一次登入，所以之後有人使用已經作廢的 refresh token 時，新的 refresh token 不會失效（見 ACCT-R6）。使用者在目前瀏覽器維持登入，其他瀏覽器的登入也不受影響。
+更換綁定的 Google 帳號成功時，後端作廢目前瀏覽器這次登入的所有 refresh token，發出新的 access token 與 refresh token；使用者在目前瀏覽器維持登入，其他瀏覽器的登入也不受影響。
 
 從 Google 回到帳號綁定頁之後，前端照下圖處理：
 
 ```mermaid
 flowchart TD
   back("Google 把使用者帶回帳號綁定頁") --> load{"前端讀取帳號資料（ACCT-R18）"}
-  load -- 未登入 --> welcome("畫面換到歡迎頁（ACCT-R3、ACCT-R5）")
+  load -- 未登入 --> welcome("畫面換到歡迎頁（ACCT-R3）")
   load -- 讀到帳號資料 --> result{"Google 帶回什麼"}
   result -- 使用者取消授權 --> canceled("不顯示錯誤提示（ACCT-R14）")
   result -- 其他錯誤 --> failed("顯示「更換綁定的帳號失敗，請再試一次。」（ACCT-R13）")
   result -- 授權結果 --> send("前端把授權結果送到後端")
   send -- "沒有完成授權、沒有網路、連不上後端，或收到沒有寫明原因的錯誤回應" --> failed
-  send -- 登入狀態已經結束 --> welcome
   send -- 選到目前已綁定的帳號 --> same("顯示「目前已綁定這個 Google 帳號，無需更換。」")
   send -- 選到已綁定其他 Taigu 帳號的帳號 --> other("顯示「這個 Google 帳號已綁定其他 Taigu 帳號，請選擇其他帳號。」")
   send -- 選到尚未綁定任何 Taigu 帳號的帳號 --> done("完成更換，顯示「成功綁定」")
@@ -362,13 +343,13 @@ flowchart TD
 - 讀不到帳號資料時，畫面照 ACCT-R18 顯示。
 - 後端回了寫明原因的其他錯誤時，例如 CSRF 檢查失敗，前端照那個原因所屬的需求處理（CSRF 檢查失敗見 ACCT-R16）。
 
-除了換到歡迎頁的路徑，前端在其他每一條路徑結束時，都會從網址移除 Google 帶回來的參數。
+除了換到歡迎頁的那一條路徑，前端在其他每一條路徑結束時，都會從網址移除 Google 帶回來的參數。
 
 從 Google 回到帳號綁定頁時，後端只在這次授權通過 ACCT-R12 的檢查時才處理選到的帳號，沒有完成授權時的處理見 ACCT-R13，使用者取消授權時的處理見 ACCT-R14。授權完成後依選到的 Google 帳號處理：
 
 - 選到目前已綁定的帳號時，以黃色 toast 顯示「目前已綁定這個 Google 帳號，無需更換。」，帳號資料與 refresh token 都不變。
 - 選到已綁定其他 Taigu 帳號的帳號時，顯示「這個 Google 帳號已綁定其他 Taigu 帳號，請選擇其他帳號。」，帳號資料與 refresh token 都不變。
-- 選到尚未綁定任何 Taigu 帳號的帳號時，完成更換綁定的 Google 帳號並顯示「成功綁定」。瀏覽器的 refresh token 已經失效或已滿 30 天時例外，處理方式見 ACCT-R6。
+- 選到尚未綁定任何 Taigu 帳號的帳號時，完成更換綁定的 Google 帳號並顯示「成功綁定」。
 
 舊 Google 帳號再次登入時，後端依 ACCT-R2 建立新帳號，試用期依 BILL-R2 處理。
 
@@ -448,7 +429,7 @@ Google 帶回的是錯誤而不是授權結果時，使用者在 Google 的畫�
 - 後端連不上 Google，或無法確認 Google 回傳的資料真的來自 Google。
 - Google 帶回的是使用者取消授權以外的錯誤。
 - 在登入頁，網址帶著授權結果時，前端確認登入狀態或把授權結果送到後端失敗，例如沒有網路、連不上後端（「連不上後端」的意思見 ACCT-R18），或收到錯誤回應。
-- 在帳號綁定頁，前端把授權結果送到後端時沒有網路、連不上後端，或收到沒有寫明原因的錯誤回應，例如後端回的 500。如果後端是因為登入狀態已經結束而拒絕這個 request，就不屬於這種情況，前端照 ACCT-R5 處理。
+- 在帳號綁定頁，前端把授權結果送到後端時沒有網路、連不上後端，或收到沒有寫明原因的錯誤回應，例如後端回的 500。
 
 錯誤提示依頁面不同：
 

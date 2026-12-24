@@ -68,7 +68,7 @@ depends_on: []
   - 前端與後端不會同時上線，所以改成分頁時，後端還要保留一次回傳全部的舊格式，原本的問題也就還在。
   - 在隔離環境實測，邊讀邊回傳 30 萬筆交易紀錄只多用約 5 MB 記憶體，花的時間也比現在少。現在的做法則是筆數越多，用的記憶體越多。
   - 在 dev 用 1 萬筆交易紀錄實測，後端邊讀邊回傳全部的紀錄用掉約 22 ms 的 CPU 時間，後端自己讀出這些紀錄並算出庫存、投入成本與資本利得則約 9 ms。
-  - 使用者開啟 Taigu 時，前端通常只向後端讀取有變動的交易紀錄。需要讀取全部的情況比較少，例如使用者重新登入，或第一次在一台裝置上開啟 Taigu。現金股利紀錄與手續費折讓雖然每次都讀取全部，但筆數通常比交易紀錄少。
+  - 前端平常只向後端讀取有變動的交易紀錄。現金股利紀錄與手續費折讓每次都讀取全部，但筆數通常不多。
   - 改由後端計算的話，每次紀錄改變，後端都要重新計算，歷史紀錄頁的分頁與搜尋也要改由後端處理。
 - 結論：維持一次回傳全部，改成邊讀邊回傳。改由後端計算能省下的負擔不多，所以等到規劃 Mobile App 時，再決定要不要為了讓網頁與 app 共用同一份算法而改（見 roadmap 的「Mobile App」）。
 
@@ -111,10 +111,8 @@ depends_on: []
   2. 從前端最後一次向後端讀寫資料開始計算 30 天。
   3. 照選項 2 計算，另外限制從登入那天開始最多能維持多久，例如一年。
 - 取捨：
-  - 選項 1 會讓每天都使用 Taigu 的人也每 30 天被登出一次，選項 3 只是把間隔拉長。
-  - Refresh token 遭竊時，選項 1 最多讓偷走的人用 30 天。
-  - 選項 2 要靠 ACCT-R6 發現遭竊。偷走的人用過 refresh token 之後，原本的瀏覽器再送出同一個 refresh token 時，後端就會讓這次登入發出過的所有 refresh token 都失效。
-  - 如果原本的瀏覽器沒有再送出那個 refresh token，例如前端已經連續 30 天沒有讀寫資料，或使用者清除了瀏覽器的 cookie，後端就不會發現遭竊，偷走的人可以一直維持登入。
+  - 選項 1 與選項 3 都會讓每天使用 Taigu 的人定期被登出，只是間隔不同。
+  - Refresh token 遭竊時，選項 1 最多讓偷走的人用 30 天。選項 2 要等原本的瀏覽器也送出被偷走的那個 refresh token，後端才會照 ACCT-R6 結束那次登入；如果原本的瀏覽器沒有再送出，偷走的人可以一直維持登入。
 - 結論：開發者決定用選項 2，因為持續使用 Taigu 的人不應該被登出。
 
 ## 做法要點
@@ -130,11 +128,9 @@ depends_on: []
   - 改好 key 之後，把每秒限制放在外層，這樣被每秒限制擋下的 request 就不會用掉 REC-R30 的次數。
 - 送出問題回報與要求訂閱的函式不用疊兩個 `rate_limit`，直接把現有的每秒限制換成新的限制，因為新的限制更嚴。
 - 實作 ACCT-R5 與 ACCT-R6 時：
-  - `rotate_refresh_token` 與 `replace_refresh_token` 都不再沿用舊 token 的 `expires_at`，`_create_refresh_token` 的 `expires_at` 參數也就可以拿掉。
-  - `rotate_refresh_token` 要先檢查 token 有沒有過期，再檢查有沒有被重複使用，因為 `cleanup_expired_refresh_tokens` 每天才刪除一次過期的 token。照現在的順序，後端收到已經替換掉又過期的 token 時，如果它還沒被刪除，就會讓同一次登入的 refresh token 都失效；如果已經刪除，就只會拒絕。
-  - `change_google_binding` 接到 `InvalidRefreshTokenError` 時，也要照 ACCT-R6 讓同一次登入的 refresh token 都失效。現在只會刪除瀏覽器的 cookie，之後原本的瀏覽器不會再送出那個 refresh token，後端也就沒有機會發現遭竊。讓 refresh token 失效的程式要放在 `transaction.atomic()` 之外，否則 transaction 因為這個錯誤 rollback 時，refresh token 也會恢復成有效。後端這時回 401，前端收到之後已經會換到歡迎頁，不用修改。
-  - 上線前就登入的使用者不用另外處理，前端下一次更新 access token 時，後端就會照新的規則計算到期時間。如果舊的到期時間在那之前就過了，使用者要多登入一次。
-  - `test_tokens.py` 與 `test_views.py` 現在有測試檢查到期時間不變，要改成新的規則。
+  - `rotate_refresh_token` 與 `replace_refresh_token` 都不再沿用舊 token 的 `expires_at`，`_create_refresh_token` 的 `expires_at` 參數也就可以拿掉。`test_tokens.py` 與 `test_views.py` 現在有測試檢查到期時間不變，要改成新的規則。
+  - `change_google_binding` 因為 refresh token 已經失效而刪除登入 cookie 時，要像登出一樣呼叫 `revoke_refresh_token`，並補上測試。現在只刪除 cookie，沒有照 ACCT-R6 結束那次登入。
+  - 上線前就登入的使用者不用另外處理，前端下一次更新 access token 時，後端就會照新的規則計算到期時間。如果舊的到期時間先到，使用者要多登入一次。
 - 後端要先讀出最新的 `revision`，再開始讀交易紀錄。這樣即使兩者之間有其他裝置寫入，前端下次同步時也會再拿到那次變動。
 - 判斷前端落後幾筆變動時，用最新的 `revision` 減掉前端送來的 `since_revision` 就好，因為 `revision` 是連續的，不用先讀出 `DataChangeLog`。
 - 在隔離環境實測，如果後端回傳到一半時資料庫連線中斷，送出 request 的程式會收到不完整的回應，並丟出錯誤。
