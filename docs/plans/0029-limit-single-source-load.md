@@ -43,7 +43,7 @@ depends_on: []
 - Prod 的 nginx 直接回應 CORS preflight，不轉給後端（見 architecture.md 的「Reverse-Proxy 對來源的限制」）。Dev 的前端與後端是同一個 origin，瀏覽器不會送 preflight，所以 dev 不用設定。
 - Dev 的 nginx 也套用上面的速度與大小限制，但只限制 `/api`，因為 Vite 的 dev server 開一次頁面就會送出大量 request。
 - 後端因為 rate limit 回 429 時，`message` 從英文改成「操作太頻繁，請稍後再試。」，nginx 也用同一句。
-- 前端更新 access token，或在更新之前確認登入狀態時，如果得到 429，需要這個 access token 的操作就算是失敗，失敗的原因用回應的 `message`（ACCT-R5），不再用「無法完成操作，請重新整理後再試一次。」，因為重新整理只會送出更多 request。
+- 前端更新 access token，或在更新之前確認登入狀態時，如果得到 429，原本的操作就算失敗，失敗的原因用回應的 `message`（ACCT-R5），不再用「無法完成操作，請重新整理後再試一次。」，因為重新整理只會送出更多 request。
 - 更新隱私權政策（條文見「做法要點」）。
 
 ### 刻意不做的事
