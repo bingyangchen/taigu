@@ -11,6 +11,7 @@ import type {
 import { getDaysBetween, getWeekdayName, getYear, parseDate } from "./date";
 import { compareTradeRecords } from "./ledger";
 import { isDelisted } from "./market";
+import { formatNumber } from "./number";
 
 export const tradeSideToLabel: Record<TradeSide, string> = {
   buy: "買進",
