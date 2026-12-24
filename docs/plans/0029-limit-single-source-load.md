@@ -1,7 +1,7 @@
 ---
 id: "0029"
 title: limit-single-source-load
-status: draft
+status: approved
 specs:
   - docs/specs/architecture.md
   - docs/specs/capabilities/account.md
