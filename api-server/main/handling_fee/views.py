@@ -8,7 +8,7 @@ from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_http_methods
 
 from main.core.decorators.auth import require_login
-from main.core.decorators.rate_limit import limit_record_writes, rate_limit
+from main.core.decorators.rate_limit import rate_limit
 from main.core.streaming import stream_json_list
 from main.core.text import clean_text
 from main.handling_fee.models import MEMO_MAX_LENGTH, HandlingFeeDiscountRecord
@@ -36,7 +36,7 @@ def update_or_delete_discount(
     return _delete_discount(request, discount_id)
 
 
-@limit_record_writes
+@rate_limit(rate=1000 / (24 * 60 * 60), capacity=1000)
 def _create_discount(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
 

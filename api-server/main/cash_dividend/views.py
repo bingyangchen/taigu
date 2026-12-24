@@ -13,7 +13,7 @@ from main.billing.services.entitlements import (
 )
 from main.cash_dividend.models import CashDividendRecord
 from main.core.decorators.auth import require_login
-from main.core.decorators.rate_limit import limit_record_writes, rate_limit
+from main.core.decorators.rate_limit import rate_limit
 from main.core.streaming import stream_json_list
 from main.market.models import Security
 
@@ -36,7 +36,7 @@ def _list(request: HttpRequest) -> StreamingHttpResponse:
     )
 
 
-@limit_record_writes
+@rate_limit(rate=1000 / (24 * 60 * 60), capacity=1000)
 def _create(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
 

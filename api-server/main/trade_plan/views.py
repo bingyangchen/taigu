@@ -11,7 +11,7 @@ from main.billing.services.entitlements import (
     assert_can_create_trade_plan,
 )
 from main.core.decorators.auth import require_login
-from main.core.decorators.rate_limit import limit_record_writes, rate_limit
+from main.core.decorators.rate_limit import rate_limit
 from main.core.streaming import stream_json_list
 from main.market.models import Security
 from main.trade_plan.models import TradePlan
@@ -29,7 +29,7 @@ def create_or_list_trade_plans(
 @require_POST
 @require_login
 @rate_limit(rate=1)
-@limit_record_writes
+@rate_limit(rate=1000 / (24 * 60 * 60), capacity=1000)
 def create_trade_plan(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
 

@@ -12,8 +12,6 @@ from main.core.cache import get_redis_connection
 
 _RATE_LIMIT_EXCEEDED_MESSAGE = "操作太頻繁，請稍後再試。"
 
-_SECONDS_PER_DAY = 24 * 60 * 60
-
 redis = get_redis_connection()
 LUA_SCRIPT = redis.register_script("""
 local key = KEYS[1]
@@ -82,6 +80,3 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
         return wrap
 
     return decorator
-
-
-limit_record_writes = rate_limit(rate=1000 / _SECONDS_PER_DAY, capacity=1000)

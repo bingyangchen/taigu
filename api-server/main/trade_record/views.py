@@ -17,7 +17,7 @@ from main.billing.services.entitlements import (
 )
 from main.core.data_change import append_data_change_log, get_last_revision
 from main.core.decorators.auth import require_login
-from main.core.decorators.rate_limit import limit_record_writes, rate_limit
+from main.core.decorators.rate_limit import rate_limit
 from main.core.models import DataChangeLog
 from main.core.streaming import stream_json_list
 from main.market.models import Security
@@ -101,7 +101,7 @@ def _make_changes_response(
     )
 
 
-@limit_record_writes
+@rate_limit(rate=1000 / (24 * 60 * 60), capacity=1000)
 def _create(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
 
@@ -171,7 +171,7 @@ def update_or_delete(request: HttpRequest, trade_record_id: str | int) -> JsonRe
     return _delete(request, trade_record_id)
 
 
-@limit_record_writes
+@rate_limit(rate=1000 / (24 * 60 * 60), capacity=1000)
 def _update(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     payload = json.loads(request.body)
 
