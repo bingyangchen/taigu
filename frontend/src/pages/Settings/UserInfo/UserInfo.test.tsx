@@ -216,16 +216,37 @@ test("[ACCT-R9.11] shows an error at each field that breaks its limit", async ()
   expectFieldError(nameField(), NAME_LENGTH_MESSAGE);
 });
 
-test("[ACCT-R9.5] saves the name without its surrounding spaces", async () => {
+test("[ACCT-R9.5] saves the name and the avatar location without their surrounding spaces", async () => {
   await openUserInfo();
 
   await replaceText(nameField(), " 小明 ");
+  await replaceText(avatarField(), ` ${NEW_AVATAR_URL} `);
   await save();
 
-  await expectSettingsWith("小明", SAVED_AVATAR_URL);
-  expect(getUpdateBodies()).toEqual([
-    { username: "小明", avatar_url: SAVED_AVATAR_URL },
-  ]);
+  await expectSettingsWith("小明", NEW_AVATAR_URL);
+  expect(getUpdateBodies()).toEqual([{ username: "小明", avatar_url: NEW_AVATAR_URL }]);
+});
+
+test("saves an avatar location of only spaces as blank", async () => {
+  await openUserInfo();
+
+  await replaceText(avatarField(), "  ");
+  await save();
+
+  await expectSettingsWith(ACCOUNT.username, null);
+  expect(getUpdateBodies()).toEqual([{ username: ACCOUNT.username, avatar_url: "" }]);
+});
+
+test("[ACCT-R9.12] keeps the input when the backend cannot be reached", async () => {
+  backend.on("post", "account/update", "network-error");
+  await openUserInfo();
+
+  await replaceText(nameField(), "小明");
+  await replaceText(avatarField(), NEW_AVATAR_URL);
+  await save();
+
+  await waitFor(() => expect(getToasts()).toEqual([["alert", expect.any(String)]]));
+  expectInputKept("小明", NEW_AVATAR_URL);
 });
 
 describe("name length", () => {

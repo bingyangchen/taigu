@@ -1200,6 +1200,27 @@ class TestUpdateView:
         user.refresh_from_db()
         assert user.avatar_url is None
 
+    @pytest.mark.parametrize(
+        ("submitted", "saved"),
+        [
+            pytest.param(
+                " https://example.com/new_avatar.jpg ",
+                "https://example.com/new_avatar.jpg",
+                marks=pytest.mark.scenario("ACCT-R9.5"),
+            ),
+            ("  ", None),
+        ],
+    )
+    def test_update_strips_the_avatar_url(
+        self, request_obj: HttpRequest, user: User, submitted: str, saved: str | None
+    ) -> None:
+        request_obj.method = "POST"
+        request_obj._body = json.dumps({"avatar_url": submitted}).encode()
+
+        assert update(request_obj).status_code == 200
+        user.refresh_from_db()
+        assert user.avatar_url == saved
+
     @pytest.mark.scenario("ACCT-R9.10")
     def test_update_rejects_an_avatar_url_over_2048_characters(
         self, request_obj: HttpRequest, user: User

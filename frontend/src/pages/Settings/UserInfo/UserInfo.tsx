@@ -32,10 +32,10 @@ function getUsernameProblem(trimmedUsername: string): string | null {
 }
 
 function getAvatarUrlProblem(
-  avatarUrl: string,
+  trimmedAvatarUrl: string,
   validatedAvatarUrl: string | null,
 ): string | null {
-  if (avatarUrl === "") return null;
+  if (trimmedAvatarUrl === "") return null;
   if (validatedAvatarUrl === null) return "無效的頭像 URL，請檢查格式是否正確";
   return countCharacters(validatedAvatarUrl) > AVATAR_URL_MAX_LENGTH
     ? "頭像位置不能超過 2,048 個字。"
@@ -62,8 +62,9 @@ function UserInfo() {
 
   const trimmedUsername = username.trim();
   const usernameProblem = getUsernameProblem(trimmedUsername);
-  const validatedAvatarUrl = Util.validateAndSanitizeUrl(avatarUrl);
-  const avatarUrlProblem = getAvatarUrlProblem(avatarUrl, validatedAvatarUrl);
+  const trimmedAvatarUrl = avatarUrl.trim();
+  const validatedAvatarUrl = Util.validateAndSanitizeUrl(trimmedAvatarUrl);
+  const avatarUrlProblem = getAvatarUrlProblem(trimmedAvatarUrl, validatedAvatarUrl);
 
   useLayoutEffect(() => {
     dispatch(updateHeaderTitle("頭像與名字"));

@@ -395,15 +395,14 @@ def update(request: HttpRequest) -> JsonResponse:
                     status=HTTPStatus.BAD_REQUEST,
                 )
             user.username = trimmed_username
-        if avatar_url := payload.get("avatar_url"):
-            if len(avatar_url) > AVATAR_URL_MAX_LENGTH:
+        if (avatar_url := payload.get("avatar_url")) is not None:
+            trimmed_avatar_url = avatar_url.strip()
+            if len(trimmed_avatar_url) > AVATAR_URL_MAX_LENGTH:
                 return JsonResponse(
                     {"message": f"頭像位置不能超過 {AVATAR_URL_MAX_LENGTH:,} 個字。"},
                     status=HTTPStatus.BAD_REQUEST,
                 )
-            user.avatar_url = avatar_url
-        elif avatar_url == "":
-            user.avatar_url = None  # type: ignore
+            user.avatar_url = trimmed_avatar_url or None  # type: ignore
         user.save()
         return JsonResponse(_serialize_account(user))
     except ValidationError as e:
