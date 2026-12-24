@@ -7,7 +7,6 @@ from http import HTTPStatus
 
 import requests
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import HttpRequest, JsonResponse
@@ -46,7 +45,7 @@ from main.billing.services.entitlements import (
 )
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
-from main.core.text import clean_text
+from main.core.text import NotTextError, TextTooLongError, clean_text
 from main.env import Env, env
 from main.origins import build_frontend_urls
 from main.usage.models import DailyActivity, Platform
@@ -384,22 +383,27 @@ def logout(request: HttpRequest) -> JsonResponse:
 @require_login
 @rate_limit(rate=0.5)
 def update(request: HttpRequest) -> JsonResponse:
-    try:
-        payload = json.loads(request.body)
-        user: User = request.user  # type: ignore
-        if (username := payload.get("username")) is not None:
-            trimmed_username = username.strip() if isinstance(username, str) else ""
-            if not 1 <= len(trimmed_username) <= USERNAME_MAX_LENGTH:
-                return JsonResponse(
-                    {"message": f"名字需為 1 到 {USERNAME_MAX_LENGTH} 個字。"},
-                    status=HTTPStatus.BAD_REQUEST,
-                )
-            user.username = trimmed_username
-        if (avatar_url := payload.get("avatar_url")) is not None:
-            user.avatar_url = (
-                clean_text(avatar_url, "頭像位置", AVATAR_URL_MAX_LENGTH) or None
+    payload = json.loads(request.body)
+    user: User = request.user  # type: ignore
+    if (username := payload.get("username")) is not None:
+        trimmed_username = username.strip() if isinstance(username, str) else ""
+        if not 1 <= len(trimmed_username) <= USERNAME_MAX_LENGTH:
+            return JsonResponse(
+                {"message": f"名字需為 1 到 {USERNAME_MAX_LENGTH} 個字。"},
+                status=HTTPStatus.BAD_REQUEST,
             )
-        user.save(update_fields=["username", "avatar_url"])
-        return JsonResponse(_serialize_account(user))
-    except ValidationError as e:
-        return JsonResponse({"message": e.messages[0]}, status=HTTPStatus.BAD_REQUEST)
+        user.username = trimmed_username
+    if (avatar_url := payload.get("avatar_url")) is not None:
+        try:
+            user.avatar_url = clean_text(avatar_url, AVATAR_URL_MAX_LENGTH) or None
+        except NotTextError:
+            return JsonResponse(
+                {"message": "頭像位置需為文字。"}, status=HTTPStatus.BAD_REQUEST
+            )
+        except TextTooLongError:
+            return JsonResponse(
+                {"message": f"頭像位置不能超過 {AVATAR_URL_MAX_LENGTH:,} 個字。"},
+                status=HTTPStatus.BAD_REQUEST,
+            )
+    user.save(update_fields=["username", "avatar_url"])
+    return JsonResponse(_serialize_account(user))

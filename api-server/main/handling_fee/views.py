@@ -2,7 +2,6 @@ import json
 from datetime import datetime
 from http import HTTPStatus
 
-from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_http_methods
@@ -10,8 +9,11 @@ from django.views.decorators.http import require_http_methods
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
 from main.core.streaming import stream_json_list
-from main.core.text import clean_text
+from main.core.text import NotTextError, TextTooLongError, clean_text
 from main.handling_fee.models import MEMO_MAX_LENGTH, HandlingFeeDiscountRecord
+
+_MEMO_NOT_TEXT_MESSAGE = "備註需為文字。"
+_MEMO_TOO_LONG_MESSAGE = f"備註不能超過 {MEMO_MAX_LENGTH:,} 個字。"
 
 
 @require_http_methods(["POST", "GET"])
@@ -60,9 +62,15 @@ def _create_discount(request: HttpRequest) -> JsonResponse:
         )
 
     try:
-        memo = clean_text(payload.get("memo"), "備註", MEMO_MAX_LENGTH)
-    except ValidationError as e:
-        return JsonResponse({"message": e.messages[0]}, status=HTTPStatus.BAD_REQUEST)
+        memo = clean_text(payload.get("memo"), MEMO_MAX_LENGTH)
+    except NotTextError:
+        return JsonResponse(
+            {"message": _MEMO_NOT_TEXT_MESSAGE}, status=HTTPStatus.BAD_REQUEST
+        )
+    except TextTooLongError:
+        return JsonResponse(
+            {"message": _MEMO_TOO_LONG_MESSAGE}, status=HTTPStatus.BAD_REQUEST
+        )
 
     discount = HandlingFeeDiscountRecord.objects.create(
         owner=request.user, date=date, amount=amount, memo=memo
@@ -100,10 +108,14 @@ def _update_discount(request: HttpRequest, discount_id: str | int) -> JsonRespon
         )
     if (memo := payload.get("memo")) is not None:
         try:
-            memo = clean_text(memo, "備註", MEMO_MAX_LENGTH)
-        except ValidationError as e:
+            memo = clean_text(memo, MEMO_MAX_LENGTH)
+        except NotTextError:
             return JsonResponse(
-                {"message": e.messages[0]}, status=HTTPStatus.BAD_REQUEST
+                {"message": _MEMO_NOT_TEXT_MESSAGE}, status=HTTPStatus.BAD_REQUEST
+            )
+        except TextTooLongError:
+            return JsonResponse(
+                {"message": _MEMO_TOO_LONG_MESSAGE}, status=HTTPStatus.BAD_REQUEST
             )
 
     discount = HandlingFeeDiscountRecord.objects.get(

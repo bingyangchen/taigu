@@ -1,13 +1,13 @@
 import json
 from http import HTTPStatus
 
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.exceptions import ObjectDoesNotExist
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
-from main.core.text import clean_text
+from main.core.text import NotTextError, TextTooLongError, clean_text
 from main.market.models import Security
 from main.stock_memo.models import NOTE_MAX_LENGTH, StockMemo
 
@@ -19,9 +19,16 @@ _MAX_COMPANY_INFO_SIDS = 10
 @rate_limit(rate=1, capacity=5)
 def update_or_create_stock_memo(request: HttpRequest, sid: str) -> JsonResponse:
     try:
-        note = clean_text(json.loads(request.body)["note"], "筆記", NOTE_MAX_LENGTH)
-    except ValidationError as e:
-        return JsonResponse({"message": e.messages[0]}, status=HTTPStatus.BAD_REQUEST)
+        note = clean_text(json.loads(request.body)["note"], NOTE_MAX_LENGTH)
+    except NotTextError:
+        return JsonResponse(
+            {"message": "筆記需為文字。"}, status=HTTPStatus.BAD_REQUEST
+        )
+    except TextTooLongError:
+        return JsonResponse(
+            {"message": f"筆記不能超過 {NOTE_MAX_LENGTH:,} 個字。"},
+            status=HTTPStatus.BAD_REQUEST,
+        )
 
     try:
         security = Security.objects.get(pk=sid)

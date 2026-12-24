@@ -4,7 +4,7 @@ from base64 import urlsafe_b64encode
 from datetime import UTC, date, datetime, timedelta
 from json.decoder import JSONDecodeError
 from typing import Any
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
@@ -13,7 +13,6 @@ import pytest
 import requests
 from django.conf import settings
 from django.core import signing
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.http import HttpRequest, HttpResponse, QueryDict
 from django.test import Client
@@ -1247,7 +1246,10 @@ class TestUpdateView:
         request_obj.method = "POST"
         request_obj._body = json.dumps({"avatar_url": 123}).encode()
 
-        assert update(request_obj).status_code == 400
+        response = update(request_obj)
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "頭像位置需為文字。"}
         user.refresh_from_db()
         assert user.avatar_url == "https://example.com/avatar.jpg"
 
@@ -1320,24 +1322,6 @@ class TestUpdateView:
 
         with pytest.raises(JSONDecodeError):
             update(request_obj)
-
-    def test_update_validation_error(
-        self, monkeypatch: pytest.MonkeyPatch, request_obj: HttpRequest
-    ) -> None:
-        mock_save = Mock()
-        mock_save.side_effect = ValidationError("Invalid username")
-
-        monkeypatch.setattr("main.account.models.User.save", mock_save)
-
-        request_obj.method = "POST"
-        body_data = json.dumps({"username": "Invalid Username"}).encode()
-        request_obj._body = body_data
-
-        response = update(request_obj)
-
-        assert response.status_code == 400
-        data = json.loads(response.content)
-        assert data["message"] == "Invalid username"
 
     def test_update_unsupported_field(
         self, request_obj: HttpRequest, user: User

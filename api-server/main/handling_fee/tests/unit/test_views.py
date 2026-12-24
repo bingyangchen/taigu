@@ -229,7 +229,10 @@ class TestCreateDiscountView:
         )
         request.user = user
 
-        assert _create_discount(request).status_code == 400
+        response = _create_discount(request)
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "備註需為文字。"}
         assert not HandlingFeeDiscountRecord.objects.exists()
 
     @pytest.mark.scenario("FEE-R13.1")
@@ -785,7 +788,10 @@ class TestUpdateDiscountView:
         )
         request.user = user
 
-        assert _update_discount(request, str(discount.pk)).status_code == 400
+        response = _update_discount(request, str(discount.pk))
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "備註需為文字。"}
         discount.refresh_from_db()
         assert (discount.amount, discount.memo) == (100, "Original memo")
 

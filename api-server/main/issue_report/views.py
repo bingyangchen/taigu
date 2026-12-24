@@ -1,13 +1,12 @@
 import json
 from http import HTTPStatus
 
-from django.core.exceptions import ValidationError
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_POST
 
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
-from main.core.text import clean_text
+from main.core.text import NotTextError, TextTooLongError, clean_text
 from main.issue_report.models import BODY_MAX_LENGTH, IssueReport
 from main.usage.models import Platform
 
@@ -18,9 +17,16 @@ from main.usage.models import Platform
 def create_issue_report(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
     try:
-        body = clean_text(payload.get("body"), "內容", BODY_MAX_LENGTH)
-    except ValidationError as e:
-        return JsonResponse({"message": e.messages[0]}, status=HTTPStatus.BAD_REQUEST)
+        body = clean_text(payload.get("body"), BODY_MAX_LENGTH)
+    except NotTextError:
+        return JsonResponse(
+            {"message": "內容需為文字。"}, status=HTTPStatus.BAD_REQUEST
+        )
+    except TextTooLongError:
+        return JsonResponse(
+            {"message": f"內容不能超過 {BODY_MAX_LENGTH:,} 個字。"},
+            status=HTTPStatus.BAD_REQUEST,
+        )
     if not body:
         return JsonResponse(
             {"message": "內容不能是空白。"}, status=HTTPStatus.BAD_REQUEST

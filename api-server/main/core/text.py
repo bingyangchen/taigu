@@ -1,12 +1,17 @@
-from django.core.exceptions import ValidationError
+class NotTextError(Exception):
+    pass
 
 
-def clean_text(value: object, field_name: str, max_length: int) -> str:
+class TextTooLongError(Exception):
+    pass
+
+
+def clean_text(value: object, max_length: int) -> str:
     if value is None:
         return ""
     if not isinstance(value, str):
-        raise ValidationError(f"{field_name}需為文字。")
+        raise NotTextError
     text = value.strip()
     if len(text) > max_length:
-        raise ValidationError(f"{field_name}不能超過 {max_length:,} 個字。")
+        raise TextTooLongError
     return text

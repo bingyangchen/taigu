@@ -130,6 +130,17 @@ class TestIssueReportViews:
         assert json.loads(response.content) == {"message": "內容不能超過 5,000 個字。"}
         assert IssueReport.objects.count() == 0
 
+    def test_create_issue_report_rejects_a_body_that_is_not_text(
+        self, request_obj: HttpRequest
+    ) -> None:
+        request_obj._body = json.dumps({"body": 123}).encode()
+
+        response = create_issue_report(request_obj)
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "內容需為文字。"}
+        assert not IssueReport.objects.exists()
+
     @pytest.mark.scenario("ISSUE-R2.3")
     def test_create_issue_report_accepts_max_length_body_without_surrounding_spaces(
         self, request_obj: HttpRequest

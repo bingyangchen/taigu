@@ -107,6 +107,7 @@ class TestStockMemoViews:
         response = update_or_create_stock_memo(request_obj, security.pk)
 
         assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "筆記需為文字。"}
         assert not StockMemo.objects.exists()
 
     def test_update_or_create_stock_memo_unknown_security(
