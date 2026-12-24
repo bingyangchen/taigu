@@ -272,10 +272,6 @@ class TestQuotaInRedis:
         assert same_name_view(_make_request(user, path)).status_code == 200
 
     def test_limits_on_one_endpoint_have_separate_quotas(self, user: User) -> None:
-        """
-        Limits that share a quota count one request twice. The stricter limit also
-        must not use up the other one with the requests it rejects.
-        """
         view = rate_limit(rate=1, capacity=2)(_make_view(rate=0.1, capacity=3))
 
         assert _send(view, user, times=4) == [200, 200, 429, 429]

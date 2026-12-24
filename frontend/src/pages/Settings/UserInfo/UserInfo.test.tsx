@@ -195,7 +195,6 @@ test("[ACCT-R9.10] rejects an avatar location over 2,048 characters", async () =
 });
 
 test("[ACCT-R9.13] saves an avatar location of 2,048 characters as typed", async () => {
-  // Percent-encoding, as `URL.href` does, would make it several times longer.
   const typedUrl = "https://example.com/".padEnd(2048, "圖");
   await openUserInfo();
 

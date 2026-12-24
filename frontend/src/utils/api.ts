@@ -357,8 +357,6 @@ export default class Api {
   }
 
   private static async makeRefreshError(response: Response): Promise<ApiError> {
-    // Too many requests (ACCT-R5) is the one reason that also explains why the
-    // user's own request failed.
     const error =
       response.status === 429 ? await response.json().catch(() => null) : null;
     return new ApiError(

@@ -30,7 +30,6 @@ export type StubbedResponse =
   | { status?: number; body?: unknown; headers?: Record<string, string> }
   | "network-error";
 
-/** The answer to a user or a source that sends requests too fast. */
 export const TOO_MANY_REQUESTS = {
   status: 429,
   body: { message: "操作太頻繁，請稍後再試。" },

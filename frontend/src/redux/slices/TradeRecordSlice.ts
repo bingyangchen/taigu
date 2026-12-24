@@ -33,9 +33,6 @@ export const fetchAllTradeRecords = createAsyncThunk(
   async (accountId: string): Promise<ComputedTradeRecordState> => {
     await LocalDatabase.prepareForAccount(accountId);
     const lastRevision = await LocalDatabase.getTradeRecordsLastRevision();
-
-    // Without a revision, the cache can hold records added on this device after a
-    // failed load, but not the records from before them (REC-R19).
     const endpoint =
       lastRevision > 0
         ? `trade-records?since_revision=${lastRevision}`

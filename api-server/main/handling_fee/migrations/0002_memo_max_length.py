@@ -5,8 +5,7 @@ class Migration(migrations.Migration):
     dependencies = [("handling_fee", "0001_initial")]
 
     operations = [
-        # `AlterField` would add `USING memo::varchar(100)`, which cuts longer text short
-        # instead of failing.
+        # `AlterField` would cut longer text short without an error.
         migrations.RunSQL(
             "ALTER TABLE handling_fee_discount_record ALTER COLUMN memo TYPE varchar(100)",
             reverse_sql="ALTER TABLE handling_fee_discount_record ALTER COLUMN memo TYPE text",

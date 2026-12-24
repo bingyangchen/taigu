@@ -286,7 +286,6 @@ def change_google_binding(
             user.save()
             response = JsonResponse(_serialize_account(user))
     except InvalidRefreshTokenError:
-        # Outside the transaction above, which the error rolls back.
         revoke_refresh_token(get_refresh_token(request))
         return delete_auth_cookies(JsonResponse({}, status=HTTPStatus.UNAUTHORIZED))
     except IntegrityError:
@@ -397,7 +396,7 @@ def update(request: HttpRequest) -> JsonResponse:
                 )
             user.username = trimmed_username
         if (avatar_url := payload.get("avatar_url")) is not None:
-            user.avatar_url = (  # type: ignore
+            user.avatar_url = (
                 clean_text(avatar_url, "頭像位置", AVATAR_URL_MAX_LENGTH) or None
             )
         user.save()

@@ -25,8 +25,6 @@ from main.trade_record.models import TradeRecord
 
 TRADE_RECORD_SUBJECT = DataChangeLog.Subject.TRADE_RECORD
 
-# The changes a client missed are loaded into memory at once, so a client further
-# behind gets every record in a stream instead.
 _MAX_CHANGES_BEHIND = 1000
 
 _INVALID_DEAL_DATE_MESSAGE = "Invalid deal date"
@@ -62,10 +60,6 @@ def _list(request: HttpRequest) -> JsonResponse | StreamingHttpResponse:
 def _get_changes_since(
     user: User, since_revision: int, last_revision: int
 ) -> list[DataChangeLog] | None:
-    """
-    None means the client needs every record, because it is too far behind or the log
-    no longer holds, or never held, the change it last synced (`since_revision`).
-    """
     if last_revision - since_revision > _MAX_CHANGES_BEHIND:
         return None
     changes = list(
@@ -75,9 +69,8 @@ def _get_changes_since(
             revision__range=(since_revision, last_revision),
         ).order_by("revision")
     )
-    if not changes or changes[0].revision != since_revision:
-        return None
-    return changes[1:]
+    is_synced_change_in_log = bool(changes) and changes[0].revision == since_revision
+    return changes[1:] if is_synced_change_in_log else None
 
 
 def _make_changes_response(

@@ -11,8 +11,6 @@ from main.core.text import clean_text
 from main.market.models import Security
 from main.stock_memo.models import NOTE_MAX_LENGTH, StockMemo
 
-# The response holds every material fact of each stock, so its size grows with the
-# number of stocks.
 _MAX_COMPANY_INFO_SIDS = 10
 
 

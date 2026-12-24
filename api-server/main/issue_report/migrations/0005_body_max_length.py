@@ -5,8 +5,7 @@ class Migration(migrations.Migration):
     dependencies = [("issue_report", "0004_issue_report_indexes")]
 
     operations = [
-        # `AlterField` would add `USING body::varchar(5000)`, which cuts longer text short
-        # instead of failing.
+        # `AlterField` would cut longer text short without an error.
         migrations.RunSQL(
             "ALTER TABLE issue_report ALTER COLUMN body TYPE varchar(5000)",
             reverse_sql="ALTER TABLE issue_report ALTER COLUMN body TYPE text",

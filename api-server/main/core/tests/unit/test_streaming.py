@@ -46,11 +46,6 @@ def test_other_fields_go_next_to_the_list() -> None:
 
 
 def test_query_that_fails_at_once_raises_in_the_view() -> None:
-    """
-    The middleware adds the CORS headers only to a 500 raised in the view, and the
-    frontend cannot read a response without them.
-    """
-
     class _UnreadableRows(_FakeRows):
         def iterator(self, chunk_size: int) -> Iterator[dict[str, Any]]:
             raise ConnectionError
@@ -61,8 +56,6 @@ def test_query_that_fails_at_once_raises_in_the_view() -> None:
 
 
 def test_response_that_fails_midway_is_not_valid_json() -> None:
-    """The status code is already 200, so this is how the frontend sees the failure."""
-
     class _FailingRows(_FakeRows):
         def iterator(self, chunk_size: int) -> Iterator[dict[str, Any]]:
             yield from super().iterator(chunk_size)

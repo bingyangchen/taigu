@@ -232,7 +232,6 @@ class TestTradeRecordListView:
         first_revision: int,
         since_revision: int,
     ) -> None:
-        """Changes alone would miss the record that is not in the log."""
         self._log_changes(
             user,
             (trade_records[0], DataChangeLog.Operation.UPSERT),

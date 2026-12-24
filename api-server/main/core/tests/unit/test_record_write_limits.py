@@ -77,13 +77,10 @@ class TestRecordWriteLimits:
     def _create(self, browser: Client, write: _Write) -> HttpResponse:
         return browser.post(write.path, write.body, content_type="application/json")
 
-    def _use_up_quotas(self, user: User) -> None:
-        """
-        Uses up the daily quota of every operation the user has done, and refills the
-        limit per second.
-        """
+    def _use_up_daily_quotas(self, user: User) -> None:
         for key in redis.scan_iter(match=f"rate_limit:*:{user.id}", count=1000):
-            if ":1000:" in key:
+            is_daily_limit = ":1000:" in key
+            if is_daily_limit:
                 redis.hset(key, "quota", 0)
             else:
                 redis.delete(key)
@@ -102,7 +99,7 @@ class TestRecordWriteLimits:
         self, browser: Client, user: User, write: _Write, other_write: _Write
     ) -> None:
         assert self._create(browser, write).status_code == 200
-        self._use_up_quotas(user)
+        self._use_up_daily_quotas(user)
 
         response = self._create(browser, write)
 
@@ -116,7 +113,7 @@ class TestRecordWriteLimits:
         self, browser: Client, user: User
     ) -> None:
         assert self._create(browser, _TRADE_RECORD).status_code == 200
-        self._use_up_quotas(user)
+        self._use_up_daily_quotas(user)
         for key in redis.scan_iter(match=f"rate_limit:*:{user.id}", count=1000):
             redis.hincrby(key, "timestamp_ms", -120 * 1000)
 
@@ -149,7 +146,7 @@ class TestRecordWriteLimits:
             )
 
         assert edit(1100).status_code == 200
-        self._use_up_quotas(user)
+        self._use_up_daily_quotas(user)
 
         response = edit(1200)
 

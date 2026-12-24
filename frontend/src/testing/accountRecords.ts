@@ -50,7 +50,6 @@ export interface RecordsBackend {
   /** Deletes a trade record as a `delete trade-records/<id>` from another device does. */
   deleteTradeRecord: (id: number) => void;
 
-  /** With false, reading the trade records fails, while adding one still works. */
   setTradeRecordsReadable: (isReadable: boolean) => void;
 }
 

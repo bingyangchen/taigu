@@ -11,17 +11,11 @@ _BATCH_SIZE = 2000
 
 
 def stream_json_list(
-    list_name: str, rows: QuerySet, **other_fields: Any
+    list_name: str, rows: QuerySet[Any, dict[str, Any]], **other_fields: Any
 ) -> StreamingHttpResponse:
-    """
-    Responds with a JSON object that holds every row under `list_name`, next to
-    `other_fields`. `rows` must be a `values()` query, whose dicts go into the list as
-    they are. See "回傳大量資料的 Endpoint" in docs/specs/architecture.md.
-    """
     batches = batched(rows.iterator(chunk_size=_BATCH_SIZE), _BATCH_SIZE, strict=False)
 
-    # Read here and not in the generator, which runs after the middleware: a query that
-    # fails at once then gets a 500 with the CORS headers the frontend needs to read it.
+    # Outside the generator, so a failing query still returns a 500 with CORS headers.
     first_batch = next(batches, ())
 
     return StreamingHttpResponse(

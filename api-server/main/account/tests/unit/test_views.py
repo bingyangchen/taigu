@@ -1507,7 +1507,6 @@ class TestLoginAccountFixes:
     def test_binding_with_a_replaced_refresh_token_ends_the_login(
         self, google: FakeGoogle, user: User
     ) -> None:
-        """Whoever holds the token that replaced it may have stolen the login."""
         browser = self._make_browser(user)
         other_browser = self._make_browser(user)
         replacement = rotate_refresh_token(browser.cookies[REFRESH_COOKIE_NAME].value)

@@ -50,10 +50,6 @@ def _create_refresh_token(user: User, *, family_id: uuid.UUID | None = None) -> 
 
 
 def _get_refresh_token(raw_token: str) -> RefreshToken | None:
-    """
-    An expired token counts as missing whether or not the daily cron job has deleted
-    it, so using one never ends the login it came from (ACCT-R6).
-    """
     if not raw_token:
         return None
 
@@ -104,10 +100,11 @@ def rotate_refresh_token(raw_token: str) -> TokenPair:
     with transaction.atomic():
         current_token = _get_refresh_token(raw_token)
         if current_token is not None:
-            # A family has at most one token that is not revoked. It is the current
-            # token, unless someone uses an old one again (ACCT-R6).
+            can_rotate = (
+                current_token.revoked_at is None and current_token.user.is_active
+            )
             _revoke_family(current_token)
-            if current_token.revoked_at is None and current_token.user.is_active:
+            if can_rotate:
                 refresh_token = _create_refresh_token(
                     current_token.user, family_id=current_token.family_id
                 )

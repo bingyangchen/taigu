@@ -14,7 +14,7 @@ from main.usage.models import Platform
 
 @require_POST
 @require_login
-@rate_limit(rate=1 / 600, capacity=10)  # ISSUE-R8
+@rate_limit(rate=1 / 600, capacity=10)
 def create_issue_report(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
     try:

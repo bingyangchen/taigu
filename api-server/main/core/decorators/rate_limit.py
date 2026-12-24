@@ -10,7 +10,6 @@ from django.http.response import HttpResponseBase
 from main.account.models import User
 from main.core.cache import get_redis_connection
 
-# nginx answers with the same message (reverse-proxy/).
 _RATE_LIMIT_EXCEEDED_MESSAGE = "操作太頻繁，請稍後再試。"
 
 _SECONDS_PER_DAY = 24 * 60 * 60
@@ -48,9 +47,9 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
     - rate: request per second
     - capacity: "burst size" (the maximum number of requests allowed in a moment)
 
-    On an endpoint that requires login, put it below @require_login. Limits stacked on
-    one function each have their own quota. Put the stricter burst limit on top, so the
-    requests it rejects do not use up the quota of the limit below it.
+    On an endpoint that requires login, put it below @require_login. When stacking
+    limits, put the stricter burst limit on top, so the requests it rejects do not use
+    up the quota of the other one.
     """
     if capacity is None:
         capacity = math.ceil(rate)
@@ -85,5 +84,4 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
     return decorator
 
 
-# REC-R30
 limit_record_writes = rate_limit(rate=1000 / _SECONDS_PER_DAY, capacity=1000)

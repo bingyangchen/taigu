@@ -6,8 +6,7 @@ test.each([
   ["", 0],
   ["9 月退佣\n", 6],
   ["😀", 1],
-  // A family emoji joins three people with two joiners.
-  ["👨‍👩‍👧", 5],
+  ["👨\u200d👩\u200d👧", 5],
 ])("counts %j as %i characters, as the backend does", (text, count) => {
   expect(countCharacters(text)).toBe(count);
 });

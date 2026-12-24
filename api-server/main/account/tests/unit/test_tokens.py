@@ -95,10 +95,6 @@ class TestRefreshTokenExpiry:
     def test_reusing_an_expired_token_keeps_the_login(
         self, started: datetime, tokens: TokenPair, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """
-        A browser that kept an old token, such as one restored from a backup, must not
-        end a login that is still in use.
-        """
         freeze_time(monkeypatch, started + timedelta(days=20))
         replacement = rotate_refresh_token(tokens.refresh_token)
         freeze_time(monkeypatch, started + timedelta(days=31))

@@ -20,8 +20,7 @@ DEBUG = env.ENV == Env.DEV
 JWT_ALGORITHM = "HS256"
 
 ALLOWED_HOSTS = get_allowed_hosts()
-# The CORS settings in reverse-proxy/nginx.conf must match these. See
-# "Reverse-Proxy 對來源的限制" in docs/specs/architecture.md.
+# reverse-proxy/nginx.conf must allow the same origins, headers and methods.
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOWED_ORIGINS = [get_public_frontend_origin()]
 CSRF_COOKIE_SAMESITE = "Strict"
