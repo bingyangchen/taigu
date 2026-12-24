@@ -84,7 +84,7 @@ class TestRateLimitDecorator:
         assert isinstance(response, JsonResponse)
         assert response.status_code == 429
         response_data = json.loads(response.content.decode("utf-8"))
-        assert response_data["message"] == "Rate Limit Exceeded"
+        assert response_data["message"] == "操作太頻繁，請稍後再試。"
         mock_lua_script.assert_called_once()
 
     @patch("main.core.decorators.rate_limit.LUA_SCRIPT")
@@ -270,6 +270,18 @@ class TestQuotaInRedis:
         assert view(_make_request(User(id=uuid.uuid4()), path)).status_code == 200
         assert view(_make_request(user, path, "DELETE")).status_code == 200
         assert same_name_view(_make_request(user, path)).status_code == 200
+
+    def test_limits_on_one_endpoint_have_separate_quotas(self, user: User) -> None:
+        """
+        Limits that share a quota count one request twice. The stricter limit also
+        must not use up the other one with the requests it rejects.
+        """
+        view = rate_limit(rate=1, capacity=2)(_make_view(rate=0.1, capacity=3))
+
+        assert _send(view, user, times=4) == [200, 200, 429, 429]
+        for key in redis.scan_iter(match=f"rate_limit:*:{user.id}", count=1000):
+            redis.hincrby(key, "timestamp_ms", -2000)
+        assert _send(view, user, times=2) == [200, 429]
 
     def test_quota_refills_at_the_rate(self, user: User) -> None:
         view = _make_view(rate=2, capacity=5)

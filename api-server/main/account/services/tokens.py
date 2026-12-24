@@ -2,7 +2,7 @@ import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import jwt
 from django.conf import settings
@@ -38,24 +38,22 @@ def _hash_refresh_token(raw_token: str) -> str:
     return hashlib.sha256(raw_token.encode()).hexdigest()
 
 
-def _create_refresh_token(
-    user: User,
-    *,
-    family_id: uuid.UUID | None = None,
-    expires_at: datetime | None = None,
-) -> str:
+def _create_refresh_token(user: User, *, family_id: uuid.UUID | None = None) -> str:
     raw_token = secrets.token_urlsafe(64)
     RefreshToken.objects.create(
         token_hash=_hash_refresh_token(raw_token),
         user=user,
         family_id=family_id or uuid.uuid4(),
-        expires_at=expires_at
-        or timezone.now() + timedelta(seconds=REFRESH_TOKEN_MAX_AGE),
+        expires_at=timezone.now() + timedelta(seconds=REFRESH_TOKEN_MAX_AGE),
     )
     return raw_token
 
 
 def _get_refresh_token(raw_token: str) -> RefreshToken | None:
+    """
+    An expired token counts as missing whether or not the daily cron job has deleted
+    it, so using one never ends the login it came from (ACCT-R6).
+    """
     if not raw_token:
         return None
 
@@ -63,10 +61,16 @@ def _get_refresh_token(raw_token: str) -> RefreshToken | None:
         return (
             RefreshToken.objects.select_for_update()
             .select_related("user")
-            .get(pk=_hash_refresh_token(raw_token))
+            .get(pk=_hash_refresh_token(raw_token), expires_at__gt=timezone.now())
         )
     except RefreshToken.DoesNotExist:
         return None
+
+
+def _revoke_family(refresh_token: RefreshToken) -> None:
+    RefreshToken.objects.filter(
+        family_id=refresh_token.family_id, revoked_at__isnull=True
+    ).update(revoked_at=timezone.now())
 
 
 def issue_token_pair(user: User) -> TokenPair:
@@ -78,51 +82,35 @@ def revoke_refresh_token(raw_token: str) -> None:
     with transaction.atomic():
         refresh_token = _get_refresh_token(raw_token)
         if refresh_token is not None:
-            RefreshToken.objects.filter(
-                family_id=refresh_token.family_id, revoked_at__isnull=True
-            ).update(revoked_at=timezone.now())
+            _revoke_family(refresh_token)
 
 
 def replace_refresh_token(user: User, raw_token: str) -> TokenPair:
     """Must run in the binding transaction so identity and tokens change together."""
     current_token = _get_refresh_token(raw_token)
-    now = timezone.now()
     if (
         current_token is None
         or current_token.user_id != user.pk
         or current_token.revoked_at is not None
-        or current_token.expires_at <= now
         or not user.is_active
     ):
         raise InvalidRefreshTokenError
 
-    RefreshToken.objects.filter(
-        family_id=current_token.family_id, revoked_at__isnull=True
-    ).update(revoked_at=now)
-    new_token = _create_refresh_token(user, expires_at=current_token.expires_at)
-    return TokenPair(_make_access_token(str(user.id)), new_token)
+    _revoke_family(current_token)
+    return issue_token_pair(user)
 
 
 def rotate_refresh_token(raw_token: str) -> TokenPair:
     with transaction.atomic():
         current_token = _get_refresh_token(raw_token)
         if current_token is not None:
-            now = timezone.now()
-            if current_token.revoked_at is not None:
-                RefreshToken.objects.filter(
-                    family_id=current_token.family_id, revoked_at__isnull=True
-                ).update(revoked_at=now)
-            elif current_token.expires_at <= now or not current_token.user.is_active:
-                current_token.revoked_at = now
-                current_token.save(update_fields=["revoked_at"])
-            else:
+            # A family has at most one token that is not revoked. It is the current
+            # token, unless someone uses an old one again (ACCT-R6).
+            _revoke_family(current_token)
+            if current_token.revoked_at is None and current_token.user.is_active:
                 refresh_token = _create_refresh_token(
-                    current_token.user,
-                    family_id=current_token.family_id,
-                    expires_at=current_token.expires_at,
+                    current_token.user, family_id=current_token.family_id
                 )
-                current_token.revoked_at = now
-                current_token.save(update_fields=["revoked_at"])
                 return TokenPair(
                     _make_access_token(str(current_token.user.id)), refresh_token
                 )

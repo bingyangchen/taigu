@@ -4,6 +4,8 @@ from main.account.models import User
 from main.core.models import CreateUpdateDateModel
 from main.market.models import Security
 
+NOTE_MAX_LENGTH = 5000
+
 
 class StockMemo(CreateUpdateDateModel):
     owner: User = ForeignKey(

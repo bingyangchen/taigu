@@ -4,13 +4,14 @@ from http import HTTPStatus
 from typing import Any
 
 from django.http import Http404, HttpRequest, JsonResponse
+from django.http.response import HttpResponseBase
 
 from main.account.models import User
 
 
 def require_login(func: Callable) -> Callable:
     @wraps(func)
-    def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
+    def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
         if (
             hasattr(request, "user")
             and isinstance(request.user, User)
@@ -31,7 +32,7 @@ def require_superuser(func: Callable) -> Callable:
     """
 
     @wraps(func)
-    def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
+    def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
         if not request.user.is_superuser:
             raise Http404
         return func(request, *args, **kwargs)

@@ -31,7 +31,7 @@ from main.account.cookies import (
     set_auth_cookies,
     set_oauth_cookie,
 )
-from main.account.models import USERNAME_MAX_LENGTH, User
+from main.account.models import AVATAR_URL_MAX_LENGTH, USERNAME_MAX_LENGTH, User
 from main.account.services.dev_test_account import get_or_create_dev_test_account
 from main.account.services.tokens import (
     InvalidRefreshTokenError,
@@ -285,6 +285,8 @@ def change_google_binding(
             user.save()
             response = JsonResponse(_serialize_account(user))
     except InvalidRefreshTokenError:
+        # Outside the transaction above, which the error rolls back.
+        revoke_refresh_token(get_refresh_token(request))
         return delete_auth_cookies(JsonResponse({}, status=HTTPStatus.UNAUTHORIZED))
     except IntegrityError:
         # A different account can bind the same Google identity after the check.
@@ -394,6 +396,11 @@ def update(request: HttpRequest) -> JsonResponse:
                 )
             user.username = trimmed_username
         if avatar_url := payload.get("avatar_url"):
+            if len(avatar_url) > AVATAR_URL_MAX_LENGTH:
+                return JsonResponse(
+                    {"message": f"頭像位置不能超過 {AVATAR_URL_MAX_LENGTH:,} 個字。"},
+                    status=HTTPStatus.BAD_REQUEST,
+                )
             user.avatar_url = avatar_url
         elif avatar_url == "":
             user.avatar_url = None  # type: ignore

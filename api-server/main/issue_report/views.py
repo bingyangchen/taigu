@@ -24,7 +24,7 @@ def _parse_plain_text_body(payload: dict) -> str | None:
 
 @require_POST
 @require_login
-@rate_limit(rate=1)
+@rate_limit(rate=1 / 600, capacity=10)  # ISSUE-R8
 def create_issue_report(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
     body = _parse_plain_text_body(payload)

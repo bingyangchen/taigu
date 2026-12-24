@@ -137,7 +137,7 @@ depends_on: []
 - 判斷前端落後幾筆變動時，用最新的 `revision` 減掉前端送來的 `since_revision` 就好，因為 `revision` 是連續的，不用先讀出 `DataChangeLog`。
 - REC-R19.1 的後端測試與前端測試都用 `since_revision=0` 測後端只回傳變動的情況，要改用大於 0 的值。前端測試的 stub backend（`frontend/src/testing/accountRecords.ts`）收到 `since_revision=0` 時，也要改成回傳全部的交易紀錄。
 - 前端的 `tradeRecordsCacheVersion` 要改成 2，讓已經漏掉交易紀錄的裝置重新讀取全部的交易紀錄。
-- 列表 endpoint 用 `values_list` 與 `iterator` 讀取資料，再把每一批紀錄一起轉成 JSON。在 dev 用 1 萬筆交易紀錄實測，這樣約用掉 24 ms 的 CPU 時間，先建立 model instance 再轉成 JSON 則約 120 ms。
+- 列表 endpoint 用 `values` 與 `iterator` 讀取資料，再把每一批紀錄一起轉成 JSON。在 dev 用 1 萬筆交易紀錄實測，這樣約用掉 16 ms 的 CPU 時間，先建立 model instance 再轉成 JSON 則約 111 ms。
 - 在隔離環境實測，如果後端回傳到一半時資料庫連線中斷，送出 request 的程式會收到不完整的回應，並丟出錯誤。
 - Nginx 要維持預設的 `proxy_buffering on`，先把後端的回應收下來，再慢慢傳給使用者，這樣網路慢的使用者才不會一直佔住 worker。
 - 下面的 nginx 設定在隔離環境用 nginx 1.30.7 測過，可以直接當作起點：

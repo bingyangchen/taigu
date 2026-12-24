@@ -52,7 +52,7 @@ def _get_subscription(request: HttpRequest) -> JsonResponse:
     )
 
 
-@rate_limit(rate=0.5)
+@rate_limit(rate=1 / 600, capacity=10)  # BILL-R18
 def _start_subscription(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body or "{}")
     plan = payload.get("plan")

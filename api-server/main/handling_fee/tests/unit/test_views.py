@@ -84,10 +84,9 @@ class TestCreateOrListDiscountView:
 
         response = create_or_list_discount(request)
 
-        assert isinstance(response, JsonResponse)
         assert response.status_code == 200
 
-        data = json.loads(response.content)
+        data = json.loads(response.getvalue())
         assert "data" in data
         assert len(data["data"]) == 2
 
@@ -166,6 +165,59 @@ class TestCreateDiscountView:
 
         data = json.loads(response.content)
         assert data["memo"] == ""
+
+    @pytest.mark.scenario("FEE-R8.8")
+    @pytest.mark.parametrize(
+        ("memo", "saved_memo"),
+        [
+            pytest.param("  9 月退佣  ", "9 月退佣", id="surrounding spaces"),
+            pytest.param("   ", "", id="spaces only"),
+            pytest.param(None, "", id="null"),
+            pytest.param(
+                f" {'測' * 100} ",
+                "測" * 100,
+                id="longest",
+                marks=pytest.mark.scenario("FEE-R8.6"),
+            ),
+            pytest.param("😀" * 100, "😀" * 100, id="longest in emoji"),
+        ],
+    )
+    def test_create_discount_strips_the_memo(
+        self,
+        request_factory: RequestFactory,
+        user: User,
+        memo: str | None,
+        saved_memo: str,
+    ) -> None:
+        request = request_factory.post(
+            "/api/handling-fee/discount/",
+            data={"date": "2026-10-21", "amount": 200, "memo": memo},
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = _create_discount(request)
+
+        assert response.status_code == 200
+        assert json.loads(response.content)["memo"] == saved_memo
+        assert HandlingFeeDiscountRecord.objects.get().memo == saved_memo
+
+    @pytest.mark.scenario("FEE-R8.7")
+    def test_create_discount_rejects_a_memo_over_100_characters(
+        self, request_factory: RequestFactory, user: User
+    ) -> None:
+        request = request_factory.post(
+            "/api/handling-fee/discount/",
+            data={"date": "2026-10-21", "amount": 200, "memo": "測" * 101},
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = _create_discount(request)
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "備註不能超過 100 個字。"}
+        assert not HandlingFeeDiscountRecord.objects.exists()
 
     @pytest.mark.scenario("FEE-R13.1")
     def test_create_discount_after_free_quota_runs_out(self, user: User) -> None:
@@ -385,10 +437,9 @@ class TestListDiscountsView:
 
         response = _list_discounts(request)
 
-        assert isinstance(response, JsonResponse)
         assert response.status_code == 200
 
-        data = json.loads(response.content)
+        data = json.loads(response.getvalue())
         assert [record["memo"] for record in data["data"]] == ["C", "B", "A"]
         assert set(data["data"][0].keys()) == {"id", "date", "amount", "memo"}
 
@@ -400,10 +451,9 @@ class TestListDiscountsView:
 
         response = _list_discounts(request)
 
-        assert isinstance(response, JsonResponse)
         assert response.status_code == 200
 
-        data = json.loads(response.content)
+        data = json.loads(response.getvalue())
         assert "data" in data
         assert len(data["data"]) == 0
 
@@ -426,10 +476,9 @@ class TestListDiscountsView:
 
         response = _list_discounts(request)
 
-        assert isinstance(response, JsonResponse)
         assert response.status_code == 200
 
-        data = json.loads(response.content)
+        data = json.loads(response.getvalue())
         assert "data" in data
         assert len(data["data"]) == 1
         assert data["data"][0]["memo"] == "User's discount"
@@ -668,6 +717,47 @@ class TestUpdateDiscountView:
         assert response.status_code == 200
         discount.refresh_from_db()
         assert discount.memo == ""
+
+    def test_update_discount_strips_the_memo(
+        self,
+        request_factory: RequestFactory,
+        user: User,
+        discount: HandlingFeeDiscountRecord,
+    ) -> None:
+        request = request_factory.put(
+            f"/api/handling-fee/discount/{discount.pk}/",
+            data={"memo": "  9 月退佣  "},
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = _update_discount(request, str(discount.pk))
+
+        assert response.status_code == 200
+        assert json.loads(response.content)["memo"] == "9 月退佣"
+        discount.refresh_from_db()
+        assert discount.memo == "9 月退佣"
+
+    @pytest.mark.scenario("FEE-R8.7")
+    def test_update_discount_rejects_a_memo_over_100_characters(
+        self,
+        request_factory: RequestFactory,
+        user: User,
+        discount: HandlingFeeDiscountRecord,
+    ) -> None:
+        request = request_factory.put(
+            f"/api/handling-fee/discount/{discount.pk}/",
+            data={"amount": 300, "memo": "測" * 101},
+            content_type="application/json",
+        )
+        request.user = user
+
+        response = _update_discount(request, str(discount.pk))
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "備註不能超過 100 個字。"}
+        discount.refresh_from_db()
+        assert (discount.amount, discount.memo) == (100, "Original memo")
 
     def test_update_discount_empty_payload(
         self,

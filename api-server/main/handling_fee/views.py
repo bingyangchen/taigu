@@ -2,18 +2,23 @@ import json
 from datetime import datetime
 from http import HTTPStatus
 
-from django.http import HttpRequest, JsonResponse
+from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_http_methods
 
 from main.core.decorators.auth import require_login
-from main.core.decorators.rate_limit import rate_limit
-from main.handling_fee.models import HandlingFeeDiscountRecord
+from main.core.decorators.rate_limit import limit_record_writes, rate_limit
+from main.core.streaming import stream_json_list
+from main.handling_fee.models import MEMO_MAX_LENGTH, HandlingFeeDiscountRecord
+
+_MEMO_TOO_LONG_MESSAGE = f"備註不能超過 {MEMO_MAX_LENGTH} 個字。"
 
 
 @require_http_methods(["POST", "GET"])
 @require_login
 @rate_limit(rate=2)
-def create_or_list_discount(request: HttpRequest) -> JsonResponse:
+def create_or_list_discount(
+    request: HttpRequest,
+) -> JsonResponse | StreamingHttpResponse:
     if request.method == "POST":
         return _create_discount(request)
     return _list_discounts(request)
@@ -30,6 +35,7 @@ def update_or_delete_discount(
     return _delete_discount(request, discount_id)
 
 
+@limit_record_writes
 def _create_discount(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
 
@@ -52,8 +58,14 @@ def _create_discount(request: HttpRequest) -> JsonResponse:
             {"message": "Invalid Date Format"}, status=HTTPStatus.BAD_REQUEST
         )
 
+    memo = (payload.get("memo") or "").strip()
+    if len(memo) > MEMO_MAX_LENGTH:
+        return JsonResponse(
+            {"message": _MEMO_TOO_LONG_MESSAGE}, status=HTTPStatus.BAD_REQUEST
+        )
+
     discount = HandlingFeeDiscountRecord.objects.create(
-        owner=request.user, date=date, amount=amount, memo=payload.get("memo", "")
+        owner=request.user, date=date, amount=amount, memo=memo
     )
     return JsonResponse(
         {
@@ -65,13 +77,13 @@ def _create_discount(request: HttpRequest) -> JsonResponse:
     )
 
 
-def _list_discounts(request: HttpRequest) -> JsonResponse:
-    discounts = (
+def _list_discounts(request: HttpRequest) -> StreamingHttpResponse:
+    return stream_json_list(
+        "data",
         HandlingFeeDiscountRecord.objects.filter(owner=request.user)
-        .values("id", "date", "amount", "memo")
         .order_by("-date", "-created_at")
+        .values("id", "date", "amount", "memo"),
     )
-    return JsonResponse({"data": list(discounts)})
 
 
 def _update_discount(request: HttpRequest, discount_id: str | int) -> JsonResponse:
@@ -87,6 +99,12 @@ def _update_discount(request: HttpRequest, discount_id: str | int) -> JsonRespon
         return JsonResponse(
             {"message": "Amount must be positive"}, status=HTTPStatus.BAD_REQUEST
         )
+    if (memo := payload.get("memo")) is not None:
+        memo = memo.strip()
+        if len(memo) > MEMO_MAX_LENGTH:
+            return JsonResponse(
+                {"message": _MEMO_TOO_LONG_MESSAGE}, status=HTTPStatus.BAD_REQUEST
+            )
 
     discount = HandlingFeeDiscountRecord.objects.get(
         pk=int(discount_id), owner=request.user
@@ -95,7 +113,7 @@ def _update_discount(request: HttpRequest, discount_id: str | int) -> JsonRespon
         discount.date = date
     if amount is not None:
         discount.amount = amount
-    if (memo := payload.get("memo")) is not None:
+    if memo is not None:
         discount.memo = memo
     discount.save()
 

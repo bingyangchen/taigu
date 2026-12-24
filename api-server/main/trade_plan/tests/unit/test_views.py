@@ -119,10 +119,19 @@ class TestTradePlanViews:
         request.user = user  # type: ignore
 
         response = list_trade_plans(request)
-        data = json.loads(response.content)
+        data = json.loads(response.getvalue())
 
         assert response.status_code == 200
-        assert data["data"][0]["id"] == plan.id
+        assert data["data"] == [
+            {
+                "id": plan.id,
+                "sid": "2330",
+                "company_name": "台積電",
+                "plan_type": "buy",
+                "target_price": 500.0,
+                "target_quantity": 1000,
+            }
+        ]
 
     @pytest.mark.scenario("PLAN-R9.1", "PLAN-R9.2")
     def test_update_trade_plan_success(
@@ -214,7 +223,7 @@ class TestTradePlanViews:
         response = list_trade_plans(request)
 
         assert response.status_code == 200
-        assert json.loads(response.content)["data"] == []
+        assert json.loads(response.getvalue())["data"] == []
 
     @pytest.mark.scenario("PLAN-R1.2")
     def test_update_leaves_other_users_plan_unchanged(

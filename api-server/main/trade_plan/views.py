@@ -2,7 +2,8 @@ import json
 from http import HTTPStatus
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.http import HttpRequest, JsonResponse
+from django.db.models import F
+from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from main.billing.services.entitlements import (
@@ -10,13 +11,16 @@ from main.billing.services.entitlements import (
     assert_can_create_trade_plan,
 )
 from main.core.decorators.auth import require_login
-from main.core.decorators.rate_limit import rate_limit
+from main.core.decorators.rate_limit import limit_record_writes, rate_limit
+from main.core.streaming import stream_json_list
 from main.market.models import Security
 from main.trade_plan.models import TradePlan
 
 
 @require_http_methods(["GET", "POST"])
-def create_or_list_trade_plans(request: HttpRequest) -> JsonResponse:
+def create_or_list_trade_plans(
+    request: HttpRequest,
+) -> JsonResponse | StreamingHttpResponse:
     if request.method == "GET":
         return list_trade_plans(request)
     return create_trade_plan(request)
@@ -25,6 +29,7 @@ def create_or_list_trade_plans(request: HttpRequest) -> JsonResponse:
 @require_POST
 @require_login
 @rate_limit(rate=1)
+@limit_record_writes
 def create_trade_plan(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
 
@@ -79,29 +84,17 @@ def create_trade_plan(request: HttpRequest) -> JsonResponse:
 @require_GET
 @require_login
 @rate_limit(rate=2)
-def list_trade_plans(request: HttpRequest) -> JsonResponse:
-    if sids := [
-        sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid
-    ]:
-        query_set = request.user.trade_plans.filter(security_id__in=sids)
-    else:
-        query_set = request.user.trade_plans.all()
-
-    query_set = query_set.select_related("security")
-    return JsonResponse(
-        {
-            "data": [
-                {
-                    "id": plan.pk,
-                    "sid": plan.security_id,
-                    "company_name": plan.security.name,
-                    "plan_type": plan.plan_type,
-                    "target_price": plan.target_price,
-                    "target_quantity": plan.target_quantity,
-                }
-                for plan in query_set
-            ]
-        }
+def list_trade_plans(request: HttpRequest) -> StreamingHttpResponse:
+    return stream_json_list(
+        "data",
+        request.user.trade_plans.values(
+            "id",
+            "plan_type",
+            "target_price",
+            "target_quantity",
+            sid=F("security_id"),
+            company_name=F("security__name"),
+        ),
     )
 
 

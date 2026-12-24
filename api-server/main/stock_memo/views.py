@@ -8,14 +8,23 @@ from django.views.decorators.http import require_GET, require_POST
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
 from main.market.models import Security
-from main.stock_memo.models import StockMemo
+from main.stock_memo.models import NOTE_MAX_LENGTH, StockMemo
+
+# The response holds every material fact of each stock, so its size grows with the
+# number of stocks.
+_MAX_COMPANY_INFO_SIDS = 10
 
 
 @require_POST
 @require_login
 @rate_limit(rate=1, capacity=5)
 def update_or_create_stock_memo(request: HttpRequest, sid: str) -> JsonResponse:
-    note = json.loads(request.body)["note"] or ""
+    note = (json.loads(request.body)["note"] or "").strip()
+    if len(note) > NOTE_MAX_LENGTH:
+        return JsonResponse(
+            {"message": f"筆記不能超過 {NOTE_MAX_LENGTH:,} 個字。"},
+            status=HTTPStatus.BAD_REQUEST,
+        )
 
     try:
         security = Security.objects.get(pk=sid)
@@ -45,6 +54,11 @@ def list_company_info(request: HttpRequest) -> JsonResponse:
     if not sids:
         return JsonResponse(
             {"message": "sids is required."}, status=HTTPStatus.BAD_REQUEST
+        )
+    if len(sids) > _MAX_COMPANY_INFO_SIDS:
+        return JsonResponse(
+            {"message": f"sids must not list more than {_MAX_COMPANY_INFO_SIDS}."},
+            status=HTTPStatus.BAD_REQUEST,
         )
 
     security_query_set = Security.objects.prefetch_related("material_facts").filter(

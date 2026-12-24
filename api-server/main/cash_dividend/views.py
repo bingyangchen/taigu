@@ -3,7 +3,8 @@ from datetime import datetime
 from http import HTTPStatus
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.http import HttpRequest, JsonResponse
+from django.db.models import F
+from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_http_methods
 
 from main.billing.services.entitlements import (
@@ -12,53 +13,34 @@ from main.billing.services.entitlements import (
 )
 from main.cash_dividend.models import CashDividendRecord
 from main.core.decorators.auth import require_login
-from main.core.decorators.rate_limit import rate_limit
+from main.core.decorators.rate_limit import limit_record_writes, rate_limit
+from main.core.streaming import stream_json_list
 from main.market.models import Security
 
 
 @require_login
 @rate_limit(rate=2)
 @require_http_methods(["GET", "POST"])
-def create_or_list(request: HttpRequest) -> JsonResponse:
+def create_or_list(request: HttpRequest) -> JsonResponse | StreamingHttpResponse:
     if request.method == "GET":
         return _list(request)
     return _create(request)
 
 
-def _list(request: HttpRequest) -> JsonResponse:
-    deal_times = json.loads(request.GET.get("deal_times", "[]"))  # type: ignore
-    sids = json.loads(request.GET.get("sids", "[]"))  # type: ignore
-    if deal_times or sids:
-        if deal_times and sids:
-            query_set = request.user.cash_dividend_records.filter(
-                deal_time__in=deal_times
-            ).filter(security_id__in=sids)
-        elif not deal_times:
-            query_set = request.user.cash_dividend_records.filter(security_id__in=sids)
-        else:
-            query_set = request.user.cash_dividend_records.filter(
-                deal_time__in=deal_times
-            )
-    else:
-        query_set = request.user.cash_dividend_records.all()
-
-    query_set = query_set.select_related("security").order_by("-deal_time")
-    return JsonResponse(
-        {
-            "data": [
-                {
-                    "id": record.pk,
-                    "deal_time": record.deal_time,
-                    "sid": record.security_id,
-                    "company_name": record.security.name,
-                    "cash_dividend": record.cash_dividend,
-                }
-                for record in query_set
-            ]
-        }
+def _list(request: HttpRequest) -> StreamingHttpResponse:
+    return stream_json_list(
+        "data",
+        request.user.cash_dividend_records.order_by("-deal_time").values(
+            "id",
+            "deal_time",
+            "cash_dividend",
+            sid=F("security_id"),
+            company_name=F("security__name"),
+        ),
     )
 
 
+@limit_record_writes
 def _create(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
 

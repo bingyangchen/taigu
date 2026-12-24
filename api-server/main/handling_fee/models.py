@@ -9,6 +9,8 @@ from django.db.models import (
 from main.account.models import User
 from main.core.models import CreateUpdateDateModel
 
+MEMO_MAX_LENGTH = 100
+
 
 class HandlingFeeDiscountRecord(CreateUpdateDateModel):
     owner: User = ForeignKey(  # type: ignore

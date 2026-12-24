@@ -1,5 +1,6 @@
 import json
 from datetime import date, datetime
+from typing import Any
 from unittest.mock import Mock, patch
 
 import pytest
@@ -26,6 +27,8 @@ _TRADE_PAYLOAD = {
     "deal_quantity": 1000,
     "handling_fee": 50,
 }
+
+_SCENARIO_R19_2 = pytest.mark.scenario("REC-R19.2")
 
 
 @pytest.mark.django_db
@@ -89,10 +92,9 @@ class TestTradeRecordListView:
 
         response = list_view(request)
 
-        assert isinstance(response, JsonResponse)
         assert response.status_code == 200
 
-        data = json.loads(response.content)
+        data = json.loads(response.getvalue())
         assert data["last_revision"] == 0
         assert data["deletes"] == []
         assert data["is_full_snapshot"] is True
@@ -132,140 +134,150 @@ class TestTradeRecordListView:
 
         response = list_view(request)
 
-        updates = json.loads(response.content)["updates"]
+        updates = json.loads(response.getvalue())["updates"]
         assert [(row["deal_time"], row["deal_quantity"]) for row in updates] == [
             ("2024-05-02", -200),
             ("2024-04-01", 200),
             ("2024-03-01", 1000),
         ]
 
+    def _log_changes(
+        self,
+        user: User,
+        *changes: tuple[TradeRecord, DataChangeLog.Operation],
+        first_revision: int = 1,
+    ) -> None:
+        DataChangeLog.objects.bulk_create(
+            DataChangeLog(
+                user=user,
+                subject=DataChangeLog.Subject.TRADE_RECORD,
+                subject_id=str(record.pk),
+                revision=revision,
+                operation=operation,
+            )
+            for revision, (record, operation) in enumerate(changes, first_revision)
+        )
+
+    def _list_since(self, user: User, revision: int) -> dict[str, Any]:
+        request = RequestFactory().get(
+            "/api/trade-records/", {"since_revision": revision}
+        )
+        request.user = user
+        return json.loads(list_view(request).getvalue())
+
     @pytest.mark.scenario("REC-R19.1")
-    def test_list_incremental_records(
+    def test_list_changes_after_the_synced_revision(
+        self, user: User, trade_records: list[TradeRecord], securities: list[Security]
+    ) -> None:
+        updated, deleted = trade_records
+        unchanged = TradeRecord.objects.create(
+            owner=user,
+            security=securities[0],
+            deal_time=date(2023, 12, 3),
+            deal_price=100,
+            deal_quantity=1,
+            handling_fee=1,
+        )
+        self._log_changes(
+            user,
+            (unchanged, DataChangeLog.Operation.UPSERT),
+            (updated, DataChangeLog.Operation.UPSERT),
+            (deleted, DataChangeLog.Operation.DELETE),
+        )
+        deleted_id = deleted.pk
+        deleted.delete()
+
+        assert self._list_since(user, 1) == {
+            "last_revision": 3,
+            "updates": [
+                {
+                    "id": updated.pk,
+                    "deal_time": "2023-12-01",
+                    "sid": "1234",
+                    "company_name": "Company A",
+                    "deal_price": 100.5,
+                    "deal_quantity": 1000,
+                    "handling_fee": 50,
+                }
+            ],
+            "deletes": [deleted_id],
+            "is_full_snapshot": False,
+        }
+
+    def test_list_no_changes_when_already_synced(
+        self, user: User, trade_records: list[TradeRecord]
+    ) -> None:
+        self._log_changes(user, (trade_records[0], DataChangeLog.Operation.UPSERT))
+
+        assert self._list_since(user, 1) == {
+            "last_revision": 1,
+            "updates": [],
+            "deletes": [],
+            "is_full_snapshot": False,
+        }
+
+    @pytest.mark.parametrize(
+        ("first_revision", "since_revision"),
+        [
+            pytest.param(1, 0, id="never synced", marks=_SCENARIO_R19_2),
+            pytest.param(5, 0, id="never synced and early changes deleted"),
+            pytest.param(5, 3, id="synced change deleted"),
+            pytest.param(1, 9, id="ahead of the server"),
+        ],
+    )
+    def test_list_every_record_when_the_synced_change_is_not_in_the_log(
         self,
-        request_factory: RequestFactory,
         user: User,
         trade_records: list[TradeRecord],
+        first_revision: int,
+        since_revision: int,
     ) -> None:
-        DataChangeLog.objects.create(
-            user=user,
-            subject=DataChangeLog.Subject.TRADE_RECORD,
-            subject_id=str(trade_records[0].pk),
-            revision=1,
-            operation=DataChangeLog.Operation.UPSERT,
+        """Changes alone would miss the record that is not in the log."""
+        self._log_changes(
+            user,
+            (trade_records[0], DataChangeLog.Operation.UPSERT),
+            first_revision=first_revision,
         )
-        DataChangeLog.objects.create(
-            user=user,
-            subject=DataChangeLog.Subject.TRADE_RECORD,
-            subject_id=str(trade_records[1].pk),
-            revision=2,
-            operation=DataChangeLog.Operation.DELETE,
-        )
-        request = request_factory.get("/api/trade-records/?since_revision=0")
-        request.user = user
 
-        response = list_view(request)
+        data = self._list_since(user, since_revision)
 
-        data = json.loads(response.content)
-        assert data["last_revision"] == 2
-        assert data["is_full_snapshot"] is False
-        assert [record["id"] for record in data["updates"]] == [trade_records[0].pk]
-        assert data["deletes"] == [trade_records[1].pk]
-
-    def test_list_incremental_skips_cursor_record(
-        self,
-        request_factory: RequestFactory,
-        user: User,
-        trade_records: list[TradeRecord],
-    ) -> None:
-        DataChangeLog.objects.create(
-            user=user,
-            subject=DataChangeLog.Subject.TRADE_RECORD,
-            subject_id=str(trade_records[0].pk),
-            revision=1,
-            operation=DataChangeLog.Operation.UPSERT,
-        )
-        DataChangeLog.objects.create(
-            user=user,
-            subject=DataChangeLog.Subject.TRADE_RECORD,
-            subject_id=str(trade_records[1].pk),
-            revision=2,
-            operation=DataChangeLog.Operation.UPSERT,
-        )
-        request = request_factory.get("/api/trade-records/?since_revision=1")
-        request.user = user
-
-        response = list_view(request)
-
-        data = json.loads(response.content)
-        assert data["last_revision"] == 2
-        assert data["is_full_snapshot"] is False
-        assert [record["id"] for record in data["updates"]] == [trade_records[1].pk]
+        assert data["last_revision"] == first_revision
+        assert data["is_full_snapshot"] is True
         assert data["deletes"] == []
+        assert {row["id"] for row in data["updates"]} == {
+            record.pk for record in trade_records
+        }
 
-    def test_list_incremental_returns_empty_when_cursor_is_latest(
-        self,
-        request_factory: RequestFactory,
-        user: User,
-        trade_records: list[TradeRecord],
+    def test_list_every_record_when_the_user_has_no_log(
+        self, user: User, trade_records: list[TradeRecord]
     ) -> None:
-        DataChangeLog.objects.create(
-            user=user,
-            subject=DataChangeLog.Subject.TRADE_RECORD,
-            subject_id=str(trade_records[0].pk),
-            revision=1,
-            operation=DataChangeLog.Operation.UPSERT,
-        )
-        request = request_factory.get("/api/trade-records/?since_revision=1")
-        request.user = user
+        data = self._list_since(user, 3)
 
-        response = list_view(request)
-
-        data = json.loads(response.content)
-        assert data["last_revision"] == 1
-        assert data["is_full_snapshot"] is False
-        assert data["updates"] == []
-        assert data["deletes"] == []
-
-    def test_list_incremental_returns_full_snapshot_when_logs_were_pruned(
-        self,
-        request_factory: RequestFactory,
-        user: User,
-        trade_records: list[TradeRecord],
-    ) -> None:
-        DataChangeLog.objects.create(
-            user=user,
-            subject=DataChangeLog.Subject.TRADE_RECORD,
-            subject_id=str(trade_records[0].pk),
-            revision=5,
-            operation=DataChangeLog.Operation.UPSERT,
-        )
-        request = request_factory.get("/api/trade-records/?since_revision=3")
-        request.user = user
-
-        response = list_view(request)
-
-        data = json.loads(response.content)
-        assert data["last_revision"] == 5
+        assert data["last_revision"] == 0
         assert data["is_full_snapshot"] is True
         assert len(data["updates"]) == 2
-        assert data["deletes"] == []
 
-    def test_list_incremental_returns_full_snapshot_when_no_logs_exist(
+    @pytest.mark.parametrize(
+        ("changes_behind", "is_full_snapshot"), [(1000, False), (1001, True)]
+    )
+    def test_list_every_record_when_too_many_changes_behind(
         self,
-        request_factory: RequestFactory,
         user: User,
         trade_records: list[TradeRecord],
+        changes_behind: int,
+        is_full_snapshot: bool,
     ) -> None:
-        request = request_factory.get("/api/trade-records/?since_revision=3")
-        request.user = user
+        self._log_changes(
+            user,
+            *[(trade_records[0], DataChangeLog.Operation.UPSERT)]
+            * (changes_behind + 1),
+        )
 
-        response = list_view(request)
+        data = self._list_since(user, 1)
 
-        data = json.loads(response.content)
-        assert data["last_revision"] == 3
-        assert data["is_full_snapshot"] is True
-        assert len(data["updates"]) == 2
-        assert data["deletes"] == []
+        assert data["last_revision"] == changes_behind + 1
+        assert data["is_full_snapshot"] is is_full_snapshot
+        assert len(data["updates"]) == (2 if is_full_snapshot else 1)
 
     @patch("main.core.decorators.auth.require_login")
     def test_list_unauthorized_user(

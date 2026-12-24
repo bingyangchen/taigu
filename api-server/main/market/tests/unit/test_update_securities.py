@@ -202,7 +202,7 @@ def test_renamed_security_reaches_synced_trade_records_and_search() -> None:
         )
     request = RequestFactory().get("/api/trade-records/")
     request.user = user
-    snapshot = json.loads(list_trade_records(request).content)
+    snapshot = json.loads(list_trade_records(request).getvalue())
     assert {row["company_name"] for row in snapshot["updates"]} == {"三晃", "台積電"}
 
     update_securities_on(

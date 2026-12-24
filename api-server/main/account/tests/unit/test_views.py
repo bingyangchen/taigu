@@ -1200,6 +1200,37 @@ class TestUpdateView:
         user.refresh_from_db()
         assert user.avatar_url is None
 
+    @pytest.mark.scenario("ACCT-R9.10")
+    def test_update_rejects_an_avatar_url_over_2048_characters(
+        self, request_obj: HttpRequest, user: User
+    ) -> None:
+        request_obj.method = "POST"
+        avatar_url = "https://example.com/".ljust(2049, "a")
+        request_obj._body = json.dumps(
+            {"username": "New Name", "avatar_url": avatar_url}
+        ).encode()
+
+        response = update(request_obj)
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {
+            "message": "頭像位置不能超過 2,048 個字。"
+        }
+        user.refresh_from_db()
+        assert user.username == "Test User"
+        assert user.avatar_url == "https://example.com/avatar.jpg"
+
+    def test_update_accepts_an_avatar_url_of_2048_characters(
+        self, request_obj: HttpRequest, user: User
+    ) -> None:
+        request_obj.method = "POST"
+        avatar_url = "https://example.com/".ljust(2048, "a")
+        request_obj._body = json.dumps({"avatar_url": avatar_url}).encode()
+
+        assert update(request_obj).status_code == 200
+        user.refresh_from_db()
+        assert user.avatar_url == avatar_url
+
     def test_update_multiple_fields(self, request_obj: HttpRequest, user: User) -> None:
         request_obj.method = "POST"
         body_data = json.dumps(
@@ -1412,7 +1443,7 @@ class TestLoginAccountFixes:
         assert user.avatar_url == "https://example.com/original.png"
 
     @pytest.mark.scenario("ACCT-R11.4", "ACCT-R11.6", "BILL-R2.5")
-    def test_binding_replaces_only_current_family_and_preserves_deadlines(
+    def test_binding_replaces_only_current_family_and_keeps_the_trial(
         self, google: FakeGoogle, user: User
     ) -> None:
         browser = self._make_browser(user)
@@ -1421,9 +1452,6 @@ class TestLoginAccountFixes:
         old_family = RefreshToken.objects.get(
             token_hash=hashlib.sha256(old_token.encode()).hexdigest()
         )
-        deadline = timezone.now() + timedelta(days=10)
-        old_family.expires_at = deadline
-        old_family.save()
         profile = ensure_billing_profile(user)
         trial_deadline = profile.trial_ends_at
         response = self._bind(browser)
@@ -1435,7 +1463,6 @@ class TestLoginAccountFixes:
         old_family.refresh_from_db()
         assert old_family.revoked_at is not None
         assert new_family.family_id != old_family.family_id
-        assert new_family.expires_at == deadline
         with pytest.raises(InvalidRefreshTokenError):
             rotate_refresh_token(old_token)
         assert rotate_refresh_token(new_token)
@@ -1443,6 +1470,24 @@ class TestLoginAccountFixes:
         assert other_browser.get("/api/account/me").status_code == 200
         profile.refresh_from_db()
         assert profile.trial_ends_at == trial_deadline
+
+    @pytest.mark.scenario("ACCT-R6.1")
+    def test_binding_with_a_replaced_refresh_token_ends_the_login(
+        self, google: FakeGoogle, user: User
+    ) -> None:
+        """Whoever holds the token that replaced it may have stolen the login."""
+        browser = self._make_browser(user)
+        other_browser = self._make_browser(user)
+        replacement = rotate_refresh_token(browser.cookies[REFRESH_COOKIE_NAME].value)
+
+        response = self._bind(browser)
+
+        assert response.status_code == 401
+        user.refresh_from_db()
+        assert user.oauth_id == "original_oauth_id"
+        with pytest.raises(InvalidRefreshTokenError):
+            rotate_refresh_token(replacement.refresh_token)
+        assert other_browser.post("/api/account/refresh-token").status_code == 200
 
     def test_binding_rolls_back_tokens_if_saving_identity_fails(
         self, google: FakeGoogle, user: User
