@@ -16,6 +16,7 @@ import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { updateAccountInfo } from "../../../redux/slices/AccountSlice";
 import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
+import { formatNumber } from "../../../utils/recordEditor";
 import { returnToSettings } from "../../../utils/router";
 import { countCharacters } from "../../../utils/text";
 import Util from "../../../utils/util";
@@ -27,7 +28,7 @@ const AVATAR_URL_MAX_LENGTH = 2048;
 function getUsernameProblem(trimmedUsername: string): string | null {
   const length = countCharacters(trimmedUsername);
   return length === 0 || length > USERNAME_MAX_LENGTH
-    ? "名字需為 1 到 64 個字。"
+    ? `名字需為 1 到 ${USERNAME_MAX_LENGTH} 個字。`
     : null;
 }
 
@@ -37,7 +38,7 @@ function getAvatarUrlProblem(trimmedAvatarUrl: string): string | null {
     return "頭像位置需為 http:// 或 https:// 開頭的網址。";
   }
   return countCharacters(trimmedAvatarUrl) > AVATAR_URL_MAX_LENGTH
-    ? "頭像位置不能超過 2,048 個字。"
+    ? `頭像位置不能超過 ${formatNumber(AVATAR_URL_MAX_LENGTH)} 個字。`
     : null;
 }
 

@@ -219,6 +219,19 @@ class TestCreateDiscountView:
         assert json.loads(response.content) == {"message": "備註不能超過 100 個字。"}
         assert not HandlingFeeDiscountRecord.objects.exists()
 
+    def test_create_discount_rejects_a_memo_that_is_not_text(
+        self, request_factory: RequestFactory, user: User
+    ) -> None:
+        request = request_factory.post(
+            "/api/handling-fee/discount/",
+            data={"date": "2026-10-21", "amount": 200, "memo": 123},
+            content_type="application/json",
+        )
+        request.user = user
+
+        assert _create_discount(request).status_code == 400
+        assert not HandlingFeeDiscountRecord.objects.exists()
+
     @pytest.mark.scenario("FEE-R13.1")
     def test_create_discount_after_free_quota_runs_out(self, user: User) -> None:
         BillingProfile.objects.create(
@@ -756,6 +769,23 @@ class TestUpdateDiscountView:
 
         assert response.status_code == 400
         assert json.loads(response.content) == {"message": "備註不能超過 100 個字。"}
+        discount.refresh_from_db()
+        assert (discount.amount, discount.memo) == (100, "Original memo")
+
+    def test_update_discount_rejects_a_memo_that_is_not_text(
+        self,
+        request_factory: RequestFactory,
+        user: User,
+        discount: HandlingFeeDiscountRecord,
+    ) -> None:
+        request = request_factory.put(
+            f"/api/handling-fee/discount/{discount.pk}/",
+            data={"amount": 300, "memo": 123},
+            content_type="application/json",
+        )
+        request.user = user
+
+        assert _update_discount(request, str(discount.pk)).status_code == 400
         discount.refresh_from_db()
         assert (discount.amount, discount.memo) == (100, "Original memo")
 

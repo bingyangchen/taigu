@@ -99,6 +99,16 @@ class TestStockMemoViews:
         assert json.loads(response.content) == {"message": "筆記不能超過 5,000 個字。"}
         assert StockMemo.objects.get().note == "等法說會"
 
+    def test_update_or_create_stock_memo_rejects_a_note_that_is_not_text(
+        self, request_obj: HttpRequest, security: Security
+    ) -> None:
+        request_obj._body = json.dumps({"note": 123}).encode()
+
+        response = update_or_create_stock_memo(request_obj, security.pk)
+
+        assert response.status_code == 400
+        assert not StockMemo.objects.exists()
+
     def test_update_or_create_stock_memo_unknown_security(
         self, request_obj: HttpRequest
     ) -> None:

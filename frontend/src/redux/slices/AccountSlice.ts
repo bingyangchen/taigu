@@ -95,13 +95,6 @@ export const changeAccountBinding = createAsyncThunk(
   },
 );
 
-export const login = createAsyncThunk(
-  "account/login",
-  async (requestBody: URLSearchParams): Promise<void> => {
-    await Api.sendRequest("account/login", "post", requestBody);
-  },
-);
-
 export const loginWithGoogle = createAsyncThunk(
   "account/loginWithGoogle",
   async (requestBody: URLSearchParams): Promise<void> => {
@@ -184,16 +177,6 @@ export const accountSlice = createSlice({
         state.isWaiting = false;
       })
       .addCase(changeAccountBinding.rejected, (state) => {
-        state.isWaiting = false;
-      })
-
-      .addCase(login.pending, (state) => {
-        state.isWaiting = true;
-      })
-      .addCase(login.fulfilled, (state) => {
-        state.isWaiting = false;
-      })
-      .addCase(login.rejected, (state) => {
         state.isWaiting = false;
       })
 

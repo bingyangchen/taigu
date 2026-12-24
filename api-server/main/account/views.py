@@ -46,6 +46,7 @@ from main.billing.services.entitlements import (
 )
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
+from main.core.text import clean_text
 from main.env import Env, env
 from main.origins import build_frontend_urls
 from main.usage.models import DailyActivity, Platform
@@ -396,13 +397,9 @@ def update(request: HttpRequest) -> JsonResponse:
                 )
             user.username = trimmed_username
         if (avatar_url := payload.get("avatar_url")) is not None:
-            trimmed_avatar_url = avatar_url.strip()
-            if len(trimmed_avatar_url) > AVATAR_URL_MAX_LENGTH:
-                return JsonResponse(
-                    {"message": f"頭像位置不能超過 {AVATAR_URL_MAX_LENGTH:,} 個字。"},
-                    status=HTTPStatus.BAD_REQUEST,
-                )
-            user.avatar_url = trimmed_avatar_url or None  # type: ignore
+            user.avatar_url = (  # type: ignore
+                clean_text(avatar_url, "頭像位置", AVATAR_URL_MAX_LENGTH) or None
+            )
         user.save()
         return JsonResponse(_serialize_account(user))
     except ValidationError as e:
