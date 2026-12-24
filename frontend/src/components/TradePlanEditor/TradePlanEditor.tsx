@@ -4,10 +4,10 @@ import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { createPlan, deletePlan, updatePlan } from "../../redux/slices/TradePlanSlice";
 import type { QuantityUnit, SelectedStock, TradePlan, TradeSide } from "../../types";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
+import { formatNumber } from "../../utils/number";
 import {
   calculateTradeAmount,
   calculateTrialFee,
-  formatNumber,
   formatQuantityFieldText,
   formatQuantityWithShares,
   formatQuantityWithUnit,

@@ -13,9 +13,9 @@ import {
 import type { CashDividendRecord, SelectedStock } from "../../types";
 import { getTodayDateString, isWeekend } from "../../utils/date";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
+import { formatNumber } from "../../utils/number";
 import {
   formatEditorDate,
-  formatNumber,
   formatRelativeEditorDate,
   getTotalCashDividend,
   makeSidHeldSharesMap,

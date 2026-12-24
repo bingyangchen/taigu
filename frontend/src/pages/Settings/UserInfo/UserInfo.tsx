@@ -16,7 +16,7 @@ import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { updateAccountInfo } from "../../../redux/slices/AccountSlice";
 import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
-import { formatNumber } from "../../../utils/recordEditor";
+import { formatNumber } from "../../../utils/number";
 import { returnToSettings } from "../../../utils/router";
 import { countCharacters } from "../../../utils/text";
 import Util from "../../../utils/util";

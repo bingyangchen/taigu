@@ -124,8 +124,8 @@ depends_on: []
 
 - 這個 plan 有三個 migration，把手續費折讓的 `memo`、個股筆記的 `note` 與問題回報的 `body` 從 `text` 改成 `varchar`，長度跟字數上限一樣，讓資料庫也擋下太長的文字。實作時要注意以下幾點：
   - 個股筆記的上限配合資料庫原本的長度，訂為 4,096 個字。Django 的 model 與 `0001_initial` 都寫 `text`，但在 dev 查到的 `note` 欄位實際上是 `varchar(4096)`，因為 2026-05-17 合併 migration 時，沒有改到當時已經存在的資料庫。Prod 的資料庫也是在那之前建立的，所以很可能也一樣。
-  - 不能用 Django 的 `AlterField` 改欄位，因為它產生的 SQL 帶有 `USING memo::varchar(100)` 這樣的型別轉換，在 dev 實測時，PostgreSQL 會把超過長度的內容截斷，而且不會報錯。
-  - 改用沒有 `USING` 的 `ALTER COLUMN ... TYPE`，這樣只要有內容超過上限，migration 就會失敗，部署也會停下來，prod 則繼續執行原本的後端。
+  - 先用沒有 `USING` 的 `ALTER COLUMN ... TYPE` 改型別，再執行 Django 的 `AlterField` 套用欄位的其他設定。不能直接用 `AlterField` 改型別，因為它產生的 SQL 帶有 `USING memo::varchar(100)` 這樣的型別轉換，在 dev 實測時，PostgreSQL 會把超過上限的內容截斷，而且不會報錯。
+  - 只要有內容超過上限，migration 就會失敗，部署也會停下來，prod 則繼續執行舊版後端。
   - 從 migration 執行完到新版後端上線之前，以及部署失敗、後端回到舊版時，使用者儲存超過 100 個字的手續費折讓備註會得到 500。因為新版後端同樣不接受這種備註，所以不另外處理。
 - 前端與後端哪一個先上線都可以：
   - 前端先上線時，前端擋下超過上限的文字，後端照舊接受。

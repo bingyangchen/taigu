@@ -29,6 +29,8 @@ class AlterFieldWithoutCast(AlterField):
     """
     An `AlterField` that fails the migration when a value is too long for the new type,
     instead of cutting it short. See "使用者能存多少資料" in docs/specs/architecture.md.
+
+    It changes the type before Django does, so nothing is left for Django's cast to cut.
     """
 
     def database_forwards(
@@ -45,3 +47,4 @@ class AlterFieldWithoutCast(AlterField):
             f"ALTER COLUMN {schema_editor.quote_name(field.column)} "
             f"TYPE {field.db_type(schema_editor.connection)}"
         )
+        super().database_forwards(app_label, schema_editor, from_state, to_state)

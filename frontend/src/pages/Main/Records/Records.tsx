@@ -30,11 +30,8 @@ import { updateHeaderTitle } from "../../../redux/slices/MainPageSlice";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
 import { getWeekdayName } from "../../../utils/date";
 import Env from "../../../utils/env";
-import {
-  formatNumber,
-  getTradeSide,
-  tradeSideToLabel,
-} from "../../../utils/recordEditor";
+import { formatNumber } from "../../../utils/number";
+import { getTradeSide, tradeSideToLabel } from "../../../utils/recordEditor";
 import Util from "../../../utils/util";
 import { useListViewSaving, useSavedListView } from "../useListViewHistory";
 import { calculateDaySubtotal, type DaySubtotal } from "./daySubtotal";

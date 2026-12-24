@@ -53,10 +53,6 @@ export function formatPercentage(rate: number): string {
   return `${formatNumber(rate * 100, 4)}%`;
 }
 
-export function formatNumber(value: number, maximumFractionDigits: number = 0): string {
-  return value.toLocaleString("en-US", { maximumFractionDigits });
-}
-
 /** Formats a stored price with every decimal it has, so a legacy price is shown as saved. */
 export function formatStoredPrice(price: number): string {
   return price.toLocaleString("en-US", { maximumFractionDigits: 20 });

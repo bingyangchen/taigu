@@ -15,9 +15,9 @@ import type { HandlingFeeDiscount } from "../../types";
 import { getTodayDateString } from "../../utils/date";
 import { getDiscountTitle } from "../../utils/handlingFeeDiscount";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
+import { formatNumber } from "../../utils/number";
 import {
   formatEditorDate,
-  formatNumber,
   formatRelativeEditorDate,
   parseNumberText,
 } from "../../utils/recordEditor";

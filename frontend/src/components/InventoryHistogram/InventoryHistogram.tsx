@@ -2,7 +2,8 @@ import type { EChartsOption } from "echarts";
 
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
 import type { InventoryLot } from "../../types";
-import { formatNumber, formatStoredPrice } from "../../utils/recordEditor";
+import { formatNumber } from "../../utils/number";
+import { formatStoredPrice } from "../../utils/recordEditor";
 import Chart from "../Chart/Chart";
 import { type InventoryBin, makeInventoryBins } from "./bins";
 

@@ -1,4 +1,4 @@
-import { formatNumber } from "./recordEditor";
+import { formatNumber } from "./number";
 
 /** Counts as "使用者能存多少資料" in docs/specs/architecture.md says. */
 export function countCharacters(text: string): number {
