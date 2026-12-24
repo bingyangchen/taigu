@@ -1241,11 +1241,12 @@ class TestUpdateView:
         assert user.username == "Test User"
         assert user.avatar_url == "https://example.com/avatar.jpg"
 
+    @pytest.mark.scenario("ACCT-R9.13")
     def test_update_accepts_an_avatar_url_of_2048_characters(
         self, request_obj: HttpRequest, user: User
     ) -> None:
         request_obj.method = "POST"
-        avatar_url = "https://example.com/".ljust(2048, "a")
+        avatar_url = "https://example.com/".ljust(2048, "圖")
         request_obj._body = json.dumps({"avatar_url": avatar_url}).encode()
 
         assert update(request_obj).status_code == 200

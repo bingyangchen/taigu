@@ -25,7 +25,7 @@ const NEW_AVATAR_URL = "https://example.com/new-avatar.png";
 const ACCOUNT: Account = { ...TEST_ACCOUNT, avatar_url: SAVED_AVATAR_URL };
 const GRAVATAR_ADDRESS = `https://www.gravatar.com/avatar/${MD5(ACCOUNT.email).toString()}`;
 const NAME_LENGTH_MESSAGE = "名字需為 1 到 64 個字。";
-const AVATAR_FORMAT_MESSAGE = "無效的頭像 URL，請檢查格式是否正確";
+const AVATAR_FORMAT_MESSAGE = "頭像位置需為 http:// 或 https:// 開頭的網址。";
 const CSRF_FAILED_MESSAGE = "無法完成操作，請重新整理後再試一次。";
 
 const user = userEvent.setup({ delay: null });
@@ -194,7 +194,7 @@ test("[ACCT-R9.10] rejects an avatar location over 2,048 characters", async () =
   expect(getUpdateBodies()).toEqual([]);
 });
 
-test("saves an avatar location of 2,048 Chinese and ASCII characters as typed", async () => {
+test("[ACCT-R9.13] saves an avatar location of 2,048 characters as typed", async () => {
   // Percent-encoding, as `URL.href` does, would make it several times longer.
   const typedUrl = "https://example.com/".padEnd(2048, "圖");
   await openUserInfo();

@@ -34,7 +34,7 @@ function getUsernameProblem(trimmedUsername: string): string | null {
 function getAvatarUrlProblem(trimmedAvatarUrl: string): string | null {
   if (trimmedAvatarUrl === "") return null;
   if (Util.validateAndSanitizeUrl(trimmedAvatarUrl) === null) {
-    return "無效的頭像 URL，請檢查格式是否正確";
+    return "頭像位置需為 http:// 或 https:// 開頭的網址。";
   }
   return countCharacters(trimmedAvatarUrl) > AVATAR_URL_MAX_LENGTH
     ? "頭像位置不能超過 2,048 個字。"
