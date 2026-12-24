@@ -491,7 +491,7 @@ Reverse-proxy 依來源 IP 限制所有 API request 的速度，其中登入（`
 Prod 的前端與後端屬於不同的 origin，所以 reverse-proxy 自己回應 request 時，要遵守以下規則，前端才能正確判斷發生了什麼事：
 
 - 拒絕 request 的回應（429，以及 request body 太大時的 413）都是帶有中文 `message` 的 JSON，也帶著跟後端一樣的 CORS header，之後增加其他拒絕 request 的規則時也要這樣做。少了 CORS header，前端就讀不到回應，會當成連不上後端（ACCT-R18）。
-- 瀏覽器送出的 CORS preflight（`OPTIONS`）由 reverse-proxy 直接回應，不計算次數，也不轉給後端。Preflight 得到 429 時，就算回應帶著 CORS header，瀏覽器也不會送出後面真正的 request，前端同樣會當成連不上後端。改變後端允許的 CORS header 或 method 時，reverse-proxy 的設定也要一起改。
+- 瀏覽器送出的 CORS preflight（`OPTIONS`）由 reverse-proxy 直接回應，不計算次數，也不轉給後端。這是因為 preflight 如果得到 429，就算回應帶著 CORS header，瀏覽器也不會送出後面真正的 request，前端同樣會當成連不上後端。改變後端允許的 origin、header 或 method 時，reverse-proxy 的設定也要一起改。
 - 連不上後端時回的 502 與 504 不加 CORS header，這樣前端才會當成連不上後端，照 ACCT-R18 自動再試。
 
 > 設計理由：這項限制設在 reverse-proxy，不設在 Cloudflare，因為 Cloudflare 的 Free 方案只能設一條 rate limiting rule，計算週期固定是 10 秒，各個 data center 也各自計算次數。也不設在後端，因為那樣每個被擋下的 request 還是會用掉一個 worker。完整討論見 [0029](../plans/archive/0029-limit-single-source-load.md)。
@@ -508,7 +508,7 @@ Prod 的前端與後端屬於不同的 origin，所以 reverse-proxy 自己回�
 
 新增存使用者資料的功能時，要遵守以下規則：
 
-- 使用者能自由輸入的文字都有字數上限，前端與後端用同一個上限（例如 ACCT-R9、FEE-R8、STOCK-R14 與 ISSUE-R2）。
+- 使用者能自由輸入的文字都有字數上限，前端與後端用同一個上限（例如 ACCT-R9、FEE-R8、STOCK-R14 與 ISSUE-R2）。前後的空白不算進字數時，後端儲存之前也要去掉這些空白，否則使用者不經過編輯器就能存下大量的空白。
 - 字數是文字裡 Unicode code point 的數量：中文字、英文字母、數字、標點、空白、換行與大部分的 emoji 都算 1 個字，由好幾個 code point 組成的 emoji 照組成的數量計算。前端不能用字串的 `length` 計算，因為 JavaScript 的 `length` 會把「😀」這類 emoji 算成 2 個字。
 - 使用者能一直新增的資料都有新增速度的上限，不只限制每秒的次數，也限制長時間累積下來的筆數（例如 REC-R30、ISSUE-R8 與 BILL-R18）。
 
