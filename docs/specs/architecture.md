@@ -306,7 +306,7 @@ flowchart TD
 
 ### 更換綁定的 Google 帳號時替換 Refresh Token Family
 
-更換綁定的 Google 帳號時，後端在同一個資料庫 transaction 內更新帳號資料、撤銷目前 refresh token 的舊 family，並建立沿用舊 family 到期時間的新 family。其他瀏覽器的 family 不變，access token 的驗證方式也不變。
+更換綁定的 Google 帳號時，後端在同一個資料庫 transaction 內更新帳號資料、撤銷目前 refresh token 的舊 family，並建立新的 family。其他瀏覽器的 family 不變，access token 的驗證方式也不變。
 
 > 設計理由：後端在更換綁定的 Google 帳號時建立新的 family，所以舊 family 的 refresh token 之後再被使用時，後端只撤銷已作廢的舊 family，不會連帶撤銷新 family 的 refresh token。完整討論見 [0005](../plans/archive/0005-login-account-fixes.md)。
 
@@ -520,7 +520,7 @@ Prod 的前端與後端屬於不同的 origin，所以 reverse-proxy 自己回�
 
 後端開始回傳之後，就不能再改 status code，所以讀到一半失敗時，後端會中斷回應。這時前端收到的是不完整的 JSON，會當成讀取失敗處理（見 REC-R29）。
 
-> 設計理由：回傳使用者全部資料的 endpoint 不分頁，因為前端要有全部的紀錄才能計算持股、績效與淨手續費，分頁之後前端還是得把每一頁都讀完。完整討論見 [0029](../plans/archive/0029-limit-single-source-load.md)。
+> 設計理由：回傳使用者全部資料的 endpoint 不分頁，因為前端要有全部的紀錄才能計算持股、績效與淨手續費，分頁之後前端還是得把每一頁都讀完。這些數字也沒有改由後端計算，因為這樣能省下的負擔不多：前端平常只向後端讀取有變動的交易紀錄，一台裝置第一次開啟 Taigu 時才會讀取全部。完整討論見 [0029](../plans/archive/0029-limit-single-source-load.md)。
 
 ## 前端
 

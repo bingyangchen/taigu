@@ -1411,7 +1411,7 @@ class TestLoginAccountFixes:
         assert user.username == "Original Name"
         assert user.avatar_url == "https://example.com/original.png"
 
-    @pytest.mark.scenario("ACCT-R11.4", "ACCT-R11.5", "ACCT-R11.6", "BILL-R2.5")
+    @pytest.mark.scenario("ACCT-R11.4", "ACCT-R11.6", "BILL-R2.5")
     def test_binding_replaces_only_current_family_and_preserves_deadlines(
         self, google: FakeGoogle, user: User
     ) -> None:

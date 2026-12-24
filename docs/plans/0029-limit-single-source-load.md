@@ -5,12 +5,14 @@ status: draft
 specs:
   - docs/specs/architecture.md
   - docs/specs/capabilities/account.md
+  - docs/specs/capabilities/admin.md
   - docs/specs/capabilities/billing.md
   - docs/specs/capabilities/handling-fees.md
   - docs/specs/capabilities/issue-reports.md
   - docs/specs/capabilities/records.md
   - docs/specs/capabilities/stock-details.md
   - docs/specs/capabilities/trade-plans.md
+  - docs/specs/capabilities/usage-stats.md
 depends_on: []
 ---
 
@@ -18,7 +20,7 @@ depends_on: []
 
 ## 目標
 
-一位使用者存了很多資料，或某個來源一直送 request 時，其他使用者用起來不會變慢。後端讀取使用者的資料時，用到的記憶體不再隨筆數增加；每位使用者新增資料的速度、每段文字的長度，以及每個來源 IP 送 request 的速度也都有上限。正常使用 Taigu 時不會碰到這些上限，Standard 方案也維持不限筆數。
+一位使用者存了很多資料，或某個來源一直送 request 時，其他使用者用起來不會變慢。後端讀取使用者的資料時，用到的記憶體不再隨筆數增加；每位使用者新增資料的速度、每段文字的長度，以及每個來源 IP 送 request 的速度也都有上限。正常使用 Taigu 時不會碰到這些上限，Standard 方案也維持不限筆數。另外，持續使用 Taigu 的使用者不會再每 30 天被登出一次。
 
 ## 範圍
 
@@ -44,6 +46,7 @@ depends_on: []
 - Dev 的 nginx 也套用上面的速度與大小限制，但只限制 `/api`，因為 Vite 的 dev server 開一次頁面就會送出大量 request。
 - 後端因為 rate limit 回 429 時，`message` 從英文改成「操作太頻繁，請稍後再試。」，nginx 也用同一句。
 - 前端更新 access token，或在更新之前確認登入狀態時，如果得到 429，原本的操作就算失敗，失敗的原因用回應的 `message`（ACCT-R5），不再用「無法完成操作，請重新整理後再試一次。」，因為重新整理只會送出更多 request。
+- 登入狀態改成連續 30 天沒有使用才到期（ACCT-R5）。現在是從登入那天開始計算，每天都使用 Taigu 的人也會在第 30 天被登出。這一項跟限制用量無關，但它就寫在這個 plan 要改的 ACCT-R5 裡，而且不難改，所以一起做。
 - 更新隱私權政策（條文見「做法要點」）。
 
 ### 刻意不做的事
@@ -59,11 +62,14 @@ depends_on: []
 - 選項：
   1. 分頁。
   2. 維持一次回傳全部，但後端邊讀邊回傳。
+  3. 改由後端計算持股、績效與淨手續費，前端不再讀取全部的紀錄。
 - 取捨：
   - 前端要有全部的紀錄才能計算持股、績效與淨手續費，所以分頁之後，前端仍然要把每一頁都讀完。
   - 前端與後端不會同時上線，所以改成分頁時，後端還要保留一次回傳全部的舊格式，原本的問題也就還在。
   - 在隔離環境實測，邊讀邊回傳 30 萬筆交易紀錄只多用約 5 MB 記憶體，花的時間也比現在少。現在的做法則是筆數越多，用的記憶體越多。
-- 結論：維持一次回傳全部，改成邊讀邊回傳。
+  - 在 dev 用 1 萬筆交易紀錄實測，後端邊讀邊回傳全部的紀錄用掉約 22 ms 的 CPU 時間，後端自己讀出這些紀錄並算出庫存、投入成本與資本利得則約 9 ms。
+  - 前端平常只向後端讀取有變動的交易紀錄，一台裝置第一次開啟 Taigu 時才會讀取全部。改由後端計算的話，每次紀錄改變，後端都要重新計算，歷史紀錄頁的分頁與搜尋也要改由後端處理。
+- 結論：維持一次回傳全部，改成邊讀邊回傳。改由後端計算能省下的負擔不多，所以等到規劃 Mobile App 時，再決定要不要為了讓網頁與 app 共用同一份算法而改（見 roadmap 的「Mobile App」）。
 
 ### 限制使用者能存多少資料
 
@@ -97,6 +103,17 @@ depends_on: []
   - Cloudflare 新增 IP 範圍，而 nginx 沒有跟著更新時，從新範圍連進來的使用者會被當成同一個來源，所有人的 request 加在一起計算，很容易收到 429。
 - 結論：信任所有連線，並在 nginx 的設定檔用註解寫出理由。
 
+### 登入狀態什麼時候到期
+
+- 選項：
+  1. 從登入那天開始計算 30 天。
+  2. 從最後一次使用開始計算 30 天。
+  3. 照選項 2 計算，另外限制從登入那天開始最多能維持多久，例如一年。
+- 取捨：
+  - 選項 1 會讓每天都使用 Taigu 的人也每 30 天被登出一次，選項 3 只是把間隔拉長。
+  - Refresh token 遭竊時，選項 1 最多讓偷走的人用 30 天。選項 2 要靠 ACCT-R6 發現：偷走的人用過之後，只要使用者 30 天內在原本的瀏覽器再開啟 Taigu，後端就會讓這次登入發出過的所有 refresh token 都失效。如果使用者連續 30 天沒有在那個瀏覽器使用 Taigu，偷走的人就可以一直維持登入。
+- 結論：開發者決定用選項 2，因為持續使用 Taigu 的人不應該被登出。
+
 ## 做法要點
 
 - 這個 plan 沒有 migration。
@@ -109,6 +126,11 @@ depends_on: []
   - `rate_limit` 的 key 要加上 `rate` 與 `capacity`，同一個函式才能疊兩個 `rate_limit`，例如 `create_trade_plan`。現在的 key 由 HTTP method、函式名稱與使用者組成，兩個限制會共用同一份次數。在 dev 用現在的 key 實測，每秒限制放在外層時，所有 request 都得到 429；放在內層時，新的限制沒有作用。
   - 改好 key 之後，把每秒限制放在外層，這樣被每秒限制擋下的 request 就不會用掉 REC-R30 的次數。
 - 送出問題回報與要求訂閱的函式不用疊兩個 `rate_limit`，直接把現有的每秒限制換成新的限制，因為新的限制更嚴。
+- 實作 ACCT-R5 與 ACCT-R6 時：
+  - `rotate_refresh_token` 與 `replace_refresh_token` 都不再沿用舊 token 的 `expires_at`，`_create_refresh_token` 的 `expires_at` 參數也就可以拿掉。
+  - `rotate_refresh_token` 要先檢查 token 有沒有過期，再檢查有沒有被重複使用，因為 `cleanup_expired_refresh_tokens` 每天才刪除一次過期的 token。照現在的順序，後端收到已經替換掉又過期的 token 時，如果它還沒被刪除，就會讓同一次登入的 refresh token 都失效；如果已經刪除，就只會拒絕。
+  - 上線前就登入的使用者不用另外處理，前端下一次更新 access token 時，後端就會照新的規則計算到期時間。
+  - `test_tokens.py` 與 `test_views.py` 現在有測試檢查到期時間不變，要改成新的規則。
 - 後端要先讀出最新的 `revision`，再開始讀交易紀錄。這樣即使兩者之間有其他裝置寫入，前端下次同步時也會再拿到那次變動。
 - 判斷前端落後幾筆變動時，用最新的 `revision` 減掉前端送來的 `since_revision` 就好，因為 `revision` 是連續的，不用先讀出 `DataChangeLog`。
 - 在隔離環境實測，如果後端回傳到一半時資料庫連線中斷，送出 request 的程式會收到不完整的回應，並丟出錯誤。
