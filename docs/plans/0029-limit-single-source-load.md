@@ -4,6 +4,7 @@ title: limit-single-source-load
 status: draft
 specs:
   - docs/specs/architecture.md
+  - docs/specs/capabilities/account.md
   - docs/specs/capabilities/billing.md
   - docs/specs/capabilities/handling-fees.md
   - docs/specs/capabilities/issue-reports.md
@@ -21,13 +22,14 @@ depends_on: []
 
 ## 範圍
 
-- 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的列表 endpoint 改成邊讀邊回傳（見 architecture.md 的「回傳使用者全部資料的 Endpoint」）。回應的 JSON 格式不變，前端不用改。
+- 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的列表 endpoint 改成邊讀邊回傳（見 architecture.md 的「回傳大量資料的 Endpoint」）。回應的 JSON 格式不變，前端不用改。
 - 移除列表 endpoint 上前端沒有用到的過濾參數：現金股利紀錄的 `deal_times` 與 `sids`，以及買賣計畫的 `sids`。
 - 前端同步交易紀錄時，如果落後超過 5,000 筆變動，後端改成回傳全部的交易紀錄。
 - 後端限制新增與編輯資料的速度（REC-R30），以及送出問題回報的速度（ISSUE-R8）。
 - 後端限制要求訂閱的速度（BILL-R18），因為每次要求訂閱都會新增一筆付款紀錄。
 - 手續費折讓的備註最多 100 個字（FEE-R8），個股筆記最多 5,000 個字（STOCK-R14），前端與後端都檢查。
-- 這三種文字的字數，前端與後端都照 architecture.md 的「使用者能存多少資料」計算，所以問題回報的編輯器也要改用這個算法，並在超過上限時寫出原因（ISSUE-R2）。
+- 使用者輸入的文字有幾個字，前端與後端都照 architecture.md 的「使用者能存多少資料」計算。問題回報的編輯器現在用的是另一種算法，所以要改過來，並在超過上限時寫出原因（ISSUE-R2）。
+- 「頭像位置」最多 2,048 個字（ACCT-R9），也就是資料庫現有欄位的長度。現在超過時後端會回 500。
 - `stock-memo/company-info` 一次最多查 10 檔股票，超過時後端回 400。
 - Reverse-proxy（nginx）依來源 IP 限制 API request 的速度，上限如下表。開始排隊之後，nginx 照「長時間平均」的速度把 request 依序轉給後端；超過「短時間內最多」時，nginx 直接回 429。
 
@@ -38,9 +40,11 @@ depends_on: []
   | 用 Google 帳號登入、換發 access token | 每秒 1 次 | 約 30 次 | 約第 10 次 |
 
 - Nginx 把 request body 的上限從預設的 1 MB 降到 64 KB。
-- Dev 的 nginx 也套用這兩種限制，但只限制 `/api`，因為 Vite 的 dev server 開一次頁面就會送出大量 request。
+- Prod 的 nginx 直接回應 CORS preflight，不轉給後端（見 architecture.md 的「Reverse-Proxy 對來源的限制」）。Dev 的前端與後端是同一個 origin，瀏覽器不會送 preflight，所以 dev 不用設定。
+- Dev 的 nginx 也套用上面的速度與大小限制，但只限制 `/api`，因為 Vite 的 dev server 開一次頁面就會送出大量 request。
 
 - 後端因為 rate limit 回 429 時，`message` 從英文改成「操作太頻繁，請稍後再試。」，nginx 也用同一句。
+- 前端換發 access token 得到 429 時，顯示回應的 `message`，不再顯示「無法完成操作，請重新整理後再試一次。」，因為重新整理只會送出更多 request。
 - 更新隱私權政策（條文見「做法要點」）。
 
 ### 刻意不做的事
@@ -101,10 +105,14 @@ depends_on: []
   - 前端先上線時，前端擋下超過上限的文字，後端照舊接受。
   - 後端先上線時，舊版前端會用 toast 顯示後端回的中文錯誤訊息，輸入的內容也會保留。
 - Merge 之前，先在 prod 查詢現有的手續費折讓的 `memo` 與個股筆記的 `note` 有沒有超過新的上限。如果有，既有的內容仍然讀得到，但使用者下次編輯時要先縮短才能儲存，所以要先告訴開發者，由開發者決定怎麼處理。
-- `rate_limit` 的 key 包含函式名稱，所以把每日的限制加在只處理新增或編輯的函式上（例如 `_create`），就會跟現有的每秒限制分開計算，也不會算進讀取列表的次數。
+- 實作 REC-R30 時，現有的每秒限制要保留，而且要注意以下幾點：
+  - 新的 `rate_limit` 加在只處理新增或編輯的函式上，例如 `_create`。加在同時處理讀取列表的函式上的話，讀取列表也會用掉次數。
+  - `rate_limit` 的 key 要加上 `rate` 與 `capacity`。現在的 key 只有函式名稱，所以同一個函式疊兩個 `rate_limit` 時（例如 `create_trade_plan`），兩個限制會共用同一份次數。在 dev 實測，每秒的限制放在外層時，所有 request 都得到 429；放在內層時，新的限制沒有作用。
+  - 疊兩個 `rate_limit` 時，每秒的限制放在外層，這樣被它擋下的 request 就不會用掉 REC-R30 的次數。
+- 問題回報與要求訂閱不用疊兩層，直接把現有的每秒限制換成新的限制，因為新的限制更嚴。
 - 後端要先讀出最新的 `revision`，再開始讀交易紀錄。這樣即使兩者之間有其他裝置寫入，前端下次同步時也會再拿到那次變動。
 - 判斷前端落後幾筆變動時，用最新的 `revision` 減掉前端送來的 `since_revision` 就好，因為 `revision` 是連續的，不用先讀出 `DataChangeLog`。
-- 在隔離環境實測，如果後端回傳到一半時資料庫連線中斷，送出 request 的程式會收到不完整的回應，而且知道這個 request 失敗了。
+- 在隔離環境實測，如果後端回傳到一半時資料庫連線中斷，送出 request 的程式會收到不完整的回應，並丟出錯誤。
 - Nginx 要維持預設的 `proxy_buffering on`，先把後端的回應收下來，再慢慢傳給使用者，這樣網路慢的使用者才不會一直佔住 worker。
 - 下面的 nginx 設定在隔離環境用 nginx 1.30.7 測過，可以直接當作起點：
 
@@ -125,15 +133,19 @@ depends_on: []
   limit_req zone=api burst=200 delay=100;
   error_page 413 @content_too_large;
   error_page 429 @too_many_requests;
+  if ($request_method = OPTIONS) { return 204; }
   ```
 
   - `map` 把同一個 IPv6 /64 網段當成同一個來源，因為電信業者通常會把整個 /64 分給同一戶。`(?s)` 不能拿掉，否則位址裡剛好有換行字元（0x0a）的 byte 時，regex 就比對不到。
   - 登入與換發 access token 的 `location` 要同時寫 `limit_req zone=api burst=200 delay=100` 與 `limit_req zone=session burst=30 delay=10`，因為 `location` 裡只要寫了 `limit_req`，就不會繼承 `server` 的 `limit_req`。
   - `@content_too_large` 與 `@too_many_requests` 回傳的 JSON 分別是 `{"message": "內容太長，無法儲存。"}` 與 `{"message": "操作太頻繁，請稍後再試。"}`。
   - 這兩種回應的 CORS header 要加上 `always`，否則 nginx 不會加在 4xx 的回應上。
+  - `if` 裡的 `return` 會在 `limit_req` 之前執行，所以 preflight 不會用掉次數。
+  - Preflight 的 CORS header 寫在 `server`，因為 `server` 裡的 `if` 不能寫 `add_header`。這些 header 的值要用 `map` 設成只有 `OPTIONS` 時才有值，其他時候是空字串，這樣 nginx 就不會加上這些 header。否則後端的回應會有兩份 CORS header，瀏覽器會拒絕這種回應。
+  - Preflight 的回應要跟現在 django-cors-headers 回的一樣，也就是允許的 origin、header、method、credentials 與 86,400 秒的 max age。
   - Dev 的 request 沒有 `CF-Connecting-IP`，這時 nginx 用連線本身的 IP。
 - 綠界的付款通知也算在「所有 API request」的限制裡，不另外排除，因為綠界不會在短時間內送出這麼多通知。
-- 隱私權政策要補上 IP 位址，因為 nginx 會用 IP 計算次數，現有的連線紀錄也已經有使用者的 IP。新的條文如下，並更新「最後更新日期」：
+- 隱私權政策要補上 IP 位址，因為 nginx 會用 IP 計算次數，現有的連線紀錄也已經有使用者的 IP。除了更新「最後更新日期」，還要加上以下條文：
   - 「個人資料之蒐集」的清單加上：「您連線到本網站時使用的 IP 位址。」
   - 「個人資料之使用」的清單加上：「限制同一個來源在短時間內送出的大量連線，以維護本網站的安全與穩定。」
   - 「個人資料之保存期間」加上一段：「本網站的主機會在連線紀錄中暫時保存 IP 位址，較舊的紀錄會被新的紀錄取代。」

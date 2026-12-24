@@ -112,7 +112,7 @@ Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 
 
 #### 只接受經過 Cloudflare 的連線
 
-`api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy，瀏覽器的 request 先到 Cloudflare 的節點，再由 Cloudflare 轉給 EC2。EC2 的 security group 只讓 Cloudflare 公布的 IP 範圍連到 80 與 443 port，所以 request 沒辦法繞過 Cloudflare 直接連到 reverse-proxy；Cloudflare 公布的 IP 範圍改變時，開發者要一起更新 security group。Reverse-proxy 取得來源 IP 的方式也以這條規則為前提（見「依來源 IP 的 Rate Limit」），所以要放寬這條規則的話，得先改掉那個方式。
+`api.taigu.tw` 的 DNS 紀錄開著 Cloudflare 的 proxy，瀏覽器的 request 先到 Cloudflare 的節點，再由 Cloudflare 轉給 EC2。EC2 的 security group 只讓 Cloudflare 公布的 IP 範圍連到 80 與 443 port，所以 request 沒辦法繞過 Cloudflare 直接連到 reverse-proxy；Cloudflare 公布的 IP 範圍改變時，開發者要一起更新 security group。Reverse-proxy 取得來源 IP 的方式也以這條規則為前提（見「Reverse-Proxy 對來源的限制」），所以要放寬這條規則的話，得先改掉那個方式。
 
 > 設計理由：`api.taigu.tw` 的 DNS 紀錄不改成 DNS only、讓瀏覽器直接連到 EC2，因為那樣 API 就沒有 Cloudflare 的 WAF，Cloudflare 也不再替 API 擋應用層的 DDoS 攻擊。代價是實測時，Cloudflare（Free 方案）把中華電信固網的 request 導到聖荷西的節點，每個 API request 都要往返美國一次，往返的時間遠多於後端處理 request 的時間；改用手機的行動網路連線時，Cloudflare 則把 request 導到台北的節點。完整討論見 [plan 0028](../plans/archive/0028-prod-oom-and-origin-access.md)。
 
@@ -478,21 +478,27 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 所有使用者共用同一台主機（見「Prod 的主機」），所以 reverse-proxy 與後端限制每個來源和每位使用者能用掉多少資源。這樣即使某位使用者存了很多資料，或某個來源一直送 request，其他使用者用起來也不會變慢。大量不同的 IP 同時送 request 的攻擊，不在這些限制處理的範圍內。
 
-### 依來源 IP 的 Rate Limit
+### Reverse-Proxy 對來源的限制
 
-Reverse-proxy 依來源 IP 限制所有 API request 的速度，其中登入（`google-login`）與換發 access token（`refresh-token`）的 endpoint 限制得更嚴。Request 送得太快時，reverse-proxy 先讓超出的 request 排隊，排不下時回 429，不會轉給後端。
+Reverse-proxy 依來源 IP 限制所有 API request 的速度，其中登入（`google-login`）與換發 access token（`refresh-token`）的 endpoint 限制得更嚴。Request 送得太快時，reverse-proxy 先讓超出的 request 排隊，排不下時回 429，不會轉給後端。Reverse-proxy 也只接受 64 KB 以內的 request body，某個 endpoint 需要更大的 body 時，只替那個 endpoint 提高上限。
 
-不用登入就能呼叫的 endpoint 只靠這一層限制，不能加上後端的 `rate_limit` decorator，因為 `rate_limit` 依使用者計算次數，所有還沒登入的人會共用同一份額度。新增這種 endpoint 時，如果處理一次要花很多資源，例如要等外部服務回應，就在 reverse-proxy 替它設更嚴的限制。
+同一個 IP 後面可能有很多使用者，例如同一個公司網路裡的人，所以依來源 IP 的上限要夠寬，讓他們同時正常使用也碰不到。這項限制只用來擋下異常大量的 request，每位使用者的額度仍由後端分開計算（見「需要登入的 Endpoint 的 Rate Limit」）。
+
+不用登入就能呼叫的 endpoint 只靠這項限制，不能加上後端的 `rate_limit` decorator，因為 `rate_limit` 依使用者計算次數，所有還沒登入的人會共用同一份額度。新增這種 endpoint 時，如果處理一次要花很多資源，例如要等外部服務回應，就在 reverse-proxy 替它設更嚴的限制。
 
 來源 IP 取自 Cloudflare 在 request 加上的 `CF-Connecting-IP` header，因為 reverse-proxy 收到的連線都來自 Cloudflare 的節點。
 
-Reverse-proxy 自己回的 429 與 413（request body 太大）都是帶有中文 `message` 的 JSON，也帶著跟後端一樣的 CORS header，之後增加其他由 reverse-proxy 回的錯誤時也要這樣做。Prod 的前端與後端屬於不同的 origin，少了 CORS header，前端就讀不到這些回應，會當成連不上後端（ACCT-R18）。
+Prod 的前端與後端屬於不同的 origin，所以 reverse-proxy 自己回應 request 時，要遵守以下規則，前端才能正確判斷發生了什麼事：
+
+- 拒絕 request 的回應（429，以及 request body 太大時的 413）都是帶有中文 `message` 的 JSON，也帶著跟後端一樣的 CORS header，之後增加其他拒絕 request 的規則時也要這樣做。少了 CORS header，前端就讀不到回應，會當成連不上後端（ACCT-R18）。
+- 瀏覽器送出的 CORS preflight（`OPTIONS`）由 reverse-proxy 直接回應，不計算次數，也不轉給後端。Preflight 得到 429 時，就算回應帶著 CORS header，瀏覽器也不會送出後面真正的 request，前端同樣會當成連不上後端。改變後端允許的 CORS header 或 method 時，reverse-proxy 的設定也要一起改。
+- 連不上後端時回的 502 與 504 不加 CORS header，這樣前端才會當成連不上後端，照 ACCT-R18 自動再試。
 
 > 設計理由：這項限制設在 reverse-proxy，不設在 Cloudflare，因為 Cloudflare 的 Free 方案只能設一條 rate limiting rule，計算週期固定是 10 秒，各個 data center 也各自計算次數。也不設在後端，因為那樣每個被擋下的 request 還是會用掉一個 worker。完整討論見 [0029](../plans/archive/0029-limit-single-source-load.md)。
 
 ### 需要登入的 Endpoint 的 Rate Limit
 
-需要登入、又有 rate limit 的 endpoint 都先確認登入狀態，再套用 rate limit，所以未登入的 request 在確認登入狀態時就得到 401，不會用掉 rate limit 的額度。
+需要登入、又有 rate limit 的 endpoint 都先確認登入狀態，再套用 rate limit，所以未登入的 request 在確認登入狀態時就得到 401，不會用掉後端 rate limit 的額度。
 
 > 設計理由：Rate limit 把同一個 endpoint、同一種 HTTP method 的未登入 request 都算在同一個 key，所以 rate limit 放在確認登入狀態之前的話，access token 過期的 request 會跟其他未登入的 request 共用額度，剛好有其他未登入的 request 用完額度時，這個 request 會得到 429，前端也不會更新 access token 再重送。沒有改成在遇到未登入的 request 時用 IP 當 key，因為同一個 IP 後面的使用者（例如同一個公司網路裡的人）仍會共用 rate limit 的額度，而且 access token 過期的 request 會先用掉一次額度、得到 401，更新 access token 之後重送時再用一次。完整討論見 [0001](../plans/archive/0001-oauth-state-check.md)。
 
@@ -502,19 +508,19 @@ Reverse-proxy 自己回的 429 與 413（request body 太大）都是帶有中�
 
 新增存使用者資料的功能時，要遵守以下規則：
 
-- 使用者能自由輸入的文字都有字數上限，前端與後端用同一個上限（例如 FEE-R8、STOCK-R14 與 ISSUE-R2）。
+- 使用者能自由輸入的文字都有字數上限，前端與後端用同一個上限（例如 ACCT-R9、FEE-R8、STOCK-R14 與 ISSUE-R2）。
 - 字數是文字裡 Unicode code point 的數量：中文字、英文字母、數字、標點、空白、換行與大部分的 emoji 都算 1 個字，由好幾個 code point 組成的 emoji 照組成的數量計算。前端不能用字串的 `length` 計算，因為 JavaScript 的 `length` 會把「😀」這類 emoji 算成 2 個字。
 - 使用者能一直新增的資料都有新增速度的上限，不只限制每秒的次數，也限制長時間累積下來的筆數（例如 REC-R30、ISSUE-R8 與 BILL-R18）。
-- Reverse-proxy 只接受 64 KB 以內的 request body。需要更大的 body 時，只替那個 endpoint 提高上限。
-- 一次可以查詢好幾檔股票的 endpoint，如果替每檔股票回傳很多資料，後端就限制一次能查幾檔，例如 `stock-memo/company-info`。
 
-### 回傳使用者全部資料的 Endpoint
+### 回傳大量資料的 Endpoint
+
+一次可以查詢好幾檔股票的 endpoint，如果替每檔股票回傳很多資料，後端就限制一次能查幾檔，例如 `stock-memo/company-info`。
 
 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的列表 endpoint 都會回傳使用者的全部資料。後端用 `StreamingHttpResponse` 邊從資料庫讀取邊回傳，不先把全部資料載入記憶體，所以不論使用者存了多少資料，讀取一次用到的記憶體都差不多。新增會回傳使用者全部資料的 endpoint 時也要這樣做。
 
 後端開始回傳之後，就不能再改 status code，所以讀到一半失敗時，後端會中斷回應。這時前端收到的是不完整的 JSON，會當成讀取失敗處理（見 REC-R29）。
 
-> 設計理由：這些 endpoint 不分頁，因為前端要有全部的紀錄才能計算持股、績效與淨手續費，分頁之後前端還是得把每一頁都讀完。完整討論見 [0029](../plans/archive/0029-limit-single-source-load.md)。
+> 設計理由：回傳使用者全部資料的 endpoint 不分頁，因為前端要有全部的紀錄才能計算持股、績效與淨手續費，分頁之後前端還是得把每一頁都讀完。完整討論見 [0029](../plans/archive/0029-limit-single-source-load.md)。
 
 ## 前端
 
