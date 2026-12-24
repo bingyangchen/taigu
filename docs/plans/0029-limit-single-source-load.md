@@ -129,6 +129,7 @@ depends_on: []
 - 送出問題回報與要求訂閱的函式不用疊兩個 `rate_limit`，直接把現有的每秒限制換成新的限制，因為新的限制更嚴。
 - 實作 ACCT-R5 與 ACCT-R6 時：
   - `rotate_refresh_token` 與 `replace_refresh_token` 都不再沿用舊 token 的 `expires_at`，`_create_refresh_token` 的 `expires_at` 參數也就可以拿掉。`test_tokens.py` 與 `test_views.py` 現在有測試檢查到期時間不變，要改成新的規則。
+  - `_get_refresh_token` 改成只找還沒過期的 token，`rotate_refresh_token` 與 `replace_refresh_token` 就不用各自檢查 token 有沒有過期。這樣後端收到過期的 token 時一律只拒絕，不會因為每天的 cron job 還沒刪除它，就讓同一次登入的 refresh token 都失效。
   - `change_google_binding` 因為 refresh token 已經失效而刪除登入 cookie 時，要像登出一樣呼叫 `revoke_refresh_token`，並補上測試。現在只刪除 cookie，沒有照 ACCT-R6 結束那次登入。
   - 上線前就登入的使用者不用另外處理，前端下一次更新 access token 時，後端就會照新的規則計算到期時間。如果舊的到期時間先到，使用者要多登入一次。
 - 後端要先讀出最新的 `revision`，再開始讀交易紀錄。這樣即使兩者之間有其他裝置寫入，前端下次同步時也會再拿到那次變動。

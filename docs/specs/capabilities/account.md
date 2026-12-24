@@ -166,7 +166,7 @@ Google 把使用者帶回登入頁、網址帶著授權結果之後，前端處�
 
 > 設計理由：如果從登入那天開始計算 30 天，或另外設總期限，每天使用 Taigu 的人都會定期被登出。代價是 refresh token 遭竊時，如果後端沒有機會照 ACCT-R6 結束那次登入，偷走的人可以一直維持登入。完整討論見 [0029](../../plans/archive/0029-limit-single-source-load.md)。
 
-登入狀態因為到期、舊的 refresh token 被重複使用，或瀏覽器的登入 cookie 被清除而結束後，前端下一次向後端讀寫資料時，先依 ACCT-R17 清除帳號資料，再依畫面所在的頁面處理：
+登入狀態會因為到期、舊的 refresh token 被重複使用，或瀏覽器的登入 cookie 被清除而結束。結束之後，後端會拒絕更新 access token 的 request，這時前端先依 ACCT-R17 清除帳號資料，再依畫面所在的頁面處理：
 
 - 在登入頁時，畫面留在登入頁，前端依 ACCT-R1 把使用者當成未登入。
 - 在其他頁面時，前端依 ACCT-R3 記住這次開啟的網址，並把畫面換到歡迎頁。
@@ -206,7 +206,9 @@ Google 把使用者帶回登入頁、網址帶著授權結果之後，前端處�
 
 ### ACCT-R6 舊的 Refresh Token 被重複使用時結束那次登入
 
-瀏覽器保存一份 refresh token，用來向後端取得新的 access token，以維持登入狀態。每個 refresh token 在發出 30 天後過期，之後後端就不認得它了。後端接受 refresh token 時，會發出新的 access token 與 refresh token，並讓舊的 refresh token 失效。收到已經失效的舊 refresh token 時，後端拒絕這次要求，並讓同一次登入發出過的所有 refresh token 都失效，使用那次登入的瀏覽器之後要重新登入。
+前端用 access token 向後端讀寫資料，每個 access token 在發出 15 分鐘後過期。過期之後，前端用瀏覽器保存的 refresh token 更新 access token，以維持登入狀態。每個 refresh token 在發出 30 天後過期，之後後端就查不到它屬於哪一次登入。
+
+後端接受 refresh token 時，會發出新的 access token 與 refresh token，並讓舊的 refresh token 失效。收到已經失效的舊 refresh token 時，後端拒絕這次要求，並讓同一次登入發出過的所有 refresh token 都失效，使用那次登入的瀏覽器之後要重新登入。
 
 同一個瀏覽器的多個 Taigu 分頁同時需要更新 access token 時，前端協調更新 access token 的操作，讓等待中的分頁使用更新後的登入狀態，不因正常的同時更新 access token 而觸發上述規則。更換綁定的 Google 帳號時替換 refresh token 的規則見 ACCT-R11。
 
@@ -389,7 +391,7 @@ Google 帶回授權結果（網址上的 `code`）時，前端把授權結果送
 - 從開始授權到回到 Taigu 不超過 10 分鐘。
 - 後端還沒處理過這次授權回到 Taigu 的網址。
 
-  只要後端處理過這次授權回到 Taigu 的其中一個網址，就算那個網址上的 `code` 被改成其他值，這次授權也算處理過。不過 access token 過期（見 ACCT-R5）時，後端在確認登入狀態時就拒絕這次 request，不會處理這個網址，所以前端更新 access token 並重送之後，後端照常處理。
+  只要後端處理過這次授權回到 Taigu 的其中一個網址，就算那個網址上的 `code` 被改成其他值，這次授權也算處理過。不過，後端因為 access token 過期（見 ACCT-R6）而拒絕 request 時，不算處理過這個網址。前端更新 access token 並重送 request 之後，後端照常處理這個網址。
 
 瀏覽器的 cookie 被清除時，這個瀏覽器之前開始的授權都會作廢，回到 Taigu 時都不符合上面的條件。
 
