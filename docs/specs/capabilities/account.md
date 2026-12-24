@@ -18,6 +18,7 @@ stateDiagram-v2
   logged_in --> logged_out: 登出
   logged_in --> logged_out: 前端連續 30 天沒有讀寫資料
   logged_in --> logged_out: 舊的 refresh token 被重複使用
+  logged_in --> logged_out: 瀏覽器的登入 cookie 被清除
 ```
 
 ## 需求
@@ -329,7 +330,7 @@ Google 把使用者帶回登入頁、網址帶著授權結果之後，前端處�
 
 使用者可以在帳號綁定頁（`/settings/account-binding`）選擇另一個還沒有綁定任何 Taigu 帳號的 Google 帳號，取代目前綁定的 Google 帳號。更換成功後，之後要用新的 Google 帳號登入，帳號的 Email 換成新 Google 帳號的 Email，名字與頭像依 ACCT-R15 取得，使用者改過的名字與頭像不會保留。
 
-更換綁定的 Google 帳號成功時，後端作廢目前瀏覽器這次登入的所有 refresh token，發出新的 access token 與 refresh token；使用者在目前瀏覽器維持登入，其他瀏覽器的登入也不受影響。
+更換綁定的 Google 帳號成功時，後端作廢目前瀏覽器這次登入的所有 refresh token，並發出新的 access token 與 refresh token。新的 refresh token 屬於新的一次登入，所以之後有人使用已經作廢的 refresh token 時，新的 refresh token 不會失效（見 ACCT-R6）。使用者在目前瀏覽器維持登入，其他瀏覽器的登入也不受影響。
 
 從 Google 回到帳號綁定頁之後，前端照下圖處理：
 
@@ -356,8 +357,8 @@ flowchart TD
 
 從 Google 回到帳號綁定頁時，後端只在這次授權通過 ACCT-R12 的檢查時才處理選到的帳號，沒有完成授權時的處理見 ACCT-R13，使用者取消授權時的處理見 ACCT-R14。授權完成後依選到的 Google 帳號處理：
 
-- 選到目前已綁定的帳號時，以黃色 toast 顯示「目前已綁定這個 Google 帳號，無需更換。」，帳號資料、refresh token 與登入到期時間都不變。
-- 選到已綁定其他 Taigu 帳號的帳號時，顯示「這個 Google 帳號已綁定其他 Taigu 帳號，請選擇其他帳號。」，帳號資料、refresh token 與登入到期時間都不變。
+- 選到目前已綁定的帳號時，以黃色 toast 顯示「目前已綁定這個 Google 帳號，無需更換。」，帳號資料與 refresh token 都不變。
+- 選到已綁定其他 Taigu 帳號的帳號時，顯示「這個 Google 帳號已綁定其他 Taigu 帳號，請選擇其他帳號。」，帳號資料與 refresh token 都不變。
 - 選到尚未綁定任何 Taigu 帳號的帳號時，完成更換綁定的 Google 帳號並顯示「成功綁定」。
 
 舊 Google 帳號再次登入時，後端依 ACCT-R2 建立新帳號，試用期依 BILL-R2 處理。
@@ -373,7 +374,7 @@ flowchart TD
 - ACCT-R11.3 選到目前綁定的 Google 帳號
   - 前提：使用者已自行修改名字與頭像，開啟帳號綁定頁。
   - 動作：開始更換綁定的帳號，選擇目前綁定的 Google 帳號並同意授權。
-  - 結果：以黃色 toast 顯示「目前已綁定這個 Google 帳號，無需更換。」，名字與頭像不被 Google 資料覆蓋，原本的 refresh token 與登入期限不變，網址不再帶有 Google 帶回的參數。
+  - 結果：以黃色 toast 顯示「目前已綁定這個 Google 帳號，無需更換。」，名字與頭像不被 Google 資料覆蓋，原本的 refresh token 不變，網址不再帶有 Google 帶回的參數。
 - ACCT-R11.4 更換綁定的 Google 帳號後作廢原本的 Refresh Token
   - 前提：使用者已登入，保存了目前瀏覽器更換綁定的 Google 帳號前的 refresh token。
   - 動作：更換綁定的 Google 帳號成功後，用更換綁定的 Google 帳號前的 refresh token 要求更新 access token。
