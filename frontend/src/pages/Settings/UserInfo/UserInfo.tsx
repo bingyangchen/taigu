@@ -31,13 +31,12 @@ function getUsernameProblem(trimmedUsername: string): string | null {
     : null;
 }
 
-function getAvatarUrlProblem(
-  trimmedAvatarUrl: string,
-  validatedAvatarUrl: string | null,
-): string | null {
+function getAvatarUrlProblem(trimmedAvatarUrl: string): string | null {
   if (trimmedAvatarUrl === "") return null;
-  if (validatedAvatarUrl === null) return "無效的頭像 URL，請檢查格式是否正確";
-  return countCharacters(validatedAvatarUrl) > AVATAR_URL_MAX_LENGTH
+  if (Util.validateAndSanitizeUrl(trimmedAvatarUrl) === null) {
+    return "無效的頭像 URL，請檢查格式是否正確";
+  }
+  return countCharacters(trimmedAvatarUrl) > AVATAR_URL_MAX_LENGTH
     ? "頭像位置不能超過 2,048 個字。"
     : null;
 }
@@ -63,8 +62,7 @@ function UserInfo() {
   const trimmedUsername = username.trim();
   const usernameProblem = getUsernameProblem(trimmedUsername);
   const trimmedAvatarUrl = avatarUrl.trim();
-  const validatedAvatarUrl = Util.validateAndSanitizeUrl(trimmedAvatarUrl);
-  const avatarUrlProblem = getAvatarUrlProblem(trimmedAvatarUrl, validatedAvatarUrl);
+  const avatarUrlProblem = getAvatarUrlProblem(trimmedAvatarUrl);
 
   useLayoutEffect(() => {
     dispatch(updateHeaderTitle("頭像與名字"));
@@ -110,10 +108,7 @@ function UserInfo() {
 
     try {
       await dispatch(
-        updateAccountInfo({
-          avatar_url: validatedAvatarUrl ?? "",
-          username: trimmedUsername,
-        }),
+        updateAccountInfo({ avatar_url: trimmedAvatarUrl, username: trimmedUsername }),
       ).unwrap();
     } catch {
       // The API layer reports a failed request with a toast; the input stays.
