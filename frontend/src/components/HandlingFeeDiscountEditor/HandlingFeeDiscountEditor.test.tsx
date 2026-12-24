@@ -177,6 +177,41 @@ test("[FEE-R8.2] blocks a date later than today", async () => {
   expect(mockSaveDiscount).not.toHaveBeenCalled();
 });
 
+test("[FEE-R8.6] saves a memo only once it has 100 characters or fewer", async () => {
+  renderDiscountEditor();
+  await user.type(field("折讓金額"), "200");
+  await user.click(field("備註（選填）"));
+  await user.paste("測".repeat(101));
+  expect(field("備註（選填）")).toHaveAccessibleDescription(
+    "備註不能超過 100 個字，目前 101 個字",
+  );
+
+  await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
+  expect(field("備註（選填）")).toHaveFocus();
+  expect(mockSaveDiscount).not.toHaveBeenCalled();
+
+  await user.keyboard("{End}{Backspace}");
+  await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
+  await screen.findByRole("heading", { name: "已新增折讓紀錄" });
+  expect(mockSaveDiscount).toHaveBeenCalledWith("create", {
+    date: "2026-10-21",
+    amount: 200,
+    memo: "測".repeat(100),
+  });
+});
+
+test("opens the step of a memo that is too long on the narrow page", async () => {
+  const record = { ...septemberDiscount, memo: "測".repeat(101) };
+  renderDiscountEditor({ isNarrow: true, record, discounts: [record] });
+  expect(summaryOf("金額與備註")).toContain("備註不能超過 100 個字，目前 101 個字");
+
+  await user.click(screen.getByRole("button", { name: "儲存變更" }));
+
+  expect(field("備註（選填）")).toBeVisible();
+  expect(field("備註（選填）")).toHaveFocus();
+  expect(mockSaveDiscount).not.toHaveBeenCalled();
+});
+
 test.each(DEVICE_CLOCKS)(
   "starts at Taiwan's today, which is not later than today ($timeZone, $time in Taiwan)",
   ({ timeZone, time }) => {

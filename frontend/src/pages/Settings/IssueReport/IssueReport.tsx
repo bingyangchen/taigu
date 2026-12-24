@@ -8,6 +8,7 @@ import { useAppDispatch } from "../../../redux/hooks";
 import { pushToast } from "../../../redux/slices/ToastSlice";
 import Api from "../../../utils/api";
 import { returnToSettings } from "../../../utils/router";
+import { getLengthProblem } from "../../../utils/text";
 import Util from "../../../utils/util";
 import styles from "./IssueReport.module.scss";
 
@@ -28,9 +29,9 @@ export function IssueReportEditor({
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
 
   const trimmedBody = body.trim();
-  const isDirty = trimmedBody.length > 0;
-  const canSubmit =
-    !isWaiting && trimmedBody.length > 0 && trimmedBody.length <= BODY_MAX_LENGTH;
+  const isDirty = trimmedBody !== "";
+  const bodyProblem = getLengthProblem("內容", trimmedBody, BODY_MAX_LENGTH);
+  const canSubmit = !isWaiting && isDirty && bodyProblem === null;
 
   const discardButtonProps: ButtonProps = {
     children: "取消",
@@ -50,6 +51,7 @@ export function IssueReportEditor({
         value={body}
         onChange={(event) => setBody((event.target as HTMLTextAreaElement).value)}
         placeholder="請描述你遇到的問題或建議。"
+        error={bodyProblem}
         autoFocus
       />
     </div>

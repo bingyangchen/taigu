@@ -17,8 +17,12 @@ import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import { returnToSettings } from "../../../utils/router";
+import { countCharacters } from "../../../utils/text";
 import Util from "../../../utils/util";
 import styles from "./UserInfo.module.scss";
+
+const USERNAME_MAX_LENGTH = 64;
+const AVATAR_URL_MAX_LENGTH = 2048;
 
 function UserInfo() {
   const savedAvatarUrl = useAppSelector((state) => state.account.avatar_url);
@@ -72,8 +76,8 @@ function UserInfo() {
   const handleClickSave = async (): Promise<void> => {
     const trimmedUsername = username.trim();
     if (
-      Array.from(trimmedUsername).length < 1 ||
-      Array.from(trimmedUsername).length > 64
+      trimmedUsername === "" ||
+      countCharacters(trimmedUsername) > USERNAME_MAX_LENGTH
     ) {
       dispatch(pushToast({ type: "error", text: "名字需為 1 到 64 個字。" }));
       return;
@@ -84,6 +88,13 @@ function UserInfo() {
       dispatch(
         pushToast({ type: "error", text: "無效的頭像 URL，請檢查格式是否正確" }),
       );
+      return;
+    }
+    if (
+      validatedAvatarUrl &&
+      countCharacters(validatedAvatarUrl) > AVATAR_URL_MAX_LENGTH
+    ) {
+      dispatch(pushToast({ type: "error", text: "頭像位置不能超過 2,048 個字。" }));
       return;
     }
 

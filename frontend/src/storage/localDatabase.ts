@@ -70,7 +70,7 @@ class TaiguDatabase extends Dexie {
 
 const database = new TaiguDatabase();
 const accountIdKey = "accountId";
-const tradeRecordsCacheVersion = 1;
+const tradeRecordsCacheVersion = 2;
 const tradeRecordsCacheVersionKey = "tradeRecordsCacheVersion";
 const tradeRecordsLastRevisionKey = "tradeRecordsLastRevision";
 

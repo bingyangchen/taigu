@@ -1,11 +1,13 @@
-import { ChangeEventHandler, useLayoutEffect, useRef } from "react";
+import { ChangeEventHandler, useId, useLayoutEffect, useRef } from "react";
 
+import NoticeText from "../NoticeText/NoticeText";
 import styles from "./AutoResizeTextarea.module.scss";
 
 interface Props {
   value: string;
   placeholder?: string;
   autoFocus?: boolean;
+  error?: string | null;
   onChange?: ChangeEventHandler;
 }
 
@@ -13,8 +15,10 @@ export default function AutoResizeTextarea({
   value,
   placeholder,
   autoFocus,
+  error,
   onChange,
 }: Props) {
+  const errorId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
@@ -35,12 +39,16 @@ export default function AutoResizeTextarea({
   }, [autoFocus]);
 
   return (
-    <textarea
-      className={styles.main}
-      value={value}
-      onChange={onChange ?? (() => {})}
-      placeholder={placeholder}
-      ref={textareaRef}
-    />
+    <div className={styles.main}>
+      <textarea
+        value={value}
+        onChange={onChange ?? (() => {})}
+        placeholder={placeholder}
+        ref={textareaRef}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
+      />
+      {error && <NoticeText notice={{ tone: "error", text: error }} id={errorId} />}
+    </div>
   );
 }

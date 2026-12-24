@@ -169,6 +169,19 @@ test("[ACCT-R9.4] rejects an avatar location that is not an http or https URL", 
   expect(getUpdateBodies()).toEqual([]);
 });
 
+test("[ACCT-R9.10] rejects an avatar location over 2,048 characters", async () => {
+  const longUrl = "https://example.com/".padEnd(2049, "a");
+  await openUserInfo();
+
+  await replaceText(nameField(), "測試");
+  fireEvent.change(avatarField(), { target: { value: longUrl } });
+  await save();
+
+  await expectErrorToast("頭像位置不能超過 2,048 個字。");
+  expectInputKept("測試", longUrl);
+  expect(getUpdateBodies()).toEqual([]);
+});
+
 test("[ACCT-R9.5] saves the name without its surrounding spaces", async () => {
   await openUserInfo();
 

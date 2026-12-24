@@ -343,9 +343,7 @@ export default class Api {
       { credentials: "include", cache: "no-store" },
     );
     if (current.ok) return true;
-    if (current.status !== 401) {
-      throw new ApiError({ message: CSRF_FAILED_MESSAGE }, current.status);
-    }
+    if (current.status !== 401) throw await Api.makeRefreshError(current);
     const response = await Api.fetchWithCsrf(
       "account/refresh-token",
       "post",
@@ -354,10 +352,19 @@ export default class Api {
       version,
     );
     if (response.status === 401) return false;
-    if (!response.ok) {
-      throw new ApiError({ message: CSRF_FAILED_MESSAGE }, response.status);
-    }
+    if (!response.ok) throw await Api.makeRefreshError(response);
     return true;
+  }
+
+  private static async makeRefreshError(response: Response): Promise<ApiError> {
+    // Too many requests (ACCT-R5) is the one reason that also explains why the
+    // user's own request failed.
+    const error =
+      response.status === 429 ? await response.json().catch(() => null) : null;
+    return new ApiError(
+      { message: error?.message ?? CSRF_FAILED_MESSAGE },
+      response.status,
+    );
   }
 
   private static async handleResponse(

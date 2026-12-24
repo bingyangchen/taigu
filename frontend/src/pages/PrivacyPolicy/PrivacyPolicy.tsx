@@ -14,7 +14,7 @@ export default function PrivacyPolicy() {
       />
       <LegalPageHeader className={styles.page_header} title="隱私權政策" />
       <div className={styles.body}>
-        <div className={styles.effective_date}>最後更新日期：2026/11/28</div>
+        <div className={styles.effective_date}>最後更新日期：2026/12/24</div>
         <h2>適用範圍</h2>
         <p>
           本隱私權政策適用於您在 Taigu
@@ -35,6 +35,7 @@ export default function PrivacyPolicy() {
             <li>
               您送出的問題回報內容、送出時使用本網站的方式，以及您的瀏覽器提供的瀏覽器與作業系統資訊（User-Agent）。
             </li>
+            <li>您連線到本網站時使用的 IP 位址。</li>
             <li>
               您訂閱 Standard
               方案時的付款紀錄，包括付款週期、金額、付款時間，以及綠界科技（ECPay）提供的交易編號。付款在綠界科技的付款頁完成，本網站會把您的帳號編號與付款金額提供給綠界科技，以對應這筆付款，但不會取得您完整的信用卡卡號。
@@ -49,12 +50,14 @@ export default function PrivacyPolicy() {
             <li>回應您的詢問或要求。</li>
             <li>與您聯繫，提供您最新的資訊或服務。</li>
             <li>統計本網站的使用情況，以改善本網站的服務。</li>
+            <li>限制同一個來源在短時間內送出的大量連線，以維護本網站的安全與穩定。</li>
           </ul>
         </p>
         <h2>個人資料之保存期間</h2>
         <p>
           本網站保存您使用本網站的日期與方式的紀錄，以及您送出的問題回報，直到您的帳號刪除為止。
         </p>
+        <p>本網站的主機會在連線紀錄中暫時保存 IP 位址，較舊的紀錄會被新的紀錄取代。</p>
         <p>
           本網站會在您的瀏覽器保存部分帳號資料，以減少每次開啟本網站時需要下載的資料。登出或確認登入失效時，會清除這些本機資料。
         </p>

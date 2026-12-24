@@ -49,6 +49,9 @@ export interface RecordsBackend {
 
   /** Deletes a trade record as a `delete trade-records/<id>` from another device does. */
   deleteTradeRecord: (id: number) => void;
+
+  /** With false, reading the trade records fails, while adding one still works. */
+  setTradeRecordsReadable: (isReadable: boolean) => void;
 }
 
 export function makeQuote(sid: string, close: number, fluctPrice = 0): StockInfo {
@@ -90,7 +93,12 @@ function stubRecordsBackend(
   const tradeRecords = [...(initial.tradeRecords ?? [])];
   const cashDividendRecords = [...(initial.cashDividendRecords ?? [])];
   const tradePlans = [...(initial.tradePlans ?? [])];
-  const changes: { revision: number; id: number; isDeleted: boolean }[] = [];
+  const changes = tradeRecords.map(({ id }, index) => ({
+    revision: index + 1,
+    id,
+    isDeleted: false,
+  }));
+  let areTradeRecordsReadable = true;
   const records: RecordsBackend = {
     tradeRecords,
     cashDividendRecords,
@@ -113,6 +121,9 @@ function stubRecordsBackend(
       tradeRecords.splice(index, 1);
       logChange(id, true);
     },
+    setTradeRecordsReadable: (isReadable) => {
+      areTradeRecordsReadable = isReadable;
+    },
   };
 
   const logChange = (id: number, isDeleted: boolean): void => {
@@ -123,9 +134,10 @@ function stubRecordsBackend(
     [...list].sort((a, b) => b.deal_time.localeCompare(a.deal_time) || b.id - a.id);
 
   backend.on("get", "trade-records", (request) => {
+    if (!areTradeRecordsReadable) return "network-error";
     const since = request.query.get("since_revision");
     const lastRevision = changes.length;
-    if (since === null) {
+    if (since === null || since === "0") {
       return {
         body: {
           last_revision: lastRevision,

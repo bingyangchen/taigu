@@ -10,7 +10,7 @@ import {
 } from "../../../testing/accountRecords";
 import { endRipples } from "../../../testing/animation";
 import { reloadApp } from "../../../testing/appEnvironment";
-import type { FetchStub } from "../../../testing/fetch";
+import { type FetchStub, TOO_MANY_REQUESTS } from "../../../testing/fetch";
 import {
   chooseStock,
   expandStep,
@@ -174,6 +174,83 @@ describe("adding records", () => {
     expect(editorWindow()).toBeInTheDocument();
     expectFilledTradeRecord();
     expect(rowTexts()).toEqual([]);
+  });
+});
+
+describe("too many requests", () => {
+  test("[REC-R30.1] keeps the editor open when too many records were added", async () => {
+    const { backend } = renderAppWithRecords("/records", { viewport: DESKTOP });
+    await waitForMainToLoad();
+
+    await openTradeRecordWindowFromSidebar();
+    await fillTradeRecord();
+    backend.on("post", "trade-records", TOO_MANY_REQUESTS);
+    await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      TOO_MANY_REQUESTS.body.message,
+    );
+    expect(editorWindow()).toBeInTheDocument();
+    expectFilledTradeRecord();
+  });
+
+  test("[REC-R30.3] keeps the record when it was edited too many times", async () => {
+    const { backend } = renderAppWithRecords("/records", {
+      viewport: DESKTOP,
+      ...REC_R15_1_RECORDS,
+    });
+    await waitForMainToLoad();
+
+    await openRow(/2317鴻海賣出/u);
+    await user.clear(field("成交單價"));
+    await user.type(field("成交單價"), "160");
+    backend.on("post", `trade-records/${SELL_2317.id}`, TOO_MANY_REQUESTS);
+    await user.click(screen.getByRole("button", { name: "儲存變更" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      TOO_MANY_REQUESTS.body.message,
+    );
+    expect(editorWindow()).toBeInTheDocument();
+    expect(field("成交單價")).toHaveValue("160");
+    await pressBack();
+    const discard = await screen.findByRole("dialog", { name: "捨棄變更？" });
+    await user.click(within(discard).getByRole("button", { name: "捨棄變更" }));
+    await waitFor(() => expect(rowTexts()).toContain("2317鴻海賣出200股×150"));
+  });
+
+  test("[REC-R30.4] keeps the editor open when too many cash dividends were added", async () => {
+    const { backend } = renderAppWithRecords("/records", { viewport: DESKTOP });
+    await waitForMainToLoad();
+
+    await openSidebarMenuItem(user, "新增現金股利");
+    await chooseStock(user, "2330");
+    await user.type(field("入帳金額"), "1500");
+    backend.on("post", "cash-dividends", TOO_MANY_REQUESTS);
+    await user.click(screen.getByRole("button", { name: "新增現金股利" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      TOO_MANY_REQUESTS.body.message,
+    );
+    expect(field("入帳金額")).toHaveValue("1,500");
+  });
+
+  test("[ACCT-R5.5] keeps the editor and the login when the token refresh gets a 429", async () => {
+    const { backend } = renderAppWithRecords("/records", { viewport: DESKTOP });
+    await waitForMainToLoad();
+
+    await openTradeRecordWindowFromSidebar();
+    await fillTradeRecord();
+    backend.on("post", "trade-records", { status: 401 });
+    backend.on("get", "account/me?check_session=1", { status: 401 });
+    backend.on("post", "account/refresh-token", TOO_MANY_REQUESTS);
+    await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      TOO_MANY_REQUESTS.body.message,
+    );
+    expect(getCurrentPath()).toBe("/records");
+    expect(editorWindow()).toBeInTheDocument();
+    expectFilledTradeRecord();
   });
 });
 
@@ -666,6 +743,25 @@ describe("the records list", () => {
       ]),
     );
     // The reload asked only for the changes since the records the page kept.
-    expect(backend.requestsTo("get", "trade-records?since_revision=0")).toHaveLength(1);
+    expect(backend.requestsTo("get", "trade-records?since_revision=3")).toHaveLength(1);
+  });
+
+  test("[REC-R19.2] shows every record after a failed load and a record added since", async () => {
+    const { records } = renderAppWithRecords("/records", {
+      viewport: DESKTOP,
+      tradeRecords: REC_R15_1_RECORDS.tradeRecords.slice(0, 2),
+    });
+    records.setTradeRecordsReadable(false);
+    await waitFor(() => expect(store.getState().tradeRecord.didLoadFail).toBe(true));
+    await openTradeRecordWindowFromSidebar();
+    await fillTradeRecord();
+    await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
+    expect(await screen.findByText("已新增買進紀錄")).toBeInTheDocument();
+
+    records.setTradeRecordsReadable(true);
+    const reloaded = await reloadApp();
+    await waitForMainToLoad(reloaded.store);
+
+    await waitFor(() => expect(rowTexts()).toHaveLength(3));
   });
 });
