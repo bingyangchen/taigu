@@ -119,8 +119,9 @@ depends_on: []
 ## 做法要點
 
 - 這個 plan 有一個 migration，把 `stock_memo.note` 欄位改成 `text`：
-  - Django 的 model 與 `0001_initial` 都寫 `text`，但在 dev 查到的實際欄位是 `varchar(4096)`，存 5,000 個字的筆記時，後端會回 500。原因是 2026-05-17 合併 migration 時，沒有改到當時已經存在的資料庫。Prod 的資料庫也是在那之前建立的，所以很可能也一樣。
-  - PostgreSQL 把 `varchar` 改成 `text` 時不用重寫資料。欄位本來就是 `text` 的資料庫也能執行。
+  - Django 的 model 與 `0001_initial` 都寫 `text`，但在 dev 查到的實際欄位是 `varchar(4096)`，存 5,000 個字的筆記時，後端會回 500。
+  - 欄位不一致的原因是 2026-05-17 合併 migration 時，沒有改到當時已經存在的資料庫。Prod 的資料庫也是在那之前建立的，所以很可能也一樣。
+  - PostgreSQL 把 `varchar` 改成 `text` 時不用重寫資料。就算欄位本來就是 `text`，也能執行這個 migration。
   - 改完之後，舊版的後端照樣能讀寫這個欄位，所以部署失敗、後端回到舊版時不會出錯。
 - 前端與後端哪一個先上線都可以：
   - 前端先上線時，前端擋下超過上限的文字，後端照舊接受。
