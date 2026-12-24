@@ -11,7 +11,7 @@ from main.account.models import User
 from main.core.cache import get_redis_connection
 
 # nginx answers with the same message (reverse-proxy/).
-RATE_LIMIT_EXCEEDED_MESSAGE = "操作太頻繁，請稍後再試。"
+_RATE_LIMIT_EXCEEDED_MESSAGE = "操作太頻繁，請稍後再試。"
 
 _SECONDS_PER_DAY = 24 * 60 * 60
 
@@ -76,7 +76,7 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
             if bool(int(allowed)):
                 return func(request, *args, **kwargs)
             return JsonResponse(
-                {"message": RATE_LIMIT_EXCEEDED_MESSAGE},
+                {"message": _RATE_LIMIT_EXCEEDED_MESSAGE},
                 status=HTTPStatus.TOO_MANY_REQUESTS,
             )
 

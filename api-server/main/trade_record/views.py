@@ -160,7 +160,9 @@ def _create(request: HttpRequest) -> JsonResponse:
             subject_id=record.pk,
             operation=DataChangeLog.Operation.UPSERT,
         )
-    return JsonResponse(_serialize_trade_record(record))
+    return JsonResponse(
+        _select_response_fields(TradeRecord.objects.all()).get(pk=record.pk)
+    )
 
 
 @require_login
@@ -223,7 +225,9 @@ def _update(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
             subject_id=record.pk,
             operation=DataChangeLog.Operation.UPSERT,
         )
-    return JsonResponse(_serialize_trade_record(record))
+    return JsonResponse(
+        _select_response_fields(TradeRecord.objects.all()).get(pk=record.pk)
+    )
 
 
 def _delete(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
@@ -267,15 +271,3 @@ def _select_response_fields(records: QuerySet[TradeRecord]) -> QuerySet:
         sid=F("security_id"),
         company_name=F("security__name"),
     )
-
-
-def _serialize_trade_record(record: TradeRecord) -> dict:
-    return {
-        "id": record.pk,
-        "deal_time": record.deal_time,
-        "sid": record.security_id,
-        "company_name": record.security.name,
-        "deal_price": record.deal_price,
-        "deal_quantity": record.deal_quantity,
-        "handling_fee": record.handling_fee,
-    }

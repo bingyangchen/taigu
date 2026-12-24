@@ -3,7 +3,7 @@ from datetime import datetime
 from http import HTTPStatus
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import F
+from django.db.models import F, QuerySet
 from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_http_methods
 
@@ -30,12 +30,8 @@ def create_or_list(request: HttpRequest) -> JsonResponse | StreamingHttpResponse
 def _list(request: HttpRequest) -> StreamingHttpResponse:
     return stream_json_list(
         "data",
-        request.user.cash_dividend_records.order_by("-deal_time").values(
-            "id",
-            "deal_time",
-            "cash_dividend",
-            sid=F("security_id"),
-            company_name=F("security__name"),
+        _select_response_fields(
+            request.user.cash_dividend_records.order_by("-deal_time")
         ),
     )
 
@@ -79,13 +75,7 @@ def _create(request: HttpRequest) -> JsonResponse:
         cash_dividend=cash_dividend,
     )
     return JsonResponse(
-        {
-            "id": record.pk,
-            "deal_time": record.deal_time,
-            "sid": record.security_id,
-            "company_name": record.security.name,
-            "cash_dividend": record.cash_dividend,
-        }
+        _select_response_fields(CashDividendRecord.objects.all()).get(pk=record.pk)
     )
 
 
@@ -132,13 +122,7 @@ def _update(request: HttpRequest, cash_dividend_record_id: str | int) -> JsonRes
     record.cash_dividend = cash_dividend
     record.save()
     return JsonResponse(
-        {
-            "id": record.pk,
-            "deal_time": record.deal_time,
-            "sid": record.security_id,
-            "company_name": record.security.name,
-            "cash_dividend": record.cash_dividend,
-        }
+        _select_response_fields(CashDividendRecord.objects.all()).get(pk=record.pk)
     )
 
 
@@ -147,3 +131,13 @@ def _delete(request: HttpRequest, cash_dividend_record_id: str | int) -> JsonRes
         pk=int(cash_dividend_record_id), owner=request.user
     ).delete()
     return JsonResponse({})
+
+
+def _select_response_fields(records: QuerySet[CashDividendRecord]) -> QuerySet:
+    return records.values(
+        "id",
+        "deal_time",
+        "cash_dividend",
+        sid=F("security_id"),
+        company_name=F("security__name"),
+    )

@@ -115,6 +115,7 @@ class TestIssueReportViews:
         response = create_issue_report(request_obj)
 
         assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "內容不能是空白。"}
         assert IssueReport.objects.count() == 0
 
     @pytest.mark.scenario("ISSUE-R2.2")
@@ -126,6 +127,7 @@ class TestIssueReportViews:
         response = create_issue_report(request_obj)
 
         assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "內容不能超過 5,000 個字。"}
         assert IssueReport.objects.count() == 0
 
     @pytest.mark.scenario("ISSUE-R2.3")

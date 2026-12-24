@@ -2,7 +2,7 @@ import json
 from http import HTTPStatus
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import F
+from django.db.models import F, QuerySet
 from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -70,14 +70,7 @@ def create_trade_plan(request: HttpRequest) -> JsonResponse:
         target_quantity=target_quantity,
     )
     return JsonResponse(
-        {
-            "id": plan.pk,
-            "sid": plan.security_id,
-            "company_name": plan.security.name,
-            "plan_type": plan.plan_type,
-            "target_price": plan.target_price,
-            "target_quantity": plan.target_quantity,
-        }
+        _select_response_fields(TradePlan.objects.all()).get(pk=plan.pk)
     )
 
 
@@ -85,17 +78,7 @@ def create_trade_plan(request: HttpRequest) -> JsonResponse:
 @require_login
 @rate_limit(rate=2)
 def list_trade_plans(request: HttpRequest) -> StreamingHttpResponse:
-    return stream_json_list(
-        "data",
-        request.user.trade_plans.values(
-            "id",
-            "plan_type",
-            "target_price",
-            "target_quantity",
-            sid=F("security_id"),
-            company_name=F("security__name"),
-        ),
-    )
+    return stream_json_list("data", _select_response_fields(request.user.trade_plans))
 
 
 @require_login
@@ -143,17 +126,21 @@ def _update_trade_plan(request: HttpRequest, trade_plan_id: str | int) -> JsonRe
     plan.target_quantity = target_quantity
     plan.save()
     return JsonResponse(
-        {
-            "id": plan.pk,
-            "sid": plan.security_id,
-            "company_name": plan.security.name,
-            "plan_type": plan.plan_type,
-            "target_price": plan.target_price,
-            "target_quantity": plan.target_quantity,
-        }
+        _select_response_fields(TradePlan.objects.all()).get(pk=plan.pk)
     )
 
 
 def _delete_trade_plan(request: HttpRequest, trade_plan_id: str | int) -> JsonResponse:
     TradePlan.objects.get(pk=int(trade_plan_id), owner=request.user).delete()
     return JsonResponse({})
+
+
+def _select_response_fields(plans: QuerySet[TradePlan]) -> QuerySet:
+    return plans.values(
+        "id",
+        "plan_type",
+        "target_price",
+        "target_quantity",
+        sid=F("security_id"),
+        company_name=F("security__name"),
+    )

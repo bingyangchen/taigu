@@ -3,6 +3,7 @@ from datetime import datetime
 from http import HTTPStatus
 
 from django.core.exceptions import ValidationError
+from django.db.models import QuerySet
 from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_http_methods
 
@@ -67,21 +68,20 @@ def _create_discount(request: HttpRequest) -> JsonResponse:
         owner=request.user, date=date, amount=amount, memo=memo
     )
     return JsonResponse(
-        {
-            "id": discount.pk,
-            "date": discount.date,
-            "amount": discount.amount,
-            "memo": discount.memo,
-        }
+        _select_response_fields(HandlingFeeDiscountRecord.objects.all()).get(
+            pk=discount.pk
+        )
     )
 
 
 def _list_discounts(request: HttpRequest) -> StreamingHttpResponse:
     return stream_json_list(
         "data",
-        HandlingFeeDiscountRecord.objects.filter(owner=request.user)
-        .order_by("-date", "-created_at")
-        .values("id", "date", "amount", "memo"),
+        _select_response_fields(
+            HandlingFeeDiscountRecord.objects.filter(owner=request.user).order_by(
+                "-date", "-created_at"
+            )
+        ),
     )
 
 
@@ -118,12 +118,9 @@ def _update_discount(request: HttpRequest, discount_id: str | int) -> JsonRespon
     discount.save()
 
     return JsonResponse(
-        {
-            "id": discount.pk,
-            "date": discount.date,
-            "amount": discount.amount,
-            "memo": discount.memo,
-        }
+        _select_response_fields(HandlingFeeDiscountRecord.objects.all()).get(
+            pk=discount.pk
+        )
     )
 
 
@@ -132,3 +129,7 @@ def _delete_discount(request: HttpRequest, discount_id: str | int) -> JsonRespon
         pk=int(discount_id), owner=request.user
     ).delete()
     return JsonResponse({})
+
+
+def _select_response_fields(discounts: QuerySet[HandlingFeeDiscountRecord]) -> QuerySet:
+    return discounts.values("id", "date", "amount", "memo")
