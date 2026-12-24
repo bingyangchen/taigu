@@ -132,7 +132,7 @@ depends_on: []
 - 實作 ACCT-R5 與 ACCT-R6 時：
   - `rotate_refresh_token` 與 `replace_refresh_token` 都不再沿用舊 token 的 `expires_at`，`_create_refresh_token` 的 `expires_at` 參數也就可以拿掉。
   - `rotate_refresh_token` 要先檢查 token 有沒有過期，再檢查有沒有被重複使用，因為 `cleanup_expired_refresh_tokens` 每天才刪除一次過期的 token。照現在的順序，後端收到已經替換掉又過期的 token 時，如果它還沒被刪除，就會讓同一次登入的 refresh token 都失效；如果已經刪除，就只會拒絕。
-  - `change_google_binding` 接到 `InvalidRefreshTokenError` 時，也要照 ACCT-R6 讓同一次登入的 refresh token 都失效。現在只會刪除瀏覽器的 cookie，之後原本的瀏覽器不會再送出那個 refresh token，後端也就沒有機會發現遭竊。讓 refresh token 失效的程式要放在 `transaction.atomic()` 之外，否則丟出例外時，資料庫會把這個修改一起 rollback。
+  - `change_google_binding` 接到 `InvalidRefreshTokenError` 時，也要照 ACCT-R6 讓同一次登入的 refresh token 都失效。現在只會刪除瀏覽器的 cookie，之後原本的瀏覽器不會再送出那個 refresh token，後端也就沒有機會發現遭竊。讓 refresh token 失效的程式要放在 `transaction.atomic()` 之外，否則 transaction 因為這個錯誤 rollback 時，refresh token 也會恢復成有效。
   - 上線前就登入的使用者不用另外處理，前端下一次更新 access token 時，後端就會照新的規則計算到期時間。如果舊的到期時間在那之前就過了，使用者要多登入一次。
   - `test_tokens.py` 與 `test_views.py` 現在有測試檢查到期時間不變，要改成新的規則。
 - 後端要先讀出最新的 `revision`，再開始讀交易紀錄。這樣即使兩者之間有其他裝置寫入，前端下次同步時也會再拿到那次變動。
