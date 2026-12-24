@@ -518,6 +518,8 @@ Prod 的前端與後端屬於不同的 origin，所以 reverse-proxy 自己回�
 
 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的列表 endpoint 都會回傳使用者的全部資料。後端用 `StreamingHttpResponse` 邊從資料庫讀取邊回傳，不先把全部資料載入記憶體，所以不論使用者存了多少資料，讀取一次用到的記憶體都差不多。後端也只讀出需要的欄位，因為替每一筆資料建立 model instance 會多用很多 CPU 時間。新增會回傳使用者全部資料的 endpoint 時也要這樣做。
 
+Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這也是 nginx 的預設行為（`proxy_buffering on`）。如果用 nginx 的設定或回應的 `X-Accel-Buffering` header 關掉，使用者的網路很慢時，worker 要等使用者收完整份列表，才能處理下一個 request。
+
 後端開始回傳之後，就不能再改 status code，所以讀到一半失敗時，後端會中斷回應。這時前端收到的是不完整的 JSON，會當成讀取失敗處理（見 REC-R29）。
 
 > 設計理由：回傳使用者全部資料的 endpoint 不分頁，因為前端要有全部的紀錄才能計算持股、績效與淨手續費，分頁之後前端還是得把每一頁都讀完。這些數字也沒有改由後端計算，因為後端自己計算時，同樣要先從資料庫讀出全部的紀錄，能省下的負擔不多。完整討論見 [0029](../plans/archive/0029-limit-single-source-load.md)。

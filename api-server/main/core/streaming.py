@@ -18,20 +18,26 @@ def stream_json_list(
     `other_fields`. `rows` must be a `values()` query, whose dicts go into the list as
     they are. See "回傳大量資料的 Endpoint" in docs/specs/architecture.md.
     """
+    batches = batched(rows.iterator(chunk_size=_BATCH_SIZE), _BATCH_SIZE, strict=False)
+
+    # Read here and not in the generator, which runs after the middleware: a query that
+    # fails at once then gets a 500 with the CORS headers the frontend needs to read it.
+    first_batch = next(batches, ())
+
     return StreamingHttpResponse(
-        _render_json(list_name, rows, other_fields), content_type="application/json"
+        _render_json(list_name, first_batch, batches, other_fields),
+        content_type="application/json",
     )
 
 
 def _render_json(
-    list_name: str, rows: QuerySet, other_fields: dict[str, Any]
+    list_name: str,
+    first_batch: tuple[dict[str, Any], ...],
+    other_batches: Iterator[tuple[dict[str, Any], ...]],
+    other_fields: dict[str, Any],
 ) -> Iterator[str]:
-    batches = batched(rows.iterator(chunk_size=_BATCH_SIZE), _BATCH_SIZE, strict=False)
-
-    # Read before the first yield, so a query that fails at once still gets a 500.
-    first_batch = next(batches, ())
     yield f"{{{json.dumps(list_name)}: [{_render_list_items(first_batch)}"
-    for batch in batches:
+    for batch in other_batches:
         yield f", {_render_list_items(batch)}"
     yield f"], {json.dumps(other_fields)[1:]}" if other_fields else "]}"
 
