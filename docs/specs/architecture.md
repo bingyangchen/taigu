@@ -512,8 +512,6 @@ Prod 的前端與後端屬於不同的 origin，所以 reverse-proxy 自己回�
 - 字數是文字裡 Unicode code point 的數量：中文字、英文字母、數字、標點、空白、換行與大部分的 emoji 都算 1 個字，由好幾個 code point 組成的 emoji 照組成的數量計算。前端不能用字串的 `length` 計算，因為 JavaScript 的 `length` 會把「😀」這類 emoji 算成 2 個字。
 - 使用者能一直新增的資料都有新增速度的上限，不只限制每秒的次數，也限制長時間累積下來的筆數（例如 REC-R30、ISSUE-R8 與 BILL-R18）。
 
-替既有的 `TextField` 加上字數上限時，migration 要用 `AlterFieldWithoutCast`（`api-server/main/core/migration_operations.py`），這樣遇到太長的內容時，migration 就會失敗。不能用 Django 的 `AlterField`，因為它產生的 SQL 會用 `USING` 轉換型別，讓 PostgreSQL 把太長的內容截斷，而且不會報錯。
-
 ### 回傳大量資料的 Endpoint
 
 一次可以查詢好幾檔股票的 endpoint，如果替每檔股票回傳很多資料，後端就限制一次能查幾檔，例如 `stock-memo/company-info`。

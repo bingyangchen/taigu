@@ -1,15 +1,21 @@
 from django.db import migrations, models
 
-from main.core.migration_operations import AlterFieldWithoutCast
-
 
 class Migration(migrations.Migration):
     dependencies = [("issue_report", "0004_issue_report_indexes")]
 
     operations = [
-        AlterFieldWithoutCast(
-            model_name="issuereport",
-            name="body",
-            field=models.CharField(max_length=5000),
+        # `AlterField` would add `USING body::varchar(5000)`, which cuts longer text short
+        # instead of failing.
+        migrations.RunSQL(
+            "ALTER TABLE issue_report ALTER COLUMN body TYPE varchar(5000)",
+            reverse_sql="ALTER TABLE issue_report ALTER COLUMN body TYPE text",
+            state_operations=[
+                migrations.AlterField(
+                    model_name="issuereport",
+                    name="body",
+                    field=models.CharField(max_length=5000),
+                ),
+            ],
         ),
     ]
