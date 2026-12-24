@@ -60,12 +60,12 @@ class TestStockMemoViews:
                 marks=pytest.mark.scenario("STOCK-R14.9"),
             ),
             pytest.param(
-                f"\n{'測' * 5000}\n",
-                "測" * 5000,
+                f"\n{'測' * 4096}\n",
+                "測" * 4096,
                 id="longest",
                 marks=pytest.mark.scenario("STOCK-R14.7"),
             ),
-            pytest.param("😀" * 5000, "😀" * 5000, id="longest in emoji"),
+            pytest.param("😀" * 4096, "😀" * 4096, id="longest in emoji"),
             pytest.param(None, "", id="null"),
         ],
     )
@@ -85,18 +85,18 @@ class TestStockMemoViews:
         assert StockMemo.objects.get().note == saved_note
 
     @pytest.mark.scenario("STOCK-R14.8")
-    def test_update_or_create_stock_memo_rejects_a_note_over_5000_characters(
+    def test_update_or_create_stock_memo_rejects_a_note_over_4096_characters(
         self, request_obj: HttpRequest, security: Security
     ) -> None:
         StockMemo.objects.create(
             owner=request_obj.user, security=security, note="等法說會"
         )
-        request_obj._body = json.dumps({"note": "測" * 5001}).encode()
+        request_obj._body = json.dumps({"note": "測" * 4097}).encode()
 
         response = update_or_create_stock_memo(request_obj, security.pk)
 
         assert response.status_code == 400
-        assert json.loads(response.content) == {"message": "筆記不能超過 5,000 個字。"}
+        assert json.loads(response.content) == {"message": "筆記不能超過 4,096 個字。"}
         assert StockMemo.objects.get().note == "等法說會"
 
     def test_update_or_create_stock_memo_rejects_a_note_that_is_not_text(

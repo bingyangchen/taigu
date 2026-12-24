@@ -1,10 +1,10 @@
-from django.db.models import CASCADE, PROTECT, ForeignKey, TextField
+from django.db.models import CASCADE, PROTECT, CharField, ForeignKey
 
 from main.account.models import User
 from main.core.models import CreateUpdateDateModel
 from main.market.models import Security
 
-NOTE_MAX_LENGTH = 5000
+NOTE_MAX_LENGTH = 4096
 
 
 class StockMemo(CreateUpdateDateModel):
@@ -14,7 +14,7 @@ class StockMemo(CreateUpdateDateModel):
     security: Security = ForeignKey(
         Security, on_delete=PROTECT, related_name="memos", db_index=False
     )  # type: ignore
-    note = TextField(db_default="")
+    note = CharField(max_length=NOTE_MAX_LENGTH, db_default="")
 
     class Meta:
         db_table = "stock_memo"

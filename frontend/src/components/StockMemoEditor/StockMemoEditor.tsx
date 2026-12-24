@@ -9,7 +9,7 @@ import { getLengthProblem } from "../../utils/text";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
 import styles from "./StockMemoEditor.module.scss";
 
-const NOTE_MAX_LENGTH = 5000;
+const NOTE_MAX_LENGTH = 4096;
 
 interface Props {
   sid: string;

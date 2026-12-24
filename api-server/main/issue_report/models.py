@@ -19,7 +19,7 @@ class IssueReport(CreateUpdateDateModel):
     user: User = ForeignKey(
         User, on_delete=CASCADE, related_name="issue_reports", db_index=True
     )  # type: ignore
-    body = TextField(max_length=BODY_MAX_LENGTH)
+    body = CharField(max_length=BODY_MAX_LENGTH)
     platform = CharField(max_length=8, choices=Platform.choices, null=True)
     user_agent = TextField(null=True)
     handled_at = DateTimeField(null=True)

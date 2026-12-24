@@ -13,8 +13,8 @@ test.each([
 });
 
 test("names the field and both numbers when the text is too long", () => {
-  expect(getLengthProblem("筆記", "測".repeat(5000), 5000)).toBeNull();
-  expect(getLengthProblem("筆記", "測".repeat(12345), 5000)).toBe(
-    "筆記不能超過 5,000 個字，目前 12,345 個字",
+  expect(getLengthProblem("內容", "測".repeat(5000), 5000)).toBeNull();
+  expect(getLengthProblem("內容", "測".repeat(12345), 5000)).toBe(
+    "內容不能超過 5,000 個字，目前 12,345 個字",
   );
 });
