@@ -26,7 +26,7 @@ depends_on: []
 
 - 交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的列表 endpoint 改成邊讀邊回傳（見 architecture.md 的「回傳大量資料的 Endpoint」）。回應的 JSON 格式不變，前端不用改。
 - 移除列表 endpoint 上前端沒有用到的過濾參數：現金股利紀錄的 `deal_times` 與 `sids`，以及買賣計畫的 `sids`。
-- 前端同步交易紀錄時，如果落後超過 1,000 筆變動，或送來的 `since_revision` 是 0，後端改成回傳全部的交易紀錄。
+- 前端同步交易紀錄時，如果落後超過 1,000 筆變動，或後端找不到前端最後同步到的那一筆變動，後端就回傳全部的交易紀錄（見 architecture.md 的「Data Model」）。
 - 後端限制新增與編輯資料的速度（REC-R30），以及送出問題回報的速度（ISSUE-R8）。
 - 後端限制要求訂閱的速度（BILL-R18），因為每次要求訂閱都會新增一筆付款紀錄。
 - 手續費折讓的備註最多 100 個字（FEE-R8），個股筆記最多 5,000 個字（STOCK-R14），前端與後端都檢查。現在只有前端會去掉前後的空白，所以後端也要改成先去掉這些空白，再檢查字數，最後才儲存。
@@ -133,10 +133,13 @@ depends_on: []
   - `_get_refresh_token` 改成只找還沒過期的 token，`rotate_refresh_token` 與 `replace_refresh_token` 就不用各自檢查 token 有沒有過期。這樣後端收到過期的 token 時一律只拒絕，不會因為每天的 cron job 還沒刪除它，就讓同一次登入的 refresh token 都失效。
   - `change_google_binding` 因為 refresh token 已經失效而刪除登入 cookie 時，要像登出一樣呼叫 `revoke_refresh_token`，並補上測試。現在只刪除 cookie，沒有照 ACCT-R6 結束那次登入。
   - 上線前就登入的使用者不用另外處理，前端下一次更新 access token 時，後端就會照新的規則計算到期時間。如果舊的到期時間先到，使用者要多登入一次。
-- 後端要先讀出最新的 `revision`，再開始讀交易紀錄。這樣即使兩者之間有其他裝置寫入，前端下次同步時也會再拿到那次變動。
+- 回傳全部的交易紀錄時，後端要先讀出最新的 `revision` 當作 `last_revision`，再開始讀交易紀錄。這樣即使讀取期間有其他裝置寫入，前端下次同步時也會再拿到那次變動。
 - 判斷前端落後幾筆變動時，用最新的 `revision` 減掉前端送來的 `since_revision` 就好，因為 `revision` 是連續的，不用先讀出 `DataChangeLog`。
-- `since_revision` 是 0 時，後端要像沒有收到 `since_revision` 一樣回傳全部。現在的程式只回傳 `DataChangeLog` 裡還有的變動，所以在 REC-R19.2 的情況下，前端會漏掉較早的交易紀錄，持股與投資績效也跟著算錯。
-- `trade_record/tests/unit/test_views.py` 裡 REC-R19.1 的測試用 `since_revision=0` 檢查後端只回傳變動，要改用大於 0 的值。
+- 從來沒有同步過變動的前端會送出 `since_revision=0`，而 `DataChangeLog` 裡沒有 `revision` 是 0 的變動，所以照新的規則，後端會回傳全部。現在的程式收到 0 時，只回傳 `DataChangeLog` 裡還有的變動，因此在 REC-R19.2 的情況下，前端會漏掉較早的交易紀錄，持股與投資績效也跟著算錯。
+- 改了同步的規則之後，以下測試也要跟著改：
+  - REC-R19.1 的後端測試（`trade_record/tests/unit/test_views.py`）與前端測試（`Records.test.tsx`）都用 `since_revision=0` 檢查後端只回傳變動的情況，要改用大於 0 的值。
+  - 前端測試的 stub backend（`frontend/src/testing/accountRecords.ts`）收到 `since_revision=0` 時，要改成回傳全部。
+  - `test_list_incremental_returns_full_snapshot_when_no_logs_exist` 檢查 `last_revision` 等於前端送來的值，要改成後端最新的 `revision`，也就是 0。
 - 前端要把 `tradeRecordsCacheVersion` 改成 2，讓每台裝置重新讀取一次全部的交易紀錄。否則已經漏掉交易紀錄的前端，之後仍然只會讀取新的變動，漏掉的交易紀錄一直補不回來。
 - 列表 endpoint 用 `values_list` 與 `iterator` 讀取資料，再把每一批紀錄一起轉成 JSON。在 dev 用 1 萬筆交易紀錄實測，這樣回傳全部約用掉 24 ms 的 CPU 時間；如果沿用現在的 `_serialize_trade_record`，每一筆都建立 model instance，則約 120 ms。
 - 前端落後越多筆變動，後端找出這些變動就越花資源，所以超過 1,000 筆時改成回傳全部。用同一份資料實測，如果後端只回傳變動，落後 1,000 筆時約用掉 17 ms 的 CPU 時間與 3 MB 記憶體，落後 5,000 筆時約用掉 88 ms 與 15 MB。

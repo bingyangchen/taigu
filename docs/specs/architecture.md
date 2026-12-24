@@ -740,7 +740,6 @@ sequenceDiagram
   - `revision` 在同一位使用者的同一種資料裡從 1 開始遞增。
   - 使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄；證券改名時，後端也替這檔證券的交易紀錄記 `upsert`（見上面 `Security` 的那一項）。
   - 每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆。
-  - 前端同步交易紀錄時，用 `since_revision` 送出最後同步到的 `revision`。後端平常只回傳比 `since_revision` 新的變動，以下情況則回傳全部的交易紀錄：
-    - `since_revision` 是 0。這時前端可能只存了使用者剛新增的交易紀錄，而較早的交易紀錄不一定都能從 `DataChangeLog` 查到。
-    - 比 `since_revision` 新的變動裡，有一部分已經從 `DataChangeLog` 刪掉。
-    - 前端落後太多筆變動。後端要把這些變動都載入記憶體，才能算出前端缺了哪些交易紀錄，落後越多就越花資源。
+  - 前端同步交易紀錄時，用 `since_revision` 送出最後同步到的那一筆變動的 `revision`。如果那一筆變動還在 `DataChangeLog` 裡，而且前端沒有落後太多筆，後端就只回傳之後的變動，否則回傳全部的交易紀錄。
+    - 那一筆變動還在，就代表之後的變動也都還在，因為 `revision` 是連續的，cron job 也只從最舊的變動開始刪。
+    - 限制落後的筆數，是因為後端要把落後的變動都載入記憶體，才能算出前端缺了哪些交易紀錄。
