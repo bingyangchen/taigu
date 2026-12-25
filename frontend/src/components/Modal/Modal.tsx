@@ -33,16 +33,12 @@ interface Props {
   };
 
   /**
-   * Runs once the submit button's `onClick` has succeeded. A confirmation that does not
-   * manage the history closes the layer below it here and not in `onClick`: an editor
-   * page closes by going back, which only from here on is not taken for the user's Back.
+   * Runs once the submit button's `onClick` has succeeded. With `manageHistory={false}`,
+   * go back here and not in `onClick` (docs/specs/architecture.md).
    */
   onSubmitted?: () => void;
 
-  /**
-   * The X, Escape, a click outside and Back run this button too, so none of them
-   * closes the modal while it is `disabled`.
-   */
+  /** While it is `disabled`, nothing closes the modal (docs/specs/architecture.md). */
   discardButtonProps?: ButtonProps;
   silentBackground?: boolean;
   noX?: boolean;

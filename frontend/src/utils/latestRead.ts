@@ -1,13 +1,12 @@
 const saveListeners = new Set<(savedEndpoint: string) => void>();
 
-/** For `Api`: tells the reads that are under way that a save to `endpoint` succeeded. */
 export function announceSave(endpoint: string): void {
   for (const listener of saveListeners) listener(endpoint);
 }
 
 /**
- * Reads data from the backend, and again when a save to one of `saveEndpoints`, or to an
- * endpoint below one, succeeded meanwhile (docs/specs/architecture.md).
+ * Reads again when a save to one of `saveEndpoints`, or to an endpoint below one,
+ * succeeded meanwhile (docs/specs/architecture.md).
  */
 export async function readLatest<T>(
   saveEndpoints: string[],

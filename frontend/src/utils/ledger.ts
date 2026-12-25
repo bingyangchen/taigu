@@ -17,15 +17,14 @@ export interface StockLedger {
   cashInvestedByDealDate: [string, number][];
 }
 
-/** What all of an account's trade records add up to. */
 export interface AccountLedger {
   /** In the order HOLD-R2 handles them. */
   sidTradeRecordsMap: { [sid: string]: TradeRecord[] };
 
-  /** The inventory of each holding (HOLD-R1); a stock the user does not hold has none. */
+  /** Has only the stocks the user holds (HOLD-R1). */
   sidInventoryMap: { [sid: string]: InventoryLot[] };
 
-  /** The share count of each traded stock (HOLD-R1), below 0 when sells exceed buys. */
+  /** Below 0 when sells exceed buys (HOLD-R1). */
   sidSharesMap: { [sid: string]: number };
   sidCashInvestedMap: { [sid: string]: number };
   sidGainMap: { [sid: string]: number };
@@ -33,7 +32,7 @@ export interface AccountLedger {
   totalCashInvested: number;
   grossHandlingFee: number;
 
-  /** The cash invested in every stock at the end of each deal date, oldest first. */
+  /** Oldest first. */
   cashInvestedByDealDate: [string, number][];
 }
 
@@ -136,11 +135,9 @@ export function makeAccountLedger(tradeRecords: TradeRecord[]): AccountLedger {
   for (const [sid, stockTradeRecords] of Object.entries(sidTradeRecordsMap)) {
     const ledger = makeStockLedger(stockTradeRecords);
     stockLedgers.push(ledger);
-    // A stock with lots is a holding (HOLD-R1): a buy covers uncovered sells before it
-    // adds lots, so a ledger never has both, and it has lots exactly when its share
-    // count is above 0.
-    if (ledger.lots.length > 0) accountLedger.sidInventoryMap[sid] = ledger.lots;
-    accountLedger.sidSharesMap[sid] = calculateShares(ledger);
+    const shares = calculateShares(ledger);
+    if (shares > 0) accountLedger.sidInventoryMap[sid] = ledger.lots;
+    accountLedger.sidSharesMap[sid] = shares;
     accountLedger.sidCashInvestedMap[sid] = calculateCashInvested(ledger.lots);
     accountLedger.sidGainMap[sid] = Object.values(ledger.yearToGain).reduce(
       (sum, gain) => sum + gain,
@@ -153,10 +150,7 @@ export function makeAccountLedger(tradeRecords: TradeRecord[]): AccountLedger {
   return accountLedger;
 }
 
-/**
- * The cash invested at the end of each of the last `dayCount` days up to `today`, from
- * the first deal date on (PERF-R3). `cashInvestedByDealDate` is an account ledger's.
- */
+/** Starts no earlier than the first deal date (PERF-R3). */
 export function makeDailyCashInvested(
   cashInvestedByDealDate: [string, number][],
   today: string,

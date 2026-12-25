@@ -76,7 +76,6 @@ function CurrentPath() {
   return <output aria-label="網址">{useLocation().pathname}</output>;
 }
 
-/** A buy of 2330 a year ago. */
 function makeBuyRecord(shares: number, price = 500, id = 1): TradeRecord {
   return {
     id,

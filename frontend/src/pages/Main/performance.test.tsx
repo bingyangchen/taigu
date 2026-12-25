@@ -89,7 +89,6 @@ function dividend(sid: string, date: string, amount: number): CashDividendRecord
   };
 }
 
-/** Answers with these records and prices, from which the app computes what it shows. */
 function stubBackend({
   trades,
   dividends = [],

@@ -1,14 +1,11 @@
-/** The most decimals the record and plan editors take in a price (REC-R1). */
+// The limit REC-R1 sets.
 export const MAX_PRICE_DECIMALS = 4;
 
 export const PRICE_UNITS_PER_DOLLAR = 10 ** MAX_PRICE_DECIMALS;
 
-/**
- * Rounds an amount of money to whole dollars, half a dollar away from 0. The first
- * rounding, to a price's last decimal, takes off the binary error that adding up prices
- * leaves (docs/specs/architecture.md).
- */
 export function roundAmount(amount: number): number {
+  // Rounding to a price's last decimal first takes off the binary error that adding up
+  // prices leaves (docs/specs/architecture.md).
   const units = Math.round(Math.abs(amount) * PRICE_UNITS_PER_DOLLAR);
   const dollars = Math.round(units / PRICE_UNITS_PER_DOLLAR);
 

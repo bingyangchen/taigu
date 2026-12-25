@@ -19,9 +19,8 @@ function useCloseEditor(fallbackPath: string): () => void {
 }
 
 /**
- * The item whose id is in the URL, as the store has it. From when the user confirms
- * deleting it on this page, the page holds on to it: the store drops a deleted item
- * before the browser has gone back, and until then the page still shows the editor.
+ * The store drops a deleted item before the browser has gone back. Holding the item from
+ * when the user confirms deleting it keeps the editor on the page until then.
  */
 function useEditorTarget<Item extends { id: number | string }>(
   items: Item[],

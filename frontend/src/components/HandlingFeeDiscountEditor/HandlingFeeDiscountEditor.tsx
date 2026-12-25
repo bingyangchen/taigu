@@ -46,7 +46,6 @@ interface Props {
   record?: HandlingFeeDiscount;
   hideModal: () => void;
 
-  /** Called when the user confirms deleting, before the request is sent. */
   onDeleteStart?: () => void;
   presentation?: "modal" | "page";
 }
@@ -101,8 +100,8 @@ export default function HandlingFeeDiscountEditor({
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
   const netHandlingFee = useAppSelector(selectNetHandlingFee);
-  // What the net fee has already taken off for this discount: nothing for a new one, or
-  // once it has been deleted.
+
+  // Not `record.amount`: the edit page keeps `record` for a moment after deleting it.
   const countedAmount = useAppSelector(
     (state) =>
       state.handlingFeeDiscount.handlingFeeDiscountRecords.find(

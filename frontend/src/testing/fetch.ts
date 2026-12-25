@@ -197,10 +197,7 @@ export function stubFetch(fallback?: Responder): FetchStub {
   };
 }
 
-/**
- * Holds back the answers to `method endpoint`. The returned function waits until such a
- * request has arrived, then answers the latest one.
- */
+/** The returned function waits for such a request to arrive, then answers the latest one. */
 export function holdAnswer(
   backend: FetchStub,
   method: string,

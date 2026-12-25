@@ -51,7 +51,6 @@ interface Props {
   plan?: TradePlan;
   hideModal: () => void;
 
-  /** Called when the user confirms deleting, before the request is sent. */
   onDeleteStart?: () => void;
   presentation?: "modal" | "page";
 }

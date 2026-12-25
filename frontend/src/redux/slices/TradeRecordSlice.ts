@@ -86,10 +86,8 @@ export const selectNetHandlingFee = (rootState: RootState): number => {
 const compareNewestFirst = (left: TradeRecord, right: TradeRecord): number =>
   compareTradeRecords(right, left);
 
-/**
- * The records as the store holds them. Reading them through Immer's draft wraps every
- * record in a proxy, which takes longer than working the ledger out again.
- */
+// Reading the records through Immer's draft wraps every record in a proxy, which takes
+// longer than working the ledger out again.
 const getStoredRecords = (state: TradeRecordState): TradeRecord[] =>
   original(state.tradeRecords) as TradeRecord[];
 
@@ -130,7 +128,6 @@ export const tradeRecordSlice = createSlice({
   },
 });
 
-/** Every trade record: the ones this device holds, with the changes since they were stored. */
 async function syncTradeRecords(accountId: string): Promise<TradeRecord[]> {
   const sessionVersion = getDocumentSessionVersion();
   const cache = await LocalDatabase.prepareForAccount(accountId)

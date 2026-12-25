@@ -68,7 +68,6 @@ async function openEditor({
   return { store };
 }
 
-/** Opens the editor and sends its requests to a backend it cannot reach. */
 async function openEditorWithoutBackend({ savedNote }: { savedNote: string }) {
   const { default: RealApi } =
     await vi.importActual<typeof import("../../utils/api")>("../../utils/api");

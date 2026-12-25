@@ -40,10 +40,8 @@ const makeRequestBody = (sid: string) => ({
   handling_fee: 20,
 });
 
-/**
- * Makes this device's IndexedDB fail until the test ends. Dexie keeps the `transaction`
- * of a database it has opened, so what fails is taking an object store.
- */
+// Dexie keeps the `transaction` of a database it has opened, so what fails is taking an
+// object store.
 function breakIndexedDb({ canRead }: { canRead: boolean }): void {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const getObjectStore = IDBTransaction.prototype.objectStore;

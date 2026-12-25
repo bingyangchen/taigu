@@ -83,7 +83,6 @@ const tradeRecord2330: TradeRecord = {
   handling_fee: 855,
 };
 
-// The fee tests count from a total of 1,000.
 const tradeRecordWithFee: TradeRecord = { ...tradeRecord2330, handling_fee: 1000 };
 
 const cashDividend2330: CashDividendRecord = {

@@ -41,10 +41,9 @@ function RoutedChildren(): ReactNode {
 }
 
 /**
- * Keeps the location of the page that `RouterProvider` has put on the screen. The
- * router's own state is ahead of it: `RouterProvider` renders a move in a transition,
- * after the state has changed. This follows the router in the same kind of transition,
- * so React puts both on the screen at once.
+ * The router's own state is ahead of the page on the screen: `RouterProvider` renders a
+ * move in a transition, after the state has changed. This follows the router in the same
+ * kind of transition, so React puts both on the screen at once.
  */
 function ShownLocationRecorder({ router }: { router: DataRouter }): null {
   const [location, setLocation] = useState(router.state.location);

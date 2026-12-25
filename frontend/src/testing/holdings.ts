@@ -1,9 +1,5 @@
 import type { InventoryLot } from "../types";
 
-/**
- * The inventory and the share counts of holdings, each given as its lots of
- * [shares, price], as `makeAccountLedger` gives them.
- */
 export function makeHoldings(sidToLots: {
   [sid: string]: [quantity: number, price: number][];
 }): {

@@ -54,10 +54,6 @@ beforeEach(() => {
   });
 });
 
-/**
- * Deletes the item on its edit page, and stops where the page has asked the browser to
- * go back but the browser has not done so yet. Returns the confirmation's delete button.
- */
 async function deleteUntilPageGoesBack({
   route,
   element,
@@ -77,6 +73,8 @@ async function deleteUntilPageGoesBack({
     { path: route.path, element },
   ]);
   await act(() => router.navigate(route.url));
+
+  // A browser goes back only some time after the page asks it to.
   const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
 
   await user.click(screen.getByRole("button", { name: label }));
@@ -138,7 +136,6 @@ test.each(DELETIONS)(
 
 test("the net handling fee after the edit stays right once the discount is deleted", async () => {
   await deleteUntilPageGoesBack(DELETIONS[3]);
-  // The fee of the only trade is 855, and the form still holds the discount of 200.
   expect(getByCombinedText("累積費用與稅855→變成655元")).toBeInTheDocument();
 });
 

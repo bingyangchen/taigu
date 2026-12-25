@@ -389,8 +389,9 @@ function makeTradeRecord(sid: string, id = 1): TradeRecord {
   };
 }
 
-/** The buys that leave each stock with the given lots of [shares, price]. */
-function makeBuys(sidToLots: { [sid: string]: [number, number][] }): TradeRecord[] {
+function makeBuys(sidToLots: {
+  [sid: string]: [shares: number, price: number][];
+}): TradeRecord[] {
   return Object.entries(sidToLots)
     .flatMap(([sid, lots]) => lots.map((lot) => [sid, ...lot] as const))
     .map(([sid, shares, price], index) => ({
@@ -400,7 +401,6 @@ function makeBuys(sidToLots: { [sid: string]: [number, number][] }): TradeRecord
     }));
 }
 
-/** Loads the trade records, and the cash dividend records with none. */
 function putRecords(tradeRecords: TradeRecord[]): void {
   putCashDividendRecords([]);
   putTradeRecords(tradeRecords);
@@ -437,7 +437,7 @@ function putTradePlans(plans: TradePlan[]): void {
   });
 }
 
-/** Loads 2330's trade records, given in the order the user added them. */
+/** `records` are in the order the user added them. */
 function putTradeRecordsOf2330(
   records: { dealTime: string; price: number; shares: number; fee?: number }[],
 ): void {
