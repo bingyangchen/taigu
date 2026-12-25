@@ -51,7 +51,13 @@ export default function CheckDeleteModal({
       discardButtonProps={{
         children: "取消",
         variant: "transparent",
-        onClick: onCancel,
+        disabled: isDeleting,
+
+        // Escape and a click outside come here too. Closing while the record is being
+        // deleted would look as if that had been cancelled.
+        onClick: () => {
+          if (!isDeleting) onCancel();
+        },
       }}
       submitButtonProps={{
         children: submitLabel,

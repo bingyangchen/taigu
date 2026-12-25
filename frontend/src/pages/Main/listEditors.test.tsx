@@ -319,7 +319,7 @@ test("[REC-R9.4] keeps the confirmation open when deleting fails", async () => {
   expect(rowTexts()).toHaveLength(1);
 });
 
-test("shows the delete button as busy while it deletes, and deletes once", async () => {
+test("keeps the confirmation open and busy while it deletes, and deletes once", async () => {
   let answerDelete = (_response: object): void => {};
   renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
   await openFromRow(/2330台積電買進/u);
@@ -339,6 +339,9 @@ test("shows the delete button as busy while it deletes, and deletes once", async
   await user.click(deleteButton);
   expect(deleteButton).toHaveAttribute("aria-busy", "true");
   await user.click(deleteButton);
+  await user.click(within(dialog).getByRole("button", { name: "取消" }));
+  await user.keyboard("{Escape}");
+  expect(dialog).toBeInTheDocument();
   expect(sendRequest).toHaveBeenCalledOnce();
 
   answerDelete({});

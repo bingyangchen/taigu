@@ -710,8 +710,8 @@ test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar si
   putRecords([
     { ...makeTradeRecord("2330", 1), deal_price: 500 },
     { ...makeTradeRecord("2330", 2), deal_price: 503, deal_quantity: -1000 },
-    { ...makeTradeRecord("2317", 3), deal_price: 500 },
-    { ...makeTradeRecord("2317", 4), deal_price: 499, deal_quantity: -1000 },
+    { ...makeTradeRecord("2317", 3), deal_price: 100 },
+    { ...makeTradeRecord("2317", 4), deal_price: 99, deal_quantity: -1000 },
   ]);
   expect(getByCombinedText("實現損益+$3,000")).toBeInTheDocument();
   expectSoldOut();

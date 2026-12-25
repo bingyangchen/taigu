@@ -9,7 +9,7 @@ import { store } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import { stubLoginState, TEST_ACCOUNT } from "../testing/account";
 import { resetAppStateWhenTestEnds } from "../testing/appEnvironment";
-import { type FetchStub, type StubbedResponse, stubFetch } from "../testing/fetch";
+import { type FetchStub, holdAnswer, stubFetch } from "../testing/fetch";
 import { answerLogout } from "../testing/logout";
 import type { TradeRecord, TradeRecordSyncResponse } from "../types";
 import Api from "./api";
@@ -48,15 +48,6 @@ async function openOtherTab() {
   return { otherStore, otherApi, fetchAllTradeRecords };
 }
 
-function holdAnswer(endpoint: string): (response: StubbedResponse) => void {
-  let answer: ((response: StubbedResponse) => void) | null = null;
-  backend.on("get", endpoint, () => new Promise((resolve) => (answer = resolve)));
-  return (response) => {
-    if (answer === null) throw new Error(`No request to ${endpoint} is waiting`);
-    answer(response);
-  };
-}
-
 const END_LOGIN = {
   logout: async () => {
     await Api.sendRequest("account/logout", "post", new URLSearchParams());
@@ -80,7 +71,7 @@ test.each([
   ],
 ])("%s", async (_title, endLogin) => {
   const tab = await openOtherTab();
-  const answerTradeRecords = holdAnswer("trade-records");
+  const answerTradeRecords = holdAnswer(backend, "get", "trade-records");
   const sync = tab.otherStore.dispatch(tab.fetchAllTradeRecords(TEST_ACCOUNT.id));
   await vi.waitFor(() =>
     expect(backend.requestsTo("get", "trade-records")).toHaveLength(1),
@@ -93,7 +84,7 @@ test.each([
     updates: [RECORD_OF_A],
     deletes: [],
   };
-  answerTradeRecords({ body: syncResponse });
+  await answerTradeRecords({ body: syncResponse });
   const result = await sync;
 
   expect(result.meta.requestStatus).toBe("rejected");
