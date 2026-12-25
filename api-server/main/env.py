@@ -20,8 +20,8 @@ class LogLevel(StrEnum):
 
 # A variable copied from example.env but never filled in is an empty string, not a
 # missing variable.
-NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
-OptionalStr = Annotated[str | None, BeforeValidator(lambda value: value or None)]
+_NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
+_OptionalStr = Annotated[str | None, BeforeValidator(lambda value: value or None)]
 
 
 class EnvironmentVariableManager(BaseModel):
@@ -35,24 +35,24 @@ class EnvironmentVariableManager(BaseModel):
     model_config = ConfigDict(hide_input_in_errors=True)
 
     ENV: Env
-    DB_HOST: NonEmptyStr
-    DB_USER: NonEmptyStr
-    DB_NAME: NonEmptyStr
-    DB_PASSWORD: NonEmptyStr
+    DB_HOST: _NonEmptyStr
+    DB_USER: _NonEmptyStr
+    DB_NAME: _NonEmptyStr
+    DB_PASSWORD: _NonEmptyStr
     DB_PORT: int
-    REDIS_HOST: NonEmptyStr
+    REDIS_HOST: _NonEmptyStr
     REDIS_PORT: int
-    SECRET_KEY: NonEmptyStr
-    GOOGLE_CLIENT_ID: NonEmptyStr
-    GOOGLE_PROJECT_ID: NonEmptyStr
-    GOOGLE_CLIENT_SECRET: NonEmptyStr
-    ECPAY_MERCHANT_ID: NonEmptyStr
-    ECPAY_HASH_KEY: NonEmptyStr
-    ECPAY_HASH_IV: NonEmptyStr
+    SECRET_KEY: _NonEmptyStr
+    GOOGLE_CLIENT_ID: _NonEmptyStr
+    GOOGLE_PROJECT_ID: _NonEmptyStr
+    GOOGLE_CLIENT_SECRET: _NonEmptyStr
+    ECPAY_MERCHANT_ID: _NonEmptyStr
+    ECPAY_HASH_KEY: _NonEmptyStr
+    ECPAY_HASH_IV: _NonEmptyStr
     LOG_LEVEL: LogLevel
     SQL_LOG: bool
 
-    TUNNEL_HOST: OptionalStr = None
+    TUNNEL_HOST: _OptionalStr = None
 
 
 env = EnvironmentVariableManager.model_validate(os.environ)

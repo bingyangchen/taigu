@@ -208,4 +208,4 @@ make shell-api-server
 
 ## Environment Variable Management
 
-`example.env` lists the variables that `.env` must define. When you change it, update the `.env` file on the production server to match.
+`example.env` lists the variables that `.env` must define. Merging a pull request deploys it, so before you merge, add each new variable to `.env` on the EC2 instance. Delete a removed variable only after the deploy succeeds, because a failed deploy goes back to the previous version, which still needs it.
