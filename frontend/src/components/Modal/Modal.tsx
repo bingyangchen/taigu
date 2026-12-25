@@ -39,6 +39,10 @@ interface Props {
    */
   onSubmitted?: () => void;
 
+  /**
+   * The X, Escape, a click outside and Back run this button too, so none of them
+   * closes the modal while it is `disabled`.
+   */
   discardButtonProps?: ButtonProps;
   silentBackground?: boolean;
   noX?: boolean;
@@ -146,7 +150,9 @@ export default function Modal(props: Props) {
 
   const handleClickDiscard = useCallback(
     async (e: React.MouseEvent<Element>): Promise<void> => {
-      await latestRenderRef.current.props.discardButtonProps?.onClick?.(
+      const latestDiscardButtonProps = latestRenderRef.current.props.discardButtonProps;
+      if (latestDiscardButtonProps?.disabled) return;
+      await latestDiscardButtonProps?.onClick?.(
         e as React.MouseEvent<HTMLButtonElement>,
       );
     },

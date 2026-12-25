@@ -166,9 +166,11 @@ test("returns focus to the element that opened it when it closes", async () => {
 function PageWithConfirmation({
   onSubmit,
   onDiscard,
+  isDiscardDisabled,
 }: {
   onSubmit?: () => unknown;
   onDiscard?: () => void;
+  isDiscardDisabled?: boolean;
 }): React.ReactElement {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -179,7 +181,11 @@ function PageWithConfirmation({
         title="捨棄變更？"
         manageHistory={false}
         visualLayer="nested"
-        discardButtonProps={{ children: "繼續編輯", onClick: onDiscard }}
+        discardButtonProps={{
+          children: "繼續編輯",
+          disabled: isDiscardDisabled,
+          onClick: onDiscard,
+        }}
         submitButtonProps={{ children: "捨棄變更", onClick: onSubmit }}
         onSubmitted={() => navigate(-1)}
       />
@@ -225,4 +231,27 @@ test("answers Back with its discard button while it submits and after that fails
   await pressBack();
   expect(onDiscard).toHaveBeenCalledTimes(2);
   expect(screen.getByText("/records/new")).toBeInTheDocument();
+});
+
+test("cannot be cancelled in any way while its discard button is disabled", async () => {
+  const onDiscard = vi.fn();
+  const renderPage = (isDiscardDisabled: boolean): React.ReactElement => (
+    <TestRouter initialEntries={["/records", "/records/new"]}>
+      <PageWithConfirmation
+        onDiscard={onDiscard}
+        isDiscardDisabled={isDiscardDisabled}
+      />
+    </TestRouter>
+  );
+  const { rerender } = render(renderPage(true));
+
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "關閉" }));
+  await pressBack();
+  expect(onDiscard).not.toHaveBeenCalled();
+  expect(screen.getByText("/records/new")).toBeInTheDocument();
+
+  rerender(renderPage(false));
+  await user.keyboard("{Escape}");
+  expect(onDiscard).toHaveBeenCalledTimes(1);
 });

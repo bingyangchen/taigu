@@ -90,13 +90,11 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
         discardButtonProps={{
           children: "取消",
           variant: "transparent",
-          disabled: isSaving,
 
-          // Escape, a click outside and Back come here too. Closing while the note is
-          // being cleared would look as if that had been cancelled.
-          onClick: () => {
-            if (!isSaving) setConfirmation(null);
-          },
+          // Closing while the note is being cleared would look as if that had been
+          // cancelled.
+          disabled: isSaving,
+          onClick: () => setConfirmation(null),
         }}
         submitButtonProps={{
           children: "清空筆記",
