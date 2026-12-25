@@ -1,6 +1,10 @@
 FROM taigutw/frontend:dev AS frontend
 
 FROM taigutw/api-server:dev
+# VS Code passes signing requests to the host's GPG agent only if gpg is installed here.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends gpg && \
+    rm -rf /var/lib/apt/lists/*
 # Copied instead of installed, so that the versions of Node and npm are set only in
 # frontend/.node-version and frontend/Dockerfile.
 COPY --from=frontend /usr/local/bin/node /usr/local/bin/
