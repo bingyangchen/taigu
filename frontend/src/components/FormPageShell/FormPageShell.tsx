@@ -3,7 +3,7 @@ import React, { useRef, useState } from "react";
 import { Button } from "../../components";
 import type { Props as ButtonProps } from "../Button/Button";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
-import PageHeader, { type BackHandler } from "../PageHeader/PageHeader";
+import PageHeader from "../PageHeader/PageHeader";
 import styles from "./FormPageShell.module.scss";
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
   /** Where the back button goes, read out by screen readers and shown on hover. */
   backHint: string;
   /** Runs once the user leaves, after confirming the discard when the form is dirty. */
-  onBack: BackHandler;
+  onBack: () => void;
   submitButtonProps?: ButtonProps;
   isDirty?: boolean;
   titleRef?: React.Ref<HTMLHeadingElement>;
@@ -41,12 +41,12 @@ export default function FormPageShell({
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  const handleClickBack: BackHandler = (event) => {
+  const handleClickBack = (): void => {
     if (isDirty) {
       setIsConfirmingDiscard(true);
       return;
     }
-    onBack(event);
+    onBack();
   };
 
   return (

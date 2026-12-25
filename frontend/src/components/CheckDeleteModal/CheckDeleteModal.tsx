@@ -28,18 +28,18 @@ export default function CheckDeleteModal({
 }: Props) {
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const handleClickCheckDelete = async (): Promise<void> => {
+  const handleClickCheckDelete = async (): Promise<boolean> => {
     setIsDeleting(true);
     try {
       await onDelete();
     } catch {
       // The API layer reports a failed request with a toast, and the confirmation
       // stays open so the user can try again.
-      return;
+      return false;
     } finally {
       setIsDeleting(false);
     }
-    onDeleted();
+    return true;
   };
 
   return (
@@ -53,8 +53,8 @@ export default function CheckDeleteModal({
         variant: "transparent",
         disabled: isDeleting,
 
-        // Escape and a click outside come here too. Closing while the record is being
-        // deleted would look as if that had been cancelled.
+        // Escape, a click outside and Back come here too. Closing while the record is
+        // being deleted would look as if that had been cancelled.
         onClick: () => {
           if (!isDeleting) onCancel();
         },
@@ -66,6 +66,7 @@ export default function CheckDeleteModal({
         waiting: isDeleting,
         onClick: handleClickCheckDelete,
       }}
+      onSubmitted={onDeleted}
       noX
     />
   );

@@ -144,27 +144,34 @@ test("[STOCK-R14.3] clears the note only after the user confirms", async () => {
   ]);
 });
 
-test("keeps the confirmation open while the note is being cleared", async () => {
-  await openEditor({ savedNote: "等法說會" });
-  await user.clear(getTextbox());
-  await user.click(screen.getByRole("button", { name: "儲存筆記" }));
-  const dialog = await screen.findByRole("dialog", { name: "清空筆記？" });
-  let answerSave = (): void => {};
-  sendRequest.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        answerSave = () => resolve({ sid: "2330", note: "" });
-      }),
-  );
+test.each([
+  ["narrow", true],
+  ["wide", false],
+])(
+  "keeps the confirmation open while the note is being cleared (%s)",
+  async (_layout, isNarrow) => {
+    await openEditor({ savedNote: "等法說會", isNarrow });
+    await user.clear(getTextbox());
+    await user.click(screen.getByRole("button", { name: "儲存筆記" }));
+    const dialog = await screen.findByRole("dialog", { name: "清空筆記？" });
+    let answerSave = (): void => {};
+    sendRequest.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerSave = () => resolve({ sid: "2330", note: "" });
+        }),
+    );
 
-  await user.click(screen.getByRole("button", { name: "清空筆記" }));
-  await user.click(screen.getByRole("button", { name: "取消" }));
-  await user.keyboard("{Escape}");
-  expect(dialog).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "清空筆記" }));
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    await user.keyboard("{Escape}");
+    await pressBack();
+    expect(dialog).toBeInTheDocument();
 
-  answerSave();
-  await waitFor(() => expect(isEditorOpen()).toBe(false));
-});
+    answerSave();
+    await waitFor(() => expect(isEditorOpen()).toBe(false));
+  },
+);
 
 test("[STOCK-R14.5] keeps the note and the emptied editor when the user cancels clearing", async () => {
   await openEditor({ savedNote: "等法說會" });

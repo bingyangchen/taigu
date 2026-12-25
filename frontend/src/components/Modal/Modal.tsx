@@ -26,7 +26,19 @@ interface Props {
   title?: React.ReactNode;
   description?: string;
   children?: React.ReactNode;
-  submitButtonProps?: ButtonProps;
+
+  /** `onClick` returns false when what it ran failed and the modal stays open. */
+  submitButtonProps?: Omit<ButtonProps, "onClick"> & {
+    onClick?: (_event: React.MouseEvent<HTMLButtonElement>) => unknown;
+  };
+
+  /**
+   * Runs once the submit button's `onClick` has succeeded. A confirmation that does not
+   * manage the history closes the layer below it here and not in `onClick`: an editor
+   * page closes by going back, which only from here on is not taken for the user's Back.
+   */
+  onSubmitted?: () => void;
+
   discardButtonProps?: ButtonProps;
   silentBackground?: boolean;
   noX?: boolean;
@@ -70,6 +82,7 @@ export default function Modal(props: Props) {
     description,
     children,
     submitButtonProps,
+    onSubmitted,
     discardButtonProps,
     silentBackground,
     noX,
@@ -92,9 +105,7 @@ export default function Modal(props: Props) {
   const isClosingFromGlobalEventRef = useRef(false);
   const isUnmountedRef = useRef(false);
 
-  // The submit action may leave the page itself, such as 「捨棄變更」 on an editor
-  // page going back to the page before it, so Back is no longer the user's from then on.
-  const isSubmittingRef = useRef(false);
+  const hasSubmittedRef = useRef(false);
 
   // The location this modal's history entry was pushed on top of. Back from the
   // entry lands on it again, even when another modal pushed its own entry above.
@@ -234,13 +245,12 @@ export default function Modal(props: Props) {
   }, [location, manageHistory, handleClickDiscard, restoreHistoryEntryIfStillOpen]);
 
   const handleClickSubmit = async (e: React.MouseEvent<Element>): Promise<void> => {
-    isSubmittingRef.current = true;
-    try {
-      await submitButtonProps?.onClick?.(e as React.MouseEvent<HTMLButtonElement>);
-    } catch (error) {
-      isSubmittingRef.current = false;
-      throw error;
+    const submit = submitButtonProps?.onClick;
+    if (submit && (await submit(e as React.MouseEvent<HTMLButtonElement>)) === false) {
+      return;
     }
+    hasSubmittedRef.current = true;
+    onSubmitted?.();
   };
   const handleEscapeKeyDown = (e: KeyboardEvent): void => {
     e.preventDefault();
@@ -267,7 +277,7 @@ export default function Modal(props: Props) {
       {manageHistory === false && (
         <DiscardOnBack
           shouldIgnoreBack={() =>
-            isSubmittingRef.current || isClosingFromGlobalEventRef.current
+            hasSubmittedRef.current || isClosingFromGlobalEventRef.current
           }
           onBack={() => handleClickDiscard({} as React.MouseEvent<Element>)}
         />

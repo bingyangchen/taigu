@@ -24,7 +24,7 @@ import { endRipples } from "../../testing/animation";
 import { getByCombinedText } from "../../testing/combinedText";
 import { stubFetch } from "../../testing/fetch";
 import { field, step, summaryOf } from "../../testing/recordPages";
-import { TestRouter } from "../../testing/router";
+import { pressBack, TestRouter } from "../../testing/router";
 import {
   DESKTOP,
   mockViewport,
@@ -319,35 +319,68 @@ test("[REC-R9.4] keeps the confirmation open when deleting fails", async () => {
   expect(rowTexts()).toHaveLength(1);
 });
 
-test("keeps the confirmation open and busy while it deletes, and deletes once", async () => {
-  let answerDelete = (_response: object): void => {};
-  renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
-  await openFromRow(/2330台積電買進/u);
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", { name: "刪除交易紀錄" }),
-  );
-  const dialog = await screen.findByRole("dialog", { name: "刪除交易紀錄？" });
-  const deleteButton = within(dialog).getByRole("button", { name: "刪除交易紀錄" });
-  expect(deleteButton).not.toHaveAttribute("aria-busy");
-  sendRequest.mockClear().mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        answerDelete = resolve;
-      }),
-  );
+test.each([
+  ["narrow", PHONE_PORTRAIT],
+  ["wide", DESKTOP],
+])(
+  "closes only the confirmation on Back after deleting fails (%s)",
+  async (_layout, viewport) => {
+    const store = makeStore({ tradeRecords: [tradeRecord2330] });
+    renderPages("/records", viewport, store);
+    await openFromRow(/2330台積電買進/u);
+    await settle();
+    await user.click(screen.getByRole("button", { name: "刪除交易紀錄" }));
+    const dialog = await screen.findByRole("dialog", { name: "刪除交易紀錄？" });
+    cutOffBackend(store);
+    await user.click(within(dialog).getByRole("button", { name: "刪除交易紀錄" }));
+    await settle();
 
-  await user.click(deleteButton);
-  expect(deleteButton).toHaveAttribute("aria-busy", "true");
-  await user.click(deleteButton);
-  await user.click(within(dialog).getByRole("button", { name: "取消" }));
-  await user.keyboard("{Escape}");
-  expect(dialog).toBeInTheDocument();
-  expect(sendRequest).toHaveBeenCalledOnce();
+    await pressBack();
+    await settle();
 
-  answerDelete({});
-  await settle();
-  expect(rowTexts()).toEqual([]);
-});
+    expect(screen.queryByRole("dialog", { name: "刪除交易紀錄？" })).toBeNull();
+    expect(screen.getByRole("button", { name: "刪除交易紀錄" })).toBeInTheDocument();
+  },
+);
+
+test.each([
+  ["narrow", PHONE_PORTRAIT],
+  ["wide", DESKTOP],
+])(
+  "keeps the confirmation open and busy while it deletes, and deletes once (%s)",
+  async (_layout, viewport) => {
+    let answerDelete = (_response: object): void => {};
+    renderPages("/records", viewport, makeStore({ tradeRecords: [tradeRecord2330] }));
+    await openFromRow(/2330台積電買進/u);
+    await settle();
+    await user.click(screen.getByRole("button", { name: "刪除交易紀錄" }));
+    const dialog = await screen.findByRole("dialog", { name: "刪除交易紀錄？" });
+    const deleteButton = within(dialog).getByRole("button", { name: "刪除交易紀錄" });
+    expect(deleteButton).not.toHaveAttribute("aria-busy");
+    sendRequest.mockClear().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerDelete = resolve;
+        }),
+    );
+
+    await user.click(deleteButton);
+    expect(deleteButton).toHaveAttribute("aria-busy", "true");
+    await user.click(deleteButton);
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+    await user.keyboard("{Escape}");
+    await pressBack();
+    await settle();
+    expect(dialog).toBeInTheDocument();
+    expect(sendRequest).toHaveBeenCalledOnce();
+
+    answerDelete({});
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(currentPath).toBe("/records");
+    expect(rowTexts()).toEqual([]);
+  },
+);
 
 test("a tap shows its ripple before the editor opens", () => {
   renderPages(

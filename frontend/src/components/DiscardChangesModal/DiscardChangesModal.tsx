@@ -1,10 +1,10 @@
-import React, { MouseEventHandler } from "react";
+import React from "react";
 
 import Modal from "../Modal/Modal";
 
 interface Props {
   onKeepEditing: () => void;
-  onDiscard: MouseEventHandler<HTMLButtonElement>;
+  onDiscard: () => void;
 }
 
 export default function DiscardChangesModal({
@@ -20,11 +20,8 @@ export default function DiscardChangesModal({
         variant: "transparent",
         onClick: onKeepEditing,
       }}
-      submitButtonProps={{
-        children: "捨棄變更",
-        variant: "dangerous",
-        onClick: onDiscard,
-      }}
+      submitButtonProps={{ children: "捨棄變更", variant: "dangerous" }}
+      onSubmitted={onDiscard}
       noX
       visualLayer="nested"
       manageHistory={false}

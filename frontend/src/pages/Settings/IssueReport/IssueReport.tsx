@@ -15,7 +15,7 @@ import styles from "./IssueReport.module.scss";
 const BODY_MAX_LENGTH = 5000;
 
 interface IssueReportEditorProps {
-  hideModal: React.MouseEventHandler;
+  hideModal: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -57,7 +57,7 @@ export function IssueReportEditor({
     </div>
   );
 
-  async function handleClickSubmit(event: React.MouseEvent): Promise<void> {
+  async function handleClickSubmit(): Promise<void> {
     if (!canSubmit) return;
     setIsWaiting(true);
     try {
@@ -74,7 +74,7 @@ export function IssueReportEditor({
       setIsWaiting(false);
     }
     dispatch(pushToast({ type: "success", text: "問題回報已送出，感謝你的回饋。" }));
-    hideModal(event);
+    hideModal();
   }
 
   if (presentation === "page") {
@@ -92,9 +92,9 @@ export function IssueReportEditor({
   }
 
   // The cancel button, Escape and Back all run the discard button (ISSUE-R6).
-  const requestClose = (event: React.MouseEvent): void => {
+  const requestClose = (): void => {
     if (isDirty) setIsConfirmingDiscard(true);
-    else hideModal(event);
+    else hideModal();
   };
   return (
     <>
@@ -105,7 +105,7 @@ export function IssueReportEditor({
         layout="compact"
         noX
         silentBackground
-        onCloseByApp={() => hideModal({} as React.MouseEvent)}
+        onCloseByApp={hideModal}
       >
         {form}
       </Modal>

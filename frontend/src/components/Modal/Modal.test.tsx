@@ -9,7 +9,7 @@ import {
 } from "react-router-dom";
 import { expect, test, vi } from "vitest";
 
-import { TestRouter } from "../../testing/router";
+import { pressBack, TestRouter } from "../../testing/router";
 import { requestCloseActiveModal } from "../../utils/modal";
 import Modal from "./Modal";
 
@@ -163,7 +163,13 @@ test("returns focus to the element that opened it when it closes", async () => {
   expect(opener).toHaveFocus();
 });
 
-function PageWithConfirmation(): React.ReactElement {
+function PageWithConfirmation({
+  onSubmit,
+  onDiscard,
+}: {
+  onSubmit?: () => unknown;
+  onDiscard?: () => void;
+}): React.ReactElement {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   return (
@@ -173,8 +179,9 @@ function PageWithConfirmation(): React.ReactElement {
         title="捨棄變更？"
         manageHistory={false}
         visualLayer="nested"
-        discardButtonProps={{ children: "繼續編輯", onClick: () => {} }}
-        submitButtonProps={{ children: "捨棄變更", onClick: () => navigate(-1) }}
+        discardButtonProps={{ children: "繼續編輯", onClick: onDiscard }}
+        submitButtonProps={{ children: "捨棄變更", onClick: onSubmit }}
+        onSubmitted={() => navigate(-1)}
       />
     </>
   );
@@ -184,7 +191,7 @@ function PageWithConfirmation(): React.ReactElement {
  * A confirmation without a history entry of its own turns Back into its discard
  * button, but 「捨棄變更」 on an editor page leaves by going back itself.
  */
-test("lets its submit button go back", async () => {
+test("goes back itself once its submit succeeds", async () => {
   render(
     <TestRouter initialEntries={["/records", "/records/new"]}>
       <PageWithConfirmation />
@@ -192,4 +199,30 @@ test("lets its submit button go back", async () => {
   );
   await user.click(screen.getByRole("button", { name: "捨棄變更" }));
   await waitFor(() => expect(screen.getByText("/records")).toBeInTheDocument());
+});
+
+test("answers Back with its discard button while it submits and after that fails", async () => {
+  const onDiscard = vi.fn();
+  let failSubmit = (): void => {};
+  render(
+    <TestRouter initialEntries={["/records", "/records/new"]}>
+      <PageWithConfirmation
+        onDiscard={onDiscard}
+        onSubmit={() =>
+          new Promise((resolve) => {
+            failSubmit = () => resolve(false);
+          })
+        }
+      />
+    </TestRouter>,
+  );
+  await user.click(screen.getByRole("button", { name: "捨棄變更" }));
+
+  await pressBack();
+  expect(onDiscard).toHaveBeenCalledTimes(1);
+
+  await act(async () => failSubmit());
+  await pressBack();
+  expect(onDiscard).toHaveBeenCalledTimes(2);
+  expect(screen.getByText("/records/new")).toBeInTheDocument();
 });

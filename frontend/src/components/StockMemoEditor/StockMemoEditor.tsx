@@ -44,7 +44,6 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
     setIsSaving(false);
     if (!updateOrCreateMemo.fulfilled.match(result)) return false;
     dispatch(pushToast({ type: "success", text: "筆記已更新" }));
-    hideModal();
     return true;
   };
   const handleClickSubmit = async (): Promise<void> => {
@@ -53,11 +52,14 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
       setConfirmation("clear");
       return;
     }
-    await save();
+    if (await save()) hideModal();
   };
-  const confirmClear = async (): Promise<void> => {
+  const confirmClear = async (): Promise<boolean> => {
+    const isSaved = await save();
+
     // STOCK-R15 returns to the editor after a failed save.
-    if (!(await save())) setConfirmation(null);
+    if (!isSaved) setConfirmation(null);
+    return isSaved;
   };
   const requestClose = (): void => {
     if (isDirty) setConfirmation("discard");
@@ -90,8 +92,8 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
           variant: "transparent",
           disabled: isSaving,
 
-          // Escape and a click outside come here too. Closing while the note is being
-          // cleared would look as if that had been cancelled.
+          // Escape, a click outside and Back come here too. Closing while the note is
+          // being cleared would look as if that had been cancelled.
           onClick: () => {
             if (!isSaving) setConfirmation(null);
           },
@@ -103,6 +105,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
           waiting: isSaving,
           onClick: confirmClear,
         }}
+        onSubmitted={hideModal}
         noX
         visualLayer="nested"
         manageHistory={false}

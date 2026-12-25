@@ -1,4 +1,4 @@
-import React, { MouseEventHandler } from "react";
+import React from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import {
@@ -12,7 +12,7 @@ import { useAppSelector } from "../../../redux/hooks";
 import Env from "../../../utils/env";
 import { navigateBack } from "../../../utils/router";
 
-function useCloseEditor(fallbackPath: string): MouseEventHandler {
+function useCloseEditor(fallbackPath: string): () => void {
   const navigate = useNavigate();
   const location = useLocation();
   return () => navigateBack({ location, navigate }, fallbackPath);
