@@ -69,19 +69,10 @@
         ]
       },
       "extensions": [
-        "anthropic.claude-code",
-        "aykutsarac.jsoncrack-vscode",
-        "bhavyajustchilll.power-mode-reborn",
         "charliermarsh.ruff",
-        "christian-kohler.path-intellisense",
         "dbaeumer.vscode-eslint",
-        "eamodio.gitlens",
         "esbenp.prettier-vscode",
-        "github.vscode-github-actions",
-        "github.vscode-pull-request-github",
         "ms-python.python",
-        "redhat.vscode-xml",
-        "redhat.vscode-yaml",
         "stylelint.vscode-stylelint"
       ]
     }
