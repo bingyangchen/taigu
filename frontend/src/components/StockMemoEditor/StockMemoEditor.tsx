@@ -5,8 +5,11 @@ import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { updateOrCreateMemo } from "../../redux/slices/MemoSlice";
 import { pushToast } from "../../redux/slices/ToastSlice";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import { getLengthProblem } from "../../utils/text";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
 import styles from "./StockMemoEditor.module.scss";
+
+const NOTE_MAX_LENGTH = 4096;
 
 interface Props {
   sid: string;
@@ -31,7 +34,8 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
   const note = value.trim();
   const isDirty = note !== savedNote;
   const hasSavedNote = savedNote !== "";
-  const canSubmit = !isWaiting && isDirty;
+  const noteProblem = getLengthProblem("筆記", note, NOTE_MAX_LENGTH);
+  const canSubmit = !isWaiting && isDirty && noteProblem === null;
 
   /** Returns whether the note was saved; on failure the request layer shows the error. */
   const save = async (): Promise<boolean> => {
@@ -64,6 +68,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
       value={value}
       onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setValue(e.target.value)}
       placeholder="還沒有筆記，可以記下你的觀察或交易想法。"
+      error={noteProblem}
     />
   );
   const onOpenAutoFocus = hasSavedNote ? focusDialogInsteadOfField : undefined;

@@ -12,7 +12,7 @@ import {
   waitForMainToLoad,
 } from "../../../testing/accountRecords";
 import { endRipples } from "../../../testing/animation";
-import type { FetchStub } from "../../../testing/fetch";
+import { type FetchStub, TOO_MANY_REQUESTS } from "../../../testing/fetch";
 import {
   chooseStock,
   expandStep,
@@ -316,6 +316,23 @@ describe("adding plans", () => {
     expect(planEditorWindow()).toBeInTheDocument();
     expectFilledPlan();
     expect(planRows()).toEqual([]);
+  });
+
+  test("[REC-R30.4] keeps the editor open when too many plans were added", async () => {
+    const { backend } = renderAppWithRecords("/plans", { viewport: DESKTOP });
+    await waitForMainToLoad();
+
+    await openSidebarMenuItem(user, "新增買賣計畫");
+    await chooseStock(user, "2330");
+    await fillTarget();
+    backend.on("post", "trade-plans", TOO_MANY_REQUESTS);
+    await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      TOO_MANY_REQUESTS.body.message,
+    );
+    expect(planEditorWindow()).toBeInTheDocument();
+    expectFilledPlan();
   });
 });
 

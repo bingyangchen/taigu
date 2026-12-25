@@ -4,23 +4,31 @@ from http import HTTPStatus
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
-from django.http import HttpRequest, JsonResponse
+from django.db.models import F, QuerySet
+from django.http import HttpRequest, JsonResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from main.account.models import User
 from main.billing.services.entitlements import (
     QuotaExceededError,
     assert_can_add_holding,
     assert_can_create_trade_record,
 )
-from main.core.data_change import append_data_change_log, get_last_revision
+from main.core.data_change import (
+    append_data_change_log,
+    get_changes_since,
+    get_last_revision,
+)
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
 from main.core.models import DataChangeLog
+from main.core.streaming import stream_json_list
 from main.market.models import Security
 from main.trade_record.models import TradeRecord
 
 TRADE_RECORD_SUBJECT = DataChangeLog.Subject.TRADE_RECORD
+
 _INVALID_DEAL_DATE_MESSAGE = "Invalid deal date"
 _FUTURE_DEAL_DATE_MESSAGE = "Deal date must not be later than today"
 
@@ -28,78 +36,63 @@ _FUTURE_DEAL_DATE_MESSAGE = "Deal date must not be later than today"
 @require_login
 @rate_limit(rate=2)
 @require_http_methods(["GET", "POST"])
-def create_or_list(request: HttpRequest) -> JsonResponse:
+def create_or_list(request: HttpRequest) -> JsonResponse | StreamingHttpResponse:
     if request.method == "GET":
         return _list(request)
     return _create(request)
 
 
-def _list(request: HttpRequest) -> JsonResponse:
+def _list(request: HttpRequest) -> JsonResponse | StreamingHttpResponse:
+    # Read before the records, so a change saved in between is sent again next time.
+    last_revision = get_last_revision(user=request.user, subject=TRADE_RECORD_SUBJECT)
     since_revision = request.GET.get("since_revision")
     if since_revision is not None:
-        return _list_incremental(request, int(since_revision))
-    last_revision = get_last_revision(user=request.user, subject=TRADE_RECORD_SUBJECT)
-    return _full_snapshot_response(request, last_revision)
-
-
-def _list_incremental(request: HttpRequest, since_revision: int) -> JsonResponse:
-    change_logs = list(
-        DataChangeLog.objects.filter(
+        changes = get_changes_since(
             user=request.user,
             subject=TRADE_RECORD_SUBJECT,
-            revision__gte=since_revision,
-        ).order_by("revision")
+            since_revision=int(since_revision),
+            last_revision=last_revision,
+        )
+        if changes is not None:
+            return _make_changes_response(request.user, changes, last_revision)
+    return stream_json_list(
+        "updates",
+        _select_response_fields(
+            request.user.trade_records.order_by("-deal_time", "-created_at")
+        ),
+        last_revision=last_revision,
+        deletes=[],
+        is_full_snapshot=True,
     )
 
-    if not change_logs:
-        return _full_snapshot_response(request, since_revision)
 
-    first_revision = change_logs[0].revision
-    last_revision = change_logs[-1].revision
-
-    # The requested cursor is older than the retained change log window, so
-    # deltas would be incomplete. Send a full snapshot to rebuild the client cache.
-    if since_revision > 0 and first_revision != since_revision:
-        return _full_snapshot_response(request, last_revision)
-
-    if since_revision != 0:
-        change_logs = change_logs[1:]
-
-    if not change_logs:
-        return JsonResponse(
-            {
-                "last_revision": since_revision,
-                "updates": [],
-                "deletes": [],
-                "is_full_snapshot": False,
-            }
-        )
-
+def _make_changes_response(
+    user: User, changes: list[DataChangeLog], last_revision: int
+) -> JsonResponse:
     updated_record_ids = {
-        int(log.subject_id)
-        for log in change_logs
-        if log.operation == DataChangeLog.Operation.UPSERT
+        int(change.subject_id)
+        for change in changes
+        if change.operation == DataChangeLog.Operation.UPSERT
     }
     deleted_record_ids = [
-        int(log.subject_id)
-        for log in change_logs
-        if log.operation == DataChangeLog.Operation.DELETE
+        int(change.subject_id)
+        for change in changes
+        if change.operation == DataChangeLog.Operation.DELETE
     ]
-    updated_records = (
-        request.user.trade_records.filter(pk__in=updated_record_ids)
-        .select_related("security")
-        .order_by("-deal_time", "-created_at")
+    updated_records = user.trade_records.filter(pk__in=updated_record_ids).order_by(
+        "-deal_time", "-created_at"
     )
     return JsonResponse(
         {
             "last_revision": last_revision,
-            "updates": [_serialize_trade_record(record) for record in updated_records],
+            "updates": list(_select_response_fields(updated_records)),
             "deletes": deleted_record_ids,
             "is_full_snapshot": False,
         }
     )
 
 
+@rate_limit(rate=1000 / (24 * 60 * 60), capacity=1000)
 def _create(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
 
@@ -155,7 +148,9 @@ def _create(request: HttpRequest) -> JsonResponse:
             subject_id=record.pk,
             operation=DataChangeLog.Operation.UPSERT,
         )
-    return JsonResponse(_serialize_trade_record(record))
+    return JsonResponse(
+        _select_response_fields(TradeRecord.objects.all()).get(pk=record.pk)
+    )
 
 
 @require_login
@@ -167,6 +162,7 @@ def update_or_delete(request: HttpRequest, trade_record_id: str | int) -> JsonRe
     return _delete(request, trade_record_id)
 
 
+@rate_limit(rate=1000 / (24 * 60 * 60), capacity=1000)
 def _update(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     payload = json.loads(request.body)
 
@@ -217,7 +213,9 @@ def _update(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
             subject_id=record.pk,
             operation=DataChangeLog.Operation.UPSERT,
         )
-    return JsonResponse(_serialize_trade_record(record))
+    return JsonResponse(
+        _select_response_fields(TradeRecord.objects.all()).get(pk=record.pk)
+    )
 
 
 def _delete(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
@@ -236,20 +234,6 @@ def _delete(request: HttpRequest, trade_record_id: str | int) -> JsonResponse:
     return JsonResponse({})
 
 
-def _full_snapshot_response(request: HttpRequest, last_revision: int) -> JsonResponse:
-    query_set = request.user.trade_records.select_related("security").order_by(
-        "-deal_time", "-created_at"
-    )
-    return JsonResponse(
-        {
-            "last_revision": last_revision,
-            "updates": [_serialize_trade_record(record) for record in query_set],
-            "deletes": [],
-            "is_full_snapshot": True,
-        }
-    )
-
-
 class _InvalidDealDateError(Exception):
     pass
 
@@ -265,13 +249,13 @@ def _parse_deal_date(deal_time: object) -> date:
     return deal_date
 
 
-def _serialize_trade_record(record: TradeRecord) -> dict:
-    return {
-        "id": record.pk,
-        "deal_time": record.deal_time,
-        "sid": record.security_id,
-        "company_name": record.security.name,
-        "deal_price": record.deal_price,
-        "deal_quantity": record.deal_quantity,
-        "handling_fee": record.handling_fee,
-    }
+def _select_response_fields(records: QuerySet[TradeRecord]) -> QuerySet:
+    return records.values(
+        "id",
+        "deal_time",
+        "deal_price",
+        "deal_quantity",
+        "handling_fee",
+        sid=F("security_id"),
+        company_name=F("security__name"),
+    )

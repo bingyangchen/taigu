@@ -6,30 +6,31 @@ from django.views.decorators.http import require_POST
 
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
+from main.core.text import NotTextError, TextTooLongError, clean_text
 from main.issue_report.models import BODY_MAX_LENGTH, IssueReport
 from main.usage.models import Platform
 
 
-def _parse_plain_text_body(payload: dict) -> str | None:
-    if "body" not in payload:
-        return None
-    value = payload["body"]
-    if not isinstance(value, str):
-        return None
-    normalized = value.strip()
-    if not normalized or len(normalized) > BODY_MAX_LENGTH:
-        return None
-    return normalized
-
-
 @require_POST
 @require_login
-@rate_limit(rate=1)
+@rate_limit(rate=1 / (10 * 60), capacity=10)
 def create_issue_report(request: HttpRequest) -> JsonResponse:
     payload = json.loads(request.body)
-    body = _parse_plain_text_body(payload)
-    if body is None:
-        return JsonResponse({"message": "Invalid body"}, status=HTTPStatus.BAD_REQUEST)
+    try:
+        body = clean_text(payload.get("body"), BODY_MAX_LENGTH)
+    except NotTextError:
+        return JsonResponse(
+            {"message": "內容需為文字。"}, status=HTTPStatus.BAD_REQUEST
+        )
+    except TextTooLongError:
+        return JsonResponse(
+            {"message": f"內容不能超過 {BODY_MAX_LENGTH:,} 個字。"},
+            status=HTTPStatus.BAD_REQUEST,
+        )
+    if not body:
+        return JsonResponse(
+            {"message": "內容不能是空白。"}, status=HTTPStatus.BAD_REQUEST
+        )
 
     platform = payload.get("platform")
     report = IssueReport.objects.create(

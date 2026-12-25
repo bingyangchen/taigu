@@ -10,10 +10,12 @@
     padding: 0 var(--space-150);
     font-size: var(--font-size-xs);
     line-height: var(--line-height-normal);
+    text-wrap: pretty;
 
+    // An SVG centers its drawing, so this centers the icon on the first line of text.
     & > svg {
       flex: none;
-      margin-top: var(--space-050);
+      block-size: calc(1em * var(--line-height-normal));
     }
   }
 
@@ -43,10 +45,6 @@
     padding: var(--space-150) var(--space-200);
     border-radius: var(--radius-lg);
     font-size: var(--font-size-sm);
-
-    & > svg {
-      margin-top: var(--space-025);
-    }
 
     &.error {
       background-color: var(--color-bg-danger-subtle);

@@ -1,14 +1,24 @@
 .main {
+  display: grid;
   flex-grow: 1;
+  gap: var(--space-075);
   width: 100%;
-  padding: var(--space-200);
-  border-radius: var(--radius-xl);
-  border: none;
-  resize: none;
-  background-color: var(--color-bg-subtle);
-  outline: none;
-  font-family: inherit;
-  letter-spacing: inherit;
-  height: 48px;
-  max-height: 250px;
+
+  & > textarea {
+    width: 100%;
+    padding: var(--space-200);
+    border-radius: var(--radius-xl);
+    border: none;
+    resize: none;
+    background-color: var(--color-bg-subtle);
+    outline: none;
+    font-family: inherit;
+    letter-spacing: inherit;
+    height: 48px;
+    max-height: 250px;
+  }
+}
+
+.error {
+  padding-inline: var(--space-200);
 }

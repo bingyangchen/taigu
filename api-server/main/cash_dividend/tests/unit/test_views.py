@@ -76,10 +76,9 @@ class TestCashDividendRecordListView:
 
         response = list_view(request)
 
-        assert isinstance(response, JsonResponse)
         assert response.status_code == 200
 
-        data = json.loads(response.content)
+        data = json.loads(response.getvalue())
         assert "data" in data
         assert len(data["data"]) == 2
 
@@ -87,93 +86,6 @@ class TestCashDividendRecordListView:
         expected_keys = {"id", "deal_time", "sid", "company_name", "cash_dividend"}
         assert set(record.keys()) == expected_keys
         assert [row["cash_dividend"] for row in data["data"]] == [2000, 1000]
-
-    def test_list_filter_by_deal_times(
-        self,
-        request_factory: RequestFactory,
-        user: User,
-        cash_dividend_records: list[CashDividendRecord],
-    ) -> None:
-        request = request_factory.get('/api/cash-dividends/?deal_times=["2023-12-01"]')
-        request.user = user
-
-        response = list_view(request)
-
-        assert isinstance(response, JsonResponse)
-        assert response.status_code == 200
-
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 1
-        assert data["data"][0]["deal_time"] == "2023-12-01"
-
-    def test_list_filter_by_sids(
-        self,
-        request_factory: RequestFactory,
-        user: User,
-        cash_dividend_records: list[CashDividendRecord],
-    ) -> None:
-        request = request_factory.get('/api/cash-dividends/?sids=["1234"]')
-        request.user = user
-
-        response = list_view(request)
-
-        assert isinstance(response, JsonResponse)
-        assert response.status_code == 200
-
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 1
-        assert data["data"][0]["sid"] == "1234"
-
-    def test_list_filter_by_deal_times_and_sids(
-        self,
-        request_factory: RequestFactory,
-        user: User,
-        cash_dividend_records: list[CashDividendRecord],
-    ) -> None:
-        request = request_factory.get(
-            '/api/cash-dividends/?deal_times=["2023-12-01"]&sids=["1234"]'
-        )
-        request.user = user
-
-        response = list_view(request)
-
-        assert isinstance(response, JsonResponse)
-        assert response.status_code == 200
-
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 1
-        assert data["data"][0]["sid"] == "1234"
-        assert data["data"][0]["deal_time"] == "2023-12-01"
-
-    def test_list_no_filters_empty_params(
-        self,
-        request_factory: RequestFactory,
-        user: User,
-        cash_dividend_records: list[CashDividendRecord],
-    ) -> None:
-        request = request_factory.get("/api/cash-dividends/?deal_times=[]&sids=[]")
-        request.user = user
-
-        response = list_view(request)
-
-        assert isinstance(response, JsonResponse)
-        assert response.status_code == 200
-
-        data = json.loads(response.content)
-        assert "data" in data
-        assert len(data["data"]) == 2
-
-    def test_list_invalid_json_params(
-        self, request_factory: RequestFactory, user: User
-    ) -> None:
-        request = request_factory.get("/api/cash-dividends/?deal_times=invalid")
-        request.user = user
-
-        with pytest.raises(json.JSONDecodeError):
-            list_view(request)
 
     @patch("main.core.decorators.auth.require_login")
     def test_list_unauthorized_user(

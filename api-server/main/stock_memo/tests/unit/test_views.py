@@ -50,6 +50,66 @@ class TestStockMemoViews:
             owner=request_obj.user, security=security
         ).note == ("New test memo")
 
+    @pytest.mark.parametrize(
+        ("note", "saved_note"),
+        [
+            pytest.param(
+                "  等法說會  ",
+                "等法說會",
+                id="surrounding spaces",
+                marks=pytest.mark.scenario("STOCK-R14.9"),
+            ),
+            pytest.param(
+                f"\n{'測' * 4096}\n",
+                "測" * 4096,
+                id="longest",
+                marks=pytest.mark.scenario("STOCK-R14.7"),
+            ),
+            pytest.param("😀" * 4096, "😀" * 4096, id="longest in emoji"),
+            pytest.param(None, "", id="null"),
+        ],
+    )
+    def test_update_or_create_stock_memo_strips_the_note(
+        self,
+        request_obj: HttpRequest,
+        security: Security,
+        note: str | None,
+        saved_note: str,
+    ) -> None:
+        request_obj._body = json.dumps({"note": note}).encode()
+
+        response = update_or_create_stock_memo(request_obj, security.pk)
+
+        assert response.status_code == 200
+        assert json.loads(response.content)["note"] == saved_note
+        assert StockMemo.objects.get().note == saved_note
+
+    @pytest.mark.scenario("STOCK-R14.8")
+    def test_update_or_create_stock_memo_rejects_a_note_over_4096_characters(
+        self, request_obj: HttpRequest, security: Security
+    ) -> None:
+        StockMemo.objects.create(
+            owner=request_obj.user, security=security, note="等法說會"
+        )
+        request_obj._body = json.dumps({"note": "測" * 4097}).encode()
+
+        response = update_or_create_stock_memo(request_obj, security.pk)
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "筆記不能超過 4,096 個字。"}
+        assert StockMemo.objects.get().note == "等法說會"
+
+    def test_update_or_create_stock_memo_rejects_a_note_that_is_not_text(
+        self, request_obj: HttpRequest, security: Security
+    ) -> None:
+        request_obj._body = json.dumps({"note": 123}).encode()
+
+        response = update_or_create_stock_memo(request_obj, security.pk)
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "筆記需為文字。"}
+        assert not StockMemo.objects.exists()
+
     def test_update_or_create_stock_memo_unknown_security(
         self, request_obj: HttpRequest
     ) -> None:
@@ -96,6 +156,16 @@ class TestStockMemoViews:
 
         assert response.status_code == 400
         assert json.loads(response.content)["message"] == "sids is required."
+
+    @pytest.mark.parametrize(("sid_count", "status_code"), [(10, 200), (11, 400)])
+    def test_list_company_info_allows_10_stocks_at_once(
+        self, user: User, sid_count: int, status_code: int
+    ) -> None:
+        sids = ",".join(str(2330 + index) for index in range(sid_count))
+        request = RequestFactory().get("/", {"sids": sids})
+        request.user = user  # type: ignore
+
+        assert list_company_info(request).status_code == status_code
 
     def test_list_company_info_unknown_company_returns_empty_map(
         self, user: User

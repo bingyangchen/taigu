@@ -5,9 +5,12 @@ from http import HTTPStatus
 from typing import Any
 
 from django.http import HttpRequest, JsonResponse
+from django.http.response import HttpResponseBase
 
 from main.account.models import User
 from main.core.cache import get_redis_connection
+
+_RATE_LIMIT_EXCEEDED_MESSAGE = "操作太頻繁，請稍後再試。"
 
 redis = get_redis_connection()
 LUA_SCRIPT = redis.register_script("""
@@ -42,7 +45,9 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
     - rate: request per second
     - capacity: "burst size" (the maximum number of requests allowed in a moment)
 
-    On an endpoint that requires login, put it below @require_login.
+    On an endpoint that requires login, put it below @require_login. When stacking
+    limits, put the stricter burst limit on top, so the requests it rejects do not use
+    up the quota of the other one.
     """
     if capacity is None:
         capacity = math.ceil(rate)
@@ -60,15 +65,16 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
                 and request.user.is_authenticated
                 else "anonymous"
             )
-            return f"rate_limit:{request.method}:{endpoint}:{user_id}"
+            return f"rate_limit:{request.method}:{endpoint}:{rate}:{capacity}:{user_id}"
 
         @wraps(func)
-        def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
+        def wrap(request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
             allowed = LUA_SCRIPT(keys=[make_key(request)], args=[rate, capacity])
             if bool(int(allowed)):
                 return func(request, *args, **kwargs)
             return JsonResponse(
-                {"message": "Rate Limit Exceeded"}, status=HTTPStatus.TOO_MANY_REQUESTS
+                {"message": _RATE_LIMIT_EXCEEDED_MESSAGE},
+                status=HTTPStatus.TOO_MANY_REQUESTS,
             )
 
         return wrap

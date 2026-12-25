@@ -17,6 +17,7 @@ from django.db.models.deletion import CASCADE
 from main.account import OAuthOrganization
 
 USERNAME_MAX_LENGTH = 64
+AVATAR_URL_MAX_LENGTH = 2048
 
 
 class UserManager(BaseUserManager):
@@ -54,7 +55,7 @@ class User(AbstractUser):
     oauth_id = CharField(max_length=64)
     email = EmailField(max_length=256, unique=True)
     username = CharField(max_length=USERNAME_MAX_LENGTH)
-    avatar_url = CharField(max_length=2048, blank=True, null=True)
+    avatar_url = CharField(max_length=AVATAR_URL_MAX_LENGTH, blank=True, null=True)
     is_active = BooleanField(db_default=True)  # type: ignore
 
     # Drop these AbstractUser fields from the model and the table.

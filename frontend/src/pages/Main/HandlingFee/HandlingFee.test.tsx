@@ -10,7 +10,7 @@ import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
 import { getChartOption, getRenderedChartOptions } from "../../../testing/chart";
 import { getByCombinedText } from "../../../testing/combinedText";
-import type { FetchStub } from "../../../testing/fetch";
+import { type FetchStub, TOO_MANY_REQUESTS } from "../../../testing/fetch";
 import { stubAppBackend, waitForMainStartup } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import {
@@ -314,4 +314,22 @@ test("[FEE-R17.1] keeps the editor and the list when the backend cannot be reach
   expect(field("折讓金額")).toHaveValue("200");
   expect(field("備註（選填）")).toHaveValue("9 月退佣");
   expect(getDiscountRows()).toEqual([]);
+});
+
+test("[REC-R30.4] keeps the editor and the list when too many discounts were added", async () => {
+  const backend = answerRecords([trade(1, 1000)]);
+  backend.on("post", "handling-fee/discount", TOO_MANY_REQUESTS);
+  await openPage("/handling-fee");
+
+  await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
+  const editor = screen.getByRole("dialog");
+  await user.type(field("折讓金額"), "200");
+  await user.click(within(editor).getByRole("button", { name: "新增折讓紀錄" }));
+
+  const toasts = within(document.getElementById("toast-root") as HTMLElement);
+  expect(await toasts.findByRole("alert")).toHaveTextContent(
+    TOO_MANY_REQUESTS.body.message,
+  );
+  expect(editor).toBeInTheDocument();
+  expect(field("折讓金額")).toHaveValue("200");
 });

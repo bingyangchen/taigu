@@ -27,6 +27,7 @@ import type {
 } from "../../types";
 import { getTodayDateString, isWeekend } from "../../utils/date";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
+import { formatNumber } from "../../utils/number";
 import {
   calculateTradeAmount,
   calculateTradeTotal,
@@ -34,7 +35,6 @@ import {
   findOversoldSell,
   formatEditorDate,
   formatHeldShares,
-  formatNumber,
   formatPercentage,
   formatQuantityFieldText,
   formatQuantityWithShares,

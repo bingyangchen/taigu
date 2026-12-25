@@ -11,6 +11,7 @@ import type {
 import { getDaysBetween, getWeekdayName, getYear, parseDate } from "./date";
 import { compareTradeRecords } from "./ledger";
 import { isDelisted } from "./market";
+import { formatNumber } from "./number";
 
 export const tradeSideToLabel: Record<TradeSide, string> = {
   buy: "買進",
@@ -51,10 +52,6 @@ export function formatRelativeEditorDate(
 
 export function formatPercentage(rate: number): string {
   return `${formatNumber(rate * 100, 4)}%`;
-}
-
-export function formatNumber(value: number, maximumFractionDigits: number = 0): string {
-  return value.toLocaleString("en-US", { maximumFractionDigits });
 }
 
 /** Formats a stored price with every decimal it has, so a legacy price is shown as saved. */

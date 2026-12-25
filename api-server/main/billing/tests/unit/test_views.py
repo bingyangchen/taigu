@@ -3,11 +3,13 @@ from datetime import datetime, timedelta
 
 import pytest
 import requests
-from django.http import JsonResponse
-from django.test import RequestFactory
+from django.http import HttpResponse, JsonResponse
+from django.test import Client, RequestFactory
 from django.utils import timezone
 
+from main.account import ACCESS_COOKIE_NAME
 from main.account.models import User
+from main.account.services.tokens import issue_token_pair
 from main.billing import views
 from main.billing.models import (
     BillingInterval,
@@ -149,6 +151,29 @@ class TestCancelSubscriptionView:
             for record in caplog.records
             if record.name == views.__name__
         ] == ["WARNING"]
+
+
+@pytest.mark.django_db
+@pytest.mark.scenario("BILL-R18.5")
+def test_eleventh_checkout_in_a_row_is_rejected(user: User, ecpay: FakeEcpay) -> None:
+    browser = Client()
+    browser.cookies[ACCESS_COOKIE_NAME] = issue_token_pair(user).access_token
+
+    def start_subscription() -> HttpResponse:
+        return browser.post(
+            "/api/billing/subscription",
+            {"plan": Plan.STANDARD, "billing_interval": BillingInterval.MONTH},
+            content_type="application/json",
+        )
+
+    for _ in range(10):
+        assert start_subscription().status_code == 200
+
+    response = start_subscription()
+
+    assert response.status_code == 429
+    assert response.json() == {"message": "操作太頻繁，請稍後再試。"}
+    assert SubscriptionPayment.objects.filter(user=user).count() == 10
 
 
 def _create_auto_renewing_subscription(user: User) -> datetime:

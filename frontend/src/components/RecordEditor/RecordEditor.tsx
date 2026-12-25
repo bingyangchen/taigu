@@ -277,18 +277,33 @@ export const EditorNumberField = forwardRef<HTMLInputElement, EditorNumberFieldP
   },
 );
 
+interface EditorTextFieldProps {
+  label: string;
+  value: string;
+  error: string | null;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  onChange: (_text: string) => void;
+}
+
 export function EditorTextField({
   label,
   value,
+  error,
+  inputRef,
   onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (_text: string) => void;
-}): React.ReactElement {
+}: EditorTextFieldProps): React.ReactElement {
+  const messageId = useId();
   return (
     <div className={styles.field}>
-      <LabeledInput title={label} value={value} onChange={onChange} />
+      <LabeledInput
+        title={label}
+        value={value}
+        inputRef={inputRef}
+        invalid={error !== null}
+        describedBy={error ? messageId : undefined}
+        onChange={onChange}
+      />
+      {error && <NoticeText notice={{ tone: "error", text: error }} id={messageId} />}
     </div>
   );
 }

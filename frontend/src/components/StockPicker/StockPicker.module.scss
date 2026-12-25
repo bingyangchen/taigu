@@ -138,19 +138,8 @@
   font-size: var(--font-size-xs);
 }
 
-.selection_prompt {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-075);
-  padding: var(--space-075) var(--space-150) 0;
-  color: var(--color-text-danger);
-  font-size: var(--font-size-xs);
-  line-height: var(--line-height-snug);
-
-  & > svg {
-    flex: none;
-    margin-top: var(--space-025);
-  }
+.message {
+  padding-top: var(--space-075);
 }
 
 // In the narrow layout the list stays in the editor's flow and scrolls with it, so

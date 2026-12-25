@@ -100,6 +100,28 @@ test("[STOCK-R14.4] keeps the save button disabled while the note only gains spa
   expect(screen.getByRole("button", { name: "儲存筆記" })).toBeDisabled();
 });
 
+test("[STOCK-R14.7] saves a note only once it has 4,096 characters or fewer", async () => {
+  await openEditor({ savedNote: "" });
+  await user.click(getTextbox());
+  await user.paste("測".repeat(4097));
+
+  expect(getTextbox()).toHaveAccessibleDescription(
+    "筆記不能超過 4,096 個字，目前 4,097 個字",
+  );
+  expect(screen.getByRole("button", { name: "新增筆記" })).toBeDisabled();
+
+  await user.keyboard("{Backspace}");
+  expect(getTextbox()).toHaveAccessibleDescription("");
+  await user.click(screen.getByRole("button", { name: "新增筆記" }));
+
+  await waitFor(() => expect(isEditorOpen()).toBe(false));
+  expect(sendRequest).toHaveBeenCalledWith(
+    "stock-memo/2330",
+    "post",
+    JSON.stringify({ sid: "2330", note: "測".repeat(4096) }),
+  );
+});
+
 test("[STOCK-R14.3] clears the note only after the user confirms", async () => {
   const { store } = await openEditor({ savedNote: "等法說會" });
   await user.clear(getTextbox());

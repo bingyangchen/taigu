@@ -15,12 +15,13 @@ import type { HandlingFeeDiscount } from "../../types";
 import { getTodayDateString } from "../../utils/date";
 import { getDiscountTitle } from "../../utils/handlingFeeDiscount";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
+import { formatNumber } from "../../utils/number";
 import {
   formatEditorDate,
-  formatNumber,
   formatRelativeEditorDate,
   parseNumberText,
 } from "../../utils/recordEditor";
+import { getLengthProblem } from "../../utils/text";
 import { useKeyboardViewport } from "../../utils/useKeyboardViewport";
 import CheckDeleteModal from "../CheckDeleteModal/CheckDeleteModal";
 import {
@@ -51,6 +52,8 @@ type StepKey = "date" | "amount";
 
 const STEP_KEYS: StepKey[] = ["date", "amount"];
 
+const MEMO_MAX_LENGTH = 100;
+
 const USED_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "handlingFeeDiscounts"];
 
 type DiscountForm = { date: string; amountText: string; memo: string };
@@ -76,10 +79,14 @@ function isSameForm(first: DiscountForm, second: DiscountForm): boolean {
   );
 }
 
+function getMemoProblem(form: DiscountForm): string | null {
+  return getLengthProblem("備註", form.memo.trim(), MEMO_MAX_LENGTH);
+}
+
 function getFilledSteps(form: DiscountForm, today: string): Record<StepKey, boolean> {
   return {
     date: form.date <= today,
-    amount: parseNumberText(form.amountText) !== null,
+    amount: parseNumberText(form.amountText) !== null && getMemoProblem(form) === null,
   };
 }
 
@@ -112,9 +119,10 @@ export default function HandlingFeeDiscountEditor({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dateFieldRef = useRef<EditorDateFieldHandle>(null);
   const amountInputRef = useRef<HTMLInputElement>(null);
+  const memoInputRef = useRef<HTMLInputElement>(null);
 
   const formId = useId();
-  const steps = useEditorSteps<StepKey, "title" | "finish">({
+  const steps = useEditorSteps<StepKey, "memo" | "title" | "finish">({
     stepKeys: STEP_KEYS,
     isCollapsible,
     isNew: !record,
@@ -122,6 +130,7 @@ export default function HandlingFeeDiscountEditor({
     focusTargets: {
       date: () => dateFieldRef.current?.focus(),
       amount: () => amountInputRef.current?.focus(),
+      memo: () => memoInputRef.current?.focus(),
       submit: () => document.getElementById(getSubmitButtonId(formId))?.focus(),
       title: () => titleRef.current?.focus(),
       finish: () => document.getElementById(getFinishButtonId(formId))?.focus(),
@@ -132,6 +141,7 @@ export default function HandlingFeeDiscountEditor({
   const filled = getFilledSteps(form, today);
   const dateProblem = form.date > today ? "折讓日期不能晚於今天" : null;
   const amountProblem = amount === null ? "請填寫折讓金額" : null;
+  const memoProblem = getMemoProblem(form);
   const netHandlingFeeAfter =
     amount === null ? null : netHandlingFee + (record?.amount ?? 0) - amount;
 
@@ -147,13 +157,15 @@ export default function HandlingFeeDiscountEditor({
     event.preventDefault();
     if (isSubmittingRef.current) return;
     setIsShowingErrors(true);
-    const problems: [StepKey, string | null][] = [
-      ["date", dateProblem],
-      ["amount", amountProblem],
+    const problems: [StepKey, StepKey | "memo", string | null][] = [
+      ["date", "date", dateProblem],
+      ["amount", "amount", amountProblem],
+      ["amount", "memo", memoProblem],
     ];
-    const firstProblem = problems.find(([, problem]) => problem !== null);
+    const firstProblem = problems.find(([, , problem]) => problem !== null);
     if (firstProblem) {
-      steps.showProblem(firstProblem[0], firstProblem[0]);
+      const [step, field] = firstProblem;
+      steps.showProblem(step, field);
       return;
     }
     if (amount === null) return;
@@ -238,7 +250,9 @@ export default function HandlingFeeDiscountEditor({
             ? "還沒填"
             : `${form.amountText} 元${form.memo.trim() ? `・${form.memo.trim()}` : ""}`
         }
-        flag={amountNotice}
+        flag={
+          amountNotice ?? (memoProblem ? { tone: "error", text: memoProblem } : null)
+        }
         onOpen={() => steps.openStepAndFocus("amount")}
       >
         <EditorNumberField
@@ -254,6 +268,8 @@ export default function HandlingFeeDiscountEditor({
         <EditorTextField
           label="備註（選填）"
           value={form.memo}
+          error={memoProblem}
+          inputRef={memoInputRef}
           onChange={(memo) => updateForm({ memo })}
         />
       </EditorStep>

@@ -5,7 +5,12 @@ import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { renderInApp } from "../../../testing/appEnvironment";
 import { getByCombinedText } from "../../../testing/combinedText";
-import { type FetchStub, type Responder, stubFetch } from "../../../testing/fetch";
+import {
+  type FetchStub,
+  type Responder,
+  stubFetch,
+  TOO_MANY_REQUESTS,
+} from "../../../testing/fetch";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { SubscriptionEntitlements } from "../../../types";
@@ -514,6 +519,18 @@ test("[BILL-R13.2] posts ECPay's checkout form to ECPay", async () => {
     TotalAmount: "65",
     CheckMacValue: "MAC",
   });
+});
+
+test("[BILL-R18.5] stays on the plan page after too many checkouts", async () => {
+  const backend = await openPlanPage(unsubscribed());
+  const submittedForms = captureCheckoutForms();
+  backend.on("post", "billing/subscription", TOO_MANY_REQUESTS);
+
+  const dialog = await choosePlan("月繳");
+  await user.click(within(dialog).getByRole("button", { name: "前往綠界付款" }));
+
+  expect(await screen.findByText(TOO_MANY_REQUESTS.body.message)).toBeInTheDocument();
+  expect(submittedForms).toEqual([]);
 });
 
 test("[BILL-R17.2] lets the user choose a plan again after coming back from ECPay", async () => {

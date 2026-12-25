@@ -1,5 +1,6 @@
 import MD5 from "crypto-js/md5";
-import { memo, useEffect, useLayoutEffect, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -14,11 +15,32 @@ import {
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { updateAccountInfo } from "../../../redux/slices/AccountSlice";
 import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
-import { pushToast } from "../../../redux/slices/ToastSlice";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
+import { formatNumber } from "../../../utils/number";
 import { returnToSettings } from "../../../utils/router";
+import { countCharacters } from "../../../utils/text";
 import Util from "../../../utils/util";
 import styles from "./UserInfo.module.scss";
+
+const USERNAME_MAX_LENGTH = 64;
+const AVATAR_URL_MAX_LENGTH = 2048;
+
+function getUsernameProblem(trimmedUsername: string): string | null {
+  const length = countCharacters(trimmedUsername);
+  return length === 0 || length > USERNAME_MAX_LENGTH
+    ? `名字需為 1 到 ${USERNAME_MAX_LENGTH} 個字。`
+    : null;
+}
+
+function getAvatarUrlProblem(trimmedAvatarUrl: string): string | null {
+  if (trimmedAvatarUrl === "") return null;
+  if (Util.validateAndSanitizeUrl(trimmedAvatarUrl) === null) {
+    return "頭像位置需為 http:// 或 https:// 開頭的網址。";
+  }
+  return countCharacters(trimmedAvatarUrl) > AVATAR_URL_MAX_LENGTH
+    ? `頭像位置不能超過 ${formatNumber(AVATAR_URL_MAX_LENGTH)} 個字。`
+    : null;
+}
 
 function UserInfo() {
   const savedAvatarUrl = useAppSelector((state) => state.account.avatar_url);
@@ -34,6 +56,14 @@ function UserInfo() {
   const [username, setUsername] = useState(savedUsername);
   const [activeModalName, setActiveModalName] = useState<"gravatar" | null>(null);
   const [shouldBlinkAvatarInput, setShouldBlinkAvatarInput] = useState(false);
+  const [isShowingErrors, setIsShowingErrors] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const usernameInputRef = useRef<HTMLInputElement>(null);
+
+  const trimmedUsername = username.trim();
+  const usernameProblem = getUsernameProblem(trimmedUsername);
+  const trimmedAvatarUrl = avatarUrl.trim();
+  const avatarUrlProblem = getAvatarUrlProblem(trimmedAvatarUrl);
 
   useLayoutEffect(() => {
     dispatch(updateHeaderTitle("頭像與名字"));
@@ -70,29 +100,16 @@ function UserInfo() {
   };
 
   const handleClickSave = async (): Promise<void> => {
-    const trimmedUsername = username.trim();
-    if (
-      Array.from(trimmedUsername).length < 1 ||
-      Array.from(trimmedUsername).length > 64
-    ) {
-      dispatch(pushToast({ type: "error", text: "名字需為 1 到 64 個字。" }));
-      return;
-    }
-    const validatedAvatarUrl = Util.validateAndSanitizeUrl(avatarUrl);
-
-    if (avatarUrl && !validatedAvatarUrl) {
-      dispatch(
-        pushToast({ type: "error", text: "無效的頭像 URL，請檢查格式是否正確" }),
-      );
+    if (avatarUrlProblem !== null || usernameProblem !== null) {
+      // Shown before the focus moves, so a screen reader reads the error with the field.
+      flushSync(() => setIsShowingErrors(true));
+      (avatarUrlProblem === null ? usernameInputRef : avatarInputRef).current?.focus();
       return;
     }
 
     try {
       await dispatch(
-        updateAccountInfo({
-          avatar_url: validatedAvatarUrl ?? "",
-          username: trimmedUsername,
-        }),
+        updateAccountInfo({ avatar_url: trimmedAvatarUrl, username: trimmedUsername }),
       ).unwrap();
     } catch {
       // The API layer reports a failed request with a toast; the input stays.
@@ -185,7 +202,9 @@ function UserInfo() {
               <LabeledInputV2
                 title="頭像位置"
                 type="text"
-                value={avatarUrl || ""}
+                value={avatarUrl}
+                error={isShowingErrors ? avatarUrlProblem : null}
+                inputRef={avatarInputRef}
                 onChange={setAvatarUrl}
                 autoFocus
               />
@@ -194,6 +213,8 @@ function UserInfo() {
               title="名字"
               type="text"
               value={username}
+              error={isShowingErrors ? usernameProblem : null}
+              inputRef={usernameInputRef}
               onChange={setUsername}
             />
           </BeautifulBlock>

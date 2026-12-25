@@ -32,10 +32,9 @@ export const fetchAllTradeRecords = createAsyncThunk(
   "tradeRecord/fetchAllTradeRecords",
   async (accountId: string): Promise<ComputedTradeRecordState> => {
     await LocalDatabase.prepareForAccount(accountId);
-    const cachedTradeRecords = await LocalDatabase.getTradeRecords();
     const lastRevision = await LocalDatabase.getTradeRecordsLastRevision();
     const endpoint =
-      cachedTradeRecords.length > 0 || lastRevision > 0
+      lastRevision > 0
         ? `trade-records?since_revision=${lastRevision}`
         : "trade-records";
     const response = (await Api.sendRequest(

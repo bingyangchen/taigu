@@ -5,7 +5,7 @@ import { expect, test } from "vitest";
 import { TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
-import type { FetchStub } from "../../../testing/fetch";
+import { type FetchStub, TOO_MANY_REQUESTS } from "../../../testing/fetch";
 import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath, pressBack } from "../../../testing/router";
 import {
@@ -83,6 +83,9 @@ test("[ISSUE-R2.2] keeps the send button off for a report over 5,000 characters"
   await user.click(screen.getByRole("textbox"));
   await user.paste("測".repeat(5001));
 
+  expect(screen.getByRole("textbox")).toHaveAccessibleDescription(
+    "內容不能超過 5,000 個字，目前 5,001 個字",
+  );
   expect(getSubmitButton()).toBeDisabled();
   await user.click(getSubmitButton());
 
@@ -100,6 +103,18 @@ test("[ISSUE-R2.3] sends a report of exactly 5,000 characters without the spaces
 
   expect(getSentReports(backend)).toEqual([
     { body: "測".repeat(5000), platform: "web" },
+  ]);
+});
+
+test("[ISSUE-R2.4] counts an emoji as one character", async () => {
+  const backend = await openIssueReport(DESKTOP);
+  await user.click(screen.getByRole("textbox"));
+  await user.paste("😀".repeat(5000));
+
+  await submitReport();
+
+  expect(getSentReports(backend)).toEqual([
+    { body: "😀".repeat(5000), platform: "web" },
   ]);
 });
 
@@ -164,6 +179,20 @@ test("[ISSUE-R4.1] keeps the report when the backend cannot be reached", async (
   expect(getReportDialog()).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("測試網路中斷");
   await waitFor(() => expect(getSubmitButton()).toBeEnabled());
+});
+
+test("[ISSUE-R8.1] keeps the report when too many were sent", async () => {
+  const backend = await openIssueReport(DESKTOP);
+  backend.on("post", "issue-reports", TOO_MANY_REQUESTS);
+  await user.type(screen.getByRole("textbox"), "第十一則");
+
+  await user.click(getSubmitButton());
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    TOO_MANY_REQUESTS.body.message,
+  );
+  expect(getReportDialog()).toBeInTheDocument();
+  expect(screen.getByRole("textbox")).toHaveValue("第十一則");
 });
 
 const getBackButton = (): HTMLElement =>

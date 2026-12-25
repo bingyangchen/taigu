@@ -1,5 +1,4 @@
-from datetime import timedelta
-from unittest.mock import patch
+from datetime import datetime, timedelta
 
 import pytest
 from django.utils import timezone
@@ -8,9 +7,11 @@ from main.account import OAuthOrganization
 from main.account.models import RefreshToken, User
 from main.account.services.tokens import (
     InvalidRefreshTokenError,
+    TokenPair,
     issue_token_pair,
     rotate_refresh_token,
 )
+from main.core.tests.clock import freeze_time
 
 
 @pytest.mark.django_db
@@ -54,29 +55,51 @@ class TestRefreshTokenRotation:
 
 
 @pytest.mark.django_db
-@pytest.mark.scenario("ACCT-R5.2")
-def test_rotation_keeps_original_deadline_and_rejects_at_expiry() -> None:
-    """Daily use must not extend a browser's original 30-day login."""
-    user = User.objects.create_user(
-        oauth_org=OAuthOrganization.GOOGLE,
-        oauth_id="deadline-user",
-        email="deadline@example.com",
-        username="Deadline User",
-    )
-    started = timezone.now()
-    with patch("main.account.services.tokens.timezone.now", return_value=started):
-        pair = issue_token_pair(user)
-    deadline = RefreshToken.objects.get().expires_at
-    assert deadline == started + timedelta(days=30)
-    for day in (1, 10, 20, 29):
-        with patch(
-            "main.account.services.tokens.timezone.now",
-            return_value=started + timedelta(days=day),
-        ):
-            pair = rotate_refresh_token(pair.refresh_token)
-        assert RefreshToken.objects.get(revoked_at__isnull=True).expires_at == deadline
-    with (
-        patch("main.account.services.tokens.timezone.now", return_value=deadline),
-        pytest.raises(InvalidRefreshTokenError),
-    ):
-        rotate_refresh_token(pair.refresh_token)
+class TestRefreshTokenExpiry:
+    @pytest.fixture
+    def started(self) -> datetime:
+        return timezone.now()
+
+    @pytest.fixture
+    def tokens(self, started: datetime, monkeypatch: pytest.MonkeyPatch) -> TokenPair:
+        freeze_time(monkeypatch, started)
+        user = User.objects.create_user(
+            oauth_org=OAuthOrganization.GOOGLE,
+            oauth_id="deadline-user",
+            email="deadline@example.com",
+            username="Deadline User",
+        )
+        return issue_token_pair(user)
+
+    @pytest.mark.scenario("ACCT-R5.6")
+    def test_each_rotation_starts_another_30_days(
+        self, started: datetime, tokens: TokenPair, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        for day in (1, 30, 59, 88):
+            now = started + timedelta(days=day)
+            freeze_time(monkeypatch, now)
+            tokens = rotate_refresh_token(tokens.refresh_token)
+            assert RefreshToken.objects.get(
+                revoked_at__isnull=True
+            ).expires_at == now + timedelta(days=30)
+
+    @pytest.mark.scenario("ACCT-R5.2")
+    def test_token_unused_for_30_days_is_rejected(
+        self, started: datetime, tokens: TokenPair, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        freeze_time(monkeypatch, started + timedelta(days=30))
+
+        with pytest.raises(InvalidRefreshTokenError):
+            rotate_refresh_token(tokens.refresh_token)
+
+    def test_reusing_an_expired_token_keeps_the_login(
+        self, started: datetime, tokens: TokenPair, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        freeze_time(monkeypatch, started + timedelta(days=20))
+        replacement = rotate_refresh_token(tokens.refresh_token)
+        freeze_time(monkeypatch, started + timedelta(days=31))
+
+        with pytest.raises(InvalidRefreshTokenError):
+            rotate_refresh_token(tokens.refresh_token)
+
+        assert rotate_refresh_token(replacement.refresh_token)

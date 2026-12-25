@@ -4,7 +4,7 @@ from base64 import urlsafe_b64encode
 from datetime import UTC, date, datetime, timedelta
 from json.decoder import JSONDecodeError
 from typing import Any
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 from zoneinfo import ZoneInfo
 
@@ -13,7 +13,6 @@ import pytest
 import requests
 from django.conf import settings
 from django.core import signing
-from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.http import HttpRequest, HttpResponse, QueryDict
 from django.test import Client
@@ -1200,6 +1199,72 @@ class TestUpdateView:
         user.refresh_from_db()
         assert user.avatar_url is None
 
+    @pytest.mark.parametrize(
+        ("submitted", "saved"),
+        [
+            pytest.param(
+                " https://example.com/new_avatar.jpg ",
+                "https://example.com/new_avatar.jpg",
+                marks=pytest.mark.scenario("ACCT-R9.5"),
+            ),
+            pytest.param("  ", None, marks=pytest.mark.scenario("ACCT-R9.3")),
+        ],
+    )
+    def test_update_strips_the_avatar_url(
+        self, request_obj: HttpRequest, user: User, submitted: str, saved: str | None
+    ) -> None:
+        request_obj.method = "POST"
+        request_obj._body = json.dumps({"avatar_url": submitted}).encode()
+
+        assert update(request_obj).status_code == 200
+        user.refresh_from_db()
+        assert user.avatar_url == saved
+
+    @pytest.mark.scenario("ACCT-R9.10")
+    def test_update_rejects_an_avatar_url_over_2048_characters(
+        self, request_obj: HttpRequest, user: User
+    ) -> None:
+        request_obj.method = "POST"
+        avatar_url = "https://example.com/".ljust(2049, "a")
+        request_obj._body = json.dumps(
+            {"username": "New Name", "avatar_url": avatar_url}
+        ).encode()
+
+        response = update(request_obj)
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {
+            "message": "頭像位置不能超過 2,048 個字。"
+        }
+        user.refresh_from_db()
+        assert user.username == "Test User"
+        assert user.avatar_url == "https://example.com/avatar.jpg"
+
+    def test_update_rejects_an_avatar_url_that_is_not_text(
+        self, request_obj: HttpRequest, user: User
+    ) -> None:
+        request_obj.method = "POST"
+        request_obj._body = json.dumps({"avatar_url": 123}).encode()
+
+        response = update(request_obj)
+
+        assert response.status_code == 400
+        assert json.loads(response.content) == {"message": "頭像位置需為文字。"}
+        user.refresh_from_db()
+        assert user.avatar_url == "https://example.com/avatar.jpg"
+
+    @pytest.mark.scenario("ACCT-R9.13")
+    def test_update_accepts_an_avatar_url_of_2048_characters(
+        self, request_obj: HttpRequest, user: User
+    ) -> None:
+        request_obj.method = "POST"
+        avatar_url = "https://example.com/".ljust(2048, "圖")
+        request_obj._body = json.dumps({"avatar_url": avatar_url}).encode()
+
+        assert update(request_obj).status_code == 200
+        user.refresh_from_db()
+        assert user.avatar_url == avatar_url
+
     def test_update_multiple_fields(self, request_obj: HttpRequest, user: User) -> None:
         request_obj.method = "POST"
         body_data = json.dumps(
@@ -1221,6 +1286,23 @@ class TestUpdateView:
         assert user.username == "New Username"
         assert user.avatar_url == "https://example.com/new_avatar.jpg"
 
+    def test_update_keeps_a_google_account_bound_during_the_request(
+        self, request_obj: HttpRequest, user: User
+    ) -> None:
+        User.objects.filter(pk=user.pk).update(
+            oauth_id="new_oauth_id", email="new@example.com"
+        )
+        request_obj.method = "POST"
+        request_obj._body = json.dumps({"username": "New Username"}).encode()
+
+        response = update(request_obj)
+
+        assert response.status_code == 200
+        user.refresh_from_db()
+        assert user.username == "New Username"
+        assert user.oauth_id == "new_oauth_id"
+        assert user.email == "new@example.com"
+
     def test_update_no_fields(self, request_obj: HttpRequest) -> None:
         request_obj.method = "POST"
         body_data = json.dumps({}).encode()
@@ -1240,24 +1322,6 @@ class TestUpdateView:
 
         with pytest.raises(JSONDecodeError):
             update(request_obj)
-
-    def test_update_validation_error(
-        self, monkeypatch: pytest.MonkeyPatch, request_obj: HttpRequest
-    ) -> None:
-        mock_save = Mock()
-        mock_save.side_effect = ValidationError("Invalid username")
-
-        monkeypatch.setattr("main.account.models.User.save", mock_save)
-
-        request_obj.method = "POST"
-        body_data = json.dumps({"username": "Invalid Username"}).encode()
-        request_obj._body = body_data
-
-        response = update(request_obj)
-
-        assert response.status_code == 400
-        data = json.loads(response.content)
-        assert data["message"] == "Invalid username"
 
     def test_update_unsupported_field(
         self, request_obj: HttpRequest, user: User
@@ -1411,8 +1475,8 @@ class TestLoginAccountFixes:
         assert user.username == "Original Name"
         assert user.avatar_url == "https://example.com/original.png"
 
-    @pytest.mark.scenario("ACCT-R11.4", "ACCT-R11.5", "ACCT-R11.6", "BILL-R2.5")
-    def test_binding_replaces_only_current_family_and_preserves_deadlines(
+    @pytest.mark.scenario("ACCT-R11.4", "ACCT-R11.6", "BILL-R2.5")
+    def test_binding_replaces_only_current_family_and_keeps_the_trial(
         self, google: FakeGoogle, user: User
     ) -> None:
         browser = self._make_browser(user)
@@ -1421,9 +1485,6 @@ class TestLoginAccountFixes:
         old_family = RefreshToken.objects.get(
             token_hash=hashlib.sha256(old_token.encode()).hexdigest()
         )
-        deadline = timezone.now() + timedelta(days=10)
-        old_family.expires_at = deadline
-        old_family.save()
         profile = ensure_billing_profile(user)
         trial_deadline = profile.trial_ends_at
         response = self._bind(browser)
@@ -1435,7 +1496,6 @@ class TestLoginAccountFixes:
         old_family.refresh_from_db()
         assert old_family.revoked_at is not None
         assert new_family.family_id != old_family.family_id
-        assert new_family.expires_at == deadline
         with pytest.raises(InvalidRefreshTokenError):
             rotate_refresh_token(old_token)
         assert rotate_refresh_token(new_token)
@@ -1443,6 +1503,23 @@ class TestLoginAccountFixes:
         assert other_browser.get("/api/account/me").status_code == 200
         profile.refresh_from_db()
         assert profile.trial_ends_at == trial_deadline
+
+    @pytest.mark.scenario("ACCT-R6.1")
+    def test_binding_with_a_replaced_refresh_token_ends_the_login(
+        self, google: FakeGoogle, user: User
+    ) -> None:
+        browser = self._make_browser(user)
+        other_browser = self._make_browser(user)
+        replacement = rotate_refresh_token(browser.cookies[REFRESH_COOKIE_NAME].value)
+
+        response = self._bind(browser)
+
+        assert response.status_code == 401
+        user.refresh_from_db()
+        assert user.oauth_id == "original_oauth_id"
+        with pytest.raises(InvalidRefreshTokenError):
+            rotate_refresh_token(replacement.refresh_token)
+        assert other_browser.post("/api/account/refresh-token").status_code == 200
 
     def test_binding_rolls_back_tokens_if_saving_identity_fails(
         self, google: FakeGoogle, user: User

@@ -50,9 +50,9 @@ test("[ACCT-R13.7] shows the binding failure when the backend cannot be reached"
   await expectBindingFailureAfterGoogle();
 });
 
-test("[ACCT-R13.8] shows the binding failure when the backend answers 502 without a reason", async () => {
+test("[ACCT-R13.8] shows the binding failure when the backend answers 500 without a reason", async () => {
   vi.mocked(Api.sendRequest).mockRejectedValue(
-    new ApiError({ message: undefined }, 502),
+    new ApiError({ message: undefined }, 500),
   );
   await expectBindingFailureAfterGoogle();
 });

@@ -38,7 +38,7 @@ prefix: ADMIN
   - 動作：重新整理頁面。
   - 結果：網址維持 `/admin/usage`，畫面顯示 404 頁面。
 - ADMIN-R1.6 Access token 過期之後操作後台
-  - 前提：Superuser 在登入滿 30 天之前開著問題回報頁的「未處理」，最後取得的 access token 已經過期。
+  - 前提：Superuser 開著問題回報頁的「未處理」，最後取得的 access token 已經過期，登入狀態還沒到期。
   - 動作：點一則問題回報的勾選按鈕。
   - 結果：畫面出現提示「已標記為已處理。」，這則問題回報從列表消失，superuser 沒有被登出。
 
