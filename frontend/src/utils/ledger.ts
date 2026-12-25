@@ -51,10 +51,6 @@ export function calculateShares(ledger: StockLedger): number {
   );
 }
 
-export function calculateCashInvested(lots: InventoryLot[]): number {
-  return lots.reduce((sum, lot) => sum + lot.quantity * lot.price, 0);
-}
-
 /** Shares a sell took beyond the inventory, at its deal price (HOLD-R2). */
 type UncoveredSell = { quantity: number; price: number };
 
@@ -181,6 +177,10 @@ export function makeDailyCashInvested(
     return roundAmount(cashInvested);
   });
   return { dates, values };
+}
+
+function calculateCashInvested(lots: InventoryLot[]): number {
+  return lots.reduce((sum, lot) => sum + lot.quantity * lot.price, 0);
 }
 
 function addUpCashInvested(stockLedgers: StockLedger[]): [string, number][] {

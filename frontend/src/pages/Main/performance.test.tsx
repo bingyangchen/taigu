@@ -7,6 +7,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
 import percentSignStyles from "../../components/PercentSign/PercentSign.module.scss";
+import { fetchHoldingStockInfo } from "../../redux/slices/StockInfoSlice";
 import { store } from "../../redux/store";
 import { TEST_ACCOUNT } from "../../testing/account";
 import { renderAppWithRecords, waitForMainToLoad } from "../../testing/accountRecords";
@@ -314,14 +315,18 @@ test.each(DEVICE_CLOCKS)(
 
 test("draws the new day's point when the app stays open past midnight", async () => {
   setTaiwanTime("2026-08-02T23:59");
-  stubBackend({ trades: [trade("2330", "2026-08-01", 1000, 100, 142)] });
+  stubBackend({
+    trades: [trade("2330", "2026-08-01", 1000, 100, 142)],
+    prices: { "2330": 100 },
+  });
   renderApp("/");
   await waitFor(() =>
     expect(getChartPoints().at(-1)).toBe(point("2026-08-02", "100,000")),
   );
 
+  // The next price update renders the dashboard without changing the chart's own data.
   setTaiwanTime("2026-08-03T00:01");
-  await user.click(screen.getByRole("tab", { name: "ALL" }));
+  await act(() => store.dispatch(fetchHoldingStockInfo()));
 
   expect(getChartPoints().at(-1)).toBe(point("2026-08-03", "100,000"));
 });
