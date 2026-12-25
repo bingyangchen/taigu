@@ -6,7 +6,8 @@ ARG NODE_VERSION
 FROM node:${NODE_VERSION}-slim AS final
 
 # The packages go in /node_modules, where Node also finds them from /app, because
-# compose.dev.yaml mounts frontend/ over /app.
+# compose.dev.yaml mounts frontend/ over /app. A volume at /app/node_modules would keep them
+# visible too, but Docker would create an empty frontend/node_modules on the host to mount it.
 WORKDIR /
 COPY package.json package-lock.json ./
 RUN npm install -g npm@11.5.2
