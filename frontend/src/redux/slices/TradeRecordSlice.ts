@@ -1,4 +1,9 @@
-import { createAsyncThunk, createSelector, createSlice } from "@reduxjs/toolkit";
+import {
+  createAsyncThunk,
+  createSelector,
+  createSlice,
+  original,
+} from "@reduxjs/toolkit";
 
 import LocalDatabase, { type CachedTradeRecords } from "../../storage/localDatabase";
 import type {
@@ -9,7 +14,11 @@ import type {
 } from "../../types";
 import Api from "../../utils/api";
 import { compareTradeRecords, makeAccountLedger } from "../../utils/ledger";
-import { assertCurrentSession, getDocumentSessionVersion } from "../../utils/session";
+import {
+  assertCurrentSession,
+  getDocumentSessionVersion,
+  SessionChangedError,
+} from "../../utils/session";
 import type { RootState } from "../store";
 
 interface TradeRecordState {
@@ -34,6 +43,7 @@ export const fetchAllTradeRecords = createAsyncThunk(
     const cache = await LocalDatabase.prepareForAccount(accountId)
       .then(() => LocalDatabase.getTradeRecords())
       .catch((error: unknown): CachedTradeRecords => {
+        if (error instanceof SessionChangedError) throw error;
         console.warn("Could not read cached trade records", error);
         return { tradeRecords: [], lastRevision: 0 };
       });
@@ -96,6 +106,13 @@ export const selectNetHandlingFee = (rootState: RootState): number => {
 const compareNewestFirst = (left: TradeRecord, right: TradeRecord): number =>
   compareTradeRecords(right, left);
 
+/**
+ * The records as the store holds them. Reading them through Immer's draft wraps every
+ * record in a proxy, which takes longer than working the ledger out again.
+ */
+const getStoredRecords = (state: TradeRecordState): TradeRecord[] =>
+  original(state.tradeRecords) as TradeRecord[];
+
 export const tradeRecordSlice = createSlice({
   name: "tradeRecord",
   initialState,
@@ -114,19 +131,19 @@ export const tradeRecordSlice = createSlice({
       })
 
       .addCase(createRecord.fulfilled, (state, action) => {
-        state.tradeRecords = [action.payload, ...state.tradeRecords].sort(
+        state.tradeRecords = [action.payload, ...getStoredRecords(state)].sort(
           compareNewestFirst,
         );
       })
 
       .addCase(updateRecord.fulfilled, (state, action) => {
-        state.tradeRecords = state.tradeRecords
+        state.tradeRecords = getStoredRecords(state)
           .map((record) => (record.id === action.payload.id ? action.payload : record))
           .sort(compareNewestFirst);
       })
 
       .addCase(deleteRecord.fulfilled, (state, action) => {
-        state.tradeRecords = state.tradeRecords.filter(
+        state.tradeRecords = getStoredRecords(state).filter(
           (record) => record.id !== action.payload,
         );
       });
