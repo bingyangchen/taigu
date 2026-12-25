@@ -92,6 +92,9 @@ interface Props {
   defaultSid?: string;
   record?: TradeRecord;
   hideModal: () => void;
+
+  /** Called when the user confirms deleting, before the request is sent. */
+  onDeleteStart?: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -267,6 +270,7 @@ export default function TradeRecordEditor({
   defaultSid,
   record,
   hideModal,
+  onDeleteStart,
   presentation = "modal",
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
@@ -889,7 +893,10 @@ export default function TradeRecordEditor({
           title="刪除交易紀錄？"
           description="刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。"
           submitLabel="刪除交易紀錄"
-          onDelete={() => dispatch(deleteRecord(record.id)).unwrap()}
+          onDelete={() => {
+            onDeleteStart?.();
+            return dispatch(deleteRecord(record.id)).unwrap();
+          }}
           onDeleted={hideModal}
         />
       )}

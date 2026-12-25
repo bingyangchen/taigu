@@ -50,6 +50,9 @@ interface Props {
   defaultSid?: string;
   plan?: TradePlan;
   hideModal: () => void;
+
+  /** Called when the user confirms deleting, before the request is sent. */
+  onDeleteStart?: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -123,6 +126,7 @@ export default function TradePlanEditor({
   defaultSid,
   plan,
   hideModal,
+  onDeleteStart,
   presentation = "modal",
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
@@ -439,7 +443,10 @@ export default function TradePlanEditor({
           title="刪除買賣計畫？"
           description="刪除後，這個目標價提醒不會再出現在買賣計畫中。"
           submitLabel="刪除買賣計畫"
-          onDelete={() => dispatch(deletePlan(plan.id)).unwrap()}
+          onDelete={() => {
+            onDeleteStart?.();
+            return dispatch(deletePlan(plan.id)).unwrap();
+          }}
           onDeleted={hideModal}
         />
       )}

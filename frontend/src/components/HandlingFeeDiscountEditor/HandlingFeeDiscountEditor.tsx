@@ -45,6 +45,9 @@ import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 interface Props {
   record?: HandlingFeeDiscount;
   hideModal: () => void;
+
+  /** Called when the user confirms deleting, before the request is sent. */
+  onDeleteStart?: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -93,10 +96,19 @@ function getFilledSteps(form: DiscountForm, today: string): Record<StepKey, bool
 export default function HandlingFeeDiscountEditor({
   record,
   hideModal,
+  onDeleteStart,
   presentation = "modal",
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
   const netHandlingFee = useAppSelector(selectNetHandlingFee);
+  // What the net fee has already taken off for this discount: nothing for a new one, or
+  // once it has been deleted.
+  const countedAmount = useAppSelector(
+    (state) =>
+      state.handlingFeeDiscount.handlingFeeDiscountRecords.find(
+        (discount) => discount.id === record?.id,
+      )?.amount ?? 0,
+  );
   const hasLoadedNetHandlingFee = useAppSelector(
     (state) => state.tradeRecord.hasLoaded && state.handlingFeeDiscount.hasLoaded,
   );
@@ -142,7 +154,7 @@ export default function HandlingFeeDiscountEditor({
   const amountProblem = amount === null ? "請填寫折讓金額" : null;
   const memoProblem = getMemoProblem(form);
   const netHandlingFeeAfter =
-    amount === null ? null : netHandlingFee + (record?.amount ?? 0) - amount;
+    amount === null ? null : netHandlingFee + countedAmount - amount;
 
   const updateForm = (changes: Partial<DiscountForm>): void => {
     setForm((current) => ({ ...current, ...changes }));
@@ -346,7 +358,10 @@ export default function HandlingFeeDiscountEditor({
           title="刪除折讓紀錄？"
           description="刪除後，這筆折讓不會再計入費用與稅的分析。"
           submitLabel="刪除折讓紀錄"
-          onDelete={() => dispatch(deleteDiscount(record.id)).unwrap()}
+          onDelete={() => {
+            onDeleteStart?.();
+            return dispatch(deleteDiscount(record.id)).unwrap();
+          }}
           onDeleted={hideModal}
         />
       )}

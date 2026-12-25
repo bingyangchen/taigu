@@ -28,6 +28,8 @@ export default function CheckDeleteModal({
 }: Props) {
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Once deleted, the buttons stay disabled: the confirmation stays on screen until the
+  // editor has closed, and a second request would be for a record that is gone.
   const handleClickCheckDelete = async (): Promise<boolean> => {
     setIsDeleting(true);
     try {
@@ -35,9 +37,8 @@ export default function CheckDeleteModal({
     } catch {
       // The API layer reports a failed request with a toast, and the confirmation
       // stays open so the user can try again.
-      return false;
-    } finally {
       setIsDeleting(false);
+      return false;
     }
     return true;
   };

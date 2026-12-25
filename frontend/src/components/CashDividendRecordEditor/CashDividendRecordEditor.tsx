@@ -51,6 +51,9 @@ interface Props {
   defaultSid?: string;
   record?: CashDividendRecord;
   hideModal: () => void;
+
+  /** Called when the user confirms deleting, before the request is sent. */
+  onDeleteStart?: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -106,6 +109,7 @@ export default function CashDividendRecordEditor({
   defaultSid,
   record,
   hideModal,
+  onDeleteStart,
   presentation = "modal",
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
@@ -422,7 +426,10 @@ export default function CashDividendRecordEditor({
           title="刪除現金股利？"
           description="刪除後，這筆現金股利不會再計入收益分析。"
           submitLabel="刪除現金股利"
-          onDelete={() => dispatch(deleteRecord(record.id)).unwrap()}
+          onDelete={() => {
+            onDeleteStart?.();
+            return dispatch(deleteRecord(record.id)).unwrap();
+          }}
           onDeleted={hideModal}
         />
       )}
