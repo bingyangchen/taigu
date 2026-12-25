@@ -1,7 +1,8 @@
 import os
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
 
 
 class Env(StrEnum):
@@ -17,26 +18,41 @@ class LogLevel(StrEnum):
     CRITICAL = "CRITICAL"
 
 
+# A variable copied from example.env but never filled in is an empty string, not a
+# missing variable.
+_NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
+_OptionalStr = Annotated[str | None, BeforeValidator(lambda value: value or None)]
+
+
 class EnvironmentVariableManager(BaseModel):
-    ENV: Env = Env(os.environ.get("ENV"))
-    DB_HOST: str = os.environ.get("DB_HOST")  # type: ignore
-    DB_USER: str = os.environ.get("DB_USER")  # type: ignore
-    DB_NAME: str = os.environ.get("DB_NAME")  # type: ignore
-    DB_PASSWORD: str = os.environ.get("DB_PASSWORD")  # type: ignore
-    DB_PORT: int = int(os.environ.get("DB_PORT"))  # type: ignore
-    REDIS_HOST: str = os.environ.get("REDIS_HOST")  # type: ignore
-    REDIS_PORT: int = int(os.environ.get("REDIS_PORT"))  # type: ignore
-    SECRET_KEY: str = os.environ.get("SECRET_KEY")  # type: ignore
-    GOOGLE_CLIENT_ID: str = os.environ.get("GOOGLE_CLIENT_ID")  # type: ignore
-    GOOGLE_PROJECT_ID: str = os.environ.get("GOOGLE_PROJECT_ID")  # type: ignore
-    GOOGLE_CLIENT_SECRET: str = os.environ.get("GOOGLE_CLIENT_SECRET")  # type: ignore
-    ECPAY_MERCHANT_ID: str = os.environ.get("ECPAY_MERCHANT_ID")  # type: ignore
-    ECPAY_HASH_KEY: str = os.environ.get("ECPAY_HASH_KEY")  # type: ignore
-    ECPAY_HASH_IV: str = os.environ.get("ECPAY_HASH_IV")  # type: ignore
-    LOG_LEVEL: LogLevel = LogLevel(os.environ.get("LOG_LEVEL"))
-    SQL_LOG: bool = bool(int(os.environ.get("SQL_LOG")))  # type: ignore
+    """
+    Pydantic validates only the values it is given, not defaults, so a required variable
+    must have no default here.
+    """
 
-    TUNNEL_HOST: str | None = os.environ.get("TUNNEL_HOST") or None
+    # By default, a validation error quotes its input, which here holds every secret. A
+    # deploy that fails on a wrong variable prints the error to the public workflow log.
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    ENV: Env
+    DB_HOST: _NonEmptyStr
+    DB_USER: _NonEmptyStr
+    DB_NAME: _NonEmptyStr
+    DB_PASSWORD: _NonEmptyStr
+    DB_PORT: int
+    REDIS_HOST: _NonEmptyStr
+    REDIS_PORT: int
+    SECRET_KEY: _NonEmptyStr
+    GOOGLE_CLIENT_ID: _NonEmptyStr
+    GOOGLE_PROJECT_ID: _NonEmptyStr
+    GOOGLE_CLIENT_SECRET: _NonEmptyStr
+    ECPAY_MERCHANT_ID: _NonEmptyStr
+    ECPAY_HASH_KEY: _NonEmptyStr
+    ECPAY_HASH_IV: _NonEmptyStr
+    LOG_LEVEL: LogLevel
+    SQL_LOG: bool
+
+    TUNNEL_HOST: _OptionalStr = None
 
 
-env = EnvironmentVariableManager()
+env = EnvironmentVariableManager.model_validate(os.environ)

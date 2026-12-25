@@ -69,6 +69,8 @@
 
   The devcontainer has both the backend and the frontend tools, and it formats your code and sorts its imports when you save. It is built from the api-server and frontend dev images.
 
+  The devcontainer can sign commits with the GPG key on the host. Set up GPG on the host before you create the devcontainer, as [Sharing GPG Keys](https://code.visualstudio.com/remote/advancedcontainers/sharing-git-credentials#_sharing-gpg-keys) describes.
+
   After Step 2, run "Dev Containers: Reopen in Container" in Visual Studio Code. Each time the dev images are rebuilt, run "Dev Containers: Rebuild Container" to use the new ones.
 
 - Optional: Open the Development Server to Other Devices
@@ -163,4 +165,7 @@ When you upgrade ESLint or one of its plugins, read the changelog for rules that
 
 - **Step 1:** Add the variable, without a value, to `example.env`.
 - **Step 2:** Add the variable, with its value, to `.env`.
-- **Step 3:** If the API server uses it, also add it to `api-server/main/env.py`, and add it with a value for CI only to the `backend-unit-tests` job in `.github/workflows/lint-and-test.yaml`.
+- **Step 3:** If the API server uses it, add it to `api-server/main/env.py`, without a default value if it is required.
+- **Step 4:** If it has no default value there, also add it to:
+  - `api-server/main/core/tests/unit/test_env.py`.
+  - The `backend-unit-tests` job in `.github/workflows/lint-and-test.yaml`, with a value for CI only.
