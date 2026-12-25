@@ -1,6 +1,6 @@
 import React, { MouseEventHandler, useId, useRef, useState } from "react";
 
-import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { useAppDispatch } from "../../redux/hooks";
 import { createPlan, deletePlan, updatePlan } from "../../redux/slices/TradePlanSlice";
 import type { QuantityUnit, SelectedStock, TradePlan, TradeSide } from "../../types";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
@@ -126,7 +126,6 @@ export default function TradePlanEditor({
   presentation = "modal",
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
-  const isWaiting = useAppSelector((state) => state.tradePlan.isWaiting);
 
   const isNarrow = useMediaQuery(NARROW_LAYOUT_QUERY);
   const isCollapsible = presentation === "page" && isNarrow;
@@ -442,7 +441,6 @@ export default function TradePlanEditor({
           title="刪除買賣計畫？"
           description="刪除後，這個目標價提醒不會再出現在買賣計畫中。"
           submitLabel="刪除買賣計畫"
-          isWaiting={isWaiting}
           onDelete={() => dispatch(deletePlan(plan.id)).unwrap()}
           onDeleted={close}
         />

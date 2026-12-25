@@ -96,7 +96,6 @@ export default function HandlingFeeDiscountEditor({
   presentation = "modal",
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
-  const isWaiting = useAppSelector((state) => state.handlingFeeDiscount.isWaiting);
   const netHandlingFee = useAppSelector(selectNetHandlingFee);
   const hasLoadedNetHandlingFee = useAppSelector(
     (state) => state.tradeRecord.hasLoaded && state.handlingFeeDiscount.hasLoaded,
@@ -349,7 +348,6 @@ export default function HandlingFeeDiscountEditor({
           title="刪除折讓紀錄？"
           description="刪除後，這筆折讓不會再計入費用與稅的分析。"
           submitLabel="刪除折讓紀錄"
-          isWaiting={isWaiting}
           onDelete={() => dispatch(deleteDiscount(record.id)).unwrap()}
           onDeleted={close}
         />

@@ -23,8 +23,13 @@ import {
   useLoadStatus,
 } from "../../../redux/slices/LoadStatusSlice";
 import { changeDashboardDaysToShow } from "../../../redux/slices/MainPageSlice";
-import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
+import {
+  selectAccountLedger,
+  selectNetHandlingFee,
+} from "../../../redux/slices/TradeRecordSlice";
+import { getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
+import { makeDailyCashInvested } from "../../../utils/ledger";
 import { getSidMarketValueMap, getTotalMarketValue } from "../../../utils/market";
 import { calculateXirr } from "../../../utils/xirr";
 import styles from "./Dashboard.module.scss";
@@ -56,15 +61,13 @@ const ONBOARDING_FEATURES = [
 
 function Dashboard() {
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
-  const sidInventoryMap = useAppSelector((state) => state.tradeRecord.sidInventoryMap);
-  const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
-  const totalCashInvested = useAppSelector(
-    (state) => state.tradeRecord.totalCashInvested,
-  );
-  const sidGainMap = useAppSelector((state) => state.tradeRecord.sidGainMap);
-  const cashInvestedChartData = useAppSelector(
-    (state) => state.tradeRecord.cashInvestedChartData,
-  );
+  const {
+    sidInventoryMap,
+    sidSharesMap,
+    sidGainMap,
+    totalCashInvested,
+    cashInvestedByDealDate,
+  } = useAppSelector(selectAccountLedger);
   const cashDividendRecords = useAppSelector(
     (state) => state.cashDividend.cashDividendRecords,
   );
@@ -79,6 +82,7 @@ function Dashboard() {
   const dispatch = useAppDispatch();
   const loadStatus = useLoadStatus(USED_DATA_KINDS);
   const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
+  const today = getTodayDateString();
   const [animatedTotalCashInvested, setAnimatedTotalCashInvested] = useState(0);
 
   useEffect(() => {
@@ -96,16 +100,14 @@ function Dashboard() {
 
   // The charts are built only when their data changes, so the animation above does not
   // make ECharts redraw them on every frame.
-  const cashInvestedLineChart = useMemo(() => {
-    const allData = cashInvestedChartData.map(([date, value]) => ({ date, value }));
-    const filteredData = allData.slice(-Math.min(dashboardDaysToShow, allData.length));
-    return (
+  const cashInvestedLineChart = useMemo(
+    () => (
       <SimpleCashInvestedLineChart
-        dates={filteredData.map((d) => d.date)}
-        values={filteredData.map((d) => d.value)}
+        {...makeDailyCashInvested(cashInvestedByDealDate, today, dashboardDaysToShow)}
       />
-    );
-  }, [cashInvestedChartData, dashboardDaysToShow]);
+    ),
+    [cashInvestedByDealDate, today, dashboardDaysToShow],
+  );
 
   const sidMarketValueMap = useMemo(
     () => getSidMarketValueMap(sidStockInfoMap, sidInventoryMap, sidSharesMap),

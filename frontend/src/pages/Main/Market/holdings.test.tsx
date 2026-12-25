@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import type { PieSeriesOption } from "echarts";
 import { beforeEach, expect, test, vi } from "vitest";
 
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
+import { createRecord } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { COLORS } from "../../../styles/tokens";
 import { STANDARD_ACCOUNT } from "../../../testing/account";
@@ -17,6 +18,7 @@ import {
 import { getChartOption } from "../../../testing/chart";
 import { getByCombinedText } from "../../../testing/combinedText";
 import { advanceFakeTime } from "../../../testing/fakeTime";
+import { holdAnswer } from "../../../testing/fetch";
 import { chooseStock, field, findSidebar } from "../../../testing/recordPages";
 import { getCurrentPath } from "../../../testing/router";
 import { DESKTOP, PHONE_PORTRAIT } from "../../../testing/viewport";
@@ -107,6 +109,35 @@ test("[HOLD-R1.2] leaves out a stock whose shares are all sold", async () => {
 
   expect(holdingRows()).toEqual([]);
   expect(getByCombinedText("持股檔數0")).toBeInTheDocument();
+});
+
+test("keeps the holdings on screen while a trade record is being saved", async () => {
+  const { backend } = renderAppWithRecords("/market", {
+    viewport: DESKTOP,
+    tradeRecords: [trade("2024-01-02", "2330", 100, 1000)],
+    quotes: { "2330": makeQuote("2330", 600, 6) },
+  });
+  await waitForMainToLoad();
+  const answerSave = holdAnswer(backend, "post", "trade-records");
+  let saving: Promise<unknown> = Promise.resolve();
+  act(() => {
+    saving = store.dispatch(
+      createRecord({
+        sid: "2317",
+        deal_time: "2024-02-01",
+        deal_price: 100,
+        deal_quantity: 1000,
+        handling_fee: 0,
+      }),
+    );
+  });
+  await waitFor(() =>
+    expect(backend.requestsTo("post", "trade-records")).toHaveLength(1),
+  );
+  expect(holdingRows()).toHaveLength(1);
+
+  await answerSave("network-error");
+  await act(() => saving);
 });
 
 test("[HOLD-R1.4] leaves out a stock bought back after selling beyond the inventory", async () => {

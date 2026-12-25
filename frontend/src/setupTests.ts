@@ -10,7 +10,6 @@ import { forgetRenderedChartOptions } from "./testing/chart";
 import { waitForFakeTimeToStop } from "./testing/fakeTime";
 import { refuseRequestsWithoutStub } from "./testing/fetch";
 import { installWebLocks } from "./testing/webLocks";
-import { installAppWorkers } from "./testing/worker";
 
 // A test that times out keeps running after Vitest moves on, and nothing can stop it:
 // its next wait, click or clock advance would act on the next test's page. So once a
@@ -32,10 +31,10 @@ afterEach(async (context) => {
 });
 
 // A whole-app test waits through the app's real startup: the login check, a dozen
-// requests, IndexedDB and the workers, about half a second on an idle machine. With
-// Testing Library's default of 1 s, a wait failed whenever other test runs shared the
-// CPU, though the test would have ended within Vitest's 5 s. So a wait gives up just
-// before the test would time out, still with the page in its error.
+// requests and IndexedDB, about half a second on an idle machine. With Testing
+// Library's default of 1 s, a wait failed whenever other test runs shared the CPU,
+// though the test would have ended within Vitest's 5 s. So a wait gives up just before
+// the test would time out, still with the page in its error.
 configure({ asyncUtilTimeout: 4000 });
 
 // While waiting for an element, Testing Library advances fake timers only through a
@@ -72,7 +71,6 @@ if (typeof window !== "undefined") {
 }
 
 installWebLocks();
-if (typeof window !== "undefined") installAppWorkers();
 refuseRequestsWithoutStub();
 
 // A file that tests the chart component itself mocks the module with its own.

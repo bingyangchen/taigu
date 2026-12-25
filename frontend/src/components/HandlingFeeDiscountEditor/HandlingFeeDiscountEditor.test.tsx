@@ -9,7 +9,7 @@ import { getByCombinedText } from "../../testing/combinedText";
 import { TestRouter } from "../../testing/router";
 import { DEVICE_CLOCKS, setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
-import type { HandlingFeeDiscount } from "../../types";
+import type { HandlingFeeDiscount, TradeRecord } from "../../types";
 import HandlingFeeDiscountEditor from "./HandlingFeeDiscountEditor";
 
 // No delay between actions, so fake timers do not stall user-event.
@@ -38,6 +38,16 @@ vi.mock("../../redux/slices/HandlingFeeDiscountSlice", async () => {
     ),
   };
 });
+
+const tradeRecord: TradeRecord = {
+  id: 1,
+  sid: "2330",
+  company_name: "台積電",
+  deal_time: "2024-03-01",
+  deal_quantity: 1000,
+  deal_price: 600,
+  handling_fee: 855,
+};
 
 const septemberDiscount: HandlingFeeDiscount = {
   id: 7,
@@ -68,14 +78,13 @@ function renderDiscountEditor({
     reducer: {
       loadStatus: loadStatusReducer,
       tradeRecord: slice("tradeRecord", {
-        grossHandlingFee,
+        tradeRecords: [{ ...tradeRecord, handling_fee: grossHandlingFee }],
         hasLoaded: hasLoadedTrades,
         didLoadFail: didTradesLoadFail,
       }),
       handlingFeeDiscount: slice("handlingFeeDiscount", {
         handlingFeeDiscountRecords: discounts,
         hasLoaded: true,
-        isWaiting: false,
       }),
     },
   });

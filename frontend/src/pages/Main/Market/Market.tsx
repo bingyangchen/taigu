@@ -39,6 +39,7 @@ import {
   fetchStockInfo,
   type PriceRefreshStatus,
 } from "../../../redux/slices/StockInfoSlice";
+import { selectAccountLedger } from "../../../redux/slices/TradeRecordSlice";
 import type {
   MarketSort,
   MarketSortKey,
@@ -161,12 +162,8 @@ const tabToUsedDataKinds: Record<MarketTab, AccountDataKind[]> = {
 };
 
 function Market() {
-  const isWaitingTradeRecords = useAppSelector((state) => state.tradeRecord.isWaiting);
-  const sidTradeRecordsMap = useAppSelector(
-    (state) => state.tradeRecord.sidTradeRecordsMap,
-  );
-  const sidInventoryMap = useAppSelector((state) => state.tradeRecord.sidInventoryMap);
-  const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
+  const { sidTradeRecordsMap, sidInventoryMap, sidSharesMap } =
+    useAppSelector(selectAccountLedger);
   const cashDividendRecords = useAppSelector(
     (state) => state.cashDividend.cashDividendRecords,
   );
@@ -639,7 +636,7 @@ function Market() {
     allSids.length > 0 &&
     (activeTab === "holding" ? holdingPriceStatus : favoritePriceStatus) === "ready";
   const isLoading =
-    (activeTab === "holding" && isWaitingTradeRecords) ||
+    (activeTab === "holding" && loadStatus.status === "loading") ||
     (activeTab === "favorites" &&
       isRefreshingFavorites &&
       allSids.length > 0 &&

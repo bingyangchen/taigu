@@ -6,7 +6,7 @@ import { Provider } from "react-redux";
 import { useLocation } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import memoReducer from "../../redux/slices/MemoSlice";
+import memoReducer, { fetchCompanyInfo } from "../../redux/slices/MemoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
 import { stubFetch } from "../../testing/fetch";
 import { pressBack, TestRouter } from "../../testing/router";
@@ -199,6 +199,27 @@ test("[STOCK-R15.1] keeps the editor and the text when saving fails", async () =
   );
   expect(isEditorOpen()).toBe(true);
   expect(getTextbox()).toHaveValue("等法說會");
+});
+
+test("shows the save button as busy only while it saves", async () => {
+  const { store } = await openEditor({ savedNote: "" });
+  await user.type(getTextbox(), "等法說會");
+  const saveButton = screen.getByRole("button", { name: "新增筆記" });
+  let answer = (_response: object): void => {};
+  sendRequest.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  act(() => void store.dispatch(fetchCompanyInfo("2330")));
+  expect(saveButton).not.toHaveAttribute("aria-busy");
+  await act(async () => answer({}));
+
+  await user.click(saveButton);
+  expect(saveButton).toHaveAttribute("aria-busy", "true");
+  await act(async () => answer({ sid: "2330", note: "等法說會" }));
+  await waitFor(() => expect(isEditorOpen()).toBe(false));
 });
 
 test("[STOCK-R17.1] closes without asking when nothing changed", async () => {

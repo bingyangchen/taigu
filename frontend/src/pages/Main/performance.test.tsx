@@ -88,7 +88,7 @@ function dividend(sid: string, date: string, amount: number): CashDividendRecord
   };
 }
 
-/** The app's workers compute what the pages show from these records and prices. */
+/** Answers with these records and prices, from which the app computes what it shows. */
 function stubBackend({
   trades,
   dividends = [],
@@ -311,6 +311,20 @@ test.each(DEVICE_CLOCKS)(
     expect(daysAgo(9)).toBe("2026-07-25");
   },
 );
+
+test("draws the new day's point when the app stays open past midnight", async () => {
+  setTaiwanTime("2026-08-02T23:59");
+  stubBackend({ trades: [trade("2330", "2026-08-01", 1000, 100, 142)] });
+  renderApp("/");
+  await waitFor(() =>
+    expect(getChartPoints().at(-1)).toBe(point("2026-08-02", "100,000")),
+  );
+
+  setTaiwanTime("2026-08-03T00:01");
+  await user.click(screen.getByRole("tab", { name: "ALL" }));
+
+  expect(getChartPoints().at(-1)).toBe(point("2026-08-03", "100,000"));
+});
 
 test("[PERF-R4.1] shows the last 30 days when the app opens", async () => {
   stubBackend({ trades: [trade("2330", daysAgo(100), 1000, 100, 142)] });

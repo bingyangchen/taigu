@@ -60,6 +60,7 @@ import {
   fetchSingleStockIntradayPrices,
 } from "../../../redux/slices/StockInfoSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
+import { selectAccountLedger } from "../../../redux/slices/TradeRecordSlice";
 import type { RootState } from "../../../redux/store";
 import { COLORS } from "../../../styles/tokens";
 import type { MarketTab, MaterialFact } from "../../../types";
@@ -120,11 +121,9 @@ const selectNavigableSids = createSelector(
     (_state: RootState, tab: MarketTab) => tab,
     (_state: RootState, _tab: MarketTab, searchText: string) => searchText,
     (state: RootState, tab: MarketTab) => state.mainPage.marketTabToSort[tab],
-    (state: RootState) => state.tradeRecord.sidInventoryMap,
-    (state: RootState) => state.tradeRecord.sidSharesMap,
+    selectAccountLedger,
     (state: RootState) => state.memo.favorites,
     (state: RootState) => state.stockInfo.sidStockInfoMap,
-    (state: RootState) => state.tradeRecord.sidTradeRecordsMap,
     (state: RootState) => state.cashDividend.cashDividendRecords,
     (_state: RootState, _tab: MarketTab, _searchText: string, xirrDate?: string) =>
       xirrDate,
@@ -133,11 +132,9 @@ const selectNavigableSids = createSelector(
     tab,
     searchText,
     sort,
-    sidInventoryMap,
-    sidSharesMap,
+    { sidInventoryMap, sidSharesMap, sidTradeRecordsMap },
     favorites,
     sidStockInfoMap,
-    sidTradeRecordsMap,
     cashDividendRecords,
   ) =>
     makeVisibleMarketSids({
@@ -251,21 +248,12 @@ function Details() {
   const hasHistoricalPrices = useAppSelector(
     (rootState) => rootState.stockInfo.sidHasHistoricalPricesMap[sid] ?? false,
   );
-  const inventory = useAppSelector(
-    (rootState) => rootState.tradeRecord.sidInventoryMap[sid],
-  );
-  const shares = useAppSelector(
-    (rootState) => rootState.tradeRecord.sidSharesMap[sid] ?? 0,
-  );
-  const tradeRecords = useAppSelector(
-    (rootState) => rootState.tradeRecord.sidTradeRecordsMap[sid],
-  );
-  const cashInvested = useAppSelector(
-    (rootState) => rootState.tradeRecord.sidCashInvestedMap[sid],
-  );
-  const realizedGain = useAppSelector(
-    (rootState) => rootState.tradeRecord.sidGainMap[sid],
-  );
+  const accountLedger = useAppSelector(selectAccountLedger);
+  const inventory = accountLedger.sidInventoryMap[sid];
+  const shares = accountLedger.sidSharesMap[sid] ?? 0;
+  const tradeRecords = accountLedger.sidTradeRecordsMap[sid];
+  const cashInvested = accountLedger.sidCashInvestedMap[sid];
+  const realizedGain = accountLedger.sidGainMap[sid];
   const recordsLoad = useLoadStatus(RECORDS_DATA_KINDS);
   const recordsStatus = recordsLoad.status;
   const tradePlansLoad = useLoadStatus(TRADE_PLANS_DATA_KINDS);

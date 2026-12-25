@@ -1,15 +1,16 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import MD5 from "crypto-js/md5";
 import { type DataRouter, Outlet } from "react-router-dom";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { fetchAccountInfo } from "../../redux/slices/AccountSlice";
 import { store } from "../../redux/store";
 import { stubLoginState, TEST_ACCOUNT } from "../../testing/account";
 import { expectAccountDataCleared, leaveAccountData } from "../../testing/accountData";
 import { getSettingsAvatar } from "../../testing/accountScreens";
 import { endRipples } from "../../testing/animation";
 import { renderApp } from "../../testing/app";
-import { type FetchStub, stubFetch } from "../../testing/fetch";
+import { type FetchStub, holdAnswer, stubFetch } from "../../testing/fetch";
 import {
   answerLogout,
   expectLoggedOut,
@@ -154,6 +155,26 @@ describe("logout", () => {
     expect(getCurrentPath()).toBe("/settings");
     expect(screen.getByText(TEST_ACCOUNT.email)).toBeInTheDocument();
     expect(backend.requestsTo("post", "account/logout")).toEqual([]);
+  });
+
+  test("shows the logout button as busy only while it logs out", async () => {
+    await openSettings();
+    const answerAccount = holdAnswer(backend, "get", "account/me");
+    act(() => void store.dispatch(fetchAccountInfo()));
+    const dialog = await openLogoutDialog();
+    const logoutButton = within(dialog).getByRole("button", { name: "登出" });
+    expect(logoutButton).not.toHaveAttribute("aria-busy");
+    await answerAccount({ body: TEST_ACCOUNT });
+
+    const answerLogoutRequest = holdAnswer(backend, "post", "account/logout");
+    fireEvent.click(logoutButton);
+    expect(logoutButton).toHaveAttribute("aria-busy", "true");
+    fireEvent.click(logoutButton);
+    stubLoginState(backend, null);
+    await answerLogoutRequest({ body: {} });
+
+    await waitFor(() => expect(getCurrentPath()).toBe("/login"));
+    expect(backend.requestsTo("post", "account/logout")).toHaveLength(1);
   });
 
   test("[ACCT-R16.7] gets a new CSRF token and sends the logout again", async () => {

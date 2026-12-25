@@ -6,18 +6,13 @@ import { SessionChangedError } from "../../utils/session";
 import Util from "../../utils/util";
 import { pushToast } from "./ToastSlice";
 
-interface AccountState extends Account {
-  isWaiting: boolean;
-}
-
-const initialState: AccountState = {
+const initialState: Account = {
   id: "",
   email: "",
   username: "",
   avatar_url: "",
   is_superuser: false,
   subscription: { plan: "free", market_refresh_interval_seconds: 600 },
-  isWaiting: false,
 };
 
 export const fetchAccountInfo = createAsyncThunk(
@@ -125,30 +120,16 @@ export const accountSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchAccountInfo.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(fetchAccountInfo.fulfilled, (state, action) => {
-        if (!action.payload) {
-          state.isWaiting = false;
-          return;
-        }
+        if (!action.payload) return;
         state.id = action.payload.id;
         state.email = action.payload.email;
         state.username = action.payload.username;
         state.avatar_url = action.payload.avatar_url;
         state.is_superuser = action.payload.is_superuser;
         state.subscription = action.payload.subscription;
-
-        state.isWaiting = false;
-      })
-      .addCase(fetchAccountInfo.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(updateAccountInfo.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(updateAccountInfo.fulfilled, (state, action) => {
         state.id = action.payload.id;
         state.email = action.payload.email;
@@ -156,16 +137,8 @@ export const accountSlice = createSlice({
         state.avatar_url = action.payload.avatar_url;
         state.is_superuser = action.payload.is_superuser;
         state.subscription = action.payload.subscription;
-
-        state.isWaiting = false;
-      })
-      .addCase(updateAccountInfo.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(changeAccountBinding.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(changeAccountBinding.fulfilled, (state, action) => {
         state.id = action.payload.id;
         state.email = action.payload.email;
@@ -173,21 +146,6 @@ export const accountSlice = createSlice({
         state.avatar_url = action.payload.avatar_url;
         state.is_superuser = action.payload.is_superuser;
         state.subscription = action.payload.subscription;
-
-        state.isWaiting = false;
-      })
-      .addCase(changeAccountBinding.rejected, (state) => {
-        state.isWaiting = false;
-      })
-
-      .addCase(logout.pending, (state) => {
-        state.isWaiting = true;
-      })
-      .addCase(logout.fulfilled, (state) => {
-        state.isWaiting = false;
-      })
-      .addCase(logout.rejected, (state) => {
-        state.isWaiting = false;
       });
   },
 });

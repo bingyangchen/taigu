@@ -22,7 +22,6 @@ interface MemoState {
 
   /** Whether the last request for all the favorites failed. */
   didFavoritesLoadFail: boolean;
-  isWaiting: boolean;
 }
 
 const initialState: MemoState = {
@@ -31,7 +30,6 @@ const initialState: MemoState = {
   favorites: [],
   hasLoadedFavorites: false,
   didFavoritesLoadFail: false,
-  isWaiting: false,
 };
 
 export const fetchCompanyInfo = createAsyncThunk(
@@ -112,7 +110,6 @@ export const memoSlice = createSlice({
     builder
       .addCase(fetchCompanyInfo.pending, (state, action) => {
         state.sidCompanyInfoStatusMap[action.meta.arg] = "loading";
-        state.isWaiting = true;
       })
       .addCase(fetchCompanyInfo.fulfilled, (state, action) => {
         const companyInfo = action.payload;
@@ -120,65 +117,39 @@ export const memoSlice = createSlice({
           state.sidCompanyInfoMap[companyInfo.sid] = companyInfo;
         }
         state.sidCompanyInfoStatusMap[action.meta.arg] = "succeeded";
-        state.isWaiting = false;
       })
       .addCase(fetchCompanyInfo.rejected, (state, action) => {
         state.sidCompanyInfoStatusMap[action.meta.arg] = "failed";
-        state.isWaiting = false;
       })
 
-      .addCase(updateOrCreateMemo.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(updateOrCreateMemo.fulfilled, (state, action) => {
         const companyInfo = state.sidCompanyInfoMap[action.payload.sid];
 
         // The response leaves out the material facts, so it updates the loaded
         // company info instead of replacing it.
         if (companyInfo) Object.assign(companyInfo, action.payload);
-        state.isWaiting = false;
-      })
-      .addCase(updateOrCreateMemo.rejected, (state) => {
-        state.isWaiting = false;
       })
 
       .addCase(fetchAllFavorites.pending, (state) => {
         state.didFavoritesLoadFail = false;
-        state.isWaiting = true;
       })
       .addCase(fetchAllFavorites.fulfilled, (state, action) => {
         state.favorites = [...action.payload];
         state.hasLoadedFavorites = true;
-        state.isWaiting = false;
       })
       .addCase(fetchAllFavorites.rejected, (state) => {
         state.didFavoritesLoadFail = true;
-        state.isWaiting = false;
       })
 
-      .addCase(addToFavorites.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(addToFavorites.fulfilled, (state, action) => {
         const sid = action.payload;
         if (!state.favorites.includes(sid)) state.favorites.push(sid);
-        state.isWaiting = false;
-      })
-      .addCase(addToFavorites.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(removeFromFavorites.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(removeFromFavorites.fulfilled, (state, action) => {
         const sidToRemove = action.payload;
         const idx = state.favorites.findIndex((sid) => sid === sidToRemove);
         if (idx !== -1) state.favorites.splice(idx, 1);
-        state.isWaiting = false;
-      })
-      .addCase(removeFromFavorites.rejected, (state) => {
-        state.isWaiting = false;
       });
   },
 });

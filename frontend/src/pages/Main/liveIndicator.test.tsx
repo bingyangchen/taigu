@@ -9,11 +9,9 @@ import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
 import { store } from "../../redux/store";
 import { queryByCombinedText } from "../../testing/combinedText";
 import { advanceFakeTime } from "../../testing/fakeTime";
-import { makeHoldings } from "../../testing/holdings";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
-import { stubWorker } from "../../testing/worker";
-import type { MarketIndex, TradeRecord } from "../../types";
+import type { MarketIndex, TradeRecord, TradeRecordSyncResponse } from "../../types";
 import Api from "../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../utils/session";
 import Main from "./Main";
@@ -26,7 +24,9 @@ vi.mock("../../storage/localDatabase", () => ({
     prepareForAccount: vi.fn(async () => undefined),
     getTradeRecords: vi.fn(async () => []),
     getTradeRecordsLastRevision: vi.fn(async () => 0),
-    applyTradeRecordSyncResponse: vi.fn(async () => [HOLDING]),
+    applyTradeRecordSyncResponse: vi.fn(
+      async ({ updates }: TradeRecordSyncResponse) => updates,
+    ),
     getMarketIndexHistoricalPrices: vi.fn(async () => ({
       prices: {},
       lastRevision: 0,
@@ -125,18 +125,6 @@ function getDot(light: HTMLElement | null): Element | null {
 }
 
 beforeAll(() => {
-  // jsdom has no Worker; only the holdings matter to these tests.
-  stubWorker(() => ({
-    tradeRecords: hasHolding ? [HOLDING] : [],
-    sidTradeRecordsMap: hasHolding ? { "2330": [HOLDING] } : {},
-    ...makeHoldings(hasHolding ? { "2330": [[1000, 1000]] } : {}),
-    sidCashInvestedMap: hasHolding ? { "2330": 1_000_000 } : {},
-    sidGainMap: {},
-    sidYearlyGainMap: {},
-    totalCashInvested: hasHolding ? 1_000_000 : 0,
-    grossHandlingFee: hasHolding ? 1425 : 0,
-    cashInvestedChartData: [],
-  }));
   const toastRoot = document.createElement("div");
   toastRoot.id = "toast-root";
   document.body.append(toastRoot);
@@ -160,7 +148,7 @@ beforeEach(() => {
     if (endpoint === "account/me") {
       return { id: "1", email: "a@example.com", username: "A", subscription };
     }
-    if (endpoint === "trade-records") return { records: hasHolding ? [HOLDING] : [] };
+    if (endpoint === "trade-records") return { updates: hasHolding ? [HOLDING] : [] };
     if (endpoint === "favorites") return { data: favorites };
     if (endpoint.startsWith("market/current-stock-info")) {
       const sids = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";

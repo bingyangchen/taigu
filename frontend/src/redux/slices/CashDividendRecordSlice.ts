@@ -14,7 +14,6 @@ interface CashDividendRecordState {
 
   /** Whether the last request for all the records failed. */
   didLoadFail: boolean;
-  isWaiting: boolean;
 }
 
 const initialState: CashDividendRecordState = {
@@ -22,7 +21,6 @@ const initialState: CashDividendRecordState = {
   sidTotalCashDividendMap: {},
   hasLoaded: false,
   didLoadFail: false,
-  isWaiting: false,
 };
 
 export const fetchAllCashDividendRecords = createAsyncThunk(
@@ -81,7 +79,6 @@ export const cashDividendRecordSlice = createSlice({
     builder
       .addCase(fetchAllCashDividendRecords.pending, (state) => {
         state.didLoadFail = false;
-        state.isWaiting = true;
       })
       .addCase(fetchAllCashDividendRecords.fulfilled, (state, action) => {
         state.cashDividendRecords = [...action.payload].sort(compareNewestFirst);
@@ -89,16 +86,11 @@ export const cashDividendRecordSlice = createSlice({
           state.cashDividendRecords,
         );
         state.hasLoaded = true;
-        state.isWaiting = false;
       })
       .addCase(fetchAllCashDividendRecords.rejected, (state) => {
         state.didLoadFail = true;
-        state.isWaiting = false;
       })
 
-      .addCase(createRecord.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(createRecord.fulfilled, (state, action) => {
         state.cashDividendRecords = [action.payload, ...state.cashDividendRecords].sort(
           compareNewestFirst,
@@ -106,15 +98,8 @@ export const cashDividendRecordSlice = createSlice({
         state.sidTotalCashDividendMap = getSidTotalCashDividendMap(
           state.cashDividendRecords,
         );
-        state.isWaiting = false;
-      })
-      .addCase(createRecord.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(updateRecord.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(updateRecord.fulfilled, (state, action) => {
         state.cashDividendRecords = state.cashDividendRecords
           .map((r) => {
@@ -124,15 +109,8 @@ export const cashDividendRecordSlice = createSlice({
         state.sidTotalCashDividendMap = getSidTotalCashDividendMap(
           state.cashDividendRecords,
         );
-        state.isWaiting = false;
-      })
-      .addCase(updateRecord.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(deleteRecord.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(deleteRecord.fulfilled, (state, action) => {
         state.cashDividendRecords = [...state.cashDividendRecords].filter(
           (r) => r.id !== action.payload,
@@ -140,10 +118,6 @@ export const cashDividendRecordSlice = createSlice({
         state.sidTotalCashDividendMap = getSidTotalCashDividendMap(
           state.cashDividendRecords,
         );
-        state.isWaiting = false;
-      })
-      .addCase(deleteRecord.rejected, (state) => {
-        state.isWaiting = false;
       });
   },
 });

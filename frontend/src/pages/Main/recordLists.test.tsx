@@ -20,11 +20,6 @@ const user = userEvent.setup();
 vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 vi.mock("../../storage/localDatabase");
 vi.mock("./Details/Details", () => ({ default: () => null }));
-vi.mock("../../redux/slices/TradeRecordSlice", () => ({
-  createRecord: vi.fn(),
-  updateRecord: vi.fn(),
-  deleteRecord: vi.fn(),
-}));
 
 const sendRequest = Api.sendRequest as Mock;
 
@@ -42,19 +37,9 @@ function makeStore({
   return configureStore({
     reducer: {
       loadStatus: loadStatusReducer,
-      tradeRecord: slice("tradeRecord", {
-        tradeRecords,
-        sidInventoryMap: {},
-        sidSharesMap: {},
-        hasLoaded: true,
-        isWaiting: false,
-      }),
-      cashDividend: slice("cashDividend", {
-        cashDividendRecords,
-        hasLoaded: true,
-        isWaiting: false,
-      }),
-      tradePlan: slice("tradePlan", { tradePlans, hasLoaded: true, isWaiting: false }),
+      tradeRecord: slice("tradeRecord", { tradeRecords, hasLoaded: true }),
+      cashDividend: slice("cashDividend", { cashDividendRecords, hasLoaded: true }),
+      tradePlan: slice("tradePlan", { tradePlans, hasLoaded: true }),
       stockInfo: slice("stockInfo", { sidStockInfoMap: {} }),
       mainPage: slice("mainPage", { scrollTop: 0, isScrollTopRestored: false }),
     },

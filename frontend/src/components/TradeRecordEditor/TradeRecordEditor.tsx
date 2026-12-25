@@ -16,6 +16,7 @@ import { fetchSingleStockInfo } from "../../redux/slices/StockInfoSlice";
 import {
   createRecord,
   deleteRecord,
+  selectAccountLedger,
   updateRecord,
 } from "../../redux/slices/TradeRecordSlice";
 import type {
@@ -279,9 +280,7 @@ export default function TradeRecordEditor({
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
   const hasLoadedRecords = useAppSelector((state) => state.tradeRecord.hasLoaded);
   const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
-  const sidInventoryMap = useAppSelector((state) => state.tradeRecord.sidInventoryMap);
-  const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
-  const isWaiting = useAppSelector((state) => state.tradeRecord.isWaiting);
+  const { sidInventoryMap, sidSharesMap } = useAppSelector(selectAccountLedger);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
 
   const isNarrow = useMediaQuery(NARROW_LAYOUT_QUERY);
@@ -899,7 +898,6 @@ export default function TradeRecordEditor({
           title="刪除交易紀錄？"
           description="刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。"
           submitLabel="刪除交易紀錄"
-          isWaiting={isWaiting}
           onDelete={() => dispatch(deleteRecord(record.id)).unwrap()}
           onDeleted={close}
         />

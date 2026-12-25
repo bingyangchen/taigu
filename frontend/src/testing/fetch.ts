@@ -1,4 +1,5 @@
-import { afterEach, onTestFinished } from "vitest";
+import { act, waitFor } from "@testing-library/react";
+import { afterEach, expect, onTestFinished } from "vitest";
 
 import Env from "../utils/env";
 
@@ -193,6 +194,30 @@ export function stubFetch(fallback?: Responder): FetchStub {
     setReachable: (nextIsReachable) => {
       isReachable = nextIsReachable;
     },
+  };
+}
+
+/**
+ * Holds back the answers to `method endpoint`. The returned function waits until such a
+ * request has arrived, then answers the latest one.
+ */
+export function holdAnswer(
+  backend: FetchStub,
+  method: string,
+  endpoint: string,
+): (response: StubbedResponse) => Promise<void> {
+  let answer: ((response: StubbedResponse) => void) | null = null;
+  backend.on(
+    method,
+    endpoint,
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  return async (response) => {
+    await waitFor(() => expect(answer).not.toBeNull());
+    await act(async () => answer?.(response));
   };
 }
 

@@ -4,6 +4,7 @@ import { Provider } from "react-redux";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, expect, type Mock, test, vi } from "vitest";
 
+import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
 import { changeMarketPageSubpage } from "../../../redux/slices/MainPageSlice";
 import { fakeAddToFavorites } from "../../../redux/slices/MemoSlice";
 import { fetchHoldingStockInfo } from "../../../redux/slices/StockInfoSlice";
@@ -12,15 +13,10 @@ import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
 import { advanceFakeTime } from "../../../testing/fakeTime";
-import { makeHoldings } from "../../../testing/holdings";
 import { mockNetworkStatus } from "../../../testing/network";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { StockInfo } from "../../../types/stock";
-import type {
-  ComputedTradeRecordState,
-  TradePlan,
-  TradeRecord,
-} from "../../../types/trade";
+import type { TradePlan, TradeRecord } from "../../../types/trade";
 import Api from "../../../utils/api";
 import { addDays, getTodayDateString } from "../../../utils/date";
 import { ACCOUNT_DATA_CLEARED } from "../../../utils/session";
@@ -80,13 +76,20 @@ function CurrentPath() {
   return <output aria-label="網址">{useLocation().pathname}</output>;
 }
 
-// The worker that turns trade records into holdings is not part of these tests, so
-// the holdings it would compute go straight into the store.
-async function showHoldings(
-  heldShares: number,
-  averageCost = 500,
-  tradeRecords: TradeRecord[] = [],
-): Promise<void> {
+/** A buy of 2330 a year ago. */
+function makeBuyRecord(shares: number, price = 500, id = 1): TradeRecord {
+  return {
+    id,
+    deal_time: addDays(getTodayDateString(), -365),
+    sid: "2330",
+    company_name: "台積電",
+    deal_price: price,
+    deal_quantity: shares,
+    handling_fee: 0,
+  };
+}
+
+async function showHoldings(tradeRecords: TradeRecord[]): Promise<void> {
   render(
     <Provider store={store}>
       <MemoryRouter initialEntries={["/market"]}>
@@ -97,49 +100,27 @@ async function showHoldings(
   );
   await act(async () => {
     store.dispatch(fetchAllTradeRecords.pending("request", "1"));
-    store.dispatch(
-      fetchAllTradeRecords.fulfilled(
-        makeTradeRecordState(heldShares, averageCost, tradeRecords),
-        "request",
-        "1",
-      ),
-    );
+    store.dispatch(fetchAllTradeRecords.fulfilled(tradeRecords, "request", "1"));
+    store.dispatch(fetchAllCashDividendRecords.pending("dividends"));
+    store.dispatch(fetchAllCashDividendRecords.fulfilled([], "dividends"));
   });
-}
-
-function makeTradeRecordState(
-  heldShares: number,
-  averageCost = 500,
-  tradeRecords: TradeRecord[] = [],
-): ComputedTradeRecordState {
-  return {
-    tradeRecords,
-    sidTradeRecordsMap: { "2330": tradeRecords },
-    ...makeHoldings({ "2330": [[heldShares, averageCost]] }),
-    sidGainMap: {},
-    sidYearlyGainMap: {},
-    sidCashInvestedMap: { "2330": heldShares * averageCost },
-    totalCashInvested: heldShares * averageCost,
-    grossHandlingFee: 0,
-    cashInvestedChartData: [],
-  };
 }
 
 test("[HOLD-R10.1] shows exactly one lot as 1 張", async () => {
   mockViewport(PHONE_PORTRAIT);
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
   expect(screen.getByText("庫存 1 張")).toBeInTheDocument();
 });
 
 test("[HOLD-R10.2] shows a holding that is not whole lots in 張 with decimals", async () => {
   mockViewport(PHONE_PORTRAIT);
-  await showHoldings(1234);
+  await showHoldings([makeBuyRecord(1234)]);
   expect(screen.getByText("庫存 1.234 張")).toBeInTheDocument();
 });
 
 test("keeps a holding under one lot in 股", async () => {
   mockViewport(PHONE_PORTRAIT);
-  await showHoldings(999);
+  await showHoldings([makeBuyRecord(999)]);
   expect(screen.getByText("庫存 999 股")).toBeInTheDocument();
 });
 
@@ -151,7 +132,7 @@ test("[FAV-R4.1] switches the list to the favorites", async () => {
     "1301": makeStockPrice("1301", "台塑", 40, 0.5),
   };
   for (const sid of ["2330", "2317", "1301"]) store.dispatch(fakeAddToFavorites(sid));
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
 
   await userEvent.click(screen.getByRole("tab", { name: "關注" }));
 
@@ -172,7 +153,7 @@ async function failFavoritePriceFetch(): Promise<void> {
   mockViewport(PHONE_PORTRAIT);
   sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 1000) };
   store.dispatch(fakeAddToFavorites("2330"));
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
   await userEvent.click(screen.getByRole("tab", { name: "關注" }));
   expect(await screen.findByText("1,000")).toBeInTheDocument();
 
@@ -257,37 +238,16 @@ function getListStockNames(tabTitle: string): string[] {
 async function showFavorites(...stockPrices: StockPrice[]): Promise<void> {
   sidToStockPrice = Object.fromEntries(stockPrices.map((price) => [price.sid, price]));
   for (const { sid } of stockPrices) store.dispatch(fakeAddToFavorites(sid));
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
   await userEvent.click(screen.getByRole("tab", { name: "關注" }));
   await screen.findByText(stockPrices[0].name);
-}
-
-function makeBuyRecord(
-  id: number,
-  daysAgo: number,
-  shares: number,
-  price: number,
-): TradeRecord {
-  const dealTime = addDays(getTodayDateString(), -daysAgo);
-  return {
-    id,
-    deal_time: dealTime,
-    sid: "2330",
-    company_name: "台積電",
-    deal_price: price,
-    deal_quantity: shares,
-    handling_fee: 0,
-  };
 }
 
 test("[HOLD-R6.1] lists a holding's numbers in the table's columns", async () => {
   mockTableLayout();
   sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 600, 6) };
   // 250,000 put in a year ago is worth 300,000 today: a 20% annual return.
-  await showHoldings(500, 500, [
-    makeBuyRecord(1, 365, 250, 500),
-    makeBuyRecord(2, 365, 250, 500),
-  ]);
+  await showHoldings([makeBuyRecord(250), makeBuyRecord(250, 500, 2)]);
   await fetchHoldingPrices();
 
   expect(within(getTableCell("2330", "股票")).getByRole("link")).toHaveTextContent(
@@ -310,7 +270,7 @@ test("[HOLD-R6.1] lists a holding's numbers in the table's columns", async () =>
 test("[HOLD-R6.2] shows -- for a holding without a price", async () => {
   mockTableLayout();
   sidToStockPrice = {};
-  await showHoldings(500, 120);
+  await showHoldings([makeBuyRecord(500, 120)]);
   await screen.findByRole("table");
 
   const priceCell = getTableCell("2330", "價格");
@@ -333,7 +293,7 @@ test("[FAV-R10.1] lists a favorite's price, change and volume in lots", async ()
 
 test("[HOLD-R6.3] opens a holding's details from its row once the ripple ends", async () => {
   mockTableLayout();
-  await showHoldings(100);
+  await showHoldings([makeBuyRecord(100)]);
   await fetchHoldingPrices();
 
   await userEvent.click(getTableCell("2330", "庫存"));
@@ -347,7 +307,7 @@ test("[HOLD-R6.3] opens a holding's details from its row once the ripple ends", 
 
 test("[HOLD-R6.3] opens a holding's details from its name once the ripple ends", async () => {
   mockTableLayout();
-  await showHoldings(100);
+  await showHoldings([makeBuyRecord(100)]);
   await fetchHoldingPrices();
 
   await userEvent.click(screen.getByRole("link", { name: "台積電" }));
@@ -362,7 +322,7 @@ test("[HOLD-R6.3] opens a holding's details from its name once the ripple ends",
 
 test("[HOLD-R6.3] opens a holding's details from its two-line row once the ripple ends", async () => {
   mockViewport(PHONE_PORTRAIT);
-  await showHoldings(100);
+  await showHoldings([makeBuyRecord(100)]);
   await fetchHoldingPrices();
 
   await userEvent.click(screen.getByRole("button", { name: /^台積電 2330/u }));
@@ -376,7 +336,7 @@ test("[HOLD-R6.3] opens a holding's details from its two-line row once the rippl
 
 test("[HOLD-R6.4] lists a holding's numbers in two lines on the narrow layout", async () => {
   mockViewport(PHONE_PORTRAIT);
-  await showHoldings(500, 120, [makeBuyRecord(1, 365, 500, 120)]);
+  await showHoldings([makeBuyRecord(500, 120)]);
   await fetchHoldingPrices();
 
   const row = screen.getByRole("button", { name: /^台積電 2330/u });
@@ -474,7 +434,7 @@ test("[FAV-R8.3] sorts by the clicked header, and reverses on a second click", a
 
 test("hides the sort menu while the table lists the stocks", async () => {
   mockTableLayout();
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
   await screen.findByRole("table");
   expect(screen.queryByRole("combobox", { name: "排序股票" })).not.toBeInTheDocument();
 });
@@ -492,7 +452,7 @@ test("[FAV-R5.1] keeps the search but not the sort when switching tabs", async (
     FAV_R5_PRICES.map((price) => [price.sid, price]),
   );
   for (const { sid } of FAV_R5_PRICES) store.dispatch(fakeAddToFavorites(sid));
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
   await userEvent.type(screen.getByRole("textbox", { name: "搜尋股票" }), "台");
   await userEvent.selectOptions(
     screen.getByRole("combobox", { name: "排序股票" }),
@@ -533,7 +493,7 @@ async function reloadMarket(favoriteSids: string[], heldShares: number): Promise
   await act(async () => {
     newStore.dispatch(fetchTradeRecords.pending("request", "1"));
     newStore.dispatch(
-      fetchTradeRecords.fulfilled(makeTradeRecordState(heldShares), "request", "1"),
+      fetchTradeRecords.fulfilled([makeBuyRecord(heldShares)], "request", "1"),
     );
   });
 }
@@ -545,7 +505,7 @@ test("[FAV-R5.2] starts over from the holdings and the default sorts after a rel
     FAV_R5_PRICES.map((price) => [price.sid, price]),
   );
   for (const sid of favoriteSids) store.dispatch(fakeAddToFavorites(sid));
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
   await userEvent.selectOptions(
     screen.getByRole("combobox", { name: "排序股票" }),
     "名稱",
@@ -575,7 +535,7 @@ test("[FAV-R5.2] starts over from the holdings and the default sorts after a rel
 
 test("[FAV-R5.3] keeps a tab's sort when switching back to it", async () => {
   mockViewport(PHONE_PORTRAIT);
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
   await userEvent.selectOptions(
     screen.getByRole("combobox", { name: "排序股票" }),
     "名稱",
@@ -590,7 +550,7 @@ test("[FAV-R5.3] keeps a tab's sort when switching back to it", async () => {
 test("[FAV-R8.5] offers a sort chosen on the table in the menu of the two-line rows", async () => {
   const viewport = mockViewport(DESKTOP);
   layout.hasRoomForTable = true;
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
   await userEvent.click(await screen.findByRole("button", { name: "庫存" }));
 
   layout.hasRoomForTable = false;
@@ -668,7 +628,7 @@ test("[PLAN-R14.6] shows no distance to a plan on the holdings", async () => {
   sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 100) };
   store.dispatch(fetchAllTradePlans.pending("plans"));
   store.dispatch(fetchAllTradePlans.fulfilled([makeTradePlan("buy", 97)], "plans"));
-  await showHoldings(1000);
+  await showHoldings([makeBuyRecord(1000)]);
   await fetchHoldingPrices();
 
   expect(getTableCell("2330", "股票")).not.toHaveTextContent(/距(買進|賣出)價/u);

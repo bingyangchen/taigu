@@ -1,5 +1,5 @@
-import type { InventoryLot, TradeRecord } from "../types";
-import { getYear } from "./date";
+import type { InventoryLot, SidYearlyGainMap, TradeRecord } from "../types";
+import { addDays, getDateStringList, getDaysBetween, getYear } from "./date";
 
 /** What one stock's trade records add up to under HOLD-R2. */
 export interface StockLedger {
@@ -13,6 +13,26 @@ export interface StockLedger {
   yearToGain: { [year: string]: number };
 
   /** The cash invested (HOLD-R3) at the end of each deal date, oldest first. */
+  cashInvestedByDealDate: [string, number][];
+}
+
+/** What all of an account's trade records add up to. */
+export interface AccountLedger {
+  /** In the order HOLD-R2 handles them. */
+  sidTradeRecordsMap: { [sid: string]: TradeRecord[] };
+
+  /** The inventory of each holding (HOLD-R1); a stock the user does not hold has none. */
+  sidInventoryMap: { [sid: string]: InventoryLot[] };
+
+  /** The share count of each traded stock (HOLD-R1), below 0 when sells exceed buys. */
+  sidSharesMap: { [sid: string]: number };
+  sidCashInvestedMap: { [sid: string]: number };
+  sidGainMap: { [sid: string]: number };
+  sidYearlyGainMap: SidYearlyGainMap;
+  totalCashInvested: number;
+  grossHandlingFee: number;
+
+  /** The cash invested in every stock at the end of each deal date, oldest first. */
   cashInvestedByDealDate: [string, number][];
 }
 
@@ -47,6 +67,10 @@ export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
   const yearToGain: { [year: string]: number } = {};
   const cashInvestedByDealDate: [string, number][] = [];
 
+  // Kept up with each record: adding the lots up again on every deal date takes
+  // quadratic time for a stock the user buys regularly and never sells.
+  let cashInvested = 0;
+
   const sortedRecords = [...tradeRecords].sort(compareTradeRecords);
   sortedRecords.forEach((record, index) => {
     const isBuy = record.deal_quantity > 0;
@@ -65,6 +89,7 @@ export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
       const year = getYear(record.deal_time);
       yearToGain[year] =
         (yearToGain[year] ?? 0) + (sellPrice - buyPrice) * matchedQuantity;
+      if (!isBuy) cashInvested -= matchedQuantity * buyPrice;
       quantityLeft -= matchedQuantity;
       if (matchedQuantity === openLot.quantity) openLots.shift();
       else openLot.quantity -= matchedQuantity;
@@ -74,10 +99,11 @@ export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
         quantity: quantityLeft,
         price: record.deal_price,
       });
+      if (isBuy) cashInvested += quantityLeft * record.deal_price;
     }
 
     if (sortedRecords[index + 1]?.deal_time !== record.deal_time) {
-      cashInvestedByDealDate.push([record.deal_time, calculateCashInvested(lots)]);
+      cashInvestedByDealDate.push([record.deal_time, cashInvested]);
     }
   });
 
@@ -87,4 +113,94 @@ export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
     yearToGain,
     cashInvestedByDealDate,
   };
+}
+
+export function makeAccountLedger(tradeRecords: TradeRecord[]): AccountLedger {
+  const sidTradeRecordsMap: { [sid: string]: TradeRecord[] } = {};
+  for (const record of [...tradeRecords].sort(compareTradeRecords)) {
+    (sidTradeRecordsMap[record.sid] ??= []).push(record);
+  }
+
+  const accountLedger: AccountLedger = {
+    sidTradeRecordsMap,
+    sidInventoryMap: {},
+    sidSharesMap: {},
+    sidCashInvestedMap: {},
+    sidGainMap: {},
+    sidYearlyGainMap: {},
+    totalCashInvested: 0,
+    grossHandlingFee: tradeRecords.reduce(
+      (sum, record) => sum + record.handling_fee,
+      0,
+    ),
+    cashInvestedByDealDate: [],
+  };
+  const stockLedgers: StockLedger[] = [];
+  for (const [sid, stockTradeRecords] of Object.entries(sidTradeRecordsMap)) {
+    const ledger = makeStockLedger(stockTradeRecords);
+    stockLedgers.push(ledger);
+    // A stock with lots is a holding (HOLD-R1): a buy covers uncovered sells before it
+    // adds lots, so a ledger never has both, and it has lots exactly when its share
+    // count is above 0.
+    if (ledger.lots.length > 0) accountLedger.sidInventoryMap[sid] = ledger.lots;
+    accountLedger.sidSharesMap[sid] = calculateShares(ledger);
+    accountLedger.sidCashInvestedMap[sid] = calculateCashInvested(ledger.lots);
+    accountLedger.sidGainMap[sid] = Object.values(ledger.yearToGain).reduce(
+      (sum, gain) => sum + gain,
+      0,
+    );
+    accountLedger.sidYearlyGainMap[sid] = ledger.yearToGain;
+    accountLedger.totalCashInvested += accountLedger.sidCashInvestedMap[sid];
+  }
+  accountLedger.cashInvestedByDealDate = addUpCashInvested(stockLedgers);
+  return accountLedger;
+}
+
+/**
+ * The cash invested at the end of each of the last `dayCount` days up to `today`, from
+ * the first deal date on (PERF-R3). `cashInvestedByDealDate` is an account ledger's.
+ */
+export function makeDailyCashInvested(
+  cashInvestedByDealDate: [string, number][],
+  today: string,
+  dayCount: number,
+): { dates: string[]; values: number[] } {
+  if (cashInvestedByDealDate.length === 0) return { dates: [], values: [] };
+  const [firstDealDate] = cashInvestedByDealDate[0];
+  const daysBeforeToday = Math.min(dayCount - 1, getDaysBetween(firstDealDate, today));
+  const dates = getDateStringList(addDays(today, -daysBeforeToday), today);
+
+  let cashInvested = 0;
+  let nextIndex = 0;
+  const values = dates.map((date) => {
+    while (cashInvestedByDealDate[nextIndex]?.[0] <= date) {
+      cashInvested = cashInvestedByDealDate[nextIndex][1];
+      nextIndex += 1;
+    }
+    // Adding and subtracting decimal prices can leave a sold-out account a hair below
+    // 0, which would round to -0.
+    return Math.round(Math.max(cashInvested, 0));
+  });
+  return { dates, values };
+}
+
+function addUpCashInvested(stockLedgers: StockLedger[]): [string, number][] {
+  const dateToChange = new Map<string, number>();
+  for (const ledger of stockLedgers) {
+    let previousCashInvested = 0;
+    for (const [date, cashInvested] of ledger.cashInvestedByDealDate) {
+      dateToChange.set(
+        date,
+        (dateToChange.get(date) ?? 0) + cashInvested - previousCashInvested,
+      );
+      previousCashInvested = cashInvested;
+    }
+  }
+  let totalCashInvested = 0;
+  return [...dateToChange.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([date, change]) => {
+      totalCashInvested += change;
+      return [date, totalCashInvested];
+    });
 }

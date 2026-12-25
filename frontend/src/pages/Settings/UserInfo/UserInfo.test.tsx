@@ -3,11 +3,14 @@ import userEvent from "@testing-library/user-event";
 import MD5 from "crypto-js/md5";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
+import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
+import { store } from "../../../redux/store";
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { getSettingsAvatar, getToasts } from "../../../testing/accountScreens";
 import { renderApp } from "../../../testing/app";
 import {
   type FetchStub,
+  holdAnswer,
   type RecordedRequest,
   type StubbedResponse,
   stubFetch,
@@ -106,22 +109,6 @@ function expectFieldError(field: HTMLElement, text: string): void {
 function expectNoFieldError(field: HTMLElement): void {
   expect(field).toBeValid();
   expect(field).not.toHaveAccessibleDescription();
-}
-
-function holdGravatarAnswer(): (response: StubbedResponse) => Promise<void> {
-  let answer: ((response: StubbedResponse) => void) | null = null;
-  backend.on(
-    "get",
-    GRAVATAR_ADDRESS,
-    () =>
-      new Promise((resolve) => {
-        answer = resolve;
-      }),
-  );
-  return async (response) => {
-    await waitFor(() => expect(answer).not.toBeNull());
-    await act(async () => answer?.(response));
-  };
 }
 
 async function expectSettingsWith(
@@ -250,6 +237,27 @@ test("[ACCT-R9.3] saves an avatar location of only spaces as blank", async () =>
   expect(getUpdateBodies()).toEqual([{ username: ACCOUNT.username, avatar_url: "" }]);
 });
 
+test("shows the save button as busy only while it saves", async () => {
+  await openUserInfo();
+  const saveButton = screen.getByRole("button", { name: "儲存" });
+  const answerRead = holdAnswer(backend, "get", "account/me");
+  let reading: Promise<unknown> = Promise.resolve();
+  act(() => {
+    reading = store.dispatch(fetchAccountInfo());
+  });
+  expect(saveButton).not.toHaveAttribute("aria-busy");
+  await answerRead({ body: ACCOUNT });
+  await act(() => reading);
+
+  const answerSave = holdAnswer(backend, "post", "account/update");
+  await save();
+  expect(saveButton).toHaveAttribute("aria-busy", "true");
+  await save();
+  await answerSave("network-error");
+  await waitFor(() => expect(saveButton).not.toHaveAttribute("aria-busy"));
+  expect(getUpdateBodies()).toHaveLength(1);
+});
+
 test("[ACCT-R9.12] keeps the input when the backend cannot be reached", async () => {
   backend.on("post", "account/update", "network-error");
   await openUserInfo();
@@ -311,7 +319,7 @@ describe("Gravatar", () => {
   const GRAVATAR_URL = `${GRAVATAR_ADDRESS}?d=404&s=128`;
 
   test("[ACCT-R10.1] puts the Gravatar avatar in the field and saves it only on save", async () => {
-    const answerGravatar = holdGravatarAnswer();
+    const answerGravatar = holdAnswer(backend, "get", GRAVATAR_ADDRESS);
     await openUserInfo();
 
     // Read right after the answer, as ACCT-R10.2 checks the button's absence.
@@ -334,7 +342,7 @@ describe("Gravatar", () => {
   });
 
   test("[ACCT-R10.2] offers no Gravatar avatar when the Email has none", async () => {
-    const answerGravatar = holdGravatarAnswer();
+    const answerGravatar = holdAnswer(backend, "get", GRAVATAR_ADDRESS);
     await openUserInfo();
 
     await answerGravatar({ status: 404 });

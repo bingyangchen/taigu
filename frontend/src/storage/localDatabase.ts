@@ -174,20 +174,6 @@ export default class LocalDatabase {
     return await LocalDatabase.getTradeRecords();
   }
 
-  public static async upsertTradeRecord(record: TradeRecord): Promise<void> {
-    await database.transaction("rw", database.tradeRecords, async () => {
-      LocalDatabase.assertAccount();
-      await database.tradeRecords.put(record);
-    });
-  }
-
-  public static async deleteTradeRecord(id: number | string): Promise<void> {
-    await database.transaction("rw", database.tradeRecords, async () => {
-      LocalDatabase.assertAccount();
-      await database.tradeRecords.delete(Number(id));
-    });
-  }
-
   public static async getMarketIndexHistoricalPrices(
     market: MarketId,
   ): Promise<CachedMarketIndexHistoricalPrices> {

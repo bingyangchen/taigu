@@ -22,13 +22,11 @@ import { dragByTouch } from "../../testing/touch";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type {
   CashDividendRecord,
-  InventoryLot,
   SecurityType,
   StockInfo,
   TradeRecord,
 } from "../../types";
 import Api from "../../utils/api";
-import { calculateShares, makeStockLedger } from "../../utils/ledger";
 import CashDividendRecordEditor from "../CashDividendRecordEditor/CashDividendRecordEditor";
 import OfflineNotice from "../OfflineNotice/OfflineNotice";
 import TradeRecordEditor from "../TradeRecordEditor/TradeRecordEditor";
@@ -45,10 +43,11 @@ const mockSaveCashDividend = vi.fn();
 let quotes: { [sid: string]: StockInfo } = {};
 let quoteDelays: { [sid: string]: number } = {};
 
-vi.mock("../../redux/slices/TradeRecordSlice", async () => {
+vi.mock("../../redux/slices/TradeRecordSlice", async (importOriginal) => {
   const { createAsyncThunk } =
     await vi.importActual<typeof import("@reduxjs/toolkit")>("@reduxjs/toolkit");
   return {
+    ...(await importOriginal<typeof import("../../redux/slices/TradeRecordSlice")>()),
     createRecord: createAsyncThunk("tradeRecord/createRecord", (body: object) =>
       mockSaveTradeRecord("create", body),
     ),
@@ -125,22 +124,6 @@ function dividend(sid: string, date: string, amount: number): CashDividendRecord
   };
 }
 
-// The share count of each traded stock and the inventory of each holding, from the
-// ledger the trade record worker builds (HOLD-R1, HOLD-R2).
-function makeHoldingMaps(records: TradeRecord[]): {
-  sidSharesMap: { [sid: string]: number };
-  sidInventoryMap: { [sid: string]: InventoryLot[] };
-} {
-  const sidSharesMap: { [sid: string]: number } = {};
-  const sidInventoryMap: { [sid: string]: InventoryLot[] } = {};
-  for (const sid of new Set(records.map((record) => record.sid))) {
-    const ledger = makeStockLedger(records.filter((record) => record.sid === sid));
-    sidSharesMap[sid] = calculateShares(ledger);
-    if (ledger.lots.length > 0) sidInventoryMap[sid] = ledger.lots;
-  }
-  return { sidSharesMap, sidInventoryMap };
-}
-
 type RenderOptions = {
   trades?: TradeRecord[];
   dividends?: CashDividendRecord[];
@@ -156,10 +139,8 @@ function makeStore(options: RenderOptions) {
     name: "tradeRecord",
     initialState: {
       tradeRecords: trades,
-      ...makeHoldingMaps(trades),
       hasLoaded: options.hasLoaded ?? true,
       didLoadFail: options.didTradesLoadFail ?? false,
-      isWaiting: false,
     },
     reducers: {
       finishLoading: (state) => {
@@ -172,7 +153,6 @@ function makeStore(options: RenderOptions) {
     initialState: {
       cashDividendRecords: options.dividends ?? [],
       hasLoaded: options.hasLoaded ?? true,
-      isWaiting: false,
     },
     reducers: {},
   });

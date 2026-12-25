@@ -13,14 +13,12 @@ interface TradePlanState {
 
   /** Whether the last request for all the plans failed. */
   didLoadFail: boolean;
-  isWaiting: boolean;
 }
 
 const initialState: TradePlanState = {
   tradePlans: [],
   hasLoaded: false,
   didLoadFail: false,
-  isWaiting: false,
 };
 
 export const fetchAllTradePlans = createAsyncThunk(
@@ -71,53 +69,29 @@ export const tradePlanSlice = createSlice({
     builder
       .addCase(fetchAllTradePlans.pending, (state) => {
         state.didLoadFail = false;
-        state.isWaiting = true;
       })
       .addCase(fetchAllTradePlans.fulfilled, (state, action) => {
         state.tradePlans = action.payload;
         state.hasLoaded = true;
-        state.isWaiting = false;
       })
       .addCase(fetchAllTradePlans.rejected, (state) => {
         state.didLoadFail = true;
-        state.isWaiting = false;
       })
 
-      .addCase(createPlan.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(createPlan.fulfilled, (state, action) => {
         state.tradePlans = [action.payload, ...state.tradePlans];
-        state.isWaiting = false;
-      })
-      .addCase(createPlan.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(updatePlan.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(updatePlan.fulfilled, (state, action) => {
         state.tradePlans = state.tradePlans.map((p) => {
           return p.id === action.payload.id ? action.payload : p;
         });
-        state.isWaiting = false;
-      })
-      .addCase(updatePlan.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(deletePlan.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(deletePlan.fulfilled, (state, action) => {
         state.tradePlans = [...state.tradePlans].filter(
           (plan) => plan.id !== action.payload,
         );
-        state.isWaiting = false;
-      })
-      .addCase(deletePlan.rejected, (state) => {
-        state.isWaiting = false;
       });
   },
 });

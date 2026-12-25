@@ -1,10 +1,11 @@
+import { useState } from "react";
+
 import { Modal } from "../../components";
 
 interface Props {
   title: string;
   description: string;
   submitLabel: string;
-  isWaiting: boolean;
   onCancel: () => void;
   onDelete: () => Promise<unknown>;
 
@@ -21,18 +22,22 @@ export default function CheckDeleteModal({
   title,
   description,
   submitLabel,
-  isWaiting,
   onCancel,
   onDelete,
   onDeleted,
 }: Props) {
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const handleClickCheckDelete = async (): Promise<void> => {
+    setIsDeleting(true);
     try {
       await onDelete();
     } catch {
       // The API layer reports a failed request with a toast, and the confirmation
       // stays open so the user can try again.
       return;
+    } finally {
+      setIsDeleting(false);
     }
     onDeleted();
   };
@@ -51,8 +56,8 @@ export default function CheckDeleteModal({
       submitButtonProps={{
         children: submitLabel,
         variant: "dangerous",
-        disabled: isWaiting,
-        waiting: isWaiting,
+        disabled: isDeleting,
+        waiting: isDeleting,
         onClick: handleClickCheckDelete,
       }}
       noX

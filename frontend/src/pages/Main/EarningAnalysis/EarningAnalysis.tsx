@@ -26,6 +26,7 @@ import {
   type AccountDataKind,
   useLoadStatus,
 } from "../../../redux/slices/LoadStatusSlice";
+import { selectAccountLedger } from "../../../redux/slices/TradeRecordSlice";
 import type { EarningKind } from "../../../types";
 import Api from "../../../utils/api";
 import { getTodayDateString, getYear } from "../../../utils/date";
@@ -99,10 +100,7 @@ type CompanyNames = { [sid: string]: string | null };
 
 function EarningAnalysis() {
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
-  const sidGainMap = useAppSelector((state) => state.tradeRecord.sidGainMap);
-  const sidYearlyGainMap = useAppSelector(
-    (state) => state.tradeRecord.sidYearlyGainMap,
-  );
+  const { sidGainMap, sidYearlyGainMap } = useAppSelector(selectAccountLedger);
   const cashDividendRecords = useAppSelector(
     (state) => state.cashDividend.cashDividendRecords,
   );
