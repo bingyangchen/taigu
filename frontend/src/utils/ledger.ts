@@ -3,7 +3,7 @@ import { roundAmount } from "./amount";
 import { addDays, getDateStringList, getDaysBetween, getYear } from "./date";
 
 /** What one stock's trade records add up to under HOLD-R2. */
-export interface StockLedger {
+interface StockLedger {
   /** The shares in the inventory, oldest buy first. */
   lots: InventoryLot[];
 
@@ -17,7 +17,7 @@ export interface StockLedger {
   cashInvestedByDealDate: [string, number][];
 }
 
-export interface AccountLedger {
+interface AccountLedger {
   /** In the order HOLD-R2 handles them. */
   sidTradeRecordsMap: { [sid: string]: TradeRecord[] };
 
