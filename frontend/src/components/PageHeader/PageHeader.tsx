@@ -15,7 +15,7 @@ import styles from "./PageHeader.module.scss";
 // How far the page scrolls while the header's background fades in, in CSS px.
 const BACKGROUND_FADE_DISTANCE = 48;
 
-export type BackHandler = (event: MouseEvent<HTMLButtonElement>) => void;
+type BackHandler = (event: MouseEvent<HTMLButtonElement>) => void;
 
 type Leading =
   | {

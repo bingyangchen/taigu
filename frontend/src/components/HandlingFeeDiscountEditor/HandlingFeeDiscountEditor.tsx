@@ -1,4 +1,4 @@
-import React, { MouseEventHandler, useId, useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
@@ -44,7 +44,7 @@ import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 
 interface Props {
   record?: HandlingFeeDiscount;
-  hideModal: MouseEventHandler;
+  hideModal: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -148,8 +148,6 @@ export default function HandlingFeeDiscountEditor({
     setForm((current) => ({ ...current, ...changes }));
   };
 
-  const close = (): void => hideModal({} as React.MouseEvent);
-
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>,
   ): Promise<void> => {
@@ -197,7 +195,7 @@ export default function HandlingFeeDiscountEditor({
       setIsSubmitting(false);
     }
     if (record) {
-      close();
+      hideModal();
       return;
     }
     setSaved({ title: getDiscountTitle(memo), date: form.date, rows });
@@ -321,7 +319,7 @@ export default function HandlingFeeDiscountEditor({
         isDirty={!saved && !isSameForm(form, initialForm)}
         isCollapsible={isCollapsible}
         keyboardViewport={saved ? null : keyboardViewport}
-        onClose={close}
+        onClose={hideModal}
       >
         {saved ? (
           <RecordSavedView
@@ -331,7 +329,7 @@ export default function HandlingFeeDiscountEditor({
             rows={saved.rows}
             note={`再記一筆會沿用折讓日期 ${formatEditorDate(saved.date, today)}。`}
             onAddAnother={handleAddAnother}
-            onFinish={close}
+            onFinish={hideModal}
           />
         ) : (
           <EditorBody
@@ -349,7 +347,7 @@ export default function HandlingFeeDiscountEditor({
           description="刪除後，這筆折讓不會再計入費用與稅的分析。"
           submitLabel="刪除折讓紀錄"
           onDelete={() => dispatch(deleteDiscount(record.id)).unwrap()}
-          onDeleted={close}
+          onDeleted={hideModal}
         />
       )}
     </>

@@ -1,11 +1,4 @@
-import React, {
-  MouseEventHandler,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
@@ -98,7 +91,7 @@ import styles from "./TradeRecordEditor.module.scss";
 interface Props {
   defaultSid?: string;
   record?: TradeRecord;
-  hideModal: MouseEventHandler;
+  hideModal: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -471,8 +464,6 @@ export default function TradeRecordEditor({
     }));
   };
 
-  const close = (): void => hideModal({} as React.MouseEvent);
-
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>,
   ): Promise<void> => {
@@ -538,7 +529,7 @@ export default function TradeRecordEditor({
     }
     dispatch(fetchSingleStockInfo(stock.sid));
     if (record) {
-      close();
+      hideModal();
       return;
     }
     rememberQuantityUnit(form.unit);
@@ -868,7 +859,7 @@ export default function TradeRecordEditor({
         isDirty={!saved && !isSameForm(form, initialForm, trialContext)}
         isCollapsible={isCollapsible}
         keyboardViewport={saved ? null : keyboardViewport}
-        onClose={close}
+        onClose={hideModal}
       >
         {saved ? (
           <RecordSavedView
@@ -881,7 +872,7 @@ export default function TradeRecordEditor({
             rows={saved.rows}
             note={`再記一筆會沿用交易日期 ${formatEditorDate(saved.date, today)}。`}
             onAddAnother={handleAddAnother}
-            onFinish={close}
+            onFinish={hideModal}
           />
         ) : (
           <EditorBody
@@ -899,7 +890,7 @@ export default function TradeRecordEditor({
           description="刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。"
           submitLabel="刪除交易紀錄"
           onDelete={() => dispatch(deleteRecord(record.id)).unwrap()}
-          onDeleted={close}
+          onDeleted={hideModal}
         />
       )}
     </>

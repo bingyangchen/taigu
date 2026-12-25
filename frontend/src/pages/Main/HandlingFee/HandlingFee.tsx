@@ -1,12 +1,5 @@
 import type { EChartsOption } from "echarts";
-import React, {
-  memo,
-  MouseEventHandler,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -114,8 +107,8 @@ function HandlingFee() {
 
   const makeEditModal = (
     discount: HandlingFeeDiscount,
-  ): ((_hideModal: MouseEventHandler) => React.ReactNode) => {
-    const EditModalComponent = (hideModal: MouseEventHandler) => {
+  ): ((_hideModal: () => void) => React.ReactNode) => {
+    const EditModalComponent = (hideModal: () => void) => {
       return <HandlingFeeDiscountEditor record={discount} hideModal={hideModal} />;
     };
     EditModalComponent.displayName = "EditModalComponent";

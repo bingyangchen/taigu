@@ -1,4 +1,4 @@
-import React, { MouseEventHandler, useId, useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 
 import { useAppDispatch } from "../../redux/hooks";
 import { createPlan, deletePlan, updatePlan } from "../../redux/slices/TradePlanSlice";
@@ -49,7 +49,7 @@ import StockPicker, {
 interface Props {
   defaultSid?: string;
   plan?: TradePlan;
-  hideModal: MouseEventHandler;
+  hideModal: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -208,8 +208,6 @@ export default function TradePlanEditor({
     });
   };
 
-  const close = (): void => hideModal({} as React.MouseEvent);
-
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>,
   ): Promise<void> => {
@@ -248,7 +246,7 @@ export default function TradePlanEditor({
       setIsSubmitting(false);
     }
     if (plan) {
-      close();
+      hideModal();
       return;
     }
     setSaved({
@@ -395,7 +393,7 @@ export default function TradePlanEditor({
         isDirty={!saved && !isSameForm(form, initialForm)}
         isCollapsible={isCollapsible}
         keyboardViewport={saved ? null : keyboardViewport}
-        onClose={close}
+        onClose={hideModal}
       >
         {saved ? (
           <RecordSavedView
@@ -404,7 +402,7 @@ export default function TradePlanEditor({
             subtitle={saved.subtitle}
             rows={saved.rows}
             onAddAnother={handleAddAnother}
-            onFinish={close}
+            onFinish={hideModal}
           />
         ) : (
           <EditorBody
@@ -442,7 +440,7 @@ export default function TradePlanEditor({
           description="刪除後，這個目標價提醒不會再出現在買賣計畫中。"
           submitLabel="刪除買賣計畫"
           onDelete={() => dispatch(deletePlan(plan.id)).unwrap()}
-          onDeleted={close}
+          onDeleted={hideModal}
         />
       )}
     </>
