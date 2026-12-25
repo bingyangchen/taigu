@@ -62,7 +62,11 @@
         "files.trimFinalNewlines": true,
         "files.trimTrailingWhitespace": true,
         "python.defaultInterpreterPath": "/usr/local/bin/python",
-        "ruff.organizeImports": true
+        "ruff.organizeImports": true,
+        // The extension does not check SCSS by default.
+        "stylelint.validate": [
+          "scss"
+        ]
       },
       "extensions": [
         "anthropic.claude-code",
