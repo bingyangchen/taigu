@@ -109,6 +109,7 @@ test("shows the binding row as busy only while it binds", async () => {
   const answerBinding = holdAnswer(backend, "post", "account/change-binding");
   router = renderApp(`${BINDING_PATH}?${GOOGLE_RESULT}`);
   const row = await screen.findByRole("button", { name: "更換綁定的帳號" });
+  await act(async () => void (await store.dispatch(fetchAccountInfo())));
   expect(row).toHaveAttribute("aria-busy", "true");
 
   await answerBinding({ body: REBOUND_ACCOUNT });
