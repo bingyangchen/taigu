@@ -1,0 +1,73 @@
+{
+  "name": "Taigu",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "options": [
+      // "Rebuild Container Without Cache" passes --pull, which fails because the dev
+      // images exist only locally. This option comes after it and overrides it.
+      "--pull=false"
+    ]
+  },
+  "runArgs": [
+    "--name=taigu-devcontainer",
+    "--env-file",
+    "${localWorkspaceFolder}/.env"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {
+      "version": "os-provided"
+    }
+  },
+  "containerEnv": {
+    // The api-server image sets it to /app, which is the root of the repo here.
+    "PYTHONPATH": "/app/api-server"
+  },
+  "workspaceMount": "source=${localWorkspaceFolder},target=/app,type=bind,consistency=cached",
+  "workspaceFolder": "/app",
+  "mounts": [
+    "source=${localWorkspaceFolderBasename}_frontend_node_modules,target=/app/frontend/node_modules,type=volume"
+  ],
+  "shutdownAction": "stopContainer",
+  "postCreateCommand": "cd frontend && npm ci",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "editor.formatOnSave": true,
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.codeActionsOnSave": {
+          "source.fixAll.eslint": "explicit",
+          // VS Code sorts some imports differently from ESLint's simple-import-sort,
+          // whose order the lint check requires. An explicit "never" also overrides
+          // user settings.
+          "source.organizeImports": "never"
+        },
+        // Only frontend/ has a Prettier config. Without this, saving a file elsewhere,
+        // such as a spec, would reformat all of it.
+        "prettier.requireConfig": true,
+        "editor.tabSize": 2,
+        "editor.insertSpaces": true,
+        "editor.rulers": [
+          88
+        ],
+        "[python]": {
+          "editor.defaultFormatter": "charliermarsh.ruff",
+          "editor.codeActionsOnSave": {
+            "source.organizeImports": "always"
+          },
+          "editor.tabSize": 4
+        },
+        "files.insertFinalNewline": true,
+        "files.trimFinalNewlines": true,
+        "files.trimTrailingWhitespace": true,
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "ruff.organizeImports": true
+      },
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff",
+        "esbenp.prettier-vscode",
+        "dbaeumer.vscode-eslint"
+      ]
+    }
+  }
+}

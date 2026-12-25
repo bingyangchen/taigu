@@ -65,6 +65,12 @@
 
   It opens `https://local.taigu.tw` in your browser, or prints the URL when it cannot open one.
 
+- Optional: Open the Repository in the Devcontainer
+
+  After Step 2, run "Dev Containers: Reopen in Container" in Visual Studio Code. The devcontainer has both the backend and the frontend tools, and it formats and lints your code when you save.
+
+  It is built from the api-server and frontend dev images. Each time those images are rebuilt, run "Dev Containers: Rebuild Container" to use the new ones.
+
 - Optional: Open the Development Server to Other Devices
 
   ```bash
