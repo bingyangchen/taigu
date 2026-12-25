@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import Overview from "../../pages/Settings/Overview/Overview";
 import { endRipples } from "../../testing/animation";
 import { renderInApp } from "../../testing/appEnvironment";
-import { pressBack } from "../../testing/router";
+import { getCurrentPath, pressBack } from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import HeaderForSettings from "./HeaderForSettings";
 
@@ -41,18 +41,18 @@ test("Back on the settings page leaves it after returning from a subpage", async
   endRipples();
 
   await user.click(await screen.findByRole("button", { name: "回帳號與設定" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/settings"));
+  await waitFor(() => expect(getCurrentPath()).toBe("/settings"));
 
   await pressBack();
-  expect(router.state.location.pathname).toBe("/");
+  expect(getCurrentPath()).toBe("/");
 });
 
 test("a subpage opened directly returns to the settings page in its place", async () => {
-  const router = renderSettings("/settings/data-controls");
+  renderSettings("/settings/data-controls");
   const historyLength = window.history.length;
 
   await user.click(screen.getByRole("button", { name: "回帳號與設定" }));
 
-  expect(router.state.location.pathname).toBe("/settings");
+  expect(getCurrentPath()).toBe("/settings");
   expect(window.history.length).toBe(historyLength);
 });

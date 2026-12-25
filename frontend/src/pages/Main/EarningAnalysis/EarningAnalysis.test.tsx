@@ -1,6 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { DataRouter } from "react-router-dom";
 import { beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
@@ -15,6 +14,7 @@ import {
   getPressedYears,
   makePerfR18_1Records,
 } from "../../../testing/earningAnalysis";
+import { getCurrentPath } from "../../../testing/router";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { DESKTOP, mockViewport } from "../../../testing/viewport";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
@@ -138,8 +138,8 @@ const PERF_R13_1 = (): { trades: TradeRecord[]; dividends: CashDividendRecord[] 
   dividends: [dividend("0050", "2026-08-02", 3000)],
 });
 
-function renderPages(path: string): DataRouter {
-  return renderInApp(
+function renderPages(path: string): void {
+  renderInApp(
     [
       { path: "/", element: <Dashboard /> },
       { path: "/earning-analysis", element: <EarningAnalysis /> },
@@ -150,10 +150,9 @@ function renderPages(path: string): DataRouter {
 }
 
 /** Opens the page from the dashboard, so the page has an entry to go back to. */
-async function openFromDashboard(): Promise<DataRouter> {
-  const router = renderPages("/");
+async function openFromDashboard(): Promise<void> {
+  renderPages("/");
   await clickDashboardCard();
-  return router;
 }
 
 /** Clicks the dashboard's 實現損益 card, which opens the page once its ripple ends. */
@@ -186,9 +185,9 @@ function waterfallRows(): string[] {
 test("[PERF-R14.1] the card opens the page on 合計 with every year", async () => {
   const { trades, dividends } = makePerfR18_1Records();
   loadRecords(trades, dividends);
-  const router = await openFromDashboard();
+  await openFromDashboard();
 
-  expect(router.state.location.pathname).toBe("/earning-analysis");
+  expect(getCurrentPath()).toBe("/earning-analysis");
   expect(kindTab("合計")).toHaveAttribute("aria-selected", "true");
   expect(getPressedYears()).toEqual([]);
 
@@ -198,10 +197,10 @@ test("[PERF-R14.1] the card opens the page on 合計 with every year", async () 
   expect(getPressedYears()).toEqual(["2025"]);
 
   await user.click(screen.getByRole("button", { name: "回儀表板" }));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  await waitFor(() => expect(getCurrentPath()).toBe("/"));
   await clickDashboardCard();
 
-  expect(router.state.location.pathname).toBe("/earning-analysis");
+  expect(getCurrentPath()).toBe("/earning-analysis");
   expect(await screen.findByRole("tab", { name: "合計" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -212,17 +211,17 @@ test("[PERF-R14.1] the card opens the page on 合計 with every year", async () 
 test("[PERF-R14.2] the stock page's back button keeps the kind and the year", async () => {
   const { trades, dividends } = makePerfR18_1Records();
   loadRecords(trades, dividends);
-  const router = await openFromDashboard();
+  await openFromDashboard();
 
   await pickKind("資本利得");
   await user.click(yearColumn("2025"));
   await user.click(screen.getByRole("link", { name: /^台積電/ }));
   // The row shows its ripple before it opens the stock.
   act(() => endRipples());
-  expect(router.state.location.pathname).toBe("/market/2330");
+  expect(getCurrentPath()).toBe("/market/2330");
   await user.click(await screen.findByRole("button", { name: "返回" }));
 
-  await waitFor(() => expect(router.state.location.pathname).toBe("/earning-analysis"));
+  await waitFor(() => expect(getCurrentPath()).toBe("/earning-analysis"));
   expect(await screen.findByRole("tab", { name: "資本利得" })).toHaveAttribute(
     "aria-selected",
     "true",
@@ -294,13 +293,13 @@ test("[PERF-R15.3] 合計 adds each stock's capital gain and dividends", async (
 test("[PERF-R15.4] a row opens its stock page", async () => {
   const { trades, dividends } = PERF_R13_1();
   loadRecords(trades, dividends);
-  const router = renderPages("/earning-analysis");
+  renderPages("/earning-analysis");
 
   await user.click(await screen.findByRole("link", { name: /^鴻海/ }));
-  expect(router.state.location.pathname).toBe("/earning-analysis");
+  expect(getCurrentPath()).toBe("/earning-analysis");
 
   act(() => endRipples());
-  expect(router.state.location.pathname).toBe("/market/2317");
+  expect(getCurrentPath()).toBe("/market/2317");
 });
 
 test("[PERF-R15.5] a stock that rounds to $0 still counts in the total", async () => {

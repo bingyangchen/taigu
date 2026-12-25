@@ -9,14 +9,17 @@ import React, {
   createContext,
   type JSXElementConstructor,
   type ReactNode,
+  startTransition,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
 } from "react";
 import {
   createBrowserRouter,
   createMemoryRouter,
   type DataRouter,
+  type Location,
   type RouteObject,
   RouterProvider,
 } from "react-router-dom";
@@ -31,8 +34,38 @@ const ChildrenContext = createContext<ReactNode>(null);
 let current: { router: DataRouter; historyKind: HistoryKind } | null = null;
 let shownPage: { router: DataRouter; unmount: () => void } | null = null;
 
+const routerToShownLocation = new WeakMap<DataRouter, Location>();
+
 function RoutedChildren(): ReactNode {
   return useContext(ChildrenContext);
+}
+
+/**
+ * Keeps the location of the page that `RouterProvider` has put on the screen. The
+ * router's own state is ahead of it: `RouterProvider` renders a move in a transition,
+ * after the state has changed. This follows the router in the same kind of transition,
+ * so React puts both on the screen at once.
+ */
+function ShownLocationRecorder({ router }: { router: DataRouter }): null {
+  const [location, setLocation] = useState(router.state.location);
+  useLayoutEffect(
+    () =>
+      router.subscribe((state) => startTransition(() => setLocation(state.location))),
+    [router],
+  );
+  useLayoutEffect(() => {
+    routerToShownLocation.set(router, location);
+  }, [router, location]);
+  return null;
+}
+
+function RouterPage({ router }: { router: DataRouter }): React.ReactElement {
+  return (
+    <>
+      <RouterProvider router={router} />
+      <ShownLocationRecorder router={router} />
+    </>
+  );
 }
 
 /**
@@ -64,7 +97,7 @@ export function TestRouter({
   }, [router]);
   return (
     <ChildrenContext.Provider value={children}>
-      <RouterProvider router={router} />
+      <RouterPage router={router} />
     </ChildrenContext.Provider>
   );
 }
@@ -110,7 +143,7 @@ export function showBrowserRouter(
   closePage();
   const entry = { router, historyKind: "browser" as const };
   current = entry;
-  const { unmount } = render(<RouterProvider router={router} />, { wrapper });
+  const { unmount } = render(<RouterPage router={router} />, { wrapper });
   const page = { router, unmount };
   shownPage = page;
 
@@ -192,6 +225,13 @@ export async function pressBack(): Promise<void> {
   });
 }
 
+/** The location of the page on the screen, which changes once a move is rendered. */
+export function getCurrentLocation(): Location {
+  const location = routerToShownLocation.get(getCurrent().router);
+  if (!location) throw new Error("The router has not shown a page yet");
+  return location;
+}
+
 export function getCurrentPath(): string {
-  return getCurrent().router.state.location.pathname;
+  return getCurrentLocation().pathname;
 }

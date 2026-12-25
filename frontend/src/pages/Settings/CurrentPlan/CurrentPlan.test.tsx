@@ -11,6 +11,7 @@ import {
   stubFetch,
   TOO_MANY_REQUESTS,
 } from "../../../testing/fetch";
+import { getCurrentLocation } from "../../../testing/router";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { SubscriptionEntitlements } from "../../../types";
@@ -558,6 +559,9 @@ test("[BILL-R17.2] lets the user choose a plan again after coming back from ECPa
     expect(option).not.toHaveAttribute("aria-busy");
     expect(option).not.toHaveAttribute("aria-disabled");
   }
+  // The closed dialog goes back from its history entry, which would close a dialog
+  // opened before that.
+  await waitFor(() => expect(getCurrentLocation().hash).toBe(""));
   const dialog = await choosePlan("年繳");
   expect(getByCombinedText("付款週期年繳", dialog)).toBeInTheDocument();
 });

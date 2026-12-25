@@ -114,7 +114,7 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
 
   await user.click(feeCard());
   endRipples();
-  expect(router.state.location.pathname).toBe("/handling-fee");
+  expect(getCurrentPath()).toBe("/handling-fee");
   await waitFor(() => expect(getByCombinedText("累積費用與稅$35")).toBeInTheDocument());
 
   await act(() => router.navigate("/"));
