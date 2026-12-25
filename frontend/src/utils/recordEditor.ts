@@ -8,10 +8,11 @@ import type {
   TradeRecord,
   TradeSide,
 } from "../types";
+import { sumAmounts } from "./amount";
 import { getDaysBetween, getWeekdayName, getYear, parseDate } from "./date";
 import { compareTradeRecords } from "./ledger";
 import { isDelisted } from "./market";
-import { formatNumber, roundAmount } from "./number";
+import { formatNumber } from "./number";
 
 export const tradeSideToLabel: Record<TradeSide, string> = {
   buy: "買進",
@@ -22,8 +23,6 @@ export const quantityUnitToLabel: Record<QuantityUnit, string> = {
   lot: "張",
   share: "股",
 };
-
-export const MAX_PRICE_DECIMALS = 4;
 
 export const SHARES_PER_LOT = 1000;
 const MAX_LOT_DECIMALS = 3;
@@ -296,7 +295,7 @@ export function getDefaultTaxRateChoice(
 }
 
 export function calculateTradeAmount(price: number, shares: number): number {
-  return roundAmount(price * shares);
+  return Math.round(sumAmounts([price * shares]));
 }
 
 export function calculateTradeTotal(

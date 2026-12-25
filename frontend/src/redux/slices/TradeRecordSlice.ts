@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSelector, createSlice } from "@reduxjs/toolkit";
 
-import LocalDatabase from "../../storage/localDatabase";
+import LocalDatabase, { type CachedTradeRecords } from "../../storage/localDatabase";
 import type {
   CreateTradeRecordRequestBody,
   TradeRecord,
@@ -31,19 +31,26 @@ export const fetchAllTradeRecords = createAsyncThunk(
   "tradeRecord/fetchAllTradeRecords",
   async (accountId: string): Promise<TradeRecord[]> => {
     const sessionVersion = getDocumentSessionVersion();
-    const response = await requestTradeRecords(await getLastRevision(accountId));
-    try {
-      return await LocalDatabase.applyTradeRecordSyncResponse(response);
-    } catch (error) {
-      assertCurrentSession(sessionVersion);
-      console.warn("Failed to sync the trade records on this device:", error);
+    const cache = await LocalDatabase.prepareForAccount(accountId)
+      .then(() => LocalDatabase.getTradeRecords())
+      .catch((error: unknown): CachedTradeRecords => {
+        console.warn("Could not read cached trade records", error);
+        return { tradeRecords: [], lastRevision: 0 };
+      });
+    assertCurrentSession(sessionVersion);
 
-      // The changes alone say nothing about the records this device holds (REC-R29.6).
-      const { updates } = response.is_full_snapshot
-        ? response
-        : await requestTradeRecords(0);
-      return updates;
-    }
+    const response: TradeRecordSyncResponse = await Api.sendRequest(
+      cache.lastRevision > 0
+        ? `trade-records?since_revision=${cache.lastRevision}`
+        : "trade-records",
+      "get",
+    );
+    assertCurrentSession(sessionVersion);
+    await LocalDatabase.applyTradeRecordSyncResponse(response).catch((error: unknown) =>
+      console.warn("Could not save cached trade records", error),
+    );
+    assertCurrentSession(sessionVersion);
+    return applySyncResponse(cache.tradeRecords, response);
   },
 );
 
@@ -126,29 +133,15 @@ export const tradeRecordSlice = createSlice({
   },
 });
 
-/** The revision this device has the trade records up to, or 0 when it cannot be read. */
-async function getLastRevision(accountId: string): Promise<number> {
-  const sessionVersion = getDocumentSessionVersion();
-  try {
-    await LocalDatabase.prepareForAccount(accountId);
-    return await LocalDatabase.getTradeRecordsLastRevision();
-  } catch (error) {
-    assertCurrentSession(sessionVersion);
-    console.warn("Failed to read the trade records on this device:", error);
-    return 0;
-  }
-}
-
-/** Requests the changes after `sinceRevision`, or every record when it is 0. */
-async function requestTradeRecords(
-  sinceRevision: number,
-): Promise<TradeRecordSyncResponse> {
-  return await Api.sendRequest(
-    sinceRevision > 0
-      ? `trade-records?since_revision=${sinceRevision}`
-      : "trade-records",
-    "get",
-  );
+function applySyncResponse(
+  tradeRecords: TradeRecord[],
+  { updates, deletes, is_full_snapshot: isFullSnapshot }: TradeRecordSyncResponse,
+): TradeRecord[] {
+  if (isFullSnapshot) return updates;
+  const idToRecord = new Map(tradeRecords.map((record) => [record.id, record]));
+  for (const id of deletes) idToRecord.delete(id);
+  for (const record of updates) idToRecord.set(record.id, record);
+  return [...idToRecord.values()];
 }
 
 export default tradeRecordSlice.reducer;

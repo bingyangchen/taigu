@@ -105,7 +105,7 @@ test("[REC-R29.6] shows every record when this device holds some but cannot stor
     backend
       .requestsTo("get", "trade-records")
       .map(({ query }) => query.get("since_revision")),
-  ).toEqual(["1", null]);
+  ).toEqual(["1"]);
 });
 
 test("[REC-R29.7] keeps the records on screen when reading them again fails", async () => {

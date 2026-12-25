@@ -89,7 +89,6 @@ import {
   useMediaQuery,
 } from "../../../utils/mediaQuery";
 import { useMarketRefreshAfterRestore } from "../../../utils/network";
-import { roundAmount } from "../../../utils/number";
 import { splitHeldShares } from "../../../utils/recordEditor";
 import { navigateBack } from "../../../utils/router";
 import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
@@ -554,7 +553,7 @@ function Details() {
     ? DELISTED_TEXT
     : formatStockChange(fluctPrice, (stockInfo?.close ?? 0) - fluctPrice);
   const tradeVolumeText = formatVolumeLots(stockInfo?.quantity ?? 0);
-  const shownCashInvested = roundAmount(cashInvested ?? 0);
+  const shownCashInvested = Math.round(cashInvested ?? 0);
   const averageCostText: React.ReactNode = hasInventory ? (
     <>
       <DollarSign />

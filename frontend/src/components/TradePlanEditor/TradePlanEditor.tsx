@@ -3,6 +3,7 @@ import React, { MouseEventHandler, useId, useRef, useState } from "react";
 import { useAppDispatch } from "../../redux/hooks";
 import { createPlan, deletePlan, updatePlan } from "../../redux/slices/TradePlanSlice";
 import type { QuantityUnit, SelectedStock, TradePlan, TradeSide } from "../../types";
+import { MAX_PRICE_DECIMALS } from "../../utils/amount";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
 import { formatNumber } from "../../utils/number";
 import {
@@ -16,7 +17,6 @@ import {
   getMaxQuantityDecimals,
   getRememberedQuantityUnit,
   getSharesFromQuantityText,
-  MAX_PRICE_DECIMALS,
   parseNumberText,
   quantityUnitToLabel,
   tradeSideToLabel,

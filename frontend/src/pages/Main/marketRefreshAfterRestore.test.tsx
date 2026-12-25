@@ -17,11 +17,8 @@ vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 vi.mock("../../storage/localDatabase", () => ({
   default: {
     prepareForAccount: vi.fn(async () => undefined),
-    getTradeRecords: vi.fn(async () => []),
-    getTradeRecordsLastRevision: vi.fn(async () => 0),
-    applyTradeRecordSyncResponse: vi.fn(
-      async ({ updates }: TradeRecordSyncResponse) => updates,
-    ),
+    getTradeRecords: vi.fn(async () => ({ tradeRecords: [], lastRevision: 0 })),
+    applyTradeRecordSyncResponse: vi.fn(async () => undefined),
     getMarketIndexHistoricalPrices: vi.fn(async () => ({
       prices: {},
       lastRevision: 0,
@@ -115,7 +112,15 @@ beforeEach(() => {
         subscription: FREE_PLAN,
       };
     }
-    if (endpoint === "trade-records") return { updates: [HOLDING] };
+    if (endpoint === "trade-records") {
+      const response: TradeRecordSyncResponse = {
+        last_revision: 1,
+        updates: [HOLDING],
+        deletes: [],
+        is_full_snapshot: true,
+      };
+      return response;
+    }
     if (endpoint.startsWith("market/current-stock-info")) {
       return { "2330": { sid: "2330", name: "台積電", close: price } };
     }

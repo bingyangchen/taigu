@@ -26,6 +26,7 @@ import type {
   TradeRecord,
   TradeSide,
 } from "../../types";
+import { MAX_PRICE_DECIMALS } from "../../utils/amount";
 import { getTodayDateString, isWeekend } from "../../utils/date";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
 import { formatNumber } from "../../utils/number";
@@ -56,7 +57,6 @@ import {
   hasTaxRateChoice,
   makeSidHeldSharesMap,
   makeStockSuggestions,
-  MAX_PRICE_DECIMALS,
   parseNumberText,
   quantityUnitToLabel,
   rememberQuantityUnit,

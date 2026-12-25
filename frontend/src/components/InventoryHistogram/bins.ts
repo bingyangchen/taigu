@@ -1,5 +1,5 @@
 import type { InventoryLot } from "../../types";
-import { MAX_PRICE_DECIMALS } from "../../utils/recordEditor";
+import { PRICE_UNITS_PER_DOLLAR } from "../../utils/amount";
 
 export type InventoryBin = {
   /** The lowest price in the bin. */
@@ -11,10 +11,6 @@ export type InventoryBin = {
 
 // A nice step is 1, 2 or 5 times a power of ten, so the bin edges read as round prices.
 const NICE_STEP_FACTORS = [1, 2, 5, 10];
-
-// Prices are binned as whole units of their smallest decimal (REC-R1), so a price on a
-// bin's edge cannot fall into the bin below through a floating-point remainder.
-const PRICE_UNITS_PER_DOLLAR = 10 ** MAX_PRICE_DECIMALS;
 
 /**
  * Groups the shares of `lots` into bins of equal price range (STOCK-R7). Each bin
@@ -47,6 +43,8 @@ export function makeInventoryBins(lots: InventoryLot[]): InventoryBin[] {
   return bins;
 }
 
+// Prices are binned as whole units of their last decimal, so a price on a bin's edge
+// cannot fall into the bin below through a floating-point remainder.
 function toPriceUnits(price: number): number {
   return Math.round(price * PRICE_UNITS_PER_DOLLAR);
 }

@@ -97,7 +97,7 @@ test.each([
   const result = await sync;
 
   expect(result.meta.requestStatus).toBe("rejected");
-  expect(await LocalDatabase.getTradeRecords()).toEqual([]);
+  expect((await LocalDatabase.getTradeRecords()).tradeRecords).toEqual([]);
   expect(await LocalDatabase.hasAccountData()).toBe(false);
   expect(tab.otherStore.getState().tradeRecord.tradeRecords).toEqual([]);
 });
@@ -149,7 +149,7 @@ test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it wit
   backend.on("get", "account/me", async () => {
     wasCleanupDoneWhenAsked =
       localStorage.getItem(SESSION_CLEANUP_KEY) === null &&
-      (await LocalDatabase.getTradeRecords()).length === 0;
+      (await LocalDatabase.getTradeRecords()).tradeRecords.length === 0;
     return { status: 401 };
   });
   const tab = await openOtherTab();
@@ -166,5 +166,5 @@ test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it wit
   // A second cleanup would change the version again, which reloads the other tabs.
   expect(localStorage.getItem(SESSION_VERSION_KEY)).toBe(versionOfCleanup);
   expect(localStorage.getItem(SESSION_CLEANUP_KEY)).toBeNull();
-  expect(await LocalDatabase.getTradeRecords()).toEqual([]);
+  expect((await LocalDatabase.getTradeRecords()).tradeRecords).toEqual([]);
 });

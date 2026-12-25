@@ -54,8 +54,10 @@ export async function expectAccountDataCleared(
   store: AppStore,
   { isReturnUrlKept = false }: { isReturnUrlKept?: boolean } = {},
 ): Promise<void> {
-  expect(await LocalDatabase.getTradeRecords()).toEqual([]);
-  expect(await LocalDatabase.getTradeRecordsLastRevision()).toBe(0);
+  expect(await LocalDatabase.getTradeRecords()).toEqual({
+    tradeRecords: [],
+    lastRevision: 0,
+  });
   expect(await LocalDatabase.hasAccountData()).toBe(false);
   expect(store.getState().memo.favorites).toEqual([]);
   expect(localStorage.getItem(RECENT_STOCKS_KEY)).toBeNull();
