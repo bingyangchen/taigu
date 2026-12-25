@@ -37,9 +37,9 @@
 
 `[ACCT-R17.1]` 的 test 檢查了登出時清除 IndexedDB、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。模擬兩個分頁的 test 檢查了另一個分頁在登出之後才收到的回應沒有寫回 IndexedDB、清除還沒做完時開啟的分頁會等待同一輪清除做完，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。`service-worker.ts` 的 test 用 Workbox 執行 service worker，檢查了 service worker 不 cache API 的回應、頁面要求清除帳號 A 的資料時把其他分頁換到登入頁並刪除舊版留下的 API cache，以及新版 service worker 啟用時刪除舊版留下的 API cache。這些 test 的 service worker 與 Cache Storage 都是模擬的，所以瀏覽器從舊版 service worker 更新到新版之後，Cache Storage 裡是否沒有任何 API 的回應，要在實際的瀏覽器確認。
 
-舊版指的是 plan 0026 之前、會 cache API 回應的前端（commit `1a2080db`）。開發用的 dev server 不註冊 service worker，所以這項檢查先把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。
+舊版指的是 plan 0026 之前、會 cache API 回應的前端（commit `7d93aebc`）。開發用的 dev server 不註冊 service worker，所以這項檢查先把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。
 
-1. 執行 `git worktree add ../taigu-before-0026 1a2080db`，取出舊版的程式。
+1. 執行 `git worktree add ../taigu-before-0026 7d93aebc`，取出舊版的程式。
 2. 執行 `docker compose -f compose.dev.yaml stop frontend`。
 3. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview -v "$PWD/../taigu-before-0026/frontend/src:/app/src" frontend sh -c "npm run build && npm run preview"`。這個 container 沿用 `frontend` 的 network alias，所以 reverse proxy 會把 `https://local.taigu.tw` 頁面的 request 轉給這個 container。
 4. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`。
@@ -64,6 +64,7 @@
 23. 等 `frontend` container 的狀態變成 healthy。
 24. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`。
 25. 執行 `git worktree remove ../taigu-before-0026`。
+26. 執行 `rm -r frontend/build`，刪除 build 留下的檔案。
 
 預期：步驟 7 的 service worker 已經啟用；步驟 10 的 `api-cache-v2` 裡有 `/api/cash-dividends`；步驟 17 與步驟 19 的 Cache Storage 都沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
 
