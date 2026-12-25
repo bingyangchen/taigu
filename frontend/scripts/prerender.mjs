@@ -8,8 +8,8 @@ import { build } from "vite";
 
 const BUILD_DIR = path.resolve("build");
 
-// Inside node_modules, so the SSR bundle resolves the packages it leaves external.
-const SSR_DIR = path.resolve("node_modules/.cache/prerender");
+// Inside this project, so the SSR bundle resolves the packages it leaves external.
+const SSR_DIR = path.join(BUILD_DIR, ".prerender");
 
 try {
   await build({
