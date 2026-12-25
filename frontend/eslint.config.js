@@ -164,7 +164,9 @@ export default [
   },
   {
     files: ["src/**/*.test.tsx"],
-    languageOptions: { parserOptions: { project: null } },
+    // tsconfig.json leaves these files out, so the parser cannot read its `jsx` option
+    // from there and has to be told that JSX does not use an imported `React`.
+    languageOptions: { parserOptions: { project: null, jsxPragma: null } },
     rules: {
       "@typescript-eslint/prefer-nullish-coalescing": "off",
       "@typescript-eslint/prefer-optional-chain": "off",
