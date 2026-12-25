@@ -420,7 +420,6 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - 有些數字沒有照 ui-guidelines.md 的規則顯示：
   - 搜尋結果的價格沒有千分位符號。
   - 市值圓餅圖、庫存分佈圖與費用與稅圖的 tooltip 用半形冒號。
-  - 市值圓餅圖 tooltip 的市值沒有四捨五入。
   - 庫存分佈圖 tooltip 的數量沒有單位。
 
   目標：都照 ui-guidelines.md 顯示。
