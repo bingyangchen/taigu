@@ -44,7 +44,6 @@
         // Only frontend/ has a Prettier config. Without this, saving a file elsewhere,
         // such as a spec, would reformat all of it.
         "prettier.requireConfig": true,
-        "editor.tabSize": 2,
         "editor.insertSpaces": true,
         "editor.rulers": [
           88
@@ -53,8 +52,10 @@
           "editor.defaultFormatter": "charliermarsh.ruff",
           "editor.codeActionsOnSave": {
             "source.organizeImports": "always"
-          },
-          "editor.tabSize": 4
+          }
+        },
+        "[typescript][typescriptreact][javascript][scss][html][json][jsonc][markdown]": {
+          "editor.tabSize": 2
         },
         "files.insertFinalNewline": true,
         "files.trimFinalNewlines": true,
