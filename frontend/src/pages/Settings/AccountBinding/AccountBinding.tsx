@@ -34,11 +34,11 @@ const ACCOUNT_BINDING_PATH = `/${settingsPagePath}/account-binding`;
 
 function AccountBinding() {
   const email = useAppSelector((state) => state.account.email);
-  const isAccountWaiting = useAppSelector((state) => state.account.isWaiting);
   const dispatch = useAppDispatch();
   const [searchParams] = useSearchParams();
   const isNarrowLayout = useIsNarrowLayout();
   const [activeModalName, setActiveModalName] = useState<"changeBinding" | null>(null);
+  const [isBinding, setIsBinding] = useState(Boolean(searchParams.get("code")));
   const { isRequestingAuthorizationUrl, startGoogleAuthorization } =
     useGoogleAuthorization(ACCOUNT_BINDING_PATH);
 
@@ -60,6 +60,7 @@ function AccountBinding() {
           );
           await dispatch(changeAccountBinding(requestBody));
         } finally {
+          setIsBinding(false);
           Nav.clearSearchParams();
         }
       } else if (searchParamsRef.current.get("error")) {
@@ -87,7 +88,7 @@ function AccountBinding() {
   };
 
   // The binding flow starts from the 「更換綁定的帳號」 row, so the row shows the waiting state.
-  const isWaiting = isAccountWaiting || isRequestingAuthorizationUrl;
+  const isWaiting = isBinding || isRequestingAuthorizationUrl;
   return (
     <>
       {activeModalName === "changeBinding" &&
@@ -115,7 +116,6 @@ function AccountBinding() {
                 variant="white"
                 size="l"
                 bordered
-                waiting={isAccountWaiting}
                 onClick={handleClickGoogleLogin}
               >
                 <img className={styles.google_logo} src={googleLogo} alt="" />

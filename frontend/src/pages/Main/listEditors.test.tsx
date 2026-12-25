@@ -24,14 +24,13 @@ import { endRipples } from "../../testing/animation";
 import { getByCombinedText } from "../../testing/combinedText";
 import { stubFetch } from "../../testing/fetch";
 import { field, step, summaryOf } from "../../testing/recordPages";
-import { TestRouter } from "../../testing/router";
+import { pressBack, TestRouter } from "../../testing/router";
 import {
   DESKTOP,
   mockViewport,
   PHONE_PORTRAIT,
   type Viewport,
 } from "../../testing/viewport";
-import { stubWorker } from "../../testing/worker";
 import type {
   CashDividendRecord,
   HandlingFeeDiscount,
@@ -84,6 +83,8 @@ const tradeRecord2330: TradeRecord = {
   handling_fee: 855,
 };
 
+const tradeRecordWithFee: TradeRecord = { ...tradeRecord2330, handling_fee: 1000 };
+
 const cashDividend2330: CashDividendRecord = {
   id: 4,
   sid: "2330",
@@ -113,25 +114,18 @@ function makeStore({
   cashDividendRecords = [],
   tradePlans = [],
   discounts = [],
-  grossHandlingFee = 0,
 }: {
   tradeRecords?: TradeRecord[];
   cashDividendRecords?: CashDividendRecord[];
   tradePlans?: TradePlan[];
   discounts?: HandlingFeeDiscount[];
-  grossHandlingFee?: number;
 }) {
   const initial = configureStore({ reducer }).getState();
   return configureStore({
     reducer,
     preloadedState: {
       ...initial,
-      tradeRecord: {
-        ...initial.tradeRecord,
-        tradeRecords,
-        grossHandlingFee,
-        hasLoaded: true,
-      },
+      tradeRecord: { ...initial.tradeRecord, tradeRecords, hasLoaded: true },
       cashDividend: { ...initial.cashDividend, cashDividendRecords, hasLoaded: true },
       tradePlan: { ...initial.tradePlan, tradePlans, hasLoaded: true },
       handlingFeeDiscount: {
@@ -286,9 +280,6 @@ test("[REC-R9.2] deletes a cash dividend on the edit page in the narrow layout",
 });
 
 test("[REC-R9.3] deletes a trade record from the editor window", async () => {
-  // jsdom has no Worker, and deleting recomputes the trade record state in one.
-  const initialTradeRecordState = configureStore({ reducer }).getState().tradeRecord;
-  stubWorker((tradeRecords) => ({ ...initialTradeRecordState, tradeRecords }));
   renderPages("/records", DESKTOP, makeStore({ tradeRecords: [tradeRecord2330] }));
 
   await openFromRow(/2330台積電買進/u);
@@ -326,6 +317,69 @@ test("[REC-R9.4] keeps the confirmation open when deleting fails", async () => {
   expect(screen.getByRole("dialog", { name: "刪除交易紀錄？" })).toBeInTheDocument();
   expect(rowTexts()).toHaveLength(1);
 });
+
+test.each([
+  ["narrow", PHONE_PORTRAIT],
+  ["wide", DESKTOP],
+])(
+  "closes only the confirmation on Back after deleting fails (%s)",
+  async (_layout, viewport) => {
+    const store = makeStore({ tradeRecords: [tradeRecord2330] });
+    renderPages("/records", viewport, store);
+    await openFromRow(/2330台積電買進/u);
+    await settle();
+    await user.click(screen.getByRole("button", { name: "刪除交易紀錄" }));
+    const dialog = await screen.findByRole("dialog", { name: "刪除交易紀錄？" });
+    cutOffBackend(store);
+    await user.click(within(dialog).getByRole("button", { name: "刪除交易紀錄" }));
+    await settle();
+
+    await pressBack();
+    await settle();
+
+    expect(screen.queryByRole("dialog", { name: "刪除交易紀錄？" })).toBeNull();
+    expect(screen.getByRole("button", { name: "刪除交易紀錄" })).toBeInTheDocument();
+  },
+);
+
+test.each([
+  ["narrow", PHONE_PORTRAIT],
+  ["wide", DESKTOP],
+])(
+  "keeps the confirmation open and busy while it deletes, and deletes once (%s)",
+  async (_layout, viewport) => {
+    let answerDelete = (_response: object): void => {};
+    renderPages("/records", viewport, makeStore({ tradeRecords: [tradeRecord2330] }));
+    await openFromRow(/2330台積電買進/u);
+    await settle();
+    await user.click(screen.getByRole("button", { name: "刪除交易紀錄" }));
+    const dialog = await screen.findByRole("dialog", { name: "刪除交易紀錄？" });
+    const deleteButton = within(dialog).getByRole("button", { name: "刪除交易紀錄" });
+    expect(deleteButton).not.toHaveAttribute("aria-busy");
+    sendRequest.mockClear().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerDelete = resolve;
+        }),
+    );
+
+    await user.click(deleteButton);
+    expect(deleteButton).toHaveAttribute("aria-busy", "true");
+    await user.click(deleteButton);
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+    await user.keyboard("{Escape}");
+    await pressBack();
+    await settle();
+    expect(dialog).toBeInTheDocument();
+    expect(sendRequest).toHaveBeenCalledOnce();
+
+    answerDelete({});
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(currentPath).toBe("/records");
+    expect(rowTexts()).toEqual([]);
+  },
+);
 
 test("a tap shows its ripple before the editor opens", () => {
   renderPages(
@@ -545,7 +599,7 @@ test("[FEE-R5.2] titles a discount without a memo 手續費折讓", () => {
     "/handling-fee",
     DESKTOP,
     makeStore({
-      grossHandlingFee: 1000,
+      tradeRecords: [tradeRecordWithFee],
       discounts: [
         septemberDiscount,
         { id: 8, date: "2026-10-21", amount: 300, memo: "" },
@@ -560,7 +614,11 @@ test("[FEE-R5.2] titles a discount without a memo 手續費折讓", () => {
 
 test("[FEE-R7.1] adds a discount in the editor window in the wide layout", async () => {
   mockDiscountRequests();
-  renderPages("/handling-fee", DESKTOP, makeStore({ grossHandlingFee: 1000 }));
+  renderPages(
+    "/handling-fee",
+    DESKTOP,
+    makeStore({ tradeRecords: [tradeRecordWithFee] }),
+  );
 
   await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
   const dialog = screen.getByRole("dialog");
@@ -582,7 +640,11 @@ test("[FEE-R7.1] adds a discount in the editor window in the wide layout", async
 
 test("[FEE-R7.2] adds a discount without a memo on the edit page in the narrow layout", async () => {
   mockDiscountRequests();
-  renderPages("/handling-fee", PHONE_PORTRAIT, makeStore({ grossHandlingFee: 1000 }));
+  renderPages(
+    "/handling-fee",
+    PHONE_PORTRAIT,
+    makeStore({ tradeRecords: [tradeRecordWithFee] }),
+  );
 
   await user.click(screen.getByRole("button", { name: "新增折讓紀錄" }));
   expect(currentPath).toBe("/handling-fee/discounts/new");
@@ -603,7 +665,7 @@ test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout",
   renderPages(
     "/handling-fee",
     PHONE_PORTRAIT,
-    makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
+    makeStore({ tradeRecords: [tradeRecordWithFee], discounts: [septemberDiscount] }),
   );
 
   await openFromRow(/9 月退佣/u);
@@ -630,7 +692,7 @@ test("[FEE-R10.1] deletes a discount from the editor window in the wide layout",
   renderPages(
     "/handling-fee",
     DESKTOP,
-    makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
+    makeStore({ tradeRecords: [tradeRecordWithFee], discounts: [septemberDiscount] }),
   );
 
   await openFromRow(/9 月退佣/u);
@@ -651,7 +713,7 @@ test("[FEE-R10.2] deletes a discount on the edit page in the narrow layout", asy
   renderPages(
     "/handling-fee",
     PHONE_PORTRAIT,
-    makeStore({ grossHandlingFee: 1000, discounts: [septemberDiscount] }),
+    makeStore({ tradeRecords: [tradeRecordWithFee], discounts: [septemberDiscount] }),
   );
 
   await openFromRow(/9 月退佣/u);

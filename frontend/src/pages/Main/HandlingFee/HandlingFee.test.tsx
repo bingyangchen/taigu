@@ -114,7 +114,7 @@ test("[FEE-R1.1] the card and the page show the net handling fee", async () => {
 
   await user.click(feeCard());
   endRipples();
-  expect(router.state.location.pathname).toBe("/handling-fee");
+  expect(getCurrentPath()).toBe("/handling-fee");
   await waitFor(() => expect(getByCombinedText("累積費用與稅$35")).toBeInTheDocument());
 
   await act(() => router.navigate("/"));
@@ -205,7 +205,7 @@ test("[FEE-R4.1] asks for trade records before drawing the chart", async () => {
   // have loaded the net handling fee is 0, and the total has nothing left to count.
   expect(store.getState().tradeRecord).toMatchObject({
     hasLoaded: true,
-    grossHandlingFee: 0,
+    tradeRecords: [],
   });
   expect(getByCombinedText("累積費用與稅$0")).toBeInTheDocument();
   expect(getRenderedChartOptions()).toEqual([]);

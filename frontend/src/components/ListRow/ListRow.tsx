@@ -1,4 +1,4 @@
-import { type MouseEvent, MouseEventHandler, ReactNode, useId, useState } from "react";
+import { type MouseEvent, ReactNode, useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
@@ -8,7 +8,7 @@ import styles from "./ListRow.module.scss";
 
 interface Props {
   children: ReactNode;
-  editModal: ((_hideModal: MouseEventHandler) => ReactNode) | null;
+  editModal: ((_hideModal: () => void) => ReactNode) | null;
   editPath: string;
 }
 

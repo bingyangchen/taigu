@@ -62,8 +62,6 @@ export default defineConfig({
     },
   },
 
-  // Module workers, the same as the dev server runs them.
-  worker: { format: "es" },
   build: {
     target: Object.entries(browserToMinVersion).map(
       ([browser, version]) => `${browser}${version}`,

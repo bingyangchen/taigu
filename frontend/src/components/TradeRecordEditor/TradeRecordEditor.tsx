@@ -1,11 +1,4 @@
-import React, {
-  MouseEventHandler,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
@@ -16,6 +9,7 @@ import { fetchSingleStockInfo } from "../../redux/slices/StockInfoSlice";
 import {
   createRecord,
   deleteRecord,
+  selectAccountLedger,
   updateRecord,
 } from "../../redux/slices/TradeRecordSlice";
 import type {
@@ -25,6 +19,7 @@ import type {
   TradeRecord,
   TradeSide,
 } from "../../types";
+import { MAX_PRICE_DECIMALS } from "../../utils/amount";
 import { getTodayDateString, isWeekend } from "../../utils/date";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
 import { formatNumber } from "../../utils/number";
@@ -55,7 +50,6 @@ import {
   hasTaxRateChoice,
   makeSidHeldSharesMap,
   makeStockSuggestions,
-  MAX_PRICE_DECIMALS,
   parseNumberText,
   quantityUnitToLabel,
   rememberQuantityUnit,
@@ -97,7 +91,9 @@ import styles from "./TradeRecordEditor.module.scss";
 interface Props {
   defaultSid?: string;
   record?: TradeRecord;
-  hideModal: MouseEventHandler;
+  hideModal: () => void;
+
+  onDeleteStart?: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -273,15 +269,14 @@ export default function TradeRecordEditor({
   defaultSid,
   record,
   hideModal,
+  onDeleteStart,
   presentation = "modal",
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
   const hasLoadedRecords = useAppSelector((state) => state.tradeRecord.hasLoaded);
   const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
-  const sidInventoryMap = useAppSelector((state) => state.tradeRecord.sidInventoryMap);
-  const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
-  const isWaiting = useAppSelector((state) => state.tradeRecord.isWaiting);
+  const { sidInventoryMap, sidSharesMap } = useAppSelector(selectAccountLedger);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
 
   const isNarrow = useMediaQuery(NARROW_LAYOUT_QUERY);
@@ -472,8 +467,6 @@ export default function TradeRecordEditor({
     }));
   };
 
-  const close = (): void => hideModal({} as React.MouseEvent);
-
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>,
   ): Promise<void> => {
@@ -539,7 +532,7 @@ export default function TradeRecordEditor({
     }
     dispatch(fetchSingleStockInfo(stock.sid));
     if (record) {
-      close();
+      hideModal();
       return;
     }
     rememberQuantityUnit(form.unit);
@@ -869,7 +862,7 @@ export default function TradeRecordEditor({
         isDirty={!saved && !isSameForm(form, initialForm, trialContext)}
         isCollapsible={isCollapsible}
         keyboardViewport={saved ? null : keyboardViewport}
-        onClose={close}
+        onClose={hideModal}
       >
         {saved ? (
           <RecordSavedView
@@ -882,7 +875,7 @@ export default function TradeRecordEditor({
             rows={saved.rows}
             note={`再記一筆會沿用交易日期 ${formatEditorDate(saved.date, today)}。`}
             onAddAnother={handleAddAnother}
-            onFinish={close}
+            onFinish={hideModal}
           />
         ) : (
           <EditorBody
@@ -899,9 +892,11 @@ export default function TradeRecordEditor({
           title="刪除交易紀錄？"
           description="刪除後，這筆紀錄會從投資績效、持股，以及費用與稅的統計中移除。"
           submitLabel="刪除交易紀錄"
-          isWaiting={isWaiting}
-          onDelete={() => dispatch(deleteRecord(record.id)).unwrap()}
-          onDeleted={close}
+          onDelete={() => {
+            onDeleteStart?.();
+            return dispatch(deleteRecord(record.id)).unwrap();
+          }}
+          onDeleted={hideModal}
         />
       )}
     </>

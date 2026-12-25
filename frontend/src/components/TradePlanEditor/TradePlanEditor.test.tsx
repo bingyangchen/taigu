@@ -83,10 +83,7 @@ function renderPlanEditor({
   const slice = (name: string, initialState: object) =>
     createSlice({ name, initialState, reducers: {} }).reducer;
   const store = configureStore({
-    reducer: {
-      tradePlan: slice("tradePlan", { tradePlans: [], isWaiting: false }),
-      stockInfo,
-    },
+    reducer: { tradePlan: slice("tradePlan", { tradePlans: [] }), stockInfo },
   });
   render(
     <Provider store={store}>

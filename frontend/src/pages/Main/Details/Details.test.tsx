@@ -33,7 +33,6 @@ import { STANDARD_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { getByCombinedText } from "../../../testing/combinedText";
 import { advanceFakeTime } from "../../../testing/fakeTime";
-import { makeHoldings } from "../../../testing/holdings";
 import { mockNetworkStatus } from "../../../testing/network";
 import { TestRouter } from "../../../testing/router";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
@@ -43,11 +42,9 @@ import {
   PHONE_PORTRAIT,
   type Viewport,
 } from "../../../testing/viewport";
-import { computeTradeRecordState } from "../../../testing/worker";
 import type {
   CashDividendRecord,
   CompanyInfo,
-  ComputedTradeRecordState,
   MaterialFact,
   TradePlan,
   TradeRecord,
@@ -380,12 +377,6 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
   expect(countStockRequests("2454").closes).toBe(1);
 });
 
-interface TradeRecordResults {
-  sidCashInvestedMap?: Record<string, number>;
-  sidToLots?: Parameters<typeof makeHoldings>[0];
-  sidGainMap?: Record<string, number>;
-}
-
 function makeTradeRecord(sid: string, id = 1): TradeRecord {
   return {
     id,
@@ -398,48 +389,28 @@ function makeTradeRecord(sid: string, id = 1): TradeRecord {
   };
 }
 
-// Stands in for the results the trade records worker computes. Each stock with a
-// result gets one trade record, since the summary lists numbers only for a stock with
-// records (STOCK-R6); the cash dividend records load too, with none.
-function putTradeRecordResults({
-  sidCashInvestedMap = {},
-  sidToLots = {},
-  sidGainMap = {},
-}: TradeRecordResults): void {
-  const sids = new Set([
-    ...Object.keys(sidCashInvestedMap),
-    ...Object.keys(sidToLots),
-    ...Object.keys(sidGainMap),
-  ]);
-  const sidTradeRecordsMap = Object.fromEntries(
-    [...sids].map((sid) => [sid, [makeTradeRecord(sid)]]),
-  );
-  const { sidInventoryMap, sidSharesMap } = makeHoldings(sidToLots);
+function makeBuys(sidToLots: {
+  [sid: string]: [shares: number, price: number][];
+}): TradeRecord[] {
+  return Object.entries(sidToLots)
+    .flatMap(([sid, lots]) => lots.map((lot) => [sid, ...lot] as const))
+    .map(([sid, shares, price], index) => ({
+      ...makeTradeRecord(sid, index + 1),
+      deal_quantity: shares,
+      deal_price: price,
+    }));
+}
+
+function putRecords(tradeRecords: TradeRecord[]): void {
   putCashDividendRecords([]);
-  putTradeRecordState({
-    tradeRecords: Object.values(sidTradeRecordsMap).flat(),
-    sidTradeRecordsMap,
-    sidInventoryMap,
-    sidSharesMap: Object.fromEntries(
-      [...sids].map((sid) => [sid, sidSharesMap[sid] ?? 0]),
-    ),
-    sidCashInvestedMap,
-    sidGainMap,
-    sidYearlyGainMap: {},
-    totalCashInvested: Object.values(sidCashInvestedMap).reduce(
-      (sum, amount) => sum + amount,
-      0,
-    ),
-    grossHandlingFee: 0,
-    cashInvestedChartData: [],
-  });
+  putTradeRecords(tradeRecords);
 }
 
 // The store drops a result whose request it never saw start, so the request starts first.
-function putTradeRecordState(state: ComputedTradeRecordState): void {
+function putTradeRecords(tradeRecords: TradeRecord[]): void {
   act(() => {
     store.dispatch(fetchAllTradeRecords.pending("request", "1"));
-    store.dispatch(fetchAllTradeRecords.fulfilled(state, "request", "1"));
+    store.dispatch(fetchAllTradeRecords.fulfilled(tradeRecords, "request", "1"));
   });
 }
 
@@ -466,24 +437,19 @@ function putTradePlans(plans: TradePlan[]): void {
   });
 }
 
-// Puts 2330's trade records, given in the order the user added them, through the trade
-// records worker's own code.
-async function putTradeRecordsOf2330(
+/** `records` are in the order the user added them. */
+function putTradeRecordsOf2330(
   records: { dealTime: string; price: number; shares: number; fee?: number }[],
-): Promise<void> {
-  const state = await computeTradeRecordState(
+): void {
+  putRecords(
     records.map(({ dealTime, price, shares, fee = 0 }, index) => ({
-      id: index + 1,
+      ...makeTradeRecord("2330", index + 1),
       deal_time: dealTime,
-      sid: "2330",
-      company_name: "台積電",
       deal_price: price,
       deal_quantity: shares,
       handling_fee: fee,
     })),
   );
-  putCashDividendRecords([]);
-  putTradeRecordState(state);
 }
 
 // DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked
@@ -576,10 +542,7 @@ test("[STOCK-R6.1] summarizes a holding", async () => {
   price = 600;
   await showStandardDetails("/market/2330", "intraday");
   // HOLD-R2 and HOLD-R3 compute these from the scenario's one buy of 1,000 shares at 500.
-  putTradeRecordResults({
-    sidCashInvestedMap: { "2330": 500_000 },
-    sidToLots: { "2330": [[1000, 500]] },
-  });
+  putRecords(makeBuys({ "2330": [[1000, 500]] }));
   expectDollars("現金投入", "500,000");
   expectDollars("市值", "600,000");
   // The unit is a separate element with no space before it.
@@ -592,10 +555,7 @@ test("[STOCK-R6.1] summarizes a holding", async () => {
 test("keeps the summary of a known price while the price request is pending", async () => {
   price = 600;
   await showStandardDetails("/market/holding/2330", "intraday");
-  putTradeRecordResults({
-    sidCashInvestedMap: { "2330": 500_000 },
-    sidToLots: { "2330": [[1000, 500]] },
-  });
+  putRecords(makeBuys({ "2330": [[1000, 500]] }));
   const answer = sendRequest.getMockImplementation();
   sendRequest.mockImplementation((endpoint: string) =>
     endpoint.startsWith("market/current-stock-info")
@@ -611,7 +571,7 @@ test("keeps the summary of a known price while the price request is pending", as
 
 test("[HOLD-R2.1] takes a sale out of the earliest buys first", async () => {
   await showStandardDetails("/market/holding/2330", "intraday");
-  await putTradeRecordsOf2330([
+  putTradeRecordsOf2330([
     { dealTime: "2024-01-02", price: 100, shares: 1000 },
     { dealTime: "2024-02-01", price: 120, shares: 1000 },
     { dealTime: "2024-03-01", price: 130, shares: -1500 },
@@ -623,7 +583,7 @@ test("[HOLD-R2.1] takes a sale out of the earliest buys first", async () => {
 
 test("[HOLD-R2.2] orders trades by their dates, not by when they were added", async () => {
   await showStandardDetails("/market/holding/2330", "intraday");
-  await putTradeRecordsOf2330([
+  putTradeRecordsOf2330([
     { dealTime: "2024-02-01", price: 120, shares: 1000 },
     { dealTime: "2024-01-02", price: 100, shares: 1000 },
     { dealTime: "2024-03-01", price: 130, shares: -1000 },
@@ -633,7 +593,7 @@ test("[HOLD-R2.2] orders trades by their dates, not by when they were added", as
 
 test("[HOLD-R2.3] orders the buys of one day by when they were added", async () => {
   await showStandardDetails("/market/holding/2330", "intraday");
-  await putTradeRecordsOf2330([
+  putTradeRecordsOf2330([
     { dealTime: "2024-01-02", price: 100, shares: 1000 },
     { dealTime: "2024-01-02", price: 110, shares: 1000 },
     { dealTime: "2024-01-03", price: 120, shares: -1000 },
@@ -643,15 +603,13 @@ test("[HOLD-R2.3] orders the buys of one day by when they were added", async () 
 
 test("[HOLD-R2.4] orders the records by the new date without a reload", async () => {
   await showStandardDetails("/market/holding/2330", "intraday");
-  await putTradeRecordsOf2330([
+  putTradeRecordsOf2330([
     { dealTime: "2024-01-05", price: 100, shares: 1000 },
     { dealTime: "2024-01-02", price: 110, shares: 1000 },
     { dealTime: "2024-01-10", price: 120, shares: -1000 },
   ]);
   const editedRecord = {
-    ...store
-      .getState()
-      .tradeRecord.sidTradeRecordsMap["2330"].find((record) => record.id === 1),
+    ...store.getState().tradeRecord.tradeRecords.find((record) => record.id === 1),
     deal_time: "2024-01-02",
   };
   const answer = sendRequest.getMockImplementation();
@@ -678,7 +636,7 @@ test("[HOLD-R2.4] orders the records by the new date without a reload", async ()
 
 test("[HOLD-R2.5] covers the shares sold beyond the inventory with the next buy", async () => {
   await showStandardDetails("/market/holding/2330", "intraday");
-  await putTradeRecordsOf2330([
+  putTradeRecordsOf2330([
     { dealTime: "2024-01-02", price: 100, shares: 1000 },
     { dealTime: "2024-02-01", price: 130, shares: -1500 },
     { dealTime: "2024-03-01", price: 120, shares: 1000 },
@@ -691,7 +649,7 @@ test("[HOLD-R2.5] covers the shares sold beyond the inventory with the next buy"
 test("[HOLD-R3.2, HOLD-R4.4, HOLD-R10.3] summarizes shares sold beyond every buy", async () => {
   price = 600;
   await showStandardDetails("/market/2330", "intraday");
-  await putTradeRecordsOf2330([{ dealTime: "2024-01-02", price: 600, shares: -500 }]);
+  putTradeRecordsOf2330([{ dealTime: "2024-01-02", price: 600, shares: -500 }]);
   expectDollars("現金投入", "0");
   expectDollars("市值", "0");
   expect(getByCombinedText("庫存不足 500股")).toBeInTheDocument();
@@ -700,7 +658,7 @@ test("[HOLD-R3.2, HOLD-R4.4, HOLD-R10.3] summarizes shares sold beyond every buy
 
 test("[HOLD-R3.1] leaves the handling fee out of the cash invested", async () => {
   await showStandardDetails("/market/holding/2330", "intraday");
-  await putTradeRecordsOf2330([
+  putTradeRecordsOf2330([
     { dealTime: "2024-01-02", price: 100, shares: 1000, fee: 142 },
   ]);
   expectDollars("現金投入", "100,000");
@@ -711,7 +669,7 @@ test("[STOCK-R6.2] offers a new trade record for a stock with no records", async
   mockViewport(PHONE_PORTRAIT);
   renderDetails("/market/2454");
   await advanceFakeTime(0);
-  putTradeRecordResults({});
+  putRecords([]);
   const summary = screen.getByRole("region", { name: "投資摘要" });
   for (const label of [
     "現金投入",
@@ -734,15 +692,14 @@ test("[STOCK-R6.2] offers a new trade record for a stock with no records", async
 test("rounds an average cost to two decimals", async () => {
   await showStandardDetails("/market/2330", "intraday");
   // HOLD-R3 computes these from the scenario's buys: 1,000 shares at 500 and 2,000 at 505.5.
-  putTradeRecordResults({
-    sidCashInvestedMap: { "2330": 1_511_000 },
-    sidToLots: {
+  putRecords(
+    makeBuys({
       "2330": [
         [1000, 500],
         [2000, 505.5],
       ],
-    },
-  });
+    }),
+  );
   expectDollars("平均成本", "503.67");
 });
 
@@ -750,7 +707,12 @@ test("[STOCK-R6.3] puts the sign of a realized gain or loss before the dollar si
   await showStandardDetails("/market/2330", "intraday");
   // PERF-R11 computes these gains from the scenario's trades: (503 - 500) × 1,000 and
   // (99 - 100) × 1,000.
-  putTradeRecordResults({ sidGainMap: { "2330": 3000, "2317": -1000 } });
+  putRecords([
+    { ...makeTradeRecord("2330", 1), deal_price: 500 },
+    { ...makeTradeRecord("2330", 2), deal_price: 503, deal_quantity: -1000 },
+    { ...makeTradeRecord("2317", 3), deal_price: 100 },
+    { ...makeTradeRecord("2317", 4), deal_price: 99, deal_quantity: -1000 },
+  ]);
   expect(getByCombinedText("實現損益+$3,000")).toBeInTheDocument();
   expectSoldOut();
 
@@ -768,20 +730,14 @@ function expectSoldOut(): void {
 test("[STOCK-R6.4] writes -- for the unrealized gain of a holding with no price", async () => {
   price = 0;
   await showStandardDetails("/market/2330", "intraday");
-  putTradeRecordResults({
-    sidCashInvestedMap: { "2330": 300_000 },
-    sidToLots: { "2330": [[500, 600]] },
-  });
+  putRecords(makeBuys({ "2330": [[500, 600]] }));
   expect(getByCombinedText("未實現損益----")).toBeInTheDocument();
 });
 
 test("[STOCK-R6.5] writes -- for the unrealized rate when nothing was invested", async () => {
   price = 600;
   await showStandardDetails("/market/2330", "intraday");
-  putTradeRecordResults({
-    sidCashInvestedMap: { "2330": 0 },
-    sidToLots: { "2330": [[1000, 0]] },
-  });
+  putRecords(makeBuys({ "2330": [[1000, 0]] }));
   expect(getByCombinedText("未實現損益+$600,000--")).toBeInTheDocument();
 });
 
@@ -943,7 +899,7 @@ test("[STOCK-R8.3] counts the stock's records and plans", async () => {
   await showStandardDetails("/market/holding/2330", "intraday");
   const records = [1, 2, 3].map((id) => makeTradeRecord("2330", id));
   putCashDividendRecords([makeDividend("2330", 1)]);
-  putTradeRecordState({ ...(await computeTradeRecordState(records)) });
+  putTradeRecords(records);
   putTradePlans([makePlan("2330", "1"), makePlan("2330", "2")]);
   expect(linkRow("歷史紀錄")).toHaveTextContent("4 筆");
   expect(linkRow("買賣計畫")).toHaveTextContent("2 個");
@@ -956,10 +912,7 @@ test("[STOCK-R8.3] counts the stock's records and plans", async () => {
 test("[STOCK-R8.4] adds a trade record of the stock in the wide layout", async () => {
   price = 600;
   await showStandardDetails("/market/2330", "intraday");
-  putTradeRecordResults({
-    sidCashInvestedMap: { "2330": 500_000 },
-    sidToLots: { "2330": [[1000, 500]] },
-  });
+  putRecords(makeBuys({ "2330": [[1000, 500]] }));
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const records = screen.getByRole("region", { name: "紀錄與計畫" });
   await user.click(within(records).getByRole("button", { name: "新增交易紀錄" }));
@@ -972,9 +925,7 @@ test("[STOCK-R8.4] adds a trade record of the stock in the wide layout", async (
 
 test("[STOCK-R8.5] shows no counts before the records and plans load", async () => {
   await showStandardDetails("/market/2330", "intraday");
-  putTradeRecordState(
-    await computeTradeRecordState([1, 2, 3].map((id) => makeTradeRecord("2330", id))),
-  );
+  putTradeRecords([1, 2, 3].map((id) => makeTradeRecord("2330", id)));
   expect(linkRow("歷史紀錄")).not.toHaveTextContent(/3 筆|尚無紀錄/);
   expect(linkRow("買賣計畫")).not.toHaveTextContent("尚無計畫");
   const records = screen.getByRole("region", { name: "紀錄與計畫" });
@@ -1160,9 +1111,9 @@ async function showHolding(path: string, viewport?: Viewport): Promise<void> {
     ["2330", "2454", "2317"].map((sid) => store.dispatch(fetchSingleStockInfo(sid))),
   );
   await showStandardDetails(path, "intraday", viewport);
-  putTradeRecordResults({
-    sidToLots: { "2330": [[3000, 100]], "2454": [[2000, 100]], "2317": [[1000, 100]] },
-  });
+  putRecords(
+    makeBuys({ "2330": [[3000, 100]], "2454": [[2000, 100]], "2317": [[1000, 100]] }),
+  );
 }
 
 test("[STOCK-R16.5] switches with the mouse in the narrow layout", async () => {
@@ -1208,9 +1159,9 @@ test("[STOCK-R16.3] goes back to the market page after switching", async () => {
     </Provider>,
   );
   await advanceFakeTime(0);
-  putTradeRecordResults({
-    sidToLots: { "2330": [[3000, 100]], "2454": [[2000, 100]], "2317": [[1000, 100]] },
-  });
+  putRecords(
+    makeBuys({ "2330": [[3000, 100]], "2454": [[2000, 100]], "2317": [[1000, 100]] }),
+  );
   // The memory router keeps its history apart from the browser's, whose index tells
   // the back button that a page comes before this one.
   const historyState = vi

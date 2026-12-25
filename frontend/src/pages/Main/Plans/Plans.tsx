@@ -1,4 +1,4 @@
-import React, { memo, MouseEventHandler, useLayoutEffect, useState } from "react";
+import React, { memo, useLayoutEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import {
@@ -68,8 +68,8 @@ function Plans() {
 
   const makeEditModal = (
     plan: TradePlan,
-  ): ((_hideModal: MouseEventHandler) => React.ReactNode) => {
-    const EditModalComponent = (hideModal: MouseEventHandler) => {
+  ): ((_hideModal: () => void) => React.ReactNode) => {
+    const EditModalComponent = (hideModal: () => void) => {
       return <TradePlanEditor plan={plan} hideModal={hideModal} />;
     };
     EditModalComponent.displayName = "EditModalComponent";

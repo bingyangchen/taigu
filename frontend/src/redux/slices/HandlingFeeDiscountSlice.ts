@@ -6,6 +6,8 @@ import type {
   UpdateHandlingFeeDiscountRequestBody,
 } from "../../types";
 import Api from "../../utils/api";
+import { readLatest } from "../../utils/latestRead";
+import { addItem } from "../lists";
 
 interface HandlingFeeDiscountState {
   handlingFeeDiscountRecords: HandlingFeeDiscount[];
@@ -13,22 +15,21 @@ interface HandlingFeeDiscountState {
 
   /** Whether the last request for all the discounts failed. */
   didLoadFail: boolean;
-  isWaiting: boolean;
 }
 
 const initialState: HandlingFeeDiscountState = {
   handlingFeeDiscountRecords: [],
   hasLoaded: false,
   didLoadFail: false,
-  isWaiting: false,
 };
 
 export const fetchAllDiscounts = createAsyncThunk(
   "handlingFeeDiscount/fetchAllDiscounts",
-  async (): Promise<HandlingFeeDiscount[]> => {
-    const response = await Api.sendRequest("handling-fee/discount", "get");
-    return response.data;
-  },
+  async (): Promise<HandlingFeeDiscount[]> =>
+    await readLatest(
+      ["handling-fee/discount"],
+      async () => (await Api.sendRequest("handling-fee/discount", "get")).data,
+    ),
 );
 
 export const createDiscount = createAsyncThunk(
@@ -71,56 +72,32 @@ export const handlingFeeDiscountSlice = createSlice({
     builder
       .addCase(fetchAllDiscounts.pending, (state) => {
         state.didLoadFail = false;
-        state.isWaiting = true;
       })
       .addCase(fetchAllDiscounts.fulfilled, (state, action) => {
         state.handlingFeeDiscountRecords = action.payload;
         state.hasLoaded = true;
-        state.isWaiting = false;
       })
       .addCase(fetchAllDiscounts.rejected, (state) => {
         state.didLoadFail = true;
-        state.isWaiting = false;
       })
 
-      .addCase(createDiscount.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(createDiscount.fulfilled, (state, action) => {
-        state.handlingFeeDiscountRecords = [
+        state.handlingFeeDiscountRecords = addItem(
+          state.handlingFeeDiscountRecords,
           action.payload,
-          ...state.handlingFeeDiscountRecords,
-        ];
-        state.isWaiting = false;
-      })
-      .addCase(createDiscount.rejected, (state) => {
-        state.isWaiting = false;
+        );
       })
 
-      .addCase(updateDiscount.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(updateDiscount.fulfilled, (state, action) => {
         state.handlingFeeDiscountRecords = state.handlingFeeDiscountRecords.map((d) => {
           return d.id === action.payload.id ? action.payload : d;
         });
-        state.isWaiting = false;
-      })
-      .addCase(updateDiscount.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(deleteDiscount.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(deleteDiscount.fulfilled, (state, action) => {
         state.handlingFeeDiscountRecords = [...state.handlingFeeDiscountRecords].filter(
           (discount) => discount.id !== action.payload,
         );
-        state.isWaiting = false;
-      })
-      .addCase(deleteDiscount.rejected, (state) => {
-        state.isWaiting = false;
       });
   },
 });

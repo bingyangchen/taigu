@@ -8,6 +8,7 @@ import type {
   TradeRecord,
   TradeSide,
 } from "../types";
+import { roundAmount } from "./amount";
 import { getDaysBetween, getWeekdayName, getYear, parseDate } from "./date";
 import { compareTradeRecords } from "./ledger";
 import { isDelisted } from "./market";
@@ -22,8 +23,6 @@ export const quantityUnitToLabel: Record<QuantityUnit, string> = {
   lot: "張",
   share: "股",
 };
-
-export const MAX_PRICE_DECIMALS = 4;
 
 export const SHARES_PER_LOT = 1000;
 const MAX_LOT_DECIMALS = 3;
@@ -296,9 +295,7 @@ export function getDefaultTaxRateChoice(
 }
 
 export function calculateTradeAmount(price: number, shares: number): number {
-  // Rounds the product at 12 significant digits first, so binary error such as
-  // 1.005 × 100 = 100.49999… still rounds half up to 101.
-  return Math.round(Number((price * shares).toPrecision(12)));
+  return roundAmount(price * shares);
 }
 
 export function calculateTradeTotal(

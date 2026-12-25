@@ -1,4 +1,4 @@
-import React, { MouseEventHandler, useId, useMemo, useRef, useState } from "react";
+import React, { useId, useMemo, useRef, useState } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
@@ -10,6 +10,7 @@ import {
   type AccountDataKind,
   useLoadStatus,
 } from "../../redux/slices/LoadStatusSlice";
+import { selectAccountLedger } from "../../redux/slices/TradeRecordSlice";
 import type { CashDividendRecord, SelectedStock } from "../../types";
 import { getTodayDateString, isWeekend } from "../../utils/date";
 import { NARROW_LAYOUT_QUERY, useMediaQuery } from "../../utils/mediaQuery";
@@ -49,7 +50,9 @@ import StockPicker, {
 interface Props {
   defaultSid?: string;
   record?: CashDividendRecord;
-  hideModal: MouseEventHandler;
+  hideModal: () => void;
+
+  onDeleteStart?: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -105,6 +108,7 @@ export default function CashDividendRecordEditor({
   defaultSid,
   record,
   hideModal,
+  onDeleteStart,
   presentation = "modal",
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
@@ -112,12 +116,10 @@ export default function CashDividendRecordEditor({
     (state) => state.cashDividend.cashDividendRecords,
   );
   const hasLoadedDividends = useAppSelector((state) => state.cashDividend.hasLoaded);
-  const isWaiting = useAppSelector((state) => state.cashDividend.isWaiting);
   const hasLoadedTrades = useAppSelector((state) => state.tradeRecord.hasLoaded);
   const loadFailure = useLoadStatus(USED_DATA_KINDS).failure;
   const tradeRecords = useAppSelector((state) => state.tradeRecord.tradeRecords);
-  const sidInventoryMap = useAppSelector((state) => state.tradeRecord.sidInventoryMap);
-  const sidSharesMap = useAppSelector((state) => state.tradeRecord.sidSharesMap);
+  const { sidInventoryMap, sidSharesMap } = useAppSelector(selectAccountLedger);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
 
   const isNarrow = useMediaQuery(NARROW_LAYOUT_QUERY);
@@ -196,8 +198,6 @@ export default function CashDividendRecordEditor({
     setForm((current) => ({ ...current, ...changes }));
   };
 
-  const close = (): void => hideModal({} as React.MouseEvent);
-
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>,
   ): Promise<void> => {
@@ -246,7 +246,7 @@ export default function CashDividendRecordEditor({
       setIsSubmitting(false);
     }
     if (record) {
-      close();
+      hideModal();
       return;
     }
     setSaved({ stock, date: form.date, rows });
@@ -395,7 +395,7 @@ export default function CashDividendRecordEditor({
         isDirty={!saved && !isSameForm(form, initialForm)}
         isCollapsible={isCollapsible}
         keyboardViewport={saved ? null : keyboardViewport}
-        onClose={close}
+        onClose={hideModal}
       >
         {saved ? (
           <RecordSavedView
@@ -408,7 +408,7 @@ export default function CashDividendRecordEditor({
             rows={saved.rows}
             note={`再記一筆會沿用入帳日期 ${formatEditorDate(saved.date, today)}。`}
             onAddAnother={handleAddAnother}
-            onFinish={close}
+            onFinish={hideModal}
           />
         ) : (
           <EditorBody
@@ -425,9 +425,11 @@ export default function CashDividendRecordEditor({
           title="刪除現金股利？"
           description="刪除後，這筆現金股利不會再計入收益分析。"
           submitLabel="刪除現金股利"
-          isWaiting={isWaiting}
-          onDelete={() => dispatch(deleteRecord(record.id)).unwrap()}
-          onDeleted={close}
+          onDelete={() => {
+            onDeleteStart?.();
+            return dispatch(deleteRecord(record.id)).unwrap();
+          }}
+          onDeleted={hideModal}
         />
       )}
     </>

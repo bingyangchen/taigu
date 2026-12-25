@@ -6,11 +6,9 @@ import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 import { useAppSelector } from "../../redux/hooks";
 import { store } from "../../redux/store";
 import { advanceFakeTime } from "../../testing/fakeTime";
-import { makeHoldings } from "../../testing/holdings";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
-import { stubWorker } from "../../testing/worker";
-import type { TradeRecord } from "../../types";
+import type { TradeRecord, TradeRecordSyncResponse } from "../../types";
 import Api from "../../utils/api";
 import Main from "./Main";
 import Market from "./Market/Market";
@@ -19,9 +17,8 @@ vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 vi.mock("../../storage/localDatabase", () => ({
   default: {
     prepareForAccount: vi.fn(async () => undefined),
-    getTradeRecords: vi.fn(async () => []),
-    getTradeRecordsLastRevision: vi.fn(async () => 0),
-    applyTradeRecordSyncResponse: vi.fn(async () => [HOLDING]),
+    getTradeRecords: vi.fn(async () => ({ tradeRecords: [], lastRevision: 0 })),
+    applyTradeRecordSyncResponse: vi.fn(async () => undefined),
     getMarketIndexHistoricalPrices: vi.fn(async () => ({
       prices: {},
       lastRevision: 0,
@@ -93,18 +90,6 @@ async function renderMarketHoldings(): Promise<void> {
 const holdingRow = (): HTMLElement => screen.getByRole("button", { name: /2330/ });
 
 beforeAll(() => {
-  // jsdom has no Worker; only the holdings matter to these tests.
-  stubWorker(() => ({
-    tradeRecords: [HOLDING],
-    sidTradeRecordsMap: { "2330": [HOLDING] },
-    ...makeHoldings({ "2330": [[1000, 1000]] }),
-    sidCashInvestedMap: { "2330": 1_000_000 },
-    sidGainMap: {},
-    sidYearlyGainMap: {},
-    totalCashInvested: 1_000_000,
-    grossHandlingFee: 1425,
-    cashInvestedChartData: [],
-  }));
   const toastRoot = document.createElement("div");
   toastRoot.id = "toast-root";
   document.body.append(toastRoot);
@@ -127,7 +112,15 @@ beforeEach(() => {
         subscription: FREE_PLAN,
       };
     }
-    if (endpoint === "trade-records") return { records: [HOLDING] };
+    if (endpoint === "trade-records") {
+      const response: TradeRecordSyncResponse = {
+        last_revision: 1,
+        updates: [HOLDING],
+        deletes: [],
+        is_full_snapshot: true,
+      };
+      return response;
+    }
     if (endpoint.startsWith("market/current-stock-info")) {
       return { "2330": { sid: "2330", name: "台積電", close: price } };
     }

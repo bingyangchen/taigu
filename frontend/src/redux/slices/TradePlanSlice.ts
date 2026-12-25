@@ -6,6 +6,8 @@ import type {
   UpdateTradePlanRequestBody,
 } from "../../types";
 import Api from "../../utils/api";
+import { readLatest } from "../../utils/latestRead";
+import { addItem } from "../lists";
 
 interface TradePlanState {
   tradePlans: TradePlan[];
@@ -13,22 +15,21 @@ interface TradePlanState {
 
   /** Whether the last request for all the plans failed. */
   didLoadFail: boolean;
-  isWaiting: boolean;
 }
 
 const initialState: TradePlanState = {
   tradePlans: [],
   hasLoaded: false,
   didLoadFail: false,
-  isWaiting: false,
 };
 
 export const fetchAllTradePlans = createAsyncThunk(
   "tradePlan/fetchAllTradePlans",
-  async (): Promise<TradePlan[]> => {
-    const response = await Api.sendRequest("trade-plans", "get");
-    return response.data;
-  },
+  async (): Promise<TradePlan[]> =>
+    await readLatest(
+      ["trade-plans"],
+      async () => (await Api.sendRequest("trade-plans", "get")).data,
+    ),
 );
 
 export const createPlan = createAsyncThunk(
@@ -71,53 +72,29 @@ export const tradePlanSlice = createSlice({
     builder
       .addCase(fetchAllTradePlans.pending, (state) => {
         state.didLoadFail = false;
-        state.isWaiting = true;
       })
       .addCase(fetchAllTradePlans.fulfilled, (state, action) => {
         state.tradePlans = action.payload;
         state.hasLoaded = true;
-        state.isWaiting = false;
       })
       .addCase(fetchAllTradePlans.rejected, (state) => {
         state.didLoadFail = true;
-        state.isWaiting = false;
       })
 
-      .addCase(createPlan.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(createPlan.fulfilled, (state, action) => {
-        state.tradePlans = [action.payload, ...state.tradePlans];
-        state.isWaiting = false;
-      })
-      .addCase(createPlan.rejected, (state) => {
-        state.isWaiting = false;
+        state.tradePlans = addItem(state.tradePlans, action.payload);
       })
 
-      .addCase(updatePlan.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(updatePlan.fulfilled, (state, action) => {
         state.tradePlans = state.tradePlans.map((p) => {
           return p.id === action.payload.id ? action.payload : p;
         });
-        state.isWaiting = false;
-      })
-      .addCase(updatePlan.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(deletePlan.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(deletePlan.fulfilled, (state, action) => {
         state.tradePlans = [...state.tradePlans].filter(
           (plan) => plan.id !== action.payload,
         );
-        state.isWaiting = false;
-      })
-      .addCase(deletePlan.rejected, (state) => {
-        state.isWaiting = false;
       });
   },
 });

@@ -46,7 +46,6 @@ function UserInfo() {
   const savedAvatarUrl = useAppSelector((state) => state.account.avatar_url);
   const savedUsername = useAppSelector((state) => state.account.username);
   const email = useAppSelector((state) => state.account.email);
-  const isWaiting = useAppSelector((state) => state.account.isWaiting);
   const dispatch = useAppDispatch();
   const location = useLocation();
   const navigate = useNavigate();
@@ -57,6 +56,7 @@ function UserInfo() {
   const [activeModalName, setActiveModalName] = useState<"gravatar" | null>(null);
   const [shouldBlinkAvatarInput, setShouldBlinkAvatarInput] = useState(false);
   const [isShowingErrors, setIsShowingErrors] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const usernameInputRef = useRef<HTMLInputElement>(null);
 
@@ -107,6 +107,7 @@ function UserInfo() {
       return;
     }
 
+    setIsSaving(true);
     try {
       await dispatch(
         updateAccountInfo({ avatar_url: trimmedAvatarUrl, username: trimmedUsername }),
@@ -114,6 +115,8 @@ function UserInfo() {
     } catch {
       // The API layer reports a failed request with a toast; the input stays.
       return;
+    } finally {
+      setIsSaving(false);
     }
     returnToSettings({ location, navigate });
   };
@@ -170,8 +173,8 @@ function UserInfo() {
             <Button
               variant="primary_fill"
               size="action"
-              disabled={isWaiting}
-              waiting={isWaiting}
+              disabled={isSaving}
+              waiting={isSaving}
               onClick={handleClickSave}
             >
               儲存

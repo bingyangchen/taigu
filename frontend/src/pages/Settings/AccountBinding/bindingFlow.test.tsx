@@ -3,12 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { type DataRouter } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
+import { store } from "../../../redux/store";
 import { stubLoginState, TEST_ACCOUNT } from "../../../testing/account";
 import { getSettingsAvatar, getToasts } from "../../../testing/accountScreens";
 import { openUrl as openUrlInTab } from "../../../testing/addressBar";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
-import { type FetchStub, stubFetch } from "../../../testing/fetch";
+import { type FetchStub, holdAnswer, stubFetch } from "../../../testing/fetch";
 import {
   answerAuthorizationUrl,
   AUTHORIZATION_URL,
@@ -101,6 +103,21 @@ test("[ACCT-R11.1] binds the other Google account and shows its profile", async 
     redirect_uri: `${window.location.origin}${BINDING_PATH}`,
   });
   await expectSettingsShow(REBOUND_ACCOUNT);
+});
+
+test("shows the binding row as busy only while it binds", async () => {
+  const answerBinding = holdAnswer(backend, "post", "account/change-binding");
+  router = renderApp(`${BINDING_PATH}?${GOOGLE_RESULT}`);
+  const row = await screen.findByRole("button", { name: "更換綁定的帳號" });
+  await act(async () => void (await store.dispatch(fetchAccountInfo())));
+  expect(row).toHaveAttribute("aria-busy", "true");
+
+  await answerBinding({ body: REBOUND_ACCOUNT });
+  await waitFor(() => expect(row).not.toHaveAttribute("aria-busy"));
+
+  holdAnswer(backend, "get", "account/me");
+  act(() => void store.dispatch(fetchAccountInfo()));
+  expect(row).not.toHaveAttribute("aria-busy");
 });
 
 test("[ACCT-R11.3] shows a warning toast when the chosen Google account is already bound", async () => {

@@ -6,7 +6,7 @@ import { Provider } from "react-redux";
 import { useLocation } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import memoReducer from "../../redux/slices/MemoSlice";
+import memoReducer, { fetchCompanyInfo } from "../../redux/slices/MemoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
 import { stubFetch } from "../../testing/fetch";
 import { pressBack, TestRouter } from "../../testing/router";
@@ -65,6 +65,16 @@ async function openEditor({
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve));
   });
+  return { store };
+}
+
+async function openEditorWithoutBackend({ savedNote }: { savedNote: string }) {
+  const { default: RealApi } =
+    await vi.importActual<typeof import("../../utils/api")>("../../utils/api");
+  stubFetch("network-error");
+  sendRequest.mockImplementation(RealApi.sendRequest);
+  const { store } = await openEditor({ savedNote });
+  RealApi.connectStore(store.dispatch);
   return { store };
 }
 
@@ -144,6 +154,35 @@ test("[STOCK-R14.3] clears the note only after the user confirms", async () => {
   ]);
 });
 
+test.each([
+  ["narrow", true],
+  ["wide", false],
+])(
+  "keeps the confirmation open while the note is being cleared (%s)",
+  async (_layout, isNarrow) => {
+    await openEditor({ savedNote: "等法說會", isNarrow });
+    await user.clear(getTextbox());
+    await user.click(screen.getByRole("button", { name: "儲存筆記" }));
+    const dialog = await screen.findByRole("dialog", { name: "清空筆記？" });
+    let answerSave = (): void => {};
+    sendRequest.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerSave = () => resolve({ sid: "2330", note: "" });
+        }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "清空筆記" }));
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    await user.keyboard("{Escape}");
+    await pressBack();
+    expect(dialog).toBeInTheDocument();
+
+    answerSave();
+    await waitFor(() => expect(isEditorOpen()).toBe(false));
+  },
+);
+
 test("[STOCK-R14.5] keeps the note and the emptied editor when the user cancels clearing", async () => {
   await openEditor({ savedNote: "等法說會" });
   await user.clear(getTextbox());
@@ -184,12 +223,7 @@ test.each([
 });
 
 test("[STOCK-R15.1] keeps the editor and the text when saving fails", async () => {
-  const { default: RealApi } =
-    await vi.importActual<typeof import("../../utils/api")>("../../utils/api");
-  stubFetch("network-error");
-  sendRequest.mockImplementation(RealApi.sendRequest);
-  const { store } = await openEditor({ savedNote: "" });
-  RealApi.connectStore(store.dispatch);
+  const { store } = await openEditorWithoutBackend({ savedNote: "" });
 
   await user.type(getTextbox(), "等法說會");
   await user.click(screen.getByRole("button", { name: "新增筆記" }));
@@ -199,6 +233,45 @@ test("[STOCK-R15.1] keeps the editor and the text when saving fails", async () =
   );
   expect(isEditorOpen()).toBe(true);
   expect(getTextbox()).toHaveValue("等法說會");
+});
+
+test("[STOCK-R15.2] returns to the emptied editor when clearing the note fails", async () => {
+  const { store } = await openEditorWithoutBackend({ savedNote: "等法說會" });
+  await user.clear(getTextbox());
+  await user.click(screen.getByRole("button", { name: "儲存筆記" }));
+  await user.click(await screen.findByRole("button", { name: "清空筆記" }));
+
+  await waitFor(() =>
+    expect(store.getState().toast.toasts.map((toast) => toast.type)).toEqual(["error"]),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "清空筆記？" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(isEditorOpen()).toBe(true);
+  expect(getTextbox()).toHaveValue("");
+});
+
+test("shows the save button as busy only while it saves", async () => {
+  const { store } = await openEditor({ savedNote: "" });
+  await user.type(getTextbox(), "等法說會");
+  const saveButton = screen.getByRole("button", { name: "新增筆記" });
+  let answer = (_response: object): void => {};
+  sendRequest.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  act(() => void store.dispatch(fetchCompanyInfo("2330")));
+  expect(saveButton).not.toHaveAttribute("aria-busy");
+  await act(async () => answer({}));
+
+  await user.click(saveButton);
+  expect(saveButton).toHaveAttribute("aria-busy", "true");
+  await act(async () => answer({ sid: "2330", note: "等法說會" }));
+  await waitFor(() => expect(isEditorOpen()).toBe(false));
 });
 
 test("[STOCK-R17.1] closes without asking when nothing changed", async () => {

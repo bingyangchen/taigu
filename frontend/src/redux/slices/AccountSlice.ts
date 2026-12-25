@@ -2,22 +2,18 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import type { Account, UpdateAccountInfoRequestBody } from "../../types";
 import Api, { ApiError } from "../../utils/api";
+import { readLatest } from "../../utils/latestRead";
 import { SessionChangedError } from "../../utils/session";
 import Util from "../../utils/util";
 import { pushToast } from "./ToastSlice";
 
-interface AccountState extends Account {
-  isWaiting: boolean;
-}
-
-const initialState: AccountState = {
+const initialState: Account = {
   id: "",
   email: "",
   username: "",
   avatar_url: "",
   is_superuser: false,
   subscription: { plan: "free", market_refresh_interval_seconds: 600 },
-  isWaiting: false,
 };
 
 export const fetchAccountInfo = createAsyncThunk(
@@ -25,12 +21,13 @@ export const fetchAccountInfo = createAsyncThunk(
   // `void` lets callers omit the options, which `createAsyncThunk` requires.
   async (
     options: { redirectOnUnauthorized?: boolean; silentOnFailure?: boolean } | void,
-  ): Promise<Account | undefined> => {
-    return await Api.sendRequest("account/me", "get", undefined, {
-      redirectOnUnauthorized: options?.redirectOnUnauthorized,
-      silentOnFailure: options?.silentOnFailure,
-    });
-  },
+  ): Promise<Account | undefined> =>
+    await readLatest(["account/update", "account/change-binding"], () =>
+      Api.sendRequest("account/me", "get", undefined, {
+        redirectOnUnauthorized: options?.redirectOnUnauthorized,
+        silentOnFailure: options?.silentOnFailure,
+      }),
+    ),
 );
 
 export const updateAccountInfo = createAsyncThunk(
@@ -125,30 +122,16 @@ export const accountSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchAccountInfo.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(fetchAccountInfo.fulfilled, (state, action) => {
-        if (!action.payload) {
-          state.isWaiting = false;
-          return;
-        }
+        if (!action.payload) return;
         state.id = action.payload.id;
         state.email = action.payload.email;
         state.username = action.payload.username;
         state.avatar_url = action.payload.avatar_url;
         state.is_superuser = action.payload.is_superuser;
         state.subscription = action.payload.subscription;
-
-        state.isWaiting = false;
-      })
-      .addCase(fetchAccountInfo.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(updateAccountInfo.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(updateAccountInfo.fulfilled, (state, action) => {
         state.id = action.payload.id;
         state.email = action.payload.email;
@@ -156,16 +139,8 @@ export const accountSlice = createSlice({
         state.avatar_url = action.payload.avatar_url;
         state.is_superuser = action.payload.is_superuser;
         state.subscription = action.payload.subscription;
-
-        state.isWaiting = false;
-      })
-      .addCase(updateAccountInfo.rejected, (state) => {
-        state.isWaiting = false;
       })
 
-      .addCase(changeAccountBinding.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(changeAccountBinding.fulfilled, (state, action) => {
         state.id = action.payload.id;
         state.email = action.payload.email;
@@ -173,21 +148,6 @@ export const accountSlice = createSlice({
         state.avatar_url = action.payload.avatar_url;
         state.is_superuser = action.payload.is_superuser;
         state.subscription = action.payload.subscription;
-
-        state.isWaiting = false;
-      })
-      .addCase(changeAccountBinding.rejected, (state) => {
-        state.isWaiting = false;
-      })
-
-      .addCase(logout.pending, (state) => {
-        state.isWaiting = true;
-      })
-      .addCase(logout.fulfilled, (state) => {
-        state.isWaiting = false;
-      })
-      .addCase(logout.rejected, (state) => {
-        state.isWaiting = false;
       });
   },
 });

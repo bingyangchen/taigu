@@ -1,10 +1,4 @@
-import React, {
-  memo,
-  MouseEventHandler,
-  useId,
-  useLayoutEffect,
-  useState,
-} from "react";
+import React, { memo, useId, useLayoutEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import {
@@ -86,8 +80,8 @@ function Records() {
 
   const makeEditModal = (
     record: TradeRecord | CashDividendRecord,
-  ): ((_hideModal: MouseEventHandler) => React.ReactNode) => {
-    const EditModalComponent = (hideModal: MouseEventHandler) => {
+  ): ((_hideModal: () => void) => React.ReactNode) => {
+    const EditModalComponent = (hideModal: () => void) => {
       return Util.isTradeRecord(record) ? (
         <TradeRecordEditor record={record} hideModal={hideModal} />
       ) : (

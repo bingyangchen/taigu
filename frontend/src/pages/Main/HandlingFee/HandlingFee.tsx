@@ -1,12 +1,5 @@
 import type { EChartsOption } from "echarts";
-import React, {
-  memo,
-  MouseEventHandler,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -33,6 +26,7 @@ import {
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
 import { COLORS, FONT_SIZES } from "../../../styles/tokens";
 import type { HandlingFeeDiscount, TradeRecord } from "../../../types";
+import { roundAmount } from "../../../utils/amount";
 import { addDays, getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
 import { getDiscountTitle } from "../../../utils/handlingFeeDiscount";
@@ -113,8 +107,8 @@ function HandlingFee() {
 
   const makeEditModal = (
     discount: HandlingFeeDiscount,
-  ): ((_hideModal: MouseEventHandler) => React.ReactNode) => {
-    const EditModalComponent = (hideModal: MouseEventHandler) => {
+  ): ((_hideModal: () => void) => React.ReactNode) => {
+    const EditModalComponent = (hideModal: () => void) => {
       return <HandlingFeeDiscountEditor record={discount} hideModal={hideModal} />;
     };
     EditModalComponent.displayName = "EditModalComponent";
@@ -137,7 +131,7 @@ function HandlingFee() {
           <div className={styles.handling_fee_section}>
             <div className={styles.title}>累積費用與稅</div>
             <div className={styles.total_handling_fee}>
-              {formatMoney(Math.round(animatedHandlingFee))}
+              {formatMoney(roundAmount(animatedHandlingFee))}
             </div>
           </div>
           {hasTradeRecords ? (

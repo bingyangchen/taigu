@@ -1,7 +1,12 @@
 import { expect, test } from "vitest";
 
 import type { TradeRecord } from "../types";
-import { calculateShares, makeStockLedger } from "./ledger";
+import {
+  calculateShares,
+  makeAccountLedger,
+  makeDailyCashInvested,
+  makeStockLedger,
+} from "./ledger";
 
 let nextId = 1;
 
@@ -90,4 +95,81 @@ test("gives the cash invested at the end of each deal date", () => {
     ["2024-01-05", 33000],
     ["2024-01-09", 0],
   ]);
+});
+
+test("adds up the stocks of an account", () => {
+  const records: TradeRecord[] = [
+    { ...trade("2024-02-01", -500, 130), handling_fee: 30 },
+    { ...trade("2024-01-02", 1000, 100), handling_fee: 20 },
+    { ...trade("2024-01-02", 200, 50), sid: "2317", handling_fee: 5 },
+    { ...trade("2024-02-01", -200, 40), sid: "2317", handling_fee: 5 },
+    { ...trade("2024-01-05", -100, 30), sid: "2002", handling_fee: 1 },
+  ];
+  const ledger = makeAccountLedger(records);
+
+  expect(ledger).toEqual({
+    sidTradeRecordsMap: {
+      "2330": [records[1], records[0]],
+      "2317": [records[2], records[3]],
+      "2002": [records[4]],
+    },
+    sidInventoryMap: { "2330": [{ quantity: 500, price: 100 }] },
+    sidSharesMap: { "2330": 500, "2317": 0, "2002": -100 },
+    sidCashInvestedMap: { "2330": 50000, "2317": 0, "2002": 0 },
+    sidGainMap: { "2330": 15000, "2317": -2000, "2002": 0 },
+    sidYearlyGainMap: {
+      "2330": { "2024": 15000 },
+      "2317": { "2024": -2000 },
+      "2002": {},
+    },
+    totalCashInvested: 50000,
+    grossHandlingFee: 61,
+    cashInvestedByDealDate: [
+      ["2024-01-02", 110000],
+      ["2024-01-05", 110000],
+      ["2024-02-01", 50000],
+    ],
+  });
+});
+
+test("gives the cash invested on the last days, from the first deal date at the earliest", () => {
+  const cashInvestedByDealDate: [string, number][] = [
+    ["2024-01-02", 100],
+    ["2024-01-04", 300.6],
+  ];
+
+  expect(makeDailyCashInvested(cashInvestedByDealDate, "2024-01-06", 4)).toEqual({
+    dates: ["2024-01-03", "2024-01-04", "2024-01-05", "2024-01-06"],
+    values: [100, 301, 301, 301],
+  });
+  for (const dayCount of [30, Infinity]) {
+    expect(
+      makeDailyCashInvested(cashInvestedByDealDate, "2024-01-04", dayCount),
+    ).toEqual({
+      dates: ["2024-01-02", "2024-01-03", "2024-01-04"],
+      values: [100, 100, 301],
+    });
+  }
+});
+
+test("has no daily cash invested before the first deal date", () => {
+  expect(makeDailyCashInvested([], "2024-01-06", 30)).toEqual({
+    dates: [],
+    values: [],
+  });
+  expect(makeDailyCashInvested([["2024-01-07", 100]], "2024-01-06", 30)).toEqual({
+    dates: [],
+    values: [],
+  });
+});
+
+test("gives 0, not -0, once everything is sold", () => {
+  const { cashInvestedByDealDate } = makeAccountLedger([
+    trade("2024-01-02", 3, 0.1),
+    trade("2024-01-03", 3, 0.2),
+    trade("2024-01-04", -6, 1),
+  ]);
+  const { values } = makeDailyCashInvested(cashInvestedByDealDate, "2024-01-04", 1);
+
+  expect(values).toEqual([0]);
 });

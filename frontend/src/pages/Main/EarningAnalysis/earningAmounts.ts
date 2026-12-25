@@ -4,6 +4,7 @@ import type {
   SidYearlyGainMap,
   TradeRecord,
 } from "../../../types";
+import { roundAmount } from "../../../utils/amount";
 import { getYear } from "../../../utils/date";
 
 export interface EarningSource {
@@ -155,7 +156,7 @@ export function getWaterfallRows(
 ): WaterfallRow[] {
   const rows: WaterfallRow[] = [];
   for (const [sid, amounts] of sidAmounts) {
-    const amount = Math.round(pickAmount(amounts, kind));
+    const amount = roundAmount(pickAmount(amounts, kind));
     if (amount !== 0) rows.push({ sid, amount });
   }
   const gains = rows
@@ -177,7 +178,7 @@ export function getYearBars(
     const summary = getSummary(source, year);
     const gain = kind === "cashDividend" ? 0 : summary.gain;
     const cashDividend = kind === "gain" ? 0 : summary.cashDividend;
-    return { year, gain, cashDividend, amount: Math.round(gain + cashDividend) };
+    return { year, gain, cashDividend, amount: roundAmount(gain + cashDividend) };
   });
 }
 

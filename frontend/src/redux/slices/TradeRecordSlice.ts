@@ -1,99 +1,78 @@
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import {
+  createAsyncThunk,
+  createSelector,
+  createSlice,
+  original,
+} from "@reduxjs/toolkit";
 
-import LocalDatabase from "../../storage/localDatabase";
+import LocalDatabase, { type CachedTradeRecords } from "../../storage/localDatabase";
 import type {
-  ComputedTradeRecordState,
   CreateTradeRecordRequestBody,
   TradeRecord,
-  TradeRecordState,
   TradeRecordSyncResponse,
   UpdateTradeRecordRequestBody,
 } from "../../types";
 import Api from "../../utils/api";
+import { readLatest } from "../../utils/latestRead";
+import { compareTradeRecords, makeAccountLedger } from "../../utils/ledger";
+import {
+  assertCurrentSession,
+  getDocumentSessionVersion,
+  SessionChangedError,
+} from "../../utils/session";
+import { addItem } from "../lists";
 import type { RootState } from "../store";
+
+interface TradeRecordState {
+  /** Newest first, and the last added first within a date. */
+  tradeRecords: TradeRecord[];
+  hasLoaded: boolean;
+
+  /** Whether the last request for all the records failed. */
+  didLoadFail: boolean;
+}
 
 const initialState: TradeRecordState = {
   tradeRecords: [],
-  sidTradeRecordsMap: {},
-  sidInventoryMap: {},
-  sidSharesMap: {},
-  sidCashInvestedMap: {},
-  sidGainMap: {},
-  sidYearlyGainMap: {},
-  totalCashInvested: 0,
-  grossHandlingFee: 0,
-  cashInvestedChartData: [],
   hasLoaded: false,
   didLoadFail: false,
-  isWaiting: false,
 };
 
 export const fetchAllTradeRecords = createAsyncThunk(
   "tradeRecord/fetchAllTradeRecords",
-  async (accountId: string): Promise<ComputedTradeRecordState> => {
-    await LocalDatabase.prepareForAccount(accountId);
-    const lastRevision = await LocalDatabase.getTradeRecordsLastRevision();
-    const endpoint =
-      lastRevision > 0
-        ? `trade-records?since_revision=${lastRevision}`
-        : "trade-records";
-    const response = (await Api.sendRequest(
-      endpoint,
-      "get",
-    )) as TradeRecordSyncResponse;
-    const tradeRecords = await LocalDatabase.applyTradeRecordSyncResponse(response);
-    return await computeNewState(tradeRecords);
-  },
+  async (accountId: string): Promise<TradeRecord[]> =>
+    await readLatest(["trade-records"], () => syncTradeRecords(accountId)),
 );
 
 export const createRecord = createAsyncThunk(
   "tradeRecord/createRecord",
-  async (
-    requestBody: CreateTradeRecordRequestBody,
-    thunkAPI,
-  ): Promise<ComputedTradeRecordState> => {
-    const response = await Api.sendRequest(
-      "trade-records",
-      "post",
-      JSON.stringify(requestBody),
-    );
-    await LocalDatabase.upsertTradeRecord(response);
-    const rootState = thunkAPI.getState() as RootState;
-    return await computeNewState([response, ...rootState.tradeRecord.tradeRecords]);
+  async (requestBody: CreateTradeRecordRequestBody): Promise<TradeRecord> => {
+    return await Api.sendRequest("trade-records", "post", JSON.stringify(requestBody));
   },
 );
 
 export const updateRecord = createAsyncThunk(
   "tradeRecord/updateRecord",
-  async (
-    requestBody: UpdateTradeRecordRequestBody,
-    thunkAPI,
-  ): Promise<ComputedTradeRecordState> => {
-    const response = await Api.sendRequest(
+  async (requestBody: UpdateTradeRecordRequestBody): Promise<TradeRecord> => {
+    return await Api.sendRequest(
       `trade-records/${requestBody.id}`,
       "post",
       JSON.stringify(requestBody),
-    );
-    await LocalDatabase.upsertTradeRecord(response);
-    const rootState = thunkAPI.getState() as RootState;
-    return await computeNewState(
-      rootState.tradeRecord.tradeRecords.map((r) =>
-        r.id === response.id ? response : r,
-      ),
     );
   },
 );
 
 export const deleteRecord = createAsyncThunk(
   "tradeRecord/deleteRecord",
-  async (id: string | number, thunkAPI): Promise<ComputedTradeRecordState> => {
+  async (id: number): Promise<number> => {
     await Api.sendRequest(`trade-records/${id}`, "delete");
-    await LocalDatabase.deleteTradeRecord(id);
-    const rootState = thunkAPI.getState() as RootState;
-    return await computeNewState(
-      [...rootState.tradeRecord.tradeRecords].filter((r) => r.id !== id),
-    );
+    return id;
   },
+);
+
+export const selectAccountLedger = createSelector(
+  [(rootState: RootState) => rootState.tradeRecord.tradeRecords],
+  makeAccountLedger,
 );
 
 export const selectNetHandlingFee = (rootState: RootState): number => {
@@ -101,8 +80,16 @@ export const selectNetHandlingFee = (rootState: RootState): number => {
     (sum, discount) => sum + discount.amount,
     0,
   );
-  return rootState.tradeRecord.grossHandlingFee - totalDiscount;
+  return selectAccountLedger(rootState).grossHandlingFee - totalDiscount;
 };
+
+const compareNewestFirst = (left: TradeRecord, right: TradeRecord): number =>
+  compareTradeRecords(right, left);
+
+// Reading the records through Immer's draft wraps every record in a proxy, which takes
+// longer than working the ledger out again.
+const getStoredRecords = (state: TradeRecordState): TradeRecord[] =>
+  original(state.tradeRecords) as TradeRecord[];
 
 export const tradeRecordSlice = createSlice({
   name: "tradeRecord",
@@ -112,68 +99,69 @@ export const tradeRecordSlice = createSlice({
     builder
       .addCase(fetchAllTradeRecords.pending, (state) => {
         state.didLoadFail = false;
-        state.isWaiting = true;
       })
       .addCase(fetchAllTradeRecords.fulfilled, (state, action) => {
-        Object.assign(state, action.payload);
+        state.tradeRecords = [...action.payload].sort(compareNewestFirst);
         state.hasLoaded = true;
-        state.isWaiting = false;
       })
       .addCase(fetchAllTradeRecords.rejected, (state) => {
         state.didLoadFail = true;
-        state.isWaiting = false;
       })
 
-      .addCase(createRecord.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(createRecord.fulfilled, (state, action) => {
-        Object.assign(state, action.payload);
-        state.isWaiting = false;
-      })
-      .addCase(createRecord.rejected, (state) => {
-        state.isWaiting = false;
+        state.tradeRecords = addItem(getStoredRecords(state), action.payload).sort(
+          compareNewestFirst,
+        );
       })
 
-      .addCase(updateRecord.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(updateRecord.fulfilled, (state, action) => {
-        Object.assign(state, action.payload);
-        state.isWaiting = false;
-      })
-      .addCase(updateRecord.rejected, (state) => {
-        state.isWaiting = false;
+        state.tradeRecords = getStoredRecords(state)
+          .map((record) => (record.id === action.payload.id ? action.payload : record))
+          .sort(compareNewestFirst);
       })
 
-      .addCase(deleteRecord.pending, (state) => {
-        state.isWaiting = true;
-      })
       .addCase(deleteRecord.fulfilled, (state, action) => {
-        Object.assign(state, action.payload);
-        state.isWaiting = false;
-      })
-      .addCase(deleteRecord.rejected, (state) => {
-        state.isWaiting = false;
+        state.tradeRecords = getStoredRecords(state).filter(
+          (record) => record.id !== action.payload,
+        );
       });
   },
 });
 
-const computeNewState = async (
-  tradeRecords: TradeRecord[],
-): Promise<ComputedTradeRecordState> => {
-  const worker = new Worker(
-    new URL("../../workers/tradeRecordWorker.ts", import.meta.url),
-    // The dev server serves the worker unbundled, so it must run as a module to import.
-    { type: "module" },
+async function syncTradeRecords(accountId: string): Promise<TradeRecord[]> {
+  const sessionVersion = getDocumentSessionVersion();
+  const cache = await LocalDatabase.prepareForAccount(accountId)
+    .then(() => LocalDatabase.getTradeRecords())
+    .catch((error: unknown): CachedTradeRecords => {
+      if (error instanceof SessionChangedError) throw error;
+      console.warn("Could not read cached trade records", error);
+      return { tradeRecords: [], lastRevision: 0 };
+    });
+  assertCurrentSession(sessionVersion);
+
+  const response: TradeRecordSyncResponse = await Api.sendRequest(
+    cache.lastRevision > 0
+      ? `trade-records?since_revision=${cache.lastRevision}`
+      : "trade-records",
+    "get",
   );
-  worker.postMessage(tradeRecords);
-  return await new Promise((resolve) => {
-    worker.onmessage = (event) => {
-      worker.terminate();
-      resolve(event.data);
-    };
-  });
-};
+  assertCurrentSession(sessionVersion);
+  await LocalDatabase.applyTradeRecordSyncResponse(response).catch((error: unknown) =>
+    console.warn("Could not save cached trade records", error),
+  );
+  assertCurrentSession(sessionVersion);
+  return applySyncResponse(cache.tradeRecords, response);
+}
+
+function applySyncResponse(
+  tradeRecords: TradeRecord[],
+  { updates, deletes, is_full_snapshot: isFullSnapshot }: TradeRecordSyncResponse,
+): TradeRecord[] {
+  if (isFullSnapshot) return updates;
+  const idToRecord = new Map(tradeRecords.map((record) => [record.id, record]));
+  for (const id of deletes) idToRecord.delete(id);
+  for (const record of updates) idToRecord.set(record.id, record);
+  return [...idToRecord.values()];
+}
 
 export default tradeRecordSlice.reducer;

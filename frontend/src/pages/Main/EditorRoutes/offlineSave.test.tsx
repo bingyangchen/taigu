@@ -89,5 +89,5 @@ test("[ACCT-R18.19] shows an error and keeps the editor when it sends without a 
   expect(backend.requestsTo("post", "trade-records")).toHaveLength(1);
   // The records page reads the trade records from the store and from IndexedDB.
   expect(store.getState().tradeRecord.tradeRecords).toEqual([]);
-  expect(await LocalDatabase.getTradeRecords()).toEqual([]);
+  expect((await LocalDatabase.getTradeRecords()).tradeRecords).toEqual([]);
 });

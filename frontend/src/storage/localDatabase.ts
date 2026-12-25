@@ -18,6 +18,7 @@ type MarketIndexHistoryCacheKey = MarketId | `exchange-date:${MarketId}`;
 // Legacy rows used the browser's local date and could be a day early.
 const marketIndexHistoryCacheKey = (market: MarketId): MarketIndexHistoryCacheKey =>
   `exchange-date:${market}`;
+export type CachedTradeRecords = { tradeRecords: TradeRecord[]; lastRevision: number };
 export type CachedMarketIndexHistoricalPrices = {
   prices: { [date: string]: number };
   lastRevision: number;
@@ -138,18 +139,25 @@ export default class LocalDatabase {
     );
   }
 
-  public static async getTradeRecords(): Promise<TradeRecord[]> {
-    return await database.tradeRecords.orderBy("[deal_time+id]").reverse().toArray();
-  }
-
-  public static async getTradeRecordsLastRevision(): Promise<number> {
-    const value = (await database.metadata.get(tradeRecordsLastRevisionKey))?.value;
-    return typeof value === "number" ? value : 0;
+  public static async getTradeRecords(): Promise<CachedTradeRecords> {
+    return await database.transaction(
+      "r",
+      database.tradeRecords,
+      database.metadata,
+      async () => {
+        const lastRevision = (await database.metadata.get(tradeRecordsLastRevisionKey))
+          ?.value;
+        return {
+          tradeRecords: await database.tradeRecords.toArray(),
+          lastRevision: typeof lastRevision === "number" ? lastRevision : 0,
+        };
+      },
+    );
   }
 
   public static async applyTradeRecordSyncResponse(
     response: TradeRecordSyncResponse,
-  ): Promise<TradeRecord[]> {
+  ): Promise<void> {
     await database.transaction(
       "rw",
       database.tradeRecords,
@@ -171,21 +179,6 @@ export default class LocalDatabase {
         });
       },
     );
-    return await LocalDatabase.getTradeRecords();
-  }
-
-  public static async upsertTradeRecord(record: TradeRecord): Promise<void> {
-    await database.transaction("rw", database.tradeRecords, async () => {
-      LocalDatabase.assertAccount();
-      await database.tradeRecords.put(record);
-    });
-  }
-
-  public static async deleteTradeRecord(id: number | string): Promise<void> {
-    await database.transaction("rw", database.tradeRecords, async () => {
-      LocalDatabase.assertAccount();
-      await database.tradeRecords.delete(Number(id));
-    });
   }
 
   public static async getMarketIndexHistoricalPrices(

@@ -33,7 +33,6 @@ function Overview() {
   const email = useAppSelector((state) => state.account.email);
   const username = useAppSelector((state) => state.account.username);
   const avatarUrl = useAppSelector((state) => state.account.avatar_url);
-  const isWaiting = useAppSelector((state) => state.account.isWaiting);
   const isSuperuser = useAppSelector((state) => state.account.is_superuser);
   const subscription = useAppSelector((state) => state.account.subscription);
   const dispatch = useAppDispatch();
@@ -42,6 +41,7 @@ function Overview() {
 
   const legalLinkTarget = useLegalPageLinkTarget();
   const [activeModalName, setActiveModalName] = useState<ModalName | null>(null);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const installMethod = useInstallMethod();
 
   useLayoutEffect(() => {
@@ -66,7 +66,12 @@ function Overview() {
     else if (installMethod.kind === "steps") setActiveModalName("installGuide");
   };
   const handleClickCheckLogout = async (): Promise<void> => {
-    await dispatch(logout()).unwrap();
+    setIsLoggingOut(true);
+    try {
+      await dispatch(logout()).unwrap();
+    } finally {
+      setIsLoggingOut(false);
+    }
     if (Nav.isAtLoginPage) return;
     navigate(`${Env.frontendRootPath}login`, { replace: true });
 
@@ -91,8 +96,8 @@ function Overview() {
         submitButtonProps={{
           children: "登出",
           variant: "primary",
-          disabled: isWaiting,
-          waiting: isWaiting,
+          disabled: isLoggingOut,
+          waiting: isLoggingOut,
           onClick: handleClickCheckLogout,
         }}
       >

@@ -1,7 +1,7 @@
 import { ChangeEvent, memo, useState } from "react";
 
 import { AutoResizeTextarea, BottomSheet, Button, Modal } from "../../components";
-import { useAppDispatch, useAppSelector } from "../../redux/hooks";
+import { useAppDispatch } from "../../redux/hooks";
 import { updateOrCreateMemo } from "../../redux/slices/MemoSlice";
 import { pushToast } from "../../redux/slices/ToastSlice";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
@@ -24,25 +24,26 @@ function focusDialogInsteadOfField(event: Event): void {
 }
 
 function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
-  const isWaiting = useAppSelector((state) => state.memo.isWaiting);
   const dispatch = useAppDispatch();
   const isNarrowLayout = useIsNarrowLayout();
   const [initialSid] = useState(sid);
   const [value, setValue] = useState(defaultValue);
   const [confirmation, setConfirmation] = useState<"discard" | "clear" | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const savedNote = defaultValue.trim();
   const note = value.trim();
   const isDirty = note !== savedNote;
   const hasSavedNote = savedNote !== "";
   const noteProblem = getLengthProblem("筆記", note, NOTE_MAX_LENGTH);
-  const canSubmit = !isWaiting && isDirty && noteProblem === null;
+  const canSubmit = !isSaving && isDirty && noteProblem === null;
 
   /** Returns whether the note was saved; on failure the request layer shows the error. */
   const save = async (): Promise<boolean> => {
+    setIsSaving(true);
     const result = await dispatch(updateOrCreateMemo({ sid: initialSid, note }));
+    setIsSaving(false);
     if (!updateOrCreateMemo.fulfilled.match(result)) return false;
     dispatch(pushToast({ type: "success", text: "筆記已更新" }));
-    hideModal();
     return true;
   };
   const handleClickSubmit = async (): Promise<void> => {
@@ -51,11 +52,14 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
       setConfirmation("clear");
       return;
     }
-    await save();
+    if (await save()) hideModal();
   };
-  const confirmClear = async (): Promise<void> => {
+  const confirmClear = async (): Promise<boolean> => {
+    const isSaved = await save();
+
     // STOCK-R15 returns to the editor after a failed save.
-    if (!(await save())) setConfirmation(null);
+    if (!isSaved) setConfirmation(null);
+    return isSaved;
   };
   const requestClose = (): void => {
     if (isDirty) setConfirmation("discard");
@@ -86,15 +90,17 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
         discardButtonProps={{
           children: "取消",
           variant: "transparent",
+          disabled: isSaving,
           onClick: () => setConfirmation(null),
         }}
         submitButtonProps={{
           children: "清空筆記",
           variant: "dangerous",
-          disabled: isWaiting,
-          waiting: isWaiting,
+          disabled: isSaving,
+          waiting: isSaving,
           onClick: confirmClear,
         }}
+        onSubmitted={hideModal}
         noX
         visualLayer="nested"
         manageHistory={false}
@@ -124,7 +130,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
                 variant="primary_fill"
                 size="action"
                 disabled={!canSubmit}
-                waiting={isWaiting}
+                waiting={isSaving}
                 onClick={handleClickSubmit}
               >
                 {submitLabel}
@@ -150,7 +156,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
           children: submitLabel,
           variant: "primary",
           disabled: !canSubmit,
-          waiting: isWaiting,
+          waiting: isSaving,
           onClick: handleClickSubmit,
         }}
         layout="compact"

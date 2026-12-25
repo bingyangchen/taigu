@@ -16,6 +16,7 @@ import { getTodayDateString } from "../../utils/date";
 import { MARKET_IDS } from "../../utils/marketIndex";
 import { assertCurrentSession, getDocumentSessionVersion } from "../../utils/session";
 import type { RootState } from "../store";
+import { selectAccountLedger } from "./TradeRecordSlice";
 
 type RequestStatus = "loading" | "ready" | "failed";
 
@@ -101,9 +102,8 @@ export const fetchStockInfo = createAsyncThunk(
 export const fetchHoldingStockInfo = createAsyncThunk(
   "stockInfo/fetchHoldingStockInfo",
   async (_: void, { dispatch, getState }): Promise<void> => {
-    const holdingSids = Object.keys(
-      (getState() as RootState).tradeRecord.sidInventoryMap,
-    );
+    const { sidInventoryMap } = selectAccountLedger(getState() as RootState);
+    const holdingSids = Object.keys(sidInventoryMap);
     await dispatch(fetchStockInfo(holdingSids)).unwrap();
   },
 );

@@ -1,4 +1,4 @@
-import React, { MouseEventHandler, useId, useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import {
@@ -44,7 +44,9 @@ import { useEditorSteps } from "../RecordEditor/useEditorSteps";
 
 interface Props {
   record?: HandlingFeeDiscount;
-  hideModal: MouseEventHandler;
+  hideModal: () => void;
+
+  onDeleteStart?: () => void;
   presentation?: "modal" | "page";
 }
 
@@ -93,11 +95,19 @@ function getFilledSteps(form: DiscountForm, today: string): Record<StepKey, bool
 export default function HandlingFeeDiscountEditor({
   record,
   hideModal,
+  onDeleteStart,
   presentation = "modal",
 }: Props): React.ReactElement {
   const dispatch = useAppDispatch();
-  const isWaiting = useAppSelector((state) => state.handlingFeeDiscount.isWaiting);
   const netHandlingFee = useAppSelector(selectNetHandlingFee);
+
+  // Not `record.amount`: the edit page keeps `record` for a moment after deleting it.
+  const countedAmount = useAppSelector(
+    (state) =>
+      state.handlingFeeDiscount.handlingFeeDiscountRecords.find(
+        (discount) => discount.id === record?.id,
+      )?.amount ?? 0,
+  );
   const hasLoadedNetHandlingFee = useAppSelector(
     (state) => state.tradeRecord.hasLoaded && state.handlingFeeDiscount.hasLoaded,
   );
@@ -143,13 +153,11 @@ export default function HandlingFeeDiscountEditor({
   const amountProblem = amount === null ? "請填寫折讓金額" : null;
   const memoProblem = getMemoProblem(form);
   const netHandlingFeeAfter =
-    amount === null ? null : netHandlingFee + (record?.amount ?? 0) - amount;
+    amount === null ? null : netHandlingFee + countedAmount - amount;
 
   const updateForm = (changes: Partial<DiscountForm>): void => {
     setForm((current) => ({ ...current, ...changes }));
   };
-
-  const close = (): void => hideModal({} as React.MouseEvent);
 
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>,
@@ -198,7 +206,7 @@ export default function HandlingFeeDiscountEditor({
       setIsSubmitting(false);
     }
     if (record) {
-      close();
+      hideModal();
       return;
     }
     setSaved({ title: getDiscountTitle(memo), date: form.date, rows });
@@ -322,7 +330,7 @@ export default function HandlingFeeDiscountEditor({
         isDirty={!saved && !isSameForm(form, initialForm)}
         isCollapsible={isCollapsible}
         keyboardViewport={saved ? null : keyboardViewport}
-        onClose={close}
+        onClose={hideModal}
       >
         {saved ? (
           <RecordSavedView
@@ -332,7 +340,7 @@ export default function HandlingFeeDiscountEditor({
             rows={saved.rows}
             note={`再記一筆會沿用折讓日期 ${formatEditorDate(saved.date, today)}。`}
             onAddAnother={handleAddAnother}
-            onFinish={close}
+            onFinish={hideModal}
           />
         ) : (
           <EditorBody
@@ -349,9 +357,11 @@ export default function HandlingFeeDiscountEditor({
           title="刪除折讓紀錄？"
           description="刪除後，這筆折讓不會再計入費用與稅的分析。"
           submitLabel="刪除折讓紀錄"
-          isWaiting={isWaiting}
-          onDelete={() => dispatch(deleteDiscount(record.id)).unwrap()}
-          onDeleted={close}
+          onDelete={() => {
+            onDeleteStart?.();
+            return dispatch(deleteDiscount(record.id)).unwrap();
+          }}
+          onDeleted={hideModal}
         />
       )}
     </>
