@@ -142,8 +142,8 @@ test("the net handling fee after the edit stays right once the discount is delet
   expect(getByCombinedText("累積費用與稅855→變成655元")).toBeInTheDocument();
 });
 
-// Another device can delete the record while its page is open, and the backend answers
-// 404 to saving it then.
+// Another device can delete the record while its page is open, and no edit to it can be
+// saved then.
 test("shows that the record is missing once a new read no longer has it", () => {
   stubFetch().on("get", "market/current-stock-info", { body: {} });
   renderInApp([{ path: DELETIONS[0].route.path, element: DELETIONS[0].element }], {
