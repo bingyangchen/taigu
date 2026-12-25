@@ -64,7 +64,7 @@
 23. 等 `frontend` container 的狀態變成 healthy。
 24. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`。
 25. 執行 `git worktree remove ../taigu-before-0026`。
-26. 執行 `rm -r frontend/build`，刪除 build 留下的檔案。
+26. 執行 `docker compose -f compose.dev.yaml run --rm --no-deps frontend rm -r build`，刪除 build 留下的檔案。
 
 預期：步驟 7 的 service worker 已經啟用；步驟 10 的 `api-cache-v2` 裡有 `/api/cash-dividends`；步驟 17 與步驟 19 的 Cache Storage 都沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
 
@@ -82,7 +82,7 @@
 3. 刪除 access token 的 cookie。
 4. 開啟 `https://local.taigu.tw/records?sid=2330`。
 5. 再看 Cache Storage。
-6. 照 ACCT-R17.1 的步驟 20 到 25 換回 dev server。
+6. 照 ACCT-R17.1 的步驟 20 到 26 換回 dev server，並刪除 build 留下的檔案。
 
 預期：本節步驟 1 做到 ACCT-R17.1 的步驟 10 時，`api-cache-v2` 裡有 `/api/cash-dividends`；本節步驟 1 做到 ACCT-R17.1 的步驟 17 時與本節的步驟 5，Cache Storage 都沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
 

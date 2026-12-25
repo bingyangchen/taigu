@@ -32,6 +32,6 @@ PUB-R3.2 與 PUB-R3.3 要先執行 `make start`。步驟裡的「從主畫面開
 2. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`。
 3. 執行 `curl -s http://localhost:3001/terms-of-service | grep -oE '本網站可能因系統維護、升級或其他原因而暫時中斷服務|服務中斷或終止' | sort -u`。
 4. 執行 `docker stop taigu-preview`。
-5. 執行 `rm -r frontend/build`，刪除 build 留下的檔案。
+5. 執行 `docker compose -f compose.dev.yaml run --rm --no-deps frontend rm -r build`，刪除 build 留下的檔案。
 
 預期：步驟 3 印出「服務中斷或終止」與「本網站可能因系統維護、升級或其他原因而暫時中斷服務」兩行。
