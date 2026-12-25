@@ -163,6 +163,16 @@ test("has no daily cash invested before the first deal date", () => {
   });
 });
 
+test("rounds half a dollar up although binary error leaves it a hair below", () => {
+  const { cashInvestedByDealDate } = makeAccountLedger([
+    trade("2024-01-02", 100, 1.005),
+  ]);
+  expect(cashInvestedByDealDate[0][1]).toBeLessThan(100.5);
+
+  const { values } = makeDailyCashInvested(cashInvestedByDealDate, "2024-01-02", 1);
+  expect(values).toEqual([101]);
+});
+
 test("gives 0, not -0, once everything is sold", () => {
   const { cashInvestedByDealDate } = makeAccountLedger([
     trade("2024-01-02", 3, 0.1),

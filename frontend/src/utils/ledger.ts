@@ -1,5 +1,6 @@
 import type { InventoryLot, SidYearlyGainMap, TradeRecord } from "../types";
 import { addDays, getDateStringList, getDaysBetween, getYear } from "./date";
+import { roundAmount } from "./number";
 
 /** What one stock's trade records add up to under HOLD-R2. */
 export interface StockLedger {
@@ -178,8 +179,8 @@ export function makeDailyCashInvested(
       nextIndex += 1;
     }
     // Adding and subtracting decimal prices can leave a sold-out account a hair below
-    // 0, which would round to -0.
-    return Math.round(Math.max(cashInvested, 0));
+    // 0, which rounds to -0.
+    return Math.max(roundAmount(cashInvested), 0);
   });
   return { dates, values };
 }

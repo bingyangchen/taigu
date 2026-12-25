@@ -28,6 +28,10 @@ afterEach(async (context) => {
   await waitForFakeTimeToStop();
   vi.useRealTimers();
   cleanup();
+
+  // Radix dialogs restore the focus in a `setTimeout(…, 0)` after they unmount, which
+  // throws when it runs after the file's last test, once jsdom is gone.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 });
 
 // A whole-app test waits through the app's real startup: the login check, a dozen

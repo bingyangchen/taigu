@@ -11,7 +11,7 @@ import type {
 import { getDaysBetween, getWeekdayName, getYear, parseDate } from "./date";
 import { compareTradeRecords } from "./ledger";
 import { isDelisted } from "./market";
-import { formatNumber } from "./number";
+import { formatNumber, roundAmount } from "./number";
 
 export const tradeSideToLabel: Record<TradeSide, string> = {
   buy: "買進",
@@ -296,9 +296,7 @@ export function getDefaultTaxRateChoice(
 }
 
 export function calculateTradeAmount(price: number, shares: number): number {
-  // Rounds the product at 12 significant digits first, so binary error such as
-  // 1.005 × 100 = 100.49999… still rounds half up to 101.
-  return Math.round(Number((price * shares).toPrecision(12)));
+  return roundAmount(price * shares);
 }
 
 export function calculateTradeTotal(

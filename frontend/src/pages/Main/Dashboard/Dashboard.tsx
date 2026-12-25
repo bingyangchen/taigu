@@ -31,6 +31,7 @@ import { getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
 import { makeDailyCashInvested } from "../../../utils/ledger";
 import { getSidMarketValueMap, getTotalMarketValue } from "../../../utils/market";
+import { roundAmount } from "../../../utils/number";
 import { calculateXirr } from "../../../utils/xirr";
 import styles from "./Dashboard.module.scss";
 
@@ -243,7 +244,7 @@ function Dashboard() {
             <div className={styles.cash_invested_text}>
               <div className={styles.title}>投入金額</div>
               <div className={styles.cash_invested}>
-                ${Math.round(animatedTotalCashInvested).toLocaleString()}
+                ${roundAmount(animatedTotalCashInvested).toLocaleString()}
               </div>
             </div>
             <div className={styles.body}>
