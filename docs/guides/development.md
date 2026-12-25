@@ -37,7 +37,7 @@
   cp example.env .env
   ```
 
-  Then fill in the values. For `GOOGLE_CLIENT_ID`, `GOOGLE_PROJECT_ID`, and `GOOGLE_CLIENT_SECRET`, use the dev OAuth client, not the production one.
+  Then fill in the values. Set `DOCKER_USERNAME` to `taigutw`, because `make build-dev` uses it to name the dev images, and the devcontainer is built from `taigutw/api-server:dev` and `taigutw/frontend:dev`. For `GOOGLE_CLIENT_ID`, `GOOGLE_PROJECT_ID`, and `GOOGLE_CLIENT_SECRET`, use the dev OAuth client, not the production one.
 
 - Step 2: Build the images for development
 
@@ -64,6 +64,12 @@
   ```
 
   It opens `https://local.taigu.tw` in your browser, or prints the URL when it cannot open one.
+
+- Optional: Open the Repository in the Devcontainer
+
+  The devcontainer has both the backend and the frontend tools, and it formats your code and sorts its imports when you save. It is built from the api-server and frontend dev images.
+
+  After Step 2, run "Dev Containers: Reopen in Container" in Visual Studio Code. Each time the dev images are rebuilt, run "Dev Containers: Rebuild Container" to use the new ones.
 
 - Optional: Open the Development Server to Other Devices
 
