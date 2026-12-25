@@ -10,7 +10,6 @@ import React, {
   useState,
 } from "react";
 
-import * as Icons from "../../icons";
 import type {
   SelectedStock,
   StockInfo,
@@ -24,6 +23,7 @@ import { useLatestRef } from "../../utils/useLatestRef";
 import { useMergedState } from "../../utils/useMergedState";
 import { useScrollIntoViewAfterCommit } from "../../utils/useScrollIntoViewAfterCommit";
 import Util from "../../utils/util";
+import NoticeText from "../NoticeText/NoticeText";
 import styles from "./StockPicker.module.scss";
 
 export const PENDING_KEYWORD_MESSAGE = "請從搜尋結果選擇一檔股票";
@@ -460,10 +460,11 @@ export default function StockPicker(props: Props) {
         )}
       </fieldset>
       {message && (
-        <div className={styles.selection_prompt} id={messageId}>
-          <Icons.IconExclamation sideLength="14" />
-          <span>{message}</span>
-        </div>
+        <NoticeText
+          notice={{ tone: "error", text: message }}
+          id={messageId}
+          className={styles.message}
+        />
       )}
       {isListVisible && (
         <div className={styles.search_panel}>{renderSearchPanel()}</div>

@@ -91,9 +91,6 @@
   block-size: 28px;
   display: grid;
   place-items: center;
-
-  // Centers the mark on the first line of the message.
-  margin-block-start: calc(-1 * var(--space-025));
 }
 
 .text {
@@ -106,7 +103,7 @@
 }
 
 .close_button {
-  margin-block: calc(-1 * var(--space-100));
+  margin-block: calc(-1 * var(--space-050));
 
   // Touch screens need a 44px target; it reaches past the button without making the
   // toast taller.

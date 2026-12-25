@@ -60,12 +60,16 @@
   color: var(--color-text-accent-strong);
   background: var(--color-bg-accent-subtle);
   border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+
+  & > svg {
+    block-size: calc(1em * var(--line-height-snug));
+  }
 
   p {
     margin: 0;
     color: var(--color-text-primary);
-    font-size: var(--font-size-sm);
-    line-height: var(--line-height-snug);
   }
 
   strong {
