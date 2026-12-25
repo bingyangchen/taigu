@@ -319,6 +319,21 @@ test("[PERF-R15.5] a stock that rounds to $0 still counts in the total", async (
   );
 });
 
+test("[PERF-R15.6] rounds half a dollar away from 0", async () => {
+  loadRecords([
+    trade("2330", "2026-08-01", 50, 5),
+    trade("2330", "2026-08-02", -50, 5.01),
+    trade("2317", "2026-08-01", 50, 5.03),
+    trade("2317", "2026-08-02", -50, 5),
+  ]);
+  renderPages("/earning-analysis");
+  await pickKind("資本利得");
+
+  await waitFor(() =>
+    expect(waterfallRows()).toEqual(["台積電2330+$1", "鴻海2317-$2", "資本利得-$1"]),
+  );
+});
+
 test("the total bar stays inside its track when it passes the last row", async () => {
   // PERF-R15.5's records: the total, +$1,001, ends past the last row's +$1,000.
   loadRecords([

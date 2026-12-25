@@ -10,7 +10,12 @@ import {
 } from "../../../testing/accountRecords";
 import { endRipples } from "../../../testing/animation";
 import { reloadApp } from "../../../testing/appEnvironment";
-import { type FetchStub, TOO_MANY_REQUESTS } from "../../../testing/fetch";
+import {
+  type FetchStub,
+  holdAnswer,
+  type StubbedResponse,
+  TOO_MANY_REQUESTS,
+} from "../../../testing/fetch";
 import {
   chooseStock,
   expandStep,
@@ -763,5 +768,64 @@ describe("the records list", () => {
     await waitForMainToLoad(reloaded.store);
 
     await waitFor(() => expect(rowTexts()).toHaveLength(3));
+  });
+
+  test("[REC-R19.3] shows what another device added after a visit to the settings", async () => {
+    const { records, router } = renderAppWithRecords("/records", {
+      viewport: DESKTOP,
+      tradeRecords: [SELL_2317],
+    });
+    await waitForMainToLoad();
+    records.createTradeRecord({
+      sid: "2330",
+      deal_time: "2024-06-03",
+      deal_quantity: 100,
+      deal_price: 610,
+      handling_fee: 86,
+    });
+
+    await act(() => router.navigate("/settings"));
+    await act(() => router.navigate("/records"));
+
+    await waitFor(() =>
+      expect(rowTexts()).toEqual(["2330台積電買進100股×610", "2317鴻海賣出200股×150"]),
+    );
+  });
+
+  test("[REC-R19.4] keeps a record added while the records are being read", async () => {
+    const { backend, records } = renderAppWithRecords("/records", {
+      viewport: DESKTOP,
+      tradeRecords: [SELL_2317],
+    });
+    records.setTradeRecordsReadable(false);
+    const retryButton = await screen.findByRole("button", { name: "重試" });
+    const answerRead = holdAnswer(backend, "get", "trade-records");
+    const makeAnswer = (): StubbedResponse => ({
+      body: {
+        last_revision: 1,
+        updates: [...records.tradeRecords],
+        deletes: [],
+        is_full_snapshot: true,
+      },
+    });
+    const answerBeforeSave = makeAnswer();
+
+    await user.click(retryButton);
+    await openTradeRecordWindowFromSidebar();
+    await fillTradeRecord();
+    await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
+    await user.click(await screen.findByRole("button", { name: "完成" }));
+    await answerRead(answerBeforeSave);
+    await waitFor(() =>
+      expect(backend.requestsTo("get", "trade-records")).toHaveLength(3),
+    );
+    await answerRead(makeAnswer());
+
+    await waitFor(() =>
+      expect(rowTexts()).toEqual([
+        "2317鴻海賣出200股×150",
+        "2330台積電買進1,000股×600",
+      ]),
+    );
   });
 });

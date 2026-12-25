@@ -68,6 +68,17 @@ async function openEditor({
   return { store };
 }
 
+/** Opens the editor and sends its requests to a backend it cannot reach. */
+async function openEditorWithoutBackend({ savedNote }: { savedNote: string }) {
+  const { default: RealApi } =
+    await vi.importActual<typeof import("../../utils/api")>("../../utils/api");
+  stubFetch("network-error");
+  sendRequest.mockImplementation(RealApi.sendRequest);
+  const { store } = await openEditor({ savedNote });
+  RealApi.connectStore(store.dispatch);
+  return { store };
+}
+
 function getTextbox(): HTMLElement {
   return screen.getByRole("textbox");
 }
@@ -213,12 +224,7 @@ test.each([
 });
 
 test("[STOCK-R15.1] keeps the editor and the text when saving fails", async () => {
-  const { default: RealApi } =
-    await vi.importActual<typeof import("../../utils/api")>("../../utils/api");
-  stubFetch("network-error");
-  sendRequest.mockImplementation(RealApi.sendRequest);
-  const { store } = await openEditor({ savedNote: "" });
-  RealApi.connectStore(store.dispatch);
+  const { store } = await openEditorWithoutBackend({ savedNote: "" });
 
   await user.type(getTextbox(), "等法說會");
   await user.click(screen.getByRole("button", { name: "新增筆記" }));
@@ -228,6 +234,24 @@ test("[STOCK-R15.1] keeps the editor and the text when saving fails", async () =
   );
   expect(isEditorOpen()).toBe(true);
   expect(getTextbox()).toHaveValue("等法說會");
+});
+
+test("[STOCK-R15.2] returns to the emptied editor when clearing the note fails", async () => {
+  const { store } = await openEditorWithoutBackend({ savedNote: "等法說會" });
+  await user.clear(getTextbox());
+  await user.click(screen.getByRole("button", { name: "儲存筆記" }));
+  await user.click(await screen.findByRole("button", { name: "清空筆記" }));
+
+  await waitFor(() =>
+    expect(store.getState().toast.toasts.map((toast) => toast.type)).toEqual(["error"]),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("dialog", { name: "清空筆記？" }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(isEditorOpen()).toBe(true);
+  expect(getTextbox()).toHaveValue("");
 });
 
 test("shows the save button as busy only while it saves", async () => {
