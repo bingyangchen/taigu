@@ -123,6 +123,7 @@ test("[REC-R29.7] keeps the records on screen when reading them again fails", as
   expect(backend.requestsTo("get", "trade-records")).toHaveLength(2);
   expect(getShownDates()).toEqual(["2026-03-02"]);
   expect(screen.queryByRole("button", { name: "重試" })).not.toBeInTheDocument();
+  expect(store.getState().toast.toasts).toEqual([]);
 });
 
 test("keeps the changes the backend accepted when this device cannot store them", async () => {
