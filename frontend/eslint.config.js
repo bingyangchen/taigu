@@ -135,15 +135,6 @@ export default [
         "@radix-ui/react-visually-hidden",
       ],
       "import/resolver": { node: { extensions: [".js", ".jsx", ".ts", ".tsx"] } },
-      "simple-import-sort": {
-        groups: [
-          ["^react", "^@react", "^react-"],
-          ["^node:"],
-          ["^[a-zA-Z]"],
-          ["^[./]"],
-          ["^@types/"],
-        ],
-      },
     },
   },
   {
