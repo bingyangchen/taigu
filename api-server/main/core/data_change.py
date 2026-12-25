@@ -1,6 +1,8 @@
 from main.account.models import User
 from main.core.models import DataChangeLog
 
+_MAX_CHANGES_BEHIND = 1000
+
 
 def append_data_change_log(
     *,
@@ -28,3 +30,21 @@ def get_last_revision(*, user: User, subject: DataChangeLog.Subject) -> int:
         .first()
         or 0
     )
+
+
+def get_changes_since(
+    *,
+    user: User,
+    subject: DataChangeLog.Subject,
+    since_revision: int,
+    last_revision: int,
+) -> list[DataChangeLog] | None:
+    if last_revision - since_revision > _MAX_CHANGES_BEHIND:
+        return None
+    changes = list(
+        DataChangeLog.objects.filter(
+            user=user, subject=subject, revision__range=(since_revision, last_revision)
+        ).order_by("revision")
+    )
+    is_synced_change_in_log = bool(changes) and changes[0].revision == since_revision
+    return changes[1:] if is_synced_change_in_log else None

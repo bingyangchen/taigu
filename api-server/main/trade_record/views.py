@@ -15,7 +15,11 @@ from main.billing.services.entitlements import (
     assert_can_add_holding,
     assert_can_create_trade_record,
 )
-from main.core.data_change import append_data_change_log, get_last_revision
+from main.core.data_change import (
+    append_data_change_log,
+    get_changes_since,
+    get_last_revision,
+)
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
 from main.core.models import DataChangeLog
@@ -24,8 +28,6 @@ from main.market.models import Security
 from main.trade_record.models import TradeRecord
 
 TRADE_RECORD_SUBJECT = DataChangeLog.Subject.TRADE_RECORD
-
-_MAX_CHANGES_BEHIND = 1000
 
 _INVALID_DEAL_DATE_MESSAGE = "Invalid deal date"
 _FUTURE_DEAL_DATE_MESSAGE = "Deal date must not be later than today"
@@ -45,7 +47,12 @@ def _list(request: HttpRequest) -> JsonResponse | StreamingHttpResponse:
     last_revision = get_last_revision(user=request.user, subject=TRADE_RECORD_SUBJECT)
     since_revision = request.GET.get("since_revision")
     if since_revision is not None:
-        changes = _get_changes_since(request.user, int(since_revision), last_revision)
+        changes = get_changes_since(
+            user=request.user,
+            subject=TRADE_RECORD_SUBJECT,
+            since_revision=int(since_revision),
+            last_revision=last_revision,
+        )
         if changes is not None:
             return _make_changes_response(request.user, changes, last_revision)
     return stream_json_list(
@@ -57,22 +64,6 @@ def _list(request: HttpRequest) -> JsonResponse | StreamingHttpResponse:
         deletes=[],
         is_full_snapshot=True,
     )
-
-
-def _get_changes_since(
-    user: User, since_revision: int, last_revision: int
-) -> list[DataChangeLog] | None:
-    if last_revision - since_revision > _MAX_CHANGES_BEHIND:
-        return None
-    changes = list(
-        DataChangeLog.objects.filter(
-            user=user,
-            subject=TRADE_RECORD_SUBJECT,
-            revision__range=(since_revision, last_revision),
-        ).order_by("revision")
-    )
-    is_synced_change_in_log = bool(changes) and changes[0].revision == since_revision
-    return changes[1:] if is_synced_change_in_log else None
 
 
 def _make_changes_response(
