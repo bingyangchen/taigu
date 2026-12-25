@@ -71,7 +71,12 @@
 
   After Step 2, run "Dev Containers: Reopen in Container" in Visual Studio Code. Each time the dev images are rebuilt, run "Dev Containers: Rebuild Container" to use the new ones.
 
-  To sign commits inside the devcontainer, first set up Git on the host to sign with your GPG key. Visual Studio Code copies your Git config into the devcontainer and passes each signing request to the host's GPG agent, so your private key never leaves the host. If your key has a passphrase, also set up the host's GPG agent to ask for it in a window, for example with `pinentry-mac` on macOS. When a request comes from the devcontainer, the agent has no terminal to ask in.
+  To sign commits inside the devcontainer, prepare the host first:
+
+  - Set up Git to sign commits with your GPG key.
+  - If your key has a passphrase, configure the GPG agent to ask for it in a window, for example with `pinentry-mac` on macOS, because the agent has no terminal to ask in when a request comes from the devcontainer.
+
+  Visual Studio Code copies your Git config and public keys when it creates the devcontainer, but not afterwards, so run "Dev Containers: Rebuild Container" whenever you change them on the host. The host's GPG agent makes the signatures, so your private key never leaves the host.
 
 - Optional: Open the Development Server to Other Devices
 
