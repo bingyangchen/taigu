@@ -4,15 +4,14 @@ export const MAX_PRICE_DECIMALS = 4;
 export const PRICE_UNITS_PER_DOLLAR = 10 ** MAX_PRICE_DECIMALS;
 
 /**
- * Adds up amounts of money as whole units of a price's last decimal. Adding them as they
- * are builds up binary error, which can tip half a dollar to the wrong side when the sum
- * is rounded, or leave a hair of a sold-out holding.
+ * Rounds an amount of money to whole dollars, half a dollar away from 0. Adding up
+ * decimal prices leaves binary error, so the amount is rounded to a price's last decimal
+ * first: 50 × (5.01 - 5) is 0.49999…, which has to become 1.
  */
-export function sumAmounts(amounts: number[]): number {
-  return (
-    amounts.reduce(
-      (sum, amount) => sum + Math.round(amount * PRICE_UNITS_PER_DOLLAR),
-      0,
-    ) / PRICE_UNITS_PER_DOLLAR
-  );
+export function roundAmount(amount: number): number {
+  const units = Math.round(Math.abs(amount) * PRICE_UNITS_PER_DOLLAR);
+  const dollars = Math.round(units / PRICE_UNITS_PER_DOLLAR);
+
+  // -0 would show as "-0".
+  return amount < 0 && dollars > 0 ? -dollars : dollars;
 }

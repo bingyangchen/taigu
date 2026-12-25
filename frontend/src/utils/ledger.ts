@@ -1,5 +1,5 @@
 import type { InventoryLot, SidYearlyGainMap, TradeRecord } from "../types";
-import { sumAmounts } from "./amount";
+import { roundAmount } from "./amount";
 import { addDays, getDateStringList, getDaysBetween, getYear } from "./date";
 
 /** What one stock's trade records add up to under HOLD-R2. */
@@ -52,7 +52,7 @@ export function calculateShares(ledger: StockLedger): number {
 }
 
 export function calculateCashInvested(lots: InventoryLot[]): number {
-  return sumAmounts(lots.map((lot) => lot.quantity * lot.price));
+  return lots.reduce((sum, lot) => sum + lot.quantity * lot.price, 0);
 }
 
 /** Shares a sell took beyond the inventory, at its deal price (HOLD-R2). */
@@ -90,26 +90,17 @@ export function makeStockLedger(tradeRecords: TradeRecord[]): StockLedger {
       const year = getYear(record.deal_time);
       yearToGain[year] =
         (yearToGain[year] ?? 0) + (sellPrice - buyPrice) * matchedQuantity;
-      const previousCost = openLot.quantity * openLot.price;
-      openLot.quantity -= matchedQuantity;
-      if (!isBuy) {
-        cashInvested = sumAmounts([
-          cashInvested,
-          -previousCost,
-          openLot.quantity * openLot.price,
-        ]);
-      }
+      if (!isBuy) cashInvested -= matchedQuantity * buyPrice;
       quantityLeft -= matchedQuantity;
-      if (openLot.quantity === 0) openLots.shift();
+      if (matchedQuantity === openLot.quantity) openLots.shift();
+      else openLot.quantity -= matchedQuantity;
     }
     if (quantityLeft > 0) {
       (isBuy ? lots : uncoveredSells).push({
         quantity: quantityLeft,
         price: record.deal_price,
       });
-      if (isBuy) {
-        cashInvested = sumAmounts([cashInvested, quantityLeft * record.deal_price]);
-      }
+      if (isBuy) cashInvested += quantityLeft * record.deal_price;
     }
 
     if (sortedRecords[index + 1]?.deal_time !== record.deal_time) {
@@ -160,10 +151,8 @@ export function makeAccountLedger(tradeRecords: TradeRecord[]): AccountLedger {
       0,
     );
     accountLedger.sidYearlyGainMap[sid] = ledger.yearToGain;
+    accountLedger.totalCashInvested += accountLedger.sidCashInvestedMap[sid];
   }
-  accountLedger.totalCashInvested = sumAmounts(
-    Object.values(accountLedger.sidCashInvestedMap),
-  );
   accountLedger.cashInvestedByDealDate = addUpCashInvested(stockLedgers);
   return accountLedger;
 }
@@ -189,7 +178,7 @@ export function makeDailyCashInvested(
       cashInvested = cashInvestedByDealDate[nextIndex][1];
       nextIndex += 1;
     }
-    return Math.round(cashInvested);
+    return roundAmount(cashInvested);
   });
   return { dates, values };
 }
@@ -201,7 +190,7 @@ function addUpCashInvested(stockLedgers: StockLedger[]): [string, number][] {
     for (const [date, cashInvested] of ledger.cashInvestedByDealDate) {
       dateToChange.set(
         date,
-        sumAmounts([dateToChange.get(date) ?? 0, cashInvested, -previousCashInvested]),
+        (dateToChange.get(date) ?? 0) + cashInvested - previousCashInvested,
       );
       previousCashInvested = cashInvested;
     }
@@ -210,7 +199,7 @@ function addUpCashInvested(stockLedgers: StockLedger[]): [string, number][] {
   return [...dateToChange.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([date, change]) => {
-      totalCashInvested = sumAmounts([totalCashInvested, change]);
+      totalCashInvested += change;
       return [date, totalCashInvested];
     });
 }

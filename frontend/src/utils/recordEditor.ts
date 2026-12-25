@@ -8,7 +8,7 @@ import type {
   TradeRecord,
   TradeSide,
 } from "../types";
-import { sumAmounts } from "./amount";
+import { roundAmount } from "./amount";
 import { getDaysBetween, getWeekdayName, getYear, parseDate } from "./date";
 import { compareTradeRecords } from "./ledger";
 import { isDelisted } from "./market";
@@ -295,7 +295,7 @@ export function getDefaultTaxRateChoice(
 }
 
 export function calculateTradeAmount(price: number, shares: number): number {
-  return Math.round(sumAmounts([price * shares]));
+  return roundAmount(price * shares);
 }
 
 export function calculateTradeTotal(

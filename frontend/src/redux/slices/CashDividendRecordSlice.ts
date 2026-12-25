@@ -6,6 +6,8 @@ import type {
   UpdateCashDividendRecordRequestBody,
 } from "../../types";
 import Api from "../../utils/api";
+import { addItem, readWholeList } from "../lists";
+import type { RootState } from "../store";
 
 interface CashDividendRecordState {
   cashDividendRecords: CashDividendRecord[];
@@ -25,10 +27,11 @@ const initialState: CashDividendRecordState = {
 
 export const fetchAllCashDividendRecords = createAsyncThunk(
   "cashDividendRecord/fetchAllCashDividendRecords",
-  async (): Promise<CashDividendRecord[]> => {
-    const response = await Api.sendRequest("cash-dividends", "get");
-    return response.data;
-  },
+  async (_: void, { getState }): Promise<CashDividendRecord[]> =>
+    await readWholeList(
+      async () => (await Api.sendRequest("cash-dividends", "get")).data,
+      () => (getState() as RootState).cashDividend.cashDividendRecords,
+    ),
 );
 
 export const createRecord = createAsyncThunk(
@@ -92,9 +95,10 @@ export const cashDividendRecordSlice = createSlice({
       })
 
       .addCase(createRecord.fulfilled, (state, action) => {
-        state.cashDividendRecords = [action.payload, ...state.cashDividendRecords].sort(
-          compareNewestFirst,
-        );
+        state.cashDividendRecords = addItem(
+          state.cashDividendRecords,
+          action.payload,
+        ).sort(compareNewestFirst);
         state.sidTotalCashDividendMap = getSidTotalCashDividendMap(
           state.cashDividendRecords,
         );

@@ -28,6 +28,7 @@ import {
 } from "../../../redux/slices/LoadStatusSlice";
 import { selectAccountLedger } from "../../../redux/slices/TradeRecordSlice";
 import type { EarningKind } from "../../../types";
+import { roundAmount } from "../../../utils/amount";
 import Api from "../../../utils/api";
 import { getTodayDateString, getYear } from "../../../utils/date";
 import Env from "../../../utils/env";
@@ -158,7 +159,7 @@ function EarningAnalysis() {
 
     const summary = getSummary(source, year);
     const rows = getWaterfallRows(getSidAmounts(source, year), kind);
-    const total = Math.round(pickAmount(summary, kind));
+    const total = roundAmount(pickAmount(summary, kind));
     const hasYearChart = years.length > 0;
     const emptyNote = getEmptyNote(source, year, kind);
     const waterfall = (
@@ -177,9 +178,9 @@ function EarningAnalysis() {
         <div className={styles.top}>
           <Summary
             label={year ? `${year} 年實現損益` : "實現損益"}
-            gain={Math.round(summary.gain)}
-            cashDividend={Math.round(summary.cashDividend)}
-            total={Math.round(summary.gain + summary.cashDividend)}
+            gain={roundAmount(summary.gain)}
+            cashDividend={roundAmount(summary.cashDividend)}
+            total={roundAmount(summary.gain + summary.cashDividend)}
           />
           <SegmentedControl
             label="收益種類"
@@ -420,7 +421,7 @@ function YearChart({
           {bars.map((bar) => {
             const parts =
               kind === "total"
-                ? `，資本利得 ${formatMoney(Math.round(bar.gain), { signed: true })}，現金股利 ${formatMoney(Math.round(bar.cashDividend), { signed: true })}`
+                ? `，資本利得 ${formatMoney(roundAmount(bar.gain), { signed: true })}，現金股利 ${formatMoney(roundAmount(bar.cashDividend), { signed: true })}`
                 : "";
             return (
               <button

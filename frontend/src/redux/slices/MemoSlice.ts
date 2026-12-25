@@ -7,6 +7,7 @@ import type {
   UpdateOrCreateMemoResponse,
 } from "../../types";
 import Api from "../../utils/api";
+import { readWholeList } from "../lists";
 import type { RootState } from "../store";
 
 export type CompanyInfoRequestStatus = "loading" | "succeeded" | "failed";
@@ -66,10 +67,11 @@ export const updateOrCreateMemo = createAsyncThunk(
 
 export const fetchAllFavorites = createAsyncThunk(
   "memo/fetchAllFavorites",
-  async (): Promise<string[]> => {
-    const response = await Api.sendRequest("favorites", "get");
-    return response.data;
-  },
+  async (_: void, { getState }): Promise<string[]> =>
+    await readWholeList(
+      async () => (await Api.sendRequest("favorites", "get")).data,
+      () => (getState() as RootState).memo.favorites,
+    ),
 );
 
 export const addToFavorites = createAsyncThunk(

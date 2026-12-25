@@ -8,7 +8,7 @@ import {
   renderAppWithRecords,
   waitForMainToLoad,
 } from "../../testing/accountRecords";
-import type { StubbedResponse } from "../../testing/fetch";
+import { holdAnswer, type StubbedResponse } from "../../testing/fetch";
 import { readDayGroups } from "../../testing/recordPages";
 import { DESKTOP } from "../../testing/viewport";
 import type { TradeRecord } from "../../types";
@@ -17,6 +17,7 @@ import { fetchSingleStockInfo } from "./StockInfoSlice";
 import {
   createRecord,
   deleteRecord,
+  fetchAllTradeRecords,
   selectAccountLedger,
   updateRecord,
 } from "./TradeRecordSlice";
@@ -169,6 +170,59 @@ test("keeps both records when two saves overlap", async () => {
     "2002",
     "2317",
   ]);
+});
+
+test.each([
+  ["creates", () => store.dispatch(createRecord(makeRequestBody("2002"))).unwrap()],
+  [
+    "edits",
+    () =>
+      store.dispatch(updateRecord({ id: "1", ...makeRequestBody("2317") })).unwrap(),
+  ],
+  ["deletes", () => store.dispatch(deleteRecord(1)).unwrap()],
+])(
+  "keeps a save that %s a record while the records are read from before it",
+  async (_name, save: () => Promise<unknown>) => {
+    const { backend, records } = renderAppWithRecords("/records", {
+      viewport: DESKTOP,
+      tradeRecords: [BUY_2330],
+    });
+    await waitForMainToLoad();
+    const makeAnswer = (updates: TradeRecord[]): StubbedResponse => ({
+      body: { last_revision: 2, updates, deletes: [], is_full_snapshot: true },
+    });
+    let answerFirstRead: (response: StubbedResponse) => void = () => {};
+    const firstAnswer = new Promise<StubbedResponse>((resolve) => {
+      answerFirstRead = resolve;
+    });
+    const answers = [() => firstAnswer, () => makeAnswer(records.tradeRecords)];
+    backend.on("get", "trade-records", () => answers.shift()?.());
+
+    const read = store.dispatch(fetchAllTradeRecords(TEST_ACCOUNT.id)).unwrap();
+    await save();
+    const savedRecords = [...store.getState().tradeRecord.tradeRecords];
+    expect(savedRecords).not.toEqual([BUY_2330]);
+    answerFirstRead(makeAnswer([BUY_2330]));
+    await read;
+
+    expect(store.getState().tradeRecord.tradeRecords).toEqual(savedRecords);
+    expect(answers).toHaveLength(0);
+  },
+);
+
+test("lists a created record once when the records are read before the save is answered", async () => {
+  const { backend, records } = renderAppWithRecords("/records", { viewport: DESKTOP });
+  await waitForMainToLoad();
+  const answerSave = holdAnswer(backend, "post", "trade-records");
+  const save = store.dispatch(createRecord(makeRequestBody("2002"))).unwrap();
+  const created = records.createTradeRecord(makeRequestBody("2002"));
+  await store.dispatch(fetchAllTradeRecords(TEST_ACCOUNT.id)).unwrap();
+  expect(store.getState().tradeRecord.tradeRecords).toEqual([created]);
+
+  await answerSave({ body: created });
+  await save;
+
+  expect(store.getState().tradeRecord.tradeRecords).toEqual([created]);
 });
 
 test("orders the records newest first, and the last added first within a date", async () => {

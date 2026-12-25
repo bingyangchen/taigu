@@ -27,6 +27,7 @@ import {
   selectAccountLedger,
   selectNetHandlingFee,
 } from "../../../redux/slices/TradeRecordSlice";
+import { roundAmount } from "../../../utils/amount";
 import { getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
 import { makeDailyCashInvested } from "../../../utils/ledger";
@@ -153,7 +154,7 @@ function Dashboard() {
 
   const realizedGainCard = (
     <SummaryCard title="實現損益" to={`${Env.frontendRootPath}earning-analysis`}>
-      {formatMoney(Math.round(totalEarning), { signed: true })}
+      {formatMoney(roundAmount(totalEarning), { signed: true })}
     </SummaryCard>
   );
   const handlingFeeCard = (
@@ -243,7 +244,7 @@ function Dashboard() {
             <div className={styles.cash_invested_text}>
               <div className={styles.title}>投入金額</div>
               <div className={styles.cash_invested}>
-                ${Math.round(animatedTotalCashInvested).toLocaleString()}
+                ${roundAmount(animatedTotalCashInvested).toLocaleString()}
               </div>
             </div>
             <div className={styles.body}>
@@ -286,7 +287,7 @@ function Dashboard() {
                     ) : (
                       <>
                         <DollarSign />
-                        {Math.round(totalMarketValue).toLocaleString()}
+                        {roundAmount(totalMarketValue).toLocaleString()}
                       </>
                     )}
                   </div>

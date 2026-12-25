@@ -7,6 +7,7 @@ import Ripple from "../../../components/Ripple/Ripple";
 import { useRipple } from "../../../components/Ripple/useRipple";
 import * as Icons from "../../../icons";
 import type { MarketSort, MarketSortKey, MarketTab } from "../../../types";
+import { roundAmount } from "../../../utils/amount";
 import { formatHeldShares } from "../../../utils/recordEditor";
 import {
   formatClose,
@@ -165,7 +166,7 @@ export default function MarketTable({
           <td key={columnKey}>
             {row.marketValue === null
               ? "--"
-              : Math.round(row.marketValue).toLocaleString()}
+              : roundAmount(row.marketValue).toLocaleString()}
           </td>
         );
       case "xirr":

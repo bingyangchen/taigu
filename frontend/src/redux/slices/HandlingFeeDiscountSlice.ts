@@ -6,6 +6,8 @@ import type {
   UpdateHandlingFeeDiscountRequestBody,
 } from "../../types";
 import Api from "../../utils/api";
+import { addItem, readWholeList } from "../lists";
+import type { RootState } from "../store";
 
 interface HandlingFeeDiscountState {
   handlingFeeDiscountRecords: HandlingFeeDiscount[];
@@ -23,10 +25,11 @@ const initialState: HandlingFeeDiscountState = {
 
 export const fetchAllDiscounts = createAsyncThunk(
   "handlingFeeDiscount/fetchAllDiscounts",
-  async (): Promise<HandlingFeeDiscount[]> => {
-    const response = await Api.sendRequest("handling-fee/discount", "get");
-    return response.data;
-  },
+  async (_: void, { getState }): Promise<HandlingFeeDiscount[]> =>
+    await readWholeList(
+      async () => (await Api.sendRequest("handling-fee/discount", "get")).data,
+      () => (getState() as RootState).handlingFeeDiscount.handlingFeeDiscountRecords,
+    ),
 );
 
 export const createDiscount = createAsyncThunk(
@@ -79,10 +82,10 @@ export const handlingFeeDiscountSlice = createSlice({
       })
 
       .addCase(createDiscount.fulfilled, (state, action) => {
-        state.handlingFeeDiscountRecords = [
+        state.handlingFeeDiscountRecords = addItem(
+          state.handlingFeeDiscountRecords,
           action.payload,
-          ...state.handlingFeeDiscountRecords,
-        ];
+        );
       })
 
       .addCase(updateDiscount.fulfilled, (state, action) => {

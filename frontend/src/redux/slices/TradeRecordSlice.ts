@@ -19,6 +19,7 @@ import {
   getDocumentSessionVersion,
   SessionChangedError,
 } from "../../utils/session";
+import { addItem, readWholeList } from "../lists";
 import type { RootState } from "../store";
 
 interface TradeRecordState {
@@ -38,30 +39,11 @@ const initialState: TradeRecordState = {
 
 export const fetchAllTradeRecords = createAsyncThunk(
   "tradeRecord/fetchAllTradeRecords",
-  async (accountId: string): Promise<TradeRecord[]> => {
-    const sessionVersion = getDocumentSessionVersion();
-    const cache = await LocalDatabase.prepareForAccount(accountId)
-      .then(() => LocalDatabase.getTradeRecords())
-      .catch((error: unknown): CachedTradeRecords => {
-        if (error instanceof SessionChangedError) throw error;
-        console.warn("Could not read cached trade records", error);
-        return { tradeRecords: [], lastRevision: 0 };
-      });
-    assertCurrentSession(sessionVersion);
-
-    const response: TradeRecordSyncResponse = await Api.sendRequest(
-      cache.lastRevision > 0
-        ? `trade-records?since_revision=${cache.lastRevision}`
-        : "trade-records",
-      "get",
-    );
-    assertCurrentSession(sessionVersion);
-    await LocalDatabase.applyTradeRecordSyncResponse(response).catch((error: unknown) =>
-      console.warn("Could not save cached trade records", error),
-    );
-    assertCurrentSession(sessionVersion);
-    return applySyncResponse(cache.tradeRecords, response);
-  },
+  async (accountId: string, { getState }): Promise<TradeRecord[]> =>
+    await readWholeList(
+      () => syncTradeRecords(accountId),
+      () => (getState() as RootState).tradeRecord.tradeRecords,
+    ),
 );
 
 export const createRecord = createAsyncThunk(
@@ -131,7 +113,7 @@ export const tradeRecordSlice = createSlice({
       })
 
       .addCase(createRecord.fulfilled, (state, action) => {
-        state.tradeRecords = [action.payload, ...getStoredRecords(state)].sort(
+        state.tradeRecords = addItem(getStoredRecords(state), action.payload).sort(
           compareNewestFirst,
         );
       })
@@ -149,6 +131,32 @@ export const tradeRecordSlice = createSlice({
       });
   },
 });
+
+/** Every trade record: the ones this device holds, with the changes since they were stored. */
+async function syncTradeRecords(accountId: string): Promise<TradeRecord[]> {
+  const sessionVersion = getDocumentSessionVersion();
+  const cache = await LocalDatabase.prepareForAccount(accountId)
+    .then(() => LocalDatabase.getTradeRecords())
+    .catch((error: unknown): CachedTradeRecords => {
+      if (error instanceof SessionChangedError) throw error;
+      console.warn("Could not read cached trade records", error);
+      return { tradeRecords: [], lastRevision: 0 };
+    });
+  assertCurrentSession(sessionVersion);
+
+  const response: TradeRecordSyncResponse = await Api.sendRequest(
+    cache.lastRevision > 0
+      ? `trade-records?since_revision=${cache.lastRevision}`
+      : "trade-records",
+    "get",
+  );
+  assertCurrentSession(sessionVersion);
+  await LocalDatabase.applyTradeRecordSyncResponse(response).catch((error: unknown) =>
+    console.warn("Could not save cached trade records", error),
+  );
+  assertCurrentSession(sessionVersion);
+  return applySyncResponse(cache.tradeRecords, response);
+}
 
 function applySyncResponse(
   tradeRecords: TradeRecord[],
