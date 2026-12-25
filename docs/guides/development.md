@@ -71,7 +71,7 @@
 
   After Step 2, run "Dev Containers: Reopen in Container" in Visual Studio Code. Each time the dev images are rebuilt, run "Dev Containers: Rebuild Container" to use the new ones.
 
-  Sign your commits, because `main` accepts only signed ones. To sign them inside the devcontainer, first set up Git on the host to sign with your GPG key. Visual Studio Code copies your Git config into the devcontainer and passes each signing request to the host's GPG agent, so your private key never leaves the host. If your key has a passphrase, also set up the host's GPG agent to ask for it in a window, for example with `pinentry-mac` on macOS. When a request comes from the devcontainer, the agent has no terminal to ask in.
+  To sign commits inside the devcontainer, first set up Git on the host to sign with your GPG key. Visual Studio Code copies your Git config into the devcontainer and passes each signing request to the host's GPG agent, so your private key never leaves the host. If your key has a passphrase, also set up the host's GPG agent to ask for it in a window, for example with `pinentry-mac` on macOS. When a request comes from the devcontainer, the agent has no terminal to ask in.
 
 - Optional: Open the Development Server to Other Devices
 
@@ -126,7 +126,7 @@ Before they run anything, `make test`, `make start`, and `make restart` check wh
 ## The Development Workflow
 
 - **Step 1:** Create a branch from `main`, named as [Spec-Driven Development](#spec-driven-development) describes.
-- **Step 2:** Commit and push your changes as you work, and open a draft pull request on GitHub at the first push.
+- **Step 2:** Commit and push your changes as you work, and open a draft pull request on GitHub at the first push. Sign every commit with a key that you have added to your GitHub account, because `main` accepts only commits with a verified signature.
 - **Step 3:** When the work is done, mark the pull request ready for review and get it approved.
 - **Step 4:** Merge your branch into `main`.
 - **Step 5:** Wait for the "Deploy backend" workflow on GitHub Actions to build the backend images and deploy them, as [Deploying a New Version](operations.md#deploying-a-new-version) describes. The frontend deploys on its own on Cloudflare Pages.
