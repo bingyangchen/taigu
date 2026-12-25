@@ -13,13 +13,14 @@ import type {
   UpdateTradeRecordRequestBody,
 } from "../../types";
 import Api from "../../utils/api";
+import { readLatest } from "../../utils/latestRead";
 import { compareTradeRecords, makeAccountLedger } from "../../utils/ledger";
 import {
   assertCurrentSession,
   getDocumentSessionVersion,
   SessionChangedError,
 } from "../../utils/session";
-import { addItem, readWholeList } from "../lists";
+import { addItem } from "../lists";
 import type { RootState } from "../store";
 
 interface TradeRecordState {
@@ -39,11 +40,8 @@ const initialState: TradeRecordState = {
 
 export const fetchAllTradeRecords = createAsyncThunk(
   "tradeRecord/fetchAllTradeRecords",
-  async (accountId: string, { getState }): Promise<TradeRecord[]> =>
-    await readWholeList(
-      () => syncTradeRecords(accountId),
-      () => (getState() as RootState).tradeRecord.tradeRecords,
-    ),
+  async (accountId: string): Promise<TradeRecord[]> =>
+    await readLatest(["trade-records"], () => syncTradeRecords(accountId)),
 );
 
 export const createRecord = createAsyncThunk(

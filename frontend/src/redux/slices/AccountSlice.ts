@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import type { Account, UpdateAccountInfoRequestBody } from "../../types";
 import Api, { ApiError } from "../../utils/api";
+import { readLatest } from "../../utils/latestRead";
 import { SessionChangedError } from "../../utils/session";
 import Util from "../../utils/util";
 import { pushToast } from "./ToastSlice";
@@ -20,12 +21,13 @@ export const fetchAccountInfo = createAsyncThunk(
   // `void` lets callers omit the options, which `createAsyncThunk` requires.
   async (
     options: { redirectOnUnauthorized?: boolean; silentOnFailure?: boolean } | void,
-  ): Promise<Account | undefined> => {
-    return await Api.sendRequest("account/me", "get", undefined, {
-      redirectOnUnauthorized: options?.redirectOnUnauthorized,
-      silentOnFailure: options?.silentOnFailure,
-    });
-  },
+  ): Promise<Account | undefined> =>
+    await readLatest(["account/update", "account/change-binding"], () =>
+      Api.sendRequest("account/me", "get", undefined, {
+        redirectOnUnauthorized: options?.redirectOnUnauthorized,
+        silentOnFailure: options?.silentOnFailure,
+      }),
+    ),
 );
 
 export const updateAccountInfo = createAsyncThunk(

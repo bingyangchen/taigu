@@ -6,8 +6,8 @@ import type {
   UpdateCashDividendRecordRequestBody,
 } from "../../types";
 import Api from "../../utils/api";
-import { addItem, readWholeList } from "../lists";
-import type { RootState } from "../store";
+import { readLatest } from "../../utils/latestRead";
+import { addItem } from "../lists";
 
 interface CashDividendRecordState {
   cashDividendRecords: CashDividendRecord[];
@@ -27,10 +27,10 @@ const initialState: CashDividendRecordState = {
 
 export const fetchAllCashDividendRecords = createAsyncThunk(
   "cashDividendRecord/fetchAllCashDividendRecords",
-  async (_: void, { getState }): Promise<CashDividendRecord[]> =>
-    await readWholeList(
+  async (): Promise<CashDividendRecord[]> =>
+    await readLatest(
+      ["cash-dividends"],
       async () => (await Api.sendRequest("cash-dividends", "get")).data,
-      () => (getState() as RootState).cashDividend.cashDividendRecords,
     ),
 );
 

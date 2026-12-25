@@ -380,6 +380,20 @@ test("[HOLD-R9.1] shares the market value between two holdings", async () => {
   ]);
 });
 
+test("rounds the market value in the portfolio's tooltip to whole dollars", async () => {
+  renderAppWithRecords("/", {
+    viewport: DESKTOP,
+    tradeRecords: [trade("2024-01-02", "2330", 45, 333)],
+    quotes: { "2330": makeQuote("2330", 45.35) },
+  });
+  await waitForMainToLoad();
+
+  const { series, tooltip } = getChartOption(portfolioCard());
+  const [block] = (series as PieSeriesOption[])[0].data as { value: number }[];
+  const { formatter } = tooltip as { formatter: (params: unknown) => string };
+  expect(formatter(block)).toBe("2330<br/>市值: $15,102<br/>占比: 100.00%");
+});
+
 test("[HOLD-R9.2] shows -- and no blocks when no holding has a price", async () => {
   renderAppWithRecords("/", {
     viewport: DESKTOP,

@@ -7,7 +7,7 @@ import type {
   UpdateOrCreateMemoResponse,
 } from "../../types";
 import Api from "../../utils/api";
-import { readWholeList } from "../lists";
+import { readLatest } from "../../utils/latestRead";
 import type { RootState } from "../store";
 
 export type CompanyInfoRequestStatus = "loading" | "succeeded" | "failed";
@@ -35,13 +35,12 @@ const initialState: MemoState = {
 
 export const fetchCompanyInfo = createAsyncThunk(
   "memo/fetchCompanyInfo",
-  async (sid: string): Promise<CompanyInfo | undefined> => {
-    const response = await Api.sendRequest(
-      `stock-memo/company-info?sids=${sid}`,
-      "get",
-    );
-    return response[sid];
-  },
+  async (sid: string): Promise<CompanyInfo | undefined> =>
+    await readLatest(
+      [`stock-memo/${sid}`],
+      async () =>
+        (await Api.sendRequest(`stock-memo/company-info?sids=${sid}`, "get"))[sid],
+    ),
 );
 
 export const updateOrCreateMemo = createAsyncThunk(
@@ -67,10 +66,10 @@ export const updateOrCreateMemo = createAsyncThunk(
 
 export const fetchAllFavorites = createAsyncThunk(
   "memo/fetchAllFavorites",
-  async (_: void, { getState }): Promise<string[]> =>
-    await readWholeList(
+  async (): Promise<string[]> =>
+    await readLatest(
+      ["favorites"],
       async () => (await Api.sendRequest("favorites", "get")).data,
-      () => (getState() as RootState).memo.favorites,
     ),
 );
 

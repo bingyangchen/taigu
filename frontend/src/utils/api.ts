@@ -4,6 +4,7 @@ import type { AppDispatch } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import type { PlanQuotaResource } from "../types";
 import Env from "./env";
+import { announceSave } from "./latestRead";
 import { requestCloseActiveModal } from "./modal";
 import Nav from "./nav";
 import { clearReturnUrl } from "./returnUrl";
@@ -220,6 +221,7 @@ export default class Api {
         redirectOnUnauthorized,
       );
       if (result !== undefined) assertCurrentSession(sessionVersion);
+      if (!Api.safeMethods.includes(method)) announceSave(sessionEndpoint);
       if (sessionEndpoint === "account/me" && result?.id) {
         localStorage.setItem("accountId", result.id);
       }

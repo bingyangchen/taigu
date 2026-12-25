@@ -1,6 +1,7 @@
 import type { EChartsOption } from "echarts";
 
 import { COLORS } from "../../styles/tokens";
+import { roundAmount } from "../../utils/amount";
 import Chart from "../Chart/Chart";
 
 interface Props {
@@ -57,7 +58,7 @@ function makeMarketValuePieChartOption(
           totalMarketValue > 0
             ? ((params.value / totalMarketValue) * 100).toFixed(2)
             : "0.00";
-        return `${params.name}<br/>市值: $${params.value.toLocaleString()}<br/>占比: ${percentage}%`;
+        return `${params.name}<br/>市值: $${roundAmount(params.value).toLocaleString()}<br/>占比: ${percentage}%`;
       },
     },
     series: [

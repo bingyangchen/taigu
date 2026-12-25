@@ -33,6 +33,7 @@ import {
 import { selectNetHandlingFee } from "../../../redux/slices/TradeRecordSlice";
 import { COLORS, FONT_SIZES } from "../../../styles/tokens";
 import type { HandlingFeeDiscount, TradeRecord } from "../../../types";
+import { roundAmount } from "../../../utils/amount";
 import { addDays, getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
 import { getDiscountTitle } from "../../../utils/handlingFeeDiscount";
@@ -137,7 +138,7 @@ function HandlingFee() {
           <div className={styles.handling_fee_section}>
             <div className={styles.title}>累積費用與稅</div>
             <div className={styles.total_handling_fee}>
-              {formatMoney(Math.round(animatedHandlingFee))}
+              {formatMoney(roundAmount(animatedHandlingFee))}
             </div>
           </div>
           {hasTradeRecords ? (

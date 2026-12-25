@@ -6,8 +6,8 @@ import type {
   UpdateTradePlanRequestBody,
 } from "../../types";
 import Api from "../../utils/api";
-import { addItem, readWholeList } from "../lists";
-import type { RootState } from "../store";
+import { readLatest } from "../../utils/latestRead";
+import { addItem } from "../lists";
 
 interface TradePlanState {
   tradePlans: TradePlan[];
@@ -25,10 +25,10 @@ const initialState: TradePlanState = {
 
 export const fetchAllTradePlans = createAsyncThunk(
   "tradePlan/fetchAllTradePlans",
-  async (_: void, { getState }): Promise<TradePlan[]> =>
-    await readWholeList(
+  async (): Promise<TradePlan[]> =>
+    await readLatest(
+      ["trade-plans"],
       async () => (await Api.sendRequest("trade-plans", "get")).data,
-      () => (getState() as RootState).tradePlan.tradePlans,
     ),
 );
 
