@@ -50,7 +50,7 @@ async function register(): Promise<void> {
   registration.addEventListener("updatefound", () => {
     const worker = registration.installing;
 
-    // Without a controller, this is the browser's first worker, which replaces nothing.
+    // Without a controller, this page came from the network, not from an older worker.
     if (worker === null || serviceWorker.controller === null) return;
     worker.addEventListener("statechange", () => {
       if (worker.state !== "activated") return;

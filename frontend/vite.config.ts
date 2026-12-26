@@ -115,8 +115,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          // On its own, ECharts stays in the browser's cache when a release changes only
-          // Taigu's code.
+          // See architecture.md「前端的 Build」.
           groups: [{ name: "echarts", test: /\/node_modules\/(?:echarts|zrender)\// }],
         },
       },

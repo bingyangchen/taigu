@@ -1,4 +1,6 @@
-import { beforeEach, expect, test, vi } from "vitest";
+/// <reference types="vitest/jsdom" />
+/* global jsdom -- the jsdom instance that Vitest's jsdom environment exposes */
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { recordPageExits } from "./testing/pageExit";
 
@@ -14,6 +16,7 @@ class FakeWorker extends EventTarget {
 
 class FakeRegistration extends EventTarget {
   public installing: FakeWorker | null = null;
+  public unregister = vi.fn(async () => true);
 
   /** Installs a new worker, as the browser does when it finds one. */
   public install(): FakeWorker {
@@ -49,6 +52,17 @@ beforeEach(() => {
 function setInstalled(): void {
   container.controller = {};
   container.getRegistration = async () => registration;
+}
+
+/** Opens the local site, whose server answers the worker's URL with `contentType`. */
+function openLocalSite(contentType: string): void {
+  const { href } = window.location;
+  jsdom.reconfigure({ url: "https://local.taigu.tw/records" });
+  onTestFinished(() => jsdom.reconfigure({ url: href }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("", { headers: { "Content-Type": contentType } })),
+  );
 }
 
 async function flush(): Promise<void> {
@@ -122,4 +136,42 @@ test("stays on the page when the browser's first service worker is active", asyn
   container.controller = {};
   worker.setState("activated");
   expect(pageExits).toEqual([]);
+});
+
+describe("on the local site", () => {
+  test("removes the service worker of an old production build once the dev server is back", async () => {
+    setInstalled();
+    openLocalSite("text/html");
+    const pageExits = recordPageExits();
+    const { followServiceWorkerUpdates } = await import("./serviceWorkerRegistration");
+
+    await followServiceWorkerUpdates();
+    await flush();
+
+    expect(registration.unregister).toHaveBeenCalledTimes(1);
+    expect(pageExits).toEqual(["https://local.taigu.tw/records"]);
+    expect(container.register).not.toHaveBeenCalled();
+  });
+
+  test("installs nothing when the server has no service worker", async () => {
+    openLocalSite("text/html");
+    const pageExits = recordPageExits();
+    const { registerServiceWorker } = await import("./serviceWorkerRegistration");
+
+    registerServiceWorker();
+    await flush();
+
+    expect(container.register).not.toHaveBeenCalled();
+    expect(pageExits).toEqual([]);
+  });
+
+  test("installs the service worker of a production build", async () => {
+    openLocalSite("text/javascript");
+    const { registerServiceWorker } = await import("./serviceWorkerRegistration");
+
+    registerServiceWorker();
+    await flush();
+
+    expect(container.register).toHaveBeenCalledTimes(1);
+  });
 });

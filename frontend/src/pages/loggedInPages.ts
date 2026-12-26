@@ -1,7 +1,5 @@
-// The pages behind the login check, which a visitor's browser downloads as one file
-// once the frontend knows that the visitor is logged in. Import this module only in
-// utils/loggedInPage.tsx: a static import would put the pages, and the charts they
-// draw, into what every visitor downloads (architecture.md「前端的 Build」).
+// Import this module only in utils/loggedInPage.tsx, which downloads every page here at
+// once after the login (architecture.md「前端的 Build」).
 
 export { default as Dashboard } from "./Main/Dashboard/Dashboard";
 export { default as Details } from "./Main/Details/Details";
