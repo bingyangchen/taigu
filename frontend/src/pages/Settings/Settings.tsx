@@ -17,6 +17,7 @@ import { useAppPageMenus } from "../../utils/useAppPageMenus";
 import { useLatestRef } from "../../utils/useLatestRef";
 import Util from "../../utils/util";
 import { captureViewPosition, getViewHistory } from "../Main/viewHistory";
+import PageErrorBoundary from "../PageError/PageErrorBoundary";
 import styles from "./Settings.module.scss";
 
 function Settings() {
@@ -146,7 +147,9 @@ function Settings() {
       <OfflineNotice narrowPlacement="bottom" />
       {!isSettingsEditorRoute && <HeaderForSettings className={styles.page_header} />}
       <div className={styles.body}>
-        <Outlet />
+        <PageErrorBoundary>
+          <Outlet />
+        </PageErrorBoundary>
       </div>
     </main>
   );

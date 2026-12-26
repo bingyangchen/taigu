@@ -1,8 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import Modal from "../../components/Modal/Modal";
+import TradeRecordEditor from "../../components/TradeRecordEditor/TradeRecordEditor";
 import { TEST_ACCOUNT } from "../../testing/account";
 import { renderApp } from "../../testing/app";
 import { stubAppBackend, waitForMainStartup } from "../../testing/mainStartup";
@@ -18,10 +21,8 @@ const { throwError } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../../components/TradeRecordEditor/TradeRecordEditor", async () => {
-  const { useState } = await import("react");
-  const { default: Modal } = await import("../../components/Modal/Modal");
-  function EditorThatFailsLater() {
+vi.mock("../../components/TradeRecordEditor/TradeRecordEditor", () => ({
+  default: function EditorThatFailsLater() {
     const [hasFailed, setHasFailed] = useState(false);
     if (hasFailed) throwError();
     return (
@@ -29,13 +30,23 @@ vi.mock("../../components/TradeRecordEditor/TradeRecordEditor", async () => {
         <button onClick={() => setHasFailed(true)}>輸入資料</button>
       </Modal>
     );
-  }
-  return { default: EditorThatFailsLater };
-});
+  },
+}));
 
 // Stand-ins for the pages; `Main` and `Settings`, which stay around them, are real.
 vi.mock("../Login/Login", () => ({ default: throwError }));
 vi.mock("../Main/Dashboard/Dashboard", () => ({ default: vi.fn() }));
+vi.mock("../Main/Details/Details", () => ({
+  default: function DetailsWithEditor() {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setIsOpen(true)}>新增這檔股票的紀錄</button>
+        {isOpen && <TradeRecordEditor hideModal={() => setIsOpen(false)} />}
+      </>
+    );
+  },
+}));
 vi.mock("../Main/Market/Market", () => ({ default: () => <p>市場頁</p> }));
 vi.mock("../Main/Records/Records", () => ({ default: throwError }));
 vi.mock("../Settings/DataControls/DataControls", () => ({ default: throwError }));
@@ -48,7 +59,7 @@ beforeEach(() => {
   mockViewport(DESKTOP);
   vi.mocked(Dashboard).mockImplementation(() => <p>儀表板</p>);
 
-  // React and React Router log the errors that these pages throw.
+  // React logs the errors that these pages throw.
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -152,12 +163,26 @@ test("[PUB-R12.6] loads the app again when returning to the home page", async ()
   expect(pageExits).toEqual([`${window.location.origin}/`]);
 });
 
-test("[PUB-R12.7] replaces the whole screen when a window opened from the sidebar fails", async () => {
+test.each([
+  {
+    title:
+      "[PUB-R12.7] replaces the whole screen when a window opened from the sidebar fails",
+    path: "/market",
+    openButton: /^新增/u,
+    keepsSidebar: false,
+  },
+  {
+    title: "[PUB-R12.8] replaces the page when a window opened from it fails",
+    path: "/market/2330",
+    openButton: "新增這檔股票的紀錄",
+    keepsSidebar: true,
+  },
+])("$title", async ({ path, openButton, keepsSidebar }) => {
   stubAppBackend({ loggedInAs: TEST_ACCOUNT });
-  renderApp("/market");
-  expect(await screen.findByText("市場頁")).toBeInTheDocument();
+  renderApp(path);
+  const button = await screen.findByRole("button", { name: openButton });
   await waitForMainStartup();
-  await user.click(screen.getByRole("button", { name: /^新增/u }));
+  await user.click(button);
   await waitFor(() => expect(getCurrentLocation().hash).toBe(MODAL_HASH));
 
   await user.click(screen.getByRole("button", { name: "輸入資料" }));
@@ -165,7 +190,9 @@ test("[PUB-R12.7] replaces the whole screen when a window opened from the sideba
   // The window leaves its history entry only after the error has replaced it.
   await waitFor(() => expect(getCurrentLocation().hash).toBe(""));
   expect(await findErrorTitle()).toBeInTheDocument();
-  expect(getCurrentPath()).toBe("/market");
+  expect(getCurrentPath()).toBe(path);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+  expect(screen.queryAllByRole("navigation", { name: "主選單" })).toHaveLength(
+    keepsSidebar ? 1 : 0,
+  );
 });

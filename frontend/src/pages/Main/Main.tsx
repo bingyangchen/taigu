@@ -39,6 +39,7 @@ import { useMarketRefreshAfterRestore } from "../../utils/network";
 import { useAppPageMenus } from "../../utils/useAppPageMenus";
 import { useLatestRef } from "../../utils/useLatestRef";
 import Util from "../../utils/util";
+import PageErrorBoundary from "../PageError/PageErrorBoundary";
 import styles from "./Main.module.scss";
 import {
   captureViewPosition,
@@ -555,7 +556,9 @@ function Main() {
           />
         )}
         <div className={styles.content} ref={contentRef} tabIndex={-1}>
-          <Outlet />
+          <PageErrorBoundary>
+            <Outlet />
+          </PageErrorBoundary>
         </div>
       </div>
       {isNarrowLayout && !isFullScreenPage && <Footer subpages={subpages} />}
