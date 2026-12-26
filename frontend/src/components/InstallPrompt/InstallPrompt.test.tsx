@@ -400,7 +400,9 @@ test("returns focus to 「安裝」 once the step guide closes", async () => {
   renderPages("/");
 
   await user.click(screen.getByRole("button", { name: "安裝" }));
-  await user.click(await screen.findByRole("button", { name: "知道了" }));
+  const closeButton = await screen.findByRole("button", { name: "知道了" });
+  expectPromptToSlideOut();
+  await user.click(closeButton);
 
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "安裝" })).toHaveFocus(),
