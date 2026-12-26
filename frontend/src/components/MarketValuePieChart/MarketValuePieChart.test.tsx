@@ -62,6 +62,8 @@ async function renderPieChart(props: Props) {
 // The largest block starts at the top and goes clockwise, so 2330's covers the right
 // half of the ring. Blocks grow from nothing, so the point is on none at first.
 async function pointAt2330(chart: ECharts): Promise<void> {
+  // Testing Library's `waitFor` would hang: it runs the callback again whenever the DOM
+  // changes, and moving the cursor changes the DOM.
   await vi.waitFor(
     () => {
       chart.getZr().handler.dispatch("mousemove", { zrX: SIZE * 0.9, zrY: SIZE / 2 });
