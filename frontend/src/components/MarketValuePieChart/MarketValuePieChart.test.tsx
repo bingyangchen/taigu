@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { getConfig, render, waitFor } from "@testing-library/react";
 import type { ECharts } from "echarts";
 import type { ComponentProps } from "react";
 import { expect, test, vi } from "vitest";
@@ -62,10 +62,14 @@ async function renderPieChart(props: Props) {
 // The largest block starts at the top and goes clockwise, so 2330's covers the right
 // half of the ring. Blocks grow from nothing, so the point is on none at first.
 async function pointAt2330(chart: ECharts): Promise<void> {
-  await vi.waitFor(() => {
-    chart.getZr().handler.dispatch("mousemove", { zrX: SIZE * 0.9, zrY: SIZE / 2 });
-    expect(chart.getDom()).toHaveTextContent("2330");
-  });
+  await vi.waitFor(
+    () => {
+      chart.getZr().handler.dispatch("mousemove", { zrX: SIZE * 0.9, zrY: SIZE / 2 });
+      expect(chart.getDom()).toHaveTextContent("2330");
+    },
+    // Vitest's wait gives up after 1 s, too soon on a busy machine.
+    { timeout: getConfig().asyncUtilTimeout },
+  );
 }
 
 test("[HOLD-R9.5] shows a block's tooltip when prices arrive after the ring is drawn", async () => {
