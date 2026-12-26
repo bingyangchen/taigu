@@ -31,7 +31,11 @@ const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement)
 
 root.render(
   <Provider store={store}>
-    <RouterProvider router={router} />
+    <RouterProvider
+      router={router}
+      // React logs what a page throws, but nothing logs what a loader throws.
+      onError={(error) => console.error(error)}
+    />
   </Provider>,
 );
 

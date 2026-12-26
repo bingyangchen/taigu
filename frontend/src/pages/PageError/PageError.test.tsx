@@ -13,6 +13,7 @@ import { stubAppBackend, waitForMainStartup } from "../../testing/mainStartup";
 import { recordPageExits } from "../../testing/pageExit";
 import { getCurrentLocation, getCurrentPath, pressBack } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
+import { rememberReturnUrl } from "../../utils/returnUrl";
 import { MODAL_HASH } from "../../utils/router";
 import Dashboard from "../Main/Dashboard/Dashboard";
 import Market from "../Main/Market/Market";
@@ -36,6 +37,8 @@ vi.mock("../../components/TradeRecordEditor/TradeRecordEditor", () => ({
     );
   },
 }));
+
+vi.mock("../../utils/returnUrl", { spy: true });
 
 // Stand-ins for the pages; `Main` and `Settings`, which stay around them, are real.
 vi.mock("../Admin/Subscriptions/Subscriptions", () => ({
@@ -153,6 +156,16 @@ test("[PUB-R12.3] replaces the whole screen when the login page fails", async ()
 
   expect(await screen.findByRole("link", { name: "登入" })).toBeInTheDocument();
   expect(getCurrentPath()).toBe("/welcome");
+});
+
+test("replaces the whole screen when the login check before a page fails", async () => {
+  vi.mocked(rememberReturnUrl).mockImplementationOnce(throwError);
+  stubAppBackend({ loggedInAs: null });
+  renderApp("/records");
+
+  await expectErrorScreen();
+  expect(getCurrentPath()).toBe("/records");
+  expect(screen.queryByRole("navigation", { name: "主選單" })).not.toBeInTheDocument();
 });
 
 test("[PUB-R12.4] reloads the failed page with its parameters", async () => {
