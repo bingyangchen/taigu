@@ -427,14 +427,6 @@ $-waterfall-bar-height-narrow: 14px;
   flex-direction: column;
   align-items: center;
   padding: var(--space-100) 0 var(--space-075);
-  // Outranks Skeleton's own position and color, whichever stylesheet loads last.
-  & .year_chart_grid,
-  & .year_chart_bar {
-    position: absolute;
-  }
-  & .year_chart_grid {
-    background: var(--color-border-subtle);
-  }
 }
 
 .stocks {

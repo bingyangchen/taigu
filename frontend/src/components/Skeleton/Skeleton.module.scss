@@ -1,71 +1,76 @@
 $shimmer-duration: 1.15s;
 
-.skeleton {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  background: var(--color-bg-subtle);
-  border-radius: var(--radius-pill);
+// Repeats the order in styles/base/index.scss, so it holds whichever file loads first.
+@layer base, primitives;
 
-  &::after {
-    position: absolute;
-    inset: 0;
-    content: "";
-    background: linear-gradient(
-      90deg,
-      transparent,
-      var(--color-bg-frosted),
-      transparent
-    );
-    animation: skeletonShimmer $shimmer-duration var(--ease-in-out) infinite;
-    transform: translateX(-100%);
+@layer primitives {
+  .skeleton {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    background: var(--color-bg-subtle);
+    border-radius: var(--radius-pill);
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+      background: linear-gradient(
+        90deg,
+        transparent,
+        var(--color-bg-frosted),
+        transparent
+      );
+      animation: skeletonShimmer $shimmer-duration var(--ease-in-out) infinite;
+      transform: translateX(-100%);
+    }
   }
-}
 
-.lineLarge {
-  width: 116px;
-  height: 22px;
-}
+  .lineLarge {
+    width: 116px;
+    height: 22px;
+  }
 
-.lineSmall {
-  width: 68px;
-  height: 16px;
-}
+  .lineSmall {
+    width: 68px;
+    height: 16px;
+  }
 
-.lineFull {
-  width: min(100%, 560px);
-  height: 15px;
-}
+  .lineFull {
+    width: min(100%, 560px);
+    height: 15px;
+  }
 
-.lineMedium {
-  width: min(74%, 380px);
-  height: 15px;
-}
+  .lineMedium {
+    width: min(74%, 380px);
+    height: 15px;
+  }
 
-.badge {
-  width: 62px;
-  height: 24px;
-}
+  .badge {
+    width: 62px;
+    height: 24px;
+  }
 
-.overlay {
-  position: absolute;
-  z-index: 1;
-  overflow: hidden;
-  background: var(--color-bg-subtle);
-  border-radius: var(--radius-2xl);
-
-  &::after {
+  .overlay {
     position: absolute;
-    inset: 0;
-    content: "";
-    background: linear-gradient(
-      90deg,
-      transparent,
-      var(--color-bg-frosted),
-      transparent
-    );
-    animation: skeletonShimmer $shimmer-duration var(--ease-in-out) infinite;
-    transform: translateX(-100%);
+    z-index: 1;
+    overflow: hidden;
+    background: var(--color-bg-subtle);
+    border-radius: var(--radius-2xl);
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+      background: linear-gradient(
+        90deg,
+        transparent,
+        var(--color-bg-frosted),
+        transparent
+      );
+      animation: skeletonShimmer $shimmer-duration var(--ease-in-out) infinite;
+      transform: translateX(-100%);
+    }
   }
 }
 
