@@ -675,12 +675,6 @@ function Details() {
       ? isWaitingIntradayPrices &&
         (intradayPrices === undefined || !hasStockIntradayPlottedData(intradayPrices))
       : isWaitingHistoricalPrices && historicalChartDateCount === 0;
-  const quoteDate =
-    stockInfo?.date === undefined
-      ? null
-      : stockInfo.date === null
-        ? "--"
-        : formatDateWithWeekday(stockInfo.date);
   const isFavorite = favorites.includes(sid);
   const hasStockSwitch = Boolean(stockListTab) && (!isNarrowLayout || canHover);
 
@@ -783,13 +777,15 @@ function Details() {
           <span className={fluctPriceClass}>{fluctPriceString}</span>
           <span className={styles.trade_quantity}>成交 {tradeVolumeText} 張</span>
         </div>
-        {quoteDate && (
+        {stockInfo && (
           <div className={styles.quote_date}>
             行情日期{" "}
-            {stockInfo?.date ? (
-              <time dateTime={stockInfo.date}>{quoteDate}</time>
+            {stockInfo.date === null ? (
+              "--"
             ) : (
-              quoteDate
+              <time dateTime={stockInfo.date}>
+                {formatDateWithWeekday(stockInfo.date)}
+              </time>
             )}
           </div>
         )}

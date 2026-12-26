@@ -24,6 +24,7 @@ import {
   openSidebarMenuItem,
 } from "../../testing/recordPages";
 import { getCurrentPath } from "../../testing/router";
+import { makeStockInfo } from "../../testing/stockInfo";
 import { DEVICE_CLOCKS, setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { CashDividendRecord, TradeRecord } from "../../types";
@@ -105,7 +106,7 @@ function stubBackend({
     quotes: Object.fromEntries(
       Object.entries(prices).map(([sid, close]) => [
         sid,
-        { sid, name: NAMES[sid], close, fluct_price: 0, quantity: 1000 },
+        makeStockInfo({ sid, name: NAMES[sid], close }),
       ]),
     ),
   });

@@ -6,7 +6,9 @@ import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 import { useAppSelector } from "../../redux/hooks";
 import { store } from "../../redux/store";
 import { advanceFakeTime } from "../../testing/fakeTime";
+import { EMPTY_MARKET_INDEX } from "../../testing/mainStartup";
 import { mockNetworkStatus } from "../../testing/network";
+import { makeStockInfo } from "../../testing/stockInfo";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { TradeRecord, TradeRecordSyncResponse } from "../../types";
 import Api from "../../utils/api";
@@ -122,9 +124,9 @@ beforeEach(() => {
       return response;
     }
     if (endpoint.startsWith("market/current-stock-info")) {
-      return { "2330": { sid: "2330", name: "台積電", close: price } };
+      return { "2330": makeStockInfo({ sid: "2330", name: "台積電", close: price }) };
     }
-    if (endpoint === "market/market-index") return {};
+    if (endpoint === "market/market-index") return EMPTY_MARKET_INDEX;
     return { data: [] };
   });
 });

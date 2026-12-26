@@ -15,13 +15,12 @@ class DailyActivity(models.Model):
         db_index=False,
     )
     date = models.DateField()
+    # Null only in rows up to 2026-10-25 (architecture.md「使用統計」).
     platform = models.CharField(max_length=8, choices=Platform.choices, null=True)
 
     class Meta:
         db_table = "daily_activity"
         constraints = [
-            # Old frontends send no platform, and a user still gets only one such
-            # row per day.
             models.UniqueConstraint(
                 fields=["user", "date", "platform"],
                 name="unique_user_date_platform",

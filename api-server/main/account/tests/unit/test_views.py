@@ -874,6 +874,7 @@ class TestOpenSessionView:
         request = HttpRequest()
         request.user = user
         request.method = "POST"
+        request.POST = QueryDict("platform=web")
         return request
 
     def test_open_session_sets_last_login_when_empty(
@@ -1023,30 +1024,13 @@ class TestOpenSessionView:
         assert response.status_code == 200
         assert self._get_activities(user) == [(date(2026, 10, 25), "web")]
 
-    def test_open_session_without_platform_records_one_row_per_day(
-        self, request_obj: HttpRequest, user: User, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """
-        Frontends released before platforms were recorded send no platform, and
-        their visits still count a user once per day.
-        """
-        self._open_session_at(
-            request_obj, monkeypatch, datetime(2026, 10, 24, 9, 0, tzinfo=TAIPEI), None
-        )
-        response = self._open_session_at(
-            request_obj, monkeypatch, datetime(2026, 10, 24, 21, 0, tzinfo=TAIPEI), None
-        )
-
-        assert response.status_code == 200
-        assert self._get_activities(user) == [(date(2026, 10, 24), None)]
-
-    @pytest.mark.parametrize("platform", ["ios", ""])
-    def test_open_session_rejects_unknown_platform(
+    @pytest.mark.parametrize("platform", ["ios", "", None])
+    def test_open_session_rejects_missing_or_unknown_platform(
         self,
         request_obj: HttpRequest,
         user: User,
         monkeypatch: pytest.MonkeyPatch,
-        platform: str,
+        platform: str | None,
     ) -> None:
         response = self._open_session_at(
             request_obj,

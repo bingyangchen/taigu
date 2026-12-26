@@ -12,7 +12,7 @@ import React, {
 
 import type {
   SelectedStock,
-  StockInfo,
+  StockQuote,
   StockSuggestions,
   SuggestedStock,
 } from "../../types";
@@ -51,7 +51,7 @@ interface Props {
 
 interface PickerState {
   searchKeyword: string;
-  searchResults: StockInfo[];
+  searchResults: StockQuote[];
   completedSearchKeyword: string | null;
   highlightedIndex: number;
   isFocused: boolean;

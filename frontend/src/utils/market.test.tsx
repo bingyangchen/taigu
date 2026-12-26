@@ -3,6 +3,7 @@
 import { expect, test } from "vitest";
 
 import { makeHoldings } from "../testing/holdings";
+import { makeStockInfo } from "../testing/stockInfo";
 import type { MarketSort, StockInfo, TradeRecord } from "../types";
 import { addDays, getTodayDateString } from "./date";
 import {
@@ -60,13 +61,13 @@ test("has no points when the range has no closes", () => {
   expect(makeDailyHistory(undefined, 30, "2026-10-21").dates).toEqual([]);
 });
 
-function makeStockInfo(
+function makeStock(
   sid: string,
   name: string,
   close: number,
   fluctPrice = 0,
 ): StockInfo {
-  return { sid, name, quantity: 0, close, fluct_price: fluctPrice };
+  return makeStockInfo({ sid, name, quantity: 0, close, fluct_price: fluctPrice });
 }
 
 function makeContext(
@@ -90,9 +91,9 @@ function makeContext(
 const PRICED_FAVORITES: Partial<MarketStocksContext> = {
   favorites: ["2330", "2317", "0050"],
   sidStockInfoMap: {
-    "2330": makeStockInfo("2330", "台積電", 1010, 10),
-    "2317": makeStockInfo("2317", "鴻海", 194, -6),
-    "0050": makeStockInfo("0050", "元大台灣50", 204, 4),
+    "2330": makeStock("2330", "台積電", 1010, 10),
+    "2317": makeStock("2317", "鴻海", 194, -6),
+    "0050": makeStock("0050", "元大台灣50", 204, 4),
   },
 };
 
@@ -126,8 +127,8 @@ test("[FAV-R8.4] keeps a holding without a price last when market value is rever
       "6789": [[100, 30]],
     }),
     sidStockInfoMap: {
-      "2330": makeStockInfo("2330", "台積電", 600),
-      "2317": makeStockInfo("2317", "鴻海", 200),
+      "2330": makeStock("2330", "台積電", 600),
+      "2317": makeStock("2317", "鴻海", 200),
     },
   };
   expect(
@@ -151,10 +152,10 @@ test("[FAV-R8.6] keeps a delisted holding last by the change in either direction
       "2888": [[1000, 10]],
     }),
     sidStockInfoMap: {
-      "2330": makeStockInfo("2330", "台積電", 606, 6),
-      "2317": makeStockInfo("2317", "鴻海", 196, -4),
+      "2330": makeStock("2330", "台積電", 606, 6),
+      "2317": makeStock("2317", "鴻海", 196, -4),
       // +9% on its last trading day.
-      "2888": { ...makeStockInfo("2888", "新光金", 10.9, 0.9), is_delisted: true },
+      "2888": { ...makeStock("2888", "新光金", 10.9, 0.9), is_delisted: true },
     },
   };
   expect(
@@ -189,8 +190,8 @@ test("sorts holdings by their annualized returns", () => {
       "2317": makeYearOldBuys("2317", 10000, 200),
     },
     sidStockInfoMap: {
-      "2330": makeStockInfo("2330", "台積電", 600),
-      "2317": makeStockInfo("2317", "鴻海", 190),
+      "2330": makeStock("2330", "台積電", 600),
+      "2317": makeStock("2317", "鴻海", 190),
     },
   };
   expect(
@@ -205,8 +206,8 @@ test("keeps stocks without a price or volume last in either direction", () => {
   const context: Partial<MarketStocksContext> = {
     favorites: ["9999", "2330", "2317"],
     sidStockInfoMap: {
-      "2330": { ...makeStockInfo("2330", "台積電", 1000), quantity: 3_500_000 },
-      "2317": { ...makeStockInfo("2317", "鴻海", 200), quantity: 20_000_000 },
+      "2330": { ...makeStock("2330", "台積電", 1000), quantity: 3_500_000 },
+      "2317": { ...makeStock("2317", "鴻海", 200), quantity: 20_000_000 },
     },
   };
   for (const key of ["price", "fluct", "volume"] as const) {
@@ -223,7 +224,7 @@ test("sorts names by stroke count, and reverses them", () => {
   const context: Partial<MarketStocksContext> = {
     favorites: names,
     sidStockInfoMap: Object.fromEntries(
-      names.map((name) => [name, makeStockInfo(name, name, 100)]),
+      names.map((name) => [name, makeStock(name, name, 100)]),
     ),
   };
   const strokeOrder = ["中華電", "台塑", "台積電", "聯發科", "鴻海"];
@@ -259,9 +260,9 @@ test("sorts a stock whose change has no percent last, as one without a price", (
     favorites: ["1101", "2330", "2317"],
     sidStockInfoMap: {
       // Newly listed: the whole price is the day's change, so there is no previous close.
-      "1101": makeStockInfo("1101", "台泥", 30, 30),
-      "2330": makeStockInfo("2330", "台積電", 1010, 10),
-      "2317": makeStockInfo("2317", "鴻海", 194, -6),
+      "1101": makeStock("1101", "台泥", 30, 30),
+      "2330": makeStock("2330", "台積電", 1010, 10),
+      "2317": makeStock("2317", "鴻海", 194, -6),
     },
   };
   for (const direction of ["desc", "asc"] as const) {
@@ -275,8 +276,8 @@ test("gives a stock without a price no volume, so it sorts last by volume", () =
   const favorites: Partial<MarketStocksContext> = {
     favorites: ["2454", "2330"],
     sidStockInfoMap: {
-      "2454": { ...makeStockInfo("2454", "聯發科", 0), quantity: 5_000_000 },
-      "2330": { ...makeStockInfo("2330", "台積電", 1010), quantity: 1_000_000 },
+      "2454": { ...makeStock("2454", "聯發科", 0), quantity: 5_000_000 },
+      "2330": { ...makeStock("2330", "台積電", 1010), quantity: 1_000_000 },
     },
   };
   expect(

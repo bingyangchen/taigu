@@ -9,6 +9,7 @@ import { renderApp } from "../../../testing/app";
 import type { FetchStub } from "../../../testing/fetch";
 import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath, pressBack } from "../../../testing/router";
+import { makeStockInfo } from "../../../testing/stockInfo";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { StockInfo } from "../../../types";
 
@@ -25,7 +26,7 @@ function makeStock(
   close: number,
   fluctPrice = 0,
 ): StockInfo {
-  return { sid, name, close, fluct_price: fluctPrice, quantity: 1000 };
+  return makeStockInfo({ sid, name, close, fluct_price: fluctPrice });
 }
 
 function setStocks(listed: StockInfo[]): void {

@@ -12,6 +12,7 @@ import { getByCombinedText } from "../../testing/combinedText";
 import type { FetchStub } from "../../testing/fetch";
 import { stubAppBackend } from "../../testing/mainStartup";
 import { getCurrentPath } from "../../testing/router";
+import { makeStockInfo } from "../../testing/stockInfo";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { StockInfo } from "../../types";
 
@@ -44,7 +45,8 @@ const quote = (
   close: number,
   fluctPrice: number,
   quantity = 3_500_000,
-): StockInfo => ({ sid, name: NAMES[sid], close, fluct_price: fluctPrice, quantity });
+): StockInfo =>
+  makeStockInfo({ sid, name: NAMES[sid], close, fluct_price: fluctPrice, quantity });
 
 beforeEach(() => {
   mockViewport(DESKTOP);

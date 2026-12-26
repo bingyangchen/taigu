@@ -88,8 +88,6 @@ class TestMarketIndexView:
         data = json.loads(response.content)
         assert Market.TSE in data
         assert Market.OTC in data
-        assert "date" in data
-        assert data["date"] == "2023-12-01"
         assert data["dates"] == {Market.TSE: "2023-12-01", Market.OTC: "2023-12-01"}
 
         expected_data = {
@@ -149,7 +147,7 @@ class TestMarketIndexView:
 
     @pytest.mark.parametrize("otc_date", [date(2023, 11, 30), None])
     @patch("main.market.views.IntradayPricesCacheManager.get")
-    def test_returns_each_markets_date_and_preserves_the_legacy_date(
+    def test_returns_each_markets_date(
         self,
         mock_get: Mock,
         otc_date: date | None,
@@ -179,7 +177,6 @@ class TestMarketIndexView:
             Market.TSE: tse_date.isoformat(),
             Market.OTC: otc_date.isoformat() if otc_date else None,
         }
-        assert data["date"] == (otc_date or tse_date).isoformat()
 
     def test_market_index_method_not_allowed(
         self, request_factory: RequestFactory

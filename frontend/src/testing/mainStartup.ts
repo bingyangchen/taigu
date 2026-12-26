@@ -3,9 +3,16 @@ import { expect } from "vitest";
 
 import { ACCOUNT_DATA_KINDS, selectLoadStatus } from "../redux/slices/LoadStatusSlice";
 import { type AppStore, store } from "../redux/store";
-import type { Account, StockInfo } from "../types";
+import type { Account, MarketIndex, StockInfo } from "../types";
 import { stubLoginState } from "./account";
 import { type FetchStub, stubFetch } from "./fetch";
+
+/** What `market/market-index` returns before the market index has any data. */
+export const EMPTY_MARKET_INDEX: MarketIndex = {
+  dates: { tse: null, otc: null },
+  tse: { yesterday_price: 0, last_fluct_price: 0 },
+  otc: { yesterday_price: 0, last_fluct_price: 0 },
+};
 
 interface MainStartupOptions {
   favoriteSids?: string[];
@@ -27,15 +34,7 @@ export function stubMainStartup(
   backend: FetchStub,
   { favoriteSids = [], quotes = {} }: MainStartupOptions = {},
 ): void {
-  const noMarketIndex = { yesterday_price: 0, last_fluct_price: 0 };
-  backend.on("get", "market/market-index", {
-    body: {
-      date: null,
-      dates: { tse: null, otc: null },
-      tse: noMarketIndex,
-      otc: noMarketIndex,
-    },
-  });
+  backend.on("get", "market/market-index", { body: EMPTY_MARKET_INDEX });
   backend.on("get", "trade-records", {
     body: { last_revision: 0, updates: [], deletes: [], is_full_snapshot: true },
   });

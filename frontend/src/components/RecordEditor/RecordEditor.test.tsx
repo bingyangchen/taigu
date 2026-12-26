@@ -17,6 +17,7 @@ import stockInfo from "../../redux/slices/StockInfoSlice";
 import { getByCombinedText } from "../../testing/combinedText";
 import { mockNetworkStatus } from "../../testing/network";
 import { getCurrentPath, pressBack, TestRouter } from "../../testing/router";
+import { makeStockInfo } from "../../testing/stockInfo";
 import { DEVICE_CLOCKS, setTaiwanTime, switchTimeZone } from "../../testing/timeZone";
 import { dragByTouch } from "../../testing/touch";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -90,14 +91,14 @@ const STOCK_NAMES: { [sid: string]: string } = {
 
 /** A quote without a price, so it only carries the security type. */
 function typeQuote(sid: string, securityType: SecurityType | null): StockInfo {
-  return {
+  return makeStockInfo({
     sid,
     name: STOCK_NAMES[sid],
     quantity: 0,
     close: 0,
-    fluct_price: 0,
+    date: null,
     security_type: securityType,
-  };
+  });
 }
 
 let nextRecordId = 1;
@@ -1512,13 +1513,12 @@ describe("oversold sells", () => {
 
   test("[REC-R24.13] flags both problems on the collapsed step", async () => {
     quotes = {
-      "2330": {
+      "2330": makeStockInfo({
         sid: "2330",
         name: "台積電",
-        quantity: 0,
         close: 1045,
         fluct_price: 15,
-      },
+      }),
     };
     renderTradeEditor({
       trades: [trade("2330", "2026-11-20", 2000)],
@@ -1639,20 +1639,19 @@ describe("price limit", () => {
     close: number,
     previousClose: number,
   ): { [sid: string]: StockInfo } => ({
-    "2330": {
+    "2330": makeStockInfo({
       sid: "2330",
       name: "台積電",
-      quantity: 0,
       close,
       fluct_price: close - previousClose,
-    },
-    "00878": {
+    }),
+    "00878": makeStockInfo({
       sid: "00878",
       name: "國泰永續高股息",
-      quantity: 0,
       close,
       fluct_price: close - previousClose,
-    },
+      security_type: "etf",
+    }),
   });
 
   async function typePrice(
@@ -1743,14 +1742,12 @@ describe("price limit", () => {
     // Without the mark, 9 would be outside 11.8's range of 10.62 to 12.98.
     await typePrice("9", {
       stockInfo: {
-        "2888": {
+        "2888": makeStockInfo({
           sid: "2888",
           name: "新光金",
-          quantity: 0,
           close: 11.8,
-          fluct_price: 0,
           is_delisted: true,
-        },
+        }),
       },
       sid: "2888",
     });

@@ -161,22 +161,22 @@ export default function CurrentPlan(): React.ReactElement {
   }
 
   const { subscription, prices } = billing;
-  const isWhitelisted = subscription.is_whitelisted === true;
+  const isWhitelisted = subscription.is_whitelisted;
   const isStandard = subscription.plan === "standard";
   const isTrialing = subscription.status === "trialing";
-  const isAwaitingRenewal = subscription.is_awaiting_renewal === true;
+  const isAwaitingRenewal = subscription.is_awaiting_renewal;
   const canCancelAutoRenewal =
-    (isWithinPaidPeriod(subscription) || isAwaitingRenewal) &&
+    (subscription.is_current_period_active || isAwaitingRenewal) &&
     !subscription.cancel_at_period_end;
   const hasStoppedAutoRenewal =
-    isWithinPaidPeriod(subscription) &&
+    subscription.is_current_period_active &&
     subscription.cancel_at_period_end &&
     !isWhitelisted;
   const showWhitelistSummary =
     isWhitelisted &&
-    !(isWithinPaidPeriod(subscription) && !subscription.cancel_at_period_end);
+    !(subscription.is_current_period_active && !subscription.cancel_at_period_end);
   const showUpgradeOptions =
-    !isWithinPaidPeriod(subscription) && !isAwaitingRenewal && !isWhitelisted;
+    !subscription.is_current_period_active && !isAwaitingRenewal && !isWhitelisted;
   const priceMonth = prices.month;
   const priceYear = prices.year;
   const yearlySavings = Math.max(priceMonth * 12 - priceYear, 0);
@@ -610,13 +610,6 @@ function PlanActionGroup({
   );
 }
 
-function isWithinPaidPeriod(subscription: SubscriptionEntitlements): boolean {
-  return (
-    subscription.is_current_period_active ??
-    (subscription.plan === "standard" && subscription.status === "active")
-  );
-}
-
 function getPlanName(subscription: SubscriptionEntitlements): string {
   return subscription.plan === "standard" ? "Standard" : "Free";
 }
@@ -658,15 +651,15 @@ function getPlanDescription(subscription: SubscriptionEntitlements): string {
   if (subscription.plan === "standard" && subscription.status === "trialing") {
     return "試用期間可使用 Standard 全部額度。試用結束後會回到 Free。";
   }
-  if (subscription.is_awaiting_renewal === true) {
+  if (subscription.is_awaiting_renewal) {
     return "正在確認本期的扣款結果，確認前仍可使用 Standard 方案。";
   }
-  if (isWithinPaidPeriod(subscription)) {
+  if (subscription.is_current_period_active) {
     return subscription.cancel_at_period_end
       ? `目前方案可使用至 ${formatDate(subscription.current_period_ends_at)}。到期後會切換為 Free，不會再自動扣款。`
       : "已啟用自動續訂，以下是目前的帳務摘要。";
   }
-  if (subscription.ended_by_failed_renewal === true) {
+  if (subscription.ended_by_failed_renewal) {
     return "上一期的扣款沒有成功，自動續訂已經結束。重新訂閱即可恢復 Standard 方案。";
   }
   return "適合開始記錄台股交易；升級後可解除額度限制並取得更即時的行情更新。";
@@ -678,10 +671,10 @@ function getKeyDate(
   if (subscription.status === "trialing" && subscription.trial_ends_at) {
     return { label: "試用至", value: formatDate(subscription.trial_ends_at) };
   }
-  if (subscription.is_awaiting_renewal === true) {
+  if (subscription.is_awaiting_renewal) {
     return { label: "扣款日", value: formatDate(subscription.current_period_ends_at) };
   }
-  if (isWithinPaidPeriod(subscription) && subscription.current_period_ends_at) {
+  if (subscription.is_current_period_active && subscription.current_period_ends_at) {
     return {
       label: subscription.cancel_at_period_end ? "有效至" : "下次扣款日",
       value: formatDate(subscription.current_period_ends_at),
@@ -706,7 +699,7 @@ function getEcpayReturnNotice(billing: BillingResponse | null): Notice {
 }
 
 function getStopNotice(subscription: SubscriptionEntitlements): string {
-  if (subscription.is_whitelisted === true) return "已停止自動續訂，之後不會再扣款。";
+  if (subscription.is_whitelisted) return "已停止自動續訂，之後不會再扣款。";
   if (subscription.status === "canceled") return "已停止自動續訂，目前方案是 Free。";
   return `已停止自動續訂，Standard 權益會保留到 ${formatDate(subscription.current_period_ends_at)}。`;
 }

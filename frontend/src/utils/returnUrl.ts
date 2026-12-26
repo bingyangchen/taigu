@@ -3,12 +3,8 @@ import Env from "./env";
 const RETURN_URL_KEY = "pathAndQueryString";
 const RETURN_URL_MAX_AGE = 30 * 60 * 1000;
 
-// Old releases shared an unbounded return URL between tabs.
-localStorage.removeItem(RETURN_URL_KEY);
-
 export function clearReturnUrl(): void {
   sessionStorage.removeItem(RETURN_URL_KEY);
-  localStorage.removeItem(RETURN_URL_KEY);
 }
 
 export function rememberReturnUrl(path: string): void {

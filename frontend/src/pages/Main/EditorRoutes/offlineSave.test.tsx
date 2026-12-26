@@ -11,13 +11,14 @@ import { advanceFakeTime } from "../../../testing/fakeTime";
 import { type FetchStub, stubFetch } from "../../../testing/fetch";
 import { mockNetworkStatus } from "../../../testing/network";
 import { getCurrentPath } from "../../../testing/router";
+import { makeStockInfo } from "../../../testing/stockInfo";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import { TradeRecordCreateRoute } from "./EditorRoutes";
 
 // No delay between actions, so fake timers do not stall user-event.
 const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
 const CREATE_PATH = "/records/trade/new";
-const TSMC = { sid: "2330", name: "台積電", quantity: 0, close: 600, fluct_price: 0 };
+const TSMC = makeStockInfo({ sid: "2330", name: "台積電", close: 600 });
 
 let backend: FetchStub;
 let network: ReturnType<typeof mockNetworkStatus>;

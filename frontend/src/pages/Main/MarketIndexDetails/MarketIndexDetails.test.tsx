@@ -89,7 +89,6 @@ vi.mock("../../../components", async () => ({
 const today = "2026-11-24";
 const yesterday = "2026-11-23";
 const quotes: MarketIndex = {
-  date: today,
   dates: { tse: today, otc: today },
   tse: { 0: 23010, 90: 23100.5, yesterday_price: 23000, last_fluct_price: 100.5 },
   otc: { 0: 249, 90: 252.5, yesterday_price: 250, last_fluct_price: 2.5 },
@@ -365,13 +364,17 @@ test("[MKT-R14.5] a slow OTC query does not hold back the TSE chart", async () =
   expect(screen.getByLabelText("櫃買指數歷史走勢（點）")).toBeVisible();
 });
 
-test("[MKT-R14.6] preserves the quote when the historical chart has no dated points", async () => {
-  await showPage({ intraday: { ...quotes, dates: { tse: today, otc: null } } });
+test("[MKT-R14.6] says that an index without a quote and closes has no history", async () => {
+  await showPage({
+    intraday: {
+      ...quotes,
+      dates: { tse: today, otc: null },
+      otc: { yesterday_price: 0, last_fluct_price: 0 },
+    },
+  });
   await selectOneMonth();
   const otc = within(screen.getByRole("region", { name: "櫃買指數" }));
   expect(await otc.findByText("目前沒有歷史走勢")).toBeVisible();
-  expect(otc.getByText("252.5")).toBeVisible();
-  expect(otc.getByText("行情日期不明")).toBeVisible();
   expect(screen.getByLabelText("加權指數歷史走勢（點）")).toBeVisible();
 });
 

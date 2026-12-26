@@ -17,6 +17,7 @@ import { reloadApp, renderInApp, resetAppStateWhenTestEnds } from "./appEnvironm
 import { type FetchStub, stubFetch } from "./fetch";
 import { stubAppBackend, stubMainStartup, waitForMainStartup } from "./mainStartup";
 import { getCurrentPath, pressBack, renderInBrowserRouter } from "./router";
+import { makeStockInfo } from "./stockInfo";
 import { mockViewport, PHONE_PORTRAIT } from "./viewport";
 
 test("a logged-out user is sent to the welcome page", async () => {
@@ -183,15 +184,13 @@ test("Main opens for an account with no data but favorites", async () => {
   expect(store.getState().memo.favorites).toEqual(["2330"]);
 });
 
-const QUOTE_2330 = {
+const QUOTE_2330 = makeStockInfo({
   sid: "2330",
   name: "台積電",
-  quantity: 1000,
   close: 600,
   fluct_price: 5,
   date: "2026-01-05",
-  security_type: "stock",
-} as const;
+});
 
 const TRADE_RECORDS_2330: TradeRecord[] = [600, 610].map((price, index) => ({
   id: index + 1,

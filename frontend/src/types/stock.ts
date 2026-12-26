@@ -27,24 +27,23 @@ export type SecurityType =
   | "abs"
   | "etn";
 
-export type StockInfo = {
+/** What both `market/search` and `market/current-stock-info` return of a stock. */
+export type StockQuote = {
   sid: string;
   name: string;
   quantity: number;
   close: number;
   fluct_price: number;
+  is_delisted: boolean;
+};
 
-  // The trading date of the quote, null while the stock has none. Only
-  // `market/current-stock-info` returns it, and a backend older than this field
-  // leaves it out.
-  date?: string | null;
+/** What `market/current-stock-info` returns of a stock. */
+export type StockInfo = StockQuote & {
+  // The trading date of the quote, null while the stock has none.
+  date: string | null;
 
-  // A backend older than this field leaves it out.
-  is_delisted?: boolean;
-
-  // `null` is an unclassified stock. Only `market/current-stock-info` returns it, and
-  // a backend older than this field leaves it out.
-  security_type?: SecurityType | null;
+  // `null` is an unclassified stock.
+  security_type: SecurityType | null;
 };
 
 export type StockIntradayPrices = {
@@ -68,6 +67,6 @@ export type MarketIndexIntradayPrices = {
 };
 
 export type MarketIndex = Record<MarketId, MarketIndexIntradayPrices> & {
-  date: string | null;
-  dates?: Record<MarketId, string | null>;
+  // The trading date of each index's prices, null while the index has none.
+  dates: Record<MarketId, string | null>;
 };

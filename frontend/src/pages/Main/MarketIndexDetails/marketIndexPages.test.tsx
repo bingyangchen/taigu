@@ -22,7 +22,6 @@ let backend: FetchStub;
 const TODAY = "2026-11-24";
 const YESTERDAY = "2026-11-23";
 const QUOTES: MarketIndex = {
-  date: TODAY,
   dates: { tse: TODAY, otc: TODAY },
   tse: { 0: 23010, 90: 23100.5, yesterday_price: 23000, last_fluct_price: 100.5 },
   otc: { 0: 249, 90: 252.5, yesterday_price: 250, last_fluct_price: 2.5 },

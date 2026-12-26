@@ -124,8 +124,7 @@ export function parseDate(dateString: string): {
   return { year, month, day };
 }
 
-export function formatDateWithWeekday(dateString: string | null): string {
-  if (!dateString || dateString === "0000-00-00") return "-";
+export function formatDateWithWeekday(dateString: string): string {
   return `${dateString.replaceAll("-", "/")} (${getWeekdayName(dateString)})`;
 }
 
