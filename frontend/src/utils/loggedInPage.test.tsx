@@ -10,15 +10,14 @@ beforeEach(() => {
 
 test("renders a page at once after the download", async () => {
   importPages.mockReturnValue({ Market: () => <p>市場頁</p> });
-  const { haveLoggedInPagesFailed, loadLoggedInPages, LoggedInPage } = await import(
-    "./loggedInPage"
-  );
+  const { hasLoggedInPagesDownloadFailed, loadLoggedInPages, LoggedInPage } =
+    await import("./loggedInPage");
 
   await expect(loadLoggedInPages()).resolves.toBe(true);
 
   render(<LoggedInPage name="Market" />);
   expect(screen.getByText("市場頁")).toBeInTheDocument();
-  expect(haveLoggedInPagesFailed()).toBe(false);
+  expect(hasLoggedInPagesDownloadFailed()).toBe(false);
 });
 
 test("does not download again after a download fails", async () => {
@@ -26,12 +25,14 @@ test("does not download again after a download fails", async () => {
   importPages.mockImplementation(() => {
     throw new Error("Failed to fetch dynamically imported module");
   });
-  const { haveLoggedInPagesFailed, loadLoggedInPages } = await import("./loggedInPage");
+  const { hasLoggedInPagesDownloadFailed, loadLoggedInPages } = await import(
+    "./loggedInPage"
+  );
 
   await expect(loadLoggedInPages()).resolves.toBe(false);
   importPages.mockReturnValue({});
 
   await expect(loadLoggedInPages()).resolves.toBe(false);
-  expect(haveLoggedInPagesFailed()).toBe(true);
+  expect(hasLoggedInPagesDownloadFailed()).toBe(true);
   expect(importPages).toHaveBeenCalledTimes(1);
 });

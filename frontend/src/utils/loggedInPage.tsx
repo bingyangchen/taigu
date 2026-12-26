@@ -23,7 +23,7 @@ export function loadLoggedInPages(): Promise<boolean> {
   return download;
 }
 
-export function haveLoggedInPagesFailed(): boolean {
+export function hasLoggedInPagesDownloadFailed(): boolean {
   return hasFailed;
 }
 

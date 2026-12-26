@@ -13,7 +13,7 @@ import { mockNetworkStatus } from "../testing/network";
 import { recordPageExits } from "../testing/pageExit";
 import { pressBack } from "../testing/router";
 import Api, { ApiError, ConnectionError } from "./api";
-import { haveLoggedInPagesFailed, loadLoggedInPages } from "./loggedInPage";
+import { hasLoggedInPagesDownloadFailed, loadLoggedInPages } from "./loggedInPage";
 import { requireLogin } from "./loginCheck";
 import { consumeReturnUrl } from "./returnUrl";
 import { ServiceWorkerReplyError } from "./serviceWorkerAccountData";
@@ -27,7 +27,7 @@ vi.mock("./loggedInPage", async (importOriginal) => {
   const original = await importOriginal<typeof import("./loggedInPage")>();
   return {
     ...original,
-    haveLoggedInPagesFailed: vi.fn(original.haveLoggedInPagesFailed),
+    hasLoggedInPagesDownloadFailed: vi.fn(original.hasLoggedInPagesDownloadFailed),
     loadLoggedInPages: vi.fn(original.loadLoggedInPages),
   };
 });
@@ -62,7 +62,7 @@ function holdDownload(): (outcome: "done" | "failed") => Promise<void> {
   let end: (arePagesReady: boolean) => void = () => {};
   downloadPages.mockReturnValue(new Promise((resolve) => (end = resolve)));
   return async (outcome) => {
-    vi.mocked(haveLoggedInPagesFailed).mockReturnValue(outcome === "failed");
+    vi.mocked(hasLoggedInPagesDownloadFailed).mockReturnValue(outcome === "failed");
     await act(async () => end(outcome === "done"));
   };
 }

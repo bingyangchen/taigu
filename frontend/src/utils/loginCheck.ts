@@ -5,7 +5,7 @@ import { store } from "../redux/store";
 import { registerServiceWorker } from "../serviceWorkerRegistration";
 import { CONNECTION_ERROR_NAME } from "./api";
 import Env from "./env";
-import { haveLoggedInPagesFailed, loadLoggedInPages } from "./loggedInPage";
+import { hasLoggedInPagesDownloadFailed, loadLoggedInPages } from "./loggedInPage";
 import { addNetworkStatusListener, isOnline } from "./network";
 import { rememberReturnUrl } from "./returnUrl";
 import { SERVICE_WORKER_REPLY_ERROR_NAME } from "./serviceWorkerAccountData";
@@ -168,7 +168,7 @@ function runAttempt(target: Check, startedBy: Attempt["startedBy"]): void {
     // A request or download that outlives its attempt's 10 seconds still draws the page.
     if (check !== target) return;
     if (account) {
-      if (haveLoggedInPagesFailed()) {
+      if (hasLoggedInPagesDownloadFailed()) {
         window.location.assign(target.url);
         return;
       }
