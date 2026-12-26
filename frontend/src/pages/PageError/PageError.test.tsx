@@ -57,7 +57,7 @@ test.each([
 
     expect(await findErrorTitle()).toBeInTheDocument();
     expect(getCurrentPath()).toBe("/records");
-    expect(screen.getByRole("button", { name: "重新載入" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "重新整理" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "返回首頁" })).toHaveAttribute("href", "/");
 
     await user.click(mainMenu.getByRole("link", { name: "市場" }));
@@ -92,7 +92,7 @@ test("[PUB-R12.3] replaces the whole screen when the login page fails", async ()
   expect(await findErrorTitle()).toBeInTheDocument();
   expect(getCurrentPath()).toBe("/login");
   expect(screen.getByRole("main")).toHaveTextContent(
-    /^頁面無法顯示Taigu 發生錯誤，已經存好的資料不受影響。重新載入後仍無法顯示，請寄信到 taigu\.tw@gmail\.com。返回首頁重新載入$/u,
+    /^頁面無法顯示Taigu 發生錯誤，已儲存的資料不受影響。如果重新整理後還是無法顯示，請寄信到 taigu\.tw@gmail\.com。返回首頁重新整理$/u,
   );
 
   await pressBack();
@@ -108,7 +108,7 @@ test("[PUB-R12.4] reloads the failed page with its parameters", async () => {
   await waitForMainStartup();
   const pageExits = recordPageExits();
 
-  await user.click(screen.getByRole("button", { name: "重新載入" }));
+  await user.click(screen.getByRole("button", { name: "重新整理" }));
 
   expect(pageExits).toEqual([`${window.location.origin}/records?sid=2330`]);
 });
@@ -119,7 +119,7 @@ test("[PUB-R12.5] offers only a reload when the dashboard fails", async () => {
   renderApp("/");
 
   expect(await findErrorTitle()).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "重新載入" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "重新整理" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "返回首頁" })).not.toBeInTheDocument();
   await waitForMainStartup();
 });

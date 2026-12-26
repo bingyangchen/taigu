@@ -29,7 +29,7 @@ export default function PageError({ isWholeScreen = false }: Props) {
         title={TITLE}
         description={
           <>
-            <ClauseText text="Taigu 發生錯誤，已經存好的資料不受影響。重新載入後仍無法顯示，" />
+            <ClauseText text="Taigu 發生錯誤，已儲存的資料不受影響。如果重新整理後還是無法顯示，" />
             <span className={styles.contact}>
               請寄信到 <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>。
             </span>
@@ -51,7 +51,7 @@ export default function PageError({ isWholeScreen = false }: Props) {
               size="l"
               onClick={() => window.location.reload()}
             >
-              重新載入
+              重新整理
             </Button>
           </>
         }
