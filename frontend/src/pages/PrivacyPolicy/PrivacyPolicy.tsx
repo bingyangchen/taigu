@@ -1,5 +1,3 @@
-// Not through ../../components, which loads the store: src/prerender.tsx renders
-// this page in Node.
 import LegalPageHeader from "../../components/LegalPageHeader/LegalPageHeader";
 import PageMeta from "../../components/PageMeta/PageMeta";
 import { CONTACT_EMAIL } from "../../utils/contact";

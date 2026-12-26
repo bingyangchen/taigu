@@ -221,7 +221,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 前端的 JS 與 CSS 依使用者什麼時候需要，分成以下幾個部分下載：
 
-- 第一次載入的部分：不需要登入的頁面，以及各個頁面共用的程式碼。每個人開啟 Taigu 時都會下載。
+- 第一次載入的部分：不需要登入的頁面，以及各個頁面共用的程式碼。每個人開啟 Taigu 時都會下載。這些頁面用到的元件也都放在這裡，例如歡迎頁的安裝步驟說明，不等使用者點按鈕才下載，因為訪客沒有安裝 service worker，前端上線新版之後，還開著的舊版頁面就下載不到舊的檔案。
 - 頁面程式（見 ACCT-R18）：`frontend/src/pages/loggedInPages.ts` 列出的所有頁面，由 `frontend/src/utils/loggedInPage.tsx` 一次下載。
 - ECharts：放在獨立的檔案，跟頁面程式一起下載。前端改版時，只要 ECharts 的版本與用到的 ECharts 元件都沒有改變，這個檔案的檔名就不變，瀏覽器不用重新下載。
 - 後台：見「後台」。

@@ -81,7 +81,7 @@ test("[PUB-R1.3] opens the step guide from the header in Safari on the iPhone", 
 
   await user.click(within(header).getByRole("button", { name: "安裝" }));
 
-  expect(await screen.findByRole("dialog", { name: "加入主畫面" })).toBeInTheDocument();
+  expect(screen.getByRole("dialog", { name: "加入主畫面" })).toBeInTheDocument();
 });
 
 test("[INSTALL-R1.6] offers no install in a tab once Taigu is installed", async () => {

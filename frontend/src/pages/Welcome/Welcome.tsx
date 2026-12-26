@@ -1,19 +1,11 @@
-import React, {
-  lazy,
-  type ReactNode,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import React, { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import dashboardWide from "../../assets/welcome/dashboard-wide.webp";
 import stockDetailsWide from "../../assets/welcome/stock-details-wide.webp";
-// Not through ../../components, which loads the store: src/prerender.tsx renders
-// this page in Node.
 import Button from "../../components/Button/Button";
 import FullLogo from "../../components/FullLogo/FullLogo";
+import InstallGuide from "../../components/InstallGuide/InstallGuide";
 import PageMeta from "../../components/PageMeta/PageMeta";
 import PhoneFrame, { PhoneScreenshot } from "../../components/PhoneFrame/PhoneFrame";
 import { SCREENS } from "../../components/PhoneFrame/screens";
@@ -32,9 +24,6 @@ import FeatureStory from "./FeatureStory/FeatureStory";
 import LaptopFrame from "./LaptopFrame/LaptopFrame";
 import SpreadsheetMock from "./SpreadsheetMock/SpreadsheetMock";
 import styles from "./Welcome.module.scss";
-
-// Loaded on demand: it renders a modal, whose module loads the store.
-const InstallGuide = lazy(() => import("../../components/InstallGuide/InstallGuide"));
 
 const LOGIN_PATH = `${Env.frontendRootPath}login`;
 
@@ -210,9 +199,7 @@ export default function Welcome(): React.ReactElement {
         </div>
       </header>
       {shownGuide && (
-        <Suspense fallback={null}>
-          <InstallGuide guide={shownGuide} onClose={() => setShownGuide(null)} />
-        </Suspense>
+        <InstallGuide guide={shownGuide} onClose={() => setShownGuide(null)} />
       )}
 
       {/* The logo scrolls back here. The target is the hero, not the sticky header,
