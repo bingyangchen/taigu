@@ -1,7 +1,8 @@
-import type { EChartsOption } from "echarts";
 import React, { useEffect, useRef, useState } from "react";
 
-import { Chart, Skeleton } from "../../../components";
+import Chart from "../../../components/Chart/Chart";
+import type { ChartOption } from "../../../components/Chart/echarts";
+import Skeleton from "../../../components/Skeleton/Skeleton";
 import type {
   MonthlyPayment,
   SubscriptionsResponse,
@@ -195,7 +196,7 @@ function PaymentChart({
 function makePaymentChartOption(
   payments: MonthlyPayment[],
   showsCountLabels: boolean,
-): EChartsOption {
+): ChartOption {
   const last = payments.length - 1;
   return {
     animation: false,

@@ -1,6 +1,6 @@
 import { memo } from "react";
 
-import { FullLogo } from "../../components";
+import FullLogo from "../FullLogo/FullLogo";
 import styles from "./HeaderForMain.module.scss";
 
 function HeaderForMain() {

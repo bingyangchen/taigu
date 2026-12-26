@@ -2,8 +2,10 @@ import { type LoaderFunctionArgs, replace } from "react-router-dom";
 
 import { fetchAccountInfo } from "../redux/slices/AccountSlice";
 import { store } from "../redux/store";
+import { registerServiceWorker } from "../serviceWorkerRegistration";
 import { CONNECTION_ERROR_NAME } from "./api";
 import Env from "./env";
+import { hasLoggedInPagesDownloadFailed, loadLoggedInPages } from "./loggedInPage";
 import { addNetworkStatusListener, isOnline } from "./network";
 import { rememberReturnUrl } from "./returnUrl";
 import { SERVICE_WORKER_REPLY_ERROR_NAME } from "./serviceWorkerAccountData";
@@ -28,8 +30,10 @@ interface Attempt {
 }
 
 interface Check {
+  // Not the address bar's URL, which stays the last page's until this one is drawn.
+  url: string;
   attempts: Attempt[];
-  needsReload: boolean;
+  cannotClearAccountData: boolean;
   finish: (outcome: Outcome) => void;
 }
 
@@ -47,13 +51,17 @@ const screenListeners = new Set<() => void>();
  * The loader of the layout route that holds every page needing login. The router
  * draws none of those pages until it ends, so a logged-out user never sees one
  * before the welcome page (ACCT-R3), and nobody sees one before the account is read
- * (ACCT-R18).
+ * and the pages' code is downloaded (ACCT-R18).
  */
 export async function requireLogin({
   request,
 }: LoaderFunctionArgs): Promise<Response | null> {
-  const outcome = await checkLogin(request.signal);
-  if (outcome === "account") return null;
+  const outcome = await checkLogin(request);
+  if (outcome === "account") {
+    // Not at startup, unlike most apps (architecture.md「Service Worker 的更新」).
+    registerServiceWorker();
+    return null;
+  }
   const { pathname, search } = new URL(request.url);
   rememberReturnUrl(pathname + search);
 
@@ -74,17 +82,14 @@ export function addLoginCheckScreenListener(listener: () => void): () => void {
 /** The 「重試」 button of ACCT-R18. */
 export function retryLoginCheck(): void {
   if (check === null || screenState.isRetrying) return;
-
-  // The service worker never confirmed clearing the account data, and asking again
-  // from this page would fail the same way.
-  if (check.needsReload) {
-    window.location.reload();
+  if (check.cannotClearAccountData) {
+    window.location.assign(check.url);
     return;
   }
   runAttempt(check, "retry");
 }
 
-function checkLogin(signal: AbortSignal): Promise<Outcome> {
+function checkLogin({ url, signal }: Request): Promise<Outcome> {
   return new Promise((resolve, reject) => {
     const unsubscribe = addNetworkStatusListener(() => {
       if (check !== newCheck) return;
@@ -106,8 +111,9 @@ function checkLogin(signal: AbortSignal): Promise<Outcome> {
       reject(signal.reason);
     };
     const newCheck: Check = {
+      url,
       attempts: [],
-      needsReload: false,
+      cannotClearAccountData: false,
       finish: (outcome) => {
         end();
         resolve(outcome);
@@ -152,13 +158,27 @@ function runAttempt(target: Check, startedBy: Attempt["startedBy"]): void {
         if (check === target && attempt.isActive && isLatest()) await send();
         return;
       }
-      if (errorName === SERVICE_WORKER_REPLY_ERROR_NAME) target.needsReload = true;
+      if (errorName === SERVICE_WORKER_REPLY_ERROR_NAME) {
+        target.cannotClearAccountData = true;
+      }
       endAttempt();
       return;
     }
 
-    // A request that outlives its attempt's 10 seconds still draws the page.
+    // A request or download that outlives its attempt's 10 seconds still draws the page.
     if (check !== target) return;
+    if (account) {
+      if (hasLoggedInPagesDownloadFailed()) {
+        window.location.assign(target.url);
+        return;
+      }
+      const arePagesReady = await loadLoggedInPages();
+      if (check !== target) return;
+      if (!arePagesReady) {
+        endAttempt();
+        return;
+      }
+    }
     window.clearTimeout(timer);
     target.finish(account ? "account" : "loggedOut");
   };

@@ -1,7 +1,8 @@
 import { type RefObject, useLayoutEffect, useState } from "react";
 
-import { SpeedDial, StockMemoEditor } from "../../../components";
 import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
+import SpeedDial from "../../../components/SpeedDial/SpeedDial";
+import StockMemoEditor from "../../../components/StockMemoEditor/StockMemoEditor";
 import { useAppDispatch } from "../../../redux/hooks";
 import { fetchCompanyInfo } from "../../../redux/slices/MemoSlice";
 import type { MaterialFact } from "../../../types";

@@ -1,4 +1,3 @@
-import type { EChartsOption } from "echarts";
 import { useMemo } from "react";
 
 import {
@@ -7,6 +6,7 @@ import {
   MARKET_CLOSE_MINUTE,
 } from "../../utils/marketIndex";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import type { ChartOption } from "../Chart/echarts";
 import { LINE_AXIS_POINTER, makeTooltipTitle } from "../chartTooltip";
 import { makeIntradayTooltipSeries } from "../intradayTooltip";
 import {
@@ -52,7 +52,7 @@ export function makeMarketIndexIntradayChartOption(
   data: [number, number | null][],
   quotedPrevClosePrice: number | null,
   isNarrowLayout: boolean,
-): EChartsOption | null {
+): ChartOption | null {
   const prevClosePrice = getChartPreviousClose(quotedPrevClosePrice);
   const pointCount = data.filter(([, price]) => price !== null).length;
   if (pointCount === 0) return null;

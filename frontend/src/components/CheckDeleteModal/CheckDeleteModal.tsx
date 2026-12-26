@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { Modal } from "../../components";
+import Modal from "../Modal/Modal";
 
 interface Props {
   title: string;

@@ -9,12 +9,12 @@ import {
 import { RemoveScroll } from "react-remove-scroll";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { Tooltip } from "../../components";
 import * as Icons from "../../icons";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { SPEED_DIAL_HASH } from "../../utils/router";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { makeAddOrSearchPath } from "../AddOrSearchModal/addOrSearchPath";
+import Tooltip from "../Tooltip/Tooltip";
 import styles from "./SpeedDial.module.scss";
 
 interface Props {

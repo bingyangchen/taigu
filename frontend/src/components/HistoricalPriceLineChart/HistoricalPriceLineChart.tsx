@@ -1,9 +1,9 @@
-import type { EChartsOption } from "echarts";
 import { memo, useState } from "react";
 
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import Chart from "../Chart/Chart";
+import type { ChartOption } from "../Chart/echarts";
 import {
   getPointedSymbolSize,
   LINE_AXIS_POINTER,
@@ -54,7 +54,7 @@ export function makeHistoricalPriceChartOption(
   props: Props,
   fakeData: ChartData,
   isNarrowLayout: boolean,
-): EChartsOption {
+): ChartOption {
   const dates = props.isWaiting ? fakeData.dates : props.dates;
   const values = props.isWaiting ? fakeData.values : props.values;
   const lineColor = props.isWaiting

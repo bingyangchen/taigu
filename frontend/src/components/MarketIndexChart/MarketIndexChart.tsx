@@ -1,11 +1,10 @@
-import type { EChartsOption } from "echarts";
-
 import Chart from "../Chart/Chart";
+import type { ChartOption } from "../Chart/echarts";
 import styles from "./MarketIndexChart.module.scss";
 
 interface Props {
   label: string;
-  option: EChartsOption;
+  option: ChartOption;
 }
 
 export default function MarketIndexChart({ label, option }: Props) {

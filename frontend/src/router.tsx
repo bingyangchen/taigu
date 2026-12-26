@@ -6,40 +6,14 @@ import LoginCheckScreen, {
   LoginCheckLayout,
 } from "./components/LoadingScreen/LoginCheckScreen";
 import Login from "./pages/Login/Login";
-import Dashboard from "./pages/Main/Dashboard/Dashboard";
-import Details from "./pages/Main/Details/Details";
-import EarningAnalysis from "./pages/Main/EarningAnalysis/EarningAnalysis";
-import {
-  CashDividendRecordCreateRoute,
-  CashDividendRecordEditRoute,
-  HandlingFeeDiscountCreateRoute,
-  HandlingFeeDiscountEditRoute,
-  TradePlanCreateRoute,
-  TradePlanEditRoute,
-  TradeRecordCreateRoute,
-  TradeRecordEditRoute,
-} from "./pages/Main/EditorRoutes/EditorRoutes";
-import HandlingFee from "./pages/Main/HandlingFee/HandlingFee";
-import Main from "./pages/Main/Main";
-import Market from "./pages/Main/Market/Market";
-import MarketIndexDetails from "./pages/Main/MarketIndexDetails/MarketIndexDetails";
-import Plans from "./pages/Main/Plans/Plans";
-import Records from "./pages/Main/Records/Records";
-import Search from "./pages/Main/Search/Search";
 import NotFound from "./pages/NotFound/NotFound";
 import PageError from "./pages/PageError/PageError";
 import PageErrorBoundary from "./pages/PageError/PageErrorBoundary";
 import PrivacyPolicy from "./pages/PrivacyPolicy/PrivacyPolicy";
-import AccountBinding from "./pages/Settings/AccountBinding/AccountBinding";
-import CurrentPlan from "./pages/Settings/CurrentPlan/CurrentPlan";
-import DataControls from "./pages/Settings/DataControls/DataControls";
-import IssueReport from "./pages/Settings/IssueReport/IssueReport";
-import Overview from "./pages/Settings/Overview/Overview";
-import Settings from "./pages/Settings/Settings";
-import UserInfo from "./pages/Settings/UserInfo/UserInfo";
 import TermsOfService from "./pages/TermsOfService/TermsOfService";
 import Welcome from "./pages/Welcome/Welcome";
 import Env from "./utils/env";
+import { LoggedInPage } from "./utils/loggedInPage";
 import { requireLogin } from "./utils/loginCheck";
 import {
   adminPagePath,
@@ -49,7 +23,7 @@ import {
 
 const Admin = React.lazy(() => import("./pages/Admin/Admin"));
 
-function SearchScopedRoute({ page: Page }: { page: React.ComponentType }) {
+function SearchScopedRoute({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [view, setView] = React.useState({ location, key: location.key });
   if (view.location.key !== location.key) {
@@ -59,7 +33,7 @@ function SearchScopedRoute({ page: Page }: { page: React.ComponentType }) {
       Boolean(view.location.hash || location.hash);
     setView({ location, key: samePageOverlay ? view.key : location.key });
   }
-  return <Page key={view.key} />;
+  return <React.Fragment key={view.key}>{children}</React.Fragment>;
 }
 
 const routes = createRoutesFromElements(
@@ -82,68 +56,103 @@ const routes = createRoutesFromElements(
       shouldRevalidate={() => false}
       HydrateFallback={LoginCheckScreen}
     >
-      <Route path={settingsPagePath} element={<Settings />}>
+      <Route path={settingsPagePath} element={<LoggedInPage name="Settings" />}>
         <Route
           path=""
           handle={{ headerTitle: "帳號與設定" } satisfies SettingsPageHandle}
-          element={<Overview />}
+          element={<LoggedInPage name="Overview" />}
         />
         <Route
           path="user-info"
           handle={{ headerTitle: "頭像與名字" } satisfies SettingsPageHandle}
-          element={<UserInfo />}
+          element={<LoggedInPage name="UserInfo" />}
         />
         <Route
           path="account-binding"
           handle={{ headerTitle: "帳號綁定" } satisfies SettingsPageHandle}
-          element={<AccountBinding />}
+          element={<LoggedInPage name="AccountBinding" />}
         />
         <Route
           path="current-plan"
           handle={{ headerTitle: "付款與方案" } satisfies SettingsPageHandle}
-          element={<CurrentPlan />}
+          element={<LoggedInPage name="CurrentPlan" />}
         />
         <Route
           path="data-controls"
           handle={{ headerTitle: "資料控制" } satisfies SettingsPageHandle}
-          element={<DataControls />}
+          element={<LoggedInPage name="DataControls" />}
         />
-        <Route path="issue-report" element={<IssueReport />}></Route>
+        <Route
+          path="issue-report"
+          element={<LoggedInPage name="IssueReport" />}
+        ></Route>
       </Route>
-      <Route path="" element={<Main />}>
-        <Route path="" element={<Dashboard />}></Route>
-        <Route path="market-index" element={<MarketIndexDetails />} />
-        <Route path="records" element={<SearchScopedRoute page={Records} />}></Route>
-        <Route path="records/trade/new" element={<TradeRecordCreateRoute />}></Route>
+      <Route path="" element={<LoggedInPage name="Main" />}>
+        <Route path="" element={<LoggedInPage name="Dashboard" />}></Route>
+        <Route
+          path="market-index"
+          element={<LoggedInPage name="MarketIndexDetails" />}
+        />
+        <Route
+          path="records"
+          element={
+            <SearchScopedRoute>
+              <LoggedInPage name="Records" />
+            </SearchScopedRoute>
+          }
+        ></Route>
+        <Route
+          path="records/trade/new"
+          element={<LoggedInPage name="TradeRecordCreateRoute" />}
+        ></Route>
         <Route
           path="records/trade/:recordId/edit"
-          element={<TradeRecordEditRoute />}
+          element={<LoggedInPage name="TradeRecordEditRoute" />}
         ></Route>
         <Route
           path="records/cash-dividend/new"
-          element={<CashDividendRecordCreateRoute />}
+          element={<LoggedInPage name="CashDividendRecordCreateRoute" />}
         ></Route>
         <Route
           path="records/cash-dividend/:recordId/edit"
-          element={<CashDividendRecordEditRoute />}
+          element={<LoggedInPage name="CashDividendRecordEditRoute" />}
         ></Route>
-        <Route path="market" element={<Market />}></Route>
-        <Route path="search" element={<Search />}></Route>
-        <Route path="market/:sid" element={<Details />} />
-        <Route path="market/holding/:sid" element={<Details />} />
-        <Route path="market/favorites/:sid" element={<Details />} />
-        <Route path="plans" element={<SearchScopedRoute page={Plans} />}></Route>
-        <Route path="plans/new" element={<TradePlanCreateRoute />}></Route>
-        <Route path="plans/:planId/edit" element={<TradePlanEditRoute />}></Route>
-        <Route path="earning-analysis" element={<EarningAnalysis />}></Route>
-        <Route path="handling-fee" element={<HandlingFee />}></Route>
+        <Route path="market" element={<LoggedInPage name="Market" />}></Route>
+        <Route path="search" element={<LoggedInPage name="Search" />}></Route>
+        <Route path="market/:sid" element={<LoggedInPage name="Details" />} />
+        <Route path="market/holding/:sid" element={<LoggedInPage name="Details" />} />
+        <Route path="market/favorites/:sid" element={<LoggedInPage name="Details" />} />
+        <Route
+          path="plans"
+          element={
+            <SearchScopedRoute>
+              <LoggedInPage name="Plans" />
+            </SearchScopedRoute>
+          }
+        ></Route>
+        <Route
+          path="plans/new"
+          element={<LoggedInPage name="TradePlanCreateRoute" />}
+        ></Route>
+        <Route
+          path="plans/:planId/edit"
+          element={<LoggedInPage name="TradePlanEditRoute" />}
+        ></Route>
+        <Route
+          path="earning-analysis"
+          element={<LoggedInPage name="EarningAnalysis" />}
+        ></Route>
+        <Route
+          path="handling-fee"
+          element={<LoggedInPage name="HandlingFee" />}
+        ></Route>
         <Route
           path="handling-fee/discounts/new"
-          element={<HandlingFeeDiscountCreateRoute />}
+          element={<LoggedInPage name="HandlingFeeDiscountCreateRoute" />}
         ></Route>
         <Route
           path="handling-fee/discounts/:discountId/edit"
-          element={<HandlingFeeDiscountEditRoute />}
+          element={<LoggedInPage name="HandlingFeeDiscountEditRoute" />}
         ></Route>
       </Route>
       <Route

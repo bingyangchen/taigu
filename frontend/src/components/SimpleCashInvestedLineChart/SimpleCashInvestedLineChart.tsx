@@ -1,11 +1,12 @@
 import type { ECharts } from "echarts";
-import type { CallbackDataParams, EChartsOption } from "echarts/types/dist/shared";
+import type { CallbackDataParams } from "echarts/types/dist/shared";
 import { memo, useLayoutEffect, useRef } from "react";
 
 import { useAppSelector } from "../../redux/hooks";
 import { COLORS, FONT_SIZES, TRANSPARENT_ALPHA } from "../../styles/tokens";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import Chart from "../Chart/Chart";
+import type { ChartOption } from "../Chart/echarts";
 import { LINE_AXIS_POINTER, makePointedDotSeries } from "../chartTooltip";
 import { makeDateAxisLabel } from "../dateAxisLabel";
 import { formatAxisTick } from "../moneyFormat";
@@ -88,7 +89,7 @@ export function makeCashInvestedChartOption(
   dates: string[],
   values: number[],
   isNarrowLayout: boolean,
-): EChartsOption {
+): ChartOption {
   if (values.length === 0 || dates.length !== values.length) {
     return {};
   }

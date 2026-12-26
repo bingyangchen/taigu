@@ -2,14 +2,12 @@ import { memo, useLayoutEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import googleLogo from "../../../assets/google.png";
-import {
-  BeautifulBlock,
-  BeautifulRow,
-  BottomSheet,
-  Button,
-  FullLogo,
-  Modal,
-} from "../../../components";
+import BeautifulBlock from "../../../components/BeautifulBlock/BeautifulBlock";
+import BeautifulRow from "../../../components/BeautifulRow/BeautifulRow";
+import BottomSheet from "../../../components/BottomSheet/BottomSheet";
+import Button from "../../../components/Button/Button";
+import FullLogo from "../../../components/FullLogo/FullLogo";
+import Modal from "../../../components/Modal/Modal";
 import RippleButton from "../../../components/Ripple/RippleButton";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";

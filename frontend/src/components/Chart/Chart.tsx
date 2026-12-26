@@ -1,8 +1,14 @@
 import type { ECharts } from "echarts";
-import ReactECharts from "echarts-for-react";
+import ReactECharts from "echarts-for-react/esm/core";
 import { type ComponentProps, useEffect, useMemo, useState } from "react";
 
+import { type ChartOption, echarts } from "./echarts";
 import { leaveChart } from "./leaveChart";
+
+type Props = Omit<
+  ComponentProps<typeof ReactECharts>,
+  "echarts" | "option" | "theme"
+> & { option: ChartOption };
 
 /**
  * The one way the frontend renders an ECharts chart. A press outside the chart clears
@@ -11,10 +17,7 @@ import { leaveChart } from "./leaveChart";
  * leaves, so after a tap they would stay until the next tap on the chart. The chart's
  * text takes the page's font, so callers cannot pass a theme.
  */
-export default function Chart({
-  onChartReady,
-  ...props
-}: Omit<ComponentProps<typeof ReactECharts>, "theme">) {
+export default function Chart({ onChartReady, ...props }: Props) {
   const [chart, setChart] = useState<ECharts | null>(null);
 
   // ECharts draws on a canvas, which does not take the page's CSS font.
@@ -66,6 +69,7 @@ export default function Chart({
   return (
     <ReactECharts
       {...props}
+      echarts={echarts}
       theme={theme}
       onChartReady={(instance) => {
         setChart(instance);

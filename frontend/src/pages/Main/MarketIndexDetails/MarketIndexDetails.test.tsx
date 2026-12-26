@@ -51,40 +51,34 @@ vi.mock("../../../components/MarketIndexLineChart/MarketIndexLineChart", () => (
     <span data-testid="sparkline">{JSON.stringify(data)}</span>
   ),
 }));
-vi.mock("../../../components", async () => ({
-  SegmentedControl: (
-    await vi.importActual<
-      typeof import("../../../components/SegmentedControl/SegmentedControl")
-    >("../../../components/SegmentedControl/SegmentedControl")
-  ).default,
-  PageHeader: (
-    await vi.importActual<typeof import("../../../components/PageHeader/PageHeader")>(
-      "../../../components/PageHeader/PageHeader",
-    )
-  ).default,
-  Skeleton: () => null,
-  SpeedDial: () => null,
-  MarketIndexIntradayLineChart: ({
-    label,
-    data,
-  }: {
-    label: string;
-    data: [number, number][];
-  }) => <div aria-label={label}>{JSON.stringify(data)}</div>,
-  MarketIndexHistoricalLineChart: ({
-    label,
-    dates,
-    values,
-  }: {
-    label: string;
-    dates: string[];
-    values: number[];
-  }) => (
-    <div aria-label={label}>
-      {JSON.stringify(dates.map((date, index) => [date, values[index]]))}
-    </div>
-  ),
-}));
+vi.mock("../../../components/Skeleton/Skeleton", () => ({ default: () => null }));
+vi.mock("../../../components/SpeedDial/SpeedDial", () => ({ default: () => null }));
+vi.mock(
+  "../../../components/MarketIndexIntradayLineChart/MarketIndexIntradayLineChart",
+  () => ({
+    default: ({ label, data }: { label: string; data: [number, number][] }) => (
+      <div aria-label={label}>{JSON.stringify(data)}</div>
+    ),
+  }),
+);
+vi.mock(
+  "../../../components/MarketIndexHistoricalLineChart/MarketIndexHistoricalLineChart",
+  () => ({
+    default: ({
+      label,
+      dates,
+      values,
+    }: {
+      label: string;
+      dates: string[];
+      values: number[];
+    }) => (
+      <div aria-label={label}>
+        {JSON.stringify(dates.map((date, index) => [date, values[index]]))}
+      </div>
+    ),
+  }),
+);
 
 const today = "2026-11-24";
 const yesterday = "2026-11-23";

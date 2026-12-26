@@ -9,14 +9,12 @@ import {
   useLocation,
 } from "react-router-dom";
 
-import {
-  FullLogo,
-  LoadingScreen,
-  OfflineNotice,
-  PageMeta,
-  ToastList,
-  Tooltip,
-} from "../../components";
+import FullLogo from "../../components/FullLogo/FullLogo";
+import LoadingScreen from "../../components/LoadingScreen/LoadingScreen";
+import OfflineNotice from "../../components/OfflineNotice/OfflineNotice";
+import PageMeta from "../../components/PageMeta/PageMeta";
+import ToastList from "../../components/ToastList/ToastList";
+import Tooltip from "../../components/Tooltip/Tooltip";
 import * as Icons from "../../icons";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { fetchAccountInfo } from "../../redux/slices/AccountSlice";

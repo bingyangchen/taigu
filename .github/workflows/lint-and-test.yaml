@@ -192,8 +192,8 @@ jobs:
         run: docker build --target final --build-arg NODE_VERSION="$(cat frontend/.node-version)" -t taigu-frontend-tests frontend
       - name: Run Stylelint
         run: docker run --rm taigu-frontend-tests npm run lint:style
-      - name: Run tsc
-        run: docker run --rm taigu-frontend-tests npm run typecheck
+      - name: Run tsc and the production build
+        run: docker run --rm taigu-frontend-tests npm run build
       - name: Run Vitest
         run: docker run --rm taigu-frontend-tests npm test -- --run
 

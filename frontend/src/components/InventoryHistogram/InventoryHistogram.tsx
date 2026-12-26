@@ -1,10 +1,9 @@
-import type { EChartsOption } from "echarts";
-
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
 import type { InventoryLot } from "../../types";
 import { formatNumber } from "../../utils/number";
 import { formatStoredPrice } from "../../utils/recordEditor";
 import Chart from "../Chart/Chart";
+import type { ChartOption } from "../Chart/echarts";
 import { type InventoryBin, makeInventoryBins } from "./bins";
 
 interface Props {
@@ -28,7 +27,7 @@ export default function InventoryHistogram({ lots }: Props) {
   );
 }
 
-function makeInventoryHistogramOption(lots: InventoryLot[]): EChartsOption {
+function makeInventoryHistogramOption(lots: InventoryLot[]): ChartOption {
   const bins = makeInventoryBins(lots);
   if (bins.length === 0) return {};
   return {

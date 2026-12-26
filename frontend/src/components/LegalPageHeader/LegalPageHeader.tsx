@@ -2,8 +2,6 @@ import { Link, useNavigate } from "react-router-dom";
 
 import Env from "../../utils/env";
 import { useIsPWA } from "../../utils/mediaQuery";
-// Not through ../index, which loads the store: src/prerender.tsx renders the legal
-// pages in Node.
 import FullLogo from "../FullLogo/FullLogo";
 import PageHeader from "../PageHeader/PageHeader";
 import styles from "./LegalPageHeader.module.scss";

@@ -1,7 +1,6 @@
-import type { EChartsOption } from "echarts";
-
 import { MARKET_CLOSE_MINUTE } from "../../utils/marketIndex";
 import Chart from "../Chart/Chart";
+import type { ChartOption } from "../Chart/echarts";
 import { makePreviousCloseAreaStyle } from "../intradayTrend";
 import {
   getChartPreviousClose,
@@ -30,7 +29,7 @@ export default function MarketIndexLineChart(props: Props) {
   );
 }
 
-export function makeMarketIndexLineChartOption(props: Props): EChartsOption {
+export function makeMarketIndexLineChartOption(props: Props): ChartOption {
   const { data } = props;
   const prevClosePrice = getChartPreviousClose(props.prevClosePrice);
   const segments = splitMarketIndexDataIntoColoredSegments(data, prevClosePrice);

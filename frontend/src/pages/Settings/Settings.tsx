@@ -1,12 +1,10 @@
 import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 
-import {
-  HeaderForSettings,
-  OfflineNotice,
-  PageMeta,
-  ToastList,
-} from "../../components";
+import HeaderForSettings from "../../components/HeaderForSettings/HeaderForSettings";
+import OfflineNotice from "../../components/OfflineNotice/OfflineNotice";
+import PageMeta from "../../components/PageMeta/PageMeta";
+import ToastList from "../../components/ToastList/ToastList";
 import { useAppDispatch } from "../../redux/hooks";
 import { fetchAccountInfo, openSession } from "../../redux/slices/AccountSlice";
 import Env from "../../utils/env";

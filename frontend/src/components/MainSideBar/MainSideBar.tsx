@@ -9,7 +9,6 @@ import React, {
 } from "react";
 import { NavLink } from "react-router-dom";
 
-import { Avatar, FullLogo, NavTab, Tooltip } from "../../components";
 import * as Icons from "../../icons";
 import { Subpage } from "../../types";
 import Env from "../../utils/env";
@@ -18,6 +17,10 @@ import { makeWidthAtLeastQuery, useMediaQuery } from "../../utils/mediaQuery";
 import { settingsPagePath } from "../../utils/router";
 import { useLatestRef } from "../../utils/useLatestRef";
 import type { AddOrSearchModalName } from "../AddOrSearchModal/AddOrSearchModal";
+import Avatar from "../Avatar/Avatar";
+import FullLogo from "../FullLogo/FullLogo";
+import NavTab from "../NavTab/NavTab";
+import Tooltip from "../Tooltip/Tooltip";
 import styles from "./MainSideBar.module.scss";
 import {
   isMainNavCollapsedInStorage,

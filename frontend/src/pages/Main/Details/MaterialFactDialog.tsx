@@ -1,4 +1,5 @@
-import { BottomSheet, Modal } from "../../../components";
+import BottomSheet from "../../../components/BottomSheet/BottomSheet";
+import Modal from "../../../components/Modal/Modal";
 import type { MaterialFact } from "../../../types";
 import { formatTaiwanDateTime } from "../../../utils/date";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";

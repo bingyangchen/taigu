@@ -1,19 +1,17 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 
-import {
-  Avatar,
-  Footer,
-  HeaderForMain,
-  LoadingScreen,
-  MainSideBar,
-  OfflineNotice,
-  PageMeta,
-  PlanUpsellModal,
-  ToastList,
-} from "../../components";
 import { useAddOrSearchOpener } from "../../components/AddOrSearchModal/AddOrSearchModal";
+import Avatar from "../../components/Avatar/Avatar";
+import Footer from "../../components/Footer/Footer";
+import HeaderForMain from "../../components/HeaderForMain/HeaderForMain";
 import InstallPrompt from "../../components/InstallPrompt/InstallPrompt";
+import LoadingScreen from "../../components/LoadingScreen/LoadingScreen";
+import MainSideBar from "../../components/MainSideBar/MainSideBar";
+import OfflineNotice from "../../components/OfflineNotice/OfflineNotice";
+import PageMeta from "../../components/PageMeta/PageMeta";
+import PlanUpsellModal from "../../components/PlanUpsellModal/PlanUpsellModal";
+import ToastList from "../../components/ToastList/ToastList";
 import * as Icons from "../../icons";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { fetchAccountInfo, openSession } from "../../redux/slices/AccountSlice";

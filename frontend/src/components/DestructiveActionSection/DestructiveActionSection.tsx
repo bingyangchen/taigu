@@ -1,6 +1,6 @@
 import React, { MouseEventHandler } from "react";
 
-import { Button } from "../../components";
+import Button from "../Button/Button";
 import styles from "./DestructiveActionSection.module.scss";
 
 interface Props {

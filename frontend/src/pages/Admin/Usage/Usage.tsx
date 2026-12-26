@@ -1,7 +1,10 @@
-import type { EChartsOption, LineSeriesOption } from "echarts";
+import type { LineSeriesOption } from "echarts";
 import React, { useState } from "react";
 
-import { Chart, SegmentedControl, Skeleton } from "../../../components";
+import Chart from "../../../components/Chart/Chart";
+import type { ChartOption } from "../../../components/Chart/echarts";
+import SegmentedControl from "../../../components/SegmentedControl/SegmentedControl";
+import Skeleton from "../../../components/Skeleton/Skeleton";
 import type {
   DailyUsage,
   DailyUsageRange,
@@ -161,7 +164,7 @@ function DailyChart({
   small = false,
 }: {
   daily: AdminDataState<{ days: DailyUsage[] }>;
-  makeOption: (days: DailyUsage[]) => EChartsOption;
+  makeOption: (days: DailyUsage[]) => ChartOption;
   small?: boolean;
 }): React.ReactElement {
   const height = small ? layout.smallChartHeight : layout.chartHeight;
@@ -186,7 +189,7 @@ function makeDayTitle(days: DailyUsage[], index: number): string {
   return `${formatDate(days[index].date)}${inProgress}`;
 }
 
-function makeActivityChartOption(days: DailyUsage[]): EChartsOption {
+function makeActivityChartOption(days: DailyUsage[]): ChartOption {
   const last = days.length - 1;
   const labels = days.map((day) => formatShortDate(day.date));
   const firstCompleteIndex = days.findIndex((day) => !day.is_incomplete);
@@ -258,7 +261,7 @@ function makeActivityChartOption(days: DailyUsage[]): EChartsOption {
   };
 }
 
-function makeSignupChartOption(days: DailyUsage[]): EChartsOption {
+function makeSignupChartOption(days: DailyUsage[]): ChartOption {
   const last = days.length - 1;
   return {
     animation: false,

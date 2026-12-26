@@ -1,23 +1,20 @@
-import type { EChartsOption } from "echarts";
 import React, { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import {
-  Button,
-  Chart,
-  ClauseText,
-  DollarSign,
-  EmptyState,
-  HandlingFeeDiscountEditor,
-  InfiniteScrollSentinel,
-  ListRow,
-  LoadFailedState,
-  PageHeader,
-  SegmentedControl,
-  SpeedDial,
-} from "../../../components";
 import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
+import Button from "../../../components/Button/Button";
+import Chart from "../../../components/Chart/Chart";
+import type { ChartOption } from "../../../components/Chart/echarts";
+import ClauseText from "../../../components/ClauseText/ClauseText";
+import DollarSign from "../../../components/DollarSign/DollarSign";
+import EmptyState, { LoadFailedState } from "../../../components/EmptyState/EmptyState";
+import HandlingFeeDiscountEditor from "../../../components/HandlingFeeDiscountEditor/HandlingFeeDiscountEditor";
+import InfiniteScrollSentinel from "../../../components/InfiniteScrollSentinel/InfiniteScrollSentinel";
+import ListRow from "../../../components/ListRow/ListRow";
 import { formatMoney } from "../../../components/moneyFormat";
+import PageHeader from "../../../components/PageHeader/PageHeader";
+import SegmentedControl from "../../../components/SegmentedControl/SegmentedControl";
+import SpeedDial from "../../../components/SpeedDial/SpeedDial";
 import { useAppSelector } from "../../../redux/hooks";
 import {
   type AccountDataKind,
@@ -242,7 +239,7 @@ function makeHandlingFeeChartOption(
   tradeRecords: TradeRecord[],
   handlingFeeDiscountRecords: HandlingFeeDiscount[],
   daysToShow: number,
-): EChartsOption {
+): ChartOption {
   const monthlyData = getMonthlyHandlingFeeData(
     tradeRecords,
     handlingFeeDiscountRecords,
@@ -261,7 +258,14 @@ function makeHandlingFeeChartOption(
         return `${param.name}<br/>${param.seriesName}: ${formatMoney(param.value)}`;
       },
     },
-    grid: { left: "3%", right: "4%", bottom: "3%", top: "10%", containLabel: true },
+    grid: {
+      left: "3%",
+      right: "4%",
+      bottom: "3%",
+      top: "10%",
+      outerBoundsMode: "same",
+      outerBoundsContain: "axisLabel",
+    },
     xAxis: {
       type: "category",
       data: months,

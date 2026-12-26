@@ -179,6 +179,28 @@ describe("return URL", () => {
     expectReturnUrlCleared();
   });
 
+  test("[ACCT-R18.24] loads that URL anew when the pages failed to download during the sign-in", async () => {
+    await openRecordsLoggedOut();
+    await goTo("/login");
+    await goToGoogle();
+    const exitCount = pageExits.length;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.doMock("../loggedInPages", () => {
+      throw new Error("Failed to fetch dynamically imported module");
+    });
+
+    await openUrl(`/login?${GOOGLE_RESULT}`);
+    await waitFor(() =>
+      expect(pageExits.slice(exitCount)).toEqual([
+        new URL("/records?sid=2330", window.location.origin).href,
+      ]),
+    );
+
+    vi.doUnmock("../loggedInPages");
+    await openUrl("/records?sid=2330");
+    await expectRecordsOf2330();
+  });
+
   test("[ACCT-R3.3] goes to the dashboard once 30 minutes have passed", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     await openRecordsLoggedOut();

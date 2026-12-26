@@ -1,6 +1,7 @@
 import { type ComponentPropsWithoutRef, type ReactNode, useId } from "react";
 
-import { LoadFailedRow, Skeleton } from "../../../components";
+import { LoadFailedRow } from "../../../components/EmptyState/EmptyState";
+import Skeleton from "../../../components/Skeleton/Skeleton";
 import type { FailedLoad } from "../../../redux/slices/LoadStatusSlice";
 import styles from "./Section.module.scss";
 

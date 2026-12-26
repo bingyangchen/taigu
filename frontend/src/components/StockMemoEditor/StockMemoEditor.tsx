@@ -1,12 +1,15 @@
 import { ChangeEvent, memo, useState } from "react";
 
-import { AutoResizeTextarea, BottomSheet, Button, Modal } from "../../components";
 import { useAppDispatch } from "../../redux/hooks";
 import { updateOrCreateMemo } from "../../redux/slices/MemoSlice";
 import { pushToast } from "../../redux/slices/ToastSlice";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { getLengthProblem } from "../../utils/text";
+import AutoResizeTextarea from "../AutoResizeTextarea/AutoResizeTextarea";
+import BottomSheet from "../BottomSheet/BottomSheet";
+import Button from "../Button/Button";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
+import Modal from "../Modal/Modal";
 import styles from "./StockMemoEditor.module.scss";
 
 const NOTE_MAX_LENGTH = 4096;

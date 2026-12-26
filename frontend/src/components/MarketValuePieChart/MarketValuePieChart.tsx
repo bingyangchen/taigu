@@ -1,8 +1,7 @@
-import type { EChartsOption } from "echarts";
-
 import { COLORS } from "../../styles/tokens";
 import { roundAmount } from "../../utils/amount";
 import Chart from "../Chart/Chart";
+import type { ChartOption } from "../Chart/echarts";
 
 interface Props {
   /** Null for a holding without a price, which gets no block (HOLD-R9). */
@@ -48,7 +47,7 @@ function EmptyRing() {
 function makeMarketValuePieChartOption(
   sidMarketValueMap: Props["sidMarketValueMap"],
   totalMarketValue: number,
-): EChartsOption {
+): ChartOption {
   const data = Object.entries(sidMarketValueMap)
     .flatMap(([name, value]) => (value === null ? [] : [{ name, value }]))
     .sort((a, b) => b.value - a.value);

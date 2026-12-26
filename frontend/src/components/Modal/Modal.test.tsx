@@ -15,16 +15,6 @@ import Modal from "./Modal";
 
 const user = userEvent.setup();
 
-// The components barrel loads the store, which this test does not need.
-vi.mock("../../components", () => ({
-  Button: (props: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button {...props} />
-  ),
-  RoundButton: (props: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-    <button {...props} />
-  ),
-}));
-
 let navigate: NavigateFunction = () => {};
 
 function NavigateCapture(): null {

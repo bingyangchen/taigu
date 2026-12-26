@@ -3,9 +3,9 @@ import { onTestFinished } from "vitest";
 /**
  * Records the URLs that the page sends the browser to, and keeps the test on its page:
  * by assigning `window.location`, such as Google's authorization page, by calling
- * `location.replace` or `location.reload`, which loads the current URL again, or by a
- * click on a link that the router leaves to the browser. A browser forwards the
- * assignment to `location.href`; under Vitest it would instead replace
+ * `location.assign`, `location.replace` or `location.reload`, which loads the current
+ * URL again, or by a click on a link that the router leaves to the browser. A browser
+ * forwards the assignment to `location.href`; under Vitest it would instead replace
  * `window.location` with the string, which breaks the router, and jsdom loads no other
  * page for the rest. Stops when the test ends.
  */
@@ -14,11 +14,11 @@ export function recordPageExits(): string[] {
   if (!descriptor?.configurable) throw new Error("window.location cannot be replaced");
   const location = window.location;
   const urls: string[] = [];
-  // An empty target, since a proxy cannot answer for `location`'s own `replace` and
-  // `reload`, which jsdom makes read-only.
+  // An empty target, since a proxy cannot answer for `location`'s own `assign`,
+  // `replace` and `reload`, which jsdom makes read-only.
   const recordedLocation = new Proxy({} as Location, {
     get: (_target, key) => {
-      if (key === "replace") {
+      if (key === "assign" || key === "replace") {
         return (url: string | URL) => {
           urls.push(String(url));
         };

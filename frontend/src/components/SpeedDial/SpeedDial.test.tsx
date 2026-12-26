@@ -1,23 +1,17 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import React from "react";
 import {
   MemoryRouter,
   type NavigateFunction,
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import SpeedDial from "./SpeedDial";
 
 const user = userEvent.setup();
-
-// The components barrel loads the store, which this test does not need.
-vi.mock("../../components", () => ({
-  Tooltip: ({ children }: { children: React.ReactNode }) => children,
-}));
 
 beforeEach(() => mockViewport(PHONE_PORTRAIT));
 

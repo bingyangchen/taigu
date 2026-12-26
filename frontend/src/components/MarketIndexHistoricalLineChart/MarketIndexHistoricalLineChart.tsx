@@ -1,8 +1,8 @@
-import type { EChartsOption } from "echarts";
 import { useMemo } from "react";
 
 import { formatIndexPoints } from "../../utils/marketIndex";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import type { ChartOption } from "../Chart/echarts";
 import {
   getPointedSymbolSize,
   LINE_AXIS_POINTER,
@@ -33,7 +33,7 @@ export function makeMarketIndexHistoricalChartOption(
   values: number[],
   previousValues: (number | null)[],
   isNarrowLayout: boolean,
-): EChartsOption {
+): ChartOption {
   const lineColor = getPeriodTrendColor(values);
   const areaGradient = makePeriodTrendAreaGradient(values);
   const minValue = Math.min(...values);

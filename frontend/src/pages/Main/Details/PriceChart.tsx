@@ -1,17 +1,16 @@
 import { type ReactNode, useMemo } from "react";
 
-import {
-  Button,
-  HistoricalPriceLineChart,
-  SegmentedControl,
-  SkeletonOverlay,
-  StockIntradayLineChart,
-} from "../../../components";
-import type { SegmentedControlOption } from "../../../components/SegmentedControl/SegmentedControl";
+import Button from "../../../components/Button/Button";
+import HistoricalPriceLineChart from "../../../components/HistoricalPriceLineChart/HistoricalPriceLineChart";
+import SegmentedControl, {
+  type SegmentedControlOption,
+} from "../../../components/SegmentedControl/SegmentedControl";
+import SkeletonOverlay from "../../../components/Skeleton/SkeletonOverlay";
 import {
   buildStockIntradayChartData,
   hasStockIntradayPlottedData,
 } from "../../../components/StockIntradayLineChart/stockIntradayChartData";
+import StockIntradayLineChart from "../../../components/StockIntradayLineChart/StockIntradayLineChart";
 import { formatStockChange } from "../../../components/stockPriceFormat";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import {

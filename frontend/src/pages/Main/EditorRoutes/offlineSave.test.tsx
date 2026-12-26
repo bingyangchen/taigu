@@ -2,7 +2,8 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { OfflineNotice, ToastList } from "../../../components";
+import OfflineNotice from "../../../components/OfflineNotice/OfflineNotice";
+import ToastList from "../../../components/ToastList/ToastList";
 import { store } from "../../../redux/store";
 import LocalDatabase from "../../../storage/localDatabase";
 import { getToasts } from "../../../testing/accountScreens";
