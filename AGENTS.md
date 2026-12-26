@@ -5,14 +5,13 @@
   - 長期可維護性
   - 安全性（包括系統本身的安全性，以及用戶資料的安全性）
   - 服務穩定性
-- 開發本專案時，請不要用「打補丁」的方式解決問題。遇到問題時，永遠都要去思考問題的根因，從根本解決問題。
+- 開發本專案時，請不要用打補丁或疊床架屋的方式解決問題。遇到問題時，永遠都要去思考問題的根因，從根本解決問題。
 - 如果既有的設計或實作不好，不要模仿也不要裝作沒看到，請提出來或動手把它變成理想的樣子。
 
 ## Spec-Driven Development
 
-本專案的開發流程採用 spec-driven development（SDD），相關規範詳見 `.agents/skills/sdd/SKILL.md`。修改這個 repo（程式碼、文件或設定）、讀 `docs/` 底下的文件，或是做產品與技術決策之前，請先啟用 `sdd` skill。
-
-絕對不要 push 到 `main`，也絕對不要 merge PR，PR 只能由人來 merge。
+- 本專案的開發流程採用 spec-driven development（SDD），相關規範詳見 `.agents/skills/sdd/SKILL.md`。修改這個 repo（程式碼、文件或設定）、讀 `docs/` 底下的文件，或是做產品與技術決策之前，請先啟用 `sdd` skill。
+- 絕對不要 push 到 `main`，也絕對不要 merge PR，PR 只能由人來 merge。
 
 ## 語言
 
@@ -24,7 +23,7 @@
 - 本機開發用的指令都寫在 @Makefile 裡。
 - 後端與前端的環境只存在 Docker 裡，所以不要直接在 host 上執行 `python`、`poetry` 或 `npm` 這類指令。
   - 要在哪個 container 裡執行，請看 `compose.dev.yaml`。
-  - Django management command 要用 container 裡的 Python 執行，不要用 `poetry run`，例如 `docker compose -f compose.dev.yaml exec api-server python manage.py migrate`。
+  - Django management command 要用 container 裡的 Python 執行，例如 `docker compose -f compose.dev.yaml exec api-server python manage.py migrate`。
 - 要新增、移除或升級 dependency 時，照 `docs/guides/development.md` 的「Dependency Management」做。
-- 在本機執行 development server 時，用 `https://local.taigu.tw` 開啟 web app，不要用 `http://localhost:3000`。
+- 本機 web app 的網址是 `https://local.taigu.tw`，不是 `http://localhost:{PORT}`。
 - 執行 `ruff format` 或 `ruff check` 時，一律加上 `--no-cache`，避免產生 cache。
