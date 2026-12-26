@@ -32,8 +32,7 @@ const AFTER_LOGIN_MODULE_PATTERN =
 
 /**
  * Fails the build when a module that only logged-in users need is in the files that
- * every page loads first. One import is enough to pull it in, and nothing else would
- * show it (architecture.md「前端的 Build」).
+ * every page loads first (architecture.md「前端的 Build」).
  */
 function checkFirstLoad(): Plugin {
   return {

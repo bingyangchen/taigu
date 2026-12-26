@@ -41,7 +41,7 @@
 
 1. 執行 `git worktree add ../taigu-before-0026 7d93aebc`，取出舊版的程式。
 2. 執行 `docker compose -f compose.dev.yaml stop frontend`。
-3. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview -v "$PWD/../taigu-before-0026/frontend/src:/app/src" frontend sh -c "npx vite build && npm run preview"`。這裡用 `npx vite build` 跳過型別檢查，因為舊版的測試檔有型別錯誤。這個 container 沿用 `frontend` 的 network alias，所以 reverse proxy 會把 `https://local.taigu.tw` 頁面的 request 轉給這個 container。
+3. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview -v "$PWD/../taigu-before-0026/frontend/src:/app/src" -v "$PWD/../taigu-before-0026/frontend/vite.config.ts:/app/vite.config.ts" frontend sh -c "npx vite build && npm run preview"`。這裡用 `npx vite build` 跳過型別檢查，因為舊版的測試檔有型別錯誤。這個 container 沿用 `frontend` 的 network alias，所以 reverse proxy 會把 `https://local.taigu.tw` 頁面的 request 轉給這個 container。
 4. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`。
 5. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`，讓 reverse proxy 連到新的 container。
 6. 開啟 `https://local.taigu.tw/login`。
@@ -50,7 +50,7 @@
 9. 開啟儀表板。
 10. 在 DevTools 的 Application > Cache Storage 確認 `api-cache-v2` 裡有 `/api/cash-dividends`。
 11. 執行 `docker stop taigu-preview`。
-12. 再執行一次步驟 3 的指令，但拿掉 `-v` 與它後面的路徑，改用目前的程式 build。
+12. 再執行一次步驟 3 的指令，但拿掉兩個 `-v` 與它們後面的路徑，改用目前的程式 build。
 13. 照步驟 4 與步驟 5 等 build 完成，再重新啟動 reverse proxy。
 14. 重新整理儀表板。
 15. 在 Application > Service workers 確認目前啟用的 `service-worker.js` 是新版。
