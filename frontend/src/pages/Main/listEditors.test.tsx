@@ -564,8 +564,8 @@ function mockDiscountRequests(): void {
     if (endpoint === "handling-fee/discount" && method === "post") {
       return { id: 99, ...JSON.parse(body as string) };
     }
-    if (endpoint.startsWith("handling-fee/discount/") && method === "put") {
-      return JSON.parse(body as string);
+    if (endpoint === "handling-fee/discount/7" && method === "put") {
+      return { ...septemberDiscount, ...JSON.parse(body as string) };
     }
     return {};
   });
