@@ -8,9 +8,7 @@ import { build } from "vite";
 
 const BUILD_DIR = path.resolve("build");
 
-// Inside this project, so that Node finds the packages the SSR bundle imports. If this were
-// in node_modules, a build in the dev container would create frontend/node_modules on the
-// host.
+// Inside this project, where Cloudflare Pages installs the packages the bundle imports.
 const SSR_DIR = path.join(BUILD_DIR, ".prerender");
 
 try {

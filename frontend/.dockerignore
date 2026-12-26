@@ -1,6 +1,5 @@
-# CI runs checks inside this image on the files copied into it, so let in every file that a
-# check needs. A missing one goes unnoticed in dev, where compose.dev.yaml mounts all of
-# frontend/.
+# A file left out of this list still works in dev, where compose.dev.yaml mounts all of
+# frontend/, but not in CI, which runs checks on the files copied into the image.
 *
 !package.json
 !package-lock.json

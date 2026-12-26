@@ -7,8 +7,6 @@ FROM node:${NODE_VERSION}-slim AS final
 
 # Install the packages in /node_modules instead of /app/node_modules, because
 # compose.dev.yaml mounts frontend/ on /app, which hides everything the image has there.
-# Code in /app still finds them, because Node also looks in the parent directories.
-#
 # Mounting a volume on /app/node_modules would also keep the packages visible, but Docker
 # would create an empty frontend/node_modules on the host as the volume's mount point.
 WORKDIR /
@@ -16,14 +14,9 @@ COPY package.json package-lock.json ./
 RUN npm install -g npm@11.5.2
 RUN npm ci
 
-# Without the two settings below, npm and Prettier would create /app/node_modules, which is
-# frontend/node_modules on the host.
-
-# Makes `npm install` only update package.json and the lock file. `make restart` then
-# rebuilds this image with the new packages.
+# Without these, npm and Prettier would create frontend/node_modules on the host, and Node
+# would use the packages npm installs there instead of the ones in this image.
 ENV NPM_CONFIG_PACKAGE_LOCK_ONLY=true
-
-# Where Prettier puts its cache directory, which it creates even when caching is off.
 ENV CACHE_DIR=/node_modules/.cache
 
 WORKDIR /app

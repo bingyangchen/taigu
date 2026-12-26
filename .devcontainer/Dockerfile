@@ -6,8 +6,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends gpg && \
     rm -rf /var/lib/apt/lists/*
 # Copied instead of installed, so that the versions of Node and npm are set only in
-# frontend/.node-version and frontend/Dockerfile, and the packages are the ones the
-# frontend container uses.
+# frontend/.node-version and frontend/Dockerfile.
 COPY --from=frontend /usr/local/bin/node /usr/local/bin/
 COPY --from=frontend /usr/local/lib/node_modules /usr/local/lib/node_modules
 COPY --from=frontend /node_modules /node_modules

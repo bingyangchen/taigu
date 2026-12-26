@@ -19,16 +19,14 @@ const browserToMinVersion = {
   ios: "16.4",
 };
 
-// The dev images install the packages in /node_modules, outside this directory; Cloudflare
-// Pages installs them inside it.
+// In /node_modules in the dev images, but inside this directory on Cloudflare Pages.
 const NODE_MODULES_DIR = path.resolve(
   createRequire(import.meta.url).resolve("vite/package.json"),
   "../..",
 );
 
 export default defineConfig({
-  // By default, Vite keeps its cache in node_modules in this directory. In dev, that would
-  // create frontend/node_modules on the host.
+  // Vite's default would create frontend/node_modules on the host in dev.
   cacheDir: path.join(NODE_MODULES_DIR, ".vite"),
   plugins: [
     react(),
@@ -86,8 +84,7 @@ export default defineConfig({
     port: 3000,
     strictPort: true,
 
-    // The browser loads the fonts from their package, and the dev server refuses to serve
-    // files outside this directory unless they are allowed.
+    // The browser loads the fonts from their package.
     fs: { allow: [".", NODE_MODULES_DIR] },
 
     // The reverse proxy forwards requests with its upstream name as the Host header.
