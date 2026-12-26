@@ -1,1280 +1,150 @@
-import { createSelector } from "@reduxjs/toolkit";
-import React, { memo, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useRef } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-import {
-  BottomSheet,
-  Button,
-  DollarSign,
-  HistoricalPriceLineChart,
-  InventoryHistogram,
-  LoadFailedRow,
-  Modal,
-  PageHeader,
-  PercentSign,
-  RoundButton,
-  SegmentedControl,
-  Skeleton,
-  SkeletonOverlay,
-  SpeedDial,
-  StockIntradayLineChart,
-  StockMemoEditor,
-} from "../../../components";
-import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
-import { formatMoney } from "../../../components/moneyFormat";
-import { formatSignedRate, roundRate } from "../../../components/rateFormat";
-import RippleButton from "../../../components/Ripple/RippleButton";
-import RippleLink from "../../../components/Ripple/RippleLink";
-import type { SegmentedControlOption } from "../../../components/SegmentedControl/SegmentedControl";
-import {
-  buildStockIntradayChartData,
-  hasStockIntradayPlottedData,
-} from "../../../components/StockIntradayLineChart/stockIntradayChartData";
-import {
-  formatPerShareAmount,
-  formatStockChange,
-  formatTrimmedStockPrice,
-} from "../../../components/stockPriceFormat";
+import { PageHeader, RoundButton } from "../../../components";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import {
   type AccountDataKind,
-  type FailedLoad,
-  type LoadStatus,
   useLoadStatus,
 } from "../../../redux/slices/LoadStatusSlice";
-import {
-  changeStockDetailChartMode,
-  type StockDetailChartMode,
-} from "../../../redux/slices/MainPageSlice";
-import {
-  addToFavorites,
-  fakeAddToFavorites,
-  fakeRemoveFromFavorites,
-  fetchCompanyInfo,
-  removeFromFavorites,
-} from "../../../redux/slices/MemoSlice";
-import {
-  fetchSingleStockHistoricalPrices,
-  fetchSingleStockInfo,
-  fetchSingleStockIntradayPrices,
-} from "../../../redux/slices/StockInfoSlice";
+import { addToFavorites, removeFromFavorites } from "../../../redux/slices/MemoSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
-import { selectAccountLedger } from "../../../redux/slices/TradeRecordSlice";
-import type { RootState } from "../../../redux/store";
-import { COLORS } from "../../../styles/tokens";
-import type { MarketTab, MaterialFact } from "../../../types";
-import { roundAmount } from "../../../utils/amount";
-import {
-  formatDateWithWeekday,
-  formatTaiwanDate,
-  formatTaiwanDateTime,
-  getTodayDateString,
-  parseDateTime,
-} from "../../../utils/date";
 import Env from "../../../utils/env";
 import {
-  calculateMarketValue,
-  DELISTED_TEXT,
-  HISTORY_RANGE_TO_DAYS,
-  HISTORY_RANGE_TO_NAME,
-  HISTORY_RANGES,
-  isDelisted,
-  makeDailyHistory,
-  makeVisibleMarketSids,
-} from "../../../utils/market";
-import {
   CAN_HOVER_QUERY,
-  makeWidthAtLeastQuery,
   useIsNarrowLayout,
   useMediaQuery,
 } from "../../../utils/mediaQuery";
-import { useMarketRefreshAfterRestore } from "../../../utils/network";
-import { splitHeldShares } from "../../../utils/recordEditor";
 import { navigateBack } from "../../../utils/router";
-import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
-import { useLatestRef } from "../../../utils/useLatestRef";
-import { useMergedState } from "../../../utils/useMergedState";
-import { calculateXirr } from "../../../utils/xirr";
-import { formatVolumeLots } from "../Market/marketRow";
+import { useHasChanged } from "../../../utils/useHasChanged";
 import styles from "./Details.module.scss";
+import StockContent from "./StockContent";
+import { useStockSwipe } from "./useStockSwipe";
+import { type StockSwitching, useStockSwitching } from "./useStockSwitching";
 
-const HISTORY_RANGE_OPTIONS: SegmentedControlOption[] = HISTORY_RANGES.map((range) => ({
-  label: range,
-  value: range,
-}));
-const CHART_MODE_OPTIONS: SegmentedControlOption[] = [
-  { label: "今日", value: "intraday" },
-  ...HISTORY_RANGE_OPTIONS,
-];
-
-/** Leaves the user's choice as it is, so the next stock that is not delisted shows it. */
-function getShownChartMode(
-  chosenMode: StockDetailChartMode,
-  isStockDelisted: boolean,
-): StockDetailChartMode {
-  return isStockDelisted && chosenMode === "intraday" ? "1M" : chosenMode;
-}
-
-const selectNavigableSids = createSelector(
-  [
-    (_state: RootState, tab: MarketTab) => tab,
-    (_state: RootState, _tab: MarketTab, searchText: string) => searchText,
-    (state: RootState, tab: MarketTab) => state.mainPage.marketTabToSort[tab],
-    selectAccountLedger,
-    (state: RootState) => state.memo.favorites,
-    (state: RootState) => state.stockInfo.sidStockInfoMap,
-    (state: RootState) => state.cashDividend.cashDividendRecords,
-    (_state: RootState, _tab: MarketTab, _searchText: string, xirrDate?: string) =>
-      xirrDate,
-  ],
-  (
-    tab,
-    searchText,
-    sort,
-    { sidInventoryMap, sidSharesMap, sidTradeRecordsMap },
-    favorites,
-    sidStockInfoMap,
-    cashDividendRecords,
-  ) =>
-    makeVisibleMarketSids({
-      tab,
-      searchText,
-      sort,
-      sidInventoryMap,
-      sidSharesMap,
-      favorites,
-      sidStockInfoMap,
-      sidTradeRecordsMap,
-      cashDividendRecords,
-    }),
-  { memoizeOptions: { maxSize: 2 } },
-);
-
-const NO_SIDS: string[] = [];
-
-/**
- * The market tab's list that the user steps through (STOCK-R16): the searched list, or
- * the whole list when the searched one has left out the current stock. The selector
- * memoizes both, so the same list comes back until the tab's data changes.
- */
-function getNavigableSids(
-  rootState: RootState,
-  stockListTab: MarketTab | null,
-  sid: string,
-): string[] {
-  if (!stockListTab) return NO_SIDS;
-  const { marketSearchText, marketTabToSort } = rootState.mainPage;
-  const xirrDate =
-    marketTabToSort[stockListTab].key === "xirr" ? getTodayDateString() : undefined;
-  const sids = selectNavigableSids(rootState, stockListTab, marketSearchText, xirrDate);
-  if (sids.includes(sid) || !marketSearchText.trim()) return sids;
-  return selectNavigableSids(rootState, stockListTab, "", xirrDate);
-}
-
-interface DetailsState {
-  activeModalName: "updateOrCreateNote" | null;
-  switchDirection: SwitchDirection | null;
-  activeMaterialFact: MaterialFact | null;
-
-  // STOCK-R10: whether the company block lists every material fact, not only the
-  // newest three.
-  areAllMaterialFactsShown: boolean;
-  didStockInfoFail: boolean;
-}
-
-const INITIAL_STATE: DetailsState = {
-  activeModalName: null,
-  switchDirection: null,
-  activeMaterialFact: null,
-  areAllMaterialFactsShown: false,
-  didStockInfoFail: false,
-};
-
-type SwitchDirection = "prev" | "next";
-
-type Swipe = {
-  startX: number;
-  startY: number;
-  axis: "horizontal" | "vertical" | null;
-  direction: SwitchDirection | null;
-};
-
-const SWITCHING_THRESHOLD = 85;
-
-const RECENT_MATERIAL_FACT_COUNT = 3;
-
-function makeSwipe(startX: number, startY: number): Swipe {
-  return { startX, startY, axis: null, direction: null };
-}
-
-// STOCK-R6: the summary waits for both the trade records and the cash dividend records.
-const RECORDS_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
-const TRADE_PLANS_DATA_KINDS: AccountDataKind[] = ["tradePlans"];
 const FAVORITES_DATA_KINDS: AccountDataKind[] = ["favorites"];
 
+/**
+ * The stock details page: the header, which stays while the user steps through the
+ * market tab's list (STOCK-R16), above the content of the current stock.
+ */
 function Details() {
-  const params = useParams();
+  const sid = useParams().sid ?? "";
   const location = useLocation();
   const navigate = useNavigate();
   const isNarrowLayout = useIsNarrowLayout();
   const canHover = useMediaQuery(CAN_HOVER_QUERY);
-  const sid = params.sid ?? "";
-  const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener(sid);
-  const [, , routeTab, routeSid] = location.pathname.split("/");
-  const stockListTab: MarketTab | null =
-    routeSid && (routeTab === "holding" || routeTab === "favorites") ? routeTab : null;
-  const navigableSids = useAppSelector((rootState) =>
-    getNavigableSids(rootState, stockListTab, sid),
+  const stockName = useAppSelector(
+    (rootState) => rootState.stockInfo.sidStockInfoMap[sid]?.name,
   );
-  const stockIndex = navigableSids.indexOf(sid);
-  const previousStockSid = stockIndex >= 0 ? navigableSids[stockIndex - 1] : undefined;
-  const nextStockSid = stockIndex >= 0 ? navigableSids[stockIndex + 1] : undefined;
-  const stockInfo = useAppSelector(
-    (rootState) => rootState.stockInfo.sidStockInfoMap[sid],
+  const switching = useStockSwitching(sid);
+  const { swipeHandlers, pendingDirection } = useStockSwipe((direction) =>
+    switching?.switchStock(direction),
   );
-  const intradayPrices = useAppSelector(
-    (rootState) => rootState.stockInfo.sidIntradayPricesMap[sid],
-  );
-  const historicalPrices = useAppSelector(
-    (rootState) => rootState.stockInfo.sidHistoricalPricesMap[sid],
-  );
-  const intradayPricesStatus = useAppSelector(
-    (rootState) => rootState.stockInfo.sidIntradayPricesStatusMap[sid],
-  );
-  const historicalPricesStatus = useAppSelector(
-    (rootState) => rootState.stockInfo.sidHistoricalPricesStatusMap[sid],
-  );
-  const hasHistoricalPrices = useAppSelector(
-    (rootState) => rootState.stockInfo.sidHasHistoricalPricesMap[sid] ?? false,
-  );
-  const accountLedger = useAppSelector(selectAccountLedger);
-  const inventory = accountLedger.sidInventoryMap[sid];
-  const shares = accountLedger.sidSharesMap[sid] ?? 0;
-  const tradeRecords = accountLedger.sidTradeRecordsMap[sid];
-  const cashInvested = accountLedger.sidCashInvestedMap[sid];
-  const realizedGain = accountLedger.sidGainMap[sid];
-  const recordsLoad = useLoadStatus(RECORDS_DATA_KINDS);
-  const recordsStatus = recordsLoad.status;
-  const tradePlansLoad = useLoadStatus(TRADE_PLANS_DATA_KINDS);
-  const tradePlansStatus = tradePlansLoad.status;
-  const cashDividendRecords = useAppSelector(
-    (rootState) => rootState.cashDividend.cashDividendRecords,
-  );
-  const sidTotalCashDividendMap = useAppSelector(
-    (rootState) => rootState.cashDividend.sidTotalCashDividendMap,
-  );
-  const companyInfo = useAppSelector(
-    (rootState) => rootState.memo.sidCompanyInfoMap[sid],
-  );
-  const companyInfoRequestStatus = useAppSelector(
-    (rootState) => rootState.memo.sidCompanyInfoStatusMap[sid],
-  );
-  const favorites = useAppSelector((rootState) => rootState.memo.favorites);
-  const favoritesStatus = useLoadStatus(FAVORITES_DATA_KINDS).status;
-  const tradePlans = useAppSelector((rootState) => rootState.tradePlan.tradePlans);
-  const subscription = useAppSelector((rootState) => rootState.account.subscription);
-  const isStockDelisted = isDelisted(stockInfo);
-  const stockDetailChartMode = getShownChartMode(
-    useAppSelector((rootState) => rootState.mainPage.stockDetailChartMode),
-    isStockDelisted,
-  );
-  const inventoryHistogram = useMemo(
-    () => inventory && <InventoryHistogram lots={inventory} />,
-    [inventory],
-  );
-  const marketValue = useMemo(
-    () => calculateMarketValue(stockInfo, shares),
-    [stockInfo, shares],
-  );
-  const xirr = useMemo(
-    () =>
-      calculateXirr(
-        tradeRecords ?? [],
-        [],
-        cashDividendRecords.filter((record) => record.sid === sid),
-        marketValue,
-      ),
-    [tradeRecords, cashDividendRecords, sid, marketValue],
-  );
-  const today = getTodayDateString();
-  const stockPriceHistory = useMemo(
-    () =>
-      stockDetailChartMode === "intraday"
-        ? null
-        : makeDailyHistory(
-            historicalPrices?.daily,
-            HISTORY_RANGE_TO_DAYS[stockDetailChartMode],
-            today,
-          ),
-    [historicalPrices, stockDetailChartMode, today],
-  );
-  const isWaitingIntradayPrices = intradayPricesStatus === "loading";
-  const isWaitingHistoricalPrices = historicalPricesStatus === "loading";
-  const intradayChartData = useMemo(
-    () => intradayPrices && buildStockIntradayChartData(intradayPrices),
-    [intradayPrices],
-  );
-  const dispatch = useAppDispatch();
-  const [state, setState, runAfterCommitCallbacks] =
-    useMergedState<DetailsState>(INITIAL_STATE);
-  const isTwoColumnLayout =
-    useMediaQuery(makeWidthAtLeastQuery("2xl")) && !isNarrowLayout;
-  const companyNameRef = useRef<HTMLHeadingElement>(null);
-  const materialFactListRef = useRef<HTMLDivElement>(null);
-  const priceChartRef = useRef<HTMLDivElement>(null);
-  const inventoryHistogramRef = useRef<HTMLDivElement>(null);
-
-  // STOCK-R16: a swipe that starts on a rendered ECharts chart, including the
-  // placeholder drawn while closes load, never switches stocks, so the user can move
-  // the tooltip. Empty states and the loading skeleton render no chart and still
-  // switch.
-  const isTouchFromChartRef = useRef(false);
-
-  // The swipe's progress lives in a ref so that only a change of direction, which the
-  // hint icons draw, renders the page again.
-  const swipeRef = useRef<Swipe>(makeSwipe(0, 0));
-  const fetchStockInfoTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // Not the store's request status: MKT-R12 fetches the closes again on every stay.
-  const historicalPricesFetchedSidRef = useRef<string | null>(null);
-  const isUnmountedRef = useRef(false);
-
-  const fetchChartPrices = (chartSid: string): void => {
-    if (latestRenderRef.current.stockDetailChartMode === "intraday") {
-      dispatch(fetchSingleStockIntradayPrices(chartSid));
-      return;
-    }
-    if (historicalPricesFetchedSidRef.current === chartSid) return;
-    void dispatch(
-      fetchSingleStockHistoricalPrices({ sid: chartSid, frequency: "DAILY" }),
-    ).then((action) => {
-      if (
-        fetchSingleStockHistoricalPrices.fulfilled.match(action) &&
-        !isUnmountedRef.current &&
-        chartSid === latestRenderRef.current.sid
-      ) {
-        historicalPricesFetchedSidRef.current = chartSid;
-      }
-    });
-  };
-
-  const startFetchStockInfoTimer = (timerSid: string): void => {
-    if (fetchStockInfoTimerRef.current) {
-      clearInterval(fetchStockInfoTimerRef.current);
-      fetchStockInfoTimerRef.current = null;
-    }
-    fetchStockInfoTimerRef.current = setInterval(
-      () => refreshStockInfo(timerSid),
-      latestRenderRef.current.subscription.market_refresh_interval_seconds * 1000,
-    );
-  };
-
-  const refreshStockInfo = (refreshedSid: string): void => {
-    dispatch(fetchSingleStockInfo(refreshedSid))
-      .unwrap()
-      .then(() => {
-        if (refreshedSid === latestRenderRef.current.sid) {
-          setState({ didStockInfoFail: false });
-        }
-      })
-      .catch(() => {
-        if (refreshedSid === latestRenderRef.current.sid) {
-          setState({ didStockInfoFail: true });
-        }
-      });
-    fetchChartPrices(refreshedSid);
-  };
-
-  useMarketRefreshAfterRestore(() => {
-    // Before the timer starts, the page is still loading the stock for the first time.
-    if (!fetchStockInfoTimerRef.current) return;
-    const { sid: currentSid } = latestRenderRef.current;
-    refreshStockInfo(currentSid);
-    startFetchStockInfoTimer(currentSid);
-  });
-
-  const loadStockDetail = (loadedSid: string): void => {
-    const isStale = (): boolean =>
-      isUnmountedRef.current || loadedSid !== latestRenderRef.current.sid;
-    dispatch(fetchSingleStockInfo(loadedSid))
-      .unwrap()
-      .then(() => {
-        if (isStale()) return;
-        setState({ didStockInfoFail: false });
-      })
-      .catch(() => {
-        if (!isStale()) setState({ didStockInfoFail: true });
-      });
-    latestRenderRef.current.fetchChartPrices(loadedSid);
-    dispatch(fetchCompanyInfo(loadedSid));
-    latestRenderRef.current.startFetchStockInfoTimer(loadedSid);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>): void => {
-    // A second finger keeps the first finger's classification.
-    if (e.touches.length === 1) {
-      const chart =
-        e.target instanceof Element ? e.target.closest(".echarts-for-react") : null;
-      isTouchFromChartRef.current = [priceChartRef, inventoryHistogramRef].some(
-        (chartRef) => chartRef.current?.contains(chart) ?? false,
-      );
-    }
-    if (isTouchFromChartRef.current) return;
-    const touch = e.touches[0];
-    if (e.touches.length === 1) {
-      swipeRef.current = makeSwipe(touch.clientX, touch.clientY);
-    } else {
-      Object.assign(swipeRef.current, { startX: touch.clientX, startY: touch.clientY });
-    }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>): void => {
-    if (isTouchFromChartRef.current) return;
-    const swipe = swipeRef.current;
-    const touch = e.changedTouches[0];
-    const diffX = touch.clientX - swipe.startX;
-    if (swipe.axis === null) {
-      if (Math.abs(touch.clientY - swipe.startY) > DRAG_MIN_DISTANCE) {
-        swipe.axis = "vertical";
-      } else if (Math.abs(diffX) > DRAG_MIN_DISTANCE) swipe.axis = "horizontal";
-      return;
-    }
-    if (swipe.axis === "vertical") return;
-
-    let direction: SwitchDirection | null = null;
-    if (diffX <= -SWITCHING_THRESHOLD) direction = "next";
-    else if (diffX >= SWITCHING_THRESHOLD) direction = "prev";
-    if (direction === swipe.direction) return;
-    swipe.direction = direction;
-    setState({ switchDirection: direction });
-  };
-
-  const switchToStock = (targetSid: string | undefined): void => {
-    if (!targetSid) return;
-    const path = location.pathname
-      .replace(/\/+$/, "")
-      .replace(/\/[^/]+$/, `/${targetSid}`);
-    navigate(path, { replace: true });
-  };
-
-  const endSwipe = (): SwitchDirection | null => {
-    const { direction } = swipeRef.current;
-    swipeRef.current = makeSwipe(0, 0);
-    if (direction) setState({ switchDirection: null });
-    return direction;
-  };
-
-  const handleTouchEnd = (): void => {
-    if (isTouchFromChartRef.current) return;
-    const direction = endSwipe();
-    if (direction === "next") switchToStock(nextStockSid);
-    else if (direction === "prev") switchToStock(previousStockSid);
-  };
-
-  const swipeHandlers = stockListTab
-    ? {
-        onTouchStartCapture: handleTouchStart,
-        onTouchMoveCapture: handleTouchMove,
-        onTouchEndCapture: handleTouchEnd,
-        onTouchCancelCapture: endSwipe,
-      }
-    : {};
-
-  // Timers and request callbacks, which are set up once, act on the props and state of
-  // the latest render.
-  const latestRenderRef = useLatestRef({
-    sid,
-    stockInfo,
-    inventory,
-    tradeRecords,
-    cashDividendRecords,
-    stockDetailChartMode,
-    subscription,
-    state,
-    fetchChartPrices,
-    startFetchStockInfoTimer,
-    loadStockDetail,
-  });
-
-  useLayoutEffect(() => {
-    // Fast Refresh and StrictMode run the cleanup below and then this effect again on
-    // the same component, so the flag has to be cleared here as well.
-    isUnmountedRef.current = false;
-    const latest = latestRenderRef.current;
-    latest.loadStockDetail(latest.sid);
-    return () => {
-      isUnmountedRef.current = true;
-      if (fetchStockInfoTimerRef.current) {
-        clearInterval(fetchStockInfoTimerRef.current);
-        fetchStockInfoTimerRef.current = null;
-      }
-    };
-  }, [latestRenderRef]);
-
-  const lastCommitRef = useRef({ sid, stockDetailChartMode });
-  useLayoutEffect(() => {
-    const previous = lastCommitRef.current;
-    lastCommitRef.current = { sid, stockDetailChartMode };
-
-    if (previous.sid !== sid) {
-      if (fetchStockInfoTimerRef.current) {
-        clearInterval(fetchStockInfoTimerRef.current);
-        fetchStockInfoTimerRef.current = null;
-      }
-      historicalPricesFetchedSidRef.current = null;
-      setState(
-        {
-          activeMaterialFact: null,
-          areAllMaterialFactsShown: false,
-          didStockInfoFail: false,
-        },
-        () => {
-          const latest = latestRenderRef.current;
-          latest.loadStockDetail(latest.sid);
-        },
-      );
-      return;
-    }
-    if (previous.stockDetailChartMode !== stockDetailChartMode) fetchChartPrices(sid);
-  });
-
-  // A class component runs its setState callbacks after componentDidUpdate, so this
-  // effect comes after the ones above.
-  useLayoutEffect(runAfterCommitCallbacks);
-
-  // HOLD-R1: only a holding has shares in its inventory.
-  const hasInventory = inventory !== undefined;
-  const fluctPrice = stockInfo?.fluct_price || 0;
-  const fluctPriceClass = `${styles.price_fluctuation} ${
-    styles[isStockDelisted ? "gray" : getTone(fluctPrice)]
-  }`;
-  const fluctPriceString = isStockDelisted
-    ? DELISTED_TEXT
-    : formatStockChange(fluctPrice, (stockInfo?.close ?? 0) - fluctPrice);
-  const tradeVolumeText = formatVolumeLots(stockInfo?.quantity ?? 0);
-  const shownCashInvested = roundAmount(cashInvested ?? 0);
-  const averageCostText: React.ReactNode = hasInventory ? (
-    <>
-      <DollarSign />
-      {formatPerShareAmount((cashInvested ?? 0) / shares)}
-    </>
-  ) : (
-    "--"
-  );
-  // The colors follow the shown, rounded values, so a value shown as 0 stays neutral.
-  const shownGain = roundAmount(
-    (realizedGain ?? 0) + (sidTotalCashDividendMap[sid] || 0),
-  );
-  const shownXirr = xirr === null ? null : roundRate(xirr);
-  const heldShares = splitHeldShares(shares);
-  const summaryRows: { label: string; value: React.ReactNode; tone?: Tone }[] = [
-    {
-      label: "市值",
-      value:
-        marketValue === null ? (
-          "--"
-        ) : (
-          <>
-            <DollarSign />
-            {roundAmount(marketValue).toLocaleString()}
-          </>
-        ),
-    },
-    {
-      label: "現金投入",
-      value: (
-        <>
-          <DollarSign />
-          {shownCashInvested.toLocaleString()}
-        </>
-      ),
-    },
-    {
-      label: "庫存",
-      value: (
-        <>
-          {heldShares.value}
-          <span className={styles.summary_unit}>{heldShares.unit}</span>
-        </>
-      ),
-    },
-    { label: "平均成本", value: averageCostText },
-    {
-      label: "實現損益",
-      value: formatMoney(shownGain, { signed: true }),
-      tone: getTone(shownGain),
-    },
-    {
-      label: "年化報酬率",
-      value:
-        shownXirr === null ? (
-          "--"
-        ) : (
-          <>
-            {formatSignedRate(shownXirr)}
-            <PercentSign />
-          </>
-        ),
-      tone: shownXirr === null ? undefined : getTone(shownXirr),
-    },
-  ];
-
-  // STOCK-R6: the unrealized gain of a holding, "--" until the stock has a price.
-  const unrealizedGain =
-    marketValue === null ? null : marketValue - (cashInvested ?? 0);
-  const shownUnrealizedGain =
-    unrealizedGain === null ? null : roundAmount(unrealizedGain);
-  const unrealizedRate =
-    unrealizedGain === null || !cashInvested
-      ? null
-      : roundRate(unrealizedGain / cashInvested);
-
-  const tradeRecordCount = (tradeRecords ?? []).length;
-  const cashDividendRecordCount = cashDividendRecords.filter(
-    (record) => record.sid === sid,
-  ).length;
-  const recordCount = tradeRecordCount + cashDividendRecordCount;
-  const hasAnyRecord = recordCount > 0;
-  const tradePlanCount = tradePlans.filter((plan) => plan.sid === sid).length;
-
-  // STOCK-R9: data from an earlier request stays shown; a stock the backend has no
-  // data for has loaded too, with nothing to list.
-  const companyStatus: LoadStatus =
-    companyInfo || companyInfoRequestStatus === "succeeded"
-      ? "ready"
-      : companyInfoRequestStatus === "failed"
-        ? "failed"
-        : "loading";
-  const sortedMaterialFacts: MaterialFact[] = [
-    ...(companyInfo?.material_facts || []),
-  ].sort(
-    (a, b) =>
-      parseDateTime(b.date_time).getTime() - parseDateTime(a.date_time).getTime(),
-  );
-  const shownMaterialFacts = state.areAllMaterialFactsShown
-    ? sortedMaterialFacts
-    : sortedMaterialFacts.slice(0, RECENT_MATERIAL_FACT_COUNT);
-  const note = companyInfo?.note ?? "";
-
-  // STOCK-R19: a chart that has drawn the stock's prices keeps them when a later
-  // fetch fails.
-  const didChartFail =
-    stockDetailChartMode === "intraday"
-      ? intradayPricesStatus === "failed" && intradayPrices === undefined
-      : historicalPricesStatus === "failed" && !hasHistoricalPrices;
-  const historicalChartDateCount = stockPriceHistory?.dates.length ?? 0;
-  const showHistoricalPriceEmptyState =
-    historicalPricesStatus === "ready" && historicalChartDateCount === 0;
-  const showIntradayEmptyState =
-    !isWaitingIntradayPrices &&
-    !didChartFail &&
-    (intradayPrices === undefined || !hasStockIntradayPlottedData(intradayPrices));
-  const showChartLoadingState =
-    stockDetailChartMode === "intraday"
-      ? isWaitingIntradayPrices &&
-        (intradayPrices === undefined || !hasStockIntradayPlottedData(intradayPrices))
-      : isWaitingHistoricalPrices && historicalChartDateCount === 0;
-  const isFavorite = favorites.includes(sid);
-  const hasStockSwitch = Boolean(stockListTab) && (!isNarrowLayout || canHover);
-
-  const handleChartModeChange = (value: string): void => {
-    dispatch(changeStockDetailChartMode(value as StockDetailChartMode));
-  };
-  const goBack = (): void => {
-    navigateBack({ location, navigate }, `${Env.frontendRootPath}market`);
-  };
-  const changeFavStatus = (): void => {
-    if (isFavorite) {
-      dispatch(fakeRemoveFromFavorites(sid));
-      dispatch(removeFromFavorites(sid))
-        .unwrap()
-        .catch(() => {
-          dispatch(fakeAddToFavorites(sid));
-          dispatch(pushToast({ type: "error", text: "關注更新失敗，請稍後再試。" }));
-        });
-    } else {
-      dispatch(fakeAddToFavorites(sid));
-      dispatch(addToFavorites(sid))
-        .unwrap()
-        .catch(() => {
-          dispatch(fakeRemoveFromFavorites(sid));
-          dispatch(pushToast({ type: "error", text: "關注更新失敗，請稍後再試。" }));
-        });
-    }
-  };
-  const createTradeRecord = (): void => openAddOrSearch("createTradeRecord");
-  // The company data's blocks show their skeleton while the retry runs.
-  const companyInfoFailure: FailedLoad = {
-    isRetrying: false,
-    retry: () => void dispatch(fetchCompanyInfo(sid)),
-  };
-  const closeMaterialFact = (): void => setState({ activeMaterialFact: null });
-
-  const renderLoadError = (text: string, failure: FailedLoad): React.ReactNode => (
-    <LoadFailedRow
-      className={styles.load_error}
-      message={<span>{text}</span>}
-      failure={failure}
-    />
-  );
-
-  const rangeCaption: React.ReactNode = (() => {
-    if (stockDetailChartMode === "intraday") return <span>今日走勢</span>;
-    // STOCK-R5: the change from the chart's first point to its last one.
-    if (didChartFail || !stockPriceHistory || historicalChartDateCount === 0) {
-      return null;
-    }
-    const { values } = stockPriceHistory;
-    const first = values[0];
-    const change = Math.round((values[values.length - 1] - first) * 100) / 100;
-    return (
-      <>
-        <span>{HISTORY_RANGE_TO_NAME[stockDetailChartMode]}</span>
-        <span className={`${styles.price_fluctuation} ${styles[getTone(change)]}`}>
-          {formatStockChange(change, first)}
-        </span>
-      </>
-    );
-  })();
-  const chartControls = (
-    <div className={styles.chart_controls}>
-      <SegmentedControl
-        label="走勢區間"
-        options={isStockDelisted ? HISTORY_RANGE_OPTIONS : CHART_MODE_OPTIONS}
-        value={stockDetailChartMode}
-        onChange={handleChartModeChange}
-      />
-    </div>
-  );
-
-  const heroSection = (
-    <section
-      key="hero"
-      className={`${styles.block} ${styles.hero_block}`}
-      aria-labelledby="stockDetailsCompanyName"
-    >
-      <div className={styles.stock_info}>
-        <div className={styles.stock_heading}>
-          <h1
-            ref={companyNameRef}
-            id="stockDetailsCompanyName"
-            className={styles.company_name}
-          >
-            {stockInfo?.name || sid}
-          </h1>
-          <div className={styles.sid}>{sid}</div>
-        </div>
-        {stockInfo ? (
-          <div className={styles.price}>
-            <DollarSign />
-            {formatTrimmedStockPrice(stockInfo.close)}
-          </div>
-        ) : (
-          <Skeleton className={styles.price_skeleton} />
-        )}
-        <div className={styles.price_meta}>
-          <span className={fluctPriceClass}>{fluctPriceString}</span>
-          <span className={styles.trade_quantity}>成交 {tradeVolumeText} 張</span>
-        </div>
-        {stockInfo && (
-          <div className={styles.quote_date}>
-            行情日期{" "}
-            {stockInfo.date === null ? (
-              "--"
-            ) : (
-              <time dateTime={stockInfo.date}>
-                {formatDateWithWeekday(stockInfo.date)}
-              </time>
-            )}
-          </div>
-        )}
-      </div>
-      <div className={styles.chart_caption}>{rangeCaption}</div>
-      {!isNarrowLayout && chartControls}
-      <div
-        className={styles.historical_price_chart_container}
-        ref={priceChartRef}
-        aria-label={
-          stockDetailChartMode === "intraday"
-            ? "今日走勢"
-            : `${HISTORY_RANGE_TO_NAME[stockDetailChartMode]}收盤價走勢`
-        }
-      >
-        {showChartLoadingState && <SkeletonOverlay className={styles.chart_overlay} />}
-        <div key={stockDetailChartMode} className={styles.chart_panel}>
-          {didChartFail ? (
-            <div className={styles.empty_chart} role="status">
-              <div>無法取得走勢</div>
-              <span>可能是網路或服務暫時出了問題。</span>
-              <Button
-                type="button"
-                variant="primary"
-                size="l"
-                className={styles.chart_retry_button}
-                onClick={() => fetchChartPrices(sid)}
-              >
-                重試
-              </Button>
-            </div>
-          ) : stockDetailChartMode === "intraday" ? (
-            showIntradayEmptyState ? (
-              <div className={styles.empty_chart}>
-                <div>盤中尚未有成交資料</div>
-                <span>開盤後會顯示今日走勢。</span>
-              </div>
-            ) : (
-              intradayChartData && (
-                <StockIntradayLineChart
-                  data={intradayChartData}
-                  prevClosePrice={intradayPrices?.yesterday_price ?? 0}
-                />
-              )
-            )
-          ) : showHistoricalPriceEmptyState ? (
-            <div className={styles.empty_chart}>
-              <div>目前沒有歷史價格資料</div>
-              <span>稍後更新後會顯示走勢圖。</span>
-            </div>
-          ) : (
-            stockPriceHistory && (
-              <HistoricalPriceLineChart
-                dates={stockPriceHistory.dates}
-                values={stockPriceHistory.values}
-                previousValues={stockPriceHistory.previousValues}
-                isWaiting={isWaitingHistoricalPrices}
-              />
-            )
-          )}
-        </div>
-      </div>
-      {isNarrowLayout && chartControls}
-    </section>
-  );
-
-  const summaryContent: React.ReactNode = (() => {
-    if (recordsStatus === "loading") {
-      return <Skeleton className={styles.block_skeleton} />;
-    }
-    if (recordsLoad.failure) {
-      return renderLoadError("無法取得你的紀錄。", recordsLoad.failure);
-    }
-    if (!hasAnyRecord) {
-      return (
-        <div className={styles.summary_empty}>
-          <span>你還沒有這檔股票的交易紀錄。</span>
-          <Button variant="primary_fill" size="l" onClick={createTradeRecord}>
-            新增交易紀錄
-          </Button>
-        </div>
-      );
-    }
-    return (
-      <>
-        {hasInventory && (
-          <div className={styles.summary_lead}>
-            <div className={styles.summary_lead_label}>未實現損益</div>
-            <div className={styles.summary_lead_value}>
-              <span
-                className={
-                  shownUnrealizedGain === null
-                    ? undefined
-                    : styles[getTone(shownUnrealizedGain)]
-                }
-              >
-                {shownUnrealizedGain === null
-                  ? "--"
-                  : formatMoney(shownUnrealizedGain, { signed: true })}
-              </span>
-              <span
-                className={`${styles.summary_lead_rate} ${
-                  unrealizedRate === null ? "" : styles[getTone(unrealizedRate)]
-                }`}
-              >
-                {unrealizedRate === null
-                  ? "--"
-                  : `${formatSignedRate(unrealizedRate)}%`}
-              </span>
-            </div>
-          </div>
-        )}
-        <div className={styles.investment_info}>
-          {summaryRows.map((row) => (
-            <div className={styles.summary_row} key={row.label}>
-              <span className={styles.upper}>{row.label}</span>
-              <span className={`${styles.lower} ${row.tone ? styles[row.tone] : ""}`}>
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </div>
-      </>
-    );
-  })();
-  const summarySection = (
-    <section
-      key="summary"
-      className={`${styles.block} ${styles.summary_block}`}
-      aria-labelledby="stockDetailsSummaryTitle"
-    >
-      <div className={styles.section_header}>
-        <h2 id="stockDetailsSummaryTitle" className={styles.section_title}>
-          投資摘要
-        </h2>
-      </div>
-      {summaryContent}
-    </section>
-  );
-
-  const inventorySection = hasInventory && (
-    <section
-      key="inventory"
-      className={`${styles.block} ${styles.inventory_block}`}
-      aria-labelledby="stockDetailsInventoryTitle"
-    >
-      <div className={styles.section_header}>
-        <h2 id="stockDetailsInventoryTitle" className={styles.section_title}>
-          庫存分佈
-        </h2>
-      </div>
-      <div className={styles.inventory_histogram_container} ref={inventoryHistogramRef}>
-        {inventoryHistogram}
-      </div>
-    </section>
-  );
-
-  const countSkeleton = <Skeleton className={styles.count_skeleton} />;
-  const recordCountText: React.ReactNode =
-    recordsStatus === "loading"
-      ? countSkeleton
-      : recordsStatus === "failed"
-        ? "無法取得"
-        : hasAnyRecord
-          ? `${recordCount} 筆`
-          : "尚無紀錄";
-  const tradePlanCountText: React.ReactNode =
-    tradePlansStatus === "loading"
-      ? countSkeleton
-      : tradePlansStatus === "failed"
-        ? "無法取得"
-        : tradePlanCount > 0
-          ? `${tradePlanCount} 個`
-          : "尚無計畫";
-  const recordsSection = (
-    <section
-      key="records"
-      className={`${styles.block} ${styles.action_block}`}
-      aria-labelledby="stockDetailsRecordsTitle"
-    >
-      <div className={styles.section_header}>
-        <h2 id="stockDetailsRecordsTitle" className={styles.section_title}>
-          紀錄與計畫
-        </h2>
-      </div>
-      <div className={styles.link_list}>
-        <RippleLink
-          to={`${Env.frontendRootPath}records?sid=${sid}`}
-          className={styles.link_row}
-        >
-          <Icons.IconClockHistory sideLength="20" color={COLORS.textPrimary} />
-          <span>歷史紀錄</span>
-          <span className={styles.link_count}>{recordCountText}</span>
-          <Icons.IconChevronRight sideLength="14" />
-        </RippleLink>
-        <RippleLink
-          to={`${Env.frontendRootPath}plans?sid=${sid}`}
-          className={styles.link_row}
-        >
-          <Icons.IconThumbtack sideLength="20" color={COLORS.textPrimary} />
-          <span>買賣計畫</span>
-          <span className={styles.link_count}>{tradePlanCountText}</span>
-          <Icons.IconChevronRight sideLength="14" />
-        </RippleLink>
-      </div>
-      {/* A failed record load offers its retry in the summary; the plans, which only
-          this block shows, offer theirs here. */}
-      {tradePlansLoad.failure &&
-        renderLoadError("無法取得你的買賣計畫。", tradePlansLoad.failure)}
-      {/* STOCK-R8: the narrow layout adds a record from the speed dial instead. */}
-      {!isNarrowLayout && recordsStatus === "ready" && hasAnyRecord && (
-        <Button
-          variant="light"
-          size="l"
-          className={styles.add_record}
-          onClick={createTradeRecord}
-        >
-          <Icons.IconPlus sideLength="14" />
-          新增交易紀錄
-        </Button>
-      )}
-    </section>
-  );
-
-  const noteContent: React.ReactNode =
-    companyStatus === "loading" ? (
-      <Skeleton className={styles.block_skeleton} />
-    ) : companyStatus === "failed" ? (
-      renderLoadError("無法取得筆記。", companyInfoFailure)
-    ) : note ? (
-      <p className={styles.note_text}>{note}</p>
-    ) : (
-      <p className={styles.note_empty}>還沒有筆記，可以記下你的觀察或交易想法。</p>
-    );
-  const noteSection = (
-    <section
-      key="note"
-      className={`${styles.block} ${styles.note_block}`}
-      aria-labelledby="stockDetailsNoteTitle"
-    >
-      <div className={styles.section_header}>
-        <h2 id="stockDetailsNoteTitle" className={styles.section_title}>
-          筆記
-        </h2>
-        {/* STOCK-R14: editing waits for the company data, which holds the note. */}
-        {companyStatus === "ready" && (
-          <button
-            type="button"
-            className={styles.text_button}
-            onClick={() => setState({ activeModalName: "updateOrCreateNote" })}
-          >
-            {note ? "編輯" : "寫筆記"}
-          </button>
-        )}
-      </div>
-      {noteContent}
-    </section>
-  );
-
-  const companyContent: React.ReactNode =
-    companyStatus === "loading" ? (
-      <Skeleton className={styles.company_skeleton} />
-    ) : companyStatus === "failed" ? (
-      renderLoadError("無法取得公司資料。", companyInfoFailure)
-    ) : (
-      <>
-        <p className={styles.company_summary}>
-          {companyInfo?.business || "目前沒有公司業務摘要。"}
-        </p>
-        {shownMaterialFacts.length > 0 ? (
-          <div ref={materialFactListRef} className={styles.material_fact_list}>
-            {shownMaterialFacts.map((materialFact, idx) => (
-              <RippleButton
-                className={styles.material_fact_row}
-                key={`${materialFact.date_time}-${idx}`}
-                onClick={() => setState({ activeMaterialFact: materialFact })}
-              >
-                <time dateTime={materialFact.date_time}>
-                  {formatTaiwanDate(materialFact.date_time)}
-                </time>
-                <span className={styles.material_fact_title}>{materialFact.title}</span>
-                <Icons.IconChevronRight sideLength="14" />
-              </RippleButton>
-            ))}
-          </div>
-        ) : (
-          <div className={styles.empty_company_message}>目前沒有重大消息</div>
-        )}
-        {!state.areAllMaterialFactsShown &&
-          sortedMaterialFacts.length > RECENT_MATERIAL_FACT_COUNT && (
-            <button
-              type="button"
-              className={`${styles.text_button} ${styles.show_all_facts}`}
-              onClick={() =>
-                // The button leaves with the click, so focus moves to the first fact it
-                // revealed instead of falling back to the page.
-                setState({ areAllMaterialFactsShown: true }, () => {
-                  const firstRevealed =
-                    materialFactListRef.current?.children[RECENT_MATERIAL_FACT_COUNT];
-                  if (firstRevealed instanceof HTMLElement) firstRevealed.focus();
-                })
-              }
-            >
-              顯示全部 {sortedMaterialFacts.length} 則
-            </button>
-          )}
-      </>
-    );
-  const companySection = (
-    <section
-      key="company"
-      className={`${styles.block} ${styles.company_block}`}
-      aria-labelledby="stockDetailsCompanyTitle"
-    >
-      <div className={styles.section_header}>
-        <h2 id="stockDetailsCompanyTitle" className={styles.section_title}>
-          公司與重大消息
-        </h2>
-      </div>
-      {companyContent}
-    </section>
-  );
-
-  const activeMaterialFact = state.activeMaterialFact;
-  const materialFactContent = activeMaterialFact && (
-    <div
-      className={`${styles.material_fact_outer} ${isNarrowLayout ? styles.mobile : ""}`}
-    >
-      <div className={styles.title}>{activeMaterialFact.title}</div>
-      <div className={styles.date_time}>
-        {formatTaiwanDateTime(activeMaterialFact.date_time, { withSeconds: true })}
-      </div>
-      <div className={styles.description}>
-        {activeMaterialFact.description.split("\n").map((line, idx) => (
-          <div key={idx}>{line}</div>
-        ))}
-      </div>
-    </div>
-  );
-
-  const activeModal: React.ReactNode = (() => {
-    if (state.activeModalName === "updateOrCreateNote") {
-      return (
-        <StockMemoEditor
-          sid={sid}
-          defaultValue={note}
-          hideModal={() => setState({ activeModalName: null })}
-        />
-      );
-    }
-    if (materialFactContent) {
-      return isNarrowLayout ? (
-        <BottomSheet onClickBackground={closeMaterialFact} canMaximize>
-          {materialFactContent}
-        </BottomSheet>
-      ) : (
-        <Modal
-          title="重大消息"
-          discardButtonProps={{
-            // noFooter hides the button, so only onClick matters: the modal runs it
-            // when it is closed.
-            children: "",
-            variant: "transparent",
-            onClick: closeMaterialFact,
-          }}
-          layout="auto"
-          noFooter
-        >
-          {materialFactContent}
-        </Modal>
-      );
-    }
-    return null;
-  })();
-
-  // The sections follow the layout in the DOM, not only on screen, so the keyboard
-  // meets them in the order the user sees.
-  const sections = isTwoColumnLayout ? (
-    <>
-      <div className={styles.column}>
-        {heroSection}
-        {inventorySection}
-        {companySection}
-      </div>
-      <div className={styles.column}>
-        {summarySection}
-        {recordsSection}
-        {noteSection}
-      </div>
-    </>
-  ) : (
-    <>
-      {heroSection}
-      {summarySection}
-      {inventorySection}
-      {recordsSection}
-      {noteSection}
-      {companySection}
-    </>
-  );
-
+  const hasSwitched = useHasChanged(sid);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   return (
     <>
-      {activeModal}
-      {addOrSearchModal}
       <PageHeader
         className={styles.page_header}
-        title={stockInfo?.name || sid}
-        titleAddon={stockInfo?.name && <span className={styles.header_sid}>{sid}</span>}
+        title={stockName || sid}
+        titleAddon={stockName && <span className={styles.header_sid}>{sid}</span>}
         backHint="返回"
-        onBack={goBack}
-        titleRevealTargetRef={companyNameRef}
+        onBack={() =>
+          navigateBack({ location, navigate }, `${Env.frontendRootPath}market`)
+        }
+        titleRevealTargetRef={headingRef}
         actions={
           <>
-            {hasStockSwitch && (
-              <div className={styles.stock_stepper}>
-                <RoundButton
-                  className={styles.stepper_button}
-                  hint_text="上一檔"
-                  disabled={!previousStockSid}
-                  onClick={() => switchToStock(previousStockSid)}
-                >
-                  <Icons.IconChevronLeft sideLength="16" />
-                </RoundButton>
-                {stockIndex >= 0 && (
-                  <span className={styles.stock_position}>
-                    {stockIndex + 1} / {navigableSids.length}
-                  </span>
-                )}
-                <RoundButton
-                  className={styles.stepper_button}
-                  hint_text="下一檔"
-                  disabled={!nextStockSid}
-                  onClick={() => switchToStock(nextStockSid)}
-                >
-                  <Icons.IconChevronRight sideLength="16" centered />
-                </RoundButton>
-              </div>
+            {switching && (!isNarrowLayout || canHover) && (
+              <StockStepper switching={switching} />
             )}
-            {favoritesStatus === "ready" && (
-              <RoundButton
-                size="l"
-                className={isFavorite ? styles.favorite_active : undefined}
-                hint_text={isFavorite ? "取消關注" : "加入關注"}
-                onClick={changeFavStatus}
-              >
-                {isFavorite ? (
-                  <Icons.IconHeartFill sideLength="18" />
-                ) : (
-                  <Icons.IconHeart sideLength="18" />
-                )}
-              </RoundButton>
-            )}
+            <FavoriteButton sid={sid} />
           </>
         }
       />
-      {state.didStockInfoFail && (
-        <div className={styles.inline_notice}>
-          <span>資料暫時無法更新，畫面顯示的是最近一次取得的資訊。</span>
-          <button type="button" onClick={() => refreshStockInfo(sid)}>
-            重試
-          </button>
-        </div>
-      )}
+      <StockContent
+        key={sid}
+        sid={sid}
+        headingRef={headingRef}
+        isEntering={!hasSwitched}
+        swipeHandlers={switching ? swipeHandlers : undefined}
+      />
       <div
-        className={`${styles.main} ${isTwoColumnLayout ? styles.two_columns : ""}`}
-        {...swipeHandlers}
-      >
-        {sections}
-        <SpeedDial defaultSid={sid} />
-        <div
-          className={`${styles.switch_hint_icon_for_mobile} ${styles.left} ${
-            state.switchDirection === "prev" ? styles.active : ""
-          }`}
-        />
-        <div
-          className={`${styles.switch_hint_icon_for_mobile} ${styles.right} ${
-            state.switchDirection === "next" ? styles.active : ""
-          }`}
-        />
-      </div>
+        className={`${styles.switch_hint} ${styles.left} ${
+          pendingDirection === "previous" ? styles.active : ""
+        }`}
+      />
+      <div
+        className={`${styles.switch_hint} ${styles.right} ${
+          pendingDirection === "next" ? styles.active : ""
+        }`}
+      />
     </>
   );
 }
 
-type Tone = "red" | "green" | "gray";
+function StockStepper({ switching }: { switching: StockSwitching }) {
+  const { position, count, canSwitch, switchStock } = switching;
+  return (
+    <div className={styles.stock_stepper}>
+      <RoundButton
+        className={styles.stepper_button}
+        hint_text="上一檔"
+        disabled={!canSwitch.previous}
+        onClick={() => switchStock("previous")}
+      >
+        <Icons.IconChevronLeft sideLength="16" />
+      </RoundButton>
+      {position !== null && (
+        <span className={styles.stock_position}>
+          {position} / {count}
+        </span>
+      )}
+      <RoundButton
+        className={styles.stepper_button}
+        hint_text="下一檔"
+        disabled={!canSwitch.next}
+        onClick={() => switchStock("next")}
+      >
+        <Icons.IconChevronRight sideLength="16" centered />
+      </RoundButton>
+    </div>
+  );
+}
 
-function getTone(shownValue: number): Tone {
-  return shownValue > 0 ? "red" : shownValue < 0 ? "green" : "gray";
+function FavoriteButton({ sid }: { sid: string }) {
+  const dispatch = useAppDispatch();
+  const isFavorite = useAppSelector((rootState) =>
+    rootState.memo.favorites.includes(sid),
+  );
+  const { status } = useLoadStatus(FAVORITES_DATA_KINDS);
+  if (status !== "ready") return null;
+
+  const toggle = async (): Promise<void> => {
+    try {
+      await dispatch(
+        isFavorite ? removeFromFavorites(sid) : addToFavorites(sid),
+      ).unwrap();
+    } catch {
+      dispatch(pushToast({ type: "error", text: "關注更新失敗，請稍後再試。" }));
+    }
+  };
+  return (
+    <RoundButton
+      size="l"
+      className={isFavorite ? styles.favorite_active : undefined}
+      hint_text={isFavorite ? "取消關注" : "加入關注"}
+      onClick={toggle}
+    >
+      {isFavorite ? (
+        <Icons.IconHeartFill sideLength="18" />
+      ) : (
+        <Icons.IconHeart sideLength="18" />
+      )}
+    </RoundButton>
+  );
 }
 
 export default memo(Details);

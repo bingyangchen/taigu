@@ -11,8 +11,6 @@ import {
 } from "../redux/slices/HandlingFeeDiscountSlice";
 import {
   addToFavorites,
-  fakeAddToFavorites,
-  fakeRemoveFromFavorites,
   fetchAllFavorites,
   fetchCompanyInfo,
   removeFromFavorites,
@@ -101,10 +99,7 @@ const CASES: Case[] = [
     read: () => store.dispatch(fetchAllFavorites()).unwrap(),
     bodyBefore: { data: [] },
     bodyAfter: { data: ["2330"] },
-    save: () => {
-      store.dispatch(fakeAddToFavorites("2330"));
-      return store.dispatch(addToFavorites("2330")).unwrap();
-    },
+    save: () => store.dispatch(addToFavorites("2330")).unwrap(),
     saveRequest: ["post", "favorites/2330"],
     saveBody: { sid: "2330" },
     getShown: () => store.getState().memo.favorites,
@@ -116,10 +111,7 @@ const CASES: Case[] = [
     read: () => store.dispatch(fetchAllFavorites()).unwrap(),
     bodyBefore: { data: ["2330"] },
     bodyAfter: { data: [] },
-    save: () => {
-      store.dispatch(fakeRemoveFromFavorites("2330"));
-      return store.dispatch(removeFromFavorites("2330")).unwrap();
-    },
+    save: () => store.dispatch(removeFromFavorites("2330")).unwrap(),
     saveRequest: ["delete", "favorites/2330"],
     saveBody: { sid: "2330" },
     getShown: () => store.getState().memo.favorites,

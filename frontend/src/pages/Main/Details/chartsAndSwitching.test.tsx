@@ -26,7 +26,7 @@ import {
   type Viewport,
 } from "../../../testing/viewport";
 import type { StockInfo, TradeRecord } from "../../../types";
-import detailsStyles from "./Details.module.scss";
+import priceStyles from "./PriceSection.module.scss";
 
 const NAMES: Record<string, string> = {
   "2330": "台積電",
@@ -515,6 +515,19 @@ test("[STOCK-R16.7] does not switch on a swipe over the inventory histogram", as
   expect(screen.getByRole("heading", { level: 1, name: "台積電" })).toBeVisible();
 });
 
+// React passes a touch in a dialog on to the component that opened it, wherever the
+// dialog is in the DOM.
+test("does not switch on a swipe in the note editor", async () => {
+  await showHolding("2330", PHONE_PORTRAIT);
+  await user.click(await screen.findByRole("button", { name: "寫筆記" }));
+  const field = within(await screen.findByRole("dialog")).getByRole("textbox");
+
+  await swipe(field, [300, 600], [150, 600]);
+
+  expect(getCurrentPath()).toBe("/market/holding/2330");
+  expect(field).toBeVisible();
+});
+
 async function findChartFailure(): Promise<HTMLElement> {
   await within(await screen.findByLabelText(/^(今日走勢|.+收盤價走勢)$/u)).findByText(
     "無法取得走勢",
@@ -555,9 +568,7 @@ test("[STOCK-R19.2] says the closes could not be fetched", async () => {
   // Today's price alone would draw a point.
   expect(within(chart).queryByTestId("chart")).not.toBeInTheDocument();
   expect(within(chart).queryByText("目前沒有歷史價格資料")).not.toBeInTheDocument();
-  expect(
-    document.querySelector(`.${detailsStyles.chart_caption}`),
-  ).toBeEmptyDOMElement();
+  expect(document.querySelector(`.${priceStyles.chart_caption}`)).toBeEmptyDOMElement();
 });
 
 test("[MKT-R12.7] fetches the intraday prices again on 重試", async () => {

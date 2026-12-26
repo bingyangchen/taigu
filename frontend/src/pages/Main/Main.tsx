@@ -35,9 +35,9 @@ import {
   useIsNarrowLayout,
 } from "../../utils/mediaQuery";
 import Nav from "../../utils/nav";
-import { useMarketRefreshAfterRestore } from "../../utils/network";
 import { useAppPageMenus } from "../../utils/useAppPageMenus";
 import { useLatestRef } from "../../utils/useLatestRef";
+import { useMarketRefresh } from "../../utils/useMarketRefresh";
 import Util from "../../utils/util";
 import PageErrorBoundary from "../PageError/PageErrorBoundary";
 import styles from "./Main.module.scss";
@@ -72,15 +72,11 @@ function Main() {
   const accountId = useAppSelector((rootState) => rootState.account.id);
   const username = useAppSelector((rootState) => rootState.account.username);
   const avatarUrl = useAppSelector((rootState) => rootState.account.avatar_url);
-  const subscription = useAppSelector((rootState) => rootState.account.subscription);
   const dispatch = useAppDispatch();
   const location = useLocation();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
-
-  // Set once the page has loaded its data, so the market refresh can restart it.
-  const restartMarketRefreshRef = useRef<(() => void) | null>(null);
   const [viewHistory] = useState(getViewHistory);
   const mainRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -319,7 +315,6 @@ function Main() {
     location,
     navigationType,
     isLoading,
-    subscription,
     shouldUseDocumentScroll,
     shouldUseWhiteMobileShell,
     shouldUseSurfaceMobileShell,
@@ -348,20 +343,6 @@ function Main() {
     const latest = latestRenderRef.current;
     const mainElement = mainRef.current;
     const contentElement = contentRef.current;
-    let isUnmounted = false;
-    let fetchStockInfoTimer: ReturnType<typeof setInterval> | undefined;
-    const refreshMarketData = (): void => {
-      // Not unwrapped: a failed fetch keeps the last prices, and the slice records it.
-      void dispatch(fetchHoldingStockInfo());
-      dispatch(fetchRealtimeMarketIndex());
-    };
-    const startMarketRefresh = (): void => {
-      clearInterval(fetchStockInfoTimer);
-      fetchStockInfoTimer = setInterval(
-        refreshMarketData,
-        latestRenderRef.current.subscription.market_refresh_interval_seconds * 1000,
-      );
-    };
     const handleScroll = (): void => {
       if (scrollAnimationFrameIdRef.current !== null) return;
 
@@ -410,13 +391,6 @@ function Main() {
       } finally {
         setIsLoading(false);
       }
-
-      if (isUnmounted) return;
-      startMarketRefresh();
-      restartMarketRefreshRef.current = () => {
-        refreshMarketData();
-        startMarketRefresh();
-      };
     };
     void loadAccountData();
 
@@ -427,7 +401,6 @@ function Main() {
     };
 
     return () => {
-      isUnmounted = true;
       savePositionOnLeave();
       stopRestoringPositionRef.current?.();
       window.history.scrollRestoration = "auto";
@@ -443,12 +416,18 @@ function Main() {
         cancelAnimationFrame(scrollAnimationFrameIdRef.current);
         scrollAnimationFrameIdRef.current = null;
       }
-      clearInterval(fetchStockInfoTimer);
-      restartMarketRefreshRef.current = null;
     };
   }, [dispatch, latestRenderRef, viewHistory]);
 
-  useMarketRefreshAfterRestore(() => restartMarketRefreshRef.current?.());
+  // The first prices come with the account data that the loading screen waits for.
+  useMarketRefresh(
+    () => {
+      // Not unwrapped: a failed fetch keeps the last prices, and the slice records it.
+      void dispatch(fetchHoldingStockInfo());
+      void dispatch(fetchRealtimeMarketIndex());
+    },
+    { isReady: !isLoading },
+  );
 
   useLayoutEffect(() => {
     const previousLocation = committed.location;

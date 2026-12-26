@@ -53,7 +53,7 @@ import type {
 import Api from "../../../utils/api";
 import { ACCOUNT_DATA_CLEARED } from "../../../utils/session";
 import Details from "./Details";
-import detailsStyles from "./Details.module.scss";
+import priceStyles from "./PriceSection.module.scss";
 
 vi.mock("../../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 vi.mock("../../../storage/localDatabase");
@@ -289,13 +289,14 @@ async function showStandardDetails(
   path: string,
   chartMode: StockDetailChartMode,
   viewport: Viewport = DESKTOP,
-): Promise<void> {
-  mockViewport(viewport);
+): Promise<ReturnType<typeof mockViewport>> {
+  const mockedViewport = mockViewport(viewport);
   await store.dispatch(fetchAccountInfo());
   store.dispatch(changeStockDetailChartMode(chartMode));
   sendRequest.mockClear();
   renderDetails(path);
   await advanceFakeTime(0);
+  return mockedViewport;
 }
 
 function countRequests(endpoint: string): number {
@@ -365,6 +366,20 @@ test("[MKT-R12.5] fetches closes again with the next price refresh after a failu
   expect(countStockRequests("2330")).toEqual({ price: 2, intraday: 0, closes: 2 });
   await advanceFakeTime(30_000);
   expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 2 });
+});
+
+test("refreshes the price after the network is back when the stock changes meanwhile", async () => {
+  await showStandardDetails("/market/holding/2330", "intraday");
+  network.setOnline(false);
+  await advanceFakeTime(1000);
+  network.setOnline(true);
+  await advanceFakeTime(1000);
+  await switchToStock("2454");
+  expect(countStockRequests("2454").price).toBe(1);
+
+  await advanceFakeTime(1000);
+
+  expect(countStockRequests("2454").price).toBe(2);
 });
 
 test("[MKT-R12.6] fetches closes again after switching away and back", async () => {
@@ -467,7 +482,7 @@ function heroBlock(): HTMLElement {
 
 // The line beside the range options, where STOCK-R5 shows the range change.
 function rangeCaption(hero: HTMLElement): Element | null {
-  return hero.querySelector(`.${detailsStyles.chart_caption}`);
+  return hero.querySelector(`.${priceStyles.chart_caption}`);
 }
 
 test("[STOCK-R1.1] shows the same details at all three addresses", async () => {
@@ -1233,6 +1248,25 @@ test("[STOCK-R14.1] saves a new note without its surrounding spaces", async () =
   );
   expect(toastTexts()).toContain("筆記已更新");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("keeps the note being typed when the window narrows to one column", async () => {
+  const { resize } = await showStandardDetails("/market/2330", "intraday", {
+    width: 1700,
+    height: 900,
+  });
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.click(within(noteBlock()).getByRole("button", { name: "寫筆記" }));
+  await user.type(within(screen.getByRole("dialog")).getByRole("textbox"), "等法說會");
+  const sectionBefore = screen.getByRole("region", { name: "筆記", hidden: true });
+
+  act(() => resize({ width: 1000 }));
+
+  // The sections are in other columns now, so they mounted again.
+  expect(sectionBefore).not.toBeInTheDocument();
+  expect(within(screen.getByRole("dialog")).getByRole("textbox")).toHaveValue(
+    "等法說會",
+  );
 });
 
 test("[STOCK-R14.2] shows the changed note when the editor opens again", async () => {

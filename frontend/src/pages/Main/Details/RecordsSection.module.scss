@@ -1,0 +1,63 @@
+@use "styles" as ds;
+
+.link_list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(-1 * var(--space-100));
+}
+
+.link_row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 14px;
+  align-items: center;
+  gap: var(--space-150);
+  min-height: 52px;
+  padding: 0 var(--space-100);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+
+  // last-of-type, so the ripple appended after the chevron does not unstyle it.
+  & > svg:last-of-type {
+    color: var(--color-text-secondary);
+  }
+
+  // The divider lines up with the text, not with the row's hover background.
+  & + &::before {
+    position: absolute;
+    inset: 0 var(--space-100) auto;
+    border-top: 1px solid var(--color-border-default);
+    content: "";
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-bg-hover);
+    }
+  }
+
+  &:focus-visible {
+    @include ds.focus-ring;
+  }
+}
+
+.link_count {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.add_record {
+  width: 100%;
+  margin-top: var(--space-200);
+}
+
+.count_skeleton {
+  display: inline-block;
+  width: 3em;
+  height: 1em;
+  vertical-align: middle;
+}

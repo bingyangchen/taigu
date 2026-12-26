@@ -9,6 +9,7 @@ import { Outlet } from "react-router-dom";
 import { expect, onTestFinished, test, vi } from "vitest";
 
 import { stubLoginState, TEST_ACCOUNT } from "./testing/account";
+import { setLoadedFavorites } from "./testing/favorites";
 import { stubFetch } from "./testing/fetch";
 import { recordPageExits } from "./testing/pageExit";
 import { SESSION_VERSION_KEY } from "./utils/session";
@@ -34,9 +35,8 @@ test("[ACCT-R17.1, ACCT-R17.2] drops account A's data in another open tab and se
   vi.resetModules();
   await import("./index");
   const { store } = await import("./redux/store");
-  const { fakeAddToFavorites } = await import("./redux/slices/MemoSlice");
   expect(await screen.findByText("儀表板")).toBeInTheDocument();
-  store.dispatch(fakeAddToFavorites("2330"));
+  setLoadedFavorites(store, ["2330"]);
 
   // Another tab logs out or finds the login ended, and starts a new session version,
   // which the browser reports to this tab.

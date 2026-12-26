@@ -56,11 +56,11 @@ import {
   type MarketStockValues,
 } from "../../../utils/market";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
-import { useMarketRefreshAfterRestore } from "../../../utils/network";
 import { formatHeldShares } from "../../../utils/recordEditor";
 import { useIsInTradingSession } from "../../../utils/tradingSession";
 import { useIsWidthAtLeast } from "../../../utils/useIsWidthAtLeast";
 import { useLatestRef } from "../../../utils/useLatestRef";
+import { useMarketRefresh } from "../../../utils/useMarketRefresh";
 import styles from "./Market.module.scss";
 import {
   formatClose,
@@ -171,7 +171,6 @@ function Market() {
   const marketTabToSort = useAppSelector((state) => state.mainPage.marketTabToSort);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
   const tradePlans = useAppSelector((state) => state.tradePlan.tradePlans);
-  const subscription = useAppSelector((state) => state.account.subscription);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
@@ -500,51 +499,24 @@ function Market() {
     return `${Env.frontendRootPath}market/${activeTab}/${sid}`;
   };
 
-  // The refresh timer is set up once, so it reads the tab and the favorites of the
-  // latest render, and keeps the interval of the plan the page opened with.
-  const latestRenderRef = useLatestRef({
-    marketPageSubpageName,
-    fetchFavoriteStockInfo,
-    refreshIntervalMs: subscription.market_refresh_interval_seconds * 1000,
-  });
-  const restartRefreshRef = useRef<(() => void) | null>(null);
-  useLayoutEffect(() => {
-    const { marketPageSubpageName: initialTab, refreshIntervalMs } =
-      latestRenderRef.current;
-    if (initialTab === "favorites") {
-      void latestRenderRef.current.fetchFavoriteStockInfo();
-    }
-    const refreshFavorites = (): void => {
-      if (latestRenderRef.current.marketPageSubpageName === "favorites") {
-        void latestRenderRef.current.fetchFavoriteStockInfo();
-      }
-    };
-    let timer = setInterval(refreshFavorites, refreshIntervalMs);
-    restartRefreshRef.current = () => {
-      clearInterval(timer);
-      refreshFavorites();
-      timer = setInterval(refreshFavorites, refreshIntervalMs);
-    };
-    return () => {
-      clearInterval(timer);
-      restartRefreshRef.current = null;
-    };
-  }, [latestRenderRef]);
-  useMarketRefreshAfterRestore(() => restartRefreshRef.current?.());
+  const refreshFavoritesTab = (): void => {
+    if (marketPageSubpageName === "favorites") void fetchFavoriteStockInfo();
+  };
+  useMarketRefresh(refreshFavoritesTab);
+  const refreshFavoritesTabRef = useLatestRef(refreshFavoritesTab);
+
+  // Before the first paint, so the tab opens on its loading rows (FAV-R11).
+  useLayoutEffect(() => refreshFavoritesTabRef.current(), [refreshFavoritesTabRef]);
 
   // The favorites that a retry loads after the page opened come without prices.
   const hasLoadedFavorites = useAppSelector((state) => state.memo.hasLoadedFavorites);
   const hadLoadedFavoritesRef = useRef(hasLoadedFavorites);
   useEffect(() => {
-    if (
-      hasLoadedFavorites &&
-      !hadLoadedFavoritesRef.current &&
-      latestRenderRef.current.marketPageSubpageName === "favorites"
-    ) {
-      void latestRenderRef.current.fetchFavoriteStockInfo();
+    if (hasLoadedFavorites && !hadLoadedFavoritesRef.current) {
+      refreshFavoritesTabRef.current();
     }
     hadLoadedFavoritesRef.current = hasLoadedFavorites;
-  }, [hasLoadedFavorites, latestRenderRef]);
+  }, [hasLoadedFavorites, refreshFavoritesTabRef]);
 
   const activeTab = marketPageSubpageName;
   const loadStatus = useLoadStatus(tabToUsedDataKinds[activeTab]);

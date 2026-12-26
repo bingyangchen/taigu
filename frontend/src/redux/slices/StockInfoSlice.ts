@@ -38,13 +38,9 @@ interface StockInfoState {
   sidStockInfoStatusMap: { [sid: string]: RequestStatus };
   sidIntradayPricesMap: { [sid: string]: StockIntradayPrices };
   sidIntradayPricesStatusMap: { [sid: string]: RequestStatus };
-  sidHistoricalPricesMap: {
-    [sid: string]: {
-      daily?: { [date: string]: number };
-      weekly?: { [date: string]: number };
-      monthly?: { [date: string]: number };
-    };
-  };
+
+  // The daily closes of each stock, by date.
+  sidHistoricalPricesMap: { [sid: string]: { [date: string]: number } };
   sidHistoricalPricesStatusMap: { [sid: string]: RequestStatus };
 
   // Whether the closes have arrived once, since a quote also adds a close to the
@@ -180,25 +176,16 @@ export const fetchSingleStockIntradayPrices = createAsyncThunk(
 
 export const fetchSingleStockHistoricalPrices = createAsyncThunk(
   "stockInfo/fetchSingleStockHistoricalPrices",
-  async (payload: {
-    sid: string;
-    frequency: "DAILY" | "WEEKLY" | "MONTHLY";
-  }): Promise<{
-    sid: string;
-    frequency: "DAILY" | "WEEKLY" | "MONTHLY";
-    data: { date: string; price: number }[];
-  }> => {
-    const { sid, frequency } = payload;
-    const response = await Api.sendRequest(
-      `market/historical-prices?sid=${sid}&frequency=${frequency}`,
-      "get",
-    );
-    // Each date is the exchange's, YYYY-MM-DD in Taiwan (STOCK-R5).
-    const data: { date: string; price: number }[] = response.data;
-    return { sid, frequency, data };
-  },
+  // Each date is the exchange's, YYYY-MM-DD in Taiwan (STOCK-R5).
+  async (sid: string): Promise<{ date: string; price: number }[]> =>
+    (
+      await Api.sendRequest(
+        `market/historical-prices?sid=${sid}&frequency=DAILY`,
+        "get",
+      )
+    ).data,
   {
-    condition: ({ sid }, { getState }) =>
+    condition: (sid, { getState }) =>
       (getState() as RootState).stockInfo.sidHistoricalPricesStatusMap[sid] !==
       "loading",
   },
@@ -261,17 +248,12 @@ export const stockInfoSlice = createSlice({
         const { sid, close, date } = action.payload;
         state.sidStockInfoMap[sid] = action.payload;
         state.sidStockInfoStatusMap[action.meta.arg] = "ready";
-        if (!(sid in state.sidHistoricalPricesMap)) {
-          state.sidHistoricalPricesMap[sid] = {};
-        }
-        const historicalPrices = state.sidHistoricalPricesMap[sid];
-        if (!historicalPrices.daily) {
-          historicalPrices.daily = {};
-        }
+        const dateToClose = (state.sidHistoricalPricesMap[sid] ??= {});
+
         // On the quote's trading date, so a day without trading replaces the last
         // trading day's close with the same price instead of adding a point. A stock
         // without a quote yet has no point (STOCK-R5).
-        if (date !== null) historicalPrices.daily[date] = close;
+        if (date !== null) dateToClose[date] = close;
       })
       .addCase(fetchSingleStockInfo.rejected, (state, action) => {
         state.sidStockInfoStatusMap[action.meta.arg] = "failed";
@@ -290,44 +272,17 @@ export const stockInfoSlice = createSlice({
       })
 
       .addCase(fetchSingleStockHistoricalPrices.pending, (state, action) => {
-        state.sidHistoricalPricesStatusMap[action.meta.arg.sid] = "loading";
+        state.sidHistoricalPricesStatusMap[action.meta.arg] = "loading";
       })
       .addCase(fetchSingleStockHistoricalPrices.fulfilled, (state, action) => {
-        const { sid, frequency, data } = action.payload;
-        if (!(sid in state.sidHistoricalPricesMap)) {
-          state.sidHistoricalPricesMap[sid] = {};
-        }
-        const historicalPrices = state.sidHistoricalPricesMap[sid];
-        if (frequency === "DAILY") {
-          if (!historicalPrices.daily) {
-            historicalPrices.daily = {};
-          }
-          const daily = historicalPrices.daily;
-          data.forEach((row) => {
-            daily[row.date] = row.price;
-          });
-        } else if (frequency === "WEEKLY") {
-          if (!historicalPrices.weekly) {
-            historicalPrices.weekly = {};
-          }
-          const weekly = historicalPrices.weekly;
-          data.forEach((row) => {
-            weekly[row.date] = row.price;
-          });
-        } else if (frequency === "MONTHLY") {
-          if (!historicalPrices.monthly) {
-            historicalPrices.monthly = {};
-          }
-          const monthly = historicalPrices.monthly;
-          data.forEach((row) => {
-            monthly[row.date] = row.price;
-          });
-        }
+        const sid = action.meta.arg;
+        const dateToClose = (state.sidHistoricalPricesMap[sid] ??= {});
+        for (const { date, price } of action.payload) dateToClose[date] = price;
         state.sidHistoricalPricesStatusMap[sid] = "ready";
         state.sidHasHistoricalPricesMap[sid] = true;
       })
       .addCase(fetchSingleStockHistoricalPrices.rejected, (state, action) => {
-        state.sidHistoricalPricesStatusMap[action.meta.arg.sid] = "failed";
+        state.sidHistoricalPricesStatusMap[action.meta.arg] = "failed";
       })
 
       .addCase(fetchMarketIndexHistoricalPrices.pending, (state, action) => {

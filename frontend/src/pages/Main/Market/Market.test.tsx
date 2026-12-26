@@ -6,13 +6,13 @@ import { beforeEach, expect, type Mock, test, vi } from "vitest";
 
 import { fetchAllCashDividendRecords } from "../../../redux/slices/CashDividendRecordSlice";
 import { changeMarketPageSubpage } from "../../../redux/slices/MainPageSlice";
-import { fakeAddToFavorites } from "../../../redux/slices/MemoSlice";
 import { fetchHoldingStockInfo } from "../../../redux/slices/StockInfoSlice";
 import { fetchAllTradePlans } from "../../../redux/slices/TradePlanSlice";
 import { fetchAllTradeRecords } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
 import { advanceFakeTime } from "../../../testing/fakeTime";
+import { setLoadedFavorites } from "../../../testing/favorites";
 import { mockNetworkStatus } from "../../../testing/network";
 import { makeStockInfo } from "../../../testing/stockInfo";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
@@ -126,7 +126,7 @@ test("[FAV-R4.1] switches the list to the favorites", async () => {
     "2317": makeStockPrice("2317", "鴻海", 200, -2),
     "1301": makeStockPrice("1301", "台塑", 40, 0.5),
   };
-  for (const sid of ["2330", "2317", "1301"]) store.dispatch(fakeAddToFavorites(sid));
+  setLoadedFavorites(store, ["2330", "2317", "1301"]);
   await showHoldings([makeBuyRecord(1000)]);
 
   await userEvent.click(screen.getByRole("tab", { name: "關注" }));
@@ -147,7 +147,7 @@ const retryButtonName = "重新整理關注的股票價格";
 async function failFavoritePriceFetch(): Promise<void> {
   mockViewport(PHONE_PORTRAIT);
   sidToStockPrice = { "2330": makeStockPrice("2330", "台積電", 1000) };
-  store.dispatch(fakeAddToFavorites("2330"));
+  setLoadedFavorites(store, ["2330"]);
   await showHoldings([makeBuyRecord(1000)]);
   await userEvent.click(screen.getByRole("tab", { name: "關注" }));
   expect(await screen.findByText("1,000")).toBeInTheDocument();
@@ -232,7 +232,10 @@ function getListStockNames(tabTitle: string): string[] {
 
 async function showFavorites(...stockPrices: StockInfo[]): Promise<void> {
   sidToStockPrice = Object.fromEntries(stockPrices.map((price) => [price.sid, price]));
-  for (const { sid } of stockPrices) store.dispatch(fakeAddToFavorites(sid));
+  setLoadedFavorites(
+    store,
+    stockPrices.map(({ sid }) => sid),
+  );
   await showHoldings([makeBuyRecord(1000)]);
   await userEvent.click(screen.getByRole("tab", { name: "關注" }));
   await screen.findByText(stockPrices[0].name);
@@ -446,7 +449,10 @@ test("[FAV-R5.1] keeps the search but not the sort when switching tabs", async (
   sidToStockPrice = Object.fromEntries(
     FAV_R5_PRICES.map((price) => [price.sid, price]),
   );
-  for (const { sid } of FAV_R5_PRICES) store.dispatch(fakeAddToFavorites(sid));
+  setLoadedFavorites(
+    store,
+    FAV_R5_PRICES.map(({ sid }) => sid),
+  );
   await showHoldings([makeBuyRecord(1000)]);
   await userEvent.type(screen.getByRole("textbox", { name: "搜尋股票" }), "台");
   await userEvent.selectOptions(
@@ -470,14 +476,11 @@ async function reloadMarket(favoriteSids: string[], heldShares: number): Promise
   cleanup();
   vi.resetModules();
   const { store: newStore } = await import("../../../redux/store");
-  const { fakeAddToFavorites: addToFavorites } = await import(
-    "../../../redux/slices/MemoSlice"
-  );
   const { fetchAllTradeRecords: fetchTradeRecords } = await import(
     "../../../redux/slices/TradeRecordSlice"
   );
   const { default: NewMarket } = await import("./Market");
-  for (const sid of favoriteSids) newStore.dispatch(addToFavorites(sid));
+  setLoadedFavorites(newStore, favoriteSids);
   render(
     <Provider store={newStore}>
       <MemoryRouter initialEntries={["/market"]}>
@@ -499,7 +502,7 @@ test("[FAV-R5.2] starts over from the holdings and the default sorts after a rel
   sidToStockPrice = Object.fromEntries(
     FAV_R5_PRICES.map((price) => [price.sid, price]),
   );
-  for (const sid of favoriteSids) store.dispatch(fakeAddToFavorites(sid));
+  setLoadedFavorites(store, favoriteSids);
   await showHoldings([makeBuyRecord(1000)]);
   await userEvent.selectOptions(
     screen.getByRole("combobox", { name: "排序股票" }),

@@ -1,0 +1,201 @@
+@use "styles" as ds;
+
+$chart-skeleton-duration: 1.2s;
+
+.price_section {
+  --section-enter-delay: 0s;
+  display: grid;
+  grid-template-areas:
+    "info info"
+    "caption range"
+    "chart chart";
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+
+  @include ds.narrow-layout {
+    grid-template-areas:
+      "info"
+      "caption"
+      "chart"
+      "range";
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-050) 0 var(--space-075);
+  }
+}
+
+.stock_info {
+  grid-area: info;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  margin-top: var(--space-100);
+
+  @include ds.narrow-layout {
+    // The same gap as the side gutter, so the name does not sit against the header.
+    margin-top: var(--space-200);
+    padding: 0 var(--space-200);
+  }
+}
+
+.stock_heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-075);
+}
+
+.company_name {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  letter-spacing: 0;
+}
+
+.sid {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  letter-spacing: 0;
+}
+
+.price {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-050);
+  // One line of the price, so the block keeps its height while the price loads.
+  min-height: calc(var(--font-size-display-number-lg) * var(--line-height-tight));
+  margin-top: var(--space-150);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-display-number-lg);
+  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0;
+}
+
+.price_skeleton {
+  width: 180px;
+  height: calc(var(--font-size-display-number-lg) * var(--line-height-tight));
+  margin-top: var(--space-150);
+  border-radius: var(--radius-xl);
+}
+
+.price_meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-150);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.price_change {
+  font-weight: var(--font-weight-semibold);
+}
+
+.trade_quantity {
+  color: var(--color-text-secondary);
+}
+
+.quote_date {
+  margin-top: var(--space-050);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.chart_caption {
+  grid-area: caption;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-075);
+  min-width: 0;
+  // One line is kept while the closes load, so the chart below does not move down
+  // when the range change arrives.
+  min-height: calc(var(--font-size-sm) * var(--line-height-normal));
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+
+  @include ds.narrow-layout {
+    margin: var(--space-250) 0 var(--space-100);
+    padding: 0 var(--space-200);
+  }
+}
+
+.chart_controls {
+  grid-area: range;
+  justify-self: end;
+  margin: var(--space-200) 0 var(--space-100);
+
+  @include ds.narrow-layout {
+    justify-self: center;
+    margin: var(--space-100) 0 0;
+  }
+}
+
+.chart {
+  grid-area: chart;
+  position: relative;
+  height: 286px;
+  overflow: hidden;
+
+  @include ds.narrow-layout {
+    height: clamp(238px, 31dvh, 280px);
+  }
+}
+
+.chart_panel {
+  height: 100%;
+
+  &.fading_in {
+    animation: chart-cross-fade var(--duration-base) var(--ease-out) both;
+  }
+}
+
+@keyframes chart-cross-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chart_overlay {
+  inset: 10px 8px 24px 0;
+  animation: chart-skeleton-fade $chart-skeleton-duration infinite var(--ease-in-out);
+}
+
+@keyframes chart-skeleton-fade {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.chart_message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+
+  & > span {
+    margin-top: var(--space-075);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-regular);
+  }
+}
+
+.chart_retry_button {
+  margin-top: var(--space-150);
+}

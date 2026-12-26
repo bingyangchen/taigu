@@ -12,9 +12,7 @@ test("[STOCK-R5.3] puts the price on its quote's trading date", () => {
   const state = stockInfo(
     {
       ...initialState,
-      sidHistoricalPricesMap: {
-        "2330": { daily: { "2026-10-22": 23.2, "2026-10-23": 23.45 } },
-      },
+      sidHistoricalPricesMap: { "2330": { "2026-10-22": 23.2, "2026-10-23": 23.45 } },
     },
     fetchSingleStockInfo.fulfilled(
       makeStockInfo({
@@ -28,7 +26,7 @@ test("[STOCK-R5.3] puts the price on its quote's trading date", () => {
       "2330",
     ),
   );
-  expect(state.sidHistoricalPricesMap["2330"].daily).toEqual({
+  expect(state.sidHistoricalPricesMap["2330"]).toEqual({
     "2026-10-22": 23.2,
     "2026-10-23": 23.45,
   });
