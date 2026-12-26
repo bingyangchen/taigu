@@ -323,7 +323,7 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
 - 其他失敗時，畫面依 ACCT-R18 顯示，不畫出頁面。前端無法開始讀取帳號資料時，例如前端還沒清除完帳號資料，而 service worker 沒有回覆清除完成（見「Service Worker 與帳號資料」），畫面跟讀取失敗時一樣依 ACCT-R18 顯示，只是使用者點「重試」時，前端重新載入整頁。
 
-整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 的 element（`LoginCheckLayout`）會把 `LoginCheckScreen` 疊在原本的頁面上。
+整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 裡的 `LoginCheckLayout` 會把 `LoginCheckScreen` 疊在原本的頁面上。
 
 前端依 `Api` 在 `fetch` 本身失敗時丟出的 `ConnectionError` 判斷 ACCT-R18 的「連不上後端」，後端回了表示錯誤的 status code 時不算。
 

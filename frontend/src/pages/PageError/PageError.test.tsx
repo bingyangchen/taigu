@@ -73,8 +73,27 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-async function findErrorTitle(): Promise<HTMLElement> {
-  return await screen.findByRole("heading", { level: 1, name: "頁面無法顯示" });
+async function expectErrorScreen({ hasHomeLink = true, isUnderWindow = false } = {}) {
+  // An open window hides the page under it from assistive technology.
+  const hidden = isUnderWindow;
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "頁面無法顯示", hidden }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      (_, element) =>
+        element?.textContent ===
+        "Taigu 發生錯誤，已儲存的資料不受影響。如果重新整理後還是無法顯示，請寄信到 taigu.tw@gmail.com。",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "taigu.tw@gmail.com", hidden }),
+  ).toHaveAttribute("href", "mailto:taigu.tw@gmail.com");
+  expect(screen.getByRole("button", { name: "重新整理", hidden })).toBeInTheDocument();
+  expect(screen.queryAllByRole("link", { name: "返回首頁", hidden })).toHaveLength(
+    hasHomeLink ? 1 : 0,
+  );
 }
 
 test.each([
@@ -92,10 +111,8 @@ test.each([
 
     await user.click(mainMenu.getByRole("link", { name: "歷史紀錄" }));
 
-    expect(await findErrorTitle()).toBeInTheDocument();
+    await expectErrorScreen();
     expect(getCurrentPath()).toBe("/records");
-    expect(screen.getByRole("button", { name: "重新整理" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "返回首頁" })).toBeInTheDocument();
 
     await user.click(mainMenu.getByRole("link", { name: "市場" }));
 
@@ -110,7 +127,7 @@ test.each([
 test("[PUB-R12.2] keeps the settings header and its title around a page that fails", async () => {
   stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/settings/data-controls");
-  expect(await findErrorTitle()).toBeInTheDocument();
+  await expectErrorScreen();
   expect(getCurrentPath()).toBe("/settings/data-controls");
   expect(screen.getByRole("heading", { name: "資料控制" })).toBeInTheDocument();
 
@@ -126,7 +143,7 @@ test("[PUB-R12.3] replaces the whole screen when the login page fails", async ()
 
   await user.click(await screen.findByRole("link", { name: "登入" }));
 
-  expect(await findErrorTitle()).toBeInTheDocument();
+  await expectErrorScreen();
   expect(getCurrentPath()).toBe("/login");
   expect(screen.getByRole("main")).toHaveTextContent(
     /^頁面無法顯示Taigu 發生錯誤，已儲存的資料不受影響。如果重新整理後還是無法顯示，請寄信到 taigu\.tw@gmail\.com。返回首頁重新整理$/u,
@@ -141,7 +158,7 @@ test("[PUB-R12.3] replaces the whole screen when the login page fails", async ()
 test("[PUB-R12.4] reloads the failed page with its parameters", async () => {
   stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/records?sid=2330");
-  await findErrorTitle();
+  await expectErrorScreen();
   await waitForMainStartup();
   const pageExits = recordPageExits();
 
@@ -155,16 +172,14 @@ test("[PUB-R12.5] offers only a reload when the dashboard fails", async () => {
   stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/");
 
-  expect(await findErrorTitle()).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "重新整理" })).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "返回首頁" })).not.toBeInTheDocument();
+  await expectErrorScreen({ hasHomeLink: false });
   await waitForMainStartup();
 });
 
 test("[PUB-R12.6] loads the app again when returning to the home page", async () => {
   stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/records");
-  await findErrorTitle();
+  await expectErrorScreen();
   await waitForMainStartup();
   const pageExits = recordPageExits();
 
@@ -191,7 +206,7 @@ async function failInWindow(path: string, openButton: string | RegExp): Promise<
 test("[PUB-R12.7] replaces the whole screen when a window opened from the sidebar fails", async () => {
   await failInWindow("/market", /^新增/u);
 
-  expect(await findErrorTitle()).toBeInTheDocument();
+  await expectErrorScreen();
   expect(getCurrentPath()).toBe("/market");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.queryByRole("navigation", { name: "主選單" })).not.toBeInTheDocument();
@@ -200,7 +215,7 @@ test("[PUB-R12.7] replaces the whole screen when a window opened from the sideba
 test("[PUB-R12.8] replaces the page when a window opened from it fails", async () => {
   await failInWindow("/market/2330", "新增這檔股票的紀錄");
 
-  expect(await findErrorTitle()).toBeInTheDocument();
+  await expectErrorScreen();
   expect(getCurrentPath()).toBe("/market/2330");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByRole("navigation", { name: "主選單" })).toBeInTheDocument();
@@ -212,7 +227,7 @@ test("[PUB-R12.9] shows the page again once the parameters that made it fail are
   );
   stubAppBackend({ loggedInAs: TEST_ACCOUNT });
   renderApp("/records?sid=2330");
-  await findErrorTitle();
+  await expectErrorScreen();
   await waitForMainStartup();
 
   await user.click(screen.getByRole("link", { name: "歷史紀錄" }));
@@ -223,7 +238,7 @@ test("[PUB-R12.9] shows the page again once the parameters that made it fail are
 
 test("[PUB-R12.10] keeps the admin navigation around a page that fails", async () => {
   openAdmin("/admin/usage");
-  expect(await findErrorTitle()).toBeInTheDocument();
+  await expectErrorScreen();
   const navigation = within(screen.getByRole("navigation", { name: "後台" }));
 
   await user.click(navigation.getByRole("link", { name: "訂閱" }));
@@ -248,7 +263,7 @@ test("[PUB-R12.11] keeps a window opened from the sidebar when the page under it
 
   act(failPage);
 
-  expect(await screen.findByText("頁面無法顯示")).toBeInTheDocument();
+  await expectErrorScreen({ isUnderWindow: true });
   expect(screen.getByRole("dialog")).toBeInTheDocument();
   expect(screen.getByLabelText("股數")).toHaveValue("1000");
   expect(screen.getByLabelText("主選單")).toBeInTheDocument();

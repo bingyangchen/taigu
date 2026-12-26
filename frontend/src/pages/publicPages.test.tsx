@@ -166,7 +166,7 @@ test("[PUB-R6.2] switches to the login page's title and noindex", async () => {
 });
 
 test("[PUB-R6.3] keeps a public page that fails out of search engines", async () => {
-  // React and React Router log the error that the page throws.
+  // React logs the error that the page throws.
   vi.spyOn(console, "error").mockImplementation(() => {});
 
   renderApp("/terms-of-service");

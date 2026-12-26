@@ -2,6 +2,7 @@
 // this page in Node.
 import LegalPageHeader from "../../components/LegalPageHeader/LegalPageHeader";
 import PageMeta from "../../components/PageMeta/PageMeta";
+import { CONTACT_EMAIL } from "../../utils/contact";
 import styles from "../legalPage.module.scss";
 
 export default function PrivacyPolicy() {
@@ -105,7 +106,7 @@ export default function PrivacyPolicy() {
           >
             問題回報網頁
           </a>
-          提出 ，或透過客服信箱 taigu.tw@gmail.com 聯絡我們。
+          提出 ，或透過客服信箱 {CONTACT_EMAIL} 聯絡我們。
         </p>
       </div>
     </div>

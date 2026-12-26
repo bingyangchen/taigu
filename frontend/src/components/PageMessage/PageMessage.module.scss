@@ -1,11 +1,15 @@
 @use "styles" as ds;
 
+// About half the message and a page header. It keeps the message around the middle of the
+// screen, or a little above it on a page without a header.
+$-message-center: 10rem;
+
 .main {
   box-sizing: border-box;
   width: 100%;
 
-  // About the middle of the screen: 10rem is half the message and the header above it.
-  padding: max(var(--space-400), calc(50dvh - 10rem)) var(--space-300) var(--space-400);
+  padding: max(var(--space-400), calc(50dvh - #{$-message-center})) var(--space-300)
+    var(--space-400);
 
   @include ds.narrow-layout {
     padding-bottom: var(--layout-narrow-page-end-clearance);

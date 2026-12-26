@@ -4,11 +4,11 @@ import Button from "../../components/Button/Button";
 import ClauseText from "../../components/ClauseText/ClauseText";
 import PageMessage from "../../components/PageMessage/PageMessage";
 import PageMeta from "../../components/PageMeta/PageMeta";
+import { CONTACT_EMAIL } from "../../utils/contact";
 import Env from "../../utils/env";
 import styles from "./PageError.module.scss";
 
 const TITLE = "頁面無法顯示";
-const CONTACT_EMAIL = "taigu.tw@gmail.com";
 
 interface Props {
   /** Whether it replaces the whole screen, rather than one page inside its layout. */
@@ -36,8 +36,7 @@ export default function PageError({ isWholeScreen = false }: Props) {
           <>
             {pathname !== Env.frontendRootPath && (
               <Button asChild variant="light" size="l">
-                {/* Loads the app anew, since what it keeps in memory may be what
-                    made the page throw. */}
+                {/* Loads the app anew (PUB-R12). */}
                 <Link to={Env.frontendRootPath} reloadDocument>
                   返回首頁
                 </Link>
