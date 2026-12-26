@@ -353,6 +353,9 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - 檔名帶 hash 的 JS 與 CSS 內容不會改變，卻只 cache 4 小時。
 
   目標：長期 cache 這些檔案。`assets/` 底下的檔案不存在時，Cloudflare Pages 目前回 200 與 HTML，要先改成回 404，否則瀏覽器可能把這份 HTML 當成 JS 長期 cache。
+- 每個檔案都從 `frontend/src/icons/index.ts` 引入圖示，所以沒登入的訪客也會下載登入後才用到的圖示，壓縮後約 6.5 KB。其中 `IconStar` 只有 `ExternalApps` 頁用到，而這一頁已經沒有任何地方會開啟。
+
+  目標：各檔案直接引入用到的圖示，並刪除 `ExternalApps` 頁，以及只有它用到的圖示與圖片。
 
 ### 加強 Prod 的安全設定
 
