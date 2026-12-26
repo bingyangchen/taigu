@@ -1,6 +1,3 @@
-// Import this module only in utils/loggedInPage.tsx, which downloads every page here at
-// once (architecture.md「前端的 Build」).
-
 export { default as Dashboard } from "./Main/Dashboard/Dashboard";
 export { default as Details } from "./Main/Details/Details";
 export { default as EarningAnalysis } from "./Main/EarningAnalysis/EarningAnalysis";

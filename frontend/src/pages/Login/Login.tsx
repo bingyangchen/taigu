@@ -68,7 +68,7 @@ function Login() {
   const searchParamsRef = useLatestRef(searchParams);
 
   useEffect(() => {
-    // The pages that the user opens next, so that they download during the sign-in.
+    // In parallel with the sign-in (ACCT-R18).
     if (searchParamsRef.current.has("code")) void loadLoggedInPages();
 
     const signIn = async (): Promise<void> => {

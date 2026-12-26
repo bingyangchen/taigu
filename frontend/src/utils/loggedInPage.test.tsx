@@ -3,7 +3,6 @@ import { beforeEach, expect, test, vi } from "vitest";
 
 const importPages = vi.fn<() => object>();
 
-// Each test loads the module anew, as each document does.
 beforeEach(() => {
   vi.resetModules();
   vi.doMock("../pages/loggedInPages", () => importPages());

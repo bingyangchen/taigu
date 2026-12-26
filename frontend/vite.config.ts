@@ -25,15 +25,10 @@ const NODE_MODULES_DIR = path.resolve(
   "../..",
 );
 
-// What a visitor who has not logged in must not download: ECharts, and the pages behind
-// the login check.
 const AFTER_LOGIN_MODULE_PATTERN =
   /\/node_modules\/(?:echarts|zrender)\/|\/src\/pages\/(?:Main|Settings|Admin)\//u;
 
-/**
- * Fails the build when a module that only logged-in users need is in the files that
- * every page loads first (architecture.md「前端的 Build」).
- */
+// See architecture.md「前端的 Build」.
 function checkFirstLoad(): Plugin {
   return {
     name: "check-first-load",
@@ -114,7 +109,6 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          // See architecture.md「前端的 Build」.
           groups: [{ name: "echarts", test: /\/node_modules\/(?:echarts|zrender)\// }],
         },
       },

@@ -30,14 +30,9 @@ interface Attempt {
 }
 
 interface Check {
-  /** The page the user opens; the address bar keeps the last one until it is drawn. */
+  // Not the address bar's URL, which stays the last page's until this one is drawn.
   url: string;
   attempts: Attempt[];
-
-  /**
-   * The service worker never confirmed clearing the account data, and asking again
-   * from this page would fail the same way.
-   */
   cannotClearAccountData: boolean;
   finish: (outcome: Outcome) => void;
 }
@@ -63,6 +58,7 @@ export async function requireLogin({
 }: LoaderFunctionArgs): Promise<Response | null> {
   const outcome = await checkLogin(request);
   if (outcome === "account") {
+    // Not at startup, unlike most apps (architecture.md「Service Worker 的更新」).
     registerServiceWorker();
     return null;
   }
@@ -173,7 +169,6 @@ function runAttempt(target: Check, startedBy: Attempt["startedBy"]): void {
     if (check !== target) return;
     if (account) {
       if (haveLoggedInPagesFailed()) {
-        // The account just read shows that the document can be loaded again.
         window.location.assign(target.url);
         return;
       }

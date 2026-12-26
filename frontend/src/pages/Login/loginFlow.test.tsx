@@ -196,7 +196,6 @@ describe("return URL", () => {
       ]),
     );
 
-    // The new document, which can download them.
     vi.doUnmock("../loggedInPages");
     await openUrl("/records?sid=2330");
     await expectRecordsOf2330();

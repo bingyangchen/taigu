@@ -258,7 +258,14 @@ function makeHandlingFeeChartOption(
         return `${param.name}<br/>${param.seriesName}: ${formatMoney(param.value)}`;
       },
     },
-    grid: { left: "3%", right: "4%", bottom: "3%", top: "10%", containLabel: true },
+    grid: {
+      left: "3%",
+      right: "4%",
+      bottom: "3%",
+      top: "10%",
+      outerBoundsMode: "same",
+      outerBoundsContain: "axisLabel",
+    },
     xAxis: {
       type: "category",
       data: months,

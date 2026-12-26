@@ -23,7 +23,6 @@ vi.mock("./api", async (importOriginal) => ({
   default: { sendRequest: vi.fn(), connectStore: vi.fn() },
 }));
 
-// The real download, which `renderApp` has already done, unless a test replaces it.
 vi.mock("./loggedInPage", async (importOriginal) => {
   const original = await importOriginal<typeof import("./loggedInPage")>();
   return {
@@ -59,12 +58,10 @@ function failToConnect(): Promise<never> {
   return Promise.reject(new ConnectionError(new TypeError("Failed to fetch")));
 }
 
-/** Downloads the pages' code until the returned function ends the download. */
 function holdDownload(): (outcome: "done" | "failed") => Promise<void> {
   let end: (arePagesReady: boolean) => void = () => {};
   downloadPages.mockReturnValue(new Promise((resolve) => (end = resolve)));
   return async (outcome) => {
-    // As in the real module, which settles its state before the promise.
     vi.mocked(haveLoggedInPagesFailed).mockReturnValue(outcome === "failed");
     await act(async () => end(outcome === "done"));
   };
@@ -431,7 +428,6 @@ describe("before the page is drawn", () => {
     network.setOnline(false);
     await endDownload("failed");
 
-    // Loading the document again would fail too, and show the browser's own page.
     sendRequest.mockImplementation(failToConnect);
     fireEvent.click(retryButton());
     await flush();
@@ -449,7 +445,6 @@ describe("before the page is drawn", () => {
     expectUnreachable();
     sendRequest.mockClear();
 
-    // The dashboard, though the address bar still has the 404 page.
     fireEvent.click(retryButton());
     expect(pageExits).toEqual([new URL("/", window.location.origin).href]);
     expect(sendRequest).not.toHaveBeenCalled();

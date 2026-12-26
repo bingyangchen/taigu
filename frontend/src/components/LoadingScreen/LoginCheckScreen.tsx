@@ -12,7 +12,6 @@ function useLoginCheckScreenState() {
   return useSyncExternalStore(addLoginCheckScreenListener, getLoginCheckScreenState);
 }
 
-/** The loading screen shown until the login check of ACCT-R18 ends. */
 export default function LoginCheckScreen() {
   const { status, isRetrying } = useLoginCheckScreenState();
   return (

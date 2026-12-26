@@ -10,7 +10,6 @@ import Button from "../Button/Button";
 import FullLogo from "../FullLogo/FullLogo";
 import styles from "./LoadingScreen.module.scss";
 
-/** Why the login check of ACCT-R18 has not let the page be drawn. */
 export interface LoadingScreenProblem {
   kind: "offline" | "unreachable";
   isRetrying: boolean;

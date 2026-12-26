@@ -201,7 +201,7 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 
 `main` 的 GitHub ruleset 把 `.github/workflows/lint-and-test.yaml` 的 lint、測試與前端的 build 設成 required status checks，所以 PR 要通過這些檢查才能 merge 進 `main`。Ruleset 設定在 GitHub 的 repo 設定頁，不在 repo 的檔案裡。
 
-> 設計理由：不用 pre-push hook 跑檢查，因為開發者能用 `--no-verify` 跳過 hook，沒在自己的 clone 裝 hook 的開發者 push 時也不會跑檢查，所以 hook 擋不住沒通過檢查的程式碼進到 PR，卻讓每次 push 都要等全部檢查跑完。PR 不是 draft 時，CI 在每次 PR 更新時會跑同樣的檢查，另外也 build 前端，不過不跑 `tests/integration/`，後端與前端的檢查也只在 PR 改到會影響它們的檔案時才跑。
+> 設計理由：不用 pre-push hook 跑檢查，因為開發者能用 `--no-verify` 跳過 hook，沒在自己的 clone 裝 hook 的開發者 push 時也不會跑檢查，所以 hook 擋不住沒通過檢查的程式碼進到 PR，卻讓每次 push 都要等全部檢查跑完。PR 不是 draft 時，CI 在每次 PR 更新時會跑同樣的檢查，並且 build 前端。CI 不跑 `tests/integration/`，而且只在 PR 改到會影響後端或前端的檔案時，才跑它們的檢查。
 
 PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時，ruleset 會把 draft 期間被跳過的檢查當成通過（用 `main` 的 ruleset 實測），所以不要讓 auto-merge 或 bot 在這時 merge。
 
@@ -221,12 +221,12 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 前端的 JS 與 CSS 依使用者什麼時候需要，分成以下幾個部分下載：
 
-- 第一次載入的部分：不需要登入的頁面，以及各個頁面共用的程式碼。每個人開啟 Taigu 時都會下載。這些頁面用到的元件也都放在這裡，例如歡迎頁的安裝步驟說明，不等使用者點按鈕才下載，因為訪客沒有安裝 service worker，前端上線新版之後，還開著的舊版頁面就下載不到舊的檔案。
+- 第一次載入的部分：每個人開啟 Taigu 時都會下載，包括不需要登入的頁面，以及各個頁面共用的程式碼。不需要登入的頁面用到的元件也都放在這裡，例如歡迎頁的安裝步驟說明，不等使用者點按鈕才下載。訪客的瀏覽器沒有 service worker 保留舊版的檔案，所以前端上線新版之後，在舊版頁面才開始下載的元件會下載失敗。
 - 頁面程式（見 ACCT-R18）：`frontend/src/pages/loggedInPages.ts` 列出的所有頁面，由 `frontend/src/utils/loggedInPage.tsx` 一次下載。
 - ECharts：放在獨立的檔案，跟頁面程式一起下載。前端改版時，只要 ECharts 的版本與用到的 ECharts 元件都沒有改變，這個檔案的檔名就不變，瀏覽器不用重新下載。
 - 後台：見「後台」。
 
-`vite.config.ts` 的 `checkFirstLoad` 在 build 時檢查第一次載入的 JS，裡面有 ECharts 或 `pages/Main`、`pages/Settings`、`pages/Admin` 底下的模組時，build 就會失敗。只要第一次載入的部分有一個檔案直接 import 了它們，所有訪客就會多下載這些程式碼，而畫面上看不出來，所以在 build 時擋下。PR 的檢查會 build 前端（見「Merge 前的檢查」），所以沒通過的程式碼 merge 不了。
+`vite.config.ts` 的 `checkFirstLoad` 在 build 時檢查第一次載入的 JS，裡面有 ECharts 或 `pages/Main`、`pages/Settings`、`pages/Admin` 底下的模組時，build 就會失敗。只要第一次載入的部分有一個檔案直接 import 了它們，所有訪客就會多下載這些程式碼，而畫面上看不出來，所以在 build 時擋下。PR 的檢查會 build 前端（見「Merge 前的檢查」），所以 build 失敗的 PR 不能 merge。
 
 > 設計理由：頁面程式一次全部下載，不是每個頁面各自在使用者打開時才下載，因為前端上線新版之後，還開著的舊版頁面要下載的檔案可能已經不存在，只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。
 
@@ -234,7 +234,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 ### Service Worker 的更新
 
-使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器在每次載入整頁時，自己檢查 service worker 有沒有新版，有的話就安裝。不論使用者是否登入，前端都等新版啟用，再把網址換成 `/` 並重新載入整頁，讓頁面也換成新版。
+使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器在每次載入整頁時，自己檢查 service worker 有沒有新版，有的話就安裝。新版接手頁面時（`controllerchange` 事件），不論使用者是否登入，前端都把網址換成 `/` 並重新載入整頁，讓頁面也換成新版。
 
 > 設計理由：還沒登入的訪客不安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，包括頁面程式、ECharts 與後台。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
@@ -338,7 +338,9 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
 - 其他失敗時，前端不畫出頁面，依 ACCT-R18 顯示失敗的畫面與「重試」。
 
-瀏覽器保存的帳號資料（見 ACCT-R17）還沒清除完時，前端不會往下做。之前沒有清除完的話，前端先清除完，才讀取帳號資料；後端這次回 401 的話，前端也先清除完，才換到歡迎頁。Service worker 沒有回覆清除完成時（見「Service Worker 與帳號資料」），前端就無法清除完，依 ACCT-R18 算失敗。
+> 設計理由：頁面程式由這個 loader 下載，不用 React Router 的 lazy route，因為用 React Router 7.18.7 實測，lazy route 在 loader 確認登入之前就開始下載，沒登入的訪客也會下載；下載失敗時，React Router 直接顯示錯誤頁面，前端沒辦法依 ACCT-R18 顯示「重試」。
+
+瀏覽器保存的帳號資料（見 ACCT-R17）還沒清除完時，前端不會往下做。開始確認登入狀態之前就沒有清除完的話，前端先清除完，才讀取帳號資料；後端這次回 401 的話，前端也先清除完，才換到歡迎頁。Service worker 沒有回覆清除完成時（見「Service Worker 與帳號資料」），前端就無法清除完，依 ACCT-R18 算失敗。
 
 整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 裡的 `LoginCheckLayout` 會把 `LoginCheckScreen` 疊在原本的頁面上。
 
