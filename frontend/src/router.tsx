@@ -61,9 +61,8 @@ function SearchScopedRoute({ page: Page }: { page: React.ComponentType }) {
   return <Page key={view.key} />;
 }
 
-// PUB-R12: an error shows at the nearest route above it with an `errorElement`. The
-// pages of `Settings` and `Main` go inside their own such route, so that an error in
-// one page leaves the layout around it on the screen; the root's covers all the rest.
+// 「前端」 in docs/specs/architecture.md says where the route of a new page goes, and
+// which `handle` it needs.
 const routes = createRoutesFromElements(
   <Route
     path={Env.frontendRootPath}
