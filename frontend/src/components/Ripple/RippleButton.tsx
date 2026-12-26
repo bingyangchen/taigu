@@ -5,7 +5,6 @@ import { useRipple } from "./useRipple";
 
 interface Props {
   className?: string;
-  "aria-label"?: string;
   "data-scroll-anchor"?: string;
   onClick: () => void;
   children: ReactNode;

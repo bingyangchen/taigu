@@ -188,7 +188,6 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
             key={stockInfo.sid}
             role="option"
             aria-selected={index === highlightedIndex}
-            tabIndex={-1}
             onMouseDown={(event) => event.preventDefault()}
             // Not mouseenter: it also fires when an arrow key scrolls a row under a
             // still pointer, which would take the highlight away.
