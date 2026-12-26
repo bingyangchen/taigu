@@ -59,11 +59,11 @@ class TestStatisticDefinitions:
     @pytest.mark.scenario("ADMIN-R5.1")
     def test_one_user_on_several_platforms_counts_once(self) -> None:
         user = _create_user("a")
-        _record(user, date(2026, 12, 9), platform=Platform.WEB)
-        _record(user, date(2026, 12, 9), platform=Platform.PWA)
-        _record(user, date(2026, 12, 9), platform=None)
+        _record(user, date(2026, 10, 25), platform=Platform.WEB)
+        _record(user, date(2026, 10, 25), platform=Platform.PWA)
+        _record(user, date(2026, 10, 25), platform=None)
 
-        summary = _get_summary(date(2026, 12, 10))
+        summary = _get_summary(date(2026, 10, 26))
 
         assert summary["dau"]["value"] == 1
 

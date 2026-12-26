@@ -310,10 +310,6 @@ flowchart TD
 
 > 設計理由：後端在更換綁定的 Google 帳號時建立新的 family，所以舊 family 的 refresh token 之後再被使用時，後端只撤銷已作廢的舊 family，不會連帶撤銷新 family 的 refresh token。完整討論見 [0005](../plans/archive/0005-login-account-fixes.md)。
 
-### 登入後的返回網址
-
-前端把登入後要返回的網址與儲存當下的時間存進原分頁的 sessionStorage。前端依 ACCT-R3 判定能否使用，先移除紀錄再換頁。
-
 ### 開啟要登入才能使用的頁面時確認登入狀態
 
 ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底下，前端用這個 route 的 loader（`frontend/src/utils/loginCheck.ts` 的 `requireLogin`）讀取帳號資料，確認登入狀態，等 loader 結束之後才畫出底下的頁面。等待期間的畫面依以下規則決定：
@@ -543,7 +539,7 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
 - 大盤指數的歷史收盤指數也存在 IndexedDB，前端記下每個指數同步到的 revision，之後只向後端要這個 revision 之後寫入的收盤指數。這套同步方式另有以下規則：
   - 後端寫入 `MarketIndexHistory` 都要經過 `_store_market_index_closes`，由這個函式給每一批收盤指數新的 revision。
   - 後端不刪除收盤指數（MKT-R9），所以不用像交易紀錄那樣記錄刪除。之後如果要刪除收盤指數，要先改掉這套同步方式，否則前端的 cache 會一直留著被刪除的收盤指數。
-- 歷史收盤指數使用交易所日期。舊版曾依瀏覽器時區換算日期，寫入 IndexedDB。新版使用新的 key 前綴，從後端重新取得資料，讓新舊版分頁可各自讀寫歷史行情。IndexedDB 無法讀寫時，前端仍可使用後端回應。
+- 歷史收盤指數使用交易所日期。IndexedDB 無法讀寫時，前端仍可使用後端回應。
 - 大盤指數頁會並行查詢加權指數與櫃買指數的歷史收盤指數，並分別記錄查詢狀態。歷史查詢每秒補回 2 筆 rate limit 額度，單一帳號最多累積 4 筆，讓兩個分頁可以各查兩個市場。
 - 盤中行情回應的 `dates` 欄位提供各指數的行情日期，只有指數沒有行情時才是 `null`。前端依 MKT-R14 與 MKT-R15 使用這些日期。
 - 前端新增、修改或刪除資料時都要連上後端。前端用 IndexedDB 是為了只向後端讀取有變動的交易紀錄與歷史收盤指數（見上面的兩項），不是為了讓 Taigu 離線可用：沒有網路時，畫面依 ACCT-R18 顯示。Service worker 只 cache 靜態檔案（見「Service Worker 的更新」）。
@@ -684,7 +680,9 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
 
 ## 使用統計
 
-使用紀錄（USAGE-R1）存在 `daily_activity` table，帳號刪除時一併刪除（USAGE-R2）。前端在 USAGE-R1 規定的時候呼叫 `open-session`，並帶上 `platform` 參數。Request 沒有帶這個參數時，後端回 400，不記下使用紀錄。只有 2026-10-25（含）以前的使用紀錄，`platform` 欄位可能是 `null`，因為當時的前端還不會帶 `platform` 參數。
+使用紀錄（USAGE-R1）存在 `daily_activity` table，帳號刪除時一併刪除（USAGE-R2）。前端在 USAGE-R1 規定的時候呼叫 `open-session`，並用 `platform` 參數帶上使用者用的平台。Request 沒有帶這個參數，或帶的值不是 USAGE-R1 的其中一個平台時，後端回 400，不記下使用紀錄。
+
+2026-10-25（含）以前，還有使用者開著不會帶 `platform` 參數的舊版前端。當時的後端仍會記下舊版前端送來的使用紀錄，`platform` 欄位存成 `null`。所以在這段期間，同一位使用者同一天除了 `platform` 有值的使用紀錄，可能還有一筆 `platform` 是 `null` 的使用紀錄。
 
 `open-session` 的 request 沒通過 CSRF 檢查時，前端依 ACCT-R16 處理，提示則依 USAGE-R1。
 

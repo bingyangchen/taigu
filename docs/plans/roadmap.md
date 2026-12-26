@@ -75,7 +75,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
      - 瀏覽器從 back-forward cache 還原頁面。
    - 在這三種 PWA 裡用 Google 帳號登入之後，登入當天的使用紀錄記成 PWA。
 
-   寫這個階段的 plan 時，也要決定怎麼統計 `platform` 欄位是空的使用紀錄。這些紀錄是舊版前端送出的。每次新版前端上線之後，同一位使用者同一天常會有兩筆紀錄，一筆的 `platform` 是空的，另一筆有值，而且多半來自同一次開啟 Taigu（見 architecture.md 的「使用統計」）。
+   寫這個階段的 plan 時，也要決定怎麼統計 `platform` 是 `null` 的使用紀錄。只有 2026-10-25（含）以前才有這種紀錄，而且同一位使用者同一天可能還有 `platform` 有值的使用紀錄，多半來自同一次開啟 Taigu，分開算就會重複（見 architecture.md 的「使用統計」）。
 
 ### Mobile App
 
@@ -561,16 +561,9 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
   目標：跑完之後停止並刪除這些 container、network 與 volume。
 
-### API 整理
+### 統一 API 錯誤回應的欄位
 
-讓 API 的錯誤回應格式一致，並移除只為了相容舊版前端而留下的欄位。
-
-- 大盤指數的盤中行情 API 保留了共用的 `date` 欄位給舊版前端。改讀 `dates` 的前端在 2026-11-24 上線，當時登入最長 30 天，所以更早開啟的舊分頁，最晚到 2026-12-24 都要重新登入。
-
-  目標：在這之後移除 `date`，移除前先確認預定用於 rollback 的前端版本也讀 `dates`。移除時要一起改 `frontend/src/types/stock.ts`、MKT-R14.12 與 architecture.md 的說明。
-- 後端回應錯誤時，`market` 把錯誤訊息放在 `error` 欄位，其他 API 放在 `message` 欄位。
-
-  目標：都用 `message`。
+後端回應錯誤時，`market/` 底下的 API 把錯誤訊息放在 `error` 欄位，其他 API 放在 `message` 欄位。目標是都放在 `message`。
 
 ### 後端效能分析工具
 
