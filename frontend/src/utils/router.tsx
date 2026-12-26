@@ -5,6 +5,11 @@ import Env from "./env";
 export const settingsPagePath = "settings";
 export const adminPagePath = "admin";
 
+/** The `handle` of a route whose page shows under `HeaderForSettings`. */
+export interface SettingsPageHandle {
+  headerTitle: string;
+}
+
 export const settingsSubpageNavigationState = { fromSettings: true } as const;
 
 // The hash of the history entry a modal, the speed dial, or a bottom sheet pushes while

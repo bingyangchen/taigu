@@ -12,6 +12,12 @@ import { stubAppBackend } from "../testing/mainStartup";
 import { getCurrentPath } from "../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../testing/viewport";
 
+vi.mock("./TermsOfService/TermsOfService", () => ({
+  default: () => {
+    throw new Error("Cannot read properties of undefined");
+  },
+}));
+
 const user = userEvent.setup({ delay: null });
 
 beforeEach(() => {
@@ -157,4 +163,21 @@ test("[PUB-R6.2] switches to the login page's title and noindex", async () => {
       description: undefined,
     }),
   );
+});
+
+test("[PUB-R6.3] keeps a public page that fails out of search engines", async () => {
+  // React and React Router log the error that the page throws.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+
+  renderApp("/terms-of-service");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "頁面無法顯示" }),
+  ).toBeInTheDocument();
+  expect(getPageMeta()).toEqual({
+    title: "頁面無法顯示 | Taigu",
+    robots: "noindex",
+    canonical: undefined,
+    description: undefined,
+  });
 });

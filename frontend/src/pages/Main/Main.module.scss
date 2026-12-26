@@ -10,6 +10,15 @@
     --page-header-bg: var(--color-bg-shell-top);
   }
 
+  // The space between the narrow layout's header and bottom navigation bar.
+  @include ds.narrow-layout {
+    --page-content-min-height: calc(
+      100dvh - var(--layout-header-height) - var(--layout-footer-height) - env(
+          safe-area-inset-bottom
+        )
+    );
+  }
+
   // The narrow body's background goes through the same colors as the page scrolls
   // (`body.main-page-gradient-scroll` and `shell-color-follows-scroll` in
   // _global.scss), so change them together.

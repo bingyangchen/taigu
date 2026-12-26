@@ -13,7 +13,6 @@ import {
 } from "../../../components";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { updateAccountInfo } from "../../../redux/slices/AccountSlice";
-import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import { formatNumber } from "../../../utils/number";
 import { returnToSettings } from "../../../utils/router";
@@ -63,10 +62,6 @@ function UserInfo() {
   const usernameProblem = getUsernameProblem(trimmedUsername);
   const trimmedAvatarUrl = avatarUrl.trim();
   const avatarUrlProblem = getAvatarUrlProblem(trimmedAvatarUrl);
-
-  useLayoutEffect(() => {
-    dispatch(updateHeaderTitle("頭像與名字"));
-  }, [dispatch]);
 
   useLayoutEffect(() => {
     setUsername(savedUsername);

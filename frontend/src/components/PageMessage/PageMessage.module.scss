@@ -1,28 +1,34 @@
 @use "styles" as ds;
 
 .main {
-  min-height: 100vh;
-  height: 100%;
-  width: 100%;
-  background-color: var(--color-bg-surface);
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: var(--space-400) var(--space-300);
   box-sizing: border-box;
+  width: 100%;
+  min-height: var(--page-content-min-height, 100dvh);
+  padding: var(--space-400) var(--space-300);
+
+  &.whole_screen {
+    height: 100dvh;
+    background-color: var(--color-bg-surface);
+
+    // The body does not scroll, and a phone held sideways can be too short.
+    overflow: auto;
+  }
+
+  @include ds.down(sm) {
+    padding: var(--space-300) var(--space-250);
+  }
 }
 
 .content {
   width: min(100%, 440px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  margin: auto;
   text-align: center;
 }
 
-.status {
-  margin: 0 0 var(--space-200);
+.label {
+  width: fit-content;
+  margin: 0 auto var(--space-200);
   padding: var(--space-075) var(--space-150);
   color: var(--color-text-primary);
   background-color: var(--color-bg-subtle);
@@ -35,7 +41,7 @@
 .title {
   margin: 0;
   color: var(--color-text-primary);
-  font-size: var(--font-size-3xl);
+  font-size: var(--font-size-xl);
   line-height: var(--line-height-snug);
 }
 
@@ -46,17 +52,13 @@
   line-height: var(--line-height-relaxed);
 }
 
-.homeButton {
-  min-width: 160px;
-  text-decoration: none;
-}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-150);
 
-@include ds.down(sm) {
-  .main {
-    padding: var(--space-300) var(--space-250);
-  }
-
-  .status {
-    margin-bottom: var(--space-200);
+  & > * {
+    flex: 0 1 160px;
+    white-space: nowrap;
   }
 }

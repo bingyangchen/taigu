@@ -1,4 +1,4 @@
-import React, { memo, useLayoutEffect, useState } from "react";
+import React, { memo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import googleLogo from "../../../assets/google.png";
@@ -14,7 +14,6 @@ import InstallGuide from "../../../components/InstallGuide/InstallGuide";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { logout } from "../../../redux/slices/AccountSlice";
-import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { promptDirectInstall, useInstallMethod } from "../../../utils/appInstall";
 import Env from "../../../utils/env";
 import { useIsNarrowLayout, useLegalPageLinkTarget } from "../../../utils/mediaQuery";
@@ -43,10 +42,6 @@ function Overview() {
   const [activeModalName, setActiveModalName] = useState<ModalName | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const installMethod = useInstallMethod();
-
-  useLayoutEffect(() => {
-    dispatch(updateHeaderTitle("帳號與設定"));
-  }, [dispatch]);
 
   const openSubpage = (subpagePath: string): void => {
     navigate(`${Env.frontendRootPath}${settingsPagePath}/${subpagePath}`, {

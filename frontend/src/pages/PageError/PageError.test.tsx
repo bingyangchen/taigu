@@ -1,0 +1,125 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Link } from "react-router-dom";
+import { beforeEach, expect, test, vi } from "vitest";
+
+import { TEST_ACCOUNT } from "../../testing/account";
+import { renderApp } from "../../testing/app";
+import { stubAppBackend, waitForMainStartup } from "../../testing/mainStartup";
+import { recordPageExits } from "../../testing/pageExit";
+import { getCurrentPath, pressBack } from "../../testing/router";
+import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
+import Dashboard from "../Main/Dashboard/Dashboard";
+
+const { throwError } = vi.hoisted(() => ({
+  throwError: (): never => {
+    throw new Error("Cannot read properties of undefined");
+  },
+}));
+
+// Stand-ins for the pages; `Main` and `Settings`, which stay around them, are real.
+vi.mock("../Login/Login", () => ({ default: throwError }));
+vi.mock("../Main/Dashboard/Dashboard", () => ({ default: vi.fn() }));
+vi.mock("../Main/Market/Market", () => ({ default: () => <p>市場頁</p> }));
+vi.mock("../Main/Records/Records", () => ({ default: throwError }));
+vi.mock("../Settings/DataControls/DataControls", () => ({ default: throwError }));
+vi.mock("../Settings/Overview/Overview", () => ({ default: () => <p>設定頁</p> }));
+vi.mock("../Welcome/Welcome", () => ({ default: () => <Link to="/login">登入</Link> }));
+
+const user = userEvent.setup({ delay: null });
+
+beforeEach(() => {
+  mockViewport(DESKTOP);
+  vi.mocked(Dashboard).mockImplementation(() => <p>儀表板</p>);
+
+  // React and React Router log the errors that these pages throw.
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+async function findErrorTitle(): Promise<HTMLElement> {
+  return await screen.findByRole("heading", { level: 1, name: "頁面無法顯示" });
+}
+
+test.each([
+  ["narrow", PHONE_PORTRAIT],
+  ["wide", DESKTOP],
+])(
+  "[PUB-R12.1] keeps the navigation around a page that fails in the %s layout",
+  async (_, viewport) => {
+    mockViewport(viewport);
+    stubAppBackend({ loggedInAs: TEST_ACCOUNT });
+    renderApp("/");
+    expect(await screen.findByText("儀表板", { selector: "p" })).toBeInTheDocument();
+    await waitForMainStartup();
+    const mainMenu = within(screen.getByRole("navigation", { name: "主選單" }));
+
+    await user.click(mainMenu.getByRole("link", { name: "歷史紀錄" }));
+
+    expect(await findErrorTitle()).toBeInTheDocument();
+    expect(getCurrentPath()).toBe("/records");
+    expect(screen.getByRole("button", { name: "重新載入" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "返回首頁" })).toHaveAttribute("href", "/");
+
+    await user.click(mainMenu.getByRole("link", { name: "市場" }));
+
+    expect(await screen.findByText("市場頁")).toBeInTheDocument();
+    expect(getCurrentPath()).toBe("/market");
+    expect(
+      screen.queryByRole("heading", { name: "頁面無法顯示" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+test("[PUB-R12.2] keeps the settings header and its title around a page that fails", async () => {
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT });
+  renderApp("/settings/data-controls");
+  expect(await findErrorTitle()).toBeInTheDocument();
+  expect(getCurrentPath()).toBe("/settings/data-controls");
+  expect(screen.getByRole("heading", { name: "資料控制" })).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "回帳號與設定" }));
+
+  expect(await screen.findByText("設定頁")).toBeInTheDocument();
+  expect(getCurrentPath()).toBe("/settings");
+});
+
+test("[PUB-R12.3] replaces the whole screen when the login page fails", async () => {
+  stubAppBackend({ loggedInAs: null });
+  renderApp("/welcome");
+
+  await user.click(await screen.findByRole("link", { name: "登入" }));
+
+  expect(await findErrorTitle()).toBeInTheDocument();
+  expect(getCurrentPath()).toBe("/login");
+  expect(screen.getByRole("main")).toHaveTextContent(
+    /^頁面無法顯示Taigu 發生錯誤，已經存好的資料不受影響。重新載入後仍無法顯示，請寄信到 taigu\.tw@gmail\.com。返回首頁重新載入$/u,
+  );
+
+  await pressBack();
+
+  expect(await screen.findByRole("link", { name: "登入" })).toBeInTheDocument();
+  expect(getCurrentPath()).toBe("/welcome");
+});
+
+test("[PUB-R12.4] reloads the failed page with its parameters", async () => {
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT });
+  renderApp("/records?sid=2330");
+  await findErrorTitle();
+  await waitForMainStartup();
+  const pageExits = recordPageExits();
+
+  await user.click(screen.getByRole("button", { name: "重新載入" }));
+
+  expect(pageExits).toEqual([`${window.location.origin}/records?sid=2330`]);
+});
+
+test("[PUB-R12.5] offers only a reload when the dashboard fails", async () => {
+  vi.mocked(Dashboard).mockImplementation(throwError);
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT });
+  renderApp("/");
+
+  expect(await findErrorTitle()).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "重新載入" })).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "返回首頁" })).not.toBeInTheDocument();
+  await waitForMainStartup();
+});

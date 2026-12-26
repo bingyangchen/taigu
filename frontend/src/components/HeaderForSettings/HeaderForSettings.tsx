@@ -1,9 +1,12 @@
 import { memo } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useMatches, useNavigate } from "react-router-dom";
 
-import { useAppSelector } from "../../redux/hooks";
 import Env from "../../utils/env";
-import { returnToSettings, settingsPagePath } from "../../utils/router";
+import {
+  returnToSettings,
+  type SettingsPageHandle,
+  settingsPagePath,
+} from "../../utils/router";
 import PageHeader from "../PageHeader/PageHeader";
 import styles from "./HeaderForSettings.module.scss";
 
@@ -13,7 +16,8 @@ interface Props {
 }
 
 function HeaderForSettings({ className }: Props) {
-  const headerTitle = useAppSelector((state) => state.settingsPage.headerTitle);
+  // From the route rather than the page, which may fail to render (PUB-R12).
+  const pageHandle = useMatches().at(-1)?.handle as SettingsPageHandle | undefined;
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -35,7 +39,7 @@ function HeaderForSettings({ className }: Props) {
   return (
     <PageHeader
       className={[styles.main, className].filter(Boolean).join(" ")}
-      title={headerTitle}
+      title={pageHandle?.headerTitle}
       backHint={isSubpage ? "回帳號與設定" : "回儀表板"}
       onBack={goToParentDirectory}
     />

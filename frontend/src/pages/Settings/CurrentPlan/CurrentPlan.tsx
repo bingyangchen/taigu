@@ -4,7 +4,6 @@ import { useSearchParams } from "react-router-dom";
 import { BeautifulBlock, Button, Modal, Skeleton } from "../../../components";
 import { useAppDispatch } from "../../../redux/hooks";
 import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
-import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
 import type { SubscriptionEntitlements } from "../../../types";
 import Api, { ApiError } from "../../../utils/api";
@@ -84,9 +83,8 @@ export default function CurrentPlan(): React.ReactElement {
   }, [dispatch]);
 
   useEffect(() => {
-    dispatch(updateHeaderTitle("付款與方案"));
     void loadBilling();
-  }, [dispatch, loadBilling]);
+  }, [loadBilling]);
 
   useEffect(() => {
     // Going back from ECPay's payment page may restore this page as it was left,

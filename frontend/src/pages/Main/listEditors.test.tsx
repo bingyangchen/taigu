@@ -15,7 +15,6 @@ import loadStatusReducer from "../../redux/slices/LoadStatusSlice";
 import mainPageReducer from "../../redux/slices/MainPageSlice";
 import memoReducer from "../../redux/slices/MemoSlice";
 import planUpsellReducer from "../../redux/slices/PlanUpsellSlice";
-import settingsPageReducer from "../../redux/slices/SettingsPageSlice";
 import stockInfoReducer from "../../redux/slices/StockInfoSlice";
 import toastReducer from "../../redux/slices/ToastSlice";
 import tradePlanReducer from "../../redux/slices/TradePlanSlice";
@@ -59,7 +58,6 @@ const sendRequestThroughFetch = Api.sendRequest;
 const sendRequest = vi.spyOn(Api, "sendRequest");
 
 const reducer = {
-  settingsPage: settingsPageReducer,
   account: accountReducer,
   tradeRecord: tradeRecordReducer,
   cashDividend: cashDividendReducer,
