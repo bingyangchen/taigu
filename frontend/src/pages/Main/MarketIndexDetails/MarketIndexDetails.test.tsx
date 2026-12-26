@@ -514,26 +514,6 @@ test("keeps focus on the shared retry during a background request that fails", a
   expect(retry).toHaveAttribute("aria-disabled", "false");
 });
 
-test("[MKT-R14.12] ignores the legacy shared date for both quotes", async () => {
-  const legacyQuotes = { ...quotes, dates: undefined };
-  await showPage({
-    fromDashboard: true,
-    intraday: legacyQuotes,
-    getHistory: () => ({ data: [{ date: yesterday, price: 100 }] }),
-  });
-  expect(screen.getAllByText("行情日期不明")).toHaveLength(2);
-  expect(screen.getByText("23,100.5")).toBeVisible();
-  expect(screen.getByText("252.5")).toBeVisible();
-  await openDetailsFromCard(screen.getByRole("link", { name: /大盤指數/ }));
-  await selectOneMonth();
-  await screen.findByLabelText("櫃買指數歷史走勢（點）");
-  expect(screen.getAllByText("行情日期不明")).toHaveLength(2);
-  expect(screen.getByText("23,100.5")).toBeVisible();
-  expect(screen.getByText("252.5")).toBeVisible();
-  expect(getHistoryPoints("加權指數")).toEqual([[yesterday, 100]]);
-  expect(getHistoryPoints("櫃買指數")).toEqual([[yesterday, 100]]);
-});
-
 test("[MKT-R15.1] applies each range to both charts and replaces a same-date close", async () => {
   const tradingDays = Array.from(
     { length: 36 },

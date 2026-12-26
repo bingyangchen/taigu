@@ -312,7 +312,7 @@ flowchart TD
 
 ### 登入後的返回網址
 
-前端把登入後要返回的網址與儲存當下的時間存進原分頁的 sessionStorage。前端依 ACCT-R3 判定能否使用，先移除紀錄再換頁。前端載入時會清除舊版存在 localStorage、沒有期限的返回網址，不把舊紀錄轉成新的有效紀錄。
+前端把登入後要返回的網址與儲存當下的時間存進原分頁的 sessionStorage。前端依 ACCT-R3 判定能否使用，先移除紀錄再換頁。
 
 ### 開啟要登入才能使用的頁面時確認登入狀態
 
@@ -409,11 +409,11 @@ sequenceDiagram
 
 > 設計理由：前端送出 request 之前，不確認控制頁面的 service worker 是不是會 cache API 回應的舊版。新版前端在舊版 service worker 底下執行的情況，只會發生在使用者從 `frontend/src/publicPages.ts` 列的公開頁面開啟 Taigu 時，因為其他網址都由舊版 service worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 service worker 安裝完成為止，因為新版 service worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 service worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 service worker 存在的程式。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 
-### 分頁儲存與版本相容性
+### 分頁儲存與跨分頁協調
 
 前端將返回網址存在 sessionStorage，保留 path、query string 與最初記住網址的時間。[瀏覽器文件](https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage) 說明頁面還原可能保留 sessionStorage，有 opener 的新分頁也可能取得一份副本。因此前端接受瀏覽器還原或複製分頁時帶回的紀錄，仍依 ACCT-R3 的原期限判定；一般另開分頁不共用紀錄。在 Chromium 156 實測，一般新分頁不共用返回紀錄，有 opener 的新分頁則取得相同的網址與原始時間。
 
-跨分頁協調使用同源的 Web Locks API；沒有使用新版協調機制的舊頁面不會遵守這把鎖，因此與舊版頁面並存時仍可能觸發 ACCT-R6。瀏覽器未提供 Web Locks API 時，前端停止需要鎖的操作，避免在無法協調時送出並行的 access token 更新 request。
+同一個瀏覽器的 Taigu 分頁共用 Web Locks API 的鎖，讓各個分頁依序更新 access token、登入、登出、更換綁定的 Google 帳號與清除帳號資料。瀏覽器沒有提供 Web Locks API 時，前端不執行這些操作，因為好幾個分頁同時更新 access token 會觸發 ACCT-R6。
 
 ### Google 授權
 
@@ -545,7 +545,7 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
   - 後端不刪除收盤指數（MKT-R9），所以不用像交易紀錄那樣記錄刪除。之後如果要刪除收盤指數，要先改掉這套同步方式，否則前端的 cache 會一直留著被刪除的收盤指數。
 - 歷史收盤指數使用交易所日期。舊版曾依瀏覽器時區換算日期，寫入 IndexedDB。新版使用新的 key 前綴，從後端重新取得資料，讓新舊版分頁可各自讀寫歷史行情。IndexedDB 無法讀寫時，前端仍可使用後端回應。
 - 大盤指數頁會並行查詢加權指數與櫃買指數的歷史收盤指數，並分別記錄查詢狀態。歷史查詢每秒補回 2 筆 rate limit 額度，單一帳號最多累積 4 筆，讓兩個分頁可以各查兩個市場。
-- 盤中行情回應的 `dates` 欄位提供各指數的行情日期，`date` 欄位保留給舊版前端。新版前端依 MKT-R14 與 MKT-R15 使用這些日期。
+- 盤中行情回應的 `dates` 欄位提供各指數的行情日期，只有指數沒有行情時才是 `null`。前端依 MKT-R14 與 MKT-R15 使用這些日期。
 - 前端新增、修改或刪除資料時都要連上後端。前端用 IndexedDB 是為了只向後端讀取有變動的交易紀錄與歷史收盤指數（見上面的兩項），不是為了讓 Taigu 離線可用：沒有網路時，畫面依 ACCT-R18 顯示。Service worker 只 cache 靜態檔案（見「Service Worker 的更新」）。
 
   > 設計理由：Service worker 不 cache 任何後端 API 的回應，否則前端寫入資料之後，cache 裡仍是寫入之前的回應。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
@@ -684,25 +684,9 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
 
 ## 使用統計
 
-使用紀錄（USAGE-R1）存在 `daily_activity` table，帳號刪除時一併刪除（USAGE-R2）。前端在 USAGE-R1 規定的時候呼叫 `open-session`，並帶上 `platform` 參數。舊版前端呼叫 `open-session` 時不會帶 `platform` 參數，後端照樣記下這一天，這一列的 `platform` 欄位是空的；同一位使用者同一天，`platform` 欄位是空的列也只有一列。
+使用紀錄（USAGE-R1）存在 `daily_activity` table，帳號刪除時一併刪除（USAGE-R2）。前端在 USAGE-R1 規定的時候呼叫 `open-session`，並帶上 `platform` 參數。Request 沒有帶這個參數時，後端回 400，不記下使用紀錄。只有 2026-10-25（含）以前的使用紀錄，`platform` 欄位可能是 `null`，因為當時的前端還不會帶 `platform` 參數。
 
 `open-session` 的 request 沒通過 CSRF 檢查時，前端依 ACCT-R16 處理，提示則依 USAGE-R1。
-
-舊版前端有兩種：新版前端上線之前就開著的頁面，以及新版前端上線之後，使用者第一次開啟 Taigu 時 service worker 從 cache 提供的頁面。Service worker 從 cache 提供舊版前端時，同一位使用者那一天可能同時有 `platform` 欄位是空的與有值的兩列，順序如下圖：
-
-```mermaid
-sequenceDiagram
-  participant SW as service worker
-  participant Old as 舊版前端
-  participant New as 新版前端
-  participant A as 後端
-  SW->>Old: 從 cache 提供舊版前端
-  Old->>A: 呼叫 open-session，不帶 platform 參數
-  A->>A: 新增一列，platform 欄位是空的
-  SW->>New: 更新完成，頁面重新載入成新版前端
-  New->>A: 呼叫 open-session，帶上 platform 參數
-  A->>A: 新增一列，platform 欄位有值
-```
 
 ## 後台
 
