@@ -616,6 +616,11 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
 
 前端的 ECharts 圖表一律透過 `Chart`（`frontend/src/components/Chart/`）render，不直接使用 `echarts-for-react`，因為 `Chart` 讓觸控叫出的 tooltip 在使用者按下圖表以外的地方時收起，並讓圖表的文字跟頁面用同一套字型（見 `ui-guidelines.md` 的「Design Token、共用元件與圖示」）。
 
+圖表更新時，ECharts 怎麼處理舊的選項，由傳給 `Chart` 的 `notMerge` 決定：
+
+- 沒有傳入 `notMerge`：ECharts 把新的選項合併進舊的選項，新的選項沒有寫到的 key 會沿用舊的值。所以一張圖有好幾種狀態時，每種狀態的選項都要寫出同一組 key。例如圓餅圖在持股還沒有價格時是灰圈，有價格之後是區塊，這兩種選項寫出的 key 就完全相同。
+- 傳入 `notMerge`：ECharts 用新的選項整份取代舊的選項。但是 ECharts 會重建 tooltip，所以使用者正在看的 tooltip 會關閉。
+
 ### Design Token
 
 前端的樣式從 `frontend/src/styles/` 取值。Token 分成原始色與用途 token 兩層，`tokens/_palette.scss` 的原始色只給 `tokens/` 用，元件只用用途 token。每一類 token 都以 Sass map 定義，`base/_root.scss` 把它們在 `:root` 輸出成 CSS custom properties，元件寫 `var(--color-text-secondary)` 讀取。

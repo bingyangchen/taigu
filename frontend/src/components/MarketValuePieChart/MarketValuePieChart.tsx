@@ -29,9 +29,9 @@ const BLOCK_BORDER_RADIUS = 10;
 const EMPTY_RING_DATA = [{ value: 1, itemStyle: { color: COLORS.chartTrack } }];
 
 /**
- * ECharts merges each option into the one before, which keeps an open tooltip open
- * when a price changes (HOLD-R9.7). A key that only one of the two states set would
- * stay in effect in the other, so both states set the same keys.
+ * Both states set the same keys, as a chart without `notMerge` must
+ * (docs/specs/architecture.md). With it, a price change would close an open tooltip
+ * (HOLD-R9.7).
  */
 function makeMarketValuePieChartOption(
   sidMarketValueMap: Props["sidMarketValueMap"],
