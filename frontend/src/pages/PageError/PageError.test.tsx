@@ -58,7 +58,7 @@ test.each([
     expect(await findErrorTitle()).toBeInTheDocument();
     expect(getCurrentPath()).toBe("/records");
     expect(screen.getByRole("button", { name: "重新整理" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "返回首頁" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "返回首頁" })).toBeInTheDocument();
 
     await user.click(mainMenu.getByRole("link", { name: "市場" }));
 
@@ -122,4 +122,16 @@ test("[PUB-R12.5] offers only a reload when the dashboard fails", async () => {
   expect(screen.getByRole("button", { name: "重新整理" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "返回首頁" })).not.toBeInTheDocument();
   await waitForMainStartup();
+});
+
+test("[PUB-R12.6] loads the app again when returning to the home page", async () => {
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT });
+  renderApp("/records");
+  await findErrorTitle();
+  await waitForMainStartup();
+  const pageExits = recordPageExits();
+
+  await user.click(screen.getByRole("link", { name: "返回首頁" }));
+
+  expect(pageExits).toEqual([`${window.location.origin}/`]);
 });

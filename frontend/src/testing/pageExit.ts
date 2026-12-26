@@ -1,12 +1,13 @@
 import { onTestFinished } from "vitest";
 
 /**
- * Records the URLs that the page sends the browser to by assigning `window.location`,
- * such as Google's authorization page, or by calling `location.replace` or
- * `location.reload`, which loads the current URL again, and keeps the test on its page.
- * A browser forwards the assignment to `location.href`; under Vitest it would instead
- * replace `window.location` with the string, which breaks the router, and jsdom does
- * not load another page on `replace` or `reload`. Stops when the test ends.
+ * Records the URLs that the page sends the browser to, and keeps the test on its page:
+ * by assigning `window.location`, such as Google's authorization page, by calling
+ * `location.replace` or `location.reload`, which loads the current URL again, or by a
+ * click on a link that the router leaves to the browser. A browser forwards the
+ * assignment to `location.href`; under Vitest it would instead replace
+ * `window.location` with the string, which breaks the router, and jsdom loads no other
+ * page for the rest. Stops when the test ends.
  */
 export function recordPageExits(): string[] {
   const descriptor = Object.getOwnPropertyDescriptor(window, "location");
@@ -35,7 +36,16 @@ export function recordPageExits(): string[] {
       urls.push(String(url));
     },
   });
+  // On the window, so that the router has already prevented the clicks it handles.
+  const recordFollowedLink = (event: MouseEvent): void => {
+    const link = (event.target as Element).closest("a");
+    if (!link || event.defaultPrevented) return;
+    event.preventDefault();
+    urls.push(link.href);
+  };
+  window.addEventListener("click", recordFollowedLink);
   onTestFinished(() => {
+    window.removeEventListener("click", recordFollowedLink);
     Object.defineProperty(window, "location", descriptor);
   });
   return urls;
