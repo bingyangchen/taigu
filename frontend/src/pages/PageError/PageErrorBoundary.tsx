@@ -12,7 +12,7 @@ interface Props {
 
 /**
  * Shows `PageError` in place of its children when they throw an error while rendering,
- * until the user moves to another page (PUB-R12).
+ * until the path or the query of the URL changes (PUB-R12).
  *
  * React Router's `errorElement` would drop the error on any change of the location,
  * even of its hash alone. A modal that throws also leaves its history entry, whose URL

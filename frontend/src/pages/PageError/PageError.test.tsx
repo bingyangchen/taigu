@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -15,6 +15,7 @@ import { getCurrentLocation, getCurrentPath, pressBack } from "../../testing/rou
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import { MODAL_HASH } from "../../utils/router";
 import Dashboard from "../Main/Dashboard/Dashboard";
+import Market from "../Main/Market/Market";
 import Records from "../Main/Records/Records";
 
 const { throwError } = vi.hoisted(() => ({
@@ -29,6 +30,7 @@ vi.mock("../../components/TradeRecordEditor/TradeRecordEditor", () => ({
     if (hasFailed) throwError();
     return (
       <Modal title="新增交易紀錄" noFooter>
+        <input aria-label="股數" />
         <button onClick={() => setHasFailed(true)}>輸入資料</button>
       </Modal>
     );
@@ -53,7 +55,7 @@ vi.mock("../Main/Details/Details", () => ({
     );
   },
 }));
-vi.mock("../Main/Market/Market", () => ({ default: () => <p>市場頁</p> }));
+vi.mock("../Main/Market/Market", () => ({ default: vi.fn() }));
 vi.mock("../Main/Records/Records", () => ({ default: vi.fn() }));
 vi.mock("../Settings/DataControls/DataControls", () => ({ default: throwError }));
 vi.mock("../Settings/Overview/Overview", () => ({ default: () => <p>設定頁</p> }));
@@ -64,6 +66,7 @@ const user = userEvent.setup({ delay: null });
 beforeEach(() => {
   mockViewport(DESKTOP);
   vi.mocked(Dashboard).mockImplementation(() => <p>儀表板</p>);
+  vi.mocked(Market).mockImplementation(() => <p>市場頁</p>);
   vi.mocked(Records).mockImplementation(throwError);
 
   // React logs the errors that these pages throw.
@@ -227,4 +230,26 @@ test("[PUB-R12.10] keeps the admin navigation around a page that fails", async (
 
   expect(await screen.findByText("訂閱頁")).toBeInTheDocument();
   expect(getCurrentPath()).toBe("/admin/subscriptions");
+});
+
+test("[PUB-R12.11] keeps a window opened from the sidebar when the page under it fails", async () => {
+  let failPage = (): void => {};
+  vi.mocked(Market).mockImplementation(function MarketThatFailsLater() {
+    const [hasFailed, setHasFailed] = useState(false);
+    failPage = () => setHasFailed(true);
+    return hasFailed ? throwError() : <p>市場頁</p>;
+  });
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT });
+  renderApp("/market");
+  const addButton = await screen.findByRole("button", { name: /^新增/u });
+  await waitForMainStartup();
+  await user.click(addButton);
+  await user.type(await screen.findByLabelText("股數"), "1000");
+
+  act(failPage);
+
+  expect(await screen.findByText("頁面無法顯示")).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(screen.getByLabelText("股數")).toHaveValue("1000");
+  expect(screen.getByLabelText("主選單")).toBeInTheDocument();
 });
