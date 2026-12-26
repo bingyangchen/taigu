@@ -1,10 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
-import type {
-  CreateTradePlanRequestBody,
-  TradePlan,
-  UpdateTradePlanRequestBody,
-} from "../../types";
+import type { TradePlan, TradePlanRequestBody } from "../../types";
 import Api from "../../utils/api";
 import { readLatest } from "../../utils/latestRead";
 import { addItem } from "../lists";
@@ -34,7 +30,7 @@ export const fetchAllTradePlans = createAsyncThunk(
 
 export const createPlan = createAsyncThunk(
   "tradePlan/createPlan",
-  async (requestBody: CreateTradePlanRequestBody): Promise<TradePlan> => {
+  async (requestBody: TradePlanRequestBody): Promise<TradePlan> => {
     const response = await Api.sendRequest(
       "trade-plans",
       "post",
@@ -46,9 +42,12 @@ export const createPlan = createAsyncThunk(
 
 export const updatePlan = createAsyncThunk(
   "tradePlan/updatePlan",
-  async (requestBody: UpdateTradePlanRequestBody): Promise<TradePlan> => {
+  async ({
+    id,
+    ...requestBody
+  }: { id: number } & TradePlanRequestBody): Promise<TradePlan> => {
     const response = await Api.sendRequest(
-      `trade-plans/${requestBody.id}`,
+      `trade-plans/${id}`,
       "post",
       JSON.stringify(requestBody),
     );
@@ -58,7 +57,7 @@ export const updatePlan = createAsyncThunk(
 
 export const deletePlan = createAsyncThunk(
   "tradePlan/deletePlan",
-  async (id: string | number): Promise<string | number> => {
+  async (id: number): Promise<number> => {
     await Api.sendRequest(`trade-plans/${id}`, "delete");
     return id;
   },

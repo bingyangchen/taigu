@@ -134,7 +134,7 @@ test("keeps the changes the backend accepted when this device cannot store them"
   breakIndexedDb({ canRead: false });
 
   await store.dispatch(createRecord(makeRequestBody("2002"))).unwrap();
-  await store.dispatch(updateRecord({ id: "1", ...makeRequestBody("2317") })).unwrap();
+  await store.dispatch(updateRecord({ id: 1, ...makeRequestBody("2317") })).unwrap();
   expect(store.getState().tradeRecord.tradeRecords).toEqual(
     expect.arrayContaining(records.tradeRecords),
   );
@@ -174,8 +174,7 @@ test.each([
   ["creates", () => store.dispatch(createRecord(makeRequestBody("2002"))).unwrap()],
   [
     "edits",
-    () =>
-      store.dispatch(updateRecord({ id: "1", ...makeRequestBody("2317") })).unwrap(),
+    () => store.dispatch(updateRecord({ id: 1, ...makeRequestBody("2317") })).unwrap(),
   ],
   ["deletes", () => store.dispatch(deleteRecord(1)).unwrap()],
 ])(
@@ -239,7 +238,7 @@ test("orders the records newest first, and the last added first within a date", 
 
   await store
     .dispatch(
-      updateRecord({ id: "1", ...makeRequestBody("2317"), deal_time: "2026-05-01" }),
+      updateRecord({ id: 1, ...makeRequestBody("2317"), deal_time: "2026-05-01" }),
     )
     .unwrap();
   expect(getOrder()).toEqual(["2317", "2330", "2002"]);

@@ -1,10 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
-import type {
-  CashDividendRecord,
-  CreateCashDividendRecordRequestBody,
-  UpdateCashDividendRecordRequestBody,
-} from "../../types";
+import type { CashDividendRecord, CashDividendRecordRequestBody } from "../../types";
 import Api from "../../utils/api";
 import { readLatest } from "../../utils/latestRead";
 import { addItem } from "../lists";
@@ -36,9 +32,7 @@ export const fetchAllCashDividendRecords = createAsyncThunk(
 
 export const createRecord = createAsyncThunk(
   "cashDividendRecord/createRecord",
-  async (
-    requestBody: CreateCashDividendRecordRequestBody,
-  ): Promise<CashDividendRecord> => {
+  async (requestBody: CashDividendRecordRequestBody): Promise<CashDividendRecord> => {
     const response = await Api.sendRequest(
       "cash-dividends",
       "post",
@@ -50,11 +44,12 @@ export const createRecord = createAsyncThunk(
 
 export const updateRecord = createAsyncThunk(
   "cashDividendRecord/updateRecord",
-  async (
-    requestBody: UpdateCashDividendRecordRequestBody,
-  ): Promise<CashDividendRecord> => {
+  async ({
+    id,
+    ...requestBody
+  }: { id: number } & CashDividendRecordRequestBody): Promise<CashDividendRecord> => {
     const response = await Api.sendRequest(
-      `cash-dividends/${requestBody.id}`,
+      `cash-dividends/${id}`,
       "post",
       JSON.stringify(requestBody),
     );
@@ -64,7 +59,7 @@ export const updateRecord = createAsyncThunk(
 
 export const deleteRecord = createAsyncThunk(
   "cashDividendRecord/deleteRecord",
-  async (id: string | number): Promise<string | number> => {
+  async (id: number): Promise<number> => {
     await Api.sendRequest(`cash-dividends/${id}`, "delete");
     return id;
   },

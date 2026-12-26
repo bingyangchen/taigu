@@ -122,9 +122,10 @@ test("remembers a focused visible row relative to the scroll container", () => {
 test("reports a clamped position until the saved offset can be reached", () => {
   const content = document.createElement("div");
   let maxScrollTop = 80;
-  content.scrollTo = vi.fn(({ top }: { top?: number }) => {
-    content.scrollTop = Math.min(top ?? 0, maxScrollTop);
-  });
+  content.scrollTo = (options?: ScrollToOptions | number) => {
+    if (typeof options !== "object") throw new Error("Expected scroll options");
+    content.scrollTop = Math.min(options.top ?? 0, maxScrollTop);
+  };
 
   expect(restoreViewPosition(content, content, { top: 350 })).toBe(false);
   expect(content.scrollTop).toBe(80);

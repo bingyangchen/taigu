@@ -9,6 +9,7 @@
 !index.html
 !vite.config.ts
 !tsconfig.json
+!tsconfig.node.json
 !eslint.config.js
 !stylelint.config.mjs
 !.prettierrc

@@ -42,7 +42,7 @@ function StackedModals(): React.ReactElement {
         <Modal
           title="下層視窗"
           noFooter
-          discardButtonProps={{ onClick: () => setIsLowerOpen(false) }}
+          discardButtonProps={{ children: null, onClick: () => setIsLowerOpen(false) }}
         >
           <button type="button" onClick={() => setIsUpperOpen(true)}>
             開啟上層視窗
@@ -54,7 +54,7 @@ function StackedModals(): React.ReactElement {
           title="上層視窗"
           noFooter
           visualLayer="nested"
-          discardButtonProps={{ onClick: () => setIsUpperOpen(false) }}
+          discardButtonProps={{ children: null, onClick: () => setIsUpperOpen(false) }}
         />
       )}
     </>
@@ -133,7 +133,7 @@ function ModalOpenedByButton(): React.ReactElement {
         <Modal
           title="視窗"
           noFooter
-          discardButtonProps={{ onClick: () => setIsOpen(false) }}
+          discardButtonProps={{ children: null, onClick: () => setIsOpen(false) }}
         >
           {/* Takes focus before Radix's own open handling, like the issue report. */}
           <textarea aria-label="內容" autoFocus />

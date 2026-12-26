@@ -22,7 +22,7 @@ function useCloseEditor(fallbackPath: string): () => void {
  * The store drops a deleted item before the browser has gone back. Holding the item from
  * when the user confirms deleting it keeps the editor on the page until then.
  */
-function useEditorTarget<Item extends { id: number | string }>(
+function useEditorTarget<Item extends { id: number }>(
   items: Item[],
   id: string | undefined,
 ): { target: Item | undefined; holdTarget: () => void } {

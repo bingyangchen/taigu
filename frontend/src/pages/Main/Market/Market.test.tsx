@@ -560,12 +560,14 @@ test("[FAV-R8.5] offers a sort chosen on the table in the menu of the two-line r
   );
 });
 
+let nextTradePlanId = 1;
+
 function makeTradePlan(
   planType: TradePlan["plan_type"],
   targetPrice: number,
 ): TradePlan {
   return {
-    id: `${planType}-${targetPrice}`,
+    id: nextTradePlanId++,
     sid: "2330",
     company_name: "台積電",
     plan_type: planType,

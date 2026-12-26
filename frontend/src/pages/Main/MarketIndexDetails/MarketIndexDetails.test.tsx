@@ -104,6 +104,17 @@ const writeHistoryCache = vi.mocked(
   LocalDatabase.applyMarketIndexHistoricalPricesSyncResponse,
 );
 
+/** Fills this device's cache of past closes; a market left out has none. */
+function cacheHistory(
+  marketToPrices: Partial<Record<MarketId, { [date: string]: number }>>,
+  lastRevision = 0,
+): void {
+  readHistoryCache.mockImplementation(async (market) => ({
+    prices: marketToPrices[market] ?? {},
+    lastRevision,
+  }));
+}
+
 function mockQuotes(
   intraday: MarketIndex | Error = quotes,
   getHistory: (market: MarketId) => History | Promise<History> = () => ({ data: [] }),
@@ -385,10 +396,7 @@ test("[MKT-R14.7] retries only the failed market without replacing the other cha
 });
 
 test("[MKT-R14.8] keeps cached historical points without a notice when the update fails", async () => {
-  readHistoryCache.mockImplementation(async (market) => ({
-    prices: market === "otc" ? { [yesterday]: 251 } : {},
-    lastRevision: 0,
-  }));
+  cacheHistory({ otc: { [yesterday]: 251 } });
   const testStore = await showPage({
     getHistory: (market) => {
       if (market === "otc") throw new Error("offline");
@@ -430,10 +438,7 @@ test("preserves newer history when a later cache read succeeds", async () => {
   const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
   try {
     const earlier = "2026-11-20";
-    readHistoryCache.mockImplementation(async (market) => ({
-      prices: market === "tse" ? { [earlier]: 22900 } : {},
-      lastRevision: 0,
-    }));
+    cacheHistory({ tse: { [earlier]: 22900 } });
     writeHistoryCache.mockRejectedValue(new Error("write unavailable"));
     const store = await showPage({
       getHistory: () => ({ data: [{ date: yesterday, price: 23000 }] }),
@@ -570,10 +575,7 @@ test("[MKT-R15.1] applies each range to both charts and replaces a same-date clo
 });
 
 test("[MKT-R15.6] plots a past close that the backend corrected later", async () => {
-  readHistoryCache.mockImplementation(async (market) => ({
-    prices: market === "tse" ? { [yesterday]: 39006.05 } : {},
-    lastRevision: 5,
-  }));
+  cacheHistory({ tse: { [yesterday]: 39006.05 } }, 5);
   await showPage({
     getHistory: (market) => ({
       data: market === "tse" ? [{ date: yesterday, price: 38880.12 }] : [],
@@ -595,19 +597,13 @@ test("[MKT-R15.6] plots a past close that the backend corrected later", async ()
 });
 
 test("[MKT-R15.6] plots a corrected close that another tab synced", async () => {
-  readHistoryCache.mockImplementation(async (market) => ({
-    prices: market === "tse" ? { [yesterday]: 39006.05 } : {},
-    lastRevision: 5,
-  }));
+  cacheHistory({ tse: { [yesterday]: 39006.05 } }, 5);
   const store = await showPage({ getHistory: () => ({ data: [], last_revision: 5 }) });
   await selectOneMonth();
   await screen.findByLabelText("加權指數歷史走勢（點）");
   expect(getHistoryPoints("加權指數")).toContainEqual([yesterday, 39006.05]);
 
-  readHistoryCache.mockImplementation(async (market) => ({
-    prices: market === "tse" ? { [yesterday]: 38880.12 } : {},
-    lastRevision: 6,
-  }));
+  cacheHistory({ tse: { [yesterday]: 38880.12 } }, 6);
   sendRequest.mockResolvedValueOnce({ data: [], last_revision: 6 });
   await act(async () => {
     await store.dispatch(fetchMarketIndexHistoricalPrices({ market: "tse" }));

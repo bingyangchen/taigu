@@ -28,7 +28,7 @@ export default [
         project: "./tsconfig.json",
         tsconfigRootDir: import.meta.dirname,
       },
-      globals: { ...globals.browser, ...globals.es2021, ...globals.node },
+      globals: { ...globals.browser, ...globals.es2021 },
     },
     plugins: {
       "@typescript-eslint": tsPlugin,
@@ -148,15 +148,5 @@ export default [
   {
     files: ["src/service-worker.ts"],
     languageOptions: { globals: globals.serviceworker },
-  },
-  {
-    files: ["src/**/*.test.tsx"],
-    // tsconfig.json leaves these files out, so the parser cannot read its `jsx` option
-    // from there and has to be told that JSX does not use an imported `React`.
-    languageOptions: { parserOptions: { project: null, jsxPragma: null } },
-    rules: {
-      "@typescript-eslint/prefer-nullish-coalescing": "off",
-      "@typescript-eslint/prefer-optional-chain": "off",
-    },
   },
 ];

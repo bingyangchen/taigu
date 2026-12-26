@@ -238,7 +238,7 @@ test("[PLAN-R2.3] shows a plan's stock, side, quantity and price in its row", ()
   const store = makeStore({
     tradePlans: [
       {
-        id: "1",
+        id: 1,
         sid: "2330",
         company_name: "台積電",
         plan_type: "buy",
@@ -261,7 +261,7 @@ test("[PLAN-R4.1] filters buy plans by 買", async () => {
   const store = makeStore({
     tradePlans: [
       {
-        id: "1",
+        id: 1,
         sid: "2330",
         company_name: "台積電",
         plan_type: "buy",
@@ -269,7 +269,7 @@ test("[PLAN-R4.1] filters buy plans by 買", async () => {
         target_quantity: 1000,
       },
       {
-        id: "2",
+        id: 2,
         sid: "2330",
         company_name: "台積電",
         plan_type: "sell",

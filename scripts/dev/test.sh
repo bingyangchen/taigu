@@ -5,7 +5,7 @@ source ./scripts/common.sh
 
 require_triggered_by_make
 
-CHECKS=(codespell ruff prettier stylelint vitest pytest scenarios eslint actionlint zizmor shellcheck)
+CHECKS=(codespell ruff prettier stylelint tsc vitest pytest scenarios eslint actionlint zizmor shellcheck)
 SHARED_INPUTS=(scripts/dev/test.sh scripts/common.sh compose.dev.yaml)
 
 # Prints the paths that a check reads besides SHARED_INPUTS and its images. A path missing here
@@ -17,7 +17,7 @@ print_check_inputs() {
         codespell | scenarios) echo . ;;
         ruff) printf '%s\n' api-server scheduler scripts/sdd ruff.toml ;;
         pytest) printf '%s\n' api-server scheduler ;;
-        prettier | stylelint | vitest | eslint) echo frontend ;;
+        prettier | stylelint | tsc | vitest | eslint) echo frontend ;;
         actionlint | zizmor) echo .github ;;
         shellcheck) printf '%s\n' "${SHELL_SCRIPT_PATHSPECS[@]}" .shellcheckrc ;;
         *)
@@ -32,7 +32,7 @@ print_check_images() {
     case "$1" in
         codespell | ruff) echo api-server ;;
         pytest) printf '%s\n' api-server scheduler ;;
-        prettier | stylelint | vitest | eslint) echo frontend ;;
+        prettier | stylelint | tsc | vitest | eslint) echo frontend ;;
         scenarios) printf '%s\n' api-server frontend ;;
         actionlint | zizmor | shellcheck) ;;
         *)
@@ -186,6 +186,7 @@ print_check_label() {
         ruff) echo "Running Ruff..." ;;
         prettier) echo "Running Prettier..." ;;
         stylelint) echo "Running Stylelint..." ;;
+        tsc) echo "Checking frontend types..." ;;
         vitest) echo "Running frontend tests..." ;;
         pytest) echo "Running Pytest..." ;;
         scenarios) echo "Checking spec scenarios..." ;;
@@ -215,6 +216,8 @@ print_check_warnings() {
         zizmor) grep -F ' WARN ' "$output" || true ;;
         # A lint rule's warning already fails these (`--max-warnings 0` in frontend/package.json).
         eslint | stylelint) print_node_warnings "$output" ;;
+        # tsc has no warnings, so Node.js printed any warning here.
+        tsc) print_node_warnings "$output" ;;
         # The scenario check also runs the scripts in scripts/sdd/ and their tests.
         scenarios)
             print_pytest_warnings "$output"
@@ -276,6 +279,10 @@ run_check() {
         stylelint)
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
               frontend npm run lint:style
+            ;;
+        tsc)
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
+              frontend npm run typecheck
             ;;
         vitest)
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \

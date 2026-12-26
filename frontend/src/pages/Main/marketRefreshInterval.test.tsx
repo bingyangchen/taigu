@@ -51,10 +51,13 @@ beforeEach(() => {
   mockViewport(DESKTOP);
 });
 
+// Vitest runs in Node.js, whose types tsconfig.json leaves out on purpose.
+declare function setImmediate(callback: () => void): void;
+
 /** Lets one round of pending requests and renders run, without moving the clock. */
 async function runPendingWork(): Promise<void> {
   await advanceFakeTime(0);
-  await act(() => new Promise((resolve) => setImmediate(resolve)));
+  await act(() => new Promise<void>((resolve) => setImmediate(resolve)));
 }
 
 /**

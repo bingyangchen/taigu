@@ -41,7 +41,7 @@
 
 1. 執行 `git worktree add ../taigu-before-0026 7d93aebc`，取出舊版的程式。
 2. 執行 `docker compose -f compose.dev.yaml stop frontend`。
-3. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview -v "$PWD/../taigu-before-0026/frontend/src:/app/src" frontend sh -c "npm run build && npm run preview"`。這個 container 沿用 `frontend` 的 network alias，所以 reverse proxy 會把 `https://local.taigu.tw` 頁面的 request 轉給這個 container。
+3. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview -v "$PWD/../taigu-before-0026/frontend/src:/app/src" frontend sh -c "npx vite build && npm run preview"`。這裡用 `npx vite build` 跳過型別檢查，因為舊版的測試檔有型別錯誤。這個 container 沿用 `frontend` 的 network alias，所以 reverse proxy 會把 `https://local.taigu.tw` 頁面的 request 轉給這個 container。
 4. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`。
 5. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`，讓 reverse proxy 連到新的 container。
 6. 開啟 `https://local.taigu.tw/login`。

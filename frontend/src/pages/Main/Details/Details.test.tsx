@@ -622,7 +622,7 @@ test("[HOLD-R2.4] orders the records by the new date without a reload", async ()
   await act(() =>
     store.dispatch(
       updateRecord({
-        id: "1",
+        id: 1,
         deal_time: "2024-01-02",
         sid: "2330",
         deal_price: 100,
@@ -870,7 +870,7 @@ test("[STOCK-R8.2] opens the stock's trade plans", async () => {
   expect(screen.getByTestId("location")).toHaveTextContent(/^\/plans\?sid=2330$/);
 });
 
-function makePlan(sid: string, id: string): TradePlan {
+function makePlan(sid: string, id: number): TradePlan {
   return {
     id,
     sid,
@@ -900,7 +900,7 @@ test("[STOCK-R8.3] counts the stock's records and plans", async () => {
   const records = [1, 2, 3].map((id) => makeTradeRecord("2330", id));
   putCashDividendRecords([makeDividend("2330", 1)]);
   putTradeRecords(records);
-  putTradePlans([makePlan("2330", "1"), makePlan("2330", "2")]);
+  putTradePlans([makePlan("2330", 1), makePlan("2330", 2)]);
   expect(linkRow("歷史紀錄")).toHaveTextContent("4 筆");
   expect(linkRow("買賣計畫")).toHaveTextContent("2 個");
 
@@ -932,7 +932,7 @@ test("[STOCK-R8.5] shows no counts before the records and plans load", async () 
 
 test("[STOCK-R8.6] says the record count failed to load", async () => {
   await showStandardDetails("/market/2330", "intraday");
-  putTradePlans([makePlan("2330", "1"), makePlan("2330", "2")]);
+  putTradePlans([makePlan("2330", 1), makePlan("2330", 2)]);
   putCashDividendRecords([]);
   failTradeRecords();
   expect(linkRow("歷史紀錄")).toHaveTextContent("無法取得");
@@ -952,7 +952,7 @@ test("loads the trade plans again after they fail", async () => {
   const answer = sendRequest.getMockImplementation();
   sendRequest.mockImplementation(async (endpoint: string, ...rest: unknown[]) =>
     endpoint === "trade-plans"
-      ? { data: [makePlan("2330", "1")] }
+      ? { data: [makePlan("2330", 1)] }
       : answer?.(endpoint, ...rest),
   );
   const records = screen.getByRole("region", { name: "紀錄與計畫" });

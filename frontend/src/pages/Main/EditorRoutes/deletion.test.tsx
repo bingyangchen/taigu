@@ -25,7 +25,7 @@ import {
 const user = userEvent.setup({ delay: null });
 
 const PLAN_2330: TradePlan = {
-  id: "7",
+  id: 7,
   sid: "2330",
   company_name: "台積電",
   plan_type: "buy",

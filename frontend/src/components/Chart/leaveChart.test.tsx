@@ -37,8 +37,12 @@ function getSvg(target: echarts.ECharts): string {
 
 function countTooltipEvents(target: echarts.ECharts) {
   const counts = { showTip: 0, hideTip: 0 };
-  target.on("showTip", () => counts.showTip++);
-  target.on("hideTip", () => counts.hideTip++);
+  target.on("showTip", () => {
+    counts.showTip++;
+  });
+  target.on("hideTip", () => {
+    counts.hideTip++;
+  });
   return counts;
 }
 

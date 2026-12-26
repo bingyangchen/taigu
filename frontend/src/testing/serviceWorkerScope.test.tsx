@@ -37,7 +37,7 @@ test("passes a page's message to the worker with the open tabs and a reply port"
 
 test("a test leaves the worker's scope in place", async () => {
   await runServiceWorker();
-  expect(process.env.NODE_ENV).toBe("production");
+  expect(import.meta.env.NODE_ENV).toBe("production");
 });
 
 // Left in place, the stand-in `self`, `caches` and `fetch` would run every later test
@@ -46,5 +46,5 @@ test("the next test runs in the page again", () => {
   expect(self).toBe(window);
   expect("caches" in globalThis).toBe(false);
   expect(vi.isMockFunction(globalThis.fetch)).toBe(false);
-  expect(process.env.NODE_ENV).toBe("test");
+  expect(import.meta.env.NODE_ENV).toBe("test");
 });
