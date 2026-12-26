@@ -1,14 +1,14 @@
 import type { EChartsOption } from "echarts";
 
 import Chart from "../Chart/Chart";
-import styles from "./AccessibleChart.module.scss";
+import styles from "./MarketIndexChart.module.scss";
 
 interface Props {
   label: string;
   option: EChartsOption;
 }
 
-export default function AccessibleChart({ label, option }: Props) {
+export default function MarketIndexChart({ label, option }: Props) {
   return (
     <div aria-label={label} className={styles.chart} role="img">
       <Chart

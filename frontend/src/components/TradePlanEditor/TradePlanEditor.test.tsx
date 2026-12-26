@@ -219,7 +219,7 @@ test("[PLAN-R6.1] points at the missing stock", async () => {
 
 test("[PLAN-R6.2] does not save search text that was not chosen", async () => {
   renderPlanEditor({ plan: plan2330 });
-  await user.click(screen.getByRole("button", { name: /已選股票：台積電/ }));
+  await user.click(screen.getByRole("button", { name: "台積電2330更換" }));
   await user.type(screen.getByRole("combobox"), "2317");
   await user.click(screen.getByRole("button", { name: "儲存變更" }));
   act(() => {

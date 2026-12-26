@@ -34,7 +34,6 @@ export default function Skeleton({
         .filter(Boolean)
         .join(" ")}
       style={{ width, height, borderRadius, ...style }}
-      aria-hidden="true"
       {...rest}
     />
   );

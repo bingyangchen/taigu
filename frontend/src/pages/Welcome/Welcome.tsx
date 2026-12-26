@@ -351,7 +351,7 @@ export default function Welcome(): React.ReactElement {
             也替你想好了。
           </h2>
         </div>
-        <DetailsCarousel labelledBy="details-title" />
+        <DetailsCarousel />
       </section>
 
       <section
@@ -468,7 +468,7 @@ export default function Welcome(): React.ReactElement {
           <p className={styles.lead}>手機和電腦都能用，用 Google 帳號登入就能開始。</p>
           {renderInstallOrLogin("開始免費使用", "安裝 Taigu")}
         </div>
-        <div className={styles.closing_peek} aria-hidden="true">
+        <div className={styles.closing_peek}>
           <PhoneFrame className={styles.closing_phone}>
             <PhoneScreenshot screen={SCREENS.dashboard} alt="" />
           </PhoneFrame>

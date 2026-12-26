@@ -88,7 +88,6 @@ export default function LabeledInput({
         value={value}
         onChange={handleInputChange}
         autoComplete={autocomplete ?? "off"}
-        aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy}
         max={max}
         onFocus={() => setIsInputFocused(true)}

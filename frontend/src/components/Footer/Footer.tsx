@@ -2,7 +2,6 @@ import { Link, useLocation } from "react-router-dom";
 
 import type { Subpage } from "../../types";
 import {
-  getMainTabAriaCurrent,
   getMainTabPath,
   isMainTabActive,
   mainTabNavigationState,
@@ -33,7 +32,7 @@ export default function Footer({ subpages }: Props) {
             to={subpage.path}
             key={idx}
             className={`${styles.icon_outer} ${isHighlighted ? styles.active : ""}`}
-            aria-current={getMainTabAriaCurrent(location.pathname, subpage.path)}
+            aria-current={isHighlighted || undefined}
             state={mainTabNavigationState}
           >
             <div className={styles.icon_inner}>

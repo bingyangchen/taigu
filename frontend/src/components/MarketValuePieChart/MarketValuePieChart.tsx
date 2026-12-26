@@ -34,7 +34,7 @@ const OUTER_RADIUS = 95;
  */
 function EmptyRing() {
   return (
-    <svg viewBox="-100 -100 200 200" width="100%" height="100%" aria-hidden="true">
+    <svg viewBox="-100 -100 200 200" width="100%" height="100%">
       <circle
         r={(INNER_RADIUS + OUTER_RADIUS) / 2}
         fill="none"

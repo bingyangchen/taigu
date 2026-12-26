@@ -422,7 +422,6 @@ export default function StockPicker(props: Props) {
             type="button"
             ref={changeButtonRef}
             className={styles.selected_stock}
-            aria-label={`已選股票：${selectedStock.name ?? selectedStock.sid}，證券代號 ${selectedStock.sid}。更換股票`}
             onClick={handleChangeStock}
             onFocus={() => setState({ isFocused: true })}
             onBlur={() => setState({ isFocused: false })}
@@ -439,13 +438,10 @@ export default function StockPicker(props: Props) {
           <input
             id={inputId}
             ref={inputRef}
-            aria-autocomplete="list"
-            aria-controls={isListVisible ? listboxId : undefined}
             aria-expanded={isListVisible}
             aria-label="股票"
             aria-activedescendant={activeOptionId}
             aria-describedby={message ? messageId : undefined}
-            aria-invalid={message ? true : undefined}
             role="combobox"
             type="search"
             inputMode="search"

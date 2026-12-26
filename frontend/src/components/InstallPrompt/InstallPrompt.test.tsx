@@ -395,6 +395,18 @@ test("closes the prompt with Escape while focus is in it", async () => {
   expectPromptToSlideOut();
 });
 
+test("returns focus to 「安裝」 once the step guide closes", async () => {
+  openInBrowser(IPHONE_SAFARI);
+  renderPages("/");
+
+  await user.click(screen.getByRole("button", { name: "安裝" }));
+  await user.click(await screen.findByRole("button", { name: "知道了" }));
+
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "安裝" })).toHaveFocus(),
+  );
+});
+
 test("hides the prompt once 「不再顯示」 is picked in another tab", () => {
   openInBrowser(ANDROID_CHROME);
   sendInstallPromptEvent();

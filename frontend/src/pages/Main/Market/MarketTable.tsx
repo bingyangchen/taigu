@@ -1,4 +1,3 @@
-import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -17,7 +16,6 @@ import {
   getReturnTone,
   type MarketRow,
   SKELETON_ROW_COUNT,
-  toneToChangeWord,
 } from "./marketRow";
 import styles from "./MarketTable.module.scss";
 
@@ -63,16 +61,6 @@ export default function MarketTable({
   const [rippleSid, setRippleSid] = useState<string | null>(null);
   const columnKeys = tabToColumnKeys[tab];
 
-  // 漲跌 sorts by the size of the move, which is neither ascending nor descending in
-  // the signed values the column shows.
-  const getAriaSort = (
-    keys: MarketSortKey[],
-  ): "ascending" | "descending" | "other" | undefined => {
-    if (!keys.includes(sort.key)) return undefined;
-    if (sort.key === "fluct") return "other";
-    return sort.direction === "asc" ? "ascending" : "descending";
-  };
-
   const renderSortButton = (key: MarketSortKey, label: string): React.ReactNode => (
     <button
       className={styles.sort_button}
@@ -89,10 +77,10 @@ export default function MarketTable({
   const renderHeaderCell = (columnKey: ColumnKey): React.ReactNode => {
     if (columnKey === "price") {
       return (
-        <th key={columnKey} scope="col" aria-sort={getAriaSort(["price", "fluct"])}>
+        <th key={columnKey} scope="col">
           <span className={styles.header_pair}>
             {renderSortButton("price", "價格")}
-            <span aria-hidden="true">／</span>
+            <span>／</span>
             {renderSortButton("fluct", "漲跌")}
           </span>
         </th>
@@ -100,7 +88,7 @@ export default function MarketTable({
     }
     const { sortKey, label } = columnKeyToHeader[columnKey];
     return (
-      <th key={columnKey} scope="col" aria-sort={getAriaSort([sortKey])}>
+      <th key={columnKey} scope="col">
         {renderSortButton(sortKey, label)}
       </th>
     );
@@ -149,12 +137,7 @@ export default function MarketTable({
           <td key={columnKey}>
             <div className={styles.price_cell}>
               <strong>{formatClose(row.close)}</strong>
-              <span className={styles[tone]}>
-                {row.close !== null && toneToChangeWord[tone] && (
-                  <VisuallyHidden.Root>{toneToChangeWord[tone]}</VisuallyHidden.Root>
-                )}
-                {row.changeText}
-              </span>
+              <span className={styles[tone]}>{row.changeText}</span>
             </div>
           </td>
         );
@@ -216,9 +199,6 @@ export default function MarketTable({
 
   return (
     <table className={styles.table}>
-      <VisuallyHidden.Root asChild>
-        <caption>{tab === "holding" ? "持股" : "關注的股票"}</caption>
-      </VisuallyHidden.Root>
       <thead>
         <tr>{columnKeys.map(renderHeaderCell)}</tr>
       </thead>

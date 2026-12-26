@@ -37,7 +37,6 @@ export function useIsWidthAtLeast(
     // layout, whose size the hook does not read, triggers a new check when the root
     // font size changes; checked in macOS Chrome 158.
     const remProbe = document.createElement("div");
-    remProbe.setAttribute("aria-hidden", "true");
     remProbe.style.cssText =
       "position:absolute;top:0;left:0;width:1rem;height:0;overflow:hidden;visibility:hidden;pointer-events:none";
     document.body.append(remProbe);

@@ -76,7 +76,6 @@ export default function LabeledInputV2({
             value={value}
             onChange={handleInputChange}
             autoComplete={autocomplete ?? "off"}
-            aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             className={styles.input}
           />

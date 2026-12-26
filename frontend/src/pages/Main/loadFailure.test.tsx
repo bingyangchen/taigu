@@ -212,7 +212,7 @@ test("[REC-R23.15] retries the records from the editor", async () => {
   expect(
     within(summary).queryByRole("button", { name: "重試" }),
   ).not.toBeInTheDocument();
-  expect(summary).toHaveTextContent("庫存2張→變成不足 1張");
+  expect(summary).toHaveTextContent("庫存2張→不足 1張");
   expect(field("成交股數")).toHaveAccessibleDescription(
     expect.stringContaining(OVERSELL_REMINDER),
   );

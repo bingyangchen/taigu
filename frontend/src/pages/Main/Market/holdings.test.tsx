@@ -53,13 +53,11 @@ const holdingsList = (): HTMLElement => screen.getByRole("region", { name: "持�
 
 const holdingRows = (): string[] =>
   within(holdingsList())
-    .queryAllByRole("button")
-    .flatMap((button) => button.getAttribute("aria-label") ?? []);
+    .queryAllByRole("button", { name: /^\D+\d{4}/u })
+    .map((button) => button.textContent ?? "");
 
 const holdingRow = (sid: string): HTMLElement =>
-  within(holdingsList()).getByRole("button", {
-    name: new RegExp(`^\\S+ ${sid}，`, "u"),
-  });
+  within(holdingsList()).getByRole("button", { name: new RegExp(`^\\S+?${sid}`, "u") });
 
 /**
  * DollarSign draws its 「$」 in CSS, which tests do not load, so the 「$」 is checked

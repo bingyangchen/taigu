@@ -110,8 +110,8 @@ async function openFavoritesTab(): Promise<void> {
 
 const getListedNames = (): string[] =>
   screen
-    .queryAllByRole("button", { name: /^\S+ \d{4}/u })
-    .map((row) => row.getAttribute("aria-label")?.split(" ")[0] ?? "");
+    .queryAllByRole("button", { name: /^\D+\d{4}/u })
+    .map((row) => row.querySelector("strong")?.textContent ?? "");
 
 test("[FAV-R1.1] fills the heart at once and lists the new favorite", async () => {
   savedFavorites = ["2317"];
@@ -135,7 +135,7 @@ test("[FAV-R1.1] fills the heart at once and lists the new favorite", async () =
   act(() => finishSaving());
   await openFavoritesTab();
 
-  expect(await screen.findByRole("button", { name: /^台積電 2330/u })).toBeVisible();
+  expect(await screen.findByRole("button", { name: /^台積電2330/u })).toBeVisible();
 });
 
 test("[FAV-R1.2] empties the heart at once without a confirmation", async () => {
@@ -148,9 +148,9 @@ test("[FAV-R1.2] empties the heart at once without a confirmation", async () => 
   expect(emptyHeart()).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await openFavoritesTab();
-  expect(await screen.findByRole("button", { name: /^鴻海 2317/u })).toBeVisible();
+  expect(await screen.findByRole("button", { name: /^鴻海2317/u })).toBeVisible();
   expect(
-    screen.queryByRole("button", { name: /^台積電 2330/u }),
+    screen.queryByRole("button", { name: /^台積電2330/u }),
   ).not.toBeInTheDocument();
 });
 
@@ -197,7 +197,7 @@ test("[FAV-R2.1] shows the plan upsell and empties the heart past the quota", as
   await openFavoritesTab();
   expect(getByCombinedText("關注檔數10")).toBeVisible();
   expect(
-    screen.queryByRole("button", { name: /^台積電 2330/u }),
+    screen.queryByRole("button", { name: /^台積電2330/u }),
   ).not.toBeInTheDocument();
 });
 
@@ -261,7 +261,7 @@ test("[FAV-R3.1] fills the heart without the upsell on a page that missed the ad
   expect(filledHeart()).toBeInTheDocument();
   await reloadApp();
   await openFavoritesTab();
-  expect(await screen.findAllByRole("button", { name: /^台積電 2330/u })).toHaveLength(
+  expect(await screen.findAllByRole("button", { name: /^台積電2330/u })).toHaveLength(
     1,
   );
 });
@@ -334,7 +334,7 @@ test("[FAV-R9.2] leaves a delisted favorite out of the day's counts", async () =
 test("[FAV-R11.1] fetches new prices when the tab opens", async () => {
   quotes["2330"] = quote("2330", 1000, 0);
   await showFavorites("2330");
-  const row = (): HTMLElement => screen.getByRole("button", { name: /^台積電 2330/u });
+  const row = (): HTMLElement => screen.getByRole("button", { name: /^台積電2330/u });
   await waitFor(() => expect(row()).toHaveTextContent("1,000"));
   await user.click(screen.getByRole("tab", { name: "持股" }));
 
@@ -432,7 +432,7 @@ function expectTable(): void {
 
 function expectTwoLineRows(): void {
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /^台積電 2330/u })).toBeVisible();
+  expect(screen.getByRole("button", { name: /^台積電2330/u })).toBeVisible();
   expect(sortMenu()).toBeVisible();
 }
 
@@ -516,7 +516,7 @@ test("[FAV-R15.1] keeps listing a favorite after it is delisted", async () => {
   quotes["2888"] = { ...quote("2888", 11.8, 0.1), is_delisted: true };
   await showFavorites("2330", "2888");
 
-  const row = screen.getByRole("button", { name: /^新光金 2888/u });
+  const row = screen.getByRole("button", { name: /^新光金2888/u });
   await waitFor(() => expect(within(row).getByText("已下市")).toBeVisible());
   expect(within(row).getByText("11.8")).toBeVisible();
   expect(getByCombinedText("關注檔數2")).toBeVisible();

@@ -19,7 +19,7 @@ type BackHandler = (event: MouseEvent<HTMLButtonElement>) => void;
 
 type Leading =
   | {
-      /** Where the back button goes, read out by screen readers and shown on hover. */
+      /** Where the back button goes: its name, also shown on hover. */
       backHint: string;
       onBack: BackHandler;
       leading?: never;
@@ -41,7 +41,7 @@ type Props = Leading & {
   titleRef?: Ref<HTMLHeadingElement>;
   /**
    * The page's own large heading. The header shows its title only once this element
-   * starts to slide under the header, and leaves the heading to screen readers.
+   * starts to slide under the header, and leaves the page with one heading.
    */
   titleRevealTargetRef?: RefObject<HTMLElement | null>;
   /**

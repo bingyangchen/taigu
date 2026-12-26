@@ -254,7 +254,7 @@ function ReportItem({
           <span>
             {report.platform ? PLATFORM_TO_LABEL[report.platform] : "平台未記錄"}
           </span>
-          <span aria-hidden="true">·</span>
+          <span>·</span>
           <time dateTime={report.created_at}>
             {formatTaiwanDateTime(report.created_at)}
           </time>

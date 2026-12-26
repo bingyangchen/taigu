@@ -136,7 +136,7 @@ test.each(DELETIONS)(
 
 test("the net handling fee after the edit stays right once the discount is deleted", async () => {
   await deleteUntilPageGoesBack(DELETIONS[3]);
-  expect(getByCombinedText("累積費用與稅855→變成655元")).toBeInTheDocument();
+  expect(getByCombinedText("累積費用與稅855→655元")).toBeInTheDocument();
 });
 
 // Another device can delete the record while its page is open, and no edit to it can be

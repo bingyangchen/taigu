@@ -1,4 +1,3 @@
-import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import React, {
   createContext,
   forwardRef,
@@ -58,10 +57,9 @@ export function EditorStep({
   onOpen,
   children,
 }: EditorStepProps): React.ReactElement {
-  const bodyId = useId();
   const isCollapsed = isCollapsible && state !== "open";
   const mark = (
-    <span className={styles.step_mark} aria-hidden="true">
+    <span className={styles.step_mark}>
       {state === "done" ? <Icons.IconCheck sideLength="13" /> : index}
     </span>
   );
@@ -76,7 +74,6 @@ export function EditorStep({
           type="button"
           className={styles.step_head}
           aria-expanded="false"
-          aria-controls={bodyId}
           onClick={onOpen}
         >
           {mark}
@@ -91,9 +88,7 @@ export function EditorStep({
               />
             )}
           </span>
-          <span className={styles.step_edit} aria-hidden="true">
-            修改
-          </span>
+          <span className={styles.step_edit}>修改</span>
         </button>
       ) : (
         <div className={styles.step_head}>
@@ -103,7 +98,7 @@ export function EditorStep({
           </h2>
         </div>
       )}
-      <div className={styles.step_body} id={bodyId} hidden={isCollapsed}>
+      <div className={styles.step_body} hidden={isCollapsed}>
         {children}
       </div>
     </section>
@@ -512,10 +507,7 @@ export function HoldingChange({
       {renderHoldingAmount(before)}
       {after !== null && (
         <>
-          <span className={styles.muted} aria-hidden="true">
-            →
-          </span>
-          <VisuallyHidden.Root>變成</VisuallyHidden.Root>
+          <span className={styles.muted}>→</span>
           {renderHoldingAmount(after)}
         </>
       )}
@@ -547,14 +539,13 @@ export function RecordSavedView({
   onAddAnother,
   onFinish,
 }: RecordSavedViewProps): React.ReactElement {
-  const titleId = useId();
   const offlineNoticeObstacleRef = useOfflineNoticeObstacle();
   return (
     <div className={styles.saved}>
-      <div className={styles.saved_mark} aria-hidden="true">
+      <div className={styles.saved_mark}>
         <Icons.IconCheck sideLength="28" />
       </div>
-      <h2 id={titleId}>{title}</h2>
+      <h2>{title}</h2>
       <p className={styles.saved_subtitle}>{subtitle}</p>
       <dl className={styles.saved_card}>
         {rows.map((row) => (
@@ -573,8 +564,6 @@ export function RecordSavedView({
           type="button"
           variant="primary_fill"
           size="action"
-          // Focus moves here, so a screen reader reads the title with the button.
-          aria-describedby={titleId}
           onClick={onFinish}
         >
           完成

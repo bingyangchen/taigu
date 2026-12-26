@@ -7,7 +7,6 @@ import { beforeAll, beforeEach, expect, type Mock, test, vi } from "vitest";
 import MarketIndexSummary from "../../components/MarketIndexSummary/MarketIndexSummary";
 import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
 import { store } from "../../redux/store";
-import { queryByCombinedText } from "../../testing/combinedText";
 import { advanceFakeTime } from "../../testing/fakeTime";
 import { mockNetworkStatus } from "../../testing/network";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -100,10 +99,7 @@ async function renderPage(path: "/" | "/market" | "/market-index"): Promise<void
   await advanceFakeTime(0);
 }
 
-// The light's text is split between its visible 「盤中」 and the part only screen
-// readers get, so it is matched by the whole text of the element.
-const queryLight = (subject: "指數" | "價格", interval = "30 秒"): HTMLElement | null =>
-  queryByCombinedText(`盤中，${subject}每 ${interval}更新`);
+const queryLight = (): HTMLElement | null => screen.queryByText("盤中");
 
 function expectBesideMarketTabs(light: HTMLElement | null): void {
   expect(light?.parentElement).toContainElement(
@@ -118,7 +114,7 @@ function expectBesideIndexCardTitle(light: HTMLElement | null): void {
 }
 
 function getDot(light: HTMLElement | null): Element | null {
-  return light?.querySelector('[aria-hidden="true"]') ?? null;
+  return light?.firstElementChild ?? null;
 }
 
 beforeAll(() => {
@@ -171,13 +167,13 @@ beforeEach(() => {
 
 test("[MKT-R24.1] lights both the index card and the market tabs during the session", async () => {
   await renderPage("/");
-  expect(getDot(queryLight("指數"))).toHaveClass(/breathing/);
+  expect(getDot(queryLight())).toHaveClass(/breathing/);
   cleanup();
 
   await renderPage("/market");
   expect(screen.getByRole("heading", { name: "持股" })).toBeInTheDocument();
-  expectBesideMarketTabs(queryLight("價格"));
-  expect(getDot(queryLight("價格"))).toHaveClass(/breathing/);
+  expectBesideMarketTabs(queryLight());
+  expect(getDot(queryLight())).toHaveClass(/breathing/);
 });
 
 test("[MKT-R24.2] turns the light off at 13:30 without another fetch", async () => {
@@ -187,12 +183,12 @@ test("[MKT-R24.2] turns the light off at 13:30 without another fetch", async () 
   const indexRequests = countRequests("market/market-index");
 
   await advanceFakeTime(4 * 60_000);
-  const light = queryLight("指數", "10 分鐘");
+  const light = queryLight();
   expect(light).toBeInTheDocument();
   expect(getDot(light)).not.toHaveClass(/breathing/);
 
   await advanceFakeTime(60_000);
-  expect(queryLight("指數", "10 分鐘")).not.toBeInTheDocument();
+  expect(queryLight()).not.toBeInTheDocument();
   expect(countRequests("market/market-index")).toBe(indexRequests);
 });
 
@@ -201,11 +197,11 @@ test("[MKT-R13.8] shows only the light on the index card during the session", as
   // not the 420 times of Standard's 30 seconds, which took over 5 s on a busy machine.
   subscription = FREE_PLAN;
   await renderPage("/");
-  expectBesideIndexCardTitle(queryLight("指數", "10 分鐘"));
+  expectBesideIndexCardTitle(queryLight());
   expect(screen.queryByText(/行情日期/)).not.toBeInTheDocument();
 
   await advanceFakeTime(3.5 * 60 * 60_000);
-  expect(queryLight("指數", "10 分鐘")).not.toBeInTheDocument();
+  expect(queryLight()).not.toBeInTheDocument();
   expect(screen.getByText("行情日期 2026/12/01")).toBeInTheDocument();
 });
 
@@ -215,36 +211,36 @@ test("[MKT-R24.3] keeps the light off on a holiday", async () => {
   indexDate = "2026-11-27";
   await renderPage("/");
   expect(screen.getByText("加權指數")).toBeInTheDocument();
-  expect(queryLight("指數")).not.toBeInTheDocument();
+  expect(queryLight()).not.toBeInTheDocument();
 });
 
 test("[MKT-R24.4] turns the light off after a failed refresh and on after the next success", async () => {
   await renderPage("/");
-  expect(queryLight("指數")).toBeInTheDocument();
+  expect(queryLight()).toBeInTheDocument();
 
   failingEndpoint = "market/market-index";
   await advanceFakeTime(30_000);
-  expect(queryLight("指數")).not.toBeInTheDocument();
+  expect(queryLight()).not.toBeInTheDocument();
 
   failingEndpoint = null;
   await advanceFakeTime(30_000);
-  expect(queryLight("指數")).toBeInTheDocument();
+  expect(queryLight()).toBeInTheDocument();
 });
 
 test("[MKT-R24.6] lights each place by its own prices", async () => {
   favorites = ["2454"];
   await renderPage("/market");
-  expect(queryLight("價格")).toBeInTheDocument();
+  expect(queryLight()).toBeInTheDocument();
 
   failingEndpoint = "market/current-stock-info?sids=2330";
   await advanceFakeTime(30_000);
   expect(store.getState().stockInfo.marketIndexRealtimeStatus).toBe("ready");
-  expect(queryLight("價格")).not.toBeInTheDocument();
+  expect(queryLight()).not.toBeInTheDocument();
 
   await user.click(screen.getByRole("tab", { name: "關注" }));
   await advanceFakeTime(0);
   expect(screen.getByRole("heading", { name: "關注" })).toBeInTheDocument();
-  expectBesideMarketTabs(queryLight("價格"));
+  expectBesideMarketTabs(queryLight());
 });
 
 test("[HOLD-R5.2] keeps the last holding price without a failure notice", async () => {
@@ -270,7 +266,7 @@ test("[MKT-R24.7] keeps the light off on an empty 關注 tab", async () => {
   await renderPage("/market");
   expect(store.getState().stockInfo.marketIndexRealtimeStatus).toBe("ready");
   expect(screen.getByRole("heading", { name: "關注" })).toBeInTheDocument();
-  expect(queryLight("價格")).not.toBeInTheDocument();
+  expect(queryLight()).not.toBeInTheDocument();
 });
 
 test("[MKT-R24.8] keeps the light off on the 持股 tab without holdings", async () => {
@@ -279,7 +275,7 @@ test("[MKT-R24.8] keeps the light off on the 持股 tab without holdings", async
   expect(store.getState().stockInfo.holdingPriceStatus).toBe("ready");
   expect(store.getState().stockInfo.marketIndexRealtimeStatus).toBe("ready");
   expect(screen.getByRole("heading", { name: "持股" })).toBeInTheDocument();
-  expect(queryLight("價格")).not.toBeInTheDocument();
+  expect(queryLight()).not.toBeInTheDocument();
 });
 
 test("[MKT-R24.9] lights the index page on every range", async () => {
@@ -293,5 +289,5 @@ test("[MKT-R24.9] lights the index page on every range", async () => {
     "aria-selected",
     "true",
   );
-  expect(queryLight("指數")).toBeInTheDocument();
+  expect(queryLight()).toBeInTheDocument();
 });

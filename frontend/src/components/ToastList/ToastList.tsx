@@ -51,7 +51,7 @@ function Toast({
         if (isLeaving && event.target === event.currentTarget) onRemoved();
       }}
     >
-      <span className={styles.mark} aria-hidden="true">
+      <span className={styles.mark}>
         {toast.type === "success" && <Icons.IconCheck sideLength="16" />}
         {toast.type === "warning" && <Icons.IconInfoCircle sideLength="14" />}
         {toast.type === "error" && <Icons.IconExclamation sideLength="14" />}
@@ -68,7 +68,6 @@ function Toast({
       <span
         className={`${styles.timer} ${isPaused ? styles.paused : ""}`}
         style={{ animationDuration: `${TOAST_LIFETIME_MS}ms` }}
-        aria-hidden="true"
       />
     </div>
   );
@@ -87,10 +86,7 @@ function ToastList({ children }: { children?: React.ReactNode }) {
   });
 
   return ReactDOM.createPortal(
-    // A Radix dialog hides everything outside it from assistive technology except
-    // elements with `aria-live`. "off" keeps the toasts reachable without making the
-    // list a live region of its own, since each toast announces itself by its role.
-    <div className={styles.main} aria-live="off">
+    <div className={styles.main}>
       {children}
       {toasts.map((toast) => (
         <Toast

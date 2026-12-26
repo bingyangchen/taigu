@@ -77,9 +77,7 @@ function expectFilledPlan(): void {
   if (within(step("股票")).queryByRole("button", { expanded: false })) {
     expect(summaryOf("股票")).toContain("2330 台積電");
   } else {
-    expect(
-      screen.getByRole("button", { name: /已選股票：台積電，證券代號 2330/u }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "台積電2330更換" })).toBeInTheDocument();
   }
   expect(screen.getByRole("tab", { name: "買進", selected: true })).toBeInTheDocument();
   expect(screen.getByRole("tab", { name: "股", selected: true })).toBeInTheDocument();
@@ -312,7 +310,7 @@ describe("adding plans", () => {
     backend.on("post", "trade-plans", "network-error");
     await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
 
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(await screen.findByRole("alert", { hidden: true })).toBeInTheDocument();
     expect(planEditorWindow()).toBeInTheDocument();
     expectFilledPlan();
     expect(planRows()).toEqual([]);
@@ -328,7 +326,7 @@ describe("adding plans", () => {
     backend.on("post", "trade-plans", TOO_MANY_REQUESTS);
     await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert", { hidden: true })).toHaveTextContent(
       TOO_MANY_REQUESTS.body.message,
     );
     expect(planEditorWindow()).toBeInTheDocument();

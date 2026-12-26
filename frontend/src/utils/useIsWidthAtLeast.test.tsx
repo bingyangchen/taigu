@@ -95,10 +95,8 @@ test("follows the root font size while the element keeps its width", () => {
 });
 
 test("removes its root font size probe when it unmounts", () => {
-  const hiddenBodyChildren = () =>
-    document.querySelectorAll("body > [aria-hidden='true']");
-  const { unmount } = render(<Measured clientWidth={892} />);
-  expect(hiddenBodyChildren()).toHaveLength(1);
+  const { container, unmount } = render(<Measured clientWidth={892} />);
+  expect(document.body.children).toHaveLength(2);
   unmount();
-  expect(hiddenBodyChildren()).toHaveLength(0);
+  expect([...document.body.children]).toEqual([container]);
 });

@@ -3,7 +3,6 @@ import { useMemo } from "react";
 
 import { formatIndexPoints } from "../../utils/marketIndex";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
-import AccessibleChart from "../AccessibleChart/AccessibleChart";
 import {
   getPointedSymbolSize,
   LINE_AXIS_POINTER,
@@ -11,6 +10,7 @@ import {
   makeTooltipTitle,
 } from "../chartTooltip";
 import { makeDateAxisLabel } from "../dateAxisLabel";
+import MarketIndexChart from "../MarketIndexChart/MarketIndexChart";
 import {
   getMarketIndexAxisPadding,
   makeIndexChangeTooltipLine,
@@ -135,5 +135,5 @@ export default function MarketIndexHistoricalLineChart({
       ),
     [dates, values, previousValues, isNarrowLayout],
   );
-  return <AccessibleChart label={label} option={option} />;
+  return <MarketIndexChart label={label} option={option} />;
 }

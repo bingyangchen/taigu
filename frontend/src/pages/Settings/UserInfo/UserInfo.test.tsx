@@ -102,12 +102,10 @@ async function expectErrorToast(text: string): Promise<void> {
 }
 
 function expectFieldError(field: HTMLElement, text: string): void {
-  expect(field).toBeInvalid();
   expect(field).toHaveAccessibleDescription(text);
 }
 
 function expectNoFieldError(field: HTMLElement): void {
-  expect(field).toBeValid();
   expect(field).not.toHaveAccessibleDescription();
 }
 

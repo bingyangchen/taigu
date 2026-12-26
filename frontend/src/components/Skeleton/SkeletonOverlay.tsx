@@ -9,10 +9,6 @@ export default function SkeletonOverlay({
   ...rest
 }: Props): React.ReactElement {
   return (
-    <div
-      className={[styles.overlay, className].filter(Boolean).join(" ")}
-      aria-hidden="true"
-      {...rest}
-    />
+    <div className={[styles.overlay, className].filter(Boolean).join(" ")} {...rest} />
   );
 }

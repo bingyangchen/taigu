@@ -48,6 +48,8 @@ export default function InstallPrompt({
   const isLoadingScreenShown = useIsLoadingScreenShown();
   const [phase, setPhase] = useState<Phase>("hidden");
   const [shownGuide, setShownGuide] = useState<StepGuide | null>(null);
+  // Set when the step guide closes, so focus goes back to the 「安裝」 that opened it.
+  const [shouldFocusInstall, setShouldFocusInstall] = useState(false);
 
   const isOffered = method.kind !== "none" && canStorageShow;
   // INSTALL-R3: these hide the prompt for a while, and it comes back once they go.
@@ -83,6 +85,8 @@ export default function InstallPrompt({
       {phase !== "hidden" && (
         <PromptCard
           isLeaving={phase === "leaving"}
+          shouldFocusInstall={shouldFocusInstall}
+          onFocusedInstall={() => setShouldFocusInstall(false)}
           onLeft={() => setPhase("hidden")}
           onInstall={handleInstall}
           onClose={handleClose}
@@ -90,7 +94,13 @@ export default function InstallPrompt({
         />
       )}
       {shownGuide && (
-        <InstallGuide guide={shownGuide} onClose={() => setShownGuide(null)} />
+        <InstallGuide
+          guide={shownGuide}
+          onClose={() => {
+            setShownGuide(null);
+            setShouldFocusInstall(true);
+          }}
+        />
       )}
     </>
   );
@@ -98,18 +108,32 @@ export default function InstallPrompt({
 
 function PromptCard({
   isLeaving,
+  shouldFocusInstall,
+  onFocusedInstall,
   onLeft,
   onInstall,
   onClose,
   onNeverShow,
 }: {
   isLeaving: boolean;
+  shouldFocusInstall: boolean;
+  onFocusedInstall: () => void;
   onLeft: () => void;
   onInstall: () => void;
   onClose: (options: { wasSwiped: boolean }) => void;
   onNeverShow: () => void;
 }) {
   const titleId = useId();
+  const installButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!shouldFocusInstall) return;
+    // The prompt can come back long after the guide closed; by then the user may
+    // have moved focus elsewhere, and the prompt leaves it there.
+    const focused = document.activeElement;
+    if (!focused || focused === document.body) installButtonRef.current?.focus();
+    onFocusedInstall();
+  }, [shouldFocusInstall, onFocusedInstall]);
   const isAtTop = useMediaQuery(makeWidthBelowQuery("lg"));
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const [swipeOffset, setSwipeOffset] = useState(0);
@@ -185,6 +209,7 @@ function PromptCard({
       <Button
         variant="primary_fill"
         round
+        ref={installButtonRef}
         className={styles.install_button}
         onClick={onInstall}
       >

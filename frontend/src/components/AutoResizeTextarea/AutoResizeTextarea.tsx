@@ -45,7 +45,6 @@ export default function AutoResizeTextarea({
         onChange={onChange ?? (() => {})}
         placeholder={placeholder}
         ref={textareaRef}
-        aria-invalid={Boolean(error)}
         aria-describedby={error ? errorId : undefined}
       />
       {error && (

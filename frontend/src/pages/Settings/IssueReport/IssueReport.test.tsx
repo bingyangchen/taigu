@@ -175,7 +175,7 @@ test("[ISSUE-R4.1] keeps the report when the backend cannot be reached", async (
 
   await user.click(getSubmitButton());
 
-  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(await screen.findByRole("alert", { hidden: true })).toBeInTheDocument();
   expect(getReportDialog()).toBeInTheDocument();
   expect(screen.getByRole("textbox")).toHaveValue("測試網路中斷");
   await waitFor(() => expect(getSubmitButton()).toBeEnabled());
@@ -188,7 +188,7 @@ test("[ISSUE-R8.1] keeps the report when too many were sent", async () => {
 
   await user.click(getSubmitButton());
 
-  expect(await screen.findByRole("alert")).toHaveTextContent(
+  expect(await screen.findByRole("alert", { hidden: true })).toHaveTextContent(
     TOO_MANY_REQUESTS.body.message,
   );
   expect(getReportDialog()).toBeInTheDocument();

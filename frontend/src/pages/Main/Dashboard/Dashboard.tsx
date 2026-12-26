@@ -208,7 +208,7 @@ function Dashboard() {
                 <ul aria-labelledby="dashboardOnboardingFeaturesTitle">
                   {ONBOARDING_FEATURES.map(({ Icon, title, description }) => (
                     <li key={title}>
-                      <span className={styles.feature_icon} aria-hidden="true">
+                      <span className={styles.feature_icon}>
                         <Icon sideLength="24" />
                       </span>
                       <strong>{title}</strong>

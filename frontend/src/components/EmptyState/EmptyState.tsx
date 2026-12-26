@@ -39,11 +39,7 @@ export default function EmptyState({
 }: Props) {
   return (
     <div className={`${styles.main} ${isCompact ? styles.compact : ""}`} role={role}>
-      {icon && (
-        <div className={styles.icon} aria-hidden="true">
-          {icon}
-        </div>
-      )}
+      {icon && <div className={styles.icon}>{icon}</div>}
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.description}>
         <ClauseText text={description} />

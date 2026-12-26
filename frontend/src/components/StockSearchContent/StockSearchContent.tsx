@@ -166,8 +166,6 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
       autoFocus
       size="l"
       role="combobox"
-      aria-autocomplete="list"
-      aria-controls={hasResults ? listboxId : undefined}
       aria-expanded={hasResults}
       aria-activedescendant={activeOptionId}
       onKeyDown={handleSearchKeyDown}

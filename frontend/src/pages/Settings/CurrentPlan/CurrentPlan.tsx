@@ -453,7 +453,7 @@ function CurrentPlanSkeleton(): React.ReactElement {
   return (
     <>
       <BeautifulBlock title="目前方案">
-        <div className={styles.summarySkeleton} aria-busy="true" aria-live="polite">
+        <div className={styles.summarySkeleton}>
           <div className={styles.skeletonHeader}>
             <Skeleton size="large" />
             <Skeleton size="badge" />
@@ -468,7 +468,7 @@ function CurrentPlanSkeleton(): React.ReactElement {
         </div>
       </BeautifulBlock>
       <BeautifulBlock title="方案選擇">
-        <div className={styles.planSelectionSkeleton} aria-hidden="true">
+        <div className={styles.planSelectionSkeleton}>
           <Skeleton size="large" />
           <Skeleton size="full" />
           <Skeleton size="medium" />

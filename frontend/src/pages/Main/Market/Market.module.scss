@@ -37,7 +37,7 @@ $touch-target-min-size: 44px;
   }
 }
 
-// The page's only heading, for screen readers: the tabs already show it on screen.
+// The page's only heading. The tabs already show it on screen.
 .page_title {
   @include ds.visually-hidden;
 }

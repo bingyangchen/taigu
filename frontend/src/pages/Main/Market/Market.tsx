@@ -1,4 +1,3 @@
-import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import React, {
   memo,
   useEffect,
@@ -69,12 +68,10 @@ import {
   formatVolume,
   formatXirr,
   getChangeTone,
-  getPriceTone,
   getReturnTone,
   type MarketRow,
   SKELETON_ROW_COUNT,
   type Tone,
-  toneToChangeWord,
 } from "./marketRow";
 import MarketTable from "./MarketTable";
 
@@ -290,15 +287,9 @@ function Market() {
   };
 
   const renderListRow = (activeTab: MarketTab, row: MarketRow): React.ReactNode => {
-    const accessibleLabel =
-      activeTab === "holding"
-        ? makeHoldingAccessibleLabel(row)
-        : makeFavoriteAccessibleLabel(row);
-
     return (
       <RippleButton
         key={row.sid}
-        aria-label={accessibleLabel}
         data-scroll-anchor={`${activeTab}/${row.sid}`}
         className={styles.list_row}
         onClick={() => navigate(makeDetailPath(activeTab, row.sid))}
@@ -506,48 +497,6 @@ function Market() {
     return activeTab === "holding" ? "持股" : "關注";
   };
 
-  const makeAccessibleChangeText = (row: MarketRow): string => {
-    if (row.isDelisted) return DELISTED_TEXT;
-    if (row.close === null) return "還沒有價格";
-    if (row.fluctPrice === 0) return "今日持平";
-    const change = `${toneToChangeWord[getPriceTone(row.fluctPrice)]} ${Math.abs(row.fluctPrice).toFixed(2)}`;
-    return row.absoluteChangeRate === null
-      ? change
-      : `${change}，${(row.absoluteChangeRate * 100).toFixed(2)}%`;
-  };
-
-  const makeAccessiblePriceText = (row: MarketRow): string => {
-    return row.close === null ? "尚未取得價格" : `目前價格 ${formatClose(row.close)}`;
-  };
-
-  // A stock without a price has no volume either, which its price text already says.
-  const makeAccessibleVolumeText = (row: MarketRow): string | null => {
-    if (row.volume !== null) return `成交量 ${formatVolume(row.volume)}`;
-    return row.close === null || row.isDelisted ? null : "目前還沒有成交";
-  };
-
-  const makeHoldingAccessibleLabel = (row: MarketRow): string => {
-    return [
-      `${row.name} ${row.sid}`,
-      makeAccessiblePriceText(row),
-      makeAccessibleChangeText(row),
-      `庫存 ${formatHeldShares(row.shares)}`,
-      `年化報酬率 ${formatXirr(row.xirr)}`,
-    ].join("，");
-  };
-
-  const makeFavoriteAccessibleLabel = (row: MarketRow): string => {
-    return [
-      `${row.name} ${row.sid}`,
-      makeAccessiblePriceText(row),
-      makeAccessibleChangeText(row),
-      makeAccessibleVolumeText(row),
-      row.planText,
-    ]
-      .filter((text) => text !== null)
-      .join("，");
-  };
-
   const makeDetailPath = (activeTab: MarketTab, sid: string): string => {
     return `${Env.frontendRootPath}market/${activeTab}/${sid}`;
   };
@@ -662,7 +611,7 @@ function Market() {
             value={activeTab}
             onChange={handleSubpageChange}
           />
-          {isLive && <LiveIndicator subject="價格" />}
+          {isLive && <LiveIndicator />}
           {renderUpdateFailure()}
         </div>
         {!loadStatus.failure && (
@@ -691,12 +640,6 @@ function Market() {
             </section>
           )}
 
-          {/* Announces what a search leaves, rather than every price refresh of the list. */}
-          <VisuallyHidden.Root aria-live="polite">
-            {searchKeyword && !isLoading && allSids.length > 0
-              ? `顯示 ${visibleStocks.length} 檔`
-              : ""}
-          </VisuallyHidden.Root>
           <section className={styles.stock_list} aria-label={getTitle(activeTab)}>
             {renderStockList(
               activeTab,

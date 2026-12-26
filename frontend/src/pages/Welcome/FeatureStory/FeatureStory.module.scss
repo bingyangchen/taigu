@@ -136,8 +136,7 @@ $swap-duration: 500ms;
   min-height: 44px;
   padding-inline: var(--space-250);
 
-  // visibility, not display, so the button keeps its space and leaves the tab order
-  // and the accessibility tree.
+  // visibility, not display, so the button keeps its space and leaves the tab order.
   &.hidden {
     visibility: hidden;
   }

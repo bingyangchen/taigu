@@ -1,4 +1,3 @@
-import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -244,12 +243,7 @@ function AdminShell({
                 <Icon sideLength="16" />
                 <span className={styles.nav_label}>{label}</span>
                 {path === "issue-reports" && !!unhandledCount && (
-                  <span className={styles.badge}>
-                    <span aria-hidden="true">{unhandledCount}</span>
-                    <VisuallyHidden.Root>
-                      ，未處理 {unhandledCount} 則
-                    </VisuallyHidden.Root>
-                  </span>
+                  <span className={styles.badge}>{unhandledCount}</span>
                 )}
               </NavLink>
             </WithTooltip>

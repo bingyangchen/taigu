@@ -117,8 +117,7 @@ export function readDayGroups(): { header: string; rows: string[] }[] {
 }
 
 /**
- * The accessible names of the rows (buttons) in `container` that screen readers
- * reach, in order, compacted.
+ * The accessible names of the rows (buttons) in `container`, in order, compacted.
  */
 export function readRowNames(container: HTMLElement): string[] {
   return within(container)

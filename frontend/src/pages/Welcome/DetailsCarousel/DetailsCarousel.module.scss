@@ -88,10 +88,6 @@ $active-marker-width: 22px;
   filter: none;
 }
 
-.visually_hidden {
-  @include ds.visually-hidden;
-}
-
 .controls {
   @include welcome.wrap;
   display: flex;

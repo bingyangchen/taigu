@@ -102,7 +102,6 @@ import styles from "./Details.module.scss";
 const HISTORY_RANGE_OPTIONS: SegmentedControlOption[] = HISTORY_RANGES.map((range) => ({
   label: range,
   value: range,
-  ariaLabel: `${range}，${HISTORY_RANGE_TO_NAME[range]}`,
 }));
 const CHART_MODE_OPTIONS: SegmentedControlOption[] = [
   { label: "今日", value: "intraday" },
@@ -1168,7 +1167,7 @@ function Details() {
   })();
 
   // The sections follow the layout in the DOM, not only on screen, so the keyboard
-  // and screen readers meet them in the order the user sees.
+  // meets them in the order the user sees.
   const sections = isTwoColumnLayout ? (
     <>
       <div className={styles.column}>
@@ -1218,12 +1217,7 @@ function Details() {
                 </RoundButton>
                 {stockIndex >= 0 && (
                   <span className={styles.stock_position}>
-                    <span className={styles.visually_hidden}>
-                      第 {stockIndex + 1} 檔，共 {navigableSids.length} 檔
-                    </span>
-                    <span aria-hidden="true">
-                      {stockIndex + 1} / {navigableSids.length}
-                    </span>
+                    {stockIndex + 1} / {navigableSids.length}
                   </span>
                 )}
                 <RoundButton

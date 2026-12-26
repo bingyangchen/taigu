@@ -225,7 +225,7 @@ function EarningAnalysis() {
             暫時取不到公司名稱，先以股票代號顯示。
           </p>
         )}
-        <section className={styles.card} aria-label="收益分析" aria-busy={isLoading}>
+        <section className={styles.card} aria-label="收益分析">
           <div className={styles.card_scroller} data-page-scroll>
             <div className={styles.card_content}>{renderContent()}</div>
           </div>
@@ -333,7 +333,7 @@ function Legend({
               : []),
           ];
   return (
-    <div className={styles.legend} aria-hidden="true">
+    <div className={styles.legend}>
       {items.map((item) => (
         <span key={item.label}>
           <i className={item.className} />
@@ -419,10 +419,6 @@ function YearChart({
           aria-label="選一年，只看那一年的股票"
         >
           {bars.map((bar) => {
-            const parts =
-              kind === "total"
-                ? `，資本利得 ${formatMoney(roundAmount(bar.gain), { signed: true })}，現金股利 ${formatMoney(roundAmount(bar.cashDividend), { signed: true })}`
-                : "";
             return (
               <button
                 key={bar.year}
@@ -430,27 +426,21 @@ function YearChart({
                 className={styles.year_chart_col}
                 data-year={bar.year}
                 aria-pressed={bar.year === selectedYear}
-                aria-label={`${bar.year} 年 ${formatMoney(bar.amount, { signed: true })}${parts}`}
                 onClick={() => onSelect(bar.year)}
               >
-                <span className={styles.year_chart_plot} aria-hidden="true">
+                <span className={styles.year_chart_plot}>
                   {grid}
                   <YearBars bar={bar} at={at} />
                 </span>
-                <span className={styles.year_chart_year} aria-hidden="true">
-                  {bar.year}
-                </span>
-                <span
-                  className={`${styles.amount} ${signClass(bar.amount)}`}
-                  aria-hidden="true"
-                >
+                <span className={styles.year_chart_year}>{bar.year}</span>
+                <span className={`${styles.amount} ${signClass(bar.amount)}`}>
                   {formatMoney(bar.amount, { signed: true, compact: isNarrowLayout })}
                 </span>
               </button>
             );
           })}
         </div>
-        <div className={styles.year_chart_axis} aria-hidden="true">
+        <div className={styles.year_chart_axis}>
           <span className={styles.year_chart_ticks}>
             {ticks.slice(1).map((tick) => (
               <span key={tick} style={{ top: `${at(tick)}%` }}>
@@ -571,7 +561,7 @@ function Waterfall({
         {heading}
         <Legend kind={kind} variant="waterfall" />
       </div>
-      <div className={styles.waterfall_axis} aria-hidden="true">
+      <div className={styles.waterfall_axis}>
         <span />
         <span className={styles.waterfall_track}>
           {shownTicks.map((tick) => (
@@ -595,7 +585,7 @@ function Waterfall({
                   <span className={styles.name}>{name ?? step.sid}</span>
                   {name && <span className={styles.sid}>{step.sid}</span>}
                 </span>
-                <span className={styles.waterfall_track} aria-hidden="true">
+                <span className={styles.waterfall_track}>
                   {grid}
                   <span
                     className={`${styles.waterfall_bar} ${barClass(step.amount)}`}
@@ -621,7 +611,7 @@ function Waterfall({
             <span className={styles.waterfall_label}>
               <span className={styles.name}>{KIND_NAME[kind]}</span>
             </span>
-            <span className={styles.waterfall_track} aria-hidden="true">
+            <span className={styles.waterfall_track}>
               {grid}
               <span
                 className={`${styles.waterfall_bar} ${styles.bar_total}`}

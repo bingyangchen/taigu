@@ -309,7 +309,7 @@ test("[FEE-R17.1] keeps the editor and the list when the backend cannot be reach
   await user.click(within(editor).getByRole("button", { name: "新增折讓紀錄" }));
 
   const toasts = within(document.getElementById("toast-root") as HTMLElement);
-  expect(await toasts.findByRole("alert")).toBeInTheDocument();
+  expect(await toasts.findByRole("alert", { hidden: true })).toBeInTheDocument();
   expect(editor).toBeInTheDocument();
   expect(field("折讓金額")).toHaveValue("200");
   expect(field("備註（選填）")).toHaveValue("9 月退佣");
@@ -327,7 +327,7 @@ test("[REC-R30.4] keeps the editor and the list when too many discounts were add
   await user.click(within(editor).getByRole("button", { name: "新增折讓紀錄" }));
 
   const toasts = within(document.getElementById("toast-root") as HTMLElement);
-  expect(await toasts.findByRole("alert")).toHaveTextContent(
+  expect(await toasts.findByRole("alert", { hidden: true })).toHaveTextContent(
     TOO_MANY_REQUESTS.body.message,
   );
   expect(editor).toBeInTheDocument();

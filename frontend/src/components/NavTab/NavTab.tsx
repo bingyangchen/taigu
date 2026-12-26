@@ -2,7 +2,6 @@ import { Link, useLocation } from "react-router-dom";
 
 import { Subpage } from "../../types";
 import {
-  getMainTabAriaCurrent,
   getMainTabPath,
   isMainTabActive,
   mainTabNavigationState,
@@ -17,6 +16,7 @@ interface Props {
 
 export default function NavTab({ page, iconOnly }: Props) {
   const location = useLocation();
+  const isActive = isMainTabActive(location.pathname, page.path);
   const className = `${styles.tab} ${iconOnly ? styles.icon_only : ""}`;
   const content = (
     <>
@@ -35,8 +35,8 @@ export default function NavTab({ page, iconOnly }: Props) {
     ) : (
       <Link
         to={page.path}
-        className={`${className} ${isMainTabActive(location.pathname, page.path) ? styles.active : ""}`}
-        aria-current={getMainTabAriaCurrent(location.pathname, page.path)}
+        className={`${className} ${isActive ? styles.active : ""}`}
+        aria-current={isActive || undefined}
         state={mainTabNavigationState}
       >
         {content}

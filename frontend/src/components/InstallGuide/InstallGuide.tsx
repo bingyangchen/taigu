@@ -114,9 +114,7 @@ export default function InstallGuide({
       <BottomSheet title={TITLE} onClickBackground={onClose}>
         {(close) => (
           <div className={`${styles.main} ${styles.in_sheet}`}>
-            <h2 className={styles.sheet_title} aria-hidden="true">
-              {TITLE}
-            </h2>
+            <h2 className={styles.sheet_title}>{TITLE}</h2>
             <GuideSteps guide={guide} />
             <Button
               variant="primary_fill"

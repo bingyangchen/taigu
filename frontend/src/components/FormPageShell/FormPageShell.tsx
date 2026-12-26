@@ -9,7 +9,7 @@ import styles from "./FormPageShell.module.scss";
 interface Props {
   title: React.ReactNode;
   children: React.ReactNode;
-  /** Where the back button goes, read out by screen readers and shown on hover. */
+  /** Where the back button goes: its name, also shown on hover. */
   backHint: string;
   /** Runs once the user leaves, after confirming the discard when the form is dirty. */
   onBack: () => void;

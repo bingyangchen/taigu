@@ -335,9 +335,7 @@ describe("trade record fields", () => {
   test("[MKT-R25.3] records a trade of a delisted stock", async () => {
     renderTradeEditor();
     await searchAndSelect("2888");
-    expect(
-      screen.getByRole("button", { name: "已選股票：新光金，證券代號 2888。更換股票" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "新光金2888更換" })).toBeInTheDocument();
     fireEvent.change(dateInput("交易日期"), { target: { value: "2024-03-01" } });
     await user.type(field("成交股數"), "1");
     await user.type(field("成交單價"), "11.8");
@@ -539,9 +537,7 @@ describe("trade record fields", () => {
     advance(300);
     await screen.findByRole("option", { name: /2330/ });
     await user.type(stockInput(), "{Enter}");
-    expect(
-      screen.getByRole("button", { name: /已選股票：台積電，證券代號 2330/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "台積電2330更換" })).toBeInTheDocument();
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
   });
 
@@ -1208,7 +1204,7 @@ describe("steps", () => {
     const record = trade("2330", "2024-03-01", 1000, 600);
     renderTradeEditor({ isNarrow: true, record, trades: [record] });
     await user.click(within(step("股票")).getByRole("button"));
-    await user.click(screen.getByRole("button", { name: /更換股票/ }));
+    await user.click(screen.getByRole("button", { name: /更換$/ }));
     await user.type(stockInput(), "2317");
     advance(300);
     await user.click(await screen.findByRole("option", { name: /2317/ }));
@@ -1246,7 +1242,7 @@ describe("steps", () => {
     const record = trade("2317", "2024-05-02", -200, 150);
     renderTradeEditor({ isNarrow: true, record, trades: [record] });
     await user.click(within(step("股票")).getByRole("button"));
-    await user.click(screen.getByRole("button", { name: /更換股票/ }));
+    await user.click(screen.getByRole("button", { name: /更換$/ }));
     await user.type(stockInput(), "2330");
     await user.click(within(step("成交")).getByRole("button"));
     advance(150);
@@ -1316,7 +1312,7 @@ describe("stock suggestions", () => {
     expect(screen.getByText("最近記過")).toBeInTheDocument();
     await user.type(stockInput(), "{Enter}");
     expect(stockInput()).toHaveValue("");
-    expect(screen.queryByRole("button", { name: /已選股票/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /更換$/ })).not.toBeInTheDocument();
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
   });
 
@@ -1375,9 +1371,7 @@ describe("stock suggestions", () => {
     expect(stockInput()).toBeInTheDocument();
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
     await user.type(stockInput(), "{ArrowDown}{Enter}");
-    expect(
-      screen.getByRole("button", { name: /已選股票：台積電，證券代號 2330/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "台積電2330更換" })).toBeInTheDocument();
   });
 
   test("lists the suggestions again after Escape", async () => {
@@ -1401,7 +1395,7 @@ describe("amount and holdings", () => {
     expect(getByCombinedText("成交金額3,120,000 元", summary())).toBeInTheDocument();
     expect(getByCombinedText("費用與稅4,446 元", summary())).toBeInTheDocument();
     expect(getByCombinedText("應付金額3,124,446元", summary())).toBeInTheDocument();
-    expect(getByCombinedText("庫存2張→變成5張", summary())).toBeInTheDocument();
+    expect(getByCombinedText("庫存2張→5張", summary())).toBeInTheDocument();
   });
 
   test("[REC-R23.2] shows the receivable amount of a sell", async () => {
@@ -1414,7 +1408,7 @@ describe("amount and holdings", () => {
     expect(getByCombinedText("成交金額111,750 元", summary())).toBeInTheDocument();
     expect(getByCombinedText("費用與稅270 元", summary())).toBeInTheDocument();
     expect(getByCombinedText("應收金額111,480元", summary())).toBeInTheDocument();
-    expect(getByCombinedText("庫存5張→變成0股", summary())).toBeInTheDocument();
+    expect(getByCombinedText("庫存5張→0股", summary())).toBeInTheDocument();
   });
 
   test("[REC-R23.3] leaves out the edited record from the holdings after", async () => {
@@ -1423,7 +1417,7 @@ describe("amount and holdings", () => {
     renderTradeEditor({ record: sell, trades: [buy, sell] });
     await user.clear(field("成交股數"));
     await user.type(field("成交股數"), "100");
-    expect(getByCombinedText("庫存1.5張→變成1.6張", summary())).toBeInTheDocument();
+    expect(getByCombinedText("庫存1.5張→1.6張", summary())).toBeInTheDocument();
   });
 
   test("[REC-R23.4] waits for the price", async () => {
@@ -1440,7 +1434,7 @@ describe("amount and holdings", () => {
     await user.click(screen.getByRole("tab", { name: "賣出" }));
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "3");
-    expect(getByCombinedText("庫存2張→變成不足 1張", summary())).toBeInTheDocument();
+    expect(getByCombinedText("庫存2張→不足 1張", summary())).toBeInTheDocument();
   });
 
   test("[REC-R23.8] waits for the fee", async () => {
@@ -1469,7 +1463,7 @@ describe("amount and holdings", () => {
     renderTradeEditor({ trades: [trade("2330", "2026-11-01", -1000)] });
     await searchAndSelect("2330");
     await user.type(field("成交股數"), "3");
-    expect(getByCombinedText("庫存不足 1張→變成2張", summary())).toBeInTheDocument();
+    expect(getByCombinedText("庫存不足 1張→2張", summary())).toBeInTheDocument();
   });
 });
 
@@ -1566,7 +1560,7 @@ describe("oversold sells", () => {
       date: "2026-11-10",
       lots: "1",
     });
-    expect(getByCombinedText("庫存2張→變成1張", summary())).toBeInTheDocument();
+    expect(getByCombinedText("庫存2張→1張", summary())).toBeInTheDocument();
     expect(screen.getByText(warningFor("11/10（二）", "1,000"))).toBeInTheDocument();
   });
 
@@ -1628,7 +1622,7 @@ describe("oversold sells", () => {
       lots: "1",
     });
     expect(screen.queryByText(/存下這筆之後/)).not.toBeInTheDocument();
-    expect(getByCombinedText("庫存1張→變成0股", summary())).toBeInTheDocument();
+    expect(getByCombinedText("庫存1張→0股", summary())).toBeInTheDocument();
   });
 
   test("[REC-R24.11] does not warn about an unchanged shortfall", async () => {
@@ -1789,9 +1783,7 @@ describe("stock field", () => {
   test("[MKT-R20.1] fills the field with the chosen search result", async () => {
     renderTradeEditor();
     await searchAndSelect("2330");
-    const chosen = screen.getByRole("button", {
-      name: "已選股票：台積電，證券代號 2330。更換股票",
-    });
+    const chosen = screen.getByRole("button", { name: "台積電2330更換" });
     expect(chosen).toHaveTextContent("台積電");
     expect(chosen).toHaveTextContent("2330");
     expect(within(chosen).getByText("更換")).toBeVisible();
@@ -1804,25 +1796,23 @@ describe("stock field", () => {
     await screen.findByRole("option", { name: /2330/ });
     await user.click(field("成交單價"));
     advance(150);
-    expect(screen.queryByRole("button", { name: /已選股票/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /更換$/ })).not.toBeInTheDocument();
     expect(within(step("股票")).getByText("請從搜尋結果選擇一檔股票")).toBeVisible();
   });
 
   test("[MKT-R20.3] shows the stock again when the search is left empty", async () => {
     const record = trade("2330", "2024-03-01", 1000, 600);
     renderTradeEditor({ record, trades: [record] });
-    await user.click(screen.getByRole("button", { name: /更換股票/ }));
+    await user.click(screen.getByRole("button", { name: /更換$/ }));
     await user.click(field("成交單價"));
     advance(150);
-    expect(
-      screen.getByRole("button", { name: /已選股票：台積電，證券代號 2330/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "台積電2330更換" })).toBeInTheDocument();
   });
 
   test("[MKT-R20.4] does not save search text that was not chosen", async () => {
     const record = trade("2330", "2024-03-01", 1000, 600);
     renderTradeEditor({ record, trades: [record] });
-    await user.click(screen.getByRole("button", { name: /更換股票/ }));
+    await user.click(screen.getByRole("button", { name: /更換$/ }));
     await user.type(stockInput(), "2317");
     await submit("儲存變更");
     advance(150);
@@ -2004,7 +1994,7 @@ describe("cash dividend editor", () => {
     await fillDividend("2330", "4450");
     expect(getByCombinedText("入帳金額4,450元", summary())).toBeInTheDocument();
     expect(
-      getByCombinedText("2330 累計現金股利9,000→變成13,450元", summary()),
+      getByCombinedText("2330 累計現金股利9,000→13,450元", summary()),
     ).toBeInTheDocument();
   });
 
@@ -2017,7 +2007,7 @@ describe("cash dividend editor", () => {
     await user.clear(field("入帳金額"));
     await user.type(field("入帳金額"), "1800");
     expect(
-      getByCombinedText("2330 累計現金股利9,000→變成9,300元", summary()),
+      getByCombinedText("2330 累計現金股利9,000→9,300元", summary()),
     ).toBeInTheDocument();
   });
 

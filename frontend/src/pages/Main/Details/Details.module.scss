@@ -179,10 +179,6 @@ $-padding-inline: var(--space-300);
   white-space: nowrap;
 }
 
-.visually_hidden {
-  @include ds.visually-hidden;
-}
-
 .inline_notice {
   display: flex;
   align-items: center;

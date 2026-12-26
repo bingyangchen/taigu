@@ -37,5 +37,5 @@ export default function InfiniteScrollSentinel({
 
   if (!hasMore) return null;
 
-  return <div ref={sentinelRef} className={styles.sentinel} aria-hidden="true" />;
+  return <div ref={sentinelRef} className={styles.sentinel} />;
 }
