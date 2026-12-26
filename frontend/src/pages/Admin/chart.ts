@@ -1,5 +1,4 @@
-import type { EChartsOption } from "echarts";
-
+import type { ChartOption } from "../../components/Chart/echarts";
 import { COLORS } from "../../styles/tokens";
 
 export const CHART_COLORS = {
@@ -35,7 +34,7 @@ export function makeValueAxis(
     minInterval,
     formatLabel,
   }: { minInterval?: number; formatLabel?: (value: number) => string } = {},
-): EChartsOption["yAxis"] {
+): ChartOption["yAxis"] {
   return {
     type: "value",
     name: unit,

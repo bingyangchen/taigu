@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import react from "@vitejs/plugin-react";
 import autoprefixer from "autoprefixer";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // The oldest version of each browser the app supports, which are Vite's default build
@@ -25,11 +25,45 @@ const NODE_MODULES_DIR = path.resolve(
   "../..",
 );
 
+// What a visitor who has not logged in must not download: ECharts, and the pages behind
+// the login check.
+const AFTER_LOGIN_MODULE_PATTERN =
+  /\/node_modules\/(?:echarts|zrender)\/|\/src\/pages\/(?:Main|Settings|Admin)\//u;
+
+/**
+ * Fails the build when a module that only logged-in users need is in the files that
+ * every page loads first. One import is enough to pull it in, and nothing else would
+ * show it (architecture.md「前端的 Build」).
+ */
+function checkFirstLoad(): Plugin {
+  return {
+    name: "check-first-load",
+    apply: (_, { command, isSsrBuild }) => command === "build" && !isSsrBuild,
+    generateBundle(_, bundle) {
+      const firstLoad = new Set<string>();
+      const add = (fileName: string): void => {
+        const chunk = bundle[fileName];
+        if (chunk?.type !== "chunk" || firstLoad.has(fileName)) return;
+        firstLoad.add(fileName);
+        chunk.imports.forEach(add);
+        const unwanted = chunk.moduleIds.find((id) =>
+          AFTER_LOGIN_MODULE_PATTERN.test(id),
+        );
+        if (unwanted) this.error(`${unwanted} would load before login, in ${fileName}`);
+      };
+      for (const output of Object.values(bundle)) {
+        if (output.type === "chunk" && output.isEntry) add(output.fileName);
+      }
+    },
+  };
+}
+
 export default defineConfig({
   // Vite's default would create frontend/node_modules on the host in dev.
   cacheDir: path.join(NODE_MODULES_DIR, ".vite"),
   plugins: [
     react(),
+    checkFirstLoad(),
     VitePWA({
       strategies: "injectManifest",
       srcDir: "src",
@@ -78,6 +112,15 @@ export default defineConfig({
     ),
     outDir: "build",
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // On its own, ECharts stays in the browser's cache when a release changes only
+          // Taigu's code.
+          groups: [{ name: "echarts", test: /\/node_modules\/(?:echarts|zrender)\// }],
+        },
+      },
+    },
   },
   server: {
     host: "0.0.0.0",

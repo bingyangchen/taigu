@@ -2,16 +2,14 @@ import { memo, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import google from "../../assets/google.png";
-import {
-  Button,
-  FullLogo,
-  LoadingIcon,
-  NoticeText,
-  PageMeta,
-  ToastList,
-} from "../../components";
+import Button from "../../components/Button/Button";
+import FullLogo from "../../components/FullLogo/FullLogo";
+import LoadingIcon from "../../components/LoadingIcon/LoadingIcon";
+import NoticeText from "../../components/NoticeText/NoticeText";
+import PageMeta from "../../components/PageMeta/PageMeta";
 import PhoneFrame, { PhoneScreenshot } from "../../components/PhoneFrame/PhoneFrame";
 import { SCREENS } from "../../components/PhoneFrame/screens";
+import ToastList from "../../components/ToastList/ToastList";
 import { useAppDispatch } from "../../redux/hooks";
 import {
   loginWithDevTestAccount,
@@ -19,6 +17,7 @@ import {
 } from "../../redux/slices/AccountSlice";
 import Api from "../../utils/api";
 import Env from "../../utils/env";
+import { loadLoggedInPages } from "../../utils/loggedInPage";
 import {
   makeNarrowLayoutHeightBelowQuery,
   useLegalPageLinkTarget,
@@ -69,6 +68,9 @@ function Login() {
   const searchParamsRef = useLatestRef(searchParams);
 
   useEffect(() => {
+    // The pages that the user opens next, so that they download during the sign-in.
+    if (searchParamsRef.current.has("code")) void loadLoggedInPages();
+
     const signIn = async (): Promise<void> => {
       const failSignIn = (): void => {
         Nav.clearSearchParams();

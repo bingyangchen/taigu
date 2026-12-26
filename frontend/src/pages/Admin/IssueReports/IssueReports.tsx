@@ -6,7 +6,10 @@ import React, {
   useState,
 } from "react";
 
-import { Button, LoadingIcon, SegmentedControl, Tooltip } from "../../../components";
+import Button from "../../../components/Button/Button";
+import LoadingIcon from "../../../components/LoadingIcon/LoadingIcon";
+import SegmentedControl from "../../../components/SegmentedControl/SegmentedControl";
+import Tooltip from "../../../components/Tooltip/Tooltip";
 import * as Icons from "../../../icons";
 import { useAppDispatch } from "../../../redux/hooks";
 import { pushToast } from "../../../redux/slices/ToastSlice";

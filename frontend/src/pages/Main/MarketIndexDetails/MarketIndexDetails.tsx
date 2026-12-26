@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import {
-  LiveIndicator,
-  MarketIndexHistoricalLineChart,
-  MarketIndexIntradayLineChart,
-  PageHeader,
-  SegmentedControl,
-  Skeleton,
-  SpeedDial,
-} from "../../../components";
+import LiveIndicator from "../../../components/LiveIndicator/LiveIndicator";
 import { useIsMarketIndexLive } from "../../../components/LiveIndicator/useIsMarketIndexLive";
-import type { SegmentedControlOption } from "../../../components/SegmentedControl/SegmentedControl";
+import MarketIndexHistoricalLineChart from "../../../components/MarketIndexHistoricalLineChart/MarketIndexHistoricalLineChart";
+import MarketIndexIntradayLineChart from "../../../components/MarketIndexIntradayLineChart/MarketIndexIntradayLineChart";
+import PageHeader from "../../../components/PageHeader/PageHeader";
+import SegmentedControl, {
+  type SegmentedControlOption,
+} from "../../../components/SegmentedControl/SegmentedControl";
+import Skeleton from "../../../components/Skeleton/Skeleton";
+import SpeedDial from "../../../components/SpeedDial/SpeedDial";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import {
   fetchMarketIndexHistoricalPrices,

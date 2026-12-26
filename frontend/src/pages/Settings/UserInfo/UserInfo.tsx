@@ -2,15 +2,13 @@ import MD5 from "crypto-js/md5";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import {
-  Avatar,
-  BeautifulBlock,
-  BottomSheet,
-  Button,
-  Form,
-  LabeledInputV2,
-  Modal,
-} from "../../../components";
+import Avatar from "../../../components/Avatar/Avatar";
+import BeautifulBlock from "../../../components/BeautifulBlock/BeautifulBlock";
+import BottomSheet from "../../../components/BottomSheet/BottomSheet";
+import Button from "../../../components/Button/Button";
+import Form from "../../../components/Form/Form";
+import LabeledInputV2 from "../../../components/LabeledInputV2/LabeledInputV2";
+import Modal from "../../../components/Modal/Modal";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { updateAccountInfo } from "../../../redux/slices/AccountSlice";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";

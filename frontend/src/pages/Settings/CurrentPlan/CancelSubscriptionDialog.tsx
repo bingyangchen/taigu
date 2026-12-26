@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import React, { useRef } from "react";
 
-import { Button } from "../../../components";
+import Button from "../../../components/Button/Button";
 import * as Icons from "../../../icons";
 import type { SubscriptionEntitlements } from "../../../types";
 import { useReturnFocusOnClose } from "../../../utils/useReturnFocusOnClose";

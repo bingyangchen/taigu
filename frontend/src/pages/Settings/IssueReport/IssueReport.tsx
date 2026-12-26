@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { AutoResizeTextarea, FormPageShell, Modal } from "../../../components";
+import AutoResizeTextarea from "../../../components/AutoResizeTextarea/AutoResizeTextarea";
 import type { Props as ButtonProps } from "../../../components/Button/Button";
 import DiscardChangesModal from "../../../components/DiscardChangesModal/DiscardChangesModal";
+import FormPageShell from "../../../components/FormPageShell/FormPageShell";
+import Modal from "../../../components/Modal/Modal";
 import { useAppDispatch } from "../../../redux/hooks";
 import { pushToast } from "../../../redux/slices/ToastSlice";
 import Api from "../../../utils/api";

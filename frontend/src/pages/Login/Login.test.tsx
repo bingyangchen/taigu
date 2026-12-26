@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { renderInApp } from "../../testing/appEnvironment";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import Api, { ApiError, ConnectionError } from "../../utils/api";
+import { loadLoggedInPages } from "../../utils/loggedInPage";
 import { SessionChangedError } from "../../utils/session";
 import Login from "./Login";
 
@@ -12,6 +13,8 @@ vi.mock("../../utils/api", () => ({
   ConnectionError: class extends TypeError {},
   default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
+
+vi.mock("../../utils/loggedInPage", () => ({ loadLoggedInPages: vi.fn() }));
 
 const sendRequest = vi.mocked(Api.sendRequest);
 const GOOGLE_RESULT_PATH = "/login?code=google-code&state=google-state";
@@ -76,6 +79,16 @@ function authorizationRequestCount(): number {
     endpoint.startsWith("account/authorization-url"),
   ).length;
 }
+
+test("downloads the next pages during the sign-in, but not for a visitor", () => {
+  holdLoginCheck();
+
+  renderLogin("/login");
+  expect(loadLoggedInPages).not.toHaveBeenCalled();
+
+  renderLogin(GOOGLE_RESULT_PATH);
+  expect(loadLoggedInPages).toHaveBeenCalled();
+});
 
 test("[ACCT-R1.4] goes to the dashboard without going to Google when the Google button is clicked during the login check", async () => {
   const finishLoginCheck = holdLoginCheck();

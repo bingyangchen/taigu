@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { Skeleton } from "../../../components";
 import Ripple from "../../../components/Ripple/Ripple";
 import { useRipple } from "../../../components/Ripple/useRipple";
+import Skeleton from "../../../components/Skeleton/Skeleton";
 import * as Icons from "../../../icons";
 import type { MarketSort, MarketSortKey, MarketTab } from "../../../types";
 import { roundAmount } from "../../../utils/amount";

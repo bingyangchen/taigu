@@ -5,19 +5,34 @@ import { beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 import OfflineNotice from "../components/OfflineNotice/OfflineNotice";
 import Settings from "../pages/Settings/Settings";
 import routes from "../router";
+import { registerServiceWorker } from "../serviceWorkerRegistration";
 import { TEST_ACCOUNT } from "../testing/account";
 import { renderApp } from "../testing/app";
 import { advanceFakeTime } from "../testing/fakeTime";
 import { mockNetworkStatus } from "../testing/network";
+import { recordPageExits } from "../testing/pageExit";
 import { pressBack } from "../testing/router";
 import Api, { ApiError, ConnectionError } from "./api";
+import { haveLoggedInPagesFailed, loadLoggedInPages } from "./loggedInPage";
 import { requireLogin } from "./loginCheck";
 import { consumeReturnUrl } from "./returnUrl";
+import { ServiceWorkerReplyError } from "./serviceWorkerAccountData";
 
 vi.mock("./api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./api")>()),
   default: { sendRequest: vi.fn(), connectStore: vi.fn() },
 }));
+
+// The real download, which `renderApp` has already done, unless a test replaces it.
+vi.mock("./loggedInPage", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./loggedInPage")>();
+  return {
+    ...original,
+    haveLoggedInPagesFailed: vi.fn(original.haveLoggedInPagesFailed),
+    loadLoggedInPages: vi.fn(original.loadLoggedInPages),
+  };
+});
+vi.mock("../serviceWorkerRegistration", () => ({ registerServiceWorker: vi.fn() }));
 
 // Stand-ins for the app's pages, which would send requests of their own, so a test
 // reads which page the router drew.
@@ -36,11 +51,23 @@ vi.mock("../pages/Main/Records/Records", () => ({ default: () => <p>歷史紀錄
 
 const sendRequest = Api.sendRequest as Mock;
 const renderedSettings = vi.mocked(Settings);
+const downloadPages = vi.mocked(loadLoggedInPages);
 
 let network: ReturnType<typeof mockNetworkStatus>;
 
 function failToConnect(): Promise<never> {
   return Promise.reject(new ConnectionError(new TypeError("Failed to fetch")));
+}
+
+/** Downloads the pages' code until the returned function ends the download. */
+function holdDownload(): (outcome: "done" | "failed") => Promise<void> {
+  let end: (arePagesReady: boolean) => void = () => {};
+  downloadPages.mockReturnValue(new Promise((resolve) => (end = resolve)));
+  return async (outcome) => {
+    // As in the real module, which settles its state before the promise.
+    vi.mocked(haveLoggedInPagesFailed).mockReturnValue(outcome === "failed");
+    await act(async () => end(outcome === "done"));
+  };
 }
 
 async function flush(): Promise<void> {
@@ -91,6 +118,8 @@ test("[ACCT-R3.1] sends a logged-out user to the welcome page without drawing th
 
   expect(screen.getByText("歡迎頁")).toBeInTheDocument();
   expect(renderedSettings).not.toHaveBeenCalled();
+  expect(downloadPages).not.toHaveBeenCalled();
+  expect(registerServiceWorker).not.toHaveBeenCalled();
   expect(sendRequest).toHaveBeenCalledWith("account/me", "get", undefined, {
     redirectOnUnauthorized: false,
     silentOnFailure: true,
@@ -109,6 +138,7 @@ test("shows the page once the check reads the account", async () => {
   await flush();
 
   expect(screen.getByText("設定頁")).toBeInTheDocument();
+  expect(registerServiceWorker).toHaveBeenCalled();
 });
 
 test("does not check the login again when moving between pages that need login", async () => {
@@ -337,5 +367,91 @@ describe("before the page is drawn", () => {
     expect(retryButton()).not.toHaveAttribute("aria-busy");
     await advanceFakeTime(5000);
     expect(sendRequest).toHaveBeenCalledTimes(1);
+  });
+
+  test("[ACCT-R18.21] loads the page anew on a retry after its code failed to download", async () => {
+    const pageExits = recordPageExits();
+    sendRequest.mockResolvedValue(TEST_ACCOUNT);
+    const endDownload = holdDownload();
+    renderApp("/records");
+    await flush();
+    expectSpinner();
+
+    await endDownload("failed");
+    expectUnreachable();
+    expect(screen.queryByText("歷史紀錄頁")).not.toBeInTheDocument();
+    expect(pageExits).toEqual([]);
+
+    fireEvent.click(retryButton());
+    await flush();
+    expect(pageExits).toEqual([new URL("/records", window.location.origin).href]);
+  });
+
+  test("[ACCT-R18.22] counts the download in the attempt's 10 seconds", async () => {
+    let respond: (account: typeof TEST_ACCOUNT) => void = () => {};
+    sendRequest.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    const endDownload = holdDownload();
+    renderApp("/");
+    await advanceFakeTime(2000);
+    await act(async () => respond(TEST_ACCOUNT));
+
+    await advanceFakeTime(7999);
+    expectSpinner();
+    await advanceFakeTime(1);
+    expectUnreachable();
+
+    await advanceFakeTime(5000);
+    await endDownload("done");
+    expect(screen.getByText("儀表板")).toBeInTheDocument();
+  });
+
+  test("[ACCT-R18.23] loads the page anew once the network is back after the download failed", async () => {
+    const pageExits = recordPageExits();
+    sendRequest.mockResolvedValue(TEST_ACCOUNT);
+    const endDownload = holdDownload();
+    renderApp("/records");
+    await flush();
+
+    network.setOnline(false);
+    await endDownload("failed");
+    expectOffline();
+    expect(pageExits).toEqual([]);
+
+    network.setOnline(true);
+    await flush();
+    expect(pageExits).toEqual([new URL("/records", window.location.origin).href]);
+  });
+
+  test("a retry offline after a failed download stays on the page", async () => {
+    const pageExits = recordPageExits();
+    sendRequest.mockResolvedValue(TEST_ACCOUNT);
+    const endDownload = holdDownload();
+    renderApp("/records");
+    await flush();
+    network.setOnline(false);
+    await endDownload("failed");
+
+    // Loading the document again would fail too, and show the browser's own page.
+    sendRequest.mockImplementation(failToConnect);
+    fireEvent.click(retryButton());
+    await flush();
+
+    expectOffline();
+    expect(pageExits).toEqual([]);
+  });
+
+  test("[ACCT-R18.25] loads the page anew on a retry when the account data was never cleared", async () => {
+    const pageExits = recordPageExits();
+    sendRequest.mockRejectedValue(new ServiceWorkerReplyError());
+    renderApp("/not-a-page");
+    fireEvent.click(screen.getByRole("link", { name: "返回首頁" }));
+    await flush();
+    expectUnreachable();
+    sendRequest.mockClear();
+
+    // The dashboard, though the address bar still has the 404 page.
+    fireEvent.click(retryButton());
+    expect(pageExits).toEqual([new URL("/", window.location.origin).href]);
+    expect(sendRequest).not.toHaveBeenCalled();
   });
 });

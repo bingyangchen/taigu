@@ -78,5 +78,5 @@ installWebLocks();
 refuseRequestsWithoutStub();
 
 // A file that tests the chart component itself mocks the module with its own.
-vi.mock("echarts-for-react", () => import("./testing/chart"));
+vi.mock("echarts-for-react/esm/core", () => import("./testing/chart"));
 beforeEach(forgetRenderedChartOptions);

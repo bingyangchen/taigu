@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 
-import { BeautifulBlock, BeautifulRow } from "../../../components";
+import BeautifulBlock from "../../../components/BeautifulBlock/BeautifulBlock";
+import BeautifulRow from "../../../components/BeautifulRow/BeautifulRow";
 import type { TradeRecordSyncResponse } from "../../../types";
 import Api from "../../../utils/api";
 import styles from "./DataControls.module.scss";

@@ -1,13 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import {
-  CashDividendRecordEditor,
-  StockSearchModal,
-  TradePlanEditor,
-  TradeRecordEditor,
-} from "../../components";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
+import CashDividendRecordEditor from "../CashDividendRecordEditor/CashDividendRecordEditor";
+import StockSearchModal from "../StockSearchModal/StockSearchModal";
+import TradePlanEditor from "../TradePlanEditor/TradePlanEditor";
+import TradeRecordEditor from "../TradeRecordEditor/TradeRecordEditor";
 import { type AddOrSearchModalName, makeAddOrSearchPath } from "./addOrSearchPath";
 
 export type { AddOrSearchModalName };

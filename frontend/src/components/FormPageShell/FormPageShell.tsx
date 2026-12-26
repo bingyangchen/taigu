@@ -1,7 +1,6 @@
 import React, { useRef, useState } from "react";
 
-import { Button } from "../../components";
-import type { Props as ButtonProps } from "../Button/Button";
+import Button, { type Props as ButtonProps } from "../Button/Button";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
 import PageHeader from "../PageHeader/PageHeader";
 import styles from "./FormPageShell.module.scss";

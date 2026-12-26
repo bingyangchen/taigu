@@ -125,6 +125,8 @@ export async function reloadApp(): Promise<{ router: DataRouter; store: AppStore
   const { store: newStore } = await import("../redux/store");
   const { default: NewApi } = await import("../utils/api");
   const { createAppRouter } = await import("../appRouter");
+  const { loadLoggedInPages } = await import("../utils/loggedInPage");
+  await loadLoggedInPages();
 
   // As in `index.tsx`: the router starts the login check, so `Api` must report to the
   // store before anything awaits.

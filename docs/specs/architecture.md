@@ -219,7 +219,24 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 > 設計理由：`vite build` 壓縮 CSS 時也會補前綴，但 dev server 不壓縮 CSS，少了 Autoprefixer，在 iPhone 上開發時看到的畫面會跟正式站不同。在 iOS 26.2 模擬器的 Safari 實測，dev server 的頁面在長按清單時會選取整頁的文字，正式站的 build 不會。不在 SCSS 裡手寫前綴，因為新寫的屬性漏了前綴時，stylelint 抓不到。
 
+前端的 JS 與 CSS 依使用者什麼時候需要，分成以下幾個部分下載：
+
+- 第一次載入的部分：不需要登入的頁面，以及各個頁面共用的程式碼。每個人開啟 Taigu 時都會下載。
+- 頁面程式（見 ACCT-R18）：`frontend/src/pages/loggedInPages.ts` 列出的所有頁面，由 `frontend/src/utils/loggedInPage.tsx` 一次下載。
+- ECharts：放在獨立的檔案，跟頁面程式一起下載。前端改版時，只要 ECharts 的版本與用到的 ECharts 元件都沒有改變，這個檔案的檔名就不變，瀏覽器不用重新下載。
+- 後台：見「後台」。
+
+`vite.config.ts` 的 `checkFirstLoad` 在 build 時檢查第一次載入的 JS，裡面有 ECharts 或 `pages/Main`、`pages/Settings`、`pages/Admin` 底下的模組時，build 就會失敗。只要第一次載入的部分有一個檔案直接 import 了它們，所有訪客就會多下載這些程式碼，而畫面上看不出來，所以在 build 時擋下。
+
+> 設計理由：要登入才能使用的頁面一次全部下載，不是每個頁面各自在使用者打開時才下載，因為前端上線新版之後，還開著的舊版頁面要下載的檔案可能已經不存在，只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。
+
+每個檔案都直接從共用元件自己的檔案 import 需要的元件。`frontend/src/components/` 底下沒有集中 export 所有元件的 `index.ts`，因為從那樣的檔案 import 任何一個元件，都會載入所有的共用元件，包括圖表。
+
 ### Service Worker 的更新
+
+使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。已經安裝 service worker 的瀏覽器每次載入整頁時，不論使用者是否登入，前端都讓瀏覽器檢查 service worker 有沒有新版。
+
+> 設計理由：還沒登入的訪客不安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，包括頁面程式、ECharts 與後台。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
 `vite-plugin-pwa` 把 `frontend/src/service-worker.ts` 另外 build 成 `/service-worker.js`，並把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，不過影片（`.mp4`）不進 precache，service worker 也不 cache 影片，一律向網路取得，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案；影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。瀏覽器只會用註冊時的網址與 scope 更新已經安裝的 service worker，所以 service worker 的網址要維持 `/service-worker.js`，scope 要維持 `/`。
 
@@ -236,8 +253,6 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 > 設計理由：Prerender 用 Vite 的 SSR build 產生 HTML，不用 headless Chrome 擷取 build 出來的頁面，因為 SSR build 與 client build 用同一份 Vite 設定，產生的 class name 與 asset 的網址都相同，而且 build 時不用安裝 Chrome。完整討論見 [0010](../plans/archive/0010-frontend-vite-migration.md)。
 
 這三個頁面在 Node 裡 render，所以頁面與它們 import 的模組在載入與 render 時，都不能讀取 `window`、`localStorage`、IndexedDB 這類只有瀏覽器才有的 API，讀取時 `npm run build` 會失敗。
-
-這三個頁面直接 import 用到的 component，不經過 `frontend/src/components/index.ts`，因為那個檔案會載入 Redux store，而 store 與它 import 的模組載入時會讀取 `localStorage`。
 
 #### 前端接手 Prerender 的 HTML
 
@@ -321,13 +336,15 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 
 - 讀到帳號資料時，依 ACCT-R18 等頁面程式下載完，再畫出頁面。
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
-- 其他失敗時，前端不畫出頁面，依 ACCT-R18 顯示失敗的畫面與「重試」。其中一種失敗是前端無法清除完帳號資料，因為 service worker 沒有回覆清除完成（見「Service Worker 與帳號資料」）。上次沒有清除完時，前端要先清除完，才能讀取帳號資料；這次確認未登入或登入已失效時，前端也要先清除完，才能換到歡迎頁。
+- 其他失敗時，前端不畫出頁面，依 ACCT-R18 顯示失敗的畫面與「重試」。
+
+瀏覽器保存的帳號資料（見 ACCT-R17）還沒清除完時，前端不會往下做。上次登出或登入失效時沒有清除完的話，前端先清除完，才讀取帳號資料；後端這次回 401 的話，前端也先清除完，才換到歡迎頁。Service worker 沒有回覆清除完成時（見「Service Worker 與帳號資料」），前端就無法清除完，依 ACCT-R18 算失敗。
 
 整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 裡的 `LoginCheckLayout` 會把 `LoginCheckScreen` 疊在原本的頁面上。
 
 前端依 `Api` 在 `fetch` 本身失敗時丟出的 `ConnectionError` 判斷 ACCT-R18 的「連不上後端」，後端回了表示錯誤的 status code 時不算。
 
-ACCT-R18 的畫面要靠 service worker 與 precache 才會出現：瀏覽器清掉 service worker 與 precache 時（例如 Safari 清除網站資料），使用者沒有網路時開啟 Taigu，會看到瀏覽器自己的離線頁面。
+使用者沒有網路時開啟 Taigu，要靠 service worker 與 precache 才看得到 ACCT-R18 的畫面。瀏覽器還沒有安裝 service worker（例如使用者從來沒有登入過），或已經清掉 service worker 與 precache（例如 Safari 清除網站資料）時，使用者會看到瀏覽器自己的離線頁面。
 
 #### 換頁時不重新確認登入狀態
 
@@ -612,6 +629,8 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
 ### 圖表
 
 前端的 ECharts 圖表一律透過 `Chart`（`frontend/src/components/Chart/`）render，不直接使用 `echarts-for-react`，因為 `Chart` 讓觸控叫出的 tooltip 在使用者按下圖表以外的地方時收起，並讓圖表的文字跟頁面用同一套字型（見 `ui-guidelines.md` 的「Design Token、共用元件與圖示」）。
+
+`Chart` 只載入 `frontend/src/components/Chart/echarts.ts` 列出的 ECharts 元件，ECharts 不會畫出沒有列出的元件，所以圖表要用到新的元件時，要先加進這個檔案。
 
 ### Design Token
 

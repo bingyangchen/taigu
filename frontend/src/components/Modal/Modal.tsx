@@ -9,7 +9,6 @@ import {
   useNavigate,
 } from "react-router-dom";
 
-import { Button, RoundButton } from "../../components";
 import * as Icons from "../../icons";
 import {
   type CloseActiveModalEvent,
@@ -19,7 +18,8 @@ import {
 import { MODAL_HASH } from "../../utils/router";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { useReturnFocusOnClose } from "../../utils/useReturnFocusOnClose";
-import { Props as ButtonProps } from "../Button/Button";
+import Button, { Props as ButtonProps } from "../Button/Button";
+import RoundButton from "../RoundButton/RoundButton";
 import styles from "./Modal.module.scss";
 
 interface Props {

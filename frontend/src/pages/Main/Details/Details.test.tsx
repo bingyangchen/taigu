@@ -1,6 +1,5 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
 import { Provider } from "react-redux";
 import {
   matchRoutes,
@@ -493,7 +492,7 @@ test("[STOCK-R1.1] shows the same details at all three addresses", async () => {
     "/market/favorites/2330",
   ]) {
     const route = matchRoutes(appRoutes, path)?.at(-1)?.route;
-    expect((route?.element as ReactElement | undefined)?.type).toBe(Details);
+    expect(route?.element).toHaveProperty("props", { name: "Details" });
     await showStandardDetails(path, "intraday");
     expect(heroBlock()).toHaveTextContent("台積電");
     pageTexts.push(

@@ -1,6 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
-import React from "react";
 import { Provider } from "react-redux";
 import { beforeEach, expect, test, vi } from "vitest";
 
@@ -8,23 +7,6 @@ import toast, { pushToast } from "../../redux/slices/ToastSlice";
 import { endAnimation } from "../../testing/animation";
 import type { ToastMessage } from "../../types";
 import ToastList from "./ToastList";
-
-// The components barrel loads the app store, which this test does not need.
-vi.mock("../../components", () => ({
-  RoundButton: ({
-    children,
-    onClick,
-    hint_text: hintText,
-  }: {
-    children: React.ReactNode;
-    onClick: () => void;
-    hint_text: string;
-  }) => (
-    <button type="button" aria-label={hintText} onClick={onClick}>
-      {children}
-    </button>
-  ),
-}));
 
 function renderToastList() {
   const store = configureStore({ reducer: { toast } });

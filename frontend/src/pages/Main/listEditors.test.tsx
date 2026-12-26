@@ -6,8 +6,8 @@ import { Provider } from "react-redux";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { TradePlanEditor } from "../../components";
 import dollarSignStyles from "../../components/DollarSign/DollarSign.module.scss";
+import TradePlanEditor from "../../components/TradePlanEditor/TradePlanEditor";
 import accountReducer from "../../redux/slices/AccountSlice";
 import cashDividendReducer from "../../redux/slices/CashDividendRecordSlice";
 import handlingFeeDiscountReducer from "../../redux/slices/HandlingFeeDiscountSlice";

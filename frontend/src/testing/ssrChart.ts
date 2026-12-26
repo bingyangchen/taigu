@@ -1,4 +1,9 @@
-import * as echarts from "echarts";
+import type { ECharts, EChartsOption } from "echarts";
+import { SVGRenderer } from "echarts/renderers";
+
+import { echarts } from "../components/Chart/echarts";
+
+echarts.use(SVGRenderer);
 
 /**
  * Renders an option without animation, so a test can read where ECharts places
@@ -6,9 +11,9 @@ import * as echarts from "echarts";
  * compare with others from the same render.
  */
 export function renderSsrChart<T>(
-  option: echarts.EChartsOption,
+  option: EChartsOption,
   size: { width: number; height: number },
-  read: (chart: echarts.ECharts) => T,
+  read: (chart: ECharts) => T,
 ): T {
   const chart = echarts.init(null, null, { renderer: "svg", ssr: true, ...size });
   try {
@@ -46,10 +51,7 @@ interface ChartWithModel {
  * The data that ECharts made of series `seriesIndex` of a chart that `renderSsrChart`
  * rendered.
  */
-export function getSeriesData(
-  chart: echarts.ECharts,
-  seriesIndex = 0,
-): RenderedSeriesData {
+export function getSeriesData(chart: ECharts, seriesIndex = 0): RenderedSeriesData {
   const series = (chart as unknown as ChartWithModel)
     .getModel()
     .getSeriesByIndex(seriesIndex);

@@ -1,13 +1,11 @@
 import React, { useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import {
-  CashDividendRecordEditor,
-  FormPageShell,
-  HandlingFeeDiscountEditor,
-  TradePlanEditor,
-  TradeRecordEditor,
-} from "../../../components";
+import CashDividendRecordEditor from "../../../components/CashDividendRecordEditor/CashDividendRecordEditor";
+import FormPageShell from "../../../components/FormPageShell/FormPageShell";
+import HandlingFeeDiscountEditor from "../../../components/HandlingFeeDiscountEditor/HandlingFeeDiscountEditor";
+import TradePlanEditor from "../../../components/TradePlanEditor/TradePlanEditor";
+import TradeRecordEditor from "../../../components/TradeRecordEditor/TradeRecordEditor";
 import { useAppSelector } from "../../../redux/hooks";
 import Env from "../../../utils/env";
 import { navigateBack } from "../../../utils/router";

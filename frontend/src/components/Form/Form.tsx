@@ -1,6 +1,6 @@
 import React from "react";
 
-import { Button } from "../../components";
+import Button from "../Button/Button";
 import { useOfflineNoticeObstacle } from "../OfflineNotice/obstacles";
 import styles from "./Form.module.scss";
 

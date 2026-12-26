@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import { BeautifulBlock, Button, Modal, Skeleton } from "../../../components";
+import BeautifulBlock from "../../../components/BeautifulBlock/BeautifulBlock";
+import Button from "../../../components/Button/Button";
+import Modal from "../../../components/Modal/Modal";
+import Skeleton from "../../../components/Skeleton/Skeleton";
 import { useAppDispatch } from "../../../redux/hooks";
 import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";

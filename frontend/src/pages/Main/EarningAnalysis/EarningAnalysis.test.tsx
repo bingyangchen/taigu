@@ -28,12 +28,16 @@ vi.mock("../../../utils/api", () => ({
   default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 vi.mock("../../../storage/localDatabase");
-vi.mock("../../../components", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../components")>()),
-  MarketIndexSummary: () => null,
-  MarketValuePieChart: () => null,
-  SimpleCashInvestedLineChart: () => null,
+vi.mock("../../../components/MarketIndexSummary/MarketIndexSummary", () => ({
+  default: () => null,
 }));
+vi.mock("../../../components/MarketValuePieChart/MarketValuePieChart", () => ({
+  default: () => null,
+}));
+vi.mock(
+  "../../../components/SimpleCashInvestedLineChart/SimpleCashInvestedLineChart",
+  () => ({ default: () => null }),
+);
 vi.mock(
   "../../../components/HistoricalPriceLineChart/HistoricalPriceLineChart",
   () => ({ default: () => null }),

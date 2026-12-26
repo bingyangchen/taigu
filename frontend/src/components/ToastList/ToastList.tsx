@@ -1,11 +1,11 @@
 import React, { memo, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 
-import { RoundButton } from "../../components";
 import * as Icons from "../../icons";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { removeToast } from "../../redux/slices/ToastSlice";
 import type { ToastMessage } from "../../types";
+import RoundButton from "../RoundButton/RoundButton";
 import styles from "./ToastList.module.scss";
 
 const TOAST_LIFETIME_MS = 5000;

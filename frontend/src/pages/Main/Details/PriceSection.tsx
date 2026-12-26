@@ -1,6 +1,7 @@
 import { type RefObject, useId } from "react";
 
-import { DollarSign, Skeleton } from "../../../components";
+import DollarSign from "../../../components/DollarSign/DollarSign";
+import Skeleton from "../../../components/Skeleton/Skeleton";
 import {
   formatStockChange,
   formatTrimmedStockPrice,

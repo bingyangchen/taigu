@@ -1,7 +1,8 @@
 import type { ComponentType, ReactNode } from "react";
 
-import { Button, Skeleton } from "../../../components";
+import Button from "../../../components/Button/Button";
 import RippleLink from "../../../components/Ripple/RippleLink";
+import Skeleton from "../../../components/Skeleton/Skeleton";
 import * as Icons from "../../../icons";
 import { useAppSelector } from "../../../redux/hooks";
 import {

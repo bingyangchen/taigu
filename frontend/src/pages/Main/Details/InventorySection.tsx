@@ -1,6 +1,6 @@
 import { memo } from "react";
 
-import { InventoryHistogram } from "../../../components";
+import InventoryHistogram from "../../../components/InventoryHistogram/InventoryHistogram";
 import { useAppSelector } from "../../../redux/hooks";
 import { selectAccountLedger } from "../../../redux/slices/TradeRecordSlice";
 import styles from "./InventorySection.module.scss";

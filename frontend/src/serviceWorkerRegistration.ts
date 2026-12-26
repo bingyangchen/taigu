@@ -1,90 +1,80 @@
-const isLocalhost = Boolean(
-  window.location.hostname === "localhost" ||
-    window.location.hostname === "local.taigu.tw" ||
-    window.location.hostname === "[::1]" ||
-    window.location.hostname.match(
-      /^127(?:\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)){3}$/,
-    ),
-);
+// Installed PWAs update only from a worker at this URL.
+const WORKER_URL = "/service-worker.js";
 
-type Config = {
-  onSuccess?: (_registration: ServiceWorkerRegistration) => void;
-  onUpdate?: (_registration: ServiceWorkerRegistration) => void;
-};
+const LOCAL_SITE_HOSTNAME = "local.taigu.tw";
 
-export function register(config?: Config) {
-  if (import.meta.env.PROD && "serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      // Installed PWAs update only from a worker at this URL.
-      const swUrl = "/service-worker.js";
+let registering: Promise<void> | null = null;
 
-      if (isLocalhost) {
-        checkValidServiceWorker(swUrl, config);
-        navigator.serviceWorker.ready.then(() => {
-          console.log("This web app is being served cache-first by a service worker.");
-        });
-      } else {
-        registerValidSW(swUrl, config);
-      }
-    });
+/**
+ * Installs the service worker, or finds its update if this browser has it already.
+ * Installing downloads the whole frontend, so call it only for a visitor who is logged
+ * in (architecture.md「Service Worker 的更新」).
+ */
+export function registerServiceWorker(): void {
+  if (!canRegister()) return;
+  registering ??= register().catch(reportFailure);
+}
+
+/** Finds the service worker's update in a browser that has it, logged in or not. */
+export async function updateServiceWorker(): Promise<void> {
+  if (!canRegister()) return;
+  try {
+    if (await navigator.serviceWorker.getRegistration()) registerServiceWorker();
+  } catch (error) {
+    // A browser may refuse, such as when its settings block the site's storage.
+    reportFailure(error);
   }
 }
 
-function registerValidSW(swUrl: string, config?: Config) {
-  navigator.serviceWorker
-    .register(swUrl)
-    .then((registration) => {
-      registration.onupdatefound = () => {
-        const installingWorker = registration.installing;
-        if (installingWorker == null) return;
-        let isUpdate = false;
-        installingWorker.onstatechange = () => {
-          if (installingWorker.state === "installed") {
-            isUpdate = Boolean(navigator.serviceWorker.controller);
-            if (isUpdate) {
-              console.log("New content is available; reloading to apply update.");
-              config?.onUpdate?.(registration);
-            } else {
-              console.log("Content is cached for offline use.");
-              config?.onSuccess?.(registration);
-            }
-          } else if (installingWorker.state === "activated" && isUpdate) {
-            console.log("Reloading to update service worker...");
+function canRegister(): boolean {
+  return import.meta.env.PROD && "serviceWorker" in navigator;
+}
 
-            // Assigning `window.location.pathname` instead would push a history entry.
-            window.history.replaceState({}, "", "/");
-            window.location.reload();
-            console.log("Done.");
-          }
-        };
-      };
-    })
-    .catch((error) => {
-      console.error("Error during service worker registration:", error);
+function reportFailure(error: unknown): void {
+  console.error("Could not register the service worker:", error);
+}
+
+async function register(): Promise<void> {
+  // Installing downloads files too, which would slow down the page's own.
+  if (document.readyState !== "complete") {
+    await new Promise((resolve) => {
+      window.addEventListener("load", resolve, { once: true });
     });
-}
-
-function checkValidServiceWorker(swUrl: string, config?: Config) {
-  fetch(swUrl, { headers: { "Service-Worker": "script" } })
-    .then((response) => {
-      const contentType = response.headers.get("content-type");
-      if (response.status === 404 || contentType?.indexOf("javascript") === -1) {
-        navigator.serviceWorker.ready.then((registration) => {
-          registration.unregister().then(() => {
-            window.location.reload();
-          });
-        });
-      } else {
-        registerValidSW(swUrl, config);
-      }
-    })
-    .catch(() => console.log("No internet connection. Offline mode."));
-}
-
-export function unregister() {
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.ready
-      .then((registration) => registration.unregister())
-      .catch((error) => console.error(error.message));
   }
+  if (window.location.hostname === LOCAL_SITE_HOSTNAME && !(await isWorkerServed())) {
+    await removeOldLocalBuild();
+    return;
+  }
+  const { serviceWorker } = navigator;
+  const registration = await serviceWorker.register(WORKER_URL);
+  registration.addEventListener("updatefound", () => {
+    const worker = registration.installing;
+
+    // Without a controller, this is the browser's first worker, which replaces nothing.
+    if (worker === null || serviceWorker.controller === null) return;
+    worker.addEventListener("statechange", () => {
+      if (worker.state !== "activated") return;
+
+      // Assigning `window.location.pathname` instead would push a history entry.
+      window.history.replaceState({}, "", "/");
+      window.location.reload();
+    });
+  });
+}
+
+// The dev server answers an unknown path with index.html.
+async function isWorkerServed(): Promise<boolean> {
+  const response = await fetch(WORKER_URL, { headers: { "Service-Worker": "script" } });
+  return response.headers.get("content-type")?.includes("javascript") ?? false;
+}
+
+/**
+ * The worker of a production build that ran on the local site keeps answering with that
+ * build after the dev server is back, so the build removes the worker and leaves.
+ */
+async function removeOldLocalBuild(): Promise<void> {
+  const oldRegistration = await navigator.serviceWorker.getRegistration();
+  if (!oldRegistration) return;
+  await oldRegistration.unregister();
+  window.location.reload();
 }

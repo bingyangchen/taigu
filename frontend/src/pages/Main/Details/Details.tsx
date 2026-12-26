@@ -1,7 +1,8 @@
 import { memo, useRef } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 
-import { PageHeader, RoundButton } from "../../../components";
+import PageHeader from "../../../components/PageHeader/PageHeader";
+import RoundButton from "../../../components/RoundButton/RoundButton";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import {

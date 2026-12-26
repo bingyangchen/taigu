@@ -1,8 +1,8 @@
 import { type ReactNode, useRef } from "react";
 import { flushSync } from "react-dom";
 
-import { Skeleton } from "../../../components";
 import RippleButton from "../../../components/Ripple/RippleButton";
+import Skeleton from "../../../components/Skeleton/Skeleton";
 import * as Icons from "../../../icons";
 import type { MaterialFact } from "../../../types";
 import { formatTaiwanDate, parseDateTime } from "../../../utils/date";

@@ -28,12 +28,16 @@ import {
 import type { HandlingFeeDiscount, TradeRecord } from "../../../types";
 
 // The dashboard's market widgets send market requests of their own.
-vi.mock("../../../components", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../components")>()),
-  MarketIndexSummary: () => null,
-  MarketValuePieChart: () => null,
-  SimpleCashInvestedLineChart: () => null,
+vi.mock("../../../components/MarketIndexSummary/MarketIndexSummary", () => ({
+  default: () => null,
 }));
+vi.mock("../../../components/MarketValuePieChart/MarketValuePieChart", () => ({
+  default: () => null,
+}));
+vi.mock(
+  "../../../components/SimpleCashInvestedLineChart/SimpleCashInvestedLineChart",
+  () => ({ default: () => null }),
+);
 
 const user = userEvent.setup();
 

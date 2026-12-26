@@ -1,10 +1,10 @@
-import type { EChartsOption } from "echarts";
 import { memo } from "react";
 
 import { COLORS, FONT_SIZES } from "../../styles/tokens";
 import { formatMarketMinute } from "../../utils/marketIndex";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import Chart from "../Chart/Chart";
+import type { ChartOption } from "../Chart/echarts";
 import { LINE_AXIS_POINTER, makeTooltipTitle } from "../chartTooltip";
 import { makeIntradayTooltipSeries } from "../intradayTooltip";
 import {
@@ -47,7 +47,7 @@ export function makeStockIntradayChartOption(
   data: Props["data"],
   prevClosePrice: number,
   isNarrowLayout: boolean,
-): EChartsOption | null {
+): ChartOption | null {
   if (!data.some(([, price]) => price !== null)) return null;
 
   const segments = splitIntradayDataAtPreviousClose(data, prevClosePrice);

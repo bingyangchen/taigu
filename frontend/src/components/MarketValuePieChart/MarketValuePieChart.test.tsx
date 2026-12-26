@@ -1,8 +1,10 @@
 import { getConfig, render, screen, waitFor } from "@testing-library/react";
 import type { ECharts } from "echarts";
+import { SVGRenderer } from "echarts/renderers";
 import type { ComponentProps } from "react";
 import { beforeEach, expect, test, vi } from "vitest";
 
+import { echarts } from "../Chart/echarts";
 import MarketValuePieChart from "./MarketValuePieChart";
 
 type Props = ComponentProps<typeof MarketValuePieChart>;
@@ -22,9 +24,9 @@ let readyChart: ECharts | null = null;
 
 // What an update does to a block and its tooltip is up to ECharts, so these tests draw
 // real charts. jsdom has no canvas and lays nothing out, hence SVG and a fixed size.
-vi.mock("echarts-for-react", async (importOriginal) => {
+vi.mock("echarts-for-react/esm/core", async (importOriginal) => {
   const { default: ReactECharts } =
-    await importOriginal<typeof import("echarts-for-react")>();
+    await importOriginal<typeof import("echarts-for-react/esm/core")>();
   return {
     default: ({ onChartReady, ...props }: ComponentProps<typeof ReactECharts>) => (
       <div data-testid="chart">
@@ -40,6 +42,8 @@ vi.mock("echarts-for-react", async (importOriginal) => {
     ),
   };
 });
+
+echarts.use(SVGRenderer);
 
 // ECharts estimates text sizes when it gets no canvas context. jsdom has none to give
 // and warns each time it is asked.

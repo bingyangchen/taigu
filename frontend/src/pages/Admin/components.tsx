@@ -1,6 +1,7 @@
 import React from "react";
 
-import { Button, Skeleton } from "../../components";
+import Button from "../../components/Button/Button";
+import Skeleton from "../../components/Skeleton/Skeleton";
 import styles from "./components.module.scss";
 import { formatCount } from "./format";
 

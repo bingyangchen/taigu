@@ -33,7 +33,7 @@ function makeFakeInstance(dom: HTMLElement) {
 let instance: ReturnType<typeof makeFakeInstance> | null = null;
 let renderedTheme: unknown = null;
 
-vi.mock("echarts-for-react", async () => {
+vi.mock("echarts-for-react/esm/core", async () => {
   const { useEffect, useRef } = await import("react");
   return {
     default: function FakeReactECharts({

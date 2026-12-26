@@ -2,15 +2,13 @@ import React, { memo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import googleLogo from "../../../assets/google.png";
-import {
-  Avatar,
-  BeautifulBlock,
-  BeautifulRow,
-  FullLogo,
-  Modal,
-  Tooltip,
-} from "../../../components";
+import Avatar from "../../../components/Avatar/Avatar";
+import BeautifulBlock from "../../../components/BeautifulBlock/BeautifulBlock";
+import BeautifulRow from "../../../components/BeautifulRow/BeautifulRow";
+import FullLogo from "../../../components/FullLogo/FullLogo";
 import InstallGuide from "../../../components/InstallGuide/InstallGuide";
+import Modal from "../../../components/Modal/Modal";
+import Tooltip from "../../../components/Tooltip/Tooltip";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { logout } from "../../../redux/slices/AccountSlice";
