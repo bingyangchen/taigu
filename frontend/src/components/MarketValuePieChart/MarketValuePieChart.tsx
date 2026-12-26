@@ -28,8 +28,9 @@ const INNER_RADIUS = 65;
 const OUTER_RADIUS = 95;
 
 /**
- * The pie's ring with no blocks, for holdings without a price yet (HOLD-R9.2). It is not
- * drawn by the chart, which would keep the ring's settings once it draws the blocks.
+ * The pie's ring with no blocks, for holdings without a price yet (HOLD-R9.2). The chart
+ * does not draw it: ECharts merges a new option into the last one, so the blocks would
+ * keep the ring's settings, and `notMerge` would close an open tooltip (HOLD-R9.7).
  */
 function EmptyRing() {
   return (

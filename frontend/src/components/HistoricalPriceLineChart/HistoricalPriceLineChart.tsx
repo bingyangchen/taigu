@@ -41,6 +41,8 @@ function HistoricalPriceLineChart(props: Props) {
     <Chart
       option={makeHistoricalPriceChartOption(props, fakeData, isNarrowLayout)}
       style={{ height: "100%", width: "100%" }}
+      // The real prices' option leaves out settings that the waiting one turns off, so
+      // merging it would keep them off.
       notMerge={true}
     />
   );
