@@ -7,10 +7,9 @@ import {
 
 import LocalDatabase, { type CachedTradeRecords } from "../../storage/localDatabase";
 import type {
-  CreateTradeRecordRequestBody,
   TradeRecord,
+  TradeRecordRequestBody,
   TradeRecordSyncResponse,
-  UpdateTradeRecordRequestBody,
 } from "../../types";
 import Api from "../../utils/api";
 import { readLatest } from "../../utils/latestRead";
@@ -46,16 +45,19 @@ export const fetchAllTradeRecords = createAsyncThunk(
 
 export const createRecord = createAsyncThunk(
   "tradeRecord/createRecord",
-  async (requestBody: CreateTradeRecordRequestBody): Promise<TradeRecord> => {
+  async (requestBody: TradeRecordRequestBody): Promise<TradeRecord> => {
     return await Api.sendRequest("trade-records", "post", JSON.stringify(requestBody));
   },
 );
 
 export const updateRecord = createAsyncThunk(
   "tradeRecord/updateRecord",
-  async (requestBody: UpdateTradeRecordRequestBody): Promise<TradeRecord> => {
+  async ({
+    id,
+    ...requestBody
+  }: { id: number } & TradeRecordRequestBody): Promise<TradeRecord> => {
     return await Api.sendRequest(
-      `trade-records/${requestBody.id}`,
+      `trade-records/${id}`,
       "post",
       JSON.stringify(requestBody),
     );

@@ -1,10 +1,6 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
-import type {
-  CreateHandlingFeeDiscountRequestBody,
-  HandlingFeeDiscount,
-  UpdateHandlingFeeDiscountRequestBody,
-} from "../../types";
+import type { HandlingFeeDiscount, HandlingFeeDiscountRequestBody } from "../../types";
 import Api from "../../utils/api";
 import { readLatest } from "../../utils/latestRead";
 import { addItem } from "../lists";
@@ -34,9 +30,7 @@ export const fetchAllDiscounts = createAsyncThunk(
 
 export const createDiscount = createAsyncThunk(
   "handlingFeeDiscount/createDiscount",
-  async (
-    requestBody: CreateHandlingFeeDiscountRequestBody,
-  ): Promise<HandlingFeeDiscount> => {
+  async (requestBody: HandlingFeeDiscountRequestBody): Promise<HandlingFeeDiscount> => {
     const response = await Api.sendRequest(
       "handling-fee/discount",
       "post",
@@ -48,11 +42,12 @@ export const createDiscount = createAsyncThunk(
 
 export const updateDiscount = createAsyncThunk(
   "handlingFeeDiscount/updateDiscount",
-  async (
-    requestBody: UpdateHandlingFeeDiscountRequestBody,
-  ): Promise<HandlingFeeDiscount> => {
+  async ({
+    id,
+    ...requestBody
+  }: { id: number } & HandlingFeeDiscountRequestBody): Promise<HandlingFeeDiscount> => {
     const response = await Api.sendRequest(
-      `handling-fee/discount/${requestBody.id}`,
+      `handling-fee/discount/${id}`,
       "put",
       JSON.stringify(requestBody),
     );

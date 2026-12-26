@@ -1,31 +1,24 @@
 export type UpdateAccountInfoRequestBody = { username?: string; avatar_url?: string };
 
-export type UpdateCashDividendRecordRequestBody = {
-  id: number;
+export type UpdateOrCreateMemoRequestBody = { sid: string; note: string };
+
+// The records below take the same body to create one and to update one. An update names
+// the record in the URL.
+
+export type CashDividendRecordRequestBody = {
   sid: string;
   deal_time: string;
   cash_dividend: number;
 };
 
-export type CreateCashDividendRecordRequestBody = Omit<
-  UpdateCashDividendRecordRequestBody,
-  "id"
->;
-
-export type UpdateOrCreateMemoRequestBody = { sid: string; note: string };
-
-export type UpdateTradePlanRequestBody = {
-  id: number;
+export type TradePlanRequestBody = {
   sid: string;
   plan_type: "buy" | "sell";
   target_price: number;
   target_quantity: number;
 };
 
-export type CreateTradePlanRequestBody = Omit<UpdateTradePlanRequestBody, "id">;
-
-export type UpdateTradeRecordRequestBody = {
-  id: number;
+export type TradeRecordRequestBody = {
   sid: string;
   deal_time: string;
   deal_price: number;
@@ -33,17 +26,8 @@ export type UpdateTradeRecordRequestBody = {
   handling_fee: number;
 };
 
-export type CreateTradeRecordRequestBody = Omit<UpdateTradeRecordRequestBody, "id">;
-
-export type CreateHandlingFeeDiscountRequestBody = {
+export type HandlingFeeDiscountRequestBody = {
   date: string;
   amount: number;
-  memo?: string;
-};
-
-export type UpdateHandlingFeeDiscountRequestBody = {
-  id: number;
-  date?: string;
-  amount?: number;
   memo?: string;
 };
