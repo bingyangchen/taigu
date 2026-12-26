@@ -1,4 +1,3 @@
-import type { PayloadAction } from "@reduxjs/toolkit";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 import type {
@@ -96,17 +95,7 @@ export const removeFromFavorites = createAsyncThunk(
 export const memoSlice = createSlice({
   name: "memo",
   initialState,
-  reducers: {
-    fakeAddToFavorites(state, action: PayloadAction<string>) {
-      const sid = action.payload;
-      if (!state.favorites.includes(sid)) state.favorites.push(sid);
-    },
-    fakeRemoveFromFavorites(state, action: PayloadAction<string>) {
-      const sidToRemove = action.payload;
-      const idx = state.favorites.findIndex((sid) => sid === sidToRemove);
-      if (idx !== -1) state.favorites.splice(idx, 1);
-    },
-  },
+  reducers: {},
   extraReducers: (builder) => {
     builder
       .addCase(fetchCompanyInfo.pending, (state, action) => {
@@ -142,18 +131,37 @@ export const memoSlice = createSlice({
         state.didFavoritesLoadFail = true;
       })
 
+      // The heart changes at once, before the backend answers, and changes back when
+      // the request fails (FAV-R2). The answer applies the change again, because a list
+      // read from before the save may have replaced the favorites meanwhile.
+      .addCase(addToFavorites.pending, (state, action) => {
+        addFavorite(state, action.meta.arg);
+      })
       .addCase(addToFavorites.fulfilled, (state, action) => {
-        const sid = action.payload;
-        if (!state.favorites.includes(sid)) state.favorites.push(sid);
+        addFavorite(state, action.payload);
+      })
+      .addCase(addToFavorites.rejected, (state, action) => {
+        removeFavorite(state, action.meta.arg);
       })
 
+      .addCase(removeFromFavorites.pending, (state, action) => {
+        removeFavorite(state, action.meta.arg);
+      })
       .addCase(removeFromFavorites.fulfilled, (state, action) => {
-        const sidToRemove = action.payload;
-        const idx = state.favorites.findIndex((sid) => sid === sidToRemove);
-        if (idx !== -1) state.favorites.splice(idx, 1);
+        removeFavorite(state, action.payload);
+      })
+      .addCase(removeFromFavorites.rejected, (state, action) => {
+        addFavorite(state, action.meta.arg);
       });
   },
 });
 
-export const { fakeAddToFavorites, fakeRemoveFromFavorites } = memoSlice.actions;
 export default memoSlice.reducer;
+
+function addFavorite(state: MemoState, sid: string): void {
+  if (!state.favorites.includes(sid)) state.favorites.push(sid);
+}
+
+function removeFavorite(state: MemoState, sid: string): void {
+  state.favorites = state.favorites.filter((favorite) => favorite !== sid);
+}

@@ -1,12 +1,12 @@
 import { expect } from "vitest";
 
-import { fakeAddToFavorites } from "../redux/slices/MemoSlice";
 import type { store as appStore } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import type { TradeRecord } from "../types";
 import { consumeReturnUrl, rememberReturnUrl } from "../utils/returnUrl";
 import { SESSION_CLEANUP_KEY } from "../utils/session";
 import { TEST_ACCOUNT } from "./account";
+import { setLoadedFavorites } from "./favorites";
 
 type AppStore = typeof appStore;
 
@@ -38,7 +38,7 @@ export async function leaveAccountData(store: AppStore): Promise<void> {
     deletes: [],
     is_full_snapshot: true,
   });
-  store.dispatch(fakeAddToFavorites("2330"));
+  setLoadedFavorites(store, ["2330"]);
   localStorage.setItem(RECENT_STOCKS_KEY, JSON.stringify(["2330"]));
   rememberReturnUrl("/plans");
 }

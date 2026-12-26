@@ -26,7 +26,6 @@ function focusDialogInsteadOfField(event: Event): void {
 function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
   const dispatch = useAppDispatch();
   const isNarrowLayout = useIsNarrowLayout();
-  const [initialSid] = useState(sid);
   const [value, setValue] = useState(defaultValue);
   const [confirmation, setConfirmation] = useState<"discard" | "clear" | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -40,7 +39,7 @@ function StockMemoEditor({ sid, defaultValue, hideModal }: Props) {
   /** Returns whether the note was saved; on failure the request layer shows the error. */
   const save = async (): Promise<boolean> => {
     setIsSaving(true);
-    const result = await dispatch(updateOrCreateMemo({ sid: initialSid, note }));
+    const result = await dispatch(updateOrCreateMemo({ sid, note }));
     setIsSaving(false);
     if (!updateOrCreateMemo.fulfilled.match(result)) return false;
     dispatch(pushToast({ type: "success", text: "筆記已更新" }));

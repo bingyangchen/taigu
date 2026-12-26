@@ -26,7 +26,8 @@ import {
   type Viewport,
 } from "../../../testing/viewport";
 import type { StockInfo, TradeRecord } from "../../../types";
-import detailsStyles from "./Details.module.scss";
+import pageStyles from "./Details.module.scss";
+import priceStyles from "./PriceSection.module.scss";
 
 const NAMES: Record<string, string> = {
   "2330": "台積電",
@@ -441,12 +442,17 @@ async function swipe(
   from: ScreenPoint,
   to: ScreenPoint,
 ): Promise<void> {
+  dragTo(element, from, to);
+  fireEvent.touchEnd(element, makeTouchInit(to));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+}
+
+/** Leaves the finger on the screen. */
+function dragTo(element: Element, from: ScreenPoint, to: ScreenPoint): void {
   fireEvent.touchStart(element, makeTouchInit(from));
   // A browser reports the finger along the way; the first move sets the direction.
   fireEvent.touchMove(element, makeTouchInit([from[0] - 15, from[1]]));
   fireEvent.touchMove(element, makeTouchInit(to));
-  fireEvent.touchEnd(element, makeTouchInit(to));
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
 const swipeLeftOutsideCharts = (): Promise<void> =>
@@ -474,6 +480,22 @@ test("[STOCK-R16.2] stays on the last stock", async () => {
 
   expect(getCurrentPath()).toBe("/market/holding/2317");
   expect(screen.getByRole("heading", { level: 1, name: "鴻海" })).toBeVisible();
+});
+
+test("points only where lifting the finger switches to", async () => {
+  await showHolding("2317", PHONE_PORTRAIT);
+  const heading = screen.getByRole("heading", { level: 1 });
+  const getPointedSides = (): string[] =>
+    ["left", "right"].filter(
+      (side) =>
+        document.querySelector(`.${pageStyles[side]}.${pageStyles.active}`) !== null,
+    );
+
+  dragTo(heading, [300, 200], [200, 200]);
+  expect(getPointedSides()).toEqual([]);
+
+  dragTo(heading, [200, 200], [300, 200]);
+  expect(getPointedSides()).toEqual(["left"]);
 });
 
 test("[STOCK-R16.4] swipes and uses 上一檔 on a wide touch screen", async () => {
@@ -513,6 +535,19 @@ test("[STOCK-R16.7] does not switch on a swipe over the inventory histogram", as
 
   expect(getCurrentPath()).toBe("/market/holding/2330");
   expect(screen.getByRole("heading", { level: 1, name: "台積電" })).toBeVisible();
+});
+
+// React passes a touch in a dialog on to the component that opened it, wherever the
+// dialog is in the DOM.
+test("does not switch on a swipe in the note editor", async () => {
+  await showHolding("2330", PHONE_PORTRAIT);
+  await user.click(await screen.findByRole("button", { name: "寫筆記" }));
+  const field = within(await screen.findByRole("dialog")).getByRole("textbox");
+
+  await swipe(field, [300, 600], [150, 600]);
+
+  expect(getCurrentPath()).toBe("/market/holding/2330");
+  expect(field).toBeVisible();
 });
 
 async function findChartFailure(): Promise<HTMLElement> {
@@ -555,9 +590,7 @@ test("[STOCK-R19.2] says the closes could not be fetched", async () => {
   // Today's price alone would draw a point.
   expect(within(chart).queryByTestId("chart")).not.toBeInTheDocument();
   expect(within(chart).queryByText("目前沒有歷史價格資料")).not.toBeInTheDocument();
-  expect(
-    document.querySelector(`.${detailsStyles.chart_caption}`),
-  ).toBeEmptyDOMElement();
+  expect(document.querySelector(`.${priceStyles.chart_caption}`)).toBeEmptyDOMElement();
 });
 
 test("[MKT-R12.7] fetches the intraday prices again on 重試", async () => {

@@ -1,11 +1,9 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
-import { useLatestRef } from "./useLatestRef";
 import Util from "./util";
 
-// ACCT-R18: the browser may report a network before the network works, so market
-// data waits this long after a restore before it is fetched again.
-const MARKET_REFRESH_DELAY_AFTER_RESTORE_MS = 2000;
+// ACCT-R18: the browser may report a network before the network works.
+const RESTORE_SETTLE_DELAY_MS = 2000;
 
 // ACCT-R18's 「瀏覽器的回報」: the events plus `navigator.onLine` read when the page
 // opens, returns to view or comes back from the bfcache, because a browser may send no
@@ -13,12 +11,21 @@ const MARKET_REFRESH_DELAY_AFTER_RESTORE_MS = 2000;
 let isBrowserOnline = typeof navigator === "undefined" ? true : navigator.onLine;
 let offlineSince = isBrowserOnline ? null : Date.now();
 const listeners = new Set<() => void>();
+const restoreListeners = new Set<() => void>();
+let restoreTimer: number | undefined;
 
 export function updateNetworkStatus(): void {
   if (navigator.onLine === isBrowserOnline) return;
   isBrowserOnline = navigator.onLine;
   offlineSince = isBrowserOnline ? null : Date.now();
   for (const listener of listeners) listener();
+
+  window.clearTimeout(restoreTimer);
+  if (isBrowserOnline) {
+    restoreTimer = window.setTimeout(() => {
+      for (const listener of restoreListeners) listener();
+    }, RESTORE_SETTLE_DELAY_MS);
+  }
 }
 
 if (typeof window !== "undefined") {
@@ -41,29 +48,15 @@ export function addNetworkStatusListener(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function useIsOnline(): boolean {
-  return useSyncExternalStore(addNetworkStatusListener, isOnline, () => true);
+/**
+ * Calls `listener` once a restored network has had time to work. The wait belongs to
+ * the network, not to the listener, so a page that opens during it is called too.
+ */
+export function addNetworkRestoreListener(listener: () => void): () => void {
+  restoreListeners.add(listener);
+  return () => restoreListeners.delete(listener);
 }
 
-/**
- * Calls `refresh` a while after the network is back (ACCT-R18), so a page fetches its
- * market data again without waiting for the next interval.
- */
-export function useMarketRefreshAfterRestore(refresh: () => void): void {
-  const refreshRef = useLatestRef(refresh);
-  useEffect(() => {
-    let timer: number | undefined;
-    const unsubscribe = addNetworkStatusListener(() => {
-      window.clearTimeout(timer);
-      if (!isOnline()) return;
-      timer = window.setTimeout(
-        () => refreshRef.current(),
-        MARKET_REFRESH_DELAY_AFTER_RESTORE_MS,
-      );
-    });
-    return () => {
-      unsubscribe();
-      window.clearTimeout(timer);
-    };
-  }, [refreshRef]);
+export function useIsOnline(): boolean {
+  return useSyncExternalStore(addNetworkStatusListener, isOnline, () => true);
 }

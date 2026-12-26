@@ -1,0 +1,91 @@
+@use "styles" as ds;
+
+// Repeats the order in styles/base/index.scss, so it holds whichever file loads first.
+@layer base, primitives;
+
+@layer primitives {
+  .frame {
+    position: relative;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: var(--space-300);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-xl);
+    background: var(--color-bg-frosted);
+    box-shadow: var(--shadow-md);
+
+    // Keeps a chart's tooltip, which has a huge z-index, under the page's header.
+    isolation: isolate;
+
+    @include ds.narrow-layout {
+      width: 100%;
+      padding: 0 var(--space-200);
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-200);
+  min-height: 44px;
+  margin: calc(-1 * var(--space-150)) 0 var(--space-100);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0;
+}
+
+.text_button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--space-150);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--color-text-accent);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-bg-accent-subtle);
+      color: var(--color-text-accent-strong);
+    }
+  }
+
+  &:focus-visible {
+    @include ds.focus-ring;
+  }
+}
+
+// The header's text button lines up its text, not its hover background, with the
+// section's edge.
+.header .text_button {
+  margin-right: calc(-1 * var(--space-150));
+}
+
+.skeleton {
+  display: block;
+  height: 96px;
+  margin-top: var(--space-100);
+  border-radius: var(--radius-lg);
+}
+
+.load_error {
+  margin-top: var(--space-050);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+}

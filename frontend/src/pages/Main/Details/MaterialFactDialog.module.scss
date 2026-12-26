@@ -1,0 +1,31 @@
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  min-width: min(660px, 76vw);
+  // The wide Modal has no footer, so the text keeps its own space at the bottom.
+  padding-bottom: var(--space-250);
+  color: var(--color-text-primary);
+
+  &.mobile {
+    min-width: 0;
+    padding: 0 var(--space-200) var(--space-250);
+  }
+
+  & > .title {
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: 0;
+  }
+
+  & > .date_time {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+  }
+
+  // Filings run to many lines, so they get the reading line height of the business
+  // summary.
+  & > .description {
+    line-height: var(--line-height-relaxed);
+  }
+}
