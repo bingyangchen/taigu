@@ -280,11 +280,3 @@ th:first-child > .sort_button {
     align-items: flex-start;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .table tbody tr,
-  .sort_button,
-  .sort_button::before {
-    transition: none;
-  }
-}

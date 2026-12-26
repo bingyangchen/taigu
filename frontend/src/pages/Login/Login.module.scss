@@ -58,10 +58,6 @@ $phone-aspect: math.div(frame.$width, frame.$height);
 .phone {
   width: min(100cqh * $phone-aspect, 100cqw, 320px);
   animation: rise 1.2s var(--ease-out) backwards;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
 }
 
 @keyframes rise {

@@ -34,9 +34,7 @@ $active-marker-width: 22px;
     @include ds.focus-ring-inset;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
-    scroll-behavior: smooth;
-  }
+  scroll-behavior: smooth;
 }
 
 .tile {
@@ -133,10 +131,6 @@ $active-marker-width: 22px;
       border-radius: var(--radius-pill);
       background-color: var(--color-border-medium);
       transition: width var(--duration-slow) var(--ease-out);
-
-      @media (prefers-reduced-motion: reduce) {
-        transition: none;
-      }
     }
 
     // The current marker is wider as well as darker, so it does not rely on color.

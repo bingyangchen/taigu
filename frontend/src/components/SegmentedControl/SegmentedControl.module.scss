@@ -121,10 +121,3 @@
     }
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .sliding_background,
-  .trigger {
-    transition: none;
-  }
-}

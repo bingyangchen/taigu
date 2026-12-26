@@ -137,10 +137,6 @@ $-padding-inline: var(--space-300);
 .favorite_active {
   color: var(--color-text-danger);
   animation: favorite-pop var(--duration-fast) var(--ease-standard);
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
 }
 
 @keyframes favorite-pop {

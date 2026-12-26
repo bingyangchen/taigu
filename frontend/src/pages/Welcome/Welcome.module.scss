@@ -17,9 +17,7 @@ $hero-rise-duration: 1.2s;
   background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
 
-  @media (prefers-reduced-motion: no-preference) {
-    scroll-behavior: smooth;
-  }
+  scroll-behavior: smooth;
 
   h2 {
     @include welcome.headline;
@@ -258,20 +256,18 @@ $hero-rise-duration: 1.2s;
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .hero_laptop,
-  .hero_phone {
-    animation: rise $hero-rise-duration var(--ease-out) backwards;
-  }
+.hero_laptop,
+.hero_phone {
+  animation: rise $hero-rise-duration var(--ease-out) backwards;
+}
 
-  .hero_phone {
-    animation-delay: var(--duration-fast);
-  }
+.hero_phone {
+  animation-delay: var(--duration-fast);
+}
 
-  @keyframes rise {
-    from {
-      transform: translateY($hero-rise);
-    }
+@keyframes rise {
+  from {
+    transform: translateY($hero-rise);
   }
 }
 
@@ -359,33 +355,31 @@ $hero-rise-duration: 1.2s;
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  @supports ((animation-timeline: view()) and (animation-range: entry)) {
-    // The sheet steps back without fading, so its errors stay readable, while the
-    // phone slides over.
-    .spreadsheet_mock {
-      animation: recede linear both;
-      animation-timeline: view();
-      animation-range: contain 0% contain 60%;
-    }
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  // The sheet steps back without fading, so its errors stay readable, while the
+  // phone slides over.
+  .spreadsheet_mock {
+    animation: recede linear both;
+    animation-timeline: view();
+    animation-range: contain 0% contain 60%;
+  }
 
-    .spreadsheet_phone {
-      animation: slide-over linear both;
-      animation-timeline: view();
-      animation-range: entry 30% contain 40%;
-    }
+  .spreadsheet_phone {
+    animation: slide-over linear both;
+    animation-timeline: view();
+    animation-range: entry 30% contain 40%;
+  }
 
-    @keyframes recede {
-      to {
-        scale: 0.96;
-        translate: -2% 0;
-      }
+  @keyframes recede {
+    to {
+      scale: 0.96;
+      translate: -2% 0;
     }
+  }
 
-    @keyframes slide-over {
-      from {
-        translate: 0 30%;
-      }
+  @keyframes slide-over {
+    from {
+      translate: 0 30%;
     }
   }
 }
@@ -435,33 +429,31 @@ $hero-rise-duration: 1.2s;
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  @supports ((animation-timeline: view()) and (animation-range: entry)) {
-    // Both devices grow in together; the phone, standing in front, also rises a
-    // little further, so the pair reads as one object with depth.
-    .devices_stage {
-      animation: open-up linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 45%;
-    }
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  // Both devices grow in together; the phone, standing in front, also rises a
+  // little further, so the pair reads as one object with depth.
+  .devices_stage {
+    animation: open-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 45%;
+  }
 
-    .devices_phone {
-      animation: rise-front linear both;
-      animation-timeline: view();
-      animation-range: entry 10% cover 50%;
-    }
+  .devices_phone {
+    animation: rise-front linear both;
+    animation-timeline: view();
+    animation-range: entry 10% cover 50%;
+  }
 
-    @keyframes open-up {
-      from {
-        scale: 0.86;
-        translate: 0 8%;
-      }
+  @keyframes open-up {
+    from {
+      scale: 0.86;
+      translate: 0 8%;
     }
+  }
 
-    @keyframes rise-front {
-      from {
-        translate: 0 14%;
-      }
+  @keyframes rise-front {
+    from {
+      translate: 0 14%;
     }
   }
 }

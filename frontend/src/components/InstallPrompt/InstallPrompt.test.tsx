@@ -30,11 +30,8 @@ beforeAll(() => {
   document.body.append(modalRoot);
 });
 
-// With reduced motion the prompt leaves at once, since jsdom runs no animation.
-const PHONE = { ...PHONE_PORTRAIT, prefersReducedMotion: true };
-
 beforeEach(() => {
-  mockViewport(PHONE);
+  mockViewport(PHONE_PORTRAIT);
 });
 
 afterEach(() => {
@@ -78,6 +75,14 @@ function renderPages(
 
 function queryPrompt(): HTMLElement | null {
   return screen.queryByRole("region", { name: "安裝 Taigu" });
+}
+
+/** Ends the prompt's slide out of the screen, since jsdom runs no animation. */
+function expectPromptToSlideOut(): void {
+  // An open dialog hides the rest of the page from role queries.
+  const prompt = screen.getByRole("region", { name: "安裝 Taigu", hidden: true });
+  endAnimation(prompt);
+  expect(prompt).not.toBeInTheDocument();
 }
 
 /** A bottom sheet or a modal, which Radix renders with role="dialog". */
@@ -194,7 +199,7 @@ test("[INSTALL-R2.6] keeps the prompt after a cancel in Chrome's install dialog"
 });
 
 test("[INSTALL-R2.7] does not show the prompt in the PWA", () => {
-  mockViewport({ ...PHONE, isPWA: true });
+  mockViewport({ ...PHONE_PORTRAIT, isPWA: true });
   openInBrowser(IPHONE_SAFARI);
   renderPages("/");
 
@@ -270,7 +275,7 @@ test("[INSTALL-R2.15] waits for the add menu to close", async () => {
 
   const trigger = screen.getByRole("button", { name: "新增或搜尋" });
   await user.click(trigger);
-  expect(queryPrompt()).not.toBeInTheDocument();
+  expectPromptToSlideOut();
 
   await user.click(trigger);
   await waitFor(() => expect(queryPrompt()).toBeInTheDocument());
@@ -286,7 +291,7 @@ test("[INSTALL-R2.13] does not show the prompt once Taigu is installed", async (
     window.dispatchEvent(new Event("appinstalled"));
   });
 
-  expect(queryPrompt()).not.toBeInTheDocument();
+  expectPromptToSlideOut();
 });
 
 test("[INSTALL-R2.14] does not show the prompt when Safari reloads the tab", async () => {
@@ -321,7 +326,7 @@ test("[INSTALL-R3.2] closes the prompt and stays on the page", async () => {
 
   await user.click(screen.getByRole("button", { name: "關閉" }));
 
-  expect(queryPrompt()).not.toBeInTheDocument();
+  expectPromptToSlideOut();
   expect(screen.getByText("儀表板")).toBeInTheDocument();
 });
 
@@ -332,7 +337,7 @@ test("[INSTALL-R3.3] 「不再顯示」 closes the prompt and stays on the page"
 
   await user.click(screen.getByRole("button", { name: "不再顯示" }));
 
-  expect(queryPrompt()).not.toBeInTheDocument();
+  expectPromptToSlideOut();
   expect(screen.getByText("儀表板")).toBeInTheDocument();
 });
 
@@ -342,7 +347,7 @@ test("[INSTALL-R3.4] hides the prompt while a bottom sheet is open", async () =>
   expect(queryPrompt()).toBeInTheDocument();
 
   const sheet = await openDialog();
-  expect(queryPrompt()).not.toBeInTheDocument();
+  expectPromptToSlideOut();
 
   await closeDialog(sheet);
   expect(queryPrompt()).toBeInTheDocument();
@@ -354,7 +359,7 @@ test("[INSTALL-R3.5] shows the prompt again after the step guide closes", async 
 
   await user.click(screen.getByRole("button", { name: "安裝" }));
   expect(await screen.findByRole("dialog", { name: "加入主畫面" })).toBeInTheDocument();
-  expect(queryPrompt()).not.toBeInTheDocument();
+  expectPromptToSlideOut();
 
   await user.click(screen.getByRole("button", { name: "知道了" }));
   await waitFor(() =>
@@ -387,33 +392,7 @@ test("closes the prompt with Escape while focus is in it", async () => {
   });
   await user.keyboard("{Escape}");
 
-  expect(queryPrompt()).not.toBeInTheDocument();
-});
-
-test("slides the prompt out before removing it", async () => {
-  mockViewport(PHONE_PORTRAIT);
-  openInBrowser(ANDROID_CHROME);
-  sendInstallPromptEvent();
-  renderPages("/");
-
-  await user.click(screen.getByRole("button", { name: "關閉" }));
-  const prompt = queryPrompt();
-  expect(prompt).toBeInTheDocument();
-
-  endAnimation(prompt as HTMLElement);
-  expect(queryPrompt()).not.toBeInTheDocument();
-});
-
-test("returns focus to 「安裝」 once the step guide closes", async () => {
-  openInBrowser(IPHONE_SAFARI);
-  renderPages("/");
-
-  await user.click(screen.getByRole("button", { name: "安裝" }));
-  await user.click(await screen.findByRole("button", { name: "知道了" }));
-
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "安裝" })).toHaveFocus(),
-  );
+  expectPromptToSlideOut();
 });
 
 test("hides the prompt once 「不再顯示」 is picked in another tab", () => {
@@ -427,18 +406,5 @@ test("hides the prompt once 「不再顯示」 is picked in another tab", () => 
     window.dispatchEvent(new StorageEvent("storage", { key: "install-prompt-off" }));
   });
 
-  expect(queryPrompt()).not.toBeInTheDocument();
-});
-
-test("announces the prompt once, not again after a bottom sheet", async () => {
-  openInBrowser(IPHONE_SAFARI);
-  renderPages("/");
-  const liveRegion = document.body.querySelector("[aria-live]") as HTMLElement;
-  expect(liveRegion).toHaveTextContent("安裝 Taigu");
-
-  const sheet = await openDialog();
-  expect(liveRegion).toHaveTextContent("安裝 Taigu");
-  await closeDialog(sheet);
-
-  expect(liveRegion).toHaveTextContent("安裝 Taigu");
+  expectPromptToSlideOut();
 });

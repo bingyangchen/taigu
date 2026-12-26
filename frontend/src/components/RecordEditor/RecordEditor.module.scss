@@ -537,15 +537,6 @@ $saved-mark-duration: 480ms;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .saved_mark,
-  .saved h2,
-  .saved_subtitle,
-  .saved_card {
-    animation: none;
-  }
-}
-
 .saved_subtitle {
   margin: var(--space-075) 0 0;
   color: var(--color-text-secondary);

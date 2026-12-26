@@ -69,14 +69,6 @@ $shimmer-duration: 1.15s;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .skeleton::after,
-  .overlay::after {
-    animation: none;
-    transform: none;
-  }
-}
-
 @keyframes skeletonShimmer {
   to {
     transform: translateX(100%);

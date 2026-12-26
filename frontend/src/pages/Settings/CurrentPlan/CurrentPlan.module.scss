@@ -680,13 +680,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .success {
-    animation-duration: var(--duration-fast);
-    animation-name: noticeFadeIn;
-  }
-}
-
 @keyframes noticeEnter {
   from {
     opacity: 0;
@@ -695,14 +688,5 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes noticeFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }

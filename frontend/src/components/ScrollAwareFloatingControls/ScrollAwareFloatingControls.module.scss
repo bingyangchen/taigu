@@ -42,10 +42,6 @@
     &.no_slide_transition {
       transition: ds.$quiet-field-transition;
     }
-
-    @media (prefers-reduced-motion: reduce) {
-      transition: ds.$quiet-field-transition;
-    }
   }
 
   // A quiet field on the list's left edge. A keyword gives it the translucent

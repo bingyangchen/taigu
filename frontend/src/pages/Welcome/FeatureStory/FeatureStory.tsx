@@ -83,12 +83,6 @@ export default function FeatureStory() {
     return () => wideQuery.removeEventListener("change", handleChange);
   }, []);
 
-  // WCAG 2.2.2: looping videos do not start on their own for users who ask for
-  // reduced motion; they can still play them with the button.
-  useEffect(() => {
-    setIsVideoPaused(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }, []);
-
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {

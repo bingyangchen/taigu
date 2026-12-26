@@ -142,10 +142,3 @@ $swap-duration: 500ms;
     visibility: hidden;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .layer,
-  .step h3 {
-    transition: none;
-  }
-}

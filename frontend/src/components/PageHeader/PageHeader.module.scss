@@ -106,10 +106,6 @@ $-button-size: 44px;
     visibility: hidden;
     opacity: 0;
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
 }
 
 .title_text {

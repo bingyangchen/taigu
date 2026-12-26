@@ -613,11 +613,3 @@ $-waterfall-bar-height-narrow: 14px;
     display: none;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .year_chart_col,
-  .year_chart_bar,
-  .waterfall_link {
-    transition: none;
-  }
-}

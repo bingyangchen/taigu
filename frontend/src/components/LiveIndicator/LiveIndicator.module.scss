@@ -32,11 +32,6 @@ $breath-duration: 2.4s;
   background-color: var(--color-bg-accent);
   content: "";
   animation: liveIndicatorBreathe $breath-duration var(--ease-in-out) infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    opacity: 0;
-  }
 }
 
 @keyframes liveIndicatorBreathe {
