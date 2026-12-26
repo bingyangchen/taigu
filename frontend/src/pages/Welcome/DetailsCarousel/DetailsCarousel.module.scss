@@ -77,8 +77,7 @@ $active-marker-width: 22px;
   }
 }
 
-// Nested, so it outranks PhoneFrame's own rule whichever stylesheet loads first.
-.tile_shot .tile_phone {
+.tile_phone {
   flex: none;
   width: 74%;
 

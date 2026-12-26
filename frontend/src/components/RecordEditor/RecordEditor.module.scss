@@ -255,11 +255,9 @@ $saved-mark-duration: 480ms;
   line-height: var(--line-height-normal);
 }
 
-// Overrides `DestructiveActionSection`, whose own spacing assumes a plain form.
-.steps .delete_section {
+.delete_section {
   margin: var(--space-100) 0 0 var(--space-400);
   padding-top: var(--space-250);
-  border-top: 1px solid var(--color-border-subtle);
 
   button {
     min-height: 44px;

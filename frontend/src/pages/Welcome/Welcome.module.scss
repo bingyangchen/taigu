@@ -638,8 +638,7 @@ $hero-rise-duration: 1.2s;
   overflow: hidden;
 }
 
-// Nested, so it outranks PhoneFrame's own rule whichever stylesheet loads first.
-.closing_peek .closing_phone {
+.closing_phone {
   // The peek clips the phone, which would cut its shadow into a hard edge.
   filter: none;
 }

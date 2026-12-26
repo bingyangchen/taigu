@@ -1,63 +1,68 @@
 @use "styles" as ds;
 
-.main {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  z-index: 2;
-  border-radius: var(--radius-pill);
+// Repeats the order in styles/base/index.scss, so it holds whichever file loads first.
+@layer base, primitives;
 
-  & > * {
-    width: 100%;
-  }
+@layer primitives {
+  .main {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    z-index: 2;
+    border-radius: var(--radius-pill);
 
-  @include ds.narrow-layout {
-    position: relative;
-    top: 0;
-    justify-content: center;
-    align-self: center;
-    width: calc(100% - 32px);
-    height: var(--layout-search-box-height);
-    margin: var(--space-150) var(--space-200) var(--space-200);
-    padding: var(--space-100) var(--space-050);
-    @include ds.hairline-quiet-field;
-    backdrop-filter: blur(10px) saturate(150%);
-    transition:
-      ds.$quiet-field-transition,
-      transform var(--duration-base) var(--ease-standard),
-      opacity var(--duration-base) var(--ease-standard);
-    will-change: transform;
+    & > * {
+      width: 100%;
+    }
 
-    // The component sets `top`, since it also measures against it.
-    &.detached {
+    @include ds.narrow-layout {
+      position: relative;
+      top: 0;
+      justify-content: center;
+      align-self: center;
+      width: calc(100% - 32px);
+      height: var(--layout-search-box-height);
+      margin: var(--space-150) var(--space-200) var(--space-200);
+      padding: var(--space-100) var(--space-050);
+      @include ds.hairline-quiet-field;
+      backdrop-filter: blur(10px) saturate(150%);
+      transition:
+        ds.$quiet-field-transition,
+        transform var(--duration-base) var(--ease-standard),
+        opacity var(--duration-base) var(--ease-standard);
+      will-change: transform;
+
+      // The component sets `top`, since it also measures against it.
+      &.detached {
+        position: sticky;
+      }
+
+      &.hidden {
+        transform: translateY(calc(-100% - 12px));
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      &.no_slide_transition {
+        transition: ds.$quiet-field-transition;
+      }
+    }
+
+    // A quiet field on the list's left edge. A keyword gives it the translucent
+    // background, which shows the list is filtered; only focus adds the border, so
+    // focus stays visible on a field that already holds a keyword.
+    @include ds.wide-layout {
       position: sticky;
-    }
+      top: var(--space-150);
+      align-self: flex-start;
+      height: var(--layout-search-box-height);
+      // Spaced like the market page's controls, so switching pages leaves them in place.
+      margin: var(--layout-list-page-top-inset) 0 var(--space-200);
+      @include ds.expanding-search-box;
 
-    &.hidden {
-      transform: translateY(calc(-100% - 12px));
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    &.no_slide_transition {
-      transition: ds.$quiet-field-transition;
-    }
-  }
-
-  // A quiet field on the list's left edge. A keyword gives it the translucent
-  // background, which shows the list is filtered; only focus adds the border, so
-  // focus stays visible on a field that already holds a keyword.
-  @include ds.wide-layout {
-    position: sticky;
-    top: var(--space-150);
-    align-self: flex-start;
-    height: var(--layout-search-box-height);
-    // Spaced like the market page's controls, so switching pages leaves them in place.
-    margin: var(--layout-list-page-top-inset) 0 var(--space-200);
-    @include ds.expanding-search-box;
-
-    &:has(input:not(:placeholder-shown)) {
-      background-color: var(--color-bg-frosted);
+      &:has(input:not(:placeholder-shown)) {
+        background-color: var(--color-bg-frosted);
+      }
     }
   }
 }

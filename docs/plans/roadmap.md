@@ -355,8 +355,6 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
   目標：不用登入的頁面不下載 ECharts 與登入後才用到的頁面；ECharts 只引入用到的圖表，而且放在自己的檔案裡。
 
   Service worker 會在背景下載 `assets/` 底下幾乎所有的檔案，所以只拆檔案還不夠，要決定哪些檔案不放進 precache。但後台的檔案是刻意留在 precache 的，因為排除的話，舊版頁面要用到舊檔案時，Cloudflare Pages 上已經沒有了（見 architecture.md 與 [plan 0004](archive/0004-admin-console.md)）。所以寫 plan 時，也要決定舊版頁面載入不到檔案時怎麼處理，而且不能丟掉使用者還沒存的內容。
-
-  拆檔案之前，要先把 `PhoneFrame`、`FormPageShell` 與 `DestructiveActionSection` 的樣式放進 `primitives` 層（見 architecture.md 的「CSS 的分層」）。歡迎頁與紀錄編輯頁目前靠 CSS 載入的順序，蓋過 `PhoneFrame` 與 `FormPageShell` 的樣式。JS 拆開之後 CSS 也會跟著拆開，順序一變，歡迎頁的手機圖就會離開原本的位置，窄版編輯頁的高度也會不對。
 - 檔名帶 hash 的 JS 與 CSS 內容不會改變，卻只 cache 4 小時。
 
   目標：長期 cache 這些檔案。`assets/` 底下的檔案不存在時，Cloudflare Pages 目前回 200 與 HTML，要先改成回 404，否則瀏覽器可能把這份 HTML 當成 JS 長期 cache。

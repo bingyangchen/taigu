@@ -630,7 +630,7 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
 `styles/base/index.scss` 用 cascade layer 宣告兩層，先宣告的層優先順序較低：
 
 - `base`：`:root` 的 token 與全域的元素樣式。
-- `primitives`：`Button`、`RoundButton`、`NoticeText`、`Skeleton` 與 `SkeletonOverlay`，以及個股詳情頁每個區塊共用的外框 `SectionFrame`。這些共用元件會被其他元件與頁面組合使用，caller 常要調整它們的尺寸或外觀。之後的共用元件也有這種用法時，同樣放進這一層，並在檔案開頭重複 `@layer base, primitives;`，讓不論哪個檔案先載入，兩層的順序都不變。
+- `primitives`：caller 會傳 class 蓋過原本樣式的共用元件，例如 `Button`、`FormPageShell` 與 `PhoneFrame`。共用元件第一次有 caller 這樣用時，就在同一個 PR 裡把它的樣式放進這一層，並在檔案開頭重複 `@layer base, primitives;`，讓不論哪個檔案先載入，兩層的順序都不變。如果這個元件裡有些樣式是用來調整另一個 `primitives` 元件的，例如 `FormPageShell` 調整送出按鈕的 `.submit_button`，就把這些樣式留在層外，否則誰蓋過誰又會取決於 specificity 與載入順序。
 
 其他元件與頁面的樣式不放進任何一層，所以不論 selector 的 specificity 或 CSS 載入的順序，都會蓋過這兩層。頁面要調整 `primitives` 裡元件的尺寸或外觀時，傳 `className` 寫自己的樣式即可，不需要 `!important`。不過顏色優先用元件提供的 variant 調整，例如 `Button` 的 `dangerous`，讓同一種用途的按鈕在每個畫面長得一樣。Caller 自己寫的顏色與底色也會蓋過元件在 hover、停用與等待中的樣式，所以這類規則要用 `:not(:disabled, [data-disabled], [data-waiting])` 這類 selector 保留停用與等待中的樣式。
 
