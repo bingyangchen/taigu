@@ -410,7 +410,6 @@ describe("CSRF check", () => {
 
   test.each([
     ["a CSRF failure", FAILED],
-    // As an older backend answered, without a JSON body.
     [
       "an unknown reason",
       { status: 403, body: "Forbidden", headers: { "Content-Type": "text/html" } },

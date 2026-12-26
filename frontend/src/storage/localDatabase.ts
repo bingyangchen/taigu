@@ -13,7 +13,7 @@ import {
 } from "../utils/session";
 
 type Metadata = { key: string; value: number | string };
-type MarketIndexHistoryCacheKey = MarketId | `exchange-date:${MarketId}`;
+type MarketIndexHistoryCacheKey = `exchange-date:${MarketId}`;
 
 // Legacy rows used the browser's local date and could be a day early.
 const marketIndexHistoryCacheKey = (market: MarketId): MarketIndexHistoryCacheKey =>

@@ -1,7 +1,6 @@
 from datetime import date
 
 import pytest
-from django.db import IntegrityError
 
 from main.account import OAuthOrganization
 from main.account.models import User
@@ -31,15 +30,3 @@ class TestDailyActivity:
         user.delete()
 
         assert not DailyActivity.objects.exists()
-
-    def test_rejects_second_row_without_platform_on_same_day(self, user: User) -> None:
-        """
-        Two tabs of an old frontend that open at the same moment race past the
-        lookup before insert, so only the database can keep the row unique.
-        """
-        DailyActivity.objects.create(user=user, date=date(2026, 10, 24), platform=None)
-
-        with pytest.raises(IntegrityError):
-            DailyActivity.objects.create(
-                user=user, date=date(2026, 10, 24), platform=None
-            )

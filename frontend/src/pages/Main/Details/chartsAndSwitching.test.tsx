@@ -39,6 +39,9 @@ let backend: FetchStub;
 let nextId = 1;
 
 beforeEach(() => {
+  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session, on the trading date of
+  // `makeStockInfo`'s quotes.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   backend = stubAppBackend({
     loggedInAs: TEST_ACCOUNT,
     quotes: Object.fromEntries(
@@ -96,7 +99,7 @@ test.each([
 ])(
   "[STOCK-R4.1, STOCK-R4.2] plots the latest trading day's intraday prices ($id)",
   async ({ now, quoteDate }) => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    vi.setSystemTime(new Date(now));
     mockViewport(DESKTOP);
     // 09:05, 11:15 and 13:30 are minutes 5, 135 and 270 of the session.
     backend.on("get", "market/intraday-prices", {
@@ -134,8 +137,6 @@ test.each([
 );
 
 test("[STOCK-R5.1] plots the 1Q closes up to today's price", async () => {
-  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   mockViewport(DESKTOP);
   const closes: { date: string; price: number }[] = [];
   for (let day = new Date("2026-08-03"); day <= new Date("2026-10-20"); ) {
@@ -193,8 +194,6 @@ function stub2888Quote(quote: () => Partial<StockInfo>): void {
 }
 
 test("[STOCK-R5.8] ends a delisted stock's chart at its last trading day", async () => {
-  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   mockViewport(DESKTOP);
   backend.on("get", "market/historical-prices", {
     body: {
@@ -220,7 +219,6 @@ test("[STOCK-R5.8] ends a delisted stock's chart at its last trading day", async
 
 // Saturday 2026-10-24 in Taiwan, when 2330 last closed on Friday the 23rd.
 async function expectChartToEndOnFriday(time: string): Promise<void> {
-  vi.useFakeTimers({ toFake: ["Date"] });
   setTaiwanTime(`2026-10-24T${time}`);
   mockViewport(DESKTOP);
   backend.on("get", "market/historical-prices", {
@@ -416,8 +414,6 @@ test("[STOCK-R11.1] shows no business when the company has none", async () => {
  * 聯發科, 鴻海. The price chart shows 1M, whose closes make it draw a chart.
  */
 async function showHolding(sid: string, viewport: Viewport): Promise<void> {
-  // The trading date of `makeStockInfo`'s quotes, so that 1M covers it.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   mockViewport(viewport);
   backend.on("get", "market/historical-prices", {
     body: { data: [{ date: "2026-01-02", price: 100 }] },
@@ -565,8 +561,6 @@ test("[STOCK-R19.2] says the closes could not be fetched", async () => {
 });
 
 test("[MKT-R12.7] fetches the intraday prices again on 重試", async () => {
-  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   mockViewport(DESKTOP);
   backend.on("get", "market/intraday-prices", "network-error");
   renderApp("/market/2330");
@@ -585,8 +579,6 @@ test("[MKT-R12.7] fetches the intraday prices again on 重試", async () => {
 });
 
 test("[MKT-R12.8] fetches the closes again on 重試", async () => {
-  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   mockViewport(DESKTOP);
   backend.on("get", "market/current-stock-info", { body: QUOTE_OF_2330 });
   backend.on("get", "market/historical-prices", "network-error");
