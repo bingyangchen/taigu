@@ -156,7 +156,7 @@ When you upgrade Ruff, also change its version in the `lint-python` job in `.git
 ### Frontend
 
 - **Step 2-1:** Enter the shell of the frontend container.
-- **Step 2-2:** Add or remove the dependency with `npm install {DEPENDENCY} --save` or `npm remove {DEPENDENCY} --save`.
+- **Step 2-2:** Add or remove the dependency with `npm install {DEPENDENCY} --save` or `npm remove {DEPENDENCY} --save`. In this container, npm only updates `package.json` and the lock file, and installs nothing.
 - **Step 2-3:** Exit the shell and run `make restart`, which rebuilds the images for development from the new lock file and restarts all Docker containers.
 
 When you upgrade ESLint or one of its plugins, read the changelog for rules that the new version deprecates and that `frontend/eslint.config.js` still uses. ESLint prints no warning for them, so no check catches them.

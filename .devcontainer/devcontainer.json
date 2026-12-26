@@ -24,11 +24,7 @@
   },
   "workspaceMount": "source=${localWorkspaceFolder},target=/app,type=bind,consistency=cached",
   "workspaceFolder": "/app",
-  "mounts": [
-    "source=${localWorkspaceFolderBasename}_frontend_node_modules,target=/app/frontend/node_modules,type=volume"
-  ],
   "shutdownAction": "stopContainer",
-  "postCreateCommand": "cd frontend && npm ci",
   "customizations": {
     "vscode": {
       "settings": {

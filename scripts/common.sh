@@ -177,7 +177,7 @@ print_dev_image_inputs() {
     local copied
     # Every source that a COPY before the last RUN names, other than another stage: a RUN can
     # build from those. The files copied after it only ship as source, and compose.dev.yaml mounts
-    # each of them over its copy in dev.
+    # the working tree over them in dev.
     copied="$(awk -v directory="$image/" '
         {
             instruction = toupper($1)

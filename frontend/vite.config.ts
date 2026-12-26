@@ -1,5 +1,7 @@
 /// <reference types="vitest/config" />
 
+import { createRequire } from "node:module";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import react from "@vitejs/plugin-react";
@@ -17,7 +19,15 @@ const browserToMinVersion = {
   ios: "16.4",
 };
 
+// In /node_modules in the dev images, but inside this directory on Cloudflare Pages.
+const NODE_MODULES_DIR = path.resolve(
+  createRequire(import.meta.url).resolve("vite/package.json"),
+  "../..",
+);
+
 export default defineConfig({
+  // Vite's default would create frontend/node_modules on the host in dev.
+  cacheDir: path.join(NODE_MODULES_DIR, ".vite"),
   plugins: [
     react(),
     VitePWA({
@@ -73,6 +83,9 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 3000,
     strictPort: true,
+
+    // The browser loads the fonts from their package.
+    fs: { allow: [".", NODE_MODULES_DIR] },
 
     // The reverse proxy forwards requests with its upstream name as the Host header.
     allowedHosts: ["frontend"],
