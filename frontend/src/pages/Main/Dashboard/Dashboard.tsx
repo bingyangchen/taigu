@@ -204,8 +204,8 @@ function Dashboard() {
                 </div>
               </div>
               <div className={styles.features}>
-                <p id="dashboardOnboardingFeaturesTitle">記下之後，這裡會顯示：</p>
-                <ul aria-labelledby="dashboardOnboardingFeaturesTitle">
+                <p>記下之後，這裡會顯示：</p>
+                <ul>
                   {ONBOARDING_FEATURES.map(({ Icon, title, description }) => (
                     <li key={title}>
                       <span className={styles.feature_icon}>

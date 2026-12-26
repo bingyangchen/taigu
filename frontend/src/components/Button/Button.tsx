@@ -10,7 +10,6 @@ export type ButtonVariant =
   | "light"
   | "primary_fill"
   | "primary"
-  | "dangerous_fill"
   | "dangerous";
 
 // `action` is the submit and cancel row at the bottom of a dialog, an edit page, or a

@@ -64,7 +64,7 @@ $touch-target-min-size: 44px;
 .metrics {
   display: flex;
   align-items: center;
-  min-height: var(--layout-subtle-segmented-control-height);
+  min-height: var(--layout-segmented-control-height);
   padding: var(--space-050);
   border-radius: var(--radius-pill);
   background-color: var(--color-bg-muted);

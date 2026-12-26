@@ -747,7 +747,6 @@ function Details() {
     <div className={styles.chart_controls}>
       <SegmentedControl
         label="走勢區間"
-        variant="subtle"
         options={isStockDelisted ? HISTORY_RANGE_OPTIONS : CHART_MODE_OPTIONS}
         value={stockDetailChartMode}
         onChange={handleChartModeChange}

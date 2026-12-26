@@ -14,7 +14,6 @@ interface Props {
   value: string;
   onChange: React.Dispatch<string>;
   optionWidth?: string;
-  variant?: "subtle" | "floating";
 }
 
 export default function SegmentedControl({
@@ -23,7 +22,6 @@ export default function SegmentedControl({
   optionWidth = "65px",
   options,
   value,
-  variant = "subtle",
 }: Props): React.ReactElement {
   const activeIndex = Math.max(
     options.findIndex((option) => option.value === value),
@@ -31,11 +29,7 @@ export default function SegmentedControl({
   );
 
   return (
-    <Tabs.Root
-      className={`${styles.main} ${styles[variant]}`}
-      value={value}
-      onValueChange={onChange}
-    >
+    <Tabs.Root className={styles.main} value={value} onValueChange={onChange}>
       <Tabs.List
         aria-label={label}
         className={styles.list}

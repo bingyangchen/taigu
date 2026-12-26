@@ -73,10 +73,6 @@
         }
       }
     }
-    &.dangerous_fill {
-      background-color: var(--color-bg-danger);
-      color: var(--color-text-inverse);
-    }
     &.dangerous {
       background-color: var(--color-bg-surface);
       color: var(--color-text-danger);

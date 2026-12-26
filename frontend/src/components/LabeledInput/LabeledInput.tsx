@@ -48,7 +48,7 @@ export default function LabeledInput({
         invalid ? styles.invalid : ""
       }`}
     >
-      <legend className={isInputFocused ? styles.focused : ""}>{title}</legend>
+      <legend>{title}</legend>
       <input
         id={inputId}
         ref={inputRef}
