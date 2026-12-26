@@ -13,7 +13,6 @@ interface Props {
   children: ReactNode;
 }
 
-/** One titled block of the stock details page. */
 export default function Section({ title, action, className, children }: Props) {
   const titleId = useId();
   return (

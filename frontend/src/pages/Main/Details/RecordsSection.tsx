@@ -23,7 +23,7 @@ interface Props {
   onCreateTradeRecord: () => void;
 }
 
-/** Leads to the user's records and trade plans of the stock (STOCK-R8). */
+/** STOCK-R8 */
 export default function RecordsSection({ sid, onCreateTradeRecord }: Props) {
   const isNarrowLayout = useIsNarrowLayout();
   const { recordCount, status: recordsStatus } = useStockRecordCount(sid);

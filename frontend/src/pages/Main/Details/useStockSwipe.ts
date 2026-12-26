@@ -20,7 +20,7 @@ interface Swipe {
 
 const SWITCHING_THRESHOLD = 85;
 
-/** Follows the horizontal swipes that switch stocks (STOCK-R16). */
+/** STOCK-R16 */
 export function useStockSwipe(switching: StockSwitching | null): {
   /** Undefined at the URL that comes from no list. */
   swipeHandlers: SwipeHandlers | undefined;

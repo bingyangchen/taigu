@@ -9,7 +9,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** One material fact in full (STOCK-R10). */
+/** STOCK-R10 */
 export default function MaterialFactDialog({ fact, onClose }: Props) {
   const isNarrowLayout = useIsNarrowLayout();
   const content = (

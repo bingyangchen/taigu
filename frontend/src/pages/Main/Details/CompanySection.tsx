@@ -21,7 +21,7 @@ interface Props {
   onOpenFact: (fact: MaterialFact) => void;
 }
 
-/** What the company does and its material facts, newest first (STOCK-R9). */
+/** STOCK-R9 */
 export default function CompanySection({ sid, ...factsProps }: Props) {
   const { companyInfo, status, failure } = useCompanyInfo(sid);
 

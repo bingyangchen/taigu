@@ -6,7 +6,7 @@ import { selectAccountLedger } from "../../../redux/slices/TradeRecordSlice";
 import styles from "./InventorySection.module.scss";
 import Section from "./Section";
 
-/** The cost of the shares held (STOCK-R7); nothing for a stock that is not a holding. */
+/** STOCK-R7 */
 function InventorySection({ sid }: { sid: string }) {
   const inventory = useAppSelector(selectAccountLedger).sidInventoryMap[sid];
   if (!inventory) return null;

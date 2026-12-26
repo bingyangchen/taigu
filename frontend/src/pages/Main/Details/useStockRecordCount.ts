@@ -12,7 +12,6 @@ import { selectAccountLedger } from "../../../redux/slices/TradeRecordSlice";
 // STOCK-R6: the summary waits for both the trade records and the cash dividend records.
 const RECORDS_DATA_KINDS: AccountDataKind[] = ["tradeRecords", "cashDividendRecords"];
 
-/** How many trade and cash dividend records the user has for a stock, once loaded. */
 export function useStockRecordCount(sid: string): {
   recordCount: number;
   status: LoadStatus;

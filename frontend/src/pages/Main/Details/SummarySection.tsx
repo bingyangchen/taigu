@@ -23,7 +23,7 @@ interface Props {
   onCreateTradeRecord: () => void;
 }
 
-/** What the user has put into the stock and got out of it (STOCK-R6). */
+/** STOCK-R6 */
 export default function SummarySection({
   sid,
   isInSideColumn,

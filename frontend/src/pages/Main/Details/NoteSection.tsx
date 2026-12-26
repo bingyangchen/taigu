@@ -13,7 +13,7 @@ interface Props {
   onEdit: () => void;
 }
 
-/** The user's note on the stock (STOCK-R14). */
+/** STOCK-R14 */
 export default function NoteSection({ sid, onEdit }: Props) {
   const { companyInfo, status, failure } = useCompanyInfo(sid);
   const note = companyInfo?.note;
