@@ -207,7 +207,8 @@ export default function DetailsCarousel() {
       <div
         ref={trackRef}
         className={styles.track}
-        // Chrome before 132 lets the keyboard focus a scroller only if it has a tabindex.
+        // Safari (tested in WebKit 27.2) and Chrome before 132 let the keyboard focus a
+        // scroller only if it has a tabindex.
         tabIndex={0}
       >
         {TILES.map((tile, index) => (
