@@ -1,5 +1,6 @@
-# CI runs checks on the copy in this image, so let in every file they need. A missing one
-# fails only there: in dev, compose.dev.yaml mounts all of frontend/ over the copy.
+# CI runs checks inside this image on the files copied into it, so let in every file that a
+# check needs. A missing one goes unnoticed in dev, where compose.dev.yaml mounts all of
+# frontend/.
 *
 !package.json
 !package-lock.json

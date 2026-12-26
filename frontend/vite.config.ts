@@ -27,7 +27,8 @@ const NODE_MODULES_DIR = path.resolve(
 );
 
 export default defineConfig({
-  // By default, Vite would create node_modules here for its cache.
+  // By default, Vite keeps its cache in node_modules in this directory. In dev, that would
+  // create frontend/node_modules on the host.
   cacheDir: path.join(NODE_MODULES_DIR, ".vite"),
   plugins: [
     react(),
@@ -85,8 +86,8 @@ export default defineConfig({
     port: 3000,
     strictPort: true,
 
-    // The dev server refuses files outside this directory unless they are allowed, and
-    // the browser loads the fonts from their package.
+    // The browser loads the fonts from their package, and the dev server refuses to serve
+    // files outside this directory unless they are allowed.
     fs: { allow: [".", NODE_MODULES_DIR] },
 
     // The reverse proxy forwards requests with its upstream name as the Host header.

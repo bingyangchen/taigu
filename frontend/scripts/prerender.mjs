@@ -8,7 +8,9 @@ import { build } from "vite";
 
 const BUILD_DIR = path.resolve("build");
 
-// Inside this project, so the SSR bundle resolves the packages it leaves external.
+// Inside this project, so that Node finds the packages the SSR bundle imports. If this were
+// in node_modules, a build in the dev container would create frontend/node_modules on the
+// host.
 const SSR_DIR = path.join(BUILD_DIR, ".prerender");
 
 try {
