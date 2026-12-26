@@ -55,8 +55,3 @@ export function makeValueAxis(
     },
   };
 }
-
-// ECharts' generated description is in Simplified Chinese, so each chart gives its own.
-export function makeAria(description: string): EChartsOption["aria"] {
-  return { enabled: true, label: { description } };
-}

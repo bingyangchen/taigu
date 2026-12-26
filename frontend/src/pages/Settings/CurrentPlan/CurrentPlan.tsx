@@ -522,7 +522,7 @@ function SubscriptionManagementPanel({
 
 function SubscriptionStoppedPanel(): React.ReactElement {
   return (
-    <div className={`${styles.subscriptionManagement} ${styles.subscriptionStopped}`}>
+    <div className={styles.subscriptionManagement}>
       <div>
         <strong>已停止自動續訂</strong>
         <p>Standard 權益會保留到本期結束。到期後會切換為 Free，不會再自動扣款。</p>

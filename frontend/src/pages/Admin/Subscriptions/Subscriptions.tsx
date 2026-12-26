@@ -13,7 +13,6 @@ import {
   CHART_COLORS,
   CHART_TICK_FONT_SIZE,
   type DataIndexParam,
-  makeAria,
   makeValueAxis,
 } from "../chart";
 import {
@@ -200,11 +199,6 @@ function makePaymentChartOption(
   const last = payments.length - 1;
   return {
     animation: false,
-    aria: makeAria(
-      `每月付款，${formatMonth(payments[0].month)} 到 ${formatMonth(payments[last].month)}，` +
-        `共 ${formatCount(payments.reduce((sum, payment) => sum + payment.count, 0))} 筆、` +
-        `${formatCount(payments.reduce((sum, payment) => sum + payment.amount, 0))} 元。`,
-    ),
     grid: { left: 48, right: 8, top: 28, bottom: 24 },
     tooltip: {
       trigger: "axis",

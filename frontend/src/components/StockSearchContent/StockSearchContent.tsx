@@ -269,7 +269,12 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
 
 function getRowClassName(stockInfo: StockInfo, isHighlighted: boolean): string {
   const direction = getDailyDirection(stockInfo);
-  const priceClassName =
-    direction > 0 ? styles.red : direction < 0 ? styles.green : styles.gray;
-  return `${styles.row} ${priceClassName} ${isHighlighted ? styles.highlighted : ""}`;
+  return [
+    styles.row,
+    direction > 0 && styles.red,
+    direction < 0 && styles.green,
+    isHighlighted && styles.highlighted,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

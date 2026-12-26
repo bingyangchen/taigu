@@ -15,7 +15,6 @@ import {
   CHART_COLORS,
   CHART_GRID,
   type DataIndexParam,
-  makeAria,
   makeValueAxis,
 } from "../chart";
 import {
@@ -187,15 +186,6 @@ function makeDayTitle(days: DailyUsage[], index: number): string {
   return `${formatDate(days[index].date)}${inProgress}`;
 }
 
-// Describes the last complete day, unless today is the only day recorded.
-function makeDayCountsDescription(day: DailyUsage, isInProgress: boolean): string {
-  return (
-    `${formatDate(day.date)}${isInProgress ? "（進行中）" : ""}，` +
-    `DAU ${formatCount(day.dau)} 人、WAU ${formatCount(day.wau)} 人、` +
-    `MAU ${formatCount(day.mau)} 人。`
-  );
-}
-
 function makeActivityChartOption(days: DailyUsage[]): EChartsOption {
   const last = days.length - 1;
   const labels = days.map((day) => formatShortDate(day.date));
@@ -241,10 +231,6 @@ function makeActivityChartOption(days: DailyUsage[]): EChartsOption {
 
   return {
     animation: false,
-    aria: makeAria(
-      `活躍人數，${formatDate(days[0].date)} 到 ${formatDate(days[last].date)}。` +
-        makeDayCountsDescription(days[Math.max(last - 1, 0)], last === 0),
-    ),
     grid: CHART_GRID,
     tooltip: {
       trigger: "axis",
@@ -276,10 +262,6 @@ function makeSignupChartOption(days: DailyUsage[]): EChartsOption {
   const last = days.length - 1;
   return {
     animation: false,
-    aria: makeAria(
-      `新註冊人數，${formatDate(days[0].date)} 到 ${formatDate(days[last].date)}，` +
-        `共 ${formatCount(days.reduce((sum, day) => sum + day.signups, 0))} 人。`,
-    ),
     grid: CHART_GRID,
     tooltip: {
       trigger: "axis",
