@@ -56,11 +56,11 @@ async function flush(): Promise<void> {
 }
 
 test("installs the service worker only once the page asks for it", async () => {
-  const { registerServiceWorker, updateServiceWorker } = await import(
+  const { registerServiceWorker, followServiceWorkerUpdates } = await import(
     "./serviceWorkerRegistration"
   );
 
-  await updateServiceWorker();
+  await followServiceWorkerUpdates();
   await flush();
   expect(container.register).not.toHaveBeenCalled();
 
@@ -70,23 +70,13 @@ test("installs the service worker only once the page asks for it", async () => {
   expect(container.register.mock.calls).toEqual([["/service-worker.js"]]);
 });
 
-test("finds the update of an installed service worker at startup", async () => {
-  setInstalled();
-  const { updateServiceWorker } = await import("./serviceWorkerRegistration");
-
-  await updateServiceWorker();
-  await flush();
-
-  expect(container.register).toHaveBeenCalledTimes(1);
-});
-
 test("starts without a service worker when the browser refuses access to it", async () => {
   const reportedError = vi.spyOn(console, "error").mockImplementation(() => {});
   const error = new DOMException("Access is denied", "SecurityError");
   container.getRegistration = () => Promise.reject(error);
-  const { updateServiceWorker } = await import("./serviceWorkerRegistration");
+  const { followServiceWorkerUpdates } = await import("./serviceWorkerRegistration");
 
-  await expect(updateServiceWorker()).resolves.toBeUndefined();
+  await expect(followServiceWorkerUpdates()).resolves.toBeUndefined();
   expect(reportedError).toHaveBeenCalledWith(expect.any(String), error);
 });
 
@@ -107,8 +97,8 @@ test("waits until the page has loaded", async () => {
 test("opens the dashboard in the new version once an update is active", async () => {
   setInstalled();
   const pageExits = recordPageExits();
-  const { updateServiceWorker } = await import("./serviceWorkerRegistration");
-  await updateServiceWorker();
+  const { followServiceWorkerUpdates } = await import("./serviceWorkerRegistration");
+  await followServiceWorkerUpdates();
   await flush();
   window.history.replaceState(null, "", "/records");
 

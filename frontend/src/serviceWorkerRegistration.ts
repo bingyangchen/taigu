@@ -6,17 +6,17 @@ const LOCAL_SITE_HOSTNAME = "local.taigu.tw";
 let registering: Promise<void> | null = null;
 
 /**
- * Installs the service worker, or finds its update if this browser has it already.
- * Installing downloads the whole frontend, so call it only for a visitor who is logged
- * in (architecture.md「Service Worker 的更新」).
+ * Installs the service worker if this browser does not have it, and reloads the page
+ * whenever a new version of it takes over. Installing downloads the whole frontend, so
+ * call it only for a visitor who is logged in (architecture.md「Service Worker 的更新」).
  */
 export function registerServiceWorker(): void {
   if (!canRegister()) return;
   registering ??= register().catch(reportFailure);
 }
 
-/** Finds the service worker's update in a browser that has it, logged in or not. */
-export async function updateServiceWorker(): Promise<void> {
+/** Reloads into new versions in a browser that has the worker, logged in or not. */
+export async function followServiceWorkerUpdates(): Promise<void> {
   if (!canRegister()) return;
   try {
     if (await navigator.serviceWorker.getRegistration()) registerServiceWorker();

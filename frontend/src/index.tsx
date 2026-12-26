@@ -8,7 +8,7 @@ import { RouterProvider } from "react-router-dom";
 import { createAppRouter } from "./appRouter";
 import { removeStaticPageMeta } from "./components/PageMeta/PageMeta";
 import { store } from "./redux/store";
-import { updateServiceWorker } from "./serviceWorkerRegistration";
+import { followServiceWorkerUpdates } from "./serviceWorkerRegistration";
 import Api from "./utils/api";
 import { listenForInstallPrompt } from "./utils/appInstall";
 import { SESSION_VERSION_KEY } from "./utils/session";
@@ -46,4 +46,4 @@ if ("virtualKeyboard" in navigator) {
   navigator.virtualKeyboard.overlaysContent = true;
 }
 
-void updateServiceWorker();
+void followServiceWorkerUpdates();

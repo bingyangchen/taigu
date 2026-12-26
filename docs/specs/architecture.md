@@ -234,7 +234,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 ### Service Worker 的更新
 
-使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。已經安裝 service worker 的瀏覽器每次載入整頁時，不論使用者是否登入，前端都讓瀏覽器檢查 service worker 有沒有新版。
+使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器在每次載入整頁時，自己檢查 service worker 有沒有新版，有的話就安裝。不論使用者是否登入，前端都等新版啟用，再把網址換成 `/` 並重新載入整頁，讓頁面也換成新版。
 
 > 設計理由：還沒登入的訪客不安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，包括頁面程式、ECharts 與後台。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
@@ -338,7 +338,7 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 - 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
 - 其他失敗時，前端不畫出頁面，依 ACCT-R18 顯示失敗的畫面與「重試」。
 
-瀏覽器保存的帳號資料（見 ACCT-R17）還沒清除完時，前端不會往下做。上次登出或登入失效時沒有清除完的話，前端先清除完，才讀取帳號資料；後端這次回 401 的話，前端也先清除完，才換到歡迎頁。Service worker 沒有回覆清除完成時（見「Service Worker 與帳號資料」），前端就無法清除完，依 ACCT-R18 算失敗。
+瀏覽器保存的帳號資料（見 ACCT-R17）還沒清除完時，前端不會往下做。之前沒有清除完的話，前端先清除完，才讀取帳號資料；後端這次回 401 的話，前端也先清除完，才換到歡迎頁。Service worker 沒有回覆清除完成時（見「Service Worker 與帳號資料」），前端就無法清除完，依 ACCT-R18 算失敗。
 
 整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 裡的 `LoginCheckLayout` 會把 `LoginCheckScreen` 疊在原本的頁面上。
 
