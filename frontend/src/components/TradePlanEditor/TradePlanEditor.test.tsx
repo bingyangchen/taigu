@@ -14,6 +14,7 @@ import { beforeEach, expect, type Mock, test, vi } from "vitest";
 import stockInfo from "../../redux/slices/StockInfoSlice";
 import { getByCombinedText } from "../../testing/combinedText";
 import { TestRouter } from "../../testing/router";
+import { makeStockInfo } from "../../testing/stockInfo";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { SecurityType, TradePlan } from "../../types";
 import Api from "../../utils/api";
@@ -142,14 +143,11 @@ beforeEach(() => {
       const sid = endpoint.split("sids=")[1];
       await new Promise<void>((resolve) => resolveStockInfo.push(resolve));
       return {
-        [sid]: {
+        [sid]: makeStockInfo({
           sid,
           name: STOCK_NAMES[sid],
-          quantity: 0,
-          close: 100,
-          fluct_price: 0,
           security_type: SECURITY_TYPES[sid],
-        },
+        }),
       };
     }
     return {};

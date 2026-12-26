@@ -346,7 +346,7 @@ def _get_account(request: HttpRequest) -> JsonResponse:
 @require_login
 def open_session(request: HttpRequest) -> JsonResponse:
     platform = request.POST.get("platform")
-    if platform is not None and platform not in Platform.values:
+    if platform not in Platform.values:
         return JsonResponse(
             {"message": "Invalid platform"}, status=HTTPStatus.BAD_REQUEST
         )

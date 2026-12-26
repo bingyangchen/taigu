@@ -49,7 +49,7 @@ export function makeMarketIndexQuote(
     previousClose,
     change,
     percent,
-    date: latestPrice === null || date === "0000-00-00" ? null : date,
+    date: latestPrice === null ? null : date,
   };
 }
 
@@ -73,9 +73,8 @@ export function getSharedMarketIndexDate(
   return first.date === second.date ? first.date : null;
 }
 
-export function formatMarketIndexDate(quote: MarketIndexQuote) {
-  if (quote.latestPrice === null) return null;
-  return quote.date ? `行情日期 ${quote.date.replaceAll("-", "/")}` : "行情日期不明";
+export function formatMarketIndexDate({ date }: MarketIndexQuote): string | null {
+  return date === null ? null : `行情日期 ${date.replaceAll("-", "/")}`;
 }
 
 export function makeMarketIndexHistory(

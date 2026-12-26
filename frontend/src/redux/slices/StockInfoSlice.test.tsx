@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 
+import { makeStockInfo } from "../../testing/stockInfo";
 import stockInfo, { fetchSingleStockInfo } from "./StockInfoSlice";
 
 vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
@@ -16,14 +17,13 @@ test("[STOCK-R5.3] puts the price on its quote's trading date", () => {
       },
     },
     fetchSingleStockInfo.fulfilled(
-      {
+      makeStockInfo({
         sid: "2330",
         name: "台積電",
-        quantity: 1000,
         close: 23.45,
         fluct_price: 0.25,
         date: "2026-10-23",
-      },
+      }),
       "request",
       "2330",
     ),

@@ -15,6 +15,7 @@ import { TEST_ACCOUNT } from "./account";
 import { renderApp } from "./app";
 import type { FetchStub } from "./fetch";
 import { stubAppBackend, waitForMainStartup } from "./mainStartup";
+import { makeStockInfo } from "./stockInfo";
 import { mockViewport, type Viewport } from "./viewport";
 
 /** The stocks the stub backend's stock list holds, by stock ID. */
@@ -54,15 +55,12 @@ export interface RecordsBackend {
 }
 
 export function makeQuote(sid: string, close: number, fluctPrice = 0): StockInfo {
-  return {
+  return makeStockInfo({
     sid,
     name: SID_TO_COMPANY_NAME[sid],
-    quantity: 1000,
     close,
     fluct_price: fluctPrice,
-    date: "2026-10-21",
-    security_type: "stock",
-  };
+  });
 }
 
 export function makeDelistedQuote(

@@ -24,7 +24,7 @@ from main.market.services.market_index_history import (
 @require_login
 @rate_limit(rate=2)
 def market_index(request: HttpRequest) -> JsonResponse:
-    result: dict = {"date": None, "dates": {}}
+    result: dict = {"dates": {}}
     for market_id in (Market.TSE, Market.OTC):
         if (cache_result := IntradayPricesCacheManager.get(market_id)) is not None:
             data: dict = cache_result.model_dump()["data"]
@@ -48,7 +48,6 @@ def market_index(request: HttpRequest) -> JsonResponse:
         result[market_id]["last_fluct_price"] = 0
         result["dates"][market_id] = None
         if last := (next(iter(data.values())) if data else None):
-            result["date"] = last["date"]
             result["dates"][market_id] = last["date"]
             result[market_id]["yesterday_price"] = last["price"] - last["fluct_price"]
             result[market_id]["last_fluct_price"] = last["fluct_price"]

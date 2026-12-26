@@ -10,12 +10,12 @@ export type SubscriptionEntitlements = {
   billing_interval: "month" | "year";
   trial_ends_at: string | null;
   current_period_ends_at: string | null;
-  next_period_ends_at?: string | null;
+  next_period_ends_at: string | null;
   cancel_at_period_end: boolean;
-  is_current_period_active?: boolean;
-  is_awaiting_renewal?: boolean;
-  ended_by_failed_renewal?: boolean;
-  is_whitelisted?: boolean;
+  is_current_period_active: boolean;
+  is_awaiting_renewal: boolean;
+  ended_by_failed_renewal: boolean;
+  is_whitelisted: boolean;
   market_refresh_interval_seconds: number;
   quota: {
     monthly_records: number | null;

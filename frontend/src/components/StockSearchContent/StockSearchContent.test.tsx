@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 
 import { endRipples } from "../../testing/animation";
+import { makeStockInfo } from "../../testing/stockInfo";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import Api from "../../utils/api";
 import StockSearchContent from "./StockSearchContent";
@@ -13,9 +14,9 @@ const sendRequest = Api.sendRequest as Mock;
 const user = userEvent.setup({ delay: null });
 
 const STOCKS = [
-  { sid: "2330", name: "台積電", close: 600, fluct_price: 5 },
-  { sid: "2331", name: "精英", close: 20, fluct_price: 0 },
-  { sid: "2332", name: "友訊", close: 15, fluct_price: -1 },
+  makeStockInfo({ sid: "2330", name: "台積電", close: 600, fluct_price: 5 }),
+  makeStockInfo({ sid: "2331", name: "精英", close: 20 }),
+  makeStockInfo({ sid: "2332", name: "友訊", close: 15, fluct_price: -1 }),
 ];
 
 const scrollIntoView = Element.prototype.scrollIntoView as Mock;

@@ -9,6 +9,7 @@ import { changeMarketPageSubpage } from "../../redux/slices/MainPageSlice";
 import { store } from "../../redux/store";
 import { advanceFakeTime } from "../../testing/fakeTime";
 import { mockNetworkStatus } from "../../testing/network";
+import { makeStockInfo } from "../../testing/stockInfo";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { MarketIndex, TradeRecord, TradeRecordSyncResponse } from "../../types";
 import Api from "../../utils/api";
@@ -69,7 +70,6 @@ let stockClose: number;
 
 function makeQuotes(): MarketIndex {
   return {
-    date: indexDate,
     dates: { tse: indexDate, otc: indexDate },
     tse: { 0: 23010, 60: 23100.5, yesterday_price: 23000, last_fluct_price: 100.5 },
     otc: { 0: 249, 60: 252.5, yesterday_price: 250, last_fluct_price: 2.5 },
@@ -157,7 +157,10 @@ beforeEach(() => {
         sids
           .split(",")
           .filter(Boolean)
-          .map((sid) => [sid, { sid, name: sid, close: stockClose, fluct_price: 1 }]),
+          .map((sid) => [
+            sid,
+            makeStockInfo({ sid, name: sid, close: stockClose, fluct_price: 1 }),
+          ]),
       );
     }
     if (endpoint === "market/market-index") return makeQuotes();

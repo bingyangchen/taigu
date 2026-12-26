@@ -11,6 +11,7 @@ import type { FetchStub } from "../../../testing/fetch";
 import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import { getSeriesData, renderSsrChart } from "../../../testing/ssrChart";
+import { makeStockInfo } from "../../../testing/stockInfo";
 import {
   setTaiwanTime,
   switchTimeZone,
@@ -38,13 +39,13 @@ let backend: FetchStub;
 let nextId = 1;
 
 beforeEach(() => {
+  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session, on the trading date of
+  // `makeStockInfo`'s quotes.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   backend = stubAppBackend({
     loggedInAs: TEST_ACCOUNT,
     quotes: Object.fromEntries(
-      Object.entries(NAMES).map(([sid, name]) => [
-        sid,
-        { sid, name, close: 100, fluct_price: 0, quantity: 1000 },
-      ]),
+      Object.entries(NAMES).map(([sid, name]) => [sid, makeStockInfo({ sid, name })]),
     ),
   });
   backend.on("get", "market/intraday-prices", { body: { date: null } });
@@ -98,7 +99,7 @@ test.each([
 ])(
   "[STOCK-R4.1, STOCK-R4.2] plots the latest trading day's intraday prices ($id)",
   async ({ now, quoteDate }) => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    vi.setSystemTime(new Date(now));
     mockViewport(DESKTOP);
     // 09:05, 11:15 and 13:30 are minutes 5, 135 and 270 of the session.
     backend.on("get", "market/intraday-prices", {
@@ -136,8 +137,6 @@ test.each([
 );
 
 test("[STOCK-R5.1] plots the 1Q closes up to today's price", async () => {
-  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   mockViewport(DESKTOP);
   const closes: { date: string; price: number }[] = [];
   for (let day = new Date("2026-08-03"); day <= new Date("2026-10-20"); ) {
@@ -152,14 +151,13 @@ test("[STOCK-R5.1] plots the 1Q closes up to today's price", async () => {
   backend.on("get", "market/historical-prices", { body: { data: closes } });
   backend.on("get", "market/current-stock-info", {
     body: {
-      "2330": {
+      "2330": makeStockInfo({
         sid: "2330",
         name: "台積電",
         close: 23.45,
         fluct_price: 0.1,
-        quantity: 1000,
         date: "2026-10-21",
-      },
+      }),
     },
   });
   renderApp("/market/2330");
@@ -184,21 +182,18 @@ function readPlottedCloses(): [string, number][] {
 function stub2888Quote(quote: () => Partial<StockInfo>): void {
   backend.on("get", "market/current-stock-info", () => ({
     body: {
-      "2888": {
+      "2888": makeStockInfo({
         sid: "2888",
         name: "新光金",
         close: 11.8,
         fluct_price: 0.1,
-        quantity: 1000,
         ...quote(),
-      },
+      }),
     },
   }));
 }
 
 test("[STOCK-R5.8] ends a delisted stock's chart at its last trading day", async () => {
-  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   mockViewport(DESKTOP);
   backend.on("get", "market/historical-prices", {
     body: {
@@ -224,7 +219,6 @@ test("[STOCK-R5.8] ends a delisted stock's chart at its last trading day", async
 
 // Saturday 2026-10-24 in Taiwan, when 2330 last closed on Friday the 23rd.
 async function expectChartToEndOnFriday(time: string): Promise<void> {
-  vi.useFakeTimers({ toFake: ["Date"] });
   setTaiwanTime(`2026-10-24T${time}`);
   mockViewport(DESKTOP);
   backend.on("get", "market/historical-prices", {
@@ -237,14 +231,13 @@ async function expectChartToEndOnFriday(time: string): Promise<void> {
   });
   backend.on("get", "market/current-stock-info", {
     body: {
-      "2330": {
+      "2330": makeStockInfo({
         sid: "2330",
         name: "台積電",
         close: 22,
         fluct_price: 1.5,
-        quantity: 1000,
         date: "2026-10-23",
-      },
+      }),
     },
   });
   renderApp("/market/2330");
@@ -530,13 +523,13 @@ async function findChartFailure(): Promise<HTMLElement> {
 }
 
 const QUOTE_OF_2330 = {
-  "2330": {
+  "2330": makeStockInfo({
     sid: "2330",
     name: "台積電",
     close: 23.45,
     fluct_price: 0.1,
-    quantity: 1000,
-  },
+    date: "2026-10-21",
+  }),
 };
 
 test("[STOCK-R19.1] says the intraday prices could not be fetched", async () => {
@@ -568,8 +561,6 @@ test("[STOCK-R19.2] says the closes could not be fetched", async () => {
 });
 
 test("[MKT-R12.7] fetches the intraday prices again on 重試", async () => {
-  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   mockViewport(DESKTOP);
   backend.on("get", "market/intraday-prices", "network-error");
   renderApp("/market/2330");
@@ -588,12 +579,8 @@ test("[MKT-R12.7] fetches the intraday prices again on 重試", async () => {
 });
 
 test("[MKT-R12.8] fetches the closes again on 重試", async () => {
-  // Wednesday 2026-10-21, 10:30 in Taiwan, during the session.
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-21T02:30:00Z") });
   mockViewport(DESKTOP);
-  backend.on("get", "market/current-stock-info", {
-    body: { "2330": { ...QUOTE_OF_2330["2330"], date: "2026-10-21" } },
-  });
+  backend.on("get", "market/current-stock-info", { body: QUOTE_OF_2330 });
   backend.on("get", "market/historical-prices", "network-error");
   renderApp("/market/2330");
   await selectChartMode("1M");

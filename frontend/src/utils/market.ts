@@ -5,6 +5,7 @@ import type {
   MarketSortKey,
   MarketTab,
   StockInfo,
+  StockQuote,
   TradePlan,
   TradeRecord,
 } from "../types";
@@ -81,19 +82,19 @@ export function getStockName(
 }
 
 /** The stock's price, or null while it has none, where the market page shows "--". */
-export function getClose(stockInfo: StockInfo | undefined): number | null {
-  return stockInfo && stockInfo.close > 0 ? stockInfo.close : null;
+export function getClose(quote: StockQuote | undefined): number | null {
+  return quote && quote.close > 0 ? quote.close : null;
 }
 
 export const DELISTED_TEXT = "已下市";
 
-export function isDelisted(stockInfo: StockInfo | undefined): boolean {
-  return stockInfo?.is_delisted === true;
+export function isDelisted(quote: StockQuote | undefined): boolean {
+  return quote?.is_delisted ?? false;
 }
 
-export function getDailyDirection(stockInfo: StockInfo | undefined): -1 | 0 | 1 {
-  if (!stockInfo || isDelisted(stockInfo)) return 0;
-  return Math.sign(stockInfo.fluct_price) as -1 | 0 | 1;
+export function getDailyDirection(quote: StockQuote | undefined): -1 | 0 | 1 {
+  if (!quote || isDelisted(quote)) return 0;
+  return Math.sign(quote.fluct_price) as -1 | 0 | 1;
 }
 
 /**

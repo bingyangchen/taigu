@@ -30,11 +30,6 @@ export function useSecurityType(sid: string | undefined): SecurityTypeState {
   }, [dispatch, sid]);
 
   if (!sid) return { isResolved: true, securityType: null };
-  if (info?.security_type !== undefined) {
-    return { isResolved: true, securityType: info.security_type };
-  }
-
-  // A stock without a price yet, a failed request, and a backend older than the field
-  // all leave the type out; the trial takes the stock as unclassified then.
-  return { isResolved: status === "ready" || status === "failed", securityType: null };
+  if (info) return { isResolved: true, securityType: info.security_type };
+  return { isResolved: status === "failed", securityType: null };
 }

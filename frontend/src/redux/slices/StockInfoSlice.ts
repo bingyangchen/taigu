@@ -12,7 +12,6 @@ import type {
   StockIntradayPrices,
 } from "../../types";
 import Api from "../../utils/api";
-import { getTodayDateString } from "../../utils/date";
 import { MARKET_IDS } from "../../utils/marketIndex";
 import { assertCurrentSession, getDocumentSessionVersion } from "../../utils/session";
 import type { RootState } from "../store";
@@ -232,7 +231,7 @@ export const stockInfoSlice = createSlice({
       .addCase(fetchRealtimeMarketIndex.fulfilled, (state, action) => {
         const data = action.payload;
         for (const market of MARKET_IDS) {
-          state.marketIndexRealtimeDates[market] = data.dates?.[market] ?? null;
+          state.marketIndexRealtimeDates[market] = data.dates[market];
           state.marketIndexRealtimePrices[market] = data[market];
         }
         state.marketIndexRealtimeStatus = "ready";
@@ -271,11 +270,8 @@ export const stockInfoSlice = createSlice({
         }
         // On the quote's trading date, so a day without trading replaces the last
         // trading day's close with the same price instead of adding a point. A stock
-        // without a quote yet has no point (STOCK-R5); a backend older than the date
-        // leaves it out.
-        if (date !== null) {
-          historicalPrices.daily[date ?? getTodayDateString()] = close;
-        }
+        // without a quote yet has no point (STOCK-R5).
+        if (date !== null) historicalPrices.daily[date] = close;
       })
       .addCase(fetchSingleStockInfo.rejected, (state, action) => {
         state.sidStockInfoStatusMap[action.meta.arg] = "failed";

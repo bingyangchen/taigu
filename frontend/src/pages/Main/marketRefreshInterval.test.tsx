@@ -9,6 +9,7 @@ import { advanceFakeTime } from "../../testing/fakeTime";
 import type { FetchStub } from "../../testing/fetch";
 import { stubAppBackend } from "../../testing/mainStartup";
 import { getCurrentPath } from "../../testing/router";
+import { makeStockInfo } from "../../testing/stockInfo";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import type { Account, TradeRecord } from "../../types";
 
@@ -32,7 +33,7 @@ function stubBackend(account: Account, favoriteSids: string[] = []): void {
     quotes: Object.fromEntries(
       [HOLDING.sid, ...favoriteSids].map((sid) => [
         sid,
-        { sid, name: sid, close: 100, fluct_price: 0, quantity: 0 },
+        makeStockInfo({ sid, name: sid }),
       ]),
     ),
   });

@@ -15,7 +15,7 @@ import { OLD_API_CACHE_NAMES } from "./utils/cache";
 
 declare const self: ServiceWorkerGlobalScope;
 
-const VERSION = "2026.12.17.01";
+const VERSION = "2026.12.26.01";
 console.log(`Service worker version: ${VERSION}`);
 
 clientsClaim();
@@ -105,7 +105,7 @@ self.addEventListener("install", () => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(Promise.all([deleteOldApiCaches(), deleteCachedVideos()]));
+  event.waitUntil(deleteOldApiCaches());
 });
 
 /**
@@ -118,16 +118,4 @@ self.addEventListener("activate", (event) => {
  */
 async function deleteOldApiCaches(): Promise<void> {
   await Promise.all(OLD_API_CACHE_NAMES.map((name) => caches.delete(name)));
-}
-
-// Workers before 2026.11.27.01 also cached videos with the images, which nothing
-// reads any more.
-async function deleteCachedVideos(): Promise<void> {
-  const cache = await caches.open(IMAGE_CACHE_NAME);
-  const requests = await cache.keys();
-  await Promise.all(
-    requests
-      .filter((request) => new URL(request.url).pathname.endsWith(".mp4"))
-      .map((request) => cache.delete(request)),
-  );
 }

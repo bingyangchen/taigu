@@ -35,6 +35,7 @@ import { getByCombinedText } from "../../../testing/combinedText";
 import { advanceFakeTime } from "../../../testing/fakeTime";
 import { mockNetworkStatus } from "../../../testing/network";
 import { TestRouter } from "../../../testing/router";
+import { makeStockInfo } from "../../../testing/stockInfo";
 import { switchToTimeZoneWestOfUtc } from "../../../testing/timeZone";
 import {
   DESKTOP,
@@ -69,7 +70,7 @@ vi.mock("../../../components/InventoryHistogram/InventoryHistogram", () => ({
 
 const sendRequest = Api.sendRequest as Mock;
 let price = 23.45;
-let quoteDate: string | null | undefined;
+let quoteDate: string | null;
 let priceChange = 0;
 let tradedShares = 0;
 let delistedSids: string[] = [];
@@ -90,7 +91,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   store.dispatch({ type: ACCOUNT_DATA_CLEARED });
   price = 23.45;
-  quoteDate = undefined;
+  quoteDate = "2026-10-21";
   priceChange = 0;
   tradedShares = 0;
   delistedSids = [];
@@ -107,7 +108,7 @@ beforeEach(() => {
       }
       const sid = new URLSearchParams(endpoint.split("?")[1]).get("sids") ?? "";
       return {
-        [sid]: {
+        [sid]: makeStockInfo({
           sid,
           name: STOCK_NAMES[sid] ?? sid,
           close: price,
@@ -115,7 +116,7 @@ beforeEach(() => {
           quantity: tradedShares,
           date: quoteDate,
           is_delisted: delistedSids.includes(sid),
-        },
+        }),
       };
     }
     if (endpoint.startsWith("market/intraday-prices")) return { date: null };

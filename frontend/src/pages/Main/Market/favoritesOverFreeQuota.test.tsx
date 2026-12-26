@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { TEST_ACCOUNT } from "../../../testing/account";
 import { renderApp } from "../../../testing/app";
 import { stubAppBackend, waitForMainStartup } from "../../../testing/mainStartup";
+import { makeStockInfo } from "../../../testing/stockInfo";
 import { mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 
 // Twelve favorites, two more than the Free quota.
@@ -32,7 +33,7 @@ test("[BILL-R8.2] lists every favorite of a Free user with more than the Free qu
     quotes: Object.fromEntries(
       Object.entries(SID_TO_NAME).map(([sid, name]) => [
         sid,
-        { sid, name, close: 100, fluct_price: 0, quantity: 0 },
+        makeStockInfo({ sid, name }),
       ]),
     ),
   });

@@ -72,7 +72,7 @@ class TestIssueReportViews:
     @pytest.mark.parametrize(
         "payload",
         [
-            pytest.param({"body": "畫面一直轉圈"}, id="old frontend"),
+            pytest.param({"body": "畫面一直轉圈"}, id="missing"),
             pytest.param({"body": "畫面一直轉圈", "platform": "ios"}, id="unknown"),
             pytest.param(
                 {"body": "畫面一直轉圈", "platform": ["web"]}, id="non-string"

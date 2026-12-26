@@ -17,6 +17,7 @@ import {
 import { answerLogout, expectLoggedOut, logOut } from "../../testing/logout";
 import { recordPageExits } from "../../testing/pageExit";
 import { getCurrentPath } from "../../testing/router";
+import { makeStockInfo } from "../../testing/stockInfo";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import type { Account } from "../../types";
 import { consumeReturnUrl } from "../../utils/returnUrl";
@@ -85,9 +86,7 @@ function answerGoogleLoginWith(account: Account): void {
  */
 async function getRecentStocks(): Promise<string[]> {
   backend.on("get", "market/current-stock-info", {
-    body: {
-      "2330": { sid: "2330", name: "台積電", quantity: 0, close: 600, fluct_price: 0 },
-    },
+    body: { "2330": makeStockInfo({ sid: "2330", name: "台積電", close: 600 }) },
   });
   await goTo("/search");
   expect(await screen.findByRole("combobox")).toBeInTheDocument();

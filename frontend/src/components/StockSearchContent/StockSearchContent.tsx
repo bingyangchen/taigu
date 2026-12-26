@@ -8,7 +8,7 @@ import {
 } from "react";
 
 import * as Icons from "../../icons";
-import type { StockInfo } from "../../types";
+import type { StockQuote } from "../../types";
 import Api from "../../utils/api";
 import { getNextHighlightedIndex, isImeComposing } from "../../utils/keyboard";
 import { DELISTED_TEXT, getDailyDirection, isDelisted } from "../../utils/market";
@@ -59,7 +59,7 @@ interface Props {
 
 export default function StockSearchContent({ variant, onClose, onSelectStock }: Props) {
   const [searchKeyword, setSearchKeyword] = useState("");
-  const [searchResults, setSearchResults] = useState<StockInfo[]>([]);
+  const [searchResults, setSearchResults] = useState<StockQuote[]>([]);
   const [completedSearchKeyword, setCompletedSearchKeyword] = useState<string | null>(
     null,
   );
@@ -73,7 +73,7 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   const searchKeywordRef = useRef("");
   const [stockSearchCache] = useState(() => new StockSearchLRUCache());
   const [stockSearch] = useState(() => {
-    const showResults = (results: StockInfo[], keyword: string): void => {
+    const showResults = (results: StockQuote[], keyword: string): void => {
       setSearchResults(results);
       setCompletedSearchKeyword(keyword);
 
@@ -100,12 +100,12 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
       );
       if (searchKeywordRef.current !== requestedKeyword) return;
 
-      const stockInfoList: StockInfo[] = [];
+      const quotes: StockQuote[] = [];
       for (const sid of cachedSids) {
         const stockInfo = stockInfoMap[sid];
-        if (stockInfo) stockInfoList.push(stockInfo);
+        if (stockInfo) quotes.push(stockInfo);
       }
-      showResults(stockInfoList, requestedKeyword);
+      showResults(quotes, requestedKeyword);
     };
     const search = async (value: string): Promise<void> => {
       if (searchKeywordRef.current !== value) return;
@@ -180,12 +180,12 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
 
   const results = !hasResults ? null : (
     <div className={styles.result} role="listbox" aria-label="搜尋結果">
-      {searchResults.map((stockInfo, index) => {
+      {searchResults.map((quote, index) => {
         return (
           <div
             id={getOptionId(index)}
-            className={getRowClassName(stockInfo, index === highlightedIndex)}
-            key={stockInfo.sid}
+            className={getRowClassName(quote, index === highlightedIndex)}
+            key={quote.sid}
             role="option"
             aria-selected={index === highlightedIndex}
             onMouseDown={(event) => event.preventDefault()}
@@ -197,26 +197,26 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
               }
             }}
             onClick={(event) => {
-              setRippleSid(stockInfo.sid);
-              startRipple(event, () => selectStock(stockInfo.sid));
+              setRippleSid(quote.sid);
+              startRipple(event, () => selectStock(quote.sid));
             }}
           >
-            {rippleSid === stockInfo.sid && rippleProps && <Ripple {...rippleProps} />}
+            {rippleSid === quote.sid && rippleProps && <Ripple {...rippleProps} />}
             <div className={styles.company}>
-              <div className={styles.name}>{stockInfo.name}</div>
-              <div className={styles.sid}>{stockInfo.sid}</div>
+              <div className={styles.name}>{quote.name}</div>
+              <div className={styles.sid}>{quote.sid}</div>
             </div>
             <div className={styles.price}>
               <div className={styles.price}>
                 <DollarSign />
-                {stockInfo.close}
+                {quote.close}
               </div>
               <div className={styles.price_fluct}>
-                {isDelisted(stockInfo)
+                {isDelisted(quote)
                   ? DELISTED_TEXT
                   : formatStockChange(
-                      stockInfo.fluct_price,
-                      stockInfo.close - stockInfo.fluct_price,
+                      quote.fluct_price,
+                      quote.close - quote.fluct_price,
                     )}
               </div>
             </div>
@@ -266,8 +266,8 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   );
 }
 
-function getRowClassName(stockInfo: StockInfo, isHighlighted: boolean): string {
-  const direction = getDailyDirection(stockInfo);
+function getRowClassName(quote: StockQuote, isHighlighted: boolean): string {
+  const direction = getDailyDirection(quote);
   return [
     styles.row,
     direction > 0 && styles.red,

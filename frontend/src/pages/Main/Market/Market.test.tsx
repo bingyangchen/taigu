@@ -14,6 +14,7 @@ import { store } from "../../../redux/store";
 import { endRipples } from "../../../testing/animation";
 import { advanceFakeTime } from "../../../testing/fakeTime";
 import { mockNetworkStatus } from "../../../testing/network";
+import { makeStockInfo } from "../../../testing/stockInfo";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { StockInfo } from "../../../types/stock";
 import type { TradePlan, TradeRecord } from "../../../types/trade";
@@ -33,13 +34,8 @@ vi.mock("../../../utils/useIsWidthAtLeast", () => ({
 
 const sendRequest = Api.sendRequest as Mock;
 
-type StockPrice = Pick<
-  StockInfo,
-  "sid" | "name" | "close" | "fluct_price" | "quantity" | "is_delisted"
->;
-
 // What the price endpoint answers; `null` makes it fail as if the backend were down.
-let sidToStockPrice: Record<string, StockPrice> | null;
+let sidToStockPrice: Record<string, StockInfo> | null;
 
 function makeStockPrice(
   sid: string,
@@ -47,8 +43,8 @@ function makeStockPrice(
   close: number,
   fluctPrice = 0,
   quantity = 0,
-): StockPrice {
-  return { sid, name, close, fluct_price: fluctPrice, quantity };
+): StockInfo {
+  return makeStockInfo({ sid, name, close, fluct_price: fluctPrice, quantity });
 }
 
 const DELISTED_2888 = {
@@ -234,7 +230,7 @@ function getListStockNames(tabTitle: string): string[] {
     .map((row) => row.querySelector("strong")?.textContent ?? "");
 }
 
-async function showFavorites(...stockPrices: StockPrice[]): Promise<void> {
+async function showFavorites(...stockPrices: StockInfo[]): Promise<void> {
   sidToStockPrice = Object.fromEntries(stockPrices.map((price) => [price.sid, price]));
   for (const { sid } of stockPrices) store.dispatch(fakeAddToFavorites(sid));
   await showHoldings([makeBuyRecord(1000)]);
