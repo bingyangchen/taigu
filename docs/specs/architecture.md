@@ -721,7 +721,7 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
 | 使用統計 | 要登入才能使用的頁面（見 ACCT-R3），後台 `/admin` 底下的頁面除外 | [usage-stats.md](capabilities/usage-stats.md) |
 | 安裝 Taigu | NAV-R2 列出的頁面、`/settings`、`/welcome` | [app-install.md](capabilities/app-install.md) |
 | 後台 | `/admin`、`/admin/usage`、`/admin/subscriptions`、`/admin/issue-reports`、`/settings` | [admin.md](capabilities/admin.md) |
-| 公開頁面 | `/welcome`、`/privacy-policy`、`/terms-of-service`，以及其他找不到的網址 | [public-pages.md](capabilities/public-pages.md) |
+| 公開頁面 | `/welcome`、`/privacy-policy`、`/terms-of-service`、其他找不到的網址，以及因為 PUB-R12 而無法顯示的任何頁面 | [public-pages.md](capabilities/public-pages.md) |
 
 ## Data Model
 
