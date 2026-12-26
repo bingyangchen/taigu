@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link } from "react-router-dom";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -7,8 +7,9 @@ import { TEST_ACCOUNT } from "../../testing/account";
 import { renderApp } from "../../testing/app";
 import { stubAppBackend, waitForMainStartup } from "../../testing/mainStartup";
 import { recordPageExits } from "../../testing/pageExit";
-import { getCurrentPath, pressBack } from "../../testing/router";
+import { getCurrentLocation, getCurrentPath, pressBack } from "../../testing/router";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
+import { MODAL_HASH } from "../../utils/router";
 import Dashboard from "../Main/Dashboard/Dashboard";
 
 const { throwError } = vi.hoisted(() => ({
@@ -16,6 +17,21 @@ const { throwError } = vi.hoisted(() => ({
     throw new Error("Cannot read properties of undefined");
   },
 }));
+
+vi.mock("../../components/TradeRecordEditor/TradeRecordEditor", async () => {
+  const { useState } = await import("react");
+  const { default: Modal } = await import("../../components/Modal/Modal");
+  function EditorThatFailsLater() {
+    const [hasFailed, setHasFailed] = useState(false);
+    if (hasFailed) throwError();
+    return (
+      <Modal title="新增交易紀錄" noFooter>
+        <button onClick={() => setHasFailed(true)}>輸入資料</button>
+      </Modal>
+    );
+  }
+  return { default: EditorThatFailsLater };
+});
 
 // Stand-ins for the pages; `Main` and `Settings`, which stay around them, are real.
 vi.mock("../Login/Login", () => ({ default: throwError }));
@@ -134,4 +150,22 @@ test("[PUB-R12.6] loads the app again when returning to the home page", async ()
   await user.click(screen.getByRole("link", { name: "返回首頁" }));
 
   expect(pageExits).toEqual([`${window.location.origin}/`]);
+});
+
+test("[PUB-R12.7] replaces the whole screen when a window opened from the sidebar fails", async () => {
+  stubAppBackend({ loggedInAs: TEST_ACCOUNT });
+  renderApp("/market");
+  expect(await screen.findByText("市場頁")).toBeInTheDocument();
+  await waitForMainStartup();
+  await user.click(screen.getByRole("button", { name: /^新增/u }));
+  await waitFor(() => expect(getCurrentLocation().hash).toBe(MODAL_HASH));
+
+  await user.click(screen.getByRole("button", { name: "輸入資料" }));
+
+  // The window leaves its history entry only after the error has replaced it.
+  await waitFor(() => expect(getCurrentLocation().hash).toBe(""));
+  expect(await findErrorTitle()).toBeInTheDocument();
+  expect(getCurrentPath()).toBe("/market");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
 });

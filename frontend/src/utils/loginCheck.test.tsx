@@ -67,11 +67,18 @@ function expectOffline(): void {
   expect(retryButton()).toBeInTheDocument();
 }
 
-function getPaths(routes: RouteObject[] | undefined): string[] {
-  return (routes ?? []).flatMap((route) => [
-    ...(route.path === undefined ? [] : [route.path]),
-    ...getPaths(route.children),
-  ]);
+/** The path of every page under `routeObjects`, and whether the login check covers it. */
+function getPages(
+  routeObjects: RouteObject[],
+  parent = { path: "", needsLogin: false },
+): { path: string; needsLogin: boolean }[] {
+  return routeObjects.flatMap(({ path, loader, children }) => {
+    const page = {
+      path: [parent.path, path].filter(Boolean).join("/").replace(/\/+/gu, "/"),
+      needsLogin: parent.needsLogin || loader === requireLogin,
+    };
+    return children ? getPages(children, page) : [page];
+  });
 }
 
 beforeEach(() => {
@@ -123,19 +130,24 @@ test("does not check the login again when moving between pages that need login",
 });
 
 test("puts every page that needs login under the login check", () => {
-  const root = routes[0];
-  const checked = root.children?.find((route) => route.loader === requireLogin);
-  const unchecked = root.children?.filter((route) => route !== checked);
+  const pages = getPages(routes);
 
-  expect(getPaths(checked?.children)).toEqual(
-    expect.arrayContaining(["settings", "", "records", "market", "plans", "admin/*"]),
+  expect(pages.filter((page) => page.needsLogin).map((page) => page.path)).toEqual(
+    expect.arrayContaining([
+      "/",
+      "/settings",
+      "/records",
+      "/market",
+      "/plans",
+      "/admin/*",
+    ]),
   );
-  expect(getPaths(unchecked)).toEqual([
-    "welcome",
-    "login",
-    "privacy-policy",
-    "terms-of-service",
-    "*",
+  expect(pages.filter((page) => !page.needsLogin).map((page) => page.path)).toEqual([
+    "/welcome",
+    "/login",
+    "/privacy-policy",
+    "/terms-of-service",
+    "/*",
   ]);
 });
 

@@ -7,8 +7,6 @@ import type { HistoryRange } from "../../utils/market";
 export type StockDetailChartMode = "intraday" | HistoryRange;
 
 interface MainPageState {
-  headerTitle: string | null;
-
   // Published by Main for ScrollAwareFloatingControls: Main keeps scrollTop within
   // the scroll range, and isScrollTopRestored is true when Main restored the position
   // rather than the user scrolling to it.
@@ -25,7 +23,6 @@ interface MainPageState {
 }
 
 const initialState: MainPageState = {
-  headerTitle: null,
   scrollTop: 0,
   isScrollTopRestored: false,
   dashboardDaysToShow: 30,
@@ -42,9 +39,6 @@ export const mainPageSlice = createSlice({
   name: "mainPage",
   initialState,
   reducers: {
-    updateHeaderTitle(state, action: PayloadAction<string | null>) {
-      state.headerTitle = action.payload;
-    },
     updateScrollTop(
       state,
       action: PayloadAction<{ scrollTop: number; isScrollTopRestored: boolean }>,
@@ -74,7 +68,6 @@ export const mainPageSlice = createSlice({
 });
 
 export const {
-  updateHeaderTitle,
   updateScrollTop,
   changeDashboardDaysToShow,
   changeStockDetailChartMode,

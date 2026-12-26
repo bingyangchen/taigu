@@ -28,6 +28,7 @@ import Records from "./pages/Main/Records/Records";
 import Search from "./pages/Main/Search/Search";
 import NotFound from "./pages/NotFound/NotFound";
 import PageError from "./pages/PageError/PageError";
+import PageErrorBoundary from "./pages/PageError/PageErrorBoundary";
 import PrivacyPolicy from "./pages/PrivacyPolicy/PrivacyPolicy";
 import AccountBinding from "./pages/Settings/AccountBinding/AccountBinding";
 import CurrentPlan from "./pages/Settings/CurrentPlan/CurrentPlan";
@@ -63,101 +64,112 @@ function SearchScopedRoute({ page: Page }: { page: React.ComponentType }) {
 
 // 「前端」 in docs/specs/architecture.md says where the route of a new page goes, and
 // which `handle` it needs.
+//
+// The root's `errorElement` is for what `PageErrorBoundary` cannot catch: an error in
+// a loader or in the root's own element.
 const routes = createRoutesFromElements(
   <Route
     path={Env.frontendRootPath}
     element={<LoginCheckLayout />}
     errorElement={<PageError isWholeScreen />}
   >
-    <Route path="welcome" element={<Welcome />} />
-    <Route path="login" element={<Login />} />
-    <Route
-      loader={requireLogin}
-      // A 401 inside these pages already ends the login (ACCT-R5), so moving
-      // between them does not wait for another check.
-      shouldRevalidate={() => false}
-      HydrateFallback={LoginCheckScreen}
-    >
-      <Route path={settingsPagePath} element={<Settings />}>
-        <Route errorElement={<PageError />}>
-          <Route
-            path=""
-            handle={{ headerTitle: "帳號與設定" } satisfies SettingsPageHandle}
-            element={<Overview />}
-          />
-          <Route
-            path="user-info"
-            handle={{ headerTitle: "頭像與名字" } satisfies SettingsPageHandle}
-            element={<UserInfo />}
-          />
-          <Route
-            path="account-binding"
-            handle={{ headerTitle: "帳號綁定" } satisfies SettingsPageHandle}
-            element={<AccountBinding />}
-          />
-          <Route
-            path="current-plan"
-            handle={{ headerTitle: "付款與方案" } satisfies SettingsPageHandle}
-            element={<CurrentPlan />}
-          />
-          <Route
-            path="data-controls"
-            handle={{ headerTitle: "資料控制" } satisfies SettingsPageHandle}
-            element={<DataControls />}
-          />
-          <Route path="issue-report" element={<IssueReport />}></Route>
-        </Route>
-      </Route>
-      <Route path="" element={<Main />}>
-        <Route errorElement={<PageError />}>
-          <Route path="" element={<Dashboard />}></Route>
-          <Route path="market-index" element={<MarketIndexDetails />} />
-          <Route path="records" element={<SearchScopedRoute page={Records} />}></Route>
-          <Route path="records/trade/new" element={<TradeRecordCreateRoute />}></Route>
-          <Route
-            path="records/trade/:recordId/edit"
-            element={<TradeRecordEditRoute />}
-          ></Route>
-          <Route
-            path="records/cash-dividend/new"
-            element={<CashDividendRecordCreateRoute />}
-          ></Route>
-          <Route
-            path="records/cash-dividend/:recordId/edit"
-            element={<CashDividendRecordEditRoute />}
-          ></Route>
-          <Route path="market" element={<Market />}></Route>
-          <Route path="search" element={<Search />}></Route>
-          <Route path="market/:sid" element={<Details />} />
-          <Route path="market/holding/:sid" element={<Details />} />
-          <Route path="market/favorites/:sid" element={<Details />} />
-          <Route path="plans" element={<SearchScopedRoute page={Plans} />}></Route>
-          <Route path="plans/new" element={<TradePlanCreateRoute />}></Route>
-          <Route path="plans/:planId/edit" element={<TradePlanEditRoute />}></Route>
-          <Route path="earning-analysis" element={<EarningAnalysis />}></Route>
-          <Route path="handling-fee" element={<HandlingFee />}></Route>
-          <Route
-            path="handling-fee/discounts/new"
-            element={<HandlingFeeDiscountCreateRoute />}
-          ></Route>
-          <Route
-            path="handling-fee/discounts/:discountId/edit"
-            element={<HandlingFeeDiscountEditRoute />}
-          ></Route>
-        </Route>
-      </Route>
+    <Route element={<PageErrorBoundary isWholeScreen />}>
+      <Route path="welcome" element={<Welcome />} />
+      <Route path="login" element={<Login />} />
       <Route
-        path={`${adminPagePath}/*`}
-        element={
-          <React.Suspense fallback={<LoadingScreen />}>
-            <Admin />
-          </React.Suspense>
-        }
-      />
+        loader={requireLogin}
+        // A 401 inside these pages already ends the login (ACCT-R5), so moving
+        // between them does not wait for another check.
+        shouldRevalidate={() => false}
+        HydrateFallback={LoginCheckScreen}
+      >
+        <Route path={settingsPagePath} element={<Settings />}>
+          <Route element={<PageErrorBoundary />}>
+            <Route
+              path=""
+              handle={{ headerTitle: "帳號與設定" } satisfies SettingsPageHandle}
+              element={<Overview />}
+            />
+            <Route
+              path="user-info"
+              handle={{ headerTitle: "頭像與名字" } satisfies SettingsPageHandle}
+              element={<UserInfo />}
+            />
+            <Route
+              path="account-binding"
+              handle={{ headerTitle: "帳號綁定" } satisfies SettingsPageHandle}
+              element={<AccountBinding />}
+            />
+            <Route
+              path="current-plan"
+              handle={{ headerTitle: "付款與方案" } satisfies SettingsPageHandle}
+              element={<CurrentPlan />}
+            />
+            <Route
+              path="data-controls"
+              handle={{ headerTitle: "資料控制" } satisfies SettingsPageHandle}
+              element={<DataControls />}
+            />
+            <Route path="issue-report" element={<IssueReport />}></Route>
+          </Route>
+        </Route>
+        <Route path="" element={<Main />}>
+          <Route element={<PageErrorBoundary />}>
+            <Route path="" element={<Dashboard />}></Route>
+            <Route path="market-index" element={<MarketIndexDetails />} />
+            <Route
+              path="records"
+              element={<SearchScopedRoute page={Records} />}
+            ></Route>
+            <Route
+              path="records/trade/new"
+              element={<TradeRecordCreateRoute />}
+            ></Route>
+            <Route
+              path="records/trade/:recordId/edit"
+              element={<TradeRecordEditRoute />}
+            ></Route>
+            <Route
+              path="records/cash-dividend/new"
+              element={<CashDividendRecordCreateRoute />}
+            ></Route>
+            <Route
+              path="records/cash-dividend/:recordId/edit"
+              element={<CashDividendRecordEditRoute />}
+            ></Route>
+            <Route path="market" element={<Market />}></Route>
+            <Route path="search" element={<Search />}></Route>
+            <Route path="market/:sid" element={<Details />} />
+            <Route path="market/holding/:sid" element={<Details />} />
+            <Route path="market/favorites/:sid" element={<Details />} />
+            <Route path="plans" element={<SearchScopedRoute page={Plans} />}></Route>
+            <Route path="plans/new" element={<TradePlanCreateRoute />}></Route>
+            <Route path="plans/:planId/edit" element={<TradePlanEditRoute />}></Route>
+            <Route path="earning-analysis" element={<EarningAnalysis />}></Route>
+            <Route path="handling-fee" element={<HandlingFee />}></Route>
+            <Route
+              path="handling-fee/discounts/new"
+              element={<HandlingFeeDiscountCreateRoute />}
+            ></Route>
+            <Route
+              path="handling-fee/discounts/:discountId/edit"
+              element={<HandlingFeeDiscountEditRoute />}
+            ></Route>
+          </Route>
+        </Route>
+        <Route
+          path={`${adminPagePath}/*`}
+          element={
+            <React.Suspense fallback={<LoadingScreen />}>
+              <Admin />
+            </React.Suspense>
+          }
+        />
+      </Route>
+      <Route path="privacy-policy" element={<PrivacyPolicy />}></Route>
+      <Route path="terms-of-service" element={<TermsOfService />}></Route>
+      <Route path="*" element={<NotFound />} />
     </Route>
-    <Route path="privacy-policy" element={<PrivacyPolicy />}></Route>
-    <Route path="terms-of-service" element={<TermsOfService />}></Route>
-    <Route path="*" element={<NotFound />} />
   </Route>,
 );
 

@@ -15,10 +15,7 @@ interface Props {
   isWholeScreen?: boolean;
 }
 
-/**
- * The `errorElement` of routes: what PUB-R12 shows in place of a page that threw an
- * error. React Router logs the error to the console.
- */
+/** What PUB-R12 shows in place of a page that threw an error. */
 export default function PageError({ isWholeScreen = false }: Props) {
   const { pathname } = useLocation();
   return (

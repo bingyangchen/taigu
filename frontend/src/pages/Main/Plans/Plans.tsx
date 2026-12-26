@@ -1,4 +1,4 @@
-import React, { memo, useLayoutEffect, useState } from "react";
+import React, { memo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import {
@@ -14,12 +14,11 @@ import {
 } from "../../../components";
 import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
 import * as Icons from "../../../icons";
-import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
+import { useAppSelector } from "../../../redux/hooks";
 import {
   type AccountDataKind,
   useLoadStatus,
 } from "../../../redux/slices/LoadStatusSlice";
-import { updateHeaderTitle } from "../../../redux/slices/MainPageSlice";
 import type { TradePlan } from "../../../types";
 import Env from "../../../utils/env";
 import { sortTradePlansByGap } from "../../../utils/market";
@@ -32,7 +31,6 @@ const USED_DATA_KINDS: AccountDataKind[] = ["tradePlans", "tradeRecords"];
 function Plans() {
   const tradePlans = useAppSelector((state) => state.tradePlan.tradePlans);
   const sidStockInfoMap = useAppSelector((state) => state.stockInfo.sidStockInfoMap);
-  const dispatch = useAppDispatch();
   const loadStatus = useLoadStatus(USED_DATA_KINDS);
   const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const [searchParams] = useSearchParams();
@@ -44,13 +42,6 @@ function Plans() {
   );
   const [numberToShow, setNumberToShow] = useState(savedListView?.numberToShow ?? 15);
   useListViewSaving({ searchKeyword, numberToShow });
-
-  useLayoutEffect(() => {
-    dispatch(updateHeaderTitle(null));
-    return () => {
-      dispatch(updateHeaderTitle(null));
-    };
-  }, [dispatch]);
 
   const filteredAndSortedPlans = sortTradePlansByGap(
     tradePlans.filter((plan) => {

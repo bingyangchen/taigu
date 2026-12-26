@@ -550,7 +550,7 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
 - 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。
 - App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.ts`），關掉瀏覽器的連結與圖片選單，哪些選單關掉、為什麼只在 app 的頁面關掉，寫在這個檔案的註解。前台的頁面由 `Main` 呼叫，設定頁由 `Settings` 呼叫，後台的頁面由 `Admin.tsx` 的 `AdminShell` 呼叫，所以新增 app 的頁面時，要把頁面放在這三個元件底下。
 - 新增前台或 `/settings/` 底下的頁面時，在 `frontend/src/router.tsx` 依以下規則設定頁面的 route：
-  - 放在 `Main` 或 `Settings` 底下、有 `errorElement` 的那個 route 裡面。頁面出錯時，React Router 換掉離頁面最近、有 `errorElement` 的 route，包括這個 route 自己的 `element`，所以放對位置，側邊欄這類共用的部分才會留著（PUB-R12）。
+  - 放在 `Main` 或 `Settings` 底下、`element` 是 `PageErrorBoundary` 的那個 route 裡面，頁面出錯時，側邊欄這類共用的部分才會留著（PUB-R12）。
   - 頁面使用 `Settings` 共用的頁首時，在 `handle` 裡設定 `headerTitle`，頁首才會顯示頁面的名稱。名稱寫在 route 上，而不是由頁面自己寫入，因為頁面出錯時，頁首仍然要顯示頁面的名稱（PUB-R12）。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
   - `shouldUseWhiteMobileShell` 成立時加上 `main-page-white-shell-scroll`，背景是 `--color-bg-page`。

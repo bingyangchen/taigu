@@ -4,19 +4,21 @@
   display: flex;
   box-sizing: border-box;
   width: 100%;
-  min-height: var(--page-content-min-height, 100dvh);
-  padding: var(--space-400) var(--space-300);
+  height: calc(100dvh - var(--page-top-inset, 0px));
+  padding: var(--space-400) var(--space-300)
+    calc(var(--space-400) + var(--page-bottom-inset, 0px));
+
+  // On a phone held sideways, or with enlarged text, the message can be taller than
+  // the screen, and not every layout around it scrolls.
+  overflow: auto;
 
   &.whole_screen {
-    height: 100dvh;
     background-color: var(--color-bg-surface);
-
-    // The body does not scroll, and a phone held sideways can be too short.
-    overflow: auto;
   }
 
   @include ds.down(sm) {
-    padding: var(--space-300) var(--space-250);
+    padding: var(--space-300) var(--space-250)
+      calc(var(--space-300) + var(--page-bottom-inset, 0px));
   }
 }
 

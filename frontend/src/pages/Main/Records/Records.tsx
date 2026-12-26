@@ -1,4 +1,4 @@
-import React, { memo, useId, useLayoutEffect, useState } from "react";
+import React, { memo, useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import {
@@ -15,12 +15,11 @@ import {
 } from "../../../components";
 import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
 import * as Icons from "../../../icons";
-import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
+import { useAppSelector } from "../../../redux/hooks";
 import {
   type AccountDataKind,
   useLoadStatus,
 } from "../../../redux/slices/LoadStatusSlice";
-import { updateHeaderTitle } from "../../../redux/slices/MainPageSlice";
 import type { CashDividendRecord, TradeRecord } from "../../../types";
 import { getWeekdayName } from "../../../utils/date";
 import Env from "../../../utils/env";
@@ -38,7 +37,6 @@ function Records() {
   const cashDividendRecords = useAppSelector(
     (state) => state.cashDividend.cashDividendRecords,
   );
-  const dispatch = useAppDispatch();
   const loadStatus = useLoadStatus(USED_DATA_KINDS);
   const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
   const dayHeadingIdPrefix = useId();
@@ -51,13 +49,6 @@ function Records() {
   );
   const [numberToShow, setNumberToShow] = useState(savedListView?.numberToShow ?? 15);
   useListViewSaving({ searchKeyword, numberToShow });
-
-  useLayoutEffect(() => {
-    dispatch(updateHeaderTitle(null));
-    return () => {
-      dispatch(updateHeaderTitle(null));
-    };
-  }, [dispatch]);
 
   const getRecordTypeLabel = (record: TradeRecord | CashDividendRecord): string => {
     if (!Util.isTradeRecord(record)) return "股利";
