@@ -27,6 +27,8 @@ import Plans from "./pages/Main/Plans/Plans";
 import Records from "./pages/Main/Records/Records";
 import Search from "./pages/Main/Search/Search";
 import NotFound from "./pages/NotFound/NotFound";
+import PageError from "./pages/PageError/PageError";
+import PageErrorBoundary from "./pages/PageError/PageErrorBoundary";
 import PrivacyPolicy from "./pages/PrivacyPolicy/PrivacyPolicy";
 import AccountBinding from "./pages/Settings/AccountBinding/AccountBinding";
 import CurrentPlan from "./pages/Settings/CurrentPlan/CurrentPlan";
@@ -39,7 +41,11 @@ import TermsOfService from "./pages/TermsOfService/TermsOfService";
 import Welcome from "./pages/Welcome/Welcome";
 import Env from "./utils/env";
 import { requireLogin } from "./utils/loginCheck";
-import { adminPagePath, settingsPagePath } from "./utils/router";
+import {
+  adminPagePath,
+  type SettingsPageHandle,
+  settingsPagePath,
+} from "./utils/router";
 
 const Admin = React.lazy(() => import("./pages/Admin/Admin"));
 
@@ -57,7 +63,16 @@ function SearchScopedRoute({ page: Page }: { page: React.ComponentType }) {
 }
 
 const routes = createRoutesFromElements(
-  <Route path={Env.frontendRootPath} element={<LoginCheckLayout />}>
+  <Route
+    path={Env.frontendRootPath}
+    element={
+      <PageErrorBoundary isWholeScreen>
+        <LoginCheckLayout />
+      </PageErrorBoundary>
+    }
+    // An error in a loader, which no error boundary catches.
+    errorElement={<PageError isWholeScreen />}
+  >
     <Route path="welcome" element={<Welcome />} />
     <Route path="login" element={<Login />} />
     <Route
@@ -68,11 +83,31 @@ const routes = createRoutesFromElements(
       HydrateFallback={LoginCheckScreen}
     >
       <Route path={settingsPagePath} element={<Settings />}>
-        <Route path="" element={<Overview />}></Route>
-        <Route path="user-info" element={<UserInfo />}></Route>
-        <Route path="account-binding" element={<AccountBinding />}></Route>
-        <Route path="current-plan" element={<CurrentPlan />}></Route>
-        <Route path="data-controls" element={<DataControls />}></Route>
+        <Route
+          path=""
+          handle={{ headerTitle: "帳號與設定" } satisfies SettingsPageHandle}
+          element={<Overview />}
+        />
+        <Route
+          path="user-info"
+          handle={{ headerTitle: "頭像與名字" } satisfies SettingsPageHandle}
+          element={<UserInfo />}
+        />
+        <Route
+          path="account-binding"
+          handle={{ headerTitle: "帳號綁定" } satisfies SettingsPageHandle}
+          element={<AccountBinding />}
+        />
+        <Route
+          path="current-plan"
+          handle={{ headerTitle: "付款與方案" } satisfies SettingsPageHandle}
+          element={<CurrentPlan />}
+        />
+        <Route
+          path="data-controls"
+          handle={{ headerTitle: "資料控制" } satisfies SettingsPageHandle}
+          element={<DataControls />}
+        />
         <Route path="issue-report" element={<IssueReport />}></Route>
       </Route>
       <Route path="" element={<Main />}>

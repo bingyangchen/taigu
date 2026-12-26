@@ -24,6 +24,7 @@ import {
   type StepGuide,
   useInstallMethod,
 } from "../../utils/appInstall";
+import { CONTACT_EMAIL } from "../../utils/contact";
 import Env from "../../utils/env";
 import { useLegalPageLinkTarget } from "../../utils/mediaQuery";
 import DetailsCarousel from "./DetailsCarousel/DetailsCarousel";
@@ -490,7 +491,7 @@ export default function Welcome(): React.ReactElement {
               </Link>
             </li>
             <li>
-              <a href="mailto:taigu.tw@gmail.com">taigu.tw@gmail.com</a>
+              <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
             </li>
           </ul>
           <ul className={styles.social_links}>

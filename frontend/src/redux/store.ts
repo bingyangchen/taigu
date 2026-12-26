@@ -8,14 +8,12 @@ import loadStatusReducer from "./slices/LoadStatusSlice";
 import mainPageReducer from "./slices/MainPageSlice";
 import memoReducer from "./slices/MemoSlice";
 import planUpsellReducer from "./slices/PlanUpsellSlice";
-import settingsPageReducer from "./slices/SettingsPageSlice";
 import stockInfoReducer from "./slices/StockInfoSlice";
 import toastReducer from "./slices/ToastSlice";
 import tradePlanReducer from "./slices/TradePlanSlice";
 import tradeRecordReducer from "./slices/TradeRecordSlice";
 
 const appReducer = combineReducers({
-  settingsPage: settingsPageReducer,
   account: accountReducer,
   tradeRecord: tradeRecordReducer,
   cashDividend: fetchAllCashDividendReducer,

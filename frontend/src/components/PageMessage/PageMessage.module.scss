@@ -1,0 +1,74 @@
+@use "styles" as ds;
+
+// About half the message and a page header. It keeps the message around the middle of the
+// screen, or a little above it on a page without a header.
+$-message-center: 10rem;
+
+.main {
+  box-sizing: border-box;
+  width: 100%;
+
+  padding: max(var(--space-400), calc(50dvh - #{$-message-center})) var(--space-300)
+    var(--space-400);
+
+  @include ds.narrow-layout {
+    padding-bottom: var(--layout-narrow-page-end-clearance);
+  }
+
+  &.whole_screen {
+    display: flex;
+    height: 100dvh;
+    padding-block: var(--space-400);
+    background-color: var(--color-bg-surface);
+
+    // The body does not scroll, and a phone held sideways can be too short.
+    overflow: auto;
+  }
+
+  @include ds.down(sm) {
+    padding-inline: var(--space-250);
+  }
+}
+
+.content {
+  width: min(100%, 440px);
+  margin: auto;
+  text-align: center;
+}
+
+.label {
+  width: fit-content;
+  margin: 0 auto var(--space-200);
+  padding: var(--space-075) var(--space-150);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg-subtle);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  font-weight: var(--font-weight-semibold);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-snug);
+}
+
+.description {
+  margin: var(--space-200) 0 var(--space-400);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-relaxed);
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-150);
+
+  & > * {
+    flex: 0 1 160px;
+    white-space: nowrap;
+  }
+}

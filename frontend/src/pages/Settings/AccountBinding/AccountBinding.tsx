@@ -14,7 +14,6 @@ import RippleButton from "../../../components/Ripple/RippleButton";
 import * as Icons from "../../../icons";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { changeAccountBinding } from "../../../redux/slices/AccountSlice";
-import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
 import { COLORS } from "../../../styles/tokens";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
@@ -45,10 +44,6 @@ function AccountBinding() {
   // The binding below reads the query string after a request resolves, by which
   // time the URL may have changed.
   const searchParamsRef = useLatestRef(searchParams);
-
-  useLayoutEffect(() => {
-    dispatch(updateHeaderTitle("帳號綁定"));
-  }, [dispatch]);
 
   useLayoutEffect(() => {
     const bindAccount = async (): Promise<void> => {

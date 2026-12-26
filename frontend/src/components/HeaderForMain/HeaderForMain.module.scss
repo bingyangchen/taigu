@@ -6,8 +6,4 @@
   width: 100%;
   padding: 0 var(--space-150);
   z-index: var(--z-header);
-  & > .title {
-    font-size: var(--font-size-page-title);
-    padding: 0 var(--space-150);
-  }
 }

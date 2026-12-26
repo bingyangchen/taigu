@@ -26,6 +26,7 @@ import { makeWidthBelowQuery, useMediaQuery } from "../../utils/mediaQuery";
 import { adminPagePath } from "../../utils/router";
 import { useAppPageMenus } from "../../utils/useAppPageMenus";
 import NotFound from "../NotFound/NotFound";
+import PageErrorBoundary from "../PageError/PageErrorBoundary";
 import { isNotFound, LostAccessContext } from "./access";
 import styles from "./Admin.module.scss";
 import { LoadFailure } from "./components";
@@ -265,7 +266,9 @@ function AdminShell({
       </nav>
       <main className={styles.content} ref={contentRef}>
         <div className={styles.content_inner}>
-          <Outlet />
+          <PageErrorBoundary>
+            <Outlet />
+          </PageErrorBoundary>
         </div>
       </main>
     </div>

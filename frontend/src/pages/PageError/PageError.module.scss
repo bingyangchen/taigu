@@ -1,0 +1,14 @@
+.contact {
+  // Moves to the next line as a whole, like the clauses of ClauseText, and wraps
+  // inside itself only when enlarged text makes it wider than the screen.
+  display: inline-block;
+  overflow-wrap: anywhere;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+
+    // For copying the address where no mail app is set up.
+    user-select: text;
+  }
+}

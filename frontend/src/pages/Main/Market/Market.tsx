@@ -32,7 +32,6 @@ import {
   changeMarketPageSubpage,
   changeMarketSearchText,
   changeMarketSort,
-  updateHeaderTitle,
 } from "../../../redux/slices/MainPageSlice";
 import {
   fetchStockInfo,
@@ -510,7 +509,6 @@ function Market() {
   });
   const restartRefreshRef = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
-    dispatch(updateHeaderTitle(null));
     const { marketPageSubpageName: initialTab, refreshIntervalMs } =
       latestRenderRef.current;
     if (initialTab === "favorites") {
@@ -531,7 +529,7 @@ function Market() {
       clearInterval(timer);
       restartRefreshRef.current = null;
     };
-  }, [dispatch, latestRenderRef]);
+  }, [latestRenderRef]);
   useMarketRefreshAfterRestore(() => restartRefreshRef.current?.());
 
   // The favorites that a retry loads after the page opened come without prices.

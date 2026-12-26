@@ -1,19 +1,11 @@
-import { memo, useLayoutEffect, useState } from "react";
+import { memo, useState } from "react";
 
 import { BeautifulBlock, BeautifulRow } from "../../../components";
-import { useAppDispatch } from "../../../redux/hooks";
-import { updateHeaderTitle } from "../../../redux/slices/SettingsPageSlice";
 import type { TradeRecordSyncResponse } from "../../../types";
 import Api from "../../../utils/api";
 import styles from "./DataControls.module.scss";
 
 function DataControls() {
-  const dispatch = useAppDispatch();
-
-  useLayoutEffect(() => {
-    dispatch(updateHeaderTitle("資料控制"));
-  }, [dispatch]);
-
   return (
     <div className={styles.main}>
       <BeautifulBlock title="交易紀錄">

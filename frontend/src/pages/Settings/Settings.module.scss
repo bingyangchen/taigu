@@ -32,7 +32,7 @@ $-body-max-width: 720px;
     @include ds.narrow-layout {
       height: 100dvh;
       min-height: 100dvh;
-      overflow: hidden;
+      overflow: auto;
 
       & > .body {
         width: 100%;
