@@ -34,7 +34,9 @@ export const fetchAllDiscounts = createAsyncThunk(
 
 export const createDiscount = createAsyncThunk(
   "handlingFeeDiscount/createDiscount",
-  async (requestBody: CreateHandlingFeeDiscountRequestBody) => {
+  async (
+    requestBody: CreateHandlingFeeDiscountRequestBody,
+  ): Promise<HandlingFeeDiscount> => {
     const response = await Api.sendRequest(
       "handling-fee/discount",
       "post",
@@ -46,7 +48,9 @@ export const createDiscount = createAsyncThunk(
 
 export const updateDiscount = createAsyncThunk(
   "handlingFeeDiscount/updateDiscount",
-  async (requestBody: UpdateHandlingFeeDiscountRequestBody) => {
+  async (
+    requestBody: UpdateHandlingFeeDiscountRequestBody,
+  ): Promise<HandlingFeeDiscount> => {
     const response = await Api.sendRequest(
       `handling-fee/discount/${requestBody.id}`,
       "put",
