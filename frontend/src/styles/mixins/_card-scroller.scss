@@ -1,9 +1,6 @@
 // The scroll container of a card with rounded corners, whose scrollbar stays inside
 // the card as 「版面」 in ui-guidelines.md asks.
 @mixin card-scroller($radius) {
-  // Positioned, so it clips the absolutely positioned elements in its rows, such as
-  // visually hidden text; otherwise they would stretch the page past the window.
-  position: relative;
   overflow: hidden auto;
 
   // Rounds the rows and the scrollbar to the card's corners.
