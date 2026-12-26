@@ -64,8 +64,8 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
     null,
   );
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const listboxId = useId();
-  const getOptionId = (index: number): string => `${listboxId}-option-${index}`;
+  const optionIdPrefix = useId();
+  const getOptionId = (index: number): string => `${optionIdPrefix}-${index}`;
   const scrollIntoViewAfterCommit = useScrollIntoViewAfterCommit();
 
   // The search responses arrive after later keystrokes, so they compare their keyword
@@ -179,7 +179,7 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   );
 
   const results = !hasResults ? null : (
-    <div className={styles.result} id={listboxId} role="listbox" aria-label="搜尋結果">
+    <div className={styles.result} role="listbox" aria-label="搜尋結果">
       {searchResults.map((stockInfo, index) => {
         return (
           <div

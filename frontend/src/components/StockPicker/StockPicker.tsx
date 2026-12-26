@@ -95,7 +95,6 @@ export default function StockPicker(props: Props) {
   const reportedPendingKeywordRef = useRef("");
   const baseId = useId();
   const inputId = `${baseId}-input`;
-  const listboxId = `${baseId}-listbox`;
   const messageId = `${baseId}-message`;
 
   // Timers, search responses and the callbacks that run after a commit read the
@@ -213,7 +212,7 @@ export default function StockPicker(props: Props) {
     state.isOpen &&
     !state.isListDismissed &&
     (!isKeywordEmpty || suggestedOptions.length > 0);
-  const getOptionId = (index: number): string => `${listboxId}-option-${index}`;
+  const getOptionId = (index: number): string => `${baseId}-option-${index}`;
   const activeOptionId =
     state.highlightedIndex < 0 ? undefined : getOptionId(state.highlightedIndex);
   const scrollIntoViewAfterCommit = useScrollIntoViewAfterCommit();
@@ -326,7 +325,7 @@ export default function StockPicker(props: Props) {
     options: SuggestedStock[],
     title?: string,
   ): React.ReactNode => {
-    const titleId = `${listboxId}-title`;
+    const titleId = `${baseId}-title`;
     return (
       <>
         {title && (
@@ -336,7 +335,6 @@ export default function StockPicker(props: Props) {
         )}
         <div
           className={styles.results}
-          id={listboxId}
           role="listbox"
           aria-labelledby={title ? titleId : undefined}
           aria-label={title ? undefined : "搜尋結果"}
