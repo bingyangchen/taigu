@@ -6,7 +6,6 @@ import { beforeEach, expect, test, vi } from "vitest";
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import { createRecord } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
-import { COLORS } from "../../../styles/tokens";
 import { STANDARD_ACCOUNT } from "../../../testing/account";
 import {
   makeDelistedQuote,
@@ -380,18 +379,23 @@ test("[HOLD-R9.1] shares the market value between two holdings", async () => {
   ]);
 });
 
-test("rounds the market value in the portfolio's tooltip to whole dollars", async () => {
+test("[HOLD-R9.6] rounds the market value and the share in the portfolio's tooltip", async () => {
   renderAppWithRecords("/", {
     viewport: DESKTOP,
-    tradeRecords: [trade("2024-01-02", "2330", 45, 333)],
-    quotes: { "2330": makeQuote("2330", 45.35) },
+    tradeRecords: [
+      trade("2024-01-02", "2330", 45, 333),
+      trade("2024-01-02", "0050", 90, 1000),
+    ],
+    quotes: { "2330": makeQuote("2330", 45.35), "0050": makeQuote("0050", 90) },
   });
   await waitForMainToLoad();
 
   const { series, tooltip } = getChartOption(portfolioCard());
-  const [block] = (series as PieSeriesOption[])[0].data as { value: number }[];
+  const blocks = (series as PieSeriesOption[])[0].data as { name: string }[];
   const { formatter } = tooltip as { formatter: (params: unknown) => string };
-  expect(formatter(block)).toBe("2330<br/>市值: $15,102<br/>占比: 100.00%");
+  expect(formatter(blocks.find(({ name }) => name === "2330"))).toBe(
+    "2330<br/>市值: $15,102<br/>占比: 14.37%",
+  );
 });
 
 test("[HOLD-R9.2] shows -- and no blocks when no holding has a price", async () => {
@@ -403,11 +407,7 @@ test("[HOLD-R9.2] shows -- and no blocks when no holding has a price", async () 
   await waitForMainToLoad();
 
   expect(getByCombinedText("目前市值--", portfolioCard())).toBeVisible();
-  const [series] = getChartOption(portfolioCard()).series as PieSeriesOption[];
-  expect(series.data).toEqual([
-    { value: 1, itemStyle: { color: COLORS.borderDefault } },
-  ]);
-  expect(series.silent).toBe(true);
+  expect(within(portfolioCard()).queryByTestId("chart")).not.toBeInTheDocument();
 });
 
 test("[HOLD-R9.4] adds up only the holdings that have a price", async () => {

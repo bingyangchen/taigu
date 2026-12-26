@@ -14,32 +14,36 @@ export default function MarketValuePieChart({
   sidMarketValueMap,
   totalMarketValue,
 }: Props) {
+  if (!totalMarketValue) return <EmptyRing />;
   return (
     <Chart
-      option={
-        totalMarketValue !== null && totalMarketValue > 0
-          ? makeMarketValuePieChartOption(sidMarketValueMap, totalMarketValue)
-          : EMPTY_RING_OPTION
-      }
+      option={makeMarketValuePieChartOption(sidMarketValueMap, totalMarketValue)}
       style={{ height: "100%", width: "100%" }}
     />
   );
 }
 
-const RING_RADIUS = ["65%", "95%"];
+// In percent of the largest circle that fits, as ECharts measures a pie's radius.
+const INNER_RADIUS = 65;
+const OUTER_RADIUS = 95;
 
-// HOLD-R9.2: holdings without a price yet draw the ring with no blocks.
-const EMPTY_RING_OPTION: EChartsOption = {
-  series: [
-    {
-      type: "pie",
-      radius: RING_RADIUS,
-      silent: true,
-      label: { show: false },
-      data: [{ value: 1, itemStyle: { color: COLORS.chartTrack } }],
-    },
-  ],
-};
+/**
+ * The pie's ring with no blocks, for holdings without a price yet (HOLD-R9.2). The chart
+ * does not draw it: ECharts merges a new option into the last one, so the blocks would
+ * keep the ring's settings, and `notMerge` would close an open tooltip (HOLD-R9.7).
+ */
+function EmptyRing() {
+  return (
+    <svg viewBox="-100 -100 200 200" width="100%" height="100%" aria-hidden="true">
+      <circle
+        r={(INNER_RADIUS + OUTER_RADIUS) / 2}
+        fill="none"
+        stroke={COLORS.chartTrack}
+        strokeWidth={OUTER_RADIUS - INNER_RADIUS}
+      />
+    </svg>
+  );
+}
 
 function makeMarketValuePieChartOption(
   sidMarketValueMap: Props["sidMarketValueMap"],
@@ -54,17 +58,14 @@ function makeMarketValuePieChartOption(
       trigger: "item",
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       formatter: (params: any) => {
-        const percentage =
-          totalMarketValue > 0
-            ? ((params.value / totalMarketValue) * 100).toFixed(2)
-            : "0.00";
+        const percentage = ((params.value / totalMarketValue) * 100).toFixed(2);
         return `${params.name}<br/>市值: $${roundAmount(params.value).toLocaleString()}<br/>占比: ${percentage}%`;
       },
     },
     series: [
       {
         type: "pie",
-        radius: RING_RADIUS,
+        radius: [`${INNER_RADIUS}%`, `${OUTER_RADIUS}%`],
         padAngle: 5,
         avoidLabelOverlap: false,
         itemStyle: { borderRadius: 10 },
