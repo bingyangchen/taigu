@@ -1,7 +1,7 @@
 import { type DOMAttributes, type TouchEvent, useRef, useState } from "react";
 
 import { DRAG_MIN_DISTANCE } from "../../../utils/touch";
-import type { SwitchDirection } from "./useStockSwitching";
+import type { StockSwitching, SwitchDirection } from "./useStockSwitching";
 
 export type SwipeHandlers = Pick<
   DOMAttributes<HTMLElement>,
@@ -21,8 +21,9 @@ interface Swipe {
 const SWITCHING_THRESHOLD = 85;
 
 /** Follows the horizontal swipes that switch stocks (STOCK-R16). */
-export function useStockSwipe(onSwipe: (direction: SwitchDirection) => void): {
-  swipeHandlers: SwipeHandlers;
+export function useStockSwipe(switching: StockSwitching | null): {
+  /** Undefined at the URL that comes from no list. */
+  swipeHandlers: SwipeHandlers | undefined;
 
   /** Where lifting the finger now would switch to. */
   pendingDirection: SwitchDirection | null;
@@ -34,6 +35,8 @@ export function useStockSwipe(onSwipe: (direction: SwitchDirection) => void): {
   // The swipe that the fingers on the screen are making, or null while they make none.
   // In a ref, so that only a change of direction renders the page again.
   const swipeRef = useRef<Swipe | null>(null);
+
+  if (!switching) return { swipeHandlers: undefined, pendingDirection: null };
 
   const handleTouchStart = (event: TouchEvent<HTMLElement>): void => {
     const { clientX: startX, clientY: startY } = event.touches[0];
@@ -62,6 +65,7 @@ export function useStockSwipe(onSwipe: (direction: SwitchDirection) => void): {
     let direction: SwitchDirection | null = null;
     if (diffX <= -SWITCHING_THRESHOLD) direction = "next";
     else if (diffX >= SWITCHING_THRESHOLD) direction = "previous";
+    if (direction && !switching.canSwitch[direction]) direction = null;
     swipe.direction = direction;
     setPendingDirection(direction);
   };
@@ -74,7 +78,7 @@ export function useStockSwipe(onSwipe: (direction: SwitchDirection) => void): {
   const handleTouchEnd = (): void => {
     const direction = swipeRef.current?.direction;
     endSwipe();
-    if (direction) onSwipe(direction);
+    if (direction) switching.switchStock(direction);
   };
 
   return {

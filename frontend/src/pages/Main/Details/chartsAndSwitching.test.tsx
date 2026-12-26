@@ -26,6 +26,7 @@ import {
   type Viewport,
 } from "../../../testing/viewport";
 import type { StockInfo, TradeRecord } from "../../../types";
+import pageStyles from "./Details.module.scss";
 import priceStyles from "./PriceSection.module.scss";
 
 const NAMES: Record<string, string> = {
@@ -441,12 +442,17 @@ async function swipe(
   from: ScreenPoint,
   to: ScreenPoint,
 ): Promise<void> {
+  dragTo(element, from, to);
+  fireEvent.touchEnd(element, makeTouchInit(to));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+}
+
+/** Leaves the finger on the screen. */
+function dragTo(element: Element, from: ScreenPoint, to: ScreenPoint): void {
   fireEvent.touchStart(element, makeTouchInit(from));
   // A browser reports the finger along the way; the first move sets the direction.
   fireEvent.touchMove(element, makeTouchInit([from[0] - 15, from[1]]));
   fireEvent.touchMove(element, makeTouchInit(to));
-  fireEvent.touchEnd(element, makeTouchInit(to));
-  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
 const swipeLeftOutsideCharts = (): Promise<void> =>
@@ -474,6 +480,22 @@ test("[STOCK-R16.2] stays on the last stock", async () => {
 
   expect(getCurrentPath()).toBe("/market/holding/2317");
   expect(screen.getByRole("heading", { level: 1, name: "鴻海" })).toBeVisible();
+});
+
+test("points only where lifting the finger switches to", async () => {
+  await showHolding("2317", PHONE_PORTRAIT);
+  const heading = screen.getByRole("heading", { level: 1 });
+  const getPointedSides = (): string[] =>
+    ["left", "right"].filter(
+      (side) =>
+        document.querySelector(`.${pageStyles[side]}.${pageStyles.active}`) !== null,
+    );
+
+  dragTo(heading, [300, 200], [200, 200]);
+  expect(getPointedSides()).toEqual([]);
+
+  dragTo(heading, [200, 200], [300, 200]);
+  expect(getPointedSides()).toEqual(["left"]);
 });
 
 test("[STOCK-R16.4] swipes and uses 上一檔 on a wide touch screen", async () => {

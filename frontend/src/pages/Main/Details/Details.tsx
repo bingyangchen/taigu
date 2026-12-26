@@ -39,9 +39,7 @@ function Details() {
     (rootState) => rootState.stockInfo.sidStockInfoMap[sid]?.name,
   );
   const switching = useStockSwitching(sid);
-  const { swipeHandlers, pendingDirection } = useStockSwipe((direction) =>
-    switching?.switchStock(direction),
-  );
+  const { swipeHandlers, pendingDirection } = useStockSwipe(switching);
   const hasSwitched = useHasChanged(sid);
   const headingRef = useRef<HTMLHeadingElement>(null);
   return (
@@ -69,7 +67,7 @@ function Details() {
         sid={sid}
         headingRef={headingRef}
         isEntering={!hasSwitched}
-        swipeHandlers={switching ? swipeHandlers : undefined}
+        swipeHandlers={swipeHandlers}
       />
       <div
         className={`${styles.switch_hint} ${styles.left} ${
