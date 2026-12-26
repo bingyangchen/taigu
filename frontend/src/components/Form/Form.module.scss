@@ -3,18 +3,6 @@
   height: calc(100% - env(keyboard-inset-height));
   border-radius: var(--radius-xl);
   padding: var(--space-150) var(--space-200);
-  & > .header {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    padding: var(--space-150) 0;
-    & > h1 {
-      font-size: var(--font-size-xl);
-      font-weight: var(--font-weight-regular);
-      margin: 0;
-      padding: 0 var(--space-100);
-    }
-  }
   & > .body {
     display: flex;
     flex-direction: column;

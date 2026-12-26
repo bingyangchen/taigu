@@ -202,7 +202,6 @@ function UserInfo() {
               {shouldBlinkAvatarInput && <div className={styles.blinkOverlay} />}
               <LabeledInputV2
                 title="頭像位置"
-                type="text"
                 value={avatarUrl}
                 error={isShowingErrors ? avatarUrlProblem : null}
                 inputRef={avatarInputRef}
@@ -212,7 +211,6 @@ function UserInfo() {
             </div>
             <LabeledInputV2
               title="名字"
-              type="text"
               value={username}
               error={isShowingErrors ? usernameProblem : null}
               inputRef={usernameInputRef}

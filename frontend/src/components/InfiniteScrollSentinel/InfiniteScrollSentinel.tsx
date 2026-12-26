@@ -2,16 +2,17 @@ import React, { useEffect, useRef } from "react";
 
 import styles from "./InfiniteScrollSentinel.module.scss";
 
+// Loads the next page before the reader reaches the end of the list.
+const PRELOAD_MARGIN = "360px 0px";
+
 interface Props {
   hasMore: boolean;
   onLoadMore: () => void;
-  rootMargin?: string;
 }
 
 export default function InfiniteScrollSentinel({
   hasMore,
   onLoadMore,
-  rootMargin = "360px 0px",
 }: Props): React.ReactElement | null {
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -28,12 +29,12 @@ export default function InfiniteScrollSentinel({
       ([entry]) => {
         if (entry.isIntersecting) onLoadMore();
       },
-      { rootMargin, threshold: 0 },
+      { rootMargin: PRELOAD_MARGIN, threshold: 0 },
     );
 
     observer.observe(sentinelElement);
     return () => observer.disconnect();
-  }, [hasMore, onLoadMore, rootMargin]);
+  }, [hasMore, onLoadMore]);
 
   if (!hasMore) return null;
 

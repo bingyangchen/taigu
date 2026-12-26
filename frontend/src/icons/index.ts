@@ -16,8 +16,6 @@ export { default as IconDownload } from "./IconDownload";
 export { default as IconEnvelope } from "./IconEnvelope";
 export { default as IconExclamation } from "./IconExclamation";
 export { default as IconExit } from "./IconExit";
-export { default as IconEye } from "./IconEye";
-export { default as IconEyeSlash } from "./IconEyeSlash";
 export { default as IconFacebook } from "./IconFacebook";
 export { default as IconFullScreen } from "./IconFullScreen";
 export { default as IconHeart } from "./IconHeart";

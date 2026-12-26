@@ -13,13 +13,11 @@ interface Props {
   options: SegmentedControlOption[];
   value: string;
   onChange: React.Dispatch<string>;
-  className?: string;
   optionWidth?: string;
   variant?: "subtle" | "floating";
 }
 
 export default function SegmentedControl({
-  className = "",
   label,
   onChange,
   optionWidth = "65px",
@@ -34,7 +32,7 @@ export default function SegmentedControl({
 
   return (
     <Tabs.Root
-      className={`${styles.main} ${styles[variant]} ${className}`}
+      className={`${styles.main} ${styles[variant]}`}
       value={value}
       onValueChange={onChange}
     >

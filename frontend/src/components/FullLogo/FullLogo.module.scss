@@ -1,8 +1,10 @@
 .main {
-  height: 38px;
   & > .logo {
     height: 100%;
     object-fit: cover;
+  }
+  &.s {
+    height: 38px;
   }
   &.m {
     height: 45px;

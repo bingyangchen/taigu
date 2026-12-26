@@ -130,7 +130,7 @@ function Overview() {
             </div>
           </BeautifulRow>
           <BeautifulRow onClick={() => openSubpage("data-controls")}>
-            <div className={`${styles.row_inner} ${styles.terms_of_service}`}>
+            <div className={styles.row_inner}>
               <Icons.IconDatabaseManagement sideLength="16px" />
               資料控制
             </div>
@@ -155,7 +155,7 @@ function Overview() {
               window.open(`${Env.frontendRootPath}privacy-policy`, legalLinkTarget)
             }
           >
-            <div className={`${styles.row_inner} ${styles.privacy_policy}`}>
+            <div className={styles.row_inner}>
               <Icons.IconIncognito sideLength="16px" />
               隱私權政策
             </div>
@@ -165,13 +165,13 @@ function Overview() {
               window.open(`${Env.frontendRootPath}terms-of-service`, legalLinkTarget)
             }
           >
-            <div className={`${styles.row_inner} ${styles.terms_of_service}`}>
+            <div className={styles.row_inner}>
               <Icons.IconTermsInfo sideLength="16px" />
               服務條款
             </div>
           </BeautifulRow>
           <BeautifulRow onClick={handleClickIssueReport}>
-            <div className={`${styles.row_inner} ${styles.issue_report}`}>
+            <div className={styles.row_inner}>
               <Icons.IconExclamation sideLength="16px" />
               問題回報
             </div>

@@ -22,20 +22,9 @@
     }
   }
   @media (hover: hover) {
-    &:hover:not(:disabled, .focused) {
+    &:hover:not(.focused) {
       border-color: var(--color-border-strong);
     }
-  }
-  &:disabled::before {
-    content: "";
-    position: absolute;
-    top: -8px;
-    left: -1px;
-    width: calc(100% + 2px);
-    height: calc(100% + 10px);
-    z-index: 1;
-    background-color: var(--color-bg-frosted);
-    cursor: not-allowed;
   }
   & > legend {
     position: absolute;
@@ -66,8 +55,5 @@
     letter-spacing: inherit;
     background-color: transparent;
     outline: none;
-    &:disabled {
-      cursor: not-allowed;
-    }
   }
 }
