@@ -94,8 +94,6 @@ export default function StockPicker(props: Props) {
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reportedPendingKeywordRef = useRef("");
   const baseId = useId();
-  const inputId = `${baseId}-input`;
-  const listboxId = `${baseId}-listbox`;
   const messageId = `${baseId}-message`;
 
   // Timers, search responses and the callbacks that run after a commit read the
@@ -213,7 +211,7 @@ export default function StockPicker(props: Props) {
     state.isOpen &&
     !state.isListDismissed &&
     (!isKeywordEmpty || suggestedOptions.length > 0);
-  const getOptionId = (index: number): string => `${listboxId}-option-${index}`;
+  const getOptionId = (index: number): string => `${baseId}-option-${index}`;
   const activeOptionId =
     state.highlightedIndex < 0 ? undefined : getOptionId(state.highlightedIndex);
   const scrollIntoViewAfterCommit = useScrollIntoViewAfterCommit();
@@ -326,7 +324,7 @@ export default function StockPicker(props: Props) {
     options: SuggestedStock[],
     title?: string,
   ): React.ReactNode => {
-    const titleId = `${listboxId}-title`;
+    const titleId = `${baseId}-title`;
     return (
       <>
         {title && (
@@ -336,7 +334,6 @@ export default function StockPicker(props: Props) {
         )}
         <div
           className={styles.results}
-          id={listboxId}
           role="listbox"
           aria-labelledby={title ? titleId : undefined}
           aria-label={title ? undefined : "搜尋結果"}
@@ -422,7 +419,6 @@ export default function StockPicker(props: Props) {
             type="button"
             ref={changeButtonRef}
             className={styles.selected_stock}
-            aria-label={`已選股票：${selectedStock.name ?? selectedStock.sid}，證券代號 ${selectedStock.sid}。更換股票`}
             onClick={handleChangeStock}
             onFocus={() => setState({ isFocused: true })}
             onBlur={() => setState({ isFocused: false })}
@@ -437,15 +433,11 @@ export default function StockPicker(props: Props) {
           </button>
         ) : (
           <input
-            id={inputId}
             ref={inputRef}
-            aria-autocomplete="list"
-            aria-controls={isListVisible ? listboxId : undefined}
             aria-expanded={isListVisible}
             aria-label="股票"
             aria-activedescendant={activeOptionId}
             aria-describedby={message ? messageId : undefined}
-            aria-invalid={message ? true : undefined}
             role="combobox"
             type="search"
             inputMode="search"

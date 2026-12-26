@@ -64,8 +64,8 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
     null,
   );
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const listboxId = useId();
-  const getOptionId = (index: number): string => `${listboxId}-option-${index}`;
+  const optionIdPrefix = useId();
+  const getOptionId = (index: number): string => `${optionIdPrefix}-${index}`;
   const scrollIntoViewAfterCommit = useScrollIntoViewAfterCommit();
 
   // The search responses arrive after later keystrokes, so they compare their keyword
@@ -166,8 +166,6 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
       autoFocus
       size="l"
       role="combobox"
-      aria-autocomplete="list"
-      aria-controls={hasResults ? listboxId : undefined}
       aria-expanded={hasResults}
       aria-activedescendant={activeOptionId}
       onKeyDown={handleSearchKeyDown}
@@ -181,7 +179,7 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   );
 
   const results = !hasResults ? null : (
-    <div className={styles.result} id={listboxId} role="listbox" aria-label="搜尋結果">
+    <div className={styles.result} role="listbox" aria-label="搜尋結果">
       {searchResults.map((stockInfo, index) => {
         return (
           <div
@@ -190,7 +188,6 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
             key={stockInfo.sid}
             role="option"
             aria-selected={index === highlightedIndex}
-            tabIndex={-1}
             onMouseDown={(event) => event.preventDefault()}
             // Not mouseenter: it also fires when an arrow key scrolls a row under a
             // still pointer, which would take the highlight away.
@@ -271,7 +268,12 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
 
 function getRowClassName(stockInfo: StockInfo, isHighlighted: boolean): string {
   const direction = getDailyDirection(stockInfo);
-  const priceClassName =
-    direction > 0 ? styles.red : direction < 0 ? styles.green : styles.gray;
-  return `${styles.row} ${priceClassName} ${isHighlighted ? styles.highlighted : ""}`;
+  return [
+    styles.row,
+    direction > 0 && styles.red,
+    direction < 0 && styles.green,
+    isHighlighted && styles.highlighted,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

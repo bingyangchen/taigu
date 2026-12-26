@@ -85,9 +85,6 @@ $top-corner-radius: 28px;
       opacity: 0;
       transition: opacity var(--duration-fast) var(--ease-standard);
       content: "";
-      @media (prefers-reduced-motion: reduce) {
-        transition: none;
-      }
     }
 
     // Only links: the current tab is not one, so pressing it does nothing. On a

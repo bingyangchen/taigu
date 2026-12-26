@@ -6,7 +6,6 @@ export interface Viewport {
   height: number;
   canHover?: boolean;
   isPWA?: boolean;
-  prefersReducedMotion?: boolean;
 }
 
 interface Registration {
@@ -20,9 +19,6 @@ const FEATURE_PATTERN = /^\((width|height) (<|>=) (\d+)px\)$/u;
 function evaluateFeature(feature: string, viewport: Viewport): boolean {
   if (feature === "(hover: hover)") return viewport.canHover ?? true;
   if (feature === "(display-mode: standalone)") return viewport.isPWA ?? false;
-  if (feature === "(prefers-reduced-motion: reduce)") {
-    return viewport.prefersReducedMotion ?? false;
-  }
   const match = FEATURE_PATTERN.exec(feature);
   if (!match) throw new Error(`The test viewport cannot evaluate ${feature}`);
   const [, dimension, operator, pixels] = match;

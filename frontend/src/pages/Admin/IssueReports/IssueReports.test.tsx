@@ -170,7 +170,7 @@ test("[ADMIN-R13.1] marks a report as handled", async () => {
   answerMark(backend, reports[0], {
     body: { report: { ...reports[0], is_handled: true }, unhandled_count: 2 },
   });
-  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報，未處理 3 則");
+  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報3");
 
   const top = await findItem("user3@example.com");
   await user.click(within(top).getByRole("button", { name: "標記為已處理" }));
@@ -178,7 +178,7 @@ test("[ADMIN-R13.1] marks a report as handled", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent("已標記為已處理。");
   expect(top).not.toBeInTheDocument();
   expect(getItems()).toHaveLength(2);
-  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報，未處理 2 則");
+  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報2");
   expect(
     backend.requestsTo("post", `admin/issue-reports/${reports[0].id}/handled`)[0].body,
   ).toEqual({ is_handled: "true" });
@@ -201,7 +201,7 @@ test("[ADMIN-R13.2] marks a handled report as unhandled again", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent("已改回未處理。");
   expect(getCheckButton(item)).toHaveAccessibleName("標記為已處理");
   expect(getCheckButton(item)).not.toHaveClass(styles.checked);
-  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報，未處理 3 則");
+  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報3");
 });
 
 test("[ADMIN-R13.4] keeps the report when the backend cannot be reached", async () => {
@@ -218,7 +218,7 @@ test("[ADMIN-R13.4] keeps the report when the backend cannot be reached", async 
   expect(item).toBeInTheDocument();
   expect(getCheckButton(item)).toHaveAccessibleName("標記為已處理");
   expect(getCheckButton(item)).not.toHaveClass(styles.checked);
-  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報，未處理 2 則");
+  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報2");
 });
 
 test("[ADMIN-R13.6] ignores a second click before the backend answers", async () => {
@@ -260,7 +260,7 @@ test("[ADMIN-R13.7] empties the list and the count with the last unhandled repor
   answerMark(backend, report, {
     body: { report: { ...report, is_handled: true }, unhandled_count: 0 },
   });
-  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報，未處理 1 則");
+  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報1");
 
   await user.click(screen.getByRole("button", { name: "標記為已處理" }));
 

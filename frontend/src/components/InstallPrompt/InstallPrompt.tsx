@@ -1,12 +1,4 @@
-import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
-import React, {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 import * as Icons from "../../icons";
 import {
@@ -32,7 +24,6 @@ const TITLE = "安裝 Taigu";
 // The body keeps CJK words whole (`word-break: keep-all`), and Safari then wraps only
 // at spaces, so a narrow prompt wraps the body only where the two clauses meet.
 const BODY_CLAUSES = ["像 App 一樣直接開啟，", "不用經過瀏覽器。"] as const;
-const BODY = BODY_CLAUSES.join("");
 
 // How far a swipe toward the nearest edge goes before it closes the prompt.
 const SWIPE_CLOSE_DISTANCE = 32;
@@ -57,7 +48,6 @@ export default function InstallPrompt({
   const isLoadingScreenShown = useIsLoadingScreenShown();
   const [phase, setPhase] = useState<Phase>("hidden");
   const [shownGuide, setShownGuide] = useState<StepGuide | null>(null);
-  const [hasAnnounced, setHasAnnounced] = useState(false);
   // Set when the step guide closes, so focus goes back to the 「安裝」 that opened it.
   const [shouldFocusInstall, setShouldFocusInstall] = useState(false);
 
@@ -71,26 +61,13 @@ export default function InstallPrompt({
     isLoadingScreenShown;
   const shouldShow = isOnNavigationPage && isOffered && !isCovered;
 
-  // With reduced motion the prompt goes at once instead of sliding out.
-  const leave = useCallback((): void => {
-    setPhase(
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "hidden"
-        : "leaving",
-    );
-  }, []);
-
   // Another page replaces this one at once, so the prompt goes without its animation.
   if (!isOnNavigationPage && phase !== "hidden") setPhase("hidden");
 
   useEffect(() => {
-    if (shouldShow && phase !== "shown") {
-      setPhase("shown");
-      setHasAnnounced(true);
-    } else if (!shouldShow && phase === "shown") {
-      leave();
-    }
-  }, [shouldShow, phase, leave]);
+    if (shouldShow && phase !== "shown") setPhase("shown");
+    else if (!shouldShow && phase === "shown") setPhase("leaving");
+  }, [shouldShow, phase]);
 
   const handleInstall = (): void => {
     if (method.kind === "direct") void promptDirectInstall();
@@ -116,10 +93,6 @@ export default function InstallPrompt({
           onNeverShow={turnOffInstallPrompt}
         />
       )}
-      {/* Read once, not again each time the prompt comes back from hiding. */}
-      <VisuallyHidden.Root aria-live="polite">
-        {hasAnnounced && isOffered ? `${TITLE}：${BODY}` : ""}
-      </VisuallyHidden.Root>
       {shownGuide && (
         <InstallGuide
           guide={shownGuide}

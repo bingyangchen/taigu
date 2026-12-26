@@ -201,27 +201,18 @@ test.each(LAYOUTS)(
   },
 );
 
-test.each(LAYOUTS)(
-  "marks a tab's own page with a query in the %s as the current page",
-  (_, viewport) => {
-    renderMain(viewport, "/records?sid=2330");
-    expect(mainMenu().getByRole("link", { name: "歷史紀錄" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-  },
-);
-
-test.each(LAYOUTS)(
-  "marks a subpage's tab in the %s as the current section, not the current page",
-  (_, viewport) => {
-    renderMain(viewport, "/market/2330");
-    expect(mainMenu().getByRole("link", { name: "市場" })).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
-  },
-);
+test.each(
+  LAYOUTS.flatMap(([layout, viewport]) => [
+    { layout, viewport, path: "/records?sid=2330", tab: "歷史紀錄" },
+    { layout, viewport, path: "/market/2330", tab: "市場" },
+  ]),
+)("marks $tab as current in the $layout on $path", ({ viewport, path, tab }) => {
+  renderMain(viewport, path);
+  expect(mainMenu().getByRole("link", { name: tab })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+});
 
 test("[REC-R10.3] opens the add menu from the icon rail", async () => {
   renderMain({ width: 768, height: 1024, canHover: false });

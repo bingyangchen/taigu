@@ -8,7 +8,6 @@ $marker-size: 8px;
 $active-marker-width: 22px;
 
 .main {
-  position: relative;
   margin-top: var(--space-600);
 }
 
@@ -20,6 +19,7 @@ $active-marker-width: 22px;
   padding-bottom: var(--space-300);
   scroll-padding-inline: welcome.$gutter;
   scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
 
   // Only the scrolling axis, so the page still scrolls vertically over the track.
   overscroll-behavior-x: contain;
@@ -32,10 +32,6 @@ $active-marker-width: 22px;
 
   &:focus-visible {
     @include ds.focus-ring-inset;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    scroll-behavior: smooth;
   }
 }
 
@@ -90,10 +86,6 @@ $active-marker-width: 22px;
   filter: none;
 }
 
-.visually_hidden {
-  @include ds.visually-hidden;
-}
-
 .controls {
   @include welcome.wrap;
   display: flex;
@@ -133,10 +125,6 @@ $active-marker-width: 22px;
       border-radius: var(--radius-pill);
       background-color: var(--color-border-medium);
       transition: width var(--duration-slow) var(--ease-out);
-
-      @media (prefers-reduced-motion: reduce) {
-        transition: none;
-      }
     }
 
     // The current marker is wider as well as darker, so it does not rely on color.

@@ -4,7 +4,6 @@ import React from "react";
 import styles from "./SegmentedControl.module.scss";
 
 export interface SegmentedControlOption {
-  ariaLabel?: string;
   label: React.ReactNode;
   value: string;
 }
@@ -14,19 +13,15 @@ interface Props {
   options: SegmentedControlOption[];
   value: string;
   onChange: React.Dispatch<string>;
-  className?: string;
   optionWidth?: string;
-  variant?: "subtle" | "floating";
 }
 
 export default function SegmentedControl({
-  className = "",
   label,
   onChange,
   optionWidth = "65px",
   options,
   value,
-  variant = "subtle",
 }: Props): React.ReactElement {
   const activeIndex = Math.max(
     options.findIndex((option) => option.value === value),
@@ -34,11 +29,7 @@ export default function SegmentedControl({
   );
 
   return (
-    <Tabs.Root
-      className={`${styles.main} ${styles[variant]} ${className}`}
-      value={value}
-      onValueChange={onChange}
-    >
+    <Tabs.Root className={styles.main} value={value} onValueChange={onChange}>
       <Tabs.List
         aria-label={label}
         className={styles.list}
@@ -53,7 +44,6 @@ export default function SegmentedControl({
         <div className={styles.sliding_background} />
         {options.map((option) => (
           <Tabs.Trigger
-            aria-label={option.ariaLabel}
             key={option.value}
             className={styles.trigger}
             value={option.value}

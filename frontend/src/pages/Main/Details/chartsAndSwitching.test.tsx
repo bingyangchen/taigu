@@ -79,7 +79,7 @@ const priceChart = (): HTMLElement =>
   screen.getByLabelText(/^(今日走勢|.+收盤價走勢)$/u);
 
 async function selectChartMode(name: string): Promise<void> {
-  await user.click(await screen.findByRole("tab", { name: new RegExp(`^${name}，`) }));
+  await user.click(await screen.findByRole("tab", { name }));
 }
 
 test.each([
@@ -321,7 +321,7 @@ test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async ()
 
   await waitFor(() => expect(hero).toHaveTextContent("已下市"));
   expect(screen.queryByRole("tab", { name: "今日" })).not.toBeInTheDocument();
-  expect(screen.getByRole("tab", { name: /^1M，/u })).toHaveAttribute(
+  expect(screen.getByRole("tab", { name: "1M" })).toHaveAttribute(
     "aria-selected",
     "true",
   );

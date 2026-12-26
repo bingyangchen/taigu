@@ -21,11 +21,7 @@ import {
 import type { MarketId } from "../../../types";
 import { getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
-import {
-  HISTORY_RANGE_TO_DAYS,
-  HISTORY_RANGE_TO_NAME,
-  HISTORY_RANGES,
-} from "../../../utils/market";
+import { HISTORY_RANGE_TO_DAYS, HISTORY_RANGES } from "../../../utils/market";
 import {
   formatIndexChange,
   formatIndexPoints,
@@ -50,10 +46,9 @@ const CHART_RANGES: ChartRange[] = [
   ...HISTORY_RANGES.map((range) => ({
     label: range,
     value: range,
-    ariaLabel: `${range}，${HISTORY_RANGE_TO_NAME[range]}`,
     historyDays: HISTORY_RANGE_TO_DAYS[range],
   })),
-  { label: "ALL", value: "ALL", ariaLabel: "ALL，全部", historyDays: Infinity },
+  { label: "ALL", value: "ALL", historyDays: Infinity },
 ];
 
 function getChartRange(value: string): ChartRange {
@@ -251,7 +246,7 @@ export default function MarketIndexDetails() {
         title="大盤指數"
         backHint="回儀表板"
         onBack={returnToDashboard}
-        titleAddon={isLive && <LiveIndicator subject="指數" />}
+        titleAddon={isLive && <LiveIndicator />}
       />
       <div className={styles.main}>
         {sharedDate && (

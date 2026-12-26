@@ -1,5 +1,3 @@
-@use "styles" as ds;
-
 $dot-size: 8px;
 $breath-duration: 2.4s;
 
@@ -32,11 +30,6 @@ $breath-duration: 2.4s;
   background-color: var(--color-bg-accent);
   content: "";
   animation: liveIndicatorBreathe $breath-duration var(--ease-in-out) infinite;
-
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    opacity: 0;
-  }
 }
 
 @keyframes liveIndicatorBreathe {
@@ -50,8 +43,4 @@ $breath-duration: 2.4s;
     opacity: 0;
     transform: scale(2.4);
   }
-}
-
-.detail {
-  @include ds.visually-hidden;
 }

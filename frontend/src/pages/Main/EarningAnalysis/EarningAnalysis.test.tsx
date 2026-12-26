@@ -168,10 +168,10 @@ async function pickKind(name: string): Promise<void> {
 }
 
 const yearColumns = (): HTMLElement[] =>
-  screen.queryAllByRole("button", { name: /^\d{4} 年/ });
+  screen.queryAllByRole("button", { name: /^\d{4}/ });
 
 const yearColumn = (year: string): HTMLElement =>
-  screen.getByRole("button", { name: new RegExp(`^${year} 年`) });
+  screen.getByRole("button", { name: new RegExp(`^${year}`) });
 
 /** The waterfall's rows from top to bottom, the total row last. */
 function waterfallRows(): string[] {

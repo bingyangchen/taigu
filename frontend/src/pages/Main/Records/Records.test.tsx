@@ -77,9 +77,7 @@ async function fillTradeRecord(): Promise<void> {
 }
 
 function expectFilledTradeRecord(): void {
-  expect(
-    screen.getByRole("button", { name: /已選股票：台積電，證券代號 2330/u }),
-  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "台積電2330更換" })).toBeInTheDocument();
   expect(field("交易日期")).toHaveValue("2024-03-01");
   expect(screen.getByRole("tab", { name: "買進", selected: true })).toBeInTheDocument();
   expect(screen.getByRole("tab", { name: "張", selected: true })).toBeInTheDocument();
@@ -175,7 +173,7 @@ describe("adding records", () => {
     backend.on("post", "trade-records", "network-error");
     await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
 
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(await screen.findByRole("alert", { hidden: true })).toBeInTheDocument();
     expect(editorWindow()).toBeInTheDocument();
     expectFilledTradeRecord();
     expect(rowTexts()).toEqual([]);
@@ -192,7 +190,7 @@ describe("too many requests", () => {
     backend.on("post", "trade-records", TOO_MANY_REQUESTS);
     await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert", { hidden: true })).toHaveTextContent(
       TOO_MANY_REQUESTS.body.message,
     );
     expect(editorWindow()).toBeInTheDocument();
@@ -212,7 +210,7 @@ describe("too many requests", () => {
     backend.on("post", `trade-records/${SELL_2317.id}`, TOO_MANY_REQUESTS);
     await user.click(screen.getByRole("button", { name: "儲存變更" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert", { hidden: true })).toHaveTextContent(
       TOO_MANY_REQUESTS.body.message,
     );
     expect(editorWindow()).toBeInTheDocument();
@@ -233,7 +231,7 @@ describe("too many requests", () => {
     backend.on("post", "cash-dividends", TOO_MANY_REQUESTS);
     await user.click(screen.getByRole("button", { name: "新增現金股利" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert", { hidden: true })).toHaveTextContent(
       TOO_MANY_REQUESTS.body.message,
     );
     expect(field("入帳金額")).toHaveValue("1,500");
@@ -250,7 +248,7 @@ describe("too many requests", () => {
     backend.on("post", "account/refresh-token", TOO_MANY_REQUESTS);
     await user.click(screen.getByRole("button", { name: "新增買進紀錄" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await screen.findByRole("alert", { hidden: true })).toHaveTextContent(
       TOO_MANY_REQUESTS.body.message,
     );
     expect(getCurrentPath()).toBe("/records");
@@ -398,7 +396,7 @@ describe("editing records", () => {
       within(dialog).getByRole("heading", { name: "編輯交易紀錄" }),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("button", { name: /已選股票：台積電，證券代號 2330/u }),
+      within(dialog).getByRole("button", { name: "台積電2330更換" }),
     ).toBeInTheDocument();
     expect(field("交易日期")).toHaveValue("2024-03-01");
     expect(

@@ -15,18 +15,11 @@ export interface MarketRow extends MarketStockValues {
 /** How many placeholder rows the list or the table shows while it loads. */
 export const SKELETON_ROW_COUNT = 6;
 
-/** The word a screen reader hears before a change, whose arrow it does not read. */
-export const toneToChangeWord: Record<Tone, string> = {
-  up: "上漲",
-  down: "下跌",
-  neutral: "",
-};
-
 export function formatClose(close: number | null): string {
   return close === null ? "--" : formatTrimmedStockPrice(close);
 }
 
-export function getPriceTone(fluctPrice: number): Tone {
+function getPriceTone(fluctPrice: number): Tone {
   return fluctPrice > 0 ? "up" : fluctPrice < 0 ? "down" : "neutral";
 }
 

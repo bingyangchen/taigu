@@ -231,7 +231,7 @@ function getTableStockNames(): (string | null)[] {
 function getListStockNames(tabTitle: string): string[] {
   return within(screen.getByRole("region", { name: tabTitle }))
     .getAllByRole("button")
-    .map((row) => row.getAttribute("aria-label")?.split(" ")[0] ?? "");
+    .map((row) => row.querySelector("strong")?.textContent ?? "");
 }
 
 async function showFavorites(...stockPrices: StockPrice[]): Promise<void> {
@@ -324,7 +324,7 @@ test("[HOLD-R6.3] opens a holding's details from its two-line row once the rippl
   await showHoldings([makeBuyRecord(100)]);
   await fetchHoldingPrices();
 
-  await userEvent.click(screen.getByRole("button", { name: /^台積電 2330/u }));
+  await userEvent.click(screen.getByRole("button", { name: /^台積電2330/u }));
   expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(/^\/market$/u);
 
   endRipples();
@@ -338,7 +338,7 @@ test("[HOLD-R6.4] lists a holding's numbers in two lines on the narrow layout", 
   await showHoldings([makeBuyRecord(500, 120)]);
   await fetchHoldingPrices();
 
-  const row = screen.getByRole("button", { name: /^台積電 2330/u });
+  const row = screen.getByRole("button", { name: /^台積電2330/u });
   expect(row).toHaveTextContent(
     /^台積電2330600庫存 500 股·年化報酬率 [+-]?[\d,.]+%▲6\.00 \(1\.01%\)$/u,
   );
@@ -376,7 +376,7 @@ test("[FAV-R10.3] opens a favorite's details from its two-line row once the ripp
   mockViewport(PHONE_PORTRAIT);
   await showFavorites(makeStockPrice("2330", "台積電", 1010, 10, 3_500_000));
 
-  await userEvent.click(screen.getByRole("button", { name: /^台積電 2330/u }));
+  await userEvent.click(screen.getByRole("button", { name: /^台積電2330/u }));
   expect(screen.getByRole("status", { name: "網址" })).toHaveTextContent(/^\/market$/u);
 
   endRipples();
@@ -389,7 +389,7 @@ test("[FAV-R10.4] lists a favorite's numbers in two lines on the narrow layout",
   mockViewport(PHONE_PORTRAIT);
   await showFavorites(makeStockPrice("2330", "台積電", 1010, 10, 3_500_000));
 
-  expect(screen.getByRole("button", { name: /^台積電 2330/u })).toHaveTextContent(
+  expect(screen.getByRole("button", { name: /^台積電2330/u })).toHaveTextContent(
     /^台積電23301,010成交量 3,500 張▲10\.00 \(1\.00%\)$/u,
   );
 });
@@ -398,7 +398,7 @@ test("[FAV-R10.6] rounds a volume of 10,000 lots or more to 0.1 萬張 on the tw
   mockViewport(PHONE_PORTRAIT);
   await showFavorites(makeStockPrice("2330", "台積電", 1000, 0, 35_500_000));
 
-  expect(screen.getByRole("button", { name: /^台積電 2330/u })).toHaveTextContent(
+  expect(screen.getByRole("button", { name: /^台積電2330/u })).toHaveTextContent(
     "成交量 3.6 萬張",
   );
 });
@@ -407,7 +407,7 @@ test("[FAV-R10.7] writes exactly 10,000 lots as 1.0 萬張 on the two-line rows"
   mockViewport(PHONE_PORTRAIT);
   await showFavorites(makeStockPrice("2330", "台積電", 1000, 0, 10_000_000));
 
-  expect(screen.getByRole("button", { name: /^台積電 2330/u })).toHaveTextContent(
+  expect(screen.getByRole("button", { name: /^台積電2330/u })).toHaveTextContent(
     "成交量 1.0 萬張",
   );
 });
@@ -422,9 +422,9 @@ test("[FAV-R8.3] sorts by the clicked header, and reverses on a second click", a
 
   await userEvent.click(screen.getByRole("button", { name: "價格" }));
   expect(getTableStockNames()).toEqual(["台積電", "鴻海", "元大台灣50"]);
-  expect(screen.getByRole("columnheader", { name: /價格/u })).toHaveAttribute(
-    "aria-sort",
-    "descending",
+  expect(screen.getByRole("button", { name: "價格" })).toHaveAttribute(
+    "data-sorted",
+    "desc",
   );
 
   await userEvent.click(screen.getByRole("button", { name: "價格" }));
@@ -616,7 +616,7 @@ test("[PLAN-R14.5] shows the distance to a plan in place of the volume on the na
   store.dispatch(fetchAllTradePlans.fulfilled([makeTradePlan("buy", 97)], "plans"));
   await showFavorites(makeStockPrice("2330", "台積電", 100, 0, 3_500_000));
 
-  const row = screen.getByRole("button", { name: /^台積電 2330/u });
+  const row = screen.getByRole("button", { name: /^台積電2330/u });
   expect(row).toHaveTextContent("計畫：距買進價 3.0%");
   expect(row).not.toHaveTextContent("成交量");
 });
@@ -635,7 +635,7 @@ test("[PLAN-R14.6] shows no distance to a plan on the holdings", async () => {
   layout.hasRoomForTable = false;
   act(() => viewport.resize(PHONE_PORTRAIT));
 
-  expect(screen.getByRole("button", { name: /^台積電 2330/u })).not.toHaveTextContent(
+  expect(screen.getByRole("button", { name: /^台積電2330/u })).not.toHaveTextContent(
     /距(買進|賣出)價/u,
   );
 });
@@ -652,19 +652,9 @@ test("[PLAN-R14.7] shows no distance to a plan of a delisted stock", async () =>
   store.dispatch(fetchAllTradePlans.fulfilled([plan], "plans"));
   await showFavorites(DELISTED_2888);
 
-  const row = screen.getByRole("button", { name: /^新光金 2888/u });
+  const row = screen.getByRole("button", { name: /^新光金2888/u });
   expect(row).not.toHaveTextContent(/距(買進|賣出)價/u);
   expect(row).toHaveTextContent("成交量 --");
-});
-
-// A screen reader hears the row's label in place of the volume of 「--」 that it shows.
-test("says in a narrow favorite's label that it has no trades yet", async () => {
-  mockViewport(PHONE_PORTRAIT);
-  await showFavorites(makeStockPrice("2330", "台積電", 1000, 0, 0));
-
-  expect(screen.getByRole("button", { name: /^台積電 2330/u })).toHaveAccessibleName(
-    /，目前還沒有成交$/u,
-  );
 });
 
 test("[FAV-R10.5] writes a volume of 10,000 lots or more in full", async () => {

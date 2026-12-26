@@ -17,13 +17,13 @@ export function getSettingsAvatar(username: string): HTMLElement {
  * The toasts on the page, as `[role, text]`: the errors (`alert`) first, then the
  * others (`status`). They are read from `#toast-root`, where the toast
  * list renders as `index.html` gives it, which keeps out the offline notice, a
- * `status` of its own.
+ * `status` of its own. An open dialog hides that element from role queries.
  */
 export function getToasts(): [string, string][] {
   const toastRoot = document.getElementById("toast-root");
   if (toastRoot === null) throw new Error("The page has no #toast-root");
   return [
-    ...within(toastRoot).queryAllByRole("alert"),
-    ...within(toastRoot).queryAllByRole("status"),
+    ...within(toastRoot).queryAllByRole("alert", { hidden: true }),
+    ...within(toastRoot).queryAllByRole("status", { hidden: true }),
   ].map((toast) => [toast.getAttribute("role") ?? "", toast.textContent ?? ""]);
 }

@@ -37,12 +37,9 @@ export function makePerfR18_1Records(): {
   };
 }
 
-/** The year that a column of the earning analysis page's chart names, such as 2025. */
-export const getColumnYear = (column: HTMLElement): string =>
-  /^(\d{4}) 年/.exec(column.getAttribute("aria-label") ?? "")?.[1] ?? "";
+/** The year that a column of the earning analysis page's chart stands for, such as 2025. */
+export const getColumnYear = (column: HTMLElement): string => column.dataset.year ?? "";
 
 /** The years the earning analysis page's chart has selected. */
 export const getPressedYears = (): string[] =>
-  screen
-    .queryAllByRole("button", { name: /^\d{4} 年/, pressed: true })
-    .map(getColumnYear);
+  screen.queryAllByRole("button", { name: /^\d{4}/, pressed: true }).map(getColumnYear);

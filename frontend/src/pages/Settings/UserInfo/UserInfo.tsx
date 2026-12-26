@@ -1,6 +1,5 @@
 import MD5 from "crypto-js/md5";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -101,8 +100,7 @@ function UserInfo() {
 
   const handleClickSave = async (): Promise<void> => {
     if (avatarUrlProblem !== null || usernameProblem !== null) {
-      // Shown before the focus moves, so a screen reader reads the error with the field.
-      flushSync(() => setIsShowingErrors(true));
+      setIsShowingErrors(true);
       (avatarUrlProblem === null ? usernameInputRef : avatarInputRef).current?.focus();
       return;
     }
@@ -204,7 +202,6 @@ function UserInfo() {
               {shouldBlinkAvatarInput && <div className={styles.blinkOverlay} />}
               <LabeledInputV2
                 title="頭像位置"
-                type="text"
                 value={avatarUrl}
                 error={isShowingErrors ? avatarUrlProblem : null}
                 inputRef={avatarInputRef}
@@ -214,7 +211,6 @@ function UserInfo() {
             </div>
             <LabeledInputV2
               title="名字"
-              type="text"
               value={username}
               error={isShowingErrors ? usernameProblem : null}
               inputRef={usernameInputRef}

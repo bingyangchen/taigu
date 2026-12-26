@@ -72,7 +72,7 @@ export default function PlanUpsellModal(): React.ReactElement | null {
         <div className={styles.hero}>
           <p>升級 Standard 後，你將可獲得：</p>
         </div>
-        <div className={styles.benefits} aria-label="Standard 方案包含">
+        <div className={styles.benefits}>
           {standardBenefits.map((benefit) => (
             <div className={styles.benefit} key={benefit}>
               <Icons.IconShieldCheck sideLength="17" />

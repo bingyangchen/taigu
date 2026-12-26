@@ -7,13 +7,13 @@ import {
   MARKET_CLOSE_MINUTE,
 } from "../../utils/marketIndex";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
-import AccessibleChart from "../AccessibleChart/AccessibleChart";
 import { LINE_AXIS_POINTER, makeTooltipTitle } from "../chartTooltip";
 import { makeIntradayTooltipSeries } from "../intradayTooltip";
 import {
   makePreviousCloseAreaStyle,
   PREVIOUS_CLOSE_LINE_STYLE,
 } from "../intradayTrend";
+import MarketIndexChart from "../MarketIndexChart/MarketIndexChart";
 import {
   getChartPreviousClose,
   getMarketIndexAxisPadding,
@@ -158,5 +158,5 @@ export default function MarketIndexIntradayLineChart({
     [data, prevClosePrice, isNarrowLayout],
   );
   if (option === null) return null;
-  return <AccessibleChart label={label} option={option} />;
+  return <MarketIndexChart label={label} option={option} />;
 }

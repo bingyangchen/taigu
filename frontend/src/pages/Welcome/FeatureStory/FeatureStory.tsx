@@ -21,7 +21,6 @@ interface Step {
 
   // The frame shown before the video plays, and instead of it when it does not.
   poster: string;
-  videoDescription: string;
 }
 
 // Where a step's video plays: the wide layout's sticky phone, or the phone inside
@@ -35,8 +34,6 @@ const STEPS: Step[] = [
       "選好股票，填上股數和成交單價，就記好了。手續費依公定費率自動試算，賣出時連證交稅一起算；零股、整張都能記。",
     video: recordTradeVideo,
     poster: recordTradePoster,
-    videoDescription:
-      "示範影片：新增一筆台積電 30 股、成交單價 2,150 元的買進紀錄，手續費自動試算為 91 元，存好之後，紀錄列表最上方多了這一筆",
   },
   {
     title: "持股與成本，自動整理。",
@@ -44,8 +41,6 @@ const STEPS: Step[] = [
       "每檔股票的庫存、平均成本和年化報酬率，都從你的紀錄算出來。賣出時，依先買先賣扣掉成本。",
     video: holdingsScrollVideo,
     poster: holdingsScrollPoster,
-    videoDescription:
-      "示範影片：在持股列表點台積電，往下捲過今天的走勢、投資摘要、庫存分佈與重大消息",
   },
   {
     title: "一眼看懂你的投資。",
@@ -53,8 +48,6 @@ const STEPS: Step[] = [
       "投入金額怎麼一路變化、錢分在哪幾檔股票、每一檔賺了多少，都畫成清楚的圖表。年化報酬率以 XIRR 計算，每筆投入的時間點都算進去。",
     video: dashboardScrollVideo,
     poster: dashboardScrollPoster,
-    videoDescription:
-      "示範影片：投入金額的走勢切換到全部期間，再往下捲到持股配置的圓餅圖、年化報酬率與實現損益",
   },
 ];
 
@@ -81,12 +74,6 @@ export default function FeatureStory() {
     handleChange();
     wideQuery.addEventListener("change", handleChange);
     return () => wideQuery.removeEventListener("change", handleChange);
-  }, []);
-
-  // WCAG 2.2.2: looping videos do not start on their own for users who ask for
-  // reduced motion; they can still play them with the button.
-  useEffect(() => {
-    setIsVideoPaused(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
 
   useEffect(() => {
@@ -184,7 +171,6 @@ export default function FeatureStory() {
         playsInline
         loop
         preload="none"
-        aria-label={step.videoDescription}
       />
     );
   };
@@ -241,7 +227,6 @@ export default function FeatureStory() {
             <div
               key={step.title}
               className={`${styles.layer} ${index === activeStepIndex ? styles.active : ""}`}
-              aria-hidden={index !== activeStepIndex}
             >
               {renderVideo("stage", index)}
             </div>

@@ -59,7 +59,7 @@ function MarketIndexSummary() {
         <div className={styles.heading}>
           <div className={styles.title}>
             <h2>大盤指數</h2>
-            {isLive && <LiveIndicator subject="指數" />}
+            {isLive && <LiveIndicator />}
           </div>
           {/* MKT-R13: the light already says the TAIEX date is today. */}
           {sharedDate && !isLive && (
@@ -86,7 +86,7 @@ function MarketIndexSummary() {
                   <span className={styles.date}>{formatMarketIndexDate(quote)}</span>
                 )}
               </div>
-              <div className={styles.chart} aria-hidden="true">
+              <div className={styles.chart}>
                 {isLoading ? (
                   <Skeleton className={styles.loading_chart} />
                 ) : (

@@ -159,27 +159,3 @@
     transform: scaleX(0);
   }
 }
-
-// The leave animation still runs, as a fade, because its end removes the toast. It
-// needs a keyframes name of its own: changing only the direction of a finished
-// animation does not run it again, so no animationend would follow.
-@media (prefers-reduced-motion: reduce) {
-  .toast {
-    animation-name: fade-in;
-  }
-  .toast.leaving {
-    animation-name: fade-out;
-  }
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes fade-out {
-  to {
-    opacity: 0;
-  }
-}

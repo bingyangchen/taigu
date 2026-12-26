@@ -110,7 +110,7 @@ function Overview() {
     <>
       {activeModal}
       <div className={styles.main}>
-        <BeautifulBlock id="account" title="帳號">
+        <BeautifulBlock title="帳號">
           <BeautifulRow onClick={() => openSubpage("user-info")}>
             <div className={`${styles.row_inner} ${styles.user_info}`}>
               <div className={styles.avatar_container}>
@@ -130,18 +130,18 @@ function Overview() {
             </div>
           </BeautifulRow>
           <BeautifulRow onClick={() => openSubpage("data-controls")}>
-            <div className={`${styles.row_inner} ${styles.terms_of_service}`}>
+            <div className={styles.row_inner}>
               <Icons.IconDatabaseManagement sideLength="16px" />
               資料控制
             </div>
           </BeautifulRow>
         </BeautifulBlock>
-        <BeautifulBlock id="billing-and-plans" title="付款與方案">
+        <BeautifulBlock title="付款與方案">
           <BeautifulRow label="目前方案" onClick={() => openSubpage("current-plan")}>
             {subscription.plan === "standard" ? "Standard" : "Free"}
           </BeautifulRow>
         </BeautifulBlock>
-        <BeautifulBlock id="about" title="關於">
+        <BeautifulBlock title="關於">
           {installMethod.kind !== "none" && (
             <BeautifulRow onClick={handleClickInstall}>
               <div className={styles.row_inner}>
@@ -155,7 +155,7 @@ function Overview() {
               window.open(`${Env.frontendRootPath}privacy-policy`, legalLinkTarget)
             }
           >
-            <div className={`${styles.row_inner} ${styles.privacy_policy}`}>
+            <div className={styles.row_inner}>
               <Icons.IconIncognito sideLength="16px" />
               隱私權政策
             </div>
@@ -165,20 +165,20 @@ function Overview() {
               window.open(`${Env.frontendRootPath}terms-of-service`, legalLinkTarget)
             }
           >
-            <div className={`${styles.row_inner} ${styles.terms_of_service}`}>
+            <div className={styles.row_inner}>
               <Icons.IconTermsInfo sideLength="16px" />
               服務條款
             </div>
           </BeautifulRow>
           <BeautifulRow onClick={handleClickIssueReport}>
-            <div className={`${styles.row_inner} ${styles.issue_report}`}>
+            <div className={styles.row_inner}>
               <Icons.IconExclamation sideLength="16px" />
               問題回報
             </div>
           </BeautifulRow>
         </BeautifulBlock>
         {isSuperuser && (
-          <BeautifulBlock id="admin" title="管理">
+          <BeautifulBlock title="管理">
             <BeautifulRow
               onClick={() => navigate(`${Env.frontendRootPath}${adminPagePath}`)}
             >
@@ -189,7 +189,7 @@ function Overview() {
             </BeautifulRow>
           </BeautifulBlock>
         )}
-        <BeautifulBlock id="logout">
+        <BeautifulBlock>
           <BeautifulRow onClick={() => setActiveModalName("checkLogout")}>
             <div className={`${styles.row_inner} ${styles.logout}`}>
               <Icons.IconExit sideLength="16px" />

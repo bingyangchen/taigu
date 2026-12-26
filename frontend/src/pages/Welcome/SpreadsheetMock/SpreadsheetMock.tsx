@@ -79,17 +79,13 @@ const ROWS: Cell[][] = [
 
 // An illustration of the spreadsheet a Taiwan-stock investor keeps by hand, with the
 // errors such sheets typically show. It is drawn, not a screenshot, so it stays sharp
-// and translatable; screen readers get its aria-label instead of the cells.
+// and translatable.
 export default function SpreadsheetMock({ className }: { className?: string }) {
   const getColumnClassName = (columnIndex: number): string =>
     COLUMNS[columnIndex].isWideOnly ? styles.wide_only : "";
 
   return (
-    <figure
-      className={`${styles.main} ${className ?? ""}`}
-      aria-label="示意：用試算表記錄台股時，手續費公式出錯、股價忘了更新，報酬率算不出來"
-      role="img"
-    >
+    <figure className={`${styles.main} ${className ?? ""}`}>
       <div className={styles.formula_bar}>
         <i>fx</i>
         <code>=XIRR(G2:G41, A2:A41)</code>

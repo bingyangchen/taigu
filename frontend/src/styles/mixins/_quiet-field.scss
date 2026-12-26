@@ -34,8 +34,4 @@ $quiet-field-transition: (
   &:focus-within {
     width: var(--layout-search-box-focused-width);
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: $quiet-field-transition;
-  }
 }

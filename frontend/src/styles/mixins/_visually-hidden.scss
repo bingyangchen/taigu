@@ -1,5 +1,5 @@
-// Hides content on screen but keeps it in the accessibility tree, for text that only
-// screen readers need, such as a live status message.
+// Hides text on screen but keeps it in the page, for a heading that the design does not
+// show and for the name of a control that shows only its icon.
 @mixin visually-hidden {
   position: absolute;
   width: 1px;

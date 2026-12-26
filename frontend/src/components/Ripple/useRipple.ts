@@ -1,7 +1,5 @@
 import { type MouseEvent, useCallback, useRef, useState } from "react";
 
-import { REDUCED_MOTION_QUERY } from "../../utils/mediaQuery";
-
 export interface RippleState {
   diameter: number;
   left: number;
@@ -29,12 +27,6 @@ export function useRipple(): {
 
   const startRipple = (e: MouseEvent<HTMLElement>, action: () => void): void => {
     if (pendingActionRef.current) return;
-
-    // With reduced motion, the press shows no ripple and acts at once.
-    if (window.matchMedia(REDUCED_MOTION_QUERY).matches) {
-      action();
-      return;
-    }
 
     const target = e.currentTarget;
     const diameter = Math.max(target.clientWidth, target.clientHeight);

@@ -281,9 +281,7 @@ test("[FEE-R18.1] shows the net handling fee after a new discount", async () => 
   renderDiscountEditor({ grossHandlingFee: 1000 });
   await user.type(field("折讓金額"), "200");
   expect(getByCombinedText("折讓金額200元", summary())).toBeInTheDocument();
-  expect(
-    getByCombinedText("累積費用與稅1,000→變成800元", summary()),
-  ).toBeInTheDocument();
+  expect(getByCombinedText("累積費用與稅1,000→800元", summary())).toBeInTheDocument();
 });
 
 test("[FEE-R18.2] replaces the original amount when editing", async () => {
@@ -295,7 +293,7 @@ test("[FEE-R18.2] replaces the original amount when editing", async () => {
   await user.clear(field("折讓金額"));
   await user.type(field("折讓金額"), "300");
   expect(getByCombinedText("折讓金額300元", summary())).toBeInTheDocument();
-  expect(getByCombinedText("累積費用與稅800→變成700元", summary())).toBeInTheDocument();
+  expect(getByCombinedText("累積費用與稅800→700元", summary())).toBeInTheDocument();
 });
 
 test("[FEE-R18.3] leaves out the net handling fee while trades load", async () => {

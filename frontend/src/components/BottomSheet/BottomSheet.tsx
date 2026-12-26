@@ -50,7 +50,7 @@ interface Props {
    */
   onOpenAutoFocus?: (_event: Event) => void;
 
-  /** The sheet's name for screen readers, which they do not see on the sheet. */
+  /** The name of the sheet's dialog, which the sheet does not show. */
   title?: string;
 }
 

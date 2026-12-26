@@ -296,13 +296,6 @@ test("leaves a modified click on the card to the browser and opens the page afte
   expect(await screen.findByRole("tab", { name: "今日" })).toBeInTheDocument();
 });
 
-test("opens the details page at once from the card with reduced motion", async () => {
-  mockViewport({ ...DESKTOP, prefersReducedMotion: true });
-  await showPage({ fromDashboard: true });
-  fireEvent.click(screen.getByRole("link", { name: /大盤指數/ }));
-  expect(screen.getByRole("tab", { name: "今日" })).toBeInTheDocument();
-});
-
 test("[MKT-R14.1] opens both intraday charts and starts both historical queries", async () => {
   await showPage({ fromDashboard: true });
   await openDetailsFromCard(screen.getByText("櫃買指數"));

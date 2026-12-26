@@ -41,9 +41,6 @@ export default function BeautifulRow({
     });
   };
 
-  // The button reads the row's text as its name, so the text itself is hidden from
-  // screen readers, which would otherwise read it twice.
-  const isTextInButtonName = Boolean(onClick);
   return (
     <div className={`${styles.main} ${onClick ? styles.reactive : ""}`}>
       {onClick && (
@@ -65,11 +62,7 @@ export default function BeautifulRow({
         </button>
       )}
       {label && (
-        <div
-          id={labelId}
-          className={styles.label}
-          aria-hidden={isTextInButtonName || undefined}
-        >
+        <div id={labelId} className={styles.label}>
           {label}
         </div>
       )}
@@ -77,7 +70,6 @@ export default function BeautifulRow({
         <div
           id={valueId}
           className={styles.value}
-          aria-hidden={isTextInButtonName || undefined}
           data-waiting={waiting ? "" : undefined}
         >
           {typeof children === "string" ? renderLines(children) : children}

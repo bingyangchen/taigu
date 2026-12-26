@@ -340,7 +340,7 @@ test("[MKT-R12.3] fetches closes once and refreshes only the price", async () =>
 
   await advanceFakeTime(60_000);
   expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 1 });
-  await selectChartRange("1Y，最近一年");
+  await selectChartRange("1Y");
   expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 1 });
 });
 
@@ -348,7 +348,7 @@ test("[MKT-R12.4] fetches what each selected range draws", async () => {
   await showStandardDetails("/market/2330", "intraday");
   expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 1, closes: 0 });
 
-  await selectChartRange("1M，最近一個月");
+  await selectChartRange("1M");
   expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 1, closes: 1 });
   await selectChartRange("今日");
   expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 2, closes: 1 });
@@ -504,7 +504,7 @@ test("[STOCK-R2.1] writes a rise with an up arrow", async () => {
   expect(hero).toHaveTextContent("▲0.45 (1.96%)");
   expect(hero).toHaveTextContent("成交 1,235 張");
   expect(hero).toHaveTextContent("行情日期 2026/10/21 (三)");
-  await selectChartRange("1M，最近一個月");
+  await selectChartRange("1M");
   expect(heroBlock()).toHaveTextContent("行情日期 2026/10/21 (三)");
 });
 
@@ -918,9 +918,7 @@ test("[STOCK-R8.4] adds a trade record of the stock in the wide layout", async (
   await user.click(within(records).getByRole("button", { name: "新增交易紀錄" }));
   const editor = screen.getByRole("dialog", { name: "新增交易紀錄" });
   await advanceFakeTime(0);
-  expect(
-    within(editor).getByRole("button", { name: /^已選股票：台積電，證券代號 2330。/ }),
-  ).toBeVisible();
+  expect(within(editor).getByRole("button", { name: "台積電2330更換" })).toBeVisible();
 });
 
 test("[STOCK-R8.5] shows no counts before the records and plans load", async () => {

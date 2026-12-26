@@ -185,14 +185,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .backdrop,
-  .dialog {
-    animation-duration: var(--duration-fast);
-    animation-name: cancelDialogFadeIn;
-  }
-}
-
 @keyframes cancelDialogFadeIn {
   from {
     opacity: 0;

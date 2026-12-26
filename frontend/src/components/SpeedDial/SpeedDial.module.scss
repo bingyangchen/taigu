@@ -27,9 +27,7 @@ $option-stagger: 30ms;
   cursor: pointer;
 
   & > svg {
-    @media (prefers-reduced-motion: no-preference) {
-      transition: rotate var(--duration-base) var(--ease-out);
-    }
+    transition: rotate var(--duration-base) var(--ease-out);
   }
 }
 
@@ -51,9 +49,7 @@ $option-stagger: 30ms;
   display: flex;
   justify-content: center;
   align-items: center;
-  @media (prefers-reduced-motion: no-preference) {
-    transition: box-shadow var(--duration-base);
-  }
+  transition: box-shadow var(--duration-base);
   &.active {
     // The plus turns into a close mark.
     & .trigger > svg {
@@ -64,11 +60,9 @@ $option-stagger: 30ms;
       opacity: 1;
       scale: 1;
       translate: 0;
-      @media (prefers-reduced-motion: no-preference) {
-        transition-delay: calc(
-          (var(--option-count, 1) - 1 - var(--option-index, 0)) * #{$option-stagger}
-        );
-      }
+      transition-delay: calc(
+        (var(--option-count, 1) - 1 - var(--option-index, 0)) * #{$option-stagger}
+      );
     }
     & + .background {
       visibility: visible;
@@ -121,11 +115,9 @@ $option-stagger: 30ms;
       scale: 0.8;
       translate: 0 var(--space-200);
       transform-origin: bottom center;
-      @media (prefers-reduced-motion: no-preference) {
-        transition: var(--duration-base) var(--ease-out);
-        transition-property: opacity, scale, translate, visibility;
-        transition-delay: calc(var(--option-index, 0) * #{$option-stagger});
-      }
+      transition: var(--duration-base) var(--ease-out);
+      transition-property: opacity, scale, translate, visibility;
+      transition-delay: calc(var(--option-index, 0) * #{$option-stagger});
       & > .hint_text {
         position: absolute;
         top: 50%;
@@ -142,9 +134,7 @@ $option-stagger: 30ms;
           overflow: visible;
           & > .hint_text {
             opacity: 1;
-            @media (prefers-reduced-motion: no-preference) {
-              transition: opacity var(--duration-base) var(--duration-base);
-            }
+            transition: opacity var(--duration-base) var(--duration-base);
           }
         }
       }
@@ -178,11 +168,9 @@ $option-stagger: 30ms;
 
   // The page under a fading backdrop takes taps at once.
   pointer-events: none;
-  @media (prefers-reduced-motion: no-preference) {
-    transition:
-      opacity var(--duration-slow) var(--ease-standard),
-      visibility var(--duration-slow);
-  }
+  transition:
+    opacity var(--duration-slow) var(--ease-standard),
+    visibility var(--duration-slow);
 }
 
 @media (height <= #{$short-viewport-max-height}) {
@@ -202,10 +190,8 @@ $option-stagger: 30ms;
     // Hides the list's own scrollbar while the menu is closed, once the last option
     // has faded out.
     visibility: hidden;
-    @media (prefers-reduced-motion: no-preference) {
-      transition: visibility 0s
-        calc(var(--duration-base) + (var(--option-count, 1) - 1) * #{$option-stagger});
-    }
+    transition: visibility 0s
+      calc(var(--duration-base) + (var(--option-count, 1) - 1) * #{$option-stagger});
 
     & > .button {
       justify-content: flex-start;

@@ -45,7 +45,7 @@ test("[BILL-R8.2] lists every favorite of a Free user with more than the Free qu
     expect(
       within(screen.getByRole("region", { name: "關注" }))
         .getAllByRole("button")
-        .map((row) => row.getAttribute("aria-label")?.split(" ")[0])
+        .map((row) => row.querySelector("strong")?.textContent)
         .sort(),
     ).toEqual(Object.values(SID_TO_NAME).sort()),
   );

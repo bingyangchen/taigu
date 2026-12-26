@@ -396,19 +396,6 @@ test("a tap shows its ripple before the editor opens", () => {
   expect(currentPath).toBe("/records/trade/1/edit");
 });
 
-test("with reduced motion, a tap opens the editor at once without a ripple", () => {
-  renderPages(
-    "/records",
-    { ...PHONE_PORTRAIT, prefersReducedMotion: true },
-    makeStore({ tradeRecords: [tradeRecord2330] }),
-  );
-
-  fireEvent.click(listRow(/2330台積電買進/u), { detail: 1, clientX: 10, clientY: 10 });
-
-  expect(document.querySelector("[data-ripple]")).toBeNull();
-  expect(currentPath).toBe("/records/trade/1/edit");
-});
-
 test("[PLAN-R5.1] adds a plan from the editor window in the wide layout", async () => {
   const sellPlan: TradePlan = {
     ...buyPlan2330,

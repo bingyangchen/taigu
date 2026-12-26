@@ -24,7 +24,6 @@ export default function Ripple({ ripple, onEnd, onCancel }: RippleProps) {
       <span
         ref={ref}
         className={styles.main}
-        aria-hidden="true"
         data-ripple
         style={{
           width: `${ripple.diameter}px`,

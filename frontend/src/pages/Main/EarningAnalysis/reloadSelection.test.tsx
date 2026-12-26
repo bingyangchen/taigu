@@ -45,7 +45,7 @@ test("[PERF-R14.3] a reload on the stock page drops the kept kind and year", asy
   await user.click(await screen.findByRole("link", { name: /^實現損益/ }));
   act(() => endRipples());
   await user.click(await screen.findByRole("tab", { name: "資本利得" }));
-  await user.click(screen.getByRole("button", { name: /^2025 年/ }));
+  await user.click(screen.getByRole("button", { name: /^2025/ }));
   expect(screen.getByRole("tab", { name: "資本利得" })).toHaveAttribute(
     "aria-selected",
     "true",

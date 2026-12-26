@@ -78,7 +78,7 @@ const INITIAL_STOPS: Stop[] = TILES.map((tile) => ({
 
 // A finite carousel on native scroll snapping. Buttons only start scrolls; the
 // current stop is always read back from the scroll position.
-export default function DetailsCarousel({ labelledBy }: { labelledBy: string }) {
+export default function DetailsCarousel() {
   const trackRef = useRef<HTMLDivElement>(null);
   const tileRefs = useRef<(HTMLElement | null)[]>([]);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -86,10 +86,8 @@ export default function DetailsCarousel({ labelledBy }: { labelledBy: string }) 
   // The stop a button click is scrolling to, so rapid clicks build on it rather than
   // on the stop the scroll has not left yet.
   const pendingIndexRef = useRef<number | null>(null);
-  const settledIndexRef = useRef(0);
   const [stops, setStops] = useState<Stop[]>(INITIAL_STOPS);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [announcement, setAnnouncement] = useState("");
 
   const makeStops = useCallback((track: HTMLElement, tiles: HTMLElement[]): Stop[] => {
     const maxScrollLeft = track.scrollWidth - track.clientWidth;
@@ -150,12 +148,7 @@ export default function DetailsCarousel({ labelledBy }: { labelledBy: string }) 
     };
     const handleSettle = (): void => {
       pendingIndexRef.current = null;
-      const index = getNearestIndex(stops);
-      setCurrentIndex(index);
-      if (index !== settledIndexRef.current) {
-        setAnnouncement(stops[index].tileTitles.join("、"));
-      }
-      settledIndexRef.current = index;
+      setCurrentIndex(getNearestIndex(stops));
     };
 
     // Safari before 26.2 has no scrollend; a pause in scroll events stands in for it.
@@ -210,21 +203,13 @@ export default function DetailsCarousel({ labelledBy }: { labelledBy: string }) 
   };
 
   return (
-    <div
-      className={styles.main}
-      role="group"
-      aria-roledescription="carousel"
-      aria-labelledby={labelledBy}
-    >
+    <div className={styles.main}>
       <div
         ref={trackRef}
         className={styles.track}
-        // A scrolling region must take keyboard focus so arrow keys can scroll it
-        // (WCAG 2.1.1); the rule does not know that a scroller is interactive.
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        // Safari (tested in WebKit 27.2) and Chrome before 132 let the keyboard focus a
+        // scroller only if it has a tabindex.
         tabIndex={0}
-        role="group"
-        aria-label="功能卡片"
       >
         {TILES.map((tile, index) => (
           <article
@@ -233,9 +218,6 @@ export default function DetailsCarousel({ labelledBy }: { labelledBy: string }) 
               tileRefs.current[index] = element;
             }}
             className={styles.tile}
-            role="group"
-            aria-roledescription="slide"
-            aria-label={`${index + 1} / ${TILES.length}`}
           >
             <div className={styles.tile_copy}>
               <h3>{tile.title}</h3>
@@ -251,9 +233,6 @@ export default function DetailsCarousel({ labelledBy }: { labelledBy: string }) 
           </article>
         ))}
       </div>
-      <p className={styles.visually_hidden} role="status" aria-live="polite">
-        {announcement}
-      </p>
       <div ref={controlsRef} className={styles.controls}>
         <div className={styles.markers} role="group" aria-label="選擇要看的功能">
           {stops.map((stop, index) => {

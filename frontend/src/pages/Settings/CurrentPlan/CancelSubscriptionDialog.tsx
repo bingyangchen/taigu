@@ -79,9 +79,7 @@ export default function CancelSubscriptionDialog({
                 <ul>
                   {impactItems.map((item) => (
                     <li key={item}>
-                      <span className={styles.impactIcon} aria-hidden="true">
-                        i
-                      </span>
+                      <span className={styles.impactIcon}>i</span>
                       <span>{item}</span>
                     </li>
                   ))}

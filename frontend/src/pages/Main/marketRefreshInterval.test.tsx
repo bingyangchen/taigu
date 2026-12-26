@@ -158,7 +158,7 @@ test("[MKT-R12.1] refreshes the favorites every 30 seconds only on the 關注 ta
   await settleUntil(() => {
     for (const sid of ["2317", "2454"]) {
       expect(
-        screen.getByRole("button", { name: new RegExp(`^${sid} ${sid}，[^，]*100`) }),
+        screen.getByRole("button", { name: new RegExp(`^${sid}${sid} 100`) }),
       ).toBeVisible();
     }
   });

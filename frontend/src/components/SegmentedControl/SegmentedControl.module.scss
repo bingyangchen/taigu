@@ -9,65 +9,32 @@
 .list {
   --active-index: 0;
   --option-count: 1;
-  --option-gap: 0px;
   --option-width: 65px;
   position: relative;
   display: flex;
   align-items: center;
-  height: 40px;
-  width: calc(var(--option-count) * var(--option-width));
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-}
 
-.subtle .list {
   // The selected option sits inside a ring of the track, so its edge stays
   // visible on a white page.
   width: calc(var(--option-count) * var(--option-width) + 2 * var(--space-050));
-  height: var(--layout-subtle-segmented-control-height);
+  height: var(--layout-segmented-control-height);
   padding: var(--space-050);
+  border-radius: var(--radius-pill);
   background-color: var(--color-bg-muted);
-}
-
-.subtle .sliding_background {
-  top: var(--space-050);
-  left: var(--space-050);
-  height: calc(100% - 2 * var(--space-050));
-}
-
-.floating .list {
-  --option-gap: var(--space-050);
-  gap: var(--option-gap);
-  height: auto;
-  width: fit-content;
-  padding: var(--space-050);
-  border: 0.5px solid var(--color-border-subtle);
-  border-radius: var(--radius-2xl);
-  background-color: var(--color-bg-frosted);
-  box-shadow: var(--shadow-md);
-  backdrop-filter: blur(10px) saturate(150%);
+  overflow: hidden;
 }
 
 .sliding_background {
   position: absolute;
-  height: 40px;
+  top: var(--space-050);
+  left: var(--space-050);
+  height: calc(100% - 2 * var(--space-050));
   width: var(--option-width);
   border-radius: var(--radius-pill);
   background-color: var(--color-bg-surface);
   transition: transform var(--duration-base) var(--ease-out);
   z-index: 0;
-  transform: translateX(
-    calc(var(--active-index) * (var(--option-width) + var(--option-gap)))
-  );
-}
-
-.floating .sliding_background {
-  top: var(--space-050);
-  left: var(--space-050);
-  height: calc(100% - 2 * var(--space-050));
-  background-color: var(--color-bg-surface);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-sm);
+  transform: translateX(calc(var(--active-index) * var(--option-width)));
 }
 
 .trigger {
@@ -102,29 +69,5 @@
     &:hover {
       color: var(--color-text-primary);
     }
-  }
-}
-
-.floating .trigger {
-  padding: var(--space-075) var(--space-100);
-  border-radius: var(--radius-xl);
-  font-size: var(--font-size-2xs);
-
-  &[data-state="active"] {
-    color: var(--color-text-primary);
-    font-weight: var(--font-weight-medium);
-  }
-
-  @media (hover: hover) {
-    &:hover {
-      color: var(--color-text-primary);
-    }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sliding_background,
-  .trigger {
-    transition: none;
   }
 }

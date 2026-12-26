@@ -13,7 +13,6 @@ import {
 } from "../../testing/admin";
 import { endRipples } from "../../testing/animation";
 import { reloadApp } from "../../testing/appEnvironment";
-import { getByCombinedText } from "../../testing/combinedText";
 import { expectIconsOnly } from "../../testing/navigation";
 import { getCurrentPath, pressBack } from "../../testing/router";
 import { DESKTOP, PHONE_PORTRAIT } from "../../testing/viewport";
@@ -164,10 +163,7 @@ test("[ADMIN-R4.1] marks the open page and counts the unhandled reports", async 
     "aria-current",
     "page",
   );
-  const issueReportsLink = await getAdminNav().findByRole("link", {
-    name: "問題回報，未處理 3 則",
-  });
-  expect(getByCombinedText("問題回報3，未處理 3 則")).toBe(issueReportsLink);
+  await getAdminNav().findByRole("link", { name: "問題回報3" });
 });
 
 test("[ADMIN-R4.2] shows no count without unhandled reports", async () => {
@@ -191,15 +187,14 @@ test("[ADMIN-R4.3] goes back to the dashboard", async () => {
 test("[ADMIN-R4.4] collapses the sidebar to icons and keeps the count", async () => {
   openAdmin("/admin/issue-reports", { unhandledCount: { body: { count: 3 } } });
   await screen.findByRole("heading", { name: "問題回報" });
-  await getAdminNav().findByRole("link", { name: "問題回報，未處理 3 則" });
+  await getAdminNav().findByRole("link", { name: "問題回報3" });
   expect(collapseButton()).toHaveAttribute("aria-expanded", "true");
 
   await user.click(collapseButton());
 
   expect(collapseButton()).toHaveAttribute("aria-expanded", "false");
   await expectNavShowsIconsOnly(true);
-  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報，未處理 3 則");
-  expect(getByCombinedText("問題回報3，未處理 3 則")).toBe(getIssueReportsLink());
+  expect(getIssueReportsLink()).toHaveAccessibleName("問題回報3");
 });
 
 test("[ADMIN-R4.5] keeps the sidebar collapsed in a new tab", async () => {

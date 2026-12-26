@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.useFakeTimers();
 });
 
-test("tells assistive technology about successes politely and about errors at once", async () => {
+test("shows a success and an error, each with its own close button", async () => {
   const { push } = renderToastList();
   await push({ type: "success", text: "筆記已更新" });
   await push({ type: "error", text: "沒有連上網路" });

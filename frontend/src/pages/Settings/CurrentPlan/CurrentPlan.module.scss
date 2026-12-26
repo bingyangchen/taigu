@@ -9,17 +9,13 @@
 }
 
 .quotaList,
-.actionPanel,
 .benefitSummary,
-.buttonGroup,
 .confirmBenefits,
-.paymentMethodSection,
 .planActionGroup,
 .planSummary,
 .planSelectionSkeleton,
 .summary,
 .summarySkeleton,
-.stepList,
 .notice {
   width: 100%;
 }
@@ -230,14 +226,10 @@
   }
 }
 
-.upgradeHint,
-.paymentHint {
-  color: var(--color-text-secondary);
-  line-height: var(--line-height-relaxed);
-}
-
 .upgradeHint {
   margin-top: var(--space-150);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-relaxed);
   font-size: var(--font-size-sm);
 }
 
@@ -271,11 +263,6 @@
 .stopAutoRenewalButton {
   min-width: 128px;
   min-height: 40px;
-}
-
-.paymentHint {
-  margin: var(--space-150) var(--space-250) 0;
-  font-size: var(--font-size-sm);
 }
 
 .quotaList {
@@ -330,18 +317,6 @@
   height: 100%;
   background: var(--color-bg-accent);
   border-radius: inherit;
-}
-
-.actionPanel,
-.buttonGroup {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-150);
-  padding: var(--space-200);
-}
-
-.ecpayPayment {
-  width: 100%;
 }
 
 .planSummary {
@@ -427,12 +402,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-150);
-}
-
-.summaryActions {
-  margin-top: var(--space-200);
-  padding-top: var(--space-200);
-  border-top: 1px solid var(--color-border-subtle);
 }
 
 .planActions {
@@ -533,54 +502,6 @@
   line-height: var(--line-height-normal);
 }
 
-.stepList {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-150);
-  padding: var(--space-100) var(--space-250) 0;
-}
-
-.stepRow {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: var(--space-150);
-  align-items: flex-start;
-
-  & > span {
-    display: grid;
-    width: 28px;
-    height: 28px;
-    color: var(--color-text-accent-strong);
-    font-weight: var(--font-weight-bold);
-    place-items: center;
-    background: var(--color-bg-accent-subtle);
-    border-radius: var(--radius-circle);
-  }
-
-  strong {
-    color: var(--color-text-primary);
-  }
-
-  p {
-    margin: var(--space-050) 0 0;
-    color: var(--color-text-secondary);
-    line-height: var(--line-height-normal);
-  }
-}
-
-.submitHint {
-  margin: var(--space-100) 0 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-  text-align: center;
-}
-
-.submitHintExpired {
-  color: var(--color-text-danger);
-}
-
 .confirmSubscription {
   display: flex;
   flex-direction: column;
@@ -622,16 +543,6 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-relaxed);
-}
-
-.paymentMethodSection {
-  scroll-margin-top: 24px;
-}
-
-.paymentMethodHighlight {
-  border-radius: var(--radius-2xl);
-  box-shadow: 0 0 0 2px var(--color-border-accent);
-  transition: box-shadow var(--duration-slow) var(--ease-standard);
 }
 
 @include ds.down(sm) {
@@ -680,13 +591,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .success {
-    animation-duration: var(--duration-fast);
-    animation-name: noticeFadeIn;
-  }
-}
-
 @keyframes noticeEnter {
   from {
     opacity: 0;
@@ -695,14 +599,5 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes noticeFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }

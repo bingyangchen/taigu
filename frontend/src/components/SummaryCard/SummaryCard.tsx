@@ -23,7 +23,7 @@ export default function SummaryCard({ title, children, to }: Props) {
   return (
     <RippleLink className={`${styles.summary_card} ${styles.linked}`} to={to}>
       {content}
-      <div className={styles.chevron} aria-hidden="true">
+      <div className={styles.chevron}>
         <Icons.IconChevronRight sideLength="12" />
       </div>
     </RippleLink>

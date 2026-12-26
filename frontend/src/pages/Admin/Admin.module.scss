@@ -13,9 +13,6 @@
   height: 100%;
   background-color: var(--color-bg-surface);
   transition: grid-template-columns var(--duration-base) var(--ease-out);
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
-  }
 }
 
 .nav {
