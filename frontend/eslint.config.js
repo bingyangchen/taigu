@@ -92,7 +92,7 @@ export default [
       "prefer-const": "error",
       "no-var": "error",
 
-      // Only the rules that protect SEO; ui-guidelines.md「不追求的目標」 drops the rest.
+      // Only the rules that protect SEO; ui-guidelines.md「不追求減少動態效果與 Accessibility」 drops the rest.
       "jsx-a11y/alt-text": "warn",
       "jsx-a11y/anchor-has-content": "warn",
       "jsx-a11y/anchor-is-valid": "warn",
