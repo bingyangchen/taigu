@@ -38,8 +38,6 @@ interface StockInfoState {
   sidStockInfoStatusMap: { [sid: string]: RequestStatus };
   sidIntradayPricesMap: { [sid: string]: StockIntradayPrices };
   sidIntradayPricesStatusMap: { [sid: string]: RequestStatus };
-
-  // The daily closes of each stock, by date.
   sidHistoricalPricesMap: { [sid: string]: { [date: string]: number } };
   sidHistoricalPricesStatusMap: { [sid: string]: RequestStatus };
 

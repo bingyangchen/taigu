@@ -79,8 +79,9 @@ $-button-size: 44px;
   justify-content: flex-end;
 }
 
+// `:where()` lets a button's own class win in any load order.
 .back,
-.actions > * {
+:where(.actions) > * {
   min-width: $-button-size;
   min-height: $-button-size;
 }

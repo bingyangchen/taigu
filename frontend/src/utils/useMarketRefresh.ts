@@ -4,12 +4,7 @@ import { useAppSelector } from "../redux/hooks";
 import { addNetworkRestoreListener } from "./network";
 import { useLatestRef } from "./useLatestRef";
 
-/**
- * Calls `refresh` every market refresh interval of the user's plan while the page is
- * open (MKT-R11, MKT-R12), and after the network is back, from when the interval starts
- * over (ACCT-R18). A page that loads its first data itself turns `isReady` on once that
- * data has arrived.
- */
+/** Leaves the first fetch to the page: the interval starts when `isReady` turns on. */
 export function useMarketRefresh(
   refresh: () => void,
   { isReady = true }: { isReady?: boolean } = {},

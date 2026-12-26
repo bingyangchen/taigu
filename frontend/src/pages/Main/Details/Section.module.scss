@@ -1,6 +1,5 @@
 @use "styles" as ds;
 
-// Repeats the order in styles/base/index.scss, so it holds whichever file loads first.
 @layer base, primitives;
 
 @layer primitives {
@@ -71,8 +70,6 @@
   }
 }
 
-// The header's text button lines up its text, not its hover background, with the
-// section's edge.
 .header .text_button {
   margin-right: calc(-1 * var(--space-150));
 }

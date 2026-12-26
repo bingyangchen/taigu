@@ -131,12 +131,12 @@ export const memoSlice = createSlice({
         state.didFavoritesLoadFail = true;
       })
 
-      // The heart changes at once, before the backend answers, and changes back when
-      // the request fails (FAV-R2). The answer applies the change again, because a list
-      // read from before the save may have replaced the favorites meanwhile.
       .addCase(addToFavorites.pending, (state, action) => {
         addFavorite(state, action.meta.arg);
       })
+
+      // Applied again, because a list read from before the save may have replaced the
+      // favorites meanwhile.
       .addCase(addToFavorites.fulfilled, (state, action) => {
         addFavorite(state, action.payload);
       })

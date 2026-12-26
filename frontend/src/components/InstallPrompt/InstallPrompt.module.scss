@@ -76,5 +76,11 @@ $app-icon-size: 56px;
 }
 
 .close_button {
-  margin-block: 0;
+  @media (any-pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--space-050));
+    }
+  }
 }

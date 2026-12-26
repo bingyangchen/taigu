@@ -447,7 +447,6 @@ async function swipe(
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 }
 
-/** Leaves the finger on the screen. */
 function dragTo(element: Element, from: ScreenPoint, to: ScreenPoint): void {
   fireEvent.touchStart(element, makeTouchInit(from));
   // A browser reports the finger along the way; the first move sets the direction.

@@ -22,7 +22,6 @@ interface Props {
   onRetryChart: () => void;
 }
 
-/** The stock's name, its latest quote (STOCK-R2) and its price chart. */
 export default function PriceSection({
   sid,
   headingRef,

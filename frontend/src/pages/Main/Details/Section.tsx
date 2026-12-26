@@ -6,8 +6,6 @@ import styles from "./Section.module.scss";
 
 interface Props {
   title: string;
-
-  /** At the end of the title's row. */
   action?: ReactNode;
   className?: string;
   children: ReactNode;
@@ -28,7 +26,6 @@ export default function Section({ title, action, className, children }: Props) {
   );
 }
 
-/** The block without the title, for a section that shows a title of its own. */
 export function SectionFrame({
   titleId,
   className = "",
@@ -54,8 +51,6 @@ export function SectionTextButton({
   );
 }
 
-// Until the data a section needs arrives, it shows a placeholder, never the copy for no
-// data (STOCK-R6, STOCK-R8, STOCK-R9, STOCK-R18).
 export function SectionSkeleton() {
   return <Skeleton className={styles.skeleton} />;
 }

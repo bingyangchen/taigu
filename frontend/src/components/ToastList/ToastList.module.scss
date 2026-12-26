@@ -1,5 +1,7 @@
 @use "styles" as ds;
 
+@layer base, primitives;
+
 .main {
   position: fixed;
   inset-inline-end: var(--space-400);
@@ -30,59 +32,61 @@
   }
 }
 
-.toast {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
-  gap: var(--space-150);
-  padding: var(--space-150) var(--space-100) var(--space-150) var(--space-200);
-  border: 1px solid;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  overflow: hidden;
-  animation: enter var(--duration-base) var(--ease-out);
-  @include ds.down(lg) {
-    animation-name: enter-from-top;
-  }
+@layer primitives {
+  .toast {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: var(--space-150);
+    padding: var(--space-150) var(--space-100) var(--space-150) var(--space-200);
+    border: 1px solid;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+    animation: enter var(--duration-base) var(--ease-out);
+    @include ds.down(lg) {
+      animation-name: enter-from-top;
+    }
 
-  &.success {
-    background:
-      linear-gradient(var(--color-bg-success-subtle), var(--color-bg-success-subtle)),
-      var(--color-bg-surface);
-    border-color: var(--color-border-success-subtle);
-    color: var(--color-text-success);
-    & > .timer {
-      background-color: var(--color-border-success-subtle);
+    &.success {
+      background:
+        linear-gradient(var(--color-bg-success-subtle), var(--color-bg-success-subtle)),
+        var(--color-bg-surface);
+      border-color: var(--color-border-success-subtle);
+      color: var(--color-text-success);
+      & > .timer {
+        background-color: var(--color-border-success-subtle);
+      }
     }
-  }
-  &.error {
-    background:
-      linear-gradient(var(--color-bg-danger-subtle), var(--color-bg-danger-subtle)),
-      var(--color-bg-surface);
-    border-color: var(--color-border-danger-subtle);
-    color: var(--color-text-danger);
-    & > .timer {
-      background-color: var(--color-border-danger-subtle);
+    &.error {
+      background:
+        linear-gradient(var(--color-bg-danger-subtle), var(--color-bg-danger-subtle)),
+        var(--color-bg-surface);
+      border-color: var(--color-border-danger-subtle);
+      color: var(--color-text-danger);
+      & > .timer {
+        background-color: var(--color-border-danger-subtle);
+      }
     }
-  }
-  // A notice with no status, such as INSTALL-R2's prompt.
-  &.neutral {
-    background: var(--color-bg-surface);
-    border-color: var(--color-border-default);
-    color: var(--color-text-primary);
-  }
-  &.warning {
-    background: var(--color-bg-warning-subtle);
-    border-color: var(--color-border-warning);
-    color: var(--color-text-warning);
-    & > .timer {
-      background-color: var(--color-border-warning);
+    // A notice with no status, such as INSTALL-R2's prompt.
+    &.neutral {
+      background: var(--color-bg-surface);
+      border-color: var(--color-border-default);
+      color: var(--color-text-primary);
     }
-  }
+    &.warning {
+      background: var(--color-bg-warning-subtle);
+      border-color: var(--color-border-warning);
+      color: var(--color-text-warning);
+      & > .timer {
+        background-color: var(--color-border-warning);
+      }
+    }
 
-  &.leaving {
-    animation: leave var(--duration-fast) var(--ease-standard) forwards;
+    &.leaving {
+      animation: leave var(--duration-fast) var(--ease-standard) forwards;
+    }
   }
 }
 

@@ -1,43 +1,47 @@
 @use "styles" as ds;
 
-.main {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-150);
-  padding: var(--space-200) var(--space-250);
-  &:first-child {
-    padding-top: var(--space-250);
-  }
-  &:not(:first-child) {
-    border-top: 1px solid var(--color-border-subtle);
-  }
-  @media (hover: hover) {
-    &:hover {
-      box-shadow: var(--shadow-sm);
-    }
-  }
+@layer base, primitives;
 
-  // The row's own children stay its flex items.
-  & > .content {
-    display: contents;
-  }
-  // The button covers the whole row but keeps `z-index: auto`, so a positioned
-  // element in the content, such as a link, sits above it and takes its own clicks.
-  & > .mask {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    border: none;
-    background: none;
-    cursor: pointer;
-    &:focus-visible {
-      @include ds.focus-ring-inset;
+@layer primitives {
+  .main {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-150);
+    padding: var(--space-200) var(--space-250);
+    &:first-child {
+      padding-top: var(--space-250);
+    }
+    &:not(:first-child) {
+      border-top: 1px solid var(--color-border-subtle);
+    }
+    @media (hover: hover) {
+      &:hover {
+        box-shadow: var(--shadow-sm);
+      }
+    }
+
+    // The row's own children stay its flex items.
+    & > .content {
+      display: contents;
+    }
+    // The button covers the whole row but keeps `z-index: auto`, so a positioned
+    // element in the content, such as a link, sits above it and takes its own clicks.
+    & > .mask {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      border: none;
+      background: none;
+      cursor: pointer;
+      &:focus-visible {
+        @include ds.focus-ring-inset;
+      }
     }
   }
 }

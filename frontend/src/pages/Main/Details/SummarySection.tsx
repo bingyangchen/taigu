@@ -17,13 +17,10 @@ import { useStockRecordCount } from "./useStockRecordCount";
 
 interface Props {
   sid: string;
-
-  /** Whether it has the page's narrow second column, where the numbers are rows. */
   isInSideColumn: boolean;
   onCreateTradeRecord: () => void;
 }
 
-/** STOCK-R6 */
 export default function SummarySection({
   sid,
   isInSideColumn,
@@ -67,11 +64,7 @@ function Numbers({ sid, isInGrid }: { sid: string; isInGrid: boolean }) {
   );
   const marketValue = calculateMarketValue(stockInfo, shares);
   const xirr = useStockXirr(sid, marketValue);
-
-  // HOLD-R1: only a holding has shares in its inventory.
   const hasInventory = ledger.sidInventoryMap[sid] !== undefined;
-
-  // The tones follow the shown, rounded values, so a value shown as 0 stays neutral.
   const shownGain = roundAmount((ledger.sidGainMap[sid] ?? 0) + totalCashDividend);
   const shownXirr = xirr === null ? null : roundRate(xirr);
   const heldShares = splitHeldShares(shares);
@@ -147,7 +140,6 @@ function useStockXirr(sid: string, marketValue: number | null): number | null {
   );
 }
 
-/** "--" until the stock has a price. */
 function UnrealizedGain({
   marketValue,
   cashInvested,

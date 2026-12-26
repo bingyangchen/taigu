@@ -25,19 +25,12 @@ import type { SwipeHandlers } from "./useStockSwipe";
 interface Props {
   sid: string;
   headingRef: RefObject<HTMLHeadingElement | null>;
-
-  /** Whether the sections play the animation of a page that opens. */
   isEntering: boolean;
 
   /** For the sections only: a swipe in a dialog opened from them switches nothing. */
   swipeHandlers: SwipeHandlers | undefined;
 }
 
-/**
- * Everything the page shows of one stock, below the header. It lasts for one stay on
- * the stock's page: the page mounts another one, with none of its state, for another
- * stock.
- */
 export default function StockContent({
   sid,
   headingRef,
@@ -121,8 +114,9 @@ export default function StockContent({
           .join(" ")}
         {...swipeHandlers}
       >
-        {/* The sections follow the layout in the DOM, not only on screen, so the
-            keyboard meets them in the order the user sees. */}
+        {/* Ordered in the DOM, not with CSS `order`, so the keyboard and screen readers
+            follow the order on the screen.
+            docs/plans/archive/0019-stock-detail-layout.md */}
         {isTwoColumnLayout ? (
           <>
             <div className={styles.column}>
