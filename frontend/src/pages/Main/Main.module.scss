@@ -10,20 +10,6 @@
     --page-header-bg: var(--color-bg-shell-top);
   }
 
-  // For PageMessage. Some narrow pages have no header above them, and the full-screen
-  // ones have no bottom navigation bar either.
-  @include ds.narrow-layout {
-    &:not(.mobile_editor_shell) {
-      --page-bottom-inset: calc(
-        var(--layout-footer-height) + env(safe-area-inset-bottom)
-      );
-    }
-
-    & > header + .body {
-      --page-top-inset: var(--layout-header-height);
-    }
-  }
-
   // The narrow body's background goes through the same colors as the page scrolls
   // (`body.main-page-gradient-scroll` and `shell-color-follows-scroll` in
   // _global.scss), so change them together.

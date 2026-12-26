@@ -22,11 +22,6 @@ $-body-max-width: 720px;
     width: min(100%, $-body-max-width);
   }
 
-  // For PageMessage. The issue report draws its own header, inside the page.
-  & > .page_header + .body {
-    --page-top-inset: var(--layout-page-header-outer-height);
-  }
-
   @include ds.narrow-layout {
     min-height: 100dvh;
     height: auto;
@@ -37,7 +32,7 @@ $-body-max-width: 720px;
     @include ds.narrow-layout {
       height: 100dvh;
       min-height: 100dvh;
-      overflow: hidden;
+      overflow: auto;
 
       & > .body {
         width: 100%;

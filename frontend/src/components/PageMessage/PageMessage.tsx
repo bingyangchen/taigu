@@ -15,11 +15,7 @@ interface Props {
   isWholeScreen?: boolean;
 }
 
-/**
- * What a page shows when its own content cannot be shown, in the middle of the space
- * between the header above the page, whose height the layout gives as
- * `--page-top-inset`, and the bottom navigation bar over it, as `--page-bottom-inset`.
- */
+/** What a page shows when its own content cannot be shown. */
 export default function PageMessage({
   label,
   title,
