@@ -228,7 +228,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 `vite.config.ts` 的 `checkFirstLoad` 在 build 時檢查第一次載入的 JS，裡面有 ECharts 或 `pages/Main`、`pages/Settings`、`pages/Admin` 底下的模組時，build 就會失敗。只要第一次載入的部分有一個檔案直接 import 了它們，所有訪客就會多下載這些程式碼，而畫面上看不出來，所以在 build 時擋下。PR 的檢查會 build 前端（見「Merge 前的檢查」），所以 build 失敗的 PR 不能 merge。
 
-> 設計理由：頁面程式一次全部下載，不是每個頁面各自在使用者打開時才下載，因為前端上線新版之後，還開著的舊版頁面要下載的檔案可能已經不存在，只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。
+> 設計理由：頁面程式一次全部下載，不是每個頁面各自在使用者打開時才下載，因為 service worker 還沒安裝完，或瀏覽器不能用 service worker 時，瀏覽器沒有保留舊版的檔案。前端上線新版之後，還開著的舊版頁面可能下載不到這些檔案，只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。後台仍在打開時才下載，因為只有管理員會用到，放進頁面程式的話，每個使用者都要多下載。
 
 每個檔案都直接從共用元件自己的檔案 import 需要的元件。`frontend/src/components/` 底下沒有集中 export 所有元件的 `index.ts`，因為從那樣的檔案 import 任何一個元件，都會載入所有的共用元件，包括圖表。
 
@@ -342,7 +342,7 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 
 瀏覽器保存的帳號資料（見 ACCT-R17）還沒清除完時，前端不會往下做。開始確認登入狀態之前就沒有清除完的話，前端先清除完，才讀取帳號資料；後端這次回 401 的話，前端也先清除完，才換到歡迎頁。Service worker 沒有回覆清除完成時（見「Service Worker 與帳號資料」），前端就無法清除完，依 ACCT-R18 算失敗。
 
-整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以 loader 還在確認登入時，root route 裡的 `LoginCheckLayout` 會把 `LoginCheckScreen` 疊在原本的頁面上。
+整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以在 loader 結束之前，root route 裡的 `LoginCheckLayout` 會把 `LoginCheckScreen` 疊在原本的頁面上。
 
 前端依 `Api` 在 `fetch` 本身失敗時丟出的 `ConnectionError` 判斷 ACCT-R18 的「連不上後端」，後端回了表示錯誤的 status code 時不算。
 

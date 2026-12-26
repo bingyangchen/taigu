@@ -700,7 +700,7 @@ stateDiagram-v2
   unreachable --> page: 讀到帳號資料，頁面程式也下載完
   unreachable --> unreachable: 點「重試」後嘗試失敗，或滿 10 秒
   offline --> page: 讀到帳號資料，頁面程式也下載完
-  offline --> offline: 點「重試」後沒有讀到帳號資料，或頁面程式下載失敗
+  offline --> offline: 點「重試」後嘗試失敗，或滿 10 秒
   loading --> welcome: 確認未登入或登入已失效
 ```
 
