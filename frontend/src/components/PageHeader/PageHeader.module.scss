@@ -80,7 +80,7 @@ $-button-size: 44px;
 }
 
 .back,
-.actions > * {
+:where(.actions) > * {
   min-width: $-button-size;
   min-height: $-button-size;
 }

@@ -216,7 +216,7 @@ function PromptCard({
         安裝
       </Button>
       <RoundButton
-        className={`${toastStyles.close_button} ${styles.close_button}`}
+        className={styles.close_button}
         size="l"
         hint_text="關閉"
         onClick={() => onClose({ wasSwiped: false })}
