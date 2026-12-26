@@ -49,8 +49,8 @@ export function addNetworkStatusListener(listener: () => void): () => void {
 }
 
 /**
- * Calls `listener` once a restored network has had time to work. The wait belongs to
- * the network, not to the listener, so a page that opens during it is called too.
+ * Calls `listener` once a restored network has had time to work, even when it was added
+ * during that wait.
  */
 export function addNetworkRestoreListener(listener: () => void): () => void {
   restoreListeners.add(listener);

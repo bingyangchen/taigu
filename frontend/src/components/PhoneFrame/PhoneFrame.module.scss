@@ -4,7 +4,6 @@
 // The screen's corner radius, in % of the phone's width (cqw), matching the frame.
 $screen-radius: 12.5cqw;
 
-// Repeats the order in styles/base/index.scss, so it holds whichever file loads first.
 @layer base, primitives;
 
 @layer primitives {

@@ -63,8 +63,6 @@ $-padding-inline: var(--space-300);
   min-width: 0;
 }
 
-// The sections enter one after another when the page opens. A switch of stocks replaces
-// them in place.
 .entering section {
   animation: section-enter var(--duration-base) var(--ease-out) both;
   animation-delay: var(--section-enter-delay, var(--duration-fast));

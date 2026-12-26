@@ -20,19 +20,14 @@ interface Swipe {
 
 const SWITCHING_THRESHOLD = 85;
 
-/** STOCK-R16 */
 export function useStockSwipe(switching: StockSwitching | null): {
-  /** Undefined at the URL that comes from no list. */
   swipeHandlers: SwipeHandlers | undefined;
-
-  /** Where lifting the finger now would switch to. */
   pendingDirection: SwitchDirection | null;
 } {
   const [pendingDirection, setPendingDirection] = useState<SwitchDirection | null>(
     null,
   );
 
-  // The swipe that the fingers on the screen are making, or null while they make none.
   // In a ref, so that only a change of direction renders the page again.
   const swipeRef = useRef<Swipe | null>(null);
 
@@ -92,11 +87,6 @@ export function useStockSwipe(switching: StockSwitching | null): {
   };
 }
 
-/**
- * STOCK-R16: a swipe on a rendered chart, including the placeholder drawn while closes
- * load, moves its tooltip instead. Empty states and the loading skeleton render no
- * chart and still switch.
- */
 function isOnChart(target: EventTarget): boolean {
   return target instanceof Element && target.closest(".echarts-for-react") !== null;
 }

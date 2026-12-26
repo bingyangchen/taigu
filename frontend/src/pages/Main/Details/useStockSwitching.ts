@@ -11,21 +11,14 @@ import { makeVisibleMarketSids } from "../../../utils/market";
 export type SwitchDirection = "previous" | "next";
 
 export interface StockSwitching {
-  /** The stock's place in the list, from 1, or null when the list has left it out. */
   position: number | null;
   count: number;
   canSwitch: Record<SwitchDirection, boolean>;
-
-  /** Does nothing past either end of the list. */
   switchStock: (direction: SwitchDirection) => void;
 }
 
 const NO_SIDS: string[] = [];
 
-/**
- * The market tab's list that the page steps through (STOCK-R16), or null at the URL
- * that comes from no list.
- */
 export function useStockSwitching(sid: string): StockSwitching | null {
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -59,11 +52,6 @@ function parseListTab(pathname: string): MarketTab | null {
   return sid && (tab === "holding" || tab === "favorites") ? tab : null;
 }
 
-/**
- * The searched list, or the whole list when the searched one has left out the current
- * stock. The selector memoizes both, so the same list comes back until the tab's data
- * changes.
- */
 function getNavigableSids(
   rootState: RootState,
   tab: MarketTab | null,
@@ -111,5 +99,6 @@ const selectNavigableSids = createSelector(
       sidTradeRecordsMap,
       cashDividendRecords,
     }),
+  // `getNavigableSids` may select both the searched list and the whole one.
   { memoizeOptions: { maxSize: 2 } },
 );

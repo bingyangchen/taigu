@@ -419,10 +419,8 @@ function Main() {
     };
   }, [dispatch, latestRenderRef, viewHistory]);
 
-  // The first prices come with the account data that the loading screen waits for.
   useMarketRefresh(
     () => {
-      // Not unwrapped: a failed fetch keeps the last prices, and the slice records it.
       void dispatch(fetchHoldingStockInfo());
       void dispatch(fetchRealtimeMarketIndex());
     },

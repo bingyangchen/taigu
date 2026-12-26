@@ -1,7 +1,6 @@
 @use "styles" as ds;
 
 .summary {
-  // Starts just before the sections below.
   --section-enter-delay: calc(var(--duration-fast) / 2);
 }
 
@@ -25,8 +24,6 @@
   align-items: baseline;
   gap: var(--space-100);
   margin-top: var(--space-075);
-  // A fixed size, not the fluid display number: the price is this page's most
-  // important figure, and the gain beside it in the wide layout must not compete.
   font-size: var(--font-size-3xl);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
@@ -41,8 +38,6 @@
   display: flex;
   flex-direction: column;
 
-  // Without a column of its own, the numbers use the width as three columns, instead
-  // of label-and-value rows far apart; the narrow layout takes two.
   &.in_grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -110,7 +105,6 @@
 }
 
 .unit {
-  // Same spacing as the 「%」 that PercentSign puts after a rate.
   margin-left: var(--space-025);
   color: var(--color-text-secondary);
   font-size: var(--font-size-2xs);

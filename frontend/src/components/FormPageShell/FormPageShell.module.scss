@@ -1,6 +1,5 @@
 @use "styles" as ds;
 
-// Repeats the order in styles/base/index.scss, so it holds whichever file loads first.
 @layer base, primitives;
 
 @layer primitives {
@@ -41,7 +40,6 @@
   flex: none;
 }
 
-// Outside the layer, so it outranks Button, which is a primitive too.
 .submit_button {
   min-width: 48px;
   min-height: 44px;

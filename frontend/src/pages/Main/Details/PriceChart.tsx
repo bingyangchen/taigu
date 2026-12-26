@@ -47,7 +47,6 @@ const MODE_OPTIONS: SegmentedControlOption[] = [
   ...HISTORY_RANGE_OPTIONS,
 ];
 
-/** The chart with its caption and range options, as cells of the price section's grid. */
 export default function PriceChart({ sid, mode, onRetry }: Props) {
   const dispatch = useAppDispatch();
   const isNarrowLayout = useIsNarrowLayout();
@@ -55,7 +54,6 @@ export default function PriceChart({ sid, mode, onRetry }: Props) {
     isDelisted(rootState.stockInfo.sidStockInfoMap[sid]),
   );
 
-  // The first chart comes in with the page or the stock, so only a later one fades in.
   const hasModeChanged = useHasChanged(mode);
   const panelClass = `${styles.chart_panel} ${hasModeChanged ? styles.fading_in : ""}`;
   const modeControl = (
@@ -103,7 +101,6 @@ export default function PriceChart({ sid, mode, onRetry }: Props) {
   );
 }
 
-/** STOCK-R5: the change from the chart's first point to its last one. */
 function RangeChange({ sid, range }: { sid: string; range: HistoryRange }) {
   const { history, didFail } = useCloses(sid, range);
   if (didFail || history.values.length === 0) return null;

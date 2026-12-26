@@ -9,7 +9,6 @@ interface Props {
   onClose: () => void;
 }
 
-/** STOCK-R10 */
 export default function MaterialFactDialog({ fact, onClose }: Props) {
   const isNarrowLayout = useIsNarrowLayout();
   const content = (

@@ -14,14 +14,11 @@ const RECENT_FACT_COUNT = 3;
 
 interface Props {
   sid: string;
-
-  /** Whether it lists every material fact, not only the newest three (STOCK-R10). */
   areAllFactsShown: boolean;
   onShowAllFacts: () => void;
   onOpenFact: (fact: MaterialFact) => void;
 }
 
-/** STOCK-R9 */
 export default function CompanySection({ sid, ...factsProps }: Props) {
   const { companyInfo, status, failure } = useCompanyInfo(sid);
 

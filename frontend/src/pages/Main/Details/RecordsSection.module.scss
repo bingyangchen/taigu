@@ -25,7 +25,6 @@
     color: var(--color-text-secondary);
   }
 
-  // The divider lines up with the text, not with the row's hover background.
   & + &::before {
     position: absolute;
     inset: 0 var(--space-100) auto;

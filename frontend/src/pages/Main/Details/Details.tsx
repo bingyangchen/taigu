@@ -25,10 +25,6 @@ import { type StockSwitching, useStockSwitching } from "./useStockSwitching";
 
 const FAVORITES_DATA_KINDS: AccountDataKind[] = ["favorites"];
 
-/**
- * The stock details page: the header, which stays while the user steps through the
- * market tab's list (STOCK-R16), above the content of the current stock.
- */
 function Details() {
   const sid = useParams().sid ?? "";
   const location = useLocation();

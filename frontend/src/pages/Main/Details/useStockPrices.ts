@@ -11,15 +11,11 @@ import { isDelisted } from "../../../utils/market";
 import { useMarketRefresh } from "../../../utils/useMarketRefresh";
 
 /**
- * Fetches a stock's quote and the prices its chart draws, and keeps them current, for
- * one stay on the stock's page (MKT-R12's 「一次停留」). The caller mounts again for
- * another stock.
+ * Lasts for one stay on a stock's page (MKT-R12's 「一次停留」), so the caller must mount
+ * again for another stock.
  */
 export function useStockPrices(sid: string): {
-  /** The chart mode shown, which every fetch of the chart's prices follows. */
   chartMode: StockDetailChartMode;
-
-  /** Whether the last quote that answered had failed (STOCK-R3). */
   didQuoteFail: boolean;
   refresh: () => void;
   fetchChartPrices: () => void;
@@ -62,7 +58,7 @@ export function useStockPrices(sid: string): {
   };
 
   // Before the first paint, so the page never flashes a failure of an earlier stay or
-  // an empty chart that is about to load. The chart's prices also follow a new mode.
+  // an empty chart that is about to load.
   useLayoutEffect(() => void fetchQuote(), [fetchQuote]);
   useLayoutEffect(() => void fetchChartPrices(), [fetchChartPrices]);
   useMarketRefresh(refresh);

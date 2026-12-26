@@ -13,7 +13,6 @@ interface Props {
   onEdit: () => void;
 }
 
-/** STOCK-R14 */
 export default function NoteSection({ sid, onEdit }: Props) {
   const { companyInfo, status, failure } = useCompanyInfo(sid);
   const note = companyInfo?.note;
@@ -32,7 +31,6 @@ export default function NoteSection({ sid, onEdit }: Props) {
     <Section
       title="筆記"
       action={
-        // Editing waits for the company data, which holds the note.
         status === "ready" && (
           <SectionTextButton onClick={onEdit}>
             {note ? "編輯" : "寫筆記"}
