@@ -33,7 +33,7 @@ const TRADE_PLAN = {
   target_price: 500,
   target_quantity: 1000,
 };
-const SAVED_TRADE_PLAN = { ...TRADE_PLAN, id: "1", company_name: "台積電" };
+const SAVED_TRADE_PLAN = { ...TRADE_PLAN, id: 1, company_name: "台積電" };
 const DISCOUNT = { date: "2026-07-15", amount: 100, memo: "" };
 const SAVED_DISCOUNT = { ...DISCOUNT, id: 1 };
 const COMPANY_INFO = {

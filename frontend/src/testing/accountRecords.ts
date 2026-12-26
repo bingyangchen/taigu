@@ -225,7 +225,7 @@ function stubRecordsBackend(
   cashDividendRecords.forEach(({ id }) => answerCashDividendRecord(id));
 
   backend.on("get", "trade-plans", () => ({ body: { data: tradePlans } }));
-  const answerTradePlan = (id: string): void => {
+  const answerTradePlan = (id: number): void => {
     backend.on("post", `trade-plans/${id}`, (request) => {
       const body = request.body as Record<string, unknown>;
       const index = tradePlans.findIndex((plan) => plan.id === id);
@@ -243,7 +243,7 @@ function stubRecordsBackend(
   backend.on("post", "trade-plans", (request) => {
     const body = request.body as Record<string, unknown>;
     const plan: TradePlan = {
-      id: String(nextId++),
+      id: nextId++,
       sid: String(body.sid),
       company_name: SID_TO_COMPANY_NAME[String(body.sid)],
       plan_type: body.plan_type as TradePlan["plan_type"],

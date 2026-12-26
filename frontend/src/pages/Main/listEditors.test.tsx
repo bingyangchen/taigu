@@ -94,7 +94,7 @@ const cashDividend2330: CashDividendRecord = {
 };
 
 const buyPlan2330: TradePlan = {
-  id: "7",
+  id: 7,
   sid: "2330",
   company_name: "台積電",
   plan_type: "buy",
@@ -399,7 +399,7 @@ test("a tap shows its ripple before the editor opens", () => {
 test("[PLAN-R5.1] adds a plan from the editor window in the wide layout", async () => {
   const sellPlan: TradePlan = {
     ...buyPlan2330,
-    id: "8",
+    id: 8,
     plan_type: "sell",
     target_price: 650,
   };
@@ -464,7 +464,7 @@ test("[PLAN-R9.1] edits a plan in the editor window in the wide layout", async (
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   // The row's button names it from the content beside it, so the content is read
   // from the row around the button.
-  const row = listRow(/2330/u).closest("[data-scroll-anchor]");
+  const row = listRow(/2330/u).closest<HTMLElement>("[data-scroll-anchor]");
   if (!row) throw new Error("The 2330 plan's button has no row around it");
   const targetPrice = getByCombinedText("目標價520", row);
   // DollarSign draws its 「$」 in CSS, which tests do not load (see PLAN-R2.3), so the

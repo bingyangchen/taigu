@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 const plan2330: TradePlan = {
-  id: "1",
+  id: 1,
   sid: "2330",
   company_name: "台積電",
   plan_type: "buy",
@@ -42,7 +42,7 @@ const plan2330: TradePlan = {
   target_quantity: 1000,
 };
 const plan2317: TradePlan = {
-  id: "2",
+  id: 2,
   sid: "2317",
   company_name: "鴻海",
   plan_type: "buy",
@@ -144,7 +144,7 @@ describe("the plans list", () => {
 
   test("[PLAN-R3.2] lists the plan of a delisted stock after the plans with a gap", async () => {
     const plan2888: TradePlan = {
-      id: "3",
+      id: 3,
       sid: "2888",
       company_name: "新光金",
       plan_type: "buy",

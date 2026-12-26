@@ -1,4 +1,5 @@
 import { act, screen, waitFor } from "@testing-library/react";
+import { NavigationType } from "react-router-dom";
 import { expect, test } from "vitest";
 
 import Modal from "../components/Modal/Modal";
@@ -115,14 +116,14 @@ test("a test leaves a cookie and a list's search text", () => {
   getViewHistory().save(RECORDS_ENTRY, {
     list: { numberToShow: 20, searchKeyword: "2330" },
   });
-  expect(getViewHistory().get(RECORDS_ENTRY, "POP")).toBeDefined();
+  expect(getViewHistory().get(RECORDS_ENTRY, NavigationType.Pop)).toBeDefined();
 });
 
 // Left by the test above, they showed in this test's page: the search text in its list.
 test("the next test starts without them, as in a new browser profile", () => {
   expect(document.cookie).toBe("");
   expect(getDocumentSessionVersion()).not.toBe(sessionVersionOfLastTest);
-  expect(getViewHistory().get(RECORDS_ENTRY, "POP")).toBeUndefined();
+  expect(getViewHistory().get(RECORDS_ENTRY, NavigationType.Pop)).toBeUndefined();
 });
 
 test("a test that renders no page leaves the app's state behind", async () => {

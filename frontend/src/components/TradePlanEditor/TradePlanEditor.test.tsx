@@ -60,7 +60,7 @@ const SECURITY_TYPES: { [sid: string]: SecurityType } = {
 let resolveStockInfo: (() => void)[] = [];
 
 const plan2330: TradePlan = {
-  id: "7",
+  id: 7,
   sid: "2330",
   company_name: "台積電",
   plan_type: "buy",
@@ -306,7 +306,7 @@ test("[PLAN-R7.4] estimates the sell fee of an ETF", async () => {
 test("[PLAN-R7.5] estimates an existing ETF sell plan once the type arrives", async () => {
   renderPlanEditor({
     plan: {
-      id: "8",
+      id: 8,
       sid: "0050",
       company_name: "元大台灣50",
       plan_type: "sell",

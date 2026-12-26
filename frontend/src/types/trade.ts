@@ -17,7 +17,7 @@ export type CashDividendRecord = {
 };
 
 export type TradePlan = {
-  id: string;
+  id: number;
   sid: string;
   company_name: string;
   plan_type: TradeSide;

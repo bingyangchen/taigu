@@ -58,7 +58,7 @@ export const updatePlan = createAsyncThunk(
 
 export const deletePlan = createAsyncThunk(
   "tradePlan/deletePlan",
-  async (id: string | number): Promise<string | number> => {
+  async (id: number): Promise<number> => {
     await Api.sendRequest(`trade-plans/${id}`, "delete");
     return id;
   },

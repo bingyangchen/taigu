@@ -64,7 +64,7 @@ export const updateRecord = createAsyncThunk(
 
 export const deleteRecord = createAsyncThunk(
   "cashDividendRecord/deleteRecord",
-  async (id: string | number): Promise<string | number> => {
+  async (id: number): Promise<number> => {
     await Api.sendRequest(`cash-dividends/${id}`, "delete");
     return id;
   },

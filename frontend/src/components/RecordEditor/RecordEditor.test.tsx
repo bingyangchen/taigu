@@ -1071,7 +1071,7 @@ describe("editing, leaving and adding another", () => {
     await submit("儲存變更");
     await waitFor(() => expect(hideModal).toHaveBeenCalled());
     expect(mockSaveTradeRecord.mock.calls[0][1]).toMatchObject({
-      id: String(sell.id),
+      id: sell.id,
       deal_quantity: -100,
     });
   });
@@ -1941,7 +1941,7 @@ describe("cash dividend editor", () => {
     await submit("儲存變更");
     await waitFor(() => expect(hideModal).toHaveBeenCalled());
     expect(mockSaveCashDividend.mock.calls[0][1]).toMatchObject({
-      id: String(record.id),
+      id: record.id,
       cash_dividend: 1800,
     });
   });

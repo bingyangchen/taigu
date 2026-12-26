@@ -1,7 +1,7 @@
 export type UpdateAccountInfoRequestBody = { username?: string; avatar_url?: string };
 
 export type UpdateCashDividendRecordRequestBody = {
-  id: string;
+  id: number;
   sid: string;
   deal_time: string;
   cash_dividend: number;
@@ -15,7 +15,7 @@ export type CreateCashDividendRecordRequestBody = Omit<
 export type UpdateOrCreateMemoRequestBody = { sid: string; note: string };
 
 export type UpdateTradePlanRequestBody = {
-  id: string;
+  id: number;
   sid: string;
   plan_type: "buy" | "sell";
   target_price: number;
@@ -25,7 +25,7 @@ export type UpdateTradePlanRequestBody = {
 export type CreateTradePlanRequestBody = Omit<UpdateTradePlanRequestBody, "id">;
 
 export type UpdateTradeRecordRequestBody = {
-  id: string;
+  id: number;
   sid: string;
   deal_time: string;
   deal_price: number;

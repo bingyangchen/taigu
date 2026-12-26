@@ -137,10 +137,12 @@ describe.each(
     return renderSsrChart(option, CHART_SIZE, (chart) => {
       let selectedMinute: number | undefined;
       let tooltipText: string | undefined;
-      chart.on("updateAxisPointer", (event: { axesInfo: { value: number }[] }) => {
-        selectedMinute = event.axesInfo[0]?.value;
+      chart.on("updateAxisPointer", (event) => {
+        const { axesInfo } = event as { axesInfo: { value: number }[] };
+        selectedMinute = axesInfo[0]?.value;
       });
-      chart.on("showTip", (event: { seriesIndex: number; dataIndex: number }) => {
+      chart.on("showTip", (showTipEvent) => {
+        const event = showTipEvent as { seriesIndex: number; dataIndex: number };
         const selectedSeries = series[event.seriesIndex];
         if (selectedSeries.type !== "line") throw new Error("Expected a line series");
         const item = selectedSeries.data?.[event.dataIndex];

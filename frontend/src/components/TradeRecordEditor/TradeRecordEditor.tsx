@@ -517,9 +517,7 @@ export default function TradeRecordEditor({
     setIsSubmitting(true);
     try {
       if (record) {
-        await dispatch(
-          updateRecord({ id: record.id.toString(), ...requestBody }),
-        ).unwrap();
+        await dispatch(updateRecord({ id: record.id, ...requestBody })).unwrap();
       } else {
         await dispatch(createRecord(requestBody)).unwrap();
       }
