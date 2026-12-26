@@ -630,7 +630,11 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
 `styles/base/index.scss` 用 cascade layer 宣告兩層，先宣告的層優先順序較低：
 
 - `base`：`:root` 的 token 與全域的元素樣式。
-- `primitives`：樣式會被其他元件或頁面蓋過的共用元件，例如 `Button`、`FormPageShell` 與 `PhoneFrame`。蓋過的方式包括傳 class 給元件，以及像 `InstallPrompt` 那樣直接借用 `ToastList` 的 `.toast`。
+- `primitives`：樣式會被其他元件或頁面蓋過的共用元件，例如 `Button`、`FormPageShell` 與 `PhoneFrame`。只在一個頁面裡共用的元件也算，例如個股詳情頁的 `SectionFrame`。蓋過的方式有三種：
+
+  - 傳 class 給元件。
+  - 借用元件的 class，例如 `InstallPrompt` 借用 `ToastList` 的 `.toast`。
+  - 用 selector 選到元件，例如紀錄頁用 `.day_records > :first-child` 調整 `ListRow`。
 
   共用元件的某個元素第一次被蓋過樣式時，就在同一個 PR 裡把這個元素的所有樣式放進這一層，包括各種 variant 與狀態的樣式，並在檔案開頭重複 `@layer base, primitives;`，讓不論哪個檔案先載入，兩層的順序都不變。
 
