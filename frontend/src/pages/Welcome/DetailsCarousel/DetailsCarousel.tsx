@@ -204,7 +204,12 @@ export default function DetailsCarousel() {
 
   return (
     <div className={styles.main}>
-      <div ref={trackRef} className={styles.track}>
+      <div
+        ref={trackRef}
+        className={styles.track}
+        // Chrome before 132 lets the keyboard focus a scroller only if it has a tabindex.
+        tabIndex={0}
+      >
         {TILES.map((tile, index) => (
           <article
             key={tile.title}

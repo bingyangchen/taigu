@@ -418,27 +418,25 @@ function YearChart({
           role="group"
           aria-label="選一年，只看那一年的股票"
         >
-          {bars.map((bar) => {
-            return (
-              <button
-                key={bar.year}
-                type="button"
-                className={styles.year_chart_col}
-                data-year={bar.year}
-                aria-pressed={bar.year === selectedYear}
-                onClick={() => onSelect(bar.year)}
-              >
-                <span className={styles.year_chart_plot}>
-                  {grid}
-                  <YearBars bar={bar} at={at} />
-                </span>
-                <span className={styles.year_chart_year}>{bar.year}</span>
-                <span className={`${styles.amount} ${signClass(bar.amount)}`}>
-                  {formatMoney(bar.amount, { signed: true, compact: isNarrowLayout })}
-                </span>
-              </button>
-            );
-          })}
+          {bars.map((bar) => (
+            <button
+              key={bar.year}
+              type="button"
+              className={styles.year_chart_col}
+              data-year={bar.year}
+              aria-pressed={bar.year === selectedYear}
+              onClick={() => onSelect(bar.year)}
+            >
+              <span className={styles.year_chart_plot}>
+                {grid}
+                <YearBars bar={bar} at={at} />
+              </span>
+              <span className={styles.year_chart_year}>{bar.year}</span>
+              <span className={`${styles.amount} ${signClass(bar.amount)}`}>
+                {formatMoney(bar.amount, { signed: true, compact: isNarrowLayout })}
+              </span>
+            </button>
+          ))}
         </div>
         <div className={styles.year_chart_axis}>
           <span className={styles.year_chart_ticks}>

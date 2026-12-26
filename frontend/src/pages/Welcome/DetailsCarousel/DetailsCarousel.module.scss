@@ -20,6 +20,7 @@ $active-marker-width: 22px;
   padding-bottom: var(--space-300);
   scroll-padding-inline: welcome.$gutter;
   scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
 
   // Only the scrolling axis, so the page still scrolls vertically over the track.
   overscroll-behavior-x: contain;
@@ -33,8 +34,6 @@ $active-marker-width: 22px;
   &:focus-visible {
     @include ds.focus-ring-inset;
   }
-
-  scroll-behavior: smooth;
 }
 
 .tile {
