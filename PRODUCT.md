@@ -39,4 +39,4 @@ See "定位" in [docs/specs/product.md](docs/specs/product.md#定位).
 
 ## Accessibility & Inclusion
 
-See "可讀性與操作" in [docs/specs/ui-guidelines.md](docs/specs/ui-guidelines.md#可讀性與操作).
+Taigu does not pursue accessibility and does not respond to the reduced-motion setting: see "不追求的目標" in [docs/specs/ui-guidelines.md](docs/specs/ui-guidelines.md#不追求的目標). The legibility and operability rules for every user are in "[可讀性與操作](docs/specs/ui-guidelines.md#可讀性與操作)".
