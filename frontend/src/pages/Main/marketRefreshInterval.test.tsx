@@ -51,7 +51,7 @@ beforeEach(() => {
   mockViewport(DESKTOP);
 });
 
-// tsconfig.json leaves out Node's globals, so that no app code can use them.
+// Vitest runs in Node.js, whose types tsconfig.json leaves out on purpose.
 declare function setImmediate(callback: () => void): void;
 
 /** Lets one round of pending requests and renders run, without moving the clock. */

@@ -39,7 +39,7 @@ vi.mock("../../redux/slices/TradePlanSlice", async () => {
     updatePlan: createAsyncThunk("tradePlan/updatePlan", (body: object) =>
       mockSavePlan("update", body),
     ),
-    deletePlan: createAsyncThunk("tradePlan/deletePlan", (id: string) =>
+    deletePlan: createAsyncThunk("tradePlan/deletePlan", (id: number) =>
       mockSavePlan("delete", id),
     ),
   };

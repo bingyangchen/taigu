@@ -28,7 +28,7 @@ export default [
         project: "./tsconfig.json",
         tsconfigRootDir: import.meta.dirname,
       },
-      globals: { ...globals.browser, ...globals.es2021, ...globals.node },
+      globals: { ...globals.browser, ...globals.es2021 },
     },
     plugins: {
       "@typescript-eslint": tsPlugin,

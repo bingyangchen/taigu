@@ -408,7 +408,7 @@ test("[PLAN-R5.1] adds a plan from the editor window in the wide layout", async 
       return { data: [{ sid: "2330", name: "台積電" }] };
     }
     if (endpoint === "trade-plans" && method === "post") {
-      return { id: "9", company_name: "台積電", ...JSON.parse(body as string) };
+      return { id: 9, company_name: "台積電", ...JSON.parse(body as string) };
     }
     return {};
   });
