@@ -199,9 +199,9 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 
 ### Merge 前的檢查
 
-`main` 的 GitHub ruleset 把 `.github/workflows/lint-and-test.yaml` 的 lint 與測試設成 required status checks，所以 PR 要通過這些檢查才能 merge 進 `main`。Ruleset 設定在 GitHub 的 repo 設定頁，不在 repo 的檔案裡。
+`main` 的 GitHub ruleset 把 `.github/workflows/lint-and-test.yaml` 的 lint、測試與前端的 build 設成 required status checks，所以 PR 要通過這些檢查才能 merge 進 `main`。Ruleset 設定在 GitHub 的 repo 設定頁，不在 repo 的檔案裡。
 
-> 設計理由：不用 pre-push hook 跑檢查，因為開發者能用 `--no-verify` 跳過 hook，沒在自己的 clone 裝 hook 的開發者 push 時也不會跑檢查，所以 hook 擋不住沒通過檢查的程式碼進到 PR，卻讓每次 push 都要等全部檢查跑完。PR 不是 draft 時，CI 在每次 PR 更新時會跑同樣的檢查，不過不跑 `tests/integration/`，後端與前端的檢查也只在 PR 改到會影響它們的檔案時才跑。
+> 設計理由：不用 pre-push hook 跑檢查，因為開發者能用 `--no-verify` 跳過 hook，沒在自己的 clone 裝 hook 的開發者 push 時也不會跑檢查，所以 hook 擋不住沒通過檢查的程式碼進到 PR，卻讓每次 push 都要等全部檢查跑完。PR 不是 draft 時，CI 在每次 PR 更新時會跑同樣的檢查，另外也 build 前端，不過不跑 `tests/integration/`，後端與前端的檢查也只在 PR 改到會影響它們的檔案時才跑。
 
 PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時，ruleset 會把 draft 期間被跳過的檢查當成通過（用 `main` 的 ruleset 實測），所以不要讓 auto-merge 或 bot 在這時 merge。
 
@@ -226,7 +226,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 - ECharts：放在獨立的檔案，跟頁面程式一起下載。前端改版時，只要 ECharts 的版本與用到的 ECharts 元件都沒有改變，這個檔案的檔名就不變，瀏覽器不用重新下載。
 - 後台：見「後台」。
 
-`vite.config.ts` 的 `checkFirstLoad` 在 build 時檢查第一次載入的 JS，裡面有 ECharts 或 `pages/Main`、`pages/Settings`、`pages/Admin` 底下的模組時，build 就會失敗。只要第一次載入的部分有一個檔案直接 import 了它們，所有訪客就會多下載這些程式碼，而畫面上看不出來，所以在 build 時擋下。
+`vite.config.ts` 的 `checkFirstLoad` 在 build 時檢查第一次載入的 JS，裡面有 ECharts 或 `pages/Main`、`pages/Settings`、`pages/Admin` 底下的模組時，build 就會失敗。只要第一次載入的部分有一個檔案直接 import 了它們，所有訪客就會多下載這些程式碼，而畫面上看不出來，所以在 build 時擋下。PR 的檢查會 build 前端（見「Merge 前的檢查」），所以沒通過的程式碼 merge 不了。
 
 > 設計理由：要登入才能使用的頁面一次全部下載，不是每個頁面各自在使用者打開時才下載，因為前端上線新版之後，還開著的舊版頁面要下載的檔案可能已經不存在，只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。
 
