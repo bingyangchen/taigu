@@ -1,4 +1,4 @@
-import React, { ChangeEvent, useId, useState } from "react";
+import React, { ChangeEvent, useState } from "react";
 
 import styles from "./LabeledInput.module.scss";
 
@@ -36,7 +36,6 @@ export default function LabeledInput({
   max,
 }: Props) {
   const [isInputFocused, setIsInputFocused] = useState(false);
-  const inputId = useId();
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     onChange?.(e.target.value);
@@ -50,7 +49,6 @@ export default function LabeledInput({
     >
       <legend>{title}</legend>
       <input
-        id={inputId}
         ref={inputRef}
         aria-label={title}
         type={type}

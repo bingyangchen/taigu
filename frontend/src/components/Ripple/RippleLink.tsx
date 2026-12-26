@@ -5,8 +5,7 @@ import Ripple from "./Ripple";
 import { useRipple } from "./useRipple";
 
 // Props that change how the link navigates, such as `replace` or `target`, are left
-// out, because the click navigates on its own once the ripple ends. Attributes that
-// only describe the link, such as an `aria-label`, can be added.
+// out, because the click navigates on its own once the ripple ends.
 type Props = Pick<LinkProps, "className" | "state" | "children"> & {
   to: string;
   "data-scroll-anchor"?: string;

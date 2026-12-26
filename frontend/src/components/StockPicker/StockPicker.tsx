@@ -94,7 +94,6 @@ export default function StockPicker(props: Props) {
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reportedPendingKeywordRef = useRef("");
   const baseId = useId();
-  const inputId = `${baseId}-input`;
   const messageId = `${baseId}-message`;
 
   // Timers, search responses and the callbacks that run after a commit read the
@@ -434,7 +433,6 @@ export default function StockPicker(props: Props) {
           </button>
         ) : (
           <input
-            id={inputId}
             ref={inputRef}
             aria-expanded={isListVisible}
             aria-label="股票"

@@ -110,7 +110,7 @@ function Overview() {
     <>
       {activeModal}
       <div className={styles.main}>
-        <BeautifulBlock id="account" title="帳號">
+        <BeautifulBlock title="帳號">
           <BeautifulRow onClick={() => openSubpage("user-info")}>
             <div className={`${styles.row_inner} ${styles.user_info}`}>
               <div className={styles.avatar_container}>
@@ -136,12 +136,12 @@ function Overview() {
             </div>
           </BeautifulRow>
         </BeautifulBlock>
-        <BeautifulBlock id="billing-and-plans" title="付款與方案">
+        <BeautifulBlock title="付款與方案">
           <BeautifulRow label="目前方案" onClick={() => openSubpage("current-plan")}>
             {subscription.plan === "standard" ? "Standard" : "Free"}
           </BeautifulRow>
         </BeautifulBlock>
-        <BeautifulBlock id="about" title="關於">
+        <BeautifulBlock title="關於">
           {installMethod.kind !== "none" && (
             <BeautifulRow onClick={handleClickInstall}>
               <div className={styles.row_inner}>
@@ -178,7 +178,7 @@ function Overview() {
           </BeautifulRow>
         </BeautifulBlock>
         {isSuperuser && (
-          <BeautifulBlock id="admin" title="管理">
+          <BeautifulBlock title="管理">
             <BeautifulRow
               onClick={() => navigate(`${Env.frontendRootPath}${adminPagePath}`)}
             >
@@ -189,7 +189,7 @@ function Overview() {
             </BeautifulRow>
           </BeautifulBlock>
         )}
-        <BeautifulBlock id="logout">
+        <BeautifulBlock>
           <BeautifulRow onClick={() => setActiveModalName("checkLogout")}>
             <div className={`${styles.row_inner} ${styles.logout}`}>
               <Icons.IconExit sideLength="16px" />

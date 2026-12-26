@@ -75,8 +75,8 @@ export async function openSidebarMenuItem(
 ): Promise<HTMLElement> {
   const sidebar = await findSidebar();
   const addButton = within(sidebar).getByRole("button", { name: "新增" });
-  // The button that opens the menu has no name (a known issue in roadmap.md), so it
-  // is found as the only button inside 「新增」 while the menu is closed.
+  // The button that opens the menu has no name, so it is found as the only button
+  // inside 「新增」 while the menu is closed.
   await user.click(within(addButton).getByRole("button"));
   await user.click(within(sidebar).getByRole("button", { name: label }));
   return screen.findByRole("dialog");
