@@ -14,30 +14,44 @@ export default function MarketValuePieChart({
   sidMarketValueMap,
   totalMarketValue,
 }: Props) {
+  if (!totalMarketValue) return <EmptyRing />;
   return (
     <Chart
-      option={makeMarketValuePieChartOption(sidMarketValueMap, totalMarketValue ?? 0)}
+      option={makeMarketValuePieChartOption(sidMarketValueMap, totalMarketValue)}
       style={{ height: "100%", width: "100%" }}
     />
   );
 }
 
-const BLOCK_PAD_ANGLE = 5;
-const BLOCK_BORDER_RADIUS = 10;
-
-// HOLD-R9.2: holdings without a price yet draw the ring with no blocks.
-const EMPTY_RING_DATA = [{ value: 1, itemStyle: { color: COLORS.chartTrack } }];
+// In percent of the largest circle that fits, as ECharts measures a pie's radius.
+const INNER_RADIUS = 65;
+const OUTER_RADIUS = 95;
 
 /**
- * Both states set the same keys, as a chart without `notMerge` must
- * (docs/specs/architecture.md). With it, a price change would close an open tooltip
- * (HOLD-R9.7).
+ * The pie's ring with no blocks, for holdings without a price yet (HOLD-R9.2). It is not
+ * drawn by the chart, which would keep the ring's settings once it draws the blocks.
  */
+function EmptyRing() {
+  return (
+    <svg viewBox="-100 -100 200 200" width="100%" height="100%" aria-hidden="true">
+      <circle
+        r={(INNER_RADIUS + OUTER_RADIUS) / 2}
+        fill="none"
+        stroke={COLORS.chartTrack}
+        strokeWidth={OUTER_RADIUS - INNER_RADIUS}
+      />
+    </svg>
+  );
+}
+
 function makeMarketValuePieChartOption(
   sidMarketValueMap: Props["sidMarketValueMap"],
   totalMarketValue: number,
 ): EChartsOption {
-  const hasBlocks = totalMarketValue > 0;
+  const data = Object.entries(sidMarketValueMap)
+    .flatMap(([name, value]) => (value === null ? [] : [{ name, value }]))
+    .sort((a, b) => b.value - a.value);
+
   return {
     tooltip: {
       trigger: "item",
@@ -50,22 +64,15 @@ function makeMarketValuePieChartOption(
     series: [
       {
         type: "pie",
-        radius: ["65%", "95%"],
-        silent: !hasBlocks,
-        padAngle: hasBlocks ? BLOCK_PAD_ANGLE : 0,
+        radius: [`${INNER_RADIUS}%`, `${OUTER_RADIUS}%`],
+        padAngle: 5,
         avoidLabelOverlap: false,
-        itemStyle: { borderRadius: hasBlocks ? BLOCK_BORDER_RADIUS : 0 },
+        itemStyle: { borderRadius: 10 },
         label: { show: false },
         emphasis: { label: { show: false } },
-        data: hasBlocks ? makeBlocks(sidMarketValueMap) : EMPTY_RING_DATA,
+        data: data,
       },
     ],
     color: COLORS.chartCategories,
   };
-}
-
-function makeBlocks(sidMarketValueMap: Props["sidMarketValueMap"]) {
-  return Object.entries(sidMarketValueMap)
-    .flatMap(([name, value]) => (value === null ? [] : [{ name, value }]))
-    .sort((a, b) => b.value - a.value);
 }

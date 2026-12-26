@@ -6,7 +6,6 @@ import { beforeEach, expect, test, vi } from "vitest";
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import { createRecord } from "../../../redux/slices/TradeRecordSlice";
 import { store } from "../../../redux/store";
-import { COLORS } from "../../../styles/tokens";
 import { STANDARD_ACCOUNT } from "../../../testing/account";
 import {
   makeDelistedQuote,
@@ -408,11 +407,7 @@ test("[HOLD-R9.2] shows -- and no blocks when no holding has a price", async () 
   await waitForMainToLoad();
 
   expect(getByCombinedText("目前市值--", portfolioCard())).toBeVisible();
-  const [series] = getChartOption(portfolioCard()).series as PieSeriesOption[];
-  expect(series.data).toEqual([
-    { value: 1, itemStyle: { color: COLORS.borderDefault } },
-  ]);
-  expect(series.silent).toBe(true);
+  expect(within(portfolioCard()).queryByTestId("chart")).not.toBeInTheDocument();
 });
 
 test("[HOLD-R9.4] adds up only the holdings that have a price", async () => {
