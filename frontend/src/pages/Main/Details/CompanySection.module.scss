@@ -72,6 +72,9 @@
   }
 }
 
+// The regular weight, not other lists' medium: with every title in medium none stands
+// out, and together they outweigh the business summary above.
+// docs/plans/archive/0019-stock-detail-layout.md
 .fact_title {
   overflow: hidden;
   color: var(--color-text-primary);

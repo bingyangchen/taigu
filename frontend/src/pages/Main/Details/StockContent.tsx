@@ -114,6 +114,9 @@ export default function StockContent({
           .join(" ")}
         {...swipeHandlers}
       >
+        {/* Ordered in the DOM, not with CSS `order`, so the keyboard and screen readers
+            follow the order on the screen.
+            docs/plans/archive/0019-stock-detail-layout.md */}
         {isTwoColumnLayout ? (
           <>
             <div className={styles.column}>
