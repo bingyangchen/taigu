@@ -34,7 +34,7 @@ Cloudflare Pages 專案的設定不在 repo 裡，目前的設定如下：
 
 `vite.config.ts` 的 `checkFirstLoad` 在 build 時檢查第一次載入的 JS，裡面有 ECharts 或 `pages/Main`、`pages/Settings`、`pages/Admin` 底下的模組時，build 就會失敗。只要第一次載入的部分有一個檔案直接 import 了它們，所有訪客就會多下載這些程式碼，而畫面上看不出來，所以在 build 時擋下。PR 的檢查會 build 前端（見 deployment.md 的「Merge 前的檢查」），所以 build 失敗的 PR 不能 merge。
 
-> 設計理由：頁面程式一次全部下載，不是每個頁面各自在使用者打開時才下載。各自下載的話，前端上線新版之後，還開著的舊版頁面可能下載不到其他頁面的檔案（service worker 還沒安裝完，或瀏覽器不能用 service worker 時，瀏覽器沒有保留舊版的檔案），只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。後台的程式碼不放進頁面程式，因為只有 superuser 會用到，放進去的話，每個使用者都要等後台的程式碼也下載完，才看得到頁面。
+> 設計理由：頁面程式一次全部下載，不是每個頁面各自在使用者打開時才下載。各自下載的話，前端上線新版之後，還開著的舊版頁面可能下載不到其他頁面的檔案（service worker 還沒安裝完，或瀏覽器不能用 service worker 時，瀏覽器沒有保留舊版的檔案；新版在背景下載完之後，瀏覽器也會刪掉舊版的檔案，但是頁面可能還沒換版，見 UPDATE-R2），只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。後台的程式碼不放進頁面程式，因為只有 superuser 會用到，放進去的話，每個使用者都要等後台的程式碼也下載完，才看得到頁面。
 
 每個檔案都直接從共用元件自己的檔案 import 需要的元件。`frontend/src/components/` 底下沒有集中 export 所有元件的 `index.ts`，因為從那樣的檔案 import 任何一個元件，都會載入所有的共用元件，包括圖表。
 
@@ -46,7 +46,7 @@ Cloudflare Pages 專案的設定不在 repo 裡，目前的設定如下：
 
 > 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
-前端安裝 service worker 之後，瀏覽器每次載入整頁時，都會檢查 service worker 有沒有新版。載入整頁是指開啟或重新整理頁面，或前端呼叫 `location.reload()`；用 React Router 換頁時不會載入整頁。頁面開著時，前端也會定時請瀏覽器檢查（UPDATE-R1）。
+前端安裝 service worker 之後，瀏覽器每次載入整頁時，都會檢查 service worker 有沒有新版。載入整頁是指開啟或重新整理頁面，或前端呼叫 `location.reload()`；平常用 React Router 換頁時不會載入整頁，只有要換成新版的那一次換頁才會（UPDATE-R2）。頁面開著時，前端也會定時請瀏覽器檢查（UPDATE-R1）。
 
 Service worker 的檔案裡有 precache 清單，所以清單上的檔案或 service worker 自己的程式碼改變時，service worker 就有新版。只改後端或文件時，Cloudflare Pages 不會 build 前端，所以沒有新版。重新 build 同一份前端程式碼時，build 出來的檔案完全相同，也不會有新版。
 
