@@ -7,6 +7,7 @@ specs:
   - docs/specs/architecture/deployment.md
   - docs/specs/architecture/frontend-build.md
   - docs/specs/architecture/frontend-data.md
+  - docs/specs/architecture/frontend-ui.md
   - docs/specs/architecture/login.md
   - docs/specs/capabilities/app-updates.md
   - docs/specs/capabilities/public-pages.md
