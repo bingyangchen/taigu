@@ -6,7 +6,10 @@ import { endRipples } from "../../testing/animation";
 import { makeStockInfo } from "../../testing/stockInfo";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import Api from "../../utils/api";
+import { addRecentSid, getRecentSids } from "../../utils/recentStocks";
+import skeletonStyles from "../Skeleton/Skeleton.module.scss";
 import StockSearchContent from "./StockSearchContent";
+import styles from "./StockSearchContent.module.scss";
 
 vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 
@@ -67,6 +70,15 @@ async function search(keyword: string): Promise<void> {
   await screen.findAllByRole("option");
 }
 
+async function failSearch(keyword: string): Promise<HTMLElement> {
+  sendRequest.mockRejectedValueOnce(new Error());
+  await user.type(searchInput(), keyword);
+  await act(async () => {
+    vi.advanceTimersByTime(300);
+  });
+  return screen.findByRole("button", { name: "重試" });
+}
+
 describe("dialog", () => {
   test("highlights the first result and opens it on Enter", async () => {
     const { onSelectStock } = renderSearch("dialog");
@@ -113,7 +125,8 @@ describe("dialog", () => {
   });
 
   test("lists the recently picked stocks for the arrow keys", async () => {
-    localStorage.setItem("stock_search_lru_cache", JSON.stringify(["2332", "2330"]));
+    addRecentSid("2330");
+    addRecentSid("2332");
     const { onSelectStock } = renderSearch("dialog");
     await screen.findAllByRole("option");
     expect(highlightedSid()).toBe("2332");
@@ -125,9 +138,7 @@ describe("dialog", () => {
     renderSearch("dialog");
     await search("233");
     await user.keyboard("{ArrowDown}{Enter}");
-    expect(JSON.parse(localStorage.getItem("stock_search_lru_cache") ?? "[]")).toEqual([
-      "2331",
-    ]);
+    expect(getRecentSids()).toEqual(["2331"]);
   });
 
   test("leaves the Enter that confirms an IME composition to the input method", async () => {
@@ -143,11 +154,10 @@ describe("dialog", () => {
   });
 
   test("does not open a result of the previous keyword", async () => {
-    // Results stay on screen during the debounce, so a quick Enter after typing would
-    // otherwise open a stock that does not match what the user typed.
     const { onSelectStock } = renderSearch("dialog");
     await search("233");
     await user.type(searchInput(), "2");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(highlightedSid()).toBeNull();
     await user.keyboard("{ArrowDown}{Enter}");
     expect(onSelectStock).not.toHaveBeenCalled();
@@ -175,23 +185,63 @@ describe("dialog", () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
-  test("scrolls the first result into view when new results arrive", async () => {
+  test("highlights the first result again when new results arrive", async () => {
     renderSearch("dialog");
     await search("233");
     await user.keyboard("{ArrowUp}");
+    expect(highlightedSid()).toBe("2332");
     await search("{Backspace}");
     expect(highlightedSid()).toBe("2330");
-    expect(scrollIntoView.mock.contexts.at(-1)).toBe(
-      screen.getByRole("option", { name: /台積電/ }),
-    );
   });
 
-  test("does not highlight a result of the previous keyword under the pointer", async () => {
+  test("lists the recently picked stocks from the top when the text is cleared", async () => {
+    addRecentSid("2331");
     renderSearch("dialog");
     await search("233");
-    await user.type(searchInput(), "2");
-    fireEvent.mouseMove(screen.getByRole("option", { name: /友訊/ }));
-    expect(highlightedSid()).toBeNull();
+    screen.getByRole("listbox").scrollTop = 60;
+    await user.clear(searchInput());
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(screen.getByRole("listbox").scrollTop).toBe(0);
+  });
+
+  test("keeps the focus in the search box when the pointer presses a result", async () => {
+    renderSearch("dialog");
+    await search("233");
+    await user.pointer({
+      keys: "[MouseLeft>]",
+      target: screen.getByRole("option", { name: /精英/ }),
+    });
+    expect(searchInput()).toHaveFocus();
+  });
+
+  test("keeps the focus in the search box when the pointer presses a skeleton", async () => {
+    const { onSelectStock } = renderSearch("dialog");
+    await user.type(searchInput(), "233");
+    const skeleton = document.querySelector(`.${skeletonStyles.skeleton}`);
+    await user.click(skeleton as Element);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    await screen.findAllByRole("option");
+    await user.keyboard("{Enter}");
+    expect(onSelectStock).toHaveBeenCalledWith("2330");
+  });
+
+  test.each([
+    ["the pointer", async (button: HTMLElement) => user.click(button)],
+    [
+      "the keyboard",
+      async (button: HTMLElement) => {
+        button.focus();
+        await user.keyboard("{Enter}");
+      },
+    ],
+  ])("opens the first result on Enter after 「重試」 by %s", async (_, press) => {
+    const { onSelectStock } = renderSearch("dialog");
+    await press(await failSearch("233"));
+    await screen.findAllByRole("option");
+    await user.keyboard("{Enter}");
+    expect(onSelectStock).toHaveBeenCalledWith("2330");
   });
 });
 
@@ -207,4 +257,25 @@ describe("page", () => {
     await user.keyboard("{Enter}");
     expect(onSelectStock).toHaveBeenCalledWith("2330");
   });
+
+  test("keeps a phone's keyboard closed when the user taps 「重試」", async () => {
+    renderSearch("page");
+    const button = await failSearch("233");
+    act(() => searchInput().blur());
+    await user.click(button);
+    await screen.findAllByRole("option");
+    expect(searchInput()).not.toHaveFocus();
+  });
 });
+
+test.each(["dialog", "page"] as const)(
+  "the %s keeps room for each recently picked stock while it reads them",
+  async (variant) => {
+    addRecentSid("2330");
+    addRecentSid("2331");
+    renderSearch(variant);
+    const skeletonRows = document.querySelectorAll(`.${styles.skeleton_row}`);
+    expect(skeletonRows).toHaveLength(2);
+    expect(await screen.findAllByRole("option")).toHaveLength(2);
+  },
+);

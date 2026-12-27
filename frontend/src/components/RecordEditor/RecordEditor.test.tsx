@@ -239,6 +239,23 @@ function advance(milliseconds: number): void {
   });
 }
 
+async function failStockSearch(): Promise<{ recover: () => void }> {
+  const answer = sendRequest.getMockImplementation();
+  let isReachable = false;
+  sendRequest.mockImplementation(async (endpoint: string, ...args: unknown[]) => {
+    if (endpoint.startsWith("market/search") && !isReachable) throw new Error();
+    return answer?.(endpoint, ...args);
+  });
+  await user.type(stockInput(), "2330");
+  advance(300);
+  expect(await screen.findByText("目前無法搜尋股票，請稍後再試。")).toBeVisible();
+  return {
+    recover: () => {
+      isReachable = true;
+    },
+  };
+}
+
 async function searchAndSelect(sid: string): Promise<void> {
   await user.click(stockInput());
   await user.type(stockInput(), sid);
@@ -1144,6 +1161,34 @@ describe("editing, leaving and adding another", () => {
     expect(hideModal).not.toHaveBeenCalled();
   });
 
+  test("closes only the failed search on Escape from 「重試」", async () => {
+    const { hideModal } = renderTradeEditor();
+    await failStockSearch();
+    await user.tab();
+    advance(150);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("button", { name: "重試" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("目前無法搜尋股票，請稍後再試。"),
+    ).not.toBeInTheDocument();
+    expect(stockInput()).toHaveFocus();
+    expect(hideModal).not.toHaveBeenCalled();
+  });
+
+  test("[REC-R13.11] keeps the search text on Escape in the edit page", async () => {
+    renderTradeEditor({ presentation: "page" });
+    await user.type(stockInput(), "23");
+    advance(300);
+    await screen.findByRole("option", { name: /2330/ });
+
+    // jsdom does not clear a search input on Escape the way Chrome does, so this
+    // checks that the browser is told not to.
+    const isDefaultAllowed = fireEvent.keyDown(stockInput(), { key: "Escape" });
+    expect(isDefaultAllowed).toBe(false);
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(stockInput()).toHaveValue("23");
+  });
+
   test("keeps editing when the user goes Back from 捨棄變更？", async () => {
     const { hideModal } = renderTradeEditor({ isNarrow: true });
     await user.type(field("成交單價"), "600");
@@ -1373,6 +1418,16 @@ describe("stock suggestions", () => {
     expect(mockSaveTradeRecord).not.toHaveBeenCalled();
     await user.type(stockInput(), "{ArrowDown}{Enter}");
     expect(screen.getByRole("button", { name: "台積電2330更換" })).toBeInTheDocument();
+  });
+
+  test("lists the suggestions from the top when the search text is cleared", async () => {
+    renderTradeEditor({ trades: [trade("2330", "2026-11-01", 1000)] });
+    await user.type(stockInput(), "23");
+    advance(300);
+    await screen.findAllByRole("option");
+    screen.getByRole("listbox").scrollTop = 60;
+    await user.clear(stockInput());
+    expect(screen.getByRole("listbox", { name: "最近記過" }).scrollTop).toBe(0);
   });
 
   test("lists the suggestions again after Escape", async () => {
@@ -1786,6 +1841,67 @@ describe("stock field", () => {
     expect(within(chosen).getByText("更換")).toBeVisible();
   });
 
+  test("keeps 「重試」 when the keyboard moves the focus to it", async () => {
+    renderTradeEditor();
+    const search = await failStockSearch();
+
+    await user.tab();
+    advance(150);
+    expect(screen.getByRole("button", { name: "重試" })).toHaveFocus();
+    expect(screen.getByText("目前無法搜尋股票，請稍後再試。")).toBeVisible();
+    expect(screen.queryByText("請從搜尋結果選擇一檔股票")).not.toBeInTheDocument();
+
+    search.recover();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("option", { name: /2330/ })).toBeVisible();
+    expect(stockInput()).toHaveFocus();
+
+    await user.click(field("成交單價"));
+    advance(150);
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+
+  test("highlights the first result again when the focus returns", async () => {
+    renderTradeEditor();
+    await user.type(stockInput(), "23");
+    advance(300);
+    await screen.findAllByRole("option");
+    await user.keyboard("{ArrowDown}");
+    await user.click(field("成交單價"));
+    advance(150);
+    expect(stockInput()).not.toHaveAttribute("aria-activedescendant");
+
+    await user.click(stockInput());
+    expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("[MKT-R21.5] picks no stock of the previous text while it searches", async () => {
+    renderTradeEditor();
+    await user.type(stockInput(), "2330");
+    advance(300);
+    await screen.findByRole("option", { name: /2330/ });
+
+    await user.clear(stockInput());
+    await user.type(stockInput(), "2317{Enter}");
+    expect(screen.getByText("正在搜尋股票")).toBeVisible();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(stockInput()).toHaveValue("2317");
+  });
+
+  test("offers 「重試」 again when the focus returns", async () => {
+    renderTradeEditor();
+    await failStockSearch();
+    await user.click(field("成交單價"));
+    advance(150);
+    expect(within(step("股票")).getByText("請從搜尋結果選擇一檔股票")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "重試" })).not.toBeInTheDocument();
+
+    await user.click(stockInput());
+    expect(screen.getByText("目前無法搜尋股票，請稍後再試。")).toBeVisible();
+    expect(screen.getByRole("button", { name: "重試" })).toBeVisible();
+    expect(within(step("股票")).getByText("請從搜尋結果選擇一檔股票")).toBeVisible();
+  });
+
   test("[MKT-R20.2] keeps the field empty when the search is left unchosen", async () => {
     renderTradeEditor();
     await user.type(stockInput(), "2330");
@@ -1794,6 +1910,7 @@ describe("stock field", () => {
     await user.click(field("成交單價"));
     advance(150);
     expect(screen.queryByRole("button", { name: /更換$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(within(step("股票")).getByText("請從搜尋結果選擇一檔股票")).toBeVisible();
   });
 

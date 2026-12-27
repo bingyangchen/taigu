@@ -591,11 +591,10 @@ interface RecordEditorFrameProps {
   children: React.ReactNode;
 }
 
-function isExpandedComboboxEvent(event: KeyboardEvent): boolean {
-  return (
-    event.target instanceof Element &&
-    event.target.closest('[role="combobox"][aria-expanded="true"]') !== null
-  );
+function hasOpenList(event: KeyboardEvent): boolean {
+  if (!(event.target instanceof Element)) return false;
+  const editor = event.target.closest('[role="dialog"]');
+  return Boolean(editor?.querySelector('[role="combobox"][aria-expanded="true"]'));
 }
 
 export function RecordEditorFrame({
@@ -668,7 +667,7 @@ export function RecordEditorFrame({
         noFooter
         discardButtonProps={{ children: "關閉", onClick: requestClose }}
         onEscapeKeyDown={(event) => {
-          if (!isExpandedComboboxEvent(event)) requestClose();
+          if (!hasOpenList(event)) requestClose();
         }}
         onCloseByApp={onClose}
         staysOpenOnQuotaExceeded
