@@ -1,6 +1,7 @@
 from http import HTTPStatus
 
-from django.db.models import Q
+from django.db.models import Case, Q, Value, When
+from django.db.models.functions import Length
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.http import require_GET
 
@@ -18,6 +19,8 @@ from main.market.models import (
 from main.market.services.market_index_history import (
     get_last_market_index_history_revision,
 )
+
+_MAX_SEARCH_RESULTS = 30
 
 
 @require_GET
@@ -184,11 +187,24 @@ def historical_prices(request: HttpRequest) -> JsonResponse:
 def search(request: HttpRequest) -> JsonResponse:
     result = {"data": []}
     if keyword := request.GET.get("keyword"):
-        result["data"] = [
-            _serialize_quote(security)
-            for security in Security.objects.filter(
+        # The order is MKT-R16's, which also gives the reason for the name's length.
+        matches = (
+            Security.objects.filter(
                 Q(pk__icontains=keyword) | Q(name__icontains=keyword)
-            ).order_by("pk")[:30]
+            )
+            .annotate(
+                match_group=Case(
+                    When(pk__istartswith=keyword, then=Value(1)),
+                    When(name__istartswith=keyword, then=Value(2)),
+                    default=Value(3),
+                )
+            )
+            .order_by(
+                "match_group", Case(When(match_group=2, then=Length("name"))), "pk"
+            )
+        )
+        result["data"] = [
+            _serialize_quote(security) for security in matches[:_MAX_SEARCH_RESULTS]
         ]
     return JsonResponse(result)
 

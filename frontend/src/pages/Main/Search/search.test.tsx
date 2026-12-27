@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
+import skeletonStyles from "../../../components/Skeleton/Skeleton.module.scss";
 import { TEST_ACCOUNT } from "../../../testing/account";
 import { endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
@@ -12,6 +13,7 @@ import { getCurrentPath, pressBack } from "../../../testing/router";
 import { makeStockInfo } from "../../../testing/stockInfo";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
 import type { StockInfo } from "../../../types";
+import { addRecentSid } from "../../../utils/recentStocks";
 
 const user = userEvent.setup();
 let backend: FetchStub;
@@ -62,12 +64,72 @@ async function typeSearch(keyword: string): Promise<void> {
 const getResultRows = (): string[] =>
   screen.getAllByRole("option").map((option) => option.textContent ?? "");
 
-test("[MKT-R17.1] opens the chosen stock in place of the search page", async () => {
-  mockViewport(PHONE_PORTRAIT);
-  renderApp("/");
+async function openSearchPage(): Promise<void> {
   await user.click(await screen.findByRole("button", { name: "新增或搜尋" }));
   await user.click(screen.getByRole("button", { name: "搜尋" }));
   await waitFor(() => expect(getCurrentPath()).toBe("/search"));
+}
+
+/**
+ * The open window has a history entry of its own, which closing it leaves, so a test
+ * closes it rather than let that happen after the next test starts.
+ */
+async function closeSearchWindow(pathBelow: string): Promise<void> {
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() => expect(getCurrentPath()).toBe(pathBelow));
+}
+
+test("[MKT-R16.4] searches for text with a symbol", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  setStocks([
+    makeStock("00646", "元大S&P500", 60),
+    makeStock("0055", "元大MSCI金融", 30),
+  ]);
+  renderApp("/search");
+
+  await typeSearch("S&P");
+  await screen.findByRole("option", { name: /元大S&P500/ });
+  expect(getResultRows()).toHaveLength(1);
+});
+
+test("[MKT-R16.5] ignores the spaces around the text", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  renderApp("/search");
+
+  await typeSearch(" 2330 ");
+  expect(await screen.findByRole("option", { name: /台積電/ })).toBeVisible();
+});
+
+test("[MKT-R16.8] says that no stock matches in the search window", async () => {
+  mockViewport(DESKTOP);
+  renderApp("/");
+  await user.click(await screen.findByRole("button", { name: "搜尋" }));
+
+  await typeSearch("沒有這檔");
+  expect(await screen.findByText("找不到符合的股票")).toBeVisible();
+
+  await closeSearchWindow("/");
+});
+
+test("[MKT-R16.9] keeps the recently picked stocks for blank text", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  addRecentSid("2330");
+  renderApp("/search");
+  expect(await screen.findByRole("option", { name: /台積電/ })).toBeVisible();
+
+  await typeSearch("  ");
+  // Longer than the pause that starts a search.
+  await new Promise((resolve) => setTimeout(resolve, 400));
+
+  expect(screen.getByRole("option", { name: /台積電/ })).toBeVisible();
+  expect(backend.requestsTo("get", "market/search")).toHaveLength(0);
+});
+
+test("[MKT-R17.1] opens the chosen stock in place of the search page", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  renderApp("/");
+  await openSearchPage();
 
   await typeSearch("2330");
   const row = await screen.findByRole("option", { name: /台積電/ });
@@ -103,7 +165,7 @@ test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
     "T02",
     "T01",
   ];
-  localStorage.setItem("stock_search_lru_cache", JSON.stringify(lastTen));
+  for (const sid of lastTen.toReversed()) addRecentSid(sid);
   renderApp("/");
   const openSearch = async (): Promise<void> =>
     user.click(await screen.findByRole("button", { name: "搜尋" }));
@@ -132,11 +194,46 @@ test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
     ]),
   );
 
-  // The open window has a history entry of its own, which closing it leaves, so it
-  // closes here rather than after the next test starts.
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  await waitFor(() => expect(getCurrentPath()).toBe("/market/T11"));
+  await closeSearchWindow("/market/T11");
+});
+
+test("[MKT-R18.2] reads the recently picked stocks again", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  addRecentSid("2330");
+  renderApp("/");
+  await screen.findByRole("button", { name: "新增或搜尋" });
+
+  backend.setReachable(false);
+  await openSearchPage();
+  expect(await screen.findByText("目前無法取得最近點選過的股票")).toBeVisible();
+
+  backend.setReachable(true);
+  await user.click(screen.getByRole("button", { name: "重試" }));
+  expect(await screen.findByRole("option", { name: /台積電/ })).toBeVisible();
+  expect(screen.queryByText("目前無法取得最近點選過的股票")).not.toBeInTheDocument();
+});
+
+test("[MKT-R18.3] moves a stock picked again to the front", async () => {
+  mockViewport(DESKTOP);
+  setStocks([
+    makeStock("2330", "台積電", 1010),
+    makeStock("2317", "鴻海", 200),
+    makeStock("2454", "聯發科", 1400),
+  ]);
+  for (const sid of ["2454", "2317", "2330"]) addRecentSid(sid);
+  renderApp("/");
+  const getNames = (): string[] =>
+    getResultRows().map((row) => /^\D+/.exec(row)?.[0] ?? "");
+
+  await user.click(await screen.findByRole("button", { name: "搜尋" }));
+  await user.click(await screen.findByRole("option", { name: /聯發科/ }));
+  act(() => endRipples());
+  await waitFor(() => expect(getCurrentPath()).toBe("/market/2454"));
+  await user.click(await screen.findByRole("button", { name: "搜尋" }));
+
+  await waitFor(() => expect(getNames()).toEqual(["聯發科", "台積電", "鴻海"]));
+
+  await closeSearchWindow("/market/2454");
 });
 
 test("[MKT-R10.1] lists a newly listed stock at a price of 0", async () => {
@@ -195,7 +292,7 @@ test("[MKT-R25.5] shows 已下市 for a delisted stock that never had a quote", 
   expect(hero).not.toHaveTextContent("0.00 (--)");
 });
 
-test("[MKT-R21.1] says the stock search failed when the backend cannot be reached", async () => {
+async function failSearchInEditor(): Promise<HTMLElement> {
   mockViewport(DESKTOP);
   renderApp("/");
   await user.click(await screen.findByRole("button", { name: "新增交易紀錄" }));
@@ -205,7 +302,89 @@ test("[MKT-R21.1] says the stock search failed when the backend cannot be reache
   await user.type(within(editor).getByRole("combobox"), "2330");
 
   const stockStep = within(editor).getByRole("region", { name: "股票" });
+  await within(stockStep).findByRole("button", { name: "重試" });
+  return stockStep;
+}
+
+test("[MKT-R21.1] says the stock search failed when the backend cannot be reached", async () => {
+  const stockStep = await failSearchInEditor();
+  expect(within(stockStep).getByText("目前無法搜尋股票，請稍後再試。")).toBeVisible();
+});
+
+test("[MKT-R21.2] searches again from the search page", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  renderApp("/search");
+  await screen.findByRole("combobox");
+
+  backend.setReachable(false);
+  await typeSearch("2330");
+  expect(await screen.findByText("目前無法搜尋股票")).toBeVisible();
+
+  backend.setReachable(true);
+  await user.click(screen.getByRole("button", { name: "重試" }));
+  expect(await screen.findByRole("option", { name: /台積電/ })).toBeVisible();
+  expect(screen.queryByText("目前無法搜尋股票")).not.toBeInTheDocument();
+});
+
+test("[MKT-R21.3] searches again from the stock field", async () => {
+  const stockStep = await failSearchInEditor();
+
+  backend.setReachable(true);
+  await user.click(within(stockStep).getByRole("button", { name: "重試" }));
   expect(
-    await within(stockStep).findByText("目前無法搜尋股票，請稍後再試。"),
+    await within(stockStep).findByRole("option", { name: /台積電/ }),
   ).toBeVisible();
+  expect(
+    within(stockStep).queryByText("請從搜尋結果選擇一檔股票"),
+  ).not.toBeInTheDocument();
+});
+
+test("[MKT-R21.4] lists no stock of the previous text while it searches", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  setStocks([makeStock("2330", "台積電", 1010), makeStock("2317", "鴻海", 200)]);
+  renderApp("/search");
+  await typeSearch("2330");
+  await screen.findByRole("option", { name: /台積電/ });
+
+  let sendAnswer = (): void => {};
+  backend.on("get", "market/search", ({ query }) => {
+    if (query.get("keyword") !== "2317") return undefined;
+    return new Promise((resolve) => {
+      sendAnswer = () => resolve({ body: { data: [quotes["2317"]] } });
+    });
+  });
+  await user.clear(screen.getByRole("combobox"));
+  await typeSearch("2317");
+  await waitFor(() =>
+    expect(backend.requestsTo("get", "market/search")).toHaveLength(2),
+  );
+  expect(document.querySelector(`.${skeletonStyles.skeleton}`)).toBeVisible();
+  expect(screen.queryByRole("option")).not.toBeInTheDocument();
+
+  sendAnswer();
+  expect(await screen.findByRole("option", { name: /鴻海/ })).toBeVisible();
+});
+
+test("lists the stocks of the latest text when an earlier answer arrives last", async () => {
+  mockViewport(PHONE_PORTRAIT);
+  setStocks([makeStock("2330", "台積電", 1010), makeStock("2317", "鴻海", 200)]);
+  let sendFirstAnswer = (): void => {};
+  backend.on("get", "market/search", ({ query }) => {
+    if (query.get("keyword") === "2317") return { body: { data: [quotes["2317"]] } };
+    return new Promise((resolve) => {
+      sendFirstAnswer = () => resolve({ body: { data: [quotes["2330"]] } });
+    });
+  });
+  renderApp("/search");
+  await typeSearch("2330");
+  await waitFor(() =>
+    expect(backend.requestsTo("get", "market/search")).toHaveLength(1),
+  );
+  await user.clear(screen.getByRole("combobox"));
+  await typeSearch("2317");
+  await screen.findByRole("option", { name: /鴻海/ });
+
+  await act(async () => sendFirstAnswer());
+  expect(screen.getByRole("option", { name: /鴻海/ })).toBeVisible();
+  expect(screen.queryByRole("option", { name: /台積電/ })).not.toBeInTheDocument();
 });

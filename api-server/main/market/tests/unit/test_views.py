@@ -836,12 +836,14 @@ class TestSearchView:
 
         assert "2330" in [item["sid"] for item in data]
 
-    def test_search_case_insensitive(
-        self, request_factory: RequestFactory, securities: list[Security], user: User
+    def test_search_by_sid_ignores_case(
+        self, request_factory: RequestFactory, user: User
     ) -> None:
-        data = self._search(request_factory, user, "taiwan")
+        Security.objects.create(id="00679B", name="元大美債20年", market=Market.OTC)
 
-        assert [item["sid"] for item in data] == ["1234"]
+        data = self._search(request_factory, user, "00679b")
+
+        assert [item["sid"] for item in data] == ["00679B"]
 
     def test_search_finds_a_security_without_a_quote(
         self, request_factory: RequestFactory, user: User
@@ -881,14 +883,73 @@ class TestSearchView:
         assert self._search(request_factory, user, "nonexistent") == []
 
     @pytest.mark.scenario("MKT-R16.3")
-    def test_search_limit_results(
+    def test_search_lists_the_shortest_name_first_and_at_most_30(
         self, request_factory: RequestFactory, user: User
     ) -> None:
-        for i in range(35):
-            Security.objects.create(
-                id=f"T{i:02d}", name=f"測試{i}", market=Market.TSE, business="Test"
-            )
+        fund_sids = [f"00{i}" for i in range(500, 534)]
+        for sid in fund_sids:
+            Security.objects.create(id=sid, name=f"元大ETF{sid}", market=Market.TSE)
+        Security.objects.create(id="2885", name="元大金", market=Market.TSE)
 
-        data = self._search(request_factory, user, "測試")
+        data = self._search(request_factory, user, "元大")
 
-        assert [item["sid"] for item in data] == [f"T{i:02d}" for i in range(30)]
+        assert [item["sid"] for item in data] == ["2885", *fund_sids[:29]]
+
+    @pytest.mark.scenario("MKT-R16.4")
+    def test_search_matches_symbols(
+        self, request_factory: RequestFactory, user: User
+    ) -> None:
+        Security.objects.create(id="00646", name="元大S&P500", market=Market.TSE)
+        Security.objects.create(id="0055", name="元大MSCI金融", market=Market.TSE)
+
+        data = self._search(request_factory, user, "S&P")
+
+        assert [item["sid"] for item in data] == ["00646"]
+
+    @pytest.mark.scenario("MKT-R16.6")
+    def test_search_lists_matches_at_the_start_first(
+        self, request_factory: RequestFactory, user: User
+    ) -> None:
+        for sid, name in [
+            ("00791B", "復華信用債1-5"),
+            ("00891", "中信關鍵半導體"),
+            ("6741", "91APP*-KY"),
+            ("9103", "美德醫療-DR"),
+            ("9105", "泰金寶-DR"),
+        ]:
+            Security.objects.create(id=sid, name=name, market=Market.TSE)
+
+        data = self._search(request_factory, user, "91")
+
+        assert [item["sid"] for item in data] == [
+            "9103",
+            "9105",
+            "6741",
+            "00791B",
+            "00891",
+        ]
+
+    @pytest.mark.scenario("MKT-R16.7")
+    def test_search_ignores_case_when_matching_and_ranking(
+        self, request_factory: RequestFactory, user: User
+    ) -> None:
+        for sid, name in [("00905", "FT臺灣SMART"), ("00961", "FT臺灣永續高息")]:
+            Security.objects.create(id=sid, name=name, market=Market.TSE)
+
+        data = self._search(request_factory, user, "ft")
+
+        assert [item["sid"] for item in data] == ["00961", "00905"]
+
+    def test_search_ranks_by_name_length_only_when_the_name_starts_with_the_keyword(
+        self, request_factory: RequestFactory, user: User
+    ) -> None:
+        for sid, name in [
+            ("0050", "元大台灣50"),
+            ("00632R", "元大台灣50反1"),
+            ("9950", "萬國通"),
+        ]:
+            Security.objects.create(id=sid, name=name, market=Market.TSE)
+
+        data = self._search(request_factory, user, "50")
+
+        assert [item["sid"] for item in data] == ["0050", "00632R", "9950"]

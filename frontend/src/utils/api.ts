@@ -7,6 +7,7 @@ import Env from "./env";
 import { announceSave } from "./latestRead";
 import { requestCloseActiveModal } from "./modal";
 import Nav from "./nav";
+import { clearRecentSids, getRecentSids } from "./recentStocks";
 import { clearReturnUrl } from "./returnUrl";
 import {
   clearServiceWorkerAccountData,
@@ -130,7 +131,7 @@ export default class Api {
     preserveReturnUrl: boolean,
   ): Promise<void> {
     Api.clearAccountMemory(preserveReturnUrl);
-    localStorage.removeItem("stock_search_lru_cache");
+    clearRecentSids();
     localStorage.removeItem("accountId");
     try {
       await clearServiceWorkerAccountData();
@@ -378,7 +379,7 @@ export default class Api {
       if (Nav.isAtLoginPage) {
         if (
           localStorage.getItem("accountId") ||
-          localStorage.getItem("stock_search_lru_cache") ||
+          getRecentSids().length > 0 ||
           (await LocalDatabase.hasAccountData())
         ) {
           await Api.clearAccountData();

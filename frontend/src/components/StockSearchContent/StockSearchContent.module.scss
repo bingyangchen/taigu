@@ -136,45 +136,19 @@ $page-header-height: calc(56px + env(safe-area-inset-top));
         color: var(--color-price-down);
       }
     }
+
+    &.skeleton_row > .price {
+      align-items: flex-end;
+    }
   }
 }
 
-.empty_state {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-250);
-  padding: var(--space-400) var(--space-400)
-    calc(var(--space-1000) + var(--space-100) + env(safe-area-inset-bottom));
-  color: var(--color-text-secondary);
-  text-align: center;
+// The default color is the search surface's own.
+.skeleton {
+  background: var(--color-bg-muted);
+}
 
-  // The secondary text color, as in EmptyState: the tertiary one fades into the page.
-  // docs/plans/archive/0020-first-use-empty-states.md
-  & > .empty_state_icon {
-    display: flex;
-    color: var(--color-text-secondary);
-  }
-
-  & > .empty_state_text {
-    display: flex;
-    max-width: 280px;
-    flex-direction: column;
-    gap: var(--space-100);
-
-    & > .empty_state_title {
-      color: var(--color-text-primary);
-      font-size: var(--font-size-md);
-      font-weight: var(--font-weight-bold);
-    }
-
-    & > .empty_state_description {
-      color: var(--color-text-secondary);
-      font-size: var(--font-size-sm);
-      line-height: var(--line-height-relaxed);
-    }
-  }
+// At the top rather than in the middle, where a phone's keyboard would cover the button.
+.notice {
+  overflow: auto;
 }

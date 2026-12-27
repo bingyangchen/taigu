@@ -1,5 +1,6 @@
 import React, {
   ChangeEvent,
+  FocusEvent,
   KeyboardEvent,
   useCallback,
   useEffect,
@@ -7,22 +8,17 @@ import React, {
   useImperativeHandle,
   useLayoutEffect,
   useRef,
-  useState,
 } from "react";
 
-import type {
-  SelectedStock,
-  StockQuote,
-  StockSuggestions,
-  SuggestedStock,
-} from "../../types";
+import type { SelectedStock, StockSuggestions, SuggestedStock } from "../../types";
 import Api from "../../utils/api";
 import { getNextHighlightedIndex, isImeComposing } from "../../utils/keyboard";
 import { formatHeldShares } from "../../utils/recordEditor";
 import { useLatestRef } from "../../utils/useLatestRef";
 import { useMergedState } from "../../utils/useMergedState";
 import { useScrollIntoViewAfterCommit } from "../../utils/useScrollIntoViewAfterCommit";
-import Util from "../../utils/util";
+import { useStockSearch } from "../../utils/useStockSearch";
+import { LoadFailedRow } from "../EmptyState/EmptyState";
 import NoticeText from "../NoticeText/NoticeText";
 import styles from "./StockPicker.module.scss";
 
@@ -51,29 +47,23 @@ interface Props {
 
 interface PickerState {
   searchKeyword: string;
-  searchResults: StockQuote[];
-  completedSearchKeyword: string | null;
-  highlightedIndex: number;
+
+  /** Null until the user moves the highlight away from where the list opens with it. */
+  movedIndex: number | null;
   isFocused: boolean;
   isOpen: boolean;
   isChanging: boolean;
   isListDismissed: boolean;
-  isSearching: boolean;
-  searchError: boolean;
   showSelectionPrompt: boolean;
 }
 
 const INITIAL_STATE: PickerState = {
   searchKeyword: "",
-  searchResults: [],
-  completedSearchKeyword: null,
-  highlightedIndex: -1,
+  movedIndex: null,
   isFocused: false,
   isOpen: false,
   isChanging: false,
   isListDismissed: false,
-  isSearching: false,
-  searchError: false,
   showSelectionPrompt: false,
 };
 
@@ -89,6 +79,7 @@ export default function StockPicker(props: Props) {
   } = props;
   const [state, setState, runAfterCommitCallbacks] =
     useMergedState<PickerState>(INITIAL_STATE);
+  const search = useStockSearch(state.searchKeyword);
   const inputRef = useRef<HTMLInputElement>(null);
   const changeButtonRef = useRef<HTMLButtonElement>(null);
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -96,8 +87,8 @@ export default function StockPicker(props: Props) {
   const baseId = useId();
   const messageId = `${baseId}-message`;
 
-  // Timers, search responses and the callbacks that run after a commit read the
-  // props and state of the latest render.
+  // The response with the stock's name and the callbacks that run after a commit read
+  // the props and state of the latest render.
   const latestRenderRef = useLatestRef({ props, state });
 
   const focus = useCallback((): void => {
@@ -110,45 +101,6 @@ export default function StockPicker(props: Props) {
   }, [latestRenderRef, setState]);
 
   useImperativeHandle(ref, () => ({ focus }), [focus]);
-
-  const [debouncedSearch] = useState(() => {
-    const search = async (searchKeyword: string): Promise<void> => {
-      if (searchKeyword.trim() === "") {
-        setState({
-          searchResults: [],
-          completedSearchKeyword: "",
-          highlightedIndex: -1,
-          isSearching: false,
-          searchError: false,
-        });
-        return;
-      }
-      setState({ isSearching: true, searchError: false });
-      try {
-        const response = await Api.sendRequest(
-          `market/search?keyword=${encodeURIComponent(searchKeyword)}`,
-          "get",
-        );
-        if (latestRenderRef.current.state.searchKeyword !== searchKeyword) return;
-        setState({
-          searchResults: response.data,
-          completedSearchKeyword: searchKeyword,
-          highlightedIndex: response.data.length > 0 ? 0 : -1,
-          isSearching: false,
-        });
-      } catch {
-        if (latestRenderRef.current.state.searchKeyword !== searchKeyword) return;
-        setState({
-          searchResults: [],
-          completedSearchKeyword: searchKeyword,
-          highlightedIndex: -1,
-          isSearching: false,
-          searchError: true,
-        });
-      }
-    };
-    return Util.debounce(search, 300);
-  });
 
   const selectedSid = selectedStock?.sid;
   const selectedName = selectedStock?.name;
@@ -196,44 +148,31 @@ export default function StockPicker(props: Props) {
       ? PENDING_KEYWORD_MESSAGE
       : (errorMessage ?? null);
   const suggestedOptions = suggestions?.stocks ?? [];
-  const resultOptions: SuggestedStock[] = state.searchResults.map((stock) => ({
-    sid: stock.sid,
-    name: stock.name,
-    heldShares: sidHeldSharesMap?.[stock.sid] ?? null,
-  }));
-  const isKeywordEmpty = state.searchKeyword.trim() === "";
-  const visibleOptions = isKeywordEmpty
-    ? suggestedOptions
-    : state.isSearching || state.searchError
-      ? []
-      : resultOptions;
+  const resultOptions: SuggestedStock[] =
+    search?.status === "ready"
+      ? search.stocks.map((stock) => ({
+          sid: stock.sid,
+          name: stock.name,
+          heldShares: sidHeldSharesMap?.[stock.sid] ?? null,
+        }))
+      : [];
+  const visibleOptions = search ? resultOptions : suggestedOptions;
   const isListVisible =
     state.isOpen &&
     !state.isListDismissed &&
-    (!isKeywordEmpty || suggestedOptions.length > 0);
+    (search !== null || suggestedOptions.length > 0);
+
+  // The search results highlight the first stock for Enter (MKT-R20).
+  const defaultIndex = resultOptions.length > 0 ? 0 : -1;
+  const highlightedIndex = isListVisible ? (state.movedIndex ?? defaultIndex) : -1;
   const getOptionId = (index: number): string => `${baseId}-option-${index}`;
   const activeOptionId =
-    state.highlightedIndex < 0 ? undefined : getOptionId(state.highlightedIndex);
+    highlightedIndex < 0 ? undefined : getOptionId(highlightedIndex);
   const scrollIntoViewAfterCommit = useScrollIntoViewAfterCommit();
 
   const selectStock = (option: SuggestedStock): void => {
     const stock = { sid: option.sid, name: option.name };
-    setState(
-      {
-        searchKeyword: "",
-        searchResults: [],
-        completedSearchKeyword: null,
-        highlightedIndex: -1,
-        isFocused: false,
-        isOpen: false,
-        isChanging: false,
-        isListDismissed: false,
-        isSearching: false,
-        searchError: false,
-        showSelectionPrompt: false,
-      },
-      () => latestRenderRef.current.props.onSelect?.(stock),
-    );
+    setState(INITIAL_STATE, () => latestRenderRef.current.props.onSelect?.(stock));
     onChange(stock);
   };
 
@@ -241,12 +180,9 @@ export default function StockPicker(props: Props) {
     setState(
       {
         searchKeyword: "",
-        searchResults: [],
-        completedSearchKeyword: null,
-        highlightedIndex: -1,
+        movedIndex: null,
         isChanging: true,
         isListDismissed: false,
-        searchError: false,
         showSelectionPrompt: false,
       },
       focus,
@@ -254,20 +190,13 @@ export default function StockPicker(props: Props) {
   };
 
   const handleSearchKeywordChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    const searchKeyword = event.target.value;
     setState({
-      searchKeyword,
-
-      // The results on screen belong to the previous keyword until the new
-      // search finishes, so they are hidden and cannot be picked meanwhile.
-      isSearching: searchKeyword.trim() !== "",
+      searchKeyword: event.target.value,
+      movedIndex: null,
       isOpen: true,
       isListDismissed: false,
-      highlightedIndex: -1,
-      searchError: false,
       showSelectionPrompt: false,
     });
-    debouncedSearch(searchKeyword);
   };
 
   const handleFocusInput = (): void => {
@@ -275,14 +204,15 @@ export default function StockPicker(props: Props) {
     setState({ isFocused: true, isOpen: true, isListDismissed: false });
   };
 
-  const handleBlurInput = (): void => {
-    setState({ isFocused: false });
+  const handleBlur = (event: FocusEvent<HTMLDivElement>): void => {
+    // The search goes on while the focus is on the 「重試」 below the input (MKT-R21).
+    if (event.currentTarget.contains(event.relatedTarget)) return;
     blurTimerRef.current = setTimeout(() => {
       setState((previous) => {
         const hasKeyword = previous.searchKeyword.trim().length > 0;
         return {
           isOpen: false,
-          highlightedIndex: -1,
+          movedIndex: null,
           isChanging: previous.isChanging && hasKeyword,
           showSelectionPrompt: hasKeyword,
         };
@@ -293,12 +223,8 @@ export default function StockPicker(props: Props) {
   const moveHighlight = (offset: 1 | -1): void => {
     const optionCount = visibleOptions.length;
     if (optionCount === 0) return;
-    const nextIndex = getNextHighlightedIndex(
-      state.highlightedIndex,
-      offset,
-      optionCount,
-    );
-    setState({ highlightedIndex: nextIndex, isListDismissed: false, isOpen: true });
+    const nextIndex = getNextHighlightedIndex(highlightedIndex, offset, optionCount);
+    setState({ movedIndex: nextIndex, isListDismissed: false, isOpen: true });
     scrollIntoViewAfterCommit(getOptionId(nextIndex));
   };
 
@@ -313,10 +239,18 @@ export default function StockPicker(props: Props) {
     } else if (event.key === "Enter") {
       // Enter only picks a stock; it never submits the editor (REC-R1, PLAN-R6).
       event.preventDefault();
-      const highlighted = visibleOptions[state.highlightedIndex];
-      if (highlighted && isListVisible) selectStock(highlighted);
-    } else if (event.key === "Escape" && isListVisible) {
-      setState({ isListDismissed: true, highlightedIndex: -1 });
+      const highlighted = visibleOptions[highlightedIndex];
+      if (highlighted) selectStock(highlighted);
+    }
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (isImeComposing(event)) return;
+    if (event.key === "Escape" && isListVisible) {
+      // The focus may be on the 「重試」 that goes away with the list. Focusing the
+      // input opens the list, so it comes first.
+      inputRef.current?.focus();
+      setState({ isListDismissed: true, movedIndex: null });
     }
   };
 
@@ -345,18 +279,15 @@ export default function StockPicker(props: Props) {
                 id={getOptionId(index)}
                 key={option.sid}
                 className={`${styles.result} ${
-                  state.highlightedIndex === index ? styles.highlighted : ""
+                  highlightedIndex === index ? styles.highlighted : ""
                 }`}
                 role="option"
-                aria-selected={state.highlightedIndex === index}
+                aria-selected={highlightedIndex === index}
                 tabIndex={-1}
-                onMouseDown={(event) => event.preventDefault()}
                 // Not mouseenter: it also fires when an arrow key scrolls an option
                 // under a still pointer, which would take the highlight away.
                 onMouseMove={() => {
-                  if (state.highlightedIndex !== index) {
-                    setState({ highlightedIndex: index });
-                  }
+                  if (highlightedIndex !== index) setState({ movedIndex: index });
                 }}
                 onClick={() => selectStock(option)}
               >
@@ -378,36 +309,41 @@ export default function StockPicker(props: Props) {
   };
 
   const renderSearchPanel = (): React.ReactNode => {
-    const keyword = state.completedSearchKeyword?.trim() ?? "";
-    if (isKeywordEmpty) {
-      return renderOptions(suggestedOptions, suggestions?.title);
-    }
-    if (state.isSearching) {
+    if (!search) return renderOptions(suggestedOptions, suggestions?.title);
+    if (search.status === "loading") {
       return <div className={styles.feedback}>正在搜尋股票</div>;
     }
-    if (state.searchError) {
+    if (search.status === "failed") {
+      const retry = (): void => {
+        search.failure.retry();
+
+        // The button goes away, and the panel closes when the focus leaves the field.
+        inputRef.current?.focus();
+      };
       return (
-        <div className={`${styles.feedback} ${styles.error}`}>
-          目前無法搜尋股票，請稍後再試。
-        </div>
+        <LoadFailedRow
+          className={styles.load_error}
+          message={<span>目前無法搜尋股票，請稍後再試。</span>}
+          failure={{ ...search.failure, retry }}
+        />
       );
     }
-    if (state.searchResults.length > 0) {
-      return renderOptions(resultOptions);
-    }
-    if (keyword) {
-      return (
-        <div className={styles.feedback}>
-          <strong>找不到符合的股票</strong>
-          <span>請確認證券代號或名稱是否正確，或換個關鍵字再試一次。</span>
-        </div>
-      );
-    }
-    return null;
+    if (resultOptions.length > 0) return renderOptions(resultOptions);
+    return (
+      <div className={styles.feedback}>
+        <strong>找不到符合的股票</strong>
+        <span>請確認證券代號或名稱是否正確，或換個關鍵字再試一次。</span>
+      </div>
+    );
   };
 
   return (
-    <div className={styles.main} data-keyboard-field>
+    <div
+      className={styles.main}
+      data-keyboard-field
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+    >
       <fieldset
         className={`${styles.field} ${state.isFocused ? styles.focused : ""} ${
           message ? styles.invalid : ""
@@ -446,7 +382,7 @@ export default function StockPicker(props: Props) {
             value={state.searchKeyword}
             onChange={handleSearchKeywordChange}
             onFocus={handleFocusInput}
-            onBlur={handleBlurInput}
+            onBlur={() => setState({ isFocused: false })}
             onKeyDown={handleInputKeyDown}
           />
         )}
@@ -459,7 +395,13 @@ export default function StockPicker(props: Props) {
         />
       )}
       {isListVisible && (
-        <div className={styles.search_panel}>{renderSearchPanel()}</div>
+        <div
+          className={styles.search_panel}
+          // Keeps the focus in the input, because losing it closes the panel.
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {renderSearchPanel()}
+        </div>
       )}
     </div>
   );

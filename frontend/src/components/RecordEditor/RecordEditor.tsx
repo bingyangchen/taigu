@@ -591,11 +591,11 @@ interface RecordEditorFrameProps {
   children: React.ReactNode;
 }
 
-function isExpandedComboboxEvent(event: KeyboardEvent): boolean {
-  return (
-    event.target instanceof Element &&
-    event.target.closest('[role="combobox"][aria-expanded="true"]') !== null
-  );
+/** The event may come from a button in the list, such as 「重試」. */
+function isFromFieldWithOpenList(event: KeyboardEvent): boolean {
+  if (!(event.target instanceof Element)) return false;
+  const field = event.target.closest("[data-keyboard-field]");
+  return Boolean(field?.querySelector('[role="combobox"][aria-expanded="true"]'));
 }
 
 export function RecordEditorFrame({
@@ -668,7 +668,7 @@ export function RecordEditorFrame({
         noFooter
         discardButtonProps={{ children: "關閉", onClick: requestClose }}
         onEscapeKeyDown={(event) => {
-          if (!isExpandedComboboxEvent(event)) requestClose();
+          if (!isFromFieldWithOpenList(event)) requestClose();
         }}
         onCloseByApp={onClose}
         staysOpenOnQuotaExceeded

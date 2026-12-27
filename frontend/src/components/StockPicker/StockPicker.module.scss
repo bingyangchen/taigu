@@ -217,8 +217,13 @@
     color: var(--color-text-primary);
     font-size: var(--font-size-sm);
   }
+}
 
-  &.error {
-    color: var(--color-text-danger);
-  }
+.load_error {
+  min-height: 54px;
+
+  // Wide enough for the button's focus ring, which the panel would clip.
+  padding: 0 var(--space-300) 0 var(--space-150);
+  color: var(--color-text-danger);
+  font-size: var(--font-size-sm);
 }

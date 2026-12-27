@@ -6,6 +6,7 @@ import { endRipples } from "../../testing/animation";
 import { makeStockInfo } from "../../testing/stockInfo";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import Api from "../../utils/api";
+import { addRecentSid, getRecentSids } from "../../utils/recentStocks";
 import StockSearchContent from "./StockSearchContent";
 
 vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
@@ -113,7 +114,8 @@ describe("dialog", () => {
   });
 
   test("lists the recently picked stocks for the arrow keys", async () => {
-    localStorage.setItem("stock_search_lru_cache", JSON.stringify(["2332", "2330"]));
+    addRecentSid("2330");
+    addRecentSid("2332");
     const { onSelectStock } = renderSearch("dialog");
     await screen.findAllByRole("option");
     expect(highlightedSid()).toBe("2332");
@@ -125,9 +127,7 @@ describe("dialog", () => {
     renderSearch("dialog");
     await search("233");
     await user.keyboard("{ArrowDown}{Enter}");
-    expect(JSON.parse(localStorage.getItem("stock_search_lru_cache") ?? "[]")).toEqual([
-      "2331",
-    ]);
+    expect(getRecentSids()).toEqual(["2331"]);
   });
 
   test("leaves the Enter that confirms an IME composition to the input method", async () => {
@@ -143,11 +143,12 @@ describe("dialog", () => {
   });
 
   test("does not open a result of the previous keyword", async () => {
-    // Results stay on screen during the debounce, so a quick Enter after typing would
-    // otherwise open a stock that does not match what the user typed.
+    // A quick Enter after typing would otherwise open a stock that does not match what
+    // the user typed.
     const { onSelectStock } = renderSearch("dialog");
     await search("233");
     await user.type(searchInput(), "2");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(highlightedSid()).toBeNull();
     await user.keyboard("{ArrowDown}{Enter}");
     expect(onSelectStock).not.toHaveBeenCalled();
@@ -175,23 +176,13 @@ describe("dialog", () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
-  test("scrolls the first result into view when new results arrive", async () => {
+  test("highlights the first result again when new results arrive", async () => {
     renderSearch("dialog");
     await search("233");
     await user.keyboard("{ArrowUp}");
+    expect(highlightedSid()).toBe("2332");
     await search("{Backspace}");
     expect(highlightedSid()).toBe("2330");
-    expect(scrollIntoView.mock.contexts.at(-1)).toBe(
-      screen.getByRole("option", { name: /台積電/ }),
-    );
-  });
-
-  test("does not highlight a result of the previous keyword under the pointer", async () => {
-    renderSearch("dialog");
-    await search("233");
-    await user.type(searchInput(), "2");
-    fireEvent.mouseMove(screen.getByRole("option", { name: /友訊/ }));
-    expect(highlightedSid()).toBeNull();
   });
 });
 

@@ -3,17 +3,13 @@ import { expect } from "vitest";
 import type { store as appStore } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import type { TradeRecord } from "../types";
+import { addRecentSid, getRecentSids } from "../utils/recentStocks";
 import { consumeReturnUrl, rememberReturnUrl } from "../utils/returnUrl";
 import { SESSION_CLEANUP_KEY } from "../utils/session";
 import { TEST_ACCOUNT } from "./account";
 import { setLoadedFavorites } from "./favorites";
 
 type AppStore = typeof appStore;
-
-// The search page keeps this key private. A test in `loginFlow.test.tsx` shows that
-// the search page lists what `leaveAccountData` leaves here, so the key is the one the
-// page reads.
-const RECENT_STOCKS_KEY = "stock_search_lru_cache";
 
 const LEFT_TRADE_RECORD: TradeRecord = {
   id: 1,
@@ -28,7 +24,7 @@ const LEFT_TRADE_RECORD: TradeRecord = {
 /**
  * Leaves in the browser the account data that ACCT-R17 lists, where the app keeps it:
  * the trade records and their sync progress in IndexedDB, a favorite in the store,
- * the recently opened stocks in `localStorage`, and a return URL.
+ * the recently picked stocks in `localStorage`, and a return URL.
  */
 export async function leaveAccountData(store: AppStore): Promise<void> {
   await LocalDatabase.prepareForAccount(TEST_ACCOUNT.id);
@@ -39,7 +35,7 @@ export async function leaveAccountData(store: AppStore): Promise<void> {
     is_full_snapshot: true,
   });
   setLoadedFavorites(store, ["2330"]);
-  localStorage.setItem(RECENT_STOCKS_KEY, JSON.stringify(["2330"]));
+  addRecentSid("2330");
   rememberReturnUrl("/plans");
 }
 
@@ -60,7 +56,7 @@ export async function expectAccountDataCleared(
   });
   expect(await LocalDatabase.hasAccountData()).toBe(false);
   expect(store.getState().memo.favorites).toEqual([]);
-  expect(localStorage.getItem(RECENT_STOCKS_KEY)).toBeNull();
+  expect(getRecentSids()).toEqual([]);
   expect(localStorage.getItem(SESSION_CLEANUP_KEY)).toBeNull();
 
   // A login now would land on the dashboard.
