@@ -66,6 +66,7 @@ Build 完成時，把 `index.html` 的內容與所有檔案的檔名算成一個
 頁面與 service worker 可能差好幾個版本。新版頁面一開始仍由這個瀏覽器上次安裝的 service worker 控制；使用者正在操作的舊版頁面，則可能由新版的 service worker 接管。所以修改頁面與 service worker 之間的訊息時（例如 `CLEAR_ACCOUNT_DATA`），要遵守以下規則：
 
 - 不改變既有訊息的名稱與回覆的格式。
+- 頁面送出新增的訊息時，舊版的 service worker 不認得，也不會回覆，所以頁面沒有收到回覆時也要能照常運作，例如改送既有的訊息。這段處理要一直留著，因為後端只能拒絕舊版前端，無法得知瀏覽器裡的 service worker 有多舊。
 - 前端不再送出某個訊息時，service worker 處理這個訊息的程式要先留著。等到後端拒絕所有還會送出這個訊息的舊版前端（見 deployment.md 的「不相容的 API 修改」），開發者才能刪掉這段程式。
 
 新版的 service worker 啟用時，刪除自己沒有用到的所有 cache，所以改名或不再使用某個 cache 時，不用另外寫程式刪除舊的 cache。
