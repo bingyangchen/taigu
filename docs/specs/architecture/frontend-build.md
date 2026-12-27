@@ -43,7 +43,7 @@ Service worker 的檔案裡有 precache 清單，所以前端的任何檔案改�
 
 瀏覽器發現新版時，先下載 precache 清單上的所有檔案，全部下載完才啟用新版的 service worker。任何一個檔案下載失敗時，瀏覽器就放棄這次更新，等下一次檢查再重新下載。啟用之後，每次載入整頁時，service worker 都用新版的前端回應，所以瀏覽器載入的一定是完整的一套前端。
 
-新版的 service worker 啟用時，也會立刻接管已經開著的頁面（`controllerchange` 事件）。前端這時記下有新版，再依 UPDATE-R2 與 UPDATE-R4 決定什麼時候重新載入整頁。使用者直接開啟公開頁面時，頁面本身可能已經是新版，這時前端分辨不出來，所以換頁時會多重新載入一次。
+新版的 service worker 啟用時，也會立刻接管已經開著的頁面（`controllerchange` 事件）。前端這時記下有新版，再依 UPDATE-R2 與 UPDATE-R4 決定什麼時候重新載入整頁。使用者直接開啟公開頁面時，頁面本身可能已經是新版，但是前端分辨不出頁面是不是新版，所以換頁時仍然會再重新載入一次。
 
 > 設計理由：用 service worker 的更新機制發現並下載新版，不由前端自己比對版本、下載檔案，因為瀏覽器本來就會等整套檔案下載完才啟用新版。前端自己做的話，網路很慢時可能只拿到新版的 HTML，JS 還沒下載完，畫面就會空白。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
@@ -63,7 +63,7 @@ Service worker 的檔案裡有 precache 清單，所以前端的任何檔案改�
 
 影片（`.mp4`）不進 precache，service worker 也不 cache 影片，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案。影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
 
-瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 要回 404，靠的是 `frontend/public/assets/404.html` 這個檔案。沒有這個檔案的話，Cloudflare Pages 會回 200 與 `index.html`，所以瀏覽器正在下載新版、前端又上線另一個新版時，正在下載的檔案可能已經不存在，瀏覽器就會把 HTML 當成 JS 或 CSS 存進 precache，使用者重新整理之後頁面仍然是壞的。
+瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 要回 404，靠的是 `frontend/public/assets/404.html` 這個檔案。沒有這個檔案的話，Cloudflare Pages 會回 200 與 `index.html`。瀏覽器正在下載新版時，如果前端又上線另一個新版，要下載的檔案可能已經不存在，瀏覽器就會把 `index.html` 當成 JS 或 CSS 存進 precache，使用者重新整理之後，頁面仍然是壞的。
 
 `404.html` 不能直接放在 `frontend/public/` 底下，否則使用者開啟 `/records` 這類網址時，Cloudflare Pages 也會回 404，而不是 `index.html`。
 
