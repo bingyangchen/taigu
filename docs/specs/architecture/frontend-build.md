@@ -66,7 +66,7 @@ Service worker 的檔案裡有 precache 清單，所以清單上的檔案或 ser
 - 新增一種訊息時，舊版的 service worker 不認得，也不會回覆，所以頁面沒有收到回覆時也要能照常運作，例如改送既有的訊息。
 - 前端不再送出某個訊息時，service worker 處理這個訊息的程式要先留著。等到後端拒絕所有還會送出這個訊息的舊版前端（見 deployment.md 的「不相容的 API 修改」），才能刪掉這段程式。
 
-新版的 service worker 啟用時，刪除自己沒有用到的所有 cache，所以改名或不再使用某個 cache 時，不用另外寫程式刪除舊的 cache。
+Service worker 啟用時，以及前端請 service worker 清除帳號資料時（見 login.md 的「Service Worker 與帳號資料」），service worker 都會刪除自己沒有用到的所有 cache，所以改名或不再使用某個 cache 時，不用另外寫程式刪除舊的 cache。
 
 ### Precache 的檔案
 
