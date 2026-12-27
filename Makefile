@@ -79,6 +79,17 @@ tunnel:
 stop-tunnel:
 	$(SHELL) ./scripts/dev/stop-tunnel.sh
 
+.PHONY: preview-frontend
+preview-frontend:
+	$(SHELL) ./scripts/dev/preview-frontend.sh \
+		$(if $(filter command line,$(origin LABEL)),'--label=$(LABEL)') \
+		$(if $(filter command line,$(origin API_VERSION)),'--api-version=$(API_VERSION)') \
+		$(if $(filter command line,$(origin REF)),'--ref=$(REF)')
+
+.PHONY: stop-preview-frontend
+stop-preview-frontend:
+	$(SHELL) ./scripts/dev/stop-preview-frontend.sh
+
 .PHONY: seed-test-account
 seed-test-account:
 	$(SHELL) ./scripts/dev/test-account-data.sh seed

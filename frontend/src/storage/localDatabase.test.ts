@@ -54,6 +54,8 @@ test("clears the data that an older version of the database holds", async () => 
 
 test("neither reads nor writes a newer version of the database, but still clears it", async () => {
   resetAppStateWhenTestEnds();
+  // Dexie warns each time it closes a connection for another one.
+  vi.spyOn(console, "warn").mockImplementation(() => {});
   await Dexie.delete("taigu");
   const LocalDatabase = await loadLocalDatabase();
   await LocalDatabase.prepareForAccount("1");
