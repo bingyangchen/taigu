@@ -24,6 +24,8 @@ flowchart LR
 - 前端的 API 版本號：寫在前端的程式碼裡，前端送出 request 時帶給後端。
 - 後端接受的最低 API 版本號：寫在後端的程式碼裡，前端的 API 版本號比它小就是太舊。
 
+> 設計理由：前端的 API 版本號是另外寫的數字，不是 build 版本或 commit，因為用 build 版本或 commit 的話，每次上線新版前端，後端都會拒絕其他所有的前端，即使 API 沒有改變，使用者也會失去還沒儲存的內容。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
 ### 分成三個 PR 上線
 
 不相容的修改依序用三個 PR 上線：
@@ -36,12 +38,10 @@ flowchart LR
 
 兩個常數不一樣，就表示後端還在支援舊版前端。
 
-> 設計理由：
+> 設計理由：不相容的修改要分成三個 PR，因為把其中兩步放在同一個 PR 會有以下問題：
 >
-> - 前兩個 PR 的修改不放在一起上線，因為前端比後端早上線，中間有一兩分鐘是新版前端呼叫舊版後端，這段時間新的用法還不存在。
-> - 後兩個 PR 的修改不放在一起上線，因為那樣的話，新版前端上線一兩分鐘之後，後端就開始拒絕舊版前端，正在編輯的使用者會失去填到一半的內容。Revert 時也會有一兩分鐘，是舊版前端呼叫已經刪掉舊用法的後端。
-> - 不用網址區分版本（例如 `/api/v2/`），因為那樣的話，後端得同時留著好幾個版本的 endpoint。
-> - 不用前端的 build 或 commit 當版本，因為那樣的話，每次上線新版前端，後端都會拒絕其他所有的前端，即使 API 沒有改變，使用者也會失去還沒儲存的內容。
+> - 前兩步放在一起：前端比後端早上線，中間有一兩分鐘是新版前端呼叫舊版後端，這段時間新的用法還不存在。
+> - 後兩步放在一起：新版前端上線一兩分鐘之後，後端就開始拒絕舊版前端，正在編輯的使用者會失去填到一半的內容。Revert 時也會有一兩分鐘，是舊版前端呼叫已經刪掉舊用法的後端。
 >
 > 完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
@@ -55,16 +55,13 @@ flowchart LR
 
 前端把 API 版本號放在 `Accept` header 的參數，例如 `Accept: application/json; version=1`。每個送給後端的 request 都要帶。
 
+> 設計理由：API 版本號放在 `Accept`，不寫在網址裡，也不用自訂的 header。寫在網址裡的話（例如 `/api/v2/`），後端得同時留著好幾個版本的 endpoint。用自訂的 header 的話，因為 prod 的前端與後端不同網域，瀏覽器在讀取資料之前也要先送 preflight，每個網址都多一次往返。用 Chromium 156 與 iOS 26.2 模擬器的 Safari 實測，`Accept` 加上參數時不會送 preflight。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
 後端在檢查 CSRF 與登入狀態之前檢查 API 版本號。拒絕時，後端回 406，帶著 `message` 與前端用來判斷這種情況的 `code`，也帶著跟其他回應一樣的 CORS header。
 
-新增不是由前端呼叫的 endpoint 時，例如讓外部服務通知後端的 endpoint 或 health check，要讓它跳過 API 版本號的檢查，否則後端會因為 request 沒有帶 API 版本號而拒絕它。
+> 設計理由：後端拒絕時不回 401 或 403，因為前端收到 401 會先更新 access token，收到 403 會當成 CSRF 檢查失敗。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
-> 設計理由：
->
-> - API 版本號放在 `Accept`，不用自訂的 header，因為 prod 的前端與後端不同網域，用自訂的 header 時，瀏覽器在讀取資料之前也要先送 preflight，每個網址都多一次往返。用 Chromium 156 與 iOS 26.2 模擬器的 Safari 實測，`Accept` 加上參數時不會送 preflight。
-> - 後端拒絕時不回 401 或 403，因為前端收到 401 會先更新 access token，收到 403 會當成 CSRF 檢查失敗。
->
-> 完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+新增不是由前端呼叫的 endpoint 時，例如讓外部服務通知後端的 endpoint 或 health check，要讓它跳過 API 版本號的檢查，否則後端會因為 request 沒有帶 API 版本號而拒絕它。
 
 ## Prod 的主機
 
