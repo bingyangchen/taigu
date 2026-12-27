@@ -226,6 +226,7 @@ test("[REC-R23.14] the dividend editor keeps the dividends it has", async () => 
   await findRetryButton();
 
   const dialog = await openSidebarMenuItem(user, "新增現金股利");
+  await user.click(within(dialog).getByRole("combobox", { name: "股票" }));
   expect(within(dialog).queryByText("持股")).not.toBeInTheDocument();
   const summary = within(dialog).getByRole("complementary", { name: "這筆紀錄的金額" });
   expect(within(summary).getByText("無法取得你的紀錄。")).toBeVisible();
