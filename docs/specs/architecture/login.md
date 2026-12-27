@@ -133,13 +133,13 @@ sequenceDiagram
   end
 ```
 
-> 設計理由：以前的 service worker 會 cache API 的回應，以下稱為舊版 service worker。前端送出 request 之前，不確認控制頁面的是不是舊版 service worker。舊版 service worker 控制新版前端的情況，只會發生在使用者從 `frontend/src/publicPages.ts` 列的公開頁面開啟 Taigu 時，因為其他網址都由舊版 service worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 service worker 安裝完成為止，因為新版 service worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 service worker 才可能拿前一個帳號的回應來回覆；如果要處理這種情況，前端就得一直留著只為舊版 service worker 存在的程式。完整討論見 [0026](../../plans/archive/0026-remove-api-cache.md)。
+> 設計理由：前端送出 request 之前，不確認控制頁面的 service worker 是不是會 cache API 回應的舊版。新版前端在舊版 service worker 底下執行的情況，只會發生在使用者從 `frontend/src/publicPages.ts` 列的公開頁面開啟 Taigu 時，因為其他網址都由舊版 service worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 service worker 安裝完成為止，因為新版 service worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 service worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 service worker 存在的程式。完整討論見 [0026](../../plans/archive/0026-remove-api-cache.md)。
 
 ## 分頁儲存與跨分頁協調
 
 前端將返回網址存在 sessionStorage，保留 path、query string 與最初記住網址的時間。[瀏覽器文件](https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage) 說明頁面還原可能保留 sessionStorage，有 opener 的新分頁也可能取得一份副本。因此前端接受瀏覽器還原或複製分頁時帶回的紀錄，仍依 ACCT-R3 的原期限判定；一般另開分頁不共用紀錄。在 Chromium 156 實測，一般新分頁不共用返回紀錄，有 opener 的新分頁則取得相同的網址與原始時間。
 
-同一個瀏覽器的 Taigu 分頁共用 Web Locks API 的鎖，讓各個分頁依序更新 access token、登入、登出、更換綁定的 Google 帳號與清除帳號資料。瀏覽器沒有提供 Web Locks API 時，前端不執行這些操作，因為好幾個分頁同時更新 access token 會觸發 ACCT-R6。前端為了換成新版而自動重新載入之前，也先取得這個鎖（見 UPDATE-R2）。
+同一個瀏覽器的 Taigu 分頁共用 Web Locks API 的鎖，讓各個分頁依序更新 access token、登入、登出、更換綁定的 Google 帳號與清除帳號資料。瀏覽器沒有提供 Web Locks API 時，前端不執行這些操作，因為好幾個分頁同時更新 access token 會觸發 ACCT-R6。
 
 ## Google 授權
 

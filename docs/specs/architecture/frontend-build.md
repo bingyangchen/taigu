@@ -33,44 +33,27 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 每個檔案都直接從共用元件自己的檔案 import 需要的元件。`frontend/src/components/` 底下沒有集中 export 所有元件的 `index.ts`，因為從那樣的檔案 import 任何一個元件，都會載入所有的共用元件，包括圖表。
 
-### 瀏覽器長期 Cache `assets/` 底下的檔案
-
-Build 把內容的 hash 寫進 `assets/` 底下每個檔案的檔名，內容改變時檔名也會改變，所以瀏覽器長期 cache 這些檔案，不用再向 Cloudflare Pages 確認有沒有改變。這些檔案的 `Cache-Control` 寫在 `frontend/public/_headers`。
-
-瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 要回 404，靠的是 `frontend/public/assets/404.html` 這個檔案。沒有它的話，Cloudflare Pages 會回 200 與 `index.html`，瀏覽器或 service worker 就會把 HTML 存成 JS 或 CSS 的 cache，使用者重新整理之後頁面仍然是壞的。
-
-`404.html` 不能直接放在 `frontend/public/` 底下，否則使用者開啟 `/records` 這類網址時，Cloudflare Pages 也會回 404，而不是 `index.html`。
-
-## 判斷有沒有新版前端
-
-Build 完成時，把 `index.html` 的內容與所有檔案的檔名算成一個 hash，當成前端的 build 版本。
-
-> 設計理由：不用 commit SHA 當 build 版本，因為每次 push 到 `main` 時，Cloudflare Pages 都會 build 前端。用 commit SHA 的話，只改後端或文件的 commit 也會讓所有使用者的頁面重新載入。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
-
-Build 版本會寫進兩個地方：
-
-- 每個 HTML 檔：記錄頁面正在執行的 build 版本。`index.html` 另外記錄所有 JS 與 CSS 的網址，因為 service worker 拿到新版的 `index.html` 之後，要先下載完這些檔案才回應（UPDATE-R1）。
-- `version.json`：記錄目前上線的 build 版本與所有 JS 與 CSS 的網址，並標出哪些檔案屬於第一次載入的部分。前端自動重新載入之前，從這裡得知要先下載哪些檔案（UPDATE-R2）。
-
-前端向 Cloudflare Pages 讀取 `version.json`，跟頁面自己的 build 版本不同時，就是有新版。什麼時候檢查，見 UPDATE-R2 與 UPDATE-R4。Dev 環境不檢查，由 Vite 的 HMR 更新頁面。
-
-> 設計理由：不用 service worker 判斷有沒有新版，因為還沒登入的訪客沒有 service worker。而且 UPDATE-R1 讓頁面比 service worker 更早換成新版，新的 service worker 安裝完時，頁面通常已經是新版，再重新載入一次只會打斷使用者。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
-
 ## Service Worker
 
 ### 安裝與更新
 
-使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版，有的話就安裝，並由新版的 service worker 立刻接管已經開著的頁面。頁面不會因此重新載入，而是依 UPDATE-R2 換成新版。
+使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版。頁面開著時，前端也會定時請瀏覽器檢查（UPDATE-R1）。
 
-頁面與 service worker 可能差好幾個版本。新版頁面一開始仍由這個瀏覽器上次安裝的 service worker 控制；使用者正在操作的舊版頁面，則可能由新版的 service worker 接管。所以修改頁面與 service worker 之間的訊息時（例如 `CLEAR_ACCOUNT_DATA`），要遵守以下規則：
+Service worker 的檔案裡有 precache 清單，所以前端的任何檔案改變時，service worker 就有新版。只改後端或文件時，build 出來的檔案完全相同，所以沒有新版。
+
+瀏覽器發現新版時，先下載 precache 清單上的所有檔案，全部下載完才啟用新版的 service worker。任何一個檔案下載失敗時，瀏覽器就放棄這次更新，等下一次檢查再重新下載。啟用之後，每次載入整頁時，service worker 都用新版的前端回應，所以瀏覽器載入的一定是完整的一套前端。
+
+新版的 service worker 啟用時，也會立刻接管已經開著的頁面（`controllerchange` 事件）。前端這時不重新載入，只記下有新版，之後依 UPDATE-R2 與 UPDATE-R4 換版。
+
+> 設計理由：用 service worker 的更新機制發現並下載新版，不由前端自己比對版本、下載檔案，因為瀏覽器本來就會等整套檔案下載完才啟用新版。前端自己做的話，網路很慢時可能只拿到新版的 HTML，JS 還沒下載完，畫面就會空白。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
+頁面與 service worker 可能不是同一版。舊版頁面換版之前，由新版的 service worker 控制；使用者從公開頁面開啟 Taigu 時，新版頁面也可能暫時由舊版的 service worker 控制。所以修改頁面與 service worker 之間的訊息時（例如 `CLEAR_ACCOUNT_DATA`），要遵守以下規則：
 
 - 不改變既有訊息的名稱與回覆的格式。
-- 開發者新增一種訊息時，舊版的 service worker 不認得，也不會回覆，所以頁面沒有收到回覆時也要能照常運作，例如改送既有的訊息。頁面處理這種情況的程式要一直留著，因為後端只能拒絕舊版前端，無法得知瀏覽器裡的 service worker 有多舊。
-- 前端不再送出某個訊息時，service worker 處理這個訊息的程式要先留著。等到後端拒絕所有還會送出這個訊息的舊版前端（見 deployment.md 的「不相容的 API 修改」），開發者才能刪掉這段程式。
+- 新增一種訊息時，舊版的 service worker 不認得，也不會回覆，所以頁面沒有收到回覆時也要能照常運作，例如改送既有的訊息。
+- 前端不再送出某個訊息時，service worker 處理這個訊息的程式要先留著。等到後端拒絕所有還會送出這個訊息的舊版前端（見 deployment.md 的「不相容的 API 修改」），才能刪掉這段程式。
 
 新版的 service worker 啟用時，刪除自己沒有用到的所有 cache，所以改名或不再使用某個 cache 時，不用另外寫程式刪除舊的 cache。
-
-開啟頁面時（UPDATE-R1），service worker 把新版的 JS 與 CSS 存進 precache 以外的另一個 cache，頁面要這些檔案時從這個 cache 回應。新版的 service worker 啟用時清空這個 cache，因為這些檔案已經在它的 precache 裡。
 
 > 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
@@ -80,6 +63,10 @@ Build 版本會寫進兩個地方：
 
 影片（`.mp4`）不進 precache，service worker 也不 cache 影片，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案。影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
 
+瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 要回 404，靠的是 `frontend/public/assets/404.html` 這個檔案。沒有它的話，Cloudflare Pages 會回 200 與 `index.html`。瀏覽器正在下載新版時，如果前端又上線了更新的版本，正在下載的檔案可能已經不存在，瀏覽器就會把 HTML 當成 JS 或 CSS 存進 precache，使用者重新整理之後頁面仍然是壞的。
+
+`404.html` 不能直接放在 `frontend/public/` 底下，否則使用者開啟 `/records` 這類網址時，Cloudflare Pages 也會回 404，而不是 `index.html`。
+
 字型檔（`.woff2`）不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成很多個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
 
 > 設計理由：不把字型檔放進 precache，因為 precache 會在安裝 service worker 時下載全部 118 個字型檔，共約 17 MB，瀏覽器就不能再依 `unicode-range` 只下載頁面用到的字型檔。後台的 chunk 為了避免舊版頁面載入失敗而留在 precache（見「後台的 Chunk」），但字型檔不必留在 precache，因為字型套件升版之後，舊版頁面要求的舊字型檔即使已經不在 Cloudflare Pages 上，也只是這些舊字型檔涵蓋的字改用系統字型顯示。
@@ -88,7 +75,7 @@ Build 版本會寫進兩個地方：
 
 前端的後台頁面用 lazy load 載入，所以一般使用者開啟其他頁面時不會載入或執行後台的程式碼；不過 service worker 照常 precache 後台的 chunk。
 
-> 設計理由：後台的 chunk 留在 precache，因為前端上線新版之後，仍然有頁面是舊版，例如還開著的頁面，或 service worker 用上次下載的 `index.html` 顯示的頁面（UPDATE-R1）。這些頁面需要的舊版後台 chunk 可能已經不在 Cloudflare Pages 上，沒有 precache 的話，後台會載入失敗。完整討論見 [0004](../../plans/archive/0004-admin-console.md)。
+> 設計理由：後台的 chunk 不排除在 precache 之外，因為 service worker 用 cache 裡的舊版 `index.html` 回應頁面載入，排除的話，前端每次上線新版之後，舊版頁面要求的舊版後台 chunk 已經不在 Cloudflare Pages 上，後台會載入失敗。完整討論見 [0004](../../plans/archive/0004-admin-console.md)。
 
 ## 公開頁面的 Prerender
 
