@@ -30,7 +30,7 @@ interface State {
   /** The browser has downloaded a newer version. */
   hasNewVersion: boolean;
 
-  /** The backend rejected the last request it answered. */
+  /** The backend has rejected a request, and has accepted none since. */
   isRejected: boolean;
 
   /** The backend rejected the user's action since the last page change or retry. */
