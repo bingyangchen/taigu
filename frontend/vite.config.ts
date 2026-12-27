@@ -128,12 +128,6 @@ export default defineConfig({
     // The browser reaches the dev server through the HTTPS reverse proxy.
     hmr: { clientPort: 443 },
   },
-  preview: {
-    host: "0.0.0.0",
-    port: 3000,
-    strictPort: true,
-    allowedHosts: ["frontend"],
-  },
   test: {
     environment: "jsdom",
     setupFiles: ["src/setupTests.ts"],

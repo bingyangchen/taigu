@@ -12,9 +12,9 @@ const STORES = {
 };
 
 /** Opens the database as a frontend with another version of it does. */
-async function openVersion(version: number): Promise<Dexie> {
+async function openVersion(version: number, stores = STORES): Promise<Dexie> {
   const database = new Dexie("taigu");
-  database.version(version).stores(STORES);
+  database.version(version).stores(stores);
   await database.open();
   return database;
 }
@@ -86,4 +86,33 @@ test("neither reads nor writes a newer version of the database, but still clears
   expect(await LocalDatabase.hasAccountData()).toBe(false);
   newer.close();
   await Dexie.delete("taigu");
+});
+
+test("still uses the database after an older frontend has added its missing index", async () => {
+  resetAppStateWhenTestEnds();
+  // Dexie reports the index, and that it closes a connection for another one.
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "debug").mockImplementation(() => {});
+  await Dexie.delete("taigu");
+  const LocalDatabase = await loadLocalDatabase();
+  await LocalDatabase.prepareForAccount("1");
+  const [{ version: currentVersion = 0 }] = await indexedDB.databases();
+
+  const older = await openVersion(3, {
+    ...STORES,
+    tradeRecords: `${STORES.tradeRecords}, deal_type`,
+  });
+  expect(older.backendDB().version).toBe(currentVersion + 1);
+  older.close();
+
+  await LocalDatabase.applyTradeRecordSyncResponse({
+    updates: [BUY_2330],
+    deletes: [],
+    last_revision: 1,
+    is_full_snapshot: true,
+  });
+  expect(await LocalDatabase.getTradeRecords()).toEqual({
+    tradeRecords: [BUY_2330],
+    lastRevision: 1,
+  });
 });

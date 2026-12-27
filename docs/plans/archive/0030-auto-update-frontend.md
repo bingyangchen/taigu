@@ -187,7 +187,7 @@ IndexedDB 改用資料庫的版本號，不再讓每個 table 各自記一個版
 
 ### Merge 之後在 Prod 確認
 
-PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taigu.tw` 在 Cloudflare 上的設定，所以 merge 之後要用 `curl` 確認：
+PR 的 Cloudflare Pages preview 要先登入 Cloudflare Access 才能開啟，`wrangler pages dev` 也不包括 `taigu.tw` 在 Cloudflare 上的設定，所以 merge 之後要用 `curl` 確認：
 
 - `https://taigu.tw/assets/nope.js` 回 404，而且 `Cache-Control` 是 `no-store`。
 - `/records` 這類網址仍然回 200 與 `index.html`。

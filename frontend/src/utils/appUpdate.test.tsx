@@ -527,6 +527,7 @@ describe("a backend that rejects the frontend", () => {
 
     await waitFor(() => expect(pageExits).toEqual([urlOf("/records?sid=2330")]));
     expect(serviceWorker.registration.unregister).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[class*="loading_spinner"]')).toBeInTheDocument();
     expect(screen.queryByText("無法連上 Taigu")).not.toBeInTheDocument();
 
     backend.setRejecting(false);
@@ -582,6 +583,8 @@ describe("a backend that rejects the frontend", () => {
   });
 
   test("[UPDATE-R4.7] shows a rejected export on its row", async () => {
+    // The page downloads a file by clicking a link that it makes.
+    const clickMadeLink = vi.spyOn(HTMLAnchorElement.prototype, "click");
     startApp("/settings/data-controls");
     const row = await screen.findByRole("button", { name: "匯出所有現金股利紀錄" });
     await settle();
@@ -590,8 +593,9 @@ describe("a backend that rejects the frontend", () => {
     await user.click(row);
     act(() => endRipples());
 
-    expect(await screen.findByText(TOO_OLD_MESSAGE)).toBeInTheDocument();
+    await waitFor(() => expect(row).toHaveAccessibleDescription(TOO_OLD_MESSAGE));
     await settle();
+    expect(clickMadeLink).not.toHaveBeenCalled();
     expect(pageExits).toEqual([]);
   });
 

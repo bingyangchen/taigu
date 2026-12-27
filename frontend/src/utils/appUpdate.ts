@@ -299,7 +299,7 @@ function allowReloadAfterRejection(): void {
   sessionStorage.removeItem(RELOADED_AFTER_REJECTION_KEY);
 }
 
-/** Every 「重試」 button runs `retry` through this. */
+/** 「新增畫面或 Request 時配合換版」 in docs/specs/architecture/frontend-ui.md. */
 export function makeRetryHandler(retry: () => void): () => void {
   return () => {
     allowReloadAfterRejection();
@@ -307,10 +307,7 @@ export function makeRetryHandler(retry: () => void): () => void {
   };
 }
 
-/**
- * For a component that is on screen while the user fills something in (UPDATE-R4), so a
- * rejected request does not reload the page under it.
- */
+/** 「新增畫面或 Request 時配合換版」 in docs/specs/architecture/frontend-ui.md. */
 export function useHoldReloadWhileFilling(): void {
   useLayoutEffect(() => {
     const currentState = state;

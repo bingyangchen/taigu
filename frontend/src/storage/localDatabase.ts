@@ -66,8 +66,10 @@ class TaiguDatabase extends Dexie {
  * format: Dexie opens the newer database there and would store data in the old format.
  */
 function assertFormat(transaction: Transaction): void {
-  // Dexie stores its version numbers multiplied by 10.
-  const storedVersion = transaction.idbtrans.db.version / 10;
+  // Dexie stores its version numbers multiplied by 10. It adds 1 to the stored number
+  // when an older frontend opens the database and an index or a table it declares is
+  // gone, which does not change the format.
+  const storedVersion = Math.floor(transaction.idbtrans.db.version / 10);
   if (storedVersion > DATABASE_VERSION) {
     throw new Error(
       `The database has version ${storedVersion}, newer than ${DATABASE_VERSION}`,

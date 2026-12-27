@@ -14,7 +14,7 @@ export class ServiceWorkerReplyError extends Error {
 
 /**
  * Has the service worker that controls this page, if any, send the other tabs to the
- * login page and delete the API responses that older workers cached
+ * login page and delete every cache that the worker does not use
  * (architecture/login.md「Service Worker 與帳號資料」).
  */
 export async function clearServiceWorkerAccountData(): Promise<void> {
