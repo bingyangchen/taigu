@@ -45,7 +45,7 @@ IndexedDB 的資料庫有版本。前端存進去的資料格式改變時，開�
 
 localStorage 與 sessionStorage 的資料沒有版本。格式改變時，前端把舊格式的資料當成不存在，從預設值開始，下次存入時就會蓋掉舊的資料。
 
-> 設計理由：localStorage 與 sessionStorage 的資料格式改變時不換 key，因為那樣的話，舊 key 的資料會一直留在瀏覽器裡，帳號登出時也不會清除。
+> 設計理由：localStorage 與 sessionStorage 的資料格式改變時不換 key，因為換了 key 的話，舊 key 的資料會一直留在瀏覽器裡，帳號登出時也不會清除。
 
 ### 交易紀錄的同步
 
