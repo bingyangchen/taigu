@@ -4,7 +4,12 @@
 
 ### Cloudflare Pages 專案的設定
 
-Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，只有 `frontend/` 底下的檔案改變時才 build（build watch paths 設成 `frontend/*`），Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
+Cloudflare Pages 專案的設定不在 repo 裡，目前的設定如下：
+
+- Build command：`npm run build`。
+- 輸出目錄：`frontend/build/`。
+- Build watch paths：`frontend/*`，所以只有 `frontend/` 底下的檔案改變時才 build。
+- Node 版本：由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
 
 > 設計理由：Pages 專案不設定環境變數 `NODE_VERSION`，因為 `NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測。
 

@@ -30,7 +30,7 @@ flowchart LR
 
 不相容的修改依序用三個 PR 上線：
 
-1. 後端同時支援這個 API 的新舊兩種用法。
+1. 後端同時支援要修改的 API 的新舊兩種用法。
 2. 前端改用新的用法，前端的 API 版本號加一。
 3. 後端刪掉舊的用法，後端接受的最低 API 版本號改成第二個 PR 的 API 版本號。
 
@@ -57,7 +57,7 @@ flowchart LR
 
 > 設計理由：API 版本號放在 `Accept`，因為其他做法有以下問題：
 >
-> - 寫在網址裡，例如 `/api/v2/`：版本號每加一次，連沒有修改的 endpoint 也要換網址。有些設定只對特定網址生效，例如 `reverse-proxy/nginx.conf` 替 `google-login` 與 `refresh-token` 另外設定的 rate limit，這些設定也要涵蓋每個版本號的網址。
+> - 寫在網址裡，例如 `/api/v2/`：版本號每加一次，連沒有修改的 endpoint 也要換網址。只對特定網址生效的設定，也要涵蓋每個版本號的網址，例如 `reverse-proxy/nginx.conf` 替 `google-login` 與 `refresh-token` 另外設定的 rate limit。
 > - 用自訂的 header：prod 的前端與後端不同網域，所以瀏覽器在讀取資料之前也要先送 preflight，每個網址都多一次往返。
 >
 > 用 Chromium 156 與 iOS 26.2 模擬器的 Safari 實測，`Accept` 加上參數時不會送 preflight。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。

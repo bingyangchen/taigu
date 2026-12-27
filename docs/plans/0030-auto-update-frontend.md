@@ -7,6 +7,7 @@ specs:
   - docs/specs/architecture/deployment.md
   - docs/specs/architecture/frontend-build.md
   - docs/specs/architecture/frontend-data.md
+  - docs/specs/architecture/login.md
   - docs/specs/capabilities/app-updates.md
   - docs/specs/capabilities/public-pages.md
 depends_on: []
@@ -16,24 +17,25 @@ depends_on: []
 
 ## 目標
 
-前端上線新版之後，瀏覽器會在背景下載新版，使用者換頁時，前端會像使用者自己重新整理那樣重新載入整頁，換成新版（以下稱「換版」）；使用者重新開啟 Taigu 時，也會換成新版。平常不會打斷使用者看資料或填寫內容。後端也能拒絕太舊的前端，所以修改 API 時，只有舊版前端會用的 API 留到新版前端上線一天之後就能刪掉，後端不用長期向下相容。
+前端上線新版之後，瀏覽器會在背景下載新版。下載完之後，使用者換頁時，前端會重新載入整頁，換成新版（以下稱「換版」），結果跟使用者自己重新整理一樣；使用者重新開啟 Taigu 時，也會換成新版。換版平常不會打斷使用者看資料或填寫內容。後端也能拒絕太舊的前端，所以修改 API 時，新版前端不再使用的舊 API，在新版前端上線一天之後就能刪掉，後端不用長期向下相容。
 
 ## 範圍
 
 - 前端：
   - 頁面開著時，定時請瀏覽器檢查 service worker 有沒有新版（UPDATE-R1）。
-  - 使用者換頁時換成新版；頁面還沒畫出來時，新版下載完就立刻換（UPDATE-R2）。現在新版的 service worker 一接管頁面（`controllerchange` 事件），前端就換到 `/` 並重新載入，這段程式要拿掉。
-  - 每個送給後端的 request 都帶上 API 版本號。這是寫在前端程式碼裡的一個數字，有不相容的 API 修改（會讓舊版前端出錯的修改）時才加一。後端拒絕 request 時，前端會換版，或請使用者換頁或重新整理（UPDATE-R4）。
-  - Service worker 啟用時，以及收到 `CLEAR_ACCOUNT_DATA` 時（ACCT-R17），都刪除自己沒有用到的所有 cache。現在這兩個時候只刪除名稱寫死在 `OLD_API_CACHE_NAMES` 的 cache，這個常數要拿掉。
-  - IndexedDB 改用資料庫的版本號，判斷裡面的資料是不是舊格式（見 frontend-data.md 的「資料的格式改變時」）。現在用來避開舊格式資料的兩種做法都拿掉：交易紀錄的 `tradeRecordsCacheVersion`，以及大盤指數的 key 前面的 `exchange-date:`。
+  - 使用者換頁時換成新版；頁面還沒畫出來時，新版下載完就立刻換（UPDATE-R2）。目前的做法是，新版的 service worker 一接管頁面（`controllerchange` 事件），前端就換到 `/` 並重新載入，這段程式要拿掉。
+  - 每個送給後端的 request 都帶上 API 版本號。這是寫在前端程式碼裡的一個數字，有不相容的 API 修改（會讓舊版前端出錯的修改）時才加一。
+  - 後端因為前端太舊而拒絕 request 時，前端通常會自動換版；被拒絕的是使用者的操作（例如儲存）時，前端先不換版，而是請使用者換頁或重新整理（UPDATE-R4）。
+  - Service worker 啟用時，以及收到前端要求清除帳號資料的訊息（`CLEAR_ACCOUNT_DATA`，見 ACCT-R17）時，都刪除自己沒有用到的所有 cache。現在這兩個時候只刪除名稱寫死在 `OLD_API_CACHE_NAMES` 的 cache，這個常數要拿掉。
+  - 改用 IndexedDB 資料庫的版本號來判斷裡面的資料是不是舊格式（見 frontend-data.md 的「資料的格式改變時」）。現在用來避開舊格式資料的兩種做法都拿掉：交易紀錄的 `tradeRecordsCacheVersion`，以及大盤指數的 key 前面的 `exchange-date:`。
   - 加上 `frontend/public/assets/404.html`，讓 Cloudflare Pages 在瀏覽器要求 `assets/` 底下不存在的檔案時回 404。現在回的是 200 與 `index.html`，瀏覽器下載新版時，可能會把 `index.html` 當成 JS 或 CSS 存起來（見 frontend-build.md 的「Precache 的檔案」）。
-- 後端：檢查 request 帶的 API 版本號。這個數字小於後端接受的最低 API 版本號時，代表前端太舊，後端會拒絕這個 request（UPDATE-R3）。只靠前端自己換版的話，一直停在同一頁的使用者不會換成新版，後端刪掉舊版前端用的 API 之後，這些使用者就會遇到不明原因的錯誤。後端拒絕太舊的前端之後，前端才會換版，或請使用者換頁或重新整理。
-- 開發工具：在 `make test` 與 PR 的檢查裡，比對前端的 API 版本號與後端接受的最低 API 版本號，發現前端的 API 版本號比較小，檢查就失敗（見 deployment.md 的「不相容的 API 修改」）。
+- 後端：檢查 request 帶的 API 版本號。後端的程式碼裡也有一個數字，是後端接受的最低 API 版本號。Request 帶的 API 版本號比它小，就代表前端太舊，後端會拒絕這個 request（UPDATE-R3）。只靠前端自己換版的話，一直停在同一頁的使用者不會換成新版，後端刪掉舊版前端用的 API 之後，這些使用者就會遇到不明原因的錯誤。後端拒絕這些使用者的 request 之後，他們的前端就會換版，或顯示提示，請使用者換頁或重新整理。
+- 開發工具：在 `make test` 與 PR 的檢查裡，比對前端的 API 版本號與後端接受的最低 API 版本號。前端的 API 版本號比較小時，檢查就失敗，避免後端拒絕所有的使用者（見 deployment.md 的「不相容的 API 修改」）。
 
 ### 刻意不做的事
 
 - 不在上線的那一刻就讓所有頁面換成新版。使用者一直停在同一頁時，會繼續用舊版；上線之後第一次開啟 Taigu 時，新版可能還沒下載完，所以看到的也可能是舊版。後端會拒絕太舊的前端，所以就算還有人在用舊版，後端還是可以刪掉只有舊版前端會用的 API。
-- 瀏覽器沒有安裝 service worker 時（例如訪客開著歡迎頁或登入頁），不在背景下載新版。這時每次開啟頁面，用的都是目前上線的前端。如果頁面開著太久，前端已經太舊，登入的 request 就會被後端拒絕，畫面會請使用者換頁或重新整理。使用者換頁時，前端會重新載入整頁（UPDATE-R4）。
+- 瀏覽器沒有安裝 service worker 時（例如訪客開著歡迎頁或登入頁），不在背景下載新版。這時每次開啟頁面，用的都是目前上線的前端。如果頁面開得太久，前端變得太舊，登入的 request 就會被後端拒絕，畫面會請使用者換頁或重新整理。被拒絕之後，使用者換頁時，前端就會重新載入整頁，換成新版（UPDATE-R4）。
 - 換版之後不還原選好的分頁、搜尋文字與捲動位置，跟使用者自己重新整理一樣。
 - 不改變部署的流程與順序，前端仍然比後端早上線，所以以後有不相容的 API 修改時，要分成三個 PR 上線（見下面的「不相容的 API 修改怎麼上線」）。
 - 資料庫的修改仍然要向下相容。部署失敗時，container 會回到上一個版本，但是 migration 不會倒回，所以上一個版本的後端也要能用新的資料庫結構正常運作。
@@ -67,7 +69,7 @@ depends_on: []
 
 - 選項：
   1. 等瀏覽器在背景下載完新版。
-  2. 取消註冊 service worker，再重新載入整頁，直接向 Cloudflare Pages 要目前上線的前端。
+  2. 取消註冊 service worker（不取消的話，重新載入之後仍是舊版），再重新載入整頁，直接向 Cloudflare Pages 要目前上線的前端。
 - 取捨：
   - 第 1 種做法比較簡單，大多數時候也能換成新版，但是有以下問題：
     - 只要有一個檔案一直下載失敗，瀏覽器裡的前端就會一直是太舊的版本，使用者完全不能用 Taigu。
@@ -79,22 +81,22 @@ depends_on: []
 ### 使用者的操作（例如登入、儲存）被後端拒絕時怎麼處理
 
 - 選項：
-  1. 立刻換版，再請使用者重做一次。
+  1. 立刻換版，使用者要自己重做一次。
   2. 當成操作失敗，留在原本的畫面。
 - 取捨：
-  - 用第 1 種做法的話，畫面會突然重新載入，填好的內容與錯誤提示都會不見，使用者不知道操作有沒有完成。
-  - 用第 2 種做法的話，使用者看得到錯誤提示，填好的內容也還在畫面上，但是要自己換頁或重新整理才會換成新版，之後仍然要重新填一次。所以錯誤提示要直接告訴使用者怎麼做：「Taigu 已更新到新版，請換頁或重新整理後再試一次。」（UPDATE-R4）。
+  - 用第 1 種做法的話，畫面會突然重新載入，填好的內容會不見，剛出現的錯誤提示也會跟著消失，使用者不知道操作有沒有完成。
+  - 用第 2 種做法的話，使用者看得到錯誤提示，填好的內容也還在畫面上，但是換成新版之後仍然要重新填一次。使用者也要自己換頁或重新整理才會換成新版，所以錯誤提示要直接告訴使用者怎麼做：「Taigu 已更新到新版，請換頁或重新整理後再試一次。」（UPDATE-R4）。
 - 結論：選 2，等使用者換頁或重新整理時才換版。
 
 ### 不相容的 API 修改怎麼上線
 
 - 選項：
-  1. 維持現在的部署順序（前端比後端早上線），分成三個 PR：第一個 PR 讓後端同時支援這個 API 的新舊兩種用法，第二個 PR 讓前端改用新的用法，至少一天之後，第三個 PR 才讓後端刪掉舊的用法。
+  1. 維持現在的部署順序（前端比後端早上線），分成三個 PR：第一個 PR 讓後端同時支援要修改的 API 的新舊兩種用法，第二個 PR 讓前端改用新的用法，至少一天之後，第三個 PR 才讓後端刪掉舊的用法。
   2. 改成後端部署成功之後才上線前端，這樣前兩個 PR 可以合成一個，總共兩個 PR。
 - 取捨：
   - 第 1 種做法多一個 PR。
-  - 不論用哪一種做法，刪掉舊用法的 PR 都要等新版前端上線至少一天之後才能 merge。以現在的部署順序來說，如果把這個 PR 跟前端的 PR 合成一個，新版前端上線一兩分鐘之後，後端就會開始拒絕舊版前端，還沒換頁的使用者儲存時都會失敗。Revert 合成的 PR 時，也會有一兩分鐘是舊版前端呼叫已經刪掉舊用法的後端。
-  - 用第 2 種做法的話，要把 Cloudflare Pages 的自動上線改成由 GitHub Actions 觸發，之後只要後端部署失敗，前端就不能上線。Revert 合成的那個 PR 時也會出錯，因為後端會先改回舊版，中間有一兩分鐘是新版前端呼叫舊版後端。
+  - 不論用哪一種做法，刪掉舊用法的 PR 都要等新版前端上線至少一天之後才能 merge。以現在的部署順序來說，如果把第二個與第三個 PR 合成一個，新版前端上線一兩分鐘之後，後端就會開始拒絕舊版前端，還沒換頁的使用者儲存時都會失敗。Revert 這樣合成的 PR 時，也會有一兩分鐘是舊版前端呼叫已經刪掉舊用法的後端。
+  - 用第 2 種做法的話，要把 Cloudflare Pages 的自動上線改成由 GitHub Actions 觸發，之後只要後端部署失敗，前端就不能上線。Revert 第一個與第二個 PR 合成的 PR 時也會出錯，因為後端會先改回舊版，中間有一兩分鐘是新版前端呼叫舊版後端。
 - 結論：選 1，這是開發者的決定。這個 plan 要避免的是長期向下相容，暫時支援舊的用法沒有關係，不用為了少一個 PR 改掉部署流程。
 
 ### API 版本號怎麼產生
@@ -105,7 +107,7 @@ depends_on: []
 - 取捨：
   - 用第 1 種做法的話，開發者不用記得改數字，但是要從後端刪掉舊的用法時，得先查出新版前端的 build 時間，再把這個時間寫進後端，當成後端接受的最低 API 版本號。寫錯的話，後端可能會拒絕所有的使用者，而 PR 的檢查擋不下來，因為程式碼裡沒有前端的 build 時間可以比對。
   - 第 2 種做法要靠開發者記得加一。
-- 結論：選 2。
+- 結論：選 2，因為最低 API 版本號寫錯時，PR 的檢查擋得下來。
 
 ### API 版本號怎麼傳給後端
 
@@ -114,7 +116,7 @@ depends_on: []
   2. 放在自訂的 header，例如 `X-Api-Version`。
   3. 放在 `Accept` header 的參數，例如 `Accept: application/json; version=1`。
 - 取捨：
-  - 用第 1 種做法的話，版本號每加一次，連沒有修改的 endpoint 也要換網址。有些設定只對特定網址生效，例如 `nginx.conf` 替 `google-login` 與 `refresh-token` 另外設定的 rate limit，這些設定也要涵蓋每個版本號的網址。
+  - 用第 1 種做法的話，版本號每加一次，連沒有修改的 endpoint 也要換網址。只對特定網址生效的設定，也要涵蓋每個版本號的網址，例如 `nginx.conf` 替 `google-login` 與 `refresh-token` 另外設定的 rate limit。
   - Prod 的前端與後端不同網域，所以用第 2 種做法的話，瀏覽器連讀取資料都要先送 preflight，每個網址都多一次往返。
   - 第 3 種做法不會多送 preflight，已經在 Chromium 156 與 iOS 26.2 模擬器的 Safari 實測。
 - 結論：選 3。
@@ -152,7 +154,9 @@ depends_on: []
 - 使用者的操作被拒絕時，`utils/api.ts` 現在就會用 toast 顯示後端回應的 `message`，編輯器也會維持開啟並保留填好的內容（REC-R4），所以大多不用另外寫程式。以下操作失敗時，畫面現在顯示的是前端寫好的錯誤文字，被後端拒絕時要改成顯示後端回應的 `message`：
   - Google 登入與更換綁定的 Google 帳號，包括取得授權網址時（ACCT-R13）。
   - 匯出紀錄（REC-R20）。
-  - 把股票加入或移出自選股。現在會同時顯示兩則錯誤 toast：`utils/api.ts` 顯示一則，`Details.tsx` 又顯示一則「關注更新失敗，請稍後再試。」。拿掉 `Details.tsx` 的那一則，自選股的額度用完時也就只會顯示 `PlanUpsellModal`。連不上後端時，只會剩下瀏覽器的英文訊息，跟其他儲存操作一樣；改成中文是 roadmap 的「介面回饋與導覽修正」裡的另一項。
+  - 把股票加入或移出自選股。現在會同時顯示兩則錯誤 toast：`utils/api.ts` 顯示一則，`Details.tsx` 又顯示一則「關注更新失敗，請稍後再試。」。要拿掉 `Details.tsx` 的那一則。
+    - 自選股的額度用完時，現在除了 `PlanUpsellModal`，還會出現 `Details.tsx` 的 toast，拿掉之後就只顯示 `PlanUpsellModal`。
+    - 連不上後端時，拿掉之後只剩 `utils/api.ts` 顯示的瀏覽器英文訊息，跟其他儲存操作一樣。這個 plan 不把它改成中文，那是 roadmap 的「介面回饋與導覽修正」裡的另一項。
   - 在後台標記問題回報（ADMIN-R13）。
 - 一個 request 算不算使用者的操作，要由送出這個 request 的程式指定，不能用 HTTP method 判斷，因為取得 Google 授權網址與匯出紀錄都用 GET。
 - `utils/api.ts` 現在有三個地方各自呼叫 `fetch`：一般的 request、取得 CSRF token 與確認登入狀態。改成都經過同一個函式，由它加上 API 版本號並辨認後端拒絕的回應，之後新增的 request 才不會漏掉。
@@ -191,4 +195,4 @@ PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taig
 ### 手動檢查
 
 - `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2 用新舊兩個 production build 檢查 service worker 的更新，步驟要配合 UPDATE-R1 與 UPDATE-R2 修改。
-- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.3、UPDATE-R1.6、UPDATE-R2.1、UPDATE-R2.3、UPDATE-R2.7、UPDATE-R2.9、UPDATE-R2.11、UPDATE-R2.12、UPDATE-R4.3、UPDATE-R4.5 與 UPDATE-R4.8 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，因為自動測試的 service worker 是模擬的。也要檢查瀏覽器從 bfcache 還原頁面時，以及 iOS 暫停 PWA、使用者再切回時，前端有沒有收到 `controllerchange`。
+- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.3、UPDATE-R1.6、UPDATE-R2.1、UPDATE-R2.3、UPDATE-R2.7、UPDATE-R2.9、UPDATE-R2.11、UPDATE-R2.12、UPDATE-R2.13、UPDATE-R4.3、UPDATE-R4.5 與 UPDATE-R4.8 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，因為自動測試的 service worker 是模擬的。也要檢查瀏覽器從 bfcache 還原頁面時，以及 iOS 暫停 PWA、使用者再切回時，前端有沒有收到 `controllerchange`。
