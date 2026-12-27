@@ -12,7 +12,7 @@ Prod 的前端在 `taigu.tw`、後端在 `api.taigu.tw`，dev 環境的兩者都
 
 Access token 過期時，前端用 refresh token 向後端取得新的 access token，後端同時替換 refresh token。
 
-更新 access token 與更換綁定的 Google 帳號都會修改目前瀏覽器的登入 cookie，因此前端跨分頁協調這兩種操作，同一時間只由一個分頁執行。多個分頁需要更新 access token 時的流程如下圖。
+更新 access token 會修改目前瀏覽器的登入 cookie，所以前端讓各個分頁依序執行，同一時間只有一個分頁在更新。其他也要依序執行的操作，見「分頁儲存與跨分頁協調」。多個分頁需要更新 access token 時的流程如下圖。
 
 ```mermaid
 sequenceDiagram
@@ -59,13 +59,13 @@ flowchart TD
 
 ## 開啟要登入才能使用的頁面時確認登入狀態
 
-ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底下，前端用這個 route 的 loader（`frontend/src/utils/loginCheck.ts` 的 `requireLogin`）讀取帳號資料，確認登入狀態，等 loader 結束之後才畫出底下的頁面。等待期間的畫面依 ACCT-R18。
+ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底下。前端用這個 route 的 loader 讀取帳號資料，確認登入狀態，loader 結束之後才畫出頁面，等待期間的畫面依 ACCT-R18。這個 loader 是 `frontend/src/utils/loginCheck.ts` 的 `requireLogin`。
 
 前端依讀取帳號資料的結果處理：
 
 - 讀到帳號資料時，依 ACCT-R18 等頁面程式下載完，再畫出頁面。
-- 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，使用者按上一頁時不會再開啟原本的頁面，否則又會被換到歡迎頁。
-- 其他失敗時，前端不畫出頁面，依 ACCT-R18 顯示失敗的畫面與「重試」。
+- 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁。前端用 `replace` 換頁，所以使用者之後按上一頁時，瀏覽器不會再開啟這個要登入的頁面。
+- 因為其他原因讀不到帳號資料時，前端不畫出頁面，依 ACCT-R18 顯示「無法連上 Taigu」這類畫面與「重試」按鈕。
 
 > 設計理由：頁面程式由這個 loader 下載，不用 React Router 的 lazy route，因為用 React Router 7.18.7 實測，lazy route 在 loader 確認登入之前就開始下載，沒登入的訪客也會下載；下載失敗時，React Router 直接顯示錯誤頁面，前端沒辦法依 ACCT-R18 顯示「重試」。
 

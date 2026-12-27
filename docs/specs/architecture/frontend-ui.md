@@ -8,12 +8,12 @@
 
 ### 窄版 `body` 的背景色
 
-窄版的 `Main`（編輯頁與搜尋頁以外的頁面）依頁面的背景色設定 `body` 的背景色，因為加到主畫面的網頁 App 的狀態列顯示的是 `body` 的背景色，不是 `theme-color`，也不是頁面外框元素的背景色（在 iOS 26.2 模擬器實測）。新增 `Main` 底下的頁面時，要依頁面的背景色修改 `Main.tsx`，狀態列才會和頁面同色：
+窄版的 `Main`（編輯頁與搜尋頁以外的頁面）依頁面的背景色設定 `body` 的背景色，因為加到主畫面的網頁 App 的狀態列顯示的是 `body` 的背景色，不是 `theme-color`，也不是頁面外框元素的背景色（在 iOS 26.2 模擬器實測）。新增 `Main` 底下的頁面時，要依頁面的背景色做以下的事，狀態列才會和頁面同色：
 
-- 背景是 `--color-bg-page` 的頁面，要讓 `shouldUseWhiteMobileShell` 成立。
-- 背景是 `--color-bg-surface` 的頁面（目前只有收益分析頁），要讓 `shouldUseSurfaceMobileShell` 成立。
-- 背景跟窄版儀表板的漸層相同的頁面不用設定，`body` 的背景色會隨整頁的捲動進度，從窄版儀表板漸層頂端的顏色漸漸變成底端的顏色。
-- 背景是其他顏色的頁面，要在 `Main.tsx` 與 `_global.scss` 新增對應的 class。
+- 背景是 `--color-bg-page` 的頁面：把頁面加進 `Main.tsx` 的 `shouldUseWhiteMobileShell`。
+- 背景是 `--color-bg-surface` 的頁面（目前只有收益分析頁）：把頁面加進 `Main.tsx` 的 `shouldUseSurfaceMobileShell`。
+- 背景跟窄版儀表板用同一個漸層的頁面：不用修改，因為 `body` 的背景色預設就會隨著捲動進度，從漸層頂端的顏色漸漸變成底端的顏色。
+- 背景是其他顏色的頁面：在 `Main.tsx` 與 `_global.scss` 新增對應的 class。
 
 ### 設定頁的頁首標題
 

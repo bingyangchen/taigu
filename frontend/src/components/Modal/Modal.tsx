@@ -38,10 +38,7 @@ interface Props {
    */
   onSubmitted?: () => void;
 
-  /**
-   * While it is `disabled`, nothing closes the modal
-   * (docs/specs/architecture/frontend-ui.md).
-   */
+  /** While it is `disabled`, nothing closes the modal. */
   discardButtonProps?: ButtonProps;
   silentBackground?: boolean;
   noX?: boolean;
