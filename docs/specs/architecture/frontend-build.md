@@ -2,9 +2,13 @@
 
 ## 前端的 Build
 
+### Cloudflare Pages 專案的設定
+
 Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
 
 > 設計理由：Pages 專案不設定環境變數 `NODE_VERSION`，因為 `NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測。
+
+### 支援的瀏覽器
 
 前端的 build target 寫在 `vite.config.ts`，是 Chrome 111、Edge 111、Firefox 114、Safari 16.4 與 iOS 16.4 以上的瀏覽器，跟 Vite 8 預設的 build target 相同，所以只能升到 iOS 15 的 iPhone（例如 iPhone 6s、iPhone 7）可能無法使用 Taigu。
 
@@ -13,6 +17,8 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 前端的 SCSS 在有標準 CSS 屬性時只寫標準屬性，由 Autoprefixer 依 build target 的瀏覽器版本補上需要的前綴，例如 Safari 不支援 `user-select`，Autoprefixer 會補上 `-webkit-user-select`。
 
 > 設計理由：不在 SCSS 裡手寫前綴，因為新寫的屬性漏了前綴時，stylelint 抓不到。
+
+### 分批下載 JS 與 CSS
 
 前端的 JS 與 CSS 依使用者什麼時候需要，分成以下幾個部分下載：
 

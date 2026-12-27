@@ -28,7 +28,7 @@ const NODE_MODULES_DIR = path.resolve(
 const AFTER_LOGIN_MODULE_PATTERN =
   /\/node_modules\/(?:echarts|zrender)\/|\/src\/pages\/(?:Main|Settings|Admin)\//u;
 
-// See architecture/frontend-build.md「前端的 Build」.
+// See architecture/frontend-build.md「分批下載 JS 與 CSS」.
 function checkFirstLoad(): Plugin {
   return {
     name: "check-first-load",
