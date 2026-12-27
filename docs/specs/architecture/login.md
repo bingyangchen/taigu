@@ -139,7 +139,7 @@ sequenceDiagram
 
 前端將返回網址存在 sessionStorage，保留 path、query string 與最初記住網址的時間。[瀏覽器文件](https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage) 說明頁面還原可能保留 sessionStorage，有 opener 的新分頁也可能取得一份副本。因此前端接受瀏覽器還原或複製分頁時帶回的紀錄，仍依 ACCT-R3 的原期限判定；一般另開分頁不共用紀錄。在 Chromium 156 實測，一般新分頁不共用返回紀錄，有 opener 的新分頁則取得相同的網址與原始時間。
 
-同一個瀏覽器的 Taigu 分頁共用 Web Locks API 的鎖，讓各個分頁依序更新 access token、登入、登出、更換綁定的 Google 帳號與清除帳號資料。瀏覽器沒有提供 Web Locks API 時，前端不執行這些操作，因為好幾個分頁同時更新 access token 會觸發 ACCT-R6。
+同一個瀏覽器的 Taigu 分頁共用 Web Locks API 的鎖，讓各個分頁依序更新 access token、登入、登出、更換綁定的 Google 帳號與清除帳號資料。瀏覽器沒有提供 Web Locks API 時，前端不執行這些操作，因為好幾個分頁同時更新 access token 會觸發 ACCT-R6。前端為了換成新版而自動重新載入之前，也先取得這個鎖（見 UPDATE-R2）。
 
 ## Google 授權
 

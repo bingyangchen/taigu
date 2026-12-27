@@ -7,6 +7,7 @@ specs:
   - docs/specs/architecture/deployment.md
   - docs/specs/architecture/frontend-build.md
   - docs/specs/architecture/frontend-data.md
+  - docs/specs/architecture/login.md
   - docs/specs/capabilities/app-updates.md
   - docs/specs/capabilities/public-pages.md
   - docs/specs/capabilities/usage-stats.md
@@ -17,7 +18,7 @@ depends_on: []
 
 ## 目標
 
-前端上線新版之後，使用者開著的頁面會在一分鐘左右自動換成新版，正在編輯的人則等編輯完才換；重新開啟 Taigu 時，看到的一定是新版，不會先出現瀏覽器裡存著的舊版。後端也能拒絕太舊的前端，讓它立刻換成新版，所以修改 API 時，後端只需要暫時支援舊的用法，新版前端上線一天之後就能刪掉，不用再留著長期向下相容的程式。
+前端上線新版之後，使用者開著的頁面會在一分鐘左右自動換成新版，正在編輯的人則等編輯完才換。重新開啟 Taigu 時，看到的就是新版；只有連不上網路或網路很慢這類情況，才會先顯示瀏覽器裡存著的舊版，等連上之後再自動換成新版。後端也能拒絕太舊的前端，讓它立刻換成新版，所以修改 API 時，後端只需要暫時支援舊的用法，新版前端上線一天之後就能刪掉，不用再留著長期向下相容的程式。
 
 ## 範圍
 
@@ -25,7 +26,7 @@ depends_on: []
   - Build 時算出 build 版本，寫進 HTML 與 `version.json`（見 frontend-build.md 的「判斷有沒有新版前端」）。
   - 檢查有沒有新版並自動重新載入（UPDATE-R2），取代現在 `controllerchange` 事件發生時換到 `/` 並重新載入的做法。
   - 每個送給後端的 request 都帶上 API 版本號。後端拒絕 request 時，前端照 UPDATE-R4 處理。
-  - Service worker 改成先向 Cloudflare Pages 要頁面，連不上時才用上次下載的前端（UPDATE-R1）。
+  - Service worker 改成先向 Cloudflare Pages 要頁面，連不上、太慢或出錯時才用上次下載的前端（UPDATE-R1）。
   - Service worker 啟用時，刪除自己沒有用到的所有 cache，取代現在寫死舊 cache 名稱的 `OLD_API_CACHE_NAMES`。
   - IndexedDB 改用資料庫的版本號判斷格式（見 frontend-data.md 的「資料的格式改變時」），並移除 `tradeRecordsCacheVersion` 與大盤指數的 key 前面的 `exchange-date:`。
   - 加上 `frontend/public/assets/404.html` 與 `frontend/public/_headers`，讓瀏覽器長期 cache `assets/` 底下的檔案，檔案不存在時則回 404（見 frontend-build.md 的「瀏覽器長期 Cache `assets/` 底下的檔案」）。
@@ -67,7 +68,7 @@ depends_on: []
 ### 開啟頁面時先用網路還是先用 Cache
 
 - 選項：
-  1. 先向 Cloudflare Pages 要最新的頁面，連不上時才用上次下載的前端。
+  1. 先向 Cloudflare Pages 要最新的頁面，連不上、太慢或出錯時才用上次下載的前端。
   2. 維持先用上次下載的前端，發現新版後再重新載入。
 - 取捨：
   - 第 1 種做法每次開啟都多等一次網路往返，從台灣的固網實測約 0.5 秒，因為 Cloudflare 把這些 request 導到聖荷西的節點。
@@ -121,16 +122,18 @@ depends_on: []
 - 已經安裝舊版 service worker 的瀏覽器，上線之後第一次開啟時仍是舊的行為：先顯示舊版，再換到 `/` 並重新載入。之後才會照 UPDATE-R1。
 - 這個 plan 之前的前端沒有 UPDATE-R4 的處理，被後端拒絕時會直接顯示回應的 `message`，所以 `message` 就寫 UPDATE-R4 的「Taigu 已更新到新版，請重新整理頁面後再試一次。」，新舊前端都能用。
 - PR 裡新增的 CI job 通過之後，在 merge 之前先問開發者，再把它加進 `main` 的 ruleset 的 required status checks。
-- Merge 之前，請開發者把 Cloudflare 上 `taigu.tw` 的 Browser Cache TTL 改成「Respect Existing Headers」。Prod 回應 `/assets/nope.js` 時，`Cache-Control` 現在是 `max-age=14400`（4 小時），回應 `/records` 時則是 `max-age=0`，看起來就是這項設定改寫了 `assets/` 底下檔案的 `Cache-Control`。
 
 ### 前端
 
 - Service worker 處理頁面載入的 route，要在 `precacheAndRoute` 之前註冊。`precacheAndRoute` 也會用 precache 的 `index.html` 回應網址 `/`，如果它比較早註冊，開啟儀表板時就仍然先用 cache。
+- Service worker 向 Cloudflare Pages 要頁面時，`cache` 要設成 `no-cache`。在 Chrome 159 實測，使用者回到上一頁時，service worker 直接用 `fetch(event.request)` 會拿到瀏覽器 HTTP cache 裡的舊 HTML，設成 `no-cache` 才會拿到新的。Workbox 的 strategy 處理頁面載入時會忽略 `fetchOptions`，所以 service worker 要自己呼叫 `fetch`，不能靠 `fetchOptions` 設定。
 - `assets/404.html` 不能放進 precache。
 - `utils/api.ts` 現在有三個地方各自呼叫 `fetch`：一般的 request、取得 CSRF token 與確認登入狀態。改成都經過同一個函式，由它加上 API 版本號，並在後端拒絕時照 UPDATE-R4 處理，之後新增的 request 才不會漏掉。
 - 檢查新版的程式放在 React 之外，頁面因為程式出錯而無法顯示時（PUB-R12），前端仍然會換成修好的新版。
 - 上一次自動重新載入的時間、重新載入之後要不要顯示 toast，以及要不要記錄使用情況，都存在 sessionStorage。使用者切回 Taigu 時，前端可能還沒送完記錄使用情況的 request 就重新載入，所以重新載入之後要補送（USAGE-R1.19）。
 - 前端自己在背景送出的 request，例如記錄使用情況與更新 access token，不算「使用者正在操作」。
+- 前端自動重新載入之前，先用 `withSessionLock` 取得鎖，並持有到瀏覽器換掉頁面為止，這樣就會等更新 access token、登入、登出或更換綁定的 Google 帳號完成，其他分頁正在做的也包括在內。
+- 後端拒絕登出這類 request 時，送出 request 的程式還持有這個鎖，所以要先釋放鎖，不能等重新載入完成，否則重新載入等鎖、鎖又等重新載入，頁面會一直停住。
 - `version.json` 不存在或讀不到時，當成沒有新版。Cloudflare Pages 回到這個 plan 之前的版本時，會用 `index.html` 回應這個網址，所以要當成讀不到。
 - `frontend/public/_headers` 與 `assets/404.html` 已經用 Wrangler 4 的 `wrangler pages dev` 對一份模擬的 build 實測：`assets/` 底下的檔案不存在時回 404，`Cache-Control` 是 `no-store`；檔案存在時，`Cache-Control` 是 `max-age=31536000, immutable`；`/records` 仍然回 200 與 `index.html`。實作完之後，要用真正的 build 再測一次。
 - `service-worker.ts` 對 `CHECK_ACCOUNT_CACHE` 的回覆先留著，並把註解改成可以刪除的時機：後端開始拒絕沒有帶 API 版本號的前端時，跟第一次不相容的 API 修改一起刪除。會送出這個訊息的前端都沒有帶 API 版本號，那時已經不能使用。
@@ -142,7 +145,7 @@ depends_on: []
 - 只宣告最新的版本，並在 `upgrade` 裡清空所有 table，就能從版本 3 直接升級，不用留著舊版本的宣告。全新的資料庫不會執行 `upgrade`。
 - 新版的分頁升級資料庫時，Dexie 會關閉舊版分頁的連線，但是舊版分頁下次讀寫時，Dexie 會自動重新開啟，舊格式的資料照樣寫得進新的資料庫。
 - 在讀寫資料的 transaction 裡檢查，資料庫的版本比程式碼宣告的新就 throw error，舊版分頁就寫不進舊格式的資料。前端現有的程式會當成無法讀寫 IndexedDB 處理（REC-R29.5）。
-- 不要改成在開啟資料庫時檢查，因為那樣的話，`LocalDatabase.clearAll` 在舊版分頁也會失敗，使用者就沒辦法登出或重新登入。`clearAll` 不用檢查版本。
+- 不要改成在開啟資料庫時檢查，因為那樣的話，`LocalDatabase.clearAll` 在舊版分頁也會失敗，使用者就沒辦法登出或重新登入。登入頁用 `hasAccountData` 決定要不要清除帳號資料，它失敗時，使用者同樣沒辦法登入，所以 `clearAll` 與 `hasAccountData` 都不檢查版本。
 
 ### 後端
 
@@ -158,7 +161,11 @@ PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taig
 - `https://taigu.tw/version.json` 回 JSON，而且 `cf-cache-status` 不是 `HIT`。
 - `/records` 這類網址仍然回 200 與 `index.html`。
 
+如果前兩項的 `Cache-Control` 跟預期不同，原因可能是 Cloudflare 上 `taigu.tw` 的 Browser Cache TTL。Cloudflare 的文件寫著，`max-age` 比這項設定短時，Cloudflare 會改成設定的時間，但是沒有提到 `no-store`。這時請開發者把它改成「Respect Existing Headers」，並把這項設定寫進 frontend-build.md。
+
+不在 merge 之前先改這項設定，因為它影響整個網域，改了之後，瀏覽器每次使用 `logo-l.png` 這類圖片都要重新確認。
+
 ### 手動檢查
 
 - `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2 用新舊兩個 production build 檢查 service worker 的更新，步驟要配合 UPDATE-R1 與 UPDATE-R2 修改。
-- UPDATE-R1.1、UPDATE-R1.2 與 UPDATE-R2.2 要在實際的瀏覽器與安裝成 PWA 的 Taigu 檢查，因為自動測試的 service worker 與 bfcache 都是模擬的。
+- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.5 與 UPDATE-R2.2 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，還原分頁也要一起檢查，因為自動測試的 service worker 與 bfcache 都是模擬的。

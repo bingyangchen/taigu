@@ -37,8 +37,6 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 Build 把內容的 hash 寫進 `assets/` 底下每個檔案的檔名，內容改變時檔名也會改變，所以瀏覽器長期 cache 這些檔案，不用再向 Cloudflare Pages 確認有沒有改變。這些檔案的 `Cache-Control` 寫在 `frontend/public/_headers`。
 
-Cloudflare 上 `taigu.tw` 的 Browser Cache TTL 要設成「Respect Existing Headers」，這項設定不在 repo 裡。設成固定的時間時，Cloudflare 會改寫 `assets/` 底下檔案的 `Cache-Control`。
-
 瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 要回 404，靠的是 `frontend/public/assets/404.html` 這個檔案。沒有它的話，Cloudflare Pages 會回 200 與 `index.html`，瀏覽器或 service worker 就會把 HTML 存成 JS 或 CSS 的 cache，使用者重新整理之後頁面仍然是壞的。
 
 `404.html` 不能直接放在 `frontend/public/` 底下，否則使用者開啟 `/records` 這類網址時，Cloudflare Pages 也會回 404，而不是 `index.html`。
