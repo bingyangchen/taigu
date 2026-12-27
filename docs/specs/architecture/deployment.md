@@ -15,6 +15,46 @@ flowchart LR
 
 部署時先執行 migration 再重啟 container。部署失敗時，container 會回到上一個部署的 commit，但 migration 不會倒回，舊版後端就會用新的資料庫結構執行。所以修改資料庫時，也要讓舊版後端能正常運作。唯一的例外是新版後端也會拒絕的資料，例如超過新字數上限的文字，舊版後端儲存這種資料時可以失敗。
 
+## 不相容的 API 修改
+
+不相容的 API 修改指的是舊的前端呼叫新的後端會出錯的修改，例如刪除 endpoint、刪除或改名回應的欄位，或多要求一個參數。只增加 endpoint 或回應的欄位不算。
+
+前端與後端各有一個跟 API 版本有關的常數：前端的 API 版本號，以及後端接受的最低版本號。後端用這兩個數字拒絕太舊的前端（UPDATE-R3），前端被拒絕之後就換成新版（UPDATE-R4），所以後端不用一直支援舊的前端。不相容的修改分成兩個 PR：
+
+1. 第一個 PR 只改後端，讓後端同時支援新舊兩種用法。
+2. 第一個 PR 部署完之後，才 merge 第二個 PR。第二個 PR 讓前端改用新的用法，並從後端刪掉舊的用法，再把前端的 API 版本號與後端接受的最低版本號都改成前端目前的版本號加一。
+
+```mermaid
+sequenceDiagram
+  participant D as 開發者
+  participant P as Prod 的前端
+  participant B as Prod 的後端
+  D->>B: Merge 第一個 PR，後端支援新舊兩種用法
+  D->>P: Merge 第二個 PR，前端先上線，改用新的用法
+  D->>B: 同一個 PR 的後端接著上線，刪掉舊的用法
+  Note over P,B: 之後還沒換成新版的前端都被後端拒絕，並自動換成新版
+```
+
+這兩個數字只能變大。Revert 第二個 PR 時，兩個數字都維持 revert 之前的值，因為前端比後端早上線，前端的版本號變小的話，在後端部署完之前，所有使用者都會被後端拒絕。
+
+後端接受的最低版本號大於前端的版本號時，所有使用者都不能使用 Taigu，所以 `make test` 與 PR 的檢查會比對這兩個常數，前端的版本號比較小時就失敗。
+
+> 設計理由：
+>
+> - 不相容的修改不放在同一個 PR，因為前端比後端早上線，中間有一兩分鐘是新的前端呼叫舊的後端，這段時間新的用法還不存在。
+> - 不用網址區分版本（例如 `/api/v2/`），因為後端得同時留著好幾個版本的 endpoint。
+> - 不用前端的 build 或 commit 當版本，因為那樣的話，每次上線新版前端，後端都會拒絕其他所有的前端，即使 API 沒有改變，使用者還沒儲存的內容也會不見。
+>
+> 完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
+### 版本號怎麼傳給後端
+
+前端把 API 版本號放在 `Accept` header 的參數，例如 `Accept: application/json; version=1`，送給後端的每個 request 都要帶，包括取得 CSRF token 與確認登入狀態的 request。後端在檢查 CSRF 與登入狀態之前檢查版本號，拒絕時回 406，帶著 `message` 與前端用來辨認這種情況的 `code`，也帶著跟其他回應一樣的 CORS header。
+
+新增不是由前端呼叫的 endpoint 時（例如外部服務的通知、health check），要讓它跳過版本號的檢查，否則後端會把沒有帶版本號的 request 當成太舊的前端。
+
+> 設計理由：不用自訂的 header，因為 prod 的前端與後端不同網域，瀏覽器遇到自訂的 header 時，讀取資料的 request 也要先送 preflight，每個網址都多一次往返；`Accept` 的值改變時不用送 preflight（在 Chromium 156 與 iOS 26.2 模擬器的 Safari 實測）。不回 401 或 403，因為前端收到 401 會先更新 access token，收到 403 會當成 CSRF 檢查失敗。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
 ## Prod 的主機
 
 Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 記憶體，另外設定了 1 GB 的 swap，作業系統、所有 container 與同時執行的 cron job 佔用的記憶體加起來，要放得進實體記憶體；外部資料大到整份載入就放不進實體記憶體時（例如證交所的證券清單），cron job 要邊讀邊處理。
