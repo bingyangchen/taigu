@@ -54,7 +54,7 @@ def rate_limit(rate: float, capacity: int | None = None) -> Callable:
 
     def decorator(func: Callable) -> Callable:
         # Not the URL. See "需要登入的 Endpoint 的 Rate Limit" in
-        # docs/specs/architecture.md.
+        # docs/specs/architecture/usage-limits.md.
         endpoint = f"{func.__module__}.{func.__qualname__}"
 
         def make_key(request: HttpRequest) -> str:

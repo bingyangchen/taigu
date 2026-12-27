@@ -75,7 +75,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
      - 瀏覽器從 back-forward cache 還原頁面。
    - 在這三種 PWA 裡用 Google 帳號登入之後，登入當天的使用紀錄記成 PWA。
 
-   寫這個階段的 plan 時，也要決定怎麼統計 `platform` 是 `null` 的使用紀錄。只有 2026-10-25（含）以前才有這種紀錄，而且同一位使用者同一天可能還有 `platform` 有值的使用紀錄，多半來自同一次開啟 Taigu，分開算就會重複（見 architecture.md 的「使用統計」）。
+   寫這個階段的 plan 時，也要決定怎麼統計 `platform` 是 `null` 的使用紀錄。只有 2026-10-25（含）以前才有這種紀錄，而且同一位使用者同一天可能還有 `platform` 有值的使用紀錄，多半來自同一次開啟 Taigu，分開算就會重複（見 architecture/data-model.md 的「使用紀錄」）。
 
 ### Mobile App
 
@@ -252,6 +252,15 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - 網址上的證券代號不存在時，`/market/9999` 的價格一直顯示載入中，`/records/trade/new?sid=9999` 的「股票」欄位一直顯示「正在載入股票名稱」。讀取股票名稱失敗時也停在同一句。
 
   目標：顯示找不到這檔股票，讀取失敗時顯示錯誤。
+- 使用者在同一個瀏覽器開了好幾個 Taigu 分頁，而其中一個分頁的登入狀態改變時，spec 沒有寫其他分頁會怎麼樣。目前以下情況都會讓其他分頁換到登入頁，前端也不記住這些分頁原本的網址：
+  - 使用者在一個分頁登入或登出。
+  - 前端在一個分頁確認登入已失效。
+  - 從來沒有登入過的訪客在一個分頁開啟要登入才能使用的頁面。例如訪客在歡迎頁點「隱私權政策」，這一頁開在新分頁，再點新分頁頁首的 logo，前往要登入才能使用的首頁，這時原本分頁的歡迎頁也會換到登入頁。
+
+  目標：訪客沒有登入過時，其他分頁停在原本的頁面。其他情況則先決定其他分頁要換到哪個頁面、前端要不要記住原本的網址，再把規則與情境寫進 ACCT-R17。
+- 未登入的訪客在法律頁面（隱私權政策頁與服務條款頁）點頁首的 logo，或在 404 頁面點「返回首頁」時，畫面會換到歡迎頁。訪客這時按瀏覽器的上一頁，看到的不是剛才的法律頁面或 404 頁面，而是更早之前的頁面。法律頁面如果開在新分頁，更早之前就沒有頁面，所以按上一頁沒有反應。
+
+  目標：訪客按上一頁時，回到剛才的法律頁面或 404 頁面，並把這條規則寫進 ACCT-R3。
 - 有些行為還沒有實測。依可用空間切換版面的行為在 iOS 26.2 模擬器上的結果，見 `frontend/src/styles/tokens/_breakpoints.scss` 的註解。
 
   目標：在這些平台上確認：
@@ -372,7 +381,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - 換到 ARM 架構的機型時，prod 的 image 要改成 build `linux/arm64` 版本，GitHub Actions 也要改用 ARM 的 runner 或用 QEMU build。
 - 換到 vCPU 比較多的機型時，gunicorn 依 CPU 數算出的 worker 數會跟著變多，要確認多出來的 worker 放得進記憶體。
 - Region 與 instance ID 寫在 `.github/workflows/deploy-backend.yaml`、`scripts/prod/allow-only-cloudflare.sh`、`aws/` 與 `docs/guides/operations.md`，要一起改。
-- 現在的 security group 也套用在另一個專案的 EC2 上（見 architecture.md 的「只接受經過 Cloudflare 的連線」），換主機之後不能刪掉。
+- 現在的 security group 也套用在另一個專案的 EC2 上（見 architecture/deployment.md 的「只接受經過 Cloudflare 的連線」），換主機之後不能刪掉。
 
 ### 開啟 Taigu 時減少依序送出的 Request
 
@@ -485,7 +494,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 ### 外部服務的 Integration Test
 
-讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，格式與 error code 有些只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`，以及後端要求終止已經終止的定期扣款時，綠界回 `RtnCode` `90100149`。
+讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，格式與 error code 有些只記在程式碼的註解與 `architecture/` 底下的文件裡，例如休市日證交所的回應沒有 `tables`，以及後端要求終止已經終止的定期扣款時，綠界回 `RtnCode` `90100149`。
 
 目標是在 sdd skill 規定，新增解析外部服務回應的程式時要補上 `tests/integration/` 的 test，並替這些還沒有 test 的回應補上：
 

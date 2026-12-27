@@ -15,7 +15,7 @@ class DailyActivity(models.Model):
         db_index=False,
     )
     date = models.DateField()
-    # Null only in rows up to 2026-10-25 (architecture.md「使用統計」).
+    # Null only in rows up to 2026-10-25 (architecture/data-model.md「使用紀錄」).
     platform = models.CharField(max_length=8, choices=Platform.choices, null=True)
 
     class Meta:

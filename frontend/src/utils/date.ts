@@ -1,7 +1,7 @@
 // Record dates are Taiwan calendar dates written as YYYY-MM-DD, and "today" is today
-// in Taiwan (docs/specs/architecture.md). The day arithmetic below runs on UTC
-// timestamps, which have no daylight saving time, so it gives the same result in every
-// time zone.
+// in Taiwan (docs/specs/architecture/frontend-data.md). The day arithmetic below runs
+// on UTC timestamps, which have no daylight saving time, so it gives the same result in
+// every time zone.
 
 const TAIWAN_TIME_ZONE = "Asia/Taipei";
 const MILLISECONDS_PER_DAY = 86_400_000;

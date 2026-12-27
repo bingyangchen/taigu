@@ -42,7 +42,7 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 - 工作會導致須要在 docs/specs/capabilities/ 底下新增一個 capability file。
 - 工作是要交付 roadmap 裡的某個「功能願景」。
-- 工作會改變架構。例如服務、部署、data model，或 `architecture.md` 記錄的限制。
+- 工作會改變架構。例如服務、部署、data model，或 `docs/specs/architecture/` 底下的文件記錄的限制。
 - 工作包含有風險或難以復原的操作。例如資料 migration、不相容的 API 變更，或服務必須照特定順序部署。
 - Spec 的修改橫跨好幾項 capabilities。
 
@@ -56,7 +56,8 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 - 程式碼。
 - 每份描述到相關行為的 spec。
-- `product.md`、`architecture.md`、`roadmap.md` 裡相關的內容。
+- `product.md`、`roadmap.md` 裡相關的內容。
+- `architecture.md`「各主題的技術文件」表裡，主題和工作有關的文件。
 - `ui-guidelines.md`（工作會改變畫面或 UI 文案時）。
 - 目前的 open PR（`gh pr list --state open`）。
 

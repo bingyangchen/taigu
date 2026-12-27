@@ -6,7 +6,7 @@ export function announceSave(endpoint: string): void {
 
 /**
  * Reads again when a save to one of `saveEndpoints`, or to an endpoint below one,
- * succeeded meanwhile (docs/specs/architecture.md).
+ * succeeded meanwhile (docs/specs/architecture/frontend-data.md).
  */
 export async function readLatest<T>(
   saveEndpoints: string[],

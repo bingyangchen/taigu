@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# See "後端的自動部署" in docs/specs/architecture.md for what this script does and why it
+# See "後端的自動部署" in docs/specs/architecture/deployment.md for what this script does and why it
 # runs from a copy outside the working tree. That is also why it sources nothing from the
 # repo. Run it as the account that owns the repo, the way the SSM document in aws/ and the
 # manual command in docs/guides/operations.md do.
@@ -18,7 +18,7 @@ exec 2>&1
 readonly COMPOSE_FILE="compose.prod.yaml"
 # Keep the lock wait, a normal run, and the limits of the steps from the container restart
 # on, rollback included, under the SSM document's timeoutSeconds. See "後端的自動部署" in
-# docs/specs/architecture.md.
+# docs/specs/architecture/deployment.md.
 readonly LOCK_WAIT_SECONDS=600
 # The api-server healthcheck in compose.prod.yaml marks it unhealthy within about 75 seconds.
 # `up` applies this limit to each of its waits separately, once per level of depends_on and
@@ -130,7 +130,7 @@ printf '%s' "$docker_access_token" |
 
 containers_replaced=false
 
-# Leaves migrations applied. "部署" in docs/specs/architecture.md says why.
+# Leaves migrations applied. "上線順序與 Migration" in docs/specs/architecture/deployment.md says why.
 roll_back() {
     trap - ERR
     set +e

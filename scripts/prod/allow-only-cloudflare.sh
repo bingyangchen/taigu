@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
 # Lets only Cloudflare's published IP ranges reach ports 80 and 443 of the prod EC2 instance
-# ("只接受經過 Cloudflare 的連線" in docs/specs/architecture.md). Run it on a machine with AWS
+# ("只接受經過 Cloudflare 的連線" in docs/specs/architecture/deployment.md). Run it on a machine with AWS
 # CLI credentials that can manage EC2, when setting up the instance and whenever Cloudflare
 # changes its ranges. It allows every range before it revokes any other rule of the two
 # ports, so that Cloudflare keeps reaching the instance while it runs, and it stops before
 # changing anything if it cannot read the ranges.
 #
 # The security group is shared with another instance; see the same section of
-# architecture.md.
+# deployment.md.
 
 set -euo pipefail
 

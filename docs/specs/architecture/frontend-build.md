@@ -1,0 +1,92 @@
+# 前端的 Build、Service Worker 與頁面的 Head
+
+## 前端的 Build
+
+### Cloudflare Pages 專案的設定
+
+Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
+
+> 設計理由：Pages 專案不設定環境變數 `NODE_VERSION`，因為 `NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測。
+
+### 支援的瀏覽器
+
+前端支援的瀏覽器版本寫在 `vite.config.ts` 的 `browserToMinVersion`，也是前端的 build target。iOS 最低要 16.4，所以只能升到 iOS 15 的 iPhone（例如 iPhone 6s、iPhone 7）可能無法使用 Taigu。
+
+> 設計理由：不加上 `@vitejs/plugin-legacy` 支援更舊的瀏覽器，因為它會另外產生附 polyfill 的 bundle，service worker 也要多 precache 這一份。完整討論見 [0010](../../plans/archive/0010-frontend-vite-migration.md)。
+
+前端的 SCSS 在有標準 CSS 屬性時只寫標準屬性，由 Autoprefixer 依 build target 的瀏覽器版本補上需要的前綴，例如 Safari 不支援 `user-select`，Autoprefixer 會補上 `-webkit-user-select`。
+
+> 設計理由：不在 SCSS 裡手寫前綴，因為新寫的屬性漏了前綴時，stylelint 抓不到。
+
+### 分批下載 JS 與 CSS
+
+前端的 JS 與 CSS 依使用者什麼時候需要，分成以下幾個部分下載：
+
+- 第一次載入的部分：每個人開啟 Taigu 時都會下載，包括不需要登入的頁面，以及各個頁面共用的程式碼。不需要登入的頁面用到的元件也都放在這裡，例如歡迎頁的安裝步驟說明，不等使用者點按鈕才下載，因為訪客的瀏覽器沒有 service worker 保留舊版的檔案，如果點了按鈕才下載，前端上線新版之後，還開著的舊版頁面就會下載失敗。
+- 頁面程式（見 ACCT-R18）：`frontend/src/pages/loggedInPages.ts` 列出的所有頁面，由 `frontend/src/utils/loggedInPage.tsx` 一次下載。
+- ECharts：放在獨立的檔案，跟頁面程式一起下載。前端改版時，只要 ECharts 的版本與用到的 ECharts 元件都沒有改變，這個檔案的檔名就不變，瀏覽器不用重新下載。
+- 後台：見「後台的 Chunk」。
+
+`vite.config.ts` 的 `checkFirstLoad` 在 build 時檢查第一次載入的 JS，裡面有 ECharts 或 `pages/Main`、`pages/Settings`、`pages/Admin` 底下的模組時，build 就會失敗。只要第一次載入的部分有一個檔案直接 import 了它們，所有訪客就會多下載這些程式碼，而畫面上看不出來，所以在 build 時擋下。PR 的檢查會 build 前端（見 deployment.md 的「Merge 前的檢查」），所以 build 失敗的 PR 不能 merge。
+
+> 設計理由：頁面程式一次全部下載，不是每個頁面各自在使用者打開時才下載。各自下載的話，前端上線新版之後，還開著的舊版頁面可能下載不到其他頁面的檔案（service worker 還沒安裝完，或瀏覽器不能用 service worker 時，瀏覽器沒有保留舊版的檔案），只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。後台的程式碼不放進頁面程式，因為只有 superuser 會用到，放進去的話，每個使用者都要等後台的程式碼也下載完，才看得到頁面。
+
+每個檔案都直接從共用元件自己的檔案 import 需要的元件。`frontend/src/components/` 底下沒有集中 export 所有元件的 `index.ts`，因為從那樣的檔案 import 任何一個元件，都會載入所有的共用元件，包括圖表。
+
+## Service Worker
+
+### 安裝與更新
+
+使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版，有的話就安裝。新版 service worker 接管頁面時（`controllerchange` 事件），不論使用者是否登入，前端都把網址換成 `/` 並重新載入整頁，讓頁面也換成新版。
+
+> 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
+
+### Precache 的檔案
+
+`vite-plugin-pwa` 把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，影片與字型檔除外。
+
+影片（`.mp4`）不進 precache，service worker 也不 cache 影片，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案。影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
+
+字型檔（`.woff2`）不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成很多個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
+
+> 設計理由：不把字型檔放進 precache，因為 precache 會在安裝 service worker 時下載全部 118 個字型檔，共約 17 MB，瀏覽器就不能再依 `unicode-range` 只下載頁面用到的字型檔。後台的 chunk 為了避免舊版頁面載入失敗而留在 precache（見「後台的 Chunk」），但字型檔不必留在 precache，因為字型套件升版之後，舊版頁面要求的舊字型檔即使已經不在 Cloudflare Pages 上，也只是這些舊字型檔涵蓋的字改用系統字型顯示。
+
+#### 後台的 Chunk
+
+前端的後台頁面用 lazy load 載入，所以一般使用者開啟其他頁面時不會載入或執行後台的程式碼；不過 service worker 照常 precache 後台的 chunk。
+
+> 設計理由：後台的 chunk 不排除在 precache 之外，因為 service worker 用 cache 裡的舊版 `index.html` 回應頁面載入，排除的話，前端每次上線新版之後，舊版頁面要求的舊版後台 chunk 已經不在 Cloudflare Pages 上，後台會載入失敗。完整討論見 [0004](../../plans/archive/0004-admin-console.md)。
+
+## 公開頁面的 Prerender
+
+`npm run build` 完成後，`postbuild` 執行 `frontend/scripts/prerender.mjs`，用 Vite 的 SSR build 把 `frontend/src/prerender.tsx` build 成在 Node 執行的程式，再用 `renderToString` 產生 `/welcome`、`/privacy-policy`、`/terms-of-service` 三個頁面的內容與 head tag，寫進 `index.html` 的副本，存成 `welcome.html` 這類 HTML 檔。Cloudflare Pages 直接用這些檔案回應這三個網址，其他網址都回 `index.html`（使用者看到的結果見 PUB-R7）。
+
+這三個網址列在 `frontend/src/publicPages.ts`，prerender 依這份清單產生 HTML，`service-worker.ts` 也依這份清單讓 service worker 不用 app shell 回應這三個網址。
+
+> 設計理由：Prerender 用 Vite 的 SSR build 產生 HTML，不用 headless Chrome 擷取 build 出來的頁面，因為 SSR build 與 client build 用同一份 Vite 設定，產生的 class name 與 asset 的網址都相同，而且 build 時不用安裝 Chrome。完整討論見 [0010](../../plans/archive/0010-frontend-vite-migration.md)。
+
+這三個頁面在 Node 裡 render，所以頁面與它們 import 的模組在載入與 render 時，都不能讀取 `window`、`localStorage`、IndexedDB 這類只有瀏覽器才有的 API，讀取時 `npm run build` 會失敗。
+
+## 頁面的 Head
+
+每個頁面用 `PageMeta`（`frontend/src/components/PageMeta/PageMeta.tsx`）render React 19 原生的 `<title>`、`<meta>`、`<link>`，React 把這些 tag 放進 head，換到其他頁面時移除舊頁面的 tag。Prerender 也用這些頁面產生 HTML 裡的 head tag，所以頁面的 metadata 只寫在頁面裡。
+
+> 設計理由：Metadata 不抽成頁面與 prerender 共用的常數，因為以後新增公開頁面時，要記得同時把 metadata 登記到 prerender。也不用 `react-helmet-async`，因為要改寫全部用到 `PageMeta` 的頁面，以後升級 React 時也要等這個套件支援新版。完整討論見 [0010](../../plans/archive/0010-frontend-vite-migration.md)。
+
+### 前端啟動時移除預設的 Head Tag
+
+`index.html` 的 head 裡寫著歡迎頁版本的頁面標題、頁面說明、canonical 與分享預覽的 tag（PUB-R7）。前端在第一次 render 之前，移除 head 裡 `PageMeta` 會 render 的每一種 tag（`PageMeta.tsx` 的 `PAGE_META_TAGS`），所以每個頁面都要用 `PageMeta` 寫出頁面標題。Prerender 產生的 HTML 也一樣，前端先移除這幾種 tag，再由 React 插入頁面用 `PageMeta` 寫的 tag。
+
+> 設計理由：`index.html` 要保留預設的 tag，因為不執行 JavaScript 的 client 抓取非公開頁面的網址時，要讀到歡迎頁的版本（PUB-R7）；前端要在第一次 render 之前移除這些 tag，因為 React 不會取代既有的同名 tag：以 React 19.3 實測，head 裡已經有 canonical 時，React 把自己的 canonical 加在 head 的最後面，head 裡就有兩個 canonical。在預設的 tag 加上標記、等 React 插入同名的 tag 之後再移除有標記的 tag 也可行，但第一次 render 之前就移除的話，head 裡只會有一組 tag，不用另外判斷 React 插入了哪些 tag。完整討論見 [0010](../../plans/archive/0010-frontend-vite-migration.md)。
+
+### 封面圖的版本號
+
+分享預覽的封面圖網址帶有版本號（PUB-R8）。換掉 `frontend/public/cover.jpg` 時，要同時把 `index.html` 裡 `og:image` 與 `twitter:image` 的版本號加一。
+
+> 設計理由：圖片的網址沒變時，Facebook 會沿用之前抓過的圖，所以[官方文件](https://developers.facebook.com/docs/sharing/webmasters/images)要求換圖時也換網址。版本號放在 query string，不放在檔名裡，這樣 `https://taigu.tw/cover.jpg` 這個舊網址也會回傳新圖。
+
+## `manifest.json` 的 `id`
+
+`manifest.json` 的 `id` 是 `/`。
+
+> 設計理由：`navigator.install()` 要求 manifest 有 `id`，所以先設好 `id`，之後改用 `navigator.install()` 時就不用再改 manifest；`/` 跟沒有 `id` 時瀏覽器用 `start_url` 算出來的值相同，所以已經安裝的 PWA 不受影響。

@@ -160,7 +160,7 @@ def _parse_security_list(chunks: Iterable[bytes], market: str) -> list[_Listing]
 
     The list is parsed as it downloads, and each row is dropped once read, because the
     listed list is about 10 MB of HTML, too large to build whole as a DOM tree on the
-    prod host ("Prod 的主機" in docs/specs/architecture.md).
+    prod host ("Prod 的主機" in docs/specs/architecture/deployment.md).
     """
     result = []
     category = ""

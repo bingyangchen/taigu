@@ -82,7 +82,13 @@ def revoke_refresh_token(raw_token: str) -> None:
 
 
 def replace_refresh_token(user: User, raw_token: str) -> TokenPair:
-    """Must run in the binding transaction so identity and tokens change together."""
+    """
+    Must run in the binding transaction so identity and tokens change together.
+
+    The new token starts its own family, so when a token of the revoked family is used
+    again, only that family is revoked and the user stays logged in. Full discussion in
+    docs/plans/archive/0005-login-account-fixes.md.
+    """
     current_token = _get_refresh_token(raw_token)
     if (
         current_token is None

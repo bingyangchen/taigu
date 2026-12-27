@@ -126,7 +126,7 @@ export default [
   },
   {
     // Dates go through src/utils/date.ts, which reads a YYYY-MM-DD date as a Taiwan
-    // date; Date would read it as UTC midnight (docs/specs/architecture.md). Tests
+    // date; Date would read it as UTC midnight (docs/specs/architecture/frontend-data.md). Tests
     // still build instants to set the clock.
     files: ["src/**/*.{js,jsx,ts,tsx}"],
     ignores: ["src/utils/date.ts", "src/**/*.test.tsx", "src/testing/**"],

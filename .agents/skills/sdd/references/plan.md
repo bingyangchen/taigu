@@ -45,7 +45,7 @@ PR merge 之前，plan 檔只存在這個分支上。等到 merge 時，plan 檔
    - 其他答案：寫進 plan 裡相關的段落。
 5. 照下面「Plan 的每一段怎麼寫」填寫 plan。
 6. 修改 spec 與 roadmap：
-   - 讓 spec 讀起來就是 plan 完成之後的樣子。需求、情境、設計理由、術語、圖，以及 `architecture.md` 的段落，都照 `references/spec-conventions.md` 寫。
+   - 讓 spec 讀起來就是 plan 完成之後的樣子。需求、情境、設計理由、術語、圖，以及 `architecture/` 底下的文件，都照 `references/spec-conventions.md` 寫。
    - 照 `references/roadmap-conventions.md`「Plan 或 Change 怎麼更新 Roadmap」更新 `roadmap.md`。
    - 以下東西留到實作階段才寫或更新：
      - 程式碼與測試。

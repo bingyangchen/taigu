@@ -14,7 +14,7 @@ Change 從頭到尾只用一個 session、一個分支和一個 PR。使用者�
    2. 照下面「請使用者同意的內容怎麼寫」，把「問題」、「原因」、「做法」與「Spec 變更」告訴使用者，等使用者同意。
    3. 照下面「把使用者同意的內容存到 PR」留言，再開始第 4 步。
 4. 修改 spec。Change 不會改到 `docs/specs/` 時，跳過這一步。
-   - 讓 spec 讀起來就是 change merge 之後的樣子。需求、情境、設計理由、術語、圖，以及 `architecture.md` 的段落，都照 `references/spec-conventions.md` 寫。
+   - 讓 spec 讀起來就是 change merge 之後的樣子。需求、情境、設計理由、術語、圖，以及 `architecture/` 底下的文件，都照 `references/spec-conventions.md` 寫。
    - 有些紀錄現在還不能寫：
      - 實測行為的紀錄，等你實測過再寫。
      - 新機制的紀錄，等第 5 步完成了相關的程式碼再寫。
@@ -68,7 +68,7 @@ Change 從頭到尾只用一個 session、一個分支和一個 PR。使用者�
 有些 spec 修改沒有改變任何規則的意思，不需要使用者同意，例如：
 
 - 修改圖或設計理由。
-- 記錄實測行為，或在 `architecture.md` 記錄程式碼已經有的機制。
+- 記錄實測行為，或在 `architecture/` 底下的文件記錄程式碼已經有的機制。
 - 刪掉 `references/spec-conventions.md` 規定不寫進 spec 的規則或情境。
 - 替使用者已經同意的規則，補上 `references/spec-conventions.md` 要求的邊界情境。
 - 照 `references/spec-conventions.md` 的要求，替分支上新增的 ID 重新編號。

@@ -27,7 +27,7 @@ sudo usermod -aG docker $USER
 newgrp docker
 
 # 1 GB of swap, for short memory spikes such as system updates ("Prod 的主機" in
-# docs/specs/architecture.md)
+# docs/specs/architecture/deployment.md)
 sudo fallocate -l 1G /swapfile
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
@@ -49,7 +49,7 @@ make shell-db
     exit
 ```
 
-Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudflare's published IP ranges reach ports 80 and 443 ("只接受經過 Cloudflare 的連線" in [`architecture.md`](../specs/architecture.md)). Run the same command again whenever Cloudflare changes its ranges:
+Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudflare's published IP ranges reach ports 80 and 443 ("只接受經過 Cloudflare 的連線" in [`deployment.md`](../specs/architecture/deployment.md)). Run the same command again whenever Cloudflare changes its ranges:
 
 ```bash
 ./scripts/prod/allow-only-cloudflare.sh
@@ -57,7 +57,7 @@ Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudf
 
 ## Setting Up the Automatic Deploy
 
-Set this up once, before the "Deploy backend" workflow first runs. "後端的自動部署" in [`architecture.md`](../specs/architecture.md) describes how the deploy works.
+Set this up once, before the "Deploy backend" workflow first runs. "後端的自動部署" in [`deployment.md`](../specs/architecture/deployment.md) describes how the deploy works.
 
 - **Step 1:** On the EC2 instance, let `git fetch` run without credentials, and make sure the working tree has no uncommitted changes:
 
