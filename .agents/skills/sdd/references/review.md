@@ -14,7 +14,7 @@ Review 的範圍，以及要給 sub-agent 哪些輸入，寫在要求你跑 revi
 ## 每一輪怎麼跑
 
 1. 如果在這一輪之前寫了或改了文件的文字，先照 `write-better` skill 跑 prose review。Prose review 只改措辭，不改變規則、情境或決策的意思。
-2. 把分支上的所有修改 commit 並 push。Commit 訊息寫出是哪一種 review 的第幾輪，例如 `Doc review round 2`。下一輪要驗證 finding 有沒有解決時，用 `git diff <這個 commit> HEAD` 就能看到你的修正。
+2. 把分支上的所有修改 commit 並 push。Commit 訊息寫出是哪一種 review 的第幾輪，例如 `Doc review round 2`。下一輪要驗證 finding 有沒有解決時，用 `git diff <這一輪的 commit> <下一輪的 commit>` 就能看到你的修正。
 3. 開全新的 sub-agent 來 review。Prompt 只寫以下內容，不要附上你對這件工作的摘要或看法：
    - Code Review Loop 裡 Standard Review、Spec Review 或 Verification 的範本。
    - 要求你跑 review 的步驟所指定的範圍與輸入。
@@ -22,10 +22,10 @@ Review 的範圍，以及要給 sub-agent 哪些輸入，寫在要求你跑 revi
 4. 處理 finding。
 5. 如果程式碼已經寫出來，而且第 4 步改到了 spec、測試或程式碼，就照 `references/finish.md` 第 1 步和第 2 步，再檢查一次這些修改影響到的地方。
 
-分支的修改用以下指令取得：
+分支的修改用以下指令取得，`<commit>` 是這一輪的 commit：
 
 ```bash
-git fetch origin main && git diff $(git merge-base origin/main HEAD) HEAD
+git fetch origin main && git diff $(git merge-base origin/main <commit>) <commit>
 ```
 
 ## Prompt 要寫進哪些規則
