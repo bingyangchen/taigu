@@ -820,7 +820,6 @@ class TestSearchView:
             }
         ]
 
-    @pytest.mark.scenario("MKT-R16.2")
     def test_search_by_company_name(
         self, request_factory: RequestFactory, securities: list[Security], user: User
     ) -> None:
@@ -828,7 +827,6 @@ class TestSearchView:
 
         assert [(item["sid"], item["name"]) for item in data] == [("2330", "台積電")]
 
-    @pytest.mark.scenario("MKT-R16.1")
     def test_search_partial_match(
         self, request_factory: RequestFactory, securities: list[Security], user: User
     ) -> None:

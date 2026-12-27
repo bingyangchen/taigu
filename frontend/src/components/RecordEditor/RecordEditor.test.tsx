@@ -1818,7 +1818,7 @@ describe("stock field", () => {
     expect(within(chosen).getByText("更換")).toBeVisible();
   });
 
-  test("[MKT-R21.5] keeps 「重試」 when the keyboard moves the focus to it", async () => {
+  test("[MKT-R20.6] keeps 「重試」 when the keyboard moves the focus to it", async () => {
     renderTradeEditor();
     const search = await failStockSearch();
 
@@ -1852,7 +1852,20 @@ describe("stock field", () => {
     expect(screen.getAllByRole("option")[0]).toHaveAttribute("aria-selected", "true");
   });
 
-  test("[MKT-R21.6] offers 「重試」 again when the focus returns", async () => {
+  test("[MKT-R21.5] picks no stock of the previous text while it searches", async () => {
+    renderTradeEditor();
+    await user.type(stockInput(), "2330");
+    advance(300);
+    await screen.findByRole("option", { name: /2330/ });
+
+    await user.clear(stockInput());
+    await user.type(stockInput(), "2317{Enter}");
+    expect(screen.getByText("正在搜尋股票")).toBeVisible();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(stockInput()).toHaveValue("2317");
+  });
+
+  test("[MKT-R20.7] offers 「重試」 again when the focus returns", async () => {
     renderTradeEditor();
     await failStockSearch();
     await user.click(field("成交單價"));

@@ -205,7 +205,7 @@ export default function StockPicker(props: Props) {
   };
 
   const handleBlur = (event: FocusEvent<HTMLDivElement>): void => {
-    // The search goes on while the focus is on the 「重試」 below the input (MKT-R21).
+    // The search goes on while the focus is on the 「重試」 below the input (MKT-R20).
     if (event.currentTarget.contains(event.relatedTarget)) return;
     blurTimerRef.current = setTimeout(() => {
       setState((previous) => {
