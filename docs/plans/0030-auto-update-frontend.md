@@ -158,6 +158,7 @@ depends_on: []
 - 前端要重新載入時，送出 request 的程式不能把被拒絕的 request 當成失敗處理。例如登入頁遇到失敗時，會從網址移除 Google 帶回來的授權結果，重新載入之後就沒辦法完成登入（UPDATE-R4.9）。
 - 前端自動重新載入之前，先用 `withSessionLock` 取得鎖，並持有到瀏覽器換掉頁面為止，這樣就會等更新 access token、登入、登出或更換綁定的 Google 帳號完成，其他分頁正在做的也包括在內。
 - 後端拒絕登出這類 request 時，送出 request 的程式還持有這個鎖，所以要先釋放鎖，不能等重新載入完成，否則重新載入等鎖、鎖又等重新載入，頁面會一直停住。
+- 只改後端或文件時，build 版本不會改變，因為同一份前端程式碼每次 build 的結果都相同。用這個 plan 之前的前端實測，在兩個全新的 container 各 build 一次，build 出來的 160 個檔案內容完全相同。
 - `version.json` 不存在或讀不到時，當成沒有新版。Cloudflare Pages 回到這個 plan 之前的版本時，會用 `index.html` 回應這個網址，所以要當成讀不到。
 - `frontend/public/_headers` 與 `assets/404.html` 已經用 Wrangler 4 的 `wrangler pages dev` 對一份模擬的 build 實測：`assets/` 底下的檔案不存在時回 404，`Cache-Control` 是 `no-store`；檔案存在時，`Cache-Control` 是 `max-age=31536000, immutable`；`/records` 仍然回 200 與 `index.html`。實作完之後，要用真正的 build 再測一次。
 - `service-worker.ts` 對 `CHECK_ACCOUNT_CACHE` 的回覆先留著，並把註解改成可以刪除的時機：後端開始拒絕沒有帶 API 版本號的前端時，跟第一次不相容的 API 修改一起刪除。會送出這個訊息的前端都沒有帶 API 版本號，那時已經不能使用。
@@ -186,6 +187,7 @@ PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taig
 - `assets/` 底下存在的檔案，`Cache-Control` 是 `public, max-age=31536000, immutable`。
 - `https://taigu.tw/version.json` 回 JSON，而且 `cf-cache-status` 不是 `HIT`。
 - `/records` 這類網址仍然回 200 與 `index.html`。
+- 之後第一個只改後端或文件的 PR merge 完，`https://taigu.tw/version.json` 的內容沒有改變。
 
 如果前兩項的 `Cache-Control` 跟預期不同，原因可能是 Cloudflare 上 `taigu.tw` 的 Browser Cache TTL。Cloudflare 的文件寫著，`max-age` 比這項設定短時，Cloudflare 會改成設定的時間，但是沒有提到 `no-store`。這時請開發者把它改成「Respect Existing Headers」，並把這項設定寫進 frontend-build.md。
 
@@ -194,4 +196,4 @@ PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taig
 ### 手動檢查
 
 - `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2 用新舊兩個 production build 檢查 service worker 的更新，步驟要配合 UPDATE-R1 與 UPDATE-R2 修改。
-- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.5 與 UPDATE-R2.2 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，還原分頁也要一起檢查，因為自動測試的 service worker 與 bfcache 都是模擬的。
+- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.5、UPDATE-R2.2 與 UPDATE-R2.12 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，還原分頁也要一起檢查，因為自動測試的 service worker 與 bfcache 都是模擬的。
