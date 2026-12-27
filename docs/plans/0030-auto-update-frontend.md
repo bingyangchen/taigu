@@ -24,9 +24,9 @@ depends_on: []
 
 - 前端：
   - Build 時算出 build 版本，寫進 HTML 與 `version.json`（見 frontend-build.md 的「判斷有沒有新版前端」）。
-  - 檢查有沒有新版並自動重新載入（UPDATE-R2），取代現在 `controllerchange` 事件發生時換到 `/` 並重新載入的做法。
+  - 檢查有沒有新版，有的話先下載新版的必要檔案，再自動重新載入，並保留使用者選取的分頁、捲動位置這類狀態（UPDATE-R2），取代現在 `controllerchange` 事件發生時換到 `/` 並重新載入的做法。
   - 每個送給後端的 request 都帶上 API 版本號。後端拒絕 request 時，前端照 UPDATE-R4 處理。
-  - Service worker 改成先向 Cloudflare Pages 要頁面，連不上、太慢或出錯時才用上次下載的前端（UPDATE-R1）。
+  - Service worker 改成先向 Cloudflare Pages 要新版的頁面與所有的 JS、CSS，沒辦法在 3 秒內拿齊時才用上次下載的前端（UPDATE-R1）。
   - Service worker 啟用時，刪除自己沒有用到的所有 cache，取代現在寫死舊 cache 名稱的 `OLD_API_CACHE_NAMES`。
   - IndexedDB 改用資料庫的版本號判斷格式（見 frontend-data.md 的「資料的格式改變時」），並移除 `tradeRecordsCacheVersion` 與大盤指數的 key 前面的 `exchange-date:`。
   - 加上 `frontend/public/assets/404.html` 與 `frontend/public/_headers`，讓瀏覽器長期 cache `assets/` 底下的檔案，檔案不存在時則回 404（見 frontend-build.md 的「瀏覽器長期 Cache `assets/` 底下的檔案」）。
@@ -68,12 +68,25 @@ depends_on: []
 ### 開啟頁面時先用網路還是先用 Cache
 
 - 選項：
-  1. 先向 Cloudflare Pages 要最新的頁面，連不上、太慢或出錯時才用上次下載的前端。
-  2. 維持先用上次下載的前端，發現新版後再重新載入。
+  1. 先向 Cloudflare Pages 要最新的頁面，沒辦法在 3 秒內拿到時才用上次下載的前端。
+  2. 跟第 1 種做法一樣，但是新版的頁面與所有的 JS、CSS 都拿齊才用新版。
+  3. 維持先用上次下載的前端，發現新版後再重新載入。
 - 取捨：
-  - 第 1 種做法每次開啟都多等一次網路往返，從台灣的固網實測約 0.5 秒，因為 Cloudflare 把這些 request 導到聖荷西的節點。
-  - 第 2 種做法在每次上線新版之後，使用者第一次開啟時先看到舊版，幾秒後又重新載入一次。
-- 結論：選 1。這個 plan 的目的就是不讓 cache 延後更新，多等的時間可以接受。
+  - 第 1、2 種做法每次開啟都多等一次網路往返，從台灣的固網實測約 0.5 秒，因為 Cloudflare 把這些 request 導到聖荷西的節點。
+  - 用第 1 種做法的話，網路很慢時可能拿到了新版的頁面，JS 卻下載不完，畫面就會空白，或顯示 ACCT-R18 的「無法連上 Taigu」。
+  - 用第 2 種做法的話，上線新版之後第一次開啟時，要等所有檔案下載完才開始顯示畫面。用目前 Prod 的檔案從台灣的固網實測，ECharts 以外的檔案壓縮後約 380 KB，同時下載約 0.8 秒。ECharts 約 190 KB，但是很少改變，多半不用重新下載。
+  - 第 3 種做法在每次上線新版之後，使用者第一次開啟時先看到舊版，幾秒後又重新載入一次。
+- 結論：選 2。這個 plan 的目的就是不讓 cache 延後更新，多等的時間可以接受。前端不是整套新版，就是整套舊版，網路再慢也不會只載入一半。
+
+### 自動重新載入之前要不要先下載新版的檔案
+
+- 選項：
+  1. 發現有新版就重新載入。
+  2. 先在背景下載新版的必要檔案，下載完才重新載入。
+- 取捨：
+  - 用第 1 種做法的話，網路很慢或中斷時，使用者正在看的畫面會變成空白，或等了幾秒仍是舊版。
+  - 第 2 種做法要在 `version.json` 列出檔案的網址。使用者要晚一點才會換成新版，但是下載時仍然可以繼續用。
+- 結論：選 2。
 
 ### 使用者正在操作時要不要重新載入
 
@@ -82,6 +95,18 @@ depends_on: []
   2. 等使用者操作完再重新載入，但是後端拒絕 request 時立刻重新載入。
   3. 顯示「有新版，請重新整理」，讓使用者自己決定。
 - 結論：選 2。用第 3 種做法的話，使用者可以一直不重新整理，舊的前端就會用很久。大多數的新版都沒有不相容的 API 修改，為了這些版本讓使用者填到一半的內容不見並不值得。後端已經拒絕時，使用者繼續填寫也沒辦法儲存，所以不等。
+
+### 自動重新載入時要不要保留使用者正在看的畫面
+
+- 選項：
+  1. 跟使用者自己重新整理一樣，選取的分頁、搜尋文字、排序方式與捲動位置都恢復成預設值。
+  2. 保留這些狀態，重新載入之後還原。
+  3. 頁面顯示在畫面上時不重新載入，等使用者換頁或切走才換成新版。
+- 取捨：
+  - 前端有時一天上線好幾次，所以用第 1 種做法的話，使用者正在看的畫面一天可能會自己恢復成預設值好幾次。
+  - 第 2 種做法要多寫一段存取狀態的程式，不過前端已經記住了大部分的狀態，因為使用者在 Taigu 裡換頁再回來時，前端也要還原這些狀態。
+  - 用第 3 種做法的話，使用者一直停在同一個畫面時，前端就一直是舊版。
+- 結論：選 2。
 
 ### 不相容的 API 修改怎麼上線
 
@@ -150,15 +175,25 @@ depends_on: []
 
 - Service worker 處理頁面載入的 route，要在 `precacheAndRoute` 之前註冊。`precacheAndRoute` 也會用 precache 的 `index.html` 回應網址 `/`，如果它比較早註冊，開啟儀表板時就仍然先用 cache。
 - Service worker 向 Cloudflare Pages 要頁面時，`cache` 要設成 `no-cache`。在 Chrome 159 實測，使用者回到上一頁時，service worker 直接用 `fetch(event.request)` 會拿到瀏覽器 HTTP cache 裡的舊 HTML，設成 `no-cache` 才會拿到新的。Workbox 的 strategy 處理頁面載入時會忽略 `fetchOptions`，所以 service worker 要自己呼叫 `fetch`，不能靠 `fetchOptions` 設定。
+- Service worker 從新版的 `index.html` 讀出所有 JS 與 CSS 的網址，下載 cache 裡沒有的檔案，存進 precache 以外的另一個 cache，全部下載完才回應新版的 `index.html`。HTML 裡的 `<script>` 與 `<link>` 只有第一次載入的部分，所以不能從這些 tag 找網址。超過 3 秒還沒下載完時，service worker 改用 precache 裡的整套前端，但是不中斷下載，使用者下一次開啟時就能直接用新版。用 Chrome 159 與一個簡化的 service worker 實測：
+  - 只等 HTML 的話，JS 回 404、一直沒有回應，或要 5 秒才下載完時，畫面都是空白的。
+  - 等 JS 也下載完的話，JS 回 404 時立刻顯示舊版，另外兩種情況在第 3 秒顯示舊版；下載完之後再開啟，顯示的就是新版。
 - `assets/404.html` 不能放進 precache。
 - `utils/api.ts` 現在有三個地方各自呼叫 `fetch`：一般的 request、取得 CSRF token 與確認登入狀態。改成都經過同一個函式，由它加上 API 版本號，並在後端拒絕時照 UPDATE-R4 處理，之後新增的 request 才不會漏掉。
 - 檢查新版的程式放在 React 之外，頁面因為程式出錯而無法顯示時（PUB-R12），前端仍然會換成修好的新版。
 - 上一次自動重新載入的時間、重新載入之後要顯示哪一句 toast，以及要不要記錄使用情況，都存在 sessionStorage。使用者開啟或切回 Taigu 時，前端可能還沒記錄使用情況就重新載入，所以重新載入之後要補上這次記錄（USAGE-R1.19、USAGE-R1.20）。
+- 前端自動重新載入之前，把使用者正在看的狀態與登入版本存進 sessionStorage，重新載入之後還原這些狀態，並立刻從 sessionStorage 刪除。
+  - 要存的狀態是 `MainPageSlice` 與 `viewHistory` 的內容，以及個別頁面自己存的狀態，例如大盤指數頁的時間區間、搜尋頁的搜尋文字、個股詳情頁展開的重大消息，與方案頁頂端的提示。
+  - 登入版本不同時不還原，換帳號登入的人才不會看到前一個帳號的搜尋文字。
+  - `viewHistory` 可以沿用，因為 React Router 的 `location.key` 存在瀏覽紀錄裡，重新載入之後不變。
+  - 歡迎頁、隱私權政策與服務條款捲動的是頁面裡的元素，不是整頁，瀏覽器重新載入之後不會自己還原，所以要另外存捲動位置。
+- 畫面上有 toast 時先不重新載入（UPDATE-R2），否則「儲存失敗」這類 toast 剛出現就會消失。Toast 顯示 5 秒就消失，所以不會一直擋住更新。
+- 後端拒絕 request 時，前端檢查與下載新版最多等 10 秒（UPDATE-R4）。下載全部的檔案通常不到 2 秒，10 秒還沒下載完就表示網路很慢，這時先讓 request 算失敗，使用者才不會一直等。
 - Toast 顯示 5 秒就消失，所以頁面沒有顯示在畫面上時重新載入的話，要等使用者切回才顯示 toast（UPDATE-R4.8）。使用者切回之前，頁面可能又重新載入一次，所以要等 toast 顯示之後，才把 sessionStorage 裡「要顯示哪一句 toast」刪掉。
 - 前端要重新載入時，送出 request 的程式不能把被拒絕的 request 當成失敗處理。例如登入頁遇到失敗時，會從網址移除 Google 帶回來的授權結果，重新載入之後就沒辦法完成登入（UPDATE-R4.9）。
 - 前端自動重新載入之前，先用 `withSessionLock` 取得鎖，並持有到瀏覽器換掉頁面為止，這樣就會等更新 access token、登入、登出或更換綁定的 Google 帳號完成，其他分頁正在做的也包括在內。
 - 後端拒絕登出這類 request 時，送出 request 的程式還持有這個鎖，所以要先釋放鎖，不能等重新載入完成，否則重新載入等鎖、鎖又等重新載入，頁面會一直停住。
-- 只改後端或文件時，build 版本不會改變，因為同一份前端程式碼每次 build 的結果都相同。用這個 plan 之前的前端實測，在兩個全新的 container 各 build 一次，build 出來的 160 個檔案內容完全相同。
+- 只改後端或文件時，build 版本不會改變，因為同一份前端程式碼每次 build 的結果都相同。用這個 plan 之前的前端實測，在兩個全新的 container 各 build 一次，build 出來的所有檔案內容完全相同。
 - `version.json` 不存在或讀不到時，當成沒有新版。Cloudflare Pages 回到這個 plan 之前的版本時，會用 `index.html` 回應這個網址，所以要當成讀不到。
 - `frontend/public/_headers` 與 `assets/404.html` 已經用 Wrangler 4 的 `wrangler pages dev` 對一份模擬的 build 實測：`assets/` 底下的檔案不存在時回 404，`Cache-Control` 是 `no-store`；檔案存在時，`Cache-Control` 是 `max-age=31536000, immutable`；`/records` 仍然回 200 與 `index.html`。實作完之後，要用真正的 build 再測一次。
 - `service-worker.ts` 對 `CHECK_ACCOUNT_CACHE` 的回覆先留著，並把註解改成可以刪除的時機：後端開始拒絕沒有帶 API 版本號的前端時，跟第一次不相容的 API 修改一起刪除。會送出這個訊息的前端都沒有帶 API 版本號，那時已經不能使用。
@@ -196,4 +231,4 @@ PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taig
 ### 手動檢查
 
 - `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2 用新舊兩個 production build 檢查 service worker 的更新，步驟要配合 UPDATE-R1 與 UPDATE-R2 修改。
-- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.5、UPDATE-R2.2 與 UPDATE-R2.12 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，還原分頁也要一起檢查，因為自動測試的 service worker 與 bfcache 都是模擬的。
+- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.5、UPDATE-R1.6、UPDATE-R2.2 與 UPDATE-R2.12 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，還原分頁也要一起檢查，因為自動測試的 service worker 與 bfcache 都是模擬的。

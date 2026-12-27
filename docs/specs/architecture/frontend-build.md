@@ -49,8 +49,8 @@ Build 完成時，把 `index.html` 的內容與所有檔案的檔名算成一個
 
 Build 版本會寫進兩個地方：
 
-- 每個 HTML 檔：記錄頁面正在執行的 build 版本。
-- `version.json`：記錄目前上線的 build 版本。
+- 每個 HTML 檔：記錄頁面正在執行的 build 版本。`index.html` 另外記錄所有 JS 與 CSS 的網址，因為 service worker 拿到新版的 `index.html` 之後，要先下載完這些檔案才回應（UPDATE-R1）。
+- `version.json`：記錄目前上線的 build 版本與所有 JS 與 CSS 的網址，並標出哪些檔案屬於第一次載入的部分。前端自動重新載入之前，從這裡得知要先下載哪些檔案（UPDATE-R2）。
 
 前端向 Cloudflare Pages 讀取 `version.json`，跟頁面自己的 build 版本不同時，就是有新版。什麼時候檢查，見 UPDATE-R2 與 UPDATE-R4。Dev 環境不檢查，由 Vite 的 HMR 更新頁面。
 
@@ -69,6 +69,8 @@ Build 版本會寫進兩個地方：
 - 前端不再送出某個訊息時，service worker 處理這個訊息的程式要先留著。等到後端拒絕所有還會送出這個訊息的舊版前端（見 deployment.md 的「不相容的 API 修改」），開發者才能刪掉這段程式。
 
 新版的 service worker 啟用時，刪除自己沒有用到的所有 cache，所以改名或不再使用某個 cache 時，不用另外寫程式刪除舊的 cache。
+
+開啟頁面時（UPDATE-R1），service worker 把新版的 JS 與 CSS 存進 precache 以外的另一個 cache，頁面要這些檔案時從這個 cache 回應。新版的 service worker 啟用時清空這個 cache，因為這些檔案已經在它的 precache 裡。
 
 > 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
