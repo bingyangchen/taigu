@@ -175,7 +175,7 @@ depends_on: []
 - 換版時要保留瀏覽紀錄（UPDATE-R2）。先讓 router 完成這次換頁，再呼叫 `location.reload()`，不要用 `location.assign()`。用 Chrome 159 實測：
   - `location.reload()` 會保留 `history.state`，所以 `navigateBack` 照常運作，React Router 的 `location.state` 也還在。按上一頁時，瀏覽器回到換頁之前的那一頁，畫面仍是新版。
   - `location.assign()` 會讓 `history.state` 變成 `null`，`navigateBack` 就會換到預設的頁面。按上一頁時，瀏覽器還會從 bfcache 還原舊版的頁面。
-- 決定換版之後，每次收到 `popstate` 都要再呼叫一次 `location.reload()`。呼叫 `location.reload()` 之後，前端如果又退回一筆瀏覽紀錄，瀏覽器就會取消重新載入，使用者會停在不再送出 request 的舊頁面。視窗與 bottom sheet 關閉時都可能退回一筆，例如登出時，`Overview.tsx` 先換到登入頁，登出確認視窗關閉時再呼叫 `navigate(-1)`。用 Chrome 159 依登出時的順序操作瀏覽紀錄，只呼叫一次時沒有重新載入，收到 `popstate` 再呼叫一次就會重新載入。
+- 決定換版之後，每次收到 `popstate` 都要再呼叫一次 `location.reload()`。呼叫 `location.reload()` 之後，前端如果又退回一筆瀏覽紀錄，瀏覽器就會取消重新載入，使用者會停在不再送出 request 的舊頁面。視窗與 bottom sheet 關閉時都可能退回一筆，例如登出時，`Overview.tsx` 先換到登入頁，登出確認視窗關閉時再呼叫 `navigate(-1)`。用 Chrome 159 依登出時的順序操作瀏覽紀錄，只呼叫一次 `location.reload()` 時，瀏覽器沒有重新載入；收到 `popstate` 時再呼叫一次 `location.reload()`，瀏覽器就會重新載入。
 - 頁面還沒畫出來時也要先讓 router 完成換頁，再呼叫 `location.reload()`。使用者從公開頁面或 404 頁面換過來時，網址列在 `requireLogin` 結束之前還是前一頁的網址，所以決定換版之後，`requireLogin` 要先結束，讓 router 把要去的網址寫進瀏覽紀錄。這段期間前端繼續顯示讀取畫面，因為頁面程式可能還沒下載。
 - Workbox 啟用新版的 service worker 時，會刪掉舊版的 precache，而 `loginCheck.ts` 讀到帳號資料之後才下載頁面程式（`loggedInPages`），所以頁面還沒畫出來時要立刻換版（UPDATE-R2）。
 - 使用者的操作被拒絕時，`utils/api.ts` 現在就會用 toast 顯示後端回應的 `message`，編輯器也會維持開啟並保留填好的內容（REC-R4），所以大多不用另外寫程式。以下操作失敗時，畫面現在顯示的是前端寫好的錯誤文字，被後端拒絕時要改成顯示後端回應的 `message`：
