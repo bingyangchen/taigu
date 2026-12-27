@@ -92,6 +92,9 @@ function watchPageChanges(router: DataRouter): () => void {
   });
 }
 
+// A page that the browser restores from the bfcache, or that iOS had suspended, still gets
+// the `controllerchange` it missed (Chrome 159, and Safari and an installed PWA on iOS
+// 26.2), so returning to a page needs no check of its own for a new controller.
 function watchNewVersion(): () => void {
   const { serviceWorker } = navigator;
   if (!serviceWorker) return () => {};

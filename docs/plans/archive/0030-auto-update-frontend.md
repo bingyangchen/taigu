@@ -1,7 +1,7 @@
 ---
 id: "0030"
 title: auto-update-frontend
-status: approved
+status: done
 specs:
   - docs/specs/architecture.md
   - docs/specs/architecture/deployment.md
