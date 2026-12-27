@@ -22,7 +22,7 @@ depends_on: []
 
 - 前端：
   - 頁面開著時，定時請瀏覽器檢查 service worker 有沒有新版（UPDATE-R1）。
-  - 使用者換頁時換成新版；頁面還沒畫出來時，新版下載完就立刻換（UPDATE-R2）。這個做法取代現在 `controllerchange` 事件發生時換到 `/` 並重新載入的做法。
+  - 使用者換頁時換成新版；頁面還沒畫出來時，新版下載完就立刻換（UPDATE-R2）。現在的前端在 `controllerchange` 事件發生時就換到 `/` 並重新載入，這段程式要拿掉。
   - 每個送給後端的 request 都帶上 API 版本號。後端拒絕 request 時，前端照 UPDATE-R4 處理。
   - Service worker 啟用時，刪除自己沒有用到的所有 cache，取代現在寫死舊 cache 名稱的 `OLD_API_CACHE_NAMES`。
   - IndexedDB 改用資料庫的版本號判斷格式（見 frontend-data.md 的「資料的格式改變時」），並移除 `tradeRecordsCacheVersion` 與大盤指數的 key 前面的 `exchange-date:`。
@@ -35,7 +35,6 @@ depends_on: []
 - 不在上線的那一刻就讓所有頁面換成新版。使用者一直停在同一頁時，會繼續用舊版；上線之後第一次開啟 Taigu 時，看到的也可能是舊版。後端會拒絕太舊的前端，所以不影響刪掉舊的用法。
 - 瀏覽器沒有安裝 service worker 時（例如訪客開著歡迎頁或登入頁），不在背景下載新版。這時每次開啟頁面，用的都是目前上線的前端；頁面開著太久，在登入時被後端拒絕的話，畫面會請使用者換頁或重新整理，換頁時前端會重新載入整頁（UPDATE-R4）。
 - 換版之後不還原選好的分頁、搜尋文字與捲動位置，跟使用者自己重新整理一樣。
-- 不修改使用情況的記錄方式（USAGE-R1）。放在背景的分頁被後端拒絕而自動換版時，前端也會記錄這一天使用過 Taigu，但是只有不相容的 API 修改上線時才會發生，對統計的影響很小。
 - 不改變部署的流程與順序。前端仍然比後端早上線，不相容的 API 修改分成三個 PR 上線。
 - 資料庫的修改仍然要向下相容。部署失敗時 container 會回到上一個版本，上一個版本的後端也要能用新的資料庫結構正常運作。
 - 不處理 Mobile App，已經記在 roadmap 的「Mobile App」。
@@ -74,6 +73,16 @@ depends_on: []
   - 用第 1 種做法的話，上線之後第一次開啟時，看到的可能是舊版；沒有 service worker 的訪客開著的頁面也不會換版。
   - 用第 2 種做法的話，每次開啟都多等一次網路往返，從台灣的固網實測約 0.5 秒。網路很慢時，瀏覽器可能只拿到新版的 HTML，JS 卻下載不完，畫面就會空白，所以前端得自己確認整套檔案都下載完，等於重做一次 precache。
 - 結論：選 1。瀏覽器本來就會等整套檔案下載完才啟用新版。
+
+### 前端被後端拒絕時怎麼拿到新版
+
+- 選項：
+  1. 等瀏覽器在背景下載完新版。
+  2. 取消註冊 service worker，再重新載入整頁，直接向 Cloudflare Pages 要目前上線的前端。
+- 取捨：
+  - 用第 1 種做法的話，只要有一個檔案一直下載失敗，瀏覽器裡的前端就會一直是太舊的版本，使用者完全不能用 Taigu。下載正常時，使用者也要等所有檔案（包括 ECharts 與後台）下載完，才看得到頁面。沒有 service worker 的瀏覽器還要另外處理。
+  - 用第 2 種做法的話，前端要另外確認連得上 Cloudflare Pages，並避免一直重新載入。
+- 結論：選 2。後端已經拒絕目前的前端，所以一定要能換成新版。
 
 ### 使用者的操作被後端拒絕時怎麼處理
 
@@ -156,17 +165,24 @@ depends_on: []
   - 同一個新版第一次下載失敗之後，再呼叫 `registration.update()` 會重新下載。
   - 沒有新版時，不會發生 `controllerchange`。
 - `https://taigu.tw/service-worker.js` 的 `Cache-Control` 是 `max-age=14400`，不過瀏覽器檢查 service worker 有沒有新版時不看 HTTP cache。Cloudflare 每次也都向來源確認（`cf-cache-status` 是 `REVALIDATED`），所以不用改這項設定。
+- 前端被拒絕而換版時（UPDATE-R4），用 `registration.unregister()` 取消註冊 service worker，再重新載入整頁。用 Chrome 159 與 iOS 26.2 模擬器的 Safari 實測，前提是新版有一個檔案一直回 404：
+  - 只重新載入時，頁面仍是舊版。
+  - 取消註冊之後再重新載入，頁面就是新版，`history.state` 與網址都沒有改變。還開著另一個分頁時也一樣。
+  - 還開著另一個分頁時，前端再註冊一次 service worker，瀏覽器會恢復使用舊版的 service worker（只在 Chrome 測過）。下一次載入整頁時，頁面可能又是舊版，被拒絕之後會再換版一次，直到新版在背景下載完。
+- 取消註冊之前，先向 Cloudflare Pages 要 `/service-worker.js`，確認連得上。這個檔案不在 precache 裡，所以 service worker 不會用 cache 回應。
+- 為了避免一直重新載入，前端因為被拒絕而換版之前，在 sessionStorage 記下來，後端接受任何一個 request 之後就清除。再被拒絕時，如果這筆紀錄還在，就不換版（UPDATE-R4）。
+- 前端呼叫 `location.reload()` 之後，瀏覽器載入新的頁面之前，舊頁面的程式還會繼續執行，而 `Main.tsx` 每次換頁都會送出 `account/me` 與 `account/open-session`。Access token 剛好過期的話，前端就會在重新載入的途中更新 access token，使用者可能因此被登出。所以要在新頁面送出 request 之前就決定要不要換版，決定之後，`utils/api.ts` 不再送出任何 request，還在等回應的 request 得到 401 時也不更新 access token。
 - 換版時要保留瀏覽紀錄（UPDATE-R2）。頁面已經畫出來時，先讓 router 完成這次換頁，再呼叫 `location.reload()`，不要用 `location.assign()`。用 Chrome 159 實測：
-  - `location.reload()` 會保留 `history.state`，所以 `navigateBack` 與 `location.state` 照常運作。按上一頁時，畫面仍是新版，網址是換頁之前的那一頁。
+  - `location.reload()` 會保留 `history.state`，所以 `navigateBack` 照常運作，React Router 的 `location.state` 也還在。按上一頁時，瀏覽器回到換頁之前的那一頁，畫面仍是新版。
   - `location.assign()` 會讓 `history.state` 變成 `null`，`navigateBack` 就會換到預設的頁面。按上一頁時，瀏覽器還會從 bfcache 還原舊版的頁面。
 - 頁面還沒畫出來時，網址列可能還是前一頁的網址。這時換版要用 `location.assign()` 開啟 `loginCheck.ts` 記下的 `check.url`；網址列已經是 `check.url` 時，仍然用 `location.reload()`。
 - Workbox 啟用新版的 service worker 時，會刪掉舊版的 precache，而 `loginCheck.ts` 讀到帳號資料之後才下載頁面程式（`loggedInPages`），所以頁面還沒畫出來時要立刻換版（UPDATE-R2）。
-- 使用者的操作被拒絕時，`utils/api.ts` 現在就會用 toast 顯示後端回應的 `message`，編輯器也會維持開啟並保留填好的內容（REC-R4），所以大多不用另外寫程式。以下操作失敗時，畫面會顯示自己的錯誤文字，要改成顯示後端回應的 `message`：
+- 使用者的操作被拒絕時，`utils/api.ts` 現在就會用 toast 顯示後端回應的 `message`，編輯器也會維持開啟並保留填好的內容（REC-R4），所以大多不用另外寫程式。以下操作失敗時，畫面現在顯示的是前端寫好的錯誤文字，被後端拒絕時要改成顯示後端回應的 `message`：
   - Google 登入與更換綁定的 Google 帳號，包括取得授權網址時（ACCT-R13）。
   - 匯出紀錄（REC-R20）。
   - 把股票加入或移出自選股。
   - 在後台標記問題回報（ADMIN-R13）。
-- 是不是使用者的操作要由呼叫的地方決定，不能用 HTTP method 判斷，因為取得 Google 授權網址與匯出紀錄都用 GET。
+- 一個 request 算不算使用者的操作，要由送出這個 request 的程式指定，不能用 HTTP method 判斷，因為取得 Google 授權網址與匯出紀錄都用 GET。
 - `utils/api.ts` 現在有三個地方各自呼叫 `fetch`：一般的 request、取得 CSRF token 與確認登入狀態。改成都經過同一個函式，由它加上 API 版本號並辨認後端拒絕的回應，之後新增的 request 才不會漏掉。
 - 更新 access token、取得 CSRF token 與記錄使用情況都不是使用者的操作（UPDATE-R4），即使它們用 POST。更新 access token 或取得 CSRF token 被拒絕時，看原本要送的 request 是不是使用者的操作。
 - 只改後端或文件時，service worker 不會有新版，因為同一份前端程式碼每次 build 的結果都相同。用這個 plan 之前的前端實測，在兩個全新的 container 各 build 一次，build 出來的所有檔案內容完全相同。
@@ -203,4 +219,4 @@ PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taig
 ### 手動檢查
 
 - `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2 用新舊兩個 production build 檢查 service worker 的更新，步驟要配合 UPDATE-R1 與 UPDATE-R2 修改。
-- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.3、UPDATE-R2.1、UPDATE-R2.3、UPDATE-R2.7、UPDATE-R2.9 與 UPDATE-R4.3 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，因為自動測試的 service worker 是模擬的。也要檢查瀏覽器從 bfcache 還原頁面時，以及 iOS 暫停 PWA、使用者再切回時，前端有沒有收到 `controllerchange`。
+- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.3、UPDATE-R2.1、UPDATE-R2.3、UPDATE-R2.7、UPDATE-R2.9、UPDATE-R4.3 與 UPDATE-R4.5 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，因為自動測試的 service worker 是模擬的。也要檢查瀏覽器從 bfcache 還原頁面時，以及 iOS 暫停 PWA、使用者再切回時，前端有沒有收到 `controllerchange`。
