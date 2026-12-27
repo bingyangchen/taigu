@@ -76,7 +76,7 @@ Spec Review 檢查以下幾點：
 - 程式碼的行為符合分支改過的每份 spec 裡的每個情境。
 - Spec 描述的其他行為沒有改變。
 - 程式碼和使用者同意的內容一致。Plan 看分支上的 plan，change 看「使用者同意的內容」留言，加上「使用者同意之後的修改」留言。
-- 程式碼遵守 `ui-guidelines.md`，以及 `architecture/` 底下的文件與程式碼註解記錄的限制，例如寫入資料之前要先檢查 Free 方案的額度。
+- 程式碼遵守 `ui-guidelines.md`，以及 `architecture/` 底下的文件與程式碼註解記錄的限制，例如新增資料之前要先檢查方案的額度。
 - 每個測試都 assert 了情境的「結果」。
 - 自動測試能驗證的情境，都有自動測試，而不是只有手動檢查。
 - 使用者看得到的新行為，只要 `references/spec-conventions.md` 允許寫進 spec，就有情境描述它。
