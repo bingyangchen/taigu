@@ -19,6 +19,9 @@ SECRET_KEY = env.SECRET_KEY
 DEBUG = env.ENV == Env.DEV
 JWT_ALGORITHM = "HS256"
 
+# See "不相容的 API 修改" in docs/specs/architecture/deployment.md before raising it.
+MIN_API_VERSION = 0
+
 ALLOWED_HOSTS = get_allowed_hosts()
 # reverse-proxy/nginx.conf must allow the same origins, headers and methods.
 CORS_ALLOW_CREDENTIALS = True
@@ -57,6 +60,9 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # After CorsMiddleware, so that the frontend can read a rejection, and before the
+    # middleware that check the CSRF token and the login.
+    "main.core.middleware.check_api_version_middleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
