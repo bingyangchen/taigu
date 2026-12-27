@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 import Button from "../../../components/Button/Button";
 import * as Icons from "../../../icons";
 import type { SubscriptionEntitlements } from "../../../types";
+import { useHoldReloadWhileFilling } from "../../../utils/appUpdate";
 import { useReturnFocusOnClose } from "../../../utils/useReturnFocusOnClose";
 import styles from "./CancelSubscriptionDialog.module.scss";
 import { formatDate } from "./date";
@@ -29,6 +30,7 @@ export default function CancelSubscriptionDialog({
 }): React.ReactElement {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const returnFocus = useReturnFocusOnClose();
+  useHoldReloadWhileFilling();
   const periodEnd = formatDate(subscription.current_period_ends_at);
   const isWhitelisted = subscription.is_whitelisted;
   const isAwaitingRenewal = subscription.is_awaiting_renewal;

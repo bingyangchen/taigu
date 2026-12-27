@@ -1,6 +1,5 @@
 import { expect, test, vi } from "vitest";
 
-import { OLD_API_CACHE_NAMES } from "../utils/cache";
 import { runServiceWorker } from "./serviceWorkerScope";
 
 const API_URL = `${window.location.origin}/api/cash-dividends`;
@@ -22,10 +21,7 @@ test("passes a page's message to the worker with the open tabs and a reply port"
   const worker = await runServiceWorker();
   const otherTab = { id: "other", navigate: vi.fn() };
   worker.setClients([{ id: "page", navigate: vi.fn() }, otherTab]);
-  const [oldApiCacheName] = OLD_API_CACHE_NAMES;
-  await (
-    await worker.cacheStorage.open(oldApiCacheName)
-  ).put(API_URL, Response.json({}));
+  await (await worker.cacheStorage.open("unused")).put(API_URL, Response.json({}));
 
   const { event, port } = worker.messageFromPage({ type: "CLEAR_ACCOUNT_DATA" });
   await worker.settle(event);

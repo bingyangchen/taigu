@@ -6,6 +6,7 @@ import StockMemoEditor from "../../../components/StockMemoEditor/StockMemoEditor
 import { useAppDispatch } from "../../../redux/hooks";
 import { fetchCompanyInfo } from "../../../redux/slices/MemoSlice";
 import type { MaterialFact } from "../../../types";
+import { makeRetryHandler } from "../../../utils/appUpdate";
 import {
   makeWidthAtLeastQuery,
   useIsNarrowLayout,
@@ -100,7 +101,7 @@ export default function StockContent({
       {didQuoteFail && (
         <div className={styles.inline_notice}>
           <span>資料暫時無法更新，畫面顯示的是最近一次取得的資訊。</span>
-          <button type="button" onClick={refresh}>
+          <button type="button" onClick={makeRetryHandler(refresh)}>
             重試
           </button>
         </div>

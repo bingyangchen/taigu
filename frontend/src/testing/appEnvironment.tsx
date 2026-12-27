@@ -9,6 +9,7 @@ import { onTestFinished, vi } from "vitest";
 import { type AppStore, store } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import Api from "../utils/api";
+import { startAppUpdate } from "../utils/appUpdate";
 import {
   acceptCurrentSession,
   ACCOUNT_DATA_CLEARED,
@@ -16,8 +17,8 @@ import {
 } from "../utils/session";
 import {
   closePage,
+  makeBrowserRouter,
   type PageWrapper,
-  renderInBrowserRouter,
   showBrowserRouter,
 } from "./router";
 
@@ -84,6 +85,24 @@ export function resetAppStateWhenTestEnds(): void {
   onTestFinished(resetAppState);
 }
 
+let stopAppUpdate: (() => void) | null = null;
+
+/** Watches for new versions as `index.tsx` does, until the page closes. */
+function watchAppUpdate(
+  start: typeof startAppUpdate,
+  router: DataRouter,
+  appStore: AppStore,
+): void {
+  stopAppUpdate?.();
+  const stop = start(router, appStore);
+  stopAppUpdate = stop;
+  onTestFinished(() => {
+    if (stopAppUpdate !== stop) return;
+    stop();
+    stopAppUpdate = null;
+  });
+}
+
 /**
  * Renders `routes` at `initialPath` as the app renders its pages: on the browser's
  * history (see `renderInBrowserRouter`), beside the modal and toast roots of
@@ -101,7 +120,9 @@ export function renderInApp(
   Api.connectStore(store.dispatch);
   resetAppStateWhenTestEnds();
   addPageRoots();
-  return renderInBrowserRouter(routes, { initialPath, wrapper: withStore(store) });
+  const router = makeBrowserRouter(routes, initialPath);
+  watchAppUpdate(startAppUpdate, router, store);
+  return showBrowserRouter(router, { wrapper: withStore(store) });
 }
 
 /**
@@ -124,6 +145,7 @@ export async function reloadApp(): Promise<{ router: DataRouter; store: AppStore
   addPageRoots();
   const { store: newStore } = await import("../redux/store");
   const { default: NewApi } = await import("../utils/api");
+  const { startAppUpdate: startNewAppUpdate } = await import("../utils/appUpdate");
   const { createAppRouter } = await import("../appRouter");
   const { loadLoggedInPages } = await import("../utils/loggedInPage");
   await loadLoggedInPages();
@@ -132,6 +154,7 @@ export async function reloadApp(): Promise<{ router: DataRouter; store: AppStore
   // store before anything awaits.
   const router = createAppRouter();
   NewApi.connectStore(newStore.dispatch);
+  watchAppUpdate(startNewAppUpdate, router, newStore);
   showBrowserRouter(router, { wrapper: withStore(newStore) });
   return { router, store: newStore };
 }

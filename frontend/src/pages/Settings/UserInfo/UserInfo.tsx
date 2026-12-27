@@ -11,6 +11,7 @@ import LabeledInputV2 from "../../../components/LabeledInputV2/LabeledInputV2";
 import Modal from "../../../components/Modal/Modal";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { updateAccountInfo } from "../../../redux/slices/AccountSlice";
+import { useHoldReloadWhileFilling } from "../../../utils/appUpdate";
 import { useIsNarrowLayout } from "../../../utils/mediaQuery";
 import { formatNumber } from "../../../utils/number";
 import { returnToSettings } from "../../../utils/router";
@@ -55,6 +56,7 @@ function UserInfo() {
   const [isSaving, setIsSaving] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const usernameInputRef = useRef<HTMLInputElement>(null);
+  useHoldReloadWhileFilling();
 
   const trimmedUsername = username.trim();
   const usernameProblem = getUsernameProblem(trimmedUsername);

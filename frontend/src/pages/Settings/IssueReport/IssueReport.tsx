@@ -67,6 +67,7 @@ export function IssueReportEditor({
         "issue-reports",
         "post",
         JSON.stringify({ body: trimmedBody, platform: Util.platform }),
+        { isUserAction: true },
       );
     } catch {
       // The API layer reports a failed request with a toast, and the editor keeps the

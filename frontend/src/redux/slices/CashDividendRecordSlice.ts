@@ -37,6 +37,7 @@ export const createRecord = createAsyncThunk(
       "cash-dividends",
       "post",
       JSON.stringify(requestBody),
+      { isUserAction: true },
     );
     return response;
   },
@@ -52,6 +53,7 @@ export const updateRecord = createAsyncThunk(
       `cash-dividends/${id}`,
       "post",
       JSON.stringify(requestBody),
+      { isUserAction: true },
     );
     return response;
   },
@@ -60,7 +62,9 @@ export const updateRecord = createAsyncThunk(
 export const deleteRecord = createAsyncThunk(
   "cashDividendRecord/deleteRecord",
   async (id: number): Promise<number> => {
-    await Api.sendRequest(`cash-dividends/${id}`, "delete");
+    await Api.sendRequest(`cash-dividends/${id}`, "delete", undefined, {
+      isUserAction: true,
+    });
     return id;
   },
 );

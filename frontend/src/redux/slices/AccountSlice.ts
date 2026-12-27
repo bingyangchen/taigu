@@ -37,6 +37,7 @@ export const updateAccountInfo = createAsyncThunk(
       "account/update",
       "post",
       JSON.stringify(requestBody),
+      { isUserAction: true },
     );
     return response;
   },
@@ -55,7 +56,7 @@ export const openSession = createAsyncThunk(
       "account/open-session",
       "post",
       new URLSearchParams({ platform: Util.platform }),
-      { silentOnFailure: true },
+      { silentOnFailure: true, isUserAction: false },
     );
   },
 );
@@ -67,6 +68,7 @@ export const changeAccountBinding = createAsyncThunk(
     try {
       response = await Api.sendRequest("account/change-binding", "post", requestBody, {
         silentOnFailure: true,
+        isUserAction: true,
       });
     } catch (error) {
       if (error instanceof SessionChangedError) throw error;
@@ -98,6 +100,7 @@ export const loginWithGoogle = createAsyncThunk(
     // The login page shows its own error in place (ACCT-R13).
     await Api.sendRequest("account/google-login", "post", requestBody, {
       silentOnFailure: true,
+      isUserAction: true,
     });
   },
 );
@@ -108,12 +111,15 @@ export const loginWithDevTestAccount = /* @__PURE__ */ createAsyncThunk(
   async (): Promise<void> => {
     await Api.sendRequest("account/dev-login", "post", new URLSearchParams(), {
       silentOnFailure: true,
+      isUserAction: true,
     });
   },
 );
 
 export const logout = createAsyncThunk("account/logout", async (): Promise<void> => {
-  await Api.sendRequest("account/logout", "post", new URLSearchParams());
+  await Api.sendRequest("account/logout", "post", new URLSearchParams(), {
+    isUserAction: true,
+  });
 });
 
 export const accountSlice = createSlice({

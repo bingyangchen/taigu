@@ -1244,6 +1244,7 @@ test("[STOCK-R14.1] saves a new note without its surrounding spaces", async () =
     "stock-memo/2330",
     "post",
     JSON.stringify({ sid: "2330", note: "等法說會" }),
+    { isUserAction: true },
   );
   expect(toastTexts()).toContain("筆記已更新");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

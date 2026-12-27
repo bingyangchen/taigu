@@ -9,6 +9,7 @@ import {
 
 import * as Icons from "../../icons";
 import type { StockQuote } from "../../types";
+import { makeRetryHandler } from "../../utils/appUpdate";
 import { getNextHighlightedIndex, isImeComposing } from "../../utils/keyboard";
 import { DELISTED_TEXT, getDailyDirection, isDelisted } from "../../utils/market";
 import { addRecentSid, getRecentSids } from "../../utils/recentStocks";
@@ -185,7 +186,9 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
           icon={<Icons.IconExclamation sideLength="32" />}
           title={search ? "目前無法搜尋股票" : "目前無法取得最近點選過的股票"}
           description="可能是網路或服務暫時出了問題，請稍後再試。"
-          actions={[{ label: "重試", onClick: () => handleRetry(retry) }]}
+          actions={[
+            { label: "重試", onClick: makeRetryHandler(() => handleRetry(retry)) },
+          ]}
           role="status"
         />
       );

@@ -4,6 +4,7 @@ import { fetchAccountInfo } from "../redux/slices/AccountSlice";
 import { store } from "../redux/store";
 import { registerServiceWorker } from "../serviceWorkerRegistration";
 import { CONNECTION_ERROR_NAME } from "./api";
+import { addReloadListener, isReloading } from "./appUpdate";
 import Env from "./env";
 import { hasLoggedInPagesDownloadFailed, loadLoggedInPages } from "./loggedInPage";
 import { addNetworkStatusListener, isOnline } from "./network";
@@ -21,7 +22,7 @@ export interface LoginCheckScreenState {
   isChecking: boolean;
 }
 
-type Outcome = "account" | "loggedOut";
+type Outcome = "account" | "loggedOut" | "reloading";
 
 /** ACCT-R18's 「嘗試」. */
 interface Attempt {
@@ -52,15 +53,20 @@ const screenListeners = new Set<() => void>();
  * draws none of those pages until it ends, so a logged-out user never sees one
  * before the welcome page (ACCT-R3), and nobody sees one before the account is read
  * and the pages' code is downloaded (ACCT-R18).
+ *
+ * Ends with `isReloading` when the page is going to reload into a newer version
+ * (UPDATE-R2, UPDATE-R4), so that the router puts the URL to open in the address bar
+ * first. The pages' code may not be downloaded then.
  */
 export async function requireLogin({
   request,
-}: LoaderFunctionArgs): Promise<Response | null> {
-  const outcome = await checkLogin(request);
+}: LoaderFunctionArgs): Promise<Response | { isReloading: boolean }> {
+  const outcome = isReloading() ? "reloading" : await checkLogin(request);
+  if (outcome === "reloading") return { isReloading: true };
   if (outcome === "account") {
     // Not at startup, unlike most apps (architecture/frontend-build.md「安裝與更新」).
     registerServiceWorker();
-    return null;
+    return { isReloading: false };
   }
   const { pathname, search } = new URL(request.url);
   rememberReturnUrl(pathname + search);
@@ -96,8 +102,10 @@ function checkLogin({ url, signal }: Request): Promise<Outcome> {
       if (isOnline()) runAttempt(newCheck, "auto");
       else updateScreen();
     });
+    const stopWaitingForReload = addReloadListener(() => newCheck.finish("reloading"));
     const end = (): void => {
       unsubscribe();
+      stopWaitingForReload();
       signal.removeEventListener("abort", abort);
       for (const attempt of newCheck.attempts) attempt.isActive = false;
       if (check === newCheck) check = null;

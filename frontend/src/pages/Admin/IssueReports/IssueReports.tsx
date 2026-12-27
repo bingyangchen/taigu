@@ -20,7 +20,7 @@ import type {
   IssueReportsResponse,
   Platform,
 } from "../../../types";
-import Api from "../../../utils/api";
+import Api, { getActionFailureMessage } from "../../../utils/api";
 import { formatTaiwanDateTime } from "../../../utils/date";
 import { isNotFound, useOnLostAccess } from "../access";
 import { LoadFailure, PageHead, SkeletonRows, StateMessage } from "../components";
@@ -133,7 +133,7 @@ export default function IssueReports({
         new URLSearchParams({ is_handled: String(!report.is_handled) }),
         // A report deleted with its reporter's account answers 404, which should
         // show the failure toast rather than leave the console.
-        { silentOnFailure: true, redirectOnNotFound: false },
+        { silentOnFailure: true, redirectOnNotFound: false, isUserAction: true },
       )) as IssueReportHandledResponse | undefined;
       if (!response) return;
       const updated = response.report;
@@ -149,8 +149,9 @@ export default function IssueReports({
           text: updated.is_handled ? "已標記為已處理。" : "已改回未處理。",
         }),
       );
-    } catch {
-      dispatch(pushToast({ type: "error", text: MARK_FAILED_MESSAGE }));
+    } catch (error) {
+      const text = getActionFailureMessage(error, MARK_FAILED_MESSAGE);
+      dispatch(pushToast({ type: "error", text }));
     } finally {
       pendingIdsRef.current.delete(report.id);
       setPendingIds(new Set(pendingIdsRef.current));

@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { useHoldReloadWhileFilling } from "../../utils/appUpdate";
 import { isTapOnClosedLayer } from "../../utils/modal";
 import { BOTTOM_SHEET_HASH } from "../../utils/router";
 import { DRAG_MIN_DISTANCE, LONG_PRESS_MIN_DURATION } from "../../utils/touch";
@@ -85,6 +86,7 @@ export default function BottomSheet({
   const location = useLocation();
   const navigate = useNavigate();
   const returnFocus = useReturnFocusOnClose();
+  useHoldReloadWhileFilling();
   const [touchState, setTouchState] = useState<TouchState>({
     touchStartY: null,
     touchEndY: null,

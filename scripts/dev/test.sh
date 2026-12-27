@@ -5,7 +5,7 @@ source ./scripts/common.sh
 
 require_triggered_by_make
 
-CHECKS=(codespell ruff prettier stylelint tsc vitest pytest scenarios eslint actionlint zizmor shellcheck)
+CHECKS=(codespell api-versions ruff prettier stylelint tsc vitest pytest scenarios eslint actionlint zizmor shellcheck)
 SHARED_INPUTS=(scripts/dev/test.sh scripts/common.sh compose.dev.yaml)
 
 # Prints the paths that a check reads besides SHARED_INPUTS and its images. A path missing here
@@ -15,6 +15,7 @@ print_check_inputs() {
     case "$1" in
         # The scenario check reads specs, plans, tests/manual/, and the tests of every service.
         codespell | scenarios) echo . ;;
+        api-versions) printf '%s\n' scripts/dev/check-api-versions.sh frontend/src/utils/api.ts api-server/main/settings.py ;;
         ruff) printf '%s\n' api-server scheduler scripts/sdd ruff.toml ;;
         pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | tsc | vitest | eslint) echo frontend ;;
@@ -34,7 +35,7 @@ print_check_images() {
         pytest) printf '%s\n' api-server scheduler ;;
         prettier | stylelint | tsc | vitest | eslint) echo frontend ;;
         scenarios) printf '%s\n' api-server frontend ;;
-        actionlint | zizmor | shellcheck) ;;
+        api-versions | actionlint | zizmor | shellcheck) ;;
         *)
             print_in_color "$RED" " ✗ print_check_images does not list the check '$1'." >&2
             exit 1
@@ -183,6 +184,7 @@ done
 print_check_label() {
     case "$1" in
         codespell) echo "Running codespell..." ;;
+        api-versions) echo "Checking API versions..." ;;
         ruff) echo "Running Ruff..." ;;
         prettier) echo "Running Prettier..." ;;
         stylelint) echo "Running Stylelint..." ;;
@@ -245,7 +247,7 @@ print_check_warnings() {
             print_node_warnings "$output"
             ;;
         # These fail on any problem they find, so a pass has no warnings to print.
-        actionlint | shellcheck) ;;
+        api-versions | actionlint | shellcheck) ;;
         *)
             print_in_color "$RED" " ✗ print_check_warnings does not list the check '$check'." >&2
             exit 1
@@ -266,6 +268,9 @@ run_check() {
         codespell)
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \
               api-server codespell --config=.codespellrc
+            ;;
+        api-versions)
+            bash ./scripts/dev/check-api-versions.sh
             ;;
         ruff)
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps -v "$PWD:/app:ro" \

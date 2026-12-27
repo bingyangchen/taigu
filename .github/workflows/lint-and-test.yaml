@@ -94,6 +94,18 @@ jobs:
       - name: Run the scenario check
         run: python scripts/sdd/check_scenarios.py --frontend-report /tmp/frontend-scenarios.json
 
+  check-api-versions:
+    name: Check API versions
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the frontend's API version with the backend's minimum
+        run: bash scripts/dev/check-api-versions.sh
+
   # Runs on every PR that is not a draft, without detect-changes, because zizmor also reports
   # vulnerabilities published after the workflows last changed. Dependabot alerts do not report
   # vulnerable actions pinned to a commit SHA, so with a path filter nothing would report them

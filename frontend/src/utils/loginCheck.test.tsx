@@ -31,7 +31,10 @@ vi.mock("./loggedInPage", async (importOriginal) => {
     loadLoggedInPages: vi.fn(original.loadLoggedInPages),
   };
 });
-vi.mock("../serviceWorkerRegistration", () => ({ registerServiceWorker: vi.fn() }));
+vi.mock("../serviceWorkerRegistration", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../serviceWorkerRegistration")>()),
+  registerServiceWorker: vi.fn(),
+}));
 
 // Stand-ins for the app's pages, which would send requests of their own, so a test
 // reads which page the router drew.

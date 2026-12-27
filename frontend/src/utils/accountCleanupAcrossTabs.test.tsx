@@ -50,7 +50,9 @@ async function openOtherTab() {
 
 const END_LOGIN = {
   logout: async () => {
-    await Api.sendRequest("account/logout", "post", new URLSearchParams());
+    await Api.sendRequest("account/logout", "post", new URLSearchParams(), {
+      isUserAction: true,
+    });
   },
   expiry: async () => {
     // The login has expired: the refresh token is rejected too.
@@ -127,7 +129,9 @@ test("[ACCT-R17.1] lets a tab opened during the logout's cleanup wait for it wit
     lockRequest.mock.calls.filter(([name]) => name === "taigu-account-data-cleanup")
       .length;
 
-  const logout = Api.sendRequest("account/logout", "post", new URLSearchParams());
+  const logout = Api.sendRequest("account/logout", "post", new URLSearchParams(), {
+    isUserAction: true,
+  });
   await vi.waitFor(() =>
     expect(localStorage.getItem(SESSION_CLEANUP_KEY)).not.toBeNull(),
   );

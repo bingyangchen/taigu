@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import loadingSpinner from "../../assets/loading.svg";
+import { makeRetryHandler } from "../../utils/appUpdate";
 import Button from "../Button/Button";
 import FullLogo from "../FullLogo/FullLogo";
 import styles from "./LoadingScreen.module.scss";
@@ -89,7 +90,7 @@ export default function LoadingScreen({ problem }: { problem?: LoadingScreenProb
             variant="primary_fill"
             size="l"
             waiting={problem.isRetrying}
-            onClick={problem.onRetry}
+            onClick={makeRetryHandler(problem.onRetry)}
           >
             重試
           </Button>

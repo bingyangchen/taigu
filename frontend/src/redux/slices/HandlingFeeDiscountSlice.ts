@@ -35,6 +35,7 @@ export const createDiscount = createAsyncThunk(
       "handling-fee/discount",
       "post",
       JSON.stringify(requestBody),
+      { isUserAction: true },
     );
     return response;
   },
@@ -50,6 +51,7 @@ export const updateDiscount = createAsyncThunk(
       `handling-fee/discount/${id}`,
       "put",
       JSON.stringify(requestBody),
+      { isUserAction: true },
     );
     return response;
   },
@@ -58,7 +60,9 @@ export const updateDiscount = createAsyncThunk(
 export const deleteDiscount = createAsyncThunk(
   "handlingFeeDiscount/deleteDiscount",
   async (id: number): Promise<number> => {
-    await Api.sendRequest(`handling-fee/discount/${id}`, "delete");
+    await Api.sendRequest(`handling-fee/discount/${id}`, "delete", undefined, {
+      isUserAction: true,
+    });
     return id;
   },
 );

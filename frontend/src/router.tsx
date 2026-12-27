@@ -3,6 +3,7 @@ import { createRoutesFromElements, Route, useLocation } from "react-router-dom";
 
 import LoadingScreen from "./components/LoadingScreen/LoadingScreen";
 import LoginCheckScreen, {
+  LoggedInLayout,
   LoginCheckLayout,
 } from "./components/LoadingScreen/LoginCheckScreen";
 import Login from "./pages/Login/Login";
@@ -55,6 +56,7 @@ const routes = createRoutesFromElements(
       // between them does not wait for another check.
       shouldRevalidate={() => false}
       HydrateFallback={LoginCheckScreen}
+      element={<LoggedInLayout />}
     >
       <Route path={settingsPagePath} element={<LoggedInPage name="Settings" />}>
         <Route

@@ -10,7 +10,6 @@ import {
   useLoadStatus,
 } from "../../../redux/slices/LoadStatusSlice";
 import { addToFavorites, removeFromFavorites } from "../../../redux/slices/MemoSlice";
-import { pushToast } from "../../../redux/slices/ToastSlice";
 import Env from "../../../utils/env";
 import {
   CAN_HOVER_QUERY,
@@ -117,14 +116,9 @@ function FavoriteButton({ sid }: { sid: string }) {
   const { status } = useLoadStatus(FAVORITES_DATA_KINDS);
   if (status !== "ready") return null;
 
-  const toggle = async (): Promise<void> => {
-    try {
-      await dispatch(
-        isFavorite ? removeFromFavorites(sid) : addToFavorites(sid),
-      ).unwrap();
-    } catch {
-      dispatch(pushToast({ type: "error", text: "關注更新失敗，請稍後再試。" }));
-    }
+  // The API layer reports a failed request.
+  const toggle = (): void => {
+    void dispatch(isFavorite ? removeFromFavorites(sid) : addToFavorites(sid));
   };
   return (
     <RoundButton

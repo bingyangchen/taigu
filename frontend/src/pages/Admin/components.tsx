@@ -2,6 +2,7 @@ import React from "react";
 
 import Button from "../../components/Button/Button";
 import Skeleton from "../../components/Skeleton/Skeleton";
+import { makeRetryHandler } from "../../utils/appUpdate";
 import styles from "./components.module.scss";
 import { formatCount } from "./format";
 
@@ -67,7 +68,7 @@ export function LoadFailure({ onRetry }: { onRetry: () => void }): React.ReactEl
         size="s"
         bordered
         className={styles.touch_button}
-        onClick={onRetry}
+        onClick={makeRetryHandler(onRetry)}
       >
         重試
       </Button>
