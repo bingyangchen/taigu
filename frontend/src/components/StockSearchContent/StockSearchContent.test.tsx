@@ -9,6 +9,7 @@ import Api from "../../utils/api";
 import { addRecentSid, getRecentSids } from "../../utils/recentStocks";
 import skeletonStyles from "../Skeleton/Skeleton.module.scss";
 import StockSearchContent from "./StockSearchContent";
+import styles from "./StockSearchContent.module.scss";
 
 vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
 
@@ -269,3 +270,15 @@ describe("page", () => {
     expect(searchInput()).not.toHaveFocus();
   });
 });
+
+test.each(["dialog", "page"] as const)(
+  "the %s keeps room for each recently picked stock while it reads them",
+  async (variant) => {
+    addRecentSid("2330");
+    addRecentSid("2331");
+    renderSearch(variant);
+    const skeletonRows = document.querySelectorAll(`.${styles.skeleton_row}`);
+    expect(skeletonRows).toHaveLength(2);
+    expect(await screen.findAllByRole("option")).toHaveLength(2);
+  },
+);

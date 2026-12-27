@@ -11,7 +11,7 @@ import * as Icons from "../../icons";
 import type { StockQuote } from "../../types";
 import { getNextHighlightedIndex, isImeComposing } from "../../utils/keyboard";
 import { DELISTED_TEXT, getDailyDirection, isDelisted } from "../../utils/market";
-import { addRecentSid } from "../../utils/recentStocks";
+import { addRecentSid, getRecentSids } from "../../utils/recentStocks";
 import { useScrollIntoViewAfterCommit } from "../../utils/useScrollIntoViewAfterCommit";
 import { useRecentStocks, useStockSearch } from "../../utils/useStockSearch";
 import DollarSign from "../DollarSign/DollarSign";
@@ -51,9 +51,12 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   const getOptionId = (index: number): string => `${optionIdPrefix}-${index}`;
   const scrollIntoViewAfterCommit = useScrollIntoViewAfterCommit();
 
-  // The dialog is as tall as its rows, so it keeps their number while it searches. The
-  // page keeps to a few rows, which brings a page the user scrolled back to the top.
-  const [skeletonRowCount, setSkeletonRowCount] = useState(DEFAULT_SKELETON_ROW_COUNT);
+  // The skeleton first stands for the recently picked stocks. The dialog is as tall as
+  // its rows, so it keeps their number while it searches. The page searches with a few
+  // rows, which brings a page the user scrolled back to the top.
+  const [skeletonRowCount, setSkeletonRowCount] = useState(
+    () => getRecentSids().length || DEFAULT_SKELETON_ROW_COUNT,
+  );
 
   // A clicked row shows its ripple before it opens the stock; the list keeps one
   // ripple, drawn in that row. A row picked with Enter opens at once.
@@ -112,8 +115,9 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
       onChange={(keyword) => {
         setSearchKeyword(keyword);
         setMovedIndex(null);
-        if (variant === "dialog" && list.status !== "loading") {
-          setSkeletonRowCount(stocks.length || DEFAULT_SKELETON_ROW_COUNT);
+        if (list.status !== "loading") {
+          const keptRowCount = variant === "dialog" ? stocks.length : 0;
+          setSkeletonRowCount(keptRowCount || DEFAULT_SKELETON_ROW_COUNT);
         }
       }}
     />
