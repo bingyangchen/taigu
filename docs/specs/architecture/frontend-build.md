@@ -31,9 +31,9 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 ### 安裝與更新
 
-使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器在每次載入整頁時，自己檢查 service worker 有沒有新版，有的話就安裝。新版 service worker 接管頁面時（`controllerchange` 事件），不論使用者是否登入，前端都把網址換成 `/` 並重新載入整頁，讓頁面也換成新版。
+使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版，有的話就安裝。新版 service worker 接管頁面時（`controllerchange` 事件），不論使用者是否登入，前端都把網址換成 `/` 並重新載入整頁，讓頁面也換成新版。
 
-> 設計理由：還沒登入的訪客不安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，包括頁面程式、ECharts 與後台。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
+> 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
 `vite-plugin-pwa` 把 `frontend/src/service-worker.ts` 另外 build 成 `/service-worker.js`。瀏覽器只會用註冊時的網址與 scope 更新已經安裝的 service worker，所以 service worker 的網址要維持 `/service-worker.js`，scope 要維持 `/`。
 
@@ -41,7 +41,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 `vite-plugin-pwa` 把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，影片與字型檔除外。
 
-影片（`.mp4`）不進 precache，service worker 也不 cache 影片，都向網路取得，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案；影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
+影片（`.mp4`）不進 precache，service worker 也不 cache 影片，瀏覽器每次都從網路取得，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案。影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
 
 字型檔（`.woff2`）不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成 118 個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
 

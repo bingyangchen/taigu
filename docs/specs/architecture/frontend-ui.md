@@ -45,7 +45,7 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 
 ### 額度不足時關閉的視窗
 
-後端回額度不足時，前端先關掉最先開啟、而且沒有設定 `staysOpenOnQuotaExceeded` 的視窗，再顯示 `PlanUpsellModal`（見 BILL-R9）。紀錄編輯器共用的 `RecordEditor` 設定了 `staysOpenOnQuotaExceeded`，所以編輯器不會關閉（REC-R7、PLAN-R5）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗再換頁，編輯器這時不顯示「捨棄變更？」。
+後端回額度不足時，前端在沒有設定 `staysOpenOnQuotaExceeded` 的視窗裡，先關掉最先開啟的那一個，再顯示 `PlanUpsellModal`（見 BILL-R9）。紀錄編輯器共用的 `RecordEditor` 設定了 `staysOpenOnQuotaExceeded`，所以編輯器不會關閉（REC-R7、PLAN-R5）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗，再換到方案頁，編輯器這時不顯示「捨棄變更？」。
 
 ## 圖表
 
