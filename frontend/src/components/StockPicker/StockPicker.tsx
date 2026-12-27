@@ -276,6 +276,9 @@ export default function StockPicker(props: Props) {
           key={title ?? "results"}
           className={styles.results}
           role="listbox"
+          // Chrome 159 makes a list that scrolls a Tab stop, which would keep the focus
+          // in the field and the list open (MKT-R20).
+          tabIndex={-1}
           aria-labelledby={title ? titleId : undefined}
           aria-label={title ? undefined : "搜尋結果"}
         >
