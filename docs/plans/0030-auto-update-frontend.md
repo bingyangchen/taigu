@@ -7,8 +7,9 @@ specs:
   - docs/specs/architecture/deployment.md
   - docs/specs/architecture/frontend-build.md
   - docs/specs/architecture/frontend-data.md
-  - docs/specs/capabilities/account.md
   - docs/specs/capabilities/app-updates.md
+  - docs/specs/capabilities/public-pages.md
+  - docs/specs/capabilities/usage-stats.md
 depends_on: []
 ---
 
@@ -16,14 +17,14 @@ depends_on: []
 
 ## 目標
 
-前端上線新版之後，使用者開著的頁面會在一分鐘左右自動換成新版，正在編輯的人則等編輯完才換；重新開啟 Taigu 時，看到的一定是新版，不會先出現瀏覽器裡存著的舊版。後端也能拒絕太舊的前端，讓它立刻換成新版，所以修改 API 時，後端只需要在兩個 PR 之間暫時支援舊的用法，不用再留著長期向下相容的程式。
+前端上線新版之後，使用者開著的頁面會在一分鐘左右自動換成新版，正在編輯的人則等編輯完才換；重新開啟 Taigu 時，看到的一定是新版，不會先出現瀏覽器裡存著的舊版。後端也能拒絕太舊的前端，讓它立刻換成新版，所以修改 API 時，後端只需要暫時支援舊的用法，新版前端上線一天之後就能刪掉，不用再留著長期向下相容的程式。
 
 ## 範圍
 
 - 前端：
   - Build 時算出 build 版本，寫進 HTML 與 `version.json`（見 frontend-build.md 的「判斷有沒有新版前端」）。
   - 檢查有沒有新版並自動重新載入（UPDATE-R2），取代現在 `controllerchange` 事件發生時換到 `/` 並重新載入的做法。
-  - 每個送給後端的 request 都帶上 API 版本號。後端拒絕 request 時，前端照 UPDATE-R4 與 ACCT-R18 處理。
+  - 每個送給後端的 request 都帶上 API 版本號。後端拒絕 request 時，前端照 UPDATE-R4 處理。
   - Service worker 改成先向 Cloudflare Pages 要頁面，連不上時才用上次下載的前端（UPDATE-R1）。
   - Service worker 啟用時，刪除自己沒有用到的所有 cache，取代現在寫死舊 cache 名稱的 `OLD_API_CACHE_NAMES`。
   - IndexedDB 改用資料庫的版本號判斷格式（見 frontend-data.md 的「資料的格式改變時」），並移除 `tradeRecordsCacheVersion` 與大盤指數的 key 前面的 `exchange-date:`。
@@ -33,7 +34,7 @@ depends_on: []
 
 ### 刻意不做的事
 
-- 不改變部署的流程與順序。前端仍然比後端早上線，新舊用法並存的期間用兩個 PR 處理。
+- 不改變部署的流程與順序。前端仍然比後端早上線，不相容的 API 修改分成三個 PR 上線。
 - 不保證上線的那一刻所有頁面都換成新版。頁面關著、被作業系統暫停，或裝置沒有網路時，前端沒辦法換成新版，要等使用者重新開啟、切回或連上網路。在那之前，後端會拒絕太舊的前端送出的 request。
 - 不保留還沒儲存的內容。後端拒絕 request 時，前端會立刻重新載入，使用者填到一半的內容會不見。
 - 資料庫的修改仍然要向下相容。部署失敗時 container 會回到上一個版本，上一個版本的後端也要能用新的資料庫結構正常運作。
@@ -85,10 +86,12 @@ depends_on: []
 - 選項：
   1. 一個 PR，並改成後端部署成功之後才上線前端。
   2. 兩個 PR：先讓後端支援新舊兩種用法，再讓前端改用新的用法，並從後端刪掉舊的。
+  3. 三個 PR：先讓後端支援新舊兩種用法，再讓前端改用新的用法，新版前端上線一天之後，再從後端刪掉舊的。
 - 取捨：
   - 第 1 種做法要改掉 Cloudflare Pages 的自動部署。後端先上線的話，前端上線之前的一兩分鐘，所有使用者都會被後端拒絕，而且還沒有新版可以換。
-  - 第 2 種做法在兩個 PR 之間要暫時支援舊的用法。
-- 結論：選 2。這個 plan 要避免的是長期向下相容，暫時支援舊的用法沒有關係。
+  - 用第 2 種做法的話，新版前端上線一兩分鐘之後，後端就開始拒絕舊的前端，正在編輯的人填到一半的內容會不見。Revert 第二個 PR 時，也會有一兩分鐘是舊的前端呼叫已經刪掉舊用法的後端。
+  - 第 3 種做法多一個只改後端的小 PR，後端也多支援舊的用法一天。
+- 結論：選 3。這個 plan 要避免的是長期向下相容，暫時支援舊的用法沒有關係。
 
 ### 在哪裡比對前端與後端的 API 版本號
 
@@ -116,8 +119,9 @@ depends_on: []
 
 - 前端的 API 版本號從 1 開始，後端接受的最低 API 版本號先設成 0，所以上線這個 plan 時，後端不會拒絕任何前端，前端與後端哪一個先上線都沒有關係。第一次有不相容的 API 修改時，後端才開始拒絕沒有帶 API 版本號的舊前端。
 - 已經安裝舊版 service worker 的瀏覽器，上線之後第一次開啟時仍是舊的行為：先顯示舊版，再換到 `/` 並重新載入。之後才會照 UPDATE-R1。
-- 後端拒絕時，回應的 `message` 要寫「Taigu 已更新到新版，請重新整理頁面後再試一次。」。這個 plan 之前的前端沒有 UPDATE-R4 的處理，會直接顯示 `message`。
+- 這個 plan 之前的前端沒有 UPDATE-R4 的處理，被後端拒絕時會直接顯示回應的 `message`，所以 `message` 就寫 UPDATE-R4 的「Taigu 已更新到新版，請重新整理頁面後再試一次。」，新舊前端都能用。
 - PR 裡新增的 CI job 通過之後，在 merge 之前先問開發者，再把它加進 `main` 的 ruleset 的 required status checks。
+- Merge 之前，請開發者把 Cloudflare 上 `taigu.tw` 的 Browser Cache TTL 改成「Respect Existing Headers」。Prod 回應 `/assets/nope.js` 時，`Cache-Control` 現在是 `max-age=14400`（4 小時），回應 `/records` 時則是 `max-age=0`，看起來就是這項設定改寫了 `assets/` 底下檔案的 `Cache-Control`。
 
 ### 前端
 
@@ -125,10 +129,10 @@ depends_on: []
 - `assets/404.html` 不能放進 precache。
 - `utils/api.ts` 現在有三個地方各自呼叫 `fetch`：一般的 request、取得 CSRF token 與確認登入狀態。改成都經過同一個函式，由它加上 API 版本號，並在後端拒絕時照 UPDATE-R4 處理，之後新增的 request 才不會漏掉。
 - 檢查新版的程式放在 React 之外，頁面因為程式出錯而無法顯示時（PUB-R12），前端仍然會換成修好的新版。
-- 上一次自動重新載入的時間，以及重新載入之後要不要顯示 toast，都存在 sessionStorage。
+- 上一次自動重新載入的時間、重新載入之後要不要顯示 toast，以及要不要記錄使用情況，都存在 sessionStorage。使用者切回 Taigu 時，前端可能還沒送完記錄使用情況的 request 就重新載入，所以重新載入之後要補送（USAGE-R1.19）。
 - 前端自己在背景送出的 request，例如記錄使用情況與更新 access token，不算「使用者正在操作」。
 - `version.json` 不存在或讀不到時，當成沒有新版。Cloudflare Pages 回到這個 plan 之前的版本時，會用 `index.html` 回應這個網址，所以要當成讀不到。
-- 「Taigu 更新中」沿用「無法連上 Taigu」畫面的版面，只換文字，所以沒有另外畫設計稿。標題是「Taigu 更新中」，說明是「更新完成後會自動繼續。」。
+- `frontend/public/_headers` 與 `assets/404.html` 已經用 Wrangler 4 的 `wrangler pages dev` 對一份模擬的 build 實測：`assets/` 底下的檔案不存在時回 404，`Cache-Control` 是 `no-store`；檔案存在時，`Cache-Control` 是 `max-age=31536000, immutable`；`/records` 仍然回 200 與 `index.html`。實作完之後，要用真正的 build 再測一次。
 - `service-worker.ts` 對 `CHECK_ACCOUNT_CACHE` 的回覆先留著，並把註解改成可以刪除的時機：後端開始拒絕沒有帶 API 版本號的前端時，跟第一次不相容的 API 修改一起刪除。會送出這個訊息的前端都沒有帶 API 版本號，那時已經不能使用。
 
 ### IndexedDB
@@ -137,7 +141,8 @@ depends_on: []
 
 - 只宣告最新的版本，並在 `upgrade` 裡清空所有 table，就能從版本 3 直接升級，不用留著舊版本的宣告。全新的資料庫不會執行 `upgrade`。
 - 新版的分頁升級資料庫時，Dexie 會關閉舊版分頁的連線，但是舊版分頁下次讀寫時，Dexie 會自動重新開啟，舊格式的資料照樣寫得進新的資料庫。
-- 用 `database.on("ready", handler, true)` 在每次開啟時檢查，資料庫的版本比程式碼宣告的新就 throw error，舊版分頁之後的讀寫都會失敗。前端現有的程式會當成無法讀寫 IndexedDB 處理（REC-R29.5）。
+- 在讀寫資料的 transaction 裡檢查，資料庫的版本比程式碼宣告的新就 throw error，舊版分頁就寫不進舊格式的資料。前端現有的程式會當成無法讀寫 IndexedDB 處理（REC-R29.5）。
+- 不要改成在開啟資料庫時檢查，因為那樣的話，`LocalDatabase.clearAll` 在舊版分頁也會失敗，使用者就沒辦法登出或重新登入。`clearAll` 不用檢查版本。
 
 ### 後端
 
@@ -146,9 +151,9 @@ depends_on: []
 
 ### Merge 之後在 Prod 確認
 
-PR 沒有 Cloudflare Pages 的 preview，所以下面幾項只能在 merge 之後用 `curl` 確認。Cloudflare Pages 的行為是從它的文件與公開的程式碼查到的，還沒有實測。
+PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taigu.tw` 在 Cloudflare 上的設定，所以 merge 之後要用 `curl` 確認：
 
-- `https://taigu.tw/assets/nope.js` 回 404，而且 `Cache-Control` 是 `no-store`。如果 `taigu.tw` 的 Browser Cache TTL 設定把它改成 4 小時，就請開發者在 Cloudflare 把這個設定改成「Respect Existing Headers」。
+- `https://taigu.tw/assets/nope.js` 回 404，而且 `Cache-Control` 是 `no-store`。
 - `assets/` 底下存在的檔案，`Cache-Control` 是 `public, max-age=31536000, immutable`。
 - `https://taigu.tw/version.json` 回 JSON，而且 `cf-cache-status` 不是 `HIT`。
 - `/records` 這類網址仍然回 200 與 `index.html`。

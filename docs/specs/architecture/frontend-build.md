@@ -35,9 +35,13 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 ### 瀏覽器長期 Cache `assets/` 底下的檔案
 
-Build 把內容的 hash 寫進 `assets/` 底下每個檔案的檔名，內容改變時檔名也會改變，所以瀏覽器長期 cache 這些檔案，不用再向 Cloudflare Pages 確認有沒有改變。
+Build 把內容的 hash 寫進 `assets/` 底下每個檔案的檔名，內容改變時檔名也會改變，所以瀏覽器長期 cache 這些檔案，不用再向 Cloudflare Pages 確認有沒有改變。這些檔案的 `Cache-Control` 寫在 `frontend/public/_headers`。
 
-瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 要回 404，靠的是 `frontend/public/assets/404.html` 這個檔案。沒有它的話，Cloudflare Pages 會回 200 與 `index.html`，瀏覽器或 service worker 就會把 HTML 存成 JS 或 CSS 的 cache，使用者重新整理之後頁面仍然是壞的。`frontend/public/` 裡沒有放 `404.html`，所以使用者開啟其他網址時，Cloudflare Pages 仍然回 `index.html`。
+Cloudflare 上 `taigu.tw` 的 Browser Cache TTL 要設成「Respect Existing Headers」，這項設定不在 repo 裡。設成固定的時間時，Cloudflare 會改寫 `assets/` 底下檔案的 `Cache-Control`。
+
+瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 要回 404，靠的是 `frontend/public/assets/404.html` 這個檔案。沒有它的話，Cloudflare Pages 會回 200 與 `index.html`，瀏覽器或 service worker 就會把 HTML 存成 JS 或 CSS 的 cache，使用者重新整理之後頁面仍然是壞的。
+
+`404.html` 不能直接放在 `frontend/public/` 底下，否則使用者開啟 `/records` 這類網址時，Cloudflare Pages 也會回 404，而不是 `index.html`。
 
 ## 判斷有沒有新版前端
 
@@ -67,7 +71,7 @@ Build 完成時，把 `index.html` 的內容與所有檔案的檔名算成一個
 
 ### Precache 的檔案
 
-`vite-plugin-pwa` 把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，影片與字型檔除外。
+`vite-plugin-pwa` 把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，影片、字型檔與 `assets/404.html` 除外。
 
 影片（`.mp4`）不進 precache，service worker 也不 cache 影片，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案。影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
 
@@ -83,7 +87,7 @@ Build 完成時，把 `index.html` 的內容與所有檔案的檔名算成一個
 
 ## 公開頁面的 Prerender
 
-`npm run build` 完成後，`postbuild` 執行 `frontend/scripts/prerender.mjs`，用 Vite 的 SSR build 把 `frontend/src/prerender.tsx` build 成在 Node 執行的程式，再用 `renderToString` 產生 `/welcome`、`/privacy-policy`、`/terms-of-service` 三個頁面的內容與 head tag，寫進 `index.html` 的副本，存成 `welcome.html` 這類 HTML 檔。Cloudflare Pages 直接用這些檔案回應這三個網址，其他網址都回 `index.html`（使用者看到的結果見 PUB-R7）。
+`npm run build` 完成後，`postbuild` 執行 `frontend/scripts/prerender.mjs`，用 Vite 的 SSR build 把 `frontend/src/prerender.tsx` build 成在 Node 執行的程式，再用 `renderToString` 產生 `/welcome`、`/privacy-policy`、`/terms-of-service` 三個頁面的內容與 head tag，寫進 `index.html` 的副本，存成 `welcome.html` 這類 HTML 檔。Cloudflare Pages 直接用這些檔案回應這三個網址，其他頁面的網址都回 `index.html`（使用者看到的結果見 PUB-R7）。
 
 這三個網址列在 `frontend/src/publicPages.ts`，prerender 依這份清單產生 HTML，`service-worker.ts` 也依這份清單讓 service worker 不用 app shell 回應這三個網址。
 
