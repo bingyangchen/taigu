@@ -664,11 +664,12 @@ def _record_period_charge_failure(
 def _make_period_provider_request_id(
     *, original_trade_no: str, total_success_times: object, provider_transaction_id: str
 ) -> str:
-    # The callback of a charge and the query for it (BILL-R22) both make this ID, so a
-    # charge found by both is recorded once and extends the period once (BILL-R20).
-    # That needs TotalSuccessTimes to count the first charge in both. The query's does:
-    # it is 1 right after the first payment (seen in ECPay's stage environment). The
-    # callback's is untested; see 「訂閱流程少見情況的修正」 in docs/plans/roadmap.md.
+    # The callback of a charge and the query for it (BILL-R22) both make this ID, so
+    # TotalSuccessTimes must count the first charge in both. Otherwise the callback of a
+    # later charge gets the ID of a charge the query recorded, and that later charge is
+    # left out until the next daily job. The query's does count it: it is 1 right after
+    # the first payment (seen in ECPay's stage environment). The callback's is untested;
+    # see 「訂閱流程少見情況的修正」 in docs/plans/roadmap.md.
     suffix = str(total_success_times or provider_transaction_id)
     return f"{original_trade_no}P{suffix}"[:_PROVIDER_REQUEST_ID_MAX_LENGTH]
 
