@@ -1,4 +1,11 @@
-import { ChangeEvent, InputHTMLAttributes, useLayoutEffect, useRef } from "react";
+import {
+  ChangeEvent,
+  InputHTMLAttributes,
+  type Ref,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+} from "react";
 
 import * as Icons from "../../icons";
 import { useDismissKeyboardOnDrag } from "../../utils/useDismissKeyboardOnDrag";
@@ -10,7 +17,12 @@ type InputAttributes = Pick<
   "role" | "aria-label" | "aria-expanded" | "aria-activedescendant" | "onKeyDown"
 >;
 
+export interface SearchKeywordInputHandle {
+  focus: () => void;
+}
+
 interface Props extends InputAttributes {
+  ref?: Ref<SearchKeywordInputHandle>;
   placeholder: string;
   keyword: string;
   autoFocus?: boolean;
@@ -19,6 +31,7 @@ interface Props extends InputAttributes {
 }
 
 export default function SearchKeywordInput({
+  ref,
   placeholder,
   keyword,
   autoFocus,
@@ -29,6 +42,7 @@ export default function SearchKeywordInput({
   const fieldRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   useDismissKeyboardOnDrag(fieldRef);
+  useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }), []);
 
   useLayoutEffect(() => {
     if (autoFocus) inputRef.current?.focus();

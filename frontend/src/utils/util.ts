@@ -31,17 +31,6 @@ export default class Util {
     };
   }
 
-  public static debounce = <T>(
-    func: (..._args: T[]) => void,
-    delay: number,
-  ): ((..._args: T[]) => void) => {
-    let timer: ReturnType<typeof setTimeout>;
-    return (...params: T[]) => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => func(...params), delay);
-    };
-  };
-
   public static isTradeRecord(
     target: TradeRecord | CashDividendRecord | TradePlan | HandlingFeeDiscount,
   ): target is TradeRecord {

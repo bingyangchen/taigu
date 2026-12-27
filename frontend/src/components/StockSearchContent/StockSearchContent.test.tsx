@@ -68,6 +68,16 @@ async function search(keyword: string): Promise<void> {
   await screen.findAllByRole("option");
 }
 
+/** Fails one search and returns its 「重試」. */
+async function failSearch(keyword: string): Promise<HTMLElement> {
+  sendRequest.mockRejectedValueOnce(new Error());
+  await user.type(searchInput(), keyword);
+  await act(async () => {
+    vi.advanceTimersByTime(300);
+  });
+  return screen.findByRole("button", { name: "重試" });
+}
+
 describe("dialog", () => {
   test("highlights the first result and opens it on Enter", async () => {
     const { onSelectStock } = renderSearch("dialog");
@@ -184,6 +194,43 @@ describe("dialog", () => {
     await search("{Backspace}");
     expect(highlightedSid()).toBe("2330");
   });
+
+  test("lists the recently picked stocks from the top when the text is cleared", async () => {
+    addRecentSid("2331");
+    renderSearch("dialog");
+    await search("233");
+    screen.getByRole("listbox").scrollTop = 60;
+    await user.clear(searchInput());
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(screen.getByRole("listbox").scrollTop).toBe(0);
+  });
+
+  test("keeps the focus in the search box when the pointer presses a result", async () => {
+    renderSearch("dialog");
+    await search("233");
+    await user.pointer({
+      keys: "[MouseLeft>]",
+      target: screen.getByRole("option", { name: /精英/ }),
+    });
+    expect(searchInput()).toHaveFocus();
+  });
+
+  test.each([
+    ["the pointer", async (button: HTMLElement) => user.click(button)],
+    [
+      "the keyboard",
+      async (button: HTMLElement) => {
+        button.focus();
+        await user.keyboard("{Enter}");
+      },
+    ],
+  ])("opens the first result on Enter after 「重試」 by %s", async (_, press) => {
+    const { onSelectStock } = renderSearch("dialog");
+    await press(await failSearch("233"));
+    await screen.findAllByRole("option");
+    await user.keyboard("{Enter}");
+    expect(onSelectStock).toHaveBeenCalledWith("2330");
+  });
 });
 
 describe("page", () => {
@@ -197,5 +244,14 @@ describe("page", () => {
     expect(highlightedSid()).toBe("2330");
     await user.keyboard("{Enter}");
     expect(onSelectStock).toHaveBeenCalledWith("2330");
+  });
+
+  test("keeps a phone's keyboard closed when the user taps 「重試」", async () => {
+    renderSearch("page");
+    const button = await failSearch("233");
+    act(() => searchInput().blur());
+    await user.click(button);
+    await screen.findAllByRole("option");
+    expect(searchInput()).not.toHaveFocus();
   });
 });

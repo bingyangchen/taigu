@@ -271,6 +271,9 @@ export default function StockPicker(props: Props) {
           </div>
         )}
         <div
+          // The suggested stocks start from the top after the user scrolls the results
+          // and clears the text.
+          key={title ?? "results"}
           className={styles.results}
           role="listbox"
           aria-labelledby={title ? titleId : undefined}
@@ -327,7 +330,13 @@ export default function StockPicker(props: Props) {
       return (
         <LoadFailedRow
           className={styles.load_error}
-          message={<span>目前無法搜尋股票，請稍後再試。</span>}
+          message={
+            <NoticeText
+              notice={{ tone: "error", text: "目前無法搜尋股票，請稍後再試。" }}
+              placement="inline"
+              className={styles.load_error_message}
+            />
+          }
           failure={{ ...search.failure, retry }}
         />
       );

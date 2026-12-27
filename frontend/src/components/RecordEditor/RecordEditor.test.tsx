@@ -1421,6 +1421,16 @@ describe("stock suggestions", () => {
     expect(screen.getByRole("button", { name: "台積電2330更換" })).toBeInTheDocument();
   });
 
+  test("lists the suggestions from the top when the search text is cleared", async () => {
+    renderTradeEditor({ trades: [trade("2330", "2026-11-01", 1000)] });
+    await user.type(stockInput(), "23");
+    advance(300);
+    await screen.findAllByRole("option");
+    screen.getByRole("listbox").scrollTop = 60;
+    await user.clear(stockInput());
+    expect(screen.getByRole("listbox", { name: "最近記過" }).scrollTop).toBe(0);
+  });
+
   test("lists the suggestions again after Escape", async () => {
     renderTradeEditor({ trades: [trade("2330", "2026-11-01", 1000)] });
     await user.click(stockInput());

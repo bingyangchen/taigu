@@ -1,8 +1,10 @@
 import {
   type KeyboardEvent,
+  type MouseEvent,
   type MouseEventHandler,
   type ReactElement,
   useId,
+  useRef,
   useState,
 } from "react";
 
@@ -18,7 +20,9 @@ import EmptyState from "../EmptyState/EmptyState";
 import Ripple from "../Ripple/Ripple";
 import { useRipple } from "../Ripple/useRipple";
 import RoundButton from "../RoundButton/RoundButton";
-import SearchKeywordInput from "../SearchKeywordInput/SearchKeywordInput";
+import SearchKeywordInput, {
+  type SearchKeywordInputHandle,
+} from "../SearchKeywordInput/SearchKeywordInput";
 import Skeleton from "../Skeleton/Skeleton";
 import { formatStockChange } from "../stockPriceFormat";
 import styles from "./StockSearchContent.module.scss";
@@ -82,8 +86,22 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
     }
   };
 
+  const searchInputRef = useRef<SearchKeywordInputHandle>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+
+  const handleRetry = (retry: () => void): void => {
+    // 「重試」 goes away once it is pressed, and the keys that pick a stock work from
+    // the search box. Only a key press has the focus on the button (see keepFocus), so
+    // a tap does not open a phone's keyboard.
+    if (noticeRef.current?.contains(document.activeElement)) {
+      searchInputRef.current?.focus();
+    }
+    retry();
+  };
+
   const searchInput = (
     <SearchKeywordInput
+      ref={searchInputRef}
       placeholder="輸入證券代號或名稱"
       keyword={searchKeyword}
       autoFocus
@@ -103,7 +121,15 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   );
 
   const renderStocks = (): ReactElement => (
-    <div className={styles.result} role="listbox" aria-label="搜尋結果">
+    <div
+      // The recently picked stocks start from the top after the user scrolls the
+      // results and clears the text.
+      key={search ? "results" : "recent"}
+      className={styles.result}
+      role="listbox"
+      aria-label="搜尋結果"
+      onMouseDown={keepFocus}
+    >
       {stocks.map((quote, index) => {
         return (
           <div
@@ -152,12 +178,13 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
     if (stocks.length > 0) return renderStocks();
     let notice: ReactElement;
     if (list.status === "failed") {
+      const { retry } = list.failure;
       notice = (
         <EmptyState
           icon={<Icons.IconExclamation sideLength="32" />}
           title={search ? "目前無法搜尋股票" : "目前無法取得最近點選過的股票"}
           description="可能是網路或服務暫時出了問題，請稍後再試。"
-          actions={[{ label: "重試", onClick: list.failure.retry }]}
+          actions={[{ label: "重試", onClick: () => handleRetry(retry) }]}
           role="status"
         />
       );
@@ -179,7 +206,11 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
         />
       );
     } else return null;
-    return <div className={styles.notice}>{notice}</div>;
+    return (
+      <div ref={noticeRef} className={styles.notice} onMouseDown={keepFocus}>
+        {notice}
+      </div>
+    );
   };
 
   if (variant === "page") {
@@ -202,6 +233,11 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
       {renderList()}
     </div>
   );
+}
+
+/** Keeps the focus in the search box, where the arrow keys and Enter work. */
+function keepFocus(event: MouseEvent): void {
+  event.preventDefault();
 }
 
 /** Each row is as tall as a stock's, so the dialog keeps its height. */
