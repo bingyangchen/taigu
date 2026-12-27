@@ -33,20 +33,25 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 每個檔案都直接從共用元件自己的檔案 import 需要的元件。`frontend/src/components/` 底下沒有集中 export 所有元件的 `index.ts`，因為從那樣的檔案 import 任何一個元件，都會載入所有的共用元件，包括圖表。
 
-### `assets/` 底下的檔案
+### 瀏覽器長期 Cache `assets/` 底下的檔案
 
-Build 把內容的 hash 寫進 `assets/` 底下每個檔案的檔名，內容改變時檔名也會改變，所以瀏覽器長期 cache 這些檔案，不用再向 Cloudflare Pages 確認有沒有新版。
+Build 把內容的 hash 寫進 `assets/` 底下每個檔案的檔名，內容改變時檔名也會改變，所以瀏覽器長期 cache 這些檔案，不用再向 Cloudflare Pages 確認有沒有改變。
 
-`frontend/public/assets/404.html` 讓 Cloudflare Pages 在 `assets/` 底下的檔案不存在時回 404。沒有這個檔案的話，Cloudflare Pages 會回 200 與 `index.html`，瀏覽器或 service worker 就會把這份 HTML 當成 JS 或 CSS cache 起來，之後重新整理也沒有用。其他不存在的網址仍然回 `index.html`，因為 `frontend/public/` 沒有放 `404.html`。
+瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 要回 404，靠的是 `frontend/public/assets/404.html` 這個檔案。沒有它的話，Cloudflare Pages 會回 200 與 `index.html`，瀏覽器或 service worker 就會把 HTML 存成 JS 或 CSS 的 cache，使用者重新整理之後頁面仍然是壞的。`frontend/public/` 裡沒有放 `404.html`，所以使用者開啟其他網址時，Cloudflare Pages 仍然回 `index.html`。
 
-## 前端的版本
+## 判斷有沒有新版前端
 
-Build 用 `index.html` 與 build 出來的所有檔名算出一個 hash，當成這次 build 的版本，寫進 `index.html` 與 prerender 出來的 HTML，也寫進 `version.json`。前端向 Cloudflare Pages 讀取 `version.json`，裡面的版本跟頁面的 HTML 寫的不同時，就是有新版（什麼時候檢查見 UPDATE-R2 與 UPDATE-R4）。Dev 環境不檢查，由 Vite 的 HMR 更新頁面。
+Build 完成時，把 `index.html` 的內容與所有檔案的檔名算成一個 hash，當成前端的 build 版本。Build 版本會寫進兩個地方：
+
+- 每個 HTML 檔：記錄頁面正在執行的 build 版本。
+- `version.json`：記錄目前上線的 build 版本。
+
+前端向 Cloudflare Pages 讀取 `version.json`，跟頁面自己的 build 版本不同時，就是有新版。什麼時候檢查，見 UPDATE-R2 與 UPDATE-R4。Dev 環境不檢查，由 Vite 的 HMR 更新頁面。
 
 > 設計理由：
 >
-> - 版本由 build 的結果算出來，不用 commit SHA，因為 Cloudflare Pages 在每次 push 到 `main` 時都會 build 前端，只改後端或文件的 commit 也會讓所有使用者的頁面重新載入。
-> - 不靠 service worker 的更新判斷有沒有新版，因為還沒登入的訪客沒有 service worker；而且 UPDATE-R1 讓頁面比 service worker 更早換成新版，新的 service worker 安裝完時，頁面通常已經是新版，再重新載入一次只會打斷使用者。
+> - 不用 commit SHA 當 build 版本，因為每次 push 到 `main` 時，Cloudflare Pages 都會 build 前端。用 commit SHA 的話，只改後端或文件的 commit 也會讓所有使用者的頁面重新載入。
+> - 不用 service worker 判斷有沒有新版，因為還沒登入的訪客沒有 service worker。而且 UPDATE-R1 讓頁面比 service worker 更早換成新版，新的 service worker 安裝完時，頁面通常已經是新版，再重新載入一次只會打斷使用者。
 >
 > 完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
@@ -54,7 +59,7 @@ Build 用 `index.html` 與 build 出來的所有檔名算出一個 hash，當成
 
 ### 安裝與更新
 
-使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版，有的話就安裝，並由新版的 service worker 立刻接管已經開著的頁面。頁面不會因此重新載入，頁面什麼時候換成新版見 UPDATE-R2。
+使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版，有的話就安裝，並由新版的 service worker 立刻接管已經開著的頁面。頁面不會因此重新載入，而是依 UPDATE-R2 換成新版。
 
 新版的 service worker 啟用時，刪除自己沒有用到的所有 cache，所以改名或不再使用某個 cache 時，不用另外寫程式刪除舊的 cache。
 
@@ -74,7 +79,7 @@ Build 用 `index.html` 與 build 出來的所有檔名算出一個 hash，當成
 
 前端的後台頁面用 lazy load 載入，所以一般使用者開啟其他頁面時不會載入或執行後台的程式碼；不過 service worker 照常 precache 後台的 chunk。
 
-> 設計理由：後台的 chunk 不排除在 precache 之外，因為前端上線新版之後，還開著的舊版頁面，以及 service worker 用上次下載的 `index.html` 回應的頁面（UPDATE-R1），要求的舊版後台 chunk 可能已經不在 Cloudflare Pages 上，排除的話，後台會載入失敗。完整討論見 [0004](../../plans/archive/0004-admin-console.md)。
+> 設計理由：後台的 chunk 留在 precache，因為前端上線新版之後，仍然有頁面是舊版，例如還開著的頁面，或 service worker 用上次下載的 `index.html` 顯示的頁面（UPDATE-R1）。這些頁面需要的舊版後台 chunk 可能已經不在 Cloudflare Pages 上，沒有 precache 的話，後台會載入失敗。完整討論見 [0004](../../plans/archive/0004-admin-console.md)。
 
 ## 公開頁面的 Prerender
 
