@@ -55,7 +55,12 @@ flowchart LR
 
 前端把 API 版本號放在 `Accept` header 的參數，例如 `Accept: application/json; version=1`。每個送給後端的 request 都要帶。
 
-> 設計理由：API 版本號放在 `Accept`，不寫在網址裡，也不用自訂的 header。寫在網址裡的話（例如 `/api/v2/`），後端得同時留著好幾個版本的 endpoint。用自訂的 header 的話，因為 prod 的前端與後端不同網域，瀏覽器在讀取資料之前也要先送 preflight，每個網址都多一次往返。用 Chromium 156 與 iOS 26.2 模擬器的 Safari 實測，`Accept` 加上參數時不會送 preflight。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+> 設計理由：API 版本號放在 `Accept`，因為其他做法有以下問題：
+>
+> - 寫在網址裡，例如 `/api/v2/`：後端得同時留著好幾個版本的 endpoint。
+> - 用自訂的 header：prod 的前端與後端不同網域，所以瀏覽器在讀取資料之前也要先送 preflight，每個網址都多一次往返。
+>
+> 用 Chromium 156 與 iOS 26.2 模擬器的 Safari 實測，`Accept` 加上參數時不會送 preflight。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
 後端在檢查 CSRF 與登入狀態之前檢查 API 版本號。拒絕時，後端回 406，帶著 `message` 與前端用來判斷這種情況的 `code`，也帶著跟其他回應一樣的 CORS header。
 
