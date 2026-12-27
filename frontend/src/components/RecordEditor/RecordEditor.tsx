@@ -591,11 +591,11 @@ interface RecordEditorFrameProps {
   children: React.ReactNode;
 }
 
-/** The event may come from a button in the list, such as 「重試」. */
-function isFromFieldWithOpenList(event: KeyboardEvent): boolean {
+/** A list is open only while the focus is in its field, so Escape is meant for the list. */
+function hasOpenList(event: KeyboardEvent): boolean {
   if (!(event.target instanceof Element)) return false;
-  const field = event.target.closest("[data-keyboard-field]");
-  return Boolean(field?.querySelector('[role="combobox"][aria-expanded="true"]'));
+  const editor = event.target.closest('[role="dialog"]');
+  return Boolean(editor?.querySelector('[role="combobox"][aria-expanded="true"]'));
 }
 
 export function RecordEditorFrame({
@@ -668,7 +668,7 @@ export function RecordEditorFrame({
         noFooter
         discardButtonProps={{ children: "關閉", onClick: requestClose }}
         onEscapeKeyDown={(event) => {
-          if (!isFromFieldWithOpenList(event)) requestClose();
+          if (!hasOpenList(event)) requestClose();
         }}
         onCloseByApp={onClose}
         staysOpenOnQuotaExceeded

@@ -1162,7 +1162,7 @@ describe("editing, leaving and adding another", () => {
     expect(hideModal).not.toHaveBeenCalled();
   });
 
-  test("[REC-R13.11] closes only the failed search on Escape from 「重試」", async () => {
+  test("closes only the failed search on Escape from 「重試」", async () => {
     const { hideModal } = renderTradeEditor();
     await failStockSearch();
     await user.tab();
@@ -1176,7 +1176,7 @@ describe("editing, leaving and adding another", () => {
     expect(hideModal).not.toHaveBeenCalled();
   });
 
-  test("[REC-R13.12] keeps the search text on Escape in the edit page", async () => {
+  test("[REC-R13.11] keeps the search text on Escape in the edit page", async () => {
     renderTradeEditor({ presentation: "page" });
     await user.type(stockInput(), "23");
     advance(300);
@@ -1832,7 +1832,7 @@ describe("stock field", () => {
     expect(within(chosen).getByText("更換")).toBeVisible();
   });
 
-  test("[MKT-R20.6] keeps 「重試」 when the keyboard moves the focus to it", async () => {
+  test("keeps 「重試」 when the keyboard moves the focus to it", async () => {
     renderTradeEditor();
     const search = await failStockSearch();
 
@@ -1879,7 +1879,7 @@ describe("stock field", () => {
     expect(stockInput()).toHaveValue("2317");
   });
 
-  test("[MKT-R20.7] offers 「重試」 again when the focus returns", async () => {
+  test("offers 「重試」 again when the focus returns", async () => {
     renderTradeEditor();
     await failStockSearch();
     await user.click(field("成交單價"));
