@@ -1876,6 +1876,7 @@ describe("stock field", () => {
     await user.click(stockInput());
     expect(screen.getByText("目前無法搜尋股票，請稍後再試。")).toBeVisible();
     expect(screen.getByRole("button", { name: "重試" })).toBeVisible();
+    expect(within(step("股票")).getByText("請從搜尋結果選擇一檔股票")).toBeVisible();
   });
 
   test("[MKT-R20.2] keeps the field empty when the search is left unchosen", async () => {

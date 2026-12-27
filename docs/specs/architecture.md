@@ -566,7 +566,9 @@ Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這
   > 設計理由：Service worker 不 cache 任何後端 API 的回應，否則前端寫入資料之後，cache 裡仍是寫入之前的回應。完整討論見 [0026](../plans/archive/0026-remove-api-cache.md)。
 - 窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
 - `frontend/src/index.tsx` 在有 VirtualKeyboard API 的瀏覽器（例如 Android Chrome）把 `navigator.virtualKeyboard.overlaysContent` 設成 `true`，依 [VirtualKeyboard API 的規格](https://www.w3.org/TR/virtual-keyboard/)，這時螢幕鍵盤蓋在頁面上，viewport 不隨鍵盤縮小，所以前端在這些瀏覽器改讀 `navigator.virtualKeyboard.boundingRect` 判斷要不要隱藏安裝提示，bottom sheet、視窗與表單的樣式用 `env(keyboard-inset-height)`。`useKeyboardViewport` 只讀 `visualViewport`，所以用它判斷鍵盤有沒有開著的處理（例如窄版編輯頁固定在鍵盤上方、ACCT-R18 在鍵盤開著時收起提示）在這些瀏覽器預期不會作用。這件事還沒實測，要測的項目記在 roadmap 的「介面回饋與導覽修正」。
-- 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。
+- 欄位旁有建議清單、搜尋結果或清除按鈕時，包住欄位與這些內容的外層要加上 `data-keyboard-field`，例如 `StockPicker` 與 `SearchKeywordInput` 的最外層。以下兩個地方會讀這個標記：
+  - `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動畫面時收起鍵盤。使用者從欄位旁的這些內容開始拖動時，前端不收起鍵盤，欄位才不會失去焦點，這些內容也才不會關閉。
+  - `frontend/src/components/RecordEditor/RecordEditor.tsx` 在使用者按 Escape 鍵時，依這個標記判斷要關閉欄位下方的內容，還是關閉編輯器（見 REC-R13）。
 - App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.ts`），關掉瀏覽器的連結與圖片選單，哪些選單關掉、為什麼只在 app 的頁面關掉，寫在這個檔案的註解。前台的頁面由 `Main` 呼叫，設定頁由 `Settings` 呼叫，後台的頁面由 `Admin.tsx` 的 `AdminShell` 呼叫，所以新增 app 的頁面時，要把頁面放在這三個元件底下。
 - 新增使用 `Settings` 共用頁首的頁面時，在 `frontend/src/router.tsx` 的 route 上用 `handle` 設定 `headerTitle`，頁首才會顯示頁面的名稱。名稱寫在 route 上，而不是由頁面自己寫入，因為頁面出錯時，頁首仍然要顯示頁面的名稱（PUB-R12）。
 - 窄版的 `Main` 依以下規則替 `body` 加上 class，並設定 `body` 的背景：
