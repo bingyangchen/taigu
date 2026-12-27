@@ -1176,6 +1176,20 @@ describe("editing, leaving and adding another", () => {
     expect(hideModal).not.toHaveBeenCalled();
   });
 
+  test("[REC-R13.12] keeps the search text on Escape in the edit page", async () => {
+    renderTradeEditor({ presentation: "page" });
+    await user.type(stockInput(), "23");
+    advance(300);
+    await screen.findByRole("option", { name: /2330/ });
+
+    // jsdom does not clear a search input on Escape the way Chrome does, so this
+    // checks that the browser is told not to.
+    const isDefaultAllowed = fireEvent.keyDown(stockInput(), { key: "Escape" });
+    expect(isDefaultAllowed).toBe(false);
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(stockInput()).toHaveValue("23");
+  });
+
   test("keeps editing when the user goes Back from 捨棄變更？", async () => {
     const { hideModal } = renderTradeEditor({ isNarrow: true });
     await user.type(field("成交單價"), "600");

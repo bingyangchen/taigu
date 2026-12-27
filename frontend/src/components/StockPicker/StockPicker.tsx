@@ -247,6 +247,10 @@ export default function StockPicker(props: Props) {
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (isImeComposing(event)) return;
     if (event.key === "Escape" && isListVisible) {
+      // Chrome 159 clears a search input on Escape, which would open the list again
+      // (REC-R13).
+      event.preventDefault();
+
       // The focus may be on the 「重試」 that goes away with the list. Focusing the
       // input opens the list, so it comes first.
       inputRef.current?.focus();
