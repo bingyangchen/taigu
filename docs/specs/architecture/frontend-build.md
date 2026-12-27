@@ -4,9 +4,7 @@
 
 ### Cloudflare Pages 專案的設定
 
-Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
-
-Commit 沒有改到 `frontend/` 底下的檔案時，Pages 不會 build。這是從 GitHub 上每個 commit 的檢查紀錄看出來的，沒有對照 Pages 的設定頁。
+Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，只有 `frontend/` 底下的檔案改變時才 build（build watch paths 設成 `frontend/*`），Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
 
 > 設計理由：Pages 專案不設定環境變數 `NODE_VERSION`，因為 `NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測。
 
@@ -43,7 +41,7 @@ Commit 沒有改到 `frontend/` 底下的檔案時，Pages 不會 build。這是
 
 > 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
-前端安裝 service worker 之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版。頁面開著時，前端也會定時請瀏覽器檢查（UPDATE-R1）。
+前端安裝 service worker 之後，瀏覽器每次載入整頁時，都會檢查 service worker 有沒有新版。載入整頁是指開啟或重新整理頁面，或前端呼叫 `location.reload()`；用 React Router 換頁時不會載入整頁。頁面開著時，前端也會定時請瀏覽器檢查（UPDATE-R1）。
 
 Service worker 的檔案裡有 precache 清單，所以清單上的檔案或 service worker 自己的程式碼改變時，service worker 就有新版。只改後端或文件時，Cloudflare Pages 不會 build 前端，所以沒有新版。重新 build 同一份前端程式碼時，build 出來的檔案完全相同，也不會有新版。
 
