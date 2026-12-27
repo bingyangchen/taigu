@@ -4,15 +4,16 @@
 
 ### 捲動容器
 
-窄版的 `Main`（編輯頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
+窄版的 `Main`（編輯頁與搜尋頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
 
 ### 窄版 `body` 的背景色
 
-窄版的 `Main` 依頁面的背景色設定 `body` 的背景色，因為加到主畫面的網頁 App 的狀態列顯示的是 `body` 的背景色，不是 `theme-color`，也不是頁面外框元素的背景色（在 iOS 26.2 模擬器實測）。新增 `Main` 底下的頁面時，要依頁面的背景色修改 `Main.tsx`，狀態列才會和頁面同色：
+窄版的 `Main`（編輯頁與搜尋頁以外的頁面）依頁面的背景色設定 `body` 的背景色，因為加到主畫面的網頁 App 的狀態列顯示的是 `body` 的背景色，不是 `theme-color`，也不是頁面外框元素的背景色（在 iOS 26.2 模擬器實測）。新增 `Main` 底下的頁面時，要依頁面的背景色修改 `Main.tsx`，狀態列才會和頁面同色：
 
 - 背景是 `--color-bg-page` 的頁面，要讓 `shouldUseWhiteMobileShell` 成立。
 - 背景是 `--color-bg-surface` 的頁面（目前只有收益分析頁），要讓 `shouldUseSurfaceMobileShell` 成立。
-- 其他頁面不用設定，`body` 的背景色會隨整頁的捲動進度，從窄版儀表板漸層頂端的顏色漸漸變成底端的顏色。
+- 背景跟窄版儀表板的漸層相同的頁面不用設定，`body` 的背景色會隨整頁的捲動進度，從窄版儀表板漸層頂端的顏色漸漸變成底端的顏色。
+- 背景是其他顏色的頁面，要在 `Main.tsx` 與 `_global.scss` 新增對應的 class。
 
 ### 設定頁的頁首標題
 
@@ -45,7 +46,7 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 
 ### 額度不足時關閉的視窗
 
-後端回額度不足時，前端在沒有設定 `staysOpenOnQuotaExceeded` 的視窗裡，先關掉最先開啟的那一個，再顯示 `PlanUpsellModal`（見 BILL-R9）。紀錄編輯器共用的 `RecordEditor` 設定了 `staysOpenOnQuotaExceeded`，所以編輯器不會關閉（REC-R7、PLAN-R5）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗，再換到方案頁，編輯器這時不顯示「捨棄變更？」。
+後端回額度不足時，前端在沒有設定 `staysOpenOnQuotaExceeded` 的視窗裡，先關掉最先開啟的那一個，再顯示 `PlanUpsellModal`（見 BILL-R9）。紀錄編輯器共用的 `RecordEditorFrame` 設定了 `staysOpenOnQuotaExceeded`，所以編輯器不會關閉（REC-R7、PLAN-R5）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗，再換到方案頁，編輯器這時不顯示「捨棄變更？」。
 
 ## 圖表
 

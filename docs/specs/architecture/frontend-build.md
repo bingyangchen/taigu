@@ -35,8 +35,6 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 > 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
-`vite-plugin-pwa` 把 `frontend/src/service-worker.ts` 另外 build 成 `/service-worker.js`。瀏覽器只會用註冊時的網址與 scope 更新已經安裝的 service worker，所以 service worker 的網址要維持 `/service-worker.js`，scope 要維持 `/`。
-
 ### Precache 的檔案
 
 `vite-plugin-pwa` 把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，影片與字型檔除外。

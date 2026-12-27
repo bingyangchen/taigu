@@ -51,7 +51,7 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 | [usage-limits.md](architecture/usage-limits.md) | Rate limit、使用者能存多少資料、回傳大量資料的 endpoint |
 | [payments.md](architecture/payments.md) | 方案的額度檢查、綠界付款、付款紀錄、白名單 |
 | [data-model.md](architecture/data-model.md) | 從 Django model 看不出來的欄位意思，以及誰寫入或刪除各個 table 的資料 |
-| [frontend-data.md](architecture/frontend-data.md) | 持股與投資績效的計算、日期與金額的處理、證交稅率表、IndexedDB 的同步 |
+| [frontend-data.md](architecture/frontend-data.md) | 持股與投資績效的計算、日期與金額的處理、證交稅率表、把資料從後端讀進 Redux、IndexedDB 的同步 |
 | [frontend-ui.md](architecture/frontend-ui.md) | 頁面的外框與捲動、螢幕鍵盤、視窗與上一頁、圖表、design token 與 CSS 的分層 |
 | [frontend-build.md](architecture/frontend-build.md) | 前端的 build、service worker、公開頁面的 prerender、頁面的 head |
 

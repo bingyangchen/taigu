@@ -80,8 +80,6 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 
 瀏覽器保存的帳號資料（見 ACCT-R17）還沒清除完時，前端不會往下做。開始確認登入狀態之前就沒有清除完的話，前端先清除完，才讀取帳號資料；後端這次回 401 的話，前端也先清除完，才換到歡迎頁。Service worker 沒有回覆清除完成時（見「Service Worker 與帳號資料」），前端就無法清除完，依 ACCT-R18 算失敗。
 
-整頁載入時，`LoginCheckScreen`（依 ACCT-R18 的狀態顯示 `LoadingScreen` 的元件）是這個 layout route 的 `HydrateFallback`；從不需要登入的頁面換過來時，React Router 不會畫出 `HydrateFallback`，所以在 loader 結束之前，root route 裡的 `LoginCheckLayout` 會把 `LoginCheckScreen` 疊在原本的頁面上。
-
 前端依 `Api` 在 `fetch` 本身失敗時丟出的 `ConnectionError` 判斷 ACCT-R18 的「連不上後端」，後端回了表示錯誤的 status code 時不算。
 
 使用者沒有網路時開啟 Taigu，要靠 service worker 與 precache 才看得到 ACCT-R18 的畫面。瀏覽器還沒有安裝 service worker（例如使用者從來沒有登入過），或已經清掉 service worker 與 precache（例如 Safari 清除網站資料）時，使用者會看到瀏覽器自己的離線頁面。
