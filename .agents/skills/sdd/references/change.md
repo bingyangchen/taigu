@@ -18,14 +18,14 @@ Change 從頭到尾只用一個 session、一個分支和一個 PR。使用者�
    - 有些紀錄現在還不能寫：
      - 實測行為的紀錄，等你實測過再寫。
      - 新機制的紀錄，等第 5 步完成了相關的程式碼再寫。
-   - 如果這一步改了任何東西，就跑 doc review（見 `references/review.md`）。範圍是分支在 `docs/specs/` 底下的修改，輸入是：
-     - 「使用者同意的內容」留言，用下面「把使用者同意的內容存到 PR」的指令讀取。最新一則用來檢查 spec 有沒有照同意的內容寫。如果有好幾則，再用第一則看出同意的內容改了哪些地方。
-     - 分支在 `docs/specs/` 底下的修改。
+   - 如果這一步改了 `docs/specs/` 底下的文件，且有造成實質意義上的改動，就跑 doc review（見 `references/review.md`）。輸入是：
+     - 「使用者同意的內容」留言，以及「使用者同意之後的修改」留言（如果有的話），用下面「把使用者同意的內容存到 PR」的指令讀取。
+     - 分支在 `docs/specs/` 底下的修改，也就是 review 的範圍。
      - 「做法」指定的設計稿（如果有的話）。
    - 開始第 5 步之前，把處理 finding 時改的東西都 commit。
 5. 實作。過程中可能遇到以下情況：
    - `main` 有新的 commit：把 `main` merge 進分支。如果解完 spec 的衝突之後，使用者同意的「Spec 變更」必須跟著改變，就照下一項處理。
-   - 「做法」或「Spec 變更」需要改變：照 `SKILL.md`「每種工作流程都適用的規則」處理。內容改了，就照下面「把使用者同意的內容存到 PR」留一則新的留言。
+   - 「做法」或「Spec 變更」需要改變：照 `SKILL.md`「每種工作流程都適用的規則」處理。內容改了，就照下面「把使用者同意的內容存到 PR」更新「使用者同意之後的修改」留言。
    - 開始實作之後，才出現 `SKILL.md`「選 Plan 還是 Change？」列的訊號：停下來，建議使用者改用 plan。
 6. 照 `references/finish.md` 收尾。
 
@@ -75,12 +75,20 @@ Change 從頭到尾只用一個 session、一個分支和一個 PR。使用者�
 
 ## 把使用者同意的內容存到 PR
 
-1. 如果分支上還沒有自己的 commit，用 `git commit --allow-empty` 建立一個空的 commit。
-2. 如果分支還沒有 PR，push 並開 draft PR。
-3. 用 `gh pr comment --body-file <file>` 留言。第一行寫 `## 使用者同意的內容`，接著一字不改地貼上「問題」、「原因」、「做法」與「Spec 變更」。
+1. 如果分支還沒有比 `main` 多出任何 commit，就用 `git commit --allow-empty` 建立一個空的 commit。
+2. 如果分支還沒有 PR，就 push 分支，再開 draft PR。
+3. 用 `gh pr comment --body-file <file>` 留言。第一行寫 `## 使用者同意的內容`，接著一字不改地貼上「問題」、「原因」、「做法」與「Spec 變更」。之後不要編輯這則留言。
 
-之後每次改到使用者同意的內容，都再留一則完整的新留言，不要編輯舊的。這樣第一則就是使用者原本同意的版本，最新一則就是目前的版本。用以下指令可以一起讀出這兩則：
+如果分支後來的修改和第一則留言不同，就另外留第二則留言。第一行寫 `## 使用者同意之後的修改`，接著逐項寫出原本怎麼寫、改成什麼、為什麼改。之後都編輯這一則，讓它只列出目前和第一則不同的地方。如果某項修改照「請使用者同意的內容怎麼寫」不必寫進這四段，就不要列。
+
+用以下指令可以讀出這兩則留言的網址與內容：
 
 ```bash
-gh pr view --json comments --jq '[.comments[] | select(.viewerDidAuthor and (.body | startswith("## 使用者同意的內容")))] | first, last | .body'
+gh pr view --json comments --jq '.comments[] | select(.viewerDidAuthor and (.body | startswith("## 使用者同意"))) | .url, .body'
+```
+
+用以下指令編輯第二則留言，並把 `<id>` 換成留言網址裡 `issuecomment-` 後面的數字：
+
+```bash
+gh api --method PATCH "repos/{owner}/{repo}/issues/comments/<id>" --field body=@<file>
 ```
