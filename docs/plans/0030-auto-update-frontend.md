@@ -23,20 +23,20 @@ depends_on: []
 - 前端：
   - 頁面開著時，定時請瀏覽器檢查 service worker 有沒有新版（UPDATE-R1）。
   - 使用者換頁時換成新版；頁面還沒畫出來時，新版下載完就立刻換（UPDATE-R2）。現在的前端在 `controllerchange` 事件發生時就換到 `/` 並重新載入，這段程式要拿掉。
-  - 每個送給後端的 request 都帶上 API 版本號，也就是寫在前端程式碼裡的一個數字，有不相容的 API 修改（會讓舊版前端出錯的修改）時才加一。後端拒絕 request 時，前端照 UPDATE-R4 處理。
+  - 每個送給後端的 request 都帶上 API 版本號。這是寫在前端程式碼裡的一個數字，有不相容的 API 修改（會讓舊版前端出錯的修改）時才加一。後端拒絕 request 時，前端會換版，或請使用者換頁或重新整理（UPDATE-R4）。
   - Service worker 啟用時，刪除自己沒有用到的所有 cache。現在是把要刪除的 cache 名稱寫死在 `OLD_API_CACHE_NAMES`，這個常數要拿掉。
   - IndexedDB 改用資料庫的版本號，判斷裡面的資料是不是舊格式（見 frontend-data.md 的「資料的格式改變時」）。現在用來避開舊格式資料的兩種做法都拿掉：交易紀錄的 `tradeRecordsCacheVersion`，以及大盤指數的 key 前面的 `exchange-date:`。
-  - 加上 `frontend/public/assets/404.html`，讓 `assets/` 底下不存在的檔案回 404（見 frontend-build.md 的「Precache 的檔案」）。
-- 後端：檢查 request 帶的 API 版本號，比後端接受的最低 API 版本號小，就代表前端太舊，後端會拒絕這個 request（UPDATE-R3）。只靠前端自己換版的話，一直停在同一頁的使用者不會換成新版，所以要由後端拒絕，才能保證沒有人再用只有舊版前端會用的 API。
-- 開發工具：在 `make test` 與 PR 的檢查裡，比對前端的 API 版本號與後端接受的最低 API 版本號，前端的比較小時檢查就失敗（見 deployment.md 的「不相容的 API 修改」）。
+  - 加上 `frontend/public/assets/404.html`，瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 才會回 404。這樣瀏覽器下載新版時，就不會把 `index.html` 當成 JS 或 CSS 存起來（見 frontend-build.md 的「Precache 的檔案」）。
+- 後端：檢查 request 帶的 API 版本號。這個數字小於後端接受的最低 API 版本號時，代表前端太舊，後端會拒絕這個 request（UPDATE-R3）。只靠前端自己換版的話，一直停在同一頁的使用者不會換成新版，所以要由後端拒絕太舊的前端，才能保證後端刪掉舊版前端用的 API 之後，不會有人出錯。
+- 開發工具：在 `make test` 與 PR 的檢查裡，比對前端的 API 版本號與後端接受的最低 API 版本號，發現前端的 API 版本號比較小，檢查就失敗（見 deployment.md 的「不相容的 API 修改」）。
 
 ### 刻意不做的事
 
-- 不在上線的那一刻就讓所有頁面換成新版。使用者一直停在同一頁時，會繼續用舊版；上線之後第一次開啟 Taigu 時，看到的也可能是舊版。後端會拒絕太舊的前端，所以就算還有人在用舊版，後端還是可以刪掉只有舊版前端會用的 API。
+- 不在上線的那一刻就讓所有頁面換成新版。使用者一直停在同一頁時，會繼續用舊版；上線之後第一次開啟 Taigu 時，新版可能還沒下載完，所以看到的也可能是舊版。後端會拒絕太舊的前端，所以就算還有人在用舊版，後端還是可以刪掉只有舊版前端會用的 API。
 - 瀏覽器沒有安裝 service worker 時（例如訪客開著歡迎頁或登入頁），不在背景下載新版。這時每次開啟頁面，用的都是目前上線的前端。如果頁面開著太久，前端已經太舊，登入的 request 就會被後端拒絕，畫面會請使用者換頁或重新整理。使用者換頁時，前端會重新載入整頁（UPDATE-R4）。
 - 換版之後不還原選好的分頁、搜尋文字與捲動位置，跟使用者自己重新整理一樣。
-- 不改變部署的流程與順序，前端仍然比後端早上線。以後有不相容的 API 修改時，要分成三個 PR 上線（見下面的「不相容的 API 修改怎麼上線」）。
-- 資料庫的修改仍然要向下相容。部署失敗時 container 會回到上一個版本，上一個版本的後端也要能用新的資料庫結構正常運作。
+- 不改變部署的流程與順序，前端仍然比後端早上線，所以以後有不相容的 API 修改時，要分成三個 PR 上線（見下面的「不相容的 API 修改怎麼上線」）。
+- 資料庫的修改仍然要向下相容。部署失敗時，container 會回到上一個版本，但是 migration 不會倒回，所以上一個版本的後端也要能用新的資料庫結構正常運作。
 - 不處理 Mobile App，已經記在 roadmap 的「Mobile App」。
 
 ## 決策
@@ -59,8 +59,8 @@ depends_on: []
   1. 用 service worker 的更新機制。
   2. 前端自己定時比對版本、下載檔案，開啟頁面時也先向 Cloudflare Pages 要最新的頁面。
 - 取捨：
-  - 用第 1 種做法的話，上線之後第一次開啟時，看到的可能是舊版。訪客的瀏覽器沒有 service worker，所以訪客開著的頁面也不會換版。
-  - 用第 2 種做法的話，每次開啟都多等一次網路往返，從台灣的固網實測約 0.5 秒。網路很慢時，瀏覽器可能只拿到新版的 HTML，JS 卻下載不完，畫面就會空白，所以前端得自己確認整套檔案都下載完，等於自己再寫一套 service worker 已經有的 precache 功能。
+  - 用第 1 種做法的話，上線之後第一次開啟 Taigu 時，新版可能還沒下載完，所以看到的可能是舊版。訪客的瀏覽器沒有 service worker，所以訪客開著的頁面也不會換版。
+  - 用第 2 種做法的話，每次開啟 Taigu 都多等一次網路往返，從台灣的固網實測約 0.5 秒。網路很慢時，瀏覽器可能只拿到新版的 HTML，JS 卻下載不完，畫面就會空白，所以前端得自己確認整套檔案都下載完，等於自己重寫 service worker 的 precache 功能。
 - 結論：選 1。瀏覽器本來就會等整套檔案下載完才啟用新版。
 
 ### 前端被後端拒絕時怎麼拿到新版
@@ -73,8 +73,8 @@ depends_on: []
     - 只要有一個檔案一直下載失敗，瀏覽器裡的前端就會一直是太舊的版本，使用者完全不能用 Taigu。
     - 下載正常時，使用者也要等所有檔案下載完才看得到頁面，連這一頁用不到的 ECharts 與後台也要等。
     - 沒有 service worker 的瀏覽器不會在背景下載新版，還要另外處理。
-  - 用第 2 種做法的話，前端要先確認連得上 Cloudflare Pages，不然重新載入之後，畫面會變成瀏覽器的錯誤頁面。目前上線的前端也太舊時，前端還要避免一直重新載入。
-- 結論：選 2。後端已經拒絕頁面正在執行的前端，所以一定要能換成新版。被拒絕的如果是使用者的操作，前端不會立刻這樣換版，見下一個決策。
+  - 用第 2 種做法的話，前端要先確認連得上 Cloudflare Pages，不然重新載入之後，畫面會變成瀏覽器的錯誤頁面。如果目前上線的前端也太舊（例如前端被 rollback 到之前的版本），重新載入之後還是會被拒絕，所以前端還要避免一直重新載入。
+- 結論：選 2。後端已經拒絕頁面正在執行的前端，所以一定要能換成新版。如果被拒絕的是使用者的操作，前端不會立刻換版（見下一個決策）。
 
 ### 使用者的操作（例如登入、儲存）被後端拒絕時怎麼處理
 
@@ -89,11 +89,12 @@ depends_on: []
 ### 不相容的 API 修改怎麼上線
 
 - 選項：
-  1. 維持現在的部署順序，分成三個 PR：後端先同時支援新舊兩種用法，前端再改用新的用法，至少一天之後，後端才刪掉舊的用法。
-  2. 改成後端部署成功之後才上線前端，這樣前兩步可以放在同一個 PR，總共兩個 PR。
+  1. 維持現在的部署順序（前端比後端早上線），分成三個 PR：第一個 PR 讓後端同時支援新舊兩種用法，第二個 PR 讓前端改用新的用法，至少一天之後，第三個 PR 才讓後端刪掉舊的用法。
+  2. 改成後端部署成功之後才上線前端，這樣前兩個 PR 可以合成一個，總共兩個 PR。
 - 取捨：
   - 第 1 種做法多一個 PR。
-  - 用第 2 種做法的話，要把 Cloudflare Pages 的自動上線改成由 GitHub Actions 觸發，之後只要後端部署失敗，前端就不能上線。Revert 第一個 PR 時也會出錯，因為後端會先改回舊版，中間有一兩分鐘是新版前端呼叫舊版後端。
+  - 不論用哪一種做法，後端都要等至少一天才刪掉舊的用法。如果跟新版前端一起上線，後端一兩分鐘之後就會開始拒絕舊版前端，還沒換頁的使用者儲存時都會失敗。Revert 時也會有一兩分鐘，是舊版前端呼叫已經刪掉舊用法的後端。
+  - 用第 2 種做法的話，要把 Cloudflare Pages 的自動上線改成由 GitHub Actions 觸發，之後只要後端部署失敗，前端就不能上線。Revert 合成的那個 PR 時也會出錯，因為後端會先改回舊版，中間有一兩分鐘是新版前端呼叫舊版後端。
 - 結論：選 1，這是開發者的決定。這個 plan 要避免的是長期向下相容，暫時支援舊的用法沒有關係，不用為了少一個 PR 改掉部署流程。
 
 ### API 版本號怎麼產生
@@ -102,7 +103,7 @@ depends_on: []
   1. Build 時自動產生，例如用 build 的時間。
   2. 開發者在程式碼裡寫一個數字，有不相容的 API 修改時才加一。
 - 取捨：
-  - 用第 1 種做法的話，開發者不用記得改數字，但是要從後端刪掉舊的用法時，得先查出新版前端是什麼時候 build 的，再寫進後端。寫錯的話，後端可能會拒絕所有的使用者，而 PR 的檢查擋不下來，因為程式碼裡沒有前端的 build 時間可以比對。
+  - 用第 1 種做法的話，開發者不用記得改數字，但是要從後端刪掉舊的用法時，得先查出新版前端的 build 時間，再把這個時間寫進後端，當成後端接受的最低 API 版本號。寫錯的話，後端可能會拒絕所有的使用者，而 PR 的檢查擋不下來，因為程式碼裡沒有前端的 build 時間可以比對。
   - 第 2 種做法要靠開發者記得加一。
 - 結論：選 2。
 
@@ -113,7 +114,7 @@ depends_on: []
   2. 放在自訂的 header，例如 `X-Api-Version`。
   3. 放在 `Accept` header 的參數，例如 `Accept: application/json; version=1`。
 - 取捨：
-  - 用第 1 種做法的話，版本號每加一次，所有 endpoint 的網址都會跟著變，包括沒有修改的 endpoint。依網址運作的設定也都要認得每個版本號，例如 `nginx.conf` 替 `google-login` 與 `refresh-token` 另外設定的 rate limit。
+  - 用第 1 種做法的話，版本號每加一次，所有 endpoint 的網址都會跟著變，包括沒有修改的 endpoint。針對特定網址的設定也都要配合每個版本號的網址，例如 `nginx.conf` 替 `google-login` 與 `refresh-token` 另外設定的 rate limit。
   - Prod 的前端與後端不同網域，所以用第 2 種做法的話，瀏覽器連讀取資料都要先送 preflight，每個網址都多一次往返。
   - 第 3 種做法不會多送 preflight，已經在 Chromium 156 與 iOS 26.2 模擬器的 Safari 實測。
 - 結論：選 3。
@@ -125,7 +126,7 @@ depends_on: []
 - 前端的 API 版本號從 1 開始，後端接受的最低 API 版本號先設成 0，所以上線這個 plan 時，後端不會拒絕任何前端，前端與後端哪一個先上線都沒有關係。第一次有不相容的 API 修改時，後端才開始拒絕沒有帶 API 版本號的舊版前端。
 - 還開著的舊版頁面不會照 UPDATE-R2 換版，而是像現在這樣換到 `/` 並重新載入。換成這個 plan 的版本之後，才會照 UPDATE-R2。
 - 這個 plan 之前的前端被後端拒絕時，會直接顯示回應的 `message`，所以 `message` 就寫 UPDATE-R4 的「Taigu 已更新到新版，請換頁或重新整理後再試一次。」，新舊前端都能用。
-- 在 `lint-and-test.yaml` 另外加一個 job，比對前端與後端的 API 版本號，不放進現有的 job，因為現有的 job 都跟這項檢查無關。這項檢查要能擋下 PR，所以要把這個 job 加進 `main` 的 ruleset，設成 required status check。等這個 job 通過之後，在 merge 之前先問過開發者再加。
+- 在 `lint-and-test.yaml` 另外加一個 job，比對前端與後端的 API 版本號，不放進現有的 job，因為現有的 job 都跟這項檢查無關。這項檢查要能擋下 PR，所以要把這個 job 加進 `main` 的 ruleset，設成 required status check。這個 job 通過之後、PR merge 之前，先問過開發者，再把它加進 ruleset。
 
 ### 前端
 
@@ -151,12 +152,12 @@ depends_on: []
 - 使用者的操作被拒絕時，`utils/api.ts` 現在就會用 toast 顯示後端回應的 `message`，編輯器也會維持開啟並保留填好的內容（REC-R4），所以大多不用另外寫程式。以下操作失敗時，畫面現在顯示的是前端寫好的錯誤文字，被後端拒絕時要改成顯示後端回應的 `message`：
   - Google 登入與更換綁定的 Google 帳號，包括取得授權網址時（ACCT-R13）。
   - 匯出紀錄（REC-R20）。
-  - 把股票加入或移出自選股。
+  - 把股票加入或移出自選股。現在會同時顯示兩則錯誤 toast：`utils/api.ts` 顯示一則，`Details.tsx` 又顯示一則「關注更新失敗，請稍後再試。」。拿掉 `Details.tsx` 的那一則就好。
   - 在後台標記問題回報（ADMIN-R13）。
 - 一個 request 算不算使用者的操作，要由送出這個 request 的程式指定，不能用 HTTP method 判斷，因為取得 Google 授權網址與匯出紀錄都用 GET。
 - `utils/api.ts` 現在有三個地方各自呼叫 `fetch`：一般的 request、取得 CSRF token 與確認登入狀態。改成都經過同一個函式，由它加上 API 版本號並辨認後端拒絕的回應，之後新增的 request 才不會漏掉。
 - 更新 access token、取得 CSRF token 與記錄使用情況都不是使用者的操作（UPDATE-R4），即使它們用 POST。更新 access token 或取得 CSRF token 被拒絕時，看原本要送的 request 是不是使用者的操作。
-- 只改後端或文件時，service worker 不會有新版，因為同一份前端程式碼每次 build 的結果都相同。用這個 plan 之前的前端實測，在兩個全新的 container 各 build 一次，build 出來的所有檔案內容完全相同。
+- 重新 build 同一份前端程式碼時，service worker 不會有新版，因為每次 build 的結果都相同。用這個 plan 之前的前端實測，在兩個全新的 container 各 build 一次，build 出來的所有檔案內容完全相同。
 - `frontend/public/assets/404.html` 已經用 Wrangler 4 的 `wrangler pages dev` 對一份模擬的 build 實測：`assets/` 底下的檔案不存在時回 404，`Cache-Control` 是 `no-store`；`/records` 仍然回 200 與 `index.html`。實作完之後，要用真正的 build 再測一次。這個檔案不能放進 precache。
 - `service-worker.ts` 對 `CHECK_ACCOUNT_CACHE` 的回覆先留著，並把註解改成可以刪除的時機：後端開始拒絕沒有帶 API 版本號的前端時，跟第一次不相容的 API 修改一起刪除。會送出這個訊息的前端都沒有帶 API 版本號，那時已經不能使用。
 
@@ -186,9 +187,8 @@ PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taig
 
 - `https://taigu.tw/assets/nope.js` 回 404，而且 `Cache-Control` 是 `no-store`。
 - `/records` 這類網址仍然回 200 與 `index.html`。
-- 之後第一個只改後端或文件的 PR merge 完，`https://taigu.tw/service-worker.js` 的內容沒有改變。
 
 ### 手動檢查
 
 - `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2 用新舊兩個 production build 檢查 service worker 的更新，步驟要配合 UPDATE-R1 與 UPDATE-R2 修改。
-- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.3、UPDATE-R2.1、UPDATE-R2.3、UPDATE-R2.7、UPDATE-R2.9、UPDATE-R2.11、UPDATE-R2.12、UPDATE-R4.3、UPDATE-R4.5 與 UPDATE-R4.8 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，因為自動測試的 service worker 是模擬的。也要檢查瀏覽器從 bfcache 還原頁面時，以及 iOS 暫停 PWA、使用者再切回時，前端有沒有收到 `controllerchange`。
+- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.3、UPDATE-R1.6、UPDATE-R2.1、UPDATE-R2.3、UPDATE-R2.7、UPDATE-R2.9、UPDATE-R2.11、UPDATE-R2.12、UPDATE-R4.3、UPDATE-R4.5 與 UPDATE-R4.8 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，因為自動測試的 service worker 是模擬的。也要檢查瀏覽器從 bfcache 還原頁面時，以及 iOS 暫停 PWA、使用者再切回時，前端有沒有收到 `controllerchange`。
