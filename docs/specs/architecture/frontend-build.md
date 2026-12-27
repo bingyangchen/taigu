@@ -41,13 +41,13 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 > 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
-安裝之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版。頁面開著時，前端也會定時請瀏覽器檢查（UPDATE-R1）。
+前端安裝 service worker 之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版。頁面開著時，前端也會定時請瀏覽器檢查（UPDATE-R1）。
 
 Service worker 的檔案裡有 precache 清單，所以前端的任何檔案改變時，service worker 就有新版。只改後端或文件時，build 出來的檔案完全相同，所以沒有新版。
 
 瀏覽器發現新版時，先下載 precache 清單上的所有檔案，全部下載完才啟用新版的 service worker。任何一個檔案下載失敗時，瀏覽器就放棄這次更新，等下一次檢查再重新下載。啟用之後，每次載入整頁時，service worker 都用新版的前端回應，所以瀏覽器載入的一定是完整的一套前端。
 
-新版的 service worker 啟用時，也會立刻接管已經開著的頁面（`controllerchange` 事件）。前端這時記下有新版，再依 UPDATE-R2 與 UPDATE-R4 決定什麼時候重新載入整頁。以下兩種情況要另外注意：
+新版的 service worker 啟用時，也會立刻接管已經開著的頁面（`controllerchange` 事件）。前端這時記下有新版，再依 UPDATE-R2 與 UPDATE-R4 決定什麼時候重新載入整頁。不過 service worker 接管頁面時，頁面不一定是舊版：
 
 - 頁面原本沒有被 service worker 控制時，例如第一次安裝 service worker 時，service worker 接管頁面不算有新版。
 - 使用者直接開啟公開頁面時，頁面本身可能已經是新版，但是前端分辨不出來，所以換頁時仍然會再重新載入一次。
