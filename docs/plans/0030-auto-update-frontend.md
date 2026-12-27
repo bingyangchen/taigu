@@ -80,9 +80,9 @@ depends_on: []
   1. 等瀏覽器在背景下載完新版。
   2. 取消註冊 service worker，再重新載入整頁，直接向 Cloudflare Pages 要目前上線的前端。
 - 取捨：
-  - 用第 1 種做法的話，只要有一個檔案一直下載失敗，瀏覽器裡的前端就會一直是太舊的版本，使用者完全不能用 Taigu。下載正常時，使用者也要等所有檔案（包括 ECharts 與後台）下載完，才看得到頁面。沒有 service worker 的瀏覽器還要另外處理。
+  - 用第 1 種做法的話，只要有一個檔案一直下載失敗，瀏覽器裡的前端就會一直是太舊的版本，使用者完全不能用 Taigu。下載正常時，使用者也要等所有檔案下載完才看得到頁面，連這一頁用不到的 ECharts 與後台也要等。沒有 service worker 的瀏覽器還要另外處理。
   - 用第 2 種做法的話，前端要另外確認連得上 Cloudflare Pages，並避免一直重新載入。
-- 結論：選 2。後端已經拒絕目前的前端，所以一定要能換成新版。
+- 結論：選 2。後端已經拒絕頁面正在執行的前端，所以一定要能換成新版。
 
 ### 使用者的操作被後端拒絕時怎麼處理
 
@@ -168,10 +168,10 @@ depends_on: []
 - 前端被拒絕而換版時（UPDATE-R4），用 `registration.unregister()` 取消註冊 service worker，再重新載入整頁。用 Chrome 159 與 iOS 26.2 模擬器的 Safari 實測，前提是新版有一個檔案一直回 404：
   - 只重新載入時，頁面仍是舊版。
   - 取消註冊之後再重新載入，頁面就是新版，`history.state` 與網址都沒有改變。還開著另一個分頁時也一樣。
-  - 還開著另一個分頁時，前端再註冊一次 service worker，瀏覽器會恢復使用舊版的 service worker（只在 Chrome 測過）。下一次載入整頁時，頁面可能又是舊版，被拒絕之後會再換版一次，直到新版在背景下載完。
-- 取消註冊之前，先向 Cloudflare Pages 要 `/service-worker.js`，確認連得上。這個檔案不在 precache 裡，所以 service worker 不會用 cache 回應。
-- 為了避免一直重新載入，前端因為被拒絕而換版之前，在 sessionStorage 記下來，後端接受任何一個 request 之後就清除。再被拒絕時，如果這筆紀錄還在，就不換版（UPDATE-R4）。
-- 前端呼叫 `location.reload()` 之後，瀏覽器載入新的頁面之前，舊頁面的程式還會繼續執行，而 `Main.tsx` 每次換頁都會送出 `account/me` 與 `account/open-session`。Access token 剛好過期的話，前端就會在重新載入的途中更新 access token，使用者可能因此被登出。所以要在新頁面送出 request 之前就決定要不要換版，決定之後，`utils/api.ts` 不再送出任何 request，還在等回應的 request 得到 401 時也不更新 access token。
+  - 還開著另一個分頁時，前端再註冊一次 service worker，瀏覽器會恢復使用舊版的 service worker（只在 Chrome 測過）。這時頁面沒有被 service worker 控制，但是新版在背景下載完之前，每次載入整頁時，頁面都可能又是舊版，被拒絕之後就再換版一次。
+- 取消註冊之前，先向 Cloudflare Pages 要 `/service-worker.js`，收到成功的回應才算連得上。這個檔案不在 precache 裡，所以 service worker 不會用 cache 回應。這個 request 要加上 `cache: "no-store"`，因為這個檔案的 `Cache-Control` 是 `max-age=14400`，不加的話，只要之前確認過一次，瀏覽器在 4 小時內都會用 HTTP cache 回應，連不上時也會以為連得上（已在 Chrome 159 實測）。
+- 為了避免一直重新載入，前端因為被拒絕而換版之前，先在 sessionStorage 記下這次換版，後端接受任何一個 request 之後就清除這筆紀錄。再被拒絕時，如果這筆紀錄還在，前端就不自動換版，等使用者換頁或點「重試」（UPDATE-R4）。
+- 前端呼叫 `location.reload()` 之後，瀏覽器載入新的頁面之前，舊頁面的程式還會繼續執行，而 `Main.tsx` 每次換頁都會送出 `account/me` 與 `account/open-session`。Access token 剛好過期的話，前端就會在重新載入的途中更新 access token，使用者可能因此被登出。所以使用者換頁時，要在換到的頁面送出任何 request 之前，就決定要不要換版。決定換版之後，`utils/api.ts` 不再送出任何 request，還在等回應的 request 得到 401 時也不更新 access token。
 - 換版時要保留瀏覽紀錄（UPDATE-R2）。頁面已經畫出來時，先讓 router 完成這次換頁，再呼叫 `location.reload()`，不要用 `location.assign()`。用 Chrome 159 實測：
   - `location.reload()` 會保留 `history.state`，所以 `navigateBack` 照常運作，React Router 的 `location.state` 也還在。按上一頁時，瀏覽器回到換頁之前的那一頁，畫面仍是新版。
   - `location.assign()` 會讓 `history.state` 變成 `null`，`navigateBack` 就會換到預設的頁面。按上一頁時，瀏覽器還會從 bfcache 還原舊版的頁面。
@@ -219,4 +219,4 @@ PR 沒有 Cloudflare Pages 的 preview，`wrangler pages dev` 也不包括 `taig
 ### 手動檢查
 
 - `tests/manual/account.md` 的 ACCT-R17.1 與 ACCT-R17.2 用新舊兩個 production build 檢查 service worker 的更新，步驟要配合 UPDATE-R1 與 UPDATE-R2 修改。
-- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.3、UPDATE-R2.1、UPDATE-R2.3、UPDATE-R2.7、UPDATE-R2.9、UPDATE-R4.3 與 UPDATE-R4.5 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，因為自動測試的 service worker 是模擬的。也要檢查瀏覽器從 bfcache 還原頁面時，以及 iOS 暫停 PWA、使用者再切回時，前端有沒有收到 `controllerchange`。
+- UPDATE-R1.1、UPDATE-R1.2、UPDATE-R1.3、UPDATE-R2.1、UPDATE-R2.3、UPDATE-R2.7、UPDATE-R2.9、UPDATE-R4.3、UPDATE-R4.5 與 UPDATE-R4.8 要在實際的瀏覽器（包括 iOS 的 Safari）與安裝成 PWA 的 Taigu 檢查，因為自動測試的 service worker 是模擬的。也要檢查瀏覽器從 bfcache 還原頁面時，以及 iOS 暫停 PWA、使用者再切回時，前端有沒有收到 `controllerchange`。

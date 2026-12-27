@@ -43,15 +43,15 @@ Service worker 的檔案裡有 precache 清單，所以前端的任何檔案改�
 
 瀏覽器發現新版時，先下載 precache 清單上的所有檔案，全部下載完才啟用新版的 service worker。任何一個檔案下載失敗時，瀏覽器就放棄這次更新，等下一次檢查再重新下載。啟用之後，每次載入整頁時，service worker 都用新版的前端回應，所以瀏覽器載入的一定是完整的一套前端。
 
-新版的 service worker 啟用時，也會立刻接管已經開著的頁面（`controllerchange` 事件）。前端這時記下有新版，再依 UPDATE-R2 與 UPDATE-R4 決定什麼時候重新載入整頁。使用者直接開啟公開頁面時，或前端因為被後端拒絕而換版之後，頁面本身可能已經是新版，但是前端分辨不出頁面是不是新版，所以換頁時仍然會再重新載入一次。
+新版的 service worker 啟用時，也會立刻接管已經開著的頁面（`controllerchange` 事件）。前端這時記下有新版，再依 UPDATE-R2 與 UPDATE-R4 決定什麼時候重新載入整頁。頁面原本沒有被 service worker 控制時，例如第一次安裝 service worker，新的 service worker 接管頁面不算有新版。使用者直接開啟公開頁面時，頁面本身可能已經是新版，但是前端分辨不出頁面是不是新版，所以換頁時仍然會再重新載入一次。
 
 > 設計理由：用 service worker 的更新機制發現並下載新版，不由前端自己比對版本、下載檔案，因為瀏覽器本來就會等整套檔案下載完才啟用新版。前端自己做的話，網路很慢時可能只拿到新版的 HTML，JS 還沒下載完，畫面就會空白。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
-後端拒絕太舊的前端，前端要換版時（UPDATE-R4），先確認連得上 Cloudflare Pages，再取消註冊 service worker 並重新載入整頁。這時瀏覽器直接向 Cloudflare Pages 要頁面，所以拿到的一定是目前上線的前端，之後前端再照常安裝 service worker。
+前端因為被後端拒絕而換版時（UPDATE-R4），先確認連得上 Cloudflare Pages，再取消註冊 service worker 並重新載入整頁。這時瀏覽器直接向 Cloudflare Pages 要頁面，所以拿到的一定是目前上線的前端，之後前端再照常安裝 service worker。
 
 > 設計理由：前端被拒絕時，不等瀏覽器在背景下載完新版，因為只要有一個檔案一直下載失敗（例如裝置空間不足，或檔案被公司的網路擋下），瀏覽器裡的前端就會一直是太舊的版本，使用者完全不能用 Taigu。用 Chrome 159 與 iOS 26.2 模擬器的 Safari 實測，取消註冊之後重新載入，瀏覽器會直接向網站要頁面。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
-頁面與 service worker 可能不是同一版。舊版頁面換版之前，由新版的 service worker 控制；使用者從公開頁面開啟 Taigu 時，或前端因為被後端拒絕而換版之後，新版頁面也可能暫時由舊版的 service worker 控制。所以修改頁面與 service worker 之間的訊息時（例如 `CLEAR_ACCOUNT_DATA`），要遵守以下規則：
+頁面與 service worker 可能不是同一版。舊版頁面換版之前，由新版的 service worker 控制；使用者從公開頁面開啟 Taigu 時，新版頁面也可能暫時由舊版的 service worker 控制。所以修改頁面與 service worker 之間的訊息時（例如 `CLEAR_ACCOUNT_DATA`），要遵守以下規則：
 
 - 不改變既有訊息的名稱與回覆的格式。
 - 新增一種訊息時，舊版的 service worker 不認得，也不會回覆，所以頁面沒有收到回覆時也要能照常運作，例如改送既有的訊息。
