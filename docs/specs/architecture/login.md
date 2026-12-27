@@ -133,7 +133,7 @@ sequenceDiagram
   end
 ```
 
-> 設計理由：前端送出 request 之前，不確認控制頁面的 service worker 是不是會 cache API 回應的舊版。新版前端在舊版 service worker 底下執行的情況，只會發生在使用者從 `frontend/src/publicPages.ts` 列的公開頁面開啟 Taigu 時，因為其他網址都由舊版 service worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 service worker 安裝完成為止，因為新版 service worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 service worker 才可能拿前一個帳號的回應來回覆；為了這種情況，前端得一直留著只為舊版 service worker 存在的程式。完整討論見 [0026](../../plans/archive/0026-remove-api-cache.md)。
+> 設計理由：以前的 service worker 會 cache API 的回應，以下稱為舊版 service worker。前端送出 request 之前，不確認控制頁面的是不是舊版 service worker。舊版 service worker 控制新版前端的情況，只會發生在使用者從 `frontend/src/publicPages.ts` 列的公開頁面開啟 Taigu 時，因為其他網址都由舊版 service worker 用它 precache 的舊版前端回應；而且只持續到這次開啟頁面時新版 service worker 安裝完成為止，因為新版 service worker 安裝完就立刻啟用，並接管已經開著的頁面。要在這段時間內，使用者剛好登出、換另一個帳號登入，後端又回應得慢，舊版 service worker 才可能拿前一個帳號的回應來回覆；如果要處理這種情況，前端就得一直留著只為舊版 service worker 存在的程式。完整討論見 [0026](../../plans/archive/0026-remove-api-cache.md)。
 
 ## 分頁儲存與跨分頁協調
 

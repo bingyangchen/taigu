@@ -63,6 +63,8 @@ Build 完成時，把 `index.html` 的內容與所有檔案的檔名算成一個
 
 使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版，有的話就安裝，並由新版的 service worker 立刻接管已經開著的頁面。頁面不會因此重新載入，而是依 UPDATE-R2 換成新版。
 
+上線新版之後，頁面與 service worker 的版本可能不同。新版頁面一開始仍由舊版的 service worker 控制；使用者正在操作的舊版頁面，則可能由新版的 service worker 接管。所以開發者改變頁面與 service worker 之間的訊息時（例如 `CLEAR_ACCOUNT_DATA`），要讓頁面與 service worker 都先支援新舊兩種訊息，下一個版本再刪掉舊的。
+
 新版的 service worker 啟用時，刪除自己沒有用到的所有 cache，所以改名或不再使用某個 cache 時，不用另外寫程式刪除舊的 cache。
 
 > 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
