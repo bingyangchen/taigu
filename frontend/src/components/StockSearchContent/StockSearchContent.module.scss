@@ -72,7 +72,6 @@ $page-header-height: calc(56px + env(safe-area-inset-top));
   }
 }
 
-// Only handles the pointer; the search page or window lays out what is in it.
 .list {
   display: contents;
 }
@@ -148,7 +147,7 @@ $page-header-height: calc(56px + env(safe-area-inset-top));
   }
 }
 
-// The default color is the search surface's own.
+// The default color is the same as the background behind it.
 .skeleton {
   background: var(--color-bg-muted);
 }

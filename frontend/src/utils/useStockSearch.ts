@@ -12,18 +12,12 @@ export type StockList =
   | { status: "ready"; stocks: StockQuote[] }
   | { status: "failed"; failure: FailedLoad };
 
-/**
- * Searches the stocks that match `text` once the user stops typing, and returns null
- * when there is no text to search for (MKT-R16). The stocks always belong to the
- * current text: a change of the text goes back to "loading".
- */
 export function useStockSearch(text: string): StockList | null {
   const keyword = text.trim();
   const list = useStockList(keyword, searchStocks, SEARCH_DELAY_MILLISECONDS);
   return keyword === "" ? null : list;
 }
 
-/** Reads the quotes of the recently picked stocks, the latest first (MKT-R18). */
 export function useRecentStocks(): StockList {
   const [sids] = useState(() => getRecentSids().join(","));
   const list = useStockList(sids, readQuotes, 0);
@@ -46,10 +40,7 @@ async function readQuotes(sids: string): Promise<StockQuote[]> {
   return sids.split(",").flatMap((sid) => sidToQuote[sid] ?? []);
 }
 
-/**
- * Reads the stocks of `query` after `delay`, and nothing for an empty query. `read`
- * must be the same function in every render.
- */
+/** `read` must be the same function in every render. */
 function useStockList(
   query: string,
   read: (query: string) => Promise<StockQuote[]>,
@@ -65,8 +56,6 @@ function useStockList(
 
   const load = useCallback(async (): Promise<void> => {
     const stocks = await read(query).catch(() => "failed" as const);
-
-    // The user may have changed the query while the backend was answering.
     setAnswer((latest) => (latest.query === query ? { query, stocks } : latest));
   }, [query, read]);
 

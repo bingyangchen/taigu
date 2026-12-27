@@ -21,11 +21,7 @@ const LEFT_TRADE_RECORD: TradeRecord = {
   handling_fee: 855,
 };
 
-/**
- * Leaves in the browser the account data that ACCT-R17 lists, where the app keeps it:
- * the trade records and their sync progress in IndexedDB, a favorite in the store,
- * the recently picked stocks in `localStorage`, and a return URL.
- */
+/** Leaves in the browser the account data that ACCT-R17 lists, where the app keeps it. */
 export async function leaveAccountData(store: AppStore): Promise<void> {
   await LocalDatabase.prepareForAccount(TEST_ACCOUNT.id);
   await LocalDatabase.applyTradeRecordSyncResponse({

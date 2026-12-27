@@ -70,7 +70,6 @@ async function search(keyword: string): Promise<void> {
   await screen.findAllByRole("option");
 }
 
-/** Fails one search and returns its 「重試」. */
 async function failSearch(keyword: string): Promise<HTMLElement> {
   sendRequest.mockRejectedValueOnce(new Error());
   await user.type(searchInput(), keyword);
@@ -155,8 +154,6 @@ describe("dialog", () => {
   });
 
   test("does not open a result of the previous keyword", async () => {
-    // A quick Enter after typing would otherwise open a stock that does not match what
-    // the user typed.
     const { onSelectStock } = renderSearch("dialog");
     await search("233");
     await user.type(searchInput(), "2");

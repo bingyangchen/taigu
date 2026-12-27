@@ -47,8 +47,6 @@ interface Props {
 
 interface PickerState {
   searchKeyword: string;
-
-  /** Null until the user moves the highlight away from where the list opens with it. */
   movedIndex: number | null;
   isFocused: boolean;
   isOpen: boolean;
@@ -86,9 +84,6 @@ export default function StockPicker(props: Props) {
   const reportedPendingKeywordRef = useRef("");
   const baseId = useId();
   const messageId = `${baseId}-message`;
-
-  // The response with the stock's name and the callbacks that run after a commit read
-  // the props and state of the latest render.
   const latestRenderRef = useLatestRef({ props, state });
 
   const focus = useCallback((): void => {
@@ -162,7 +157,6 @@ export default function StockPicker(props: Props) {
     !state.isListDismissed &&
     (search !== null || suggestedOptions.length > 0);
 
-  // The search results highlight the first stock for Enter (MKT-R20).
   const defaultIndex = resultOptions.length > 0 ? 0 : -1;
   const highlightedIndex = isListVisible ? (state.movedIndex ?? defaultIndex) : -1;
   const getOptionId = (index: number): string => `${baseId}-option-${index}`;
@@ -205,7 +199,6 @@ export default function StockPicker(props: Props) {
   };
 
   const handleBlur = (event: FocusEvent<HTMLDivElement>): void => {
-    // The search goes on while the focus is on the 「重試」 below the input (MKT-R20).
     if (event.currentTarget.contains(event.relatedTarget)) return;
     blurTimerRef.current = setTimeout(() => {
       setState((previous) => {
@@ -326,8 +319,6 @@ export default function StockPicker(props: Props) {
     if (search.status === "failed") {
       const retry = (): void => {
         search.failure.retry();
-
-        // The button goes away, and the panel closes when the focus leaves the field.
         inputRef.current?.focus();
       };
       return (

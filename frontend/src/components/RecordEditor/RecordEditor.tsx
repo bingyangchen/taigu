@@ -591,7 +591,6 @@ interface RecordEditorFrameProps {
   children: React.ReactNode;
 }
 
-/** A list is open only while the focus is in its field, so Escape is meant for the list. */
 function hasOpenList(event: KeyboardEvent): boolean {
   if (!(event.target instanceof Element)) return false;
   const editor = event.target.closest('[role="dialog"]');

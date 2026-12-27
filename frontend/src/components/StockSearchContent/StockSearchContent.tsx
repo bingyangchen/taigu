@@ -43,7 +43,7 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
 
   // The dialog highlights the first stock so that Enter opens it at once. The page
   // waits for an arrow key, because a highlighted row on a touch screen looks like a
-  // tap that got stuck. `movedIndex` is null until the user moves the highlight.
+  // tap that got stuck.
   const [movedIndex, setMovedIndex] = useState<number | null>(null);
   const defaultIndex = variant === "dialog" && stocks.length > 0 ? 0 : -1;
   const highlightedIndex = movedIndex ?? defaultIndex;
@@ -51,9 +51,6 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   const getOptionId = (index: number): string => `${optionIdPrefix}-${index}`;
   const scrollIntoViewAfterCommit = useScrollIntoViewAfterCommit();
 
-  // The skeleton first stands for the recently picked stocks. The dialog is as tall as
-  // its rows, so it keeps their number while it searches. The page searches with a few
-  // rows, which brings a page the user scrolled back to the top.
   const [skeletonRowCount, setSkeletonRowCount] = useState(
     () => getRecentSids().length || DEFAULT_SKELETON_ROW_COUNT,
   );
@@ -92,9 +89,8 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   const listRef = useRef<HTMLDivElement>(null);
 
   const handleRetry = (retry: () => void): void => {
-    // 「重試」 goes away once it is pressed, and the keys that pick a stock work from
-    // the search box. A tap never focuses the button (see `onMouseDown` below), so it
-    // does not open a phone's keyboard.
+    // A tap never focuses the button (see `onMouseDown` below), so it does not open a
+    // phone's keyboard.
     if (listRef.current?.contains(document.activeElement)) {
       searchInputRef.current?.focus();
     }
@@ -116,6 +112,9 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
         setSearchKeyword(keyword);
         setMovedIndex(null);
         if (list.status !== "loading") {
+          // The dialog is as tall as its rows, so it keeps their number while it
+          // searches. The page searches with a few rows, which brings a page the user
+          // scrolled back to the top.
           const keptRowCount = variant === "dialog" ? stocks.length : 0;
           setSkeletonRowCount(keptRowCount || DEFAULT_SKELETON_ROW_COUNT);
         }
@@ -245,7 +244,6 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   );
 }
 
-/** Each row is as tall as a stock's, so the dialog keeps its height. */
 function SkeletonRows({ count }: { count: number }) {
   return (
     <div className={styles.result}>

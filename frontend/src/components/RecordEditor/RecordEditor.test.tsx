@@ -239,7 +239,6 @@ function advance(milliseconds: number): void {
   });
 }
 
-/** Types a stock ID that the search fails for, until `recover` is called. */
 async function failStockSearch(): Promise<{ recover: () => void }> {
   const answer = sendRequest.getMockImplementation();
   let isReachable = false;
