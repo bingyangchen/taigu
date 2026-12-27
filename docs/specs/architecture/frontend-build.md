@@ -10,7 +10,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 ### 支援的瀏覽器
 
-前端的 build target 寫在 `vite.config.ts`，是 Chrome 111、Edge 111、Firefox 114、Safari 16.4 與 iOS 16.4 以上的瀏覽器，跟 Vite 8 預設的 build target 相同，所以只能升到 iOS 15 的 iPhone（例如 iPhone 6s、iPhone 7）可能無法使用 Taigu。
+前端支援的瀏覽器版本寫在 `vite.config.ts` 的 `browserToMinVersion`，也是前端的 build target。iOS 最低要 16.4，所以只能升到 iOS 15 的 iPhone（例如 iPhone 6s、iPhone 7）可能無法使用 Taigu。
 
 > 設計理由：不加上 `@vitejs/plugin-legacy` 支援更舊的瀏覽器，因為它會另外產生附 polyfill 的 bundle，service worker 也要多 precache 這一份。完整討論見 [0010](../../plans/archive/0010-frontend-vite-migration.md)。
 
@@ -47,7 +47,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 影片（`.mp4`）不進 precache，service worker 也不 cache 影片，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案。影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
 
-字型檔（`.woff2`）不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成 118 個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
+字型檔（`.woff2`）不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成很多個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
 
 > 設計理由：不把字型檔放進 precache，因為 precache 會在安裝 service worker 時下載全部 118 個字型檔，共約 17 MB，瀏覽器就不能再依 `unicode-range` 只下載頁面用到的字型檔。後台的 chunk 為了避免舊版頁面載入失敗而留在 precache（見「後台的 Chunk」），但字型檔不必留在 precache，因為字型套件升版之後，舊版頁面要求的舊字型檔即使已經不在 Cloudflare Pages 上，也只是這些舊字型檔涵蓋的字改用系統字型顯示。
 

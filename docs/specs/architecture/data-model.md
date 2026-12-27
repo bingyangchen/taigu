@@ -33,12 +33,8 @@
 
 - `revision` 在同一位使用者的同一種資料裡從 1 開始遞增。
 - 使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄；證券改名時，後端也替這檔證券的交易紀錄記 `upsert`（MKT-R10）。
-- 每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但保留每位使用者最新的一筆。
+- 每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但每位使用者的每一種資料，都留下最新的一筆變動紀錄。
 
 ## 使用紀錄
 
 使用紀錄（USAGE-R1）存在 `daily_activity` table。`platform` 欄位是 `null` 的使用紀錄，都是 2026-10-25（含）以前記下的：當時還有使用者開著不會帶 `platform` 參數的舊版前端，後端仍會記下舊版前端送來的使用紀錄。所以在 2026-10-25（含）以前，同一位使用者同一天可能同時有 `platform` 有值與 `platform` 是 `null` 的紀錄。
-
-## 訂閱狀態
-
-各訂閱狀態的人數（ADMIN-R10）讀的是 `BillingProfile` 記下的 `subscription_status` 與 `cancel_at_period_end`；沒有 `BillingProfile` 的使用者，就是 ADMIN-R10 所說還沒記下訂閱狀態的使用者。

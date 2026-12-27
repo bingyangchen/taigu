@@ -37,7 +37,7 @@ sequenceDiagram
   B->>S: 使用最新 cookie 與重新組合的 CSRF header 重送原 request
 ```
 
-登入狀態檢查只驗證 access token，不讀取完整帳號資料，也不占用帳號資料讀取的 rate limit。
+圖上「確認目前登入狀態」的 request（`account/me?check_session=1`）只確認 access token 有沒有效，後端不回傳帳號資料，也不計入讀取帳號資料的 rate limit。
 
 ## CSRF 失敗與重試
 
@@ -59,19 +59,9 @@ flowchart TD
 
 ## 開啟要登入才能使用的頁面時確認登入狀態
 
-ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底下。前端用這個 route 的 loader 讀取帳號資料，確認登入狀態，loader 結束之後才畫出頁面，等待期間的畫面依 ACCT-R18。這個 loader 是 `frontend/src/utils/loginCheck.ts` 的 `requireLogin`。
-
-前端依讀取帳號資料的結果處理：
-
-- 讀到帳號資料時，依 ACCT-R18 等頁面程式下載完，再畫出頁面。
-- 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁。前端用 `replace` 換頁，所以使用者之後按上一頁時，瀏覽器不會再開啟這個要登入的頁面。
-- 因為其他原因讀不到帳號資料時，前端不畫出頁面，依 ACCT-R18 顯示「無法連上 Taigu」這類畫面與「重試」按鈕。
+要登入才能使用的頁面（見 ACCT-R3）都放在同一個 layout route 底下，新增這種頁面時也要放在這裡。這個 route 的 loader（`frontend/src/utils/loginCheck.ts` 的 `requireLogin`）依 ACCT-R18 讀取帳號資料並下載頁面程式，loader 結束之後，前端才畫出頁面。
 
 > 設計理由：頁面程式由這個 loader 下載，不用 React Router 的 lazy route，因為用 React Router 7.18.7 實測，lazy route 在 loader 確認登入之前就開始下載，沒登入的訪客也會下載；下載失敗時，React Router 直接顯示錯誤頁面，前端沒辦法依 ACCT-R18 顯示「重試」。
-
-瀏覽器保存的帳號資料（見 ACCT-R17）還沒清除完時，前端不會往下做。開始確認登入狀態之前就沒有清除完的話，前端先清除完，才讀取帳號資料；後端這次回 401 的話，前端也先清除完，才換到歡迎頁。Service worker 沒有回覆清除完成時（見「Service Worker 與帳號資料」），前端就無法清除完，依 ACCT-R18 算失敗。
-
-前端依 `Api` 在 `fetch` 本身失敗時丟出的 `ConnectionError` 判斷 ACCT-R18 的「連不上後端」，後端回了表示錯誤的 status code 時不算。
 
 使用者沒有網路時開啟 Taigu，要靠 service worker 與 precache 才看得到 ACCT-R18 的畫面。瀏覽器還沒有安裝 service worker（例如使用者從來沒有登入過），或已經清掉 service worker 與 precache（例如 Safari 清除網站資料）時，使用者會看到瀏覽器自己的離線頁面。
 
@@ -201,6 +191,8 @@ Google 帶回的 `error` 只由前端處理，不會送到後端。使用者在 
 
 ## 後台的權限檢查
 
-後端把後台的 endpoint 都放在 `/api/admin/` 底下，由 `api-server/main/admin_console/` 這個 app 處理，每支 endpoint 都用同一個權限檢查：先確認登入狀態，沒有登入時跟其他需要登入的 endpoint 一樣回 401（見 ACCT-R4），前端照常更新 access token 再重送；已經登入但不是 superuser 時回 404。會修改資料的 endpoint 先確認是不是 superuser，再檢查 CSRF token，所以不是 superuser 的 request 沒帶 CSRF token 時也回 404，不會因為 CSRF 檢查失敗而回 403。
+後端把後台的 endpoint 都放在 `/api/admin/` 底下，由 `api-server/main/admin_console/` 這個 app 處理。每支 endpoint 都先用 `require_login` 確認登入狀態，再用 `require_superuser` 確認使用者是不是 superuser，所以 access token 過期時後端回 401，前端照常更新 access token，再重送原本的 request。
+
+會修改資料的 endpoint 要加上 `csrf_exempt`，跳過 middleware 的 CSRF 檢查，改在 `require_superuser` 之後用 `csrf_protect` 檢查。Middleware 的檢查比 `require_superuser` 早執行，如果留著，使用者不是 superuser、request 又沒帶 CSRF token 時，後端會回 403，而不是 ADMIN-R1 規定的 404。
 
 使用者是不是 superuser，記在 `User` 從 Django 的 `AbstractUser` 繼承的 `is_superuser` 欄位，由開發者照 ADMIN-R2 設定。`me` 的回應帶有 `is_superuser`，前端用它決定要不要顯示後台的入口與頁面。

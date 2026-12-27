@@ -40,7 +40,7 @@ Prod 的前端與後端屬於不同的 origin，所以 reverse-proxy 自己回�
 
 一次可以查詢好幾檔股票的 endpoint，如果替每檔股票回傳很多資料，後端就限制一次能查幾檔，例如 `stock-memo/company-info`。
 
-交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的列表 endpoint 都會回傳使用者的全部資料。後端用 `StreamingHttpResponse` 邊從資料庫讀取邊回傳，不先把全部資料載入記憶體，所以不論使用者存了多少資料，讀取一次用到的記憶體都差不多。後端也只讀出需要的欄位，因為替每一筆資料建立 model instance 會多用很多 CPU 時間。新增會回傳使用者全部資料的 endpoint 時也要這樣做。
+交易紀錄、現金股利紀錄、買賣計畫與手續費折讓的列表 endpoint 都會回傳使用者的全部資料。後端用 `api-server/main/core/streaming.py` 的 `stream_json_list` 邊從資料庫讀取邊回傳，不先把全部資料載入記憶體，所以不論使用者存了多少資料，讀取一次用到的記憶體都差不多。後端也只讀出需要的欄位，因為替每一筆資料建立 model instance 會多用很多 CPU 時間。新增會回傳使用者全部資料的 endpoint 時也要這樣做。
 
 Reverse-proxy 要先把後端的回應收下來，再慢慢傳給使用者，這也是 nginx 的預設行為（`proxy_buffering on`）。如果改了 nginx 的設定，或在後端的回應加上 `X-Accel-Buffering: no`，因而關掉這個行為，使用者的網路很慢時，後端的 worker 就要等使用者收完整份列表，才能處理下一個 request。
 

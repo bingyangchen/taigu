@@ -4,14 +4,22 @@
 
 ### 捲動容器
 
-窄版的 `Main`（編輯頁與搜尋頁以外的頁面）與 `Settings` 用整頁捲動：前端在窄版替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。寬版的捲動容器是 `Main` 的 `<main>`，不過可用寬度至少 960px 時，捲動容器改成側邊欄旁的內容區。頁面自己的捲動容器（標了 `data-page-scroll` 的元素，例如歷史紀錄頁的列表）什麼時候捲動由各頁的樣式決定，不捲動時樣式讓它的 `overflow-y` 維持 `visible`，`Main.tsx` 依這個值判斷要不要把它當成捲動容器。
+`Main` 的捲動容器隨可用畫面改變：
+
+- 窄版：整頁捲動，但編輯頁與搜尋頁例外。
+- 寬版，可用寬度不到 960px：`Main` 的 `<main>`。
+- 寬版，可用寬度至少 960px：側邊欄旁的內容區。
+
+`Settings` 在窄版也用整頁捲動。整頁捲動時，前端替 `body` 加上 `main-page-document-scroll` 或 `settings-page-document-scroll`，可用畫面跨過窄版與寬版的分界時，前端也跟著加上或拿掉這兩個 class。
+
+`Main` 底下的頁面有自己的捲動容器時（例如歷史紀錄頁的列表），要在那個元素標上 `data-page-scroll`，前端才會記住並恢復那個元素的捲動位置。那個元素不捲動時，樣式要讓它的 `overflow-y` 維持 `visible`，因為前端依這個值判斷那個元素現在能不能捲動。
 
 ### 窄版 `body` 的背景色
 
 窄版的 `Main`（編輯頁與搜尋頁以外的頁面）依頁面的背景色設定 `body` 的背景色，因為加到主畫面的網頁 App 的狀態列顯示的是 `body` 的背景色，不是 `theme-color`，也不是頁面外框元素的背景色（在 iOS 26.2 模擬器實測）。新增 `Main` 底下的頁面時，要依頁面的背景色做以下的事，狀態列才會和頁面同色：
 
 - 背景是 `--color-bg-page` 的頁面：把頁面加進 `Main.tsx` 的 `shouldUseWhiteMobileShell`。
-- 背景是 `--color-bg-surface` 的頁面（目前只有收益分析頁）：把頁面加進 `Main.tsx` 的 `shouldUseSurfaceMobileShell`。
+- 背景是 `--color-bg-surface` 的頁面：把頁面加進 `Main.tsx` 的 `shouldUseSurfaceMobileShell`。
 - 背景跟窄版儀表板用同一個漸層的頁面：不用修改，因為 `body` 的背景色預設就會隨著捲動進度，從漸層頂端的顏色漸漸變成底端的顏色。
 - 背景是其他顏色的頁面：在 `Main.tsx` 與 `_global.scss` 新增對應的 class。
 
