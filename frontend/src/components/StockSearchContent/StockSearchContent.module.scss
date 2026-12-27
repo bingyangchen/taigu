@@ -60,7 +60,7 @@ $page-header-height: calc(56px + env(safe-area-inset-top));
     }
   }
 
-  & > .result {
+  & > .list > .result {
     flex: 1;
     padding: var(--space-050) 0 calc(var(--space-300) + env(safe-area-inset-bottom));
 
@@ -70,6 +70,11 @@ $page-header-height: calc(56px + env(safe-area-inset-top));
       scroll-margin-top: $page-header-height;
     }
   }
+}
+
+// Only handles the pointer; the search page or window lays out what is in it.
+.list {
+  display: contents;
 }
 
 .result {

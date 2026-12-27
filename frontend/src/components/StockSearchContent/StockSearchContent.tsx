@@ -1,6 +1,5 @@
 import {
   type KeyboardEvent,
-  type MouseEvent,
   type MouseEventHandler,
   type ReactElement,
   useId,
@@ -87,13 +86,13 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   };
 
   const searchInputRef = useRef<SearchKeywordInputHandle>(null);
-  const noticeRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const handleRetry = (retry: () => void): void => {
     // 「重試」 goes away once it is pressed, and the keys that pick a stock work from
-    // the search box. Only a key press has the focus on the button (see keepFocus), so
-    // a tap does not open a phone's keyboard.
-    if (noticeRef.current?.contains(document.activeElement)) {
+    // the search box. A tap never focuses the button (see `onMouseDown` below), so it
+    // does not open a phone's keyboard.
+    if (listRef.current?.contains(document.activeElement)) {
       searchInputRef.current?.focus();
     }
     retry();
@@ -128,7 +127,6 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
       className={styles.result}
       role="listbox"
       aria-label="搜尋結果"
-      onMouseDown={keepFocus}
     >
       {stocks.map((quote, index) => {
         return (
@@ -173,7 +171,7 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
     </div>
   );
 
-  const renderList = (): ReactElement | null => {
+  const renderListContent = (): ReactElement | null => {
     if (list.status === "loading") return <SkeletonRows count={skeletonRowCount} />;
     if (stocks.length > 0) return renderStocks();
     let notice: ReactElement;
@@ -206,12 +204,20 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
         />
       );
     } else return null;
-    return (
-      <div ref={noticeRef} className={styles.notice} onMouseDown={keepFocus}>
-        {notice}
-      </div>
-    );
+    return <div className={styles.notice}>{notice}</div>;
   };
+
+  const listContent = renderListContent();
+  const listElement = listContent && (
+    <div
+      ref={listRef}
+      className={styles.list}
+      // Keeps the focus in the search box, where the arrow keys and Enter work.
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      {listContent}
+    </div>
+  );
 
   if (variant === "page") {
     return (
@@ -222,7 +228,7 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
           </RoundButton>
           <div className={styles.page_search_input_outer}>{searchInput}</div>
         </header>
-        {renderList()}
+        {listElement}
       </section>
     );
   }
@@ -230,14 +236,9 @@ export default function StockSearchContent({ variant, onClose, onSelectStock }: 
   return (
     <div className={styles.dialog}>
       <div className={styles.search_input_outer}>{searchInput}</div>
-      {renderList()}
+      {listElement}
     </div>
   );
-}
-
-/** Keeps the focus in the search box, where the arrow keys and Enter work. */
-function keepFocus(event: MouseEvent): void {
-  event.preventDefault();
 }
 
 /** Each row is as tall as a stock's, so the dialog keeps its height. */

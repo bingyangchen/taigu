@@ -7,6 +7,7 @@ import { makeStockInfo } from "../../testing/stockInfo";
 import { DESKTOP, mockViewport } from "../../testing/viewport";
 import Api from "../../utils/api";
 import { addRecentSid, getRecentSids } from "../../utils/recentStocks";
+import skeletonStyles from "../Skeleton/Skeleton.module.scss";
 import StockSearchContent from "./StockSearchContent";
 
 vi.mock("../../utils/api", () => ({ default: { sendRequest: vi.fn() } }));
@@ -213,6 +214,19 @@ describe("dialog", () => {
       target: screen.getByRole("option", { name: /精英/ }),
     });
     expect(searchInput()).toHaveFocus();
+  });
+
+  test("keeps the focus in the search box when the pointer presses a skeleton", async () => {
+    const { onSelectStock } = renderSearch("dialog");
+    await user.type(searchInput(), "233");
+    const skeleton = document.querySelector(`.${skeletonStyles.skeleton}`);
+    await user.click(skeleton as Element);
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+    });
+    await screen.findAllByRole("option");
+    await user.keyboard("{Enter}");
+    expect(onSelectStock).toHaveBeenCalledWith("2330");
   });
 
   test.each([
