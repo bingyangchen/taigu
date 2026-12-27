@@ -33,8 +33,6 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 
 視窗（`Modal`）與 bottom sheet 開啟時，前端會在瀏覽紀錄加上一筆，讓使用者按上一頁時不會離開頁面。使用者按上一頁時，前端會執行視窗取消按鈕的動作；如果開著的是 bottom sheet，則和使用者點它外面的地方一樣處理。如果視窗或 bottom sheet 沒有因此關閉（例如編輯器先顯示「捨棄變更？」），前端就再加一筆，讓使用者再按一次上一頁時也不會離開頁面。
 
-視窗的取消按鈕停用時，使用者按上一頁、按 Escape 鍵或點視窗外面，視窗都不會關閉。
-
 有些確認視窗開在編輯器、bottom sheet 或編輯頁上方，例如「捨棄變更？」與從編輯器開啟的刪除確認視窗。這種確認視窗（`manageHistory={false}` 的 `Modal`）不加瀏覽紀錄，改用 React Router 的 `useBlocker` 攔下上一頁：
 
 - 使用者按上一頁時，React Router 先恢復原本的網址，前端再執行確認視窗取消按鈕的動作，所以下面的編輯器、bottom sheet 或頁面不受影響。
@@ -46,7 +44,7 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 
 ### 額度不足時關閉的視窗
 
-後端回額度不足時，前端在沒有設定 `staysOpenOnQuotaExceeded` 的視窗裡，先關掉最先開啟的那一個，再顯示 `PlanUpsellModal`（見 BILL-R9）。紀錄編輯器共用的 `RecordEditorFrame` 設定了 `staysOpenOnQuotaExceeded`，所以編輯器不會關閉（REC-R7、PLAN-R5）。使用者在 `PlanUpsellModal` 點「查看 Standard 方案」時，前端關掉所有視窗，再換到方案頁，編輯器這時不顯示「捨棄變更？」。
+後端回額度不足時，前端在沒有設定 `staysOpenOnQuotaExceeded` 的視窗裡，先關掉最先開啟的那一個，再顯示 `PlanUpsellModal`（見 BILL-R9）。紀錄編輯器共用的 `RecordEditorFrame` 設定了 `staysOpenOnQuotaExceeded`，所以編輯器不會關閉（REC-R7、PLAN-R5）。
 
 ## 圖表
 

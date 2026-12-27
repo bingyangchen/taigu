@@ -39,7 +39,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 `vite-plugin-pwa` 把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，影片與字型檔除外。
 
-影片（`.mp4`）不進 precache，service worker 也不 cache 影片，瀏覽器每次都從網路取得，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案。影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
+影片（`.mp4`）不進 precache，service worker 也不 cache 影片，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案。影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
 
 字型檔（`.woff2`）不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成 118 個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
 
@@ -51,12 +51,6 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 > 設計理由：後台的 chunk 不排除在 precache 之外，因為 service worker 用 cache 裡的舊版 `index.html` 回應頁面載入，排除的話，前端每次上線新版之後，舊版頁面要求的舊版後台 chunk 已經不在 Cloudflare Pages 上，後台會載入失敗。完整討論見 [0004](../../plans/archive/0004-admin-console.md)。
 
-### 不 Cache API 的回應
-
-Service worker 只 cache 靜態檔案。
-
-> 設計理由：Service worker 不 cache 任何後端 API 的回應，否則前端寫入資料之後，cache 裡仍是寫入之前的回應。完整討論見 [0026](../../plans/archive/0026-remove-api-cache.md)。
-
 ## 公開頁面的 Prerender
 
 `npm run build` 完成後，`postbuild` 執行 `frontend/scripts/prerender.mjs`，用 Vite 的 SSR build 把 `frontend/src/prerender.tsx` build 成在 Node 執行的程式，再用 `renderToString` 產生 `/welcome`、`/privacy-policy`、`/terms-of-service` 三個頁面的內容與 head tag，寫進 `index.html` 的副本，存成 `welcome.html` 這類 HTML 檔。Cloudflare Pages 直接用這些檔案回應這三個網址，其他網址都回 `index.html`（使用者看到的結果見 PUB-R7）。
@@ -66,12 +60,6 @@ Service worker 只 cache 靜態檔案。
 > 設計理由：Prerender 用 Vite 的 SSR build 產生 HTML，不用 headless Chrome 擷取 build 出來的頁面，因為 SSR build 與 client build 用同一份 Vite 設定，產生的 class name 與 asset 的網址都相同，而且 build 時不用安裝 Chrome。完整討論見 [0010](../../plans/archive/0010-frontend-vite-migration.md)。
 
 這三個頁面在 Node 裡 render，所以頁面與它們 import 的模組在載入與 render 時，都不能讀取 `window`、`localStorage`、IndexedDB 這類只有瀏覽器才有的 API，讀取時 `npm run build` 會失敗。
-
-### 前端接手 Prerender 的 HTML
-
-前端用 `createRoot` render，JavaScript 載入之後重新 render 整頁，取代 prerender 產生的 DOM。
-
-> 設計理由：不用 `hydrateRoot` 沿用 prerender 的 DOM，因為 hydrate 時，prerender 產生的 HTML 與前端在瀏覽器裡第一次 render 的結果要完全相同，而頁面裡有會隨時間改變的內容，例如頁尾用 `new Date().getFullYear()` 算出的年份，跨年之後，build 時算出的年份就與前端算出的不同。代價是前端重新 render 時，歡迎頁已經播過的進場動畫會再播一次。完整討論見 [0010](../../plans/archive/0010-frontend-vite-migration.md)。
 
 ## 頁面的 Head
 

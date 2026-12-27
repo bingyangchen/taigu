@@ -27,6 +27,11 @@ window.addEventListener("storage", (event) => {
 removeStaticPageMeta();
 listenForInstallPrompt();
 
+// Not `hydrateRoot`, though public pages arrive as prerendered HTML. Hydrating needs the
+// first render to match that HTML exactly, and some content changes with time, such as
+// the year in the footer, which would differ from the build's after New Year. The cost is
+// that the welcome page's entrance animations play again. Full discussion in
+// docs/plans/archive/0010-frontend-vite-migration.md.
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 
 root.render(

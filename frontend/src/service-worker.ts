@@ -38,6 +38,10 @@ registerRoute(({ request, url }) => {
   return isNavigate && !isApiRoute && !isAsset && !isPrerendered;
 }, createHandlerBoundToURL("/index.html"));
 
+// Only static files are cached. A cached API response would still hold the old data after
+// the frontend writes something. Full discussion in
+// docs/plans/archive/0026-remove-api-cache.md.
+
 // Videos are not cached (architecture/frontend-build.md「Precache 的檔案」).
 const IMAGE_CACHE_NAME = "images";
 registerRoute(

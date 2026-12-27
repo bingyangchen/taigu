@@ -57,23 +57,14 @@ flowchart TD
   result -->|成功| done
 ```
 
-## 更換綁定的 Google 帳號時替換 Refresh Token Family
-
-更換綁定的 Google 帳號時，後端在同一個資料庫 transaction 內更新帳號資料、撤銷目前 refresh token 的舊 family，並建立新的 family。其他瀏覽器的 family 不變，access token 的驗證方式也不變。
-
-> 設計理由：後端在更換綁定的 Google 帳號時建立新的 family，所以舊 family 的 refresh token 之後再被使用時，後端只撤銷已作廢的舊 family，不會連帶撤銷新 family 的 refresh token。完整討論見 [0005](../../plans/archive/0005-login-account-fixes.md)。
-
 ## 開啟要登入才能使用的頁面時確認登入狀態
 
-ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底下，前端用這個 route 的 loader（`frontend/src/utils/loginCheck.ts` 的 `requireLogin`）讀取帳號資料，確認登入狀態，等 loader 結束之後才畫出底下的頁面。等待期間的畫面依以下規則決定：
-
-- 整頁載入時，例如開啟 Taigu 或重新整理頁面，畫面顯示 `LoadingScreen`，沒有網路或連不上後端時依 ACCT-R18 顯示。之後換成頁面自己顯示的 `LoadingScreen` 時，例如儀表板讀取交易紀錄時，前端讓 `LoadingScreen` 的動畫從原本的進度接著播放。
-- 從登入頁、歡迎頁這類不需要登入的頁面換過來時，畫面也顯示 `LoadingScreen`，沒有網路或連不上後端時依 ACCT-R18 顯示。
+ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底下，前端用這個 route 的 loader（`frontend/src/utils/loginCheck.ts` 的 `requireLogin`）讀取帳號資料，確認登入狀態，等 loader 結束之後才畫出底下的頁面。等待期間的畫面依 ACCT-R18。
 
 前端依讀取帳號資料的結果處理：
 
 - 讀到帳號資料時，依 ACCT-R18 等頁面程式下載完，再畫出頁面。
-- 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，並且取代瀏覽紀錄裡原本開啟的網址，所以使用者按上一頁時不會再開啟那個頁面。
+- 後端回 401 時，前端依 ACCT-R5 把畫面換到歡迎頁，使用者按上一頁時不會再開啟原本的頁面，否則又會被換到歡迎頁。
 - 其他失敗時，前端不畫出頁面，依 ACCT-R18 顯示失敗的畫面與「重試」。
 
 > 設計理由：頁面程式由這個 loader 下載，不用 React Router 的 lazy route，因為用 React Router 7.18.7 實測，lazy route 在 loader 確認登入之前就開始下載，沒登入的訪客也會下載；下載失敗時，React Router 直接顯示錯誤頁面，前端沒辦法依 ACCT-R18 顯示「重試」。
@@ -83,12 +74,6 @@ ACCT-R3 裡要登入才能使用的頁面，都放在同一個 layout route 底�
 前端依 `Api` 在 `fetch` 本身失敗時丟出的 `ConnectionError` 判斷 ACCT-R18 的「連不上後端」，後端回了表示錯誤的 status code 時不算。
 
 使用者沒有網路時開啟 Taigu，要靠 service worker 與 precache 才看得到 ACCT-R18 的畫面。瀏覽器還沒有安裝 service worker（例如使用者從來沒有登入過），或已經清掉 service worker 與 precache（例如 Safari 清除網站資料）時，使用者會看到瀏覽器自己的離線頁面。
-
-### 換頁時不重新確認登入狀態
-
-使用者在要登入才能使用的頁面之間切換時，前端不會重新執行 layout route 的 loader。
-
-> 設計理由：使用者已經在要登入才能使用的頁面裡時，頁面送出的 request 收到 401，前端就會依 ACCT-R5 處理登入失效，所以換頁時再執行 loader 只會讓每次換頁多等一次 request。
 
 ### 頁面使用 Loader 讀到的帳號資料
 

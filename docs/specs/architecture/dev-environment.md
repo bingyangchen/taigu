@@ -40,7 +40,7 @@ Dev 環境的登入頁多一個按鈕，不經過 Google 授權，直接登入�
 
 這個登入方式只能存在於 dev 環境，前端與後端各自擋一次：
 
-- 後端的 `POST /api/account/dev-login` 只在 `ENV` 是 `dev` 時處理 request，其他環境一律回 404，這個檢查在 CSRF 檢查之前執行，所以沒有 CSRF token 的 request 也得到 404。這是唯一的安全邊界：任何人都能直接對 prod 的後端送 request，不會經過前端。
+- 後端的 `POST /api/account/dev-login` 只在 `ENV` 是 `dev` 時處理 request，其他環境一律回 404。這是唯一的安全邊界：任何人都能直接對 prod 的後端送 request，不會經過前端。
 - 前端只在 `import.meta.env.DEV` 是 true 時 render 這個按鈕。Prod 的前端由 Cloudflare Pages 用 `vite build` 產生，這個值在 build 時就是 false，按鈕的程式碼不會進到 prod 的 bundle。
 
 > 設計理由：前端不用 `Env` 判斷網域是不是 `local.taigu.tw` 來決定顯示按鈕，因為那是執行時的判斷，按鈕的程式碼仍會進到 prod 的 bundle，讓人從 bundle 看到這個 endpoint。
