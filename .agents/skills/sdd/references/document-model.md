@@ -35,16 +35,20 @@ Plan 或 change 的分支上，spec 可能寫了還沒上線的行為。這些�
 以下內容寫在別的地方：
 
 - 行為的需求，寫在能力的 spec。
-- 技術選擇，寫在 `architecture.md`。
+- 技術選擇，寫在 `architecture/` 底下的文件。
 - 功能的時程，寫在 `roadmap.md`。
 
 ### `docs/specs/architecture.md`
 
-放目前的技術架構，並附上設計理由：
+只放以下內容：
 
-- 服務、部署與 data model。
-- 其他技術決策、限制與機制，以及它們依據的實測行為。有些要改寫在程式碼註解裡，怎麼區分見 `references/spec-conventions.md`「技術決策、限制與機制寫在哪裡」。
+- 服務圖。
+- 「各主題的技術文件」表，列出 `architecture/` 底下的每份文件。
 - 「能力與網址對照」表。
+
+### `docs/specs/architecture/<topic>.md`
+
+放一個技術主題目前的結構、決策、限制與機制，並附上設計理由與它們依據的實測行為。哪些內容寫在這裡、哪些寫在程式碼註解，以及要寫進哪一份文件，見 `references/spec-conventions.md`「技術決策、限制與機制寫在哪裡」。
 
 以下內容寫在別的地方：
 
@@ -73,7 +77,7 @@ Plan 或 change 的分支上，spec 可能寫了還沒上線的行為。這些�
 - 規劃中的行為，寫在實現它的 plan 或 change 的分支上。等 PR merge，才會進到 `main` 上的 spec。
 - 留給之後的 plan 處理的問題，寫在 `roadmap.md`。
 - 另一條需求已經寫過的規則，只用 ID 引用那條需求。
-- 技術結構，寫在 `architecture.md`。
+- 技術結構，寫在 `architecture/` 底下的文件。
 - 欄位、class、library 這類實作細節，留在程式碼裡。Table 名稱有時候可以寫，見 `references/spec-conventions.md`「哪些規則要寫」。
 - 法律頁面的文字，寫在程式碼裡。
 
@@ -116,7 +120,7 @@ PR merge 之後，就不要再修改封存的 plan。目前的行為要看 spec�
 
 以下內容寫在別的地方：
 
-- 系統與部署為什麼這樣運作，寫在 `architecture.md`。
+- 系統與部署為什麼這樣運作，寫在 `architecture/` 底下的文件。
 - 產品行為，寫在能力的 spec。
 - Spec-driven 流程本身，寫在 `sdd` skill。
 

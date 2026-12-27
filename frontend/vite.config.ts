@@ -28,7 +28,7 @@ const NODE_MODULES_DIR = path.resolve(
 const AFTER_LOGIN_MODULE_PATTERN =
   /\/node_modules\/(?:echarts|zrender)\/|\/src\/pages\/(?:Main|Settings|Admin)\//u;
 
-// See architecture.md「前端的 Build」.
+// See architecture/frontend-build.md「前端的 Build」.
 function checkFirstLoad(): Plugin {
   return {
     name: "check-first-load",
@@ -73,7 +73,7 @@ export default defineConfig({
         globPatterns: ["index.html", "assets/**/*"],
 
         // Videos stay on the network, and fonts are cached as pages use them
-        // (architecture.md「Service Worker 的更新」).
+        // (architecture/frontend-build.md「Precache 的檔案」).
         globIgnores: ["**/*.mp4", "**/*.woff2"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
@@ -82,7 +82,8 @@ export default defineConfig({
   css: {
     // The build's CSS minifier adds vendor prefixes, but the dev server does not
     // minify, so without this Safari would ignore properties such as `user-select`
-    // during development.
+    // during development: on the iOS 26.2 simulator, a long press on a list selected
+    // the whole page's text, which it does not in the build.
     postcss: {
       plugins: [
         autoprefixer({

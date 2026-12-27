@@ -38,7 +38,7 @@ registerRoute(({ request, url }) => {
   return isNavigate && !isApiRoute && !isAsset && !isPrerendered;
 }, createHandlerBoundToURL("/index.html"));
 
-// Videos are not cached (architecture.md「Service Worker 的更新」).
+// Videos are not cached (architecture/frontend-build.md「Precache 的檔案」).
 const IMAGE_CACHE_NAME = "images";
 registerRoute(
   ({ url }) =>
@@ -53,7 +53,7 @@ registerRoute(
   }),
 );
 
-// Font files are not precached (architecture.md「Service Worker 的更新」). Their
+// Font files are not precached (architecture/frontend-build.md「Precache 的檔案」). Their
 // names carry a content hash, so a cached file never goes stale. The limit is above
 // the font's file count (118 at version 5.3.2), so after an upgrade the old
 // version's files age out without evicting the current ones.

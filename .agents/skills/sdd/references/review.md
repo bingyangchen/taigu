@@ -60,7 +60,7 @@ Standard Review 以 `references/spec-conventions.md` 為標準，並檢查以下
 - 每一種輸入與狀態都有規則涵蓋，而且規則之間不會互相衝突，得到的結果也是正確的。
 - 每個情境的「結果」都能從需求推導出來，而且看得出有沒有達成。
 - 定義、圖與設計稿都和需求一致。
-- 需求符合 `product.md`、`ui-guidelines.md`，以及 `architecture.md` 與程式碼註解記錄的限制。
+- 需求符合 `product.md`、`ui-guidelines.md`，以及 `architecture/` 底下的文件與程式碼註解記錄的限制。
 - 該有的情境與圖都有。
 - Spec 裡沒有不該寫的規則、情境或設計理由。
 
@@ -76,7 +76,7 @@ Spec Review 檢查以下幾點：
 - 程式碼的行為符合分支改過的每份 spec 裡的每個情境。
 - Spec 描述的其他行為沒有改變。
 - 程式碼和使用者同意的內容一致。Plan 看分支上的 plan，change 看「使用者同意的內容」留言，加上「使用者同意之後的修改」留言。
-- 程式碼遵守 `ui-guidelines.md`，以及 `architecture.md` 與程式碼註解記錄的限制，例如寫入資料之前要先檢查 Free 方案的額度。
+- 程式碼遵守 `ui-guidelines.md`，以及 `architecture/` 底下的文件與程式碼註解記錄的限制，例如寫入資料之前要先檢查 Free 方案的額度。
 - 每個測試都 assert 了情境的「結果」。
 - 自動測試能驗證的情境，都有自動測試，而不是只有手動檢查。
 - 使用者看得到的新行為，只要 `references/spec-conventions.md` 允許寫進 spec，就有情境描述它。

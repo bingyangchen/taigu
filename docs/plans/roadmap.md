@@ -75,7 +75,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
      - 瀏覽器從 back-forward cache 還原頁面。
    - 在這三種 PWA 裡用 Google 帳號登入之後，登入當天的使用紀錄記成 PWA。
 
-   寫這個階段的 plan 時，也要決定怎麼統計 `platform` 是 `null` 的使用紀錄。只有 2026-10-25（含）以前才有這種紀錄，而且同一位使用者同一天可能還有 `platform` 有值的使用紀錄，多半來自同一次開啟 Taigu，分開算就會重複（見 architecture.md 的「使用統計」）。
+   寫這個階段的 plan 時，也要決定怎麼統計 `platform` 是 `null` 的使用紀錄。只有 2026-10-25（含）以前才有這種紀錄，而且同一位使用者同一天可能還有 `platform` 有值的使用紀錄，多半來自同一次開啟 Taigu，分開算就會重複（見 architecture/data-model.md 的「使用紀錄」）。
 
 ### Mobile App
 
@@ -372,7 +372,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - 換到 ARM 架構的機型時，prod 的 image 要改成 build `linux/arm64` 版本，GitHub Actions 也要改用 ARM 的 runner 或用 QEMU build。
 - 換到 vCPU 比較多的機型時，gunicorn 依 CPU 數算出的 worker 數會跟著變多，要確認多出來的 worker 放得進記憶體。
 - Region 與 instance ID 寫在 `.github/workflows/deploy-backend.yaml`、`scripts/prod/allow-only-cloudflare.sh`、`aws/` 與 `docs/guides/operations.md`，要一起改。
-- 現在的 security group 也套用在另一個專案的 EC2 上（見 architecture.md 的「只接受經過 Cloudflare 的連線」），換主機之後不能刪掉。
+- 現在的 security group 也套用在另一個專案的 EC2 上（見 architecture/deployment.md 的「只接受經過 Cloudflare 的連線」），換主機之後不能刪掉。
 
 ### 開啟 Taigu 時減少依序送出的 Request
 
@@ -485,7 +485,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 ### 外部服務的 Integration Test
 
-讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，格式與 error code 有些只記在程式碼的註解與 architecture.md 裡，例如休市日證交所的回應沒有 `tables`，以及後端要求終止已經終止的定期扣款時，綠界回 `RtnCode` `90100149`。
+讓後端依賴的外部服務行為改由 integration test 驗證，外部服務改變行為時，重跑 test 就會失敗。後端解析的外部服務回應，格式與 error code 有些只記在程式碼的註解與 `architecture/` 底下的文件裡，例如休市日證交所的回應沒有 `tables`，以及後端要求終止已經終止的定期扣款時，綠界回 `RtnCode` `90100149`。
 
 目標是在 sdd skill 規定，新增解析外部服務回應的程式時要補上 `tests/integration/` 的 test，並替這些還沒有 test 的回應補上：
 

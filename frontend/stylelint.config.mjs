@@ -1,5 +1,5 @@
 // Keeps components on the design tokens in src/styles/ (see "Design Token" in
-// docs/specs/architecture.md). Only src/styles/tokens/ defines raw values.
+// docs/specs/architecture/frontend-ui.md). Only src/styles/tokens/ defines raw values.
 
 import { fileURLToPath } from "node:url";
 
@@ -99,7 +99,7 @@ export default {
     },
 
     // Restyle a primitive from outside its layer instead; see "CSS 的分層" in
-    // docs/specs/architecture.md.
+    // docs/specs/architecture/frontend-ui.md.
     "declaration-no-important": true,
     "color-no-hex": true,
     "color-named": "never",

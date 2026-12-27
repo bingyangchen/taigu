@@ -58,7 +58,7 @@ export async function requireLogin({
 }: LoaderFunctionArgs): Promise<Response | null> {
   const outcome = await checkLogin(request);
   if (outcome === "account") {
-    // Not at startup, unlike most apps (architecture.md「Service Worker 的更新」).
+    // Not at startup, unlike most apps (architecture/frontend-build.md「安裝與更新」).
     registerServiceWorker();
     return null;
   }

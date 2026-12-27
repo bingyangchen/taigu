@@ -89,6 +89,7 @@ def _serialize_quote(security: Security) -> dict:
 
 @require_GET
 @require_login
+# The market index page asks for both markets at once; the capacity lets two tabs do so.
 @rate_limit(rate=2, capacity=4)
 def market_index_historical_prices(request: HttpRequest) -> JsonResponse:
     market = request.GET.get("market")

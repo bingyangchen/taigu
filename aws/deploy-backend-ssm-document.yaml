@@ -1,5 +1,5 @@
 # "Setting Up the Automatic Deploy" in docs/guides/operations.md applies this to AWS; apply it
-# again after every change. "後端的自動部署" and "部署的權限" in docs/specs/architecture.md
+# again after every change. "後端的自動部署" and "部署的權限" in docs/specs/architecture/deployment.md
 # describe it.
 schemaVersion: "2.2"
 description: Deploy a commit on main to the Taigu backend.
@@ -13,7 +13,7 @@ mainSteps:
     name: deployBackend
     inputs:
       # Above the deploy script's lock wait, a normal run, and the limits from restarting
-      # containers on, rollback included ("後端的自動部署" in docs/specs/architecture.md).
+      # containers on, rollback included ("後端的自動部署" in docs/specs/architecture/deployment.md).
       timeoutSeconds: "1800"
       # SSM runs these as root, but the repo, .env, Docker access, and Git config belong to
       # ubuntu. The deploy script runs from a copy outside the working tree, which it switches

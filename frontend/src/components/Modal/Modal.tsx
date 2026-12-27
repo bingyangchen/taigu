@@ -34,11 +34,14 @@ interface Props {
 
   /**
    * Runs once the submit button's `onClick` has succeeded. With `manageHistory={false}`,
-   * go back here and not in `onClick` (docs/specs/architecture.md).
+   * go back here and not in `onClick` (docs/specs/architecture/frontend-ui.md).
    */
   onSubmitted?: () => void;
 
-  /** While it is `disabled`, nothing closes the modal (docs/specs/architecture.md). */
+  /**
+   * While it is `disabled`, nothing closes the modal
+   * (docs/specs/architecture/frontend-ui.md).
+   */
   discardButtonProps?: ButtonProps;
   silentBackground?: boolean;
   noX?: boolean;

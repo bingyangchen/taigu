@@ -29,7 +29,8 @@ export default function LoginCheckScreen() {
  * The layout around every page. When the user moves from a page that needs no login to
  * one that does, it shows the login check's loading screen, which React Router would
  * otherwise leave out, keeping the old page on screen until the check ends (see
- * architecture.md). The page drawn on first load shows it as its `HydrateFallback`.
+ * docs/specs/architecture/login.md). The page drawn on first load shows it as its
+ * `HydrateFallback`.
  */
 export function LoginCheckLayout() {
   const navigation = useNavigation();
