@@ -54,7 +54,7 @@ Service worker 的檔案裡有 precache 清單，所以前端的任何檔案改�
 
 > 設計理由：用 service worker 的更新機制發現並下載新版，不由前端自己比對版本、下載檔案，因為瀏覽器本來就會等整套檔案下載完才啟用新版。前端自己做的話，網路很慢時可能只拿到新版的 HTML，JS 還沒下載完，畫面就會空白。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
-前端因為被後端拒絕而換版時（UPDATE-R4），先確認連得上 Cloudflare Pages，再取消註冊 service worker 並重新載入整頁。這時瀏覽器直接向 Cloudflare Pages 要頁面，所以拿到的一定是目前上線的前端，之後前端再照常安裝 service worker。
+前端因為被後端拒絕而換版時（UPDATE-R4），先確認連得上 Cloudflare Pages，再取消註冊 service worker 並重新載入整頁。這時瀏覽器直接向 Cloudflare Pages 要頁面，所以拿到的一定是目前上線的前端，之後前端再照常安裝 service worker。使用者如果還開著另一個分頁，前端這時再安裝 service worker，瀏覽器會恢復使用舊版的 service worker（在 Chrome 159 實測）。所以在新版下載完之前，使用者再載入整頁時，拿到的可能又是舊版，前端被拒絕之後會再換版一次。
 
 > 設計理由：前端被拒絕時，不等瀏覽器在背景下載完新版，因為只要有一個檔案一直下載失敗（例如裝置空間不足，或檔案被公司的網路擋下），瀏覽器裡的前端就會一直是太舊的版本，使用者完全不能用 Taigu。用 Chrome 159 與 iOS 26.2 模擬器的 Safari 實測，取消註冊之後重新載入，瀏覽器會直接向網站要頁面。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
