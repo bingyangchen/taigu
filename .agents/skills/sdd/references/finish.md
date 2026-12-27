@@ -7,8 +7,8 @@ Plan 和 change 的程式碼寫好之後，都照本檔的步驟做，直到 PR 
 <!-- prettier-ignore -->
 | 名稱 | Plan | Change |
 | --- | --- | --- |
-| 「原本同意的版本」 | 核准 commit 當時的 plan 與 spec，用 `git show <approval commit>:<path>` 讀取 | 第一則「使用者同意的內容」留言，用 `references/change.md`「把使用者同意的內容存到 PR」的指令讀取 |
-| 「目前的版本」 | 分支上的 plan | 最新一則「使用者同意的內容」留言，讀取方式相同 |
+| 「原本同意的版本」 | 核准 commit 當時的 plan 與 spec，用 `git show <approval commit>:<path>` 讀取 | 「使用者同意的內容」留言，用 `references/change.md`「把使用者同意的內容存到 PR」的指令讀取 |
+| 「目前的版本」 | 分支上的 plan | 「使用者同意的內容」留言，加上「使用者同意之後的修改」留言（如果有的話），讀取方式相同 |
 
 依序做以下的事：
 
