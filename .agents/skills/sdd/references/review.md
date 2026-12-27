@@ -38,7 +38,7 @@ Standard Review 和 Spec Review 的 prompt 都要寫進以下幾點：
 - 使用者同意的內容（包括 plan 的「決策」）與同意之後的修改，照以下方式檢查：
   - Standard Review：做法有問題就回報，即使使用者已經同意。
   - Spec Review：只檢查有沒有照做，不評論做法好不好。
-- Review change 時，Spec Review 也要回報漏寫的修改，也就是和「使用者同意的內容」留言不同，但「使用者同意之後的修改」留言沒有列出來的地方。`references/change.md`「Spec 變更」寫明不需要使用者同意的修改，不算漏寫。
+- Review change 時，Spec Review 也要檢查「使用者同意之後的修改」留言有沒有漏列修改。哪些修改要列，以 `references/change.md`「把使用者同意的內容存到 PR」的規則為準。
 - 好幾個不常見的條件同時成立才會出現的問題，只有後果嚴重時才回報。
 
 ## 處理 Finding
