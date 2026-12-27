@@ -1886,6 +1886,7 @@ describe("stock field", () => {
     await user.click(field("成交單價"));
     advance(150);
     expect(screen.queryByRole("button", { name: /更換$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(within(step("股票")).getByText("請從搜尋結果選擇一檔股票")).toBeVisible();
   });
 
