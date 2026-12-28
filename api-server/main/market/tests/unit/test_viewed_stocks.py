@@ -40,6 +40,14 @@ def test_stocks_of_all_users_are_viewed() -> None:
     assert get_viewed_stock_ids() == {"2330", "2317", "0050"}
 
 
+def test_each_user_has_their_own_100_stocks() -> None:
+    security_ids = [str(number) for number in range(1101, 1221)]
+    record_viewed_stocks(uuid4(), security_ids[:60])
+    record_viewed_stocks(uuid4(), security_ids[60:])
+
+    assert get_viewed_stock_ids() == set(security_ids)
+
+
 @pytest.mark.parametrize(
     ("seconds", "expected"), [(90, {"2330"}), (90.001, set[str]())]
 )
@@ -95,7 +103,7 @@ class TestCurrentStockInfoRecordsViewedStocks:
         assert "2330" in viewed
 
     def test_records_the_first_100_stocks_of_one_request(self) -> None:
-        security_ids = [str(number) for number in range(1201, 1100, -1)]
+        security_ids = [str(number) for number in range(1101, 1202)]
         _create_securities(*security_ids)
 
         assert len(_fetch_prices(*security_ids)) == 101

@@ -518,7 +518,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 ### 前端測試偶爾失敗
 
-讓前端測試只在程式真的有問題時才失敗。在本機跑完整的前端測試時，偶爾會有一個測試失敗，單獨重跑卻會通過。目前看過兩次，失敗的測試都用 `frontend/src/testing/router.tsx` 的 `pressBack()` 模擬瀏覽器的返回鍵。一次是 `marketIndexPages.test.tsx` 的 `[MKT-R14.1]` 測試，沒有留下錯誤訊息；另一次的錯誤是「The browser had no entry to go back to」，沒有留下測試名稱，所以還不確定兩次是不是同一個原因。
+讓前端測試只在程式真的有問題時才失敗。在本機跑完整的前端測試時，偶爾會有一個測試失敗，單獨重跑卻會通過。目前看過三次，失敗的測試都用 `frontend/src/testing/router.tsx` 的 `pressBack()` 模擬瀏覽器的返回鍵。一次是 `marketIndexPages.test.tsx` 的 `[MKT-R14.1]` 測試，沒有留下錯誤訊息；另一次的錯誤是「The browser had no entry to go back to」，沒有留下測試名稱；第三次同樣是 `[MKT-R14.1]` 測試，錯誤也是這一個，所以三次很可能是同一個原因。
 
 `pressBack()` 最多等 10 個 tick，但實測就算 CPU 滿載，jsdom 也只要 1 個 tick 就會回到上一頁，所以應該不是單純等得不夠久。目標是找出原因並修好，不靠重試或延長等待時間來掩蓋問題。
 

@@ -91,8 +91,9 @@ class RealtimeQuoteFetcher:
         # docs/plans/archive/0031-viewed-stocks-first.md.
         self._http = urllib3.PoolManager(
             maxsize=_REALTIME_MAX_REQUESTS_IN_FLIGHT,
-            # By default urllib3 resends a failed request at once, which would exceed
-            # TWSE's rate limit and put the failed stocks before the others (MKT-R26).
+            # By default urllib3 at once resends a failed request and follows a
+            # redirect, which would exceed TWSE's rate limit and put the failed stocks
+            # before the others (MKT-R26).
             retries=False,
             timeout=urllib3.Timeout(
                 connect=_REALTIME_CONNECT_TIMEOUT_SECONDS,
@@ -108,10 +109,7 @@ class RealtimeQuoteFetcher:
             *(self.stock_id_to_symbol[stock_id] for stock_id in stock_ids),
         ]
         return self._http.request(
-            "GET",
-            f"{ThirdPartyApi.realtime['stock']}{'|'.join(symbols)}",
-            # Following a redirect would send another request, as a retry does.
-            redirect=False,
+            "GET", f"{ThirdPartyApi.realtime['stock']}{'|'.join(symbols)}"
         )
 
     def store(self, sent_at: datetime, response: urllib3.BaseHTTPResponse) -> None:

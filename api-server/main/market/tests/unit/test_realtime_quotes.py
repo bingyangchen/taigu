@@ -23,7 +23,7 @@ from cryptography.hazmat.primitives.serialization import (
     PrivateFormat,
 )
 from cryptography.x509.oid import NameOID
-from django.db import DatabaseError
+from django.db import DatabaseError, connection
 from redis import Redis
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
@@ -43,11 +43,13 @@ from main.market.models import (
 )
 from main.market.services import viewed_stocks
 from main.market.services.realtime_quotes import (
+    _REALTIME_FETCH_END,
     _REALTIME_REQUEST_INTERVAL_SECONDS,
     RealtimeQuoteFetcher,
     RealtimeResponseError,
     _get_intraday_five_minute_slot,
     _get_minutes_after_opening,
+    _StockPicker,
     fetch_and_store_realtime_quotes,
 )
 from main.market.services.securities_history import update_securities_history
@@ -266,6 +268,7 @@ class TestRealtimeQuoteFetcher:
             )
 
         assert _get_points(MarketIndexPerMinute) == [(64, 15010.0)]
+        assert fetcher.newest_index_quoted_at == taipei_time(_TRADING_DATE, 10, 4)
 
     @pytest.mark.scenario("MKT-R5.4")
     def test_index_fetch_time_is_rounded_to_the_minute(self) -> None:
@@ -477,14 +480,42 @@ class TestRealtimeQuoteFetcherRequest:
 
         assert realtime_server.request_count == 1
 
-    def test_an_untrusted_certificate_is_refused(
-        self, untrusted_realtime_server: "_RealtimeServer"
-    ) -> None:
+    def test_an_untrusted_certificate_is_refused(self, tmp_path: Path) -> None:
         """Anyone between it and TWSE could otherwise make it store false prices."""
-        with pytest.raises(urllib3.exceptions.SSLError, match="CERTIFICATE_VERIFY"):
+        certificate, _ca_certificate = _make_certificate(tmp_path, "localhost")
+        server = _RealtimeServer()
+
+        with (
+            server.run(certificate),
+            pytest.raises(urllib3.exceptions.SSLError, match="CERTIFICATE_VERIFY"),
+        ):
             RealtimeQuoteFetcher().request([])
 
-        assert untrusted_realtime_server.request_count == 0
+        assert server.request_count == 0
+
+    def test_a_certificate_of_another_host_is_refused(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        certificate, ca_certificate = _make_certificate(tmp_path, "example.com")
+        monkeypatch.setenv("SSL_CERT_FILE", str(ca_certificate))
+
+        with (
+            _RealtimeServer().run(certificate),
+            pytest.raises(urllib3.exceptions.SSLError, match="Hostname mismatch"),
+        ):
+            RealtimeQuoteFetcher().request([])
+
+    def test_a_certificate_without_a_key_identifier_is_accepted(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """TWSE sends one, so every request would otherwise fail."""
+        certificate, ca_certificate = _make_certificate(tmp_path, "localhost")
+        monkeypatch.setenv("SSL_CERT_FILE", str(ca_certificate))
+        server = _RealtimeServer()
+        server.reply = (HTTPStatus.OK, {})
+
+        with server.run(certificate):
+            assert RealtimeQuoteFetcher().request([]).status == HTTPStatus.OK
 
 
 class _RealtimeServer:
@@ -541,32 +572,53 @@ def realtime_server() -> Iterator[_RealtimeServer]:
         yield server
 
 
-@pytest.fixture
-def untrusted_realtime_server(tmp_path: Path) -> Iterator[_RealtimeServer]:
-    key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+def _make_certificate(directory: Path, host: str) -> tuple[Path, Path]:
+    """
+    Returns a file with a certificate for `host` and its key, and a file with the CA
+    certificate that signed it. As in one of TWSE's CA certificates, that one has no
+    Subject Key Identifier.
+    """
     now = datetime.now(TAIPEI)
-    certificate = (
-        x509.CertificateBuilder()
-        .subject_name(name)
-        .issuer_name(name)
-        .public_key(key.public_key())
-        .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(days=1))
-        .not_valid_after(now + timedelta(days=1))
-        .add_extension(
-            x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False
+    ca_key = ec.generate_private_key(ec.SECP256R1())
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test CA")])
+    key = ec.generate_private_key(ec.SECP256R1())
+
+    def sign(
+        name: x509.Name,
+        public_key: ec.EllipticCurvePublicKey,
+        extension: x509.ExtensionType,
+    ) -> bytes:
+        return (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(ca_name)
+            .public_key(public_key)
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(days=1))
+            .not_valid_after(now + timedelta(days=1))
+            .add_extension(extension, critical=True)
+            .sign(ca_key, hashes.SHA256())
+            .public_bytes(Encoding.PEM)
         )
-        .sign(key, hashes.SHA256())
+
+    ca_path = directory / "ca.pem"
+    ca_path.write_bytes(
+        sign(
+            ca_name,
+            ca_key.public_key(),
+            x509.BasicConstraints(ca=True, path_length=None),
+        )
     )
-    path = tmp_path / "server.pem"
+    path = directory / "server.pem"
     path.write_bytes(
         key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
-        + certificate.public_bytes(Encoding.PEM)
+        + sign(
+            x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)]),
+            key.public_key(),
+            x509.SubjectAlternativeName([x509.DNSName(host)]),
+        )
     )
-    server = _RealtimeServer()
-    with server.run(path):
-        yield server
+    return path, ca_path
 
 
 class _FakeClock:
@@ -620,15 +672,15 @@ def _reply_without_quotes(request: _SentRequest) -> urllib3.HTTPResponse:
 
 def _run_realtime_command(
     start: datetime,
-    end: datetime,
+    end: datetime | None = None,
     reply: _Reply = _reply_without_quotes,
     viewed: Sequence[str] = (),
     cache_error: Exception | None = None,
 ) -> list[_SentRequest]:
     """
-    Runs the command from `start` until `end`; a user fetches the prices of the `viewed`
-    stocks once, at `start`. Each deletion of cached intraday prices raises
-    `cache_error`.
+    Runs the command from `start` until `end`, or until it stops by itself; a user
+    fetches the prices of the `viewed` stocks once, at `start`. Each deletion of cached
+    intraday prices raises `cache_error`.
     """
     clock = _FakeClock(start)
     sent: list[_SentRequest] = []
@@ -651,7 +703,9 @@ def _run_realtime_command(
         patch(f"{module}.monotonic", clock.monotonic),
         patch(f"{module}.sleep", clock.sleep),
         patch(f"{module}.ThreadPoolExecutor", _InlineExecutor),
-        patch(f"{module}._REALTIME_FETCH_END", end.time()),
+        patch(
+            f"{module}._REALTIME_FETCH_END", end.time() if end else _REALTIME_FETCH_END
+        ),
         patch("urllib3.PoolManager.request", side_effect=answer),
         patch(
             f"{module}.IntradayPricesCacheManager.delete_many", side_effect=cache_error
@@ -673,7 +727,7 @@ class TestFetchAndStoreRealtimeQuotes:
     def test_fetches_until_14_00_and_ends(self) -> None:
         close = taipei_time(_TRADING_DATE, 14)
 
-        sent = _run_realtime_command(taipei_time(_TRADING_DATE, 13, 59), close)
+        sent = _run_realtime_command(taipei_time(_TRADING_DATE, 13, 59))
 
         assert all(request.sent_at < close for request in sent)
         assert sent[-1].sent_at >= close - timedelta(
@@ -790,6 +844,27 @@ class TestFetchAndStoreRealtimeQuotes:
         # Nobody has fetched a price for more than 90 seconds.
         assert "; 0 of 0 viewed stocks fetched in the last 30 s;" in summaries[-1]
         assert "; 1 of 3 stocks not fetched for over 300 s;" in summaries[-1]
+
+    def test_leaves_no_database_connection_open(self) -> None:
+        """Each of its threads would otherwise hold one for the whole day."""
+        _run_realtime_command(
+            taipei_time(_TRADING_DATE, 10), taipei_time(_TRADING_DATE, 10, 0, 1)
+        )
+
+        assert connection.connection is None
+
+    def test_a_viewed_stock_it_does_not_fetch_is_left_out(self) -> None:
+        """
+        A stock listed or delisted after the command started, for one. The other viewed
+        stocks would otherwise not be fetched either.
+        """
+        [first, *_] = _run_realtime_command(
+            taipei_time(_TRADING_DATE, 10),
+            taipei_time(_TRADING_DATE, 10, 0, 3),
+            viewed=["2330", "7777"],
+        )
+
+        assert first.symbols == {"t00", "o00", "2330"}
 
 
 @pytest.mark.django_db(transaction=True)
@@ -937,6 +1012,15 @@ class TestPickStocks:
         )
         assert first | second == set(viewed)
         assert (third, fourth) == (first, second)
+
+
+def test_a_late_reply_does_not_make_a_stock_look_fetched_earlier() -> None:
+    start = taipei_time(_TRADING_DATE, 10)
+    stock_picker = _StockPicker(["2330"], start)
+    stock_picker.mark_fetched(["2330"], start + timedelta(seconds=40))
+    stock_picker.mark_fetched(["2330"], start)
+
+    assert stock_picker.count_fresh(["2330"], start + timedelta(seconds=60)) == 1
 
 
 @pytest.mark.django_db

@@ -122,14 +122,14 @@ def test_stock_moving_to_the_listed_market_is_quoted_there_from_listing() -> Non
 
     assert Security.objects.get(pk="6589").market == Market.TSE
 
-    get = fetch_realtime_at(
+    request = fetch_realtime_at(
         taipei_time(_MONDAY, 10),
         [make_realtime_quote("6589", _MONDAY, y="60", z="61.5")],
     )
     with received_at(taipei_time(_MONDAY, 15)):
         update_securities_history()
 
-    symbols = get_requested_realtime_symbols(get)
+    symbols = get_requested_realtime_symbols(request)
     assert "tse_6589.tw" in symbols
     assert "otc_6589.tw" not in symbols
     assert Security.objects.get(pk="6589").price == 61.5
@@ -318,14 +318,14 @@ def test_new_stock_joins_on_the_eve_of_its_listing_date() -> None:
         }
     ]
 
-    get = fetch_realtime_at(
+    request = fetch_realtime_at(
         taipei_time(_TUESDAY, 10),
         [make_realtime_quote("00993B", _TUESDAY, y="15", z="15.05")],
     )
     with received_at(taipei_time(_TUESDAY, 15)):
         update_securities_history()
 
-    assert "otc_00993B.tw" in get_requested_realtime_symbols(get)
+    assert "otc_00993B.tw" in get_requested_realtime_symbols(request)
     assert list(
         History.objects.filter(security_id="00993B").values_list("date", "close_price")
     ) == [(_TUESDAY, 15.05)]
@@ -348,13 +348,14 @@ def test_delisted_stock_keeps_its_last_quote_and_is_no_longer_fetched() -> None:
     update_securities_on(
         _SUNDAY, tse=make_security_list(_TSMC), otc=make_security_list(_GLOBALWAFERS)
     )
-    get = fetch_realtime_at(
+    request = fetch_realtime_at(
         taipei_time(_MONDAY, 10),
         [make_realtime_quote("2330", _MONDAY, y="1000", z="1005")],
     )
 
     assert not any(
-        symbol.endswith("_2888.tw") for symbol in get_requested_realtime_symbols(get)
+        symbol.endswith("_2888.tw")
+        for symbol in get_requested_realtime_symbols(request)
     )
     assert _search("2888") == [
         {
@@ -400,12 +401,12 @@ def test_delisted_stock_back_on_a_list_is_listed_again(listing_date: date) -> No
         ),
         otc=make_security_list(_GLOBALWAFERS),
     )
-    get = fetch_realtime_at(
+    request = fetch_realtime_at(
         taipei_time(_MONDAY, 10),
         [make_realtime_quote("2888", _MONDAY, y="11.8", z="12")],
     )
 
-    assert "tse_2888.tw" in get_requested_realtime_symbols(get)
+    assert "tse_2888.tw" in get_requested_realtime_symbols(request)
     [item] = _search("2888")
     assert (item["close"], item["is_delisted"]) == (12, False)
 
