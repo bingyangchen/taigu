@@ -274,7 +274,9 @@ test("[REC-R9.2] deletes a cash dividend on the edit page in the narrow layout",
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(currentPath).toBe("/records");
   expect(rowTexts()).toEqual([]);
-  expect(sendRequest).toHaveBeenCalledWith("cash-dividends/4", "delete");
+  expect(sendRequest).toHaveBeenCalledWith("cash-dividends/4", "delete", undefined, {
+    isUserAction: true,
+  });
 });
 
 test("[REC-R9.3] deletes a trade record from the editor window", async () => {
@@ -295,7 +297,9 @@ test("[REC-R9.3] deletes a trade record from the editor window", async () => {
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()).toEqual([]);
-  expect(sendRequest).toHaveBeenCalledWith("trade-records/1", "delete");
+  expect(sendRequest).toHaveBeenCalledWith("trade-records/1", "delete", undefined, {
+    isUserAction: true,
+  });
 });
 
 test("[REC-R9.4] keeps the confirmation open when deleting fails", async () => {
@@ -505,7 +509,9 @@ test("[PLAN-R12.2] deletes a plan from the editor window", async () => {
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()).toEqual([]);
-  expect(sendRequest).toHaveBeenCalledWith("trade-plans/7", "delete");
+  expect(sendRequest).toHaveBeenCalledWith("trade-plans/7", "delete", undefined, {
+    isUserAction: true,
+  });
 });
 
 test("[PLAN-R12.3] deletes a plan on the edit page in the narrow layout", async () => {
@@ -521,7 +527,9 @@ test("[PLAN-R12.3] deletes a plan on the edit page in the narrow layout", async 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(currentPath).toBe("/plans");
   expect(rowTexts()).toEqual([]);
-  expect(sendRequest).toHaveBeenCalledWith("trade-plans/7", "delete");
+  expect(sendRequest).toHaveBeenCalledWith("trade-plans/7", "delete", undefined, {
+    isUserAction: true,
+  });
 });
 
 test("[PLAN-R13.2] keeps the confirmation open when deleting fails", async () => {
@@ -620,6 +628,7 @@ test("[FEE-R7.1] adds a discount in the editor window in the wide layout", async
     "handling-fee/discount",
     "post",
     JSON.stringify({ date: "2026-10-21", amount: 200, memo: "9 月退佣" }),
+    { isUserAction: true },
   );
 });
 
@@ -639,10 +648,14 @@ test("[FEE-R7.2] adds a discount without a memo on the edit page in the narrow l
 
   expect(currentPath).toBe("/handling-fee");
   expect(rowTexts()).toEqual(["手續費折讓3002026-10-21"]);
-  const [, , body] = sendRequest.mock.calls.find(
+  const saveRequest = sendRequest.mock.calls.find(
     ([endpoint, method]) => endpoint === "handling-fee/discount" && method === "post",
-  ) as [string, string, string];
-  expect(JSON.parse(body)).toEqual({ date: "2026-10-21", amount: 300, memo: "" });
+  );
+  expect(JSON.parse(String(saveRequest?.[2]))).toEqual({
+    date: "2026-10-21",
+    amount: 300,
+    memo: "",
+  });
 });
 
 test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout", async () => {
@@ -670,6 +683,7 @@ test("[FEE-R9.1] edits a discount amount on the edit page in the narrow layout",
     "handling-fee/discount/7",
     "put",
     expect.stringContaining('"amount":300'),
+    { isUserAction: true },
   );
 });
 
@@ -691,7 +705,12 @@ test("[FEE-R10.1] deletes a discount from the editor window in the wide layout",
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(rowTexts()).toEqual([]);
   expect(getByCombinedText("累積費用與稅$1,000")).toBeInTheDocument();
-  expect(sendRequest).toHaveBeenCalledWith("handling-fee/discount/7", "delete");
+  expect(sendRequest).toHaveBeenCalledWith(
+    "handling-fee/discount/7",
+    "delete",
+    undefined,
+    { isUserAction: true },
+  );
 });
 
 test("[FEE-R10.2] deletes a discount on the edit page in the narrow layout", async () => {
@@ -711,5 +730,10 @@ test("[FEE-R10.2] deletes a discount on the edit page in the narrow layout", asy
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(currentPath).toBe("/handling-fee");
   expect(rowTexts()).toEqual([]);
-  expect(sendRequest).toHaveBeenCalledWith("handling-fee/discount/7", "delete");
+  expect(sendRequest).toHaveBeenCalledWith(
+    "handling-fee/discount/7",
+    "delete",
+    undefined,
+    { isUserAction: true },
+  );
 });

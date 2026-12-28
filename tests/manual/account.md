@@ -37,42 +37,31 @@
 
 `[ACCT-R17.1]` 的 test 檢查了登出時清除 IndexedDB、最近點選過的股票與返回網址，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、不使用帳號 A 的返回網址。模擬兩個分頁的 test 檢查了另一個分頁在登出之後才收到的回應沒有寫回 IndexedDB、清除還沒做完時開啟的分頁會等待同一輪清除做完，以及其他分頁會清掉畫面上帳號 A 的資料並換到登入頁。`service-worker.ts` 的 test 用 Workbox 執行 service worker，檢查了 service worker 不 cache API 的回應、頁面要求清除帳號 A 的資料時把其他分頁換到登入頁並刪除舊版留下的 API cache，以及新版 service worker 啟用時刪除舊版留下的 API cache。這些 test 的 service worker 與 Cache Storage 都是模擬的，所以瀏覽器從舊版 service worker 更新到新版之後，Cache Storage 裡是否沒有任何 API 的回應，要在實際的瀏覽器確認。
 
-舊版指的是 plan 0026 之前、會 cache API 回應的前端（commit `7d93aebc`）。開發用的 dev server 不註冊 service worker，所以這項檢查先把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。
+舊版指的是 plan 0026 之前、會 cache API 回應的前端（commit `7d93aebc`），新版指的是用目前的程式 build 出來的前端。Dev server 不註冊 service worker，所以這項檢查用 `make preview-frontend` 把 `https://local.taigu.tw` 換成 production build，檢查完再換回來。`LABEL` 的值會顯示在畫面最上方，用來分辨目前是哪一版。
 
-1. 執行 `git worktree add ../taigu-before-0026 7d93aebc`，取出舊版的程式。
-2. 執行 `docker compose -f compose.dev.yaml stop frontend`。
-3. 執行 `docker compose -f compose.dev.yaml run -d --rm --no-deps --use-aliases --name taigu-preview -v "$PWD/../taigu-before-0026/frontend/src:/app/src" -v "$PWD/../taigu-before-0026/frontend/vite.config.ts:/app/vite.config.ts" frontend sh -c "npx vite build && npm run preview"`。這裡用 `npx vite build` 跳過型別檢查，因為舊版的測試檔有型別錯誤。這個 container 沿用 `frontend` 的 network alias，所以 reverse proxy 會把 `https://local.taigu.tw` 頁面的 request 轉給這個 container。
-4. 等 `docker logs taigu-preview` 印出 `http://localhost:3000/`。
-5. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`，讓 reverse proxy 連到新的 container。
-6. 開啟 `https://local.taigu.tw/login`。
-7. 在 DevTools 的 Application > Service workers 確認 `service-worker.js` 的狀態是「activated and is running」。
-8. 用 Google 帳號登入。
-9. 開啟儀表板。
-10. 在 DevTools 的 Application > Cache Storage 確認 `api-cache-v2` 裡有 `/api/cash-dividends`。
-11. 執行 `docker stop taigu-preview`。
-12. 再執行一次步驟 3 的指令，但拿掉兩個 `-v` 與它們後面的路徑，改用目前的程式 build。
-13. 照步驟 4 與步驟 5 等 build 完成，再重新啟動 reverse proxy。
-14. 重新整理儀表板。
-15. 在 Application > Service workers 確認目前啟用的 `service-worker.js` 是新版。
-16. 開啟歷史紀錄頁。
-17. 看 Cache Storage。
-18. 登出。
-19. 再看 Cache Storage。
-20. 在 DevTools 的 Application > Storage 點「Clear site data」，移除 service worker 與它存的資料。
-21. 執行 `docker stop taigu-preview`。
-22. 執行 `docker compose -f compose.dev.yaml up -d frontend`。
-23. 等 `frontend` container 的狀態變成 healthy。
-24. 執行 `docker compose -f compose.dev.yaml restart reverse-proxy`。
-25. 執行 `git worktree remove ../taigu-before-0026`。
-26. 執行 `docker compose -f compose.dev.yaml run --rm --no-deps frontend rm -r build`，刪除 build 留下的檔案。
+1. 執行 `make preview-frontend LABEL=old REF=7d93aebc`，上線舊版。
+2. 開啟 `https://local.taigu.tw/login`。
+3. 在 DevTools 的 Application > Service workers 確認 `service-worker.js` 的狀態是「activated and is running」。
+4. 用 Google 帳號登入。
+5. 開啟儀表板。
+6. 在 DevTools 的 Application > Cache Storage 確認 `api-cache-v2` 裡有 `/api/cash-dividends`。
+7. 執行 `make preview-frontend LABEL=new`，上線新版。
+8. 重新整理儀表板。新版下載完之後，舊版的前端會自己再重新載入一次。
+9. 等畫面最上方顯示「new」。
+10. 開啟歷史紀錄頁。
+11. 看 Cache Storage。
+12. 登出。
+13. 再看 Cache Storage。
+14. 在 DevTools 的 Application > Storage 點「Clear site data」，移除 service worker 與它存的資料。
+15. 執行 `make stop-preview-frontend`，換回 dev server。
 
-預期：步驟 7 的 service worker 已經啟用；步驟 10 的 `api-cache-v2` 裡有 `/api/cash-dividends`；步驟 17 與步驟 19 的 Cache Storage 都沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
+預期：步驟 6 的 `api-cache-v2` 裡有 `/api/cash-dividends`；步驟 11 與步驟 13 的 Cache Storage 都沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
 
 ## ACCT-R17.2 登入失效後換另一個帳號登入
 
 `[ACCT-R17.2]` 的 test 檢查了登入失效時清除帳號 A 的資料，也檢查了登入帳號 B 後看不到帳號 A 最近點選過的股票、畫面返回 `/records?sid=2330`。模擬兩個分頁的 test 與 `service-worker.ts` 的 test 檢查的內容見 ACCT-R17.1 一節；瀏覽器從舊版 service worker 更新到新版之後，Cache Storage 裡是否沒有任何 API 的回應，同樣要在實際的瀏覽器用 production build 確認。
 
-1. 照 ACCT-R17.1 的步驟 1 到 17 操作。
+1. 照 ACCT-R17.1 的步驟 1 到 11 操作。
 2. 執行下面的指令，把這個帳號還有效的 refresh token 的 `expires_at` 欄位改成 1 秒前：
 
    ```bash
@@ -82,9 +71,9 @@
 3. 刪除 access token 的 cookie。
 4. 開啟 `https://local.taigu.tw/records?sid=2330`。
 5. 再看 Cache Storage。
-6. 照 ACCT-R17.1 的步驟 20 到 26 換回 dev server，並刪除 build 留下的檔案。
+6. 照 ACCT-R17.1 的步驟 14 與步驟 15 操作，換回 dev server。
 
-預期：本節步驟 1 做到 ACCT-R17.1 的步驟 10 時，`api-cache-v2` 裡有 `/api/cash-dividends`；本節步驟 1 做到 ACCT-R17.1 的步驟 17 時與本節的步驟 5，Cache Storage 都沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
+預期：步驟 1 換成新版之前，`api-cache-v2` 裡有 `/api/cash-dividends`；步驟 1 換成新版之後與步驟 5 的時候，Cache Storage 都沒有 `api-cache-v2`，其他 cache 裡也沒有任何 `/api/` 開頭的項目。
 
 ## ACCT-R18.18 切回時已經恢復網路
 

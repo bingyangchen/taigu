@@ -26,6 +26,7 @@ from main.billing.services.subscription import (
     record_payment_result,
     stop_auto_renewal,
 )
+from main.core.decorators.api_version import skip_api_version_check
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
 
@@ -84,6 +85,7 @@ def cancel_subscription(request: HttpRequest) -> JsonResponse:
     return JsonResponse({"subscription": serialize_entitlements(request.user)})
 
 
+@skip_api_version_check
 @csrf_exempt
 @require_POST
 def ecpay_return(request: HttpRequest) -> HttpResponse:
@@ -107,6 +109,7 @@ def ecpay_return(request: HttpRequest) -> HttpResponse:
     return HttpResponse("1|OK", content_type="text/plain")
 
 
+@skip_api_version_check
 @csrf_exempt
 @require_POST
 def ecpay_order_result(request: HttpRequest) -> HttpResponse:
@@ -129,6 +132,7 @@ def ecpay_order_result(request: HttpRequest) -> HttpResponse:
     return response
 
 
+@skip_api_version_check
 @csrf_exempt
 @require_POST
 def ecpay_period_return(request: HttpRequest) -> HttpResponse:

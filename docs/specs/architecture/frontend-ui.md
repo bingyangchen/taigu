@@ -54,6 +54,20 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 
 後端回額度不足時，前端在沒有設定 `staysOpenOnQuotaExceeded` 的視窗裡，先關掉最先開啟的那一個，再顯示 `PlanUpsellModal`（見 BILL-R9）。紀錄編輯器共用的 `RecordEditorFrame` 設定了 `staysOpenOnQuotaExceeded`，所以編輯器不會關閉（REC-R7、PLAN-R5）。
 
+## 新增畫面或 Request 時配合換版
+
+什麼時候換版，見 UPDATE-R2；後端因為前端太舊而拒絕 request 時，前端怎麼處理，見 UPDATE-R4。下表列出寫新程式碼時容易忘記的事：
+
+| 新增的東西 | 怎麼寫 | 沒有這樣寫的結果 |
+| --- | --- | --- |
+| 使用者的操作（定義見 capabilities/app-updates.md 的開頭）送出的 request | 呼叫 `Api.sendRequest` 時傳 `isUserAction: true`。用 GET 的操作（例如匯出紀錄）也要傳，漏傳時型別檢查仍然會通過。 | 操作還沒完成，或 request 被拒絕時，前端就可能換版，使用者不知道操作有沒有完成。 |
+| 寫在前端程式碼裡的操作失敗文案 | 用 `getActionFailureMessage` 取得要顯示的文案。 | Request 被拒絕時，使用者看不到「Taigu 釋出新版本了，請切換到其他頁面或重新整理，再試一次。」。 |
+| 完成後會自動換頁，並顯示成功 toast 的操作 | 先用 `pushToast` 顯示 toast，再換頁。 | 換頁時畫面上還沒有 toast，前端就可能換版，使用者看不到成功的 toast，可能會再做一次。 |
+| 「重試」按鈕 | 用 `makeRetryHandler` 包住按鈕的 handler。 | Request 被拒絕過之後，使用者點「重試」時，前端可能不會換版。 |
+| 視窗，或讓使用者填寫內容的頁面（開著時都算 UPDATE-R4 的「正在填寫」） | 用 `Modal`、`BottomSheet` 或 `FormPageShell` 做。沒有用這三個元件時，在視窗或頁面的元件裡呼叫 `useHoldReloadWhileFilling`。 | 前端在背景送出的 request（例如定時抓行情）被拒絕時，前端就會換版，開著的視窗與填好的內容都會不見。 |
+
+新增讓使用者填寫內容的頁面時，也要把這個頁面加進 UPDATE-R4 的「正在填寫」清單。
+
 ## 圖表
 
 前端的 ECharts 圖表一律透過 `Chart`（`frontend/src/components/Chart/`）render，不直接使用 `echarts-for-react`，因為 `Chart` 讓觸控叫出的 tooltip 在使用者按下圖表以外的地方時收起，並讓圖表的文字跟頁面用同一套字型（見 `ui-guidelines.md` 的「Design Token、共用元件與圖示」）。

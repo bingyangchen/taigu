@@ -8,14 +8,15 @@ import { RouterProvider } from "react-router-dom";
 import { createAppRouter } from "./appRouter";
 import { removeStaticPageMeta } from "./components/PageMeta/PageMeta";
 import { store } from "./redux/store";
-import { reloadOnServiceWorkerUpdate } from "./serviceWorkerRegistration";
 import Api from "./utils/api";
 import { listenForInstallPrompt } from "./utils/appInstall";
+import { startAppUpdate } from "./utils/appUpdate";
 import { SESSION_VERSION_KEY } from "./utils/session";
 
 const router = createAppRouter();
 
 Api.connectStore(store.dispatch);
+startAppUpdate(router, store);
 
 window.addEventListener("storage", (event) => {
   if (event.key === SESSION_VERSION_KEY) {
@@ -50,5 +51,3 @@ declare const navigator: Navigator & Record<"virtualKeyboard", any>;
 if ("virtualKeyboard" in navigator) {
   navigator.virtualKeyboard.overlaysContent = true;
 }
-
-reloadOnServiceWorkerUpdate();

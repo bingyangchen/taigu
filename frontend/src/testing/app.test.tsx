@@ -93,7 +93,11 @@ test("a reload after the login ended sends the user to the welcome page", async 
     stubLoginState(backend, null);
     return {};
   });
-  await act(() => Api.sendRequest("account/logout", "post", new URLSearchParams()));
+  await act(() =>
+    Api.sendRequest("account/logout", "post", new URLSearchParams(), {
+      isUserAction: true,
+    }),
+  );
 
   await reloadApp();
 

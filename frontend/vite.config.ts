@@ -72,9 +72,8 @@ export default defineConfig({
         rollupFormat: "iife",
         globPatterns: ["index.html", "assets/**/*"],
 
-        // Videos stay on the network, and fonts are cached as pages use them
-        // (architecture/frontend-build.md「Precache 的檔案」).
-        globIgnores: ["**/*.mp4", "**/*.woff2"],
+        // Why each of these is left out: architecture/frontend-build.md「Precache 的檔案」.
+        globIgnores: ["**/*.mp4", "**/*.woff2", "assets/404.html"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
     }),
@@ -128,12 +127,6 @@ export default defineConfig({
 
     // The browser reaches the dev server through the HTTPS reverse proxy.
     hmr: { clientPort: 443 },
-  },
-  preview: {
-    host: "0.0.0.0",
-    port: 3000,
-    strictPort: true,
-    allowedHosts: ["frontend"],
   },
   test: {
     environment: "jsdom",

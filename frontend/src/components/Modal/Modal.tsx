@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 
 import * as Icons from "../../icons";
+import { useHoldReloadWhileFilling } from "../../utils/appUpdate";
 import {
   type CloseActiveModalEvent,
   closeActiveModalEventName,
@@ -97,6 +98,7 @@ export default function Modal(props: Props) {
   const location = useLocation();
   const navigate = useNavigate();
   const returnFocus = useReturnFocusOnClose();
+  useHoldReloadWhileFilling();
 
   // Timers, the global close event and the unmount cleanup act on the props and
   // location of the latest render, not on those of the render that set them up.

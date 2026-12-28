@@ -156,6 +156,17 @@ export function showBrowserRouter(
   return router;
 }
 
+export function makeBrowserRouter(
+  routes: RouteObject[],
+  initialPath: string,
+): DataRouter {
+  closePage();
+  // A null state, as on a page the tab has just loaded, so the router numbers the
+  // entry 0.
+  window.history.replaceState(null, "", initialPath);
+  return createBrowserRouter(routes);
+}
+
 /**
  * Renders `routes` as the app renders its route table: in a router on the browser's
  * own history, so `window.location`, `window.history.state.idx` and `history.go`
@@ -175,11 +186,7 @@ export function renderInBrowserRouter(
   routes: RouteObject[],
   { initialPath = "/", wrapper }: { initialPath?: string; wrapper?: PageWrapper } = {},
 ): DataRouter {
-  closePage();
-  // A null state, as on a page the tab has just loaded, so the router numbers the
-  // entry 0.
-  window.history.replaceState(null, "", initialPath);
-  return showBrowserRouter(createBrowserRouter(routes), { wrapper });
+  return showBrowserRouter(makeBrowserRouter(routes, initialPath), { wrapper });
 }
 
 function getCurrent(): NonNullable<typeof current> {

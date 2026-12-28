@@ -15,7 +15,7 @@ import {
   loginWithDevTestAccount,
   loginWithGoogle,
 } from "../../redux/slices/AccountSlice";
-import Api from "../../utils/api";
+import Api, { getActionFailureMessage } from "../../utils/api";
 import Env from "../../utils/env";
 import { loadLoggedInPages } from "../../utils/loggedInPage";
 import {
@@ -72,10 +72,10 @@ function Login() {
     if (searchParamsRef.current.has("code")) void loadLoggedInPages();
 
     const signIn = async (): Promise<void> => {
-      const failSignIn = (): void => {
+      const failSignIn = (error: unknown): void => {
         Nav.clearSearchParams();
         setIsSigningIn(false);
-        setErrorMessage(LOGIN_FAILED_MESSAGE);
+        setErrorMessage(getActionFailureMessage(error, LOGIN_FAILED_MESSAGE));
       };
 
       const loginCheck = Api.sendRequest("account/me", "get").then(Boolean);
@@ -84,9 +84,9 @@ function Login() {
       let isLoggedIn = false;
       try {
         isLoggedIn = await loginCheck;
-      } catch {
+      } catch (error) {
         if (searchParamsRef.current.get("code")) {
-          failSignIn();
+          failSignIn(error);
           return;
         }
       }
@@ -105,8 +105,8 @@ function Login() {
           Nav.clearSearchParams();
 
           navigate(consumeReturnUrl(), { replace: true });
-        } catch {
-          failSignIn();
+        } catch (error) {
+          failSignIn(error);
         }
       } else if (searchParamsRef.current.get("error")) {
         const isCanceled = searchParamsRef.current.get("error") === "access_denied";
@@ -140,9 +140,9 @@ function Login() {
     try {
       await dispatch(loginWithDevTestAccount()).unwrap();
       navigate(consumeReturnUrl(), { replace: true });
-    } catch {
+    } catch (error) {
       setIsDevLoginWaiting(false);
-      setErrorMessage(LOGIN_FAILED_MESSAGE);
+      setErrorMessage(getActionFailureMessage(error, LOGIN_FAILED_MESSAGE));
     }
   };
 

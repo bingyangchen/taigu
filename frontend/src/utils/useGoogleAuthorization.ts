@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 
-import Api, { ConnectionError } from "./api";
+import Api, { ConnectionError, getActionFailureMessage } from "./api";
 import { SessionChangedError } from "./session";
 
 /**
@@ -15,7 +15,7 @@ export function getStartGoogleAuthorizationErrorMessage(
   if (error instanceof SessionChangedError) return null;
   return error instanceof ConnectionError
     ? "無法連上 Taigu，請確認網路連線後再試一次。"
-    : pageFailureMessage;
+    : getActionFailureMessage(error, pageFailureMessage);
 }
 
 /**
@@ -42,6 +42,8 @@ export function useGoogleAuthorization(redirectPath: string) {
       response = await Api.sendRequest(
         `account/authorization-url?redirect_uri=${window.location.origin}${redirectPath}`,
         "get",
+        undefined,
+        { isUserAction: true },
       );
     } catch (error) {
       setIsRequestingAuthorizationUrl(false);

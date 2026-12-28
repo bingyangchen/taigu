@@ -55,6 +55,26 @@ services:
       start_period: 60s
     restart: unless-stopped
     logging: *logging
+  frontend-preview:
+    image: ${DOCKER_USERNAME}/frontend:dev
+    volumes:
+      - ./frontend:/app:ro
+    working_dir: /preview
+    # Wrangler runs workerd, which does not start without CA certificates, and the image has none but
+    # those inside Node.js.
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p deployed /etc/ssl/certs
+        node -p 'require("tls").rootCertificates.join("\n")' > /etc/ssl/certs/ca-certificates.crt
+        exec npx --yes wrangler@4.172.1 pages dev deployed --ip 0.0.0.0 --port 3000 --show-interactive-dev-session=false
+    profiles: [preview]
+    networks:
+      default:
+        # So that reverse-proxy sends it the requests for `frontend`, which is stopped meanwhile.
+        aliases: [frontend]
+    logging: *logging
   design-server:
     image: nginx:1.30.7-alpine
     volumes:

@@ -129,6 +129,7 @@ test("[STOCK-R14.7] saves a note only once it has 4,096 characters or fewer", as
     "stock-memo/2330",
     "post",
     JSON.stringify({ sid: "2330", note: "測".repeat(4096) }),
+    { isUserAction: true },
   );
 });
 
@@ -148,6 +149,7 @@ test("[STOCK-R14.3] clears the note only after the user confirms", async () => {
     "stock-memo/2330",
     "post",
     JSON.stringify({ sid: "2330", note: "" }),
+    { isUserAction: true },
   );
   expect(store.getState().toast.toasts.map((toast) => toast.text)).toEqual([
     "筆記已更新",

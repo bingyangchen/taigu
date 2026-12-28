@@ -17,6 +17,7 @@ import {
   changeStockDetailChartMode,
   type StockDetailChartMode,
 } from "../../../redux/slices/MainPageSlice";
+import { makeRetryHandler } from "../../../utils/appUpdate";
 import { getTodayDateString } from "../../../utils/date";
 import {
   HISTORY_RANGE_TO_DAYS,
@@ -221,7 +222,7 @@ function ChartFailure({ onRetry }: { onRetry: () => void }) {
         variant="primary"
         size="l"
         className={styles.chart_retry_button}
-        onClick={onRetry}
+        onClick={makeRetryHandler(onRetry)}
       >
         重試
       </Button>

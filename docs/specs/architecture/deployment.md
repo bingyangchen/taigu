@@ -15,6 +15,59 @@ flowchart LR
 
 部署時先執行 migration 再重啟 container。部署失敗時，container 會回到上一個部署的 commit，但 migration 不會倒回，舊版後端就會用新的資料庫結構執行。所以修改資料庫時，也要讓舊版後端能正常運作。唯一的例外是新版後端也會拒絕的資料，例如超過新字數上限的文字，舊版後端儲存這種資料時可以失敗。
 
+## 不相容的 API 修改
+
+後端修改 API 之後，還沒換成新版的前端如果會出錯，這項修改就是不相容的 API 修改，例如刪除 endpoint、刪除回應的欄位、改掉欄位的名稱，或多要求一個參數。只增加 endpoint 或回應的欄位不算。
+
+後端不用一直支援舊版前端，因為後端會拒絕太舊的前端（UPDATE-R3），前端被拒絕之後會換成新版，或請使用者換頁或重新整理（UPDATE-R4）。前端算不算太舊，由以下兩個常數決定：
+
+- 前端的 API 版本號：寫在前端的程式碼裡，前端送出 request 時帶給後端。這個數字只能變大，前端改回之前的用法時也要再加一。
+- 後端接受的最低 API 版本號：寫在後端的程式碼裡，前端的 API 版本號比它小就是太舊。
+
+> 設計理由：前端的 API 版本號由開發者自己寫，不在 build 時自動產生（例如用 build 的時間），因為自動產生的話，程式碼裡沒有這個數字，`make test` 與 PR 的檢查就不能比對兩個常數，也就擋不下寫錯的最低 API 版本號，後端可能會拒絕所有的使用者。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
+### 分成三個 PR 上線
+
+不相容的修改依序用三個 PR 上線：
+
+1. 後端同時支援要修改的 API 的新舊兩種用法。
+2. 前端改用新的用法，前端的 API 版本號加一。
+3. 後端刪掉舊的用法，後端接受的最低 API 版本號改成第二個 PR 的 API 版本號。
+
+每個 PR 都要等前一個部署完才能 merge。第三個 PR 還要等新版前端上線至少一天，這時幾乎沒有人還在用舊版前端，所以後端開始拒絕時，很少有人的操作會失敗（UPDATE-R4）。
+
+兩個常數不一樣，就表示後端還在支援舊版前端。
+
+> 設計理由：不相容的修改要分成三個 PR，因為把其中兩步放在同一個 PR 會有以下問題：
+>
+> - 前兩步放在一起：前端比後端早上線，中間有一兩分鐘是新版前端呼叫舊版後端，這段時間新的用法還不存在。改成後端部署成功之後才上線前端，可以避免這個問題，但是後端部署失敗時，前端就不能上線；revert 時也會有一兩分鐘是新版前端呼叫舊版後端。
+> - 後兩步放在一起：新版前端上線一兩分鐘之後，後端就開始拒絕舊版前端，還沒換頁的使用者儲存時都會失敗。Revert 時也會有一兩分鐘是舊版前端呼叫已經刪掉舊用法的後端。
+>
+> 完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
+### 比對前端與後端的 API 版本號
+
+後端接受的最低 API 版本號大於前端的 API 版本號時，後端會拒絕所有的使用者。為了避免這種情況，`make test` 與 PR 的檢查會比對這兩個常數，發現前端的 API 版本號比較小，檢查就失敗。
+
+在 Cloudflare Pages 把前端 rollback 到之前的版本時，不會經過這項檢查，所以開發者要先確認那個版本的 API 版本號夠大，後端不會拒絕。
+
+### API 版本號怎麼傳給後端
+
+前端把 API 版本號放在 `Accept` header 的參數，例如 `Accept: application/json; version=1`。每個送給後端的 request 都要帶。
+
+> 設計理由：API 版本號放在 `Accept`，因為其他做法有以下問題：
+>
+> - 寫在網址裡，例如 `/api/v2/`：版本號每加一次，連沒有修改的 endpoint 也要換網址。只對特定網址生效的設定，也要涵蓋每個版本號的網址，例如 `reverse-proxy/nginx.conf` 替 `google-login` 與 `refresh-token` 另外設定的 rate limit。
+> - 用自訂的 header：prod 的前端與後端不同網域，所以瀏覽器在讀取資料之前也要先送 preflight，每個網址都多一次往返。
+>
+> 用 Chromium 156 與 iOS 26.2 模擬器的 Safari 實測，`Accept` 加上參數時不會送 preflight。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
+後端在檢查 CSRF 與登入狀態之前檢查 API 版本號。拒絕時，後端回 406，帶著 `message` 與前端用來判斷這種情況的 `code`，也帶著跟其他回應一樣的 CORS header。
+
+> 設計理由：後端拒絕時不回 401 或 403，因為前端收到 401 會先更新 access token，收到 403 會當成 CSRF 檢查失敗。
+
+新增的 endpoint 如果不是由前端呼叫，例如讓外部服務通知後端的 endpoint 或 health check，就要讓這個 endpoint 跳過 API 版本號的檢查，因為送來的 request 沒有帶 API 版本號，不跳過的話，後端會拒絕。
+
 ## Prod 的主機
 
 Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 記憶體，另外設定了 1 GB 的 swap，作業系統、所有 container 與同時執行的 cron job 佔用的記憶體加起來，要放得進實體記憶體；外部資料大到整份載入就放不進實體記憶體時（例如證交所的證券清單），cron job 要邊讀邊處理。
@@ -108,7 +161,7 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 
 ## Merge 前的檢查
 
-`main` 的 GitHub ruleset 把 `.github/workflows/lint-and-test.yaml` 的 lint、測試與前端的 build 設成 required status checks，所以 PR 要通過這些檢查才能 merge 進 `main`。Ruleset 設定在 GitHub 的 repo 設定頁，不在 repo 的檔案裡。
+`main` 的 GitHub ruleset 把 `.github/workflows/lint-and-test.yaml` 的 lint、測試、API 版本號的比對（見「比對前端與後端的 API 版本號」）與前端的 build 設成 required status checks，所以 PR 要通過這些檢查才能 merge 進 `main`。Ruleset 設定在 GitHub 的 repo 設定頁，不在 repo 的檔案裡。
 
 > 設計理由：不用 pre-push hook 跑檢查，因為開發者能用 `--no-verify` 跳過 hook，沒在自己的 clone 裝 hook 的開發者 push 時也不會跑檢查，所以 hook 擋不住沒通過檢查的程式碼進到 PR，卻讓每次 push 都要等全部檢查跑完。PR 不是 draft 時，CI 在每次 PR 更新時會跑同樣的檢查，並且 build 前端，不過不跑 `tests/integration/`。後端與前端的檢查，各自只在 PR 改到會影響那一邊的檔案時才跑。
 

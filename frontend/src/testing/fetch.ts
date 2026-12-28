@@ -9,7 +9,8 @@ export interface RecordedRequest {
 
   /**
    * Without the query: for the backend, the endpoint below `Env.backendUrl`, as
-   * `Api.sendRequest` takes it (`account/me`); for another host, the whole URL
+   * `Api.sendRequest` takes it (`account/me`); for the site's own files, the path from
+   * `/` (`/service-worker.js`); for another host, the whole URL
    * (`https://www.gravatar.com/avatar/<md5>`).
    */
   path: string;
@@ -31,6 +32,14 @@ export type StubbedResponse =
   | { status?: number; body?: unknown; headers?: Record<string, string> }
   | "network-error";
 
+export const FRONTEND_TOO_OLD = {
+  status: 406,
+  body: {
+    message: "Taigu 釋出新版本了，請切換到其他頁面或重新整理，再試一次。",
+    code: "FRONTEND_TOO_OLD",
+  },
+};
+
 export const TOO_MANY_REQUESTS = {
   status: 429,
   body: { message: "操作太頻繁，請稍後再試。" },
@@ -49,13 +58,12 @@ export type Responder =
 
 export interface FetchStub {
   /**
-   * Replaces what an earlier call set for the same endpoint. `endpoint` is a backend
-   * endpoint as `Api.sendRequest` takes it, or a whole URL for another host. Without
-   * a query it answers its path whatever the query; with one, such as
-   * `account/me?check_session=1`, it answers only requests that carry those
-   * parameters, and wins over the path alone. Mind that the token refresh first asks
-   * `account/me?check_session=1`, which the real backend answers with `{}` or 401,
-   * not with the account; `stubLoginState` sets it.
+   * Replaces what an earlier call set for the same endpoint. `endpoint` is a `path` of
+   * `RecordedRequest`. Without a query it answers its path whatever the query; with
+   * one, such as `account/me?check_session=1`, it answers only requests that carry
+   * those parameters, and wins over the path alone. Mind that the token refresh first
+   * asks `account/me?check_session=1`, which the real backend answers with `{}` or
+   * 401, not with the account; `stubLoginState` sets it.
    */
   on: (method: string, endpoint: string, responder: Responder) => void;
 
@@ -75,6 +83,9 @@ export interface FetchStub {
    * again.
    */
   setReachable: (isReachable: boolean) => void;
+
+  /** As `setReachable`, but the backend rejects the frontend as too old (UPDATE-R3). */
+  setRejecting: (isRejecting: boolean) => void;
 }
 
 interface RequestPattern {
@@ -107,17 +118,25 @@ function makeResponse(response: Exclude<StubbedResponse, "network-error">): Resp
 }
 
 function parseRequest(input: RequestInfo | URL, init?: RequestInit): RecordedRequest {
-  const url = new URL(input instanceof Request ? input.url : input);
+  const url = new URL(
+    input instanceof Request ? input.url : input,
+    globalThis.location?.origin,
+  );
   const address = `${url.origin}${url.pathname}`;
   return {
     method: (init?.method ?? "get").toLowerCase(),
     path: address.startsWith(Env.backendUrl)
       ? address.slice(Env.backendUrl.length)
-      : address,
+      : url.origin === globalThis.location?.origin
+        ? url.pathname
+        : address,
     query: url.searchParams,
     body: parseBody(init?.body),
   };
 }
+
+const isBackendRequest = ({ path }: RecordedRequest): boolean =>
+  !path.startsWith("/") && !path.startsWith("http");
 
 const NETWORK_ERROR_MESSAGE = "Failed to fetch";
 
@@ -144,12 +163,14 @@ export function stubFetch(fallback?: Responder): FetchStub {
   const requests: RecordedRequest[] = [];
   const unanswered: string[] = [];
   let isReachable = true;
+  let isRejecting = false;
 
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = parseRequest(input, init);
     requests.push(request);
     if (!isReachable) throw new TypeError(NETWORK_ERROR_MESSAGE);
+    if (isRejecting && isBackendRequest(request)) return makeResponse(FRONTEND_TOO_OLD);
     // The rules with more query parameters first, then the later set first.
     const responders = rules
       .filter((rule) => matches(rule, request))
@@ -193,6 +214,9 @@ export function stubFetch(fallback?: Responder): FetchStub {
     },
     setReachable: (nextIsReachable) => {
       isReachable = nextIsReachable;
+    },
+    setRejecting: (nextIsRejecting) => {
+      isRejecting = nextIsRejecting;
     },
   };
 }

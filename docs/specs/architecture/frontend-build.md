@@ -4,7 +4,12 @@
 
 ### Cloudflare Pages 專案的設定
 
-Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run build`，輸出目錄是 `frontend/build/`，Node 版本則由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
+Cloudflare Pages 專案的設定不在 repo 裡，目前的設定如下：
+
+- Build command：`npm run build`。
+- 輸出目錄：`frontend/build/`。
+- Build watch paths：`frontend/*`，所以只有 `frontend/` 底下的檔案改變時才 build。
+- Node 版本：由 Pages 讀 `frontend/.node-version` 決定。實際部署時，build log 顯示安裝的是這個檔案寫的版本，不是 Cloudflare 的預設版本。
 
 > 設計理由：Pages 專案不設定環境變數 `NODE_VERSION`，因為 `NODE_VERSION` 與 `.node-version` 同時存在時哪一個優先還沒有實測。
 
@@ -29,7 +34,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 `vite.config.ts` 的 `checkFirstLoad` 在 build 時檢查第一次載入的 JS，裡面有 ECharts 或 `pages/Main`、`pages/Settings`、`pages/Admin` 底下的模組時，build 就會失敗。只要第一次載入的部分有一個檔案直接 import 了它們，所有訪客就會多下載這些程式碼，而畫面上看不出來，所以在 build 時擋下。PR 的檢查會 build 前端（見 deployment.md 的「Merge 前的檢查」），所以 build 失敗的 PR 不能 merge。
 
-> 設計理由：頁面程式一次全部下載，不是每個頁面各自在使用者打開時才下載。各自下載的話，前端上線新版之後，還開著的舊版頁面可能下載不到其他頁面的檔案（service worker 還沒安裝完，或瀏覽器不能用 service worker 時，瀏覽器沒有保留舊版的檔案），只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。後台的程式碼不放進頁面程式，因為只有 superuser 會用到，放進去的話，每個使用者都要等後台的程式碼也下載完，才看得到頁面。
+> 設計理由：頁面程式一次全部下載，不是每個頁面各自在使用者打開時才下載。各自下載的話，前端上線新版之後，還開著的舊版頁面可能下載不到其他頁面的檔案（service worker 還沒安裝完，或瀏覽器不能用 service worker 時，瀏覽器沒有保留舊版的檔案；新版在背景下載完之後，瀏覽器也會刪掉舊版的檔案，但是頁面可能還沒換版，見 UPDATE-R2），只能重新載入整頁，使用者填到一半的內容就不見了。一次全部下載的話，頁面畫出來之後，使用者在這些頁面之間切換都不用再下載。後台的程式碼不放進頁面程式，因為只有 superuser 會用到，放進去的話，每個使用者都要等後台的程式碼也下載完，才看得到頁面。
 
 每個檔案都直接從共用元件自己的檔案 import 需要的元件。`frontend/src/components/` 底下沒有集中 export 所有元件的 `index.ts`，因為從那樣的檔案 import 任何一個元件，都會載入所有的共用元件，包括圖表。
 
@@ -37,15 +42,44 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 ### 安裝與更新
 
-使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。安裝之後，瀏覽器每次載入整頁時都會檢查 service worker 有沒有新版，有的話就安裝。新版 service worker 接管頁面時（`controllerchange` 事件），不論使用者是否登入，前端都把網址換成 `/` 並重新載入整頁，讓頁面也換成新版。
+使用者第一次進入要登入才能使用的頁面時，前端才安裝 service worker。
 
 > 設計理由：前端不替還沒登入的訪客安裝 service worker，因為安裝時會下載 precache 清單上的所有檔案，連訪客用不到的頁面程式、ECharts 與後台也會下載。訪客在歡迎頁仍然可以安裝 Taigu：在 Chrome 159 實測，網站沒有 service worker 時，瀏覽器也會送出 `beforeinstallprompt`。
 
+前端安裝 service worker 之後，瀏覽器每次載入整頁時，都會檢查 service worker 有沒有新版。載入整頁是指開啟或重新整理頁面，或前端呼叫 `location.reload()`；平常用 React Router 換頁時不會載入整頁，但是要換成新版的那一次換頁會（UPDATE-R2）。頁面開著時，前端也會定時請瀏覽器檢查（UPDATE-R1）。
+
+Service worker 的檔案裡有 precache 清單，所以清單上的檔案或 service worker 自己的程式碼改變時，service worker 就有新版。只改後端或文件時，Cloudflare Pages 不會 build 前端，所以沒有新版。重新 build 同一份前端程式碼時，build 出來的檔案完全相同，也不會有新版。
+
+瀏覽器發現新版時，先下載 precache 清單上的所有檔案，全部下載完才啟用新版的 service worker。任何一個檔案下載失敗時，瀏覽器就放棄這次更新，等下一次檢查再重新下載。啟用之後，每次載入整頁時，service worker 都用新版的前端回應，所以瀏覽器載入的一定是完整的一套前端。
+
+新版的 service worker 啟用時，也會立刻接管已經開著的頁面（`controllerchange` 事件）。前端這時記下有新版，再依 UPDATE-R2 與 UPDATE-R4 決定什麼時候重新載入整頁。不過 service worker 接管頁面時，頁面不一定是舊版：
+
+- 頁面原本沒有被 service worker 控制時，例如第一次安裝 service worker 時，service worker 接管頁面不算有新版。
+- 使用者直接開啟公開頁面時，頁面本身可能已經是新版，但是前端分辨不出來，所以換頁時仍然會再重新載入一次。
+
+> 設計理由：用 service worker 的更新機制發現並下載新版，不由前端自己比對版本、下載檔案，因為瀏覽器本來就會等整套檔案下載完才啟用新版。前端自己做的話，網路很慢時可能只拿到新版的 HTML，JS 還沒下載完，畫面就會空白。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
+前端因為被後端拒絕而換版時（UPDATE-R4），先確認連得上 Cloudflare Pages，再取消註冊 service worker 並重新載入整頁。這時瀏覽器直接向 Cloudflare Pages 要頁面，所以拿到的一定是目前上線的前端，之後前端再照常安裝 service worker。使用者如果還開著另一個分頁，前端這時再安裝 service worker，瀏覽器會恢復使用舊版的 service worker（在 Chrome 159 實測）。所以在新版下載完之前，使用者再載入整頁時，拿到的可能又是舊版，前端被拒絕之後會再換版一次。
+
+> 設計理由：前端被拒絕時，不等瀏覽器在背景下載完新版，因為只要有一個檔案一直下載失敗（例如裝置空間不足，或檔案被公司的網路擋下），瀏覽器裡的前端就會一直是太舊的版本，使用者完全不能用 Taigu。用 Chrome 159 與 iOS 26.2 模擬器的 Safari 實測，取消註冊之後重新載入，瀏覽器會直接向網站要頁面。完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
+
+頁面與 service worker 可能不是同一版。舊版頁面換版之前，由新版的 service worker 控制；使用者從公開頁面開啟 Taigu 時，新版頁面也可能暫時由舊版的 service worker 控制。所以修改頁面與 service worker 之間的訊息時（例如 `CLEAR_ACCOUNT_DATA`），要遵守以下規則：
+
+- 不改變既有訊息的名稱與回覆的格式。
+- 新增一種訊息時，舊版的 service worker 不認得，也不會回覆，所以頁面沒有收到回覆時也要能照常運作，例如改送既有的訊息。
+- 前端不再送出某個訊息時，service worker 處理這個訊息的程式要先留著。等到後端拒絕所有還會送出這個訊息的舊版前端（見 deployment.md 的「不相容的 API 修改」），才能刪掉這段程式。
+
+Service worker 啟用時，以及前端請 service worker 清除帳號資料時（見 login.md 的「Service Worker 與帳號資料」），service worker 都會刪除自己沒有用到的所有 cache，所以改名或不再使用某個 cache 時，不用另外寫程式刪除舊的 cache。
+
 ### Precache 的檔案
 
-`vite-plugin-pwa` 把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，影片與字型檔除外。
+`vite-plugin-pwa` 把 `frontend/build/` 裡的 `index.html` 與 `assets/` 底下的檔案寫進 service worker 的 precache 清單，影片、字型檔與 `assets/404.html` 除外。
 
 影片（`.mp4`）不進 precache，service worker 也不 cache 影片，因為 Safari 播放影片時用 Range request 分段取得檔案，而 Workbox 預設從 cache 回應整個檔案。影片不需要離線播放，所以不另外加上處理 Range request 的 `workbox-range-requests`。
+
+瀏覽器要求 `assets/` 底下不存在的檔案時，Cloudflare Pages 要回 404，靠的是 `frontend/public/assets/404.html` 這個檔案。沒有這個檔案的話，Cloudflare Pages 會回 200 與 `index.html`。瀏覽器正在下載新版時，如果前端又上線另一個新版，要下載的檔案可能已經不存在，瀏覽器就會把 `index.html` 當成 JS 或 CSS 存進 precache，使用者重新整理之後，頁面仍然是壞的。
+
+`404.html` 不能直接放在 `frontend/public/` 底下，否則使用者開啟 `/records` 這類網址時，Cloudflare Pages 也會回 404，而不是 `index.html`。
 
 字型檔（`.woff2`）不進 precache。前端用的 Chiron GoRound TC 依 `unicode-range` 切成很多個字型檔，瀏覽器只下載頁面上出現的字所在的檔案。Service worker 在瀏覽器第一次取得某個字型檔時把它存進 `fonts` cache，之後從 cache 回應，所以離線時只有下載過的字型檔可用，其他字以系統字型顯示。
 
@@ -59,7 +93,7 @@ Cloudflare Pages 專案的設定不在 repo 裡：build command 是 `npm run bui
 
 ## 公開頁面的 Prerender
 
-`npm run build` 完成後，`postbuild` 執行 `frontend/scripts/prerender.mjs`，用 Vite 的 SSR build 把 `frontend/src/prerender.tsx` build 成在 Node 執行的程式，再用 `renderToString` 產生 `/welcome`、`/privacy-policy`、`/terms-of-service` 三個頁面的內容與 head tag，寫進 `index.html` 的副本，存成 `welcome.html` 這類 HTML 檔。Cloudflare Pages 直接用這些檔案回應這三個網址，其他網址都回 `index.html`（使用者看到的結果見 PUB-R7）。
+`npm run build` 完成後，`postbuild` 執行 `frontend/scripts/prerender.mjs`，用 Vite 的 SSR build 把 `frontend/src/prerender.tsx` build 成在 Node 執行的程式，再用 `renderToString` 產生 `/welcome`、`/privacy-policy`、`/terms-of-service` 三個頁面的內容與 head tag，寫進 `index.html` 的副本，存成 `welcome.html` 這類 HTML 檔。Cloudflare Pages 直接用這些檔案回應這三個網址，其他頁面的網址都回 `index.html`（使用者看到的結果見 PUB-R7）。
 
 這三個網址列在 `frontend/src/publicPages.ts`，prerender 依這份清單產生 HTML，`service-worker.ts` 也依這份清單讓 service worker 不用 app shell 回應這三個網址。
 

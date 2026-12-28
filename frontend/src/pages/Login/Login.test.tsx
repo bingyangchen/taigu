@@ -8,9 +8,8 @@ import { loadLoggedInPages } from "../../utils/loggedInPage";
 import { SessionChangedError } from "../../utils/session";
 import Login from "./Login";
 
-vi.mock("../../utils/api", () => ({
-  ApiError: class extends Error {},
-  ConnectionError: class extends TypeError {},
+vi.mock("../../utils/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/api")>()),
   default: { connectStore: vi.fn(), sendRequest: vi.fn() },
 }));
 

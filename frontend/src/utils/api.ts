@@ -3,6 +3,12 @@ import { pushToast } from "../redux/slices/ToastSlice";
 import type { AppDispatch } from "../redux/store";
 import LocalDatabase from "../storage/localDatabase";
 import type { PlanQuotaResource } from "../types";
+import {
+  handleRejectedRequest,
+  holdReloadDuring,
+  recordAcceptedRequest,
+  waitForReloadDecision,
+} from "./appUpdate";
 import Env from "./env";
 import { announceSave } from "./latestRead";
 import { requestCloseActiveModal } from "./modal";
@@ -31,6 +37,11 @@ type ApiErrorPayload = {
   resource?: PlanQuotaResource;
   message?: string;
 };
+
+// When to raise it: 「不相容的 API 修改」 in docs/specs/architecture/deployment.md.
+const API_VERSION = 1;
+
+const FRONTEND_TOO_OLD_CODE = "FRONTEND_TOO_OLD";
 
 const CSRF_FAILED_MESSAGE = "無法完成操作，請重新整理後再試一次。";
 
@@ -68,6 +79,34 @@ export class ConnectionError extends TypeError {
     super(cause.message, { cause });
     this.name = CONNECTION_ERROR_NAME;
   }
+}
+
+interface RequestOptions {
+  silentOnFailure?: boolean;
+  redirectOnNotFound?: boolean;
+  redirectOnUnauthorized?: boolean;
+
+  /** 「使用者的操作」 as docs/specs/capabilities/app-updates.md defines it. */
+  isUserAction?: boolean;
+}
+
+// Not `instanceof ApiError`, since a thunk's `unwrap()` throws a plain object that keeps
+// only the code and the message.
+function isFrontendTooOldError(error: unknown): error is { message: string } {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === FRONTEND_TOO_OLD_CODE
+  );
+}
+
+/** 「新增畫面或 Request 時配合換版」 in docs/specs/architecture/frontend-ui.md. */
+export function getActionFailureMessage(
+  error: unknown,
+  pageFailureMessage: string,
+): string {
+  return isFrontendTooOldError(error) ? error.message : pageFailureMessage;
 }
 
 async function fetchOrThrowConnectionError(
@@ -158,23 +197,34 @@ export default class Api {
    * Silent failures suppress toasts and upsells, but confirmed login expiry still
    * clears account data and redirects. A disabled 404 redirect throws instead. A
    * disabled login redirect resolves `undefined` once account data is cleared.
+   *
+   * A write must say whether it is the user's action, since most are and the user
+   * would lose what they filled in if one was forgotten.
    */
   public static async sendRequest(
     endpoint: string,
-    method: string,
+    method: "get",
+    requestBody?: undefined,
+    options?: RequestOptions, // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ): Promise<any>;
+  public static async sendRequest(
+    endpoint: string,
+    method: "post" | "put" | "delete",
+    requestBody: URLSearchParams | string | undefined,
+    options: RequestOptions & { isUserAction: boolean }, // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ): Promise<any>;
+  public static async sendRequest(
+    endpoint: string,
+    method: "get" | "post" | "put" | "delete",
     requestBody?: URLSearchParams | string,
     {
       silentOnFailure = false,
       redirectOnNotFound = true,
       redirectOnUnauthorized = true,
-    }: {
-      silentOnFailure?: boolean;
-      redirectOnNotFound?: boolean;
-      redirectOnUnauthorized?: boolean;
-    } = {},
+      isUserAction = false,
+    }: RequestOptions = {},
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ): Promise<any> {
-    method = method.toLowerCase();
     if (method === "post" && requestBody === undefined) {
       throw Error("requestBody is needed in POST request");
     }
@@ -232,31 +282,67 @@ export default class Api {
       }
       return result;
     };
-    try {
-      return needsLock ? await withSessionLock(operation) : await operation();
-    } catch (error) {
-      if (
-        (method !== "get" || error instanceof ServiceWorkerReplyError) &&
-        !silentOnFailure &&
-        !(error instanceof SessionChangedError)
-      ) {
-        if (Api.isQuotaExceededError(error)) {
-          await requestCloseActiveModal("quotaExceeded");
-          Api.dispatch(
-            openPlanUpsell({ resource: error.resource, message: error.message }),
-          );
-        } else {
-          Api.dispatch(
-            pushToast({
-              type: "error",
-              text:
-                error instanceof Error ? error.message : "Error when sending request",
-            }),
-          );
+    const send = async () => {
+      try {
+        return needsLock ? await withSessionLock(operation) : await operation();
+      } catch (error) {
+        if (isFrontendTooOldError(error)) {
+          const isReloading = await handleRejectedRequest({ isUserAction });
+          if (isReloading) await waitForReloadDecision();
         }
+        if (
+          (method !== "get" || error instanceof ServiceWorkerReplyError) &&
+          !silentOnFailure &&
+          !(error instanceof SessionChangedError)
+        ) {
+          if (Api.isQuotaExceededError(error)) {
+            await requestCloseActiveModal("quotaExceeded");
+            Api.dispatch(
+              openPlanUpsell({ resource: error.resource, message: error.message }),
+            );
+          } else {
+            Api.dispatch(
+              pushToast({
+                type: "error",
+                text:
+                  error instanceof Error ? error.message : "Error when sending request",
+              }),
+            );
+          }
+        }
+        throw error;
       }
-      throw error;
+    };
+    return isUserAction ? await holdReloadDuring(send) : await send();
+  }
+
+  /** Every request to the backend must go through here, to carry the API version. */
+  private static async fetchBackend(
+    endpoint: string,
+    init: RequestInit,
+    sessionVersion: string,
+  ): Promise<Response> {
+    await waitForReloadDecision();
+    assertCurrentSession(sessionVersion);
+    const headers = new Headers(init.headers);
+    headers.set("Accept", `application/json; version=${API_VERSION}`);
+    const response = await fetchOrThrowConnectionError(`${Env.backendUrl}${endpoint}`, {
+      ...init,
+      headers,
+      credentials: "include",
+    });
+    await waitForReloadDecision();
+    if (response.status === 406) {
+      const error = await response
+        .clone()
+        .json()
+        .catch(() => null);
+      if (isFrontendTooOldError(error)) throw new ApiError(error, response.status);
     }
+
+    // Any other status may come from the reverse proxy, which checks no API version.
+    if (response.ok || response.status === 401) recordAcceptedRequest();
+    return response;
   }
 
   private static async fetchWithCsrf(
@@ -266,8 +352,7 @@ export default class Api {
     recovery: { attempted: boolean },
     sessionVersion: string,
   ): Promise<Response> {
-    assertCurrentSession(sessionVersion);
-    const headers = new Headers({ Accept: "application/json" });
+    const headers = new Headers();
     if (typeof requestBody === "string") {
       headers.set("Content-Type", "application/json");
     }
@@ -275,12 +360,11 @@ export default class Api {
       const csrfToken = Api.getCookie("csrftoken");
       if (csrfToken) headers.set("X-CSRFToken", csrfToken);
     }
-    const response = await fetchOrThrowConnectionError(`${Env.backendUrl}${endpoint}`, {
-      method,
-      headers,
-      body: requestBody,
-      credentials: "include",
-    });
+    const response = await Api.fetchBackend(
+      endpoint,
+      { method, headers, body: requestBody },
+      sessionVersion,
+    );
     if (response.status === 403 && !recovery.attempted) {
       const error = await response
         .clone()
@@ -289,12 +373,16 @@ export default class Api {
       if (error?.code === "CSRF_TOKEN_RECOVERABLE") {
         recovery.attempted = true;
         try {
-          const csrfResponse = await fetch(`${Env.backendUrl}account/csrf-token`, {
-            credentials: "include",
-            cache: "no-store",
-          });
+          const csrfResponse = await Api.fetchBackend(
+            "account/csrf-token",
+            { cache: "no-store" },
+            sessionVersion,
+          );
           if (!csrfResponse.ok) throw new Error(CSRF_FAILED_MESSAGE);
-        } catch {
+        } catch (error) {
+          if (isFrontendTooOldError(error) || error instanceof SessionChangedError) {
+            throw error;
+          }
           throw new ApiError({ message: CSRF_FAILED_MESSAGE }, 403);
         }
         return await Api.fetchWithCsrf(
@@ -327,10 +415,12 @@ export default class Api {
     if (alreadyLocked) return await Api.sendRefreshRequest();
     if (Api.refreshRequest === null) {
       const version = getSessionVersion();
-      Api.refreshRequest = withSessionLock(async () => {
-        assertCurrentSession(version);
-        return await Api.sendRefreshRequest();
-      }).finally(() => {
+      Api.refreshRequest = holdReloadDuring(() =>
+        withSessionLock(async () => {
+          assertCurrentSession(version);
+          return await Api.sendRefreshRequest();
+        }),
+      ).finally(() => {
         Api.refreshRequest = null;
       });
     }
@@ -341,9 +431,10 @@ export default class Api {
     const version = getDocumentSessionVersion();
 
     // A previous 401 can predate another tab's refresh or binding cookie update.
-    const current = await fetchOrThrowConnectionError(
-      `${Env.backendUrl}account/me?check_session=1`,
-      { credentials: "include", cache: "no-store" },
+    const current = await Api.fetchBackend(
+      "account/me?check_session=1",
+      { cache: "no-store" },
+      version,
     );
     if (current.ok) return true;
     if (current.status !== 401) throw await Api.makeRefreshError(current);

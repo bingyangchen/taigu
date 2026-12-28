@@ -96,9 +96,25 @@
 
   This command replaces the user data of the account that 以測試帳號登入 signs in to with a fixed set: about a year of trade records, cash dividends, handling fee discounts, trade plans, favorites, and stock memos. The records, trade plans, and handling fee discounts are long enough to load more as you scroll. It prices the trades with the daily closes in the database, so the market data must cover the past year. `make clear-test-account` deletes the account's user data and keeps the account, its plan, and its trial.
 
+- Optional: Preview a Production Build of the Frontend
+
+  ```bash
+  make preview-frontend LABEL=A
+  # To return to the dev server, run `make stop-preview-frontend`
+  ```
+
+  This command builds the frontend in your working tree and, the way Cloudflare Pages does, serves the build at `https://local.taigu.tw` in place of the frontend's dev server. The rest of the development server keeps running. Use it to check how a browser moves to a new version and anything else that involves the service worker, because the dev server registers none.
+
+  Every page shows the `LABEL` at the top, so you can tell which version you are looking at. To deploy another version, run the command again with another `LABEL`. Two options change what the command builds:
+
+  - `API_VERSION=<number>`: a frontend that sends this API version instead of the one in `frontend/src/utils/api.ts`.
+  - `REF=<commit>`: the frontend of that commit instead of the one in your working tree.
+
+  Browsers that opened the preview keep its service worker, so clear the site data of `https://local.taigu.tw` in them when you finish.
+
 ## Validation
 
-Run `make test` to check spelling, formatting, lint (including the GitHub Actions workflows and the shell scripts), frontend types, backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change. CI also builds the frontend, which `make test` does not.
+Run `make test` to check spelling, that the backend accepts the frontend's API version, formatting, lint (including the GitHub Actions workflows and the shell scripts), frontend types, backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change. CI also builds the frontend, which `make test` does not.
 
 To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
 
@@ -107,7 +123,7 @@ make test ONLY=pytest,vitest
 make test SKIP=eslint,prettier
 ```
 
-The checks are `codespell`, `ruff`, `prettier`, `stylelint`, `tsc`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
+The checks are `codespell`, `api-versions`, `ruff`, `prettier`, `stylelint`, `tsc`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
 
 `make test` runs the checks one at a time and prints one line for each check it runs:
 

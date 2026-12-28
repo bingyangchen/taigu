@@ -4,8 +4,9 @@ from datetime import datetime, timedelta
 import pytest
 import requests
 from django.http import HttpResponse
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
 from django.utils import timezone
+from pytest_django.fixtures import SettingsWrapper
 
 from main.account import OAuthOrganization
 from main.account.models import User
@@ -30,7 +31,10 @@ from main.billing.services.ecpay import (
 )
 from main.billing.services.entitlements import serialize_entitlements
 from main.billing.tests.ecpay_stage import STAGE_ECPAY_CONFIG
-from main.billing.tests.profiles import create_trialing_profile
+from main.billing.tests.profiles import (
+    create_trialing_profile,
+    create_unsubscribed_profile,
+)
 from main.core.tests.clock import TAIPEI, freeze_time
 
 
@@ -119,6 +123,38 @@ def test_periodic_checkout_uses_aio_periodic_fields() -> None:
     assert verify_check_mac_value(params, client.config.hash_key, client.config.hash_iv)
 
 
+@pytest.mark.django_db
+@pytest.mark.usefixtures("stage_config")
+class TestApiVersionCheckIsSkipped:
+    @pytest.fixture(autouse=True)
+    def require_api_version(self, settings: SettingsWrapper) -> None:
+        settings.MIN_API_VERSION = 1
+
+    @pytest.mark.scenario("UPDATE-R3.4")
+    def test_payment_notice_starts_the_standard_plan(self) -> None:
+        user = _create_user()
+        create_unsubscribed_profile(user)
+        payment = _create_checkout(user)
+        assert serialize_entitlements(user)["plan"] == Plan.FREE
+
+        response = Client().post(
+            "/api/billing/ecpay/return", data=_make_ecpay_post(payment)
+        )
+
+        assert response.content == b"1|OK"
+        assert serialize_entitlements(user)["plan"] == Plan.STANDARD
+
+    def test_checkout_result_reaches_the_plan_page(self) -> None:
+        _assert_redirected_to_plan_page(
+            Client().post("/api/billing/ecpay/order-result")
+        )
+
+    def test_renewal_notice_reaches_the_view(self) -> None:
+        response = Client().post("/api/billing/ecpay/period-return")
+
+        assert response.status_code == 200
+
+
 def test_ecpay_return_acks_invalid_payload() -> None:
     request = RequestFactory().post(
         "/api/billing/ecpay/return", data=b"{", content_type="application/json"
@@ -168,13 +204,17 @@ def _make_ecpay_post(payment: SubscriptionPayment, **fields: str) -> dict:
     )
 
 
-def _create_trialing_user_with_checkout() -> tuple[User, SubscriptionPayment]:
-    user = User.objects.create_user(
+def _create_user() -> User:
+    return User.objects.create_user(
         oauth_org=OAuthOrganization.GOOGLE,
         oauth_id="oauth-id",
         email="test@example.com",
         username="Test User",
     )
+
+
+def _create_trialing_user_with_checkout() -> tuple[User, SubscriptionPayment]:
+    user = _create_user()
     create_trialing_profile(user, trial_ends_at=timezone.now() + timedelta(days=9))
     return user, _create_checkout(user)
 

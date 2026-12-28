@@ -3,7 +3,7 @@ import { memo, useState } from "react";
 import BeautifulBlock from "../../../components/BeautifulBlock/BeautifulBlock";
 import BeautifulRow from "../../../components/BeautifulRow/BeautifulRow";
 import type { TradeRecordSyncResponse } from "../../../types";
-import Api from "../../../utils/api";
+import Api, { getActionFailureMessage } from "../../../utils/api";
 import styles from "./DataControls.module.scss";
 
 function DataControls() {
@@ -33,20 +33,23 @@ function ExportRow({
   label: string;
   exportRecords: () => Promise<void>;
 }) {
-  const [status, setStatus] = useState<"idle" | "exporting" | "failed">("idle");
+  const [isExporting, setIsExporting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string>();
   const handleClick = async (): Promise<void> => {
-    setStatus("exporting");
+    setIsExporting(true);
+    setErrorMessage(undefined);
     try {
       await exportRecords();
-      setStatus("idle");
-    } catch {
-      setStatus("failed");
+    } catch (error) {
+      setErrorMessage(getActionFailureMessage(error, EXPORT_FAILED_MESSAGE));
+    } finally {
+      setIsExporting(false);
     }
   };
   return (
     <BeautifulRow
-      waiting={status === "exporting"}
-      error={status === "failed" ? EXPORT_FAILED_MESSAGE : undefined}
+      waiting={isExporting}
+      error={errorMessage}
       onClick={() => void handleClick()}
     >
       <div className={styles.blue}>{label}</div>
@@ -68,14 +71,15 @@ function downloadJsonFile(data: unknown, filename: string): void {
 }
 
 async function exportAllTradeRecords(): Promise<void> {
-  const response = (await Api.sendRequest(
-    "trade-records",
-    "get",
-  )) as TradeRecordSyncResponse;
+  const response = (await Api.sendRequest("trade-records", "get", undefined, {
+    isUserAction: true,
+  })) as TradeRecordSyncResponse;
   downloadJsonFile(response.updates, "trade-records.json");
 }
 
 async function exportAllCashDividendRecords(): Promise<void> {
-  const response = await Api.sendRequest("cash-dividends", "get");
+  const response = await Api.sendRequest("cash-dividends", "get", undefined, {
+    isUserAction: true,
+  });
   downloadJsonFile(response, "cash-dividend-records.json");
 }

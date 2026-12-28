@@ -1,26 +1,19 @@
 /// <reference lib="webworker" />
 
-import { clientsClaim } from "workbox-core";
+import { cacheNames, clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
-import {
-  cleanupOutdatedCaches,
-  createHandlerBoundToURL,
-  precacheAndRoute,
-} from "workbox-precaching";
+import { createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
 import { CacheFirst, StaleWhileRevalidate } from "workbox-strategies";
 
 import { PRERENDERED_PATHS } from "./publicPages";
-import { OLD_API_CACHE_NAMES } from "./utils/cache";
 
 declare const self: ServiceWorkerGlobalScope;
 
-const VERSION = "2026.12.26.01";
+const VERSION = "2026.12.27.01";
 console.log(`Service worker version: ${VERSION}`);
 
 clientsClaim();
-
-cleanupOutdatedCaches();
 
 // vite-plugin-pwa replaces `self.__WB_MANIFEST` with the URLs of the build output.
 precacheAndRoute(self.__WB_MANIFEST);
@@ -71,14 +64,16 @@ registerRoute(
   }),
 );
 
+const usedCacheNames = new Set([
+  cacheNames.precache,
+  IMAGE_CACHE_NAME,
+  FONT_CACHE_NAME,
+]);
+
 self.addEventListener("message", (event) => {
   // Pages of a frontend from before plan 0026 ask this before every request and stop
-  // when no answer comes within 2 seconds. Such a page can run under this worker: the
-  // old worker answers a navigation with its precached frontend, and this worker then
-  // takes the page over, which reloads only if it was already listening for the
-  // update. "isolated" is true of a worker that caches no API response. Keep it for
-  // good, since a browser that has not opened Taigu for a long time may still hold
-  // the old frontend. See docs/plans/archive/0026-remove-api-cache.md.
+  // when no answer comes within 2 seconds. Delete this once the backend rejects
+  // requests without an API version (`MIN_API_VERSION`).
   if (event.data?.type === "CHECK_ACCOUNT_CACHE") {
     event.ports[0]?.postMessage("isolated");
   }
@@ -97,7 +92,10 @@ self.addEventListener("message", (event) => {
             await client.navigate("/login");
           }),
         );
-        await deleteOldApiCaches();
+
+        // Not only on activation, since a replaced worker still writes the answers to
+        // the requests it sent before.
+        await deleteUnusedCaches();
         event.ports[0]?.postMessage("cleared");
       })(),
     );
@@ -109,17 +107,14 @@ self.addEventListener("install", () => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(deleteOldApiCaches());
+  event.waitUntil(deleteUnusedCaches());
 });
 
-/**
- * Deletes the API responses that workers before plan 0026 cached, which may hold the
- * last account's data. On activation, because a browser keeps them until a worker
- * deletes them; again when the account data is cleared, because a replaced worker
- * still writes the answers to the requests it sent before. Keep it for good: a
- * browser that has not opened Taigu for a long time still holds them. See
- * docs/plans/archive/0026-remove-api-cache.md.
- */
-async function deleteOldApiCaches(): Promise<void> {
-  await Promise.all(OLD_API_CACHE_NAMES.map((name) => caches.delete(name)));
+async function deleteUnusedCaches(): Promise<void> {
+  const names = await caches.keys();
+  await Promise.all(
+    names
+      .filter((name) => !usedCacheNames.has(name))
+      .map((name) => caches.delete(name)),
+  );
 }

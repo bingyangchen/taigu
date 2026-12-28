@@ -10,6 +10,7 @@ import { fetchAccountInfo } from "../../../redux/slices/AccountSlice";
 import { pushToast } from "../../../redux/slices/ToastSlice";
 import type { SubscriptionEntitlements } from "../../../types";
 import Api, { ApiError } from "../../../utils/api";
+import { makeRetryHandler } from "../../../utils/appUpdate";
 import { SessionChangedError } from "../../../utils/session";
 import CancelSubscriptionDialog from "./CancelSubscriptionDialog";
 import styles from "./CurrentPlan.module.scss";
@@ -144,7 +145,7 @@ export default function CurrentPlan(): React.ReactElement {
             size="l"
             bordered
             className={styles.reloadButton}
-            onClick={() => void loadBilling()}
+            onClick={makeRetryHandler(() => void loadBilling())}
           >
             重試
           </Button>
@@ -399,7 +400,7 @@ export default function CurrentPlan(): React.ReactElement {
         JSON.stringify({ plan: "standard", billing_interval: interval }),
 
         // The page shows the error itself.
-        { silentOnFailure: true },
+        { silentOnFailure: true, isUserAction: true },
       )) as CheckoutResponse;
       submitCheckoutForm(response);
     } catch (error) {
@@ -431,7 +432,7 @@ export default function CurrentPlan(): React.ReactElement {
         "post",
         JSON.stringify({}),
         // The dialog shows the error itself.
-        { silentOnFailure: true },
+        { silentOnFailure: true, isUserAction: true },
       )) as { subscription: SubscriptionEntitlements } | undefined;
       if (response === undefined) return;
       setBilling(

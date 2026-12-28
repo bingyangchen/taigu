@@ -1,4 +1,4 @@
-import { Dexie, type Table } from "dexie";
+import { Dexie, type Table, type Transaction } from "dexie";
 
 import type {
   MarketId,
@@ -13,66 +13,68 @@ import {
 } from "../utils/session";
 
 type Metadata = { key: string; value: number | string };
-type MarketIndexHistoryCacheKey = `exchange-date:${MarketId}`;
-
-// Legacy rows used the browser's local date and could be a day early.
-const marketIndexHistoryCacheKey = (market: MarketId): MarketIndexHistoryCacheKey =>
-  `exchange-date:${market}`;
 export type CachedTradeRecords = { tradeRecords: TradeRecord[]; lastRevision: number };
 export type CachedMarketIndexHistoricalPrices = {
   prices: { [date: string]: number };
   lastRevision: number;
 };
 
-type MarketIndexHistoricalPriceRow = {
-  market: MarketIndexHistoryCacheKey;
-  date: string;
-  price: number;
-};
+type MarketIndexHistoricalPriceRow = { market: MarketId; date: string; price: number };
 type MarketIndexHistoricalPricesLastRevisionRow = {
-  market: MarketIndexHistoryCacheKey;
+  market: MarketId;
   lastRevision: number;
 };
+
+// When to raise it: architecture/frontend-data.md「資料的格式改變時」.
+const DATABASE_VERSION = 4;
 
 class TaiguDatabase extends Dexie {
   tradeRecords!: Table<TradeRecord, number>;
   metadata!: Table<Metadata, string>;
   marketIndexHistoricalPrices!: Table<
     MarketIndexHistoricalPriceRow,
-    [MarketIndexHistoryCacheKey, string]
+    [MarketId, string]
   >;
 
   // Kept out of metadata, which holds the account's data and is cleared when
   // the account changes, because the closes are the same for every account.
   marketIndexHistoricalPricesLastRevisions!: Table<
     MarketIndexHistoricalPricesLastRevisionRow,
-    MarketIndexHistoryCacheKey
+    MarketId
   >;
 
   public constructor() {
     super("taigu");
-    this.version(1).stores({
-      tradeRecords: "id, [deal_time+id], sid",
-      metadata: "key",
-    });
-    this.version(2).stores({
-      tradeRecords: "id, [deal_time+id], sid",
-      metadata: "key",
-      marketIndexHistoricalPrices: "[market+date]",
-    });
-    this.version(3).stores({
-      tradeRecords: "id, [deal_time+id], sid",
-      metadata: "key",
-      marketIndexHistoricalPrices: "[market+date]",
-      marketIndexHistoricalPricesLastRevisions: "market",
-    });
+    this.version(DATABASE_VERSION)
+      .stores({
+        tradeRecords: "id, [deal_time+id], sid",
+        metadata: "key",
+        marketIndexHistoricalPrices: "[market+date]",
+        marketIndexHistoricalPricesLastRevisions: "market",
+      })
+      .upgrade((transaction) =>
+        Promise.all(
+          transaction.storeNames.map((name) => transaction.table(name).clear()),
+        ),
+      );
+  }
+}
+
+/** Dexie itself opens a database newer than the code declares, without an error. */
+function assertFormat(transaction: Transaction): void {
+  // Dexie stores its version numbers multiplied by 10. It adds 1 to the stored number
+  // when an older frontend opens the database and an index or a table it declares is
+  // gone, which does not change the format.
+  const storedVersion = Math.floor(transaction.idbtrans.db.version / 10);
+  if (storedVersion > DATABASE_VERSION) {
+    throw new Error(
+      `The database has version ${storedVersion}, newer than ${DATABASE_VERSION}`,
+    );
   }
 }
 
 const database = new TaiguDatabase();
 const accountIdKey = "accountId";
-const tradeRecordsCacheVersion = 2;
-const tradeRecordsCacheVersionKey = "tradeRecordsCacheVersion";
 const tradeRecordsLastRevisionKey = "tradeRecordsLastRevision";
 
 export default class LocalDatabase {
@@ -95,38 +97,33 @@ export default class LocalDatabase {
 
   public static async prepareForAccount(accountId: string): Promise<void> {
     const version = getDocumentSessionVersion();
-    const cachedAccountId = (await database.metadata.get(accountIdKey))?.value;
-    const cachedTradeRecordsCacheVersion = (
-      await database.metadata.get(tradeRecordsCacheVersionKey)
-    )?.value;
-    if (
-      cachedAccountId === accountId &&
-      cachedTradeRecordsCacheVersion === tradeRecordsCacheVersion
-    ) {
-      assertCurrentSession(version);
-      LocalDatabase.accountVersion = version;
-      return;
-    }
-
-    await database.transaction(
-      "rw",
-      database.tradeRecords,
+    const cachedAccountId = await database.transaction(
+      "r",
       database.metadata,
-      async () => {
-        assertCurrentSession(version);
-        await database.tradeRecords.clear();
-        await database.metadata.clear();
-        await database.metadata.put({ key: accountIdKey, value: accountId });
-        await database.metadata.put({
-          key: tradeRecordsCacheVersionKey,
-          value: tradeRecordsCacheVersion,
-        });
+      async (transaction) => {
+        assertFormat(transaction);
+        return (await database.metadata.get(accountIdKey))?.value;
       },
     );
+    if (cachedAccountId !== accountId) {
+      await database.transaction(
+        "rw",
+        database.tradeRecords,
+        database.metadata,
+        async (transaction) => {
+          assertFormat(transaction);
+          assertCurrentSession(version);
+          await database.tradeRecords.clear();
+          await database.metadata.clear();
+          await database.metadata.put({ key: accountIdKey, value: accountId });
+        },
+      );
+    }
     assertCurrentSession(version);
     LocalDatabase.accountVersion = version;
   }
 
+  /** Works on a newer database too, so that a tab with an older frontend can log out. */
   public static async clearAll(): Promise<void> {
     await database.transaction(
       "rw",
@@ -144,7 +141,8 @@ export default class LocalDatabase {
       "r",
       database.tradeRecords,
       database.metadata,
-      async () => {
+      async (transaction) => {
+        assertFormat(transaction);
         const lastRevision = (await database.metadata.get(tradeRecordsLastRevisionKey))
           ?.value;
         return {
@@ -162,7 +160,8 @@ export default class LocalDatabase {
       "rw",
       database.tradeRecords,
       database.metadata,
-      async () => {
+      async (transaction) => {
+        assertFormat(transaction);
         LocalDatabase.assertAccount();
         if (response.is_full_snapshot) {
           await database.tradeRecords.clear();
@@ -184,18 +183,18 @@ export default class LocalDatabase {
   public static async getMarketIndexHistoricalPrices(
     market: MarketId,
   ): Promise<CachedMarketIndexHistoricalPrices> {
-    const key = marketIndexHistoryCacheKey(market);
     return await database.transaction(
       "r",
       database.marketIndexHistoricalPrices,
       database.marketIndexHistoricalPricesLastRevisions,
-      async () => {
+      async (transaction) => {
+        assertFormat(transaction);
         const rows = await database.marketIndexHistoricalPrices
           .where("[market+date]")
-          .between([key, Dexie.minKey], [key, Dexie.maxKey])
+          .between([market, Dexie.minKey], [market, Dexie.maxKey])
           .toArray();
         const lastRevision =
-          (await database.marketIndexHistoricalPricesLastRevisions.get(key))
+          (await database.marketIndexHistoricalPricesLastRevisions.get(market))
             ?.lastRevision ?? 0;
         return {
           prices: Object.fromEntries(rows.map((row) => [row.date, row.price])),
@@ -213,16 +212,13 @@ export default class LocalDatabase {
       "rw",
       database.marketIndexHistoricalPrices,
       database.marketIndexHistoricalPricesLastRevisions,
-      async () => {
+      async (transaction) => {
+        assertFormat(transaction);
         await database.marketIndexHistoricalPrices.bulkPut(
-          response.data.map((row) => ({
-            market: marketIndexHistoryCacheKey(market),
-            date: row.date,
-            price: row.price,
-          })),
+          response.data.map((row) => ({ market, date: row.date, price: row.price })),
         );
         await database.marketIndexHistoricalPricesLastRevisions.put({
-          market: marketIndexHistoryCacheKey(market),
+          market,
           lastRevision: response.last_revision,
         });
       },

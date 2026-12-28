@@ -73,7 +73,7 @@ prefix: PUB
 
 ### PUB-R5 404 頁面
 
-網址的路徑不符合 Taigu 任何頁面的網址格式時（例如 `/abc`、`/records/abc`），不論有沒有登入，畫面都在原本的網址顯示 404 頁面，頁面上只有「404」標籤、標題「找不到頁面」、說明「這個網址可能已失效或不存在。請返回首頁，重新查看投資總覽與台股紀錄。」與連到首頁 `/` 的「返回首頁」按鈕。
+網址的路徑不符合 Taigu 任何頁面的網址格式時（例如 `/abc`、`/records/abc`），不論有沒有登入，畫面都在原本的網址顯示 404 頁面，頁面上只有「404」標籤、標題「找不到頁面」、說明「這個網址可能已失效或不存在。請返回首頁，重新查看投資總覽與台股紀錄。」與連到首頁 `/` 的「返回首頁」按鈕。`/assets/` 底下放的是頁面用到的檔案，不是頁面，所以這條需求不包括 `/assets/` 底下的網址。
 
 - PUB-R5.1 未登入時開啟不存在的網址
   - 前提：訪客沒有登入。
@@ -189,7 +189,7 @@ prefix: PUB
 
 ### PUB-R7 執行 JavaScript 之前的內容
 
-公開頁面的網址直接回傳已經包含整頁內容的 HTML，HTML 裡的頁面標題、頁面說明、canonical 網址與分享預覽的標題、說明、網址都是該頁的版本，其他網址則回傳同一份 HTML，這些值都是歡迎頁的版本，頁面上的文字只有「Taigu 需要啟用 JavaScript 才能運作，請在瀏覽器設定中開啟。」。
+公開頁面的網址直接回傳已經包含整頁內容的 HTML，HTML 裡的頁面標題、頁面說明、canonical 網址與分享預覽的標題、說明、網址都是該頁的版本。其他頁面（包括 404 頁面）的網址則共用另一份 HTML，這些值都是歡迎頁的版本，頁面上的文字只有「Taigu 需要啟用 JavaScript 才能運作，請在瀏覽器設定中開啟。」。
 
 - PUB-R7.1 不執行 JavaScript 抓取服務條款
   - 前提：無。
@@ -202,7 +202,7 @@ prefix: PUB
 
 ### PUB-R8 分享預覽的圖片與結構化資料
 
-每個網址回傳的 HTML 都讓分享預覽使用同一張封面圖 `https://taigu.tw/cover.jpg?v=2`（1200×630 像素），網站名稱是 Taigu，並帶有兩段 schema.org 的結構化資料：`WebApplication` 列出 Free（價格 0）與 Standard（價格 65）兩個方案，幣別都是 TWD，`Organization` 列出名稱 Taigu、標誌 `https://taigu.tw/logo-l.png` 與聯絡信箱 `taigu.tw@gmail.com`。
+每個頁面的網址回傳的 HTML 都讓分享預覽使用同一張封面圖 `https://taigu.tw/cover.jpg?v=2`（1200×630 像素），網站名稱是 Taigu，並帶有兩段 schema.org 的結構化資料：`WebApplication` 列出 Free（價格 0）與 Standard（價格 65）兩個方案，幣別都是 TWD，`Organization` 列出名稱 Taigu、標誌 `https://taigu.tw/logo-l.png` 與聯絡信箱 `taigu.tw@gmail.com`。
 
 - PUB-R8.1 查看首頁的分享資訊與結構化資料
   - 前提：無。

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 
+import { useHoldReloadWhileFilling } from "../../utils/appUpdate";
 import Button, { type Props as ButtonProps } from "../Button/Button";
 import DiscardChangesModal from "../DiscardChangesModal/DiscardChangesModal";
 import PageHeader from "../PageHeader/PageHeader";
@@ -39,6 +40,7 @@ export default function FormPageShell({
 }: Props) {
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  useHoldReloadWhileFilling();
 
   const handleClickBack = (): void => {
     if (isDirty) {

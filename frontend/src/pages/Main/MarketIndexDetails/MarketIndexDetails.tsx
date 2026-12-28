@@ -18,6 +18,7 @@ import {
   type MarketIndexQueryStatus,
 } from "../../../redux/slices/StockInfoSlice";
 import type { MarketId } from "../../../types";
+import { makeRetryHandler } from "../../../utils/appUpdate";
 import { getTodayDateString } from "../../../utils/date";
 import Env from "../../../utils/env";
 import { HISTORY_RANGE_TO_DAYS, HISTORY_RANGES } from "../../../utils/market";
@@ -68,7 +69,7 @@ function RetryButton({
       aria-disabled={isRetrying}
       className={styles.retry}
       type="button"
-      onClick={isRetrying ? undefined : onRetry}
+      onClick={isRetrying ? undefined : makeRetryHandler(onRetry)}
     >
       重試
     </button>

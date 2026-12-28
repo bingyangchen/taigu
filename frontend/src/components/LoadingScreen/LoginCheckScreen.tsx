@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
-import { Outlet, useNavigation } from "react-router-dom";
+import { Outlet, useLoaderData, useNavigation } from "react-router-dom";
 
 import {
   addLoginCheckScreenListener,
   getLoginCheckScreenState,
+  type requireLogin,
   retryLoginCheck,
 } from "../../utils/loginCheck";
 import LoadingScreen from "./LoadingScreen";
@@ -40,4 +41,11 @@ export function LoginCheckLayout() {
       {navigation.state === "loading" && isChecking && <LoginCheckScreen />}
     </>
   );
+}
+
+export function LoggedInLayout() {
+  const { isReloading } = useLoaderData<typeof requireLogin>();
+
+  // The pages' code may not be downloaded when the page is going to reload.
+  return isReloading ? <LoadingScreen /> : <Outlet />;
 }

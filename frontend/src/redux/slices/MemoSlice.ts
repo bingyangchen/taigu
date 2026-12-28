@@ -52,6 +52,7 @@ export const updateOrCreateMemo = createAsyncThunk(
       `stock-memo/${requestBody.sid}`,
       "post",
       JSON.stringify(requestBody),
+      { isUserAction: true },
     );
 
     // The response has no material facts to make a whole company info from, so
@@ -79,6 +80,7 @@ export const addToFavorites = createAsyncThunk(
       `favorites/${sid}`,
       "post",
       JSON.stringify({}),
+      { isUserAction: true },
     );
     return response.sid;
   },
@@ -87,7 +89,9 @@ export const addToFavorites = createAsyncThunk(
 export const removeFromFavorites = createAsyncThunk(
   "memo/removeFromFavorites",
   async (sid: string): Promise<string> => {
-    const response = await Api.sendRequest(`favorites/${sid}`, "delete");
+    const response = await Api.sendRequest(`favorites/${sid}`, "delete", undefined, {
+      isUserAction: true,
+    });
     return response.sid;
   },
 );

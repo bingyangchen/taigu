@@ -56,7 +56,9 @@ test("sends a request without asking the service worker first", async () => {
 test("stops and asks for a reload when the service worker does not confirm the cleanup", async () => {
   controlPageBy(null);
 
-  const logout = Api.sendRequest("account/logout", "post", new URLSearchParams());
+  const logout = Api.sendRequest("account/logout", "post", new URLSearchParams(), {
+    isUserAction: true,
+  });
   const failure = expect(logout).rejects.toMatchObject({
     name: SERVICE_WORKER_REPLY_ERROR_NAME,
   });

@@ -35,6 +35,7 @@ export const createPlan = createAsyncThunk(
       "trade-plans",
       "post",
       JSON.stringify(requestBody),
+      { isUserAction: true },
     );
     return response;
   },
@@ -50,6 +51,7 @@ export const updatePlan = createAsyncThunk(
       `trade-plans/${id}`,
       "post",
       JSON.stringify(requestBody),
+      { isUserAction: true },
     );
     return response;
   },
@@ -58,7 +60,9 @@ export const updatePlan = createAsyncThunk(
 export const deletePlan = createAsyncThunk(
   "tradePlan/deletePlan",
   async (id: number): Promise<number> => {
-    await Api.sendRequest(`trade-plans/${id}`, "delete");
+    await Api.sendRequest(`trade-plans/${id}`, "delete", undefined, {
+      isUserAction: true,
+    });
     return id;
   },
 );

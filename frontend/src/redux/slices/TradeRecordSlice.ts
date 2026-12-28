@@ -46,7 +46,9 @@ export const fetchAllTradeRecords = createAsyncThunk(
 export const createRecord = createAsyncThunk(
   "tradeRecord/createRecord",
   async (requestBody: TradeRecordRequestBody): Promise<TradeRecord> => {
-    return await Api.sendRequest("trade-records", "post", JSON.stringify(requestBody));
+    return await Api.sendRequest("trade-records", "post", JSON.stringify(requestBody), {
+      isUserAction: true,
+    });
   },
 );
 
@@ -60,6 +62,7 @@ export const updateRecord = createAsyncThunk(
       `trade-records/${id}`,
       "post",
       JSON.stringify(requestBody),
+      { isUserAction: true },
     );
   },
 );
@@ -67,7 +70,9 @@ export const updateRecord = createAsyncThunk(
 export const deleteRecord = createAsyncThunk(
   "tradeRecord/deleteRecord",
   async (id: number): Promise<number> => {
-    await Api.sendRequest(`trade-records/${id}`, "delete");
+    await Api.sendRequest(`trade-records/${id}`, "delete", undefined, {
+      isUserAction: true,
+    });
     return id;
   },
 );

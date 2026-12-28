@@ -116,7 +116,7 @@ sequenceDiagram
 
 ## Service Worker 與帳號資料
 
-前端清除帳號資料時，依下圖請 service worker 把其他分頁換到登入頁，並刪除舊版 service worker 留下的 API cache：
+前端清除帳號資料時，會請 service worker 做兩件事：把其他分頁換到登入頁，以及刪除 service worker 沒有用到的所有 cache（見 frontend-build.md 的「安裝與更新」）。舊版 service worker 留下的 API cache 如果還在，這時也會刪除。流程如下圖：
 
 ```mermaid
 sequenceDiagram
@@ -125,7 +125,7 @@ sequenceDiagram
   participant P as 其他分頁
   F->>W: 通知清除帳號資料
   W->>P: 重新開啟登入頁
-  W->>W: 刪除舊版 service worker 留下的 API cache
+  W->>W: 刪除自己沒有用到的所有 cache
   alt 確認清除完成
     W-->>F: 回覆清除完成
   else 未確認清除完成

@@ -2,6 +2,7 @@ import React from "react";
 
 import * as Icons from "../../icons";
 import type { FailedLoad } from "../../redux/slices/LoadStatusSlice";
+import { makeRetryHandler } from "../../utils/appUpdate";
 import Button from "../Button/Button";
 import ClauseText from "../ClauseText/ClauseText";
 import styles from "./EmptyState.module.scss";
@@ -71,7 +72,13 @@ export function LoadFailedState({ failure }: { failure: FailedLoad }) {
       icon={<Icons.IconExclamation sideLength="32" />}
       title="無法取得你的資料"
       description="可能是網路或服務暫時出了問題，你的資料不會因此遺失。"
-      actions={[{ label: "重試", onClick: failure.retry, waiting: failure.isRetrying }]}
+      actions={[
+        {
+          label: "重試",
+          onClick: makeRetryHandler(failure.retry),
+          waiting: failure.isRetrying,
+        },
+      ]}
       role="status"
     />
   );
@@ -100,7 +107,7 @@ export function LoadFailedRow({
         size="l"
         className={styles.row_retry_button}
         waiting={failure.isRetrying}
-        onClick={failure.retry}
+        onClick={makeRetryHandler(failure.retry)}
       >
         重試
       </Button>
