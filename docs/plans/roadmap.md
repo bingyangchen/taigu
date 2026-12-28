@@ -552,6 +552,16 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
   目標：跑完之後停止並刪除這些 container、network 與 volume。
 
+### 修完 Review Finding 後只跑相關的檢查
+
+讓 agent 只在第一輪 review 之前跑完整的 `make test`，之後修 review finding 時，在本機只跑和修改有關的測試與 lint，其他檢查交給 CI。目前 sdd skill 規定，每一輪 review 改了程式碼之後，都要照 `references/finish.md` 跑完整的 `make test`，但這些檢查 CI 幾乎都會再跑一次。
+
+改規定時要一起處理 CI 的這些限制：
+
+- PR 還是 draft 時，CI 不會跑，而 review 通常在這段期間進行。所以修改如果弄壞了其他地方，要等 PR 標成 ready 之後才會發現。
+- CI 不跑後端 `tests/integration/` 的測試。
+- 前端測試印出 warning 時，CI 仍然會通過，也不會提醒。[前端測試遇到 Warning 就失敗](#前端測試遇到-warning-就失敗)完成之後，就沒有這個限制。
+
 ### 統一 API 錯誤回應的欄位
 
 後端回應錯誤時，`market/` 底下的 API 把錯誤訊息放在 `error` 欄位，其他 API 放在 `message` 欄位。目標是都放在 `message`。
