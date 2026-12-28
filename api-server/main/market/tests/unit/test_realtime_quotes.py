@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.serialization import (
 from cryptography.x509.oid import NameOID
 from django.db import DatabaseError
 from redis import Redis
+from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 from urllib3.exceptions import (
     ConnectTimeoutError,
@@ -622,10 +623,12 @@ def _run_realtime_command(
     end: datetime,
     reply: _Reply = _reply_without_quotes,
     viewed: Sequence[str] = (),
+    cache_error: Exception | None = None,
 ) -> list[_SentRequest]:
     """
     Runs the command from `start` until `end`; a user fetches the prices of the `viewed`
-    stocks once, at `start`.
+    stocks once, at `start`. Each deletion of cached intraday prices raises
+    `cache_error`.
     """
     clock = _FakeClock(start)
     sent: list[_SentRequest] = []
@@ -650,7 +653,9 @@ def _run_realtime_command(
         patch(f"{module}.ThreadPoolExecutor", _InlineExecutor),
         patch(f"{module}._REALTIME_FETCH_END", end.time()),
         patch("urllib3.PoolManager.request", side_effect=answer),
-        patch(f"{module}.IntradayPricesCacheManager"),
+        patch(
+            f"{module}.IntradayPricesCacheManager.delete_many", side_effect=cache_error
+        ),
     ):
         viewed_stocks.record_viewed_stocks(uuid4(), viewed)
         fetch_and_store_realtime_quotes()
@@ -856,8 +861,7 @@ class TestPickStocks:
     def test_fetches_all_stocks_when_redis_is_down(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        down = Redis(port=1)
-        monkeypatch.setattr(viewed_stocks, "_redis", down)
+        monkeypatch.setattr(viewed_stocks, "_redis", Redis(port=1))
 
         def reply(request: _SentRequest) -> urllib3.HTTPResponse:
             return make_realtime_response(
@@ -868,16 +872,13 @@ class TestPickStocks:
                 request.sent_at,
             )
 
-        with patch(
-            "main.market.cache.IntradayPricesCacheManager.delete_many",
-            side_effect=lambda _ids: down.ping(),
-        ):
-            sent = _run_realtime_command(
-                taipei_time(_TRADING_DATE, 10),
-                taipei_time(_TRADING_DATE, 10, 1),
-                reply,
-                viewed=["2330"],
-            )
+        sent = _run_realtime_command(
+            taipei_time(_TRADING_DATE, 10),
+            taipei_time(_TRADING_DATE, 10, 1),
+            reply,
+            viewed=["2330"],
+            cache_error=RedisConnectionError("Connection refused."),
+        )
 
         requested = [request.symbols - {"t00", "o00"} for request in sent]
         assert [len(symbols) for symbols in requested] == [50] * 30

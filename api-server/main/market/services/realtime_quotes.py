@@ -435,9 +435,10 @@ class _RequestStats:
 
 def _make_ssl_context() -> ssl.SSLContext:
     context = ssl.create_default_context()
-    # Since Python 3.13 the default context has this flag, which rejects the
+    # Workaround: since Python 3.13 the default context has this flag, which rejects the
     # certificates TWSE's realtime API sends, because one has no Subject Key Identifier.
-    # Without it, the chain and the host name are still verified.
+    # Without it, the chain and the host name are still verified. Remove this line once
+    # a default context accepts TWSE's certificates.
     context.verify_flags &= ~ssl.VERIFY_X509_STRICT
     return context
 
