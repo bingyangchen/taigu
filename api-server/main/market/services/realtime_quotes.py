@@ -84,7 +84,6 @@ class RealtimeQuoteFetcher:
                 market__isnull=False, is_delisted=False
             ).values_list("pk", "market")
         }
-        self.newest_index_quoted_at: datetime | None = None
         self._write_state = _RealtimeWriteState()
         # Not requests, which loads the CA certificates again for every connection even
         # when its adapter is given an SSL context. Full discussion in
@@ -146,10 +145,6 @@ class RealtimeQuoteFetcher:
                         (point, quote_time)
                         for point in _make_index_points(row, market_id, sent_at)
                     )
-                    self.newest_index_quoted_at = max(
-                        self.newest_index_quoted_at or quote_time.quoted_at,
-                        quote_time.quoted_at,
-                    )
                     continue
 
                 price = _determine_price(row)
@@ -209,7 +204,6 @@ def fetch_and_store_realtime_quotes() -> None:
                     stock_picker,
                     viewed_stock_ids,
                     len(fetcher.stock_id_to_symbol),
-                    fetcher.newest_index_quoted_at,
                     sent_at,
                 )
             if is_over:
@@ -480,14 +474,13 @@ def _log_summary(
     stock_picker: _StockPicker,
     viewed_stock_ids: Collection[str],
     stock_count: int,
-    newest_index_quoted_at: datetime | None,
     now: datetime,
 ) -> None:
     sent, failed, slowest_response_seconds, most_in_flight = request_stats.pop()
     logger.info(
         "Realtime summary: %d requests sent, %d failed, slowest response %.1f s, at most "
         "%d in flight; %d of %d viewed stocks fetched in the last %d s; %d of %d stocks "
-        "not fetched for over %d s; newest index value from %s.",
+        "not fetched for over %d s.",
         sent,
         failed,
         slowest_response_seconds,
@@ -498,8 +491,6 @@ def _log_summary(
         stock_picker.count_stale(now),
         stock_count,
         _STALE_AFTER.total_seconds(),
-        # TWSE's own delay, which the fetch times above leave out.
-        f"{newest_index_quoted_at:%H:%M:%S}" if newest_index_quoted_at else None,
     )
 
 

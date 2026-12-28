@@ -268,7 +268,6 @@ class TestRealtimeQuoteFetcher:
             )
 
         assert _get_points(MarketIndexPerMinute) == [(64, 15010.0)]
-        assert fetcher.newest_index_quoted_at == taipei_time(_TRADING_DATE, 10, 4)
 
     @pytest.mark.scenario("MKT-R5.4")
     def test_index_fetch_time_is_rounded_to_the_minute(self) -> None:
@@ -814,10 +813,7 @@ class TestFetchAndStoreRealtimeQuotes:
         def fail_2317(request: _SentRequest) -> urllib3.HTTPResponse:
             if "2317" in request.symbols:
                 raise ProtocolError("Connection aborted.")
-            return make_realtime_response(
-                [_make_realtime_quote("t00", z="23000")],
-                taipei_time(_TRADING_DATE, 9, 58),
-            )
+            return _reply_without_quotes(request)
 
         with patch(
             "main.market.services.realtime_quotes._REALTIME_STOCKS_PER_REQUEST", 1
@@ -839,11 +835,10 @@ class TestFetchAndStoreRealtimeQuotes:
         # does.
         assert summaries[0].startswith("Realtime summary: 30 requests sent, ")
         assert "; 1 of 2 viewed stocks fetched in the last 30 s;" in summaries[0]
-        assert "; 0 of 3 stocks not fetched for over 300 s;" in summaries[0]
-        assert summaries[0].endswith("; newest index value from 09:58:00.")
+        assert summaries[0].endswith("; 0 of 3 stocks not fetched for over 300 s.")
         # Nobody has fetched a price for more than 90 seconds.
         assert "; 0 of 0 viewed stocks fetched in the last 30 s;" in summaries[-1]
-        assert "; 1 of 3 stocks not fetched for over 300 s;" in summaries[-1]
+        assert summaries[-1].endswith("; 1 of 3 stocks not fetched for over 300 s.")
 
     def test_leaves_no_database_connection_open(self) -> None:
         """Each of its threads would otherwise hold one for the whole day."""
