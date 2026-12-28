@@ -2,6 +2,7 @@ import heapq
 import logging
 import math
 import ssl
+from collections import defaultdict
 from collections.abc import Callable, Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
@@ -245,42 +246,56 @@ class _QuoteTime(NamedTuple):
 class _RealtimeWriteState:
     """
     The time of the quote each record was last written from, so that an older
-    quote never overwrites a newer one (MKT-R1). Keeping the times in memory
-    relies on the constraint recorded under "Scheduler 執行的 Cron Job" in
+    quote neither overwrites a newer one nor makes a later point of the same
+    series (MKT-R1). Keeping the times in memory relies on the constraint
+    recorded under "Scheduler 執行的 Cron Job" in
     docs/specs/architecture/deployment.md.
     """
 
     def __init__(self) -> None:
         # Held until the records of a response are written.
         self.lock = Lock()
-        self._record_key_to_quote_time: dict[tuple, _QuoteTime] = {}
+        self._series_to_quote_times: defaultdict[tuple, dict[int, _QuoteTime]] = (
+            defaultdict(dict)
+        )
 
     def write_newer[T: _Record](
         self, records: Iterable[tuple[T, _QuoteTime]], write: Callable[[list[T]], None]
     ) -> list[T]:
         """Returns the records written."""
-        newer = []
-        record_key_to_quote_time = {}
-        for record, quote_time in records:
-            key = self._get_key(record)
-            last = self._record_key_to_quote_time.get(key)
-            if last is None or quote_time > last:
-                newer.append(record)
-                record_key_to_quote_time[key] = quote_time
-        if newer:
-            write(newer)
-            self._record_key_to_quote_time.update(record_key_to_quote_time)
-        return newer
+        newer = [
+            (record, quote_time)
+            for record, quote_time in records
+            if self._is_newest(record, quote_time)
+        ]
+        written = [record for record, _ in newer]
+        if written:
+            write(written)
+            for record, quote_time in newer:
+                series, number = self._get_key(record)
+                self._series_to_quote_times[series][number] = quote_time
+        return written
+
+    def _is_newest(self, record: _Record, quote_time: _QuoteTime) -> bool:
+        series, number = self._get_key(record)
+        return all(
+            quote_time > written_from
+            for written_number, written_from in self._series_to_quote_times[
+                series
+            ].items()
+            if written_number <= number
+        )
 
     @staticmethod
-    def _get_key(record: _Record) -> tuple:
+    def _get_key(record: _Record) -> tuple[tuple, int]:
+        """Returns the series of the record and its number in the series."""
         match record:
             case Security():
-                return (Security, record.pk)
+                return (Security, record.pk), 0
             case StockPricePerMinute():
-                return (StockPricePerMinute, record.security_id, record.number)
+                return (StockPricePerMinute, record.security_id), record.number
             case MarketIndexPerMinute():
-                return (MarketIndexPerMinute, record.market, record.number)
+                return (MarketIndexPerMinute, record.market), record.number
 
 
 class _ViewedStocksReader:
