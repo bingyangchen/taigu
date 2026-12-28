@@ -19,7 +19,7 @@ from redis import RedisError
 from main.market import Market, ThirdPartyApi
 from main.market.cache import IntradayPricesCacheManager
 from main.market.models import MarketIndexPerMinute, Security, StockPricePerMinute
-from main.market.services.viewed_stocks import get_viewed_security_ids
+from main.market.services.viewed_securities import get_viewed_security_ids
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ _MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 # more often it fails and the later the reply comes. With only 25 stocks a request,
 # many stocks would go more than 5 minutes without a fetch and miss an intraday point
 # (MKT-R6). Full discussion in docs/plans/archive/0031-viewed-stocks-first.md.
-_REALTIME_STOCKS_PER_REQUEST = 50
+_REALTIME_SECURITIES_PER_REQUEST = 50
 # The realtime API allows 3 requests in 5 seconds. Seen at the opening: with
 # requests 1.7 seconds apart, TWSE often returned an empty body or cut the
 # connection; whether the interval caused it is not known, so requests keep a
@@ -60,7 +60,7 @@ _REALTIME_FETCH_END = time(14, 0)
 _TWSE_REALTIME_OK = "0000"
 
 _RECENTLY_SENT = timedelta(seconds=30)
-_VIEWED_STOCKS_RETRY_SECONDS = 60
+_VIEWED_SECURITIES_RETRY_SECONDS = 60
 _SUMMARY_INTERVAL_SECONDS = 60
 # The Standard plan's update interval.
 _FRESH_FOR = timedelta(seconds=30)
@@ -110,11 +110,8 @@ class RealtimeQuoteFetcher:
 
     def store(self, sent_at: datetime, response: urllib3.BaseHTTPResponse) -> None:
         rows = _parse_rows(response)
-        with self._write_state.lock:
-            changed_ids = self._store_rows(rows, sent_at)
+        changed_ids = self._store_rows(rows, sent_at)
 
-        # Outside the lock, because a Redis that does not answer would otherwise hold up
-        # every other response.
         try:
             IntradayPricesCacheManager.delete_many(changed_ids)
         except RedisError as e:
@@ -124,7 +121,7 @@ class RealtimeQuoteFetcher:
 
     def _store_rows(self, rows: list[dict], sent_at: datetime) -> list[str]:
         quotes: list[tuple[Security, _QuoteTime]] = []
-        stock_points: list[tuple[StockPricePerMinute, _QuoteTime]] = []
+        security_points: list[tuple[StockPricePerMinute, _QuoteTime]] = []
         index_points: list[tuple[MarketIndexPerMinute, _QuoteTime]] = []
         for row in rows:
             try:
@@ -148,22 +145,22 @@ class RealtimeQuoteFetcher:
                     continue
 
                 quotes.append((_make_quote(row, price, sent_at), quote_time))
-                stock_points.extend(
+                security_points.extend(
                     (point, quote_time)
-                    for point in _make_stock_points(row, price, sent_at)
+                    for point in _make_security_points(row, price, sent_at)
                 )
             except Exception:
                 logger.exception("Skipped a realtime row: %s", row)
 
         self._write_state.write_newer(quotes, _store_quotes)
-        written_stock_points = self._write_state.write_newer(
-            stock_points, _store_stock_points
+        written_security_points = self._write_state.write_newer(
+            security_points, _store_security_points
         )
         written_index_points = self._write_state.write_newer(
             index_points, _store_index_points
         )
         return list(
-            {point.security_id for point in written_stock_points}
+            {point.security_id for point in written_security_points}
             | {point.market for point in written_index_points}
         )
 
@@ -178,8 +175,8 @@ def fetch_and_store_realtime_quotes() -> None:
         len(fetcher.security_id_to_symbol),
         end_at.strftime("%H:%M"),
     )
-    viewed_stocks_reader = _ViewedStocksReader()
-    stock_picker = _StockPicker(fetcher.security_id_to_symbol, now)
+    viewed_securities_reader = _ViewedSecuritiesReader()
+    security_picker = _SecurityPicker(fetcher.security_id_to_symbol, now)
     request_stats = _RequestStats()
     request_slots = _RequestSlots(_REALTIME_MAX_REQUESTS_IN_FLIGHT)
     next_request_at = monotonic()
@@ -189,7 +186,7 @@ def fetch_and_store_realtime_quotes() -> None:
             sleep(max(0.0, next_request_at - monotonic()))
             in_flight = request_slots.take()
             viewed_security_ids = (
-                viewed_stocks_reader.read() & fetcher.security_id_to_symbol.keys()
+                viewed_securities_reader.read() & fetcher.security_id_to_symbol.keys()
             )
             sent_at = timezone.localtime()
             is_over = sent_at >= end_at
@@ -197,7 +194,7 @@ def fetch_and_store_realtime_quotes() -> None:
                 next_summary_at += _SUMMARY_INTERVAL_SECONDS
                 _log_summary(
                     request_stats,
-                    stock_picker,
+                    security_picker,
                     viewed_security_ids,
                     len(fetcher.security_id_to_symbol),
                     sent_at,
@@ -209,11 +206,11 @@ def fetch_and_store_realtime_quotes() -> None:
 
             request_stats.add_request(in_flight)
             executor.submit(
-                _fetch_and_store_stocks,
+                _fetch_and_store_securities,
                 fetcher,
-                stock_picker.pick(viewed_security_ids, sent_at),
+                security_picker.pick(viewed_security_ids, sent_at),
                 sent_at,
-                stock_picker,
+                security_picker,
                 request_stats,
                 request_slots,
             )
@@ -229,7 +226,7 @@ class _QuoteTime(NamedTuple):
 
 class _RealtimeWriteState:
     def __init__(self) -> None:
-        self.lock = Lock()
+        self._lock = Lock()
         # Keeping these in memory relies on the constraint recorded under "Scheduler
         # 執行的 Cron Job" in docs/specs/architecture/deployment.md.
         self._series_to_quote_times: defaultdict[tuple, dict[int, _QuoteTime]] = (
@@ -239,17 +236,18 @@ class _RealtimeWriteState:
     def write_newer[T: _Record](
         self, records: Iterable[tuple[T, _QuoteTime]], write: Callable[[list[T]], None]
     ) -> list[T]:
-        newer = [
-            (record, quote_time)
-            for record, quote_time in records
-            if self._is_newest(record, quote_time)
-        ]
-        written = [record for record, _ in newer]
-        if written:
-            write(written)
-            for record, quote_time in newer:
-                series, number = _get_series_and_number(record)
-                self._series_to_quote_times[series][number] = quote_time
+        with self._lock:
+            newer = [
+                (record, quote_time)
+                for record, quote_time in records
+                if self._is_newest(record, quote_time)
+            ]
+            written = [record for record, _ in newer]
+            if written:
+                write(written)
+                for record, quote_time in newer:
+                    series, number = _get_series_and_number(record)
+                    self._series_to_quote_times[series][number] = quote_time
         return written
 
     def _is_newest(self, record: _Record, quote_time: _QuoteTime) -> bool:
@@ -265,7 +263,7 @@ class _RealtimeWriteState:
         )
 
 
-class _ViewedStocksReader:
+class _ViewedSecuritiesReader:
     def __init__(self) -> None:
         self._next_read_at = monotonic()
 
@@ -278,16 +276,16 @@ class _ViewedStocksReader:
         except RedisError as e:
             # Each read of a Redis that does not answer takes 10 seconds, in which no
             # request is sent.
-            self._next_read_at = monotonic() + _VIEWED_STOCKS_RETRY_SECONDS
+            self._next_read_at = monotonic() + _VIEWED_SECURITIES_RETRY_SECONDS
             logger.warning(
                 "Failed to read viewed stocks, next try in %d s: %r",
-                _VIEWED_STOCKS_RETRY_SECONDS,
+                _VIEWED_SECURITIES_RETRY_SECONDS,
                 e,
             )
             return set()
 
 
-class _StockPicker:
+class _SecurityPicker:
     """Picks the stocks of each request by the rules of MKT-R26."""
 
     def __init__(self, security_ids: Iterable[str], started_at: datetime) -> None:
@@ -304,9 +302,9 @@ class _StockPicker:
                 bool(viewed_security_ids) and not self._did_pick_viewed
             )
             security_ids = heapq.nsmallest(
-                _REALTIME_STOCKS_PER_REQUEST,
+                _REALTIME_SECURITIES_PER_REQUEST,
                 viewed_security_ids if self._did_pick_viewed else self._security_ids,
-                key=lambda security_id: self._get_priority(security_id, now),
+                key=lambda security_id: self._determine_priority(security_id, now),
             )
             self._security_id_to_sent_at.update(dict.fromkeys(security_ids, now))
         return security_ids
@@ -334,7 +332,9 @@ class _StockPicker:
                 for security_id in self._security_ids
             )
 
-    def _get_priority(self, security_id: str, now: datetime) -> tuple[int, datetime]:
+    def _determine_priority(
+        self, security_id: str, now: datetime
+    ) -> tuple[int, datetime]:
         sent_at = self._security_id_to_sent_at.get(security_id)
         if sent_at is not None and now - sent_at < _RECENTLY_SENT:
             return (2, sent_at)
@@ -419,11 +419,11 @@ def _get_series_and_number(record: _Record) -> tuple[tuple, int]:
             return (MarketIndexPerMinute, record.market), record.number
 
 
-def _fetch_and_store_stocks(
+def _fetch_and_store_securities(
     fetcher: RealtimeQuoteFetcher,
     security_ids: list[str],
     sent_at: datetime,
-    stock_picker: _StockPicker,
+    security_picker: _SecurityPicker,
     request_stats: _RequestStats,
     request_slots: _RequestSlots,
 ) -> None:
@@ -432,7 +432,7 @@ def _fetch_and_store_stocks(
         response = fetcher.request(security_ids)
         request_stats.add_response(monotonic() - started_at)
         fetcher.store(sent_at, response)
-        stock_picker.mark_fetched(security_ids, sent_at)
+        security_picker.mark_fetched(security_ids, sent_at)
     except (urllib3.exceptions.HTTPError, RealtimeResponseError) as e:
         request_stats.add_failure()
         logger.warning(
@@ -455,9 +455,9 @@ def _fetch_and_store_stocks(
 
 def _log_summary(
     request_stats: _RequestStats,
-    stock_picker: _StockPicker,
+    security_picker: _SecurityPicker,
     viewed_security_ids: Collection[str],
-    stock_count: int,
+    security_count: int,
     now: datetime,
 ) -> None:
     sent, failed, slowest_response_seconds, most_in_flight = request_stats.pop()
@@ -469,11 +469,11 @@ def _log_summary(
         failed,
         slowest_response_seconds,
         most_in_flight,
-        stock_picker.count_fresh(viewed_security_ids, now),
+        security_picker.count_fresh(viewed_security_ids, now),
         len(viewed_security_ids),
         _FRESH_FOR.total_seconds(),
-        stock_picker.count_stale(now),
-        stock_count,
+        security_picker.count_stale(now),
+        security_count,
         _STALE_AFTER.total_seconds(),
     )
 
@@ -541,7 +541,7 @@ def _determine_price(row: dict) -> float | None:
     return _parse_quote_price(row.get("y"))
 
 
-def _get_minutes_after_opening(fetched_at: datetime) -> int | None:
+def _calculate_minutes_after_opening(fetched_at: datetime) -> int | None:
     # Rounded to the nearest minute (MKT-R5).
     rounded = fetched_at + timedelta(seconds=30)
     minutes_after_opening = (rounded.hour - 9) * 60 + rounded.minute
@@ -552,8 +552,8 @@ def _get_minutes_after_opening(fetched_at: datetime) -> int | None:
     return min(minutes_after_opening, _MARKET_CLOSE_MINUTE)
 
 
-def _get_intraday_five_minute_slot(fetched_at: datetime) -> int | None:
-    minutes_after_opening = _get_minutes_after_opening(fetched_at)
+def _calculate_intraday_five_minute_slot(fetched_at: datetime) -> int | None:
+    minutes_after_opening = _calculate_minutes_after_opening(fetched_at)
     if minutes_after_opening is None:
         return None
     return (
@@ -569,14 +569,14 @@ def _make_quote(row: dict, price: float, sent_at: datetime) -> Security:
         quote_date=sent_at.date(),
         quantity=int(lots) * 1000 if lots not in (None, "-") else 0,
         price=price,
-        fluct_price=_get_fluct_price(row, price),
+        fluct_price=_calculate_fluct_price(row, price),
     )
 
 
-def _make_stock_points(
+def _make_security_points(
     row: dict, price: float, sent_at: datetime
 ) -> list[StockPricePerMinute]:
-    slot = _get_intraday_five_minute_slot(sent_at)
+    slot = _calculate_intraday_five_minute_slot(sent_at)
     if slot is None:
         return []
 
@@ -592,7 +592,7 @@ def _make_stock_points(
             date=sent_at.date(),
             number=number,
             price=point_price,
-            fluct_price=_get_fluct_price(row, point_price),
+            fluct_price=_calculate_fluct_price(row, point_price),
         )
         for number, point_price in number_to_price.items()
         if point_price is not None
@@ -602,7 +602,7 @@ def _make_stock_points(
 def _make_index_points(
     row: dict, market_id: str, sent_at: datetime
 ) -> list[MarketIndexPerMinute]:
-    minutes_after_opening = _get_minutes_after_opening(sent_at)
+    minutes_after_opening = _calculate_minutes_after_opening(sent_at)
     # An index takes only the value TWSE reports (MKT-R5). The stock fallback of MKT-R2
     # would end at yesterday's close, because an index quote has only "z" and "y" (seen
     # in the TWSE realtime API), and overwrite the closing point.
@@ -616,12 +616,12 @@ def _make_index_points(
             date=sent_at.date(),
             number=minutes_after_opening,
             price=index_value,
-            fluct_price=_get_fluct_price(row, index_value),
+            fluct_price=_calculate_fluct_price(row, index_value),
         )
     ]
 
 
-def _get_fluct_price(row: dict, price: float) -> float:
+def _calculate_fluct_price(row: dict, price: float) -> float:
     return round(price - (_parse_quote_price(row.get("y")) or 0.0), 2)
 
 
@@ -631,7 +631,7 @@ def _store_quotes(quotes: list[Security]) -> None:
     )
 
 
-def _store_stock_points(points: list[StockPricePerMinute]) -> None:
+def _store_security_points(points: list[StockPricePerMinute]) -> None:
     with transaction.atomic():
         StockPricePerMinute.objects.filter(
             security_id__in={point.security_id for point in points}

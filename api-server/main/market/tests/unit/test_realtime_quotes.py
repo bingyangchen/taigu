@@ -41,15 +41,17 @@ from main.market.models import (
     Security,
     StockPricePerMinute,
 )
-from main.market.services import viewed_stocks
+from main.market.services import viewed_securities
 from main.market.services.realtime_quotes import (
     _REALTIME_FETCH_END,
     _REALTIME_REQUEST_INTERVAL_SECONDS,
     RealtimeQuoteFetcher,
     RealtimeResponseError,
-    _get_intraday_five_minute_slot,
-    _get_minutes_after_opening,
-    _StockPicker,
+    _calculate_intraday_five_minute_slot,
+    _calculate_minutes_after_opening,
+    _QuoteTime,
+    _RealtimeWriteState,
+    _SecurityPicker,
     fetch_and_store_realtime_quotes,
 )
 from main.market.services.securities_history import update_securities_history
@@ -696,7 +698,7 @@ def _run_realtime_command(
             f"{module}.IntradayPricesCacheManager.delete_many", side_effect=cache_error
         ),
     ):
-        viewed_stocks.record_viewed_stocks(uuid4(), viewed)
+        viewed_securities.record_viewed_securities(uuid4(), viewed)
         fetch_and_store_realtime_quotes()
     return sent
 
@@ -781,7 +783,7 @@ class TestFetchAndStoreRealtimeQuotes:
             )
 
         with patch(
-            "main.market.services.realtime_quotes._store_stock_points",
+            "main.market.services.realtime_quotes._store_security_points",
             side_effect=DatabaseError,
         ):
             sent = _run_realtime_command(
@@ -801,7 +803,7 @@ class TestFetchAndStoreRealtimeQuotes:
             return _reply_without_quotes(request)
 
         with patch(
-            "main.market.services.realtime_quotes._REALTIME_STOCKS_PER_REQUEST", 1
+            "main.market.services.realtime_quotes._REALTIME_SECURITIES_PER_REQUEST", 1
         ):
             _run_realtime_command(
                 taipei_time(_TRADING_DATE, 10),
@@ -846,7 +848,7 @@ class TestFetchAndStoreRealtimeQuotes:
 
 
 @pytest.mark.django_db(transaction=True)
-class TestPickStocks:
+class TestPickSecurities:
     @pytest.fixture(autouse=True)
     def securities(self) -> None:
         security_ids = [str(number) for number in range(1001, 3000)]
@@ -913,7 +915,7 @@ class TestPickStocks:
     def test_fetches_all_stocks_when_redis_is_down(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(viewed_stocks, "_redis", Redis(port=1))
+        monkeypatch.setattr(viewed_securities, "_redis", Redis(port=1))
 
         def reply(request: _SentRequest) -> urllib3.HTTPResponse:
             return make_realtime_response(
@@ -989,11 +991,38 @@ class TestPickStocks:
 
 def test_a_late_reply_does_not_make_a_stock_look_fetched_earlier() -> None:
     start = taipei_time(_TRADING_DATE, 10)
-    stock_picker = _StockPicker(["2330"], start)
-    stock_picker.mark_fetched(["2330"], start + timedelta(seconds=40))
-    stock_picker.mark_fetched(["2330"], start)
+    security_picker = _SecurityPicker(["2330"], start)
+    security_picker.mark_fetched(["2330"], start + timedelta(seconds=40))
+    security_picker.mark_fetched(["2330"], start)
 
-    assert stock_picker.count_fresh(["2330"], start + timedelta(seconds=60)) == 1
+    assert security_picker.count_fresh(["2330"], start + timedelta(seconds=60)) == 1
+
+
+def test_an_older_quote_waits_until_the_newer_one_is_written() -> None:
+    newer_at = taipei_time(_TRADING_DATE, 10, 4)
+    older_at = newer_at - timedelta(seconds=5)
+    write_state = _RealtimeWriteState()
+    written: list[Security] = []
+    older = Thread(
+        target=write_state.write_newer,
+        args=(
+            [(Security(id="2330", price=600.0), _QuoteTime(older_at, older_at))],
+            written.extend,
+        ),
+    )
+
+    def write_while_the_older_arrives(records: list[Security]) -> None:
+        older.start()
+        older.join(timeout=0.2)
+        written.extend(records)
+
+    write_state.write_newer(
+        [(Security(id="2330", price=601.0), _QuoteTime(newer_at, newer_at))],
+        write_while_the_older_arrives,
+    )
+    older.join()
+
+    assert [record.price for record in written] == [601.0]
 
 
 @pytest.mark.django_db
@@ -1137,7 +1166,7 @@ class TestGetMinutesAfterOpening:
     ) -> None:
         moment = datetime.combine(date(2023, 12, 1), fetched_at, tzinfo=TAIPEI)
 
-        assert _get_minutes_after_opening(moment) == expected
+        assert _calculate_minutes_after_opening(moment) == expected
 
 
 class TestGetIntradayFiveMinuteSlot:
@@ -1157,9 +1186,9 @@ class TestGetIntradayFiveMinuteSlot:
             (time(13, 59, 59), 270),
         ],
     )
-    def test_get_intraday_five_minute_slot(
+    def test_calculate_intraday_five_minute_slot(
         self, fetched_at: time, expected: int | None
     ) -> None:
         moment = datetime.combine(date(2023, 12, 1), fetched_at, tzinfo=TAIPEI)
 
-        assert _get_intraday_five_minute_slot(moment) == expected
+        assert _calculate_intraday_five_minute_slot(moment) == expected

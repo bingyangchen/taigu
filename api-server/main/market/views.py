@@ -19,7 +19,7 @@ from main.market.models import (
 from main.market.services.market_index_history import (
     get_last_market_index_history_revision,
 )
-from main.market.services.viewed_stocks import record_viewed_stocks
+from main.market.services.viewed_securities import record_viewed_securities
 
 _MAX_SEARCH_RESULTS = 30
 
@@ -64,7 +64,7 @@ def market_index(request: HttpRequest) -> JsonResponse:
 def current_stock_info(request: HttpRequest) -> JsonResponse:
     sids = [sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid]
     sid_to_security = Security.objects.in_bulk(sids)
-    record_viewed_stocks(
+    record_viewed_securities(
         request.user.pk,
         (
             sid

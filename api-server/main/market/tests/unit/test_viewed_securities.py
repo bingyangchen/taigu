@@ -7,10 +7,10 @@ from redis import Redis
 from main.core.tests.clock import freeze_time
 from main.market import Market
 from main.market.models import Security
-from main.market.services import viewed_stocks
-from main.market.services.viewed_stocks import (
+from main.market.services import viewed_securities
+from main.market.services.viewed_securities import (
     get_viewed_security_ids,
-    record_viewed_stocks,
+    record_viewed_securities,
 )
 from main.market.tests.helpers import call_view, taipei_time
 from main.market.views import current_stock_info, search
@@ -34,16 +34,16 @@ def _fetch_prices(*security_ids: str) -> dict:
 
 
 def test_stocks_of_all_users_are_viewed() -> None:
-    record_viewed_stocks(uuid4(), ["2330", "2317"])
-    record_viewed_stocks(uuid4(), ["2330", "0050"])
+    record_viewed_securities(uuid4(), ["2330", "2317"])
+    record_viewed_securities(uuid4(), ["2330", "0050"])
 
     assert get_viewed_security_ids() == {"2330", "2317", "0050"}
 
 
 def test_each_user_has_their_own_100_stocks() -> None:
     security_ids = [str(number) for number in range(1101, 1221)]
-    record_viewed_stocks(uuid4(), security_ids[:60])
-    record_viewed_stocks(uuid4(), security_ids[60:])
+    record_viewed_securities(uuid4(), security_ids[:60])
+    record_viewed_securities(uuid4(), security_ids[60:])
 
     assert get_viewed_security_ids() == set(security_ids)
 
@@ -55,7 +55,7 @@ def test_stock_is_viewed_for_90_seconds(
     monkeypatch: pytest.MonkeyPatch, seconds: float, expected: set[str]
 ) -> None:
     freeze_time(monkeypatch, _TEN)
-    record_viewed_stocks(uuid4(), ["2330"])
+    record_viewed_securities(uuid4(), ["2330"])
 
     freeze_time(monkeypatch, _TEN + timedelta(seconds=seconds))
 
@@ -67,18 +67,18 @@ def test_recording_removes_stocks_no_longer_viewed(
 ) -> None:
     user_id = uuid4()
     freeze_time(monkeypatch, _TEN)
-    record_viewed_stocks(user_id, ["2330"])
+    record_viewed_securities(user_id, ["2330"])
 
     freeze_time(monkeypatch, _TEN + timedelta(seconds=91))
-    record_viewed_stocks(user_id, ["2317"])
+    record_viewed_securities(user_id, ["2317"])
 
-    key = viewed_stocks._REDIS_KEY
-    assert viewed_stocks._redis.zrange(key, 0, -1) == [f"{user_id}:2317"]
-    assert 0 < viewed_stocks._redis.ttl(key) <= 90
+    key = viewed_securities._REDIS_KEY
+    assert viewed_securities._redis.zrange(key, 0, -1) == [f"{user_id}:2317"]
+    assert 0 < viewed_securities._redis.ttl(key) <= 90
 
 
 @pytest.mark.django_db
-class TestCurrentStockInfoRecordsViewedStocks:
+class TestCurrentStockInfoRecordsViewedSecurities:
     @pytest.mark.scenario("MKT-R26.6")
     def test_a_user_has_the_100_stocks_fetched_last(
         self, monkeypatch: pytest.MonkeyPatch
@@ -118,7 +118,7 @@ class TestCurrentStockInfoRecordsViewedStocks:
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
         _create_securities("2330")
-        monkeypatch.setattr(viewed_stocks, "_redis", Redis(port=1))
+        monkeypatch.setattr(viewed_securities, "_redis", Redis(port=1))
 
         assert _fetch_prices("2330")["2330"]["name"] == "2330"
 

@@ -563,3 +563,9 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 ### 統一「關注的股票」的說法
 
 使用者可以在個股詳情頁點愛心，追蹤一檔股票。這些股票在介面上叫「關注」，`docs/specs/` 與 `product.md` 的術語表卻叫「自選股」，讀 spec 的人要先知道兩者是同一件事。目標是 spec、術語表與之後寫的文件都寫「關注的股票」。
+
+### 盤中走勢的 Table 改用 `security` 命名
+
+個股的盤中走勢存在 `stock_price_per_minute` table，model 是 `StockPricePerMinute`。這個 table 裡除了股票，還有 ETF 與 TDR 等證券，所以 `stock` 不準確，`company` table 改名成 `security` 時也是同樣的理由（見 [plan 0021](archive/0021-security-schema.md)）。目標是 table、model 與 model 的 `related_name`（`stock_prices_per_minute`）都改用 `security` 命名，例如 `security_price_per_minute`。
+
+改名時要先決定怎麼部署。部署會先執行 migration 再重啟 container，所以從 table 改名到重啟完成之前，舊版後端找不到這個 table。部署失敗時，container 會回到舊版，但 migration 不會倒回，所以盤中走勢會一直無法讀寫，直到修好為止。

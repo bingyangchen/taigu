@@ -12,14 +12,14 @@ from main.core.cache import get_redis_connection
 
 logger = logging.getLogger(__name__)
 
-_REDIS_KEY = "viewed_stocks"
+_REDIS_KEY = "viewed_securities"
 _VIEWED_FOR = timedelta(seconds=90)
-_MAX_STOCKS_PER_USER = 100
+_MAX_SECURITIES_PER_USER = 100
 
 _redis = get_redis_connection()
 
 
-def record_viewed_stocks(user_id: UUID, security_ids: Iterable[str]) -> None:
+def record_viewed_securities(user_id: UUID, security_ids: Iterable[str]) -> None:
     """
     Pass only the IDs of stocks in the `security` table: any other string a client sends
     would let it fill Redis.
@@ -27,7 +27,7 @@ def record_viewed_stocks(user_id: UUID, security_ids: Iterable[str]) -> None:
     now = timezone.now()
     member_to_score = {
         f"{user_id}:{security_id}": now.timestamp()
-        for security_id in islice(security_ids, _MAX_STOCKS_PER_USER)
+        for security_id in islice(security_ids, _MAX_SECURITIES_PER_USER)
     }
     if not member_to_score:
         return
@@ -54,7 +54,7 @@ def get_viewed_security_ids() -> set[str]:
     security_ids = set[str]()
     for member in members:
         user_id, security_id = member.split(":", 1)
-        if user_id_to_count[user_id] < _MAX_STOCKS_PER_USER:
+        if user_id_to_count[user_id] < _MAX_SECURITIES_PER_USER:
             user_id_to_count[user_id] += 1
             security_ids.add(security_id)
     return security_ids
