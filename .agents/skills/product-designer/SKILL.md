@@ -9,6 +9,8 @@ description: 擔任 Taigu 的產品設計師，負責設計畫面、撰寫繁體
 
 本檔的「使用者」指在對話裡和你合作的人，使用 Taigu 的人寫成「Taigu 的使用者」。
 
+用瀏覽器打開 `https://local.taigu.tw` 時，使用 Claude in Chrome。Claude 桌面 app 的內建瀏覽器會擋下這個網站的樣式與 script，畫面會是空白或沒有樣式。
+
 ## 提出設計之前
 
 1. 先說出這個要求背後，Taigu 的使用者需要什麼。如果要求本身已經是解法（例如「加一個按鈕來……」），就說出它要解決什麼問題，並確認這個解法最適合，再開始設計。
@@ -64,34 +66,32 @@ description: 擔任 Taigu 的產品設計師，負責設計畫面、撰寫繁體
 
 只有這次設計會改變的東西才照實畫，例如某個元素的文案、顏色，或要不要顯示。
 
-- 其他元素，例如導覽、頁面標題列裡的標題與按鈕，以及這次沒有改變的卡片、控制項與文案，都畫成靜態的灰色方塊（`var(--color-bg-subtle)`），位置與大小和實際的元素相同。
+- 這次沒有改變的元素，都畫成靜態的灰色方塊（`var(--color-bg-subtle)`），位置與大小和實際的元素相同。導覽與頁面標題列裡的內容、卡片、控制項與文案都算。
 - 沒有改變的元素即使緊鄰這次改變的元素，或照實畫出來能幫忙說明這次的修改，也要畫成方塊。看設計稿的人會把每個照實畫的元素都當成這次的修改。
 - 不要用 `Skeleton` 元件畫這些方塊，它的閃動效果會讓人以為是載入中。
 
 這次改變的元素周圍，以下幾項要照 app 目前的樣子畫，不要用猜的：
 
 - 每種版面的頁面背景。在窄版，`Main.tsx` 會讓某些頁面的背景使用 `--color-bg-page` 或 `--color-bg-surface`，而不是漸層。
-- 頁面標題列的外框。要畫的頁面屬於以下哪一種，看頁面元件與 `Main.tsx` 的 `shouldShowHeader`：
-  - 有自己的 `PageHeader`：窄版與寬版都顯示 `PageHeader`。
-  - 使用 `HeaderForMain`：只有窄版顯示，寬版沒有標題列。
+- 每種版面裡，導覽與頁面標題列各自的外框。從 `frontend/src/router.tsx` 找出頁面元件與它外層的元件，例如 `Main.tsx` 或 `Settings.tsx`，照這些元件在窄版與寬版各自顯示的樣子畫。有些頁面在某種版面沒有導覽或標題列，這時就不要畫。
 - 放內容的卡片。
 - App 裡同類元素既有的外觀，例如空畫面。在 `frontend/src/` 裡搜尋就能找到。
 
 ### 畫出每種版面
 
-- 前台的畫面要畫出 `ui-guidelines.md`「前台」的「版面」一節寫的兩種版面，並照那一節的寬度與高度，用 media query 切換：
-  - 窄版：有標題列與底部導覽列。
-  - 寬版：有側邊欄。照 `navigation.md`，可用寬度小於 960px 時，側邊欄收合成圖示列。
+- 前台的畫面要畫出窄版與寬版，用 media query 切換。切換的寬度與高度見 `ui-guidelines.md`「前台」的「版面」一節。
+  - 窄版：`navigation.md` 的 NAV-R2 列出的頁面有底部導覽列。
+  - 寬版：NAV-R2 列出的頁面有側邊欄。可用寬度小於 960px 時，側邊欄收合成圖示列。
 - 後台的畫面照 `ui-guidelines.md`「後台」一節，只有一種版面：側邊欄可以收合，可用寬度小於 780px 時，導覽移到畫面上方。
 - 只出現在一種版面的設計，例如修改底部導覽列，就只畫那一種版面。
 
-用 `design/shared/device-board.js` 把設計稿顯示成 device board。這樣在電腦的視窗裡，不用開啟瀏覽器的開發者工具，就能並排看到畫面在每種裝置上的樣子，而且每個 frame 都是裝置的實際大小。切換按鈕與狀態要照 `design/shared/README.md` 的規定寫，device board 才讀得到。
+用 `design/shared/device-board.js` 把設計稿顯示成 device board。這樣在電腦的視窗裡，不用開啟瀏覽器的開發者工具，就能並排看到畫面在每種裝置上的樣子，而且每個 frame 都是裝置的實際大小。設計稿的狀態，以及用來切換狀態的按鈕，都要照 `design/shared/README.md` 的規定寫，device board 才讀得到。
 
-要顯示哪些裝置，寫在載入 script 時的 `data-devices` attribute：
+要顯示哪些裝置，寫在載入 script 時的 `data-devices` attribute。沒有寫的話，device board 會顯示 `phone`、`tablet` 與 `laptop`。
 
 - 只有一種版面的設計稿，只列出會顯示那種版面的裝置。
-- 有表單的畫面，要再加上 `phone-landscape`。手機橫放時不到 480px 高，所以會顯示窄版，而且鍵盤會蓋住大部分的畫面。
-- 如果某個元素只有在窄版使用滑鼠時才會顯示，要再加上 `laptop-short`。
+- 有表單的畫面，除了原本的裝置，還要列出 `phone-landscape`。手機橫放時不到 480px 高，所以會顯示窄版，而且鍵盤會蓋住大部分的畫面。
+- 窄版有元素只在使用滑鼠時才顯示的畫面，除了原本的裝置，還要列出 `laptop-short`。
 
 觸控與滑鼠的樣式差異，都用 device board 加在每個 frame 上的 `data-input` attribute 來寫，絕對不要用 `hover` 或 `pointer` 這類 media feature，因為它們在每個 frame 裡回報的都是電腦的滑鼠。
 
@@ -170,11 +170,13 @@ docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
 
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
-  --window-size=1440,2000 --virtual-time-budget=5000 \
+  --window-size=1440,4000 --virtual-time-budget=5000 \
   --screenshot=<scratchpad>/<feature-name>-board.png "file://$PWD/design/<feature-name>.html"
 ```
 
-視窗是 1440px 寬時，手機與平板的 frame 會排在同一列，筆電的 frame 以 1:1 的大小排在下面。各個 frame 顯示的畫面如下：
+視窗是 1440px 寬時，手機與平板的 frame 會排在同一列，筆電的 frame 以 1:1 的大小排在下面。如果圖片裡沒有完整顯示每個 frame，就加高視窗，再截一次。
+
+各個 frame 顯示的畫面如下：
 
 <!-- prettier-ignore -->
 | Frame | 大小 | 前台顯示的版面 | 輸入方式 |
@@ -195,18 +197,18 @@ docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
 
 截圖時注意以下幾點：
 
-- Headless Chrome 回報的輸入方式是滑鼠，所以在 `?bare` 的截圖裡，畫面是使用滑鼠時的樣子。要看使用觸控時的樣子，就在網址加上 `&input=touch`。用窄版的寬度截圖時，也要加上。
+- Headless Chrome 回報的輸入方式是滑鼠，所以在 `?bare` 的截圖裡，畫面是使用滑鼠時的樣子。
+- 要看使用觸控時的樣子，或用窄版的寬度截圖時，在網址加上 `&input=touch`。
+- Headless Chrome 的頁面最窄是 500px，所以 `?bare` 的截圖不能比 500px 窄。
 - 判斷某種裝置會顯示什麼時，只能看輸入方式和那種裝置相同的 frame 或截圖。
 - Headless Chrome 的頁面大約比視窗矮 90px，所以 `?bare` 的截圖只有寬度有參考價值。
 - 要截其他狀態或版本時，照 `design/shared/README.md` 把 attribute 加進網址，例如 `?data-state=empty`。
 
-Frame 的高度固定是裝置的高度，內容在裡面捲動。要看 frame 下面沒顯示的內容時，依 frame 選擇做法：
+Frame 的高度固定是裝置的高度，內容在 frame 裡面捲動。要看捲動之後才會出現的內容時，照以下步驟做，不要改用加高視窗的 `?bare` 截圖，因為視窗加高之後，窄版可能會變成寬版：
 
-- `tablet` 與 `laptop`：用 headless Chrome 打開 `?bare`，視窗和 frame 一樣寬，但比較高。
-- `phone`、`phone-landscape` 與 `laptop-short`：不能用 headless Chrome，因為它的頁面最窄是 500px，比 `phone` 寬，而且把視窗加高到 480px 以上時，`phone-landscape` 與 `laptop-short` 會變成寬版。改用可以設定 viewport 大小的瀏覽器工具：
-  1. 把 viewport 設成和 frame 一樣大。
-  2. 打開 `https://local.taigu.tw/design/<feature-name>.html?bare&input=touch`。`laptop-short` 要把 `touch` 換成 `mouse`。
-  3. 捲動到要看的地方，再截圖。
+1. 用 Claude in Chrome 打開 `https://local.taigu.tw/design/<feature-name>.html`，不要加 `?bare`。
+2. 在要看的 frame 裡捲動，直到出現要看的內容。
+3. 截圖。
 
 ### 檢查清單
 
@@ -221,7 +223,7 @@ Frame 的高度固定是裝置的高度，內容在裡面捲動。要看 frame �
   - `grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(' design/<feature-name>.html` 找到的顏色，都屬於 plan 的決策或「做法」提出的新外觀。
 - 在電腦的視窗打開設計稿，不用開啟瀏覽器的開發者工具，就能並排看到這次設計的每種裝置，而且每個 frame 都顯示那種裝置會看到的樣子。`grep -nE '\((any-)?(hover|pointer)' design/<feature-name>.html` 找不到任何結果。
 - 在每個 frame 與每張 `?bare` 截圖裡，內容都沒有超出範圍、意外被截斷，或需要橫向捲動。在 `phone` 裡，沒有任何一行文字以標點符號開頭，或只有一個字。
-- 這次設計沒有改變的元素都是灰色方塊，每一頁的背景、標題列的外框與放內容的卡片都和 app 相同。
+- 這次設計沒有改變的元素都是灰色方塊，每一頁的背景、導覽與標題列的外框，以及放內容的卡片，都和 app 相同。
 - 寬版善用多出來的寬度，不是把窄版拉寬。每行文字的長度適合閱讀，而且支援滑鼠與鍵盤：有 hover 與 focus 的樣式，也沒有任何操作只能靠滑動或長按完成。
 - 「畫出每種狀態」列的狀態都設計好了，而且各有自己的文案。
 - 顯示價格的畫面，要讓 Taigu 的使用者看得出價格有多新，因為 Free 方案的行情可能是 10 分鐘前的。
