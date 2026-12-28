@@ -16,7 +16,8 @@
 ## 語言
 
 - 程式碼、identifier、程式碼註解與 commit 訊息都用英文寫。
-- README、`docs/guides/` 裡的指南與 agent skill 也用英文寫，只有 `sdd` skill 用繁體中文（台灣用語）寫。
+- README 與 `docs/guides/` 裡的指南也用英文寫。
+- Agent skill 用繁體中文（台灣用語）寫。
 
 ## 本機開發的注意事項
 
