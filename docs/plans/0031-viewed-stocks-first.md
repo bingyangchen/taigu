@@ -1,7 +1,7 @@
 ---
 id: "0031"
 title: viewed-stocks-first
-status: draft
+status: approved
 specs:
   - docs/specs/architecture/deployment.md
   - docs/specs/architecture/usage-limits.md
