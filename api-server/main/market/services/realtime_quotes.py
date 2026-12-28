@@ -248,12 +248,12 @@ class _RealtimeWriteState:
         if written:
             write(written)
             for record, quote_time in newer:
-                series, number = self._get_key(record)
+                series, number = _get_series_and_number(record)
                 self._series_to_quote_times[series][number] = quote_time
         return written
 
     def _is_newest(self, record: _Record, quote_time: _QuoteTime) -> bool:
-        series, number = self._get_key(record)
+        series, number = _get_series_and_number(record)
         # Compared with the earlier points too, so that an older quote does not make a
         # later point (MKT-R1).
         return all(
@@ -263,16 +263,6 @@ class _RealtimeWriteState:
             ].items()
             if written_number <= number
         )
-
-    @staticmethod
-    def _get_key(record: _Record) -> tuple[tuple, int]:
-        match record:
-            case Security():
-                return (Security, record.pk), 0
-            case StockPricePerMinute():
-                return (StockPricePerMinute, record.security_id), record.number
-            case MarketIndexPerMinute():
-                return (MarketIndexPerMinute, record.market), record.number
 
 
 class _ViewedStocksReader:
@@ -417,6 +407,16 @@ def _make_ssl_context() -> ssl.SSLContext:
     # a default context accepts TWSE's certificates.
     context.verify_flags &= ~ssl.VERIFY_X509_STRICT
     return context
+
+
+def _get_series_and_number(record: _Record) -> tuple[tuple, int]:
+    match record:
+        case Security():
+            return (Security, record.pk), 0
+        case StockPricePerMinute():
+            return (StockPricePerMinute, record.security_id), record.number
+        case MarketIndexPerMinute():
+            return (MarketIndexPerMinute, record.market), record.number
 
 
 def _fetch_and_store_stocks(
