@@ -1,13 +1,15 @@
 import json
 import ssl
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager, contextmanager
 from datetime import date, datetime, time, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from itertools import count, pairwise
+from itertools import count, groupby, pairwise
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Barrier, Lock, Thread, get_ident
+from time import sleep
 from typing import NamedTuple, Self
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -69,8 +71,8 @@ from main.market.tests.helpers import (
 _TRADING_DATE = date(2023, 12, 1)
 
 
-def _make_realtime_quote(symbol: str, **fields: str) -> dict:
-    return make_realtime_quote(symbol, _TRADING_DATE, **fields)
+def _make_realtime_quote(security_id: str, **fields: str) -> dict:
+    return make_realtime_quote(security_id, _TRADING_DATE, **fields)
 
 
 def _received_at(hour: int, minute: int) -> AbstractContextManager[None]:
@@ -652,7 +654,7 @@ class _InlineExecutor:
 
 class _SentRequest(NamedTuple):
     sent_at: datetime
-    symbols: set[str]
+    ids: set[str]
 
 
 type _Reply = Callable[[_SentRequest], urllib3.HTTPResponse]
@@ -798,7 +800,7 @@ class TestFetchAndStoreRealtimeQuotes:
     @patch("main.market.services.realtime_quotes.logger")
     def test_logs_a_summary_each_minute(self, mock_logger: Mock) -> None:
         def fail_2317(request: _SentRequest) -> urllib3.HTTPResponse:
-            if "2317" in request.symbols:
+            if "2317" in request.ids:
                 raise ProtocolError("Connection aborted.")
             return _reply_without_quotes(request)
 
@@ -844,7 +846,7 @@ class TestFetchAndStoreRealtimeQuotes:
             viewed=["2330", "7777"],
         )
 
-        assert first.symbols == {"t00", "o00", "2330"}
+        assert first.ids == {"t00", "o00", "2330"}
 
 
 @pytest.mark.django_db(transaction=True)
@@ -866,9 +868,9 @@ class TestPickSecurities:
         )
 
         assert len(sent) == 30
-        assert all(request.symbols == {"t00", "o00", "2330"} for request in sent[::2])
-        others = [request.symbols - {"t00", "o00"} for request in sent[1::2]]
-        assert [len(symbols) for symbols in others] == [50] * 15
+        assert all(request.ids == {"t00", "o00", "2330"} for request in sent[::2])
+        others = [request.ids - {"t00", "o00"} for request in sent[1::2]]
+        assert [len(ids) for ids in others] == [50] * 15
         assert len(set[str]().union(*others)) == 750
 
     @pytest.mark.scenario("MKT-R26.2")
@@ -880,9 +882,7 @@ class TestPickSecurities:
         )
 
         only_viewed = [
-            request.sent_at
-            for request in sent
-            if request.symbols == {"t00", "o00", "2330"}
+            request.sent_at for request in sent if request.ids == {"t00", "o00", "2330"}
         ]
         assert only_viewed[-1] == start + timedelta(seconds=88)
 
@@ -892,7 +892,7 @@ class TestPickSecurities:
         failed_at: list[datetime] = []
 
         def fail_the_second_time(request: _SentRequest) -> urllib3.HTTPResponse:
-            if "2330" in request.symbols and next(times_requested) == 2:
+            if "2330" in request.ids and next(times_requested) == 2:
                 failed_at.append(request.sent_at)
                 raise ProtocolError("Connection aborted.")
             return _reply_without_quotes(request)
@@ -907,7 +907,7 @@ class TestPickSecurities:
         next_sent_at = min(
             request.sent_at
             for request in sent
-            if request.sent_at > failed_at[0] and "2330" in request.symbols
+            if request.sent_at > failed_at[0] and "2330" in request.ids
         )
         assert next_sent_at == failed_at[0] + timedelta(seconds=30)
 
@@ -920,8 +920,8 @@ class TestPickSecurities:
         def reply(request: _SentRequest) -> urllib3.HTTPResponse:
             return make_realtime_response(
                 [
-                    _make_realtime_quote(symbol, y="100", z="101")
-                    for symbol in request.symbols
+                    _make_realtime_quote(security_id, y="100", z="101")
+                    for security_id in request.ids
                 ],
                 request.sent_at,
             )
@@ -934,8 +934,8 @@ class TestPickSecurities:
             cache_error=RedisConnectionError("Connection refused."),
         )
 
-        requested = [request.symbols - {"t00", "o00"} for request in sent]
-        assert [len(symbols) for symbols in requested] == [50] * 30
+        requested = [request.ids - {"t00", "o00"} for request in sent]
+        assert [len(ids) for ids in requested] == [50] * 30
         fetched = set[str]().union(*requested)
         # No stock is fetched twice, so the requests count as successes though the cache
         # cannot be deleted.
@@ -964,13 +964,13 @@ class TestPickSecurities:
         )
 
         first, second = [
-            index for index, request in enumerate(sent) if "6251" in request.symbols
+            index for index, request in enumerate(sent) if "6251" in request.ids
         ][:2]
         between = set[str]().union(
-            *(request.symbols for request in sent[first + 1 : second + 1])
+            *(request.ids for request in sent[first + 1 : second + 1])
         )
         assert first == 0
-        assert len((sent[first].symbols | between) - {"t00", "o00"}) == 2000
+        assert len((sent[first].ids | between) - {"t00", "o00"}) == 2000
 
     def test_more_than_50_viewed_stocks_take_turns(self) -> None:
         # The last ones, which the requests for all stocks do not reach.
@@ -983,7 +983,7 @@ class TestPickSecurities:
         )
 
         first, second, third, fourth = (
-            request.symbols - {"t00", "o00"} for request in sent[::2]
+            request.ids - {"t00", "o00"} for request in sent[::2]
         )
         assert first | second == set(viewed)
         assert (third, fourth) == (first, second)
@@ -1007,22 +1007,56 @@ def test_an_older_quote_waits_until_the_newer_one_is_written() -> None:
         target=write_state.write_newer,
         args=(
             [(Security(id="2330", price=600.0), _QuoteTime(older_at, older_at))],
-            written.extend,
+            [],
+            [],
         ),
     )
 
-    def write_while_the_older_arrives(records: list[Security]) -> None:
-        older.start()
-        older.join(timeout=0.2)
-        written.extend(records)
+    def write(quotes: list[Security]) -> None:
+        if quotes[0].price == 601.0:
+            older.start()
+            older.join(timeout=0.2)
+        written.extend(quotes)
 
-    write_state.write_newer(
-        [(Security(id="2330", price=601.0), _QuoteTime(newer_at, newer_at))],
-        write_while_the_older_arrives,
-    )
-    older.join()
+    with patch("main.market.services.realtime_quotes._store_quotes", write):
+        write_state.write_newer(
+            [(Security(id="2330", price=601.0), _QuoteTime(newer_at, newer_at))], [], []
+        )
+        older.join()
 
-    assert [record.price for record in written] == [601.0]
+    assert [quote.price for quote in written] == [601.0]
+
+
+def test_a_response_waits_until_the_one_before_it_is_written() -> None:
+    write_state = _RealtimeWriteState()
+    responses = 20
+    all_started = Barrier(responses)
+    writers: list[int] = []
+
+    def write(_records: list) -> None:
+        sleep(0.001)
+        writers.append(get_ident())
+
+    def write_response(number: int) -> None:
+        quoted_at = taipei_time(_TRADING_DATE, 10)
+        quote_time = _QuoteTime(quoted_at, quoted_at)
+        security_id = str(number)
+        all_started.wait()
+        write_state.write_newer(
+            [(Security(id=security_id), quote_time)],
+            [(StockPricePerMinute(security_id=security_id, number=1), quote_time)],
+            [],
+        )
+
+    module = "main.market.services.realtime_quotes"
+    with (
+        patch(f"{module}._store_quotes", write),
+        patch(f"{module}._store_security_points", write),
+        ThreadPoolExecutor(responses) as executor,
+    ):
+        list(executor.map(write_response, range(responses)))
+
+    assert [len(list(writes)) for _, writes in groupby(writers)] == [2] * responses
 
 
 @pytest.mark.django_db
@@ -1146,7 +1180,7 @@ class TestRealtimeQuoteFetcherStore:
         assert list(points.all()) == [(270, 1005.0)]
 
 
-class TestGetMinutesAfterOpening:
+class TestCalculateMinutesAfterOpening:
     @pytest.mark.parametrize(
         ("fetched_at", "expected"),
         [
@@ -1169,7 +1203,7 @@ class TestGetMinutesAfterOpening:
         assert _calculate_minutes_after_opening(moment) == expected
 
 
-class TestGetIntradayFiveMinuteSlot:
+class TestCalculateIntradayFiveMinuteSlot:
     @pytest.mark.parametrize(
         ("fetched_at", "expected"),
         [

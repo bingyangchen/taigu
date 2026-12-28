@@ -34,9 +34,9 @@ def received_at(moment: datetime) -> Iterator[None]:
         yield
 
 
-def make_realtime_quote(symbol: str, day: date, **fields: str) -> dict:
+def make_realtime_quote(security_id: str, day: date, **fields: str) -> dict:
     return {
-        "c": symbol,
+        "c": security_id,
         "d": day.strftime("%Y%m%d"),
         "v": "1000",
         "y": "-",

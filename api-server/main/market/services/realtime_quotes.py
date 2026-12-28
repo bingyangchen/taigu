@@ -152,17 +152,7 @@ class RealtimeQuoteFetcher:
             except Exception:
                 logger.exception("Skipped a realtime row: %s", row)
 
-        self._write_state.write_newer(quotes, _store_quotes)
-        written_security_points = self._write_state.write_newer(
-            security_points, _store_security_points
-        )
-        written_index_points = self._write_state.write_newer(
-            index_points, _store_index_points
-        )
-        return list(
-            {point.security_id for point in written_security_points}
-            | {point.market for point in written_index_points}
-        )
+        return self._write_state.write_newer(quotes, security_points, index_points)
 
 
 def fetch_and_store_realtime_quotes() -> None:
@@ -233,21 +223,40 @@ class _RealtimeWriteState:
             defaultdict(dict)
         )
 
-    def write_newer[T: _Record](
+    def write_newer(
+        self,
+        quotes: Iterable[tuple[Security, _QuoteTime]],
+        security_points: Iterable[tuple[StockPricePerMinute, _QuoteTime]],
+        index_points: Iterable[tuple[MarketIndexPerMinute, _QuoteTime]],
+    ) -> list[str]:
+        # Locked once for all three writes, because a thread keeps the database
+        # connection that its first write opens. With a lock for each write, every
+        # thread waiting here would hold a connection.
+        with self._lock:
+            self._write_newer(quotes, _store_quotes)
+            written_security_points = self._write_newer(
+                security_points, _store_security_points
+            )
+            written_index_points = self._write_newer(index_points, _store_index_points)
+        return [
+            *{point.security_id for point in written_security_points},
+            *{point.market for point in written_index_points},
+        ]
+
+    def _write_newer[T: _Record](
         self, records: Iterable[tuple[T, _QuoteTime]], write: Callable[[list[T]], None]
     ) -> list[T]:
-        with self._lock:
-            newer = [
-                (record, quote_time)
-                for record, quote_time in records
-                if self._is_newest(record, quote_time)
-            ]
-            written = [record for record, _ in newer]
-            if written:
-                write(written)
-                for record, quote_time in newer:
-                    series, number = _get_series_and_number(record)
-                    self._series_to_quote_times[series][number] = quote_time
+        newer = [
+            (record, quote_time)
+            for record, quote_time in records
+            if self._is_newest(record, quote_time)
+        ]
+        written = [record for record, _ in newer]
+        if written:
+            write(written)
+            for record, quote_time in newer:
+                series, number = _get_series_and_number(record)
+                self._series_to_quote_times[series][number] = quote_time
         return written
 
     def _is_newest(self, record: _Record, quote_time: _QuoteTime) -> bool:
