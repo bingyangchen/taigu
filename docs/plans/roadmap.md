@@ -308,7 +308,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - Gunicorn 沒有開啟 `preload_app`，每個 worker 各自載入一份程式碼。實測開啟之後，api-server 用的記憶體從 184 MB 降到 131 MB。
 
   目標：Prod 的 worker 共用啟動時載入的程式碼。
-- Redis 只存 rate limit 的次數與行情的 cache，但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
+- Redis 只存 rate limit 的次數、行情的 cache，以及哪些股票有人在看（MKT-R26），但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
 
   目標：Redis 不能用時，後端記下 log 並放行，cache 當成沒有資料，等待的時間縮短到約 1 秒。`core/cache.py` 設定的重試沒有作用，可以順便刪掉。
 - 後端每處理一個 request 就重新連線到 PostgreSQL。實測沿用連線之後，處理一個小的 request 從 4.4 ms 降到 0.8 ms，用的 CPU 時間也少了約七成。
