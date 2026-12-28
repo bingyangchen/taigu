@@ -1,6 +1,7 @@
 from typing import Any, TypeVar, get_args
 
 import redis
+from django.conf import settings
 from django.core.cache import cache
 from pydantic import BaseModel
 from redis.backoff import ExponentialBackoff
@@ -16,8 +17,8 @@ redis_connection_pool = redis.ConnectionPool(
     port=env.REDIS_PORT,
     decode_responses=True,
     max_connections=1000,
-    socket_connect_timeout=10,
-    socket_timeout=10,
+    socket_connect_timeout=settings.REDIS_TIMEOUT_SECONDS,
+    socket_timeout=settings.REDIS_TIMEOUT_SECONDS,
 )
 redis_retry_policy = Retry(backoff=ExponentialBackoff(), retries=5)
 

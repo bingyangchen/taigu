@@ -103,23 +103,11 @@ Prod 的主機或資料庫故障時，資料救得回來。每天的備份已經
 
   目標：規定保留期間並寫進隱私權政策，過期的備份會真的刪除。
 
-### 行情修正
+### 修正成交較少的股票的價格
 
-行情照 spec 寫的頻率更新，後端存下的行情也正確。
+後端存下的股票價格與收盤價，都要跟證交所的成交價一致。證交所的回應有兩個成交價：`z` 是最新一次撮合的成交價，那次撮合沒有成交時就沒有值；`trade.z` 是當天最近一次的成交價。後端只看 `z`，沒有值時就取最高委買價與最低委賣價的平均（MKT-R2），所以成交較少的股票，就算當天成交過，持股市值、漲跌與收盤價也可能是錯的。2026-12-28 收盤後在 dev 實測，2,332 檔股票裡有 375 檔存下的價格不是當天最近一次的成交價，其中 106 檔差超過 1%。
 
-- 後端抓即時行情時，送給證交所的 request 有四成以上失敗，有的是 read timeout，有的回應是空的，有的連線中斷。所以每檔股票平均約 1 分鐘才更新一次，跟 MKT-R1 寫的約 30 秒不同，而每 30 秒更新行情是 Standard 方案的賣點。
-
-  目標：找出失敗的原因，讓每檔股票實際約每 30 秒更新一次。做不到的話，就把 MKT-R1、product.md 與介面上的說法改成做得到的頻率。
-
-  已經查到的事：
-  - Dev 在 2026-12-22 整個交易時段送出 8,972 個 request，失敗 3,922 個。Prod 在 2026-12-23 12:39 到 13:12 送出 935 個，失敗 420 個。
-  - 2026-12-23 盤中在 dev 交錯送出兩種 request 各約 90 個，每次重新連線的成功 24 個，沿用同一條連線的成功 28 個，所以沿用連線沒有明顯改善。
-- 後端抓即時行情時不驗證證交所的 TLS 憑證，所以有人竄改後端與證交所之間的流量時，後端會存下假的行情。Plan 0027 決定不驗證，是因為每條連線都會各自載入一次 CA 憑證，占用太多記憶體（見 [plan 0027](archive/0027-realtime-quotes-every-30-seconds.md)）。
-
-  目標：所有連線共用同一個 SSL context，這樣 CA 憑證只需要載入一次，就能驗證憑證。
-- 證交所回報一檔股票或一個大盤指數的行情卻沒有昨收價時，後端把整個價格記成漲跌。
-
-  目標：沒有昨收價時不記漲跌。
+目標：股票當天成交過時，後端就用 `trade.z` 當作價格，並改正已經存錯的歷史收盤價。
 
 ### 套件與 Base Image 的安全性更新
 
@@ -156,9 +144,9 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - 部署時每個 container 都會重建，而 container 一被刪掉，它的 log 也跟著消失，所以部署一完成，之前的 log 就都查不到了。Api-server 與 scheduler 是因為換成新 commit 的 image 而重建，reverse-proxy、db 與 redis 則是因為 `scripts/prod/deploy.sh` 用了 `--force-recreate`。
 
   目標：部署不會清掉 log。
-- 抓即時行情的 request 因為回應是空的或連線中斷而失敗時，scheduler 每次都記下一整段 traceback。2026-12-23 盤中 33 分鐘就寫了約 790 KB，照這個速度不到一個半小時就會寫滿 2 MB，蓋掉前一晚其他 cron job 的 log。
+- 每個 container 的 log 寫滿 2 MB 之後，舊的 log 就會被蓋掉，所以 container 寫的 log 越多，能往回查的時間就越短。
 
-  目標：這類失敗只記一行，而且每個 container 的 log 都保留一段固定的時間，這段時間的 log 要放得進 EC2 的磁碟。
+  目標：每個 container 的 log 都保留一段固定的時間，這段時間的 log 要放得進 EC2 的磁碟。
 
 ### 介面回饋與導覽修正
 
@@ -326,7 +314,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - Gunicorn 沒有開啟 `preload_app`，每個 worker 各自載入一份程式碼。實測開啟之後，api-server 用的記憶體從 184 MB 降到 131 MB。
 
   目標：Prod 的 worker 共用啟動時載入的程式碼。
-- Redis 只存 rate limit 的次數與行情的 cache，但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
+- Redis 只存 rate limit 的次數、行情的 cache，以及哪些股票有人在看（MKT-R26），但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
 
   目標：Redis 不能用時，後端記下 log 並放行，cache 當成沒有資料，等待的時間縮短到約 1 秒。`core/cache.py` 設定的重試沒有作用，可以順便刪掉。
 - 後端每處理一個 request 就重新連線到 PostgreSQL。實測沿用連線之後，處理一個小的 request 從 4.4 ms 降到 0.8 ms，用的 CPU 時間也少了約七成。
@@ -341,6 +329,9 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - Cloudflare 送給瀏覽器的回應有壓縮，但 nginx 送給 Cloudflare 的回應沒有。使用者第一次在一台裝置上同步時，後端會一次回傳全部的交易紀錄。模擬 EC2 到 Cloudflare 的網路延遲，5,000 筆交易紀錄的回應原本要 1.4～2.2 秒，壓縮之後約 0.7 秒。交易紀錄少的使用者幾乎沒有差別。
 
   目標：nginx 壓縮 JSON 的回應，並在 prod 量出改善多少。
+- 後端用兩種方式連線到 Redis，要分別設定：行情的 cache 用 Django 的 `CACHES` 存取，rate limit 的次數與哪些股票有人在看則用 `core/cache.py` 的 connection pool 存取。現在兩邊都有 timeout，但 `CACHES` 到了 [plan 0031](archive/0031-viewed-stocks-first.md) 才補上，在那之前如果 Redis 沒有回應，用到 cache 的程式會一直等下去。
+
+  目標：行情的 cache 也改用同一個 connection pool，並刪掉 `CACHES`，讓 Redis 的連線設定只剩一份。適合跟前面「Redis 不能用時」的那一項一起做。
 
 ### 減少首次開啟 Taigu 的下載量
 
@@ -465,6 +456,9 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - 另一台裝置已經移除的自選股，或已經刪除的交易紀錄、現金股利紀錄、買賣計畫、手續費折讓，在這台裝置上再移除、編輯或刪除時，後端回 500。把不存在的證券代號加入自選股時也一樣。
 
   目標：移除自選股時當作成功，其他情況回應找不到這筆資料。前端收到 404 時會換到 404 頁面，所以要等[介面回饋與導覽修正](#介面回饋與導覽修正)裡「後端回 404 時」那一項完成，或跟它一起做。
+- 證交所回報一檔股票或一個大盤指數的行情卻沒有昨收價時，後端把整個價格記成漲跌。
+
+  目標：沒有昨收價時不記漲跌。
 - 新增或編輯手續費折讓之後，列表沒有依日期重新排序，重新整理才會正確。
 
   目標：存完就照日期排序。
@@ -527,7 +521,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 ### 前端測試偶爾失敗
 
-讓前端測試只在程式真的有問題時才失敗。在本機跑完整的前端測試時，偶爾會有一個測試失敗，單獨重跑卻會通過。目前看過兩次，失敗的測試都用 `frontend/src/testing/router.tsx` 的 `pressBack()` 模擬瀏覽器的返回鍵。一次是 `marketIndexPages.test.tsx` 的 `[MKT-R14.1]` 測試，沒有留下錯誤訊息；另一次的錯誤是「The browser had no entry to go back to」，沒有留下測試名稱，所以還不確定兩次是不是同一個原因。
+讓前端測試只在程式真的有問題時才失敗。在本機跑完整的前端測試時，偶爾會有一個測試失敗，單獨重跑卻會通過。目前看過三次，失敗的測試都用 `frontend/src/testing/router.tsx` 的 `pressBack()` 模擬瀏覽器的返回鍵。一次是 `marketIndexPages.test.tsx` 的 `[MKT-R14.1]` 測試，沒有留下錯誤訊息；另一次的錯誤是「The browser had no entry to go back to」，沒有留下測試名稱；第三次同樣是 `[MKT-R14.1]` 測試，錯誤也是這一個，所以三次很可能是同一個原因。
 
 `pressBack()` 最多等 10 個 tick，但實測就算 CPU 滿載，jsdom 也只要 1 個 tick 就會回到上一頁，所以應該不是單純等得不夠久。目標是找出原因並修好，不靠重試或延長等待時間來掩蓋問題。
 
@@ -558,6 +552,16 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
   目標：跑完之後停止並刪除這些 container、network 與 volume。
 
+### 修完 Review Finding 後只跑相關的檢查
+
+讓 agent 只在第一輪 review 之前跑完整的 `make test`，之後修 review finding 時，在本機只跑和修改有關的測試與 lint，其他檢查交給 CI。目前 sdd skill 規定，每一輪 review 改了程式碼之後，都要照 `references/finish.md` 跑完整的 `make test`，但這些檢查 CI 幾乎都會再跑一次。
+
+改規定時要一起處理 CI 的這些限制：
+
+- PR 還是 draft 時，CI 不會跑，而 review 通常在這段期間進行。所以修改如果弄壞了其他地方，要等 PR 標成 ready 之後才會發現。
+- CI 不跑後端 `tests/integration/` 的測試。
+- 前端測試印出 warning 時，CI 仍然會通過，也不會提醒。[前端測試遇到 Warning 就失敗](#前端測試遇到-warning-就失敗)完成之後，就沒有這個限制。
+
 ### 統一 API 錯誤回應的欄位
 
 後端回應錯誤時，`market/` 底下的 API 把錯誤訊息放在 `error` 欄位，其他 API 放在 `message` 欄位。目標是都放在 `message`。
@@ -569,3 +573,23 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 ### 統一「關注的股票」的說法
 
 使用者可以在個股詳情頁點愛心，追蹤一檔股票。這些股票在介面上叫「關注」，`docs/specs/` 與 `product.md` 的術語表卻叫「自選股」，讀 spec 的人要先知道兩者是同一件事。目標是 spec、術語表與之後寫的文件都寫「關注的股票」。
+
+### 後端的證券統一用 `security` 命名
+
+讓後端程式指所有證券時，只用 `security` 這個詞。後端存的證券除了股票，還有 ETF 與 TDR 等，所以 `stock` 不準確，`company` table 改名成 `security` 時也是同樣的理由（見 [plan 0021](archive/0021-security-schema.md)）。目前還有這些地方用 `stock`：
+
+- 兩個 table 與它們的 model：盤中走勢的 `stock_price_per_minute`（`StockPricePerMinute`），以及使用者的個股筆記 `stock_memo`（`StockMemo`）。它們的 `related_name` 與 `stock_memo` 這個 app 的名稱也用了 `stock`。
+
+  目標：都改用 `security` 命名，例如 `security_price_per_minute`。
+
+  改名之前要先決定怎麼部署，因為舊版後端找不到改名後的 table：
+  - 部署會先執行 migration 再重啟 container，所以從 table 改名到重啟完成之前，讀寫這兩個 table 的功能會失敗。
+  - 部署失敗時，container 會回到舊版，但 migration 不會倒回，所以這些功能會一直失敗，直到修好為止。
+- 有些註解、測試名稱、指令的說明與輸出，例如 `backfill_security_types` 指令，以及 `test_update_securities.py` 的測試名稱。
+
+  目標：都改成 `security`。
+
+以下的 `stock` 不用改：
+
+- 真的只指股票的地方，例如 `SecurityType.STOCK`。
+- API 的 endpoint 與錯誤訊息，例如 `current-stock-info` 與 `Unknown Stock ID`。

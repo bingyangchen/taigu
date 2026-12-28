@@ -3,12 +3,14 @@ import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, time
+from http import HTTPStatus
 from itertools import groupby
 from typing import Any, NamedTuple
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import requests
+import urllib3
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
 
@@ -32,9 +34,9 @@ def received_at(moment: datetime) -> Iterator[None]:
         yield
 
 
-def make_realtime_quote(symbol: str, day: date, **fields: str) -> dict:
+def make_realtime_quote(security_id: str, day: date, **fields: str) -> dict:
     return {
-        "c": symbol,
+        "c": security_id,
         "d": day.strftime("%Y%m%d"),
         "v": "1000",
         "y": "-",
@@ -46,6 +48,10 @@ def make_realtime_quote(symbol: str, day: date, **fields: str) -> dict:
     } | fields
 
 
+def make_quote_time(moment: datetime) -> str:
+    return str(int(moment.timestamp() * 1000))
+
+
 TWSE_CLOSED_RESPONSE = {"stat": "很抱歉，沒有符合條件的資料!"}
 
 
@@ -55,33 +61,38 @@ def make_json_response(payload: dict) -> Mock:
     return response
 
 
-def make_realtime_response(quotes: list[dict]) -> Mock:
-    return make_json_response({"rtcode": "0000", "msgArray": quotes})
+def make_realtime_response(
+    quotes: list[dict], quoted_at: datetime
+) -> urllib3.HTTPResponse:
+    rows = [{"tlong": make_quote_time(quoted_at)} | quote for quote in quotes]
+    body = json.dumps({"rtcode": "0000", "msgArray": rows}).encode()
+    return urllib3.HTTPResponse(body, status=HTTPStatus.OK)
 
 
 def fetch_realtime_at(
     moment: datetime, quotes: list[dict], fetcher: RealtimeQuoteFetcher | None = None
 ) -> Mock:
-    """
-    Sends one request for each batch at `moment`; pass `fetcher` to keep what an
-    earlier call wrote, as one run of the command does.
-    """
     with (
-        patch("requests.get", return_value=make_realtime_response(quotes)) as get,
+        patch(
+            "urllib3.PoolManager.request",
+            return_value=make_realtime_response(quotes, moment),
+        ) as request,
         patch("main.market.services.realtime_quotes.IntradayPricesCacheManager"),
     ):
         fetcher = fetcher or RealtimeQuoteFetcher()
-        for batch_index in range(len(fetcher.batches)):
-            fetcher.store(batch_index, moment, fetcher.request(batch_index))
-    return get
+        fetcher.store(moment, fetcher.request(fetcher.security_id_to_symbol))
+    return request
 
 
-def get_requested_realtime_symbols(get: Mock) -> set[str]:
-    prefix = ThirdPartyApi.realtime["stock"]
+def parse_realtime_symbols(url: str) -> list[str]:
+    return url.removeprefix(ThirdPartyApi.realtime["stock"]).split("|")
+
+
+def get_requested_realtime_symbols(request: Mock) -> set[str]:
     return {
         symbol
-        for call in get.call_args_list
-        for symbol in call.args[0].removeprefix(prefix).split("|")
+        for call in request.call_args_list
+        for symbol in parse_realtime_symbols(call.args[1])
     }
 
 

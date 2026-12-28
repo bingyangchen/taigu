@@ -82,10 +82,17 @@ DATABASES = {
     }
 }
 
+REDIS_TIMEOUT_SECONDS = 10
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": f"redis://{env.REDIS_HOST}:{env.REDIS_PORT}",
+        # Without these, a call to a Redis that does not answer never returns.
+        "OPTIONS": {
+            "socket_connect_timeout": REDIS_TIMEOUT_SECONDS,
+            "socket_timeout": REDIS_TIMEOUT_SECONDS,
+        },
     }
 }
 
