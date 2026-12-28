@@ -105,4 +105,4 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 ### 語言
 
 - 用繁體中文、台灣人的筆調寫：spec、plan、roadmap、PR 內文與 `tests/manual/`。
-- 用英文寫：PR 標題、檔名、frontmatter 的 key 與 value、需求 ID、情境 ID、分支名稱與 Mermaid 的 node ID。
+- 用英文寫：PR 標題、檔名、spec 與 plan 的 frontmatter 的 key 與 value、需求 ID、情境 ID、分支名稱與 Mermaid 的 node ID。

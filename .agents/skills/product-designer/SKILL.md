@@ -20,6 +20,11 @@ description: 擔任 Taigu 的產品設計師，負責設計畫面、撰寫繁體
    | 有自己的網址 | `frontend/src/router.tsx` 裡這個網址對應的頁面元件 | `docs/specs/architecture.md`「能力與網址對照」裡，這個網址連到的 spec |
    | 沒有網址，例如視窗 | 顯示這個畫面的元件 | 開頭摘要提到這個畫面的 spec |
 
+   想看畫面實際的樣子時，打開 `https://local.taigu.tw`，用登入頁的「以測試帳號登入」登入。
+
+   - 如果畫面上要有資料，先執行 `make seed-test-account`。這個指令會取代測試帳號原本的資料。
+   - 如果這樣還是看不到畫面，就請使用者提供截圖，不要用猜的。
+
    修改既有的畫面時，要延伸它原本的做法，不要換成另一套，但使用者要求重新設計的部分除外（見「重新設計畫面或元件」）。
 
 3. 從 `ui-guidelines.md`「Design Token、共用元件與圖示」列的地方，找出設計會用到的 token、元件與圖示，並直接沿用。要用到 app 裡沒有的外觀時，照「提出新的外觀」處理。
@@ -32,6 +37,13 @@ description: 擔任 Taigu 的產品設計師，負責設計畫面、撰寫繁體
    - 說明每個設計決策時，寫出它會讓 Taigu 的使用者怎麼操作、版面會變成什麼樣子，不要用抽象的設計術語。
    - 如果設計需要的資料或 endpoint，API 還沒有提供，就告訴使用者。
 4. 只能透過 `sdd` skill 實作設計稿（見「實作設計稿」）。
+
+## 使用 `impeccable`
+
+設計畫面與寫文案時，都用 `impeccable` skill 挑選並執行適合的指令。
+
+- `impeccable` 的建議和 `ui-guidelines.md` 或前端的 token 衝突時，以 `ui-guidelines.md` 與前端的 token 為準。
+- `impeccable` 要求執行 `init`（也叫 `teach`）時，可以照做。要修改 `PRODUCT.md` 時，只能照這個檔案開頭的說明修改。
 
 ## 製作設計稿
 
@@ -59,7 +71,9 @@ description: 擔任 Taigu 的產品設計師，負責設計畫面、撰寫繁體
 這次改變的元素周圍，以下幾項要照 app 目前的樣子畫，不要用猜的：
 
 - 每種版面的頁面背景。在窄版，`Main.tsx` 會讓某些頁面的背景使用 `--color-bg-page` 或 `--color-bg-surface`，而不是漸層。
-- 頁面標題列的外框。窄版用的是 `HeaderForMain`，或頁面自己的 `PageHeader`。
+- 頁面標題列的外框。要畫的頁面屬於以下哪一種，看頁面元件與 `Main.tsx` 的 `shouldShowHeader`：
+  - 有自己的 `PageHeader`：窄版與寬版都顯示 `PageHeader`。
+  - 使用 `HeaderForMain`：只有窄版顯示，寬版沒有標題列。
 - 放內容的卡片。
 - App 裡同類元素既有的外觀，例如空畫面。在 `frontend/src/` 裡搜尋就能找到。
 
@@ -137,10 +151,18 @@ docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
 
 絕對不要評斷你沒有看過的設計。給使用者看設計稿之前，以及每次重新設計之後，都依序做以下的事：
 
-1. 截圖並讀過圖片。
-2. 用 `impeccable` 檢查，並修好它找到的問題。
+1. 用 `impeccable` 檢查 render 出來的設計稿，並修好找到的問題。
+2. 截圖並讀過圖片。
 3. 用截圖逐項比對「檢查清單」。
-4. 修好沒有通過的項目，再從第 1 步的截圖開始檢查，直到每一項都通過，而且你找不到其他想改的地方。
+4. 修好沒有通過的項目，再從第 2 步重新截圖，直到每一項都通過，而且你找不到其他想改的地方。
+
+### 用 `impeccable` 檢查設計稿
+
+對 render 出來的設計稿執行 `impeccable` 的 `context`、`critique` 與 `polish`：
+
+- `context` 在每個 session 只執行一次。
+- `critique` 與 `polish` 照 `impeccable` 目前版本的 reference 檔執行。
+- 如果沒有 `impeccable` skill，就告訴使用者這次跳過了這項檢查。
 
 ### 截圖
 
@@ -173,22 +195,18 @@ docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
 
 截圖時注意以下幾點：
 
-- Headless Chrome 回報的輸入方式是滑鼠，所以 `?bare` 的截圖顯示的是使用滑鼠時的樣子，除非網址加上 `&input=touch`。用窄版的寬度截 `?bare` 時，要加上 `&input=touch`。
+- Headless Chrome 回報的輸入方式是滑鼠，所以在 `?bare` 的截圖裡，畫面是使用滑鼠時的樣子。要看使用觸控時的樣子，就在網址加上 `&input=touch`。用窄版的寬度截圖時，也要加上。
 - 判斷某種裝置會顯示什麼時，只能看輸入方式和那種裝置相同的 frame 或截圖。
-- `?bare` 的截圖只有寬度有參考價值，因為 headless Chrome 的頁面大約比視窗矮 90px。
+- Headless Chrome 的頁面大約比視窗矮 90px，所以 `?bare` 的截圖只有寬度有參考價值。
 - 要截其他狀態或版本時，照 `design/shared/README.md` 把 attribute 加進網址，例如 `?data-state=empty`。
-- Frame 的高度固定是裝置的高度，內容在裡面捲動。要看下面沒顯示的內容時，用和 frame 一樣寬、但比較高的視窗截 `?bare`。
-- 真正的 app 要登入才能使用。如果需要看某個既有的畫面，但你沒辦法 render，就請使用者提供截圖，不要用猜的。
 
-### 用 `impeccable` 檢查
+Frame 的高度固定是裝置的高度，內容在裡面捲動。要看 frame 下面沒顯示的內容時，依 frame 選擇做法：
 
-對 render 出來的設計稿，使用 `impeccable` skill 的 `context`、`critique` 與 `polish`：
-
-- `context` 在每個 session 只跑一次。`critique` 與 `polish` 照 `impeccable` 目前版本的 reference 檔執行。
-- 其他適合這次設計的指令，也用 `impeccable` 挑選並執行。
-- `impeccable` 的建議和 `ui-guidelines.md` 或前端的 token 衝突時，以 `ui-guidelines.md` 與前端的 token 為準。
-- `impeccable` 要求執行 `init`（也叫 `teach`）時可以執行，但只能照 `PRODUCT.md` 開頭的說明修改 `PRODUCT.md`。
-- 如果沒有 `impeccable` skill，就告訴使用者這次跳過了這項檢查。
+- `tablet` 與 `laptop`：用 headless Chrome 打開 `?bare`，視窗和 frame 一樣寬，但比較高。
+- `phone`、`phone-landscape` 與 `laptop-short`：不能用 headless Chrome，因為它的頁面最窄是 500px，比 `phone` 寬，而且把視窗加高到 480px 以上時，`phone-landscape` 與 `laptop-short` 會變成寬版。改用可以設定 viewport 大小的瀏覽器工具：
+  1. 把 viewport 設成和 frame 一樣大。
+  2. 打開 `https://local.taigu.tw/design/<feature-name>.html?bare&input=touch`。`laptop-short` 要把 `touch` 換成 `mouse`。
+  3. 捲動到要看的地方，再截圖。
 
 ### 檢查清單
 
