@@ -739,7 +739,6 @@ class TestFetchAndStoreRealtimeQuotes:
         assert gaps == pytest.approx([_REALTIME_REQUEST_INTERVAL_SECONDS] * len(gaps))
 
     @pytest.mark.scenario("MKT-R1.4")
-    @patch("main.market.services.realtime_quotes._REALTIME_STOCKS_PER_REQUEST", 1)
     def test_index_point_comes_from_the_only_request_that_succeeds(self) -> None:
         requests = count()
 
