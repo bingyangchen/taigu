@@ -456,7 +456,7 @@ class TestRealtimeQuoteFetcher:
 
 @pytest.mark.django_db
 class TestRealtimeQuoteFetcherRequest:
-    def test_a_request_for_no_stock_carries_the_indexes(self) -> None:
+    def test_a_request_for_no_security_carries_the_indexes(self) -> None:
         with patch("urllib3.PoolManager.request") as request:
             RealtimeQuoteFetcher().request([])
 
@@ -821,11 +821,11 @@ class TestFetchAndStoreRealtimeQuotes:
         ]
         assert len(summaries) == 7
         assert summaries[0].startswith("Realtime summary: 30 requests sent, ")
-        assert "; 1 of 2 viewed stocks fetched in the last 30 s;" in summaries[0]
-        assert summaries[0].endswith("; 0 of 3 stocks not fetched for over 300 s.")
+        assert "; 1 of 2 viewed securities fetched in the last 30 s;" in summaries[0]
+        assert summaries[0].endswith("; 0 of 3 securities not fetched for over 300 s.")
         # Nobody has fetched a price for more than 90 seconds.
-        assert "; 0 of 0 viewed stocks fetched in the last 30 s;" in summaries[-1]
-        assert summaries[-1].endswith("; 1 of 3 stocks not fetched for over 300 s.")
+        assert "; 0 of 0 viewed securities fetched in the last 30 s;" in summaries[-1]
+        assert summaries[-1].endswith("; 1 of 3 securities not fetched for over 300 s.")
 
     def test_leaves_no_database_connection_open(self) -> None:
         """Each of its threads would otherwise hold one for the whole day."""
@@ -835,10 +835,10 @@ class TestFetchAndStoreRealtimeQuotes:
 
         assert connection.connection is None
 
-    def test_a_viewed_stock_it_does_not_fetch_is_left_out(self) -> None:
+    def test_a_viewed_security_it_does_not_fetch_is_left_out(self) -> None:
         """
-        A stock listed or delisted after the command started, for one. The other viewed
-        stocks would otherwise not be fetched either.
+        A security listed or delisted after the command started, for one. The other
+        viewed securities would otherwise not be fetched either.
         """
         [first, *_] = _run_realtime_command(
             taipei_time(_TRADING_DATE, 10),
@@ -860,7 +860,7 @@ class TestPickSecurities:
         )
 
     @pytest.mark.scenario("MKT-R26.1")
-    def test_every_other_request_fetches_only_viewed_stocks(self) -> None:
+    def test_every_other_request_fetches_only_viewed_securities(self) -> None:
         sent = _run_realtime_command(
             taipei_time(_TRADING_DATE, 10),
             taipei_time(_TRADING_DATE, 10, 1),
@@ -874,7 +874,7 @@ class TestPickSecurities:
         assert len(set[str]().union(*others)) == 750
 
     @pytest.mark.scenario("MKT-R26.2")
-    def test_a_stock_is_not_viewed_after_90_seconds(self) -> None:
+    def test_a_security_is_not_viewed_after_90_seconds(self) -> None:
         start = taipei_time(_TRADING_DATE, 10)
 
         sent = _run_realtime_command(
@@ -897,7 +897,7 @@ class TestPickSecurities:
                 raise ProtocolError("Connection aborted.")
             return _reply_without_quotes(request)
 
-        # The 2,000 stocks take 40 requests, 80 seconds.
+        # The 2,000 securities take 40 requests, 80 seconds.
         sent = _run_realtime_command(
             taipei_time(_TRADING_DATE, 9, 58),
             taipei_time(_TRADING_DATE, 10, 3),
@@ -912,7 +912,7 @@ class TestPickSecurities:
         assert next_sent_at == failed_at[0] + timedelta(seconds=30)
 
     @pytest.mark.scenario("MKT-R26.4")
-    def test_fetches_all_stocks_when_redis_is_down(
+    def test_fetches_all_securities_when_redis_is_down(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(viewed_securities, "_redis", Redis(port=1))
@@ -937,8 +937,8 @@ class TestPickSecurities:
         requested = [request.ids - {"t00", "o00"} for request in sent]
         assert [len(ids) for ids in requested] == [50] * 30
         fetched = set[str]().union(*requested)
-        # No stock is fetched twice, so the requests count as successes though the cache
-        # cannot be deleted.
+        # No security is fetched twice, so the requests count as successes though the
+        # cache cannot be deleted.
         assert len(fetched) == 1500
         assert (
             set(Security.objects.filter(price=101.0).values_list("pk", flat=True))
@@ -958,7 +958,7 @@ class TestPickSecurities:
         assert read.call_count == 4
 
     @pytest.mark.scenario("MKT-R26.7")
-    def test_a_stock_twse_leaves_out_waits_for_the_others(self) -> None:
+    def test_a_security_twse_leaves_out_waits_for_the_others(self) -> None:
         sent = _run_realtime_command(
             taipei_time(_TRADING_DATE, 10), taipei_time(_TRADING_DATE, 10, 3)
         )
@@ -972,8 +972,8 @@ class TestPickSecurities:
         assert first == 0
         assert len((sent[first].ids | between) - {"t00", "o00"}) == 2000
 
-    def test_more_than_50_viewed_stocks_take_turns(self) -> None:
-        # The last ones, which the requests for all stocks do not reach.
+    def test_more_than_50_viewed_securities_take_turns(self) -> None:
+        # The last ones, which the requests for all securities do not reach.
         viewed = [str(number) for number in range(2900, 3000)]
 
         sent = _run_realtime_command(
@@ -989,7 +989,7 @@ class TestPickSecurities:
         assert (third, fourth) == (first, second)
 
 
-def test_a_late_reply_does_not_make_a_stock_look_fetched_earlier() -> None:
+def test_a_late_reply_does_not_make_a_security_look_fetched_earlier() -> None:
     start = taipei_time(_TRADING_DATE, 10)
     security_picker = _SecurityPicker(["2330"], start)
     security_picker.mark_fetched(["2330"], start + timedelta(seconds=40))
@@ -1140,7 +1140,7 @@ class TestRealtimeQuoteFetcherStore:
     def test_index_without_value_keeps_closing_point(self) -> None:
         """
         A fetch without the index must not overwrite the close with yesterday's
-        index, which the stock fallback of MKT-R2 would pick.
+        index, which the fallback that MKT-R2 has for securities would pick.
         """
         _fetch_at(13, 45, [_make_realtime_quote("t00", z="15020.0", y="14950.0")])
 
@@ -1153,7 +1153,7 @@ class TestRealtimeQuoteFetcherStore:
         ) == [(270, 15020.0)]
 
     @pytest.mark.scenario("MKT-R6.2")
-    def test_stock_price_fetched_after_close_updates_closing_point(
+    def test_security_price_fetched_after_close_updates_closing_point(
         self, security: Security
     ) -> None:
         """

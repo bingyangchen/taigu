@@ -33,14 +33,14 @@ def _fetch_prices(*security_ids: str) -> dict:
     )
 
 
-def test_stocks_of_all_users_are_viewed() -> None:
+def test_securities_of_all_users_are_viewed() -> None:
     record_viewed_securities(uuid4(), ["2330", "2317"])
     record_viewed_securities(uuid4(), ["2330", "0050"])
 
     assert get_viewed_security_ids() == {"2330", "2317", "0050"}
 
 
-def test_each_user_has_their_own_100_stocks() -> None:
+def test_each_user_has_their_own_100_securities() -> None:
     security_ids = [str(number) for number in range(1101, 1221)]
     record_viewed_securities(uuid4(), security_ids[:60])
     record_viewed_securities(uuid4(), security_ids[60:])
@@ -51,7 +51,7 @@ def test_each_user_has_their_own_100_stocks() -> None:
 @pytest.mark.parametrize(
     ("seconds", "expected"), [(90, {"2330"}), (90.001, set[str]())]
 )
-def test_stock_is_viewed_for_90_seconds(
+def test_security_is_viewed_for_90_seconds(
     monkeypatch: pytest.MonkeyPatch, seconds: float, expected: set[str]
 ) -> None:
     freeze_time(monkeypatch, _TEN)
@@ -62,7 +62,7 @@ def test_stock_is_viewed_for_90_seconds(
     assert get_viewed_security_ids() == expected
 
 
-def test_recording_removes_stocks_no_longer_viewed(
+def test_recording_removes_securities_no_longer_viewed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     user_id = uuid4()
@@ -80,7 +80,7 @@ def test_recording_removes_stocks_no_longer_viewed(
 @pytest.mark.django_db
 class TestCurrentStockInfoRecordsViewedSecurities:
     @pytest.mark.scenario("MKT-R26.6")
-    def test_a_user_has_the_100_stocks_fetched_last(
+    def test_a_user_has_the_100_securities_fetched_last(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         holdings = [str(number) for number in range(1101, 1201)]
@@ -98,7 +98,7 @@ class TestCurrentStockInfoRecordsViewedSecurities:
         assert len(viewed) == 100
         assert "2330" in viewed
 
-    def test_records_the_first_100_stocks_of_one_request(self) -> None:
+    def test_records_the_first_100_securities_of_one_request(self) -> None:
         security_ids = [str(number) for number in range(1101, 1202)]
         _create_securities(*security_ids)
 
@@ -106,7 +106,7 @@ class TestCurrentStockInfoRecordsViewedSecurities:
 
         assert get_viewed_security_ids() == set(security_ids[:100])
 
-    def test_leaves_out_unknown_and_delisted_stocks(self) -> None:
+    def test_leaves_out_unknown_and_delisted_securities(self) -> None:
         _create_securities("2330", "1234")
         Security.objects.filter(pk="1234").update(is_delisted=True)
 
@@ -122,7 +122,7 @@ class TestCurrentStockInfoRecordsViewedSecurities:
 
         assert _fetch_prices("2330")["2330"]["name"] == "2330"
 
-        assert "Failed to record viewed stocks" in caplog.text
+        assert "Failed to record viewed securities" in caplog.text
 
     @pytest.mark.scenario("MKT-R26.5")
     def test_search_results_are_not_viewed(self) -> None:

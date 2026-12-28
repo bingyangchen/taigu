@@ -32,9 +32,9 @@ _INTRADAY_SLOT_MINUTES = 5
 _MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 
 # Seen from TWSE's realtime API in trading hours: the more symbols a request has, the
-# more often it fails and the later the reply comes. With only 25 stocks a request,
-# many stocks would go more than 5 minutes without a fetch and miss an intraday point
-# (MKT-R6). Full discussion in docs/plans/archive/0031-viewed-stocks-first.md.
+# more often it fails and the later the reply comes. With only 25 securities a request,
+# many would go more than 5 minutes without a fetch and miss an intraday point (MKT-R6).
+# Full discussion in docs/plans/archive/0031-viewed-stocks-first.md.
 _REALTIME_SECURITIES_PER_REQUEST = 50
 # The realtime API allows 3 requests in 5 seconds. Seen at the opening: with
 # requests 1.7 seconds apart, TWSE often returned an empty body or cut the
@@ -88,8 +88,8 @@ class RealtimeQuoteFetcher:
         self._http = urllib3.PoolManager(
             maxsize=_REALTIME_MAX_REQUESTS_IN_FLIGHT,
             # By default urllib3 at once resends a failed request and follows a
-            # redirect, which would exceed TWSE's rate limit and put the failed stocks
-            # before the others (MKT-R26).
+            # redirect, which would exceed TWSE's rate limit and put the failed
+            # securities before the others (MKT-R26).
             retries=False,
             timeout=urllib3.Timeout(
                 connect=_REALTIME_CONNECT_TIMEOUT_SECONDS,
@@ -116,7 +116,8 @@ class RealtimeQuoteFetcher:
             IntradayPricesCacheManager.delete_many(changed_ids)
         except RedisError as e:
             # The quotes are stored, so the request still counts as a success. If it did
-            # not, the command would keep fetching the same stocks while Redis is down.
+            # not, the command would keep fetching the same securities while Redis is
+            # down.
             logger.warning("Failed to delete cached intraday prices: %r", e)
 
     def _store_rows(self, rows: list[dict], sent_at: datetime) -> list[str]:
@@ -161,7 +162,7 @@ def fetch_and_store_realtime_quotes() -> None:
     end_at = datetime.combine(now.date(), _REALTIME_FETCH_END, tzinfo=now.tzinfo)
 
     logger.info(
-        "Fetching realtime quotes of %d stocks until %s.",
+        "Fetching realtime quotes of %d securities until %s.",
         len(fetcher.security_id_to_symbol),
         end_at.strftime("%H:%M"),
     )
@@ -287,7 +288,7 @@ class _ViewedSecuritiesReader:
             # request is sent.
             self._next_read_at = monotonic() + _VIEWED_SECURITIES_RETRY_SECONDS
             logger.warning(
-                "Failed to read viewed stocks, next try in %d s: %r",
+                "Failed to read viewed securities, next try in %d s: %r",
                 _VIEWED_SECURITIES_RETRY_SECONDS,
                 e,
             )
@@ -295,7 +296,7 @@ class _ViewedSecuritiesReader:
 
 
 class _SecurityPicker:
-    """Picks the stocks of each request by the rules of MKT-R26."""
+    """Picks the securities of each request by the rules of MKT-R26."""
 
     def __init__(self, security_ids: Iterable[str], started_at: datetime) -> None:
         self._lock = Lock()
@@ -445,7 +446,7 @@ def _fetch_and_store_securities(
     except (urllib3.exceptions.HTTPError, RealtimeResponseError) as e:
         request_stats.add_failure()
         logger.warning(
-            "Failed realtime request for %d stocks sent at %s: %r",
+            "Failed realtime request for %d securities sent at %s: %r",
             len(security_ids),
             sent_at.strftime("%H:%M:%S"),
             e,
@@ -453,7 +454,7 @@ def _fetch_and_store_securities(
     except Exception:
         request_stats.add_failure()
         logger.exception(
-            "Failed to store the realtime quotes of %d stocks requested at %s",
+            "Failed to store the realtime quotes of %d securities requested at %s",
             len(security_ids),
             sent_at.strftime("%H:%M:%S"),
         )
@@ -472,8 +473,8 @@ def _log_summary(
     sent, failed, slowest_response_seconds, most_in_flight = request_stats.pop()
     logger.info(
         "Realtime summary: %d requests sent, %d failed, slowest response %.1f s, at most "
-        "%d in flight; %d of %d viewed stocks fetched in the last %d s; %d of %d stocks "
-        "not fetched for over %d s.",
+        "%d in flight; %d of %d viewed securities fetched in the last %d s; %d of %d "
+        "securities not fetched for over %d s.",
         sent,
         failed,
         slowest_response_seconds,
@@ -612,9 +613,9 @@ def _make_index_points(
     row: dict, market_id: str, sent_at: datetime
 ) -> list[MarketIndexPerMinute]:
     minutes_after_opening = _calculate_minutes_after_opening(sent_at)
-    # An index takes only the value TWSE reports (MKT-R5). The stock fallback of MKT-R2
-    # would end at yesterday's close, because an index quote has only "z" and "y" (seen
-    # in the TWSE realtime API), and overwrite the closing point.
+    # An index takes only the value TWSE reports (MKT-R5). The fallback that MKT-R2 has
+    # for securities would end at yesterday's close, because an index quote has only "z"
+    # and "y" (seen in the TWSE realtime API), and overwrite the closing point.
     index_value = _parse_quote_price(row.get("z"))
     if minutes_after_opening is None or index_value is None:
         return []

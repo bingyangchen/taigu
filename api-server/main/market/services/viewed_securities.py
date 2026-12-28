@@ -21,7 +21,7 @@ _redis = get_redis_connection()
 
 def record_viewed_securities(user_id: UUID, security_ids: Iterable[str]) -> None:
     """
-    Pass only the IDs of stocks in the `security` table: any other string a client sends
+    Pass only IDs that are in the `security` table: any other string a client sends
     would let it fill Redis.
     """
     now = timezone.now()
@@ -43,7 +43,7 @@ def record_viewed_securities(user_id: UUID, security_ids: Iterable[str]) -> None
             pipeline.expire(_REDIS_KEY, _VIEWED_FOR)
             pipeline.execute()
     except RedisError as e:
-        logger.warning("Failed to record viewed stocks: %r", e)
+        logger.warning("Failed to record viewed securities: %r", e)
 
 
 def get_viewed_security_ids() -> set[str]:
