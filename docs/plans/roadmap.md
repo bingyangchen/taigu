@@ -574,8 +574,22 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 使用者可以在個股詳情頁點愛心，追蹤一檔股票。這些股票在介面上叫「關注」，`docs/specs/` 與 `product.md` 的術語表卻叫「自選股」，讀 spec 的人要先知道兩者是同一件事。目標是 spec、術語表與之後寫的文件都寫「關注的股票」。
 
-### 盤中走勢的 Table 改用 `security` 命名
+### 後端的證券統一用 `security` 命名
 
-個股的盤中走勢存在 `stock_price_per_minute` table，model 是 `StockPricePerMinute`。這個 table 裡除了股票，還有 ETF 與 TDR 等證券，所以 `stock` 不準確，`company` table 改名成 `security` 時也是同樣的理由（見 [plan 0021](archive/0021-security-schema.md)）。目標是 table、model 與 model 的 `related_name`（`stock_prices_per_minute`）都改用 `security` 命名，例如 `security_price_per_minute`。
+讓後端程式指所有證券時，只用 `security` 這個詞。後端存的證券除了股票，還有 ETF 與 TDR 等，所以 `stock` 不準確，`company` table 改名成 `security` 時也是同樣的理由（見 [plan 0021](archive/0021-security-schema.md)）。目前還有這些地方用 `stock`：
 
-改名時要先決定怎麼部署。部署會先執行 migration 再重啟 container，所以從 table 改名到重啟完成之前，舊版後端找不到這個 table。部署失敗時，container 會回到舊版，但 migration 不會倒回，所以盤中走勢會一直無法讀寫，直到修好為止。
+- 兩個 table 與它們的 model：盤中走勢的 `stock_price_per_minute`（`StockPricePerMinute`），以及使用者的個股筆記 `stock_memo`（`StockMemo`）。它們的 `related_name` 與 `stock_memo` 這個 app 的名稱也用了 `stock`。
+
+  目標：都改用 `security` 命名，例如 `security_price_per_minute`。
+
+  改名之前要先決定怎麼部署，因為舊版後端找不到改名後的 table：
+  - 部署會先執行 migration 再重啟 container，所以從 table 改名到重啟完成之前，讀寫這兩個 table 的功能會失敗。
+  - 部署失敗時，container 會回到舊版，但 migration 不會倒回，所以這些功能會一直失敗，直到修好為止。
+- 有些註解、測試名稱、指令的說明與輸出，例如 `backfill_security_types` 指令，以及 `test_update_securities.py` 的測試名稱。
+
+  目標：都改成 `security`。
+
+以下的 `stock` 不用改：
+
+- 真的只指股票的地方，例如 `SecurityType.STOCK`。
+- API 的 endpoint 與錯誤訊息，例如 `current-stock-info` 與 `Unknown Stock ID`。
