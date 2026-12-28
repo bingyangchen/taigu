@@ -10,9 +10,6 @@ import {
 
 const API_URL = `${window.location.origin}/api/cash-dividends`;
 const USED_CACHE_NAMES = ["workbox-precache-v2", "images", "fonts"];
-
-// The API cache of the workers before plan 0026, the precache of an older Workbox, and
-// a cache that a later version may stop using.
 const UNUSED_CACHE_NAMES = ["api-cache-v2", "workbox-precache-v1", "renamed"];
 
 let worker: ServiceWorkerStandIn;

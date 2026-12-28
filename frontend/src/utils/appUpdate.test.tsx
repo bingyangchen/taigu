@@ -1,6 +1,3 @@
-// The service worker and the reload are stand-ins (`stubServiceWorker`,
-// `recordPageExits`): `finishDownload` is the moment the browser has downloaded a newer
-// version, and a reload that a test goes on after is `reloadApp`.
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { DataRouter } from "react-router-dom";
@@ -84,7 +81,6 @@ function useFakeClock(): void {
   });
 }
 
-/** Renders the app at `path` without waiting for the page. Cloudflare Pages answers. */
 function startApp(
   path: string,
   options: { viewport?: Viewport; account?: Account } & AccountRecords = {},
@@ -103,7 +99,6 @@ async function openApp(...args: Parameters<typeof startApp>): Promise<void> {
   await waitForMainToLoad();
 }
 
-/** The reload that the page asked for, which `pageExits` has recorded. */
 async function finishReload(): Promise<void> {
   const { router: newRouter, store } = await reloadApp();
   router = newRouter;
@@ -133,7 +128,6 @@ async function settle(): Promise<void> {
 const countIndexRequests = (): number =>
   backend.requestsTo("get", "market/market-index").length;
 
-/** Until the page has sent its next scheduled quote requests and handled the answers. */
 async function waitForMarketRefresh(): Promise<void> {
   const count = countIndexRequests();
   await advanceFakeTime(REFRESH_INTERVAL_MS);

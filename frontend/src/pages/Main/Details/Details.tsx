@@ -116,7 +116,6 @@ function FavoriteButton({ sid }: { sid: string }) {
   const { status } = useLoadStatus(FAVORITES_DATA_KINDS);
   if (status !== "ready") return null;
 
-  // The API layer reports a failed request.
   const toggle = (): void => {
     void dispatch(isFavorite ? removeFromFavorites(sid) : addToFavorites(sid));
   };

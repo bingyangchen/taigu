@@ -43,8 +43,9 @@ export function LoginCheckLayout() {
   );
 }
 
-/** The layout around the pages that need login. */
 export function LoggedInLayout() {
   const { isReloading } = useLoaderData<typeof requireLogin>();
+
+  // The pages' code may not be downloaded when the page is going to reload.
   return isReloading ? <LoadingScreen /> : <Outlet />;
 }

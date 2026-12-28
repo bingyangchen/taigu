@@ -72,9 +72,8 @@ const usedCacheNames = new Set([
 
 self.addEventListener("message", (event) => {
   // Pages of a frontend from before plan 0026 ask this before every request and stop
-  // when no answer comes within 2 seconds. "isolated" is true of a worker that caches
-  // no API response. Delete this once the backend rejects requests without an API
-  // version (`MIN_API_VERSION`), which is what those pages send.
+  // when no answer comes within 2 seconds. Delete this once the backend rejects
+  // requests without an API version (`MIN_API_VERSION`).
   if (event.data?.type === "CHECK_ACCOUNT_CACHE") {
     event.ports[0]?.postMessage("isolated");
   }
@@ -93,6 +92,9 @@ self.addEventListener("message", (event) => {
             await client.navigate("/login");
           }),
         );
+
+        // Not only on activation, since a replaced worker still writes the answers to
+        // the requests it sent before.
         await deleteUnusedCaches();
         event.ports[0]?.postMessage("cleared");
       })(),
@@ -108,11 +110,6 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(deleteUnusedCaches());
 });
 
-/**
- * Deletes the caches that earlier workers left, some of which hold an account's data.
- * It runs again when the account data is cleared, because a replaced worker still
- * writes the answers to the requests it sent before.
- */
 async function deleteUnusedCaches(): Promise<void> {
   const names = await caches.keys();
   await Promise.all(

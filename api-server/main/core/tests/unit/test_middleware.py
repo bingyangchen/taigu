@@ -140,10 +140,6 @@ class TestCheckApiVersionMiddleware:
     def test_rejection_can_be_read_across_origins(
         self, settings: SettingsWrapper
     ) -> None:
-        """
-        Without the CORS headers, the frontend in production sees a network error
-        instead of the rejection.
-        """
         settings.MIN_API_VERSION = 2
 
         response = Client().get(

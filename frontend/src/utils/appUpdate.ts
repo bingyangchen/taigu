@@ -1,6 +1,4 @@
-// Decides when the page reloads into a newer version of the frontend. The rules are in
-// docs/specs/capabilities/app-updates.md; its words for them, such as 「換頁」 and
-// 「使用者的操作」, are the ones used here.
+// The rules are in docs/specs/capabilities/app-updates.md.
 
 import { useLayoutEffect } from "react";
 import type { DataRouter, Location, RouterState } from "react-router-dom";
@@ -12,22 +10,16 @@ import Util from "./util";
 
 const UPDATE_CHECK_INTERVAL_MS = 60_000;
 const FRONTEND_CHECK_TIMEOUT_MS = 5000;
-
-// Set in sessionStorage by a reload after a rejection, until the backend accepts a
-// request, so a deployed version that is also too old does not reload forever.
 const RELOADED_AFTER_REJECTION_KEY = "reloadedAfterRejection";
 
 type ReloadProgress =
   | "none"
-  // No request goes out any more.
   | "decided"
   // The browser reloads once the router has the URL to open in the address bar.
   | "ready";
 
 interface State {
   app: { router: DataRouter; store: AppStore } | null;
-
-  /** The browser has downloaded a newer version. */
   hasNewVersion: boolean;
 
   /** The backend has rejected a request, and has accepted none since. */
@@ -62,7 +54,7 @@ let state = makeInitialState();
 
 /**
  * Call it before the router renders, so that a page change is decided on before the
- * new page sends a request. Returns a function that stops it, for tests.
+ * new page sends a request.
  */
 export function startAppUpdate(router: DataRouter, store: AppStore): () => void {
   state.app = { router, store };
@@ -168,10 +160,7 @@ function swapToNewVersionIfAllowed(): void {
   void reload();
 }
 
-/**
- * UPDATE-R4, for every rejection but that of the user's action. Resolves to whether the
- * page reloads.
- */
+/** UPDATE-R4. Resolves to whether the page reloads. */
 async function reloadAfterRejection({
   isPageChange,
 }: {
@@ -196,8 +185,8 @@ async function reloadAfterRejection({
   return true;
 }
 
-/** Whether Cloudflare Pages answers. The service worker never answers this file. */
 function checkFrontendReachable(): Promise<boolean> {
+  // The service worker never answers this file, so any answer is from Cloudflare Pages.
   state.frontendCheck ??= fetch(SERVICE_WORKER_URL, {
     cache: "no-store",
     signal: AbortSignal.timeout(FRONTEND_CHECK_TIMEOUT_MS),
@@ -212,14 +201,11 @@ function checkFrontendReachable(): Promise<boolean> {
   return state.frontendCheck;
 }
 
-/**
- * `fromNetwork` opens the version now deployed, even when the browser has not
- * downloaded it (「安裝與更新」 in docs/specs/architecture/frontend-build.md).
- */
 async function reload({ fromNetwork = false } = {}): Promise<void> {
   state.reloadProgress = "decided";
   for (const listener of state.reloadListeners) listener();
   if (fromNetwork) {
+    // Why it unregisters: 「安裝與更新」 in docs/specs/architecture/frontend-build.md.
     try {
       const registration = await navigator.serviceWorker?.getRegistration();
       await registration?.unregister();
@@ -243,7 +229,6 @@ export function isReloading(): boolean {
   return state.reloadProgress !== "none";
 }
 
-/** Calls `listener` once the page is going to reload. */
 export function addReloadListener(listener: () => void): () => void {
   const { reloadListeners } = state;
   reloadListeners.add(listener);
@@ -251,16 +236,14 @@ export function addReloadListener(listener: () => void): () => void {
 }
 
 /**
- * For every request to the backend, before it goes out and once it is answered. Waits
- * while a page change is being decided on, and never resolves once the page is going to
- * reload: an access token refreshed then could log the user out.
+ * Never resolves once the page is going to reload: an access token refreshed then could
+ * log the user out.
  */
 export async function waitForReloadDecision(): Promise<void> {
   while (state.pageChangeDecision) await state.pageChangeDecision;
   if (isReloading()) await new Promise(() => {});
 }
 
-/** The page does not reload while `operation` runs. */
 export async function holdReloadDuring<T>(operation: () => Promise<T>): Promise<T> {
   const currentState = state;
   currentState.holdCount += 1;
@@ -277,10 +260,7 @@ export function recordAcceptedRequest(): void {
   sessionStorage.removeItem(RELOADED_AFTER_REJECTION_KEY);
 }
 
-/**
- * Handles a request that the backend rejected because the frontend is too old. Resolves
- * to whether the page reloads; otherwise the request has failed.
- */
+/** Resolves to whether the page reloads. */
 export async function handleRejectedRequest({
   isUserAction,
 }: {

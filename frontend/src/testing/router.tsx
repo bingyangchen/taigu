@@ -156,10 +156,6 @@ export function showBrowserRouter(
   return router;
 }
 
-/**
- * Closes the page shown before and makes a router on the browser's own history, opened
- * at `initialPath`, for `showBrowserRouter`; see `renderInBrowserRouter`.
- */
 export function makeBrowserRouter(
   routes: RouteObject[],
   initialPath: string,

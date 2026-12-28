@@ -11,7 +11,6 @@ const STORES = {
   marketIndexHistoricalPricesLastRevisions: "market",
 };
 
-/** Opens the database as a frontend with another version of it does. */
 async function openVersion(version: number, stores = STORES): Promise<Dexie> {
   const database = new Dexie("taigu");
   database.version(version).stores(stores);
@@ -60,7 +59,6 @@ test("neither reads nor writes a newer version of the database, but still clears
   const LocalDatabase = await loadLocalDatabase();
   await LocalDatabase.prepareForAccount("1");
 
-  // Another tab opens the newer frontend, which also closes this tab's connection.
   const newer = await openVersion(1000);
   const sync = {
     updates: [BUY_2330],

@@ -56,7 +56,7 @@ const screenListeners = new Set<() => void>();
  *
  * Ends with `isReloading` when the page is going to reload into a newer version
  * (UPDATE-R2, UPDATE-R4), so that the router puts the URL to open in the address bar
- * first. The pages' code may not be downloaded then.
+ * first.
  */
 export async function requireLogin({
   request,

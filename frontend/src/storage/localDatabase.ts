@@ -25,8 +25,7 @@ type MarketIndexHistoricalPricesLastRevisionRow = {
   lastRevision: number;
 };
 
-// Add 1 whenever the format of the stored data changes, also when a change is reverted.
-// See architecture/frontend-data.md「資料的格式改變時」.
+// When to raise it: architecture/frontend-data.md「資料的格式改變時」.
 const DATABASE_VERSION = 4;
 
 class TaiguDatabase extends Dexie {
@@ -61,10 +60,7 @@ class TaiguDatabase extends Dexie {
   }
 }
 
-/**
- * Throws in a tab that still runs an older frontend after another tab has changed the
- * format: Dexie opens the newer database there and would store data in the old format.
- */
+/** Dexie itself opens a database newer than the code declares, without an error. */
 function assertFormat(transaction: Transaction): void {
   // Dexie stores its version numbers multiplied by 10. It adds 1 to the stored number
   // when an older frontend opens the database and an index or a table it declares is

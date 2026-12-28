@@ -87,7 +87,6 @@ export function resetAppStateWhenTestEnds(): void {
 
 let stopAppUpdate: (() => void) | null = null;
 
-/** Watches for new versions as `index.tsx` does, until the page closes. */
 function watchAppUpdate(
   start: typeof startAppUpdate,
   router: DataRouter,

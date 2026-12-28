@@ -21,7 +21,6 @@ class FakeServiceWorkerContainer extends EventTarget {
     this.controller = isControlled ? makeWorker() : null;
   }
 
-  /** A downloaded worker activates and takes over the page (`clientsClaim`). */
   public finishDownload(): void {
     this.controller = makeWorker();
     act(() => {
@@ -30,11 +29,7 @@ class FakeServiceWorkerContainer extends EventTarget {
   }
 }
 
-/**
- * Gives the browser service workers, which jsdom does not have, until the current test
- * ends. The page is controlled by one, as on any visit after the login that installed
- * it, unless `isControlled` is false. Call it before the page renders.
- */
+/** Call it before the page renders. */
 export function stubServiceWorker({
   isControlled = true,
 }: { isControlled?: boolean } = {}): FakeServiceWorkerContainer {

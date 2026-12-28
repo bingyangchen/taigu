@@ -58,14 +58,12 @@ export type Responder =
 
 export interface FetchStub {
   /**
-   * Replaces what an earlier call set for the same endpoint. `endpoint` is a backend
-   * endpoint as `Api.sendRequest` takes it, a path from `/` for one of the site's own
-   * files, or a whole URL for another host. Without
-   * a query it answers its path whatever the query; with one, such as
-   * `account/me?check_session=1`, it answers only requests that carry those
-   * parameters, and wins over the path alone. Mind that the token refresh first asks
-   * `account/me?check_session=1`, which the real backend answers with `{}` or 401,
-   * not with the account; `stubLoginState` sets it.
+   * Replaces what an earlier call set for the same endpoint. `endpoint` is a `path` of
+   * `RecordedRequest`. Without a query it answers its path whatever the query; with
+   * one, such as `account/me?check_session=1`, it answers only requests that carry
+   * those parameters, and wins over the path alone. Mind that the token refresh first
+   * asks `account/me?check_session=1`, which the real backend answers with `{}` or
+   * 401, not with the account; `stubLoginState` sets it.
    */
   on: (method: string, endpoint: string, responder: Responder) => void;
 
@@ -86,10 +84,7 @@ export interface FetchStub {
    */
   setReachable: (isReachable: boolean) => void;
 
-  /**
-   * With true, the backend rejects every later request because the frontend is too old
-   * (UPDATE-R3), whatever the rules. With false, the rules answer again.
-   */
+  /** As `setReachable`, but the backend rejects the frontend as too old (UPDATE-R3). */
   setRejecting: (isRejecting: boolean) => void;
 }
 

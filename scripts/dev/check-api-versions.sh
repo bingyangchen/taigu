@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
 
-# A frontend whose API version is below the minimum has all its requests rejected. See
-# 「比對前端與後端的 API 版本號」 in docs/specs/architecture/deployment.md.
-
 set -euo pipefail
 source ./scripts/common.sh
 
 FRONTEND_FILE=frontend/src/utils/api.ts
 BACKEND_FILE=api-server/main/settings.py
 
-# Prints the number captured by the pattern, which must match exactly one line of the file.
 print_version() {
     local file="$1"
     local pattern="$2"

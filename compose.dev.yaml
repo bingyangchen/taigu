@@ -60,8 +60,8 @@ services:
     volumes:
       - ./frontend:/app:ro
     working_dir: /preview
-    # Wrangler serves the directory the way Cloudflare Pages does. workerd, which it runs, does not
-    # start without CA certificates, and the image has none but those inside Node.js.
+    # Wrangler runs workerd, which does not start without CA certificates, and the image has none but
+    # those inside Node.js.
     command:
       - sh
       - -c

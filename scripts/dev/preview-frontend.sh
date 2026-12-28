@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 
-# Serves a production build of the frontend at https://local.taigu.tw the way Cloudflare Pages does.
-# The dev server registers no service worker, so only this shows how a browser moves from one
-# version to the next. Run it again to deploy another version.
-
 set -euo pipefail
 source ./scripts/common.sh
 

@@ -38,8 +38,7 @@ type ApiErrorPayload = {
   message?: string;
 };
 
-// Raise it by one with every change that would break the frontend that is already
-// deployed. See 「不相容的 API 修改」 in docs/specs/architecture/deployment.md.
+// When to raise it: 「不相容的 API 修改」 in docs/specs/architecture/deployment.md.
 const API_VERSION = 1;
 
 const FRONTEND_TOO_OLD_CODE = "FRONTEND_TOO_OLD";
@@ -87,19 +86,12 @@ interface RequestOptions {
   redirectOnNotFound?: boolean;
   redirectOnUnauthorized?: boolean;
 
-  /**
-   * Whether the user waits for this request to know if what they did is done, such as
-   * saving or exporting, and not reading data to show (UPDATE-R4). The page does not
-   * reload into a newer version meanwhile, nor when the backend rejects the request.
-   */
+  /** 「使用者的操作」 as docs/specs/capabilities/app-updates.md defines it. */
   isUserAction?: boolean;
 }
 
-/**
- * Whether the backend rejected the request because the frontend is too old (UPDATE-R3).
- * It also takes the error of a thunk's `unwrap()`, a plain object that keeps only the
- * code and the message.
- */
+// Not `instanceof ApiError`, since a thunk's `unwrap()` throws a plain object that keeps
+// only the code and the message.
 function isFrontendTooOldError(error: unknown): error is { message: string } {
   return (
     typeof error === "object" &&
@@ -109,10 +101,7 @@ function isFrontendTooOldError(error: unknown): error is { message: string } {
   );
 }
 
-/**
- * Picks the message for a user action that failed, on a page with a message of its own
- * for it: `pageFailureMessage`, unless the frontend is too old (UPDATE-R4).
- */
+/** 「新增畫面或 Request 時配合換版」 in docs/specs/architecture/frontend-ui.md. */
 export function getActionFailureMessage(
   error: unknown,
   pageFailureMessage: string,
@@ -327,11 +316,7 @@ export default class Api {
     return isUserAction ? await holdReloadDuring(send) : await send();
   }
 
-  /**
-   * Every request to the backend goes through here: it carries the API version, waits
-   * while the page may be about to reload, and throws an `ApiError` that
-   * `isFrontendTooOldError` recognizes when the backend rejects the frontend.
-   */
+  /** Every request to the backend must go through here, to carry the API version. */
   private static async fetchBackend(
     endpoint: string,
     init: RequestInit,
