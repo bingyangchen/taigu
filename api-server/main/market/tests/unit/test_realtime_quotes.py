@@ -289,6 +289,22 @@ class TestRealtimeQuoteFetcher:
 
         assert _get_points(MarketIndexPerMinute) == [(90, 15010.0), (91, 15020.0)]
 
+    @pytest.mark.scenario("MKT-R5.5")
+    def test_an_index_twse_has_not_refreshed_still_adds_a_point(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+        quoted_at = make_quote_time(taipei_time(_TRADING_DATE, 10, 29, 50))
+
+        for minute in (30, 31):
+            _fetch_at(
+                10,
+                minute,
+                [_make_realtime_quote("t00", y="14950", z="15000", tlong=quoted_at)],
+                second=10,
+                fetcher=fetcher,
+            )
+
+        assert _get_points(MarketIndexPerMinute) == [(90, 15000.0), (91, 15000.0)]
+
     @pytest.mark.scenario("MKT-R6.1")
     def test_two_fetches_in_one_five_minutes_make_one_point(self) -> None:
         fetcher = RealtimeQuoteFetcher()

@@ -235,8 +235,7 @@ def fetch_and_store_realtime_quotes() -> None:
 class _QuoteTime(NamedTuple):
     """
     Orders the quotes of a stock or an index, the newest last (MKT-R1). When a request
-    was sent only breaks ties. Seen from TWSE's realtime API: a request sent 2 seconds
-    after another came back with an index value 8 seconds older.
+    was sent only breaks ties.
     """
 
     quoted_at: datetime
