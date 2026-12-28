@@ -79,9 +79,7 @@ description: 擔任 Taigu 的產品設計師，負責設計畫面、撰寫繁體
 
 ### 畫出每種版面
 
-- 前台的畫面要畫出窄版與寬版，用 media query 切換。切換的寬度與高度見 `ui-guidelines.md`「前台」的「版面」一節。
-  - 窄版：`navigation.md` 的 NAV-R2 列出的頁面有底部導覽列。
-  - 寬版：NAV-R2 列出的頁面有側邊欄。可用寬度小於 960px 時，側邊欄收合成圖示列。
+- 前台的畫面要畫出窄版與寬版，用 media query 切換。切換的寬度與高度見 `ui-guidelines.md`「前台」的「版面」一節。寬版有側邊欄的頁面，在可用寬度小於 960px 時，側邊欄要收合成圖示列。
 - 後台的畫面照 `ui-guidelines.md`「後台」一節，只有一種版面：側邊欄可以收合，可用寬度小於 780px 時，導覽移到畫面上方。
 - 只出現在一種版面的設計，例如修改底部導覽列，就只畫那一種版面。
 
@@ -170,11 +168,11 @@ docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
 
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
-  --window-size=1440,4000 --virtual-time-budget=5000 \
+  --window-size=1440,2500 --virtual-time-budget=5000 \
   --screenshot=<scratchpad>/<feature-name>-board.png "file://$PWD/design/<feature-name>.html"
 ```
 
-視窗是 1440px 寬時，手機與平板的 frame 會排在同一列，筆電的 frame 以 1:1 的大小排在下面。如果圖片裡沒有完整顯示每個 frame，就加高視窗，再截一次。
+視窗是 1440px 寬時，手機與平板的 frame 會排在同一列，筆電的 frame 以 1:1 的大小排在下面。如果圖片裡沒有完整顯示每個 frame，不要加高視窗，因為圖片太高時，你讀到的圖會被縮小，看不清楚小字與對齊。改成在網址加上 `?device=` 分批截圖，例如先截 `?device=phone,tablet,laptop`，再截 `?device=phone-landscape,laptop-short`。
 
 各個 frame 顯示的畫面如下：
 
