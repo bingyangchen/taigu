@@ -65,10 +65,6 @@ def test_stock_is_viewed_for_90_seconds(
 def test_recording_removes_stocks_no_longer_viewed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """
-    The key never expires while anyone keeps fetching prices, so old members would pile
-    up in Redis.
-    """
     user_id = uuid4()
     freeze_time(monkeypatch, _TEN)
     record_viewed_stocks(user_id, ["2330"])
@@ -111,7 +107,6 @@ class TestCurrentStockInfoRecordsViewedStocks:
         assert get_viewed_stock_ids() == set(security_ids[:100])
 
     def test_leaves_out_unknown_and_delisted_stocks(self) -> None:
-        """Any string a client sends would otherwise take up memory in Redis."""
         _create_securities("2330", "1234")
         Security.objects.filter(pk="1234").update(is_delisted=True)
 

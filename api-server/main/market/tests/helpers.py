@@ -64,7 +64,6 @@ def make_json_response(payload: dict) -> Mock:
 def make_realtime_response(
     quotes: list[dict], quoted_at: datetime
 ) -> urllib3.HTTPResponse:
-    """A quote with its own `tlong` keeps it instead of `quoted_at`."""
     rows = [{"tlong": make_quote_time(quoted_at)} | quote for quote in quotes]
     body = json.dumps({"rtcode": "0000", "msgArray": rows}).encode()
     return urllib3.HTTPResponse(body, status=HTTPStatus.OK)
@@ -73,10 +72,6 @@ def make_realtime_response(
 def fetch_realtime_at(
     moment: datetime, quotes: list[dict], fetcher: RealtimeQuoteFetcher | None = None
 ) -> Mock:
-    """
-    Sends one request for every stock at `moment`; pass `fetcher` to keep what an
-    earlier call wrote, as one run of the command does.
-    """
     with (
         patch(
             "urllib3.PoolManager.request",

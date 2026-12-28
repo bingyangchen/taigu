@@ -32,11 +32,9 @@ _INTRADAY_SLOT_MINUTES = 5
 _MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 
 # Seen from TWSE's realtime API in trading hours: the more symbols a request has, the
-# more often it fails (an empty body, a cut connection, or no reply in time) and the
-# later the reply comes. Requests for 25, 50, 75, and 147 symbols succeeded 89%, 76%,
-# 49%, and 11% of the time. With 25 stocks a request, many stocks would go more than 5
-# minutes without a fetch and miss an intraday point (MKT-R6). Full discussion in
-# docs/plans/archive/0031-viewed-stocks-first.md.
+# more often it fails and the later the reply comes. With only 25 stocks a request,
+# many stocks would go more than 5 minutes without a fetch and miss an intraday point
+# (MKT-R6). Full discussion in docs/plans/archive/0031-viewed-stocks-first.md.
 _REALTIME_STOCKS_PER_REQUEST = 50
 # The realtime API allows 3 requests in 5 seconds. Seen at the opening: with
 # requests 1.7 seconds apart, TWSE often returned an empty body or cut the
@@ -64,8 +62,7 @@ _TWSE_REALTIME_OK = "0000"
 _RECENTLY_SENT = timedelta(seconds=30)
 _VIEWED_STOCKS_RETRY_SECONDS = 60
 _SUMMARY_INTERVAL_SECONDS = 60
-# What the summary counts as fresh follows the Standard plan's update interval, and what
-# it counts as stale, the interval of the intraday points (MKT-R6).
+# The Standard plan's update interval.
 _FRESH_FOR = timedelta(seconds=30)
 _STALE_AFTER = timedelta(minutes=_INTRADAY_SLOT_MINUTES)
 
@@ -126,7 +123,6 @@ class RealtimeQuoteFetcher:
             logger.warning("Failed to delete cached intraday prices: %r", e)
 
     def _store_rows(self, rows: list[dict], sent_at: datetime) -> list[str]:
-        """Returns the IDs of the markets and stocks whose intraday points changed."""
         quotes: list[tuple[Security, _QuoteTime]] = []
         stock_points: list[tuple[StockPricePerMinute, _QuoteTime]] = []
         index_points: list[tuple[MarketIndexPerMinute, _QuoteTime]] = []
@@ -225,27 +221,17 @@ def fetch_and_store_realtime_quotes() -> None:
 
 
 class _QuoteTime(NamedTuple):
-    """
-    Orders the quotes of a stock or an index, the newest last (MKT-R1). When a request
-    was sent only breaks ties.
-    """
+    """The order of the fields decides which quote is newer (MKT-R1)."""
 
     quoted_at: datetime
     sent_at: datetime
 
 
 class _RealtimeWriteState:
-    """
-    The time of the quote each record was last written from, so that an older
-    quote neither overwrites a newer one nor makes a later point of the same
-    series (MKT-R1). Keeping the times in memory relies on the constraint
-    recorded under "Scheduler 執行的 Cron Job" in
-    docs/specs/architecture/deployment.md.
-    """
-
     def __init__(self) -> None:
-        # Held until the records of a response are written.
         self.lock = Lock()
+        # Keeping these in memory relies on the constraint recorded under "Scheduler
+        # 執行的 Cron Job" in docs/specs/architecture/deployment.md.
         self._series_to_quote_times: defaultdict[tuple, dict[int, _QuoteTime]] = (
             defaultdict(dict)
         )
@@ -253,7 +239,6 @@ class _RealtimeWriteState:
     def write_newer[T: _Record](
         self, records: Iterable[tuple[T, _QuoteTime]], write: Callable[[list[T]], None]
     ) -> list[T]:
-        """Returns the records written."""
         newer = [
             (record, quote_time)
             for record, quote_time in records
@@ -269,6 +254,8 @@ class _RealtimeWriteState:
 
     def _is_newest(self, record: _Record, quote_time: _QuoteTime) -> bool:
         series, number = self._get_key(record)
+        # Compared with the earlier points too, so that an older quote does not make a
+        # later point (MKT-R1).
         return all(
             quote_time > written_from
             for written_number, written_from in self._series_to_quote_times[
@@ -279,7 +266,6 @@ class _RealtimeWriteState:
 
     @staticmethod
     def _get_key(record: _Record) -> tuple[tuple, int]:
-        """Returns the series of the record and its number in the series."""
         match record:
             case Security():
                 return (Security, record.pk), 0
@@ -404,10 +390,6 @@ class _RequestStats:
             self._failed += 1
 
     def pop(self) -> tuple[int, int, float, int]:
-        """
-        Returns the requests sent, the requests failed, the seconds the slowest response
-        took, and the most requests in flight, all since the last call.
-        """
         with self._lock:
             stats = (
                 self._sent,

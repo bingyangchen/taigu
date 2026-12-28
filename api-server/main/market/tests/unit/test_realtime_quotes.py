@@ -462,7 +462,6 @@ class TestRealtimeQuoteFetcherRequest:
     def test_a_cut_connection_is_not_retried(
         self, realtime_server: "_RealtimeServer"
     ) -> None:
-        """TWSE limits the request rate, so a retry could get every request refused."""
         realtime_server.reply = None
 
         with pytest.raises(HTTPError):
@@ -480,7 +479,6 @@ class TestRealtimeQuoteFetcherRequest:
         assert realtime_server.request_count == 1
 
     def test_an_untrusted_certificate_is_refused(self, tmp_path: Path) -> None:
-        """Anyone between it and TWSE could otherwise make it store false prices."""
         certificate, _ca_certificate = _make_certificate(tmp_path, "localhost")
         server = _RealtimeServer()
 
@@ -507,7 +505,6 @@ class TestRealtimeQuoteFetcherRequest:
     def test_a_certificate_without_a_key_identifier_is_accepted(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """TWSE sends one, so every request would otherwise fail."""
         certificate, ca_certificate = _make_certificate(tmp_path, "localhost")
         monkeypatch.setenv("SSL_CERT_FILE", str(ca_certificate))
         server = _RealtimeServer()
@@ -519,13 +516,11 @@ class TestRealtimeQuoteFetcherRequest:
 
 class _RealtimeServer:
     def __init__(self) -> None:
-        # The status and headers to reply with; None cuts the connection.
         self.reply: tuple[HTTPStatus, dict[str, str]] | None = None
         self.request_count = 0
 
     @contextmanager
     def run(self, certificate: Path | None = None) -> Iterator[None]:
-        """Serves in place of TWSE's realtime API, over HTTPS with a `certificate`."""
         realtime_server = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -572,11 +567,6 @@ def realtime_server() -> Iterator[_RealtimeServer]:
 
 
 def _make_certificate(directory: Path, host: str) -> tuple[Path, Path]:
-    """
-    Returns a file with a certificate for `host` and its key, and a file with the CA
-    certificate that signed it. As in one of TWSE's CA certificates, that one has no
-    Subject Key Identifier.
-    """
     now = datetime.now(TAIPEI)
     ca_key = ec.generate_private_key(ec.SECP256R1())
     ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test CA")])
@@ -601,6 +591,7 @@ def _make_certificate(directory: Path, host: str) -> tuple[Path, Path]:
         )
 
     ca_path = directory / "ca.pem"
+    # Has no Subject Key Identifier, like one of TWSE's CA certificates.
     ca_path.write_bytes(
         sign(
             ca_name,
@@ -676,11 +667,6 @@ def _run_realtime_command(
     viewed: Sequence[str] = (),
     cache_error: Exception | None = None,
 ) -> list[_SentRequest]:
-    """
-    Runs the command from `start` until `end`, or until it stops by itself; a user
-    fetches the prices of the `viewed` stocks once, at `start`. Each deletion of cached
-    intraday prices raises `cache_error`.
-    """
     clock = _FakeClock(start)
     sent: list[_SentRequest] = []
 
@@ -830,8 +816,6 @@ class TestFetchAndStoreRealtimeQuotes:
             if call.args[0].startswith("Realtime summary")
         ]
         assert len(summaries) == 7
-        # The viewed stocks are 2330, which every request gets, and 2317, which none
-        # does.
         assert summaries[0].startswith("Realtime summary: 30 requests sent, ")
         assert "; 1 of 2 viewed stocks fetched in the last 30 s;" in summaries[0]
         assert summaries[0].endswith("; 0 of 3 stocks not fetched for over 300 s.")
@@ -883,7 +867,6 @@ class TestPickStocks:
         assert all(request.symbols == {"t00", "o00", "2330"} for request in sent[::2])
         others = [request.symbols - {"t00", "o00"} for request in sent[1::2]]
         assert [len(symbols) for symbols in others] == [50] * 15
-        # 15 requests are not enough to fetch any of the 2,000 stocks twice.
         assert len(set[str]().union(*others)) == 750
 
     @pytest.mark.scenario("MKT-R26.2")
@@ -961,10 +944,6 @@ class TestPickStocks:
         )
 
     def test_reads_redis_once_a_minute_while_it_is_down(self) -> None:
-        """
-        Each read of a Redis that does not answer takes 10 seconds, in which no request
-        is sent.
-        """
         with patch(
             "main.market.services.realtime_quotes.get_viewed_stock_ids",
             side_effect=RedisTimeoutError,

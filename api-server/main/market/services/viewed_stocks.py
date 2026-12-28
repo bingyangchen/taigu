@@ -12,8 +12,6 @@ from main.core.cache import get_redis_connection
 
 logger = logging.getLogger(__name__)
 
-# A sorted set of "<user ID>:<stock ID>", scored by when the frontend last fetched the
-# stock's price for the user.
 _REDIS_KEY = "viewed_stocks"
 _VIEWED_FOR = timedelta(seconds=90)
 _MAX_STOCKS_PER_USER = 100
@@ -37,9 +35,8 @@ def record_viewed_stocks(user_id: UUID, stock_ids: Iterable[str]) -> None:
     try:
         with _redis.pipeline() as pipeline:
             pipeline.zadd(_REDIS_KEY, member_to_score)
-            # Neither the command that reads the set nor the key's expiry can be left to
-            # remove the old members: the command runs only in trading hours, and the
-            # key does not expire while anyone keeps fetching prices.
+            # The key does not expire while anyone keeps fetching prices, and the
+            # command that reads the set runs only in trading hours.
             pipeline.zremrangebyscore(
                 _REDIS_KEY, "-inf", f"({(now - _VIEWED_FOR).timestamp()}"
             )
