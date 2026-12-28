@@ -48,6 +48,10 @@ def make_realtime_quote(symbol: str, day: date, **fields: str) -> dict:
     } | fields
 
 
+def make_quote_time(moment: datetime) -> str:
+    return str(int(moment.timestamp() * 1000))
+
+
 TWSE_CLOSED_RESPONSE = {"stat": "很抱歉，沒有符合條件的資料!"}
 
 
@@ -57,8 +61,12 @@ def make_json_response(payload: dict) -> Mock:
     return response
 
 
-def make_realtime_response(quotes: list[dict]) -> urllib3.HTTPResponse:
-    body = json.dumps({"rtcode": "0000", "msgArray": quotes}).encode()
+def make_realtime_response(
+    quotes: list[dict], quoted_at: datetime
+) -> urllib3.HTTPResponse:
+    """A quote with its own `tlong` keeps it instead of `quoted_at`."""
+    rows = [{"tlong": make_quote_time(quoted_at)} | quote for quote in quotes]
+    body = json.dumps({"rtcode": "0000", "msgArray": rows}).encode()
     return urllib3.HTTPResponse(body, status=HTTPStatus.OK)
 
 
@@ -71,7 +79,8 @@ def fetch_realtime_at(
     """
     with (
         patch(
-            "urllib3.PoolManager.request", return_value=make_realtime_response(quotes)
+            "urllib3.PoolManager.request",
+            return_value=make_realtime_response(quotes, moment),
         ) as request,
         patch("main.market.services.realtime_quotes.IntradayPricesCacheManager"),
     ):

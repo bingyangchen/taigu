@@ -53,6 +53,7 @@ from main.market.services.securities_history import update_securities_history
 from main.market.tests.helpers import (
     TAIPEI,
     fetch_realtime_at,
+    make_quote_time,
     make_realtime_quote,
     make_realtime_response,
     parse_realtime_symbols,
@@ -200,28 +201,6 @@ class TestRealtimeQuoteFetcher:
         with pytest.raises(RealtimeResponseError, match=message):
             RealtimeQuoteFetcher().store(taipei_time(_TRADING_DATE, 10), response)
 
-    @pytest.mark.scenario("MKT-R1.3")
-    def test_an_earlier_request_answered_later_does_not_overwrite(self) -> None:
-        fetcher = RealtimeQuoteFetcher()
-
-        _fetch_at(
-            10,
-            1,
-            [_make_realtime_quote("2330", y="100", z="601")],
-            second=15,
-            fetcher=fetcher,
-        )
-        _fetch_at(
-            10,
-            1,
-            [_make_realtime_quote("2330", y="100", z="600")],
-            second=5,
-            fetcher=fetcher,
-        )
-
-        assert _get_quote("2330") == (601.0, 501.0)
-        assert _get_points(StockPricePerMinute) == [(65, 601.0)]
-
     def test_an_earlier_request_answered_later_fills_its_own_point(self) -> None:
         fetcher = RealtimeQuoteFetcher()
 
@@ -241,6 +220,29 @@ class TestRealtimeQuoteFetcher:
         )
 
         assert _get_points(MarketIndexPerMinute) == [(64, 15000.0), (65, 15010.0)]
+
+    @pytest.mark.scenario("MKT-R1.3")
+    def test_an_older_quote_from_a_later_request_does_not_overwrite(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+
+        for second, price, quoted_at in (
+            (3, "601", taipei_time(_TRADING_DATE, 10, 4)),
+            (7, "600", taipei_time(_TRADING_DATE, 10, 3, 52)),
+        ):
+            _fetch_at(
+                10,
+                4,
+                [
+                    _make_realtime_quote(
+                        "2330", y="100", z=price, tlong=make_quote_time(quoted_at)
+                    )
+                ],
+                second=second,
+                fetcher=fetcher,
+            )
+
+        assert _get_quote("2330") == (601.0, 501.0)
+        assert _get_points(StockPricePerMinute) == [(65, 601.0)]
 
     @pytest.mark.scenario("MKT-R5.4")
     def test_index_fetch_time_is_rounded_to_the_minute(self) -> None:
@@ -385,14 +387,17 @@ class TestRealtimeQuoteFetcher:
 
     @patch("main.market.services.realtime_quotes.IntradayPricesCacheManager")
     def test_deletes_the_cache_of_the_points_it_stores(self, mock_cache: Mock) -> None:
+        moment = taipei_time(_TRADING_DATE, 10, 30)
+
         RealtimeQuoteFetcher().store(
-            taipei_time(_TRADING_DATE, 10, 30),
+            moment,
             make_realtime_response(
                 [
                     _make_realtime_quote("2330", y="590", z="600"),
                     _make_realtime_quote("t00", y="14950", z="15000"),
                     _make_realtime_quote("o00", y="150"),
-                ]
+                ],
+                moment,
             ),
         )
 
@@ -566,8 +571,8 @@ class _SentRequest(NamedTuple):
 type _Reply = Callable[[_SentRequest], urllib3.HTTPResponse]
 
 
-def _reply_without_quotes(_request: _SentRequest) -> urllib3.HTTPResponse:
-    return make_realtime_response([])
+def _reply_without_quotes(request: _SentRequest) -> urllib3.HTTPResponse:
+    return make_realtime_response([], request.sent_at)
 
 
 def _run_realtime_command(
@@ -638,11 +643,11 @@ class TestFetchAndStoreRealtimeQuotes:
     def test_index_point_comes_from_the_only_request_that_succeeds(self) -> None:
         requests = count()
 
-        def succeed_once(_request: _SentRequest) -> urllib3.HTTPResponse:
+        def succeed_once(request: _SentRequest) -> urllib3.HTTPResponse:
             if next(requests) != 1:
                 raise ProtocolError("Connection aborted.")
             return make_realtime_response(
-                [_make_realtime_quote("t00", y="22900", z="23000")]
+                [_make_realtime_quote("t00", y="22900", z="23000")], request.sent_at
             )
 
         _run_realtime_command(
@@ -685,12 +690,19 @@ class TestFetchAndStoreRealtimeQuotes:
 
     @patch("main.market.services.realtime_quotes.logger")
     def test_a_failure_to_store_logs_the_traceback(self, mock_logger: Mock) -> None:
+        def reply(request: _SentRequest) -> urllib3.HTTPResponse:
+            return make_realtime_response(
+                [_make_realtime_quote("2330", z="600")], request.sent_at
+            )
+
         with patch(
             "main.market.services.realtime_quotes._store_stock_points",
             side_effect=DatabaseError,
         ):
             sent = _run_realtime_command(
-                taipei_time(_TRADING_DATE, 13, 59, 58), taipei_time(_TRADING_DATE, 14)
+                taipei_time(_TRADING_DATE, 13, 59, 58),
+                taipei_time(_TRADING_DATE, 14),
+                reply,
             )
 
         assert len(sent) == 1
@@ -701,7 +713,10 @@ class TestFetchAndStoreRealtimeQuotes:
         def fail_2317(request: _SentRequest) -> urllib3.HTTPResponse:
             if "2317" in request.symbols:
                 raise ProtocolError("Connection aborted.")
-            return _reply_without_quotes(request)
+            return make_realtime_response(
+                [_make_realtime_quote("t00", z="23000")],
+                taipei_time(_TRADING_DATE, 9, 58),
+            )
 
         with patch(
             "main.market.services.realtime_quotes._REALTIME_STOCKS_PER_REQUEST", 1
@@ -723,10 +738,11 @@ class TestFetchAndStoreRealtimeQuotes:
         # does.
         assert summaries[0].startswith("Realtime summary: 30 requests sent, ")
         assert "; 1 of 2 viewed stocks fetched in the last 30 s;" in summaries[0]
-        assert summaries[0].endswith("; 0 of 3 stocks not fetched for over 300 s.")
+        assert "; 0 of 3 stocks not fetched for over 300 s;" in summaries[0]
+        assert summaries[0].endswith("; newest index value from 09:58:00.")
         # Nobody has fetched a price for more than 90 seconds.
         assert "; 0 of 0 viewed stocks fetched in the last 30 s;" in summaries[-1]
-        assert summaries[-1].endswith("; 1 of 3 stocks not fetched for over 300 s.")
+        assert "; 1 of 3 stocks not fetched for over 300 s;" in summaries[-1]
 
 
 @pytest.mark.django_db(transaction=True)
@@ -806,7 +822,8 @@ class TestPickStocks:
                 [
                     _make_realtime_quote(symbol, y="100", z="101")
                     for symbol in request.symbols
-                ]
+                ],
+                request.sent_at,
             )
 
         with patch(

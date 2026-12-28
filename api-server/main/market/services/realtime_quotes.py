@@ -2,12 +2,13 @@ import heapq
 import logging
 import math
 import ssl
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, time, timedelta
 from http import HTTPStatus
 from threading import Condition, Lock
 from time import monotonic, sleep
+from typing import NamedTuple
 
 import urllib3
 from django.db import connections, transaction
@@ -82,6 +83,7 @@ class RealtimeQuoteFetcher:
                 market__isnull=False, is_delisted=False
             ).values_list("pk", "market")
         }
+        self.newest_index_quoted_at: datetime | None = None
         self._write_state = _RealtimeWriteState()
         # Not requests, which loads the CA certificates again for every connection even
         # when its adapter is given an SSL context. Full discussion in
@@ -127,9 +129,9 @@ class RealtimeQuoteFetcher:
 
     def _store_rows(self, rows: list[dict], sent_at: datetime) -> list[str]:
         """Returns the IDs of the markets and stocks whose intraday points changed."""
-        quotes: list[Security] = []
-        stock_points: list[StockPricePerMinute] = []
-        index_points: list[MarketIndexPerMinute] = []
+        quotes: list[tuple[Security, _QuoteTime]] = []
+        stock_points: list[tuple[StockPricePerMinute, _QuoteTime]] = []
+        index_points: list[tuple[MarketIndexPerMinute, _QuoteTime]] = []
         for row in rows:
             try:
                 security_id = row["c"]
@@ -139,37 +141,40 @@ class RealtimeQuoteFetcher:
                 if datetime.strptime(row["d"], "%Y%m%d").date() != sent_at.date():
                     continue
 
+                quote_time = _QuoteTime(_parse_quoted_at(row), sent_at)
                 if (market_id := _INDEX_ID_TO_MARKET_ID.get(security_id)) is not None:
-                    index_points.extend(_make_index_points(row, market_id, sent_at))
+                    index_points.extend(
+                        (point, quote_time)
+                        for point in _make_index_points(row, market_id, sent_at)
+                    )
+                    self.newest_index_quoted_at = max(
+                        self.newest_index_quoted_at or quote_time.quoted_at,
+                        quote_time.quoted_at,
+                    )
                     continue
 
                 price = _determine_price(row)
                 if price is None:
                     continue
 
-                quotes.append(_make_quote(row, price, sent_at))
-                stock_points.extend(_make_stock_points(row, price, sent_at))
+                quotes.append((_make_quote(row, price, sent_at), quote_time))
+                stock_points.extend(
+                    (point, quote_time)
+                    for point in _make_stock_points(row, price, sent_at)
+                )
             except Exception:
                 logger.exception("Skipped a realtime row: %s", row)
 
-        state = self._write_state
-        quotes = state.get_newer(quotes, sent_at)
-        Security.objects.bulk_update(
-            quotes, ["quote_date", "quantity", "price", "fluct_price"]
+        self._write_state.write_newer(quotes, _store_quotes)
+        written_stock_points = self._write_state.write_newer(
+            stock_points, _store_stock_points
         )
-        state.mark_written(quotes, sent_at)
-
-        stock_points = state.get_newer(stock_points, sent_at)
-        _store_stock_points(stock_points)
-        state.mark_written(stock_points, sent_at)
-
-        index_points = state.get_newer(index_points, sent_at)
-        _store_index_points(index_points)
-        state.mark_written(index_points, sent_at)
-
+        written_index_points = self._write_state.write_newer(
+            index_points, _store_index_points
+        )
         return list(
-            {point.security_id for point in stock_points}
-            | {point.market for point in index_points}
+            {point.security_id for point in written_stock_points}
+            | {point.market for point in written_index_points}
         )
 
 
@@ -205,6 +210,7 @@ def fetch_and_store_realtime_quotes() -> None:
                     stock_picker,
                     viewed_stock_ids,
                     len(fetcher.stock_id_to_symbol),
+                    fetcher.newest_index_quoted_at,
                     sent_at,
                 )
             if is_over:
@@ -225,30 +231,46 @@ def fetch_and_store_realtime_quotes() -> None:
             next_request_at = monotonic() + _REALTIME_REQUEST_INTERVAL_SECONDS
 
 
+class _QuoteTime(NamedTuple):
+    """
+    Orders the quotes of a stock or an index, the newest last (MKT-R1). When a request
+    was sent only breaks ties. Seen from TWSE's realtime API: a request sent 2 seconds
+    after another came back with an index value 8 seconds older.
+    """
+
+    quoted_at: datetime
+    sent_at: datetime
+
+
 class _RealtimeWriteState:
     """
-    When the request that last wrote each record was sent, so that a
-    response to an earlier request never overwrites what a later one wrote
-    (MKT-R1). Keeping the times in memory relies on the constraint recorded under
-    "Scheduler 執行的 Cron Job" in docs/specs/architecture/deployment.md.
+    The time of the quote each record was last written from, so that an older
+    quote never overwrites a newer one (MKT-R1). Keeping the times in memory
+    relies on the constraint recorded under "Scheduler 執行的 Cron Job" in
+    docs/specs/architecture/deployment.md.
     """
 
     def __init__(self) -> None:
-        # Held from reading the times until the records are written and marked.
+        # Held until the records of a response are written.
         self.lock = Lock()
-        self._record_key_to_sent_at: dict[tuple, datetime] = {}
+        self._record_key_to_quote_time: dict[tuple, _QuoteTime] = {}
 
-    def get_newer[T: _Record](self, records: list[T], sent_at: datetime) -> list[T]:
-        return [
-            record
-            for record in records
-            if (last := self._record_key_to_sent_at.get(self._get_key(record))) is None
-            or sent_at > last
-        ]
-
-    def mark_written(self, records: Iterable[_Record], sent_at: datetime) -> None:
-        for record in records:
-            self._record_key_to_sent_at[self._get_key(record)] = sent_at
+    def write_newer[T: _Record](
+        self, records: Iterable[tuple[T, _QuoteTime]], write: Callable[[list[T]], None]
+    ) -> list[T]:
+        """Returns the records written."""
+        newer = []
+        record_key_to_quote_time = {}
+        for record, quote_time in records:
+            key = self._get_key(record)
+            last = self._record_key_to_quote_time.get(key)
+            if last is None or quote_time > last:
+                newer.append(record)
+                record_key_to_quote_time[key] = quote_time
+        if newer:
+            write(newer)
+            self._record_key_to_quote_time.update(record_key_to_quote_time)
+        return newer
 
     @staticmethod
     def _get_key(record: _Record) -> tuple:
@@ -445,13 +467,14 @@ def _log_summary(
     stock_picker: _StockPicker,
     viewed_stock_ids: Collection[str],
     stock_count: int,
+    newest_index_quoted_at: datetime | None,
     now: datetime,
 ) -> None:
     sent, failed, slowest_response_seconds, most_in_flight = request_stats.pop()
     logger.info(
         "Realtime summary: %d requests sent, %d failed, slowest response %.1f s, at most "
         "%d in flight; %d of %d viewed stocks fetched in the last %d s; %d of %d stocks "
-        "not fetched for over %d s.",
+        "not fetched for over %d s; newest index value from %s.",
         sent,
         failed,
         slowest_response_seconds,
@@ -462,6 +485,8 @@ def _log_summary(
         stock_picker.count_stale(now),
         stock_count,
         _STALE_AFTER.total_seconds(),
+        # TWSE's own delay, which the fetch times above leave out.
+        f"{newest_index_quoted_at:%H:%M:%S}" if newest_index_quoted_at else None,
     )
 
 
@@ -484,6 +509,12 @@ def _parse_rows(response: urllib3.BaseHTTPResponse) -> list[dict]:
         )
 
     return payload["msgArray"]
+
+
+def _parse_quoted_at(row: dict) -> datetime:
+    return datetime.fromtimestamp(
+        int(row["tlong"]) / 1000, tz=timezone.get_current_timezone()
+    )
 
 
 def _parse_quote_price(value: str | None) -> float | None:
@@ -606,10 +637,13 @@ def _get_fluct_price(row: dict, price: float) -> float:
     return round(price - (_parse_quote_price(row.get("y")) or 0.0), 2)
 
 
-def _store_stock_points(points: list[StockPricePerMinute]) -> None:
-    if not points:
-        return
+def _store_quotes(quotes: list[Security]) -> None:
+    Security.objects.bulk_update(
+        quotes, ["quote_date", "quantity", "price", "fluct_price"]
+    )
 
+
+def _store_stock_points(points: list[StockPricePerMinute]) -> None:
     with transaction.atomic():
         StockPricePerMinute.objects.filter(
             security_id__in={point.security_id for point in points}
@@ -623,9 +657,6 @@ def _store_stock_points(points: list[StockPricePerMinute]) -> None:
 
 
 def _store_index_points(points: list[MarketIndexPerMinute]) -> None:
-    if not points:
-        return
-
     with transaction.atomic():
         MarketIndexPerMinute.objects.filter(
             market__in={point.market for point in points}

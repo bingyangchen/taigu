@@ -175,7 +175,7 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 > 設計理由：不另外開一個 container 執行這個 command，因為 Docker 的 restart policy 只會在 process 結束時重新啟動它，不知道交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情，抓即時行情的時間就不會跟其他 cron job 一樣寫在 `scheduler/jobs.py` 裡。也不用 APScheduler 的 `max_instances`：這個做法是每分鐘照常執行這個 command，上一次還在執行就略過這一次，但 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，其他 cron job 真的被略過時記下的 warning 就很難找到。完整討論見 [plan 0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
 
-這個 command 在記憶體裡記下每一筆行情與盤中走勢的點是哪一次送出的 request 抓到的，用來確保比較早送出的 request 不會蓋掉比較晚送出的 request 抓到的行情（MKT-R1）。所以同一時間只能有一個這個 command 的 process 在執行，舊的 process 結束之前，scheduler 不能啟動新的 process；交易時段也只有這個 command 寫入 `Security` 的行情欄位、`StockPricePerMinute` 與 `MarketIndexPerMinute`。
+這個 command 每次寫入股票的行情或盤中走勢的資料點時，都在記憶體裡記下這筆行情的資料時間，之後收到比較舊的行情時，才不會蓋掉已經寫入的行情（MKT-R1）。兩個 process 不會知道對方寫入了什麼，所以同一時間只能有一個 process 執行這個 command，舊的 process 結束之前，scheduler 不能啟動新的 process；交易時段也只有這個 command 寫入 `Security` 的行情欄位、`StockPricePerMinute` 與 `MarketIndexPerMinute`。
 
 這個 command 先抓有人在看的股票（MKT-R26）。有人在看的股票由後端的 API 在前端抓價格時記到 Redis，這個 command 再從 Redis 讀取。以後新增讓前端定時抓股票價格的 endpoint 時，那個 endpoint 也要把前端抓的股票記到 Redis，否則這些股票會被當成沒有人在看，使用者看到的價格會比較舊。
 
