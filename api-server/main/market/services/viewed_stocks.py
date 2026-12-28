@@ -19,15 +19,15 @@ _MAX_STOCKS_PER_USER = 100
 _redis = get_redis_connection()
 
 
-def record_viewed_stocks(user_id: UUID, stock_ids: Iterable[str]) -> None:
+def record_viewed_stocks(user_id: UUID, security_ids: Iterable[str]) -> None:
     """
     Pass only the IDs of stocks in the `security` table: any other string a client sends
     would let it fill Redis.
     """
     now = timezone.now()
     member_to_score = {
-        f"{user_id}:{stock_id}": now.timestamp()
-        for stock_id in islice(stock_ids, _MAX_STOCKS_PER_USER)
+        f"{user_id}:{security_id}": now.timestamp()
+        for security_id in islice(security_ids, _MAX_STOCKS_PER_USER)
     }
     if not member_to_score:
         return
@@ -46,15 +46,15 @@ def record_viewed_stocks(user_id: UUID, stock_ids: Iterable[str]) -> None:
         logger.warning("Failed to record viewed stocks: %r", e)
 
 
-def get_viewed_stock_ids() -> set[str]:
+def get_viewed_security_ids() -> set[str]:
     members: Sequence[str] = _redis.zrevrangebyscore(
         _REDIS_KEY, "+inf", (timezone.now() - _VIEWED_FOR).timestamp()
     )
     user_id_to_count = Counter[str]()
-    stock_ids = set[str]()
+    security_ids = set[str]()
     for member in members:
-        user_id, stock_id = member.split(":", 1)
+        user_id, security_id = member.split(":", 1)
         if user_id_to_count[user_id] < _MAX_STOCKS_PER_USER:
             user_id_to_count[user_id] += 1
-            stock_ids.add(stock_id)
-    return stock_ids
+            security_ids.add(security_id)
+    return security_ids

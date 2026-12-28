@@ -19,7 +19,7 @@ from redis import RedisError
 from main.market import Market, ThirdPartyApi
 from main.market.cache import IntradayPricesCacheManager
 from main.market.models import MarketIndexPerMinute, Security, StockPricePerMinute
-from main.market.services.viewed_stocks import get_viewed_stock_ids
+from main.market.services.viewed_stocks import get_viewed_security_ids
 
 logger = logging.getLogger(__name__)
 
@@ -75,9 +75,9 @@ class RealtimeResponseError(Exception):
 
 class RealtimeQuoteFetcher:
     def __init__(self) -> None:
-        self.stock_id_to_symbol = {
-            stock_id: f"{market_id}_{stock_id}.tw"
-            for stock_id, market_id in Security.objects.filter(
+        self.security_id_to_symbol = {
+            security_id: f"{market_id}_{security_id}.tw"
+            for security_id, market_id in Security.objects.filter(
                 market__isnull=False, is_delisted=False
             ).values_list("pk", "market")
         }
@@ -99,10 +99,10 @@ class RealtimeQuoteFetcher:
             ssl_context=_make_ssl_context(),
         )
 
-    def request(self, stock_ids: Iterable[str]) -> urllib3.BaseHTTPResponse:
+    def request(self, security_ids: Iterable[str]) -> urllib3.BaseHTTPResponse:
         symbols = [
             *_INDEX_SYMBOLS,
-            *(self.stock_id_to_symbol[stock_id] for stock_id in stock_ids),
+            *(self.security_id_to_symbol[security_id] for security_id in security_ids),
         ]
         return self._http.request(
             "GET", f"{ThirdPartyApi.realtime['stock']}{'|'.join(symbols)}"
@@ -175,11 +175,11 @@ def fetch_and_store_realtime_quotes() -> None:
 
     logger.info(
         "Fetching realtime quotes of %d stocks until %s.",
-        len(fetcher.stock_id_to_symbol),
+        len(fetcher.security_id_to_symbol),
         end_at.strftime("%H:%M"),
     )
     viewed_stocks_reader = _ViewedStocksReader()
-    stock_picker = _StockPicker(fetcher.stock_id_to_symbol, now)
+    stock_picker = _StockPicker(fetcher.security_id_to_symbol, now)
     request_stats = _RequestStats()
     request_slots = _RequestSlots(_REALTIME_MAX_REQUESTS_IN_FLIGHT)
     next_request_at = monotonic()
@@ -188,8 +188,8 @@ def fetch_and_store_realtime_quotes() -> None:
         while True:
             sleep(max(0.0, next_request_at - monotonic()))
             in_flight = request_slots.take()
-            viewed_stock_ids = (
-                viewed_stocks_reader.read() & fetcher.stock_id_to_symbol.keys()
+            viewed_security_ids = (
+                viewed_stocks_reader.read() & fetcher.security_id_to_symbol.keys()
             )
             sent_at = timezone.localtime()
             is_over = sent_at >= end_at
@@ -198,8 +198,8 @@ def fetch_and_store_realtime_quotes() -> None:
                 _log_summary(
                     request_stats,
                     stock_picker,
-                    viewed_stock_ids,
-                    len(fetcher.stock_id_to_symbol),
+                    viewed_security_ids,
+                    len(fetcher.security_id_to_symbol),
                     sent_at,
                 )
             if is_over:
@@ -211,7 +211,7 @@ def fetch_and_store_realtime_quotes() -> None:
             executor.submit(
                 _fetch_and_store_stocks,
                 fetcher,
-                stock_picker.pick(viewed_stock_ids, sent_at),
+                stock_picker.pick(viewed_security_ids, sent_at),
                 sent_at,
                 stock_picker,
                 request_stats,
@@ -284,7 +284,7 @@ class _ViewedStocksReader:
             return set()
 
         try:
-            return get_viewed_stock_ids()
+            return get_viewed_security_ids()
         except RedisError as e:
             # Each read of a Redis that does not answer takes 10 seconds, in which no
             # request is sent.
@@ -300,54 +300,56 @@ class _ViewedStocksReader:
 class _StockPicker:
     """Picks the stocks of each request by the rules of MKT-R26."""
 
-    def __init__(self, stock_ids: Iterable[str], started_at: datetime) -> None:
+    def __init__(self, security_ids: Iterable[str], started_at: datetime) -> None:
         self._lock = Lock()
-        self._stock_ids = list(stock_ids)
+        self._security_ids = list(security_ids)
         self._started_at = started_at
-        self._stock_id_to_sent_at: dict[str, datetime] = {}
-        self._stock_id_to_fetched_at: dict[str, datetime] = {}
+        self._security_id_to_sent_at: dict[str, datetime] = {}
+        self._security_id_to_fetched_at: dict[str, datetime] = {}
         self._did_pick_viewed = False
 
-    def pick(self, viewed_stock_ids: Collection[str], now: datetime) -> list[str]:
+    def pick(self, viewed_security_ids: Collection[str], now: datetime) -> list[str]:
         with self._lock:
-            self._did_pick_viewed = bool(viewed_stock_ids) and not self._did_pick_viewed
-            stock_ids = heapq.nsmallest(
-                _REALTIME_STOCKS_PER_REQUEST,
-                viewed_stock_ids if self._did_pick_viewed else self._stock_ids,
-                key=lambda stock_id: self._get_priority(stock_id, now),
+            self._did_pick_viewed = (
+                bool(viewed_security_ids) and not self._did_pick_viewed
             )
-            self._stock_id_to_sent_at.update(dict.fromkeys(stock_ids, now))
-        return stock_ids
+            security_ids = heapq.nsmallest(
+                _REALTIME_STOCKS_PER_REQUEST,
+                viewed_security_ids if self._did_pick_viewed else self._security_ids,
+                key=lambda security_id: self._get_priority(security_id, now),
+            )
+            self._security_id_to_sent_at.update(dict.fromkeys(security_ids, now))
+        return security_ids
 
-    def mark_fetched(self, stock_ids: Iterable[str], sent_at: datetime) -> None:
+    def mark_fetched(self, security_ids: Iterable[str], sent_at: datetime) -> None:
         with self._lock:
-            for stock_id in stock_ids:
-                self._stock_id_to_fetched_at[stock_id] = max(
-                    self._stock_id_to_fetched_at.get(stock_id, sent_at), sent_at
+            for security_id in security_ids:
+                self._security_id_to_fetched_at[security_id] = max(
+                    self._security_id_to_fetched_at.get(security_id, sent_at), sent_at
                 )
 
-    def count_fresh(self, stock_ids: Iterable[str], now: datetime) -> int:
+    def count_fresh(self, security_ids: Iterable[str], now: datetime) -> int:
         with self._lock:
             return sum(
-                now - self._stock_id_to_fetched_at[stock_id] <= _FRESH_FOR
-                for stock_id in stock_ids
-                if stock_id in self._stock_id_to_fetched_at
+                now - self._security_id_to_fetched_at[security_id] <= _FRESH_FOR
+                for security_id in security_ids
+                if security_id in self._security_id_to_fetched_at
             )
 
     def count_stale(self, now: datetime) -> int:
         with self._lock:
             return sum(
-                now - self._stock_id_to_fetched_at.get(stock_id, self._started_at)
+                now - self._security_id_to_fetched_at.get(security_id, self._started_at)
                 > _STALE_AFTER
-                for stock_id in self._stock_ids
+                for security_id in self._security_ids
             )
 
-    def _get_priority(self, stock_id: str, now: datetime) -> tuple[int, datetime]:
-        sent_at = self._stock_id_to_sent_at.get(stock_id)
+    def _get_priority(self, security_id: str, now: datetime) -> tuple[int, datetime]:
+        sent_at = self._security_id_to_sent_at.get(security_id)
         if sent_at is not None and now - sent_at < _RECENTLY_SENT:
             return (2, sent_at)
 
-        fetched_at = self._stock_id_to_fetched_at.get(stock_id)
+        fetched_at = self._security_id_to_fetched_at.get(security_id)
         return (0, self._started_at) if fetched_at is None else (1, fetched_at)
 
 
@@ -419,7 +421,7 @@ def _make_ssl_context() -> ssl.SSLContext:
 
 def _fetch_and_store_stocks(
     fetcher: RealtimeQuoteFetcher,
-    stock_ids: list[str],
+    security_ids: list[str],
     sent_at: datetime,
     stock_picker: _StockPicker,
     request_stats: _RequestStats,
@@ -427,15 +429,15 @@ def _fetch_and_store_stocks(
 ) -> None:
     try:
         started_at = monotonic()
-        response = fetcher.request(stock_ids)
+        response = fetcher.request(security_ids)
         request_stats.add_response(monotonic() - started_at)
         fetcher.store(sent_at, response)
-        stock_picker.mark_fetched(stock_ids, sent_at)
+        stock_picker.mark_fetched(security_ids, sent_at)
     except (urllib3.exceptions.HTTPError, RealtimeResponseError) as e:
         request_stats.add_failure()
         logger.warning(
             "Failed realtime request for %d stocks sent at %s: %r",
-            len(stock_ids),
+            len(security_ids),
             sent_at.strftime("%H:%M:%S"),
             e,
         )
@@ -443,7 +445,7 @@ def _fetch_and_store_stocks(
         request_stats.add_failure()
         logger.exception(
             "Failed to store the realtime quotes of %d stocks requested at %s",
-            len(stock_ids),
+            len(security_ids),
             sent_at.strftime("%H:%M:%S"),
         )
     finally:
@@ -454,7 +456,7 @@ def _fetch_and_store_stocks(
 def _log_summary(
     request_stats: _RequestStats,
     stock_picker: _StockPicker,
-    viewed_stock_ids: Collection[str],
+    viewed_security_ids: Collection[str],
     stock_count: int,
     now: datetime,
 ) -> None:
@@ -467,8 +469,8 @@ def _log_summary(
         failed,
         slowest_response_seconds,
         most_in_flight,
-        stock_picker.count_fresh(viewed_stock_ids, now),
-        len(viewed_stock_ids),
+        stock_picker.count_fresh(viewed_security_ids, now),
+        len(viewed_security_ids),
         _FRESH_FOR.total_seconds(),
         stock_picker.count_stale(now),
         stock_count,

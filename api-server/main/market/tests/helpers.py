@@ -80,7 +80,7 @@ def fetch_realtime_at(
         patch("main.market.services.realtime_quotes.IntradayPricesCacheManager"),
     ):
         fetcher = fetcher or RealtimeQuoteFetcher()
-        fetcher.store(moment, fetcher.request(fetcher.stock_id_to_symbol))
+        fetcher.store(moment, fetcher.request(fetcher.security_id_to_symbol))
     return request
 
 

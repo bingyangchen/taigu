@@ -107,7 +107,7 @@ class TestRealtimeQuoteFetcher:
             id="1234", name="已下市", market=Market.TSE, is_delisted=True
         )
 
-        assert RealtimeQuoteFetcher().stock_id_to_symbol == {
+        assert RealtimeQuoteFetcher().security_id_to_symbol == {
             "2330": "tse_2330.tw",
             "6488": "otc_6488.tw",
         }
@@ -945,7 +945,7 @@ class TestPickStocks:
 
     def test_reads_redis_once_a_minute_while_it_is_down(self) -> None:
         with patch(
-            "main.market.services.realtime_quotes.get_viewed_stock_ids",
+            "main.market.services.realtime_quotes.get_viewed_security_ids",
             side_effect=RedisTimeoutError,
         ) as read:
             _run_realtime_command(

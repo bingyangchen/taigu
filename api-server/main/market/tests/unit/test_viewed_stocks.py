@@ -9,7 +9,7 @@ from main.market import Market
 from main.market.models import Security
 from main.market.services import viewed_stocks
 from main.market.services.viewed_stocks import (
-    get_viewed_stock_ids,
+    get_viewed_security_ids,
     record_viewed_stocks,
 )
 from main.market.tests.helpers import call_view, taipei_time
@@ -37,7 +37,7 @@ def test_stocks_of_all_users_are_viewed() -> None:
     record_viewed_stocks(uuid4(), ["2330", "2317"])
     record_viewed_stocks(uuid4(), ["2330", "0050"])
 
-    assert get_viewed_stock_ids() == {"2330", "2317", "0050"}
+    assert get_viewed_security_ids() == {"2330", "2317", "0050"}
 
 
 def test_each_user_has_their_own_100_stocks() -> None:
@@ -45,7 +45,7 @@ def test_each_user_has_their_own_100_stocks() -> None:
     record_viewed_stocks(uuid4(), security_ids[:60])
     record_viewed_stocks(uuid4(), security_ids[60:])
 
-    assert get_viewed_stock_ids() == set(security_ids)
+    assert get_viewed_security_ids() == set(security_ids)
 
 
 @pytest.mark.parametrize(
@@ -59,7 +59,7 @@ def test_stock_is_viewed_for_90_seconds(
 
     freeze_time(monkeypatch, _TEN + timedelta(seconds=seconds))
 
-    assert get_viewed_stock_ids() == expected
+    assert get_viewed_security_ids() == expected
 
 
 def test_recording_removes_stocks_no_longer_viewed(
@@ -94,7 +94,7 @@ class TestCurrentStockInfoRecordsViewedStocks:
         fetch_at(_TEN + timedelta(seconds=5), "2330")
 
         freeze_time(monkeypatch, _TEN + timedelta(seconds=10))
-        viewed = get_viewed_stock_ids()
+        viewed = get_viewed_security_ids()
         assert len(viewed) == 100
         assert "2330" in viewed
 
@@ -104,7 +104,7 @@ class TestCurrentStockInfoRecordsViewedStocks:
 
         assert len(_fetch_prices(*security_ids)) == 101
 
-        assert get_viewed_stock_ids() == set(security_ids[:100])
+        assert get_viewed_security_ids() == set(security_ids[:100])
 
     def test_leaves_out_unknown_and_delisted_stocks(self) -> None:
         _create_securities("2330", "1234")
@@ -112,7 +112,7 @@ class TestCurrentStockInfoRecordsViewedStocks:
 
         _fetch_prices("2330", "1234", "made-up")
 
-        assert get_viewed_stock_ids() == {"2330"}
+        assert get_viewed_security_ids() == {"2330"}
 
     def test_returns_prices_when_redis_is_down(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
@@ -131,4 +131,4 @@ class TestCurrentStockInfoRecordsViewedStocks:
         result = call_view(search, "/api/market/search", {"keyword": "23"})
 
         assert len(result["data"]) == 2
-        assert get_viewed_stock_ids() == set()
+        assert get_viewed_security_ids() == set()
