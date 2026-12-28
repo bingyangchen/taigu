@@ -35,7 +35,7 @@ export type StubbedResponse =
 export const FRONTEND_TOO_OLD = {
   status: 406,
   body: {
-    message: "Taigu 已更新到新版，請換頁或重新整理後再試一次。",
+    message: "Taigu 釋出新版本了，請切換到其他頁面或重新整理，再試一次。",
     code: "FRONTEND_TOO_OLD",
   },
 };

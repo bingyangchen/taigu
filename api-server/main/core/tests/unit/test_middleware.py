@@ -24,7 +24,7 @@ def _make_accept(version: str) -> str:
 def _assert_rejected(response: HttpResponse) -> None:
     assert response.status_code == 406
     assert json.loads(response.content) == {
-        "message": "Taigu 已更新到新版，請換頁或重新整理後再試一次。",
+        "message": "Taigu 釋出新版本了，請切換到其他頁面或重新整理，再試一次。",
         "code": "FRONTEND_TOO_OLD",
     }
 

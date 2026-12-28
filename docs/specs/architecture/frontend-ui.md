@@ -61,7 +61,7 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 | 新增的東西 | 怎麼寫 | 沒有這樣寫的結果 |
 | --- | --- | --- |
 | 使用者的操作（定義見 capabilities/app-updates.md 的開頭）送出的 request | 呼叫 `Api.sendRequest` 時傳 `isUserAction: true`。用 GET 的操作（例如匯出紀錄）也要傳，漏傳時型別檢查仍然會通過。 | 操作還沒完成，或 request 被拒絕時，前端就可能換版，使用者不知道操作有沒有完成。 |
-| 寫在前端程式碼裡的操作失敗文案 | 用 `getActionFailureMessage` 取得要顯示的文案。 | Request 被拒絕時，使用者看不到「Taigu 已更新到新版，請換頁或重新整理後再試一次。」。 |
+| 寫在前端程式碼裡的操作失敗文案 | 用 `getActionFailureMessage` 取得要顯示的文案。 | Request 被拒絕時，使用者看不到「Taigu 釋出新版本了，請切換到其他頁面或重新整理，再試一次。」。 |
 | 完成後會自動換頁，並顯示成功 toast 的操作 | 先用 `pushToast` 顯示 toast，再換頁。 | 換頁時畫面上還沒有 toast，前端就可能換版，使用者看不到成功的 toast，可能會再做一次。 |
 | 「重試」按鈕 | 用 `makeRetryHandler` 包住按鈕的 handler。 | Request 被拒絕過之後，使用者點「重試」時，前端可能不會換版。 |
 | 視窗，或讓使用者填寫內容的頁面（開著時都算 UPDATE-R4 的「正在填寫」） | 用 `Modal`、`BottomSheet` 或 `FormPageShell` 做。沒有用這三個元件時，在視窗或頁面的元件裡呼叫 `useHoldReloadWhileFilling`。 | 前端在背景送出的 request（例如定時抓行情）被拒絕時，前端就會換版，開著的視窗與填好的內容都會不見。 |

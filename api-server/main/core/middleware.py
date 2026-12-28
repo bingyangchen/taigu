@@ -12,7 +12,7 @@ def check_api_version_middleware(get_response: Callable[..., HttpResponse]) -> C
         if is_too_old and _should_check_api_version(request):
             return JsonResponse(
                 {
-                    "message": "Taigu 已更新到新版，請換頁或重新整理後再試一次。",
+                    "message": "Taigu 釋出新版本了，請切換到其他頁面或重新整理，再試一次。",
                     "code": "FRONTEND_TOO_OLD",
                 },
                 status=HTTPStatus.NOT_ACCEPTABLE,
