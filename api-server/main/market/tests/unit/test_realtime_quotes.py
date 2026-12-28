@@ -425,7 +425,6 @@ class TestFetchAndStoreRealtimeQuotes:
             seconds=_REALTIME_REQUEST_INTERVAL_SECONDS
         )
 
-    @pytest.mark.scenario("MKT-R1.2")
     @patch("main.market.services.realtime_quotes._REALTIME_STOCKS_PER_BATCH", 2)
     def test_next_round_follows_at_the_same_interval(self) -> None:
         sent = _run_realtime_command(taipei_time(_TRADING_DATE, 13, 59, 50))
