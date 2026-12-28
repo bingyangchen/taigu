@@ -329,6 +329,9 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - Cloudflare 送給瀏覽器的回應有壓縮，但 nginx 送給 Cloudflare 的回應沒有。使用者第一次在一台裝置上同步時，後端會一次回傳全部的交易紀錄。模擬 EC2 到 Cloudflare 的網路延遲，5,000 筆交易紀錄的回應原本要 1.4～2.2 秒，壓縮之後約 0.7 秒。交易紀錄少的使用者幾乎沒有差別。
 
   目標：nginx 壓縮 JSON 的回應，並在 prod 量出改善多少。
+- 後端用兩種方式連線到 Redis，要分別設定：行情的 cache 用 Django 的 `CACHES` 存取，rate limit 的次數與哪些股票有人在看則用 `core/cache.py` 的 connection pool 存取。現在兩邊都有 timeout，但 `CACHES` 到了 [plan 0031](archive/0031-viewed-stocks-first.md) 才補上，在那之前如果 Redis 沒有回應，用到 cache 的程式會一直等下去。
+
+  目標：行情的 cache 也改用同一個 connection pool，並刪掉 `CACHES`，讓 Redis 的連線設定只剩一份。適合跟前面「Redis 不能用時」的那一項一起做。
 
 ### 減少首次開啟 Taigu 的下載量
 
