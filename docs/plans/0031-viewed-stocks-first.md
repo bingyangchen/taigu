@@ -160,6 +160,9 @@ depends_on: []
     | requests 的 adapter 加上共用的 SSL context，驗證憑證 | 約 780 KB | 約 150 ms |
     | `urllib3.PoolManager` 加上共用的 SSL context，驗證憑證 | 約 160 KB | 約 1 ms |
 
+  - 建立 `PoolManager` 時，以下兩個設定不能用預設值：
+    - `retries=False`：urllib3 預設會在 request 失敗時立刻重送 3 次，這樣會超過證交所限制的速度，也違反 MKT-R26 失敗之後先抓其他股票的規則。
+    - `maxsize=_REALTIME_MAX_REQUESTS_IN_FLIGHT`：urllib3 預設只保留 1 條連線，同時有好幾個 request 時，每多一條連線就記一筆 warning。
   - `realtime_quotes.py` 的註解寫著不驗證憑證時每個 request 只用約 55 KB，上面的實測結果顯示這已經不成立，所以要改掉這段註解。
   - 證交所的憑證在 scheduler 的 container 裡用 Python 預設的設定就能通過驗證，不用另外加 CA 憑證。
 - 實作完成之後，要驗證 MKT-R26 的效果：
