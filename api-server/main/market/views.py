@@ -19,6 +19,7 @@ from main.market.models import (
 from main.market.services.market_index_history import (
     get_last_market_index_history_revision,
 )
+from main.market.services.viewed_stocks import record_viewed_stocks
 
 _MAX_SEARCH_RESULTS = 30
 
@@ -62,14 +63,23 @@ def market_index(request: HttpRequest) -> JsonResponse:
 @rate_limit(rate=3)
 def current_stock_info(request: HttpRequest) -> JsonResponse:
     sids = [sid for sid in request.GET.get("sids", "").strip(",").split(",") if sid]
+    sid_to_security = Security.objects.in_bulk(sids)
+    record_viewed_stocks(
+        request.user.pk,
+        (
+            sid
+            for sid in dict.fromkeys(sids)
+            if sid in sid_to_security and not sid_to_security[sid].is_delisted
+        ),
+    )
     return JsonResponse(
         {
-            security.pk: {
+            sid: {
                 **_serialize_quote(security),
                 "date": security.quote_date,
                 "security_type": security.security_type,
             }
-            for security in Security.objects.filter(pk__in=sids)
+            for sid, security in sid_to_security.items()
         }
     )
 

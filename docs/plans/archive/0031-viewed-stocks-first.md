@@ -1,7 +1,7 @@
 ---
 id: "0031"
 title: viewed-stocks-first
-status: approved
+status: done
 specs:
   - docs/specs/architecture/deployment.md
   - docs/specs/architecture/usage-limits.md
@@ -150,6 +150,7 @@ depends_on: []
 - 決定抓哪些股票：
   - 有人在看的股票不到 50 檔時，request 就只抓這幾檔，因為檔數越少，request 越不容易失敗。
   - 行情已經存進資料庫，但刪除 `IntradayPricesCacheManager` 的 cache 失敗時，這個 request 仍然算成功。如果算成失敗，Redis 不能用時每個 request 都會失敗，後端就會一直重抓同樣的幾批股票。
+  - `CACHES` 要跟 `core/cache.py` 一樣設 10 秒的 timeout。Django 的 Redis cache 預設沒有 timeout，實測 Redis 接受連線卻不回應時，刪除 cache 的動作不會結束。這些 request 會一直占著同時等待回應的名額，名額用完之後，command 就不再送出 request。
 - 驗證 TLS 憑證：
   - 用 `urllib3.PoolManager(ssl_context=...)` 讓所有連線共用一個 SSL context。用 requests 的 adapter 傳入共用的 SSL context 沒有用，因為 requests 仍然會替每條連線重新載入 CA 憑證。在 scheduler 的 image（requests 2.34.2、urllib3 2.8.0）實測，每個等待回應的 request 用掉的資源如下：
 
@@ -164,7 +165,7 @@ depends_on: []
     - `retries=False`：urllib3 預設會在 request 失敗時立刻重送 3 次，這樣會超過證交所限制的速度，也違反 MKT-R26 失敗之後先抓其他股票的規則。
     - `maxsize=_REALTIME_MAX_REQUESTS_IN_FLIGHT`：urllib3 預設只保留 1 條連線，同時有好幾個 request 時，每多一條連線就記一筆 warning。
   - `realtime_quotes.py` 的註解寫著不驗證憑證時每個 request 只用約 55 KB，上面的實測結果顯示這已經不成立，所以要改掉這段註解。
-  - 證交所的憑證在 scheduler 的 container 裡用 Python 預設的設定就能通過驗證，不用另外加 CA 憑證。
+  - SSL context 要關掉 Python 3.13 預設開啟的 `VERIFY_X509_STRICT`，因為證交所的憑證鏈裡有一張憑證缺少 Subject Key Identifier，開著這個 flag 就不會通過驗證。關掉之後，憑證鏈與主機名稱仍然會驗證，也不用另外加 CA 憑證。
 - 實作完成之後，要驗證 MKT-R26 的效果：
   - 在 dev 跑完一整個交易日，包括 09:00 剛開盤的時候。
   - 用一個持有 50 檔股票的測試帳號，整天開著儀表板。Dev 平常只有幾檔股票有人在看，這樣才驗證得到檔數比較多的情況。

@@ -1,14 +1,37 @@
-from collections.abc import Callable
-from contextlib import AbstractContextManager
+import json
+import ssl
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import AbstractContextManager, contextmanager
 from datetime import date, datetime, time, timedelta
-from itertools import pairwise
-from threading import Lock
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from itertools import count, pairwise
+from pathlib import Path
+from threading import Lock, Thread
 from typing import NamedTuple, Self
 from unittest.mock import Mock, patch
+from uuid import uuid4
 
 import pytest
-import requests
-from requests import ConnectTimeout, ReadTimeout
+import urllib3
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    NoEncryption,
+    PrivateFormat,
+)
+from cryptography.x509.oid import NameOID
+from django.db import DatabaseError
+from redis import Redis
+from redis.exceptions import TimeoutError as RedisTimeoutError
+from urllib3.exceptions import (
+    ConnectTimeoutError,
+    HTTPError,
+    ProtocolError,
+    ReadTimeoutError,
+)
 
 from main.market import Market, ThirdPartyApi
 from main.market.models import (
@@ -17,13 +40,13 @@ from main.market.models import (
     Security,
     StockPricePerMinute,
 )
+from main.market.services import viewed_stocks
 from main.market.services.realtime_quotes import (
     _REALTIME_REQUEST_INTERVAL_SECONDS,
     RealtimeQuoteFetcher,
-    _bulk_store_security_price_per_minute,
+    RealtimeResponseError,
     _get_intraday_five_minute_slot,
     _get_minutes_after_opening,
-    _store_market_index_per_minute,
     fetch_and_store_realtime_quotes,
 )
 from main.market.services.securities_history import update_securities_history
@@ -32,54 +55,10 @@ from main.market.tests.helpers import (
     fetch_realtime_at,
     make_realtime_quote,
     make_realtime_response,
+    parse_realtime_symbols,
     received_at,
     taipei_time,
 )
-
-
-@pytest.mark.django_db
-class TestStoreMarketIndexPerMinute:
-    @pytest.mark.parametrize("market_id", [Market.TSE, Market.OTC])
-    @patch("main.market.cache.IntradayPricesCacheManager.delete")
-    def test_stores_point_and_invalidates_cache(
-        self, mock_delete_cache: Mock, market_id: str
-    ) -> None:
-        _store_market_index_per_minute(market_id, date(2023, 12, 1), 90, 15000.0, 50.0)
-
-        assert list(
-            MarketIndexPerMinute.objects.filter(market=market_id).values_list(
-                "date", "number", "price", "fluct_price"
-            )
-        ) == [(date(2023, 12, 1), 90, 15000.0, 50.0)]
-        mock_delete_cache.assert_called_once_with(market_id)
-
-    @patch("main.market.cache.IntradayPricesCacheManager.delete")
-    def test_deletes_points_of_previous_trading_day(
-        self, mock_delete_cache: Mock
-    ) -> None:
-        MarketIndexPerMinute.objects.create(
-            market=Market.TSE,
-            date=date(2023, 11, 30),
-            number=270,
-            price=14950.0,
-            fluct_price=-50.0,
-        )
-        MarketIndexPerMinute.objects.create(
-            market=Market.OTC,
-            date=date(2023, 11, 30),
-            number=270,
-            price=150.0,
-            fluct_price=1.0,
-        )
-
-        _store_market_index_per_minute(Market.TSE, date(2023, 12, 1), 0, 15000.0, 50.0)
-
-        assert list(
-            MarketIndexPerMinute.objects.order_by("market").values_list(
-                "market", "date", "number"
-            )
-        ) == [(Market.OTC, date(2023, 11, 30), 270), (Market.TSE, date(2023, 12, 1), 0)]
-
 
 _TRADING_DATE = date(2023, 12, 1)
 
@@ -118,20 +97,16 @@ class TestRealtimeQuoteFetcher:
             id="2330", name="台積電", market=Market.TSE, business="半導體"
         )
 
-    def test_requests_the_indexes_and_securities_not_delisted(self) -> None:
-        Security.objects.create(id="2317", name="鴻海", market=Market.TSE)
+    def test_knows_the_securities_not_delisted(self) -> None:
+        Security.objects.create(id="6488", name="環球晶", market=Market.OTC)
         Security.objects.create(
             id="1234", name="已下市", market=Market.TSE, is_delisted=True
         )
 
-        [batch] = RealtimeQuoteFetcher().batches
-
-        assert sorted(batch) == [
-            "otc_o00.tw",
-            "tse_2317.tw",
-            "tse_2330.tw",
-            "tse_t00.tw",
-        ]
+        assert RealtimeQuoteFetcher().stock_id_to_symbol == {
+            "2330": "tse_2330.tw",
+            "6488": "otc_6488.tw",
+        }
 
     @pytest.mark.scenario("MKT-R2.1")
     def test_deal_price_is_the_price(self) -> None:
@@ -204,49 +179,26 @@ class TestRealtimeQuoteFetcher:
         assert mock_logger.exception.called
         assert _get_quote("2330") == (101.0, 1.0)
 
-    @pytest.mark.scenario("MKT-R1.4")
-    @patch("main.market.services.realtime_quotes._REALTIME_STOCKS_PER_BATCH", 1)
-    def test_index_point_comes_from_any_batch(self) -> None:
-        Security.objects.create(id="2317", name="鴻海", market=Market.TSE)
-        fetcher = RealtimeQuoteFetcher()
-        assert all({"tse_t00.tw", "otc_o00.tw"} <= set(b) for b in fetcher.batches)
-
-        # The first batch's request failed, so only the second batch is stored.
-        with patch("main.market.services.realtime_quotes.IntradayPricesCacheManager"):
-            fetcher.store(
-                1,
-                taipei_time(_TRADING_DATE, 10, 30, 2),
-                make_realtime_response(
-                    [_make_realtime_quote("t00", y="22900", z="23000")]
+    @pytest.mark.parametrize(
+        ("response", "message"),
+        [
+            (urllib3.HTTPResponse(b"\n\n\n", status=HTTPStatus.OK), "empty body"),
+            (urllib3.HTTPResponse(b"<html>", status=HTTPStatus.OK), "<html>"),
+            (urllib3.HTTPResponse(b"", status=HTTPStatus.BAD_GATEWAY), "HTTP 502"),
+            (
+                urllib3.HTTPResponse(
+                    json.dumps({"rtcode": "9999", "rtmessage": "參數不足"}).encode(),
+                    status=HTTPStatus.OK,
                 ),
-            )
-
-        assert _get_points(MarketIndexPerMinute) == [(90, 23000.0)]
-
-    @patch("main.market.services.realtime_quotes._REALTIME_STOCKS_PER_BATCH", 1)
-    def test_an_earlier_batch_answered_later_does_not_overwrite_the_index(self) -> None:
-        Security.objects.create(id="2317", name="鴻海", market=Market.TSE)
-        fetcher = RealtimeQuoteFetcher()
-
-        with patch("main.market.services.realtime_quotes.IntradayPricesCacheManager"):
-            for batch_index, second, index in ((1, 4, "23010"), (0, 2, "23000")):
-                fetcher.store(
-                    batch_index,
-                    taipei_time(_TRADING_DATE, 10, 30, second),
-                    make_realtime_response(
-                        [_make_realtime_quote("t00", y="22900", z=index)]
-                    ),
-                )
-
-        assert _get_points(MarketIndexPerMinute) == [(90, 23010.0)]
-
-    def test_an_error_rtcode_raises(self) -> None:
-        response = make_realtime_response([])
-        response.json.return_value = {"rtcode": "9999", "rtmessage": "參數不足"}
-        fetcher = RealtimeQuoteFetcher()
-
-        with pytest.raises(ValueError, match="9999"):
-            fetcher.store(0, taipei_time(_TRADING_DATE, 10), response)
+                "rtcode 9999: 參數不足",
+            ),
+        ],
+    )
+    def test_a_response_without_quotes_raises(
+        self, response: urllib3.HTTPResponse, message: str
+    ) -> None:
+        with pytest.raises(RealtimeResponseError, match=message):
+            RealtimeQuoteFetcher().store(taipei_time(_TRADING_DATE, 10), response)
 
     @pytest.mark.scenario("MKT-R1.3")
     def test_an_earlier_request_answered_later_does_not_overwrite(self) -> None:
@@ -256,7 +208,7 @@ class TestRealtimeQuoteFetcher:
             10,
             1,
             [_make_realtime_quote("2330", y="100", z="601")],
-            second=35,
+            second=15,
             fetcher=fetcher,
         )
         _fetch_at(
@@ -338,6 +290,236 @@ class TestRealtimeQuoteFetcher:
 
         assert _get_points(StockPricePerMinute) == [(65, 600.0), (70, 602.0)]
 
+    @pytest.mark.scenario("MKT-R6.4")
+    def test_the_09_00_point_is_the_opening_price(self) -> None:
+        Security.objects.create(id="1101", name="台泥", market=Market.TSE)
+        fetcher = RealtimeQuoteFetcher()
+        tsmc = {"y": "590", "o": "600"}
+        cement = {"y": "39", "a": "40_40.1", "b": "39.8_39.9"}
+
+        for minute, quotes in (
+            (2, [_make_realtime_quote("2330", z="602", **tsmc)]),
+            (3, [_make_realtime_quote("1101", **cement)]),
+            (
+                4,
+                [
+                    _make_realtime_quote("2330", z="603", **tsmc),
+                    _make_realtime_quote("1101", **cement),
+                ],
+            ),
+            (
+                21,
+                [
+                    _make_realtime_quote("2330", z="604", **tsmc),
+                    _make_realtime_quote("1101", o="40.1", z="40.1", **cement),
+                ],
+            ),
+        ):
+            _fetch_at(9, minute, quotes, fetcher=fetcher)
+
+        points = StockPricePerMinute.objects.order_by("number")
+        assert list(
+            points.filter(security="2330").values_list("number", "price", "fluct_price")
+        ) == [(0, 600.0, 10.0), (5, 603.0, 13.0), (25, 604.0, 14.0)]
+        assert list(points.filter(security="1101").values_list("number", "price")) == [
+            (5, 39.95),
+            (25, 40.1),
+        ]
+
+    @pytest.mark.parametrize(
+        ("minute", "second", "expected"),
+        [
+            (0, 10, [(0, 600.0)]),
+            (5, 29, [(0, 600.0), (5, 602.0)]),
+            (5, 30, [(10, 602.0)]),
+        ],
+    )
+    def test_the_opening_price_is_taken_until_09_05(
+        self, minute: int, second: int, expected: list[tuple]
+    ) -> None:
+        _fetch_at(
+            9,
+            minute,
+            [_make_realtime_quote("2330", y="590", o="600", z="602")],
+            second=second,
+        )
+
+        assert _get_points(StockPricePerMinute) == expected
+
+    @pytest.mark.scenario("MKT-R7.1")
+    def test_the_first_points_of_a_day_replace_those_of_the_day_before(self) -> None:
+        Security.objects.create(id="2317", name="鴻海", market=Market.TSE)
+        previous = {"date": date(2023, 11, 30), "number": 270, "fluct_price": 1.0}
+        for security_id in ("2330", "2317"):
+            StockPricePerMinute.objects.create(
+                security_id=security_id, price=590.0, **previous
+            )
+        for market in (Market.TSE, Market.OTC):
+            MarketIndexPerMinute.objects.create(market=market, price=150.0, **previous)
+
+        _fetch_at(
+            10,
+            30,
+            [
+                _make_realtime_quote("2330", y="590", z="600"),
+                _make_realtime_quote("t00", y="14950", z="15000"),
+            ],
+        )
+
+        assert list(
+            StockPricePerMinute.objects.order_by("security").values_list(
+                "security", "date", "number", "price"
+            )
+        ) == [
+            ("2317", date(2023, 11, 30), 270, 590.0),
+            ("2330", _TRADING_DATE, 90, 600.0),
+        ]
+        assert list(
+            MarketIndexPerMinute.objects.order_by("market").values_list(
+                "market", "date", "number", "price"
+            )
+        ) == [
+            (Market.OTC, date(2023, 11, 30), 270, 150.0),
+            (Market.TSE, _TRADING_DATE, 90, 15000.0),
+        ]
+
+    @patch("main.market.services.realtime_quotes.IntradayPricesCacheManager")
+    def test_deletes_the_cache_of_the_points_it_stores(self, mock_cache: Mock) -> None:
+        RealtimeQuoteFetcher().store(
+            taipei_time(_TRADING_DATE, 10, 30),
+            make_realtime_response(
+                [
+                    _make_realtime_quote("2330", y="590", z="600"),
+                    _make_realtime_quote("t00", y="14950", z="15000"),
+                    _make_realtime_quote("o00", y="150"),
+                ]
+            ),
+        )
+
+        [call] = mock_cache.delete_many.call_args_list
+        assert sorted(call.args[0]) == ["2330", Market.TSE]
+
+
+@pytest.mark.django_db
+class TestRealtimeQuoteFetcherRequest:
+    def test_a_request_for_no_stock_carries_the_indexes(self) -> None:
+        with patch("urllib3.PoolManager.request") as request:
+            RealtimeQuoteFetcher().request([])
+
+        [call] = request.call_args_list
+        assert parse_realtime_symbols(call.args[1]) == ["tse_t00.tw", "otc_o00.tw"]
+
+    def test_a_cut_connection_is_not_retried(
+        self, realtime_server: "_RealtimeServer"
+    ) -> None:
+        """TWSE limits the request rate, so a retry could get every request refused."""
+        realtime_server.reply = None
+
+        with pytest.raises(HTTPError):
+            RealtimeQuoteFetcher().request([])
+
+        assert realtime_server.request_count == 1
+
+    def test_a_redirect_is_not_followed(
+        self, realtime_server: "_RealtimeServer"
+    ) -> None:
+        realtime_server.reply = (HTTPStatus.FOUND, {"Location": "/elsewhere"})
+
+        assert RealtimeQuoteFetcher().request([]).status == HTTPStatus.FOUND
+
+        assert realtime_server.request_count == 1
+
+    def test_an_untrusted_certificate_is_refused(
+        self, untrusted_realtime_server: "_RealtimeServer"
+    ) -> None:
+        """Anyone between it and TWSE could otherwise make it store false prices."""
+        with pytest.raises(urllib3.exceptions.SSLError, match="CERTIFICATE_VERIFY"):
+            RealtimeQuoteFetcher().request([])
+
+        assert untrusted_realtime_server.request_count == 0
+
+
+class _RealtimeServer:
+    def __init__(self) -> None:
+        # The status and headers to reply with; None cuts the connection.
+        self.reply: tuple[HTTPStatus, dict[str, str]] | None = None
+        self.request_count = 0
+
+    @contextmanager
+    def run(self, certificate: Path | None = None) -> Iterator[None]:
+        """Serves in place of TWSE's realtime API, over HTTPS with a `certificate`."""
+        realtime_server = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                realtime_server.request_count += 1
+                self.close_connection = True
+                if realtime_server.reply is None:
+                    return
+
+                status, headers = realtime_server.reply
+                self.send_response(status)
+                for name, value in (headers | {"Content-Length": "0"}).items():
+                    self.send_header(name, value)
+                self.end_headers()
+
+            def log_message(self, *_args: object) -> None:
+                pass
+
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            # The client hangs up in the TLS handshake, which is not worth a traceback.
+            server.handle_error = lambda *_args: None  # type: ignore[method-assign]
+            scheme = "http"
+            if certificate is not None:
+                scheme = "https"
+                context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                context.load_cert_chain(certificate)
+                server.socket = context.wrap_socket(server.socket, server_side=True)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
+            thread.start()
+            url = f"{scheme}://localhost:{server.server_port}/?ex_ch="
+            try:
+                with patch.dict(ThirdPartyApi.realtime, stock=url):
+                    yield
+            finally:
+                server.shutdown()
+                thread.join()
+
+
+@pytest.fixture
+def realtime_server() -> Iterator[_RealtimeServer]:
+    server = _RealtimeServer()
+    with server.run():
+        yield server
+
+
+@pytest.fixture
+def untrusted_realtime_server(tmp_path: Path) -> Iterator[_RealtimeServer]:
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+    now = datetime.now(TAIPEI)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(
+            x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False
+        )
+        .sign(key, hashes.SHA256())
+    )
+    path = tmp_path / "server.pem"
+    path.write_bytes(
+        key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+        + certificate.public_bytes(Encoding.PEM)
+    )
+    server = _RealtimeServer()
+    with server.run(path):
+        yield server
+
 
 class _FakeClock:
     def __init__(self, start: datetime) -> None:
@@ -378,32 +560,52 @@ class _InlineExecutor:
 
 class _SentRequest(NamedTuple):
     sent_at: datetime
-    symbols: list[str]
+    symbols: set[str]
+
+
+type _Reply = Callable[[_SentRequest], urllib3.HTTPResponse]
+
+
+def _reply_without_quotes(_request: _SentRequest) -> urllib3.HTTPResponse:
+    return make_realtime_response([])
 
 
 def _run_realtime_command(
-    start: datetime, get: Callable[..., Mock] | None = None
+    start: datetime,
+    end: datetime,
+    reply: _Reply = _reply_without_quotes,
+    viewed: Sequence[str] = (),
 ) -> list[_SentRequest]:
+    """
+    Runs the command from `start` until `end`; a user fetches the prices of the `viewed`
+    stocks once, at `start`.
+    """
     clock = _FakeClock(start)
     sent: list[_SentRequest] = []
-    prefix = ThirdPartyApi.realtime["stock"]
 
-    def record_request(url: str, **kwargs: object) -> Mock:
-        sent.append(_SentRequest(clock.now, url.removeprefix(prefix).split("|")))
-        if get is not None:
-            return get(url, **kwargs)
-        return make_realtime_response([])
+    def answer(_method: str, url: str, **_kwargs: object) -> urllib3.HTTPResponse:
+        request = _SentRequest(
+            clock.now,
+            {
+                symbol.removesuffix(".tw").split("_")[1]
+                for symbol in parse_realtime_symbols(url)
+            },
+        )
+        sent.append(request)
+        return reply(request)
 
+    module = "main.market.services.realtime_quotes"
     with (
         patch("django.utils.timezone.localtime", clock.localtime),
-        patch("main.market.services.realtime_quotes.monotonic", clock.monotonic),
-        patch("main.market.services.realtime_quotes.sleep", clock.sleep),
-        patch(
-            "main.market.services.realtime_quotes.ThreadPoolExecutor", _InlineExecutor
-        ),
-        patch("requests.get", side_effect=record_request),
-        patch("main.market.services.realtime_quotes.IntradayPricesCacheManager"),
+        patch("django.utils.timezone.now", clock.localtime),
+        patch(f"{module}.monotonic", clock.monotonic),
+        patch(f"{module}.sleep", clock.sleep),
+        patch(f"{module}.ThreadPoolExecutor", _InlineExecutor),
+        patch(f"{module}._REALTIME_FETCH_END", end.time()),
+        patch("urllib3.PoolManager.request", side_effect=answer),
+        patch(f"{module}.IntradayPricesCacheManager"),
     ):
+        viewed_stocks.record_viewed_stocks(uuid4(), viewed)
         fetch_and_store_realtime_quotes()
     return sent
 
@@ -417,64 +619,264 @@ class TestFetchAndStoreRealtimeQuotes:
 
     @pytest.mark.scenario("MKT-R1.1")
     def test_fetches_until_14_00_and_ends(self) -> None:
-        sent = _run_realtime_command(taipei_time(_TRADING_DATE, 13, 59))
-
         close = taipei_time(_TRADING_DATE, 14)
+
+        sent = _run_realtime_command(taipei_time(_TRADING_DATE, 13, 59), close)
+
         assert all(request.sent_at < close for request in sent)
         assert sent[-1].sent_at >= close - timedelta(
             seconds=_REALTIME_REQUEST_INTERVAL_SECONDS
         )
-
-    @patch("main.market.services.realtime_quotes._REALTIME_STOCKS_PER_BATCH", 2)
-    def test_next_round_follows_at_the_same_interval(self) -> None:
-        sent = _run_realtime_command(taipei_time(_TRADING_DATE, 13, 59, 50))
-
-        # Three stocks in batches of 2, each with the two indexes: two requests a
-        # round.
-        assert [len(request.symbols) for request in sent[:3]] == [4, 3, 4]
-        assert sent[2].symbols == sent[0].symbols
         gaps = [
             (later.sent_at - earlier.sent_at).total_seconds()
             for earlier, later in pairwise(sent)
         ]
         assert gaps == pytest.approx([_REALTIME_REQUEST_INTERVAL_SECONDS] * len(gaps))
 
-    @patch("main.market.services.realtime_quotes.logger")
-    def test_logs_failed_requests_and_keeps_going(self, mock_logger: Mock) -> None:
-        errors = iter([ReadTimeout(), ConnectTimeout(), requests.HTTPError("503")])
+    @pytest.mark.scenario("MKT-R1.4")
+    @patch("main.market.services.realtime_quotes._REALTIME_STOCKS_PER_REQUEST", 1)
+    def test_index_point_comes_from_the_only_request_that_succeeds(self) -> None:
+        requests = count()
 
-        def fail_first_requests(url: str, **_kwargs: object) -> Mock:
-            error = next(errors, None)
-            if isinstance(error, requests.HTTPError):
-                response = make_realtime_response([])
-                response.raise_for_status.side_effect = error
-                return response
-            if error is not None:
-                raise error
-            return make_realtime_response([])
+        def succeed_once(_request: _SentRequest) -> urllib3.HTTPResponse:
+            if next(requests) != 1:
+                raise ProtocolError("Connection aborted.")
+            return make_realtime_response(
+                [_make_realtime_quote("t00", y="22900", z="23000")]
+            )
+
+        _run_realtime_command(
+            taipei_time(_TRADING_DATE, 10, 29, 30),
+            taipei_time(_TRADING_DATE, 10, 30, 30),
+            succeed_once,
+        )
+
+        assert _get_points(MarketIndexPerMinute) == [(90, 23000.0)]
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            ConnectTimeoutError("timed out"),
+            ReadTimeoutError(Mock(), "/", "Read timed out."),
+            ProtocolError("Connection aborted."),
+            RealtimeResponseError("empty body"),
+        ],
+    )
+    @patch("main.market.services.realtime_quotes.logger")
+    def test_a_failed_request_logs_one_line_and_the_next_is_sent(
+        self, mock_logger: Mock, error: Exception
+    ) -> None:
+        errors = iter([error])
+
+        def fail_first(request: _SentRequest) -> urllib3.HTTPResponse:
+            for first_error in errors:
+                raise first_error
+            return _reply_without_quotes(request)
 
         sent = _run_realtime_command(
-            taipei_time(_TRADING_DATE, 13, 59, 50), fail_first_requests
+            taipei_time(_TRADING_DATE, 13, 59, 50),
+            taipei_time(_TRADING_DATE, 14),
+            fail_first,
         )
 
         assert len(sent) == 5
-        assert mock_logger.warning.call_count == 2
+        mock_logger.warning.assert_called_once()
+        mock_logger.exception.assert_not_called()
+
+    @patch("main.market.services.realtime_quotes.logger")
+    def test_a_failure_to_store_logs_the_traceback(self, mock_logger: Mock) -> None:
+        with patch(
+            "main.market.services.realtime_quotes._store_stock_points",
+            side_effect=DatabaseError,
+        ):
+            sent = _run_realtime_command(
+                taipei_time(_TRADING_DATE, 13, 59, 58), taipei_time(_TRADING_DATE, 14)
+            )
+
+        assert len(sent) == 1
         mock_logger.exception.assert_called_once()
-        round_logs = sorted(
-            call.args
+
+    @patch("main.market.services.realtime_quotes.logger")
+    def test_logs_a_summary_each_minute(self, mock_logger: Mock) -> None:
+        def fail_2317(request: _SentRequest) -> urllib3.HTTPResponse:
+            if "2317" in request.symbols:
+                raise ProtocolError("Connection aborted.")
+            return _reply_without_quotes(request)
+
+        with patch(
+            "main.market.services.realtime_quotes._REALTIME_STOCKS_PER_REQUEST", 1
+        ):
+            _run_realtime_command(
+                taipei_time(_TRADING_DATE, 10),
+                taipei_time(_TRADING_DATE, 10, 7),
+                fail_2317,
+                viewed=["2330", "2317"],
+            )
+
+        summaries = [
+            call.args[0] % call.args[1:]
             for call in mock_logger.info.call_args_list
-            if call.args[0].startswith("Realtime round")
-        )
-        # The three stocks and two indexes make one request a round. Each log gives
-        # the round, when it started, its requests, the seconds they took to send,
-        # the slowest response, its connect timeouts, read timeouts, and other
-        # failures, and the most requests in flight.
-        assert [log[1:4] + log[6:] for log in round_logs[:4]] == [
-            (1, "13:59:50", 1, 0, 1, 0, 1),
-            (2, "13:59:52", 1, 1, 0, 0, 1),
-            (3, "13:59:54", 1, 0, 0, 1, 1),
-            (4, "13:59:56", 1, 0, 0, 0, 1),
+            if call.args[0].startswith("Realtime summary")
         ]
+        assert len(summaries) == 7
+        # The viewed stocks are 2330, which every request gets, and 2317, which none
+        # does.
+        assert summaries[0].startswith("Realtime summary: 30 requests sent, ")
+        assert "; 1 of 2 viewed stocks fetched in the last 30 s;" in summaries[0]
+        assert summaries[0].endswith("; 0 of 3 stocks not fetched for over 300 s.")
+        # Nobody has fetched a price for more than 90 seconds.
+        assert "; 0 of 0 viewed stocks fetched in the last 30 s;" in summaries[-1]
+        assert summaries[-1].endswith("; 1 of 3 stocks not fetched for over 300 s.")
+
+
+@pytest.mark.django_db(transaction=True)
+class TestPickStocks:
+    @pytest.fixture(autouse=True)
+    def securities(self) -> None:
+        security_ids = [str(number) for number in range(1001, 3000)]
+        Security.objects.bulk_create(
+            Security(id=security_id, name=security_id, market=Market.TSE)
+            for security_id in ("6251", *security_ids)
+        )
+
+    @pytest.mark.scenario("MKT-R26.1")
+    def test_every_other_request_fetches_only_viewed_stocks(self) -> None:
+        sent = _run_realtime_command(
+            taipei_time(_TRADING_DATE, 10),
+            taipei_time(_TRADING_DATE, 10, 1),
+            viewed=["2330"],
+        )
+
+        assert len(sent) == 30
+        assert all(request.symbols == {"t00", "o00", "2330"} for request in sent[::2])
+        others = [request.symbols - {"t00", "o00"} for request in sent[1::2]]
+        assert [len(symbols) for symbols in others] == [50] * 15
+        # 15 requests are not enough to fetch any of the 2,000 stocks twice.
+        assert len(set[str]().union(*others)) == 750
+
+    @pytest.mark.scenario("MKT-R26.2")
+    def test_a_stock_is_not_viewed_after_90_seconds(self) -> None:
+        start = taipei_time(_TRADING_DATE, 10)
+
+        sent = _run_realtime_command(
+            start, taipei_time(_TRADING_DATE, 10, 3), viewed=["2330"]
+        )
+
+        only_viewed = [
+            request.sent_at
+            for request in sent
+            if request.symbols == {"t00", "o00", "2330"}
+        ]
+        assert only_viewed[-1] == start + timedelta(seconds=88)
+
+    @pytest.mark.scenario("MKT-R26.3")
+    def test_a_failed_request_is_not_sent_again_for_30_seconds(self) -> None:
+        times_requested = count(1)
+        failed_at: list[datetime] = []
+
+        def fail_the_second_time(request: _SentRequest) -> urllib3.HTTPResponse:
+            if "2330" in request.symbols and next(times_requested) == 2:
+                failed_at.append(request.sent_at)
+                raise ProtocolError("Connection aborted.")
+            return _reply_without_quotes(request)
+
+        # The 2,000 stocks take 40 requests, 80 seconds.
+        sent = _run_realtime_command(
+            taipei_time(_TRADING_DATE, 9, 58),
+            taipei_time(_TRADING_DATE, 10, 3),
+            fail_the_second_time,
+        )
+
+        next_sent_at = min(
+            request.sent_at
+            for request in sent
+            if request.sent_at > failed_at[0] and "2330" in request.symbols
+        )
+        assert next_sent_at == failed_at[0] + timedelta(seconds=30)
+
+    @pytest.mark.scenario("MKT-R26.4")
+    def test_fetches_all_stocks_when_redis_is_down(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        down = Redis(port=1)
+        monkeypatch.setattr(viewed_stocks, "_redis", down)
+
+        def reply(request: _SentRequest) -> urllib3.HTTPResponse:
+            return make_realtime_response(
+                [
+                    _make_realtime_quote(symbol, y="100", z="101")
+                    for symbol in request.symbols
+                ]
+            )
+
+        with patch(
+            "main.market.cache.IntradayPricesCacheManager.delete_many",
+            side_effect=lambda _ids: down.ping(),
+        ):
+            sent = _run_realtime_command(
+                taipei_time(_TRADING_DATE, 10),
+                taipei_time(_TRADING_DATE, 10, 1),
+                reply,
+                viewed=["2330"],
+            )
+
+        requested = [request.symbols - {"t00", "o00"} for request in sent]
+        assert [len(symbols) for symbols in requested] == [50] * 30
+        fetched = set[str]().union(*requested)
+        # No stock is fetched twice, so the requests count as successes though the cache
+        # cannot be deleted.
+        assert len(fetched) == 1500
+        assert (
+            set(Security.objects.filter(price=101.0).values_list("pk", flat=True))
+            == fetched
+        )
+
+    def test_reads_redis_once_a_minute_while_it_is_down(self) -> None:
+        """
+        Each read of a Redis that does not answer takes 10 seconds, in which no request
+        is sent.
+        """
+        with patch(
+            "main.market.services.realtime_quotes.get_viewed_stock_ids",
+            side_effect=RedisTimeoutError,
+        ) as read:
+            _run_realtime_command(
+                taipei_time(_TRADING_DATE, 10), taipei_time(_TRADING_DATE, 10, 3)
+            )
+
+        # Once at each of the three minutes, and before the summary at the end.
+        assert read.call_count == 4
+
+    @pytest.mark.scenario("MKT-R26.7")
+    def test_a_stock_twse_leaves_out_waits_for_the_others(self) -> None:
+        sent = _run_realtime_command(
+            taipei_time(_TRADING_DATE, 10), taipei_time(_TRADING_DATE, 10, 3)
+        )
+
+        first, second = [
+            index for index, request in enumerate(sent) if "6251" in request.symbols
+        ][:2]
+        between = set[str]().union(
+            *(request.symbols for request in sent[first + 1 : second + 1])
+        )
+        assert first == 0
+        assert len((sent[first].symbols | between) - {"t00", "o00"}) == 2000
+
+    def test_more_than_50_viewed_stocks_take_turns(self) -> None:
+        # The last ones, which the requests for all stocks do not reach.
+        viewed = [str(number) for number in range(2900, 3000)]
+
+        sent = _run_realtime_command(
+            taipei_time(_TRADING_DATE, 10),
+            taipei_time(_TRADING_DATE, 10, 0, 16),
+            viewed=viewed,
+        )
+
+        first, second, third, fourth = (
+            request.symbols - {"t00", "o00"} for request in sent[::2]
+        )
+        assert first | second == set(viewed)
+        assert (third, fourth) == (first, second)
 
 
 @pytest.mark.django_db
@@ -644,141 +1046,3 @@ class TestGetIntradayFiveMinuteSlot:
         moment = datetime.combine(date(2023, 12, 1), fetched_at, tzinfo=TAIPEI)
 
         assert _get_intraday_five_minute_slot(moment) == expected
-
-
-@pytest.mark.django_db
-class TestBulkStoreSecurityPricePerMinute:
-    @pytest.fixture
-    def security(self) -> Security:
-        return Security.objects.create(
-            id="2330", name="台積電", market=Market.TSE, business="半導體"
-        )
-
-    @patch("main.market.cache.IntradayPricesCacheManager.delete_many")
-    def test_bulk_store_security_price_per_minute_upserts_same_day_and_invalidates_cache(
-        self, mock_delete_cache: Mock, security: Security
-    ) -> None:
-        test_date = date(2023, 12, 1)
-
-        _bulk_store_security_price_per_minute(
-            [
-                StockPricePerMinute(
-                    security_id=security.pk,
-                    date=test_date,
-                    number=90,
-                    price=600.0,
-                    fluct_price=5.0,
-                )
-            ]
-        )
-
-        record = StockPricePerMinute.objects.get(
-            security=security, date=test_date, number=90
-        )
-        assert record.price == 600.0
-        assert record.fluct_price == 5.0
-
-        _bulk_store_security_price_per_minute(
-            [
-                StockPricePerMinute(
-                    security_id=security.pk,
-                    date=test_date,
-                    number=90,
-                    price=605.0,
-                    fluct_price=10.0,
-                )
-            ]
-        )
-
-        record.refresh_from_db()
-        assert record.price == 605.0
-        assert record.fluct_price == 10.0
-        assert StockPricePerMinute.objects.count() == 1
-        assert mock_delete_cache.call_count == 2
-        mock_delete_cache.assert_called_with([security.pk])
-
-    @pytest.mark.scenario("MKT-R7.1")
-    @patch("main.market.cache.IntradayPricesCacheManager.delete_many")
-    def test_bulk_store_security_price_per_minute_deletes_stale_date_and_cache(
-        self, mock_delete_cache: Mock, security: Security
-    ) -> None:
-        previous_date = date(2023, 11, 30)
-        trading_date = date(2023, 12, 1)
-        StockPricePerMinute.objects.create(
-            security=security,
-            date=previous_date,
-            number=90,
-            price=590.0,
-            fluct_price=3.0,
-        )
-
-        _bulk_store_security_price_per_minute(
-            [
-                StockPricePerMinute(
-                    security_id=security.pk,
-                    date=trading_date,
-                    number=90,
-                    price=600.0,
-                    fluct_price=5.0,
-                )
-            ]
-        )
-
-        assert not StockPricePerMinute.objects.filter(date=previous_date).exists()
-        record = StockPricePerMinute.objects.get(
-            security=security, date=trading_date, number=90
-        )
-        assert record.price == 600.0
-        mock_delete_cache.assert_called_once_with([security.pk])
-
-    @pytest.mark.scenario("MKT-R7.1")
-    @patch("main.market.cache.IntradayPricesCacheManager.delete_many")
-    def test_bulk_store_security_price_per_minute_deletes_stale_dates_in_bulk(
-        self, mock_delete_cache: Mock
-    ) -> None:
-        previous_date = date(2023, 11, 30)
-        trading_date = date(2023, 12, 1)
-        securities = [
-            Security.objects.create(
-                id="2330", name="台積電", market=Market.TSE, business="半導體"
-            ),
-            Security.objects.create(
-                id="2317", name="鴻海", market=Market.TSE, business="電子"
-            ),
-        ]
-        for security in securities:
-            StockPricePerMinute.objects.create(
-                security=security,
-                date=previous_date,
-                number=90,
-                price=100.0,
-                fluct_price=1.0,
-            )
-
-        _bulk_store_security_price_per_minute(
-            [
-                StockPricePerMinute(
-                    security_id=security.pk,
-                    date=trading_date,
-                    number=90,
-                    price=200.0,
-                    fluct_price=2.0,
-                )
-                for security in securities
-            ]
-        )
-
-        assert StockPricePerMinute.objects.filter(date=previous_date).count() == 0
-        assert StockPricePerMinute.objects.filter(date=trading_date).count() == 2
-        mock_delete_cache.assert_called_once()
-        assert set(mock_delete_cache.call_args[0][0]) == {
-            security.pk for security in securities
-        }
-
-    @patch("main.market.cache.IntradayPricesCacheManager.delete_many")
-    def test_bulk_store_security_price_per_minute_skips_empty_batch(
-        self, mock_delete_cache: Mock
-    ) -> None:
-        _bulk_store_security_price_per_minute([])
-
-        mock_delete_cache.assert_not_called()

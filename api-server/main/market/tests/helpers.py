@@ -3,12 +3,14 @@ import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import date, datetime, time
+from http import HTTPStatus
 from itertools import groupby
 from typing import Any, NamedTuple
 from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import requests
+import urllib3
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
 
@@ -55,33 +57,38 @@ def make_json_response(payload: dict) -> Mock:
     return response
 
 
-def make_realtime_response(quotes: list[dict]) -> Mock:
-    return make_json_response({"rtcode": "0000", "msgArray": quotes})
+def make_realtime_response(quotes: list[dict]) -> urllib3.HTTPResponse:
+    body = json.dumps({"rtcode": "0000", "msgArray": quotes}).encode()
+    return urllib3.HTTPResponse(body, status=HTTPStatus.OK)
 
 
 def fetch_realtime_at(
     moment: datetime, quotes: list[dict], fetcher: RealtimeQuoteFetcher | None = None
 ) -> Mock:
     """
-    Sends one request for each batch at `moment`; pass `fetcher` to keep what an
+    Sends one request for every stock at `moment`; pass `fetcher` to keep what an
     earlier call wrote, as one run of the command does.
     """
     with (
-        patch("requests.get", return_value=make_realtime_response(quotes)) as get,
+        patch(
+            "urllib3.PoolManager.request", return_value=make_realtime_response(quotes)
+        ) as request,
         patch("main.market.services.realtime_quotes.IntradayPricesCacheManager"),
     ):
         fetcher = fetcher or RealtimeQuoteFetcher()
-        for batch_index in range(len(fetcher.batches)):
-            fetcher.store(batch_index, moment, fetcher.request(batch_index))
-    return get
+        fetcher.store(moment, fetcher.request(fetcher.stock_id_to_symbol))
+    return request
 
 
-def get_requested_realtime_symbols(get: Mock) -> set[str]:
-    prefix = ThirdPartyApi.realtime["stock"]
+def parse_realtime_symbols(url: str) -> list[str]:
+    return url.removeprefix(ThirdPartyApi.realtime["stock"]).split("|")
+
+
+def get_requested_realtime_symbols(request: Mock) -> set[str]:
     return {
         symbol
-        for call in get.call_args_list
-        for symbol in call.args[0].removeprefix(prefix).split("|")
+        for call in request.call_args_list
+        for symbol in parse_realtime_symbols(call.args[1])
     }
 
 
