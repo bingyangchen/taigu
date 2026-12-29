@@ -37,6 +37,12 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 
 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。
 
+在 iOS 上，欄位要在瀏覽器處理完 click event 之前取得焦點，螢幕鍵盤才會彈出（在 iOS 26.2 模擬器的 Safari 實測）。React Router 的 `navigate` 預設等瀏覽器處理完 click event 才畫出新頁面，所以按鈕的處理程式要開啟會自動讓欄位取得焦點的頁面時（例如搜尋頁），呼叫 `navigate` 要傳 `flushSync: true`，讓新頁面在瀏覽器處理 click event 時就畫出來。
+
+會先播漣漪的列（例如設定頁的「問題回報」）就算傳了 `flushSync: true`，螢幕鍵盤也不會彈出，因為前端等漣漪播完才換頁，那時瀏覽器早就處理完 click event 了。
+
+模擬器預設接了實體鍵盤，這時就算欄位在瀏覽器處理完 click event 之後才取得焦點，螢幕鍵盤還是會彈出，所以用模擬器檢查之前，要先中斷實體鍵盤的連線。
+
 ## 確認視窗與上一頁
 
 視窗（`Modal`）與 bottom sheet 開啟時，前端會在瀏覽紀錄加上一筆，讓使用者按上一頁時不會離開頁面。使用者按上一頁時，前端會執行視窗取消按鈕的動作；如果開著的是 bottom sheet，則和使用者點它外面的地方一樣處理。如果視窗或 bottom sheet 沒有因此關閉（例如編輯器先顯示「捨棄變更？」），前端就再加一筆，讓使用者再按一次上一頁時也不會離開頁面。
