@@ -1,5 +1,4 @@
 import logging
-from calendar import SATURDAY
 from dataclasses import dataclass
 from datetime import date, timedelta
 from time import sleep
@@ -99,8 +98,7 @@ def correct_securities_history(since: date) -> list[date]:
         raise ValueError(f"{since} is not within the retention period of daily closes")
 
     logger.info("Correcting the daily closes from %s to %s.", since, today)
-    days = [since + timedelta(days=n) for n in range((today - since).days + 1)]
-    pending_days = [day for day in days if day.weekday() < SATURDAY]
+    pending_days = [since + timedelta(days=n) for n in range((today - since).days + 1)]
     # In a year of dates, a few requests fail once and succeed when sent again (seen
     # on the TPEx website).
     for _ in range(_CORRECTION_ATTEMPTS):

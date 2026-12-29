@@ -336,17 +336,15 @@ class TestCorrectSecuritiesHistory:
         ]
 
     @patch("requests.get")
-    def test_keeps_the_closes_of_a_closed_date_and_skips_weekends(
-        self, mock_get: Mock, _mock_localdate: Mock, mock_sleep: Mock
+    def test_keeps_the_closes_of_a_closed_date(
+        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
         self._store_close("2330", _MONDAY, 1435.0, quantity=0)
         mock_get.side_effect = self._serve({})
 
-        assert correct_securities_history(date(2026, 10, 17)) == []
+        assert correct_securities_history(_MONDAY) == []
 
         assert self._get_closes() == [("2330", _MONDAY, 1435.0, 0)]
-        assert mock_get.call_count == 6
-        assert mock_sleep.call_count == 3
 
     @patch("requests.get")
     def test_corrects_the_price_of_securities_last_quoted_on_the_date(
