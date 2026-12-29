@@ -4,16 +4,16 @@ import { beforeEach, onTestFinished } from "vitest";
 
 /**
  * Fails every test that prints a warning: a `console.error`, a `console.warn`, or an
- * error of jsdom's, such as a call to an API it does not implement. A test that expects
- * one mocks the console method, as `vi.spyOn(console, "error").mockImplementation(…)`.
+ * error of jsdom's, such as a call to an API it does not implement. README.md in this
+ * folder says what to do when a test fails this way.
  */
 export function failOnWarnings(): void {
   let warnings: string[] = [];
   for (const level of ["error", "warn"] as const) {
     const print = console[level];
     console[level] = (...args: unknown[]) => {
-      warnings.push(args.map(String).join(" "));
       print(...args);
+      warnings.push(args.map(String).join(" "));
     };
   }
 
