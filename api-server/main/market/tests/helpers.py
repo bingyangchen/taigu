@@ -34,18 +34,23 @@ def received_at(moment: datetime) -> Iterator[None]:
         yield
 
 
-def make_realtime_quote(security_id: str, day: date, **fields: str) -> dict:
-    return {
+def make_realtime_quote(
+    security_id: str, day: date, last_traded_price: str | None = None, **fields: str
+) -> dict:
+    """The price of the latest match, `z`, is by default also the last traded price."""
+    last_traded_price = last_traded_price or fields.get("z")
+    quote: dict = {
         "c": security_id,
         "d": day.strftime("%Y%m%d"),
-        "v": "1000",
+        "v": "1000" if last_traded_price else "0",
         "y": "-",
         "z": "-",
         "a": "-",
         "b": "-",
-        "u": "-",
-        "w": "-",
     } | fields
+    if last_traded_price:
+        quote["trade"] = {"z": last_traded_price}
+    return quote
 
 
 def make_quote_time(moment: datetime) -> str:

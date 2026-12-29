@@ -1,10 +1,12 @@
 import logging
+from calendar import SATURDAY
 from dataclasses import dataclass
 from datetime import date, timedelta
 from time import sleep
 from typing import NamedTuple
 
 import requests
+from django.db import transaction
 from django.utils import timezone
 from requests import RequestException
 
@@ -19,6 +21,7 @@ from main.market.services.market_index_history import update_market_indices_hist
 logger = logging.getLogger(__name__)
 
 _HISTORY_RETENTION = timedelta(days=365)
+_CORRECTION_ATTEMPTS = 3
 
 
 @dataclass(frozen=True)
@@ -63,7 +66,7 @@ def update_securities_history() -> None:
             quantity=security.quantity,
             close_price=security.price,
         )
-        for security in Security.objects.filter(quote_date=today)
+        for security in Security.objects.filter(quote_date=today, quantity__gt=0)
     ]
     History.objects.bulk_create(
         to_create_batch,
@@ -86,112 +89,116 @@ def update_securities_history() -> None:
     update_market_indices_history()
 
 
-def backfill_all_securities_history() -> list[tuple[str, date]]:
+def correct_securities_history(since: date) -> list[date]:
+    """
+    Returns the dates left as they were, because the closes of a market could not be
+    fetched or are not published yet.
+    """
     today = timezone.localdate()
-    since = today - _HISTORY_RETENTION
-    market_to_ids = {
-        market: set(Security.objects.filter(market=market).values_list("pk", flat=True))
-        for market in Market.ALL
+    if not today - _HISTORY_RETENTION <= since <= today:
+        raise ValueError(f"{since} is not within the retention period of daily closes")
+
+    logger.info("Correcting the daily closes from %s to %s.", since, today)
+    days = [since + timedelta(days=n) for n in range((today - since).days + 1)]
+    pending_days = [day for day in days if day.weekday() < SATURDAY]
+    # In a year of dates, a few requests fail once and succeed when sent again (seen
+    # on the TPEx website).
+    for _ in range(_CORRECTION_ATTEMPTS):
+        pending_days = [day for day in pending_days if not _correct_daily_closes(day)]
+    return pending_days
+
+
+def _correct_daily_closes(day: date) -> bool:
+    id_to_quote = _fetch_published_quotes(day)
+    # Once for both requests, because each market has its own rate limit.
+    sleep(PAST_DATA_REQUEST_INTERVAL_SECONDS)
+    if id_to_quote is None:
+        return False
+    if id_to_quote:
+        _replace_daily_closes(day, id_to_quote)
+    return True
+
+
+def _fetch_published_quotes(day: date) -> dict[str, _DailyQuote] | None:
+    """
+    Returns the quotes of both markets, which are empty for a closed date, or None
+    when those of a market are missing.
+    """
+    try:
+        market_to_quotes = {
+            market: _fetch_daily_quotes(market, day) for market in Market.ALL
+        }
+    # Only a failed request is left for a rerun; a response in an unknown format
+    # raises, because a rerun cannot fix it.
+    except RequestException as e:
+        logger.error("Failed to fetch the closes of %s: %r", day, e)
+        return None
+
+    if any(market_to_quotes.values()) and not all(market_to_quotes.values()):
+        logger.error("Only one market has published its closes of %s.", day)
+        return None
+
+    return {
+        security_id: quote
+        for id_to_quote in market_to_quotes.values()
+        for security_id, quote in id_to_quote.items()
     }
 
-    logger.info("Backfilling the daily closes from %s.", since)
-    stored_count = 0
-    failures: list[tuple[str, date]] = []
-    day = since
-    while day < today:
-        for market in Market.ALL:
-            if History.objects.filter(
-                security__market=market, frequency=Frequency.DAILY, date=day
-            ).exists():
-                continue
 
-            try:
-                id_to_quote = _fetch_daily_quotes(market, day)
-            # Only a failed request is left for a rerun; a response in an unknown
-            # format raises, because a rerun cannot fix it.
-            except RequestException as e:
-                logger.error("<%s> %s %s: %s", type(e).__name__, market, day, e)
-                failures.append((market, day))
-                continue
-            finally:
-                sleep(PAST_DATA_REQUEST_INTERVAL_SECONDS)
-
-            stored_count += len(
-                _store_daily_closes(day, id_to_quote, market_to_ids[market])
-            )
-        day += timedelta(days=1)
+def _replace_daily_closes(day: date, id_to_quote: dict[str, _DailyQuote]) -> None:
+    security_ids = set(
+        Security.objects.filter(pk__in=id_to_quote).values_list("pk", flat=True)
+    )
+    with transaction.atomic():
+        closes = History.objects.filter(frequency=Frequency.DAILY, date=day)
+        id_to_old_close = dict(closes.values_list("security_id", "close_price"))
+        History.objects.bulk_create(
+            [
+                History(
+                    security_id=security_id,
+                    frequency=Frequency.DAILY,
+                    date=day,
+                    quantity=id_to_quote[security_id].quantity,
+                    close_price=id_to_quote[security_id].close_price,
+                )
+                for security_id in security_ids
+            ],
+            update_conflicts=True,
+            update_fields=["quantity", "close_price"],
+            unique_fields=["security_id", "frequency", "date"],
+        )
+        deleted_count, _ = closes.filter(quantity=0).delete()
+        last_price_count = _correct_last_prices(day, id_to_quote)
     logger.info(
-        "Backfilled %d daily closes; %d requests failed.", stored_count, len(failures)
-    )
-    return failures
-
-
-def backfill_securities_history(security_ids: set[str]) -> list[tuple[str, date]]:
-    today = timezone.localdate()
-    since = today - _HISTORY_RETENTION
-    stored = set(
-        History.objects.filter(
-            security_id__in=security_ids, frequency=Frequency.DAILY, date__gte=since
-        ).values_list("security_id", "date")
+        "Closes of %s: %d corrected, %d added, %d deleted; %d last prices corrected.",
+        day,
+        sum(
+            id_to_old_close[security_id] != id_to_quote[security_id].close_price
+            for security_id in security_ids & id_to_old_close.keys()
+        ),
+        len(security_ids - id_to_old_close.keys()),
+        deleted_count,
+        last_price_count,
     )
 
-    logger.info(
-        "Backfilling the daily closes of %s from %s.", sorted(security_ids), since
-    )
-    stored_count = 0
-    failures: list[tuple[str, date]] = []
-    day = since
-    while day < today:
-        missing_ids = {
-            security_id
-            for security_id in security_ids
-            if (security_id, day) not in stored
-        }
 
-        # Either market may quote a security on a date, such as one that moved from
-        # the OTC market to the listed market.
-        for market in Market.ALL:
-            if not missing_ids:
-                break
+def _correct_last_prices(day: date, id_to_quote: dict[str, _DailyQuote]) -> int:
+    corrected_count = 0
+    for security_id, price, fluct_price in Security.objects.filter(
+        quote_date=day, pk__in=id_to_quote
+    ).values_list("pk", "price", "fluct_price"):
+        close_price = id_to_quote[security_id].close_price
+        if price == close_price:
+            continue
 
-            try:
-                id_to_quote = _fetch_daily_quotes(market, day)
-            # Left for a rerun, as in backfill_all_securities_history.
-            except RequestException as e:
-                logger.error("<%s> %s %s: %s", type(e).__name__, market, day, e)
-                failures.append((market, day))
-                continue
-            finally:
-                sleep(PAST_DATA_REQUEST_INTERVAL_SECONDS)
-
-            stored_ids = _store_daily_closes(day, id_to_quote, missing_ids)
-            stored_count += len(stored_ids)
-            missing_ids -= stored_ids
-        day += timedelta(days=1)
-    logger.info(
-        "Backfilled %d daily closes; %d requests failed.", stored_count, len(failures)
-    )
-    return failures
-
-
-def _store_daily_closes(
-    day: date, id_to_quote: dict[str, _DailyQuote], security_ids: set[str]
-) -> set[str]:
-    stored_ids = security_ids & id_to_quote.keys()
-    History.objects.bulk_create(
-        [
-            History(
-                security_id=security_id,
-                frequency=Frequency.DAILY,
-                date=day,
-                quantity=id_to_quote[security_id].quantity,
-                close_price=id_to_quote[security_id].close_price,
-            )
-            for security_id in stored_ids
-        ],
-        ignore_conflicts=True,
-    )
-    return stored_ids
+        # The UPDATE itself checks that no newer quote has arrived. See "Scheduler
+        # 執行的 Cron Job" in docs/specs/architecture/deployment.md.
+        corrected_count += Security.objects.filter(
+            pk=security_id, quote_date=day, price=price
+        ).update(
+            price=close_price, fluct_price=round(fluct_price + close_price - price, 2)
+        )
+    return corrected_count
 
 
 def _fetch_daily_quotes(market: str, day: date) -> dict[str, _DailyQuote]:

@@ -1,11 +1,12 @@
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import Mock, patch
 
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from requests import JSONDecodeError, ReadTimeout
+from django.db import connection
+from requests import ReadTimeout
 
 from main.market import Frequency, Market, ThirdPartyApi
 from main.market.models import (
@@ -15,8 +16,7 @@ from main.market.models import (
     Security,
 )
 from main.market.services.securities_history import (
-    backfill_all_securities_history,
-    backfill_securities_history,
+    correct_securities_history,
     update_securities_history,
 )
 from main.market.tests.helpers import TWSE_CLOSED_RESPONSE, make_json_response
@@ -90,6 +90,24 @@ class TestUpdateSecuritiesHistory:
             ("2330", _TRADING_DATE)
         ]
 
+    @pytest.mark.scenario("MKT-R8.2")
+    @patch("django.utils.timezone.localdate", return_value=_TRADING_DATE)
+    def test_writes_no_close_of_a_security_that_did_not_trade(
+        self, _mock_localdate: Mock
+    ) -> None:
+        Security.objects.create(
+            id="6236",
+            market=Market.OTC,
+            quote_date=_TRADING_DATE,
+            quantity=0,
+            price=13.0,
+            fluct_price=0.0,
+        )
+
+        update_securities_history()
+
+        assert not History.objects.exists()
+
     @pytest.mark.scenario("MKT-R9.1")
     @patch("django.utils.timezone.localdate", return_value=date(2026, 10, 21))
     def test_deletes_closes_older_than_365_days(self, _mock_localdate: Mock) -> None:
@@ -116,6 +134,21 @@ class TestUpdateSecuritiesHistory:
         ).exists()
 
 
+def _make_tse_quotes_response(rows: list[list[str]]) -> Mock:
+    return make_json_response(
+        {
+            "stat": "OK",
+            "tables": [
+                {"fields": ["指數", "收盤指數"], "data": [["加權", "23,000"]]},
+                {
+                    "fields": ["證券代號", "證券名稱", "成交股數", "收盤價"],
+                    "data": rows,
+                },
+            ],
+        }
+    )
+
+
 def _make_otc_quotes_response(rows: list[list[str]]) -> Mock:
     return make_json_response(
         {
@@ -125,107 +158,265 @@ def _make_otc_quotes_response(rows: list[list[str]]) -> Mock:
     )
 
 
+_MONDAY = date(2026, 10, 19)
+_TUESDAY = date(2026, 10, 20)
+_WEDNESDAY = date(2026, 10, 21)
+
+_2330_ON_TSE = ["2330", "台積電", "26,130,506", "1,440.00"]
+_6488_ON_OTC = ["6488 ", "環球晶", "376.00", "1,761,566"]
+
+
 @pytest.mark.django_db
 @patch("main.market.services.securities_history.sleep")
-@patch("django.utils.timezone.localdate", return_value=date(2026, 10, 21))
-@patch("main.market.services.securities_history._HISTORY_RETENTION", timedelta(days=2))
-class TestBackfillAllSecuritiesHistory:
+@patch("django.utils.timezone.localdate", return_value=_WEDNESDAY)
+class TestCorrectSecuritiesHistory:
     @pytest.fixture(autouse=True)
     def securities(self) -> None:
         Security.objects.create(id="2330", market=Market.TSE)
-        Security.objects.create(id="2317", market=Market.TSE)
         Security.objects.create(id="6488", market=Market.OTC)
 
+    @staticmethod
+    def _serve(
+        responses: dict[tuple[str, date], Mock | Exception],
+    ) -> Callable[..., Mock]:
+        """Answers as on a closed date for the markets and dates not given."""
+
+        def get(url: str, params: dict, timeout: int) -> Mock:
+            is_tse = url == ThirdPartyApi.daily_quotes_by_date[Market.TSE]
+            day = datetime.strptime(
+                params["date"], "%Y%m%d" if is_tse else "%Y/%m/%d"
+            ).date()
+            response = responses.get((Market.TSE if is_tse else Market.OTC, day))
+            if isinstance(response, Exception):
+                raise response
+            if response is not None:
+                return response
+            return (
+                make_json_response(TWSE_CLOSED_RESPONSE)
+                if is_tse
+                else _make_otc_quotes_response([])
+            )
+
+        return get
+
+    @staticmethod
+    def _store_close(
+        security_id: str, day: date, close_price: float, quantity: int = 1000
+    ) -> None:
+        History.objects.create(
+            security_id=security_id,
+            frequency=Frequency.DAILY,
+            date=day,
+            quantity=quantity,
+            close_price=close_price,
+        )
+
+    @staticmethod
+    def _get_closes() -> list[tuple]:
+        return sorted(
+            History.objects.values_list(
+                "security_id", "date", "close_price", "quantity"
+            )
+        )
+
     @patch("requests.get")
-    def test_fills_in_missing_closes(
-        self, mock_get: Mock, _mock_localdate: Mock, mock_sleep: Mock
+    def test_makes_the_closes_since_a_date_the_published_ones(
+        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
+    ) -> None:
+        Security.objects.create(id="6236", market=Market.OTC)
+        self._store_close("2330", _MONDAY, 1.0)
+        self._store_close("2330", _TUESDAY, 1435.0)
+        self._store_close("6236", _TUESDAY, 11.7, quantity=0)
+        mock_get.side_effect = self._serve(
+            {
+                (Market.TSE, _TUESDAY): _make_tse_quotes_response(
+                    [_2330_ON_TSE, ["0050", "元大台灣50", "68,386", "62.35"]]
+                ),
+                (Market.OTC, _TUESDAY): _make_otc_quotes_response(
+                    [_6488_ON_OTC, ["6236", "中湛", " ---", "0"]]
+                ),
+            }
+        )
+
+        assert correct_securities_history(_TUESDAY) == []
+
+        assert self._get_closes() == [
+            ("2330", _MONDAY, 1.0, 1000),
+            ("2330", _TUESDAY, 1440.0, 26130506),
+            ("6488", _TUESDAY, 376.0, 1761566),
+        ]
+
+    @patch("requests.get")
+    def test_takes_a_close_from_the_market_that_published_it(
+        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
+    ) -> None:
+        """A security that moved to the listed market has older closes in TPEx's."""
+        Security.objects.create(id="6589", market=Market.TSE)
+        mock_get.side_effect = self._serve(
+            {
+                (Market.TSE, _MONDAY): _make_tse_quotes_response([_2330_ON_TSE]),
+                (Market.OTC, _MONDAY): _make_otc_quotes_response(
+                    [["6589", "台康生技", "55.00", "2,000"]]
+                ),
+                (Market.TSE, _TUESDAY): _make_tse_quotes_response(
+                    [["6589", "台康生技", "1,000", "60.00"]]
+                ),
+                (Market.OTC, _TUESDAY): _make_otc_quotes_response([_6488_ON_OTC]),
+            }
+        )
+
+        assert correct_securities_history(_MONDAY) == []
+
+        assert [close for close in self._get_closes() if close[0] == "6589"] == [
+            ("6589", _MONDAY, 55.0, 2000),
+            ("6589", _TUESDAY, 60.0, 1000),
+        ]
+
+    @pytest.mark.parametrize(
+        "otc_response", [ReadTimeout(), _make_otc_quotes_response([])]
+    )
+    @patch("requests.get")
+    def test_leaves_a_date_as_it_was_when_a_market_is_missing(
+        self,
+        mock_get: Mock,
+        _mock_localdate: Mock,
+        _mock_sleep: Mock,
+        otc_response: Mock | Exception,
     ) -> None:
         """
-        Only the missing closes are fetched, so a rerun is cheap and never
-        replaces a close the daily cron job stored.
+        Without the closes of one market, its securities look as if they had not
+        traded, and their stored closes would be deleted.
         """
-        History.objects.create(
-            security_id="2330",
-            frequency=Frequency.DAILY,
-            date=date(2026, 10, 19),
-            quantity=1,
-            close_price=1.0,
+        self._store_close("2330", _MONDAY, 1435.0)
+        self._store_close("6488", _MONDAY, 375.0, quantity=0)
+        mock_get.side_effect = self._serve(
+            {
+                (Market.TSE, _MONDAY): _make_tse_quotes_response([_2330_ON_TSE]),
+                (Market.OTC, _MONDAY): otc_response,
+                (Market.TSE, _TUESDAY): _make_tse_quotes_response([_2330_ON_TSE]),
+                (Market.OTC, _TUESDAY): _make_otc_quotes_response([_6488_ON_OTC]),
+            }
         )
-        date_to_response = {
-            "20261020": make_json_response(
-                {
-                    "stat": "OK",
-                    "tables": [
-                        {"fields": ["指數", "收盤指數"], "data": [["加權", "23,000"]]},
-                        {
-                            "fields": ["證券代號", "證券名稱", "成交股數", "收盤價"],
-                            "data": [
-                                ["2330", "台積電", "26,130,506", "1,440.00"],
-                                ["2317", "鴻海", "0", "--"],
-                                ["0050", "元大台灣50", "68,386", "62.35"],
-                            ],
-                        },
-                    ],
-                }
-            ),
-            "2026/10/19": _make_otc_quotes_response([]),
-            "2026/10/20": _make_otc_quotes_response(
-                [["6488 ", "環球晶", "376.00", "1,761,566"]]
-            ),
-        }
-        mock_get.side_effect = lambda _url, params, timeout: date_to_response[
-            params["date"]
+
+        assert correct_securities_history(_MONDAY) == [_MONDAY]
+
+        assert self._get_closes() == [
+            ("2330", _MONDAY, 1435.0, 1000),
+            ("2330", _TUESDAY, 1440.0, 26130506),
+            ("6488", _MONDAY, 375.0, 0),
+            ("6488", _TUESDAY, 376.0, 1761566),
         ]
 
-        assert backfill_all_securities_history() == []
+    @patch("requests.get")
+    def test_retries_a_date_whose_request_failed(
+        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
+    ) -> None:
+        serve = self._serve(
+            {
+                (Market.TSE, _TUESDAY): _make_tse_quotes_response([_2330_ON_TSE]),
+                (Market.OTC, _TUESDAY): _make_otc_quotes_response([_6488_ON_OTC]),
+            }
+        )
+        has_failed = False
 
-        assert sorted(
-            History.objects.values_list(
-                "security_id", "date", "quantity", "close_price"
-            )
-        ) == [
-            ("2330", date(2026, 10, 19), 1, 1.0),
-            ("2330", date(2026, 10, 20), 26130506, 1440.0),
-            ("6488", date(2026, 10, 20), 1761566, 376.0),
+        def fail_once(url: str, params: dict, timeout: int) -> Mock:
+            nonlocal has_failed
+            if not has_failed:
+                has_failed = True
+                raise ReadTimeout
+            return serve(url, params, timeout)
+
+        mock_get.side_effect = fail_once
+
+        assert correct_securities_history(_TUESDAY) == []
+
+        assert self._get_closes() == [
+            ("2330", _TUESDAY, 1440.0, 26130506),
+            ("6488", _TUESDAY, 376.0, 1761566),
         ]
-        assert mock_get.call_count == 3
+
+    @patch("requests.get")
+    def test_keeps_the_closes_of_a_closed_date_and_skips_weekends(
+        self, mock_get: Mock, _mock_localdate: Mock, mock_sleep: Mock
+    ) -> None:
+        self._store_close("2330", _MONDAY, 1435.0, quantity=0)
+        mock_get.side_effect = self._serve({})
+
+        assert correct_securities_history(date(2026, 10, 17)) == []
+
+        assert self._get_closes() == [("2330", _MONDAY, 1435.0, 0)]
+        assert mock_get.call_count == 6
         assert mock_sleep.call_count == 3
 
     @patch("requests.get")
-    def test_treats_a_date_twse_has_no_data_for_as_closed(
+    def test_corrects_the_price_of_securities_last_quoted_on_the_date(
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
-        mock_get.side_effect = [
-            make_json_response(TWSE_CLOSED_RESPONSE),
-            _make_otc_quotes_response([]),
-        ] * 2
+        """
+        A delisted security gets no newer quote, so its price would stay wrong. The
+        price of a security quoted since then must not go back to an old close.
+        """
+        for security_id, quote_date in (("2314", _TUESDAY), ("2330", _WEDNESDAY)):
+            Security.objects.update_or_create(
+                id=security_id,
+                defaults={
+                    "market": Market.TSE,
+                    "quote_date": quote_date,
+                    "quantity": 1000,
+                    "price": 2.15,
+                    "fluct_price": -0.05,
+                },
+            )
+        mock_get.side_effect = self._serve(
+            {
+                (Market.TSE, _TUESDAY): _make_tse_quotes_response(
+                    [["2314", "台揚", "2,106,000", "2.10"], _2330_ON_TSE]
+                ),
+                (Market.OTC, _TUESDAY): _make_otc_quotes_response([_6488_ON_OTC]),
+            }
+        )
 
-        assert backfill_all_securities_history() == []
+        assert correct_securities_history(_TUESDAY) == []
 
-        assert not History.objects.exists()
+        assert list(
+            Security.objects.filter(pk__in=("2314", "2330"))
+            .order_by("pk")
+            .values_list("pk", "price", "fluct_price")
+        ) == [("2314", 2.1, -0.1), ("2330", 2.15, -0.05)]
 
     @patch("requests.get")
-    def test_reports_failed_requests_and_keeps_going(
+    def test_does_not_overwrite_a_quote_that_arrives_meanwhile(
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
-        """
-        A rerun fills in what failed, so one failed request must not stop the
-        rest of the year from being fetched.
-        """
-        not_json = Mock()
-        not_json.json.side_effect = JSONDecodeError("Expecting value", "", 0)
-        otc_quotes = _make_otc_quotes_response([["6488", "環球晶", "376.00", "1,000"]])
-        mock_get.side_effect = [ReadTimeout(), otc_quotes, not_json, otc_quotes]
+        """The scheduler keeps writing realtime quotes while the command runs."""
+        Security.objects.filter(pk="2330").update(
+            quote_date=_TUESDAY, quantity=1000, price=1435.0, fluct_price=5.0
+        )
+        mock_get.side_effect = self._serve(
+            {
+                (Market.TSE, _TUESDAY): _make_tse_quotes_response([_2330_ON_TSE]),
+                (Market.OTC, _TUESDAY): _make_otc_quotes_response([_6488_ON_OTC]),
+            }
+        )
+        has_newer_quote_arrived = False
 
-        assert backfill_all_securities_history() == [
-            (Market.TSE, date(2026, 10, 19)),
-            (Market.TSE, date(2026, 10, 20)),
-        ]
+        def write_newer_quote_before_update(
+            execute: Callable, sql: str, params: object, many: bool, context: dict
+        ) -> object:
+            nonlocal has_newer_quote_arrived
+            if sql.startswith('UPDATE "security"') and not has_newer_quote_arrived:
+                has_newer_quote_arrived = True
+                Security.objects.filter(pk="2330").update(
+                    quote_date=_WEDNESDAY, price=1450.0, fluct_price=10.0
+                )
+            return execute(sql, params, many, context)
 
-        assert sorted(History.objects.values_list("security_id", "date")) == [
-            ("6488", date(2026, 10, 19)),
-            ("6488", date(2026, 10, 20)),
-        ]
+        with connection.execute_wrapper(write_newer_quote_before_update):
+            correct_securities_history(_TUESDAY)
+
+        assert has_newer_quote_arrived
+        security = Security.objects.get(pk="2330")
+        assert (security.price, security.fluct_price) == (1450.0, 10.0)
 
     @pytest.mark.parametrize(
         "payload",
@@ -239,150 +430,36 @@ class TestBackfillAllSecuritiesHistory:
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock, payload: dict
     ) -> None:
         """
-        A rerun cannot fix a changed format, so the backfill stops instead of
+        A rerun cannot fix a changed format, so the command stops instead of
         logging the same failure for every date.
         """
         mock_get.return_value = make_json_response(payload)
 
         with pytest.raises(ValueError, match=r"Unexpected response|No table"):
-            backfill_all_securities_history()
+            correct_securities_history(_MONDAY)
 
-
-def _make_tse_quotes_response(rows: list[list[str]]) -> Mock:
-    return make_json_response(
-        {
-            "stat": "OK",
-            "tables": [
-                {"fields": ["證券代號", "證券名稱", "成交股數", "收盤價"], "data": rows}
-            ],
-        }
-    )
-
-
-_6589_ON_TSE = ["6589", "台康生技", "1,000", "60.00"]
-_6589_ON_OTC = ["6589", "台康生技", "55.00", "2,000"]
-_2330_ON_TSE = ["2330", "台積電", "3,000", "1,000.00"]
-
-
-@pytest.mark.django_db
-@patch("main.market.services.securities_history.sleep")
-@patch("django.utils.timezone.localdate", return_value=date(2026, 10, 21))
-@patch("main.market.services.securities_history._HISTORY_RETENTION", timedelta(days=2))
-class TestBackfillSecuritiesHistory:
-    """6589 moved from the OTC market to the listed market on 2026-10-20."""
-
-    @pytest.fixture(autouse=True)
-    def securities(self) -> None:
-        Security.objects.create(id="6589", market=Market.TSE)
-        Security.objects.create(id="2330", market=Market.TSE)
-
-    @staticmethod
-    def _serve(
-        responses: dict[tuple[str, str], Mock | Exception],
-    ) -> Callable[..., Mock]:
-        def get(url: str, params: dict, timeout: int) -> Mock:
-            market = next(
-                market
-                for market, market_url in ThirdPartyApi.daily_quotes_by_date.items()
-                if market_url == url
-            )
-            response = responses.get((market, params["date"]))
-            if isinstance(response, Exception):
-                raise response
-            if response is not None:
-                return response
-            if market == Market.TSE:
-                return make_json_response(TWSE_CLOSED_RESPONSE)
-            return _make_otc_quotes_response([])
-
-        return get
-
+    @pytest.mark.parametrize("since", [date(2025, 10, 20), date(2026, 10, 22)])
     @patch("requests.get")
-    def test_fills_in_each_missing_date_from_the_market_that_quotes_it(
-        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
+    def test_rejects_a_date_outside_the_retention_period(
+        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock, since: date
     ) -> None:
-        mock_get.side_effect = self._serve(
-            {
-                (Market.TSE, "20261019"): _make_tse_quotes_response([_2330_ON_TSE]),
-                (Market.OTC, "2026/10/19"): _make_otc_quotes_response([_6589_ON_OTC]),
-                (Market.TSE, "20261020"): _make_tse_quotes_response(
-                    [_6589_ON_TSE, _2330_ON_TSE]
-                ),
-            }
-        )
-
-        assert backfill_securities_history({"6589"}) == []
-
-        assert sorted(
-            History.objects.values_list(
-                "security_id", "date", "quantity", "close_price"
-            )
-        ) == [
-            ("6589", date(2026, 10, 19), 2000, 55.0),
-            ("6589", date(2026, 10, 20), 1000, 60.0),
-        ]
-        assert [call.kwargs["params"]["date"] for call in mock_get.call_args_list] == [
-            "20261019",
-            "2026/10/19",
-            "20261020",
-        ]
-
-    @patch("requests.get")
-    def test_skips_dates_the_security_already_has(
-        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
-    ) -> None:
-        History.objects.create(
-            security_id="6589",
-            frequency=Frequency.DAILY,
-            date=date(2026, 10, 19),
-            quantity=1,
-            close_price=1.0,
-        )
-        mock_get.side_effect = self._serve(
-            {(Market.TSE, "20261020"): _make_tse_quotes_response([_6589_ON_TSE])}
-        )
-
-        assert backfill_securities_history({"6589"}) == []
-
-        assert sorted(History.objects.values_list("date", "close_price")) == [
-            (date(2026, 10, 19), 1.0),
-            (date(2026, 10, 20), 60.0),
-        ]
-        assert [call.kwargs["params"]["date"] for call in mock_get.call_args_list] == [
-            "20261020"
-        ]
-
-    @patch("requests.get")
-    def test_reports_failed_requests_and_keeps_going(
-        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
-    ) -> None:
-        mock_get.side_effect = self._serve(
-            {
-                (Market.TSE, "20261019"): ReadTimeout(),
-                (Market.OTC, "2026/10/19"): _make_otc_quotes_response([_6589_ON_OTC]),
-                (Market.TSE, "20261020"): ReadTimeout(),
-                (Market.OTC, "2026/10/20"): ReadTimeout(),
-            }
-        )
-
-        assert backfill_securities_history({"6589"}) == [
-            (Market.TSE, date(2026, 10, 19)),
-            (Market.TSE, date(2026, 10, 20)),
-            (Market.OTC, date(2026, 10, 20)),
-        ]
-
-        assert list(History.objects.values_list("security_id", "date")) == [
-            ("6589", date(2026, 10, 19))
-        ]
-
-
-@pytest.mark.django_db
-class TestBackfillSecuritiesHistoryCommand:
-    @patch("requests.get")
-    def test_rejects_ids_not_in_the_security_table(self, mock_get: Mock) -> None:
-        Security.objects.create(id="6589", market=Market.TSE)
-
-        with pytest.raises(CommandError, match=r"Not in the security table: 9999$"):
-            call_command("backfill_securities_history", "6589", "9999")
+        """
+        The daily cron job would delete older closes the same day, and a mistyped
+        date after today would correct nothing and still look like a successful run.
+        """
+        with pytest.raises(ValueError, match="is not within the retention period"):
+            correct_securities_history(since)
 
         mock_get.assert_not_called()
+
+
+@patch(
+    "main.market.management.commands.correct_securities_history."
+    "correct_securities_history",
+    return_value=[_MONDAY, _TUESDAY],
+)
+def test_the_command_fails_when_dates_were_skipped(mock_correct: Mock) -> None:
+    with pytest.raises(CommandError, match=r": 2026-10-19, 2026-10-20$"):
+        call_command("correct_securities_history", "--since", "2026-10-19")
+
+    mock_correct.assert_called_once_with(_MONDAY)
