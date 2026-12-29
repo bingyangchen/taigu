@@ -244,6 +244,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
   目標：在這些平台上確認：
   - Android Chrome：窄版 bottom sheet 的底部貼在鍵盤上方。使用者點 bottom sheet 裡的欄位時，游標出現在點的位置，頁面不跳動。
   - Android Chrome 與 Android 的 PWA：鍵盤彈出時，版面不會從寬版切換成窄版。
+  - Android Chrome 與 Android 的 PWA：使用者點加號按鈕選單的「搜尋」後，搜尋頁打開時鍵盤自動彈出。
   - iOS Safari、iOS 的 PWA 與 Android Chrome：日期欄位被清空時恢復原本的日期（見 `RecordEditor.tsx` 日期欄位的註解）。
   - Android Chrome 與 Firefox：依股票名稱排序時（FAV-R8），名稱依筆畫由少到多排列。
 
