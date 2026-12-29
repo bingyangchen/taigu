@@ -557,7 +557,7 @@ def _parse_quantity(row: dict) -> int:
 def _parse_last_traded_price(row: dict) -> float | None:
     # Not "z", which is only the price of the latest match and has none when nothing
     # traded in that match. "trade" keeps the last trade of the day, and a row without
-    # one has no "trade" (seen in the TWSE realtime API).
+    # one has no "trade" (seen in the TWSE realtime API after the close).
     return _parse_quote_price(row.get("trade", {}).get("z"))
 
 
