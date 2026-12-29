@@ -39,7 +39,7 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 
 在 iOS 上，欄位要在瀏覽器處理完 click event 之前取得焦點，螢幕鍵盤才會彈出（在 iOS 26.2 模擬器的 Safari 與加到主畫面的網頁 App 實測）。如果裝置接了實體鍵盤，螢幕鍵盤會不會彈出就和欄位取得焦點的時機無關，只看使用者把螢幕鍵盤設成顯示還是隱藏（在 iOS 26.2 模擬器的 Safari 實測）。模擬器預設接了實體鍵盤，要中斷實體鍵盤的連線，才看得出取得焦點的時機對螢幕鍵盤的影響。
 
-React Router 的 `navigate` 預設等瀏覽器處理完 click event 才畫出新頁面，新頁面的欄位這時才取得焦點就太晚了。所以如果新頁面一開啟就要讓欄位取得焦點，呼叫 `navigate` 時要傳 `flushSync: true`，讓前端在瀏覽器處理 click event 時就畫出新頁面。搜尋頁的入口都用 `useAddOrSearchOpener` 或 `useAddOrSearchPageOpener`，這兩個 hook 已經傳了 `flushSync: true`。
+React Router 的 `navigate` 預設等瀏覽器處理完 click event 才畫出新頁面，新頁面的欄位這時才取得焦點就太晚了。所以如果新頁面一開啟就要讓欄位取得焦點，呼叫 `navigate` 時要傳 `flushSync: true`，讓前端在瀏覽器處理 click event 時就畫出新頁面。搜尋頁的入口都用 `useAddOrSearchOpener` 或 `useAddOrSearchPageOpener`，這兩個 hook 開啟搜尋頁時會傳 `flushSync: true`。
 
 如果使用者點的是會先播漣漪的列（例如設定頁的「問題回報」），就算呼叫 `navigate` 時傳了 `flushSync: true`，螢幕鍵盤也不會彈出，因為前端等漣漪播完才換頁，那時瀏覽器早就處理完 click event 了。
 
