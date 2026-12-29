@@ -22,7 +22,7 @@
   > 設計理由：後端只記下每檔股票的證券類型這個事實，不替每一檔股票記下稅率，因為證交稅率是法律依證券類型規定的，修法時也是整類一起改，而且停徵與減半都有起訖日期，修法後同一檔股票不同日期的交易可能適用不同稅率；每檔記一個稅率表達不出日期，修法時還要改上千筆資料。完整討論見 [0015](../../plans/archive/0015-securities-tax-rates.md)。
 
 - `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price` 存這檔證券最近一個交易日的行情，盤中抓即時行情的 cron job（MKT-R1）會更新這幾個欄位，`correct_securities_history` 也會改正 `price` 與 `fluct_price`（見 [deployment.md](deployment.md) 的「回補資料」）。
-- `Security` 的 `price` 是 MKT-R2 決定的目前價格。如果證券當天有成交，`price` 在收盤之後就是當天的收盤價。
+- `Security` 的 `price` 是 MKT-R2 決定的目前價格。如果證券當天有收盤價，`price` 在收盤之後就是這個收盤價。
 - 證券還沒有行情時，`Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price` 都是 `null`，API 會把 `null` 的價格（`close`）、漲跌（`fluct_price`）與成交量（`quantity`）當成 0 回傳，行情日期（`date`）則維持 `null`；前端照 FAV-R10 把 0 元當成還沒有價格。
 
 ## 盤中走勢
