@@ -193,4 +193,4 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 - 保留期間（MKT-R9）延長了，新納入的日期還沒有收盤價。
 - 存下的收盤價跟證交所或櫃買中心公布的不一樣。
 
-改正某一天的收盤價時，如果股票最近一次的行情就是那一天的（`quote_date` 是那一天），`correct_securities_history` 也會改正 `Security` 的 `price` 與 `fluct_price`。這是為了已下市的股票：它們不會再有新的行情，不改正的話，錯的價格會一直留著。
+改正某一天的收盤價時，如果股票最近一次的行情就是那一天的（`quote_date` 是那一天），`correct_securities_history` 也會改正 `Security` 的 `price` 與 `fluct_price`。這是為了已下市的股票：它們不會再有新的行情，不改正的話，錯的價格會一直留著。如果股票在那一天沒有成交，交易所就沒有公布收盤價可以比對，`price` 與 `fluct_price` 維持原樣。
