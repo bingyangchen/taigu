@@ -17,7 +17,6 @@ import {
   changeStockDetailChartMode,
   type StockDetailChartMode,
 } from "../../../redux/slices/MainPageSlice";
-import type { StockInfo } from "../../../types";
 import { makeRetryHandler } from "../../../utils/appUpdate";
 import { getTodayDateString } from "../../../utils/date";
 import {
@@ -164,14 +163,14 @@ function ClosesPanel({
   className,
   onRetry,
 }: PanelProps & { range: HistoryRange }) {
-  const { history, status, didFail } = useCloses(sid, range);
-  const isLoading = status === "loading";
+  const { history, isLoading, didFail } = useCloses(sid, range);
   const isEmpty = history.dates.length === 0;
+  const isWaiting = isLoading && isEmpty;
 
   let content: ReactNode;
   if (didFail) {
     content = <ChartFailure onRetry={onRetry} />;
-  } else if (status === "ready" && isEmpty) {
+  } else if (!isLoading && isEmpty) {
     content = (
       <EmptyChart title="目前沒有歷史價格資料" text="稍後更新後會顯示走勢圖。" />
     );
@@ -181,13 +180,13 @@ function ClosesPanel({
         dates={history.dates}
         values={history.values}
         previousValues={history.previousValues}
-        isWaiting={isLoading}
+        isWaiting={isWaiting}
       />
     );
   }
   return (
     <>
-      {isLoading && isEmpty && <SkeletonOverlay className={styles.chart_overlay} />}
+      {isWaiting && <SkeletonOverlay className={styles.chart_overlay} />}
       <div className={className}>{content}</div>
     </>
   );
@@ -205,7 +204,8 @@ function useCloses(sid: string, range: HistoryRange) {
   const history = useMemo(
     () =>
       makeDailyHistory(
-        closes && addQuote(closes, quote),
+        closes,
+        quote?.date ? { date: quote.date, value: quote.close } : null,
         HISTORY_RANGE_TO_DAYS[range],
         today,
       ),
@@ -213,16 +213,11 @@ function useCloses(sid: string, range: HistoryRange) {
   );
 
   // STOCK-R19: a chart that has drawn the closes keeps them when a later fetch fails.
-  return { history, status, didFail: status === "failed" && !closes };
-}
-
-// On the quote's trading date, so a day the market is closed adds no point. A stock
-// without a quote yet has no point of it (STOCK-R5).
-function addQuote(
-  dateToClose: Record<string, number>,
-  quote: StockInfo | undefined,
-): Record<string, number> {
-  return quote?.date ? { ...dateToClose, [quote.date]: quote.close } : dateToClose;
+  return {
+    history,
+    isLoading: status === "loading",
+    didFail: status === "failed" && !closes,
+  };
 }
 
 function ChartFailure({ onRetry }: { onRetry: () => void }) {

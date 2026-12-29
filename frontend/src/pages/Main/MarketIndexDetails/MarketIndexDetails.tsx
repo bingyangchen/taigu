@@ -142,10 +142,7 @@ function MarketChart({
   );
   const isHistorical = history !== null;
   const status = isHistorical ? historicalStatus : intradayStatus;
-  const hasChart = isHistorical
-    ? history.dates.length > 0 &&
-      (historicalStatus === "ready" || closingPrices !== undefined)
-    : quote.points.length > 0;
+  const hasChart = isHistorical ? history.dates.length > 0 : quote.points.length > 0;
   const name = MARKET_ID_TO_INDEX_NAME[market];
   const label = `${name}${isHistorical ? "歷史" : "今日"}走勢（點）`;
   const quoteDate = sharedDate ? null : formatMarketIndexDate(quote);

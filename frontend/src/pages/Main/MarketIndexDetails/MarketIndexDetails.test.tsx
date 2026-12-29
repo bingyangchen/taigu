@@ -589,6 +589,24 @@ test("[MKT-R15.6] plots a corrected close that another tab synced", async () => 
   expect(getHistoryPoints("加權指數")).toContainEqual([yesterday, 38880.12]);
 });
 
+test("[MKT-R15.7] keeps the closes when only an earlier day's points are held", async () => {
+  await showPage({
+    intraday: { ...quotes, dates: { tse: yesterday, otc: yesterday } },
+    getHistory: () => ({
+      data: [
+        { date: yesterday, price: 23000 },
+        { date: today, price: 23200 },
+      ],
+    }),
+  });
+  await selectOneMonth();
+  await screen.findByLabelText("加權指數歷史走勢（點）");
+  expect(getHistoryPoints("加權指數")).toEqual([
+    [yesterday, 23000],
+    [today, 23200],
+  ]);
+});
+
 test("[MKT-R15.2] plots a lone dated intraday point after history loads", async () => {
   await showPage();
   await selectOneMonth();

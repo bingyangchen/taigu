@@ -7,7 +7,7 @@ import { renderApp } from "../../../testing/app";
 import { getChartOption } from "../../../testing/chart";
 import { getByCombinedText } from "../../../testing/combinedText";
 import { advanceFakeTime } from "../../../testing/fakeTime";
-import type { FetchStub } from "../../../testing/fetch";
+import { type FetchStub, holdAnswer } from "../../../testing/fetch";
 import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import { getSeriesData, renderSsrChart } from "../../../testing/ssrChart";
@@ -309,6 +309,67 @@ test("[STOCK-R5.12] drops an earlier day without trades once a new day trades", 
       ["2026-10-22", 13.5],
     ]),
   );
+});
+
+test("[STOCK-R5.13] keeps the closes when only an earlier day's price is held", async () => {
+  mockViewport(DESKTOP);
+  let closes = [{ date: "2026-10-20", price: 20 }];
+  backend.on("get", "market/historical-prices", () => ({ body: { data: closes } }));
+  backend.on("get", "market/current-stock-info", {
+    body: {
+      "2330": makeStockInfo({
+        sid: "2330",
+        name: "台積電",
+        date: "2026-10-21",
+        close: 20.2,
+      }),
+    },
+  });
+  const router = renderApp("/market/2330");
+  await selectChartMode("1M");
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-20", 20],
+      ["2026-10-21", 20.2],
+    ]),
+  );
+
+  await act(() => router.navigate("/market"));
+  vi.setSystemTime(new Date("2026-10-23T00:00:00Z"));
+  closes = [
+    { date: "2026-10-20", price: 20 },
+    { date: "2026-10-21", price: 20.5 },
+    { date: "2026-10-22", price: 21 },
+  ];
+  backend.on("get", "market/current-stock-info", { status: 502, body: {} });
+  await act(() => router.navigate("/market/2330"));
+
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-20", 20],
+      ["2026-10-21", 20.5],
+      ["2026-10-22", 21],
+    ]),
+  );
+});
+
+test("keeps the drawn closes while they are fetched again", async () => {
+  mockViewport(DESKTOP);
+  backend.on("get", "market/historical-prices", {
+    body: { data: [{ date: "2026-10-20", price: 20 }] },
+  });
+  const router = renderApp("/market/2330");
+  await selectChartMode("1M");
+  await waitFor(() => expect(readPlottedCloses()).toHaveLength(2));
+  const drawnCloses = readPlottedCloses();
+
+  await act(() => router.navigate("/market"));
+  const answerCloses = holdAnswer(backend, "get", "market/historical-prices");
+  await act(() => router.navigate("/market/2330"));
+  expect(readPlottedCloses()).toEqual(drawnCloses);
+
+  await answerCloses({ body: { data: [{ date: "2026-10-20", price: 19 }] } });
+  expect(readPlottedCloses()[0]).toEqual(["2026-10-20", 19]);
 });
 
 test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async () => {
