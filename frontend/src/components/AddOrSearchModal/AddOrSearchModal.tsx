@@ -5,8 +5,10 @@ import CashDividendRecordEditor from "../CashDividendRecordEditor/CashDividendRe
 import StockSearchModal from "../StockSearchModal/StockSearchModal";
 import TradePlanEditor from "../TradePlanEditor/TradePlanEditor";
 import TradeRecordEditor from "../TradeRecordEditor/TradeRecordEditor";
-import type { AddOrSearchModalName } from "./addOrSearchPath";
-import { useAddOrSearchPageOpener } from "./useAddOrSearchPageOpener";
+import {
+  type AddOrSearchModalName,
+  useAddOrSearchPageOpener,
+} from "./useAddOrSearchPageOpener";
 
 export type { AddOrSearchModalName };
 

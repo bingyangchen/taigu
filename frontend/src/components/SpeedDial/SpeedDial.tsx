@@ -13,8 +13,10 @@ import * as Icons from "../../icons";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { SPEED_DIAL_HASH } from "../../utils/router";
 import { useLatestRef } from "../../utils/useLatestRef";
-import type { AddOrSearchModalName } from "../AddOrSearchModal/addOrSearchPath";
-import { useAddOrSearchPageOpener } from "../AddOrSearchModal/useAddOrSearchPageOpener";
+import {
+  type AddOrSearchModalName,
+  useAddOrSearchPageOpener,
+} from "../AddOrSearchModal/useAddOrSearchPageOpener";
 import Tooltip from "../Tooltip/Tooltip";
 import styles from "./SpeedDial.module.scss";
 

@@ -15,6 +15,7 @@ import React, {
   useLayoutEffect,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -39,14 +40,18 @@ function RoutedChildren(): ReactNode {
 
 /**
  * The router's own state is ahead of the page on the screen: `RouterProvider` renders a
- * move in a transition, after the state has changed. This follows the router in the same
- * kind of transition, so React puts both on the screen at once.
+ * move in a transition, after the state has changed, or at once if the move asks for
+ * `flushSync`. This follows the router in the same way, so it changes with the page.
  */
 function ShownLocationRecorder({ router }: { router: DataRouter }): null {
   const [location, setLocation] = useState(router.state.location);
   useLayoutEffect(
     () =>
-      router.subscribe((state) => startTransition(() => setLocation(state.location))),
+      router.subscribe((state, { flushSync: isSync }) => {
+        const follow = (): void => setLocation(state.location);
+        if (isSync) flushSync(follow);
+        else startTransition(follow);
+      }),
     [router],
   );
   useLayoutEffect(() => {
