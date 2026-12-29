@@ -190,7 +190,7 @@ make shell-api-server
 
 These commands fetch from the TWSE and TPEx websites, so they run by hand in production instead of as migrations. You can rerun one after it fails.
 
-- `correct_securities_history --since {DATE}`: makes the stored daily closes match the ones TWSE and TPEx publish, from the given date to today, and corrects the last price of securities that stopped trading in that period. The date must be within the retention period of daily closes (MKT-R9 in `docs/specs/capabilities/market-data.md`). A year of closes takes about 17 minutes.
+- `correct_securities_history --since {DATE}`: makes the stored daily closes match the ones TWSE and TPEx publish, from the given date to today, and corrects the last price of securities that stopped trading in that period. A security that did not trade on the day of its last quote keeps its price, because no close was published for that day. The date must be within the retention period of daily closes (MKT-R9 in `docs/specs/capabilities/market-data.md`). A year of closes takes about 17 minutes.
   - Run it when stored closes are wrong, such as after a bug in how prices or closes are stored (MKT-R2 and MKT-R8 in `market-data.md`).
   - Run it when closes are missing, such as after the retention period gets longer.
   - If it lists dates at the end, their closes could not be fetched or are not published yet. Run it again from the first of them.
