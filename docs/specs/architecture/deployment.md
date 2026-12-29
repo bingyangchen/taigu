@@ -178,7 +178,7 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 這個 command 每次寫入股票的行情或盤中走勢的資料點時，都在記憶體裡記下這筆行情的資料時間，用來判斷之後收到的行情是不是比較舊，比較舊的就不寫入（MKT-R1）。這份紀錄只在同一個 process 裡有效，所以必須遵守以下限制：
 
 - 同一時間只能有一個 process 執行這個 command。舊的 process 結束之前，scheduler 不能啟動新的 process。
-- 交易時段只有這個 command 可以寫入 `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price`，以及 `StockPricePerMinute` 與 `MarketIndexPerMinute`。`correct_securities_history`（見「回補資料」）在交易時段也可以執行，但改正 `price` 與 `fluct_price` 時，必須在同一個 SQL `UPDATE` 裡確認 `quote_date` 還是它改正的那一天，才不會蓋掉剛寫入的新行情。
+- 除了下面這個例外，交易時段只有這個 command 可以寫入 `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price`，以及 `StockPricePerMinute` 與 `MarketIndexPerMinute`。例外是 `correct_securities_history`（見「回補資料」），它在交易時段也可以改正 `price` 與 `fluct_price`，但必須在同一個 SQL `UPDATE` 裡確認 `quote_date` 仍是它要改正的那一天，才不會蓋掉剛寫入的新行情。
 
 這個 command 先抓有人在看的股票（MKT-R26）。有人在看的股票由後端的 API 在前端抓價格時記到 Redis，這個 command 再從 Redis 讀取。以後新增讓前端定時抓股票價格的 endpoint 時，那個 endpoint 也要把前端抓的股票記到 Redis，否則這些股票會被當成沒有人在看，使用者看到的價格會比較舊。
 
@@ -188,7 +188,9 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 > 設計理由：回補不寫成 Django 的 data migration，因為 migration 也會在 CI 與測試這些不該連外部服務的環境執行。完整討論見 [plan 0015](../../plans/archive/0015-securities-tax-rates.md)。
 
-股票的收盤價就是這種資料。平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），其他日期的收盤價都用 `correct_securities_history` 這個 command 補上或改正：
+股票的收盤價就是這種資料。平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），其他日期的收盤價有以下情況時，要執行 `correct_securities_history` 補上或改正：
 
-- 保留期間（MKT-R9）延長時，新納入的日期還沒有收盤價，用這個 command 補上。
-- 存下的收盤價跟證交所或櫃買中心公布的不一樣時，用這個 command 改正。如果那一天就是某檔股票的 `quote_date`，這個 command 也會改正 `Security` 裡這檔股票的 `price` 與 `fluct_price`，因為已下市的股票不會再有新的行情，錯的價格會一直留著。
+- 保留期間（MKT-R9）延長了，新納入的日期還沒有收盤價。
+- 存下的收盤價跟證交所或櫃買中心公布的不一樣。
+
+改正某一天的收盤價時，如果股票最近一次的行情就是那一天的（`quote_date` 是那一天），`correct_securities_history` 也會改正 `Security` 的 `price` 與 `fluct_price`。這是為了已下市的股票：它們不會再有新的行情，不改正的話，錯的價格會一直留著。

@@ -23,7 +23,7 @@
 
 - `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price` 存這檔證券最近一個交易日的行情，盤中抓即時行情的 cron job（MKT-R1）會更新這幾個欄位，`correct_securities_history` 也會改正 `price` 與 `fluct_price`（見 [deployment.md](deployment.md) 的「回補資料」）。
 - `Security` 的 `price` 是 MKT-R2 決定的目前價格。如果證券當天有成交，`price` 在收盤之後就是當天的收盤價。
-- 證券還沒有行情時，`Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price` 都是 `null`，API 回傳價格、漲跌與成交量時把 `null` 當成 0，行情日期則回傳 `null`；前端照 FAV-R10 把 0 元當成還沒有價格。
+- 證券還沒有行情時，`Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price` 都是 `null`，API 會把 `null` 的價格（`close`）、漲跌（`fluct_price`）與成交量（`quantity`）當成 0 回傳，行情日期（`date`）則維持 `null`；前端照 FAV-R10 把 0 元當成還沒有價格。
 
 ## 盤中走勢
 
