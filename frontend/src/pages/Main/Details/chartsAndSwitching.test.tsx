@@ -311,7 +311,7 @@ test("[STOCK-R5.12] drops an earlier day without trades once a new day trades", 
   );
 });
 
-test("[STOCK-R5.13] keeps the closes when only an earlier day's price is held", async () => {
+test("[STOCK-R5.13] draws a day's close, not the price fetched during that day", async () => {
   mockViewport(DESKTOP);
   let closes = [{ date: "2026-10-20", price: 20 }];
   backend.on("get", "market/historical-prices", () => ({ body: { data: closes } }));
@@ -335,11 +335,10 @@ test("[STOCK-R5.13] keeps the closes when only an earlier day's price is held", 
   );
 
   await act(() => router.navigate("/market"));
-  vi.setSystemTime(new Date("2026-10-23T00:00:00Z"));
+  vi.setSystemTime(new Date("2026-10-22T00:00:00Z"));
   closes = [
     { date: "2026-10-20", price: 20 },
     { date: "2026-10-21", price: 20.5 },
-    { date: "2026-10-22", price: 21 },
   ];
   backend.on("get", "market/current-stock-info", { status: 502, body: {} });
   await act(() => router.navigate("/market/2330"));
@@ -348,7 +347,6 @@ test("[STOCK-R5.13] keeps the closes when only an earlier day's price is held", 
     expect(readPlottedCloses()).toEqual([
       ["2026-10-20", 20],
       ["2026-10-21", 20.5],
-      ["2026-10-22", 21],
     ]),
   );
 });

@@ -71,7 +71,7 @@ test.each<{
   { state: "no closes fetched", closes: undefined, values: [] },
   { state: "no close stored", closes: {}, values: [13] },
   { state: "an earlier close", closes: { "2026-10-20": 12 }, values: [12, 13] },
-  { state: "a close of its date", closes: { "2026-10-21": 12 }, values: [13] },
+  { state: "a close of its date", closes: { "2026-10-21": 12 }, values: [12] },
   { state: "a later close", closes: { "2026-10-22": 14 }, values: [14] },
 ])("adds the latest value to $state", ({ closes, values }) => {
   const latest = { date: "2026-10-21", value: 13 };

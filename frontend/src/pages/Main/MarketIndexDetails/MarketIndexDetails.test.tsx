@@ -460,7 +460,7 @@ test("[MKT-R14.9] presents different dates and places the OTC quote on its own d
   await showPage({
     fromDashboard: true,
     intraday: { ...quotes, dates: { tse: today, otc: yesterday } },
-    getHistory: () => ({ data: [{ date: yesterday, price: 200 }] }),
+    getHistory: () => ({ data: [{ date: "2026-11-20", price: 200 }] }),
   });
   expect(screen.getByText("行情日期 2026/11/24")).toBeVisible();
   expect(screen.getByText("行情日期 2026/11/23")).toBeVisible();
@@ -469,7 +469,10 @@ test("[MKT-R14.9] presents different dates and places the OTC quote on its own d
   expect(screen.getByText("行情日期 2026/11/24")).toBeVisible();
   expect(screen.getByText("行情日期 2026/11/23")).toBeVisible();
   await screen.findByLabelText("櫃買指數歷史走勢（點）");
-  expect(getHistoryPoints("櫃買指數")).toEqual([[yesterday, 252.5]]);
+  expect(getHistoryPoints("櫃買指數")).toEqual([
+    ["2026-11-20", 200],
+    [yesterday, 252.5],
+  ]);
 });
 
 test("[MKT-R14.10] retries the shared intraday request once", async () => {
@@ -511,9 +514,10 @@ test("keeps focus on the shared retry during a background request that fails", a
   expect(retry).toHaveAttribute("aria-disabled", "false");
 });
 
-test("[MKT-R15.1] applies each range to both charts and replaces a same-date close", async () => {
-  const tradingDays = Array.from(
-    { length: 36 },
+test("[MKT-R15.1] applies each range to both charts and ends them at the latest points", async () => {
+  vi.setSystemTime(new Date(`${today}T14:30:00+08:00`));
+  const closeDates = Array.from(
+    { length: 35 },
     (_, index) => new Date(Date.UTC(2026, 9, 20 + index)),
   )
     .filter((day) => day.getUTCDay() !== 0 && day.getUTCDay() !== 6)
@@ -525,9 +529,9 @@ test("[MKT-R15.1] applies each range to both charts and replaces a same-date clo
         market === "tse"
           ? [
               { date: firstDate, price: 15000 },
-              ...tradingDays.map((date) => ({ date, price: 23000 })),
+              ...closeDates.map((date) => ({ date, price: 23000 })),
             ]
-          : tradingDays.map((date) => ({ date, price: 250 })),
+          : closeDates.map((date) => ({ date, price: 250 })),
     }),
   });
   await selectOneMonth();
@@ -546,7 +550,7 @@ test("[MKT-R15.1] applies each range to both charts and replaces a same-date clo
   expect(writeHistoryCache).toHaveBeenCalledWith(
     "tse",
     expect.objectContaining({
-      data: expect.arrayContaining([{ date: today, price: 23000 }]),
+      data: expect.arrayContaining([{ date: yesterday, price: 23000 }]),
     }),
   );
 });
@@ -589,21 +593,21 @@ test("[MKT-R15.6] plots a corrected close that another tab synced", async () => 
   expect(getHistoryPoints("加權指數")).toContainEqual([yesterday, 38880.12]);
 });
 
-test("[MKT-R15.7] keeps the closes when only an earlier day's points are held", async () => {
+test("[MKT-R15.7] draws a day's close, not the points fetched during that day", async () => {
   await showPage({
     intraday: { ...quotes, dates: { tse: yesterday, otc: yesterday } },
     getHistory: () => ({
       data: [
+        { date: "2026-11-20", price: 22950 },
         { date: yesterday, price: 23000 },
-        { date: today, price: 23200 },
       ],
     }),
   });
   await selectOneMonth();
   await screen.findByLabelText("加權指數歷史走勢（點）");
   expect(getHistoryPoints("加權指數")).toEqual([
+    ["2026-11-20", 22950],
     [yesterday, 23000],
-    [today, 23200],
   ]);
 });
 

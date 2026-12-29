@@ -290,9 +290,8 @@ export const HISTORY_RANGE_TO_NAME: Record<HistoryRange, string> = {
  * all the values, so the first point of a range still has a change when an earlier
  * value exists.
  *
- * `latest` is the last point, in place of the close of its own date. It is left out
- * when a later close exists, because the page still holds it from an earlier day, and
- * until the closes are fetched (STOCK-R5, MKT-R15).
+ * `latest` may be from before the close of its date, so it is added only when no close
+ * is as late (STOCK-R5, MKT-R15), and only once the closes are fetched.
  */
 export function makeDailyHistory(
   dateToClose: Record<string, number> | undefined,
@@ -304,7 +303,7 @@ export function makeDailyHistory(
   if (
     dateToClose &&
     latest &&
-    Object.keys(dateToClose).every((date) => date <= latest.date)
+    Object.keys(dateToClose).every((date) => date < latest.date)
   ) {
     dateToValue[latest.date] = latest.value;
   }
