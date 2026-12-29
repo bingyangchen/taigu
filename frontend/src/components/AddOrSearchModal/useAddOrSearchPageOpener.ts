@@ -25,15 +25,12 @@ export function useAddOrSearchPageOpener(
 ): (name: AddOrSearchModalName, options?: { replace?: boolean }) => void {
   const navigate = useNavigate();
   return (name, { replace } = {}) => {
-    const isSearch = name === "search";
     const query =
-      defaultSid && !isSearch ? `?sid=${encodeURIComponent(defaultSid)}` : "";
+      defaultSid && name !== "search" ? `?sid=${encodeURIComponent(defaultSid)}` : "";
     navigate(`${Env.frontendRootPath}${nameToPath[name]}${query}`, {
       replace,
-      // The search page focuses its field, and iOS opens the keyboard only if that
-      // happens while the tap is handled; see 「螢幕鍵盤」 in
-      // docs/specs/architecture/frontend-ui.md.
-      flushSync: isSearch,
+      // Why it is synchronous: 「螢幕鍵盤」 in docs/specs/architecture/frontend-ui.md.
+      flushSync: true,
     });
   };
 }

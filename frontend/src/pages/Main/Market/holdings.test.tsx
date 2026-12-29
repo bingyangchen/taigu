@@ -358,6 +358,21 @@ test("[HOLD-R8.2] opens a new trade record from the empty holdings", async () =>
   expect(screen.getByRole("heading", { name: "新增交易紀錄" })).toBeInTheDocument();
 });
 
+test("focuses the stock field during the click that opens the wide edit page", async () => {
+  // iOS leaves the keyboard closed for a field that takes focus after the click.
+  renderAppWithRecords("/market", { viewport: DESKTOP });
+  await waitForMainToLoad();
+  const button = within(holdingsList()).getByRole("button", { name: "新增交易紀錄" });
+
+  act(() => {
+    button.click();
+
+    // Checked before `act` ends, which renders what React left for after the click.
+    expect(field("股票")).toHaveFocus();
+    expect(getCurrentPath()).toBe("/records/trade/new");
+  });
+});
+
 test("[HOLD-R9.1] shares the market value between two holdings", async () => {
   renderAppWithRecords("/", {
     viewport: DESKTOP,
