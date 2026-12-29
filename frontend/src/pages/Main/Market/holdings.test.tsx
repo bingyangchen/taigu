@@ -369,8 +369,8 @@ test("focuses the stock field during the click that opens the wide edit page", a
 
     // Checked before `act` ends, which renders what React left for after the click.
     expect(field("股票")).toHaveFocus();
-    expect(getCurrentPath()).toBe("/records/trade/new");
   });
+  expect(getCurrentPath()).toBe("/records/trade/new");
 });
 
 test("[HOLD-R9.1] shares the market value between two holdings", async () => {

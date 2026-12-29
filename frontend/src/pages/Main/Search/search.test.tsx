@@ -183,8 +183,8 @@ test.each(searchPageOpeners)(
 
       // Checked before `act` ends, which renders what React left for after the click.
       expect(screen.getByRole("combobox")).toHaveFocus();
-      expect(getCurrentPath()).toBe("/search");
     });
+    expect(getCurrentPath()).toBe("/search");
   },
 );
 

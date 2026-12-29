@@ -41,6 +41,8 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 
 React Router 的 `navigate` 預設等瀏覽器處理完 click event 才畫出新頁面，新頁面的欄位這時才取得焦點就太晚了。所以如果新頁面一開啟就要讓欄位取得焦點，呼叫 `navigate` 時要傳 `flushSync: true`，讓前端在瀏覽器處理 click event 時就畫出新頁面。前端開啟搜尋頁，以及新增交易紀錄、現金股利與買賣計畫的編輯頁時，都用 `useAddOrSearchOpener` 或 `useAddOrSearchPageOpener`，這兩個 hook 換頁時會傳 `flushSync: true`。
 
+使用者點按鈕之後，如果要在 effect 裡讓欄位取得焦點，就要用 `useLayoutEffect`。有些元件要先更新 state，才會讓欄位取得焦點，例如 `StockPicker`。在 `useLayoutEffect` 裡更新 state，React 會立刻重新 render；在 `useEffect` 裡更新，React 可能等瀏覽器處理完 click event 才重新 render（用 React 19.3 在 jsdom 實測），欄位這時才取得焦點就太晚了。
+
 如果使用者點的是會先播漣漪的列（例如設定頁的「問題回報」），就算呼叫 `navigate` 時傳了 `flushSync: true`，螢幕鍵盤也不會彈出，因為前端等漣漪播完才換頁，那時瀏覽器早就處理完 click event 了。
 
 ## 確認視窗與上一頁
