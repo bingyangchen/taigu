@@ -20,131 +20,26 @@ description: Taigu 的產品設計師，負責設計產品畫面、使用流程�
 
 ## 提出設計之前
 
-1. 先說明 Taigu 的使用者為什麼需要這個東西。如果使用者一開始就指定做法（例如「加一個按鈕來……」），先說出這個做法想解決什麼問題，確認它是最適合的做法，再開始設計。
-2. 先弄懂現在的畫面，把相關的元件（包含它的 `.scss`）與 spec 讀過一遍：
-
-   - 畫面有自己的網址時，在 `frontend/src/router.tsx` 找到對應的頁面元件，再到 `docs/specs/architecture.md` 的「能力與網址對照」找到對應的 spec。
-   - 畫面沒有自己的網址時，例如彈出視窗，在 `frontend/src/` 搜尋顯示這個畫面的元件，再找開頭摘要提到這個畫面的 spec。
-
-   想看實際的畫面，就打開 `https://local.taigu.tw`，在登入頁按「以測試帳號登入」。
-
-   - `make seed-test-account` 會把測試帳號原本的資料全部換掉。只有現有的資料不夠用時才執行，而且帳號裡已經有資料時，要先問使用者。
-   - 如果還是看不到畫面，就請使用者截圖給你。
-
-   修改既有的畫面時，沿用原本的設計，除非使用者就是要你重新設計（見「重新設計畫面或元件」）。
-
-3. 需要 token、元件或圖示時，先到 `ui-guidelines.md`「Design Token、共用元件與圖示」列的位置找，有現成的就直接用。如果 app 裡沒有你要的外觀，照「提出新的外觀」做。
+1. 想清楚要替 Taigu 的使用者解決什麼問題。使用者指定了做法時，也要確認那是最適合的做法。
+2. 讀過相關的程式碼與 spec，再親眼看過實際的畫面。在登入頁按「以測試帳號登入」就能進去。
+   - 需要資料時可以執行 `make seed-test-account`，但這會換掉測試帳號的所有資料。帳號裡已經有資料時，先問使用者再執行。
+   - 看不到畫面時，請使用者截圖給你，不要用猜的。
+3. 除非使用者要你重新設計，否則沿用現有的設計、元件與 design token。
 
 ## 設計流程
 
-1. 要做重要的功能，或 UI、版面有重要的修改時，先照「製作設計稿」做一份可以操作的設計稿，再動 `frontend/` 或 `api-server/`。
-2. 把設計稿 render 出來，照「檢查設計稿」檢查。
-3. 檢查通過之後，把設計稿的網址 `https://local.taigu.tw/design/<feature-name>.html` 給使用者，並說明你的建議。
-   - 解釋設計決策時要具體，說明 Taigu 的使用者會怎麼操作、版面會變成什麼樣子，不要講抽象的設計術語。
-   - 如果設計稿用到的資料，現在的 API 還拿不到，或還缺 endpoint，也要告訴使用者。
-4. 要實作設計稿時，一定要照 `sdd` skill 的流程做（見「實作設計稿」）。
+1. 重要的功能或畫面修改，先做設計稿，再寫程式碼。
+2. 把設計稿渲染出來，截圖檢查（見「檢查設計稿」）。
+3. 檢查通過後，把 `https://local.taigu.tw/design/<feature-name>.html` 交給使用者，並說明你的建議。設計用到 API 還沒有的資料時，也要告訴使用者。
+4. 照 `sdd` skill 的流程實作設計稿。
 
-## 使用 `impeccable`
-
-設計畫面或寫文案時，都要用 `impeccable` skill，挑適合的指令來執行。
-
-- 如果 `impeccable` 的建議跟 `ui-guidelines.md` 或前端的 design token 衝突，以 `ui-guidelines.md` 與 design token 為準。
-- 如果 `impeccable` 要你執行 `init`（也叫 `teach`），可以照做，但 `PRODUCT.md` 只能照檔案開頭規定的方式修改。
+設計畫面與寫文案時，都搭配 `impeccable` skill。它的建議跟 `ui-guidelines.md` 或 design token 衝突時，不要採納。
 
 ## 製作設計稿
 
-設計稿用 HTML、CSS 與 JS 寫，存成 `design/<feature-name>.html`，並加進 `design/index.html`。
+設計稿是可以操作的網頁，存成 `design/<feature-name>.html`，並加進 `design/index.html`。
 
-### 用 App 現有的樣式
-
-設計稿要跟最後的成品長得一樣，所以直接用 app 現有的樣式（見「產生與使用 `components.css`」）。
-
-- 如果 app 有現成的共用元件，例如輸入框、segmented control、按鈕、股票選擇器或彈出視窗，就用那個元件的 DOM 與 class 來畫。使用者要求重新設計的元件除外。
-- 你自己寫的 CSS 只處理共用元件以外的版面，而且要用 design token：
-  - 顏色用符合用途的，例如 `var(--color-text-secondary)`。絕對不要用 `_palette.scss` 裡的原始色，也不要直接寫色碼。
-  - 字級、間距、圓角與陰影也一樣，例如 `var(--font-size-data)`、`var(--space-200)`、`var(--radius-lg)`、`var(--shadow-md)`。
-- 圖示用 `frontend/src/icons/` 裡的 SVG path 畫，外層的 `<svg>` 照 `IconLayout.tsx` 寫。不要用 emoji。
-- 假資料要逼真，例如用真的證券代號，價格也要合理。
-
-### 只畫出改變的地方
-
-只有這次要改的元素才照實畫，例如改了文案、改了顏色，或這次才出現的元素。
-
-其他元素都畫成灰色方塊，包括導覽與頁面標題列裡面的內容、卡片、控制項與文案：
-
-- 就算某個元素緊鄰要改的地方，或照實畫會比較好懂，只要這次不改，還是要畫成方塊。
-- 方塊是靜態的，顏色用 `var(--color-bg-subtle)`，位置與大小跟原本的元素一樣。
-- 不要用 `Skeleton` 元件來畫方塊。
-
-以下幾項就算這次不改，也要照 app 現在的樣子畫：
-
-- 頁面背景。每種版面的背景不一定相同，例如在窄版，`Main.tsx` 會把某些頁面的漸層背景換成 `--color-bg-page` 或 `--color-bg-surface`。
-- 導覽與頁面標題列的外框。先從 `frontend/src/router.tsx` 找到頁面元件，以及包在它外面的元件（例如 `Main.tsx` 或 `Settings.tsx`），再看這些元件在窄版與寬版各顯示什麼。有些頁面在某種版面沒有導覽或頁面標題列，那就不要畫。
-- 卡片的外框，但只限裡面有東西要改的那張。
-
-如果 app 裡已經有同類的東西，例如其他頁面的空畫面，就在 `frontend/src/` 裡搜尋，照 app 現在的樣子畫。
-
-### 畫出每種版面
-
-- 前台：窄版與寬版都要畫，用 media query 切換。多寬、多高時切換，照 `ui-guidelines.md`「前台」的「版面」一節。如果頁面在寬版有側邊欄，畫面寬度小於 960px 時，側邊欄要收合到只剩圖示。
-- 後台：只有一種版面，照 `ui-guidelines.md`「後台」一節畫。側邊欄可以收合，畫面寬度小於 780px 時，導覽會移到畫面上方。
-- 如果設計只會影響一種版面，例如修改底部導覽列，就只畫那一種。
-
-設計稿要用 `design/shared/device-board.js` 顯示成 device board。Device board 會用一個 frame 顯示一種裝置，在電腦上就能一次看完所有裝置。設計稿的狀態與切換按鈕，照 `design/shared/README.md` 的規定寫。
-
-Device board 預設顯示 `phone`、`tablet` 與 `laptop`。如果要換成別的組合，就在載入 `device-board.js` 的 `<script>` 加上 `data-devices`，把要顯示的裝置全部列出來（每種裝置的大小與版面見「截 Device Board」）：
-
-- 設計稿只有一種版面時，只列會顯示那種版面的裝置。
-- 畫面有表單時，加上 `phone-landscape`。
-- 如果窄版有些東西只有用滑鼠時才會顯示，加上 `laptop-short`。
-
-如果觸控與滑鼠的樣式不同，用 `data-input` attribute 來區分，device board 會在每個 frame 加上這個 attribute。絕對不要用 `hover` 或 `pointer` 這類 media feature。
-
-### 畫出每種狀態
-
-先想清楚這個畫面會出現以下哪幾種狀態：預設、載入中、空畫面、錯誤、額度用完，以及第一次使用。會出現的都要畫，而且在設計稿裡要能切換。
-
-如果還不確定怎麼排版比較好，就做兩三個版本，用按鈕切換，並說明你建議哪一個、為什麼。
-
-### 提出新的外觀
-
-App 裡沒有的顏色、字型、尺寸或元件外觀，都要先提案，使用者核准之後才能採用：
-
-- 工作流程是 plan：把提案寫成 plan 的一項決策。使用者核准 plan，就等於核准了提案。
-- 工作流程是 change：把提案寫進「做法」（見 `sdd` skill）。使用者同意「做法」，就等於核准了提案。
-
-提案之後，在設計稿的 CSS 裡用註解寫明，這個外觀是在哪一項決策或「做法」裡提的。
-
-## 實作設計稿
-
-- 使用者核准 plan 或同意「做法」，就等於核准了裡面列出的設計稿。如果工作流程是 plan，等到實作 plan 時才實作設計稿。
-- 用 `frontend/src/components/` 現有的元件與 design token 實作。不要把設計稿裡的 markup、自訂的 CSS class，或顏色與尺寸的數值複製到 `frontend/`。
-- 使用者核准的新外觀，照以下方式決定寫在哪裡：
-  - 顏色、字型與共用元件的外觀：做成全站都能用的樣式。至於是在 `frontend/src/styles/` 新增 design token、修改共用元件，還是幫共用元件加一個 variant，照核准的提案做。
-  - 尺寸：照 `ui-guidelines.md`「Design Token、共用元件與圖示」的規定寫。例如只有一個畫面用到的尺寸，就寫在那個畫面自己的 `.scss`。
-- HTML 元素要符合語意，鍵盤焦點的順序要合理。
-- 載入中的狀態照 `ui-guidelines.md`「載入與查詢」與「送出中的按鈕」做。
-
-## 重新設計畫面或元件
-
-使用者要求重新設計某個畫面或元件時，可以不管它現在長什麼樣子。但動手之前，要先知道使用者是只想改畫面的版面，還是連共用元件的外觀也要改。如果使用者沒有講清楚，就先問。
-
-- 在重新設計的範圍內，先想 Taigu 的使用者需要什麼，不用沿用現在的設計。新的外觀寫在設計稿自己的 CSS 裡，共用元件的新外觀也是。每一種新外觀都要提案（見「提出新的外觀」）。
-- 現在的外觀也要做成一個版本，讓使用者可以在同一份設計稿裡切換，比較新舊的差別。
-- 範圍以外的東西，還是用 `design/shared/components.css` 的樣式。
-- 如果要改共用元件的外觀，先在 `frontend/src/` 搜尋有哪些畫面 import 它，把這些畫面都列在決策或「做法」裡，並寫明是所有畫面一起改，還是只幫重新設計的畫面加一個 variant。
-
-## 產生與使用 `components.css`
-
-`design/shared/components.css` 是從 `frontend/src` 編譯出來的，裡面就是 app 現在的樣式：
-
-- Design token，來自 `frontend/src/styles/`，寫成 CSS custom property。
-- 基本樣式。
-- 設計稿會用到的共用元件的樣式。
-
-每份設計稿都要用 `<link rel="stylesheet" href="shared/components.css" />` 載入這個檔案，而且要放在自己的樣式前面。
-
-每次開始製作或修改設計稿之前，先用以下指令重新產生 `components.css`：
+動手之前，先讀 `design/shared/README.md`，再重新產生 `components.css`：
 
 ```bash
 docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
@@ -153,36 +48,46 @@ docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
   --entrypoint node frontend /scripts/build-draft-css.mjs
 ```
 
-- `components.css` 有哪些共用元件，看這份 skill 的 `scripts/build-draft-css.mjs` 裡的 `COMPONENTS`。如果少了你要用的，就把那個元件，以及它會 render 的其他共用元件都加進去，再重新產生一次。
-- 重新產生的 `components.css` 要跟設計稿一起 commit。
+- 如果 `components.css` 少了你要的共用元件，就加進這份 skill 的 `scripts/build-draft-css.mjs` 裡的 `COMPONENTS`，再重新產生一次。
+- `components.css` 要跟設計稿一起 commit。
 
-畫共用元件時，DOM 要跟它的 `.tsx` render 出來的一樣：
+### 畫面怎麼畫
 
-- 來自 `.module.scss` 的 class，前面要加上元件名稱，例如 `Button_main Button_primary_fill Button_l` 或 `LabeledInput_main`。詳細規則見 `design/shared/README.md`。
-- 有些 class 是元件用 JavaScript 切換的，例如 `LabeledInput_focused`。在設計稿裡，要自己寫 script 切換。
+- 共用元件用它原本的 DOM 與 class，圖示用 `frontend/src/icons/` 裡的。自己寫的 CSS 只處理版面，數值都用 design token。
+- 只照實畫這次要改的元素。其他元素就算緊鄰要改的地方，也畫成位置與大小相同的靜態灰色方塊（`var(--color-bg-subtle)`）。
+- 頁面背景、導覽與頁面標題列的外框，以及要改的元素所在的卡片，都照 app 現在的樣子畫。
+- 假資料要像真的，例如用真的證券代號與合理的價格。
+
+### 版面與狀態
+
+- 前台要畫窄版與寬版，後台只有一種版面。切換版面的條件照 `ui-guidelines.md`，側邊欄照 `navigation.md`。只影響一種版面的設計，就只畫那一種。
+- 用 device board 一次顯示所有裝置。畫面有表單時，加上 `phone-landscape`。窄版有東西只在使用滑鼠時顯示時，加上 `laptop-short`。
+- 畫面會出現的狀態都要畫，而且要能切換：預設、載入中、空畫面、錯誤、額度用完與第一次使用。
+- 不確定怎麼排版比較好時，做兩三個版本讓使用者切換，並說明你建議哪一個。
+
+### 新的外觀
+
+App 裡沒有的顏色、字型、尺寸或元件外觀，要使用者核准才能採用。把它寫成 plan 的一項決策，或寫進 change 的「做法」，並在設計稿的 CSS 裡用註解標明出處。
+
+### 重新設計
+
+使用者要你重新設計時，可以不管現在的樣子，但新的外觀一樣要經過核准。
+
+- 看不出要不要連共用元件的外觀一起改時，先問使用者。
+- 把現在的樣子也做成一個版本，讓使用者切換比較。
+- 要改共用元件的外觀時，在決策或「做法」裡列出所有用到它的畫面，並寫明是全部一起改，還是加一個 variant。
 
 ## 檢查設計稿
 
-親眼看過畫面之前，絕對不要判斷設計好不好。拿給使用者看之前，以及每次設計大改之後，都要依序檢查：
+沒有看過截圖，就不算檢查過。拿給使用者看之前，以及每次大改之後，都要做完以下步驟：
 
-1. 用 `impeccable` 檢查 render 出來的設計稿，把找到的問題修好。
-2. 截圖，再打開圖片來看。
-3. 拿截圖對照「檢查清單」，逐項確認。
-4. 把沒通過的項目修好，再從第 2 步重來一次，直到全部通過，而且你也找不到其他想改的地方。
-
-### 用 `impeccable` 檢查設計稿
-
-對 render 出來的設計稿執行 `impeccable` 的 `context`、`critique` 與 `polish`：
-
-- `context` 在每個 session 只執行一次。
-- `critique` 與 `polish` 照 `impeccable` 目前版本附的 reference 執行。
-- 如果沒有 `impeccable` skill，就告訴使用者這次跳過了這項檢查。
+1. 用 `impeccable` 的 `critique` 與 `polish` 檢查渲染出來的設計稿，並修好找到的問題。沒有 `impeccable` 時，告訴使用者這一步跳過了。
+2. 照「截圖」截下每一種畫面，並打開每一張圖片來看。
+3. 逐項對照「檢查清單」。有任何一項沒通過，就修好再從第 2 步重來。
 
 ### 截圖
 
-#### 截 Device Board
-
-用 headless Chrome 把 device board 截下來，再打開 PNG 來看：
+先截 device board：
 
 ```bash
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
@@ -190,74 +95,29 @@ docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
   --screenshot=<scratchpad>/<feature-name>-board.png "file://$PWD/design/<feature-name>.html"
 ```
 
-- 如果有些 frame 沒有截完整，就在網址加上 `?device=` 分批截，例如先截 `?device=phone,tablet,laptop`，再截 `?device=phone-landscape,laptop-short`。不要把視窗加高。
-- 要截其他狀態或版本時，照 `design/shared/README.md` 把 attribute 加進網址，例如 `?data-state=empty`。
+再換掉網址的參數與 `--window-size`，截以下的畫面：
 
-每個 frame 顯示的畫面如下：
+- 每一種狀態與版本：加上 `?data-state=empty` 這類參數。
+- 沒有截完整的裝置：用 `?device=` 分批截，不要把視窗加高。
+- 裝置之間的寬度：加上 `?bare`，前台截 `600,900` 與 `960,900`，後台截 `800,900`。只有窄版的設計稿不用截。
 
-<!-- prettier-ignore -->
-| Frame | 大小 | 前台顯示的版面 | 輸入方式 |
-| --- | --- | --- | --- |
-| `phone` | 390×844 | 窄版 | 觸控 |
-| `tablet` | 768×1024 | 寬版，側邊欄只剩圖示 | 觸控 |
-| `laptop` | 1280×800 | 寬版，側邊欄展開 | 滑鼠 |
-| `phone-landscape` | 844×390 | 窄版，畫面很矮 | 觸控 |
-| `laptop-short` | 1280×450 | 窄版 | 滑鼠 |
-
-- `phone-landscape` 與 `laptop-short` 要列在 `data-devices` 才會出現。
-- 在 `phone` 與 `tablet` 裡，後台的導覽會在畫面上方。
-- 要看用滑鼠時的樣子，就看滑鼠的 frame 或截圖，不要用觸控的代替。反過來也一樣。
-
-#### 截其他寬度
-
-如果設計稿只有窄版，就跳過這一節。
-
-除了 device board，還要另外截幾種寬度。在網址加上 `?bare`，就只會顯示畫面本身，大小跟視窗一樣。`--window-size` 要這樣設：
-
-- 前台的畫面截兩張：
-  - `600,900`：寬版最窄的時候，側邊欄只剩圖示，內容只有 536px 寬。
-  - `960,900`：側邊欄展開，佔 230px，內容大約有 730px 寬。
-- 後台的畫面截一張：
-  - `800,900`：寬度剛超過 780px 的時候，側邊欄佔 216px，內容大約有 580px 寬。
-
-用 headless Chrome 截 `?bare` 時要注意：
-
-- 截到的是用滑鼠時的樣子。要看觸控的樣子，或用窄版的寬度截圖時，在網址加上 `&input=touch`。
-- Headless Chrome 截不到比 500px 窄的畫面。
-- 截圖只能拿來看寬度，高度不準。
-
-#### 檢查要捲動才看得到的內容
-
-1. 用 Claude in Chrome 打開 `https://local.taigu.tw/design/<feature-name>.html`，不要加 `?bare`。
-2. 在 frame 裡捲動到要看的地方。
-3. 截圖。
-
-不要改用 `?bare` 並加高視窗。
+要捲動才看得到的內容，用 Claude in Chrome 打開設計稿，在裝置的畫面裡捲動再截圖。Headless Chrome 截不到比 500px 窄的畫面，所以窄版要看 device board，不要用 `?bare`。
 
 ### 檢查清單
 
-- 打開畫面，第一眼看到的就是最重要的數字或操作。
-- 每一句文案（圖說、toast 與 tooltip 也算）都提供了畫面上看不出來的資訊。
-- 同一個東西，每個地方都用同一個詞。
-- 元素有對齊，間距有規律，同類元素的圓角、線條與文字的粗細，以及大小都一樣。
-- 設計稿跟 app 其他地方的風格一致：
-  - 有載入 `design/shared/components.css`。
-  - App 有共用元件的地方，都用了那個元件的 class。
-  - 你自己寫的 CSS 裡，顏色、字級、圓角與陰影都符合「用 App 現有的樣式」。
-  - `grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(' design/<feature-name>.html` 找到的顏色，都是 plan 的決策或「做法」裡提案的新外觀。
-- 在電腦上打開設計稿，不用開瀏覽器的開發者工具，就能一次看到畫面在每種裝置上的樣子，而且每個 frame 都跟實際裝置上看到的一樣。
-- `grep -nE '\((any-)?(hover|pointer)' design/<feature-name>.html` 找不到任何結果。
-- 每個 frame 與每張 `?bare` 截圖都沒有跑版：內容沒有超出範圍，該完整顯示的都沒有被截斷，也不用左右捲動。
-- 在 `phone` 裡，沒有任何一行以標點符號開頭，也沒有任何一行只有一個字。
-- 這次不改的元素都是灰色方塊，只有頁面背景、導覽與頁面標題列的外框，以及裡面有東西要改的卡片外框例外，這幾項都跟 app 一樣。
-- 寬版有善用多出來的空間，不是把窄版拉寬而已，每行文字也不會太長。
-- 寬版用滑鼠與鍵盤都能操作：有 hover 與 focus 的樣式，也沒有只能靠滑動或長按完成的操作。
-- 這個畫面會出現的狀態都設計好了（見「畫出每種狀態」）。除了載入中，每種狀態都有自己的文案。
-- 顯示價格的畫面，要讓 Taigu 的使用者看得出是什麼時候的價格。
+- 第一眼看到的是最重要的數字或操作。
+- 文案沒有重複畫面上已經看得出來的事，同一個東西都用同一個詞。
+- 元素有對齊，間距有規律，同類元素的外觀一致。
+- 沒有跑版、不該有的截斷或左右捲動。在 `phone` 裡，沒有一行以標點符號開頭，也沒有一行只有一個字。
+- 寬版有善用多出來的空間，不是把窄版拉寬而已。
+- 這次不改的元素都是灰色方塊。
+- 畫面會出現的狀態都畫了。空畫面、錯誤與額度用完都有自己的文案，寫出發生了什麼事、接下來可以做什麼。
+- 顯示價格的畫面，看得出是什麼時候的價格。
 - `ui-guidelines.md` 的每一條規則都有遵守。
+- `grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(' design/<feature-name>.html` 只找到提案過的顏色。
+- `grep -nE '\((any-)?(hover|pointer)' design/<feature-name>.html` 找不到任何結果。
 
-## 文案
+## 實作設計稿
 
-文案要照 `ui-guidelines.md`「文案」一節寫。如果使用者只是要文案，把文案給使用者就好。
-
-空畫面、錯誤與額度用完，都要有自己的文案，告訴 Taigu 的使用者發生了什麼事、接下來可以做什麼。
+- 用共用元件與 design token 重新寫，不要從設計稿複製 markup、CSS class 或數值。
+- 核准過的新外觀做成全站都能用的樣式。只有一個畫面用到的尺寸，寫在那個畫面自己的 `.scss`。
