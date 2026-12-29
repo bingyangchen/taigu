@@ -37,7 +37,7 @@ App 的頁面都呼叫 `useAppPageMenus`（`frontend/src/utils/useAppPageMenus.t
 
 畫面用 `frontend/src/utils/useDismissKeyboardOnDrag.ts` 在使用者拖動時收起鍵盤時，如果欄位旁有建議清單或清除按鈕，包住欄位、清單與按鈕的外層要加上 `data-keyboard-field`，例如 `StockPicker` 包住欄位與清單的那一層、`SearchKeywordInput` 包住搜尋框與清除按鈕的那一層，這樣從這一層裡開始的拖動才不會讓欄位失去焦點、關掉清單。
 
-在 iOS 上，欄位要在瀏覽器處理完 click event 之前取得焦點，螢幕鍵盤才會彈出。但如果裝置接了實體鍵盤，就算欄位在這之後才取得焦點，螢幕鍵盤還是會彈出。模擬器預設接了實體鍵盤，所以用預設的設定看不出取得焦點的時機有影響（以上都在 iOS 26.2 模擬器的 Safari 實測）。
+在 iOS 上，欄位要在瀏覽器處理完 click event 之前取得焦點，螢幕鍵盤才會彈出（在 iOS 26.2 模擬器的 Safari 與加到主畫面的網頁 App 實測）。如果裝置接了實體鍵盤，螢幕鍵盤會不會彈出就和欄位取得焦點的時機無關，只看使用者把螢幕鍵盤設成顯示還是隱藏（在 iOS 26.2 模擬器的 Safari 實測）。模擬器預設接了實體鍵盤，要中斷實體鍵盤的連線，才看得出取得焦點的時機對螢幕鍵盤的影響。
 
 React Router 的 `navigate` 預設等瀏覽器處理完 click event 才畫出新頁面，新頁面的欄位這時才取得焦點就太晚了。所以如果新頁面一開啟就要讓欄位取得焦點，呼叫 `navigate` 時要傳 `flushSync: true`，讓前端在瀏覽器處理 click event 時就畫出新頁面。搜尋頁的入口都用 `useAddOrSearchOpener` 或 `useAddOrSearchPageOpener`，這兩個 hook 已經傳了 `flushSync: true`。
 
