@@ -37,12 +37,14 @@ def received_at(moment: datetime) -> Iterator[None]:
 def make_realtime_quote(
     security_id: str, day: date, last_traded_price: str | None = None, **fields: str
 ) -> dict:
-    """The price of the latest match, `z`, is by default also the last traded price."""
-    last_traded_price = last_traded_price or fields.get("z")
+    """
+    `z` is the price of the latest match. Pass `last_traded_price` for a security that
+    traded before the latest match but not in it.
+    """
     quote: dict = {
         "c": security_id,
         "d": day.strftime("%Y%m%d"),
-        "v": "1000" if last_traded_price else "0",
+        "v": "1000" if last_traded_price or "z" in fields else "0",
         "y": "-",
         "z": "-",
         "a": "-",
