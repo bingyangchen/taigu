@@ -45,10 +45,6 @@ vi.mock("echarts-for-react/esm/core", async (importOriginal) => {
 
 echarts.use(SVGRenderer);
 
-// ECharts estimates text sizes when it gets no canvas context. jsdom has none to give
-// and warns each time it is asked.
-HTMLCanvasElement.prototype.getContext = () => null;
-
 // jsdom has no FontFaceSet; a bare event target stands in for document.fonts.
 Object.defineProperty(document, "fonts", { value: new EventTarget() });
 

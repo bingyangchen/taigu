@@ -9,6 +9,7 @@ import { reloadApp } from "../testing/appEnvironment";
 import { waitForEmptyDashboard } from "../testing/dashboard";
 import type { FetchStub } from "../testing/fetch";
 import { stubAppBackend, stubMainStartup } from "../testing/mainStartup";
+import { recordPageExits } from "../testing/pageExit";
 import { getCurrentPath } from "../testing/router";
 import { DESKTOP, mockViewport } from "../testing/viewport";
 
@@ -190,9 +191,10 @@ test("[USAGE-R1.14] returns to the page after the login ends while the tab is hi
   await waitFor(() => expect(getOpenSessionPlatforms(backend)).toEqual(["web"]));
 
   stubLoginState(backend, null);
+  const exits = recordPageExits();
   returnToPage();
 
-  await waitFor(() => expect(window.location.pathname).toBe("/welcome"));
+  await waitFor(() => expect(exits).toEqual([`${window.location.origin}/welcome`]));
   expect(store.getState().toast.toasts).toEqual([]);
   // The welcome page loads anew, as the reload that ended the login does.
   await reloadApp();

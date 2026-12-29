@@ -385,7 +385,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 ### 介面文案與數字格式修正
 
-介面上的說法跟實際的行為一致，歡迎頁與登入頁的截圖和錄影跟目前的畫面一致，數字與文案照 ui-guidelines.md 的「漲跌」、「數字」與「文案」顯示，法律頁面的 HTML 也合乎規範。
+介面上的說法跟實際的行為一致，歡迎頁與登入頁的截圖和錄影跟目前的畫面一致，數字與文案照 ui-guidelines.md 的「漲跌」、「數字」與「文案」顯示。
 
 - 使用者一開啟頭像與名字頁，前端就把 email 的 MD5 送到 gravatar.com，但隱私權政策沒有提到。
 
@@ -405,9 +405,6 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
   - 兩個頁面的頁面說明都用「你」，沒有照 ui-guidelines.md 用「您」。
 
   目標：修正這些文字。
-- 隱私權政策有 5 處、服務條款有 2 處把 `<ul>` 放在 `<p>` 裡面，HTML 不允許這樣放。瀏覽器解析預先產生的 HTML 時會自動拆開，所以前端載入之前的頁面，以及搜尋引擎讀到的頁面，結構都跟前端載入之後不同。
-
-  目標：清單不放在 `<p>` 裡面，畫面跟文字不變。
 - 方案頁的 Free 方案寫「約每 600 秒」，停止自動續訂的確認視窗與 product.md 則寫 10 分鐘。
 
   目標：都寫 10 分鐘。
@@ -519,19 +516,6 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
   目標：只寫入有改變的股票。
 
-### 前端測試遇到 Warning 就失敗
-
-讓前端測試跟後端的 pytest 一樣，印出預期之外的 `console.error` 或 `console.warn` 就失敗。目前前端測試印出 warning 時，exit code 仍然是 0，`make test` 只把前端測試這項檢查標成 ⚠。改成遇到 warning 就失敗之前，要先處理現有的這些 warning：
-
-- `[REC-R13.9]`、`[ISSUE-R6.3]`、`[STOCK-R17.4]` 的測試裡，有些會改變 React state 的操作沒有包在 `act()` 裡，React 印出「not wrapped in act(...)」與「the `act` call was not awaited」。這些 warning 每次出現的次數不固定，所以要連續跑好幾次前端測試都沒有再出現，才算修好。
-- `[STOCK-R16.4]`、`[HOLD-R4.1]`、`[INSTALL-R1.2]` 等測試會印出 Redux Toolkit 的「ImmutableStateInvariantMiddleware took …ms」或「SerializableStateInvariantMiddleware took …ms」。Redux Toolkit 在開發模式下會用 middleware 檢查 state，middleware 花超過 32ms 就印出這個 warning，所以會不會印出來，要看機器當下的負載。
-
-  目標：測試用的 store 不再印出這種 warning，不然改成遇到 warning 就失敗之後，前端測試會隨機失敗。
-- 測試用到 jsdom 沒有實作的 API 時，jsdom 會印出「Not implemented: …」，例如圖表呼叫 canvas 的 `getContext()`、`FeatureStory.tsx` 呼叫影片的 `pause()`、頁面呼叫 `scrollTo()` 捲動，以及頁面換到另一個網址。
-
-  目標：測試不再印出這些訊息，做法可以是在 `src/setupTests.ts` 替這些 API 換上測試用的實作。
-- 隱私權政策與服務條款頁面在 `<p>` 裡放了 `<ul>`，所以 `[USAGE-R1.10]`、`[PUB-R3.2]`、`[PUB-R3.3]` 的測試開啟這兩頁時，React 印出「In HTML, `<ul>` cannot be a descendant of `<p>`」。要等[介面文案與數字格式修正](#介面文案與數字格式修正)裡 `<ul>` 放在 `<p>` 裡面的那一項完成。
-
 ### 在 Git Worktree 跑 `make test`
 
 讓開發者在 git worktree 裡也能跑 `make test`。
@@ -554,7 +538,6 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 - PR 還是 draft 時，CI 不會跑，而 review 通常在這段期間進行。所以修改如果弄壞了其他地方，要等 PR 標成 ready 之後才會發現。
 - CI 不跑後端 `tests/integration/` 的測試。
-- 前端測試印出 warning 時，CI 仍然會通過，也不會提醒。[前端測試遇到 Warning 就失敗](#前端測試遇到-warning-就失敗)完成之後，就沒有這個限制。
 
 ### 統一 API 錯誤回應的欄位
 

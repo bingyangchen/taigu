@@ -220,6 +220,8 @@ print_check_warnings() {
         eslint | stylelint) print_node_warnings "$output" ;;
         # tsc has no warnings, so Node.js printed any warning here.
         tsc) print_node_warnings "$output" ;;
+        # A warning that a test prints already fails it (frontend/src/testing/warnings.ts).
+        vitest) print_node_warnings "$output" ;;
         # The scenario check also runs the scripts in scripts/sdd/ and their tests.
         scenarios)
             print_pytest_warnings "$output"
@@ -227,25 +229,6 @@ print_check_warnings() {
             print_node_warnings "$output"
             ;;
         pytest) print_pytest_warnings "$output" ;;
-        # Reading the warnings out of Vitest's output is a workaround. Once the roadmap's
-        # "前端測試遇到 Warning 就失敗" is done, the frontend tests will fail on warnings, and only
-        # the call to print_node_warnings will need to stay.
-        #
-        # React's warnings, such as one about an update not wrapped in `act()`, go to stderr.
-        # Vitest prints what a test writes to stderr below a line that starts with "stderr | ", and
-        # colors that line even without a terminal. The text below it may contain blank lines, and
-        # ends at the result line of the next test file, the next "stdout | " or "stderr | " line,
-        # or the summary. When a test calls an API that jsdom does not implement, such as a
-        # canvas's `getContext()`, jsdom prints a line that starts with "Not implemented: ",
-        # outside any "stderr | " block.
-        vitest)
-            sed $'s/\033\\[[0-9;]*m//g' "$output" | awk '
-                /^stderr \| / { in_block = 1; print; next }
-                /^stdout \| / || /^ +(✓|×|↓|❯) / || /^ Test Files / { in_block = 0; next }
-                /^Not implemented: / || in_block { print }
-            '
-            print_node_warnings "$output"
-            ;;
         # These fail on any problem they find, so a pass has no warnings to print.
         api-versions | actionlint | shellcheck) ;;
         *)
