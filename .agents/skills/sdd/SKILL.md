@@ -100,9 +100,9 @@ description: 這個 repo 的 spec-driven development 流程。對這個 repo 做
 
 ### 修改產品定位、UI 規則
 
-除非使用者明確要求，否則不要擅自修改 `ui-guidelines.md`，以及 `product.md` 裡的定位、目標使用者、範圍與不做的事。Plan 或 change 會和它們衝突時，停下來告訴使用者。
+除非使用者明確要求，否則不要擅自修改 `ui-guidelines.md`，以及 `product.md` 裡除了「術語表」以外的段落。Plan 或 change 會和它們衝突時，停下來告訴使用者。
 
 ### 語言
 
 - 用繁體中文、台灣人的筆調寫：spec、plan、roadmap、PR 內文與 `tests/manual/`。
-- 用英文寫：PR 標題、檔名、frontmatter 的 key 與 value、需求 ID、情境 ID、分支名稱與 Mermaid 的 node ID。
+- 用英文寫：PR 標題、檔名、spec 與 plan 的 frontmatter 的 key 與 value、需求 ID、情境 ID、分支名稱與 Mermaid 的 node ID。
