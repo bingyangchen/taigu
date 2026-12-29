@@ -40,7 +40,8 @@ function RoutedChildren(): ReactNode {
 /**
  * The router's own state is ahead of the page on the screen: `RouterProvider` renders a
  * move in a transition, after the state has changed. This follows the router in the same
- * kind of transition, so React puts both on the screen at once.
+ * kind of transition, so React puts both on the screen at once. A move that asks for
+ * `flushSync` shows its page earlier, and this follows when the `act` around it ends.
  */
 function ShownLocationRecorder({ router }: { router: DataRouter }): null {
   const [location, setLocation] = useState(router.state.location);
@@ -228,7 +229,7 @@ export async function pressBack(): Promise<void> {
   });
 }
 
-/** The location of the page on the screen, which changes once a move is rendered. */
+/** The location of the page on the screen, as `ShownLocationRecorder` follows it. */
 export function getCurrentLocation(): Location {
   const location = routerToShownLocation.get(getCurrent().router);
   if (!location) throw new Error("The router has not shown a page yet");

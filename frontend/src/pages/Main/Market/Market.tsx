@@ -9,7 +9,7 @@ import React, {
 import { useNavigate } from "react-router-dom";
 
 import { useAddOrSearchOpener } from "../../../components/AddOrSearchModal/AddOrSearchModal";
-import { makeAddOrSearchPath } from "../../../components/AddOrSearchModal/addOrSearchPath";
+import { useAddOrSearchPageOpener } from "../../../components/AddOrSearchModal/useAddOrSearchPageOpener";
 import EmptyState, { LoadFailedState } from "../../../components/EmptyState/EmptyState";
 import LiveIndicator from "../../../components/LiveIndicator/LiveIndicator";
 import RippleButton from "../../../components/Ripple/RippleButton";
@@ -171,6 +171,7 @@ function Market() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { openAddOrSearch, addOrSearchModal } = useAddOrSearchOpener();
+  const openAddOrSearchPage = useAddOrSearchPageOpener();
   const isNarrowLayout = useIsNarrowLayout();
   const mainRef = useRef<HTMLDivElement>(null);
   const hasRoomForTable = useIsWidthAtLeast(mainRef, TABLE_MIN_WIDTH_REM);
@@ -337,7 +338,7 @@ function Market() {
           actions={[
             {
               label: "新增交易紀錄",
-              onClick: () => navigate(makeAddOrSearchPath("createTradeRecord")),
+              onClick: () => openAddOrSearchPage("createTradeRecord"),
             },
           ]}
         />

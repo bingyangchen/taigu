@@ -13,13 +13,23 @@ import * as Icons from "../../icons";
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import { SPEED_DIAL_HASH } from "../../utils/router";
 import { useLatestRef } from "../../utils/useLatestRef";
-import { makeAddOrSearchPath } from "../AddOrSearchModal/addOrSearchPath";
+import {
+  type AddOrSearchModalName,
+  useAddOrSearchPageOpener,
+} from "../AddOrSearchModal/useAddOrSearchPageOpener";
 import Tooltip from "../Tooltip/Tooltip";
 import styles from "./SpeedDial.module.scss";
 
 interface Props {
   defaultSid?: string;
 }
+
+const OPTIONS = [
+  { label: "新增交易紀錄", Icon: Icons.IconPencilSquare, name: "createTradeRecord" },
+  { label: "新增現金股利", Icon: Icons.IconCoin, name: "createCashDividendRecord" },
+  { label: "新增買賣計畫", Icon: Icons.IconThumbtack, name: "createTradePlan" },
+  { label: "搜尋", Icon: Icons.IconMagnifier, name: "search" },
+] as const;
 
 /** Whether the add button's menu is open, which the menu keeps in the URL's hash. */
 export function useIsSpeedDialOpen(): boolean {
@@ -34,6 +44,7 @@ export default function SpeedDial(props: Props) {
 function NarrowSpeedDial({ defaultSid }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
+  const openAddOrSearchPage = useAddOrSearchPageOpener(defaultSid);
   const isActive = useIsSpeedDialOpen();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
@@ -85,25 +96,6 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     if (focusWasInOptions) triggerRef.current?.focus({ preventScroll: true });
   });
 
-  const options = [
-    {
-      label: "新增交易紀錄",
-      Icon: Icons.IconPencilSquare,
-      path: makeAddOrSearchPath("createTradeRecord", defaultSid),
-    },
-    {
-      label: "新增現金股利",
-      Icon: Icons.IconCoin,
-      path: makeAddOrSearchPath("createCashDividendRecord", defaultSid),
-    },
-    {
-      label: "新增買賣計畫",
-      Icon: Icons.IconThumbtack,
-      path: makeAddOrSearchPath("createTradePlan", defaultSid),
-    },
-    { label: "搜尋", Icon: Icons.IconMagnifier, path: makeAddOrSearchPath("search") },
-  ];
-
   const toggle = (event: MouseEvent): void => {
     event.stopPropagation();
     if (isActive) {
@@ -126,10 +118,10 @@ function NarrowSpeedDial({ defaultSid }: Props) {
 
   // Replaces the open menu's history entry, so Back from the page skips the menu.
   const makeNavigationHandler =
-    (path: string) =>
+    (name: AddOrSearchModalName) =>
     (e: MouseEvent): void => {
       e.stopPropagation();
-      navigate(path, { replace: isActive });
+      openAddOrSearchPage(name, { replace: isActive });
     };
 
   return (
@@ -154,15 +146,15 @@ function NarrowSpeedDial({ defaultSid }: Props) {
           className={styles.button_container}
           ref={optionsRef}
           inert={!isActive}
-          style={{ "--option-count": options.length } as CSSProperties}
+          style={{ "--option-count": OPTIONS.length } as CSSProperties}
         >
-          {options.map(({ label, Icon, path }, index) => (
+          {OPTIONS.map(({ label, Icon, name }, index) => (
             <button
-              key={path}
+              key={name}
               type="button"
               className={styles.button}
               style={{ "--option-index": index } as CSSProperties}
-              onClick={makeNavigationHandler(path)}
+              onClick={makeNavigationHandler(name)}
             >
               <Icon sideLength="20" />
               <span className={styles.hint_text}>{label}</span>

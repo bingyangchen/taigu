@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import type { StepState } from "./RecordEditor";
 
@@ -36,7 +36,8 @@ export function useEditorSteps<StepKey extends string, FocusTarget extends strin
   const focusTargetsRef = useRef(focusTargets);
   focusTargetsRef.current = focusTargets;
 
-  useEffect(() => {
+  // Why it is a layout effect: 「螢幕鍵盤」 in docs/specs/architecture/frontend-ui.md.
+  useLayoutEffect(() => {
     if (!focusRequest) return;
     focusTargetsRef.current[focusRequest.target]();
     setFocusRequest(null);

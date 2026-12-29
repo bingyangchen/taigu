@@ -1,12 +1,14 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
 
 import { useIsNarrowLayout } from "../../utils/mediaQuery";
 import CashDividendRecordEditor from "../CashDividendRecordEditor/CashDividendRecordEditor";
 import StockSearchModal from "../StockSearchModal/StockSearchModal";
 import TradePlanEditor from "../TradePlanEditor/TradePlanEditor";
 import TradeRecordEditor from "../TradeRecordEditor/TradeRecordEditor";
-import { type AddOrSearchModalName, makeAddOrSearchPath } from "./addOrSearchPath";
+import {
+  type AddOrSearchModalName,
+  useAddOrSearchPageOpener,
+} from "./useAddOrSearchPageOpener";
 
 export type { AddOrSearchModalName };
 
@@ -40,16 +42,12 @@ export function useAddOrSearchOpener(defaultSid?: string): {
   openAddOrSearch: (name: AddOrSearchModalName) => void;
   addOrSearchModal: React.ReactNode;
 } {
-  const navigate = useNavigate();
+  const openAddOrSearchPage = useAddOrSearchPageOpener(defaultSid);
   const isNarrowLayout = useIsNarrowLayout();
   const [openedName, setOpenedName] = useState<AddOrSearchModalName | null>(null);
   const openAddOrSearch = (name: AddOrSearchModalName): void => {
     if (isNarrowLayout) {
-      navigate(
-        name === "search"
-          ? makeAddOrSearchPath(name)
-          : makeAddOrSearchPath(name, defaultSid),
-      );
+      openAddOrSearchPage(name);
       return;
     }
     setOpenedName(name);

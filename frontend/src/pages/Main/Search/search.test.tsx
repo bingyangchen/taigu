@@ -145,6 +145,49 @@ test("[MKT-R17.1] opens the chosen stock in place of the search page", async () 
   expect(getCurrentPath()).toBe("/");
 });
 
+const searchPageOpeners: { from: string; findButton: () => Promise<HTMLElement> }[] = [
+  {
+    from: "the add button's menu",
+    findButton: async () => {
+      renderApp("/");
+      await user.click(await screen.findByRole("button", { name: "新增或搜尋" }));
+      return screen.getByRole("button", { name: "搜尋" });
+    },
+  },
+  {
+    from: "the onboarding card",
+    findButton: async () => {
+      renderApp("/");
+      return screen.findByRole("button", { name: "搜尋股票" });
+    },
+  },
+  {
+    from: "the empty favorites",
+    findButton: async () => {
+      renderApp("/market");
+      await user.click(await screen.findByRole("tab", { name: "關注" }));
+      return screen.findByRole("button", { name: "搜尋股票" });
+    },
+  },
+];
+
+test.each(searchPageOpeners)(
+  "focuses the search field during the click on $from",
+  async ({ findButton }) => {
+    // iOS leaves the keyboard closed for a field that takes focus after the click.
+    mockViewport(PHONE_PORTRAIT);
+    const button = await findButton();
+
+    act(() => {
+      button.click();
+
+      // Checked before `act` ends, which renders what React left for after the click.
+      expect(screen.getByRole("combobox")).toHaveFocus();
+    });
+    expect(getCurrentPath()).toBe("/search");
+  },
+);
+
 test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
   mockViewport(DESKTOP);
   setStocks(
