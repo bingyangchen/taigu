@@ -1,5 +1,6 @@
 $-body-max-width: 720px;
 $-body-padding: var(--space-400);
+$-paragraph-gap: 1em;
 
 // The header lines up with the text column.
 .page_header {
@@ -33,14 +34,17 @@ $-body-padding: var(--space-400);
       }
     }
     & > p {
-      & > ul {
-        margin: 0;
-        padding: var(--space-150) 0 0 var(--space-250);
-      }
+      margin: $-paragraph-gap 0;
       & > a {
         color: var(--color-text-accent);
         text-decoration: underline;
       }
+    }
+
+    // A list belongs to the paragraph before it, so it takes back the gap between them.
+    & > ul {
+      margin: calc(-1 * #{$-paragraph-gap}) 0 $-paragraph-gap;
+      padding: var(--space-150) 0 0 var(--space-250);
     }
   }
 }
