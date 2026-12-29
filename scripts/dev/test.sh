@@ -94,14 +94,14 @@ for argument in "$@"; do
 done
 
 selected=""
-skipped=""
+not_selected=""
 for check in "${CHECKS[@]}"; do
     is_listed=false
     case "$listed" in
         *" $check "*) is_listed=true ;;
     esac
     case "$mode:$is_listed" in
-        only:false | skip:true) skipped="$skipped $check" ;;
+        only:false | skip:true) not_selected="$not_selected $check" ;;
         *) selected="$selected $check" ;;
     esac
 done
@@ -311,8 +311,15 @@ run_check() {
 
 # "Validation" in docs/guides/development.md describes what this loop prints.
 warned=""
-for check in $to_run; do
+for check in "${CHECKS[@]}"; do
     label="$(set -e; print_check_label "$check")"
+    case "$to_run " in
+        *" $check "*) ;;
+        *)
+            print_in_color "$GRAY" "$label ⊘"
+            continue
+            ;;
+    esac
     output="$work_directory/$check.output"
     printf '%s%s%s' "$BLUE" "$label" "$RESET"
     # `if` and `||` would make bash ignore `set -e` in the check, so the check runs as a plain
@@ -338,21 +345,19 @@ for check in $to_run; do
         record_pass "$check"
     fi
 done
-if [ -n "$to_run" ]; then
-    echo
-fi
+echo
 
 if [ -n "$warned" ]; then
     warned="${warned# }"
     print_in_color "$YELLOW" " ⚠ No check failed, but some reported warnings: ${warned// /, }"
-elif [ -z "$skipped" ] && [ -z "$already_passed" ]; then
+elif [ -z "$not_selected" ] && [ -z "$already_passed" ]; then
     print_in_color "$GREEN" " ✔ All tests passed"
 else
     print_in_color "$GREEN" " ✔ All selected checks passed"
 fi
-if [ -n "$skipped" ]; then
-    skipped="${skipped# }"
-    print_in_color "$YELLOW" "   Not selected by ONLY or SKIP: ${skipped// /, }"
+if [ -n "$not_selected" ]; then
+    not_selected="${not_selected# }"
+    print_in_color "$YELLOW" "   Not selected by ONLY or SKIP: ${not_selected// /, }"
 fi
 if [ -n "$already_passed" ]; then
     already_passed="${already_passed# }"
