@@ -6,6 +6,7 @@ RED=$'\033[0;31m'
 GREEN=$'\033[0;32m'
 YELLOW=$'\033[0;33m'
 BLUE=$'\033[0;34m'
+GRAY=$'\033[0;90m'
 RESET=$'\033[0m'
 
 SERVICES=(api-server frontend reverse-proxy db redis scheduler)

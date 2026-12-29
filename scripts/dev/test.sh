@@ -311,8 +311,15 @@ run_check() {
 
 # "Validation" in docs/guides/development.md describes what this loop prints.
 warned=""
-for check in $to_run; do
+for check in "${CHECKS[@]}"; do
     label="$(set -e; print_check_label "$check")"
+    case "$to_run " in
+        *" $check "*) ;;
+        *)
+            print_in_color "$GRAY" "$label ⊘"
+            continue
+            ;;
+    esac
     output="$work_directory/$check.output"
     printf '%s%s%s' "$BLUE" "$label" "$RESET"
     # `if` and `||` would make bash ignore `set -e` in the check, so the check runs as a plain
@@ -338,9 +345,7 @@ for check in $to_run; do
         record_pass "$check"
     fi
 done
-if [ -n "$to_run" ]; then
-    echo
-fi
+echo
 
 if [ -n "$warned" ]; then
     warned="${warned# }"
