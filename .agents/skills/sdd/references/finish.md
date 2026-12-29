@@ -58,7 +58,7 @@ Plan 和 change 的程式碼寫好之後，都照本檔的步驟做，直到 PR 
 
 情境檢查在本機遇到沒有測試、也沒有段落的情境時，只會發出 warning，exit code 仍然是 0，所以一定要看它的輸出。
 
-其他不是這個分支造成的 warning，不影響是否通過，只有 pytest 與前端測試例外：這兩項檢查把任何 warning 都當成失敗。如果 pytest 的 warning 來自第三方 library，先看有沒有已經修掉它的新版，有就升級；沒有的話，照 `api-server/pyproject.toml` 裡 `filterwarnings` 的註解列為例外。
+其他不是這個分支造成的 warning，不影響是否通過，只有 pytest 與前端測試例外：pytest 把任何 warning 都當成失敗，前端測試則是測試印出 warning 就失敗。如果 pytest 的 warning 來自第三方 library，先看有沒有已經修掉它的新版，有就升級；沒有的話，照 `api-server/pyproject.toml` 裡 `filterwarnings` 的註解列為例外。
 
 沒有通過時，找出原因並修好。修的時候用 `make test ONLY=<檢查名稱>`，只跑相關的檢查。修好之後再跑一次完整的 `make test`，通過了才往下做。
 
