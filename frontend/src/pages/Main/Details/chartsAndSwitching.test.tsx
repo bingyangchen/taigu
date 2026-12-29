@@ -370,6 +370,30 @@ test("keeps the drawn closes while they are fetched again", async () => {
   expect(readPlottedCloses()[0]).toEqual(["2026-10-20", 19]);
 });
 
+test("does not redraw the closes when a fetched quote is the same", async () => {
+  vi.useFakeTimers({
+    toFake: ["Date", "setInterval", "clearInterval"],
+    now: new Date("2026-10-21T02:30:00Z"),
+  });
+  mockViewport(DESKTOP);
+  backend.on("get", "account/me", { body: STANDARD_ACCOUNT });
+  backend.on("get", "market/historical-prices", {
+    body: { data: [{ date: "2026-10-20", price: 20 }] },
+  });
+  renderApp("/market/2330");
+  await selectChartMode("1M");
+  await waitFor(() => expect(readPlottedCloses()).toHaveLength(2));
+  const drawnOption = getChartOption(priceChart());
+  const countQuoteRequests = (): number =>
+    backend.requestsTo("get", "market/current-stock-info?sids=2330").length;
+  const earlierQuoteRequests = countQuoteRequests();
+
+  await advanceFakeTime(30_000);
+  expect(countQuoteRequests()).toBe(earlierQuoteRequests + 1);
+  // Setting an option closes the tooltip that the user is reading.
+  expect(getChartOption(priceChart())).toBe(drawnOption);
+});
+
 test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async () => {
   // Wednesday 2026-10-21, 22:29 in Taiwan.
   vi.useFakeTimers({

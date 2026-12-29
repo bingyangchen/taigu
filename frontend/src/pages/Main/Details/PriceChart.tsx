@@ -196,7 +196,15 @@ function useCloses(sid: string, range: HistoryRange) {
   const closes = useAppSelector(
     (rootState) => rootState.stockInfo.sidHistoricalPricesMap[sid],
   );
-  const quote = useAppSelector((rootState) => rootState.stockInfo.sidStockInfoMap[sid]);
+
+  // Not the whole quote, which every fetch replaces: the chart would be redrawn, and its
+  // tooltip closed, even when neither of these changed.
+  const quoteDate = useAppSelector(
+    (rootState) => rootState.stockInfo.sidStockInfoMap[sid]?.date,
+  );
+  const quotePrice = useAppSelector(
+    (rootState) => rootState.stockInfo.sidStockInfoMap[sid]?.close,
+  );
   const status = useAppSelector(
     (rootState) => rootState.stockInfo.sidHistoricalPricesStatusMap[sid],
   );
@@ -205,11 +213,11 @@ function useCloses(sid: string, range: HistoryRange) {
     () =>
       makeDailyHistory(
         closes,
-        quote?.date ? { date: quote.date, value: quote.close } : null,
+        quoteDate ? { date: quoteDate, value: quotePrice } : null,
         HISTORY_RANGE_TO_DAYS[range],
         today,
       ),
-    [closes, quote, range, today],
+    [closes, quoteDate, quotePrice, range, today],
   );
 
   // STOCK-R19: a chart that has drawn the closes keeps them when a later fetch fails.
