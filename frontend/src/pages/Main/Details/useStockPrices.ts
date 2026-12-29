@@ -7,7 +7,6 @@ import {
   fetchSingleStockInfo,
   fetchSingleStockIntradayPrices,
 } from "../../../redux/slices/StockInfoSlice";
-import { getTodayDateString } from "../../../utils/date";
 import { isDelisted } from "../../../utils/market";
 import { useMarketRefresh } from "../../../utils/useMarketRefresh";
 
@@ -33,9 +32,8 @@ export function useStockPrices(sid: string): {
   const chartMode = isStockDelisted && chosenMode === "intraday" ? "1M" : chosenMode;
   const [didQuoteFail, setDidQuoteFail] = useState(false);
 
-  // Not the store's request status: MKT-R12 fetches the closes again on every stay, and
-  // on every new day of a stay.
-  const closesFetchedOnRef = useRef<string | null>(null);
+  // Not the store's request status: MKT-R12 fetches the closes again on every stay.
+  const hasFetchedClosesRef = useRef(false);
 
   const fetchQuote = useCallback(async (): Promise<void> => {
     const result = await dispatch(fetchSingleStockInfo(sid));
@@ -47,11 +45,10 @@ export function useStockPrices(sid: string): {
       await dispatch(fetchSingleStockIntradayPrices(sid));
       return;
     }
-    const today = getTodayDateString();
-    if (closesFetchedOnRef.current === today) return;
+    if (hasFetchedClosesRef.current) return;
     const result = await dispatch(fetchSingleStockHistoricalPrices(sid));
     if (fetchSingleStockHistoricalPrices.fulfilled.match(result)) {
-      closesFetchedOnRef.current = today;
+      hasFetchedClosesRef.current = true;
     }
   }, [dispatch, sid, chartMode]);
 
