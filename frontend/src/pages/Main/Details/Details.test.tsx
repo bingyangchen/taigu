@@ -392,6 +392,18 @@ test("[MKT-R12.6] fetches closes again after switching away and back", async () 
   expect(countStockRequests("2454").closes).toBe(1);
 });
 
+test("[MKT-R12.10] fetches closes again when a stay reaches the next day", async () => {
+  // Wednesday 2026-10-21, 23:59:40 in Taiwan.
+  vi.setSystemTime(new Date("2026-10-21T15:59:40Z"));
+  await showStandardDetails("/market/2330", "1M");
+  expect(countStockRequests("2330")).toEqual({ price: 1, intraday: 0, closes: 1 });
+
+  await advanceFakeTime(30_000);
+  expect(countStockRequests("2330")).toEqual({ price: 2, intraday: 0, closes: 2 });
+  await advanceFakeTime(30_000);
+  expect(countStockRequests("2330")).toEqual({ price: 3, intraday: 0, closes: 2 });
+});
+
 function makeTradeRecord(sid: string, id = 1): TradeRecord {
   return {
     id,

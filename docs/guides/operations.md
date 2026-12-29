@@ -190,9 +190,9 @@ make shell-api-server
 
 These commands fetch from the TWSE and TPEx websites, so they run by hand in production instead of as migrations. You can rerun one after it fails.
 
-- `correct_securities_history --since {DATE}`: makes the daily closes from the given date to today the same as the ones TWSE and TPEx publish, and corrects the last price of delisted and suspended securities. A year of closes takes about 17 minutes.
-  - Run it when stored closes are wrong, such as after a bug in how prices or closes are stored (MKT-R2 and MKT-R8 in `docs/specs/capabilities/market-data.md`).
-  - Run it when closes are missing, such as after the retention period (MKT-R9 in the same file) gets longer. The date must be within the retention period.
+- `correct_securities_history --since {DATE}`: makes the stored daily closes match the ones TWSE and TPEx publish, from the given date to today, and corrects the last price of securities that stopped trading in that period. The date must be within the retention period of daily closes (MKT-R9 in `docs/specs/capabilities/market-data.md`). A year of closes takes about 17 minutes.
+  - Run it when stored closes are wrong, such as after a bug in how prices or closes are stored (MKT-R2 and MKT-R8 in `market-data.md`).
+  - Run it when closes are missing, such as after the retention period gets longer.
   - If it lists dates at the end, their closes could not be fetched or are not published yet. Run it again from the first of them.
 - `correct_market_indices_history --since {DATE}`: run it when the closing indices stored from a date on differ from the ones TWSE and TPEx publish, such as after a bug in the intraday index (MKT-R5 and MKT-R8 in `docs/specs/capabilities/market-data.md`), to replace them from that date to today. It sends one request per market per month.
 - `backfill_security_types`: run it after the mapping from TWSE security categories to security types (MKT-R23 in `docs/specs/capabilities/market-data.md`) starts covering a category it did not cover, to classify the stocks still unclassified. It reads the TWSE lists of listed and OTC securities.

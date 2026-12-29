@@ -273,12 +273,43 @@ test.each(TAIWAN_TIMES_OF_DAY)(
 );
 
 test.each(TAIWAN_TIMES_OF_DAY)(
-  "ends the chart at Taiwan's last trading day in Taiwan (%s in Taiwan)",
+  "[STOCK-R5.3] ends the chart at Taiwan's last trading day in Taiwan (%s in Taiwan)",
   async (time) => {
     switchTimeZone("Asia/Taipei");
     await expectChartToEndOnFriday(time);
   },
 );
+
+test("[STOCK-R5.12] drops an earlier day without trades once a new day trades", async () => {
+  mockViewport(DESKTOP);
+  let quote = { date: "2026-10-21", close: 13, quantity: 0 };
+  backend.on("get", "market/historical-prices", {
+    body: { data: [{ date: "2026-10-20", price: 13.2 }] },
+  });
+  backend.on("get", "market/current-stock-info", () => ({
+    body: { "6236": makeStockInfo({ sid: "6236", name: "中湛", ...quote }) },
+  }));
+  const router = renderApp("/market/6236");
+  await selectChartMode("1M");
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-20", 13.2],
+      ["2026-10-21", 13],
+    ]),
+  );
+
+  await act(() => router.navigate("/market"));
+  vi.setSystemTime(new Date("2026-10-22T02:30:00Z"));
+  quote = { date: "2026-10-22", close: 13.5, quantity: 1000 };
+  await act(() => router.navigate("/market/6236"));
+
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-20", 13.2],
+      ["2026-10-22", 13.5],
+    ]),
+  );
+});
 
 test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async () => {
   // Wednesday 2026-10-21, 22:29 in Taiwan.

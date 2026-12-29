@@ -190,4 +190,7 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），所以其他日期缺少或存錯的收盤價，都用 `correct_securities_history` 補上或改正。
 
-改正某一天的收盤價時，如果股票的 `quote_date` 就是那一天，`correct_securities_history` 也會改正它的 `price` 與 `fluct_price`。這是為了已下市或停止買賣的股票：它們沒有新的行情，不改正的話，錯的價格會一直留著。不過，如果證交所與櫃買中心沒有公布某檔股票那一天的收盤價，它的 `price` 與 `fluct_price` 就維持原樣。
+改正某一天的收盤價時，如果股票的 `quote_date` 就是那一天，`correct_securities_history` 也會改正它的 `price` 與 `fluct_price`。這是為了已下市或停止買賣的股票：它們沒有新的行情，不改正的話，錯的價格會一直留著。不過，以下股票的 `price` 與 `fluct_price` 維持原樣：
+
+- `quote_date` 早於收盤價保留期間（MKT-R9）的股票，因為 `correct_securities_history` 只抓保留期間內的收盤價。
+- 在 `quote_date` 那一天沒有成交的股票，因為證交所與櫃買中心沒有公布收盤價可以比對。

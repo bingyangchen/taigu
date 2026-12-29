@@ -17,6 +17,7 @@ import {
   changeStockDetailChartMode,
   type StockDetailChartMode,
 } from "../../../redux/slices/MainPageSlice";
+import type { StockInfo } from "../../../types";
 import { makeRetryHandler } from "../../../utils/appUpdate";
 import { getTodayDateString } from "../../../utils/date";
 import {
@@ -193,23 +194,35 @@ function ClosesPanel({
 }
 
 function useCloses(sid: string, range: HistoryRange) {
-  const prices = useAppSelector(
+  const closes = useAppSelector(
     (rootState) => rootState.stockInfo.sidHistoricalPricesMap[sid],
   );
+  const quote = useAppSelector((rootState) => rootState.stockInfo.sidStockInfoMap[sid]);
   const status = useAppSelector(
     (rootState) => rootState.stockInfo.sidHistoricalPricesStatusMap[sid],
   );
-  const hasFetchedOnce = useAppSelector(
-    (rootState) => rootState.stockInfo.sidHasHistoricalPricesMap[sid] ?? false,
-  );
   const today = getTodayDateString();
   const history = useMemo(
-    () => makeDailyHistory(prices, HISTORY_RANGE_TO_DAYS[range], today),
-    [prices, range, today],
+    () =>
+      makeDailyHistory(
+        closes && addQuote(closes, quote),
+        HISTORY_RANGE_TO_DAYS[range],
+        today,
+      ),
+    [closes, quote, range, today],
   );
 
   // STOCK-R19: a chart that has drawn the closes keeps them when a later fetch fails.
-  return { history, status, didFail: status === "failed" && !hasFetchedOnce };
+  return { history, status, didFail: status === "failed" && !closes };
+}
+
+// On the quote's trading date, so a day the market is closed adds no point. A stock
+// without a quote yet has no point of it (STOCK-R5).
+function addQuote(
+  dateToClose: Record<string, number>,
+  quote: StockInfo | undefined,
+): Record<string, number> {
+  return quote?.date ? { ...dateToClose, [quote.date]: quote.close } : dateToClose;
 }
 
 function ChartFailure({ onRetry }: { onRetry: () => void }) {
