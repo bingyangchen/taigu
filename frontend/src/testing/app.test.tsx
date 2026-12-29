@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from "@testing-library/react";
 import { NavigationType } from "react-router-dom";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import Modal from "../components/Modal/Modal";
 import { getViewHistory } from "../pages/Main/viewHistory";
@@ -169,6 +169,16 @@ test("the next test's page stays where it opened", async () => {
 
   expect(getCurrentPath()).toBe("/next");
   expect(window.location.pathname).toBe("/next");
+});
+
+test("the browser's Back works in a test that fakes only the date", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const router = renderInBrowserRouter([{ path: "*", element: null }]);
+  await act(() => router.navigate("/next"));
+
+  await pressBack();
+
+  expect(getCurrentPath()).toBe("/");
 });
 
 test("a page can scroll an element, which jsdom cannot", () => {

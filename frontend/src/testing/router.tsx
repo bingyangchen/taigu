@@ -27,9 +27,6 @@ import { onTestFinished, vi } from "vitest";
 
 type HistoryKind = "memory" | "browser";
 
-// jsdom moves through the history in a task or two, so more ticks mean no move.
-const MAX_BACK_TICKS = 10;
-
 const ChildrenContext = createContext<ReactNode>(null);
 let current: { router: DataRouter; historyKind: HistoryKind } | null = null;
 let shownPage: { router: DataRouter; unmount: () => void } | null = null;
@@ -180,7 +177,8 @@ export function makeBrowserRouter(
  * stay as they were. Every router stops when the test ends, so none follows the
  * history of later tests.
  *
- * Under fake timers the browser moves through its history only as the timers advance.
+ * Under a fake `setTimeout` the browser moves through its history only as the timers
+ * advance.
  */
 export function renderInBrowserRouter(
   routes: RouteObject[],
@@ -197,8 +195,8 @@ function getCurrent(): NonNullable<typeof current> {
 /**
  * The browser's Back button. The act is async because the router renders the update
  * in a transition, which a synchronous act leaves unrendered. On the browser's
- * history it resolves once the browser has moved to the entry, which it does a task
- * later; under fake timers it advances them by a millisecond at a time until then.
+ * history it resolves once the browser has moved to the entry, for which it advances
+ * a fake `setTimeout`.
  */
 export async function pressBack(): Promise<void> {
   const { router, historyKind } = getCurrent();
@@ -219,13 +217,12 @@ export async function pressBack(): Promise<void> {
       ),
     );
     window.history.back();
-    if (vi.isFakeTimers()) {
-      for (let tick = 0; !hasMoved; tick++) {
-        if (tick === MAX_BACK_TICKS) {
-          throw new Error("The browser had no entry to go back to");
-        }
-        await vi.advanceTimersByTimeAsync(1);
-      }
+    // jsdom moves in `setTimeout`s, which stay real in a test that fakes only `Date`,
+    // though `vi.isFakeTimers()` is true there. A fake `setTimeout` carries a `clock`.
+    if (Object.hasOwn(setTimeout, "clock")) {
+      // The move is a zero-delay timer that another one sets, due 1 ms after it.
+      await vi.advanceTimersByTimeAsync(1);
+      if (!hasMoved) throw new Error("The browser had no entry to go back to");
     }
     await moved;
   });
