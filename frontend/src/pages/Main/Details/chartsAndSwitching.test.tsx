@@ -7,7 +7,7 @@ import { renderApp } from "../../../testing/app";
 import { getChartOption } from "../../../testing/chart";
 import { getByCombinedText } from "../../../testing/combinedText";
 import { advanceFakeTime } from "../../../testing/fakeTime";
-import type { FetchStub } from "../../../testing/fetch";
+import { type FetchStub, holdAnswer } from "../../../testing/fetch";
 import { stubAppBackend } from "../../../testing/mainStartup";
 import { getCurrentPath } from "../../../testing/router";
 import { getSeriesData, renderSsrChart } from "../../../testing/ssrChart";
@@ -273,12 +273,126 @@ test.each(TAIWAN_TIMES_OF_DAY)(
 );
 
 test.each(TAIWAN_TIMES_OF_DAY)(
-  "ends the chart at Taiwan's last trading day in Taiwan (%s in Taiwan)",
+  "[STOCK-R5.3] ends the chart at Taiwan's last trading day in Taiwan (%s in Taiwan)",
   async (time) => {
     switchTimeZone("Asia/Taipei");
     await expectChartToEndOnFriday(time);
   },
 );
+
+test("[STOCK-R5.12] drops an earlier day without trades once a new day trades", async () => {
+  mockViewport(DESKTOP);
+  let quote = { date: "2026-10-21", close: 13, quantity: 0 };
+  backend.on("get", "market/historical-prices", {
+    body: { data: [{ date: "2026-10-20", price: 13.2 }] },
+  });
+  backend.on("get", "market/current-stock-info", () => ({
+    body: { "6236": makeStockInfo({ sid: "6236", name: "中湛", ...quote }) },
+  }));
+  const router = renderApp("/market/6236");
+  await selectChartMode("1M");
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-20", 13.2],
+      ["2026-10-21", 13],
+    ]),
+  );
+
+  await act(() => router.navigate("/market"));
+  vi.setSystemTime(new Date("2026-10-22T02:30:00Z"));
+  quote = { date: "2026-10-22", close: 13.5, quantity: 1000 };
+  await act(() => router.navigate("/market/6236"));
+
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-20", 13.2],
+      ["2026-10-22", 13.5],
+    ]),
+  );
+});
+
+test("[STOCK-R5.13] draws a day's close, not the price fetched during that day", async () => {
+  mockViewport(DESKTOP);
+  let closes = [{ date: "2026-10-20", price: 20 }];
+  backend.on("get", "market/historical-prices", () => ({ body: { data: closes } }));
+  backend.on("get", "market/current-stock-info", {
+    body: {
+      "2330": makeStockInfo({
+        sid: "2330",
+        name: "台積電",
+        date: "2026-10-21",
+        close: 20.2,
+      }),
+    },
+  });
+  const router = renderApp("/market/2330");
+  await selectChartMode("1M");
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-20", 20],
+      ["2026-10-21", 20.2],
+    ]),
+  );
+
+  await act(() => router.navigate("/market"));
+  vi.setSystemTime(new Date("2026-10-22T00:00:00Z"));
+  closes = [
+    { date: "2026-10-20", price: 20 },
+    { date: "2026-10-21", price: 20.5 },
+  ];
+  backend.on("get", "market/current-stock-info", { status: 502, body: {} });
+  await act(() => router.navigate("/market/2330"));
+
+  await waitFor(() =>
+    expect(readPlottedCloses()).toEqual([
+      ["2026-10-20", 20],
+      ["2026-10-21", 20.5],
+    ]),
+  );
+});
+
+test("keeps the drawn closes while they are fetched again", async () => {
+  mockViewport(DESKTOP);
+  backend.on("get", "market/historical-prices", {
+    body: { data: [{ date: "2026-10-20", price: 20 }] },
+  });
+  const router = renderApp("/market/2330");
+  await selectChartMode("1M");
+  await waitFor(() => expect(readPlottedCloses()).toHaveLength(2));
+  const drawnCloses = readPlottedCloses();
+
+  await act(() => router.navigate("/market"));
+  const answerCloses = holdAnswer(backend, "get", "market/historical-prices");
+  await act(() => router.navigate("/market/2330"));
+  expect(readPlottedCloses()).toEqual(drawnCloses);
+
+  await answerCloses({ body: { data: [{ date: "2026-10-20", price: 19 }] } });
+  expect(readPlottedCloses()[0]).toEqual(["2026-10-20", 19]);
+});
+
+test("does not redraw the closes when a fetched quote is the same", async () => {
+  vi.useFakeTimers({
+    toFake: ["Date", "setInterval", "clearInterval"],
+    now: new Date("2026-10-21T02:30:00Z"),
+  });
+  mockViewport(DESKTOP);
+  backend.on("get", "account/me", { body: STANDARD_ACCOUNT });
+  backend.on("get", "market/historical-prices", {
+    body: { data: [{ date: "2026-10-20", price: 20 }] },
+  });
+  renderApp("/market/2330");
+  await selectChartMode("1M");
+  await waitFor(() => expect(readPlottedCloses()).toHaveLength(2));
+  const drawnOption = getChartOption(priceChart());
+  const countQuoteRequests = (): number =>
+    backend.requestsTo("get", "market/current-stock-info?sids=2330").length;
+  const earlierQuoteRequests = countQuoteRequests();
+
+  await advanceFakeTime(30_000);
+  expect(countQuoteRequests()).toBe(earlierQuoteRequests + 1);
+  // Setting an option closes the tooltip that the user is reading.
+  expect(getChartOption(priceChart())).toBe(drawnOption);
+});
 
 test("[MKT-R25.6] shows the 1M closes once the open stock is delisted", async () => {
   // Wednesday 2026-10-21, 22:29 in Taiwan.

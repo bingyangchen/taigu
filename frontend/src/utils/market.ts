@@ -287,14 +287,26 @@ export const HISTORY_RANGE_TO_NAME: Record<HistoryRange, string> = {
 /**
  * The values of the `days` days up to `today` (both included), each with the value
  * before it; `days` of Infinity keeps every value. The value before is taken from
- * all of `dateToValue`, so the first point of a range still has a change when an
- * earlier value exists (STOCK-R5, MKT-R15).
+ * all the values, so the first point of a range still has a change when an earlier
+ * value exists.
+ *
+ * `latest` may be from before the close of its date, so it is added only when no close
+ * is as late (STOCK-R5, MKT-R15), and only once the closes are fetched.
  */
 export function makeDailyHistory(
-  dateToValue: Record<string, number> = {},
+  dateToClose: Record<string, number> | undefined,
+  latest: { date: string; value: number } | null,
   days: number,
   today: string,
 ): { dates: string[]; values: number[]; previousValues: (number | null)[] } {
+  const dateToValue = { ...dateToClose };
+  if (
+    dateToClose &&
+    latest &&
+    Object.keys(dateToClose).every((date) => date < latest.date)
+  ) {
+    dateToValue[latest.date] = latest.value;
+  }
   const allDates = Object.keys(dateToValue).sort();
   let start = 0;
   if (Number.isFinite(days)) {

@@ -22,30 +22,32 @@ const DATE_TO_CLOSE = {
 };
 
 test("keeps the closes of the range's days, today included", () => {
-  expect(makeDailyHistory(DATE_TO_CLOSE, 30, "2026-10-21").dates).toEqual([
+  expect(makeDailyHistory(DATE_TO_CLOSE, null, 30, "2026-10-21").dates).toEqual([
     "2026-09-22",
     "2026-10-20",
     "2026-10-21",
   ]);
-  expect(makeDailyHistory(DATE_TO_CLOSE, 365, "2026-10-21").dates).toEqual(
+  expect(makeDailyHistory(DATE_TO_CLOSE, null, 365, "2026-10-21").dates).toEqual(
     Object.keys(DATE_TO_CLOSE).slice(1),
   );
 });
 
 test("[STOCK-R5.4] takes the close before the range's first point from all the closes", () => {
-  expect(makeDailyHistory(DATE_TO_CLOSE, 30, "2026-10-21")).toEqual({
+  expect(makeDailyHistory(DATE_TO_CLOSE, null, 30, "2026-10-21")).toEqual({
     dates: ["2026-09-22", "2026-10-20", "2026-10-21"],
     values: [20, 20.5, 23.45],
     previousValues: [19, 20, 20.5],
   });
-  expect(makeDailyHistory(DATE_TO_CLOSE, 365, "2026-10-21").previousValues[0]).toBe(17);
   expect(
-    makeDailyHistory({ "2026-10-20": 20 }, 30, "2026-10-21").previousValues,
+    makeDailyHistory(DATE_TO_CLOSE, null, 365, "2026-10-21").previousValues[0],
+  ).toBe(17);
+  expect(
+    makeDailyHistory({ "2026-10-20": 20 }, null, 30, "2026-10-21").previousValues,
   ).toEqual([null]);
 });
 
 test("keeps every close for a range of Infinity days", () => {
-  expect(makeDailyHistory(DATE_TO_CLOSE, Infinity, "2026-10-21")).toEqual({
+  expect(makeDailyHistory(DATE_TO_CLOSE, null, Infinity, "2026-10-21")).toEqual({
     dates: Object.keys(DATE_TO_CLOSE),
     values: Object.values(DATE_TO_CLOSE),
     previousValues: [null, ...Object.values(DATE_TO_CLOSE).slice(0, -1)],
@@ -53,12 +55,27 @@ test("keeps every close for a range of Infinity days", () => {
 });
 
 test("has no points when the range has no closes", () => {
-  expect(makeDailyHistory({ "2026-01-02": 10 }, 30, "2026-10-21")).toEqual({
+  expect(makeDailyHistory({ "2026-01-02": 10 }, null, 30, "2026-10-21")).toEqual({
     dates: [],
     values: [],
     previousValues: [],
   });
-  expect(makeDailyHistory(undefined, 30, "2026-10-21").dates).toEqual([]);
+  expect(makeDailyHistory(undefined, null, 30, "2026-10-21").dates).toEqual([]);
+});
+
+test.each<{
+  state: string;
+  closes: Record<string, number> | undefined;
+  values: number[];
+}>([
+  { state: "no closes fetched", closes: undefined, values: [] },
+  { state: "no close stored", closes: {}, values: [13] },
+  { state: "an earlier close", closes: { "2026-10-20": 12 }, values: [12, 13] },
+  { state: "a close of its date", closes: { "2026-10-21": 12 }, values: [12] },
+  { state: "a later close", closes: { "2026-10-22": 14 }, values: [14] },
+])("adds the latest value to $state", ({ closes, values }) => {
+  const latest = { date: "2026-10-21", value: 13 };
+  expect(makeDailyHistory(closes, latest, 30, "2026-10-23").values).toEqual(values);
 });
 
 function makeStock(

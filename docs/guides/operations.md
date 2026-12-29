@@ -190,8 +190,10 @@ make shell-api-server
 
 These commands fetch from the TWSE and TPEx websites, so they run by hand in production instead of as migrations. You can rerun one after it fails.
 
-- `backfill_securities_history`: run it after the retention period of daily closes (MKT-R9 in `docs/specs/capabilities/market-data.md`) gets longer, to fill in the closes of the newly retained dates. It takes about 40 minutes per year of closes.
-- `backfill_securities_history {SECURITY_ID} ...`: run it for securities whose daily closes are missing because the backend fetched them from the wrong market, such as a security that moved from the OTC market to the listed market before `update_securities` followed its market (MKT-R10 in `docs/specs/capabilities/market-data.md`). For each date in the retention period that a given security has no close for, it looks for the close in both markets.
+- `correct_securities_history --since {DATE}`: makes the stored daily closes match the ones TWSE and TPEx publish, from the given date to today, and corrects the last price of securities that stopped trading in that period. A security that did not trade on the day of its last quote keeps its price, because no close was published for that day. The date must be within the retention period of daily closes (MKT-R9 in `docs/specs/capabilities/market-data.md`). A year of closes takes about 17 minutes.
+  - Run it when stored closes are wrong, such as after a bug in how prices or closes are stored (MKT-R2 and MKT-R8 in `market-data.md`).
+  - Run it when closes are missing, such as after the retention period gets longer.
+  - If it lists dates at the end, their closes could not be fetched. Run it again from the first of them. If it lists only today, there is no need to: the 15:00 job stores today's closes (MKT-R8 in `market-data.md`).
 - `correct_market_indices_history --since {DATE}`: run it when the closing indices stored from a date on differ from the ones TWSE and TPEx publish, such as after a bug in the intraday index (MKT-R5 and MKT-R8 in `docs/specs/capabilities/market-data.md`), to replace them from that date to today. It sends one request per market per month.
 - `backfill_security_types`: run it after the mapping from TWSE security categories to security types (MKT-R23 in `docs/specs/capabilities/market-data.md`) starts covering a category it did not cover, to classify the stocks still unclassified. It reads the TWSE lists of listed and OTC securities.
 
@@ -199,8 +201,7 @@ These commands fetch from the TWSE and TPEx websites, so they run by hand in pro
 cd ~/taigu
 make shell-api-server
     # In the api-server container:
-    python manage.py backfill_securities_history
-    python manage.py backfill_securities_history {SECURITY_ID} ...
+    python manage.py correct_securities_history --since {DATE}
     python manage.py correct_market_indices_history --since {DATE}
     python manage.py backfill_security_types
     exit

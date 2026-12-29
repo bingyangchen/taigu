@@ -40,10 +40,6 @@ interface StockInfoState {
   sidIntradayPricesStatusMap: { [sid: string]: RequestStatus };
   sidHistoricalPricesMap: { [sid: string]: { [date: string]: number } };
   sidHistoricalPricesStatusMap: { [sid: string]: RequestStatus };
-
-  // Whether the closes have arrived once, since a quote also adds a close to the
-  // daily prices (STOCK-R19).
-  sidHasHistoricalPricesMap: { [sid: string]: boolean };
   marketIndexHistoricalPricesMap: Partial<Record<MarketId, Record<string, number>>>;
   marketIndexHistoricalStatus: Record<MarketId, MarketIndexQueryStatus>;
   marketIndexRealtimeStatus: MarketIndexQueryStatus;
@@ -59,7 +55,6 @@ const initialState: StockInfoState = {
   sidIntradayPricesStatusMap: {},
   sidHistoricalPricesMap: {},
   sidHistoricalPricesStatusMap: {},
-  sidHasHistoricalPricesMap: {},
   marketIndexHistoricalPricesMap: {},
   marketIndexHistoricalStatus: { tse: "idle", otc: "idle" },
   marketIndexRealtimeStatus: "idle",
@@ -243,15 +238,8 @@ export const stockInfoSlice = createSlice({
         state.sidStockInfoStatusMap[action.meta.arg] = "loading";
       })
       .addCase(fetchSingleStockInfo.fulfilled, (state, action) => {
-        const { sid, close, date } = action.payload;
-        state.sidStockInfoMap[sid] = action.payload;
+        state.sidStockInfoMap[action.payload.sid] = action.payload;
         state.sidStockInfoStatusMap[action.meta.arg] = "ready";
-        const dateToClose = (state.sidHistoricalPricesMap[sid] ??= {});
-
-        // On the quote's trading date, so a day without trading replaces the last
-        // trading day's close with the same price instead of adding a point. A stock
-        // without a quote yet has no point (STOCK-R5).
-        if (date !== null) dateToClose[date] = close;
       })
       .addCase(fetchSingleStockInfo.rejected, (state, action) => {
         state.sidStockInfoStatusMap[action.meta.arg] = "failed";
@@ -274,10 +262,10 @@ export const stockInfoSlice = createSlice({
       })
       .addCase(fetchSingleStockHistoricalPrices.fulfilled, (state, action) => {
         const sid = action.meta.arg;
-        const dateToClose = (state.sidHistoricalPricesMap[sid] ??= {});
-        for (const { date, price } of action.payload) dateToClose[date] = price;
+        state.sidHistoricalPricesMap[sid] = Object.fromEntries(
+          action.payload.map(({ date, price }) => [date, price]),
+        );
         state.sidHistoricalPricesStatusMap[sid] = "ready";
-        state.sidHasHistoricalPricesMap[sid] = true;
       })
       .addCase(fetchSingleStockHistoricalPrices.rejected, (state, action) => {
         state.sidHistoricalPricesStatusMap[action.meta.arg] = "failed";

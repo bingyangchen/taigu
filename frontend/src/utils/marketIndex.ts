@@ -83,9 +83,12 @@ export function makeMarketIndexHistory(
   days: number,
   today: string,
 ) {
-  const dateToPrice = Object.fromEntries(
-    Object.entries(closingPrices ?? {}).filter(([, price]) => Number.isFinite(price)),
-  );
-  if (date !== null && latestPrice !== null) dateToPrice[date] = latestPrice;
-  return makeDailyHistory(dateToPrice, days, today);
+  const dateToClose =
+    closingPrices &&
+    Object.fromEntries(
+      Object.entries(closingPrices).filter(([, price]) => Number.isFinite(price)),
+    );
+  const latest =
+    date !== null && latestPrice !== null ? { date, value: latestPrice } : null;
+  return makeDailyHistory(dateToClose, latest, days, today);
 }

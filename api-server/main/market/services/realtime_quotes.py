@@ -124,6 +124,7 @@ class RealtimeQuoteFetcher:
         quotes: list[tuple[Security, _QuoteTime]] = []
         security_points: list[tuple[StockPricePerMinute, _QuoteTime]] = []
         index_points: list[tuple[MarketIndexPerMinute, _QuoteTime]] = []
+        ids_missing_traded_price: list[str] = []
         for row in rows:
             try:
                 security_id = row["c"]
@@ -141,9 +142,15 @@ class RealtimeQuoteFetcher:
                     )
                     continue
 
-                price = _determine_price(row)
+                price = _parse_last_traded_price(row)
                 if price is None:
-                    continue
+                    if _parse_quantity(row) > 0:
+                        ids_missing_traded_price.append(security_id)
+                        continue
+
+                    price = _determine_untraded_price(row)
+                    if price is None:
+                        continue
 
                 quotes.append((_make_quote(row, price, sent_at), quote_time))
                 security_points.extend(
@@ -152,6 +159,13 @@ class RealtimeQuoteFetcher:
                 )
             except Exception:
                 logger.exception("Skipped a realtime row: %s", row)
+
+        if ids_missing_traded_price:
+            logger.error(
+                "Skipped %d securities with a volume but no traded price, such as %s.",
+                len(ids_missing_traded_price),
+                ids_missing_traded_price[0],
+            )
 
         return self._write_state.write_newer(quotes, security_points, index_points)
 
@@ -535,20 +549,30 @@ def _parse_quote_prices(value: str | None) -> list[float]:
     ]
 
 
-def _determine_price(row: dict) -> float | None:
-    if (current_dealt_price := _parse_quote_price(row.get("z"))) is not None:
-        return current_dealt_price
-    ask_prices = _parse_quote_prices(row.get("a"))
+def _parse_quantity(row: dict) -> int:
+    lots = row.get("v")
+    return int(lots) * 1000 if lots not in (None, "-") else 0
+
+
+def _parse_last_traded_price(row: dict) -> float | None:
+    # "z" has no price when nothing traded in the latest match. TWSE does not document
+    # its realtime API, so this follows the website it serves from the same host, which
+    # then shows "trade", the last trade of the day.
+    if (latest_match_price := _parse_quote_price(row.get("z"))) is not None:
+        return latest_match_price
+    return _parse_quote_price(row.get("trade", {}).get("z"))
+
+
+def _determine_untraded_price(row: dict) -> float | None:
+    if (yesterday_price := _parse_quote_price(row.get("y"))) is None:
+        return None
     bid_prices = _parse_quote_prices(row.get("b"))
-    if ask_prices and bid_prices:
-        return round((min(ask_prices) + max(bid_prices)) / 2, 2)
-    price_upper_bound = _parse_quote_price(row.get("u"))
-    if bid_prices and price_upper_bound is not None:
-        return price_upper_bound
-    price_lower_bound = _parse_quote_price(row.get("w"))
-    if ask_prices and price_lower_bound is not None:
-        return price_lower_bound
-    return _parse_quote_price(row.get("y"))
+    if bid_prices and (highest_bid := max(bid_prices)) > yesterday_price:
+        return highest_bid
+    ask_prices = _parse_quote_prices(row.get("a"))
+    if ask_prices and (lowest_ask := min(ask_prices)) < yesterday_price:
+        return lowest_ask
+    return yesterday_price
 
 
 def _calculate_minutes_after_opening(fetched_at: datetime) -> int | None:
@@ -573,11 +597,10 @@ def _calculate_intraday_five_minute_slot(fetched_at: datetime) -> int | None:
 
 
 def _make_quote(row: dict, price: float, sent_at: datetime) -> Security:
-    lots = row.get("v")
     return Security(
         pk=row["c"],
         quote_date=sent_at.date(),
-        quantity=int(lots) * 1000 if lots not in (None, "-") else 0,
+        quantity=_parse_quantity(row),
         price=price,
         fluct_price=_calculate_fluct_price(row, price),
     )

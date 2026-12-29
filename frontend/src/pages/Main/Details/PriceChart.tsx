@@ -163,14 +163,14 @@ function ClosesPanel({
   className,
   onRetry,
 }: PanelProps & { range: HistoryRange }) {
-  const { history, status, didFail } = useCloses(sid, range);
-  const isLoading = status === "loading";
+  const { history, isLoading, didFail } = useCloses(sid, range);
   const isEmpty = history.dates.length === 0;
+  const isWaiting = isLoading && isEmpty;
 
   let content: ReactNode;
   if (didFail) {
     content = <ChartFailure onRetry={onRetry} />;
-  } else if (status === "ready" && isEmpty) {
+  } else if (!isLoading && isEmpty) {
     content = (
       <EmptyChart title="目前沒有歷史價格資料" text="稍後更新後會顯示走勢圖。" />
     );
@@ -180,36 +180,52 @@ function ClosesPanel({
         dates={history.dates}
         values={history.values}
         previousValues={history.previousValues}
-        isWaiting={isLoading}
+        isWaiting={isWaiting}
       />
     );
   }
   return (
     <>
-      {isLoading && isEmpty && <SkeletonOverlay className={styles.chart_overlay} />}
+      {isWaiting && <SkeletonOverlay className={styles.chart_overlay} />}
       <div className={className}>{content}</div>
     </>
   );
 }
 
 function useCloses(sid: string, range: HistoryRange) {
-  const prices = useAppSelector(
+  const closes = useAppSelector(
     (rootState) => rootState.stockInfo.sidHistoricalPricesMap[sid],
+  );
+
+  // Not the whole quote, which every fetch replaces: the chart would be redrawn, and its
+  // tooltip closed, even when neither of these changed.
+  const quoteDate = useAppSelector(
+    (rootState) => rootState.stockInfo.sidStockInfoMap[sid]?.date,
+  );
+  const quotePrice = useAppSelector(
+    (rootState) => rootState.stockInfo.sidStockInfoMap[sid]?.close,
   );
   const status = useAppSelector(
     (rootState) => rootState.stockInfo.sidHistoricalPricesStatusMap[sid],
   );
-  const hasFetchedOnce = useAppSelector(
-    (rootState) => rootState.stockInfo.sidHasHistoricalPricesMap[sid] ?? false,
-  );
   const today = getTodayDateString();
   const history = useMemo(
-    () => makeDailyHistory(prices, HISTORY_RANGE_TO_DAYS[range], today),
-    [prices, range, today],
+    () =>
+      makeDailyHistory(
+        closes,
+        quoteDate ? { date: quoteDate, value: quotePrice } : null,
+        HISTORY_RANGE_TO_DAYS[range],
+        today,
+      ),
+    [closes, quoteDate, quotePrice, range, today],
   );
 
   // STOCK-R19: a chart that has drawn the closes keeps them when a later fetch fails.
-  return { history, status, didFail: status === "failed" && !hasFetchedOnce };
+  return {
+    history,
+    isLoading: status === "loading",
+    didFail: status === "failed" && !closes,
+  };
 }
 
 function ChartFailure({ onRetry }: { onRetry: () => void }) {

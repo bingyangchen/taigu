@@ -117,13 +117,19 @@ class TestRealtimeQuoteFetcher:
         }
 
     @pytest.mark.scenario("MKT-R2.1")
-    def test_deal_price_is_the_price(self) -> None:
+    def test_the_last_traded_price_is_kept_when_the_latest_match_has_no_trade(
+        self,
+    ) -> None:
         _fetch_at(
             10,
             30,
             [
                 _make_realtime_quote(
-                    "2330", y="100.0", z="102.5", a="104.0_104.5", b="101.5_102.0"
+                    "2330",
+                    y="100.0",
+                    last_traded_price="102.5",
+                    a="103.0_103.5",
+                    b="101.0_100.5",
                 )
             ],
         )
@@ -131,41 +137,64 @@ class TestRealtimeQuoteFetcher:
         assert _get_quote("2330") == (102.5, 2.5)
         assert _get_points(StockPricePerMinute) == [(90, 102.5)]
 
-    @pytest.mark.scenario("MKT-R2.2")
-    def test_no_deal_takes_the_bid_and_ask_average(self) -> None:
+    @pytest.mark.parametrize(
+        ("bids", "asks", "expected"),
+        [
+            pytest.param(
+                "0.0000_101.5_102.0",
+                "0.0000_103.0_103.5",
+                (102.0, 2.0),
+                marks=pytest.mark.scenario("MKT-R2.2"),
+            ),
+            pytest.param(
+                "-",
+                "0.0000_98.0000_98.5000_",
+                (98.0, -2.0),
+                marks=pytest.mark.scenario("MKT-R2.3"),
+            ),
+            pytest.param(
+                "95.0_94.5",
+                "101.0_101.5",
+                (100.0, 0.0),
+                marks=pytest.mark.scenario("MKT-R2.4"),
+            ),
+        ],
+    )
+    def test_an_untraded_security_takes_the_price_the_exchanges_would(
+        self, bids: str, asks: str, expected: tuple[float, float]
+    ) -> None:
         _fetch_at(
             10,
             30,
-            [
-                _make_realtime_quote(
-                    "2330", y="100.0", a="0.0000_103.0_103.5", b="0.0000_101.5_102.0"
-                )
-            ],
+            [_make_realtime_quote("2330", y="100.0", a=asks, b=bids, u="110", w="90")],
         )
 
-        assert _get_quote("2330") == (102.5, 2.5)
-
-    def test_only_ask_with_a_zero_placeholder_takes_the_lower_limit(self) -> None:
-        _fetch_at(
-            10,
-            30,
-            [
-                _make_realtime_quote(
-                    "2330", y="9700.0", a="0.0000_8730.0000_8740.0000_", w="8730.0"
-                )
-            ],
-        )
-
-        assert _get_quote("2330") == (8730.0, -970.0)
+        assert _get_quote("2330") == expected
 
     @pytest.mark.scenario("MKT-R2.5")
-    def test_no_price_at_all_keeps_the_price(self) -> None:
+    def test_no_trade_and_no_yesterday_price_keeps_the_price(self) -> None:
         Security.objects.filter(pk="2330").update(price=98.0, fluct_price=0.0)
 
-        _fetch_at(10, 30, [_make_realtime_quote("2330", v="-")])
+        _fetch_at(10, 30, [_make_realtime_quote("2330", v="-", b="99")])
 
         assert _get_quote("2330") == (98.0, 0.0)
         assert _get_points(StockPricePerMinute) == []
+
+    @pytest.mark.scenario("MKT-R2.6")
+    def test_a_volume_without_a_traded_price_keeps_the_price(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        """
+        If TWSE renames the field of the last traded price, every security would
+        otherwise silently go back to yesterday's price.
+        """
+        Security.objects.filter(pk="2330").update(price=98.0, fluct_price=0.0)
+
+        _fetch_at(10, 30, [_make_realtime_quote("2330", y="100.0", v="25000")])
+
+        assert _get_quote("2330") == (98.0, 0.0)
+        assert _get_points(StockPricePerMinute) == []
+        assert "Skipped 1 securities with a volume but no traded price" in caplog.text
 
     def test_fetch_before_the_open_adds_no_point(self) -> None:
         _fetch_at(8, 59, [_make_realtime_quote("2330", y="100", z="101")], second=29)
@@ -373,7 +402,7 @@ class TestRealtimeQuoteFetcher:
             points.filter(security="2330").values_list("number", "price", "fluct_price")
         ) == [(0, 600.0, 10.0), (5, 603.0, 13.0), (25, 604.0, 14.0)]
         assert list(points.filter(security="1101").values_list("number", "price")) == [
-            (5, 39.95),
+            (5, 39.9),
             (25, 40.1),
         ]
 
@@ -1066,22 +1095,6 @@ class TestRealtimeQuoteFetcherStore:
         return Security.objects.create(
             id="2330", name="台積電", market=Market.TSE, business="半導體"
         )
-
-    @pytest.mark.scenario("MKT-R2.3")
-    def test_only_bid_takes_upper_limit(self, security: Security) -> None:
-        _fetch_at(
-            10, 0, [_make_realtime_quote("2330", y="100", b="109.5", u="110", w="90")]
-        )
-
-        info = Security.objects.get(pk=security.pk)
-        assert (info.price, info.fluct_price) == (110.0, 10.0)
-
-    @pytest.mark.scenario("MKT-R2.4")
-    def test_no_deal_bid_or_ask_takes_yesterday_price(self, security: Security) -> None:
-        _fetch_at(10, 0, [_make_realtime_quote("2330", y="100", u="110", w="90")])
-
-        info = Security.objects.get(pk=security.pk)
-        assert (info.price, info.fluct_price) == (100.0, 0.0)
 
     @pytest.mark.scenario("MKT-R3.1")
     def test_quantity_is_lots_times_1000(self, security: Security) -> None:
