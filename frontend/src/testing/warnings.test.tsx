@@ -1,7 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { render } from "@testing-library/react";
 import { useEffect } from "react";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 
 function WarnsOnUnmount(): null {
   useEffect(() => () => console.error("an error while unmounting"), []);
@@ -22,6 +22,10 @@ test.fails("a call to an API that jsdom lacks fails its test", () => {
 
 test.fails("a warning printed while the page unmounts fails its test", () => {
   render(<WarnsOnUnmount />);
+});
+
+test.fails("a warning printed by the cleanup of a test fails that test", () => {
+  onTestFinished(() => console.error("an error while cleaning up"));
 });
 
 test("a warning that the test expects does not fail it", () => {

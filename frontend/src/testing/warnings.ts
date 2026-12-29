@@ -1,6 +1,6 @@
 /// <reference types="vitest/jsdom" />
 /* global jsdom -- the jsdom instance that Vitest's jsdom environment exposes */
-import { afterEach } from "vitest";
+import { beforeEach, onTestFinished } from "vitest";
 
 /**
  * Fails every test that prints a warning: a `console.error`, a `console.warn`, or an
@@ -12,7 +12,7 @@ export function failOnWarnings(): void {
   for (const level of ["error", "warn"] as const) {
     const print = console[level];
     console[level] = (...args: unknown[]) => {
-      warnings.push(String(args[0]));
+      warnings.push(args.map(String).join(" "));
       print(...args);
     };
   }
@@ -24,11 +24,15 @@ export function failOnWarnings(): void {
     });
   }
 
-  afterEach(() => {
-    const printed = warnings;
-    warnings = [];
-    if (printed.length > 0) {
-      throw new Error(`The test printed warnings:\n${printed.join("\n")}`);
-    }
+  // Vitest runs these callbacks after every `afterEach`, the one registered first last,
+  // so this one also sees the warnings that the test's cleanup prints.
+  beforeEach(() => {
+    onTestFinished(() => {
+      const printed = warnings;
+      warnings = [];
+      if (printed.length > 0) {
+        throw new Error(`The test printed warnings:\n${printed.join("\n")}`);
+      }
+    });
   });
 }

@@ -22,8 +22,7 @@ beforeEach((context) => {
   if (hasTestTimedOut) context.skip();
 });
 
-// Before the teardown below, since Vitest runs the hooks after a test in reverse order,
-// so a warning printed while the page unmounts also fails the test.
+// Before any hook that registers cleanup, so that it checks after all of it.
 failOnWarnings();
 
 // The one teardown every test gets, in this order, so test files add none of their

@@ -1,5 +1,8 @@
 $-body-max-width: 720px;
 $-body-padding: var(--space-400);
+
+// Not on the spacing scale: the gap between paragraphs grows with the text when the user
+// sets a larger font size in the browser.
 $-paragraph-gap: 1em;
 
 // The header lines up with the text column.
