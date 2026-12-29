@@ -99,8 +99,8 @@ def correct_securities_history(since: date) -> list[date]:
 
     logger.info("Correcting the daily closes from %s to %s.", since, today)
     pending_days = [since + timedelta(days=n) for n in range((today - since).days + 1)]
-    # In a year of dates, a few requests fail once and succeed when sent again (seen
-    # on the TPEx website).
+    # About 1 in 100 dates fails once and succeeds when sent again (seen on the TPEx
+    # website), so without this almost every run over a year would need a rerun.
     for _ in range(_CORRECTION_ATTEMPTS):
         pending_days = [day for day in pending_days if not _correct_daily_closes(day)]
     return pending_days
@@ -132,8 +132,12 @@ def _fetch_published_quotes(day: date) -> dict[str, _DailyQuote] | None:
         logger.error("Failed to fetch the closes of %s: %r", day, e)
         return None
 
-    if any(market_to_quotes.values()) and not all(market_to_quotes.values()):
-        logger.error("Only one market has published its closes of %s.", day)
+    has_traded = (
+        any(market_to_quotes.values())
+        or Security.objects.filter(quote_date=day).exists()
+    )
+    if has_traded and not all(market_to_quotes.values()):
+        logger.error("Not every market has published its closes of %s.", day)
         return None
 
     return {

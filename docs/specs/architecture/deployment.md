@@ -186,8 +186,8 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 需要連外部服務才能回補的資料，由開發者在 prod 手動執行 management command 回補。什麼時候要執行哪個 command，寫在 [`docs/guides/operations.md`](../../guides/operations.md) 的「Backfilling Market Data」。
 
-> 設計理由：回補不寫成 Django 的 data migration，因為 migration 也會在 CI 與測試這些不該連外部服務的環境執行。完整討論見 [plan 0015](../../plans/archive/0015-securities-tax-rates.md)。
+> 設計理由：不用 Django 的 data migration 回補，因為 migration 也會在 CI 與測試這些不該連外部服務的環境執行。完整討論見 [plan 0015](../../plans/archive/0015-securities-tax-rates.md)。
 
-股票的收盤價就是這種資料。平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），所以其他日期缺少或存錯的收盤價，都用 `correct_securities_history` 補上或改正。
+平日 15:00 的 cron job 只寫入當天的收盤價（MKT-R8），所以其他日期缺少或存錯的收盤價，都用 `correct_securities_history` 補上或改正。
 
-改正某一天的收盤價時，`correct_securities_history` 也會改正 `quote_date` 是那一天的股票在 `Security` 的 `price` 與 `fluct_price`。這是為了已下市或停止買賣的股票：它們沒有新的行情，不改正的話，錯的價格會一直留著。不過，如果證交所與櫃買中心沒有公布某檔股票那一天的收盤價，這檔股票的 `price` 與 `fluct_price` 就維持原樣。
+改正某一天的收盤價時，如果股票的 `quote_date` 就是那一天，`correct_securities_history` 也會改正它的 `price` 與 `fluct_price`。這是為了已下市或停止買賣的股票：它們沒有新的行情，不改正的話，錯的價格會一直留著。不過，如果證交所與櫃買中心沒有公布某檔股票那一天的收盤價，它的 `price` 與 `fluct_price` 就維持原樣。

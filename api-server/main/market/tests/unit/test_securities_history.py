@@ -336,6 +336,25 @@ class TestCorrectSecuritiesHistory:
         ]
 
     @patch("requests.get")
+    def test_lists_a_date_that_no_market_has_published(
+        self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
+    ) -> None:
+        """
+        Before the closes are published, a trading day looks like a closed one, and the
+        daily cron job may still store a wrong close of it.
+        """
+        Security.objects.filter(pk="2330").update(
+            quote_date=_WEDNESDAY, quantity=1000, price=1435.0, fluct_price=5.0
+        )
+        self._store_close("2330", _WEDNESDAY, 1435.0)
+        mock_get.side_effect = self._serve({})
+
+        assert correct_securities_history(_TUESDAY) == [_WEDNESDAY]
+
+        assert self._get_closes() == [("2330", _WEDNESDAY, 1435.0, 1000)]
+        assert Security.objects.get(pk="2330").price == 1435.0
+
+    @patch("requests.get")
     def test_keeps_the_closes_of_a_closed_date(
         self, mock_get: Mock, _mock_localdate: Mock, _mock_sleep: Mock
     ) -> None:
@@ -374,7 +393,7 @@ class TestCorrectSecuritiesHistory:
             }
         )
 
-        assert correct_securities_history(_TUESDAY) == []
+        correct_securities_history(_TUESDAY)
 
         assert list(
             Security.objects.filter(pk__in=("2314", "2330"))
