@@ -130,7 +130,7 @@ The checks are `codespell`, `api-versions`, `ruff`, `prettier`, `stylelint`, `ts
 - ✔: the check passed.
 - ⚠: the check did not fail but reported warnings, which are printed under its line. Such a check is not recorded as passed, so `make test` runs it every time until the warnings are fixed.
 - ✗: the check failed. Its whole output is printed under its line, and `make test` stops without going on to the remaining checks.
-- ⊘: the check was skipped. The summary at the end names the checks that `ONLY` or `SKIP` left out and the checks that had already passed.
+- ⊘: the check was skipped. Unless a check fails, the summary at the end names the checks that `ONLY` or `SKIP` left out and the checks that had already passed.
 
 `make test` skips a check that has already passed in this working tree with exactly the same inputs: the files it reads, the dev images it runs in, and `.env`. To run the selected checks anyway, add `FORCE=1`:
 
