@@ -348,7 +348,7 @@ class TestRealtimeQuoteFetcher:
 
         assert _get_points(MarketIndexPerMinute) == [(63, 15000.0), (64, 15010.0)]
 
-    @pytest.mark.scenario("MKT-R1.6")
+    @pytest.mark.scenario("MKT-R27.1")
     def test_a_price_reported_late_corrects_the_points_since_its_quote_time(
         self,
     ) -> None:
@@ -370,7 +370,7 @@ class TestRealtimeQuoteFetcher:
 
         assert _get_points(StockPricePerMinute) == [(65, 598.0), (70, 598.0)]
 
-    @pytest.mark.scenario("MKT-R1.7")
+    @pytest.mark.scenario("MKT-R27.2")
     def test_a_quote_fills_the_points_from_its_quote_time_to_its_request(self) -> None:
         fetcher = RealtimeQuoteFetcher()
 
@@ -397,7 +397,7 @@ class TestRealtimeQuoteFetcher:
             (65, 605.0),
         ]
 
-    @pytest.mark.scenario("MKT-R1.8")
+    @pytest.mark.scenario("MKT-R27.3")
     def test_a_quote_newer_than_its_request_makes_only_the_later_point(self) -> None:
         _fetch_at(
             10,

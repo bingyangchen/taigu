@@ -611,7 +611,7 @@ def _calculate_minutes_after_opening(moment: datetime) -> int:
 
 
 def _get_point_numbers(quote_time: _QuoteTime, interval_minutes: int) -> range:
-    """Returns the intraday points that a quote belongs to (MKT-R1)."""
+    """Returns the intraday points that a quote belongs to (MKT-R27)."""
     quoted_number, sent_number = (
         math.ceil(_calculate_minutes_after_opening(moment) / interval_minutes)
         * interval_minutes
