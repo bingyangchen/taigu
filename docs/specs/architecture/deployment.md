@@ -175,7 +175,7 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 > 設計理由：不另外開一個 container 執行這個 command，因為 Docker 的 restart policy 只會在 process 結束時重新啟動它，不知道交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情，抓即時行情的時間就不會跟其他 cron job 一樣寫在 `scheduler/jobs.py` 裡。也不用 APScheduler 的 `max_instances`：這個做法是每分鐘照常執行這個 command，上一次還在執行就略過這一次，但 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，其他 cron job 真的被略過時記下的 warning 就很難找到。完整討論見 [plan 0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
 
-這個 command 每次寫入股票的行情或盤中走勢的資料點時，都在記憶體裡記下這筆行情的資料時間與抓取時間，用來判斷之後抓到的行情是不是比較舊，比較舊的就不寫入（MKT-R1）。這份紀錄只在同一個 process 裡有效，所以必須遵守以下限制：
+這個 command 每次寫入股票的行情或盤中走勢的資料點時，都在記憶體裡記下這筆行情的資料時間與抓取時間，用來判斷之後抓到的行情能不能寫入（MKT-R1、MKT-R27）。這份紀錄只在同一個 process 裡有效，所以必須遵守以下限制：
 
 - 同一時間只能有一個 process 執行這個 command。舊的 process 結束之前，scheduler 不能啟動新的 process。
 - 交易時段只有這個 command 可以寫入 `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price`，以及 `StockPricePerMinute` 與 `MarketIndexPerMinute`。

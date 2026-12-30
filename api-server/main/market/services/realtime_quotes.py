@@ -222,7 +222,7 @@ def fetch_and_store_realtime_quotes() -> None:
             next_request_at = monotonic() + _REALTIME_REQUEST_INTERVAL_SECONDS
 
     # Not logged for each response, because TWSE reports many traded prices late
-    # (MKT-R2). One still missing now is stored as a close (MKT-R8).
+    # (MKT-R2).
     if ids := fetcher.get_ids_missing_traded_price():
         logger.error(
             "TWSE has not reported the traded prices of %d securities, such as %s, so "
@@ -617,8 +617,6 @@ def _get_point_numbers(quote_time: _QuoteTime, interval_minutes: int) -> range:
         * interval_minutes
         for moment in quote_time
     )
-    # TWSE can refresh a quote between our request and its reply, which makes the quote
-    # time the later one.
     last_number = max(quoted_number, sent_number)
     return range(quoted_number, last_number + 1, interval_minutes)
 
@@ -638,8 +636,7 @@ def _make_security_points(
 ) -> list[StockPricePerMinute]:
     numbers = _get_point_numbers(quote_time, _INTRADAY_SLOT_MINUTES)
     number_to_price = dict.fromkeys(numbers, price)
-    # The times up to 09:05 belong to the 09:00 point too (MKT-R6). TWSE has no opening
-    # price to report before the first trade.
+    # When the 09:00 point is written, and with which price, is in MKT-R6.
     if numbers.start <= _INTRADAY_SLOT_MINUTES:
         number_to_price[0] = _parse_quote_price(row.get("o")) or price
     return [
