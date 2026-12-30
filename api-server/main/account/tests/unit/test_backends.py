@@ -1,10 +1,12 @@
 import base64
 import hmac
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import jwt
 import pytest
 from django.conf import settings
+from django.db import OperationalError
 from django.http import HttpRequest
 
 from main.account import OAuthOrganization
@@ -152,6 +154,21 @@ class TestMyBackend:
         authenticated_user = backend.authenticate(request_obj, token_pair.access_token)
 
         assert authenticated_user == user
+
+    def test_authenticate_raises_when_the_database_is_down(
+        self, backend: MyBackend, request_obj: HttpRequest, user: User
+    ) -> None:
+        """
+        Otherwise the backend would answer 401 to a logged-in user, and nobody would be
+        notified that the database is down.
+        """
+        token = issue_token_pair(user).access_token
+
+        with (
+            patch.object(User.objects, "get", side_effect=OperationalError),
+            pytest.raises(OperationalError),
+        ):
+            backend.authenticate(request_obj, token)
 
     def test_authenticate_token_in_previous_library_format(
         self, backend: MyBackend, request_obj: HttpRequest, user: User

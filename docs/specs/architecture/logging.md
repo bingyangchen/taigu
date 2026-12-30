@@ -8,7 +8,7 @@ Prod 的後端記 ERROR 時會通知開發者，所以記 log 時要遵守以下
 - 原本以為會自己恢復的問題拖得太久時，改記 ERROR，例如後端一直連不上綠界，使用者的續訂超過 3 天還沒有處理完。
 - View 自己回應 5xx 之前，要先記一筆寫出原因的 log，等級照這裡的規則決定。例如後端連不上 Google 時，先記下連不上的原因，再回 502。Django 替這個 5xx 記的 ERROR 沒有寫原因，也不會送通知。
 - 變數的值要用參數傳給 logger，不能直接寫進訊息，否則通知會把使用者的資料傳給 Telegram。
-- 因為 exception 而記 ERROR 時，要用 `logger.exception`，或用 `exc_info` 傳入 exception。如果只把 exception 當成訊息的參數，通知就不會寫出 exception 的類別與出錯的位置。
+- 要在 ERROR log 裡記下 exception 時，用 `logger.exception`，或用 `exc_info` 傳入。如果只把 exception 當成訊息的參數，通知就不會寫出它的類別與出錯的位置。
 
 ## 錯誤通知
 
@@ -26,7 +26,7 @@ Prod 的後端記 ERROR 時會通知開發者，所以記 log 時要遵守以下
 
 EC2 故障時，後端送不出任何通知。`api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止時，也沒有程式會把這件事通知開發者。
 
-部署時，開發者可能會收到連不上資料庫的通知，這不表示新版本有問題。用 Docker Compose v5.5.0 實測，資料庫的 container 會比 `api-server` 與 scheduler 的 container 早停止。這段時間 API 與 cron job 都連不上資料庫，就可能記 ERROR。
+部署時，開發者可能會收到連不上資料庫或 Redis 的通知，這不表示新版本有問題。用 Docker Compose v5.5.0 實測，資料庫與 Redis 的 container 會比 `api-server` 與 `scheduler` 的 container 早停止。在後兩個 container 也停止之前，API 與 cron job 會連不上資料庫或 Redis，就可能記 ERROR。
 
 ### 同一種錯誤一直發生
 

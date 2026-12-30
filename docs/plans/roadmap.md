@@ -547,6 +547,21 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 後端回應錯誤時，`market/` 底下的 API 把錯誤訊息放在 `error` 欄位，其他 API 放在 `message` 欄位。目標是都放在 `message`。
 
+### 整理後端 Django App 之間的依賴
+
+讓 `api-server/main/core/` 只放共用的底層程式，不依賴其他 Django app，並減少其他 Django app 之間的互相依賴。這些問題目前沒有造成 bug。
+
+- `core` 和 `account` 互相依賴，因為 `core` 的以下檔案都 import 了 `account` 的 `User`：
+  - `core/decorators/auth.py`：裡面的 `require_login` 與 `require_superuser` 屬於登入功能，應該搬到 `account`。
+  - `core/decorators/rate_limit.py`：只用到使用者的 ID 與有沒有登入，不需要 import `User`。
+  - `core/data_change.py`：屬於 `DataChangeLog` 的功能，應該和它一起搬出 `core`。
+- `core` 裡的 `DataChangeLog` 是一個完整的功能，有自己的 table、讀寫的程式，以及每天刪除舊紀錄的 cron job，目前只用來同步交易紀錄。整個功能應該搬到 `trade_record`，或自成一個 Django app。搬 model 需要 migration，而且要保留 table 裡既有的資料。
+- `main/env.py` 與 `main/origins.py` 不在 `core` 裡，測試卻放在 `main/core/tests/unit/`。測試應該搬出 `core`，跟這兩個檔案放在一起。
+- 其他 Django app 之間也有互相依賴的情況，要先評估值不值得改，再決定做法：
+  - `billing` 計算用量時，要讀 `trade_record`、`cash_dividend`、`trade_plan` 與 `favorite` 的資料。這四個 app 也要呼叫 `billing`，檢查用量有沒有超過上限。
+  - 證券改名時，`market` 要替用到這檔證券的每一筆交易紀錄各寫一筆 `DataChangeLog`，所以依賴 `trade_record`。`trade_record` 也依賴 `market` 的 `Security`。
+  - `account` 要替開發用的測試帳號建立資料，所以依賴大部分的 Django app。這些 app 大多也依賴 `account` 的 `User`。
+
 ### 後端效能分析工具
 
 讓開發者需要時能在本機的 Docker 環境執行 profiling，找出 API request 與 cron job 的時間主要花在哪些函式。先各選一個 API endpoint 與 cron job，確認可以重複收集並解讀結果，並記下操作方式。
