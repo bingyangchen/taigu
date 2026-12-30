@@ -8,12 +8,15 @@ Prod 的後端記 ERROR 時會通知開發者，所以記 log 時要遵守以下
 - 原本以為會自己恢復的問題拖得太久時，改記 ERROR，例如後端一直連不上綠界，使用者的續訂超過 3 天還沒有處理完。
 - View 自己回應 5xx 之前，要先記一筆寫出原因的 log，等級照這裡的規則決定。例如後端連不上 Google 時，先記下連不上的原因，再回 502。Django 替這個 5xx 記的 ERROR 沒有寫原因，也不會送通知。
 - 變數的值要用參數傳給 logger，不能直接寫進訊息，否則通知會把使用者的資料傳給 Telegram。
+- 因為 exception 而記 ERROR 時，要用 `logger.exception`，或用 `exc_info` 傳入 exception。如果只把 exception 當成訊息的參數，通知就不會寫出 exception 的類別與出錯的位置。
 
 ## 錯誤通知
 
 後端記 ERROR 或 CRITICAL 時，用 Telegram bot 通知開發者。API、management command、Gunicorn 與 scheduler 都用同一個 logging handler 送通知，所以程式只要記 log，不用自己送。Dev 環境不送通知，因為測試會故意觸發 ERROR。
 
 > 設計理由：沒有採用的做法是另外開一個 container，讀其他 container 的 log 再送通知。這樣讀到的訊息已經填入變數的值，所以要用 regex 才能去掉使用者的資料，或判斷兩筆 log 是不是同一種錯誤。之後有人改了訊息的寫法，regex 就可能失效。而且這個 container 也在同一台 EC2 上，EC2 故障時一樣送不出通知。
+>
+> 也沒有採用 Sentry 這種現成的服務，因為它的免費方案只能用 email 通知，要付費才能接 Telegram。它的 SDK 預設還會把程式裡變數的值傳給 Sentry，這些值可能有使用者的資料。
 
 通知的內容有 logger 的名稱、log 的訊息、exception 的類別與程式碼的位置。Scheduler 替每個 cron job 用不同的 logger，所以開發者從 logger 的名稱就看得出是哪個 cron job。View 沒有處理 exception 時，通知會寫出是哪個 API。
 

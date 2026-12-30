@@ -126,9 +126,9 @@ def google(monkeypatch: pytest.MonkeyPatch) -> FakeGoogle:
     return fake
 
 
-def _get_google_log_levels(caplog: pytest.LogCaptureFixture) -> list[str]:
+def _get_google_logs(caplog: pytest.LogCaptureFixture) -> list[tuple[str, type]]:
     return [
-        record.levelname
+        (record.levelname, record.exc_info[0])
         for record in caplog.records
         if record.name == "main.account.views"
     ]
@@ -500,7 +500,10 @@ class TestGoogleLoginView:
         for token_error in (timeout, timeout, None, timeout, timeout, timeout):
             log_in(token_error)
 
-        assert _get_google_log_levels(caplog) == ["WARNING"] * 4 + ["ERROR"]
+        assert _get_google_logs(caplog) == [
+            *[("WARNING", requests.Timeout)] * 4,
+            ("ERROR", requests.Timeout),
+        ]
         # Otherwise failures weeks apart would count as in a row.
         assert 0 < get_redis_connection().ttl(_GOOGLE_FAILURE_COUNT_KEY) <= 86400
 
@@ -551,7 +554,7 @@ class TestGoogleLoginView:
         assert response.status_code == 400
         assert json.loads(response.content)["message"] == GOOGLE_LOGIN_FAILED_MESSAGE
         assert ACCESS_COOKIE_NAME not in response.cookies
-        assert _get_google_log_levels(caplog) == ["ERROR"]
+        assert _get_google_logs(caplog) == [("ERROR", type(verify_error))]
 
     def test_google_login_raises_when_client_is_misconfigured(
         self, google: FakeGoogle

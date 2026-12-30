@@ -84,10 +84,8 @@ def _store_material_facts(market: str, rows: list[dict[str, str]]) -> int:
                 title=row[title_key],
                 description=row["說明"],
             )
-        except (KeyError, ValueError) as e:
-            logger.error(
-                "Skipped a material fact <%s>: %s %s", type(e).__name__, e, row
-            )
+        except (KeyError, ValueError):
+            logger.exception("Skipped a material fact: %s", row)
             continue
 
         key = (security_id, fact.date_time)

@@ -171,6 +171,21 @@ class TestUpdateMaterialFactsInDatabase:
             record.levelname for record in caplog.records if record.levelname != "INFO"
         ] == levels
 
+    def test_a_malformed_fact_logs_its_exception_and_the_others_are_stored(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        malformed = _make_material_fact(Market.TSE, "2330", "壞掉的", _an_hour_ago())
+        del malformed["說明"]
+
+        _fetch_material_facts([malformed], [_make_otc_material_fact("新的重大消息")])
+
+        assert _get_listed_fact_titles("6488") == ["新的重大消息"]
+        assert [
+            (record.levelname, record.exc_info[0])
+            for record in caplog.records
+            if record.exc_info
+        ] == [("ERROR", KeyError)]
+
     @pytest.mark.scenario("STOCK-R12.4")
     def test_skips_facts_of_securities_not_in_the_table(self) -> None:
         published_at = _an_hour_ago()

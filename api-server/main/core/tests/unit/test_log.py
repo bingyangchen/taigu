@@ -10,20 +10,17 @@ from django.http import HttpRequest, HttpResponse
 from django.test import Client
 from django.urls import path
 
-from main.core import error_notifications, notifications
-from main.core.error_notifications import (
-    ErrorNotificationHandler,
-    enable_error_notifications,
-)
+from main.core import log, notification
+from main.core.log import ErrorNotificationHandler, enable_error_notifications
 from main.env import Env
 
-_logger = logging.getLogger("error_notifications_test")
+_logger = logging.getLogger("log_test")
 
 
 @pytest.fixture
 def sent_texts(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     texts: list[str] = []
-    monkeypatch.setattr(notifications, "send", texts.append)
+    monkeypatch.setattr(notification, "send", texts.append)
     return texts
 
 
@@ -66,11 +63,9 @@ class TestErrorNotificationHandler:
 
         [text] = sent_texts
         first, message, place = text.splitlines()
-        assert first == "ERROR error_notifications_test"
+        assert first == "ERROR log_test"
         assert message == "Failed to save the record of %s"
-        assert place.startswith(
-            "Logged at main/core/tests/unit/test_error_notifications.py:"
-        )
+        assert place.startswith("Logged at main/core/tests/unit/test_log.py:")
 
     def test_sends_the_exception_class_without_its_text(
         self, sent_texts: list[str]
@@ -78,7 +73,7 @@ class TestErrorNotificationHandler:
         _raise_and_log(ValueError("Alice's record is invalid"))
 
         [text] = sent_texts
-        assert "ValueError at main/core/tests/unit/test_error_notifications.py:" in text
+        assert "ValueError at main/core/tests/unit/test_log.py:" in text
         assert "Alice" not in text
 
     def test_points_to_our_code_when_a_library_raises(
@@ -90,10 +85,7 @@ class TestErrorNotificationHandler:
             _logger.exception("Failed to parse the answer")
 
         [text] = sent_texts
-        assert (
-            "JSONDecodeError at main/core/tests/unit/test_error_notifications.py:"
-            in text
-        )
+        assert "JSONDecodeError at main/core/tests/unit/test_log.py:" in text
 
     def test_an_exception_as_the_message_is_sent_as_its_class(
         self, sent_texts: list[str]
@@ -111,8 +103,8 @@ class TestErrorNotificationHandler:
             _logger.getChild(job).error("Exited with code %d", 1)
 
         assert [text.splitlines()[0] for text in sent_texts] == [
-            "ERROR error_notifications_test.update_securities",
-            "ERROR error_notifications_test.update_material_facts",
+            "ERROR log_test.update_securities",
+            "ERROR log_test.update_material_facts",
         ]
 
     def test_does_not_send_a_warning(self, sent_texts: list[str]) -> None:
@@ -135,9 +127,7 @@ class TestErrorNotificationHandler:
         self, sent_texts: list[str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
         for now in (0, 1, 3599, 3600, 3601):
-            monkeypatch.setattr(
-                error_notifications, "monotonic", lambda now=now: float(now)
-            )
+            monkeypatch.setattr(log, "monotonic", lambda now=now: float(now))
             _raise_and_log(ValueError(f"at {now}"))
 
         first, second = sent_texts
@@ -182,15 +172,15 @@ class TestErrorNotificationHandler:
     def test_a_failure_logs_a_warning_and_the_next_occurrence_is_sent(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
-        send = Mock(side_effect=notifications.NotificationError("HTTP 401"))
-        monkeypatch.setattr(notifications, "send", send)
+        send = Mock(side_effect=notification.NotificationError("HTTP 401"))
+        monkeypatch.setattr(notification, "send", send)
 
         _raise_and_log(ValueError())
 
         assert [
             (record.levelno, record.getMessage())
             for record in caplog.records
-            if record.name == error_notifications.__name__
+            if record.name == log.__name__
         ] == [(logging.WARNING, "Failed to send an error notification: HTTP 401")]
 
         _raise_and_log(ValueError())
@@ -206,7 +196,7 @@ class TestErrorNotificationHandler:
             answer.wait(5)
             answered.set()
 
-        monkeypatch.setattr(notifications, "send", send)
+        monkeypatch.setattr(notification, "send", send)
         handler = ErrorNotificationHandler(in_background=True)
 
         handler.handle(_logger.makeRecord("test", logging.ERROR, "", 1, "", (), None))
@@ -225,7 +215,7 @@ class TestErrorNotificationHandler:
             is_daemon.append(current_thread().daemon)
             sent.set()
 
-        monkeypatch.setattr(notifications, "send", send)
+        monkeypatch.setattr(notification, "send", send)
         handler = ErrorNotificationHandler(in_background=True)
         record = _logger.makeRecord("test", logging.ERROR, "", 1, "", (), None)
 
@@ -247,9 +237,7 @@ class TestRequestErrors:
         first, message, place = text.splitlines()
         assert first == "ERROR django.request"
         assert message == "Unhandled exception in GET /raises/<str:name>/"
-        assert place.startswith(
-            "LookupError at main/core/tests/unit/test_error_notifications.py:"
-        )
+        assert place.startswith("LookupError at main/core/tests/unit/test_log.py:")
 
     def test_the_same_exception_on_another_route_is_the_same_error(
         self, sent_texts: list[str]
@@ -279,7 +267,7 @@ class TestRequestErrors:
 def test_errors_are_sent_only_in_prod(
     monkeypatch: pytest.MonkeyPatch, environment: Env, count: int
 ) -> None:
-    monkeypatch.setattr(error_notifications, "env", Mock(ENV=environment))
+    monkeypatch.setattr(log, "env", Mock(ENV=environment))
     logger = logging.Logger("another")  # noqa: LOG001
 
     enable_error_notifications(logger)

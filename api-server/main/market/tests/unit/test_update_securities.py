@@ -460,6 +460,24 @@ def test_new_security_has_no_business_when_mops_does_not_answer() -> None:
 
 
 @pytest.mark.django_db
+def test_logs_the_exception_when_mops_does_not_answer(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    update_securities_on(
+        _SUNDAY,
+        tse=make_security_list(_TSMC),
+        otc=make_security_list(_GLOBALWAFERS),
+        business=requests.ReadTimeout("MOPS does not answer"),
+    )
+
+    assert [
+        (record.levelname, record.exc_info[0])
+        for record in caplog.records
+        if record.exc_info
+    ] == [("ERROR", requests.ReadTimeout)] * 2
+
+
+@pytest.mark.django_db
 def test_new_security_gets_its_business_from_mops() -> None:
     mock_post = update_securities_on(
         _SUNDAY,

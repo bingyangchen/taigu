@@ -7,7 +7,7 @@ from time import monotonic
 from traceback import walk_tb
 from typing import NamedTuple
 
-from main.core import notifications
+from main.core import notification
 from main.env import Env, env
 
 logger = logging.getLogger(__name__)
@@ -69,8 +69,8 @@ class ErrorNotificationHandler(logging.Handler):
 
     def _send(self, key: _ErrorKey, text: str) -> None:
         try:
-            notifications.send(text)
-        except notifications.NotificationError as e:
+            notification.send(text)
+        except notification.NotificationError as e:
             # Otherwise the same error would stay unsent for the next hour.
             with self.lock:
                 self._key_to_last_notification.pop(key, None)

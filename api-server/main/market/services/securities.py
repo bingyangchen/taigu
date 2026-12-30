@@ -238,8 +238,8 @@ def _fetch_business(security_id: str, category: str) -> str:
             timeout=8,
         )
         response.raise_for_status()
-    except RequestException as e:
-        logger.error("Failed to fetch the business of %s: %s", security_id, e)
+    except RequestException:
+        logger.exception("Failed to fetch the business of %s", security_id)
         # The security is still added, with no business (STOCK-R11).
         return ""
 

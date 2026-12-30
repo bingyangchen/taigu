@@ -157,9 +157,9 @@ def _log_google_failure(error: Exception) -> None:
         logging.ERROR
         if failure_count >= _GOOGLE_FAILURES_BEFORE_ERROR
         else logging.WARNING,
-        "Failed to reach Google, %d times in a row: %s",
+        "Failed to reach Google, %d times in a row",
         failure_count,
-        error,
+        exc_info=error,
     )
 
 
