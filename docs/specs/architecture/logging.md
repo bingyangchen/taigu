@@ -23,6 +23,8 @@ Prod 的後端記 ERROR 時會通知開發者，所以記 log 時要遵守以下
 
 EC2 故障時，後端送不出任何通知。`api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止時，也沒有程式會把這件事通知開發者。
 
+部署時，開發者可能會收到連不上資料庫的通知，這不表示新版本有問題。用 Docker Compose v5.5.0 實測，資料庫的 container 會比 `api-server` 與 scheduler 的 container 早停止。這段時間 API 與 cron job 都連不上資料庫，就可能記 ERROR。
+
 ### 同一種錯誤一直發生
 
 Logger 的名稱、log 的訊息、exception 的類別與程式碼的位置都相同時，handler 就當成同一種錯誤，不管變數的值是什麼，也不管發生在哪個 API。例如 Redis 故障時，很多 API 會在同一個位置丟出同一種 exception，handler 不會替每個 API 各送一則通知。

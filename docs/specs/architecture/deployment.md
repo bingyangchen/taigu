@@ -179,9 +179,11 @@ Command 不用替沒有處理的 exception 另外記 log，因為 cron job 發�
 - 執行滿 2 小時而被結束。
 - 錯過執行時間，或因為上一次還沒執行完而被略過。抓即時行情的 cron job 例外，因為 scheduler 一分鐘後就會再執行一次。
 
-Scheduler 重新啟動時（例如部署），正在執行的 cron job 會中斷，該在這段時間執行的 cron job 也不會補執行，這兩種情況都不會記 ERROR。
+Scheduler 重新啟動時（例如部署），正在執行的 cron job 會中斷，原本該在這段時間執行的 cron job 也不會補執行。錯過執行時間的 cron job 不會有通知，因為重新啟動後的 scheduler 不知道哪些 cron job 錯過了。中斷的 cron job 也可能沒有通知，因為 scheduler 可能還沒記 ERROR 就停止了。
 
 抓即時行情的 cron job（MKT-R1）執行的 management command 跟其他 cron job 不同，啟動之後一直執行到 14:00 才結束。週一到週五 09:00 到 13:59，scheduler 每分鐘檢查這個 command 有沒有在執行，沒有就啟動它，所以 scheduler 重新啟動（例如部署）或這個 command 中途結束之後，scheduler 會在一分鐘內再啟動這個 command；scheduler 停止時也結束這個 command。
+
+這個 command 沒有執行時間的上限，卡住時 scheduler 不會結束它，也不會通知開發者。所以它送 request 給證交所與讀取 Redis 時都設了 timeout，之後加上會等待其他服務的步驟時，也要設 timeout。寫入資料庫時沒有設，因為後端沒有任何程式會長時間鎖住行情的資料。
 
 > 設計理由：沒有採用以下做法：
 >
