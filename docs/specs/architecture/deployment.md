@@ -175,14 +175,14 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 > 設計理由：不另外開一個 container 執行這個 command，因為 Docker 的 restart policy 只會在 process 結束時重新啟動它，不知道交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情，抓即時行情的時間就不會跟其他 cron job 一樣寫在 `scheduler/jobs.py` 裡。也不用 APScheduler 的 `max_instances`：這個做法是每分鐘照常執行這個 command，上一次還在執行就略過這一次，但 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，其他 cron job 真的被略過時記下的 warning 就很難找到。完整討論見 [plan 0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
 
-這個 command 每次寫入股票的行情或盤中走勢的資料點時，都在記憶體裡記下這筆行情的資料時間與抓取時間，用來判斷之後收到的行情是不是比較舊，比較舊的就不寫入（MKT-R1）。這份紀錄只在同一個 process 裡有效，所以必須遵守以下限制：
+這個 command 每次寫入股票的行情或盤中走勢的資料點時，都在記憶體裡記下這筆行情的資料時間與抓取時間，用來判斷之後抓到的行情是不是比較舊，比較舊的就不寫入（MKT-R1）。這份紀錄只在同一個 process 裡有效，所以必須遵守以下限制：
 
 - 同一時間只能有一個 process 執行這個 command。舊的 process 結束之前，scheduler 不能啟動新的 process。
 - 交易時段只有這個 command 可以寫入 `Security` 的 `quote_date`、`quantity`、`price` 與 `fluct_price`，以及 `StockPricePerMinute` 與 `MarketIndexPerMinute`。
   - 例外：開發者手動執行的 `correct_securities_history` 可以改正 `price` 與 `fluct_price`，因為已下市或停止買賣的股票沒有新的行情，不改正的話，錯的價格會一直留著。
-  - 改正時必須在同一個 SQL `UPDATE` 裡確認 `quote_date` 仍是它要改正的那一天，才不會蓋掉剛寫入的新行情。
+  - `correct_securities_history` 改正時，必須在同一個 SQL `UPDATE` 裡確認 `quote_date` 仍是要改正的那一天，才不會蓋掉剛寫入的新行情。
 
-> 設計理由：不把資料時間與抓取時間存進資料庫。這樣 scheduler 重新啟動之後，每檔股票與每個大盤指數第一次抓到的行情都會寫入，即使它比資料庫裡的行情舊，所以盤中走勢可能留下稍舊的價格或指數。但實測證交所的即時行情時，比較晚送出的 request 很少抓到比前一次還舊的行情，抓到時價格也幾乎都跟前一次相同，不值得為此在 `Security`、`StockPricePerMinute` 與 `MarketIndexPerMinute` 都加上欄位。
+> 設計理由：不把資料時間與抓取時間存進資料庫。代價是這個 command 在交易時段重新啟動之後，可能會用比較舊的行情蓋掉上次執行時寫入的行情，讓盤中走勢留下稍舊的價格或指數。這種情況很少發生，因為實測證交所的即時行情時，比較晚送出的 request 很少抓到比較舊的行情，抓到時價格也幾乎都沒有變。如果要存，`Security`、`StockPricePerMinute` 與 `MarketIndexPerMinute` 都要加上欄位。
 
 這個 command 先抓有人在看的股票（MKT-R26）。有人在看的股票由後端的 API 在前端抓價格時記到 Redis，這個 command 再從 Redis 讀取。以後新增讓前端定時抓股票價格的 endpoint 時，那個 endpoint 也要把前端抓的股票記到 Redis，否則這些股票會被當成沒有人在看，使用者看到的價格會比較舊。
 
