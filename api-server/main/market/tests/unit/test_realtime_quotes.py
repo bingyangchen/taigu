@@ -93,6 +93,14 @@ def _get_quote(security_id: str) -> tuple:
     return Security.objects.values_list("price", "fluct_price").get(pk=security_id)
 
 
+def _get_summaries(mock_logger: Mock) -> list[str]:
+    return [
+        call.args[0] % call.args[1:]
+        for call in mock_logger.info.call_args_list
+        if call.args[0].startswith("Realtime summary")
+    ]
+
+
 def _get_points(model: type[StockPricePerMinute] | type[MarketIndexPerMinute]) -> list:
     return list(model.objects.order_by("number").values_list("number", "price"))
 
@@ -981,11 +989,7 @@ class TestFetchAndStoreRealtimeQuotes:
                 viewed=["2330", "2317"],
             )
 
-        summaries = [
-            call.args[0] % call.args[1:]
-            for call in mock_logger.info.call_args_list
-            if call.args[0].startswith("Realtime summary")
-        ]
+        summaries = _get_summaries(mock_logger)
         assert len(summaries) == 7
         assert summaries[0].startswith("Realtime summary: 30 requests sent, ")
         assert "; 1 of 2 viewed securities fetched in the last 30 s;" in summaries[0]
@@ -1022,6 +1026,8 @@ class TestFetchAndStoreRealtimeQuotes:
             reply,
         )
 
+        [summary] = _get_summaries(mock_logger)
+        assert f"; {error_count} securities with an estimated price;" in summary
         assert mock_logger.error.call_count == error_count
 
     def test_leaves_no_database_connection_open(self) -> None:
