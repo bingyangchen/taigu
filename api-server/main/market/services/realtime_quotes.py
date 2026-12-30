@@ -610,7 +610,7 @@ def _calculate_minutes_after_opening(moment: datetime) -> int:
     return min(max(minutes_after_opening, 0), _MARKET_CLOSE_MINUTE)
 
 
-def _get_point_numbers(quote_time: _QuoteTime, interval_minutes: int) -> range:
+def _calculate_point_numbers(quote_time: _QuoteTime, interval_minutes: int) -> range:
     """Returns the intraday points that a quote belongs to (MKT-R27)."""
     quoted_number, sent_number = (
         math.ceil(_calculate_minutes_after_opening(moment) / interval_minutes)
@@ -634,7 +634,7 @@ def _make_quote(row: dict, price: float, sent_at: datetime) -> Security:
 def _make_security_points(
     row: dict, price: float, quote_time: _QuoteTime
 ) -> list[StockPricePerMinute]:
-    numbers = _get_point_numbers(quote_time, _INTRADAY_SLOT_MINUTES)
+    numbers = _calculate_point_numbers(quote_time, _INTRADAY_SLOT_MINUTES)
     number_to_price = dict.fromkeys(numbers, price)
     # When the 09:00 point is written, and with which price, is in MKT-R6.
     if numbers.start <= _INTRADAY_SLOT_MINUTES:
@@ -669,7 +669,7 @@ def _make_index_points(
             price=index_value,
             fluct_price=_calculate_fluct_price(row, index_value),
         )
-        for number in _get_point_numbers(quote_time, interval_minutes=1)
+        for number in _calculate_point_numbers(quote_time, interval_minutes=1)
     ]
 
 

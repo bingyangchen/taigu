@@ -50,7 +50,7 @@ from main.market.services.realtime_quotes import (
     RealtimeQuoteFetcher,
     RealtimeResponseError,
     _calculate_minutes_after_opening,
-    _get_point_numbers,
+    _calculate_point_numbers,
     _QuoteTime,
     _RealtimeWriteState,
     _SecurityPicker,
@@ -1396,7 +1396,7 @@ class TestCalculateMinutesAfterOpening:
         assert _calculate_minutes_after_opening(moment) == expected
 
 
-class TestGetPointNumbers:
+class TestCalculatePointNumbers:
     @pytest.mark.parametrize(
         ("time_of_day", "expected"),
         [
@@ -1416,4 +1416,6 @@ class TestGetPointNumbers:
     ) -> None:
         moment = datetime.combine(_TRADING_DATE, time_of_day, tzinfo=TAIPEI)
 
-        assert list(_get_point_numbers(_QuoteTime(moment, moment), 5)) == [expected]
+        assert list(_calculate_point_numbers(_QuoteTime(moment, moment), 5)) == [
+            expected
+        ]
