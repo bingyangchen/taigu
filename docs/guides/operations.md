@@ -132,12 +132,14 @@ For a policy, rerun its `aws iam` command from step 2, with `update-assume-role-
 In production the backend sends its ERROR logs to a Telegram chat ("把 ERROR Log 送到 Telegram" in [`deployment.md`](../specs/architecture/deployment.md)), and it does not start without the two variables below.
 
 - **Step 1:** In Telegram, open a chat with [@BotFather](https://t.me/BotFather), send `/newbot`, and answer its questions. Add the token it gives you to `~/taigu/.env` on the EC2 instance, as `TELEGRAM_BOT_TOKEN`.
-- **Step 2:** Send any message to the new bot, because a bot cannot write to someone who has never written to it. Then print the ID of the chat, and add it to `.env` as `TELEGRAM_CHAT_ID`:
+- **Step 2:** Send any message to the new bot, because a bot cannot start a chat. Then print the ID of the chat:
 
   ```bash
   cd ~/taigu
   curl -s "https://api.telegram.org/bot$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' .env)/getUpdates" | grep -o '"chat":{"id":-\?[0-9]*'
   ```
+
+  Add the number to `.env`, as `TELEGRAM_CHAT_ID`.
 
 - **Step 3:** Once a version that reads these variables is deployed, log an error, and check that the message arrives:
 
@@ -148,7 +150,7 @@ In production the backend sends its ERROR logs to a Telegram chat ("把 ERROR Lo
       exit
   ```
 
-A notification leaves out the values in the log, because they can hold a user's data. To see them, read the log of the container that sent it, before the next deploy replaces the container:
+A notification shows a placeholder such as `%s` where the log has a value that can hold a user's data. To see the values, read the log of the container that sent it, before the next deploy replaces the container:
 
 ```bash
 docker logs --since 1h taigu-api-server-1

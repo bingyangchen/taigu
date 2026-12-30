@@ -21,4 +21,4 @@ def test_otc_list_holds_many_securities() -> None:
 
 
 def test_mops_lists_the_business_of_tsmc() -> None:
-    assert _fetch_business("2330")
+    assert _fetch_business("2330", "股票")
