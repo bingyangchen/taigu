@@ -18,6 +18,7 @@ from django.http import HttpRequest, HttpResponse, QueryDict
 from django.test import Client
 from django.utils import timezone
 from google.auth import exceptions as google_auth_exceptions
+from redis import Redis
 
 from main.account import (
     ACCESS_COOKIE_NAME,
@@ -500,6 +501,31 @@ class TestGoogleLoginView:
             log_in(token_error)
 
         assert _get_google_log_levels(caplog) == ["WARNING"] * 4 + ["ERROR"]
+        # Otherwise failures weeks apart would count as in a row.
+        assert 0 < get_redis_connection().ttl(_GOOGLE_FAILURE_COUNT_KEY) <= 86400
+
+    @pytest.mark.parametrize(
+        ("token_error", "status"), [(None, 200), (requests.Timeout("Timed out"), 502)]
+    )
+    def test_google_login_does_not_need_redis(
+        self,
+        google: FakeGoogle,
+        monkeypatch: pytest.MonkeyPatch,
+        token_error: Exception | None,
+        status: int,
+    ) -> None:
+        """Redis only counts the failures, to choose the level of their log."""
+        monkeypatch.setattr(
+            "main.account.views.get_redis_connection", lambda: Redis(port=1)
+        )
+        google.token_error = token_error
+        state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
+
+        response = google_login(
+            _make_callback_request(LOGIN_REDIRECT_URI, state, oauth_cookie)
+        )
+
+        assert response.status_code == status
 
     @pytest.mark.parametrize(
         "verify_error",

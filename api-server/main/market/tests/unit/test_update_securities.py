@@ -482,6 +482,8 @@ def test_logs_an_error_when_mops_answers_without_a_company_s_business(
         _SUNDAY,
         tse=make_security_list(
             _TSMC,
+            IsinRow("7610", "聯友金屬-創", "創新板", _LONG_AGO, "上市臺灣創新板"),
+            IsinRow("9103", "美德醫療-DR", "臺灣存託憑證(TDR)", _LONG_AGO, "上市"),
             IsinRow("2881A", "富邦特", "特別股", _LONG_AGO, "上市"),
             IsinRow("0050", "元大台灣50", "ETF", _LONG_AGO, "上市"),
         ),
@@ -491,7 +493,10 @@ def test_logs_an_error_when_mops_answers_without_a_company_s_business(
         business="",
     )
 
-    assert _get_errors(caplog) == ["MOPS answered without the business of 2330"]
+    assert _get_errors(caplog) == [
+        f"MOPS answered without the business of {security_id}"
+        for security_id in ("2330", "7610", "9103")
+    ]
 
 
 @pytest.mark.django_db

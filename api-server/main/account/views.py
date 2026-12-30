@@ -1,6 +1,7 @@
 import json
 import logging
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import timedelta
 from functools import partial, wraps
 from http import HTTPStatus
@@ -20,6 +21,7 @@ from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
 from google_auth_oauthlib import flow as google_oauth_flow
 from pydantic import BaseModel
+from redis import RedisError
 
 from main.account import OAuthOrganization
 from main.account.cookies import (
@@ -139,14 +141,18 @@ def _verify_with_code_flow(
         # The token comes straight from Google, so no user can cause this.
         logger.exception("Failed to verify the ID token from Google")
         raise GoogleAuthorizationError(status=HTTPStatus.BAD_REQUEST) from e
-    get_redis_connection().delete(_GOOGLE_FAILURE_COUNT_KEY)
+    # The count only sets a log level, so a login works without Redis.
+    with suppress(RedisError):
+        get_redis_connection().delete(_GOOGLE_FAILURE_COUNT_KEY)
     return TokenVerificationResult.model_validate(verified_result)
 
 
 def _log_google_failure(error: Exception) -> None:
-    redis = get_redis_connection()
-    failure_count = redis.incr(_GOOGLE_FAILURE_COUNT_KEY)
-    redis.expire(_GOOGLE_FAILURE_COUNT_KEY, _GOOGLE_FAILURE_COUNT_TTL)
+    failure_count = 1
+    with suppress(RedisError):
+        redis = get_redis_connection()
+        failure_count = redis.incr(_GOOGLE_FAILURE_COUNT_KEY)
+        redis.expire(_GOOGLE_FAILURE_COUNT_KEY, _GOOGLE_FAILURE_COUNT_TTL)
     logger.log(
         logging.ERROR
         if failure_count >= _GOOGLE_FAILURES_BEFORE_ERROR
