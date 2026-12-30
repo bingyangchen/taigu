@@ -182,7 +182,7 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
   - 例外：開發者手動執行的 `correct_securities_history` 可以改正 `price` 與 `fluct_price`，因為已下市或停止買賣的股票沒有新的行情，不改正的話，錯的價格會一直留著。
   - `correct_securities_history` 改正時，必須在同一個 SQL `UPDATE` 裡確認 `quote_date` 仍是要改正的那一天，才不會蓋掉剛寫入的新行情。
 
-> 設計理由：不把資料時間與抓取時間存進資料庫。代價是這個 command 在交易時段重新啟動之後，可能會用比較舊的行情蓋掉上次執行時寫入的行情，讓盤中走勢留下稍舊的價格或指數。但影響很小，因為實測證交所的即時行情時，比較晚送出的 request 即使抓到比較舊的行情，價格也幾乎都沒有變。如果要存，`Security`、`StockPricePerMinute` 與 `MarketIndexPerMinute` 都要加上欄位。
+> 設計理由：不把資料時間與抓取時間存進資料庫。代價是這個 command 在交易時段重新啟動之後，可能會用比較舊的行情蓋掉上次執行時寫入的行情，讓盤中走勢留下稍舊的價格或指數。但影響很小：實測證交所的即時行情時，比較晚送出的 request 即使抓到比較舊的行情，股票的價格也幾乎都沒有變。大盤指數則是每個 request 都會抓，所以只有重新啟動之後最初幾個 request 寫入的資料點會受影響。如果要存，`Security`、`StockPricePerMinute` 與 `MarketIndexPerMinute` 都要加上欄位。
 
 這個 command 先抓有人在看的股票（MKT-R26）。有人在看的股票由後端的 API 在前端抓價格時記到 Redis，這個 command 再從 Redis 讀取。以後新增讓前端定時抓股票價格的 endpoint 時，那個 endpoint 也要把前端抓的股票記到 Redis，否則這些股票會被當成沒有人在看，使用者看到的價格會比較舊。
 

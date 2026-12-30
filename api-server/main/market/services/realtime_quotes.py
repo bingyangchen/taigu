@@ -599,6 +599,7 @@ def _determine_price_from_bids_and_asks(row: dict) -> float | None:
 
 
 def _limit_to_day_range(price: float, row: dict) -> float:
+    # TWSE reports both for every security traded today (seen in its realtime API).
     return min(max(price, float(row["l"])), float(row["h"]))
 
 
