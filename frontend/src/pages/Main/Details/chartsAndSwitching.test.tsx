@@ -102,7 +102,7 @@ test.each([
   async ({ now, quoteDate }) => {
     vi.setSystemTime(new Date(now));
     mockViewport(DESKTOP);
-    // 09:05, 11:15 and 13:30 are minutes 5, 135 and 270 of the session.
+    // 09:00, 11:15 and 13:30 are minutes 0, 135 and 270 of the session.
     backend.on("get", "market/intraday-prices", {
       body: {
         date: quoteDate,
@@ -110,7 +110,7 @@ test.each([
         last_fluct_price: 0.3,
         270: 23.3,
         135: 23.1,
-        5: 23.2,
+        0: 23.2,
       },
     });
     renderApp("/market/2330");
@@ -129,7 +129,7 @@ test.each([
       .map(([minute, price]) => [minute, price]);
     expect(new Map(plotted as [number, number][])).toEqual(
       new Map([
-        [5, 23.2],
+        [0, 23.2],
         [135, 23.1],
         [270, 23.3],
       ]),
