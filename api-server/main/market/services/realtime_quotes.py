@@ -613,12 +613,10 @@ def _make_security_points(
     if slot is None:
         return []
 
-    number_to_price = {}
+    number_to_price = {slot: price}
     # The 09:00 point is the opening price, which TWSE keeps reporting (MKT-R6).
     if slot <= _INTRADAY_SLOT_MINUTES:
-        number_to_price[0] = _parse_quote_price(row.get("o"))
-    if slot > 0:
-        number_to_price[slot] = price
+        number_to_price[0] = _parse_quote_price(row.get("o")) or price
     return [
         StockPricePerMinute(
             security_id=row["c"],
@@ -628,7 +626,6 @@ def _make_security_points(
             fluct_price=_calculate_fluct_price(row, point_price),
         )
         for number, point_price in number_to_price.items()
-        if point_price is not None
     ]
 
 

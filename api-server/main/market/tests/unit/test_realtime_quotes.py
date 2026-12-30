@@ -372,39 +372,49 @@ class TestRealtimeQuoteFetcher:
 
     @pytest.mark.scenario("MKT-R6.4")
     def test_the_09_00_point_is_the_opening_price(self) -> None:
+        _fetch_at(9, 2, [_make_realtime_quote("2330", y="590", o="600", z="602")])
+
+        assert list(
+            StockPricePerMinute.objects.order_by("number").values_list(
+                "number", "price", "fluct_price"
+            )
+        ) == [(0, 600.0, 10.0), (5, 602.0, 12.0)]
+
+    @pytest.mark.scenario("MKT-R6.5")
+    def test_the_opening_price_replaces_the_price_before_the_first_trade(self) -> None:
         Security.objects.create(id="1101", name="台泥", market=Market.TSE)
         fetcher = RealtimeQuoteFetcher()
-        tsmc = {"y": "590", "o": "600"}
-        cement = {"y": "39", "a": "40_40.1", "b": "39.8_39.9"}
+        before_first_trade = _make_realtime_quote("1101", y="39", b="39.9_39.8")
+        after_first_trade = _make_realtime_quote("1101", y="39", o="40.1", z="40.1")
 
-        for minute, quotes in (
-            (2, [_make_realtime_quote("2330", z="602", **tsmc)]),
-            (3, [_make_realtime_quote("1101", **cement)]),
-            (
-                4,
-                [
-                    _make_realtime_quote("2330", z="603", **tsmc),
-                    _make_realtime_quote("1101", **cement),
-                ],
-            ),
-            (
-                21,
-                [
-                    _make_realtime_quote("2330", z="604", **tsmc),
-                    _make_realtime_quote("1101", o="40.1", z="40.1", **cement),
-                ],
-            ),
-        ):
-            _fetch_at(9, minute, quotes, fetcher=fetcher)
+        _fetch_at(9, 2, [before_first_trade], fetcher=fetcher)
+        assert _get_points(StockPricePerMinute) == [(0, 39.9), (5, 39.9)]
 
-        points = StockPricePerMinute.objects.order_by("number")
-        assert list(
-            points.filter(security="2330").values_list("number", "price", "fluct_price")
-        ) == [(0, 600.0, 10.0), (5, 603.0, 13.0), (25, 604.0, 14.0)]
-        assert list(points.filter(security="1101").values_list("number", "price")) == [
-            (5, 39.9),
-            (25, 40.1),
-        ]
+        _fetch_at(9, 4, [after_first_trade], fetcher=fetcher)
+        assert _get_points(StockPricePerMinute) == [(0, 40.1), (5, 40.1)]
+
+    @pytest.mark.scenario("MKT-R6.6")
+    def test_the_opening_price_after_09_05_leaves_the_09_00_point(self) -> None:
+        Security.objects.create(id="1101", name="台泥", market=Market.TSE)
+        fetcher = RealtimeQuoteFetcher()
+
+        _fetch_at(
+            9, 2, [_make_realtime_quote("1101", y="39", b="39.8")], fetcher=fetcher
+        )
+        assert _get_points(StockPricePerMinute) == [(0, 39.8), (5, 39.8)]
+
+        _fetch_at(
+            9, 4, [_make_realtime_quote("1101", y="39", b="39.9")], fetcher=fetcher
+        )
+        assert _get_points(StockPricePerMinute) == [(0, 39.9), (5, 39.9)]
+
+        _fetch_at(
+            9,
+            21,
+            [_make_realtime_quote("1101", y="39", o="40.1", z="40.1")],
+            fetcher=fetcher,
+        )
+        assert _get_points(StockPricePerMinute) == [(0, 39.9), (5, 39.9), (25, 40.1)]
 
     @pytest.mark.parametrize(
         ("minute", "second", "expected"),
