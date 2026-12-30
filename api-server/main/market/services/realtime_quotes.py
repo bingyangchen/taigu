@@ -614,7 +614,7 @@ def _make_security_points(
         return []
 
     number_to_price = {slot: price}
-    # The 09:00 point is the opening price, which TWSE keeps reporting (MKT-R6).
+    # TWSE has no opening price to report before the first trade (MKT-R6).
     if slot <= _INTRADAY_SLOT_MINUTES:
         number_to_price[0] = _parse_quote_price(row.get("o")) or price
     return [
