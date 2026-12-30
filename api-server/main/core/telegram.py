@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from dataclasses import dataclass
 from http import HTTPStatus
 from http.client import HTTPException, HTTPSConnection
@@ -154,8 +155,11 @@ def _make_text(record: logging.LogRecord) -> str:
         return f"Unhandled exception in {request.method} /{route}"
     if getattr(record, "is_safe_to_send", False):
         return record.getMessage()
-    # Gunicorn logs some exceptions as the message itself.
-    return record.msg if isinstance(record.msg, str) else type(record.msg).__name__
+    # Gunicorn logs some exceptions as the message itself, and writes the worker's pid
+    # into others, which would make the same error of each worker look like a new one.
+    if not isinstance(record.msg, str):
+        return type(record.msg).__name__
+    return re.sub(r"\d+", "N", record.msg)
 
 
 def _make_message(record: logging.LogRecord, key: _ErrorKey, repeat_count: int) -> str:

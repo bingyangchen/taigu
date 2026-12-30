@@ -127,6 +127,34 @@ aws ssm update-document-default-version --region ap-southeast-1 \
 
 For a policy, rerun its `aws iam` command from step 2, with `update-assume-role-policy --policy-document` in place of `create-role --assume-role-policy-document` for the trust policy.
 
+## Setting Up the Error Notifications
+
+In production the backend sends its ERROR logs to a Telegram chat ("把 ERROR Log 送到 Telegram" in [`deployment.md`](../specs/architecture/deployment.md)), and it does not start without the two variables below.
+
+- **Step 1:** In Telegram, open a chat with [@BotFather](https://t.me/BotFather), send `/newbot`, and answer its questions. Add the token it gives you to `~/taigu/.env` on the EC2 instance, as `TELEGRAM_BOT_TOKEN`.
+- **Step 2:** Send any message to the new bot, because a bot cannot write to someone who has never written to it. Then print the ID of the chat, and add it to `.env` as `TELEGRAM_CHAT_ID`:
+
+  ```bash
+  cd ~/taigu
+  curl -s "https://api.telegram.org/bot$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' .env)/getUpdates" | grep -o '"chat":{"id":-\?[0-9]*'
+  ```
+
+- **Step 3:** Once a version that reads these variables is deployed, log an error, and check that the message arrives:
+
+  ```bash
+  make shell-api-server
+      # In the api-server container:
+      python manage.py shell -c "import logging; logging.getLogger('main').error('Test notification')"
+      exit
+  ```
+
+A notification leaves out the values in the log, because they can hold a user's data. To see them, read the log of the container that sent it, before the next deploy replaces the container:
+
+```bash
+docker logs --since 1h taigu-api-server-1
+docker logs --since 1h taigu-scheduler-1
+```
+
 ## Deploying a New Version
 
 Merging into `main` deploys the backend. The "Deploy backend" workflow does not run for a push that changes only files in the `paths-ignore` list of `.github/workflows/deploy-backend.yaml`, so such a commit has no images and cannot be deployed. To deploy the latest commit on `main` anyway, run the workflow by hand from the Actions tab.
@@ -194,8 +222,10 @@ These commands fetch from the TWSE and TPEx websites, so they run by hand in pro
   - Run it when stored closes are wrong, such as after a bug in how prices or closes are stored (MKT-R2 and MKT-R8 in `market-data.md`).
   - Run it when closes are missing, such as after the retention period gets longer.
   - Run it the next day when the scheduler logs `TWSE has not reported the traded prices of ... securities`: the closes it stored that day for those securities are estimates (MKT-R2 in `market-data.md`).
+  - Run it the next day when the scheduler logs `... securities were not fetched after their closes were published`: the closes it stored that day may be prices from before the close.
   - If it lists dates at the end, their closes could not be fetched. Run it again from the first of them. If it lists only today, there is no need to: the 15:00 job stores today's closes (MKT-R8 in `market-data.md`).
 - `correct_market_indices_history --since {DATE}`: run it when the closing indices stored from a date on differ from the ones TWSE and TPEx publish, such as after a bug in the intraday index (MKT-R5 and MKT-R8 in `docs/specs/capabilities/market-data.md`), to replace them from that date to today. It sends one request per market per month.
+  - Run it the next day when the scheduler logs the message above about securities that were not fetched, or `The closing index of ... is missing or wrong`.
 - `backfill_security_types`: run it after the mapping from TWSE security categories to security types (MKT-R23 in `docs/specs/capabilities/market-data.md`) starts covering a category it did not cover, to classify the stocks still unclassified. It reads the TWSE lists of listed and OTC securities.
 
 ```bash

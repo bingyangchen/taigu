@@ -150,6 +150,17 @@ class TestTelegramErrorHandler:
         assert "Repeated" not in first
         assert second.endswith("Repeated 2 times since the last notification")
 
+    def test_a_number_in_the_text_does_not_make_another_error(
+        self, fake_telegram: _FakeTelegram
+    ) -> None:
+        """Gunicorn writes the pid into the text, so a crash loop would send no end."""
+        for pid in (399, 400):
+            text = f"Worker (pid:{pid}) was sent SIGKILL! Perhaps out of memory?"
+            _logger.error(text)
+
+        [message] = fake_telegram.messages
+        assert "Worker (pid:N) was sent SIGKILL!" in message
+
     def test_another_exception_at_the_same_place_is_another_error(
         self, fake_telegram: _FakeTelegram
     ) -> None:

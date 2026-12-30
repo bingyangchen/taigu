@@ -186,6 +186,31 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 這個 command 先抓有人在看的股票（MKT-R26）。有人在看的股票由後端的 API 在前端抓價格時記到 Redis，這個 command 再從 Redis 讀取。以後新增讓前端定時抓股票價格的 endpoint 時，那個 endpoint 也要把前端抓的股票記到 Redis，否則這些股票會被當成沒有人在看，使用者看到的價格會比較舊。
 
+## 把 ERROR Log 送到 Telegram
+
+Prod 的後端記 ERROR 或 CRITICAL 的 log 時，會用 Telegram bot 通知開發者。API、management command、Gunicorn 與 scheduler 都用同一個 logging handler 送通知，所以程式只要記 log，不用自己送。Dev 環境不送通知，因為測試會故意觸發 ERROR。
+
+> 設計理由：不另外開一個 container 讀 log、再送出通知，因為 log 變成文字之後，變數的值已經和句子混在一起，要去掉使用者的資料，或判斷兩筆是不是同一種錯誤，都得用 regex 解析，之後有人改了 log 的文字，通知就可能失效。這個 container 也跟後端在同一台 EC2 上，EC2 故障時一樣送不出通知。
+
+記 log 時要遵守以下規則：
+
+- 需要開發者處理的問題記 ERROR，會自己恢復的問題記 WARNING，例如某一次 request 逾時。會自己恢復的問題如果一直沒有恢復，就改記 ERROR，例如綠界連不上，讓使用者的續訂超過 3 天沒有處理完。
+- 變數的值要用參數傳給 logger，不能寫進 log 的文字裡。通知只送出 log 的文字，不送參數的值，才不會把使用者的資料傳給 Telegram。
+- 有些值不含使用者的資料，而且開發者看到通知時就需要知道，例如 cron job 的名稱與 exit code。記這種 log 時加上 `extra={"is_safe_to_send": True}`，通知就會包含參數的值。值不同會算成不同的錯誤，所以每次都不一樣的值不能這樣送。
+
+通知裡還有 exception 的類別與程式碼的位置，但沒有 exception 的訊息，因為訊息裡可能有使用者的資料。開發者要看完整的內容時，再到 EC2 上查 log。
+
+同一種錯誤一直發生時，每個 process 一小時最多送一次通知，下一次的通知會寫出中間又發生了幾次。Gunicorn 的每個 worker 是不同的 process，所以同一種錯誤最多會收到跟 worker 數量一樣多的通知。送出失敗時只記 WARNING，等同一種錯誤下次發生時再送。
+
+> 設計理由：不用 Redis 讓所有 process 共用次數，因為 Redis 故障時也要送得出通知。
+
+以下兩種 ERROR 不送通知：
+
+- `django.security` 的 log，例如 request 的 `Host` header 不對。任何人都能送出這種 request。
+- 後端主動回應的 5xx，例如 Google 連不上時回 502。Django 會替每個 5xx 記一筆 ERROR，但後端回應之前已經記過原因，需要通知時由那一筆 log 觸發。
+
+EC2 故障、scheduler 停止，或 API 完全沒有回應時，後端不會送出通知。
+
 ## 回補資料
 
 需要連外部服務才能回補的資料，由開發者在 prod 手動執行 management command 回補。什麼時候要執行哪個 command，寫在 [`docs/guides/operations.md`](../../guides/operations.md) 的「Backfilling Market Data」。
