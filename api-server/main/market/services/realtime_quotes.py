@@ -297,7 +297,7 @@ class _RealtimeWriteState:
     def _is_newest(self, record: _Record, quote_time: _QuoteTime) -> bool:
         series, number = _get_series_and_number(record)
         # Compared with the earlier points too, so that an older quote does not make a
-        # later point (MKT-R1).
+        # later point (MKT-R27).
         return all(
             quote_time > written_from
             for written_number, written_from in self._series_to_quote_times[

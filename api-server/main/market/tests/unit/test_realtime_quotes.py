@@ -326,28 +326,6 @@ class TestRealtimeQuoteFetcher:
         assert _get_quote("2330") == (601.0, 501.0)
         assert _get_points(StockPricePerMinute) == [(65, 601.0)]
 
-    @pytest.mark.scenario("MKT-R1.5")
-    def test_an_older_quote_is_written_only_before_the_newer_one(self) -> None:
-        fetcher = RealtimeQuoteFetcher()
-
-        for minute, second, index, quoted_at in (
-            (4, 15, "15010", taipei_time(_TRADING_DATE, 10, 4)),
-            (4, 40, "15000", taipei_time(_TRADING_DATE, 10, 3, 20)),
-        ):
-            _fetch_at(
-                10,
-                minute,
-                [
-                    _make_realtime_quote(
-                        "t00", y="14950", z=index, tlong=make_quote_time(quoted_at)
-                    )
-                ],
-                second=second,
-                fetcher=fetcher,
-            )
-
-        assert _get_points(MarketIndexPerMinute) == [(63, 15000.0), (64, 15010.0)]
-
     @pytest.mark.scenario("MKT-R27.1")
     def test_a_price_reported_late_corrects_the_points_since_its_quote_time(
         self,
@@ -414,6 +392,28 @@ class TestRealtimeQuoteFetcher:
         )
 
         assert _get_points(MarketIndexPerMinute) == [(91, 15000.0)]
+
+    @pytest.mark.scenario("MKT-R27.4")
+    def test_an_older_quote_is_written_only_before_the_newer_one(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+
+        for minute, second, index, quoted_at in (
+            (4, 15, "15010", taipei_time(_TRADING_DATE, 10, 4)),
+            (4, 40, "15000", taipei_time(_TRADING_DATE, 10, 3, 20)),
+        ):
+            _fetch_at(
+                10,
+                minute,
+                [
+                    _make_realtime_quote(
+                        "t00", y="14950", z=index, tlong=make_quote_time(quoted_at)
+                    )
+                ],
+                second=second,
+                fetcher=fetcher,
+            )
+
+        assert _get_points(MarketIndexPerMinute) == [(63, 15000.0), (64, 15010.0)]
 
     @pytest.mark.scenario("MKT-R5.4")
     def test_index_times_are_rounded_to_the_minute(self) -> None:
@@ -532,6 +532,23 @@ class TestRealtimeQuoteFetcher:
             fetcher=fetcher,
         )
         assert _get_points(StockPricePerMinute) == [(0, 39.9), (5, 39.9), (25, 40.1)]
+
+    def test_a_late_fetch_of_an_early_quote_keeps_the_opening_price(self) -> None:
+        _fetch_at(
+            9,
+            8,
+            [
+                _make_realtime_quote(
+                    "2330",
+                    y="590",
+                    o="600",
+                    z="602",
+                    tlong=make_quote_time(taipei_time(_TRADING_DATE, 9, 3)),
+                )
+            ],
+        )
+
+        assert _get_points(StockPricePerMinute) == [(0, 600.0), (5, 602.0), (10, 602.0)]
 
     @pytest.mark.scenario("MKT-R6.7")
     def test_a_quote_from_before_09_00_fills_the_points_since_09_00(self) -> None:
