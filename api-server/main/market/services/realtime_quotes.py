@@ -138,7 +138,7 @@ class RealtimeQuoteFetcher:
                 if (market_id := _INDEX_ID_TO_MARKET_ID.get(security_id)) is not None:
                     index_points.extend(
                         (point, quote_time)
-                        for point in _make_index_points(row, market_id, sent_at)
+                        for point in _make_index_points(row, market_id, quote_time)
                     )
                     continue
 
@@ -155,7 +155,7 @@ class RealtimeQuoteFetcher:
                 quotes.append((_make_quote(row, price, sent_at), quote_time))
                 security_points.extend(
                     (point, quote_time)
-                    for point in _make_security_points(row, price, sent_at)
+                    for point in _make_security_points(row, price, quote_time)
                 )
             except Exception:
                 logger.exception("Skipped a realtime row: %s", row)
@@ -602,25 +602,24 @@ def _limit_to_day_range(price: float, row: dict) -> float:
     return min(max(price, float(row["l"])), float(row["h"]))
 
 
-def _calculate_minutes_after_opening(fetched_at: datetime) -> int | None:
-    # Rounded to the nearest minute (MKT-R5).
-    rounded = fetched_at + timedelta(seconds=30)
+def _calculate_minutes_after_opening(moment: datetime) -> int:
+    # Rounded to the nearest minute, from the 09:00 to the 13:30 point (MKT-R5).
+    rounded = moment + timedelta(seconds=30)
     minutes_after_opening = (rounded.hour - 9) * 60 + rounded.minute
-    if minutes_after_opening < 0:
-        return None
-
-    # Every fetch after 13:30 updates the 13:30 point (MKT-R5, MKT-R6).
-    return min(minutes_after_opening, _MARKET_CLOSE_MINUTE)
+    return min(max(minutes_after_opening, 0), _MARKET_CLOSE_MINUTE)
 
 
-def _calculate_intraday_five_minute_slot(fetched_at: datetime) -> int | None:
-    minutes_after_opening = _calculate_minutes_after_opening(fetched_at)
-    if minutes_after_opening is None:
-        return None
-    return (
-        math.ceil(minutes_after_opening / _INTRADAY_SLOT_MINUTES)
-        * _INTRADAY_SLOT_MINUTES
+def _get_point_numbers(quote_time: _QuoteTime, interval_minutes: int) -> range:
+    """Returns the intraday points that a quote belongs to (MKT-R1)."""
+    quoted_number, sent_number = (
+        math.ceil(_calculate_minutes_after_opening(moment) / interval_minutes)
+        * interval_minutes
+        for moment in quote_time
     )
+    # TWSE can refresh a quote between our request and its reply, which makes the quote
+    # time the later one.
+    last_number = max(quoted_number, sent_number)
+    return range(quoted_number, last_number + 1, interval_minutes)
 
 
 def _make_quote(row: dict, price: float, sent_at: datetime) -> Security:
@@ -634,20 +633,18 @@ def _make_quote(row: dict, price: float, sent_at: datetime) -> Security:
 
 
 def _make_security_points(
-    row: dict, price: float, sent_at: datetime
+    row: dict, price: float, quote_time: _QuoteTime
 ) -> list[StockPricePerMinute]:
-    slot = _calculate_intraday_five_minute_slot(sent_at)
-    if slot is None:
-        return []
-
-    number_to_price = {slot: price}
-    # TWSE has no opening price to report before the first trade (MKT-R6).
-    if slot <= _INTRADAY_SLOT_MINUTES:
+    numbers = _get_point_numbers(quote_time, _INTRADAY_SLOT_MINUTES)
+    number_to_price = dict.fromkeys(numbers, price)
+    # The times up to 09:05 belong to the 09:00 point too (MKT-R6). TWSE has no opening
+    # price to report before the first trade.
+    if numbers.start <= _INTRADAY_SLOT_MINUTES:
         number_to_price[0] = _parse_quote_price(row.get("o")) or price
     return [
         StockPricePerMinute(
             security_id=row["c"],
-            date=sent_at.date(),
+            date=quote_time.sent_at.date(),
             number=number,
             price=point_price,
             fluct_price=_calculate_fluct_price(row, point_price),
@@ -657,24 +654,24 @@ def _make_security_points(
 
 
 def _make_index_points(
-    row: dict, market_id: str, sent_at: datetime
+    row: dict, market_id: str, quote_time: _QuoteTime
 ) -> list[MarketIndexPerMinute]:
-    minutes_after_opening = _calculate_minutes_after_opening(sent_at)
     # An index takes only the value TWSE reports (MKT-R5). The fallback that MKT-R2 has
     # for securities would end at yesterday's close, because an index quote has no bids
     # or asks (seen in the TWSE realtime API), and overwrite the closing point.
     index_value = _parse_quote_price(row.get("z"))
-    if minutes_after_opening is None or index_value is None:
+    if index_value is None:
         return []
 
     return [
         MarketIndexPerMinute(
             market=market_id,
-            date=sent_at.date(),
-            number=minutes_after_opening,
+            date=quote_time.sent_at.date(),
+            number=number,
             price=index_value,
             fluct_price=_calculate_fluct_price(row, index_value),
         )
+        for number in _get_point_numbers(quote_time, interval_minutes=1)
     ]
 
 
