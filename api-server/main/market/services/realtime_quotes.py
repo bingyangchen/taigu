@@ -124,7 +124,7 @@ class RealtimeQuoteFetcher:
         quotes: list[tuple[Security, _QuoteTime]] = []
         security_points: list[tuple[StockPricePerMinute, _QuoteTime]] = []
         index_points: list[tuple[MarketIndexPerMinute, _QuoteTime]] = []
-        ids_missing_traded_price: list[str] = []
+        ids_missing_traded_price: set[str] = set()
         for row in rows:
             try:
                 security_id = row["c"]
@@ -144,13 +144,12 @@ class RealtimeQuoteFetcher:
 
                 price = _parse_last_traded_price(row)
                 if price is None:
-                    if _parse_quantity(row) > 0:
-                        ids_missing_traded_price.append(security_id)
-                        continue
-
-                    price = _determine_untraded_price(row)
+                    price = _estimate_price(row)
                     if price is None:
                         continue
+
+                    if _parse_quantity(row) > 0:
+                        ids_missing_traded_price.add(security_id)
 
                 quotes.append((_make_quote(row, price, sent_at), quote_time))
                 security_points.extend(
@@ -160,14 +159,13 @@ class RealtimeQuoteFetcher:
             except Exception:
                 logger.exception("Skipped a realtime row: %s", row)
 
-        if ids_missing_traded_price:
-            logger.error(
-                "Skipped %d securities with a volume but no traded price, such as %s.",
-                len(ids_missing_traded_price),
-                ids_missing_traded_price[0],
-            )
+        return self._write_state.write_newer(
+            quotes, security_points, index_points, ids_missing_traded_price
+        )
 
-        return self._write_state.write_newer(quotes, security_points, index_points)
+    def get_ids_missing_traded_price(self) -> frozenset[str]:
+        """Returns the securities that traded but are stored with an estimate."""
+        return self._write_state.ids_missing_traded_price
 
 
 def fetch_and_store_realtime_quotes() -> None:
@@ -201,13 +199,14 @@ def fetch_and_store_realtime_quotes() -> None:
                     request_stats,
                     security_picker,
                     viewed_security_ids,
+                    len(fetcher.get_ids_missing_traded_price()),
                     len(fetcher.security_id_to_symbol),
                     sent_at,
                 )
             if is_over:
                 request_slots.give_back()
                 logger.info("Stopped sending realtime requests at %s.", end_at)
-                return
+                break
 
             request_stats.add_request(in_flight)
             executor.submit(
@@ -220,6 +219,17 @@ def fetch_and_store_realtime_quotes() -> None:
                 request_slots,
             )
             next_request_at = monotonic() + _REALTIME_REQUEST_INTERVAL_SECONDS
+
+    # Not logged for each response, because TWSE reports many traded prices late
+    # (MKT-R2). One still missing now is stored as a close (MKT-R8).
+    if ids := fetcher.get_ids_missing_traded_price():
+        logger.error(
+            "TWSE has not reported the traded prices of %d securities, such as %s, so "
+            "their closes of today will be estimates. Correct them with "
+            "correct_securities_history.",
+            len(ids),
+            min(ids),
+        )
 
 
 class _QuoteTime(NamedTuple):
@@ -237,18 +247,27 @@ class _RealtimeWriteState:
         self._series_to_quote_times: defaultdict[tuple, dict[int, _QuoteTime]] = (
             defaultdict(dict)
         )
+        # Replaced as a whole on every write, so that reading it needs no lock: a slow
+        # write would otherwise delay the next request (MKT-R1).
+        self.ids_missing_traded_price: frozenset[str] = frozenset()
 
     def write_newer(
         self,
         quotes: Iterable[tuple[Security, _QuoteTime]],
         security_points: Iterable[tuple[StockPricePerMinute, _QuoteTime]],
         index_points: Iterable[tuple[MarketIndexPerMinute, _QuoteTime]],
+        ids_missing_traded_price: set[str],
     ) -> list[str]:
         # Locked once for all three writes, because a thread keeps the database
         # connection that its first write opens. With a lock for each write, every
         # thread waiting here would hold a connection.
         with self._lock:
-            self._write_newer(quotes, _store_quotes)
+            written_ids = {
+                quote.pk for quote in self._write_newer(quotes, _store_quotes)
+            }
+            self.ids_missing_traded_price = (
+                self.ids_missing_traded_price - written_ids
+            ) | (ids_missing_traded_price & written_ids)
             written_security_points = self._write_newer(
                 security_points, _store_security_points
             )
@@ -481,14 +500,16 @@ def _log_summary(
     request_stats: _RequestStats,
     security_picker: _SecurityPicker,
     viewed_security_ids: Collection[str],
+    estimated_price_count: int,
     security_count: int,
     now: datetime,
 ) -> None:
     sent, failed, slowest_response_seconds, most_in_flight = request_stats.pop()
     logger.info(
         "Realtime summary: %d requests sent, %d failed, slowest response %.1f s, at most "
-        "%d in flight; %d of %d viewed securities fetched in the last %d s; %d of %d "
-        "securities not fetched for over %d s.",
+        "%d in flight; %d of %d viewed securities fetched in the last %d s; %d "
+        "securities with an estimated price; %d of %d securities not fetched for over "
+        "%d s.",
         sent,
         failed,
         slowest_response_seconds,
@@ -496,6 +517,7 @@ def _log_summary(
         security_picker.count_fresh(viewed_security_ids, now),
         len(viewed_security_ids),
         _FRESH_FOR.total_seconds(),
+        estimated_price_count,
         security_picker.count_stale(now),
         security_count,
         _STALE_AFTER.total_seconds(),
@@ -563,16 +585,24 @@ def _parse_last_traded_price(row: dict) -> float | None:
     return _parse_quote_price(row.get("trade", {}).get("z"))
 
 
-def _determine_untraded_price(row: dict) -> float | None:
+def _estimate_price(row: dict) -> float | None:
     if (yesterday_price := _parse_quote_price(row.get("y"))) is None:
         return None
+
+    price = yesterday_price
     bid_prices = _parse_quote_prices(row.get("b"))
-    if bid_prices and (highest_bid := max(bid_prices)) > yesterday_price:
-        return highest_bid
     ask_prices = _parse_quote_prices(row.get("a"))
-    if ask_prices and (lowest_ask := min(ask_prices)) < yesterday_price:
-        return lowest_ask
-    return yesterday_price
+    if bid_prices and (highest_bid := max(bid_prices)) > yesterday_price:
+        price = highest_bid
+    elif ask_prices and (lowest_ask := min(ask_prices)) < yesterday_price:
+        price = lowest_ask
+
+    # Before the first trade of the day, TWSE reports neither of these.
+    if (day_high := _parse_quote_price(row.get("h"))) is not None:
+        price = min(price, day_high)
+    if (day_low := _parse_quote_price(row.get("l"))) is not None:
+        price = max(price, day_low)
+    return price
 
 
 def _calculate_minutes_after_opening(fetched_at: datetime) -> int | None:

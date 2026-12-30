@@ -181,20 +181,64 @@ class TestRealtimeQuoteFetcher:
         assert _get_points(StockPricePerMinute) == []
 
     @pytest.mark.scenario("MKT-R2.6")
-    def test_a_volume_without_a_traded_price_keeps_the_price(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        """
-        If TWSE renames the field of the last traded price, every security would
-        otherwise silently go back to yesterday's price.
-        """
+    def test_a_volume_without_a_traded_price_is_stored_with_an_estimate(self) -> None:
         Security.objects.filter(pk="2330").update(price=98.0, fluct_price=0.0)
 
-        _fetch_at(10, 30, [_make_realtime_quote("2330", y="100.0", v="25000")])
+        _fetch_at(
+            10,
+            30,
+            [
+                _make_realtime_quote(
+                    "2330", y="100", v="25000", h="104", l="102", b="101", a="104"
+                )
+            ],
+        )
 
-        assert _get_quote("2330") == (98.0, 0.0)
-        assert _get_points(StockPricePerMinute) == []
-        assert "Skipped 1 securities with a volume but no traded price" in caplog.text
+        assert _get_quote("2330") == (102.0, 2.0)
+        assert Security.objects.get(pk="2330").quantity == 25_000_000
+        assert _get_points(StockPricePerMinute) == [(90, 102.0)]
+
+    @pytest.mark.parametrize(
+        ("high", "low", "expected"),
+        [
+            pytest.param(
+                "105", "101", (102.0, 2.0), marks=pytest.mark.scenario("MKT-R2.7")
+            ),
+            ("101.5", "101", (101.5, 1.5)),
+        ],
+    )
+    def test_an_estimate_stays_within_the_prices_of_the_day(
+        self, high: str, low: str, expected: tuple[float, float]
+    ) -> None:
+        _fetch_at(
+            10,
+            30,
+            [
+                _make_realtime_quote(
+                    "2330", y="100", v="25000", h=high, l=low, b="102", a="104"
+                )
+            ],
+        )
+
+        assert _get_quote("2330") == expected
+
+    def test_only_the_stored_quote_decides_if_a_traded_price_is_missing(self) -> None:
+        fetcher = RealtimeQuoteFetcher()
+        untraded = _make_realtime_quote("2330", y="100")
+        missing = _make_realtime_quote("2330", y="100", v="1", h="101", l="101")
+        traded = _make_realtime_quote("2330", y="100", v="1", z="101")
+
+        _fetch_at(10, 29, [untraded], fetcher=fetcher)
+        assert fetcher.get_ids_missing_traded_price() == set()
+
+        _fetch_at(10, 30, [missing], fetcher=fetcher)
+        assert fetcher.get_ids_missing_traded_price() == {"2330"}
+
+        _fetch_at(10, 32, [traded], fetcher=fetcher)
+        assert fetcher.get_ids_missing_traded_price() == set()
+
+        _fetch_at(10, 31, [missing], fetcher=fetcher)
+        assert fetcher.get_ids_missing_traded_price() == set()
 
     def test_fetch_before_the_open_adds_no_point(self) -> None:
         _fetch_at(8, 59, [_make_realtime_quote("2330", y="100", z="101")], second=29)
@@ -861,10 +905,38 @@ class TestFetchAndStoreRealtimeQuotes:
         assert len(summaries) == 7
         assert summaries[0].startswith("Realtime summary: 30 requests sent, ")
         assert "; 1 of 2 viewed securities fetched in the last 30 s;" in summaries[0]
+        assert "; 0 securities with an estimated price;" in summaries[0]
         assert summaries[0].endswith("; 0 of 3 securities not fetched for over 300 s.")
         # Nobody has fetched a price for more than 90 seconds.
         assert "; 0 of 0 viewed securities fetched in the last 30 s;" in summaries[-1]
         assert summaries[-1].endswith("; 1 of 3 securities not fetched for over 300 s.")
+
+    @pytest.mark.parametrize(
+        ("last_reply", "error_count"), [({"v": "1"}, 1), ({"v": "1", "z": "600"}, 0)]
+    )
+    @patch("main.market.services.realtime_quotes.logger")
+    def test_logs_an_error_when_a_traded_price_is_still_missing_at_the_end(
+        self, mock_logger: Mock, last_reply: dict[str, str], error_count: int
+    ) -> None:
+        """
+        The estimated prices become closes. If TWSE renames the field of the last traded
+        price, nobody would otherwise notice the wrong closes of every day after.
+        """
+        replies = iter([{"v": "1"}, last_reply])
+
+        def reply(request: _SentRequest) -> urllib3.HTTPResponse:
+            return make_realtime_response(
+                [_make_realtime_quote("2330", y="590", **next(replies))],
+                request.sent_at,
+            )
+
+        _run_realtime_command(
+            taipei_time(_TRADING_DATE, 13, 59, 56),
+            taipei_time(_TRADING_DATE, 14),
+            reply,
+        )
+
+        assert mock_logger.error.call_count == error_count
 
     def test_leaves_no_database_connection_open(self) -> None:
         """Each of its threads would otherwise hold one for the whole day."""
@@ -1048,6 +1120,7 @@ def test_an_older_quote_waits_until_the_newer_one_is_written() -> None:
             [(Security(id="2330", price=600.0), _QuoteTime(older_at, older_at))],
             [],
             [],
+            set(),
         ),
     )
 
@@ -1059,7 +1132,10 @@ def test_an_older_quote_waits_until_the_newer_one_is_written() -> None:
 
     with patch("main.market.services.realtime_quotes._store_quotes", write):
         write_state.write_newer(
-            [(Security(id="2330", price=601.0), _QuoteTime(newer_at, newer_at))], [], []
+            [(Security(id="2330", price=601.0), _QuoteTime(newer_at, newer_at))],
+            [],
+            [],
+            set(),
         )
         older.join()
 
@@ -1085,6 +1161,7 @@ def test_a_response_waits_until_the_one_before_it_is_written() -> None:
             [(Security(id=security_id), quote_time)],
             [(StockPricePerMinute(security_id=security_id, number=1), quote_time)],
             [],
+            set(),
         )
 
     module = "main.market.services.realtime_quotes"
