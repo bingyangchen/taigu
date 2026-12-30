@@ -1,24 +1,19 @@
-import json
 import logging
 import re
 from dataclasses import dataclass
-from http import HTTPStatus
-from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
 from threading import Thread
 from time import monotonic
 from traceback import walk_tb
 from typing import NamedTuple
 
+from main.core import notifications
 from main.env import Env, env
 
 logger = logging.getLogger(__name__)
 
 _REPEAT_INTERVAL_SECONDS = 3600
 _SOURCE_DIRECTORY = Path(__file__).resolve().parents[2]
-_TELEGRAM_HOST = "api.telegram.org"
-_TELEGRAM_TIMEOUT_SECONDS = 5
-_TELEGRAM_MESSAGE_MAX_LENGTH = 4096
 
 
 def enable_error_notifications(
@@ -43,10 +38,6 @@ class _ErrorKey(NamedTuple):
 class _LastNotification:
     sent_at: float
     repeat_count: int = 0
-
-
-class _SendError(Exception):
-    pass
 
 
 class ErrorNotificationHandler(logging.Handler):
@@ -78,8 +69,8 @@ class ErrorNotificationHandler(logging.Handler):
 
     def _send(self, key: _ErrorKey, text: str) -> None:
         try:
-            _send_to_telegram(text)
-        except _SendError as e:
+            notifications.send(text)
+        except notifications.NotificationError as e:
             # Otherwise the same error would stay unsent for the next hour.
             with self.lock:
                 self._key_to_last_notification.pop(key, None)
@@ -150,31 +141,3 @@ def _get_location(record: logging.LogRecord) -> str:
         ]
         path, line = (own_frames or frames)[-1]
     return f"{path.removeprefix(f'{_SOURCE_DIRECTORY}/')}:{line}"
-
-
-def _send_to_telegram(text: str) -> None:
-    # Not requests, because urllib3 logs the path, which holds the bot token, at the
-    # DEBUG level.
-    connection = HTTPSConnection(_TELEGRAM_HOST, timeout=_TELEGRAM_TIMEOUT_SECONDS)
-    try:
-        connection.request(
-            "POST",
-            f"/bot{env.TELEGRAM_BOT_TOKEN}/sendMessage",
-            json.dumps(
-                {
-                    "chat_id": env.TELEGRAM_CHAT_ID,
-                    "text": text[:_TELEGRAM_MESSAGE_MAX_LENGTH],
-                    # Telegram takes a file name such as views.py for a link.
-                    "link_preview_options": {"is_disabled": True},
-                }
-            ),
-            {"Content-Type": "application/json"},
-        )
-        status = connection.getresponse().status
-    except (OSError, HTTPException) as e:
-        # Not the text, because that of InvalidURL holds the bot token.
-        raise _SendError(type(e).__name__) from None
-    finally:
-        connection.close()
-    if status != HTTPStatus.OK:
-        raise _SendError(f"HTTP {status}")
