@@ -144,7 +144,7 @@ class RealtimeQuoteFetcher:
 
                 price = _parse_last_traded_price(row)
                 if price is None:
-                    price = _determine_untraded_price(row)
+                    price = _determine_price_from_bids_and_asks(row)
                     if price is None:
                         continue
 
@@ -226,7 +226,7 @@ def fetch_and_store_realtime_quotes() -> None:
     if ids := fetcher.get_ids_missing_traded_price():
         logger.error(
             "TWSE has not reported the traded prices of %d securities, such as %s, so "
-            "their closes of today will be estimates. Correct them with "
+            "their closes of today will be estimates. Correct them tomorrow with "
             "correct_securities_history.",
             len(ids),
             min(ids),
@@ -586,7 +586,7 @@ def _parse_last_traded_price(row: dict) -> float | None:
     return _parse_quote_price(row.get("trade", {}).get("z"))
 
 
-def _determine_untraded_price(row: dict) -> float | None:
+def _determine_price_from_bids_and_asks(row: dict) -> float | None:
     if (yesterday_price := _parse_quote_price(row.get("y"))) is None:
         return None
     bid_prices = _parse_quote_prices(row.get("b"))
