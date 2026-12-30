@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from main.core.cache import BaseCacheManager
+from main.core.cache import BaseCacheManager, get_redis_connection
 
 
 class ValueModelForTesting(BaseModel):
@@ -134,3 +134,13 @@ class TestBaseCacheManager:
             cache_manager.set("test_id", invalid_value, 3600)
 
         mock_cache.set.assert_not_called()
+
+
+def test_a_deleted_client_leaves_the_shared_connections_open() -> None:
+    """A Google login deletes one while other threads can be waiting for a reply."""
+    client = get_redis_connection()
+    connection_id = client.client_id()
+
+    get_redis_connection().ping()
+
+    assert client.client_id() == connection_id

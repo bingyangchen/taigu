@@ -308,9 +308,9 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - Gunicorn 沒有開啟 `preload_app`，每個 worker 各自載入一份程式碼。實測開啟之後，api-server 用的記憶體從 184 MB 降到 131 MB。
 
   目標：Prod 的 worker 共用啟動時載入的程式碼。
-- Redis 只存 rate limit 的次數、行情的 cache，以及哪些股票有人在看（MKT-R26），但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
+- Redis 只存 rate limit 的次數、行情的 cache、哪些股票有人在看（MKT-R26），以及 Google 連續幾次連不上，但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
 
-  目標：Redis 不能用時，後端記下 log 並放行，cache 當成沒有資料，等待的時間縮短到約 1 秒。`core/cache.py` 設定的重試沒有作用，可以順便刪掉。
+  目標：Redis 不能用時，後端記下 log 並放行，cache 當成沒有資料，等待的時間縮短到約 1 秒。
 - 後端每處理一個 request 就重新連線到 PostgreSQL。實測沿用連線之後，處理一個小的 request 從 4.4 ms 降到 0.8 ms，用的 CPU 時間也少了約七成。
 
   目標：Worker 沿用資料庫連線，並開啟 `CONN_HEALTH_CHECKS`，讓資料庫重新啟動之後的第一個 request 不會失敗。
@@ -323,7 +323,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - Cloudflare 送給瀏覽器的回應有壓縮，但 nginx 送給 Cloudflare 的回應沒有。使用者第一次在一台裝置上同步時，後端會一次回傳全部的交易紀錄。模擬 EC2 到 Cloudflare 的網路延遲，5,000 筆交易紀錄的回應原本要 1.4～2.2 秒，壓縮之後約 0.7 秒。交易紀錄少的使用者幾乎沒有差別。
 
   目標：nginx 壓縮 JSON 的回應，並在 prod 量出改善多少。
-- 後端用兩種方式連線到 Redis，要分別設定：行情的 cache 用 Django 的 `CACHES` 存取，rate limit 的次數與哪些股票有人在看則用 `core/cache.py` 的 connection pool 存取。現在兩邊都有 timeout，但 `CACHES` 到了 [plan 0031](archive/0031-viewed-stocks-first.md) 才補上，在那之前如果 Redis 沒有回應，用到 cache 的程式會一直等下去。
+- 後端用兩種方式連線到 Redis，要分別設定：行情的 cache 用 Django 的 `CACHES` 存取，其他資料則用 `core/cache.py` 的 connection pool 存取。現在兩邊都有 timeout，但 `CACHES` 到了 [plan 0031](archive/0031-viewed-stocks-first.md) 才補上，在那之前如果 Redis 沒有回應，用到 cache 的程式會一直等下去。
 
   目標：行情的 cache 也改用同一個 connection pool，並刪掉 `CACHES`，讓 Redis 的連線設定只剩一份。適合跟前面「Redis 不能用時」的那一項一起做。
 

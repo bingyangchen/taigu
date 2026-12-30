@@ -3,7 +3,7 @@ import logging
 import sys
 from collections.abc import Iterator
 from http.client import InvalidURL
-from threading import Event
+from threading import Event, Thread, current_thread
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -265,6 +265,25 @@ class TestErrorNotificationHandler:
         assert not answered.is_set()
         answer.set()
         assert answered.wait(5)
+
+    def test_a_log_of_a_daemon_thread_is_sent_before_the_process_ends(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The scheduler logs a skipped run from one, just before it may stop."""
+        sent, is_daemon = Event(), []
+
+        def send(_text: str) -> None:
+            is_daemon.append(current_thread().daemon)
+            sent.set()
+
+        monkeypatch.setattr(error_notifications, "_send_to_telegram", send)
+        handler = ErrorNotificationHandler(in_background=True)
+        record = _logger.makeRecord("test", logging.ERROR, "", 1, "", (), None)
+
+        Thread(target=handler.handle, args=(record,), daemon=True).start()
+
+        assert sent.wait(5)
+        assert is_daemon == [False]
 
 
 @pytest.mark.urls(__name__)

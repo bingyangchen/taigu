@@ -13,6 +13,7 @@ from main.market.models import (
     MarketIndexHistory,
     MarketIndexPerMinute,
     NowInMicroseconds,
+    Security,
 )
 from main.market.services.exchange_api import (
     PAST_DATA_REQUEST_INTERVAL_SECONDS,
@@ -41,11 +42,11 @@ def update_market_indices_history() -> None:
         {close.market: close.close_price for close in to_create_batch},
     )
 
-    # Neither index has a point on a day the market is closed.
-    if last_points and (
-        markets_without_close := set(Market.ALL)
-        - {point.market for point in last_points if point.number == MARKET_CLOSE_MINUTE}
-    ):
+    markets_without_close = set(Market.ALL) - {
+        point.market for point in last_points if point.number == MARKET_CLOSE_MINUTE
+    }
+    # No security has a quote of a day the market is closed.
+    if markets_without_close and Security.objects.filter(quote_date=today).exists():
         logger.error(
             "The closing index of %s on %s is missing or wrong, because no index was "
             "stored at the close. Correct it tomorrow with "

@@ -68,9 +68,9 @@ class ErrorNotificationHandler(logging.Handler):
             text = _make_notification(record, last.repeat_count if last else 0)
             self._key_to_last_notification[key] = _LastNotification(now)
             if self._in_background:
-                # Not a daemon, so that a command that logs an error and ends still
+                # Not a daemon, so that a process that logs an error and ends still
                 # sends it.
-                Thread(target=self._send, args=(key, text)).start()
+                Thread(target=self._send, args=(key, text), daemon=False).start()
             else:
                 self._send(key, text)
         except Exception:  # noqa: BLE001

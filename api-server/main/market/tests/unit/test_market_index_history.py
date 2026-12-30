@@ -7,7 +7,7 @@ from django.utils import timezone
 from requests import ReadTimeout
 
 from main.market import Market
-from main.market.models import MarketIndexHistory, MarketIndexPerMinute
+from main.market.models import MarketIndexHistory, MarketIndexPerMinute, Security
 from main.market.services.market_index_history import (
     correct_market_indices_history,
     update_market_indices_history,
@@ -101,22 +101,29 @@ class TestUpdateMarketIndicesHistory:
         ) == {10**17 + 1}
 
     @pytest.mark.parametrize(
-        ("market_to_last_number", "markets_without_close"),
+        ("is_open", "market_to_last_number", "markets_without_close"),
         [
-            ({}, []),  # The market is closed that day.
-            ({Market.TSE: 270, Market.OTC: 270}, []),
-            ({Market.TSE: 270}, [Market.OTC]),
-            ({Market.TSE: 200, Market.OTC: 270}, [Market.TSE]),
+            (False, {}, []),
+            (True, {Market.TSE: 270, Market.OTC: 270}, []),
+            (True, {Market.TSE: 270}, [Market.OTC]),
+            (True, {Market.TSE: 200, Market.OTC: 270}, [Market.TSE]),
+            (True, {}, [Market.OTC, Market.TSE]),
         ],
     )
     @patch("main.market.services.market_index_history.logger")
     def test_logs_an_error_when_a_closing_index_is_missing(
         self,
         mock_logger: Mock,
+        is_open: bool,
         market_to_last_number: dict[str, int],
         markets_without_close: list[str],
     ) -> None:
         today = timezone.localdate()
+        Security.objects.create(
+            pk="2330",
+            market=Market.TSE,
+            quote_date=today if is_open else today - timedelta(days=1),
+        )
         for market, last_number in market_to_last_number.items():
             for number in (0, last_number):
                 MarketIndexPerMinute.objects.create(
