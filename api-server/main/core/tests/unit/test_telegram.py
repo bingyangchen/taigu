@@ -69,6 +69,7 @@ def _view_that_returns_502(request: HttpRequest) -> HttpResponse:
 
 urlpatterns = [
     path("raises/<str:name>/", _view_that_raises),
+    path("raises-too/<str:name>/", _view_that_raises),
     path("returns-502/", _view_that_returns_502),
 ]
 
@@ -240,10 +241,21 @@ class TestRequestErrors:
 
         assert response.status_code == 500
         [message] = fake_telegram.messages
-        first, text, place = message.splitlines()
+        first, text, route, place = message.splitlines()
         assert first == "ERROR django.request"
-        assert text == "Unhandled exception in GET /raises/<str:name>/"
+        assert text == "Unhandled exception"
+        assert route == "In GET /raises/<str:name>/"
         assert place.startswith("LookupError at main/core/tests/unit/test_telegram.py:")
+
+    def test_the_same_exception_on_another_route_is_the_same_error(
+        self, fake_telegram: _FakeTelegram
+    ) -> None:
+        """An outage of Redis fails almost every route at the same place."""
+        client = Client(raise_request_exception=False)
+        client.get("/raises/Alice/")
+        client.get("/raises-too/Alice/")
+
+        assert len(fake_telegram.messages) == 1
 
     def test_a_5xx_that_a_view_returns_is_not_sent(
         self, fake_telegram: _FakeTelegram

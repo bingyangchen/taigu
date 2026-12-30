@@ -155,9 +155,10 @@ def _make_error_key(record: logging.LogRecord) -> _ErrorKey:
 
 def _make_text(record: logging.LogRecord) -> str:
     """Leaves out every value, because it can hold a user's data."""
-    if (request := getattr(record, "request", None)) is not None:
-        route = request.resolver_match.route if request.resolver_match else "?"
-        return f"Unhandled exception in {request.method} /{route}"
+    # Without the route, because an outage of Redis raises the same exception at the
+    # same place on almost every route.
+    if hasattr(record, "request"):
+        return "Unhandled exception"
     if getattr(record, "is_safe_to_send", False):
         return record.getMessage()
     # Gunicorn logs some exceptions as the message itself, and writes the worker's pid
@@ -169,6 +170,10 @@ def _make_text(record: logging.LogRecord) -> str:
 
 def _make_message(record: logging.LogRecord, key: _ErrorKey, repeat_count: int) -> str:
     lines = [f"{record.levelname} {record.name}", key.text]
+    if (request := getattr(record, "request", None)) is not None:
+        # Not the path, because it can hold a user's data.
+        route = request.resolver_match.route if request.resolver_match else "?"
+        lines.append(f"In {request.method} /{route}")
     if key.exception_name:
         lines.append(f"{key.exception_name} at {key.location}")
     else:

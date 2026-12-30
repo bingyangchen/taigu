@@ -197,7 +197,7 @@ Prod 的後端記 ERROR 或 CRITICAL 的 log 時，會用 Telegram bot 通知開
 
 > 設計理由：沒有採用的做法是另外開一個 container，讀其他 container 的 log 再送通知。這樣讀到的 log 已經把變數的值填進訊息裡，所以要用 regex 才能去掉使用者的資料，或判斷兩筆 log 是不是同一種錯誤。之後有人改了訊息的寫法，regex 就可能失效。而且這個 container 也在同一台 EC2 上，EC2 故障時一樣送不出通知。
 
-通知的內容有 log 的訊息、exception 的類別與程式碼的位置。變數的值與 exception 的說明文字都可能有使用者的資料，所以通知不包含 exception 的說明文字，訊息裡的變數也預設只顯示 `%s`。開發者要看完整的內容時，再到 EC2 上查 log。
+通知的內容有 log 的訊息、exception 的類別與程式碼的位置。變數的值與 exception 的說明文字都可能有使用者的資料，所以通知不包含 exception 的說明文字，訊息裡的變數也預設只顯示 `%s`。View 沒有處理 exception 時，通知還會寫出是哪個 API，但不包含網址裡的值。開發者要看完整的內容時，再到 EC2 上查 log。
 
 通知送不出去時，例如連不上 Telegram，或 Telegram 回錯誤，handler 只記一筆 WARNING，不會重試，等同一種錯誤下次發生時再送通知。
 
@@ -205,10 +205,15 @@ EC2 故障時，後端送不出任何通知。`api-server`、`reverse-proxy` 或
 
 ### 同一種錯誤一直發生
 
-Handler 比對 log 的訊息、exception 的類別與程式碼的位置，三項都相同就當成同一種錯誤。除非 log 加了 `is_safe_to_send`（見「記 Log 的規則」），否則 handler 不比對變數的值。每個 process 對同一種錯誤一小時最多送一次通知，下一次的通知會寫出中間又發生了幾次。這會造成以下結果：
+Handler 比對 log 的訊息、exception 的類別與程式碼的位置，三項都相同就當成同一種錯誤。Handler 不比對以下內容：
+
+- 變數的值，除非 log 加了 `is_safe_to_send`（見「記 Log 的規則」）。
+- 錯誤發生在哪個 API。Redis 故障時，很多 API 會在同一個位置丟出同一種 exception，handler 不會替每個 API 各送一則通知。
+
+每個 process 對同一種錯誤一小時最多送一次通知，下一次的通知會寫出中間又發生了幾次。因為每個 process 各自計算，開發者看通知時要注意以下情況：
 
 - Gunicorn 的每個 worker 是不同的 process，所以有幾個 worker，開發者一小時就可能收到幾則相同的通知。
-- Cron job 執行完之後，process 就結束了。如果執行期間同一種錯誤發生好幾次，開發者只會收到一則沒有次數的通知。例如 5 位使用者的續訂都處理失敗時，開發者要查 log 才知道是哪 5 位。
+- 大部分的 cron job 不到一小時就執行完，process 也跟著結束，所以同一種錯誤在 cron job 執行期間不管發生幾次，開發者都只會收到一則通知，通知也不會寫出發生了幾次。例如收到續訂處理失敗的通知時，要查 log 才知道有幾位使用者的續訂處理失敗。
 
 > 設計理由：每個 process 各自計算，不把發生次數存在 Redis 裡一起計算，因為 Redis 故障時也要送得出通知。
 
