@@ -10,7 +10,7 @@ from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.jobstores.memory import MemoryJobStore
 from apscheduler.schedulers.background import BackgroundScheduler
 from jobs import add_jobs, stop_long_running_commands
-from main.core.log import enable_error_notifications
+from main.core.log_handler import enable_error_notifications
 
 logging.basicConfig(level=logging.INFO)
 enable_error_notifications(logging.getLogger())

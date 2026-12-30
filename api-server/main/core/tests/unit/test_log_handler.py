@@ -10,11 +10,11 @@ from django.http import HttpRequest, HttpResponse
 from django.test import Client
 from django.urls import path
 
-from main.core import log, notification
-from main.core.log import ErrorNotificationHandler, enable_error_notifications
+from main.core import log_handler, notification
+from main.core.log_handler import ErrorNotificationHandler, enable_error_notifications
 from main.env import Env
 
-_logger = logging.getLogger("log_test")
+_logger = logging.getLogger("log_handler_test")
 
 
 @pytest.fixture
@@ -63,9 +63,9 @@ class TestErrorNotificationHandler:
 
         [text] = sent_texts
         first, message, place = text.splitlines()
-        assert first == "ERROR log_test"
+        assert first == "ERROR log_handler_test"
         assert message == "Failed to save the record of %s"
-        assert place.startswith("Logged at main/core/tests/unit/test_log.py:")
+        assert place.startswith("Logged at main/core/tests/unit/test_log_handler.py:")
 
     def test_sends_the_exception_class_without_its_text(
         self, sent_texts: list[str]
@@ -73,7 +73,7 @@ class TestErrorNotificationHandler:
         _raise_and_log(ValueError("Alice's record is invalid"))
 
         [text] = sent_texts
-        assert "ValueError at main/core/tests/unit/test_log.py:" in text
+        assert "ValueError at main/core/tests/unit/test_log_handler.py:" in text
         assert "Alice" not in text
 
     def test_points_to_our_code_when_a_library_raises(
@@ -85,7 +85,7 @@ class TestErrorNotificationHandler:
             _logger.exception("Failed to parse the answer")
 
         [text] = sent_texts
-        assert "JSONDecodeError at main/core/tests/unit/test_log.py:" in text
+        assert "JSONDecodeError at main/core/tests/unit/test_log_handler.py:" in text
 
     def test_an_exception_as_the_message_is_sent_as_its_class(
         self, sent_texts: list[str]
@@ -103,8 +103,8 @@ class TestErrorNotificationHandler:
             _logger.getChild(job).error("Exited with code %d", 1)
 
         assert [text.splitlines()[0] for text in sent_texts] == [
-            "ERROR log_test.update_securities",
-            "ERROR log_test.update_material_facts",
+            "ERROR log_handler_test.update_securities",
+            "ERROR log_handler_test.update_material_facts",
         ]
 
     def test_does_not_send_a_warning(self, sent_texts: list[str]) -> None:
@@ -127,7 +127,7 @@ class TestErrorNotificationHandler:
         self, sent_texts: list[str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
         for now in (0, 1, 3599, 3600, 3601):
-            monkeypatch.setattr(log, "monotonic", lambda now=now: float(now))
+            monkeypatch.setattr(log_handler, "monotonic", lambda now=now: float(now))
             _raise_and_log(ValueError(f"at {now}"))
 
         first, second = sent_texts
@@ -180,7 +180,7 @@ class TestErrorNotificationHandler:
         assert [
             (record.levelno, record.getMessage())
             for record in caplog.records
-            if record.name == log.__name__
+            if record.name == log_handler.__name__
         ] == [(logging.WARNING, "Failed to send an error notification: HTTP 401")]
 
         _raise_and_log(ValueError())
@@ -237,7 +237,9 @@ class TestRequestErrors:
         first, message, place = text.splitlines()
         assert first == "ERROR django.request"
         assert message == "Unhandled exception in GET /raises/<str:name>/"
-        assert place.startswith("LookupError at main/core/tests/unit/test_log.py:")
+        assert place.startswith(
+            "LookupError at main/core/tests/unit/test_log_handler.py:"
+        )
 
     def test_the_same_exception_on_another_route_is_the_same_error(
         self, sent_texts: list[str]
@@ -267,7 +269,7 @@ class TestRequestErrors:
 def test_errors_are_sent_only_in_prod(
     monkeypatch: pytest.MonkeyPatch, environment: Env, count: int
 ) -> None:
-    monkeypatch.setattr(log, "env", Mock(ENV=environment))
+    monkeypatch.setattr(log_handler, "env", Mock(ENV=environment))
     logger = logging.Logger("another")  # noqa: LOG001
 
     enable_error_notifications(logger)

@@ -18,7 +18,7 @@ def on_starting(server: Arbiter) -> None:
     if is_dev:
         return
 
-    from main.core.log import enable_error_notifications  # noqa: PLC0415
+    from main.core.log_handler import enable_error_notifications  # noqa: PLC0415
 
     # Gunicorn's log does not reach the root logger. The master forks a new worker right
     # after it logs that one died, and a fork while another thread runs can leave a lock

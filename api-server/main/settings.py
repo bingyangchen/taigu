@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from main.core.log import enable_error_notifications
+from main.core.log_handler import enable_error_notifications
 from main.env import Env, env
 from main.origins import (
     get_allowed_hosts,

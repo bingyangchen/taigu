@@ -18,7 +18,11 @@ Prod 的後端記 ERROR 時會通知開發者，所以記 log 時要遵守以下
 >
 > 也沒有採用 Sentry 這種現成的服務，因為它的免費方案只能用 email 通知，要付費才能接 Telegram。它的 SDK 預設還會把程式裡變數的值傳給 Sentry，這些值可能有使用者的資料。
 
-通知的內容有 logger 的名稱、log 的訊息、exception 的類別與程式碼的位置。Scheduler 替每個 cron job 用不同的 logger，所以開發者從 logger 的名稱就看得出是哪個 cron job。View 沒有處理 exception 時，通知會寫出是哪個 API。
+通知的內容有 logger 的名稱、log 的訊息、exception 的類別與程式碼的位置。開發者可以從以下內容看出是哪裡出錯：
+
+- Cron job 出錯時，看 logger 的名稱，因為 scheduler 替每個 cron job 用不同的 logger。
+- View 沒有處理 exception 時，看訊息，因為訊息會寫出是哪個 API。
+- 後端的 middleware 檢查 access token 時出錯，例如連不上資料庫，就看程式碼的位置。這時 Django 還沒有解析網址，所以訊息不會寫出是哪個 API，網址的部分只顯示 `/?`。
 
 變數的值、exception 的說明文字與網址裡的值都可能有使用者的資料，所以通知不包含這些內容，訊息裡的變數只顯示 `%s` 或 `%d`。開發者要看完整的內容時，再到 EC2 上查 log。
 
@@ -42,5 +46,5 @@ Logger 的名稱、log 的訊息、exception 的類別與程式碼的位置都�
 ### 不送通知的 ERROR
 
 - `django.security` 的 log。Request 的 `Host` header 不對時，Django 就會記這種 log，而任何人都能送出這種 request。
-- View 自己回應 5xx 時，Django 記的 log。如果是 view 沒有處理 exception，Django 才回 500，這筆 log 仍然會送通知。
+- View 自己回應 5xx 時，Django 記的 log。如果是因為有 exception 沒有處理，Django 才回 500，這筆 log 仍然會送通知。
 - Gunicorn 的 worker 被結束時自己記的 log。Worker 太久沒有回應時，master 會結束它，再啟動新的 worker。Master 會為這件事送一則通知，所以 worker 不用再送。如果 worker 也送，API 一直卡住時，每個新的 worker 都會送一則，因為每個 worker 都是新的 process，不受一小時最多一次的限制。
