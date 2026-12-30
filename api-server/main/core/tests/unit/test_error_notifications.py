@@ -12,14 +12,17 @@ from django.http import HttpRequest, HttpResponse
 from django.test import Client
 from django.urls import path
 
-from main.core import telegram
-from main.core.telegram import TelegramErrorHandler, send_errors_to_telegram
+from main.core import error_notifications
+from main.core.error_notifications import (
+    ErrorNotificationHandler,
+    enable_error_notifications,
+)
 from main.env import Env
 
 _BOT_TOKEN = "12345:bot-token"  # noqa: S105
 _CHAT_ID = "67890"
 
-_logger = logging.getLogger("telegram_test")
+_logger = logging.getLogger("error_notifications_test")
 
 
 class _FakeTelegram:
@@ -46,13 +49,22 @@ class _FakeTelegram:
 @pytest.fixture
 def fake_telegram(monkeypatch: pytest.MonkeyPatch) -> _FakeTelegram:
     fake = _FakeTelegram()
-    monkeypatch.setattr(telegram, "HTTPSConnection", fake.connect)
+    monkeypatch.setattr(error_notifications, "HTTPSConnection", fake.connect)
     return fake
 
 
 @pytest.fixture(autouse=True)
+def prod_env(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    env = SimpleNamespace(
+        ENV=Env.PROD, TELEGRAM_BOT_TOKEN=_BOT_TOKEN, TELEGRAM_CHAT_ID=_CHAT_ID
+    )
+    monkeypatch.setattr(error_notifications, "env", env)
+    return env
+
+
+@pytest.fixture(autouse=True)
 def handler(fake_telegram: _FakeTelegram) -> Iterator[None]:
-    handler = TelegramErrorHandler(_BOT_TOKEN, _CHAT_ID, in_background=False)
+    handler = ErrorNotificationHandler(in_background=False)
     root = logging.getLogger()
     root.addHandler(handler)
     yield
@@ -81,8 +93,8 @@ def _raise_and_log(error: Exception) -> None:
         _logger.exception("Failed to save the record of %s", "Alice")
 
 
-class TestTelegramErrorHandler:
-    def test_sends_the_template_and_the_place_without_the_values(
+class TestErrorNotificationHandler:
+    def test_sends_the_message_and_the_place_without_the_values(
         self, fake_telegram: _FakeTelegram
     ) -> None:
         _logger.error("Failed to save the record of %s", "Alice")
@@ -91,9 +103,11 @@ class TestTelegramErrorHandler:
         assert (method, url) == ("POST", f"/bot{_BOT_TOKEN}/sendMessage")
         assert body["chat_id"] == _CHAT_ID
         first, text, place = body["text"].splitlines()
-        assert first == "ERROR telegram_test"
+        assert first == "ERROR error_notifications_test"
         assert text == "Failed to save the record of %s"
-        assert place.startswith("At main/core/tests/unit/test_telegram.py:")
+        assert place.startswith(
+            "Logged at main/core/tests/unit/test_error_notifications.py:"
+        )
 
     def test_sends_the_exception_class_without_its_text(
         self, fake_telegram: _FakeTelegram
@@ -101,7 +115,9 @@ class TestTelegramErrorHandler:
         _raise_and_log(ValueError("Alice's record is invalid"))
 
         [message] = fake_telegram.messages
-        assert "ValueError at main/core/tests/unit/test_telegram.py:" in message
+        assert (
+            "ValueError at main/core/tests/unit/test_error_notifications.py:" in message
+        )
         assert "Alice" not in message
 
     def test_points_to_our_code_when_a_library_raises(
@@ -113,7 +129,10 @@ class TestTelegramErrorHandler:
             _logger.exception("Failed to parse the answer")
 
         [message] = fake_telegram.messages
-        assert "JSONDecodeError at main/core/tests/unit/test_telegram.py:" in message
+        assert (
+            "JSONDecodeError at main/core/tests/unit/test_error_notifications.py:"
+            in message
+        )
 
     def test_an_exception_as_the_message_is_sent_as_its_class(
         self, fake_telegram: _FakeTelegram
@@ -123,17 +142,16 @@ class TestTelegramErrorHandler:
         [message] = fake_telegram.messages
         assert message.splitlines()[1] == "ValueError"
 
-    def test_sends_the_values_of_a_log_marked_safe(
+    def test_the_same_message_of_another_logger_is_another_error(
         self, fake_telegram: _FakeTelegram
     ) -> None:
-        for command in ("update_securities", "update_material_facts"):
-            _logger.error(
-                "%s exited with code %d", command, 1, extra={"is_safe_to_send": True}
-            )
+        """The scheduler has a logger for each job, but one place that logs."""
+        for job in ("update_securities", "update_material_facts"):
+            _logger.getChild(job).error("Exited with code %d", 1)
 
-        assert [message.splitlines()[1] for message in fake_telegram.messages] == [
-            "update_securities exited with code 1",
-            "update_material_facts exited with code 1",
+        assert [message.splitlines()[0] for message in fake_telegram.messages] == [
+            "ERROR error_notifications_test.update_securities",
+            "ERROR error_notifications_test.update_material_facts",
         ]
 
     def test_does_not_send_a_warning(self, fake_telegram: _FakeTelegram) -> None:
@@ -156,23 +174,41 @@ class TestTelegramErrorHandler:
         self, fake_telegram: _FakeTelegram, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         for now in (0, 1, 3599, 3600, 3601):
-            monkeypatch.setattr(telegram, "monotonic", lambda now=now: float(now))
+            monkeypatch.setattr(
+                error_notifications, "monotonic", lambda now=now: float(now)
+            )
             _raise_and_log(ValueError(f"at {now}"))
 
         first, second = fake_telegram.messages
         assert "Repeated" not in first
         assert second.endswith("Repeated 2 times since the last notification")
 
-    def test_a_number_in_the_text_does_not_make_another_error(
+    def test_a_number_in_the_message_does_not_make_another_error(
         self, fake_telegram: _FakeTelegram
     ) -> None:
-        """Gunicorn writes the pid into the text, so a crash loop would send no end."""
+        """Gunicorn writes the pid into it, so a crash loop would send no end."""
         for pid in (399, 400):
-            text = f"Worker (pid:{pid}) was sent SIGKILL! Perhaps out of memory?"
-            _logger.error(text)
+            message = f"Worker (pid:{pid}) was sent SIGKILL! Perhaps out of memory?"
+            _logger.error(message)
 
-        [message] = fake_telegram.messages
-        assert "Worker (pid:N) was sent SIGKILL!" in message
+        assert len(fake_telegram.messages) == 1
+
+    def test_another_message_at_the_same_place_is_another_error(
+        self, fake_telegram: _FakeTelegram
+    ) -> None:
+        """Every log of Gunicorn has the place of its own wrapper."""
+        for message in ("Worker failed to boot", "Worker timed out"):
+            _logger.error(message)
+
+        assert len(fake_telegram.messages) == 2
+
+    def test_the_same_message_at_another_place_is_another_error(
+        self, fake_telegram: _FakeTelegram
+    ) -> None:
+        _logger.error("Failed to save")
+        _logger.error("Failed to save")
+
+        assert len(fake_telegram.messages) == 2
 
     def test_another_exception_at_the_same_place_is_another_error(
         self, fake_telegram: _FakeTelegram
@@ -205,25 +241,24 @@ class TestTelegramErrorHandler:
         assert [
             (record.levelno, record.getMessage())
             for record in caplog.records
-            if record.name == telegram.__name__
-        ] == [(logging.WARNING, f"Failed to send an error to Telegram: {failure}")]
+            if record.name == error_notifications.__name__
+        ] == [(logging.WARNING, f"Failed to send an error notification: {failure}")]
 
         _raise_and_log(ValueError())
 
         assert len(fake_telegram.requests) == 2
 
     def test_does_not_wait_for_telegram_in_the_background(
-        self, fake_telegram: _FakeTelegram, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         answer, answered = Event(), Event()
 
-        def post(_handler: TelegramErrorHandler, _message: str) -> int:
+        def send(_text: str) -> None:
             answer.wait(5)
             answered.set()
-            return 200
 
-        monkeypatch.setattr(TelegramErrorHandler, "_post", post)
-        handler = TelegramErrorHandler(_BOT_TOKEN, _CHAT_ID, in_background=True)
+        monkeypatch.setattr(error_notifications, "_send_to_telegram", send)
+        handler = ErrorNotificationHandler(in_background=True)
 
         handler.handle(_logger.makeRecord("test", logging.ERROR, "", 1, "", (), None))
 
@@ -241,11 +276,12 @@ class TestRequestErrors:
 
         assert response.status_code == 500
         [message] = fake_telegram.messages
-        first, text, route, place = message.splitlines()
+        first, text, place = message.splitlines()
         assert first == "ERROR django.request"
-        assert text == "Unhandled exception"
-        assert route == "In GET /raises/<str:name>/"
-        assert place.startswith("LookupError at main/core/tests/unit/test_telegram.py:")
+        assert text == "Unhandled exception in GET /raises/<str:name>/"
+        assert place.startswith(
+            "LookupError at main/core/tests/unit/test_error_notifications.py:"
+        )
 
     def test_the_same_exception_on_another_route_is_the_same_error(
         self, fake_telegram: _FakeTelegram
@@ -275,17 +311,11 @@ class TestRequestErrors:
 
 @pytest.mark.parametrize(("environment", "count"), [(Env.PROD, 1), (Env.DEV, 0)])
 def test_errors_are_sent_only_in_prod(
-    monkeypatch: pytest.MonkeyPatch, environment: Env, count: int
+    prod_env: SimpleNamespace, environment: Env, count: int
 ) -> None:
-    monkeypatch.setattr(
-        telegram,
-        "env",
-        SimpleNamespace(
-            ENV=environment, TELEGRAM_BOT_TOKEN=_BOT_TOKEN, TELEGRAM_CHAT_ID=_CHAT_ID
-        ),
-    )
+    prod_env.ENV = environment
     logger = logging.Logger("another")  # noqa: LOG001
 
-    send_errors_to_telegram(logger)
+    enable_error_notifications(logger)
 
     assert len(logger.handlers) == count

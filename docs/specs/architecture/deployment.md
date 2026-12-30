@@ -171,13 +171,13 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command。
 
-除了抓即時行情的 cron job，每個 cron job 最多執行 2 小時，時間到了還沒執行完，scheduler 就會結束它。所以新增或修改 cron job 時，要確認它在 2 小時內執行得完。有些 command 執行到最後才寫入資料庫，例如 `update_securities`，中途被結束就不會存下任何資料。
+除了抓即時行情的 command，每個 cron job 執行的 command 最多執行 2 小時，時間到了還沒執行完，scheduler 就會結束它。所以新增或修改 cron job 時，要確認它在 2 小時內執行得完。有些 command 執行到最後才寫入資料庫，例如 `update_securities`，中途被結束就不會存下任何資料。
 
-Cron job 發生以下情況時，scheduler 會記 ERROR，所以 command 不用替沒有處理的 exception 另外記 log：
+Command 不用替沒有處理的 exception 另外記 log，因為 cron job 發生以下情況時，scheduler 會記 ERROR 並通知開發者（見 [logging.md](logging.md)）：
 
 - Exit code 不是 0。
 - 執行滿 2 小時而被結束。
-- 錯過執行時間，或因為上一次還沒執行完而被略過。抓即時行情的 cron job 每分鐘執行一次，被略過時不記 ERROR。
+- 錯過執行時間，或因為上一次還沒執行完而被略過。抓即時行情的 cron job 例外，因為 scheduler 一分鐘後就會再執行一次。
 
 Scheduler 重新啟動時（例如部署），正在執行的 cron job 會中斷，該在這段時間執行的 cron job 也不會補執行，這兩種情況都不會記 ERROR。
 
@@ -200,47 +200,6 @@ Scheduler 重新啟動時（例如部署），正在執行的 cron job 會中斷
 > 設計理由：不把資料時間與抓取時間存進資料庫，因為 `Security`、`StockPricePerMinute` 與 `MarketIndexPerMinute` 都要為此加上欄位，好處卻很小。代價是這個 command 在交易時段重新啟動之後，最初幾次抓到的行情即使比較舊，也會蓋掉上次執行時寫入的行情，但兩者通常只差一點。
 
 這個 command 先抓有人在看的股票（MKT-R26）。有人在看的股票由後端的 API 在前端抓價格時記到 Redis，這個 command 再從 Redis 讀取。以後新增讓前端定時抓股票價格的 endpoint 時，那個 endpoint 也要把前端抓的股票記到 Redis，否則這些股票會被當成沒有人在看，使用者看到的價格會比較舊。
-
-## 把 ERROR Log 送到 Telegram
-
-Prod 的後端記 ERROR 或 CRITICAL 的 log 時，會用 Telegram bot 通知開發者。API、management command、Gunicorn 與 scheduler 都用同一個 logging handler 送通知，所以程式只要記 log，不用自己送。Dev 環境不送通知，因為測試會故意觸發 ERROR。
-
-> 設計理由：沒有採用的做法是另外開一個 container，讀其他 container 的 log 再送通知。這樣讀到的 log 已經把變數的值填進訊息裡，所以要用 regex 才能去掉使用者的資料，或判斷兩筆 log 是不是同一種錯誤。之後有人改了訊息的寫法，regex 就可能失效。而且這個 container 也在同一台 EC2 上，EC2 故障時一樣送不出通知。
-
-通知的內容有 log 的訊息、exception 的類別與程式碼的位置。變數的值與 exception 的說明文字都可能有使用者的資料，所以通知不包含 exception 的說明文字，訊息裡的變數也預設只顯示 `%s`。View 沒有處理 exception 時，通知還會寫出是哪個 API，但不包含網址裡的值。開發者要看完整的內容時，再到 EC2 上查 log。
-
-通知送不出去時，例如連不上 Telegram，或 Telegram 回錯誤，handler 只記一筆 WARNING，不會重試，等同一種錯誤下次發生時再送通知。
-
-EC2 故障時，後端送不出任何通知。`api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止時，也沒有程式會把這件事通知開發者。
-
-### 同一種錯誤一直發生
-
-Handler 比對 log 的訊息、exception 的類別與程式碼的位置，三項都相同就當成同一種錯誤。Handler 不比對以下內容：
-
-- 變數的值，除非 log 加了 `is_safe_to_send`（見「記 Log 的規則」）。
-- 錯誤發生在哪個 API。Redis 故障時，很多 API 會在同一個位置丟出同一種 exception，handler 不會替每個 API 各送一則通知。
-
-每個 process 對同一種錯誤一小時最多送一次通知，下一次的通知會寫出中間又發生了幾次。因為每個 process 各自計算，開發者看通知時要注意以下情況：
-
-- Gunicorn 的每個 worker 是不同的 process，所以有幾個 worker，開發者一小時就可能收到幾則相同的通知。
-- 大部分的 cron job 不到一小時就執行完，process 也跟著結束，所以同一種錯誤在 cron job 執行期間不管發生幾次，開發者都只會收到一則通知，通知也不會寫出發生了幾次。例如收到續訂處理失敗的通知時，要查 log 才知道有幾位使用者的續訂處理失敗。
-
-> 設計理由：每個 process 各自計算，不把發生次數存在 Redis 裡一起計算，因為 Redis 故障時也要送得出通知。
-
-### 記 Log 的規則
-
-- 需要開發者處理的問題記 ERROR，會自己恢復的問題記 WARNING，例如某一次 request 逾時。
-- 原本以為會自己恢復的問題拖得太久時，改記 ERROR，例如後端一直連不上綠界，使用者的續訂超過 3 天還沒有處理完。
-- View 自己回應 5xx 之前，要先記一筆寫出原因的 log，並照上面兩條規則決定等級。例如後端連不上 Google 時，先記下連不上的原因，再回 502。Django 也會記一筆 ERROR，但那筆 log 沒有寫原因，所以不送通知。
-- 變數的值要用參數傳給 logger，不能直接寫進訊息，否則通知會把使用者的資料傳給 Telegram。
-- 如果開發者看到通知時就需要知道變數的值，而且值不含使用者的資料，記 log 時就加上 `extra={"is_safe_to_send": True}`，讓通知顯示值，例如 cron job 的名稱與 exit code。
-- 變數的值每次都不一樣時，例如時間，記 log 時不能加 `is_safe_to_send`。加了之後，handler 也會比對變數的值，把每一筆都當成不同的錯誤，每發生一次就送一次通知。
-
-### 不送通知的 ERROR
-
-- `django.security` 的 log。Request 的 `Host` header 不對時，Django 就會記這種 log，而任何人都能送出這種 request。
-- View 自己回應 5xx 時，Django 記的 log。如果是 view 沒有處理 exception，Django 才回 500，這筆 log 仍然會送通知。
-- Gunicorn 的 worker 被結束時自己記的 log。Worker 太久沒有回應時，master 會結束它，再啟動新的 worker。Master 會為這件事送一則通知，所以 worker 不用再送。如果 worker 也送，API 一直卡住時，每個新的 worker 都會送一則，因為每個 worker 都是新的 process，不受一小時最多一次的限制。
 
 ## 回補資料
 

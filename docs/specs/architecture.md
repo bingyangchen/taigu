@@ -45,11 +45,12 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 
 | 文件 | 內容 |
 | --- | --- |
-| [deployment.md](architecture/deployment.md) | Prod 的主機、前端與後端的部署、不相容的 API 修改、merge 前的檢查、cron job、記 log 的規則、ERROR log 的通知與回補資料 |
+| [deployment.md](architecture/deployment.md) | Prod 的主機、前端與後端的部署、不相容的 API 修改、merge 前的檢查、cron job 與回補資料 |
 | [dev-environment.md](architecture/dev-environment.md) | 從其他裝置連到 dev 環境、dev 的 OAuth client、測試帳號登入 |
 | [login.md](architecture/login.md) | 登入 cookie、access token 與 CSRF token、確認登入狀態、清除帳號資料、Google 授權、後台的權限檢查 |
 | [usage-limits.md](architecture/usage-limits.md) | Rate limit、使用者能存多少資料、回傳大量資料的 endpoint |
 | [payments.md](architecture/payments.md) | 方案的額度檢查、綠界付款、付款紀錄、白名單 |
+| [logging.md](architecture/logging.md) | 後端記 log 的規則，以及 ERROR log 怎麼通知開發者 |
 | [data-model.md](architecture/data-model.md) | 從 Django model 看不出來的欄位意思，以及誰寫入或刪除各個 table 的資料 |
 | [frontend-data.md](architecture/frontend-data.md) | 持股與投資績效的計算、日期與金額的處理、證交稅率表、把資料從後端讀進 Redux、IndexedDB 的同步 |
 | [frontend-ui.md](architecture/frontend-ui.md) | 頁面的外框與捲動、螢幕鍵盤、視窗與上一頁、換版時頁面要配合的事、圖表、design token 與 CSS 的分層 |

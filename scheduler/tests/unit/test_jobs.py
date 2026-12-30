@@ -55,7 +55,7 @@ def test_logs_the_exit_code_of_a_command_that_fails(
     _run_management_command("update_securities")
 
     assert caplog.record_tuples == [
-        ("jobs", logging.ERROR, "update_securities exited with code 1")
+        ("jobs.update_securities", logging.ERROR, "Exited with code 1")
     ]
 
 
@@ -69,21 +69,24 @@ def test_logs_a_command_killed_for_running_too_long(
 
     assert run.call_args.kwargs["timeout"] == _COMMAND_TIMEOUT_SECONDS
     assert caplog.record_tuples == [
-        ("jobs", logging.ERROR, "update_securities was killed after running for 7200 s")
+        ("jobs.update_securities", logging.ERROR, "Killed after running for 7200 s")
     ]
 
 
 @pytest.mark.parametrize("code", [EVENT_JOB_MISSED, EVENT_JOB_MAX_INSTANCES])
 @pytest.mark.parametrize(
-    ("job_id", "messages"),
+    ("job_id", "errors"),
     [
-        ("update_securities", ["Skipped a run of update_securities"]),
+        ("update_securities", [("jobs.update_securities", "Skipped a run")]),
         # It is checked again a minute later.
         ("fetch_realtime_quotes", []),
     ],
 )
 def test_logs_a_skipped_run(
-    caplog: pytest.LogCaptureFixture, code: int, job_id: str, messages: list[str]
+    caplog: pytest.LogCaptureFixture,
+    code: int,
+    job_id: str,
+    errors: list[tuple[str, str]],
 ) -> None:
     scheduler = BackgroundScheduler()
     add_jobs(scheduler)
@@ -91,10 +94,10 @@ def test_logs_a_skipped_run(
     scheduler._dispatch_event(JobEvent(code, job_id, "default"))
 
     assert [
-        record.getMessage()
+        (record.name, record.getMessage())
         for record in caplog.records
         if record.levelno == logging.ERROR
-    ] == messages
+    ] == errors
 
 
 def _make_process(return_code: int | None) -> Mock:

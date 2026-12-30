@@ -12,8 +12,6 @@ _STOP_TIMEOUT_SECONDS = 5
 # update_securities takes the longest, over an hour, when the security table is empty:
 # it waits 1.5 seconds after fetching the business of each of about 2,400 securities.
 _COMMAND_TIMEOUT_SECONDS = 2 * 60 * 60
-# Without it, main/core/telegram.py leaves the values out of the notification.
-_SAFE_TO_SEND = {"is_safe_to_send": True}
 
 
 def _run_management_command(command: str) -> None:
@@ -26,22 +24,24 @@ def _run_management_command(command: str) -> None:
     except subprocess.CalledProcessError as error:
         _log_failure(command, error.returncode)
     except subprocess.TimeoutExpired:
-        logger.error(
-            "%s was killed after running for %d s",
-            command,
-            _COMMAND_TIMEOUT_SECONDS,
-            extra=_SAFE_TO_SEND,
+        _get_job_logger(command).error(
+            "Killed after running for %d s", _COMMAND_TIMEOUT_SECONDS
         )
 
 
 def _log_failure(command: str, return_code: int) -> None:
-    logger.error("%s exited with code %d", command, return_code, extra=_SAFE_TO_SEND)
+    _get_job_logger(command).error("Exited with code %d", return_code)
 
 
 def _log_skipped_run(event: JobEvent) -> None:
     # The next check of a long-running command is only a minute away.
     if event.job_id in _JOB_NAMES:
-        logger.error("Skipped a run of %s", event.job_id, extra=_SAFE_TO_SEND)
+        _get_job_logger(event.job_id).error("Skipped a run")
+
+
+def _get_job_logger(name: str) -> logging.Logger:
+    # An error notification has the name of the logger, but not the values in the log.
+    return logger.getChild(name)
 
 
 class _LongRunningCommand:

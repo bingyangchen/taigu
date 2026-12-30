@@ -129,7 +129,7 @@ For a policy, rerun its `aws iam` command from step 2, with `update-assume-role-
 
 ## Setting Up the Error Notifications
 
-In production the backend sends its ERROR logs to a Telegram chat ("把 ERROR Log 送到 Telegram" in [`deployment.md`](../specs/architecture/deployment.md)), and it does not start without the two variables below.
+In production the backend sends its ERROR logs to a Telegram chat ([`logging.md`](../specs/architecture/logging.md)), and it does not start without the two variables below.
 
 - **Step 1:** In Telegram, open a chat with [@BotFather](https://t.me/BotFather), send `/newbot`, and answer its questions. Add the token it gives you to `~/taigu/.env` on the EC2 instance, as `TELEGRAM_BOT_TOKEN`.
 - **Step 2:** Send any message to the new bot, because a bot cannot start a chat. Then print the ID of the chat:
@@ -150,7 +150,7 @@ In production the backend sends its ERROR logs to a Telegram chat ("把 ERROR Lo
       exit
   ```
 
-A notification shows a placeholder such as `%s` where the log has a value that can hold a user's data. To see the values, read the log of the container that sent it, before the next deploy replaces the container:
+A notification shows a placeholder such as `%s` where the log has a value, because a value can hold a user's data. To see the values, read the log of the container that sent it, before the next deploy replaces the container:
 
 ```bash
 docker logs --since 1h taigu-api-server-1
