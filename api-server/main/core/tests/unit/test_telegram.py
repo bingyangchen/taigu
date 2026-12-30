@@ -1,5 +1,6 @@
 import json
 import logging
+import sys
 from collections.abc import Iterator
 from http.client import InvalidURL
 from threading import Event
@@ -138,6 +139,17 @@ class TestTelegramErrorHandler:
         _logger.warning("Will succeed later")
 
         assert fake_telegram.requests == []
+
+    def test_the_end_of_a_worker_that_hangs_is_not_sent(
+        self, fake_telegram: _FakeTelegram
+    ) -> None:
+        """Every worker is a new process, so each of them would send one."""
+        try:
+            sys.exit(1)
+        except SystemExit:
+            _logger.exception("Error handling request %s", "/")
+
+        assert fake_telegram.messages == []
 
     def test_sends_a_repeated_error_once_an_hour(
         self, fake_telegram: _FakeTelegram, monkeypatch: pytest.MonkeyPatch

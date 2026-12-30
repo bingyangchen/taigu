@@ -173,7 +173,12 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 抓即時行情的 cron job（MKT-R1）執行的 management command 跟其他 cron job 不同，啟動之後一直執行到 14:00 才結束。週一到週五 09:00 到 13:59，scheduler 每分鐘檢查這個 command 有沒有在執行，沒有就啟動它，所以 scheduler 重新啟動（例如部署）或這個 command 中途結束之後，scheduler 會在一分鐘內再啟動這個 command；scheduler 停止時也結束這個 command。
 
-> 設計理由：不另外開一個 container 執行這個 command，因為 Docker 的 restart policy 只會在 process 結束時重新啟動它，不知道交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情，抓即時行情的時間就不會跟其他 cron job 一樣寫在 `scheduler/jobs.py` 裡。也不用 APScheduler 的 `max_instances`：這個做法是每分鐘照常執行這個 command，上一次還在執行就略過這一次，但 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，其他 cron job 真的被略過時記下的 warning 就很難找到。完整討論見 [plan 0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
+> 設計理由：沒有採用以下做法：
+>
+> - 另外開一個 container 執行這個 command：Docker 的 restart policy 沒辦法設定交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情。抓即時行情的時間也就沒辦法跟其他 cron job 一起寫在 `scheduler/jobs.py` 裡。
+> - 跟其他 cron job 一樣，每分鐘執行一次這個 command，並用 APScheduler 的 `max_instances` 略過上一次還沒結束的情況：APScheduler 每略過一次就記一筆 WARNING，一天會多出約 300 筆不需要處理的 log。而且 scheduler 會結束執行太久的 cron job，這個 command 卻要一直執行到 14:00。
+>
+> 完整討論見 [plan 0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
 
 這個 command 每次寫入股票的行情或盤中走勢的資料點時，都在記憶體裡記下這筆行情的資料時間與抓取時間，用來判斷之後抓到的行情能不能寫入（MKT-R1、MKT-R27）。這份紀錄只在同一個 process 裡有效，所以必須遵守以下限制：
 
@@ -190,30 +195,37 @@ Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `a
 
 Prod 的後端記 ERROR 或 CRITICAL 的 log 時，會用 Telegram bot 通知開發者。API、management command、Gunicorn 與 scheduler 都用同一個 logging handler 送通知，所以程式只要記 log，不用自己送。Dev 環境不送通知，因為測試會故意觸發 ERROR。
 
-> 設計理由：沒有採用的做法是另外開一個 container，讀其他 container 的 log 再送通知。它讀到的 log 已經把變數的值填進訊息裡，所以要用 regex 才能去掉使用者的資料，或判斷兩筆 log 是不是同一種錯誤。之後有人改了訊息的寫法，regex 就可能失效。而且這個 container 也在同一台 EC2 上，EC2 故障時一樣送不出通知。
+> 設計理由：沒有採用的做法是另外開一個 container，讀其他 container 的 log 再送通知。這樣讀到的 log 已經把變數的值填進訊息裡，所以要用 regex 才能去掉使用者的資料，或判斷兩筆 log 是不是同一種錯誤。之後有人改了訊息的寫法，regex 就可能失效。而且這個 container 也在同一台 EC2 上，EC2 故障時一樣送不出通知。
 
-通知的內容有 log 的訊息、exception 的類別與程式碼的位置。變數的值與 exception 的說明文字都可能有使用者的資料，所以通知不包含 exception 的說明文字，訊息裡的變數也預設只顯示 `%s`，不顯示值。開發者要看完整的內容時，再到 EC2 上查 log。
-
-同一種錯誤一直發生時，每個 process 一小時最多送一次通知，下一次的通知會寫出中間又發生了幾次。Gunicorn 的每個 worker 是不同的 process，所以有幾個 worker，開發者一小時就可能收到幾則相同的通知。
-
-> 設計理由：每個 process 各自計算，不把發生次數存在 Redis 裡一起計算，因為 Redis 故障時也要送得出通知。
+通知的內容有 log 的訊息、exception 的類別與程式碼的位置。變數的值與 exception 的說明文字都可能有使用者的資料，所以通知不包含 exception 的說明文字，訊息裡的變數也預設只顯示 `%s`。開發者要看完整的內容時，再到 EC2 上查 log。
 
 通知送不出去時，例如連不上 Telegram，或 Telegram 回錯誤，handler 只記一筆 WARNING，不會重試，等同一種錯誤下次發生時再送通知。
 
-記 log 時要遵守以下規則：
+EC2 故障時，後端送不出任何通知。`api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止時，也沒有程式會把這件事通知開發者。
+
+### 同一種錯誤一直發生
+
+Handler 比對 log 的訊息、exception 的類別與程式碼的位置，三項都相同就當成同一種錯誤。除非 log 加了 `is_safe_to_send`（見「記 Log 的規則」），否則 handler 不比對變數的值。每個 process 對同一種錯誤一小時最多送一次通知，下一次的通知會寫出中間又發生了幾次。這會造成以下結果：
+
+- Gunicorn 的每個 worker 是不同的 process，所以有幾個 worker，開發者一小時就可能收到幾則相同的通知。
+- Cron job 執行完之後，process 就結束了。如果執行期間同一種錯誤發生好幾次，開發者只會收到一則沒有次數的通知。例如 5 位使用者的續訂都處理失敗時，開發者要查 log 才知道是哪 5 位。
+
+> 設計理由：每個 process 各自計算，不把發生次數存在 Redis 裡一起計算，因為 Redis 故障時也要送得出通知。
+
+### 記 Log 的規則
 
 - 需要開發者處理的問題記 ERROR，會自己恢復的問題記 WARNING，例如某一次 request 逾時。
-- 原本以為會自己恢復的問題拖得太久時，改記 ERROR，例如綠界一直連不上，使用者的續訂超過 3 天還沒有處理完。
+- 原本以為會自己恢復的問題拖得太久時，改記 ERROR，例如後端一直連不上綠界，使用者的續訂超過 3 天還沒有處理完。
+- View 自己回應 5xx 之前，要先記一筆寫出原因的 log，並照上面兩條規則決定等級。例如後端連不上 Google 時，先記下連不上的原因，再回 502。Django 也會記一筆 ERROR，但那筆 log 沒有寫原因，所以不送通知。
 - 變數的值要用參數傳給 logger，不能直接寫進訊息，否則通知會把使用者的資料傳給 Telegram。
-- 開發者看到通知時就需要知道參數的值，而且值不含使用者的資料時，加上 `extra={"is_safe_to_send": True}`，通知就會顯示值，例如 cron job 的名稱與 exit code。
-- 每次都不一樣的值，例如時間，不能加 `is_safe_to_send`。Handler 會把值不同的 log 當成不同的錯誤，每發生一次就送一次通知。
+- 如果開發者看到通知時就需要知道變數的值，而且值不含使用者的資料，記 log 時就加上 `extra={"is_safe_to_send": True}`，讓通知顯示值，例如 cron job 的名稱與 exit code。
+- 變數的值每次都不一樣時，例如時間，記 log 時不能加 `is_safe_to_send`。加了之後，handler 也會比對變數的值，把每一筆都當成不同的錯誤，每發生一次就送一次通知。
 
-以下 ERROR 不送通知：
+### 不送通知的 ERROR
 
-- `django.security` 的 log，例如 request 的 `Host` header 不對，因為任何人都能送出這種 request。
-- 後端主動回應的 5xx，例如 Google 連不上時回的 502。Django 會替每個 5xx 記一筆 ERROR，但後端在回應之前，已經依問題的原因記過 log 了。
-
-EC2 故障、scheduler 停止，或 API 完全沒有回應時，後端不會送出通知。
+- `django.security` 的 log。Request 的 `Host` header 不對時，Django 就會記這種 log，而任何人都能送出這種 request。
+- View 自己回應 5xx 時，Django 記的 log。如果是 view 沒有處理 exception，Django 才回 500，這筆 log 仍然會送通知。
+- Gunicorn 的 worker 被結束時自己記的 log。Worker 太久沒有回應時，master 會結束它，再啟動新的 worker。Master 會為這件事送一則通知，所以 worker 不用再送。如果 worker 也送，API 一直卡住時，每個新的 worker 都會送一則，因為每個 worker 都是新的 process，不受一小時最多一次的限制。
 
 ## 回補資料
 

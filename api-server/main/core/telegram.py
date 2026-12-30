@@ -122,6 +122,11 @@ def _should_notify(record: logging.LogRecord) -> bool:
     # Anyone can cause these, for example with a wrong Host header.
     if record.name.startswith("django.security"):
         return False
+    # Gunicorn's master logs that it stops a worker that hangs, and the worker then logs
+    # the SystemExit that ends it. Each new worker that hangs is a new process, so
+    # nothing would limit how often these are sent.
+    if record.exc_info and record.exc_info[0] is SystemExit:
+        return False
     # Without an exception, it is a 5xx that a view returned on purpose, after the view
     # logged the cause at the level it deserves.
     return record.name != "django.request" or bool(record.exc_info)
