@@ -10,8 +10,10 @@ from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.jobstores.memory import MemoryJobStore
 from apscheduler.schedulers.background import BackgroundScheduler
 from jobs import add_jobs, stop_long_running_commands
+from main.core.telegram import send_errors_to_telegram
 
 logging.basicConfig(level=logging.INFO)
+send_errors_to_telegram(logging.getLogger())
 logger = logging.getLogger(__name__)
 
 shutdown_event = threading.Event()

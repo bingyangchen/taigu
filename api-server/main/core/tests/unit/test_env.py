@@ -4,7 +4,7 @@ from pydantic import ValidationError
 from main.env import Env, EnvironmentVariableManager, LogLevel
 
 _VARIABLES = {
-    "ENV": "prod",
+    "ENV": "dev",
     "DB_HOST": "db",
     "DB_USER": "postgres",
     "DB_NAME": "taigu",
@@ -34,7 +34,7 @@ class TestEnvironmentVariableManager:
     def test_values_are_converted_to_their_types(self) -> None:
         env = EnvironmentVariableManager.model_validate(_VARIABLES)
 
-        assert env.ENV is Env.PROD
+        assert env.ENV is Env.DEV
         assert env.DB_PORT == 5432
         assert env.REDIS_PORT == 6379
         assert env.LOG_LEVEL is LogLevel.INFO
@@ -51,6 +51,19 @@ class TestEnvironmentVariableManager:
         env = EnvironmentVariableManager.model_validate({**_VARIABLES, **variables})
 
         assert env.TUNNEL_HOST is None
+
+    @pytest.mark.parametrize("missing", ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"])
+    def test_prod_requires_telegram(self, missing: str) -> None:
+        """Otherwise nobody would notice that prod sends no error."""
+        variables = _VARIABLES | {
+            "ENV": "prod",
+            "TELEGRAM_BOT_TOKEN": "12345:bot-token",
+            "TELEGRAM_CHAT_ID": "67890",
+        }
+        assert EnvironmentVariableManager.model_validate(variables).ENV is Env.PROD
+
+        with pytest.raises(ValidationError, match=missing):
+            EnvironmentVariableManager.model_validate(variables | {missing: ""})
 
     def test_errors_do_not_contain_any_value(self) -> None:
         """A failed deploy prints the error to the public workflow log."""

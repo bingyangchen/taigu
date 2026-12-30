@@ -1,4 +1,5 @@
 import heapq
+import json
 import logging
 import math
 import ssl
@@ -16,7 +17,7 @@ from django.db import connections, transaction
 from django.utils import timezone
 from redis import RedisError
 
-from main.market import Market, ThirdPartyApi
+from main.market import MARKET_CLOSE_MINUTE, Market, ThirdPartyApi
 from main.market.cache import IntradayPricesCacheManager
 from main.market.models import MarketIndexPerMinute, Security, StockPricePerMinute
 from main.market.services.viewed_securities import get_viewed_security_ids
@@ -29,7 +30,6 @@ _INDEX_SYMBOLS = [
     for index_id, market_id in _INDEX_ID_TO_MARKET_ID.items()
 ]
 _INTRADAY_SLOT_MINUTES = 5
-_MARKET_CLOSE_MINUTE = 270  # 13:30, counted in minutes after the 09:00 open
 
 # Seen from TWSE's realtime API in trading hours: the more symbols a request has, the
 # more often it fails and the later the reply comes. With only 25 securities a request,
@@ -57,11 +57,14 @@ _REALTIME_MAX_REQUESTS_IN_FLIGHT = (
     + 1
 )
 _REALTIME_FETCH_END = time(14, 0)
+# TWSE publishes the last quotes of the day, the closing indices, at 13:33 (MKT-R5).
+_CLOSES_PUBLISHED_BY = time(13, 35)
 _TWSE_REALTIME_OK = "0000"
 
 _RECENTLY_SENT = timedelta(seconds=30)
 _VIEWED_SECURITIES_RETRY_SECONDS = 60
 _SUMMARY_INTERVAL_SECONDS = 60
+_OUTAGE_SECONDS = 600
 # The Standard plan's update interval.
 _FRESH_FOR = timedelta(seconds=30)
 _STALE_AFTER = timedelta(minutes=_INTRADAY_SLOT_MINUTES)
@@ -203,6 +206,7 @@ def fetch_and_store_realtime_quotes() -> None:
                     len(fetcher.security_id_to_symbol),
                     sent_at,
                 )
+                _log_outage(request_stats)
             if is_over:
                 request_slots.give_back()
                 logger.info("Stopped sending realtime requests at %s.", end_at)
@@ -220,6 +224,18 @@ def fetch_and_store_realtime_quotes() -> None:
             )
             next_request_at = monotonic() + _REALTIME_REQUEST_INTERVAL_SECONDS
 
+    closes_published_by = datetime.combine(
+        now.date(), _CLOSES_PUBLISHED_BY, tzinfo=now.tzinfo
+    )
+    if count := security_picker.count_not_fetched_since(closes_published_by):
+        logger.error(
+            "%d of %d securities were not fetched after their closes were published, so "
+            "their closes of today, and the closing indices, may be wrong. Correct them "
+            "tomorrow with correct_securities_history and "
+            "correct_market_indices_history.",
+            count,
+            len(fetcher.security_id_to_symbol),
+        )
     if ids := fetcher.get_ids_missing_traded_price():
         logger.error(
             "TWSE has not reported the traded prices of %d securities, such as %s, so "
@@ -372,6 +388,14 @@ class _SecurityPicker:
                 for security_id in self._security_ids
             )
 
+    def count_not_fetched_since(self, moment: datetime) -> int:
+        with self._lock:
+            return sum(
+                security_id not in self._security_id_to_fetched_at
+                or self._security_id_to_fetched_at[security_id] < moment
+                for security_id in self._security_ids
+            )
+
     def _determine_priority(
         self, security_id: str, now: datetime
     ) -> tuple[int, datetime]:
@@ -404,6 +428,7 @@ class _RequestSlots:
 class _RequestStats:
     def __init__(self) -> None:
         self._lock = Lock()
+        self._last_success_at = monotonic()
         self._reset()
 
     def add_request(self, in_flight: int) -> None:
@@ -416,6 +441,14 @@ class _RequestStats:
             self._slowest_response_seconds = max(
                 self._slowest_response_seconds, seconds
             )
+
+    def add_success(self) -> None:
+        with self._lock:
+            self._last_success_at = monotonic()
+
+    def get_seconds_since_success(self) -> float:
+        with self._lock:
+            return monotonic() - self._last_success_at
 
     def add_failure(self) -> None:
         with self._lock:
@@ -473,6 +506,7 @@ def _fetch_and_store_securities(
         request_stats.add_response(monotonic() - started_at)
         fetcher.store(sent_at, response)
         security_picker.mark_fetched(security_ids, sent_at)
+        request_stats.add_success()
     except (urllib3.exceptions.HTTPError, RealtimeResponseError) as e:
         request_stats.add_failure()
         logger.warning(
@@ -519,6 +553,12 @@ def _log_summary(
         security_count,
         _STALE_AFTER.total_seconds(),
     )
+
+
+def _log_outage(request_stats: _RequestStats) -> None:
+    seconds = request_stats.get_seconds_since_success()
+    if seconds >= _OUTAGE_SECONDS:
+        logger.error("No realtime request has succeeded for %d s.", seconds)
 
 
 def _parse_rows(response: urllib3.BaseHTTPResponse) -> list[dict]:
@@ -579,7 +619,11 @@ def _parse_last_traded_price(row: dict) -> float | None:
     # then shows "trade", the last trade of the day.
     if (latest_match_price := _parse_quote_price(row.get("z"))) is not None:
         return latest_match_price
-    return _parse_quote_price(row.get("trade", {}).get("z"))
+    last_trade = row.get("trade") or {}
+    # Seen from the API on 2026-12-30: one row had the JSON text of the object instead.
+    if isinstance(last_trade, str):
+        last_trade = json.loads(last_trade)
+    return _parse_quote_price(last_trade.get("z"))
 
 
 def _determine_price_from_bids_and_asks(row: dict) -> float | None:
@@ -603,7 +647,7 @@ def _calculate_minutes_after_opening(moment: datetime) -> int:
     # See MKT-R5 for the rounding and the limits.
     rounded = moment + timedelta(seconds=30)
     minutes_after_opening = (rounded.hour - 9) * 60 + rounded.minute
-    return min(max(minutes_after_opening, 0), _MARKET_CLOSE_MINUTE)
+    return min(max(minutes_after_opening, 0), MARKET_CLOSE_MINUTE)
 
 
 def _calculate_point_numbers(quote_time: _QuoteTime, interval_minutes: int) -> range:

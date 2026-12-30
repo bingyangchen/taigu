@@ -25,6 +25,9 @@ logger = logging.getLogger(__name__)
 
 _SECURITY_LIST_CHUNK_BYTES = 64 * 1024
 _LISTING_DATE_CELL_INDEX = 2
+# The 有價證券別 that MOPS has the business of. Seen on 2026-12-30: it had one for every
+# security of these, and none for the others, such as ETF and 特別股.
+_CATEGORIES_WITH_BUSINESS = ("股票", "創新板", "臺灣存託憑證(TDR)")
 
 
 class _Listing(NamedTuple):
@@ -78,13 +81,21 @@ def update_securities() -> None:
         if due_listing is None:
             continue
 
+        security_type = SecurityType.classify(due_listing.category, security_id)
+        if security_type is None:
+            logger.error(
+                "%s has the category %s, which SecurityType does not cover. Add it, "
+                "then run backfill_security_types.",
+                security_id,
+                due_listing.category,
+            )
         to_create.append(
             Security(
                 pk=security_id,
                 name=due_listing.name,
                 market=due_listing.market,
-                security_type=SecurityType.classify(due_listing.category, security_id),
-                business=_fetch_business(security_id),
+                security_type=security_type,
+                business=_fetch_business(security_id, due_listing.category),
             )
         )
         sleep(BUSINESS_REQUEST_INTERVAL_SECONDS)
@@ -210,7 +221,7 @@ def _read_rows(parser: etree.HTMLPullParser) -> Iterator[list[str]]:
         yield cells
 
 
-def _fetch_business(security_id: str) -> str:
+def _fetch_business(security_id: str, category: str) -> str:
     try:
         response = requests.post(
             ThirdPartyApi.company_business,
@@ -232,9 +243,12 @@ def _fetch_business(security_id: str) -> str:
         # The security is still added, with no business (STOCK-R11).
         return ""
 
-    business = (
+    cell_text = (
         PyQuery(response.text)("tr")
         .filter(lambda _, this: PyQuery(this)("th").text() == "主要經營業務")("td")
         .text()
     )
-    return re.sub(r"\s+", "", str(business))
+    business = re.sub(r"\s+", "", str(cell_text))
+    if not business and category in _CATEGORIES_WITH_BUSINESS:
+        logger.error("MOPS answered without the business of %s", security_id)
+    return business

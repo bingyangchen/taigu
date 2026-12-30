@@ -434,6 +434,12 @@ def test_delisted_stock_never_quoted_is_found_at_zero() -> None:
     assert (info["date"], info["is_delisted"]) == (None, True)
 
 
+def _get_errors(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.getMessage() for record in caplog.records if record.levelname == "ERROR"
+    ]
+
+
 def _get_business(sid: str) -> str:
     return call_view(list_company_info, "/api/stock-memo/company-info", {"sids": sid})[
         sid
@@ -466,6 +472,44 @@ def test_new_security_gets_its_business_from_mops() -> None:
     assert sorted(
         call.kwargs["data"]["co_id"] for call in mock_post.call_args_list
     ) == ["2330", "6488"]
+
+
+@pytest.mark.django_db
+def test_logs_an_error_when_mops_answers_without_a_company_s_business(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    update_securities_on(
+        _SUNDAY,
+        tse=make_security_list(
+            _TSMC,
+            IsinRow("2881A", "富邦特", "特別股", _LONG_AGO, "上市"),
+            IsinRow("0050", "元大台灣50", "ETF", _LONG_AGO, "上市"),
+        ),
+        otc=make_security_list(
+            IsinRow("006201", "元大富櫃50", "ETF", _LONG_AGO, "上櫃")
+        ),
+        business="",
+    )
+
+    assert _get_errors(caplog) == ["MOPS answered without the business of 2330"]
+
+
+@pytest.mark.django_db
+def test_logs_an_error_for_an_unknown_category(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    update_securities_on(
+        _SUNDAY,
+        tse=make_security_list(
+            IsinRow("9999", "新證券", "新的類別", _LONG_AGO, "上市")
+        ),
+        otc=make_security_list(_GLOBALWAFERS),
+        business="業務",
+    )
+
+    assert Security.objects.get(pk="9999").security_type is None
+    [error] = _get_errors(caplog)
+    assert error.startswith("9999 has the category 新的類別, which")
 
 
 @pytest.mark.django_db

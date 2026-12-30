@@ -129,7 +129,7 @@ def _fetch_published_quotes(day: date) -> dict[str, _DailyQuote] | None:
     # Only a failed request is left for a rerun; a response in an unknown format
     # raises, because a rerun cannot fix it.
     except RequestException as e:
-        logger.error("Failed to fetch the closes of %s: %r", day, e)
+        logger.warning("Failed to fetch the closes of %s: %r", day, e)
         return None
 
     has_traded = (
@@ -137,7 +137,7 @@ def _fetch_published_quotes(day: date) -> dict[str, _DailyQuote] | None:
         or Security.objects.filter(quote_date=day).exists()
     )
     if has_traded and not all(market_to_quotes.values()):
-        logger.error("Not every market has published its closes of %s.", day)
+        logger.warning("Not every market has published its closes of %s.", day)
         return None
 
     return {

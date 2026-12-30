@@ -38,6 +38,7 @@ from main.account.services.tokens import (
     rotate_refresh_token,
 )
 from main.account.views import (
+    _GOOGLE_FAILURE_COUNT_KEY,
     GOOGLE_BINDING_FAILED_MESSAGE,
     GOOGLE_LOGIN_FAILED_MESSAGE,
     change_google_binding,
@@ -57,6 +58,7 @@ from main.billing.models import (
 )
 from main.billing.services.entitlements import ensure_billing_profile
 from main.billing.tests.profiles import create_unsubscribed_profile
+from main.core.cache import get_redis_connection
 from main.env import Env, env
 from main.usage.models import DailyActivity
 
@@ -119,7 +121,16 @@ def google(monkeypatch: pytest.MonkeyPatch) -> FakeGoogle:
     monkeypatch.setattr(
         "main.account.views.id_token.verify_oauth2_token", fake.verify_oauth2_token
     )
+    get_redis_connection().delete(_GOOGLE_FAILURE_COUNT_KEY)
     return fake
+
+
+def _get_google_log_levels(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        record.levelname
+        for record in caplog.records
+        if record.name == "main.account.views"
+    ]
 
 
 def _start_authorization(redirect_uri: str) -> tuple[str, str]:
@@ -474,6 +485,22 @@ class TestGoogleLoginView:
         assert ACCESS_COOKIE_NAME not in response.cookies
         assert _is_oauth_cookie_deleted(response)
 
+    def test_only_failures_in_a_row_to_reach_google_log_an_error(
+        self, google: FakeGoogle, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        def log_in(token_error: Exception | None) -> None:
+            google.token_error = token_error
+            state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
+            google_login(
+                _make_callback_request(LOGIN_REDIRECT_URI, state, oauth_cookie)
+            )
+
+        timeout = requests.Timeout("Read timed out")
+        for token_error in (timeout, timeout, None, timeout, timeout, timeout):
+            log_in(token_error)
+
+        assert _get_google_log_levels(caplog) == ["WARNING"] * 4 + ["ERROR"]
+
     @pytest.mark.parametrize(
         "verify_error",
         [
@@ -483,7 +510,10 @@ class TestGoogleLoginView:
         ids=["invalid-token", "wrong-issuer"],
     )
     def test_google_login_when_id_token_cannot_be_verified(
-        self, google: FakeGoogle, verify_error: Exception
+        self,
+        google: FakeGoogle,
+        verify_error: Exception,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         google.verify_error = verify_error
         state, oauth_cookie = _start_authorization(LOGIN_REDIRECT_URI)
@@ -495,6 +525,7 @@ class TestGoogleLoginView:
         assert response.status_code == 400
         assert json.loads(response.content)["message"] == GOOGLE_LOGIN_FAILED_MESSAGE
         assert ACCESS_COOKIE_NAME not in response.cookies
+        assert _get_google_log_levels(caplog) == ["ERROR"]
 
     def test_google_login_raises_when_client_is_misconfigured(
         self, google: FakeGoogle

@@ -15,6 +15,10 @@ class Market:
     CHOICES = ((TSE, TSE), (OTC, OTC))
 
 
+# 13:30, counted in minutes after the 09:00 open.
+MARKET_CLOSE_MINUTE = 270
+
+
 class SecurityType:
     STOCK = "stock"
     ETF = "etf"

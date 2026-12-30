@@ -8,7 +8,7 @@ from django.db.models import BigIntegerField, Max
 from django.db.models.functions import Coalesce, Greatest
 from django.utils import timezone
 
-from main.market import Market, ThirdPartyApi
+from main.market import MARKET_CLOSE_MINUTE, Market, ThirdPartyApi
 from main.market.models import (
     MarketIndexHistory,
     MarketIndexPerMinute,
@@ -25,27 +25,34 @@ logger = logging.getLogger(__name__)
 
 def update_market_indices_history() -> None:
     today = timezone.localdate()
-    to_create_batch = []
-    for market_id in (Market.TSE, Market.OTC):
-        row = (
-            MarketIndexPerMinute.objects.filter(market=market_id, date=today)
-            .order_by("-number")
-            .values("price", "date")
-            .first()
-        )
-        if row is not None:
-            to_create_batch.append(
-                MarketIndexHistory(
-                    market=market_id, date=row["date"], close_price=row["price"]
-                )
-            )
-
+    last_points = list(
+        MarketIndexPerMinute.objects.filter(date=today)
+        .order_by("market", "-number")
+        .distinct("market")
+    )
+    to_create_batch = [
+        MarketIndexHistory(market=point.market, date=today, close_price=point.price)
+        for point in last_points
+    ]
     _store_market_index_closes(to_create_batch)
     logger.info(
         "Stored the closing indices of %s: %s.",
         today,
         {close.market: close.close_price for close in to_create_batch},
     )
+
+    # Neither index has a point on a day the market is closed.
+    if last_points and (
+        markets_without_close := set(Market.ALL)
+        - {point.market for point in last_points if point.number == MARKET_CLOSE_MINUTE}
+    ):
+        logger.error(
+            "The closing index of %s on %s is missing or wrong, because no index was "
+            "stored at the close. Correct it tomorrow with "
+            "correct_market_indices_history.",
+            sorted(markets_without_close),
+            today,
+        )
 
 
 def correct_market_indices_history(since: date) -> None:
