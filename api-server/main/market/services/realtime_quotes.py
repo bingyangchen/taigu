@@ -144,11 +144,12 @@ class RealtimeQuoteFetcher:
 
                 price = _parse_last_traded_price(row)
                 if price is None:
-                    price = _estimate_price(row)
+                    price = _determine_untraded_price(row)
                     if price is None:
                         continue
 
                     if _parse_quantity(row) > 0:
+                        price = _limit_to_day_range(price, row)
                         ids_missing_traded_price.add(security_id)
 
                 quotes.append((_make_quote(row, price, sent_at), quote_time))
@@ -585,24 +586,20 @@ def _parse_last_traded_price(row: dict) -> float | None:
     return _parse_quote_price(row.get("trade", {}).get("z"))
 
 
-def _estimate_price(row: dict) -> float | None:
+def _determine_untraded_price(row: dict) -> float | None:
     if (yesterday_price := _parse_quote_price(row.get("y"))) is None:
         return None
-
-    price = yesterday_price
     bid_prices = _parse_quote_prices(row.get("b"))
-    ask_prices = _parse_quote_prices(row.get("a"))
     if bid_prices and (highest_bid := max(bid_prices)) > yesterday_price:
-        price = highest_bid
-    elif ask_prices and (lowest_ask := min(ask_prices)) < yesterday_price:
-        price = lowest_ask
+        return highest_bid
+    ask_prices = _parse_quote_prices(row.get("a"))
+    if ask_prices and (lowest_ask := min(ask_prices)) < yesterday_price:
+        return lowest_ask
+    return yesterday_price
 
-    # Before the first trade of the day, TWSE reports neither of these.
-    if (day_high := _parse_quote_price(row.get("h"))) is not None:
-        price = min(price, day_high)
-    if (day_low := _parse_quote_price(row.get("l"))) is not None:
-        price = max(price, day_low)
-    return price
+
+def _limit_to_day_range(price: float, row: dict) -> float:
+    return min(max(price, float(row["l"])), float(row["h"]))
 
 
 def _calculate_minutes_after_opening(fetched_at: datetime) -> int | None:
@@ -664,8 +661,8 @@ def _make_index_points(
 ) -> list[MarketIndexPerMinute]:
     minutes_after_opening = _calculate_minutes_after_opening(sent_at)
     # An index takes only the value TWSE reports (MKT-R5). The fallback that MKT-R2 has
-    # for securities would end at yesterday's close, because an index quote has only "z"
-    # and "y" (seen in the TWSE realtime API), and overwrite the closing point.
+    # for securities would end at yesterday's close, because an index quote has no bids
+    # or asks (seen in the TWSE realtime API), and overwrite the closing point.
     index_value = _parse_quote_price(row.get("z"))
     if minutes_after_opening is None or index_value is None:
         return []

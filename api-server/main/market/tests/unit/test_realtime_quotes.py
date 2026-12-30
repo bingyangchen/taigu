@@ -911,22 +911,24 @@ class TestFetchAndStoreRealtimeQuotes:
         assert "; 0 of 0 viewed securities fetched in the last 30 s;" in summaries[-1]
         assert summaries[-1].endswith("; 1 of 3 securities not fetched for over 300 s.")
 
-    @pytest.mark.parametrize(
-        ("last_reply", "error_count"), [({"v": "1"}, 1), ({"v": "1", "z": "600"}, 0)]
-    )
+    @pytest.mark.parametrize(("last_price", "error_count"), [("-", 1), ("600", 0)])
     @patch("main.market.services.realtime_quotes.logger")
     def test_logs_an_error_when_a_traded_price_is_still_missing_at_the_end(
-        self, mock_logger: Mock, last_reply: dict[str, str], error_count: int
+        self, mock_logger: Mock, last_price: str, error_count: int
     ) -> None:
         """
         The estimated prices become closes. If TWSE renames the field of the last traded
         price, nobody would otherwise notice the wrong closes of every day after.
         """
-        replies = iter([{"v": "1"}, last_reply])
+        prices = iter(["-", last_price])
 
         def reply(request: _SentRequest) -> urllib3.HTTPResponse:
             return make_realtime_response(
-                [_make_realtime_quote("2330", y="590", **next(replies))],
+                [
+                    _make_realtime_quote(
+                        "2330", y="590", v="1", h="600", l="600", z=next(prices)
+                    )
+                ],
                 request.sent_at,
             )
 
