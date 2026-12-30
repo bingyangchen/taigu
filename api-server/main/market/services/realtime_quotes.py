@@ -620,7 +620,7 @@ def _parse_last_traded_price(row: dict) -> float | None:
     if (latest_match_price := _parse_quote_price(row.get("z"))) is not None:
         return latest_match_price
     last_trade = row.get("trade", {})
-    # Seen from the API on 2026-12-30: one row had the JSON text of the object instead.
+    # Seen from TWSE's realtime API: a row with the JSON text of the object instead.
     if isinstance(last_trade, str):
         last_trade = json.loads(last_trade)
     return _parse_quote_price(last_trade.get("z"))

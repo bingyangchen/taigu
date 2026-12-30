@@ -25,8 +25,8 @@ logger = logging.getLogger(__name__)
 
 _SECURITY_LIST_CHUNK_BYTES = 64 * 1024
 _LISTING_DATE_CELL_INDEX = 2
-# The 有價證券別 that MOPS has the business of. Seen on 2026-12-30: it had one for every
-# security of these, and none for the others, such as ETF and 特別股.
+# Seen on MOPS: it has the business of every security of these 有價證券別, and of none
+# of the others, such as ETF and 特別股.
 _CATEGORIES_WITH_BUSINESS = ("股票", "創新板", "臺灣存託憑證(TDR)")
 
 

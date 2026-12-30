@@ -240,6 +240,22 @@ make shell-api-server
     exit
 ```
 
+When `update_securities` cannot get the main business (主要經營業務) of a new security from 公開資訊觀測站 (MOPS), the scheduler logs `Failed to fetch the business of ...` or `MOPS answered without the business of ...`. The `business` field of that security then stays empty, because later runs do not fetch it again (STOCK-R11 in `docs/specs/capabilities/stock-details.md`).
+
+Look up 主要經營業務 on the [公司基本資料 page](https://mopsov.twse.com.tw/mops/web/t05st03). If the page has none for the security, as for an ETF, leave the field empty. Otherwise, store the text:
+
+```bash
+cd ~/taigu
+make shell-api-server
+    # In the api-server container:
+    python manage.py shell
+        # In the Python shell. split and join remove the spaces and line breaks of the
+        # pasted text. The command prints 1 when it has updated the security.
+        Security.objects.filter(pk="{SECURITY_ID}").update(business="".join("""{BUSINESS}""".split()))
+        exit()
+    exit
+```
+
 ## Environment Variable Management
 
 `example.env` lists the variables that `.env` must define. Merging a pull request deploys it, so before you merge, add each new variable to `.env` on the EC2 instance. Delete a removed variable only after the deploy succeeds, because a failed deploy goes back to the previous version, which still needs it.
