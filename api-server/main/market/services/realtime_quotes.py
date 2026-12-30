@@ -165,7 +165,6 @@ class RealtimeQuoteFetcher:
         )
 
     def get_ids_missing_traded_price(self) -> frozenset[str]:
-        """Returns the securities that traded but are stored with an estimate."""
         return self._write_state.ids_missing_traded_price
 
 
@@ -221,8 +220,6 @@ def fetch_and_store_realtime_quotes() -> None:
             )
             next_request_at = monotonic() + _REALTIME_REQUEST_INTERVAL_SECONDS
 
-    # Not logged for each response, because TWSE reports many traded prices late
-    # (MKT-R2).
     if ids := fetcher.get_ids_missing_traded_price():
         logger.error(
             "TWSE has not reported the traded prices of %d securities, such as %s, so "
@@ -296,8 +293,7 @@ class _RealtimeWriteState:
 
     def _is_newest(self, record: _Record, quote_time: _QuoteTime) -> bool:
         series, number = _get_series_and_number(record)
-        # Compared with the earlier points too, so that an older quote does not make a
-        # later point (MKT-R27).
+        # The earlier points count too (MKT-R27).
         return all(
             quote_time > written_from
             for written_number, written_from in self._series_to_quote_times[
@@ -604,14 +600,14 @@ def _limit_to_day_range(price: float, row: dict) -> float:
 
 
 def _calculate_minutes_after_opening(moment: datetime) -> int:
-    # Rounded to the nearest minute, from the 09:00 to the 13:30 point (MKT-R5).
+    # See MKT-R5 for the rounding and the limits.
     rounded = moment + timedelta(seconds=30)
     minutes_after_opening = (rounded.hour - 9) * 60 + rounded.minute
     return min(max(minutes_after_opening, 0), _MARKET_CLOSE_MINUTE)
 
 
 def _calculate_point_numbers(quote_time: _QuoteTime, interval_minutes: int) -> range:
-    """Returns the intraday points that a quote belongs to (MKT-R27)."""
+    # See MKT-R27 for why a quote covers several points.
     quoted_number, sent_number = (
         math.ceil(_calculate_minutes_after_opening(moment) / interval_minutes)
         * interval_minutes
@@ -636,7 +632,7 @@ def _make_security_points(
 ) -> list[StockPricePerMinute]:
     numbers = _calculate_point_numbers(quote_time, _INTRADAY_SLOT_MINUTES)
     number_to_price = dict.fromkeys(numbers, price)
-    # When the 09:00 point is written, and with which price, is in MKT-R6.
+    # See MKT-R6 for the 09:00 point.
     if numbers.start <= _INTRADAY_SLOT_MINUTES:
         number_to_price[0] = _parse_quote_price(row.get("o")) or price
     return [

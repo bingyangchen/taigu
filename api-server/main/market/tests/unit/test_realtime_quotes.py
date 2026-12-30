@@ -1006,8 +1006,8 @@ class TestFetchAndStoreRealtimeQuotes:
         self, mock_logger: Mock, last_price: str, error_count: int
     ) -> None:
         """
-        The estimated prices become closes. If TWSE renames the field of the last traded
-        price, nobody would otherwise notice the wrong closes of every day after.
+        If TWSE renames the field of the last traded price, nobody would otherwise
+        notice that every close is an estimate.
         """
         prices = iter(["-", last_price])
 
