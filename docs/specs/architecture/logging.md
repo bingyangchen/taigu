@@ -18,9 +18,7 @@ Prod 的後端記 ERROR 時會通知開發者，所以記 log 時要遵守以下
 >
 > 也沒有採用 Sentry 這種現成的服務，因為它的免費方案只能用 email 通知，要付費才能接 Telegram。它的 SDK 預設還會把程式裡變數的值傳給 Sentry，這些值可能有使用者的資料。
 
-錯誤通知送到開發者與 bot 的私人聊天室裡專用的 topic。以後讓後端送其他種類的通知時，每一種也要用不同的 topic，開發者才能分開查看。
-
-> 設計理由：Healthchecks.io 的通知（見 [backup.md](backup.md) 的「沒有新的備份時通知開發者」）由 Healthchecks.io 的 bot 送到另一個聊天室，不送到這裡的 topic，因為要送到這裡，就得把後端這個 bot 的 token 交給 Healthchecks.io。
+錯誤通知送到開發者與 bot 的私人聊天室裡專用的 topic。之後新增其他種類的通知時，每一種也要用不同的 topic，開發者才能分開查看。沒有新的備份時，Cloudflare Worker 也用同一個 bot 送通知（見 [backup.md](backup.md)）。
 
 通知的內容有 logger 的名稱、log 的訊息、exception 的類別與程式碼的位置。開發者可以依出錯的情況，從不同的內容看出是哪裡出錯：
 
@@ -35,8 +33,8 @@ Prod 的後端記 ERROR 時會通知開發者，所以記 log 時要遵守以下
 
 以下情況後端送不出通知：
 
-- EC2 故障，或 `scheduler` 的 container 停止：超過 9 小時沒有新的備份時，Healthchecks.io 會通知開發者（見 [backup.md](backup.md)）。
-- `api-server` 或 `reverse-proxy` 的 container 停止：沒有任何程式會通知開發者。
+- EC2 故障：開發者要等到超過 6 小時沒有新的備份時，才會收到 Cloudflare Worker 的通知（見 [backup.md](backup.md)）。
+- `api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止：沒有任何程式會通知開發者。
 
 部署時，開發者可能會收到連不上資料庫或 Redis 的通知，這不表示新版本有問題。用 Docker Compose v5.5.0 實測，資料庫與 Redis 的 container 會比 `api-server` 與 `scheduler` 的 container 早停止。在後兩個 container 也停止之前，API 與 cron job 會連不上資料庫或 Redis，就可能記 ERROR。
 
