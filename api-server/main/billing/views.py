@@ -102,7 +102,7 @@ def ecpay_return(request: HttpRequest) -> HttpResponse:
     try:
         record_payment_result(result, expected_merchant_id=config.merchant_id)
     except SubscriptionPayment.DoesNotExist:
-        logger.error("Unknown ECPay MerchantTradeNo: %s", result.merchant_trade_no)
+        logger.exception("Unknown ECPay MerchantTradeNo: %s", result.merchant_trade_no)
         return HttpResponse("1|OK", content_type="text/plain")
     except Exception:
         # ECPay sends the callback again within the day (BILL-R14).
