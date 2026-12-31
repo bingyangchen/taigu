@@ -21,7 +21,9 @@ flowchart LR
 - `pg_dump` 與加密的程式都成功結束之後，才能開始上傳。邊匯出邊上傳的話，`pg_dump` 中途失敗時會留下不完整的備份，而 EC2 上的 key 不能刪除它。
 - 用一個 request 上傳整份備份，不用 multipart upload，因為 multipart upload 中斷時會在 B2 留下檔案的片段，而照保留期間刪除備份的 lifecycle rule 不會刪除這些片段。
 - 匯出、加密或上傳失敗時，exit code 不能是 0，scheduler 才會通知開發者，部署流程才會在執行 migration 之前停止（見 [deployment.md](deployment.md)）。
-- 備份上傳之後，如果連不上 Healthchecks.io，只記一筆 WARNING，因為備份已經存好了。
+- 備份上傳之後，回報 Healthchecks.io 失敗時，exit code 仍然是 0，因為備份已經存好了：
+  - 連不上 Healthchecks.io 時記 WARNING，因為下一次備份時會再回報。
+  - Healthchecks.io 回應 check 不存在時記 ERROR，因為之後沒有新的備份時，Healthchecks.io 也不會通知開發者。帳號超過一年沒有登入時，Healthchecks.io 會關閉帳號，check 也會跟著消失。這時 Healthchecks.io 仍然回 200，所以要看 response body 才能判斷。
 
 只有 prod 的 scheduler 會執行備份的 cron job。開發者在 dev 環境手動執行 `back_up_database` 時，要用另外的 bucket、key 與 Healthchecks.io 的 check，否則 dev 的備份會混進 prod 的備份，prod 的備份停止時，Healthchecks.io 也可能因為收到 dev 的回報而沒有通知開發者。
 
@@ -74,23 +76,40 @@ flowchart LR
 - 不要在 B2 以外的地方長期保存備份，因為 lifecycle rule 不會刪除那些備份。
 - 為了練習還原或查資料而下載的備份，以及從備份還原出來的資料庫，用完之後都要刪除。
 
+> 設計理由：執行 migration 之前的備份也存到 B2，不在 EC2 上只留最近幾份，因為依份數刪除的話，不能保證備份在 35 天內刪除。都存到 B2，也只需要維護一種備份與一種還原的步驟。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+
 ## 沒有新的備份時通知開發者
 
 Healthchecks.io 超過 9 小時沒有收到備份成功的回報時，用 Telegram 通知開發者。EC2 故障、scheduler 停止，或 cron job 沒有執行時，後端自己不會通知（見 [logging.md](logging.md) 的「錯誤通知」），所以要由 EC2 以外的服務檢查。
 
 9 小時表示連續兩次都沒有備份成功。部署時重啟 scheduler 可能會讓一次備份中斷，但 4 小時後就會再備份一次，所以只少一次時不用通知。
 
-> 設計理由：不用 GitHub Actions 的 cron job 檢查 B2 上最新的備份，因為 public repo 超過 60 天沒有活動時，GitHub 會停用 cron job，而且 GitHub 要多存一個能讀取 bucket 的 key。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+> 設計理由：不用 GitHub Actions 的 cron job 檢查 B2 上最新的備份，因為 public repo 超過 60 天沒有活動時，GitHub 會停用 cron job，而且 GitHub 要多存一個能讀取 bucket 的 key。用 Cloudflare Worker 的 cron job 檢查，同樣要多存這個 key，還要多部署一個 Worker。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 ## 還原
 
-還原的步驟寫在 [`docs/guides/operations.md`](../../guides/operations.md)。以下情況要從 B2 下載一份備份，在本機實際還原一次，確認備份可以用：
+還原的步驟寫在 [`docs/guides/operations.md`](../../guides/operations.md)。因為私鑰不能放在 EC2，所以還原 prod 的資料時，要在開發者的電腦解密，再把解密的結果直接傳給 EC2 上的 `pg_restore`。
+
+以下情況要從 B2 下載一份備份，在本機實際還原一次，確認備份可以用：
 
 - 第一次設定好備份之後。
 - 更換 age 的 key pair 之後。
 - 修改 `back_up_database` 或升級 PostgreSQL 的 major version，並且部署之後。
 
-還原 prod 的整個資料庫之後，資料庫會回到備份的時間點，但前端與綠界不會，所以有以下規則：
+### 還原整個資料庫
 
+Prod 的資料庫會回到備份的時間點，但後端的程式、前端與外部服務不會，所以要遵守以下規則：
+
+- 啟動 `api-server` 與 `scheduler` 之前，先執行 migration，讓資料庫的結構符合現在部署的後端。如果是因為 migration 改錯資料才要還原，就先部署已經修正 migration 的 commit。
 - 有些資料由前端用 revision 同步，後端在還原之後產生的 revision，要比還原之前的都大（見 [frontend-data.md](frontend-data.md) 的「交易紀錄的同步」）。
-- 有些使用者可能在備份完成之後才付款或停止自動續訂，還原的資料庫裡沒有這些變動，所以開發者要對照綠界的特店後台補上。
+- 開發者要補上備份之後的這些變動：
+  - 使用者付款或停止自動續訂：對照綠界的特店後台補上。
+  - 開發者刪除的帳號：再刪除一次。
+  - 股票收盤價與大盤的收盤指數：用回補資料的 command 補上（見 [deployment.md](deployment.md) 的「回補資料」）。
+
+### 只還原部分資料
+
+把備份還原到另一個資料庫，再把需要的資料寫回 prod 的資料庫。有些資料由前端用 revision 同步，寫回這些資料時要一起產生新的 revision，否則前端不會收到改正之後的資料：
+
+- 交易紀錄：在同一個 transaction 裡，替每一筆改正、補回或刪除的紀錄新增 `DataChangeLog`。
+- 收盤指數：用 `_store_market_index_closes` 寫入（見 [frontend-data.md](frontend-data.md) 的「歷史收盤指數的同步」）。
