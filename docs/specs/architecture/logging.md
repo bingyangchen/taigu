@@ -20,9 +20,10 @@ Prod 的後端記 ERROR 時會通知開發者，所以記 log 時要遵守以下
 
 錯誤通知送到開發者與 bot 的私人聊天室裡專用的 topic。之後新增其他種類的通知時，每一種也要用不同的 topic，開發者才能分開查看。
 
-通知的內容有 logger 的名稱、log 的訊息、exception 的類別與程式碼的位置。開發者可以從以下內容看出是哪裡出錯：
+通知的內容有 logger 的名稱、log 的訊息、exception 的類別與程式碼的位置。開發者可以依出錯的情況，從不同的內容看出是哪裡出錯：
 
-- Cron job 出錯時，看 logger 的名稱，因為 scheduler 替每個 cron job 用不同的 logger。
+- Cron job 執行失敗、執行太久或被略過時，看 logger 的名稱，因為 scheduler 替每個 cron job 用不同的 logger。
+- Command 或 API 自己記 ERROR 時，看訊息與程式碼的位置。
 - View 沒有處理 exception 時，看訊息，因為訊息會寫出是哪個 API。
 - 後端的 middleware 檢查 access token 時出錯，例如連不上資料庫，就看程式碼的位置。這時 Django 還沒有解析網址，所以訊息不會寫出是哪個 API，網址的部分只顯示 `/?`。
 
