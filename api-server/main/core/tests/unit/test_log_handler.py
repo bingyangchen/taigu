@@ -20,7 +20,12 @@ _logger = logging.getLogger("log_handler_test")
 @pytest.fixture
 def sent_texts(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     texts: list[str] = []
-    monkeypatch.setattr(notification, "send", texts.append)
+
+    def send(text: str, kind: notification.Kind) -> None:
+        assert kind is notification.Kind.ERROR
+        texts.append(text)
+
+    monkeypatch.setattr(notification, "send", send)
     return texts
 
 
@@ -192,7 +197,7 @@ class TestErrorNotificationHandler:
     ) -> None:
         answer, answered = Event(), Event()
 
-        def send(_text: str) -> None:
+        def send(_text: str, _kind: notification.Kind) -> None:
             answer.wait(5)
             answered.set()
 
@@ -211,7 +216,7 @@ class TestErrorNotificationHandler:
         """The scheduler logs a skipped run from one, just before it may stop."""
         sent, is_daemon = Event(), []
 
-        def send(_text: str) -> None:
+        def send(_text: str, _kind: notification.Kind) -> None:
             is_daemon.append(current_thread().daemon)
             sent.set()
 

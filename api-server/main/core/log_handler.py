@@ -69,7 +69,7 @@ class ErrorNotificationHandler(logging.Handler):
 
     def _send(self, key: _ErrorKey, text: str) -> None:
         try:
-            notification.send(text)
+            notification.send(text, notification.Kind.ERROR)
         except notification.NotificationError as e:
             # Otherwise the same error would stay unsent for the next hour.
             with self.lock:

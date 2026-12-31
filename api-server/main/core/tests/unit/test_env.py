@@ -52,15 +52,20 @@ class TestEnvironmentVariableManager:
 
         assert env.TUNNEL_HOST is None
 
-    @pytest.mark.parametrize("missing", ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"])
+    @pytest.mark.parametrize(
+        "missing", ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_ERROR_TOPIC_ID"]
+    )
     def test_prod_requires_telegram(self, missing: str) -> None:
         """Otherwise nobody would notice that prod sends no error."""
         variables = _VARIABLES | {
             "ENV": "prod",
             "TELEGRAM_BOT_TOKEN": "12345:bot-token",
             "TELEGRAM_CHAT_ID": "67890",
+            "TELEGRAM_ERROR_TOPIC_ID": "42",
         }
-        assert EnvironmentVariableManager.model_validate(variables).ENV is Env.PROD
+        env = EnvironmentVariableManager.model_validate(variables)
+        assert env.ENV is Env.PROD
+        assert env.TELEGRAM_ERROR_TOPIC_ID == 42
 
         with pytest.raises(ValidationError, match=missing):
             EnvironmentVariableManager.model_validate(variables | {missing: ""})

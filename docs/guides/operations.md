@@ -129,26 +129,42 @@ For a policy, rerun its `aws iam` command from step 2, with `update-assume-role-
 
 ## Setting Up the Error Notifications
 
-In production the backend sends its ERROR logs to a Telegram group ([`logging.md`](../specs/architecture/logging.md)), and it does not start without the two variables below. Everyone in the group receives the notifications.
+In production the backend sends its ERROR logs to a topic in your private chat with a Telegram bot ([`logging.md`](../specs/architecture/logging.md)), and it does not start without the three variables below.
 
 - **Step 1:** In Telegram, open a chat with [@BotFather](https://t.me/BotFather), send `/newbot`, and answer its questions. Add the token it gives you to `~/taigu/.env` on the EC2 instance, as `TELEGRAM_BOT_TOKEN`.
-- **Step 2:** Create a private group, turn on Topics in its settings, and then add the bot to it. Turn on Topics first, because that can change the ID of the group, and the backend cannot send to the old ID.
-
-  On the EC2 instance, print the ID of the group, which starts with `-100`:
+- **Step 2:** On the EC2 instance, turn on topics in private chats with the bot, and stop users from creating or deleting them, because deleting a topic also deletes its messages:
 
   ```bash
   cd ~/taigu
-  curl -s "https://api.telegram.org/bot$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' .env)/getUpdates" | grep -o '"chat":{"id":-[0-9]*'
+  call_bot() {
+    curl -s "https://api.telegram.org/bot$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' .env)/$1" "${@:2}"
+  }
+  call_bot setMySettings -d has_topics_enabled=true -d allows_users_to_create_topics=false
   ```
 
-  Add the number and its minus sign to `.env` as `TELEGRAM_CHAT_ID`. Then check that a message arrives in the group:
+  Keep this shell open, because the next two steps also use `call_bot`.
+
+- **Step 3:** In Telegram, open the chat with your bot and press Start, because a bot cannot start a conversation. Then print the ID of the chat, and add the number to `.env` as `TELEGRAM_CHAT_ID`:
 
   ```bash
-  curl -s "https://api.telegram.org/bot$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' .env)/sendMessage" \
-    -d chat_id="$(sed -n 's/^TELEGRAM_CHAT_ID=//p' .env)" -d text="Test message"
+  call_bot getUpdates | grep -o '"chat":{"id":[0-9]*'
   ```
 
-- **Step 3:** Once a version that reads these variables is deployed, log an error on the EC2 instance, and check that its notification arrives in the group:
+- **Step 4:** Create a topic for the errors with the command below, and add the number it prints to `.env` as `TELEGRAM_ERROR_TOPIC_ID`:
+
+  ```bash
+  call_bot createForumTopic -d chat_id="$(sed -n 's/^TELEGRAM_CHAT_ID=//p' .env)" -d name=Errors |
+    grep -o '"message_thread_id":[0-9]*'
+  ```
+
+  Then check that a message arrives in the topic:
+
+  ```bash
+  call_bot sendMessage -d chat_id="$(sed -n 's/^TELEGRAM_CHAT_ID=//p' .env)" \
+    -d message_thread_id="$(sed -n 's/^TELEGRAM_ERROR_TOPIC_ID=//p' .env)" -d text="Test message"
+  ```
+
+- **Step 5:** Once a version that reads these variables is deployed, log an error on the EC2 instance, and check that its notification arrives in the topic:
 
   ```bash
   cd ~/taigu
