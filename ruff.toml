@@ -190,10 +190,6 @@ ignore = [
     # indirection without making an error easier to handle.
     "TRY003",  # raise-exception-with-message
     "TRY301",  # raise-within-try
-
-    # The errors it flags are expected failures, such as a request that times out, whose one
-    # line in the log already says what failed. A traceback for each would bury the rest.
-    "TRY400",  # logging-error-instead-of-exception
 ]
 
 # Full-width punctuation that Chinese text uses.

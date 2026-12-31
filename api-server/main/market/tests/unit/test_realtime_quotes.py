@@ -145,6 +145,18 @@ class TestRealtimeQuoteFetcher:
         assert _get_quote("2330") == (102.5, 2.5)
         assert _get_points(StockPricePerMinute) == [(90, 102.5)]
 
+    def test_reads_the_last_traded_price_from_a_trade_sent_as_text(self) -> None:
+        _fetch_at(
+            10,
+            30,
+            [
+                _make_realtime_quote("2330", y="100.0")
+                | {"trade": '{"t":"10:29:18","v":9,"z":"102.5000","ft":20}'}
+            ],
+        )
+
+        assert _get_quote("2330") == (102.5, 2.5)
+
     @pytest.mark.parametrize(
         ("bids", "asks", "expected"),
         [
@@ -1030,6 +1042,55 @@ class TestFetchAndStoreRealtimeQuotes:
         [summary] = _get_summaries(mock_logger)
         assert f"; {error_count} securities with an estimated price;" in summary
         assert mock_logger.error.call_count == error_count
+
+    @pytest.mark.parametrize(
+        ("working_until", "error_count"),
+        [(taipei_time(_TRADING_DATE, 10, 5), 2), (None, 0)],
+        ids=["outage", "no-outage"],
+    )
+    @patch("main.market.services.realtime_quotes.logger")
+    def test_logs_an_error_when_no_request_succeeds_for_ten_minutes(
+        self, mock_logger: Mock, working_until: datetime | None, error_count: int
+    ) -> None:
+        def reply(request: _SentRequest) -> urllib3.HTTPResponse:
+            if working_until and request.sent_at >= working_until:
+                raise ProtocolError("Connection aborted.")
+            return _reply_without_quotes(request)
+
+        _run_realtime_command(
+            taipei_time(_TRADING_DATE, 10), taipei_time(_TRADING_DATE, 10, 16), reply
+        )
+
+        outage_errors = [
+            call
+            for call in mock_logger.error.call_args_list
+            if "No realtime request has succeeded" in call.args[0]
+        ]
+        assert len(outage_errors) == error_count
+
+    @pytest.mark.parametrize(
+        ("failing_from", "error_count"),
+        [
+            (taipei_time(_TRADING_DATE, 13, 34), 1),
+            (taipei_time(_TRADING_DATE, 13, 36), 0),
+        ],
+    )
+    @patch("main.market.services.realtime_quotes.logger")
+    def test_logs_an_error_when_quotes_stop_before_the_closes_are_published(
+        self, mock_logger: Mock, failing_from: datetime, error_count: int
+    ) -> None:
+        def reply(request: _SentRequest) -> urllib3.HTTPResponse:
+            if request.sent_at >= failing_from:
+                raise ProtocolError("Connection aborted.")
+            return _reply_without_quotes(request)
+
+        _run_realtime_command(taipei_time(_TRADING_DATE, 13, 30), reply=reply)
+
+        assert [
+            call.args[1:]
+            for call in mock_logger.error.call_args_list
+            if "were not fetched after their closes" in call.args[0]
+        ] == [(3, 3)] * error_count
 
     def test_leaves_no_database_connection_open(self) -> None:
         """Each of its threads would otherwise hold one for the whole day."""

@@ -127,6 +127,60 @@ aws ssm update-document-default-version --region ap-southeast-1 \
 
 For a policy, rerun its `aws iam` command from step 2, with `update-assume-role-policy --policy-document` in place of `create-role --assume-role-policy-document` for the trust policy.
 
+## Setting Up the Error Notifications
+
+In production the backend sends its ERROR logs to a topic in your private chat with a Telegram bot ([`logging.md`](../specs/architecture/logging.md)), and it does not start without the three variables below.
+
+- **Step 1:** In Telegram, open a chat with [@BotFather](https://t.me/BotFather), send `/newbot`, and answer its questions. Add the token it gives you to `~/taigu/.env` on the EC2 instance, as `TELEGRAM_BOT_TOKEN`.
+- **Step 2:** On the EC2 instance, turn on topics in private chats with the bot, and stop users from creating or deleting them, because deleting a topic also deletes its messages:
+
+  ```bash
+  cd ~/taigu
+  call_bot() {
+    curl -s "https://api.telegram.org/bot$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' .env)/$1" "${@:2}"
+  }
+  call_bot setMySettings -d has_topics_enabled=true -d allows_users_to_create_topics=false
+  ```
+
+  Keep this shell open, because the next two steps also use `call_bot`.
+
+- **Step 3:** In Telegram, open the chat with your bot and press Start, because a bot cannot start a conversation. Then print the ID of the chat, and add the number to `.env` as `TELEGRAM_CHAT_ID`:
+
+  ```bash
+  call_bot getUpdates | grep -o '"chat":{"id":[0-9]*'
+  ```
+
+- **Step 4:** Create a topic for the errors with the command below, and add the number it prints to `.env` as `TELEGRAM_ERROR_TOPIC_ID`:
+
+  ```bash
+  call_bot createForumTopic -d chat_id="$(sed -n 's/^TELEGRAM_CHAT_ID=//p' .env)" -d name=Errors |
+    grep -o '"message_thread_id":[0-9]*'
+  ```
+
+  Then check that a message arrives in the topic:
+
+  ```bash
+  call_bot sendMessage -d chat_id="$(sed -n 's/^TELEGRAM_CHAT_ID=//p' .env)" \
+    -d message_thread_id="$(sed -n 's/^TELEGRAM_ERROR_TOPIC_ID=//p' .env)" -d text="Test message"
+  ```
+
+- **Step 5:** Once a version that reads these variables is deployed, log an error on the EC2 instance, and check that its notification arrives in the topic:
+
+  ```bash
+  cd ~/taigu
+  make shell-api-server
+      # In the api-server container:
+      python manage.py shell -c "import logging; logging.getLogger('main').error('Test notification')"
+      exit
+  ```
+
+A notification shows a placeholder such as `%s` where the log has a value, because a value can hold a user's data. To see the values, read the log of the container that sent the notification, before the next deploy replaces that container:
+
+```bash
+docker logs --since 1h taigu-api-server-1
+docker logs --since 1h taigu-scheduler-1
+```
+
 ## Deploying a New Version
 
 Merging into `main` deploys the backend. The "Deploy backend" workflow does not run for a push that changes only files in the `paths-ignore` list of `.github/workflows/deploy-backend.yaml`, so such a commit has no images and cannot be deployed. To deploy the latest commit on `main` anyway, run the workflow by hand from the Actions tab.
@@ -194,8 +248,10 @@ These commands fetch from the TWSE and TPEx websites, so they run by hand in pro
   - Run it when stored closes are wrong, such as after a bug in how prices or closes are stored (MKT-R2 and MKT-R8 in `market-data.md`).
   - Run it when closes are missing, such as after the retention period gets longer.
   - Run it the next day when the scheduler logs `TWSE has not reported the traded prices of ... securities`: the closes it stored that day for those securities are estimates (MKT-R2 in `market-data.md`).
+  - Run it the next day when the scheduler logs `... securities were not fetched after their closes were published`: the closes it stored that day may be prices from before the close.
   - If it lists dates at the end, their closes could not be fetched. Run it again from the first of them. If it lists only today, there is no need to: the 15:00 job stores today's closes (MKT-R8 in `market-data.md`).
 - `correct_market_indices_history --since {DATE}`: run it when the closing indices stored from a date on differ from the ones TWSE and TPEx publish, such as after a bug in the intraday index (MKT-R5 and MKT-R8 in `docs/specs/capabilities/market-data.md`), to replace them from that date to today. It sends one request per market per month.
+  - Run it the next day when the scheduler logs the message above about securities that were not fetched, or `The closing index of ... is missing or wrong`.
 - `backfill_security_types`: run it after the mapping from TWSE security categories to security types (MKT-R23 in `docs/specs/capabilities/market-data.md`) starts covering a category it did not cover, to classify the stocks still unclassified. It reads the TWSE lists of listed and OTC securities.
 
 ```bash
@@ -205,6 +261,22 @@ make shell-api-server
     python manage.py correct_securities_history --since {DATE}
     python manage.py correct_market_indices_history --since {DATE}
     python manage.py backfill_security_types
+    exit
+```
+
+When `update_securities` cannot get the main business (主要經營業務) of a new security from 公開資訊觀測站 (MOPS), the scheduler logs `Failed to fetch the business of ...` or `MOPS answered without the business of ...`. The `business` field of that security then stays empty, because later runs do not fetch it again (STOCK-R11 in `docs/specs/capabilities/stock-details.md`).
+
+Look up 主要經營業務 on the [公司基本資料 page](https://mopsov.twse.com.tw/mops/web/t05st03). If the page has none for the security, as for an ETF, leave the field empty. Otherwise, store the text:
+
+```bash
+cd ~/taigu
+make shell-api-server
+    # In the api-server container:
+    python manage.py shell
+        # In the Python shell. split and join remove the spaces and line breaks of the
+        # pasted text. The command prints 1 when it has updated the security.
+        Security.objects.filter(pk="{SECURITY_ID}").update(business="".join("""{BUSINESS}""".split()))
+        exit()
     exit
 ```
 

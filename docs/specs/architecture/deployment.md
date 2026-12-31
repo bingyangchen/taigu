@@ -171,9 +171,26 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command。
 
+除了抓即時行情的 command，每個 cron job 執行的 command 最多執行 2 小時，時間到了還沒執行完，scheduler 就會結束它。所以新增或修改 cron job 時，要確認它在 2 小時內執行得完。有些 command 執行到最後才寫入資料庫，例如 `update_securities`，中途被結束就不會存下任何資料。
+
+Command 不用替沒有處理的 exception 另外記 log，因為 cron job 發生以下情況時，scheduler 會記 ERROR 並通知開發者（見 [logging.md](logging.md)）：
+
+- Exit code 不是 0。
+- 執行滿 2 小時而被結束。
+- 錯過執行時間，或因為上一次還沒執行完而被略過。抓即時行情的 cron job 例外，因為 scheduler 一分鐘後就會再執行一次。
+
+Scheduler 重新啟動時（例如部署），正在執行的 cron job 會中斷，原本該在這段時間執行的 cron job 也不會補執行。錯過執行時間的 cron job 不會有通知，因為重新啟動後的 scheduler 不知道哪些 cron job 錯過了。中斷的 cron job 也可能沒有通知，因為 scheduler 可能還沒記 ERROR 就停止了。
+
 抓即時行情的 cron job（MKT-R1）執行的 management command 跟其他 cron job 不同，啟動之後一直執行到 14:00 才結束。週一到週五 09:00 到 13:59，scheduler 每分鐘檢查這個 command 有沒有在執行，沒有就啟動它，所以 scheduler 重新啟動（例如部署）或這個 command 中途結束之後，scheduler 會在一分鐘內再啟動這個 command；scheduler 停止時也結束這個 command。
 
-> 設計理由：不另外開一個 container 執行這個 command，因為 Docker 的 restart policy 只會在 process 結束時重新啟動它，不知道交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情，抓即時行情的時間就不會跟其他 cron job 一樣寫在 `scheduler/jobs.py` 裡。也不用 APScheduler 的 `max_instances`：這個做法是每分鐘照常執行這個 command，上一次還在執行就略過這一次，但 APScheduler 每略過一次就記一筆 warning，一天約 300 筆，其他 cron job 真的被略過時記下的 warning 就很難找到。完整討論見 [plan 0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
+> 設計理由：沒有採用以下做法：
+>
+> - 另外開一個 container 執行這個 command：Docker 的 restart policy 沒辦法設定交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情。抓即時行情的時間也就沒辦法跟其他 cron job 一起寫在 `scheduler/jobs.py` 裡。
+> - 跟其他 cron job 一樣，每分鐘執行一次這個 command，並用 APScheduler 的 `max_instances` 略過上一次還沒結束的情況：APScheduler 每略過一次就記一筆 WARNING，一天會多出約 300 筆不需要處理的 log。而且其他 cron job 最多執行 2 小時，這個 command 卻要一直執行到 14:00。
+>
+> 完整討論見 [plan 0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
+
+這個 command 沒有執行時間的上限，卡住時 scheduler 不會結束它，也不會通知開發者。所以它送 request 給證交所與讀取 Redis 時都設了 timeout，之後加上會等待其他服務的步驟時，也要設 timeout。寫入資料庫時沒有設，因為後端沒有任何程式會長時間鎖住行情的資料。
 
 這個 command 每次寫入股票的行情或盤中走勢的資料點時，都在記憶體裡記下這筆行情的資料時間與抓取時間，用來判斷之後抓到的行情能不能寫入（MKT-R1、MKT-R27）。這份紀錄只在同一個 process 裡有效，所以必須遵守以下限制：
 

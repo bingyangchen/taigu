@@ -1,9 +1,11 @@
 import logging
 from datetime import datetime, time, timedelta
 from datetime import timezone as stdlib_timezone
+from time import sleep
 
 import requests
 from django.utils import timezone
+from requests import RequestException
 
 from main.market import Market, ThirdPartyApi
 from main.market.models import MaterialFact, Security
@@ -13,16 +15,15 @@ logger = logging.getLogger(__name__)
 
 _MATERIAL_FACT_RETENTION = timedelta(days=30)
 _TAIWAN_TIMEZONE = stdlib_timezone(timedelta(hours=8))
+_FETCH_ATTEMPTS = 3
+_FETCH_RETRY_INTERVAL_SECONDS = 60
 
 
 def update_material_facts() -> None:
     logger.info("Start fetching material facts.")
     for market in Market.ALL:
         try:
-            rows: list[dict[str, str]] = requests.get(
-                ThirdPartyApi.material_fact[market], timeout=10
-            ).json()
-            stored_count = _store_material_facts(market, rows)
+            stored_count = _store_material_facts(market, _fetch_rows(market))
         except Exception:
             logger.exception("Failed to update the material facts of %s.", market)
         else:
@@ -32,6 +33,22 @@ def update_material_facts() -> None:
         date_time__lt=timezone.now() - _MATERIAL_FACT_RETENTION
     ).delete()
     logger.info("Deleted %d expired material facts.", deleted_count)
+
+
+def _fetch_rows(market: str) -> list[dict[str, str]]:
+    for _ in range(_FETCH_ATTEMPTS - 1):
+        try:
+            return _request_rows(market)
+        except RequestException as e:
+            logger.warning("Failed to fetch the material facts of %s: %r", market, e)
+            sleep(_FETCH_RETRY_INTERVAL_SECONDS)
+    return _request_rows(market)
+
+
+def _request_rows(market: str) -> list[dict[str, str]]:
+    response = requests.get(ThirdPartyApi.material_fact[market], timeout=10)
+    response.raise_for_status()
+    return response.json()
 
 
 def _store_material_facts(market: str, rows: list[dict[str, str]]) -> int:
@@ -67,10 +84,8 @@ def _store_material_facts(market: str, rows: list[dict[str, str]]) -> int:
                 title=row[title_key],
                 description=row["說明"],
             )
-        except (KeyError, ValueError) as e:
-            logger.error(
-                "Skipped a material fact <%s>: %s %s", type(e).__name__, e, row
-            )
+        except (KeyError, ValueError):
+            logger.exception("Skipped a material fact: %s", row)
             continue
 
         key = (security_id, fact.date_time)

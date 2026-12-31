@@ -2,12 +2,16 @@ import logging
 import subprocess
 from threading import Lock
 
+from apscheduler.events import EVENT_JOB_MAX_INSTANCES, EVENT_JOB_MISSED, JobEvent
 from apscheduler.schedulers.base import BaseScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 logger = logging.getLogger(__name__)
 
 _STOP_TIMEOUT_SECONDS = 5
+# update_securities takes the longest, over an hour, when the security table is empty:
+# it waits 1.5 seconds after fetching the business of each of about 2,400 securities.
+_COMMAND_TIMEOUT_SECONDS = 2 * 60 * 60
 
 
 def _run_management_command(command: str) -> None:
@@ -15,9 +19,29 @@ def _run_management_command(command: str) -> None:
         subprocess.run(  # noqa: S603
             ["python", "manage.py", command],  # noqa: S607
             check=True,
+            timeout=_COMMAND_TIMEOUT_SECONDS,
         )
     except subprocess.CalledProcessError as error:
-        logger.error("%s exited with code %d", command, error.returncode)
+        _log_failure(command, error.returncode)
+    except subprocess.TimeoutExpired:
+        _get_job_logger(command).error(
+            "Killed after running for %d s", _COMMAND_TIMEOUT_SECONDS
+        )
+
+
+def _log_failure(command: str, return_code: int) -> None:
+    _get_job_logger(command).error("Exited with code %d", return_code)
+
+
+def _log_skipped_run(event: JobEvent) -> None:
+    # The next check of a long-running command is only a minute away.
+    if event.job_id in _JOB_NAMES:
+        _get_job_logger(event.job_id).error("Skipped a run")
+
+
+def _get_job_logger(name: str) -> logging.Logger:
+    # An error notification has the name of the logger, but not the values in the log.
+    return logger.getChild(name)
 
 
 class _LongRunningCommand:
@@ -36,7 +60,7 @@ class _LongRunningCommand:
                 if return_code is None:
                     return
                 if return_code != 0:
-                    logger.error("%s exited with code %d", self._command, return_code)
+                    _log_failure(self._command, return_code)
             self._process = subprocess.Popen(  # noqa: S603
                 ["python", "manage.py", self._command]  # noqa: S607
             )
@@ -73,6 +97,7 @@ _JOBS = (
     ("cleanup_expired_refresh_tokens", "30 3 * * *", "cleanup_expired_refresh_tokens"),
     ("reconcile_due_billing_profiles", "40 3 * * *", "reconcile_due_billing_profiles"),
 )
+_JOB_NAMES = frozenset(name for name, _, _ in _JOBS)
 
 
 def add_jobs(scheduler: BaseScheduler) -> None:
@@ -85,14 +110,17 @@ def add_jobs(scheduler: BaseScheduler) -> None:
             _run_management_command,
             CronTrigger.from_crontab(crontab),
             args=[command],
+            id=name,
             name=name,
         )
     for name, crontab, long_running_command in _LONG_RUNNING_JOBS:
         scheduler.add_job(
             long_running_command.ensure_running,
             CronTrigger.from_crontab(crontab),
+            id=name,
             name=name,
         )
+    scheduler.add_listener(_log_skipped_run, EVENT_JOB_MISSED | EVENT_JOB_MAX_INSTANCES)
 
 
 def stop_long_running_commands() -> None:

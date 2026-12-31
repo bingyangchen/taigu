@@ -57,7 +57,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 讓開發者在有新的問題回報時收到通知，並在後台依網頁與 PWA 分開看活躍人數。
 
 1. 問題回報通知：後端收到新的問題回報時通知開發者，並讓每則問題回報有自己的網址。開發者在討論 plan 0003 與 0004 時已經決定下面這些事：
-   - 後端收到每則新的問題回報時，都在背景透過 Telegram bot 送一次通知給開發者，失敗時只記 log。
+   - 後端收到每則新的問題回報時，都在背景透過 Telegram bot 送一次通知給開發者，失敗時只記 log。用送 ERROR log 的那個 bot，並送到另一個 topic。
    - Telegram 的通知裡有回報內容的前 100 個字、使用者的 email、平台，以及這則回報在後台的連結。
    - 每則問題回報的網址是 `/admin/issue-reports/<id>`，頁面只顯示這則問題回報，用的是問題回報列表的同一種卡片，而且預設展開。
    - 隱私權政策要寫明 Telegram 會收到通知裡的這些資料。
@@ -119,14 +119,11 @@ Prod 的主機或資料庫故障時，資料救得回來。每天的備份已經
 
 ### Prod 出問題時的通知
 
-Prod 出問題時，開發者會收到通知，不必等使用者回報。這些通知可以跟[後台](#後台)的「問題回報通知」用同一個 Telegram bot。
+Prod 出問題時，開發者會收到通知，不必等使用者回報。後端記 ERROR log 時已經會用 Telegram 通知開發者，但有些問題不會有 ERROR log。
 
-- 後端只把 cron job 失敗的訊息記在 log 裡，所以 `update_securities` 在 2026 年 12 月有三個晚上被 OOM killer 結束，都沒有人發現。有些 cron job 只有一部分失敗時，exit code 仍然是 0，例如查詢某位使用者的定期扣款失敗，或抓不到其中一個市場的重大消息。
+- EC2 故障，或 `api-server`、`reverse-proxy`、`scheduler` 的 container 停止時，沒有人會收到通知。
 
-  目標：Cron job 失敗時通知開發者，只有一部分失敗時也要通知。
-- API 停止回應，或是一直回 500 時，沒有人會收到通知。
-
-  目標：開發者在幾分鐘內收到通知。
+  目標：EC2 以外的服務定時檢查後端是否正常，不正常時在幾分鐘內通知開發者。
 - 每天的資料庫備份停止執行或失敗時，也沒有人會收到通知。
 
   目標：超過一天沒有新的備份時通知開發者。
@@ -181,6 +178,11 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - 儀表板的圓餅圖沒有畫出市值太小的持股（占目前市值的比例小於 5/360，約 1.4%），只在它們的位置留下空白，使用者也看不到它們的 tooltip，跟 HOLD-R9 不同。原因是區塊之間的間隔是 5 度，而 ECharts 會把角度小於間隔的區塊畫成 0 度。
 
   目標：把占目前市值的比例小於 2% 的持股合成一個叫「其他」的區塊，固定放在圓餅圖的最後。如果「其他」的比例也小於 5/360，ECharts 畫不出來，前端不用另外處理。這會改到 HOLD-R9。
+- 前端更新 access token 時，後端會同時換掉 refresh token。如果瀏覽器沒有收到新的 refresh token，例如使用者剛好重新整理頁面或手機斷線，之後就會再送出舊的 refresh token，後端便照 ACCT-R6 結束這次登入。使用者要重新登入，還沒存的內容也會不見。
+
+  目標：瀏覽器沒有收到新的 refresh token 時，使用者維持登入。這會改到 ACCT-R6 與它的設計理由。
+  - 做法：後端記下每個 refresh token 取代了哪一個。收到舊的 refresh token 時，如果取代它的新 refresh token 還沒有用過，後端就作廢這個新的，再發一個給瀏覽器。其他情況仍然結束這次登入。
+  - 代價：有人偷用剛被換掉的 refresh token 時，後端現在會馬上結束這次登入。照上面的做法改了之後，後端要等使用者的瀏覽器下次更新 access token，才會結束這次登入。
 - 使用者在帳號綁定頁更換綁定的 Google 帳號時，可能看不出更換的結果：
   - 後端已經完成更換，前端卻沒有收到回應時（例如連線中斷），畫面顯示更換失敗。這個瀏覽器原本的登入狀態其實已經失效，使用者之後會被登出，再用原本的 Google 帳號登入時，後端會建立一個新的空帳號（見 ACCT-R2、ACCT-R11）。
   - 更換失敗的提示只出現在 5 秒後就消失的 toast。
@@ -311,9 +313,9 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - Gunicorn 沒有開啟 `preload_app`，每個 worker 各自載入一份程式碼。實測開啟之後，api-server 用的記憶體從 184 MB 降到 131 MB。
 
   目標：Prod 的 worker 共用啟動時載入的程式碼。
-- Redis 只存 rate limit 的次數、行情的 cache，以及哪些股票有人在看（MKT-R26），但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
+- Redis 只存 rate limit 的次數、行情的 cache、哪些股票有人在看（MKT-R26），以及 Google 連續幾次連不上，但 Redis 不能用時，有 rate limit 的 API 都回 500。Redis 沒有回應時，每個 request 還要先等 10 秒。
 
-  目標：Redis 不能用時，後端記下 log 並放行，cache 當成沒有資料，等待的時間縮短到約 1 秒。`core/cache.py` 設定的重試沒有作用，可以順便刪掉。
+  目標：Redis 不能用時，後端記下 log 並放行，cache 當成沒有資料，等待的時間縮短到約 1 秒。
 - 後端每處理一個 request 就重新連線到 PostgreSQL。實測沿用連線之後，處理一個小的 request 從 4.4 ms 降到 0.8 ms，用的 CPU 時間也少了約七成。
 
   目標：Worker 沿用資料庫連線，並開啟 `CONN_HEALTH_CHECKS`，讓資料庫重新啟動之後的第一個 request 不會失敗。
@@ -326,7 +328,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - Cloudflare 送給瀏覽器的回應有壓縮，但 nginx 送給 Cloudflare 的回應沒有。使用者第一次在一台裝置上同步時，後端會一次回傳全部的交易紀錄。模擬 EC2 到 Cloudflare 的網路延遲，5,000 筆交易紀錄的回應原本要 1.4～2.2 秒，壓縮之後約 0.7 秒。交易紀錄少的使用者幾乎沒有差別。
 
   目標：nginx 壓縮 JSON 的回應，並在 prod 量出改善多少。
-- 後端用兩種方式連線到 Redis，要分別設定：行情的 cache 用 Django 的 `CACHES` 存取，rate limit 的次數與哪些股票有人在看則用 `core/cache.py` 的 connection pool 存取。現在兩邊都有 timeout，但 `CACHES` 到了 [plan 0031](archive/0031-viewed-stocks-first.md) 才補上，在那之前如果 Redis 沒有回應，用到 cache 的程式會一直等下去。
+- 後端用兩種方式連線到 Redis，要分別設定：行情的 cache 用 Django 的 `CACHES` 存取，其他資料則用 `core/cache.py` 的 connection pool 存取。現在兩邊都有 timeout，但 `CACHES` 到了 [plan 0031](archive/0031-viewed-stocks-first.md) 才補上，在那之前如果 Redis 沒有回應，用到 cache 的程式會一直等下去。
 
   目標：行情的 cache 也改用同一個 connection pool，並刪掉 `CACHES`，讓 Redis 的連線設定只剩一份。適合跟前面「Redis 不能用時」的那一項一起做。
 
@@ -450,9 +452,9 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - 另一台裝置已經移除的自選股，或已經刪除的交易紀錄、現金股利紀錄、買賣計畫、手續費折讓，在這台裝置上再移除、編輯或刪除時，後端回 500。把不存在的證券代號加入自選股時也一樣。
 
   目標：移除自選股時當作成功，其他情況回應找不到這筆資料。前端收到 404 時會換到 404 頁面，所以要等[介面回饋與導覽修正](#介面回饋與導覽修正)裡「後端回 404 時」那一項完成，或跟它一起做。
-- 後端如果從盤中開始一直抓不到即時行情，到 14:00 停止抓行情時都沒有恢復，15:00 仍會把最後一次抓到的價格與指數存成今天的收盤價與收盤指數（MKT-R8）。這會影響所有股票與兩個大盤指數，但 log 只有抓取失敗的 warning，沒有寫出當天存下的資料是錯的，開發者很難發現。
+- 後端如果從盤中開始一直抓不到即時行情，到 14:00 停止抓行情時都沒有恢復，15:00 仍會把最後一次抓到的價格與指數存成今天的收盤價與收盤指數（MKT-R8）。這會影響所有股票與兩個大盤指數。開發者會收到通知，但在改正資料之前，使用者看到的收盤價與收盤指數可能是錯的。
 
-  目標：後端不會把收盤前抓到的價格與指數當成收盤價與收盤指數，開發者也能從 log 看出哪一天的資料需要改正。
+  目標：後端不會把收盤前抓到的價格與指數當成收盤價與收盤指數。
 - 證交所回報一檔股票或一個大盤指數的行情卻沒有昨收價時，後端把整個價格記成漲跌。
 
   目標：沒有昨收價時不記漲跌。
@@ -549,6 +551,21 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 ### 統一 API 錯誤回應的欄位
 
 後端回應錯誤時，`market/` 底下的 API 把錯誤訊息放在 `error` 欄位，其他 API 放在 `message` 欄位。目標是都放在 `message`。
+
+### 整理後端 Django App 之間的依賴
+
+讓 `api-server/main/core/` 只放共用的底層程式，不依賴其他 Django app，並減少其他 Django app 之間的互相依賴。這些問題目前沒有造成 bug。
+
+- `core` 和 `account` 互相依賴，因為 `core` 的以下檔案都 import 了 `account` 的 `User`：
+  - `core/decorators/auth.py`：裡面的 `require_login` 與 `require_superuser` 屬於登入功能，應該搬到 `account`。
+  - `core/decorators/rate_limit.py`：只用到使用者的 ID 與有沒有登入，不需要 import `User`。
+  - `core/data_change.py`：屬於 `DataChangeLog` 的功能，應該和它一起搬出 `core`。
+- `core` 裡的 `DataChangeLog` 是一個完整的功能，有自己的 table、讀寫的程式，以及每天刪除舊紀錄的 cron job，目前只用來同步交易紀錄。整個功能應該搬到 `trade_record`，或自成一個 Django app。搬 model 需要 migration，而且要保留 table 裡既有的資料。
+- `main/env.py` 與 `main/origins.py` 不在 `core` 裡，測試卻放在 `main/core/tests/unit/`。測試應該搬出 `core`，跟這兩個檔案放在一起。
+- 其他 Django app 之間也有互相依賴的情況，要先評估值不值得改，再決定做法：
+  - `billing` 計算用量時，要讀 `trade_record`、`cash_dividend`、`trade_plan` 與 `favorite` 的資料。這四個 app 也要呼叫 `billing`，檢查用量有沒有超過上限。
+  - 證券改名時，`market` 要替用到這檔證券的每一筆交易紀錄各寫一筆 `DataChangeLog`，所以依賴 `trade_record`。`trade_record` 也依賴 `market` 的 `Security`。
+  - `account` 要替開發用的測試帳號建立資料，所以依賴大部分的 Django app。這些 app 大多也依賴 `account` 的 `User`。
 
 ### 後端效能分析工具
 

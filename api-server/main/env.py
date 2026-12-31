@@ -1,8 +1,14 @@
 import os
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    StringConstraints,
+    model_validator,
+)
 
 
 class Env(StrEnum):
@@ -22,6 +28,7 @@ class LogLevel(StrEnum):
 # missing variable.
 _NonEmptyStr = Annotated[str, StringConstraints(min_length=1)]
 _OptionalStr = Annotated[str | None, BeforeValidator(lambda value: value or None)]
+_OptionalInt = Annotated[int | None, BeforeValidator(lambda value: value or None)]
 
 
 class EnvironmentVariableManager(BaseModel):
@@ -53,6 +60,22 @@ class EnvironmentVariableManager(BaseModel):
     SQL_LOG: bool
 
     TUNNEL_HOST: _OptionalStr = None
+    TELEGRAM_BOT_TOKEN: _OptionalStr = None
+    TELEGRAM_CHAT_ID: _OptionalStr = None
+    TELEGRAM_ERROR_TOPIC_ID: _OptionalInt = None
+
+    @model_validator(mode="after")
+    def _require_telegram_in_prod(self) -> Self:
+        if self.ENV == Env.PROD and not (
+            self.TELEGRAM_BOT_TOKEN
+            and self.TELEGRAM_CHAT_ID
+            and self.TELEGRAM_ERROR_TOPIC_ID
+        ):
+            raise ValueError(
+                "TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, and TELEGRAM_ERROR_TOPIC_ID are "
+                "required in prod"
+            )
+        return self
 
 
 env = EnvironmentVariableManager.model_validate(os.environ)

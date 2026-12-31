@@ -1,6 +1,7 @@
 import json
 import logging
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import timedelta
 from functools import partial, wraps
 from http import HTTPStatus
@@ -20,6 +21,7 @@ from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
 from google_auth_oauthlib import flow as google_oauth_flow
 from pydantic import BaseModel
+from redis import RedisError
 
 from main.account import OAuthOrganization
 from main.account.cookies import (
@@ -43,6 +45,7 @@ from main.billing.services.entitlements import (
     ensure_billing_profile,
     serialize_account_subscription,
 )
+from main.core.cache import get_redis_connection
 from main.core.decorators.auth import require_login
 from main.core.decorators.rate_limit import rate_limit
 from main.core.text import NotTextError, TextTooLongError, clean_text
@@ -73,6 +76,10 @@ GOOGLE_REQUEST_TIMEOUT_SECONDS = 10
 GOOGLE_LOGIN_FAILED_MESSAGE = "登入失敗，請重新登入。"
 GOOGLE_BINDING_FAILED_MESSAGE = "更換綁定的帳號失敗，請再試一次。"
 OPEN_SESSION_LAST_LOGIN_UPDATE_INTERVAL = timedelta(minutes=5)
+
+_GOOGLE_FAILURE_COUNT_KEY = "google_failure_count"
+_GOOGLE_FAILURE_COUNT_TTL = timedelta(days=1)
+_GOOGLE_FAILURES_BEFORE_ERROR = 3
 
 
 class TokenVerificationResult(BaseModel):
@@ -128,12 +135,32 @@ def _verify_with_code_flow(
         )
     # TransportError subclasses GoogleAuthError, so it must be caught first.
     except (requests.RequestException, google_auth_exceptions.TransportError) as e:
-        logger.warning("Failed to reach Google: %s", e)
+        _log_google_failure(e)
         raise GoogleAuthorizationError(status=HTTPStatus.BAD_GATEWAY) from e
     except (google_auth_exceptions.GoogleAuthError, ValueError) as e:
-        logger.warning("Failed to verify the ID token from Google: %s", e)
+        # The token comes straight from Google, so no user can cause this.
+        logger.exception("Failed to verify the ID token from Google")
         raise GoogleAuthorizationError(status=HTTPStatus.BAD_REQUEST) from e
+    # The count only sets a log level, so a login works without Redis.
+    with suppress(RedisError):
+        get_redis_connection().delete(_GOOGLE_FAILURE_COUNT_KEY)
     return TokenVerificationResult.model_validate(verified_result)
+
+
+def _log_google_failure(error: Exception) -> None:
+    failure_count = 1
+    with suppress(RedisError):
+        redis = get_redis_connection()
+        failure_count = redis.incr(_GOOGLE_FAILURE_COUNT_KEY)
+        redis.expire(_GOOGLE_FAILURE_COUNT_KEY, _GOOGLE_FAILURE_COUNT_TTL)
+    logger.log(
+        logging.ERROR
+        if failure_count >= _GOOGLE_FAILURES_BEFORE_ERROR
+        else logging.WARNING,
+        "Failed to reach Google, %d times in a row",
+        failure_count,
+        exc_info=error,
+    )
 
 
 def _require_google_authorization(failure_message: str) -> Callable:

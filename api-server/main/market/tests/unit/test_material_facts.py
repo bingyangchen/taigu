@@ -1,4 +1,6 @@
+from collections.abc import Sequence
 from datetime import datetime, time, timedelta
+from itertools import chain, repeat
 from unittest.mock import Mock, patch
 
 import pytest
@@ -10,6 +12,12 @@ from main.market.models import MaterialFact, Security
 from main.market.services.material_facts import update_material_facts
 from main.market.tests.helpers import TAIPEI, call_view
 from main.stock_memo.views import list_company_info
+
+_TIMEOUT = requests.ReadTimeout("TWSE is slow")
+_SERVER_ERROR = Mock(
+    raise_for_status=Mock(side_effect=requests.HTTPError("503 Server Error")),
+    json=Mock(return_value=[]),
+)
 
 
 @pytest.mark.django_db
@@ -55,16 +63,31 @@ def _make_otc_material_fact(title: str) -> dict[str, str]:
 
 
 def _fetch_material_facts(
-    tse_rows: list[dict] | Exception, otc_rows: list[dict]
+    tse_rows: list[dict] | Exception,
+    otc_rows: list[dict],
+    tse_failures: Sequence[Mock | Exception] = (),
 ) -> None:
+    tse_replies = chain(
+        tse_failures,
+        repeat(
+            tse_rows
+            if isinstance(tse_rows, Exception)
+            else Mock(json=Mock(return_value=tse_rows))
+        ),
+    )
+
     def get(url: str, **_kwargs: object) -> Mock:
         if url == ThirdPartyApi.material_fact[Market.OTC]:
             return Mock(json=Mock(return_value=otc_rows))
-        if isinstance(tse_rows, Exception):
-            raise tse_rows
-        return Mock(json=Mock(return_value=tse_rows))
+        reply = next(tse_replies)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
-    with patch("requests.get", side_effect=get):
+    with (
+        patch("requests.get", side_effect=get),
+        patch("main.market.services.material_facts.sleep"),
+    ):
         update_material_facts()
 
 
@@ -124,6 +147,44 @@ class TestUpdateMaterialFactsInDatabase:
         )
 
         assert _get_listed_fact_titles("6488") == ["新的重大消息"]
+
+    @pytest.mark.parametrize(
+        ("failures", "titles", "levels"),
+        [
+            ([_TIMEOUT, _SERVER_ERROR], ["新的重大消息"], ["WARNING", "WARNING"]),
+            ([_TIMEOUT, _SERVER_ERROR, _TIMEOUT], [], ["WARNING", "WARNING", "ERROR"]),
+        ],
+    )
+    def test_logs_an_error_only_when_every_attempt_fails(
+        self,
+        caplog: pytest.LogCaptureFixture,
+        failures: list[Mock | Exception],
+        titles: list[str],
+        levels: list[str],
+    ) -> None:
+        fact = _make_material_fact(Market.TSE, "2330", "新的重大消息", _an_hour_ago())
+
+        _fetch_material_facts([fact], [], failures)
+
+        assert list(MaterialFact.objects.values_list("title", flat=True)) == titles
+        assert [
+            record.levelname for record in caplog.records if record.levelname != "INFO"
+        ] == levels
+
+    def test_a_malformed_fact_logs_its_exception_and_the_others_are_stored(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        malformed = _make_material_fact(Market.TSE, "2330", "壞掉的", _an_hour_ago())
+        del malformed["說明"]
+
+        _fetch_material_facts([malformed], [_make_otc_material_fact("新的重大消息")])
+
+        assert _get_listed_fact_titles("6488") == ["新的重大消息"]
+        assert [
+            (record.levelname, record.exc_info[0])
+            for record in caplog.records
+            if record.exc_info
+        ] == [("ERROR", KeyError)]
 
     @pytest.mark.scenario("STOCK-R12.4")
     def test_skips_facts_of_securities_not_in_the_table(self) -> None:

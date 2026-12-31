@@ -282,6 +282,7 @@ class TestCorrectSecuritiesHistory:
         _mock_localdate: Mock,
         _mock_sleep: Mock,
         otc_response: Mock | Exception,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         """
         Without the closes of one market, its securities look as if they had not
@@ -306,6 +307,7 @@ class TestCorrectSecuritiesHistory:
             ("6488", _MONDAY, 375.0, 0),
             ("6488", _TUESDAY, 376.0, 1761566),
         ]
+        assert not [r for r in caplog.records if r.levelname == "ERROR"]
 
     @patch("requests.get")
     def test_retries_a_date_whose_request_failed(

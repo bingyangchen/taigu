@@ -4,8 +4,6 @@ import redis
 from django.conf import settings
 from django.core.cache import cache
 from pydantic import BaseModel
-from redis.backoff import ExponentialBackoff
-from redis.retry import Retry
 
 from main.env import env
 
@@ -20,11 +18,11 @@ redis_connection_pool = redis.ConnectionPool(
     socket_connect_timeout=settings.REDIS_TIMEOUT_SECONDS,
     socket_timeout=settings.REDIS_TIMEOUT_SECONDS,
 )
-redis_retry_policy = Retry(backoff=ExponentialBackoff(), retries=5)
 
 
 def get_redis_connection() -> redis.Redis:
-    return redis.Redis(retry=redis_retry_policy).from_pool(redis_connection_pool)
+    # A client made with from_pool closes the shared pool when it is deleted.
+    return redis.Redis(connection_pool=redis_connection_pool)
 
 
 class BaseCacheManager[T: BaseModel]:

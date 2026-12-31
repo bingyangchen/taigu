@@ -94,13 +94,15 @@ def ecpay_return(request: HttpRequest) -> HttpResponse:
     try:
         result = parse_aio_payment_result(request.POST.dict(), config)
     except Exception:
+        # Anyone can cause this error and those of the two callbacks below. They still
+        # are errors, because the backend may be rejecting real payments.
         logger.exception("Invalid ECPay ReturnURL payload")
         return HttpResponse("1|OK", content_type="text/plain")
 
     try:
         record_payment_result(result, expected_merchant_id=config.merchant_id)
     except SubscriptionPayment.DoesNotExist:
-        logger.error("Unknown ECPay MerchantTradeNo: %s", result.merchant_trade_no)
+        logger.exception("Unknown ECPay MerchantTradeNo: %s", result.merchant_trade_no)
         return HttpResponse("1|OK", content_type="text/plain")
     except Exception:
         # ECPay sends the callback again within the day (BILL-R14).

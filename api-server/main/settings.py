@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 
+from main.core.log_handler import enable_error_notifications
 from main.env import Env, env
 from main.origins import (
     get_allowed_hosts,
@@ -13,6 +14,7 @@ logging.basicConfig(
     level=env.LOG_LEVEL,
     format="%(asctime)s \033[1m[%(levelname)s]\033[0m\t%(name)s::%(filename)s:%(lineno)d\n%(message)s\n",
 )
+enable_error_notifications(logging.getLogger())
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = env.SECRET_KEY

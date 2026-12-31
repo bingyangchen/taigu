@@ -54,6 +54,7 @@ SUPERSEDED_PAYMENT_FAILURE_MESSAGE = "Payment checkout was replaced"
 _PAYMENT_DATE_TOLERANCE = timedelta(minutes=5)
 _UNPAID_CHECKOUT_QUERY_WINDOW = timedelta(days=7)
 _UNPAID_CHECKOUT_QUERY_LIMIT_PER_USER = 3
+_ECPAY_OUTAGE_TOLERANCE = timedelta(days=3)
 _PROVIDER_REQUEST_ID_MAX_LENGTH = SubscriptionPayment._meta.get_field(
     "provider_request_id"
 ).max_length
@@ -108,16 +109,16 @@ def reconcile_due_billing_profiles(*, now: datetime | None = None) -> int:
     today_start = timezone.localtime(now).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
-    awaiting_profile_ids = list(
+    awaiting_profiles = list(
         BillingProfile.objects.filter(
             plan=Plan.STANDARD,
             subscription_status=SubscriptionStatus.ACTIVE,
             cancel_at_period_end=False,
             current_period_ends_at__lt=today_start,
-        ).values_list("pk", flat=True)
+        ).values_list("pk", "current_period_ends_at")
     )
     settled_renewal_count = 0
-    for profile_id in awaiting_profile_ids:
+    for profile_id, period_ended_at in awaiting_profiles:
         try:
             _settle_renewal(profile_id, now=now)
         except EcpayApiError as error:
@@ -126,6 +127,7 @@ def reconcile_due_billing_profiles(*, now: datetime | None = None) -> int:
                 error,
                 "Failed to settle the renewal of billing profile %s",
                 profile_id,
+                is_overdue=now - period_ended_at > _ECPAY_OUTAGE_TOLERANCE,
             )
             continue
         except Exception:
@@ -218,6 +220,11 @@ def _settle_renewal(profile_id: int, *, now: datetime) -> None:
     unrecorded_charge = _query_unrecorded_charge(initial_payment, client=ecpay_client)
     if unrecorded_charge is not None:
         _record_period_charge(initial_payment, unrecorded_charge)
+        logger.error(
+            "Recorded a renewal charge of billing profile %s that no ECPay callback "
+            "had recorded",
+            profile_id,
+        )
         return
 
     ecpay_client.cancel_aio_periodic_order(
@@ -297,6 +304,7 @@ def _terminate_extra_provider_subscription(payment_id: uuid.UUID) -> bool:
             error,
             "Failed to terminate the ECPay periodic order %s",
             payment.provider_subscription_id,
+            is_overdue=timezone.now() - payment.paid_at > _ECPAY_OUTAGE_TOLERANCE,
         )
         return False
 
@@ -403,6 +411,13 @@ def reconcile_unpaid_checkouts(*, now: datetime | None = None) -> int:
         except Exception:
             logger.exception(
                 "Failed to record the ECPay trade %s", payment.provider_request_id
+            )
+            continue
+        if result.outcome is EcpayPaymentOutcome.PAID:
+            logger.error(
+                "Recorded the payment of the ECPay trade %s that no ECPay callback had "
+                "recorded",
+                payment.provider_request_id,
             )
     return answered_count
 

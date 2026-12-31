@@ -455,7 +455,11 @@ class TestRenewalSettlement:
 
     @pytest.mark.scenario("BILL-R22.3")
     def test_unnotified_charge_extends_period(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+        self,
+        user: User,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
         ecpay.add_charge("S1", gwsr="1002", process_date="2026/10/20 01:00:00")
@@ -473,6 +477,7 @@ class TestRenewalSettlement:
             ).provider_transaction_id
             == "1002"
         )
+        assert _get_subscription_log_levels(caplog) == ["ERROR"]
 
     @pytest.mark.scenario("BILL-R22.4")
     def test_query_timeout_keeps_waiting_until_next_run(
@@ -493,6 +498,22 @@ class TestRenewalSettlement:
         reconcile_due_billing_profiles()
 
         assert ecpay.queried_trade_nos == ["S1", "S1"]
+
+    def test_renewal_unsettled_for_three_days_logs_an_error(
+        self,
+        user: User,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 9, 20, 10, 0))
+        ecpay.trade_no_to_query_error["S1"] = requests.Timeout()
+
+        for day in (21, 22, 23, 24):
+            freeze_time(monkeypatch, _taipei_time(2026, 10, day, 3, 40))
+            reconcile_due_billing_profiles()
+
+        assert _get_subscription_log_levels(caplog) == ["WARNING"] * 3 + ["ERROR"]
 
     @pytest.mark.scenario("BILL-R22.5")
     def test_failed_termination_keeps_waiting(
@@ -876,6 +897,29 @@ class TestPaymentWhileAutoRenewing:
         call_command("reconcile_due_billing_profiles", stdout=StringIO())
 
         assert ecpay.terminated_trade_nos == ["S2", "S2"]
+
+    def test_termination_pending_for_three_days_logs_an_error(
+        self,
+        user: User,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        _subscribe(user, ecpay, monkeypatch, paid_at=_taipei_time(2026, 10, 21, 10, 0))
+        ecpay.termination_error = requests.Timeout()
+        _pay(
+            user,
+            monkeypatch,
+            paid_at=_taipei_time(2026, 10, 21, 10, 5),
+            interval=BillingInterval.YEAR,
+            trade_no="S2",
+        )
+        caplog.clear()
+
+        for day in (22, 23, 24, 25):
+            _run_daily_processing(monkeypatch, _taipei_time(2026, 10, day, 3, 40))
+
+        assert _get_subscription_log_levels(caplog) == ["WARNING"] * 3 + ["ERROR"]
 
     @pytest.mark.scenario("BILL-R27.3")
     def test_retry_stops_once_ecpay_reports_order_terminated(
@@ -1266,7 +1310,11 @@ def _create_checkout_at(
 class TestUnpaidCheckoutQuery:
     @pytest.mark.scenario("BILL-R29.1")
     def test_paid_checkout_the_backend_missed_starts_subscription(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+        self,
+        user: User,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         create_trialing_profile(user, trial_ends_at=_taipei_time(2026, 11, 15, 10, 0))
         payment = _create_checkout_at(
@@ -1284,6 +1332,7 @@ class TestUnpaidCheckoutQuery:
         assert profile.subscription_status == SubscriptionStatus.ACTIVE
         assert profile.initial_payment_id == payment.pk
         assert profile.current_period_ends_at == _taipei_time(2026, 11, 21, 10, 0)
+        assert _get_subscription_log_levels(caplog) == ["ERROR"]
 
     @pytest.mark.scenario("BILL-R29.2")
     def test_paid_checkout_found_while_another_payment_renews(
@@ -1318,7 +1367,11 @@ class TestUnpaidCheckoutQuery:
 
     @pytest.mark.scenario("BILL-R29.3")
     def test_opened_but_unpaid_checkout_stays_unpaid(
-        self, user: User, ecpay: FakeEcpay, monkeypatch: pytest.MonkeyPatch
+        self,
+        user: User,
+        ecpay: FakeEcpay,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
     ) -> None:
         create_trialing_profile(user, trial_ends_at=_taipei_time(2026, 11, 15, 10, 0))
         payment = _create_checkout_at(
@@ -1330,6 +1383,7 @@ class TestUnpaidCheckoutQuery:
 
         payment.refresh_from_db()
         assert ecpay.trade_info_queried_trade_nos == [payment.provider_request_id]
+        assert _get_subscription_log_levels(caplog) == []
         assert payment.status == PaymentStatus.EXPIRED
         assert _get_profile(user).subscription_status == SubscriptionStatus.TRIALING
 

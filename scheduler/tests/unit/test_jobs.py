@@ -5,9 +5,15 @@ from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
+from apscheduler.events import EVENT_JOB_MAX_INSTANCES, EVENT_JOB_MISSED, JobEvent
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.base import BaseTrigger
-from jobs import _LongRunningCommand, _run_management_command, add_jobs
+from jobs import (
+    _COMMAND_TIMEOUT_SECONDS,
+    _LongRunningCommand,
+    _run_management_command,
+    add_jobs,
+)
 
 _TAIPEI = ZoneInfo("Asia/Taipei")
 
@@ -49,8 +55,48 @@ def test_logs_the_exit_code_of_a_command_that_fails(
     _run_management_command("update_securities")
 
     assert caplog.record_tuples == [
-        ("jobs", logging.ERROR, "update_securities exited with code 1")
+        ("jobs.update_securities", logging.ERROR, "Exited with code 1")
     ]
+
+
+@patch("jobs.subprocess.run")
+def test_logs_a_command_killed_for_running_too_long(
+    run: Mock, caplog: pytest.LogCaptureFixture
+) -> None:
+    run.side_effect = subprocess.TimeoutExpired("python", _COMMAND_TIMEOUT_SECONDS)
+
+    _run_management_command("update_securities")
+
+    assert run.call_args.kwargs["timeout"] == _COMMAND_TIMEOUT_SECONDS
+    assert caplog.record_tuples == [
+        ("jobs.update_securities", logging.ERROR, "Killed after running for 7200 s")
+    ]
+
+
+@pytest.mark.parametrize("code", [EVENT_JOB_MISSED, EVENT_JOB_MAX_INSTANCES])
+@pytest.mark.parametrize(
+    ("job_id", "errors"),
+    [
+        ("update_securities", [("jobs.update_securities", "Skipped a run")]),
+        ("fetch_realtime_quotes", []),
+    ],
+)
+def test_logs_a_skipped_run(
+    caplog: pytest.LogCaptureFixture,
+    code: int,
+    job_id: str,
+    errors: list[tuple[str, str]],
+) -> None:
+    scheduler = BackgroundScheduler()
+    add_jobs(scheduler)
+
+    scheduler._dispatch_event(JobEvent(code, job_id, "default"))
+
+    assert [
+        (record.name, record.getMessage())
+        for record in caplog.records
+        if record.levelno == logging.ERROR
+    ] == errors
 
 
 def _make_process(return_code: int | None) -> Mock:
