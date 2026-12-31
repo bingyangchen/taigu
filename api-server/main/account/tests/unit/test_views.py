@@ -517,7 +517,6 @@ class TestGoogleLoginView:
         token_error: Exception | None,
         status: int,
     ) -> None:
-        """Redis only counts the failures, to choose the level of their log."""
         monkeypatch.setattr(
             "main.account.views.get_redis_connection", lambda: Redis(port=1)
         )

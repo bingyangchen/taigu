@@ -307,7 +307,6 @@ class TestCorrectSecuritiesHistory:
             ("6488", _MONDAY, 375.0, 0),
             ("6488", _TUESDAY, 376.0, 1761566),
         ]
-        # The command lists the dates left at the end.
         assert not [r for r in caplog.records if r.levelname == "ERROR"]
 
     @patch("requests.get")

@@ -19,10 +19,7 @@ _SOURCE_DIRECTORY = Path(__file__).resolve().parents[2]
 def enable_error_notifications(
     source: logging.Logger, *, in_background: bool = True
 ) -> None:
-    """
-    Works only in prod, because tests and development log errors on purpose. See
-    docs/specs/architecture/logging.md.
-    """
+    """See docs/specs/architecture/logging.md."""
     if env.ENV == Env.PROD:
         source.addHandler(ErrorNotificationHandler(in_background=in_background))
 
@@ -71,7 +68,6 @@ class ErrorNotificationHandler(logging.Handler):
         try:
             notification.send(text, notification.Kind.ERROR)
         except notification.NotificationError as e:
-            # Otherwise the same error would stay unsent for the next hour.
             with self.lock:
                 self._key_to_last_notification.pop(key, None)
             logger.warning("Failed to send an error notification: %s", e)
@@ -84,7 +80,6 @@ def _should_notify(record: logging.LogRecord) -> bool:
     # What a worker logs when Gunicorn's master stops it.
     if record.exc_info and record.exc_info[0] is SystemExit:
         return False
-    # Without an exception, it is a 5xx that a view returned on purpose.
     return record.name != "django.request" or bool(record.exc_info)
 
 
@@ -102,7 +97,6 @@ def _make_error_key(record: logging.LogRecord) -> _ErrorKey:
 def _make_notification(record: logging.LogRecord, repeat_count: int) -> str:
     message = _get_message(record)
     if (request := getattr(record, "request", None)) is not None:
-        # The route, because the path can hold a user's data.
         route = request.resolver_match.route if request.resolver_match else "?"
         message = f"Unhandled exception in {request.method} /{route}"
     exception_name = _get_exception_name(record)

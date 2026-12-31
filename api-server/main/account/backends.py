@@ -23,7 +23,5 @@ def _get_user(token: str) -> User | None:
         )
         # TODO: read from cache
         return User.objects.get(pk=claims["id"], is_active=True)
-    # Not every exception. Otherwise a logged-in user would look logged out while the
-    # database is down, and no ERROR would be logged.
     except (jwt.InvalidTokenError, User.DoesNotExist):
         return None

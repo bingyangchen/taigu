@@ -137,7 +137,6 @@ class TestBaseCacheManager:
 
 
 def test_a_deleted_client_leaves_the_shared_connections_open() -> None:
-    """Otherwise the request after a Google login has to connect to Redis again."""
     client = get_redis_connection()
     connection_id = client.client_id()
 

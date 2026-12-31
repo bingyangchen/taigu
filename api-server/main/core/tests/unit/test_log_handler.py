@@ -103,7 +103,6 @@ class TestErrorNotificationHandler:
     def test_the_same_message_of_another_logger_is_another_error(
         self, sent_texts: list[str]
     ) -> None:
-        """The scheduler has a logger for each job, but one place that logs."""
         for job in ("update_securities", "update_material_facts"):
             _logger.getChild(job).error("Exited with code %d", 1)
 
@@ -120,7 +119,6 @@ class TestErrorNotificationHandler:
     def test_the_end_of_a_worker_that_hangs_is_not_sent(
         self, sent_texts: list[str]
     ) -> None:
-        """Every worker is a new process, so each of them would send one."""
         try:
             sys.exit(1)
         except SystemExit:
@@ -142,7 +140,6 @@ class TestErrorNotificationHandler:
     def test_a_number_in_the_message_does_not_make_another_error(
         self, sent_texts: list[str]
     ) -> None:
-        """Gunicorn writes the pid into it, so a crash loop would send no end."""
         for pid in (399, 400):
             message = f"Worker (pid:{pid}) was sent SIGKILL! Perhaps out of memory?"
             _logger.error(message)
@@ -249,7 +246,6 @@ class TestRequestErrors:
     def test_the_same_exception_on_another_route_is_the_same_error(
         self, sent_texts: list[str]
     ) -> None:
-        """An outage of Redis fails almost every route at the same place."""
         client = Client(raise_request_exception=False)
         client.get("/raises/Alice/")
         client.get("/raises-too/Alice/")
@@ -263,7 +259,6 @@ class TestRequestErrors:
         assert sent_texts == []
 
     def test_a_wrong_host_is_not_sent(self, sent_texts: list[str]) -> None:
-        """Anyone on the internet can send one."""
         response = Client().get("/returns-502/", headers={"host": "evil.example"})
 
         assert response.status_code == 400

@@ -78,7 +78,6 @@ def test_logs_a_command_killed_for_running_too_long(
     ("job_id", "errors"),
     [
         ("update_securities", [("jobs.update_securities", "Skipped a run")]),
-        # It is checked again a minute later.
         ("fetch_realtime_quotes", []),
     ],
 )

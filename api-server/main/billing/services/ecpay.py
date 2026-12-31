@@ -71,12 +71,6 @@ def log_ecpay_error(
     *args: object,
     is_overdue: bool = False,
 ) -> None:
-    """
-    Only an EcpayUnavailableError has a cause that goes away without anyone acting,
-    unless it has kept the work from being done for so long that the work is overdue.
-    Every other error comes from how the backend calls ECPay or reads its answer, so
-    the same calls keep failing until someone fixes it.
-    """
     is_temporary = isinstance(error, EcpayUnavailableError) and not is_overdue
     level = logging.WARNING if is_temporary else logging.ERROR
     logger.log(level, message, *args, exc_info=error)
