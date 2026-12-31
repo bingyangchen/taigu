@@ -16,6 +16,7 @@ flowchart LR
     scheduler("scheduler<br/>APScheduler") --> db
     scheduler --> redis
   end
+  scheduler --> b2[("Backblaze B2<br/>資料庫備份")]
 ```
 
 ### Dev 環境
@@ -46,6 +47,7 @@ Dev 環境的每個服務都是本機的 container，前端與後端都在 `loca
 | 文件 | 內容 |
 | --- | --- |
 | [deployment.md](architecture/deployment.md) | Prod 的主機、前端與後端的部署、不相容的 API 修改、merge 前的檢查、cron job 與回補資料 |
+| [backup.md](architecture/backup.md) | 資料庫備份的流程、存放的地方、加密與保留期間，以及沒有新的備份時怎麼通知開發者 |
 | [dev-environment.md](architecture/dev-environment.md) | 從其他裝置連到 dev 環境、dev 的 OAuth client、測試帳號登入 |
 | [login.md](architecture/login.md) | 登入 cookie、access token 與 CSRF token、確認登入狀態、清除帳號資料、Google 授權、後台的權限檢查 |
 | [usage-limits.md](architecture/usage-limits.md) | Rate limit、使用者能存多少資料、回傳大量資料的 endpoint |

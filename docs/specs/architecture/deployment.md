@@ -112,7 +112,7 @@ flowchart TD
   older -->|否| checkout
   subgraph steps["部署步驟"]
     checkout("把 repo 切到這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
-    pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
+    pending -->|是| backup("備份資料庫") --> migrate("執行 migration")
     pending -->|否| migrate
     migrate --> restart("重啟 container") --> running{"api-server 與 scheduler 都正常執行？"}
   end
@@ -127,6 +127,7 @@ flowchart TD
 圖上沒畫出來的規則：
 
 - 部署流程把既有的 `api-server` container 的 image tag 當成目前部署的 commit，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有既有的 `api-server` container 時（例如 EC2 剛架設好時），部署流程照常部署，失敗時只回報部署失敗。
+- 「備份資料庫」執行 `back_up_database`，把備份存到 Backblaze B2（見 [backup.md](backup.md)）。Backblaze B2 故障時，有 migration 的部署會失敗，要等 Backblaze B2 恢復之後再部署。
 - 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。
 - 圖上的「api-server 與 scheduler 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
 - GitHub Actions 觸發的部署與開發者在 EC2 上手動執行的部署共用一個鎖，同一時間只有一個部署在執行。
