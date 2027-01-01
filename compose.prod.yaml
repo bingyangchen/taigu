@@ -103,6 +103,31 @@ services:
       options:
         max-size: "2m"
         max-file: "1"
+  backup:
+    image: ${DOCKER_USERNAME}/backup:${IMAGE_TAG}
+    command: ["bash", "schedule.sh"]
+    # Not in .env, which api-server, scheduler, and db read whole.
+    env_file: .env.backup
+    environment:
+      - PGHOST=db
+      - PGUSER=${DB_USER}
+      - PGPASSWORD=${DB_PASSWORD}
+      - PGDATABASE=${DB_NAME}
+    # Without an init process, schedule.sh would be PID 1 and ignore SIGTERM.
+    init: true
+    # "限制備份使用的資源" in docs/specs/architecture/backup.md
+    cpus: 0.25
+    mem_limit: 128m
+    memswap_limit: 128m
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "2m"
+        max-file: "1"
 
 volumes:
   redis_data:

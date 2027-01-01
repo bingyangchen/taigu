@@ -6,12 +6,19 @@
 flowchart LR
   repo("GitHub 上的 repo") --> pages("Cloudflare Pages<br/>Build 前端並提供網頁")
   repo --> actions("GitHub Actions<br/>Push 到 main 時 build image 並部署")
+  repo --> builds("Workers Builds<br/>部署檢查備份的 Worker")
   actions --> hub("Docker Hub")
   actions -->|SSM Run Command| ec2("AWS EC2")
   hub --> ec2
 ```
 
-前端在 Cloudflare Pages build 完就自動上線（設定見 frontend-build.md 的「Cloudflare Pages 專案的設定」），後端（`api-server` 與 scheduler 的 container）則要等 GitHub Actions build 完 image 之後才部署（見「後端的自動部署」），所以前端與後端的新版本不會同時上線，修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。
+各個部分的上線方式如下：
+
+- 前端：Cloudflare Pages build 完就自動上線，設定見 frontend-build.md 的「Cloudflare Pages 專案的設定」。
+- 後端的 container（`api-server` 與 `scheduler`）與 `backup` container：GitHub Actions build 完 image 之後才部署，流程見「後端的自動部署」。
+- 檢查備份的 Cloudflare Worker：由 Workers Builds 部署，設定見 [backup.md](backup.md) 的「沒有新的備份時通知開發者」。
+
+前端與後端的新版本不會同時上線，所以修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。
 
 部署時先執行 migration 再重啟 container。部署失敗時，container 會回到上一個部署的 commit，但 migration 不會倒回，舊版後端就會用新的資料庫結構執行。所以修改資料庫時，也要讓舊版後端能正常運作。唯一的例外是新版後端也會拒絕的資料，例如超過新字數上限的文字，舊版後端儲存這種資料時可以失敗。
 
@@ -38,10 +45,10 @@ flowchart LR
 
 兩個常數不一樣，就表示後端還在支援舊版前端。
 
-> 設計理由：不相容的修改要分成三個 PR，因為把其中兩步放在同一個 PR 會有以下問題：
+> 設計理由：不相容的修改要分成三個 PR，否則會有一段時間，使用者正在用的前端跟後端不相容。
 >
-> - 前兩步放在一起：前端比後端早上線，中間有一兩分鐘是新版前端呼叫舊版後端，這段時間新的用法還不存在。改成後端部署成功之後才上線前端，可以避免這個問題，但是後端部署失敗時，前端就不能上線；revert 時也會有一兩分鐘是新版前端呼叫舊版後端。
-> - 後兩步放在一起：新版前端上線一兩分鐘之後，後端就開始拒絕舊版前端，還沒換頁的使用者儲存時都會失敗。Revert 時也會有一兩分鐘是舊版前端呼叫已經刪掉舊用法的後端。
+> - 前兩步放在同一個 PR：前端比後端早上線，中間有一兩分鐘是新版前端呼叫舊版後端，這段時間新的用法還不存在。改成後端部署成功之後才上線前端，可以避免這個問題，但是後端部署失敗時，前端就不能上線；revert 時也會有一兩分鐘是新版前端呼叫舊版後端。
+> - 後兩步放在同一個 PR：新版前端上線一兩分鐘之後，後端就開始拒絕舊版前端，還沒換頁的使用者儲存時都會失敗。Revert 時也會有一兩分鐘是舊版前端呼叫已經刪掉舊用法的後端。
 >
 > 完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
@@ -55,7 +62,7 @@ flowchart LR
 
 前端把 API 版本號放在 `Accept` header 的參數，例如 `Accept: application/json; version=1`。每個送給後端的 request 都要帶。
 
-> 設計理由：API 版本號放在 `Accept`，因為其他做法有以下問題：
+> 設計理由：API 版本號放在 `Accept`，版本號加一時就不用換網址，讀取資料時瀏覽器也不會多送 preflight。其他做法都只做得到其中一點。
 >
 > - 寫在網址裡，例如 `/api/v2/`：版本號每加一次，連沒有修改的 endpoint 也要換網址。只對特定網址生效的設定，也要涵蓋每個版本號的網址，例如 `reverse-proxy/nginx.conf` 替 `google-login` 與 `refresh-token` 另外設定的 rate limit。
 > - 用自訂的 header：prod 的前端與後端不同網域，所以瀏覽器在讀取資料之前也要先送 preflight，每個網址都多一次往返。
@@ -86,10 +93,10 @@ Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 
 
 GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/deploy-backend.yaml`）的規則如下：
 
-- Push 到 `main`，而且改到影響後端的檔案時，GitHub Actions build image 並部署這個 commit。
-- Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署。
+- Push 到 `main`，而且改到影響後端或 `backup` container 的檔案時，GitHub Actions build image 並部署這個 commit。
+- Push 只改到其他檔案時，GitHub Actions 不 build image 也不部署。
 - 開發者在 `main` 上手動觸發這個 workflow 時，不管 `main` 最新的 commit 改到哪些檔案，GitHub Actions 都會 build 這個 commit 並交給 EC2 部署。
-- 這個 workflow 不在 `main` 以外的分支執行。
+- 這個 workflow 只在 `main` 分支執行。
 
 > 設計理由：手動觸發這個 workflow 時不能指定 commit，因為要回到舊版時，開發者 revert 有問題的 PR，讓 `main` 與 prod 維持同一個版本；只把 prod 換回舊版的話，`main` 上有問題的修改會在下一次 merge 時再部署出去。急著回到舊版、等不及 build 時，開發者在 EC2 上手動部署。完整討論見 [0025](../../plans/archive/0025-backend-auto-deploy.md)。
 
@@ -112,7 +119,7 @@ flowchart TD
   older -->|否| checkout
   subgraph steps["部署步驟"]
     checkout("把 repo 切到這個 commit") --> pull("Pull image") --> pending{"有還沒套用的 migration？"}
-    pending -->|是| backup("用 pg_dump 備份資料庫") --> migrate("執行 migration")
+    pending -->|是| backup("備份資料庫") --> migrate("執行 migration")
     pending -->|否| migrate
     migrate --> restart("重啟 container") --> running{"api-server 與 scheduler 都正常執行？"}
   end
@@ -127,24 +134,29 @@ flowchart TD
 圖上沒畫出來的規則：
 
 - 部署流程把既有的 `api-server` container 的 image tag 當成目前部署的 commit，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有既有的 `api-server` container 時（例如 EC2 剛架設好時），部署流程照常部署，失敗時只回報部署失敗。
+- 「備份資料庫」用 `backup` container 把備份存到 Backblaze B2（見 [backup.md](backup.md)）。Backblaze B2 故障時，有 migration 的部署會失敗，要等它恢復之後再部署。
 - 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。
 - 圖上的「api-server 與 scheduler 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
 - GitHub Actions 觸發的部署與開發者在 EC2 上手動執行的部署共用一個鎖，同一時間只有一個部署在執行。
 - 在 EC2 上手動部署時不跳過比目前部署的 commit 早 merge 進 `main` 的 commit，所以開發者指定這樣的 commit，就能手動回到那個版本，但 migration 一樣不倒回。「上線順序與 Migration」只要求資料庫的修改讓上一個部署的 commit 正常運作，所以要回到比上一個部署的 commit 更早 merge 進 `main` 的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
 - 盤中部署時，重啟 container 的期間使用者的 request 會失敗，scheduler 也不會更新即時行情。
 
-> 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，沒有採用以下做法：
+> 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，因為用 SSH 連進 EC2 的話，要把 SSH port 開給 GitHub-hosted runner，也要在 GitHub 存長期有效的 SSH key。其他做法也各有缺點。
 >
-> - SSH 連進 EC2：EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key。
-> - 在 EC2 上跑 self-hosted runner：跑在這個 runner 上的 job 就在 prod 的 EC2 上執行，不用任何 credential 就能操作 EC2。別人從 fork 開的 PR 也會觸發 workflow，而且 PR 可以改 workflow，讓 job 跑在這個 runner 上，PR 裡的程式碼就會在 prod 的 EC2 上執行。GitHub 提供的 runner 則是每個 job 都在用完就丟掉的 VM 上執行，從 fork 開的 PR 也拿不到部署用的 credential。
-> - 讓 EC2 自己定時檢查新版本（例如 Watchtower）：不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。
-> - AWS CodeDeploy：要多一個放 revision 的 S3 bucket 與 EC2 上的 agent，而且「比目前部署的 commit 早 merge 進 `main` 時跳過」這條規則與 migration 前的備份，仍然要自己寫成 hook 腳本。
+> - 在 EC2 上跑 self-hosted runner：別人從 fork 開 PR 時，可以改 workflow，讓 job 跑在這個 runner 上，PR 裡的程式碼就會在 prod 的 EC2 上執行。
+> - 讓 EC2 自己定時檢查新版本：部署失敗不會出現在 GitHub 上。用 Watchtower 的話，也不會在換 container 之前執行 migration。
+> - AWS CodeDeploy：要在 EC2 上多裝一個 agent，而且「比目前部署的 commit 早 merge 進 `main` 時跳過」這條規則與 migration 前的備份，仍然要自己寫成 hook 腳本。
 >
 > 完整討論見 [0025](../../plans/archive/0025-backend-auto-deploy.md)。
 
 SSM 送達指令與執行指令的時限加起來，要比 workflow 的部署 job 的時限短，也要比這個 job 用 OIDC 取得的 AWS credential 的有效時間（1 小時）短，job 才讀得到部署的結果。
 
-部署流程要到「重啟 container」這一步才把 container 換成要部署的 commit，所以 SSM 在這之前中止部署腳本時，prod 仍然執行上一個部署的 commit。從這一步開始的步驟（包含 rollback）都有時限，SSM 的執行時限要比等鎖的時間、一般部署在這一步之前花的時間，以及這些時限加起來長，否則 SSM 可能在 rollback 完成之前中止部署腳本。
+部署流程要到「重啟 container」這一步才把 container 換成要部署的 commit，所以 SSM 在這之前中止部署腳本時，prod 仍然執行上一個部署的 commit。從這一步開始的步驟（包含 rollback）都有時限。SSM 的執行時限要比以下時間加起來長，否則 SSM 可能在 rollback 完成之前中止部署腳本：
+
+- 等鎖的時間。
+- 備份的時限。
+- 一般部署時，「重啟 container」之前的其他步驟花的時間。
+- 從「重啟 container」開始，每個步驟的時限。
 
 ### 部署的權限
 
@@ -183,12 +195,11 @@ Scheduler 重新啟動時（例如部署），正在執行的 cron job 會中斷
 
 抓即時行情的 cron job（MKT-R1）執行的 management command 跟其他 cron job 不同，啟動之後一直執行到 14:00 才結束。週一到週五 09:00 到 13:59，scheduler 每分鐘檢查這個 command 有沒有在執行，沒有就啟動它，所以 scheduler 重新啟動（例如部署）或這個 command 中途結束之後，scheduler 會在一分鐘內再啟動這個 command；scheduler 停止時也結束這個 command。
 
-> 設計理由：沒有採用以下做法：
+> 設計理由：由 scheduler 檢查並啟動這個 command，抓即時行情的時間就能跟其他 cron job 一樣寫在 `scheduler/jobs.py` 裡。另外開一個 container 執行的話，要靠 Docker 的 restart policy 重新啟動這個 command，而 restart policy 沒辦法設定交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情。
 >
-> - 另外開一個 container 執行這個 command：Docker 的 restart policy 沒辦法設定交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情。抓即時行情的時間也就沒辦法跟其他 cron job 一起寫在 `scheduler/jobs.py` 裡。
-> - 跟其他 cron job 一樣，每分鐘執行一次這個 command，並用 APScheduler 的 `max_instances` 略過上一次還沒結束的情況：APScheduler 每略過一次就記一筆 WARNING，一天會多出約 300 筆不需要處理的 log。而且其他 cron job 最多執行 2 小時，這個 command 卻要一直執行到 14:00。
+> 沒有讓 scheduler 每分鐘直接執行這個 command，因為上一次還沒結束時，APScheduler 會略過這一次，並記一筆 WARNING，一天會多出約 300 筆不需要處理的 log。
 >
-> 完整討論見 [plan 0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
+> 完整討論見 [0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
 
 這個 command 沒有執行時間的上限，卡住時 scheduler 不會結束它，也不會通知開發者。所以它送 request 給證交所與讀取 Redis 時都設了 timeout，之後加上會等待其他服務的步驟時，也要設 timeout。寫入資料庫時沒有設，因為後端沒有任何程式會長時間鎖住行情的資料。
 

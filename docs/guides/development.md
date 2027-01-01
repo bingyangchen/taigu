@@ -8,6 +8,8 @@
 | `frontend/` | The React web app, which Cloudflare Pages builds and serves |
 | `scheduler/` | The APScheduler process that runs api-server management commands on a schedule |
 | `reverse-proxy/` | The Nginx configs for dev and prod |
+| `backup/` | The container that backs up the production database, and the script that restores a backup |
+| `backup-monitor/` | The Cloudflare Worker that notifies the developers when no new backup arrives |
 | `design/` | Interactive drafts of screens, served at `/design/` in dev |
 | `docs/` | The specs (`docs/specs/`), plans and roadmap (`docs/plans/`), and the development and operations guides (`docs/guides/`) |
 | `tests/manual/` | The steps of the spec scenarios that need a manual check |
@@ -114,7 +116,7 @@
 
 ## Validation
 
-Run `make test` to check spelling, that the backend accepts the frontend's API version, formatting, lint (including the GitHub Actions workflows and the shell scripts), frontend types, backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change. CI also builds the frontend, which `make test` does not.
+`make test` runs the tests, linters, and other checks of the whole repo in Docker. CI runs most of them again on a pull request that is not a draft, and also builds the frontend for production, which `make test` does not.
 
 To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
 
@@ -123,7 +125,7 @@ make test ONLY=pytest,vitest
 make test SKIP=eslint,prettier
 ```
 
-The checks are `codespell`, `api-versions`, `ruff`, `prettier`, `stylelint`, `tsc`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
+`CHECKS` in `scripts/dev/test.sh` lists the names of the checks, and `make test` prints them when you give it a name that does not exist.
 
 `make test` goes through the checks one at a time and prints one line for each:
 
@@ -178,7 +180,20 @@ When you upgrade Ruff, also change its version in the `lint-python` job in `.git
 
 When you upgrade ESLint or one of its plugins, read the changelog for rules that the new version deprecates and that `frontend/eslint.config.js` still uses. ESLint prints no warning for them, so no check catches them.
 
+### Backup Monitor
+
+- **Step 2-1:** Run this from the repo root to add or upgrade a dependency. It only updates `package.json` and the lock file:
+
+  ```bash
+  docker run --rm -v "$PWD/backup-monitor:/app" -w /app node:22.14.0-slim \
+    npm install {DEPENDENCY}@{VERSION} --save-dev --save-exact --package-lock-only
+  ```
+
+- **Step 2-2:** When you upgrade `wrangler`, check whether the override of `ws` in `package.json` is still needed ("沒有新的備份時通知開發者" in [`backup.md`](../specs/architecture/backup.md)).
+
 ## Environment Variable Management
+
+A variable that only the `backup` container uses goes into `example.env.backup` and `.env.backup` instead, and if it is required, into the check at the start of `main` in `backup/schedule.sh`. For any other variable:
 
 - **Step 1:** Add the variable, without a value, to `example.env`.
 - **Step 2:** Add the variable, with its value, to `.env`.

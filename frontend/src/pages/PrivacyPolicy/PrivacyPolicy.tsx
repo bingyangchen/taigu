@@ -13,7 +13,7 @@ export default function PrivacyPolicy() {
       />
       <LegalPageHeader className={styles.page_header} title="隱私權政策" />
       <div className={styles.body}>
-        <div className={styles.effective_date}>最後更新日期：2026/12/24</div>
+        <div className={styles.effective_date}>最後更新日期：2027/01/01</div>
         <h2>適用範圍</h2>
         <p>
           本隱私權政策適用於您在 Taigu
@@ -51,6 +51,10 @@ export default function PrivacyPolicy() {
         <h2>個人資料之保存期間</h2>
         <p>
           本網站保存您使用本網站的日期與方式的紀錄，以及您送出的問題回報，直到您的帳號刪除為止。
+        </p>
+        <p>
+          本網站會定期備份資料庫，每份備份保留約 15
+          天後自動刪除。您的帳號刪除之後，備份中的帳號資料也會隨著備份到期而刪除。
         </p>
         <p>本網站的主機會在連線紀錄中暫時保存 IP 位址，較舊的紀錄會被新的紀錄取代。</p>
         <p>

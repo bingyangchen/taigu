@@ -23,6 +23,7 @@ on:
       - "PRODUCT.md"
       - "README.md"
       - "aws/**"
+      - "backup-monitor/**"
       - "compose.dev.yaml"
       - "design/**"
       - "docs/**"

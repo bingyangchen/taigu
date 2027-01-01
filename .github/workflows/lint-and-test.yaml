@@ -38,10 +38,12 @@ jobs:
             backend:
               - 'api-server/**'
               - 'scheduler/**'
+              - 'backup/**'
               - 'compose.dev.yaml'
               - '.github/workflows/lint-and-test.yaml'
             frontend:
               - 'frontend/**'
+              - 'backup-monitor/**'
               - '.github/workflows/lint-and-test.yaml'
             python:
               - 'api-server/**'
@@ -208,6 +210,8 @@ jobs:
         run: docker run --rm taigu-frontend-tests npm run build
       - name: Run Vitest
         run: docker run --rm taigu-frontend-tests npm test -- --run
+      - name: Check the backup monitor
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo/backup-monitor taigu-frontend-tests npm run check
 
   backend-unit-tests:
     name: Backend unit tests
@@ -270,3 +274,7 @@ jobs:
         run: docker build --target final --build-arg DOCKER_USERNAME -t taigu-scheduler-tests scheduler
       - name: Run the scheduler's pytest
         run: docker run --rm -v "$PWD/scheduler:/scheduler:ro" -w /scheduler taigu-scheduler-tests pytest
+      - name: Build the backup image for testing
+        run: docker build --target final -t taigu-backup-tests backup
+      - name: Run the backup tests
+        run: docker run --rm -v "$PWD/backup:/app:ro" taigu-backup-tests bash tests/run.sh

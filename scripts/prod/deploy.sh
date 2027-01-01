@@ -16,9 +16,9 @@ set -euo pipefail
 exec 2>&1
 
 readonly COMPOSE_FILE="compose.prod.yaml"
-# Keep the lock wait, a normal run, and the limits of the steps from the container restart
-# on, rollback included, under the SSM document's timeoutSeconds. See "後端的自動部署" in
-# docs/specs/architecture/deployment.md.
+# Keep the lock wait, the time limit of a backup, a normal run, and the limits of the steps from
+# the container restart on, rollback included, under the SSM document's timeoutSeconds. See
+# "後端的自動部署" in docs/specs/architecture/deployment.md.
 readonly LOCK_WAIT_SECONDS=600
 # The api-server healthcheck in compose.prod.yaml marks it unhealthy within about 75 seconds.
 # `up` applies this limit to each of its waits separately, once per level of depends_on and
@@ -30,8 +30,6 @@ readonly SCHEDULER_SETTLE_SECONDS=30
 readonly HEALTH_CHECK_ATTEMPTS=10
 readonly HEALTH_CHECK_TIMEOUT_SECONDS=5
 readonly HEALTH_CHECK_INTERVAL_SECONDS=3
-readonly BACKUP_DIR="$HOME/deploy-backups"
-readonly BACKUPS_KEPT=3
 readonly FULL_SHA_PATTERN='^[0-9a-f]{40}$'
 
 log() {
@@ -175,18 +173,7 @@ compose_at "$target" pull --quiet
 migration_plan="$(set -e; compose_at "$target" run --rm api-server python manage.py showmigrations --plan)"
 if grep -q '^\[ \]' <<<"$migration_plan"; then
     log "==> Backing up the database"
-    mkdir -p "$BACKUP_DIR"
-    backup="$BACKUP_DIR/$(date +%Y%m%d-%H%M%S)-$target.dump"
-    compose_at "$target" exec -T db \
-        sh -c 'pg_dump --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom' \
-        >"$backup.partial"
-    mv "$backup.partial" "$backup"
-    # Names start with a timestamp, so the glob lists them oldest first.
-    backups=("$BACKUP_DIR"/*.dump)
-    if [ "${#backups[@]}" -gt "$BACKUPS_KEPT" ]; then
-        rm -f -- "${backups[@]:0:${#backups[@]}-BACKUPS_KEPT}"
-    fi
-    log "Backed up to $backup"
+    compose_at "$target" run --rm backup bash backup.sh
 fi
 
 log "==> Applying migrations"

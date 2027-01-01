@@ -1,0 +1,14 @@
+{
+  "name": "backup-monitor",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "prettier --config ../frontend/.prettierrc --check . && eslint src --max-warnings 0 && tsc && vitest run --fsModuleCache=false"
+  },
+  "devDependencies": {
+    "wrangler": "4.172.1"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
+  }
+}

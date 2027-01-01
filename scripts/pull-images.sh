@@ -10,7 +10,11 @@ check_env prod
 echo "$DOCKER_ACCESS_TOKEN" | docker login --username "$DOCKER_USERNAME" --password-stdin
 
 tag="$(set -e; resolve_prod_image_tag)"
-remote_images=("$DOCKER_USERNAME/api-server:$tag" "$DOCKER_USERNAME/scheduler:$tag")
+remote_images=(
+    "$DOCKER_USERNAME/api-server:$tag"
+    "$DOCKER_USERNAME/scheduler:$tag"
+    "$DOCKER_USERNAME/backup:$tag"
+)
 
 for image in "${remote_images[@]}"; do
     docker pull "$image"

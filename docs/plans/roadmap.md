@@ -23,7 +23,7 @@ Taigu 的綠界特店以個人申請，所以商業會計法的會計憑證保�
 - 問題回報在刪除帳號時怎麼處理。[後台](#後台)的「問題回報通知」完成的話，Telegram 上的通知怎麼處理也一起決定。
 - 後台的統計是否算進已刪除的帳號（見 ADMIN-R5）。
 - `data_change_log` 與 refresh token 怎麼處理，以及 `email` 欄位去識別化之後填什麼，因為這個欄位不能是空的，也不能重複。
-- 怎麼改寫隱私權政策的「個人資料之保存期間」。資料庫的備份裡也有已刪除帳號的資料，所以要跟[可靠的資料庫備份](#可靠的資料庫備份)的保留期間一起決定。
+- 怎麼改寫隱私權政策的「個人資料之保存期間」。資料庫的備份保留多久已經寫在裡面，不用再改。
 
 這個階段完成之前，開發者刪除帳號前要先在綠界的特店後台終止這位使用者的定期扣款。
 
@@ -89,20 +89,6 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 
 ## 問題與改善
 
-### 可靠的資料庫備份
-
-Prod 的主機或資料庫故障時，資料救得回來。每天的備份已經存到主機以外的地方，但還有這些問題：
-
-- 備份的程式是開發者手動啟動的，主機重新開機之後不會自動執行，程式也不在這個 repo 裡。
-
-  目標：主機重新開機之後備份照常執行，而且備份程式納入版本控制。
-- `docs/guides/operations.md` 的還原步驟用 `psql` 匯入 `backup.sql`，但每天的備份是 `pg_dump` 的 custom format，要用 `pg_restore` 還原，所以照著步驟做會失敗。
-
-  目標：改正步驟，並照新的步驟實際還原一次，確認備份可以用。
-- 備份沒有規定保留多久，所以使用者的帳號刪除之後，資料仍留在舊的備份裡。
-
-  目標：規定保留期間並寫進隱私權政策，過期的備份會真的刪除。
-
 ### 套件與 Base Image 的安全性更新
 
 安全性更新公布之後，prod 很快就會套用。
@@ -119,20 +105,13 @@ Prod 的主機或資料庫故障時，資料救得回來。每天的備份已經
 
 ### Prod 出問題時的通知
 
-Prod 出問題時，開發者會收到通知，不必等使用者回報。後端記 ERROR log 時已經會用 Telegram 通知開發者，但有些問題不會有 ERROR log。
-
-- EC2 故障，或 `api-server`、`reverse-proxy`、`scheduler` 的 container 停止時，沒有人會收到通知。
-
-  目標：EC2 以外的服務定時檢查後端是否正常，不正常時在幾分鐘內通知開發者。
-- 每天的資料庫備份停止執行或失敗時，也沒有人會收到通知。
-
-  目標：超過一天沒有新的備份時通知開發者。
+`api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止，或 EC2 故障時，開發者會在幾分鐘內收到通知，不必等使用者回報。現在這些 container 停止時不會有任何通知；EC2 故障時，要等 Cloudflare Worker 發現沒有新的備份，開發者才會收到通知。所以要由 EC2 以外的服務定時檢查後端是否正常。
 
 ### 保留 Prod 的 Log
 
 Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 container 都用 Docker 的 `json-file` logging driver 記 log，每個 container 最多留 2 MB。
 
-- 部署時每個 container 都會重建，而 container 一被刪掉，它的 log 也跟著消失，所以部署一完成，之前的 log 就都查不到了。Api-server 與 scheduler 是因為換成新 commit 的 image 而重建，reverse-proxy、db 與 redis 則是因為 `scripts/prod/deploy.sh` 用了 `--force-recreate`。
+- 部署時每個 container 都會重建，而 container 一被刪掉，它的 log 也跟著消失，所以部署一完成，之前的 log 就都查不到了。Api-server、scheduler 與 backup 是因為換成新 commit 的 image 而重建，reverse-proxy、db 與 redis 則是因為 `scripts/prod/deploy.sh` 用了 `--force-recreate`。
 
   目標：部署不會清掉 log。
 - 每個 container 的 log 寫滿 2 MB 之後，舊的 log 就會被蓋掉，所以 container 寫的 log 越多，能往回查的時間就越短。
@@ -195,7 +174,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
   目標：只有使用者開啟的網址不存在時，才顯示 404 頁面。
 - 從程式碼推測，前端在 Android Chrome 上不知道鍵盤是不是開著，因為 `useKeyboardViewport` 只讀 `visualViewport`，而 `frontend/src/index.tsx` 設了 `overlaysContent` 之後，`visualViewport` 不隨鍵盤改變。
 
-  目標：先在實機上確認，再讓前端在 Android Chrome 上也做到這些事：
+  目標：先在實機上確認，再讓前端在 Android Chrome 上也做到以下幾件事。
   - 鍵盤彈出時，窄版編輯頁的主要按鈕與金額摘要留在鍵盤上方，有焦點的欄位不被金額摘要蓋住。
   - 鍵盤開著時，收起沒有網路的提示（ACCT-R18）。
   - 使用者的手指碰到 bottom sheet 的頂端時，收起鍵盤。
@@ -245,7 +224,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
   目標：訪客按上一頁時，回到剛才的法律頁面或 404 頁面，並把這條規則寫進 ACCT-R3。
 - 有些行為還沒有實測。依可用空間切換版面的行為在 iOS 26.2 模擬器上的結果，見 `frontend/src/styles/tokens/_breakpoints.scss` 的註解。
 
-  目標：在這些平台上確認：
+  目標：在以下平台上實測。
   - Android Chrome：窄版 bottom sheet 的底部貼在鍵盤上方。使用者點 bottom sheet 裡的欄位時，游標出現在點的位置，頁面不跳動。
   - Android Chrome 與 Android 的 PWA：鍵盤彈出時，版面不會從寬版切換成窄版。
   - Android Chrome 與 Android 的 PWA：使用者點加號按鈕選單的「搜尋」後，搜尋頁打開時鍵盤自動彈出。
@@ -269,7 +248,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
   目標：只有訂閱仍在試用中而且已經過期時，才改成 Free。
 - 目前沒有任何一筆定期扣款跑到第二期，所以綠界從第二期開始怎麼扣款還沒有實測。如果跟程式預期的不同，每一位續訂的使用者都可能受影響。
 
-  目標：第一次有定期扣款進入第二期時，確認這些事：
+  目標：第一次有定期扣款進入第二期時，確認以下幾件事。
   - 綠界在扣款日的哪個時段扣款。如果在隔天 03:40 之後，到期處理會先判定這一期沒有扣款成功，並終止定期扣款，這時要把判定的時間往後移。
   - `PeriodReturnURL` 送來的 `TotalSuccessTimes` 是不是跟查詢的結果一樣算進第一次扣款，以及扣款編號的欄位名稱是不是 `Gwsr`。不一樣的話，後端可能忽略某一期的成功通知，要等隔天的到期處理才補記。
   - 每期的扣款日從第一次授權的日期起算，還是從結帳建立的時間（`MerchantTradeDate`）起算。如果是結帳建立的時間，而使用者在 23:59 開啟付款頁、00:01 付款，本期的結束日會跟扣款日差一天，這時要改 BILL-R14。
@@ -319,7 +298,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - 後端每處理一個 request 就重新連線到 PostgreSQL。實測沿用連線之後，處理一個小的 request 從 4.4 ms 降到 0.8 ms，用的 CPU 時間也少了約七成。
 
   目標：Worker 沿用資料庫連線，並開啟 `CONN_HEALTH_CHECKS`，讓資料庫重新啟動之後的第一個 request 不會失敗。
-- Container 沒有設定記憶體上限，所以某個 container 用掉太多記憶體時，被系統終止的可能是資料庫。
+- 除了 `backup` 以外，container 都沒有設定記憶體上限，所以某個 container 用掉太多記憶體時，被系統終止的可能是資料庫。
 
   目標：api-server 與 scheduler 有記憶體上限，超過時不會影響其他 container。
 - Nginx 在連線閒置 65 秒後就關閉連線，而 Cloudflare 最多會保留 900 秒，所以下一個 request 可能要重新連線，實測多花約 0.5 秒。
@@ -352,11 +331,11 @@ Prod 的主機與網站照公認的建議設定，其中一層出錯時，損害
 
 - Prod 主機沒有固定的重新開機時間，而作業系統的 kernel 這類更新要重新開機才會生效。
 
-  目標：主機安裝了這類更新之後，在固定的離峰時間自動重新開機。要等[可靠的資料庫備份](#可靠的資料庫備份)裡「備份的程式是開發者手動啟動的」那一項完成，否則重新開機之後就不會再備份。
+  目標：主機安裝了這類更新之後，在固定的離峰時間自動重新開機。
 - `taigu.tw` 與 `api.taigu.tw` 都沒有 HSTS，`taigu.tw` 也沒有設定 CSP 與 `frame-ancestors`。登入的 cookie 都有 `Secure`、`HttpOnly` 與 `SameSite=Strict`，所以 2026-12-23 檢查時，沒有找到攻擊者能利用的方式。
 
   目標：加上 HSTS 與 `frame-ancestors`。CSP 先用 report-only 觀察，確認不影響 Gravatar、綠界付款與圖表之後再啟用。
-- 主機、container 與備份還有其他要檢查的設定。因為這個 repo 是公開的，清單寫在開發者電腦上的 `docs/plans/secret_roadmap.md`，沒有 commit。找不到這個檔案時，先向開發者索取再動手。
+- 主機與 container 還有其他要檢查的設定。因為這個 repo 是公開的，清單寫在開發者電腦上的 `docs/plans/secret_roadmap.md`，沒有 commit。找不到這個檔案時，先向開發者索取再動手。
 
   目標：清單上的設定都符合 AWS 與 Docker 的安全建議。
 
@@ -368,6 +347,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - 換到 vCPU 比較多的機型時，gunicorn 依 CPU 數算出的 worker 數會跟著變多，要確認多出來的 worker 放得進記憶體。
 - Region 與 instance ID 寫在 `.github/workflows/deploy-backend.yaml`、`scripts/prod/allow-only-cloudflare.sh`、`aws/` 與 `docs/guides/operations.md`，要一起改。
 - 現在的 security group 也套用在另一個專案的 EC2 上（見 architecture/deployment.md 的「只接受經過 Cloudflare 的連線」），換主機之後不能刪掉。
+- `docs/guides/operations.md` 的「One-Time Setup」沒有寫怎麼安裝 `reverse-proxy` 的 TLS 憑證，也沒有寫要把 `api.taigu.tw` 的 DNS 紀錄改到新的主機，要一起補上。
 
 ### 開啟 Taigu 時減少依序送出的 Request
 
@@ -389,7 +369,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - 使用者一開啟頭像與名字頁，前端就把 email 的 MD5 送到 gravatar.com，但隱私權政策沒有提到。
 
   目標：隱私權政策寫明這件事，或改成使用者按下按鈕才查詢，這會改到 ACCT-R10。
-- 隱私權政策的保存期間只寫了使用紀錄與問題回報，沒有寫交易紀錄、付款紀錄與 Google 帳號資料保存多久。
+- 隱私權政策的「個人資料之保存期間」沒有寫交易紀錄、付款紀錄與 Google 帳號資料保存多久。
 
   目標：確認每種資料實際保存多久並寫進去，跟[帳號刪除](#帳號刪除)一起決定。
 - 歡迎頁與登入頁的 app 截圖和錄影還是舊的畫面，跟使用者登入後看到的不同。例如市場頁的截圖還有已經拿掉的標題「持股追蹤」，庫存寫「1,500 股」而不是「1.5 張」（HOLD-R10），「年化報酬率」也寫成「報酬率」。
@@ -469,7 +449,7 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
   目標：都不分大小寫。
 - 前端已經擋下的一些值，後端沒有擋下，所以不經過前端送出 request 時，後端會存下沒有意義的資料。
 
-  目標：後端也擋下這些值：
+  目標：後端也拒絕以下幾種值。
   - 0 股與帶小數的成交股數。0 股的紀錄在歷史紀錄頁會顯示成「賣出」。
   - 負的目標價，以及「買」、「賣」以外的買賣方向。
   - 帶小數的現金股利，例如 -0.5 元會存成 0 元。
@@ -547,6 +527,15 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 
 - PR 還是 draft 時，CI 不會跑，而 review 通常在這段期間進行。所以修改如果弄壞了其他地方，要等 PR 標成 ready 之後才會發現。
 - CI 不跑後端 `tests/integration/` 的測試。
+
+### 讓 CI 的 Job 名稱符合檢查的範圍
+
+從 CI 的 job 名稱就看得出它檢查哪些程式。`lint-and-test.yaml` 有兩個 job 的名稱只寫出一部分的檢查範圍：
+
+- 「Frontend tests」也檢查 `backup-monitor`，要改成「Frontend and backup monitor tests」。
+- 「Backend unit tests」也測試 scheduler 與 `backup` container，要改成「Backend, scheduler, and backup tests」。
+
+`main` 的 ruleset 用 job 名稱指定哪些檢查要通過才能 merge，所以開發者 merge 改名的 PR 之前，要先到 GitHub 把 ruleset 裡的舊名稱換成新名稱。這個 PR merge 之後，其他 open PR 都要更新分支，才能通過新名稱的檢查。
 
 ### 統一 API 錯誤回應的欄位
 
