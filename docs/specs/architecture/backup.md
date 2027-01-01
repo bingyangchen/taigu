@@ -10,17 +10,11 @@ Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它每 6 
 
 > 設計理由：用獨立的 container 備份，才能單獨限制備份使用的 CPU 與記憶體，也不會讓後端的 container 拿到 B2 的 key。由 scheduler 執行的話，這兩點都做不到；由 EC2 的 systemd timer 執行的話，systemd 的設定不會跟著部署更新。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
-備份的程式要遵守以下規則：
+每一次備份都要設定時限，否則備份卡住之後，下一次備份就不會執行。加長時限之前，開發者要確認 SSM 的執行時限仍然夠長，因為部署流程要等備份完成才能繼續（見 [deployment.md](deployment.md) 的「後端的自動部署」）。
 
-- 沒有加密的資料不能寫進磁碟，所以 `pg_dump` 的輸出要直接交給加密的程式。
-- `pg_dump` 與加密的程式都成功結束之後，才能開始上傳。邊匯出邊上傳的話，`pg_dump` 中途失敗時會留下不完整的備份。EC2 上的 key 不能刪除這份備份，檢查備份的 Cloudflare Worker 也會把它當成新的備份。
-- 匯出、加密或上傳失敗時，exit code 不能是 0，部署流程才會在執行 migration 之前停止（見 [deployment.md](deployment.md)）。
-- 輸出與錯誤訊息不能有 B2 的 key，因為部署流程執行備份時，這些內容會出現在公開的 GitHub Actions log。
-- 每一次備份都要設定時限，否則備份卡住之後，下一次備份就不會執行。加長時限之前，開發者要確認 SSM 的執行時限仍然夠長，因為部署流程要等備份完成才能繼續（見 [deployment.md](deployment.md) 的「後端的自動部署」）。
+只有 prod 正在使用的資料庫可以備份到 prod 的 bucket。如果裡面有其他資料庫的備份，檢查備份的 Cloudflare Worker 會把它當成 prod 的新備份，這樣 prod 停止備份時，開發者就不會收到通知。所以要遵守以下規則：
 
-只有 prod 正在使用的資料庫可以備份到 prod 的 bucket。如果裡面有其他資料庫的備份，檢查備份的 Cloudflare Worker 會把它當成 prod 的新備份，prod 停止備份時就不會通知開發者。所以要遵守以下規則：
-
-- Dev 環境不會自動備份。開發者在 dev 環境測試時，不能把備份存到這個 bucket。
+- 開發者在 dev 環境測試時，不能把備份存到這個 bucket。
 - 換到新的 EC2 時，要建立新的 B2 key，並刪除舊的 EC2 使用的 key，因為舊的 EC2 重新開機之後會自動繼續備份。
 
 ### 備份的頻率
@@ -44,7 +38,7 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
   - EC2 上的 key 有 `listFiles`、`readFiles` 與 `writeFiles` 權限，可以列出、下載與上傳備份，但不能刪除備份。只有備份與還原用的 container 拿得到這個 key。
   - Cloudflare Worker 的 key 只有 `listFiles` 權限，可以列出備份，但不能下載備份。
 - B2 的帳號要開啟兩步驟驗證，因為登入 B2 的人可以刪除所有的備份。
-- B2 的帳號不要綁定付款方式，並把儲存空間的費用上限設成 0 美元，才不會意外產生費用。超過免費的 10 GB 時，B2 會拒絕上傳。
+- B2 的帳號不要綁定付款方式，並把儲存空間的費用上限設成 0 美元，才不會意外產生費用。
 
 > 設計理由：選擇 B2，因為它不用綁定付款方式，代價是要多管理一個服務的帳號。其他服務各有缺點。
 >

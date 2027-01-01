@@ -185,7 +185,8 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 | EC2 傳到網際網路的流量 | 一個月增加約 2 GB | 一個月 100 GB，整個 AWS 帳號共用 |
 
 - Prod 的 EC2 從 2026-11-25 到 2027-01-01 總共只傳出 1.8 GB，所以加上備份之後仍然遠低於 100 GB。
-- B2 帳號沒有綁定付款方式，所以不會產生費用。用量超過 10 GB 時，B2 會拒絕上傳，開發者會收到沒有新備份的通知。
+- B2 帳號沒有綁定付款方式，所以不會產生費用。
+- B2 的用量超過 10 GB 時，預期 B2 會拒絕上傳，開發者會收到沒有新備份的通知。B2 的文件沒有寫沒有綁定付款方式的帳號會怎樣，所以 merge 之前要實測。
 - 有人拿到 EC2 上的 key 並上傳大量的檔案時，可能會用完 10 GB。`docs/guides/operations.md` 要寫這時怎麼處理：登入 B2 刪除這個 key 與那些檔案，再建立新的 key。
 
 ### 對 EC2 的負擔
@@ -198,6 +199,11 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 ### `backup` Container
 
 - 用 Debian 的 `age` 與 `rclone` 套件，兩個都能裝在 `postgres:16.8` 的 image 裡。
+- 備份的程式要遵守以下規則。這些規則只跟備份的程式有關，所以實作時寫成程式裡的註解，不寫進 backup.md。
+  - 沒有加密的資料不能寫進磁碟，所以 `pg_dump` 的輸出要直接交給加密的程式。
+  - `pg_dump` 與加密的程式都成功結束之後，才能開始上傳。邊匯出邊上傳的話，`pg_dump` 中途失敗時會留下不完整的備份。EC2 上的 key 不能刪除這份備份，`backup-monitor` 也會把它當成新的備份。
+  - 匯出、加密或上傳失敗時，exit code 不能是 0，部署流程才會在執行 migration 之前停止。
+  - 輸出與錯誤訊息不能有 B2 的 key，因為部署流程執行備份時，這些內容會出現在公開的 GitHub Actions log。
 - 用 `rclone` 限制上傳的速度。
 - `rclone` 用 `b2` backend，不用 B2 的 S3 相容 API，因為 S3 相容 API 還需要 `listAllBucketNames` 權限。
 - 還原的程式從 stdin 讀取私鑰，不從參數或環境變數讀取，否則私鑰會留在 shell 的歷史紀錄或 container 的設定裡。用 Debian 的 `age` 1.1.1 實測，可以用 Bash 的 process substitution 把 stdin 傳給 `age`，不用寫成檔案。
@@ -228,6 +234,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 - 用相同的檔名上傳另一份備份之後，還原的程式仍然可以用 EC2 上的 key 還原先上傳的那一份。
 - Lifecycle rule 從備份隱藏的時候開始計算刪除的時間。測試時把 lifecycle rule 設成上傳 1 天之後隱藏，隱藏 2 天之後刪除，備份應該會在第 3 到 5 天之間刪除。
 - 「Caps & Alerts」的儲存空間費用上限可以設成 0 美元，而且設定之後仍然可以上傳。
+- 測試檔案的總用量達到 10 GB 之後，B2 會拒絕新的上傳，但既有的檔案仍然可以列出與下載。
 - `backup-monitor` 可以用 Worker 的 key（只有 `listFiles` 權限）列出備份，但不能下載備份。
 - `backup-monitor` 可以把通知送到指定的 topic。
 
