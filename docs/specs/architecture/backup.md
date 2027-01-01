@@ -13,22 +13,27 @@ flowchart LR
 
 Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它用 `pg_dump` 匯出整個資料庫，加密之後上傳到 Cloudflare R2（以下簡稱 R2）。每一份都是完整的備份，還原時只需要其中一份。
 
-`backup` container 的 image 以 `db` 使用的 PostgreSQL image 為基礎，升級 PostgreSQL 時，兩邊要一起改，因為 `pg_dump` 不能匯出比自己新的 PostgreSQL，比較新的 `pg_dump` 匯出的備份，也不保證能還原到舊版的 PostgreSQL。
+`backup` container 的 image 以 `db` 使用的 PostgreSQL image 為基礎，所以升級 PostgreSQL 時，兩邊要一起改。`pg_dump` 不能匯出比自己新的 PostgreSQL，而比較新的 `pg_dump` 匯出的備份，不保證能還原到舊版的 PostgreSQL。
 
-> 設計理由：由獨立的 container 執行備份，不由 scheduler 執行，因為 Docker 是以 container 為單位限制 CPU 與記憶體，備份跟其他 cron job 在同一個 container 時，不能只限制備份。獨立的 container 也讓後端的 image 不用安裝 `pg_dump`，後端的 container 不用拿到 R2 的 key。用 EC2 的 systemd timer 執行的話，systemd 的設定不會跟著部署更新。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+> 設計理由：由獨立的 container 執行備份，沒有採用以下做法：
+>
+> - 由 scheduler 執行：Docker 以 container 為單位限制 CPU 與記憶體，所以備份跟其他 cron job 在同一個 container 時，不能只限制備份。後端的 image 還要多裝 `pg_dump`，後端的 container 也會拿到 R2 的 key。
+> - 由 EC2 的 systemd timer 執行：systemd 的設定不會跟著部署更新。
+>
+> 完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 備份的程式要遵守以下規則：
 
 - 沒有加密的資料不能寫進磁碟，所以 `pg_dump` 的輸出要直接交給加密的程式。
 - `pg_dump` 與加密的程式都成功結束之後，才能開始上傳。邊匯出邊上傳的話，`pg_dump` 中途失敗時會留下不完整的備份，而 R2 的 bucket lock 會讓這份備份在到期之前都不能刪除。
 - 匯出、加密或上傳失敗時，exit code 不能是 0，部署流程才會在執行 migration 之前停止（見 [deployment.md](deployment.md)）。
-- 每一次備份都要有時限，卡住時才不會讓之後的備份都沒有執行。
+- 每一次備份的時限要短於 30 分鐘。沒有時限的話，備份卡住之後，下一次備份就不會執行；時限太長的話，備份還沒完成，開發者就會收到沒有新備份的通知（見「沒有新的備份時通知開發者」）。
 
 Dev 環境不會定時備份。開發者在 dev 環境測試備份時，要用另外的 bucket 與 key，否則 dev 的備份會混進 prod 的備份，prod 沒有新的備份時，開發者也不會收到通知。
 
 ### 備份的頻率
 
-`backup` container 在每天的 02:30、08:30、14:30 與 20:30 備份，避開抓即時行情的時間，也避開其他 cron job 開始執行的時間。一份備份約 17 MB，保留 30 天總共約 2 GB。改變頻率或保留期間時，全部的備份要放得進 R2 免費的 10 GB，並留下資料成長的空間。
+`backup` container 在台灣時間每天的 02:30、08:30、14:30 與 20:30 備份，避開抓即時行情的時間，也避開其他 cron job 開始執行的時間。一份備份約 17 MB，保留 30 天總共約 2 GB。改變頻率或保留期間時，全部的備份要放得進 R2 免費的 10 GB，並留下資料成長的空間。
 
 > 設計理由：沒有採用以下做法：
 >
@@ -50,14 +55,15 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 
 備份存在 R2 的 private bucket。Bucket 與 key 不是由 repo 裡的檔案設定，建立的步驟寫在 [`docs/guides/operations.md`](../../guides/operations.md)，設定時要符合以下規則：
 
-- 用 bucket lock 鎖住所有備份 29 天，有人入侵 EC2 時，才不能用 EC2 上的 key 刪除或覆蓋備份。
-- 只有 `backup` container 拿得到 key。Key 的權限是「Object Read & Write」，而且只能用在這個 bucket。這是 R2 能上傳檔案的最小權限，所以拿到 key 的人也能下載備份，備份要加密才不會洩漏使用者的資料。
+- 用 bucket lock 把每一份備份鎖住 29 天，防止入侵 EC2 的人用 EC2 上的 key 刪除或覆蓋備份。
+- Key 的權限設成「Object Read & Write」，而且只能用在這個 bucket。這是 R2 能上傳檔案的最小權限，但是也能下載備份，所以備份一定要加密。
+- 只有 `backup` container 拿得到這個 key。
 - 在 Cloudflare 設定 budget alert，開始產生費用時用 email 通知開發者，因為 R2 超過 10 GB 就會收費，而且不能設定用量的上限。
 
 > 設計理由：選擇 R2，因為前端與 DNS 已經在用 Cloudflare，不用再多依賴一個服務。沒有採用以下服務：
 >
 > - Backblaze B2：不用綁定付款方式，也能建立只能上傳的 key，但是要多管理一個服務的帳號。R2 的備份有加密與 bucket lock，所以 key 多了讀取的權限也沒有關係。
-> - Amazon S3：只有帳號建立之後的前 12 個月有免費額度，而且備份跟 EC2 在同一個 AWS 帳號裡，AWS 帳號出問題時，資料庫與備份會一起遺失。
+> - Amazon S3：要收費，而且備份跟 EC2 在同一個 AWS 帳號裡，AWS 帳號出問題時，資料庫與備份會一起遺失。
 > - GitHub 的 private repo：Git 會保留每一份刪掉的檔案，所以過期的備份不會真的刪除，GitHub 的文件也說明 Git 不是備份工具。
 >
 > 完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
@@ -70,26 +76,34 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 
 ## 保留期間
 
-每一份備份保留 30 天，到期之後由 bucket 的 lifecycle rule 自動刪除，不用另外寫程式刪除。已經刪除的帳號在備份裡的資料，也會跟著備份一起刪除。
+每一份備份保留 30 天，到期之後由 bucket 的 lifecycle rule 自動刪除，不用另外寫程式刪除。已經刪除的帳號在備份裡的資料，也會跟著備份一起刪除。為了讓過期的備份真的刪除，要遵守以下規則：
 
 - 隱私權政策也寫了 30 天，所以改變保留期間時，要一起改 lifecycle rule、bucket lock 的天數與隱私權政策。
 - Bucket lock 的天數要比 lifecycle rule 的天數少，因為 lifecycle rule 不能刪除還鎖著的備份。
 - 不要在 R2 以外的地方長期保存備份，因為 lifecycle rule 不會刪除那些備份。
 - 為了練習還原或查資料而下載的備份，以及從備份還原出來的資料庫，用完之後都要刪除。
 
-> 設計理由：執行 migration 之前的備份也存到 R2。沒有存在 EC2 上並只留最近幾份，因為依份數刪除的話，不能保證備份在 30 天之後刪除。都存到 R2，也只需要維護一種備份與一種還原的步驟。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+> 設計理由：執行 migration 之前的備份也存到 R2，這樣只需要維護一種備份與一種還原的步驟。原本的做法是存在 EC2 上，並刪除最近 3 份以外的備份，這樣不能保證備份在 30 天之後刪除。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 ## 沒有新的備份時通知開發者
 
-每次定時備份的 30 分鐘之後，Cloudflare Worker 檢查 R2 上最新的備份。最新的備份超過 6 小時，或 R2 上沒有任何備份時，Worker 用後端的 Telegram bot 通知開發者，並送到專用的 topic。在新的備份出現之前，Worker 每次檢查都會通知。
+每次定時備份開始的 30 分鐘之後，Cloudflare Worker 檢查 R2 上最新的備份。遇到以下任一種情況，Worker 就用後端的 Telegram bot 通知開發者，並送到專用的 topic：
+
+- 最新的備份是 6 小時以前上傳的。
+- R2 上沒有任何備份。
+- Worker 讀取 R2 失敗。
+
+在問題解決之前，Worker 每次檢查都會通知。
 
 不管是備份失敗、`backup` container 停止，還是 EC2 故障，結果都是沒有新的備份，所以 `backup` container 失敗時只要記 log，不用自己通知開發者。
+
+部署會重建 container，所以在備份的時間部署時，那一次備份會中斷，之後也不會補執行。開發者收到通知之後，要手動備份一次。
 
 Worker 自己停止時，沒有任何程式會通知開發者。
 
 > 設計理由：由 EC2 以外的程式檢查，因為 EC2 故障時，EC2 上的程式不能送出通知。沒有採用以下做法：
 >
-> - Healthchecks.io 這類接收定時回報的服務：要多依賴一個服務，而且只知道備份的程式回報成功，沒有檢查備份是不是真的在 R2 上。
+> - Healthchecks.io 這類接收定時回報的服務：要多依賴一個服務，而且只能確認備份的程式回報了成功，不能確認備份真的在 R2 上。
 > - GitHub Actions 的 cron job：public repo 超過 60 天沒有活動時，GitHub 會停用 cron job，而且 GitHub 要多存一個能讀取 bucket 的 key。Worker 用 binding 讀取 bucket，不需要 key。
 >
 > 完整討論見 [0032](../../plans/archive/0032-database-backup.md)。

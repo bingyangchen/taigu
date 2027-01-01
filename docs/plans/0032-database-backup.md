@@ -16,7 +16,7 @@ depends_on: []
 
 ## 目標
 
-Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別處的備份還原資料庫，最多遺失約 6 小時的資料。EC2 重新開機之後，備份會自動繼續執行，備份時也不會讓 API 變慢。備份經過加密，有人入侵 EC2 時也不能刪除還沒過期的備份，過期的備份則會真的刪除。沒有新的備份時，開發者會收到通知。這些功能只用到 Cloudflare 與 Telegram 這兩個已經在用的服務，用量也都在免費額度內。
+Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別處的備份還原資料庫，最多遺失約 6 小時的資料。EC2 重新開機之後，備份會自動繼續執行，備份時也不會讓 API 變慢。備份都經過加密。在 30 天的保留期間內，入侵 EC2 的人不能刪除備份，到期之後備份會自動刪除。沒有新的備份時，開發者會收到通知。這些功能只用到 Cloudflare 與 Telegram 這兩個已經在用的服務，用量也都在免費額度內。
 
 ## 範圍
 
@@ -51,9 +51,9 @@ Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別
 - 取捨：
   - 選 1 不用註冊新的服務，但是要綁定付款方式才能啟用，超過 10 GB 就會收費，也不能設定用量的上限。能上傳的 key 同時也能讀取備份。
   - 選 2 不用綁定付款方式，也可以建立只能上傳的 key，但是要多管理一個服務的帳號。
-  - 選 3 一個月約 0.05 美元（新加坡 region 每 GB 0.025 美元），而且備份跟 EC2 在同一個 AWS 帳號裡。
+  - 選 3 要收費，一個月約 0.05 美元（新加坡 region 每 GB 0.025 美元），而且備份跟 EC2 在同一個 AWS 帳號裡。
   - 選 4 不能照保留期間刪除備份，除非每次都改寫 Git 的歷史。
-- 結論：選 1。全部的備份約 2 GB，短期內不會超過 10 GB，開始產生費用時 Cloudflare 會用 email 通知。備份有加密，還沒過期時也有 bucket lock 保護，所以 key 能讀取備份也沒有關係。
+- 結論：選 1。全部的備份約 2 GB，短期內不會超過 10 GB，開始產生費用時 Cloudflare 會用 email 通知。雖然 key 能讀取備份，但是備份有加密，而 bucket lock 會防止有人用這個 key 刪除備份。
 
 ### 備份的方式與頻率
 
@@ -74,7 +74,7 @@ Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別
   2. Scheduler 執行後端的 management command。
   3. EC2 的 systemd timer。
 - 取捨：
-  - 選 1 可以只限制備份使用的 CPU 與記憶體，`pg_dump` 也一定跟資料庫是同一個版本，只有這個 container 拿得到 R2 的 key。代價是多一個 image，備份的時間也不能跟其他 cron job 一起寫在 `scheduler/jobs.py`。
+  - 選 1 可以只限制備份使用的 CPU 與記憶體，`pg_dump` 直接用 PostgreSQL image 裡的版本，也只有這個 container 拿得到 R2 的 key。代價是多一個 image，備份的時間也不能跟其他 cron job 一起寫在 `scheduler/jobs.py`。
   - 選 2 的 cron job 失敗時會用現有的方式通知開發者，但是不能只限制備份使用的資源，因為限制 scheduler 的 container 時，其他 cron job 也會受到影響。後端的 image 也要另外安裝跟資料庫同一個版本的 `pg_dump`。
   - 選 3 的 systemd 設定不會跟著部署更新。
 - 結論：選 1。Worker 會直接檢查 R2 上有沒有新的備份，所以不需要選 2 的失敗通知。
@@ -87,7 +87,7 @@ Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別
 - 取捨：
   - 選 1 時，如果 R2 故障，有 migration 的部署會失敗，要等 R2 恢復。
   - 選 2 依份數刪除，不能保證備份在 30 天之後刪除，跟隱私權政策不符。
-- 結論：選 1，也只需要維護一種備份與一種還原的步驟。
+- 結論：選 1。R2 很少故障，而且只需要維護一種備份與一種還原的步驟。
 
 ### 備份要不要加密
 
@@ -132,27 +132,30 @@ Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別
 EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以 merge 之前，開發者要先完成以下設定。實作時先把詳細的步驟寫進 `docs/guides/operations.md`，再請開發者照著做：
 
 - Cloudflare：
-  - 啟用 R2。這時要綁定付款方式。
+  - 綁定付款方式並啟用 R2。
   - 設定 budget alert。
-  - 建立 bucket，並設定 bucket lock 與 lifecycle rule。
+  - 建立 bucket。
+  - 在 bucket 設定 bucket lock。
+  - 在 bucket 設定 lifecycle rule。
   - 建立只能用在這個 bucket 的 key，權限選「Object Read & Write」。
 - `age`：
   - 產生 key pair。
   - 把私鑰存在密碼管理器，以及另一個離線的地方。
 - Telegram：建立備份專用的 topic。
-- EC2：把 R2 的 key 與 `age` 的公鑰寫進只有 `backup` container 會讀的 `.env.backup`，不要寫進其他 container 也會讀的 `.env`。
+- EC2：把 R2 的 key 與 `age` 的公鑰寫進 `.env.backup`。
 
 ### 費用
 
 | 項目 | 預計用量 | 免費額度 |
 | --- | --- | --- |
 | R2 的儲存空間 | 約 2 GB | 10 GB |
-| R2 的上傳與列出檔案 | 一個月約 300 次 | 一個月 100 萬次 |
+| R2 上傳與列出檔案的次數 | 一個月約 300 次 | 一個月 100 萬次 |
 | Worker 的 cron job | 1 個 | 整個帳號 5 個 |
 | EC2 傳到網際網路的流量 | 一個月增加約 2 GB | 一個月 100 GB，整個 AWS 帳號共用 |
 
 - Prod 的 EC2 從 2026-11-25 到 2027-01-01 總共只傳出 1.8 GB，所以加上備份之後仍然遠低於 100 GB。
-- R2 超過 10 GB 之後，每 GB 一個月 0.0185 美元。有人拿到 EC2 上的 key 並上傳大量的檔案時也會收費，這時開發者要先撤銷 key，再移除 bucket lock 並刪除那些檔案。
+- R2 超過 10 GB 之後，每 GB 一個月 0.0185 美元。
+- 有人拿到 R2 的 key 並上傳大量的檔案時，也可能超過 10 GB。`docs/guides/operations.md` 要寫這時怎麼處理：撤銷 key、移除 bucket lock，再刪除那些檔案。
 
 ### 對 EC2 的負擔
 
@@ -163,18 +166,22 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以 m
 ### `backup` Container
 
 - 用 Debian 的 `age` 與 `rclone` 套件，兩個都能裝在 `postgres:16.8` 的 image 裡。
-- `rclone` 的設定要加上 `no_check_bucket`，因為這個 key 不能讀取 bucket 的設定。`rclone` 也能限制上傳的速度。
+- 用 `rclone` 限制上傳的速度。
+- `rclone` 的設定要加上 `no_check_bucket`，因為 R2 的 key 不能讀取 bucket 的設定。
+- 只有 `backup` container 會讀 `.env.backup`。其他 container 都會讀 `.env`，所以 R2 的 key 不能寫在 `.env`。
+- 把 `.env.backup` 加進 `.gitignore`，因為 repo 是公開的。
 - 自動測試把 `rclone` 的目的地換成本機的資料夾，用測試的資料完整執行一次從備份到還原的流程。
 
 ### `backup-monitor`
 
 - 用 Workers Builds 連接 GitHub 的 repo，push 到 `main` 時自動部署，跟 Cloudflare Pages 部署前端的方式一樣。
+- `deploy-backend.yaml` 的 `paths-ignore` 要加上 `backup-monitor/`，因為只改到 `backup-monitor` 時不用部署後端。
 - Cloudflare 的 cron job 用 UTC，所以檢查的時間要換算。
 - 關掉 Worker 的 `workers.dev` 網址，因為 Worker 不需要接收 request。
 
-### Merge 之前要實測的外部行為
+### Merge 之前要實測的事
 
-用測試用的 bucket 與 key 實測以下行為，測完之後刪除這個 bucket 與 key。實測結果跟 backup.md 不同時，照 sdd skill 的 `references/implement.md` 處理：
+用測試用的 bucket 與 key 實測以下幾點，測完之後刪除這個 bucket 與 key。實測結果跟 backup.md 不同時，照 sdd skill 的 `references/implement.md` 處理：
 
 - 權限是「Object Read & Write」的 key 可以上傳備份，但不能刪除或覆蓋 bucket lock 還沒到期的備份，也不能修改 bucket lock。
 - Lifecycle rule 會刪除 bucket lock 已經到期的備份。在測試用的 bucket 把 bucket lock 設成 1 天，lifecycle rule 設成 2 天，幾天內就能看到結果。
@@ -196,37 +203,44 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以 m
 ### 部署流程執行備份時的限制
 
 - 部署流程的 log 是公開的，所以備份的輸出與錯誤訊息都不能有 key 或 bucket 的網址。
-- 備份的時限加上部署的其他步驟，仍然要符合 deployment.md 對 SSM 執行時限的規定。
+- 部署時多花的備份時間，也要算進 deployment.md 規定的 SSM 執行時限。
 - 手動部署比這個 plan 更舊的 commit 時，`compose.prod.yaml` 裡沒有 `backup` container，但是舊的 commit 也不會有還沒套用的 migration，所以部署流程不會執行備份，不用另外處理。
 
 ### 隱私權政策的條文
 
-「個人資料之保存期間」的第一段後面加上這一段：
+「個人資料之保存期間」的第一段後面加上這一段，並更新「最後更新日期」：
 
 > 本網站會定期備份資料庫，每份備份保留 30 天，到期後自動刪除。您的帳號刪除之後，備份中的帳號資料也會隨著備份到期而刪除。
 
 ### 換到 R2 的順序
 
-以下步驟由開發者執行，實作時要寫進 PR 內文。前兩步在 merge 之前做，其他步驟在 merge 之後做：
+以下步驟由開發者執行，實作時要寫進 PR 內文。
+
+Merge 之前：
 
 1. 完成「開發者在 Merge 之前要完成的設定」。
-2. 部署 `backup-monitor`，等它第一次檢查。這時 R2 上還沒有備份，所以應該會收到 Telegram 通知。
-3. Merge 之後，在 prod 手動執行一次備份，並看備份期間 API 的回應時間有沒有變慢。
-4. 從 R2 下載這份備份，照 `docs/guides/operations.md` 在本機還原。
+2. 用 `wrangler` 從這個分支手動部署 `backup-monitor`。
+3. 等 `backup-monitor` 檢查一次，確認收到 Telegram 通知，因為這時 R2 上還沒有備份。
+
+Merge 之後：
+
+1. 在 Workers Builds 連接 GitHub 的 repo。
+2. 在 prod 手動執行一次備份，同時測量 API 的回應時間。
+3. 從 R2 下載這份備份。
+4. 照 `docs/guides/operations.md` 在本機還原這份備份。
 5. 比對本機還原出來的資料庫與 prod 每個 table 的筆數。
 6. 刪除下載的備份，以及本機還原出來的資料庫。
 7. 等定時備份成功一次之後，停掉現有的備份程式。
-8. 把未滿 30 天的現有備份用 `age` 的公鑰加密，存在開發者的電腦。
-9. 解密其中一份並還原，確認加密的檔案可以用。
-10. 刪除第 9 步解密的檔案與還原出來的資料庫。
-11. 確認第 5 步、第 7 步與第 9 步都沒有問題。下一步刪除的東西不能復原。
-12. 刪除以下東西：
-    - 現有的備份的每一份副本，只留下第 8 步加密的檔案。
+8. 把現有的備份中未滿 30 天的用 `age` 的公鑰加密，存在開發者的電腦。
+9. 解密並還原其中一份，確認加密的檔案可以用。
+10. 刪除解密的檔案，以及還原出來的資料庫。
+11. 以下東西刪除之後不能復原，所以確認第 5 步、第 7 步與第 9 步都沒有問題之後再刪除：
+    - 現有的備份的每一份副本，第 8 步加密的檔案除外。
     - EC2 上的 `~/deploy-backups/`。
     - 現有的備份程式使用的 key。
-13. 第 8 步加密的檔案裡，最舊的一份滿 30 天時，刪除全部的檔案。
+12. 第 8 步加密的檔案裡，最舊的一份滿 30 天時，刪除全部加密的檔案。刪除之前先確認 R2 上已經有將近 30 天的備份。
 
-因為 repo 是公開的，現有的備份的副本存在哪裡、要刪除哪個 key，都只寫在開發者電腦上的 `docs/plans/secret_roadmap.md`，不要寫進 plan、commit 或 PR。實作時更新這個檔案：
+Repo 是公開的，所以現有的備份有哪些副本、要刪除哪個 key，只能寫在開發者電腦上的 `docs/plans/secret_roadmap.md`。實作時更新這個檔案：
 
-- 「可靠的資料庫備份」小節：刪掉已經完成的內容，並寫上第 13 步的日期。開發者做完第 13 步之後，刪掉整個小節。
+- 「可靠的資料庫備份」小節：刪掉已經完成的內容，並寫上 merge 之後第 12 步的日期。開發者做完這一步之後，刪掉整個小節。
 - 「加強 Prod 的安全設定」小節：刪掉跟備份有關的前提。
