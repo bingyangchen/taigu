@@ -9,9 +9,9 @@ BLUE=$'\033[0;34m'
 GRAY=$'\033[0;90m'
 RESET=$'\033[0m'
 
-SERVICES=(api-server frontend reverse-proxy db redis scheduler)
+SERVICES=(api-server frontend reverse-proxy db redis scheduler backup)
 DEPLOYMENT_ENVIRONMENTS=(dev prod)
-DEV_IMAGES=(api-server frontend scheduler)
+DEV_IMAGES=(api-server frontend scheduler backup)
 DEV_IMAGE_INPUTS_LABEL="tw.taigu.dev-image-inputs"
 SHELL_SCRIPT_PATHSPECS=('*.sh' scripts/dev/git-hooks)
 

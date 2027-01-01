@@ -8,6 +8,8 @@
 | `frontend/` | The React web app, which Cloudflare Pages builds and serves |
 | `scheduler/` | The APScheduler process that runs api-server management commands on a schedule |
 | `reverse-proxy/` | The Nginx configs for dev and prod |
+| `backup/` | The container that backs up the production database, and the script that restores a backup |
+| `backup-monitor/` | The Cloudflare Worker that notifies the developers when no new backup arrives |
 | `design/` | Interactive drafts of screens, served at `/design/` in dev |
 | `docs/` | The specs (`docs/specs/`), plans and roadmap (`docs/plans/`), and the development and operations guides (`docs/guides/`) |
 | `tests/manual/` | The steps of the spec scenarios that need a manual check |
@@ -114,7 +116,7 @@
 
 ## Validation
 
-Run `make test` to check spelling, that the backend accepts the frontend's API version, formatting, lint (including the GitHub Actions workflows and the shell scripts), frontend types, backend tests, frontend Vitest tests, and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change. CI also builds the frontend, which `make test` does not.
+Run `make test` to check spelling, that the backend accepts the frontend's API version, formatting, lint (including the GitHub Actions workflows and the shell scripts), frontend types, backend tests, frontend Vitest tests, the backup and restore scripts, the backup monitor (its formatting, lint, types, and tests), and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change. CI also builds the frontend, which `make test` does not.
 
 To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
 
@@ -123,7 +125,7 @@ make test ONLY=pytest,vitest
 make test SKIP=eslint,prettier
 ```
 
-The checks are `codespell`, `api-versions`, `ruff`, `prettier`, `stylelint`, `tsc`, `vitest`, `pytest`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
+The checks are `codespell`, `api-versions`, `ruff`, `prettier`, `stylelint`, `tsc`, `vitest`, `pytest`, `backup`, `backup-monitor`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
 
 `make test` goes through the checks one at a time and prints one line for each:
 

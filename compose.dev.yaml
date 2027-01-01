@@ -178,6 +178,27 @@ services:
         condition: service_healthy
     restart: unless-stopped
     logging: *logging
+  # A profile, so that `make start` does not back up the dev database. Its bucket must not be the
+  # prod one ("備份的流程" in docs/specs/architecture/backup.md).
+  backup:
+    image: ${DOCKER_USERNAME}/backup:dev
+    profiles: [tools]
+    volumes:
+      - ./backup:/app:ro
+    command: ["bash", "schedule.sh"]
+    env_file:
+      - path: .env.backup
+        required: false
+    environment:
+      - PGHOST=db
+      - PGUSER=${DB_USER}
+      - PGPASSWORD=${DB_PASSWORD}
+      - PGDATABASE=${DB_NAME}
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
 
 volumes:
   redis_data:

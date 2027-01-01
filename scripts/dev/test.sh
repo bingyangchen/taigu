@@ -5,7 +5,7 @@ source ./scripts/common.sh
 
 require_triggered_by_make
 
-CHECKS=(codespell api-versions ruff prettier stylelint tsc vitest pytest scenarios eslint actionlint zizmor shellcheck)
+CHECKS=(codespell api-versions ruff prettier stylelint tsc vitest pytest backup backup-monitor scenarios eslint actionlint zizmor shellcheck)
 SHARED_INPUTS=(scripts/dev/test.sh scripts/common.sh compose.dev.yaml)
 
 # Prints the paths that a check reads besides SHARED_INPUTS and its images. A path missing here
@@ -18,6 +18,8 @@ print_check_inputs() {
         api-versions) printf '%s\n' scripts/dev/check-api-versions.sh frontend/src/utils/api.ts api-server/main/settings.py ;;
         ruff) printf '%s\n' api-server scheduler scripts/sdd ruff.toml ;;
         pytest) printf '%s\n' api-server scheduler ;;
+        backup) echo backup ;;
+        backup-monitor) printf '%s\n' backup-monitor frontend/eslint.config.js frontend/.prettierrc ;;
         prettier | stylelint | tsc | vitest | eslint) echo frontend ;;
         actionlint | zizmor) echo .github ;;
         shellcheck) printf '%s\n' "${SHELL_SCRIPT_PATHSPECS[@]}" .shellcheckrc ;;
@@ -33,7 +35,8 @@ print_check_images() {
     case "$1" in
         codespell | ruff) echo api-server ;;
         pytest) printf '%s\n' api-server scheduler ;;
-        prettier | stylelint | tsc | vitest | eslint) echo frontend ;;
+        backup) echo backup ;;
+        prettier | stylelint | tsc | vitest | eslint | backup-monitor) echo frontend ;;
         scenarios) printf '%s\n' api-server frontend ;;
         api-versions | actionlint | zizmor | shellcheck) ;;
         *)
@@ -191,6 +194,8 @@ print_check_label() {
         tsc) echo "Checking frontend types..." ;;
         vitest) echo "Running frontend tests..." ;;
         pytest) echo "Running Pytest..." ;;
+        backup) echo "Running backup tests..." ;;
+        backup-monitor) echo "Checking the backup monitor..." ;;
         scenarios) echo "Checking spec scenarios..." ;;
         eslint) echo "Running ESLint..." ;;
         actionlint) echo "Running actionlint..." ;;
@@ -222,6 +227,8 @@ print_check_warnings() {
         tsc) print_node_warnings "$output" ;;
         # A warning that a test prints already fails it (frontend/src/testing/warnings.ts).
         vitest) print_node_warnings "$output" ;;
+        # ESLint and Prettier fail this check on a warning.
+        backup-monitor) print_node_warnings "$output" ;;
         # The scenario check also runs the scripts in scripts/sdd/ and their tests.
         scenarios)
             print_pytest_warnings "$output"
@@ -230,7 +237,7 @@ print_check_warnings() {
             ;;
         pytest) print_pytest_warnings "$output" ;;
         # These fail on any problem they find, so a pass has no warnings to print.
-        api-versions | actionlint | shellcheck) ;;
+        api-versions | backup | actionlint | shellcheck) ;;
         *)
             print_in_color "$RED" " ✗ print_check_warnings does not list the check '$check'." >&2
             exit 1
@@ -280,6 +287,13 @@ run_check() {
             docker compose -f compose.dev.yaml --progress quiet run --rm api-server pytest
             docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
               -v "$PWD/scheduler:/scheduler:ro" -w /scheduler scheduler pytest
+            ;;
+        backup)
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps backup bash tests/run.sh
+            ;;
+        backup-monitor)
+            docker compose -f compose.dev.yaml --progress quiet run --rm --no-deps \
+              -v "$PWD:/repo:ro" -w /repo/backup-monitor frontend npm run check
             ;;
         scenarios)
             bash ./scripts/dev/check-scenarios.sh

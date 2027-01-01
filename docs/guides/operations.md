@@ -19,8 +19,11 @@ cd ~/taigu
 # as the commit that was running when the database backup was made.
 git checkout --detach {FULL_SHA_OF_A_COMMIT_THE_WORKFLOW_DEPLOYED}
 cp example.env .env
+cp example.env.backup .env.backup
+chmod 600 .env.backup
 
 # [ACTION REQUIRED] Update ~/taigu/.env
+# [ACTION REQUIRED] Update ~/taigu/.env.backup, with a new B2 key (see below)
 
 # For running docker commands without sudo
 sudo usermod -aG docker $USER
@@ -39,15 +42,11 @@ sudo sysctl -p /etc/sysctl.d/99-swappiness.conf
 
 make pull-images-prod
 sudo timedatectl set-timezone Asia/Taipei
-make start
-
-# Restore the database from the backup:
-docker cp ~/db-backups/backup.sql taigu-db-1:/backup.sql
-make shell-db
-    # In the db container:
-    psql taigu < /backup.sql
-    exit
 ```
+
+When you move to a new instance, never reuse the old instance's B2 key. Create a new one for `.env.backup`, as [Replacing the B2 Key of the EC2 Instance](#replacing-the-b2-key-of-the-ec2-instance) describes, and delete the old one. Otherwise the old instance would keep backing up its own database to the same bucket whenever it runs, and nobody would notice that the backups of the new one stopped.
+
+Restore the latest backup as [Restoring the Whole Database](#restoring-the-whole-database) describes, which also starts the containers. Do not run `make start` before that.
 
 Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudflare's published IP ranges reach ports 80 and 443 ("只接受經過 Cloudflare 的連線" in [`deployment.md`](../specs/architecture/deployment.md)). Run the same command again whenever Cloudflare changes its ranges:
 
@@ -181,6 +180,92 @@ docker logs --since 1h taigu-api-server-1
 docker logs --since 1h taigu-scheduler-1
 ```
 
+## Setting Up the Database Backups
+
+The `backup` container backs up the database to Backblaze B2, and the Cloudflare Worker `backup-monitor` sends a Telegram message when no new backup arrives ([`backup.md`](../specs/architecture/backup.md)). Finish steps 1 to 4 before you deploy a version with the `backup` container, because a deploy fails when `.env.backup` does not exist.
+
+- **Step 1:** Set up B2:
+  - Create an account at [backblaze.com](https://www.backblaze.com/sign-up/cloud-storage), and choose the region US West, which answers fastest from Taiwan. The region cannot be changed later. Do not add a payment method.
+  - Turn on two-factor verification, because anyone who signs in can delete every backup.
+  - On the "Caps & Alerts" page, set the daily storage cap to $0.
+  - On the "Application Keys" page, generate the master application key, which the next commands ask for.
+  - On your own computer, create the bucket and the two keys. They need the command line, because the website cannot give a key single capabilities. Each `key create` prints the ID of the key and then the key itself, which B2 never shows again:
+
+    ```bash
+    docker run --rm -it --entrypoint bash backblazeit/b2:5.0.4
+        # In the container, which forgets the master application key when you exit:
+        b2 account authorize
+        b2 bucket create --lifecycle-rule '{"fileNamePrefix": "", "daysFromUploadingToHiding": 1, "daysFromHidingToDeleting": 14}' {BUCKET} allPrivate
+        b2 key create --bucket {BUCKET} ec2 listFiles,readFiles,writeFiles
+        b2 key create --bucket {BUCKET} backup-monitor listFiles
+        exit
+    ```
+
+- **Step 2:** On your own computer, create the key pair that encrypts the backups, with [age](https://github.com/FiloSottile/age#installation):
+
+  ```bash
+  age-keygen
+  ```
+
+  It prints the public key (`age1...`) and the private key (`AGE-SECRET-KEY-1...`). Without the private key no backup can be restored, so save it in two places: the password manager, and a copy that is kept offline. Then check both copies. Run this once for each, paste the private key from that copy, and press Enter. It must print the same public key both times:
+
+  ```bash
+  (read -rs key && printf '%s\n' "$key") | age-keygen -y
+  ```
+
+- **Step 3:** On the EC2 instance, fill in `.env.backup`. `RCLONE_CONFIG_BACKUPS_ACCOUNT` is the ID of the B2 key `ec2`, `RCLONE_CONFIG_BACKUPS_KEY` is that key, `BACKUP_BUCKET` is the bucket, and `BACKUP_AGE_PUBLIC_KEY` is the public key from step 2. Never put the private key on the instance:
+
+  ```bash
+  cd ~/taigu
+  touch .env.backup
+  chmod 600 .env.backup
+  nano .env.backup
+  ```
+
+- **Step 4:** Create a Telegram topic for the backup notifications. On the EC2 instance, define `call_bot` as [Setting Up the Error Notifications](#setting-up-the-error-notifications) does, and run this, which prints the ID of the topic:
+
+  ```bash
+  call_bot createForumTopic -d chat_id="$(sed -n 's/^TELEGRAM_CHAT_ID=//p' .env)" -d name=Backups |
+    grep -o '"message_thread_id":[0-9]*'
+  ```
+
+- **Step 5:** On your own computer, deploy the Worker from the repo root. `wrangler login` prints a URL; open it in your browser. Each `secret put` asks for a value: the ID and the key of the B2 key `backup-monitor`, the two values of the bot from `.env` on the EC2 instance, and the ID of the topic from step 4:
+
+  ```bash
+  docker run --rm -it -p 8976:8976 -v "$PWD/backup-monitor:/source:ro" node:22.14.0-slim bash
+      # In the container, which forgets the Cloudflare login when you exit:
+      cp -r /source /app
+      cd /app
+      npm ci
+      npx wrangler login --browser=false --callback-host=0.0.0.0
+      npx wrangler deploy
+      npx wrangler secret put B2_KEY_ID
+      npx wrangler secret put B2_APPLICATION_KEY
+      npx wrangler secret put TELEGRAM_BOT_TOKEN
+      npx wrangler secret put TELEGRAM_CHAT_ID
+      npx wrangler secret put TELEGRAM_BACKUP_TOPIC_ID
+      exit
+  ```
+
+  The Worker checks the backups at 02:00, 05:00, 08:00, and so on, every 3 hours. While the bucket is empty, each check sends a message to the topic.
+
+- **Step 6:** Once `backup-monitor/` is on `main`, have Cloudflare deploy it from there. On the Cloudflare dashboard, open the Worker, go to Settings > Builds, connect the GitHub repo, and set:
+  - Git branch: `main`, with builds for other branches turned off.
+  - Root directory: `backup-monitor/`.
+  - Build watch paths: `backup-monitor/*`.
+
+### Replacing the B2 Key of the EC2 Instance
+
+Open the same container as in step 1 above, and run `b2 account authorize` and the `b2 key create` command of the key `ec2`. Put the new key in `.env.backup`, and recreate the container so that it reads the file:
+
+```bash
+cd ~/taigu
+export IMAGE_TAG="$(git rev-parse HEAD)"
+docker compose -f compose.prod.yaml up -d backup
+```
+
+Then delete the old key on the "Application Keys" page of B2, and do a [restore drill](#restore-drill).
+
 ## Deploying a New Version
 
 Merging into `main` deploys the backend. The "Deploy backend" workflow does not run for a push that changes only files in the `paths-ignore` list of `.github/workflows/deploy-backend.yaml`, so such a commit has no images and cannot be deployed. To deploy the latest commit on `main` anyway, run the workflow by hand from the Actions tab.
@@ -196,18 +281,265 @@ bash /tmp/deploy-backend.sh {FULL_SHA_OF_A_COMMIT_ON_MAIN}
 
 Unlike the workflow, a deploy by hand also deploys a commit that was merged before the deployed one. Migrations never roll back, so before you deploy a commit older than the one deployed before the current one, make sure that this commit works with the current database schema.
 
-## Restoring a Pre-Deploy Backup
+## When No New Backup Arrives
 
-Before it applies migrations, the deploy backs up the database to `~/deploy-backups/` on the EC2 instance, as `{TIME}-{FULL_SHA_OF_THE_COMMIT_BEING_DEPLOYED}.dump`, and keeps the latest 3 backups.
-
-To get back some of the data, such as the rows that a migration changed by mistake, restore the backup into a separate database, then copy what you need from it with `psql`:
+When `backup-monitor` reports that no backup was uploaded in the last 7 hours, read the log of the container on the EC2 instance, fix the cause, and back up by hand, because the container does not make up for a missed backup:
 
 ```bash
-docker exec taigu-db-1 sh -c 'createdb --username="$POSTGRES_USER" deploy_backup'
-docker exec -i taigu-db-1 sh -c 'pg_restore --username="$POSTGRES_USER" --dbname=deploy_backup --no-owner' \
-  < ~/deploy-backups/{BACKUP_FILE_NAME}
-# When you are done:
-docker exec taigu-db-1 sh -c 'dropdb --username="$POSTGRES_USER" deploy_backup'
+docker logs --since 24h taigu-backup-1
+cd ~/taigu
+export IMAGE_TAG="$(git rev-parse HEAD)"
+docker compose -f compose.prod.yaml run --rm backup bash backup.sh
+```
+
+The backup runs in a container of its own, and prints the name of the file it uploaded.
+
+If B2 refuses uploads because the bucket has reached 10 GB, someone may be uploading files with the key of the EC2 instance. Sign in to B2 and look for files that are not backups, or that are far larger than the others. If there are any, treat the instance as broken into: delete the key and those files, and create a new key as [Replacing the B2 Key of the EC2 Instance](#replacing-the-b2-key-of-the-ec2-instance) describes.
+
+## Restoring a Backup
+
+Which of these to follow depends on the state of the database ("還原" in [`backup.md`](../specs/architecture/backup.md)):
+
+- The database works, but some of its data is wrong or gone: [Restoring Part of the Data](#restoring-part-of-the-data).
+- The database cannot be used, or the instance is lost or was broken into: [Restoring the Whole Database](#restoring-the-whole-database).
+
+If a bug or a migration caused the damage, deploy the fix first. If the instance was broken into, move to a new one first, and replace every key and password that was on the old one and the key pair that encrypts the backups. Keep the old private key until the last backup it encrypted is deleted.
+
+Both start with the commands below on the EC2 instance. Keep the shell open, because the later steps use `compose` and `restore`:
+
+```bash
+cd ~/taigu
+export IMAGE_TAG="$(git rev-parse HEAD)"
+compose() {
+  docker compose -f compose.prod.yaml "$@"
+}
+# restore <backup> <database> asks for the age private key. Paste it from the password manager
+# and press Enter. It is not shown, and it stays out of the shell history.
+restore() {
+  (read -rsp "Private key: " key && printf '%s\n' "$key") |
+    compose run --rm -T backup bash restore.sh "$1" "$2"
+}
+# Lists the backups with their sizes, upload times, and names.
+compose run --rm -T backup bash -c 'rclone lsl --b2-versions "backups:$BACKUP_BUCKET" | sort -k 4'
+```
+
+The time at the start of a name, such as `taigu-2027-01-01-023012.age`, is when the backup was made, in Taiwan time. B2 hides a backup a day after its upload, and the list then shows it with its upload time in UTC added, such as `taigu-2027-01-01-023012-v2027-01-01-183013-345.age`. Use the name exactly as the list shows it.
+
+**If the instance was broken into**, do not choose a backup from that list, because the intruder can upload a fake backup under any name and with any time. Only the upload time that B2 itself records can be trusted. On your own computer, list the backups with that time in their names, and choose the last one from before the break-in:
+
+```bash
+docker run --rm -it --entrypoint bash backblazeit/b2:5.0.4
+    # In the container, with the master application key:
+    b2 account authorize
+    b2 ls --json --versions b2://{BUCKET} | python3 -c '
+import json, sys
+from datetime import datetime, timezone
+for file in json.load(sys.stdin):
+    if file["action"] == "upload":
+        seconds, milliseconds = divmod(file["uploadTimestamp"], 1000)
+        uploaded_at = datetime.fromtimestamp(seconds, timezone.utc)
+        name, extension = file["fileName"].rsplit(".", 1)
+        print(f"{name}-v{uploaded_at:%Y-%m-%d-%H%M%S}-{milliseconds:03d}.{extension}")
+'
+    exit
+```
+
+### Restoring Part of the Data
+
+- **Step 1:** Restore the backup into a new database, `restored`, next to the one in use:
+
+  ```bash
+  compose exec db sh -c 'createdb --username="$POSTGRES_USER" restored'
+  restore {BACKUP} restored
+  ```
+
+- **Step 2:** Write the correct data back with a Python script that reads `restored` and writes the database in use. Read only the fields you need with `values()`, because `restored` has the schema of the time of the backup. Each trade record that the script corrects, brings back, or deletes needs a `DataChangeLog` in the same transaction, or the browsers of that user never fetch the change. When the script corrects the name of a security, every trade record of that security needs one.
+
+  This example corrects `deal_price` of some trade records, and brings back the ones that were deleted. Run it with `DRY_RUN = True` first, and read what it would change:
+
+  ```bash
+  compose run --rm -T api-server python manage.py shell <<'EOF'
+  from django.db import connections, transaction
+  from main.core.data_change import append_data_change_log
+
+  DRY_RUN = True
+  connections.databases["restored"] = {**connections.databases["default"], "NAME": "restored"}
+  rows = (
+      TradeRecord.objects.using("restored")
+      .filter(owner__email="{EMAIL}")
+      .values("id", "owner_id", "security_id", "deal_time", "deal_price", "deal_quantity", "handling_fee", "created_at")
+  )
+  with transaction.atomic():
+      for row in rows:
+          record = TradeRecord.objects.filter(pk=row["id"]).first()
+          if record is None:
+              print("Bring back", row)
+              record = TradeRecord.objects.create(**row)
+              # create() sets it to now, and the monthly quota counts by it.
+              TradeRecord.objects.filter(pk=record.pk).update(created_at=row["created_at"])
+          elif record.deal_price != row["deal_price"]:
+              print("Correct", record.pk, record.deal_price, "->", row["deal_price"])
+              record.deal_price = row["deal_price"]
+              record.save()
+          else:
+              continue
+          append_data_change_log(
+              user=record.owner,
+              subject=DataChangeLog.Subject.TRADE_RECORD,
+              subject_id=record.pk,
+              operation=DataChangeLog.Operation.UPSERT,
+          )
+      if DRY_RUN:
+          transaction.set_rollback(True)
+  EOF
+  ```
+
+  For closing prices and closing indices, run the commands of [Backfilling Market Data](#backfilling-market-data) instead.
+
+- **Step 3:** Delete `restored`. Check the name before you press Enter, because this cannot be undone:
+
+  ```bash
+  compose exec db sh -c 'dropdb --username="$POSTGRES_USER" restored'
+  ```
+
+### Restoring the Whole Database
+
+The database goes back to the time of the backup, so the steps below also redo what happened outside the database since then. Do not merge pull requests or deploy until you finish, because a deploy starts every container.
+
+- **Step 1:** Stop everything that writes to the database:
+
+  ```bash
+  compose stop api-server scheduler backup
+  ```
+
+- **Step 2:** If this instance already has a database, copy its volume, check that the copy is as large as the original, and then replace the volume with an empty one. Skip this step on a new instance:
+
+  ```bash
+  compose rm --stop --force db
+  docker run --rm -v taigu_db_data:/from:ro -v taigu_db_data_old:/to postgres:16.8 \
+    sh -c 'cp -a /from/. /to/ && du -s /from /to'
+  docker volume rm taigu_db_data
+  ```
+
+- **Step 3:** Start the database, which creates an empty one in the new volume, restore the backup into it, and apply the migrations that came after the backup. `{DB_NAME}` is the value in `.env`:
+
+  ```bash
+  compose up -d --wait db redis
+  restore {BACKUP} {DB_NAME}
+  make migrate-prod
+  ```
+
+- **Step 4:** Sign every user out. Refresh tokens that were revoked after the backup are valid again, and browsers keep trade records that the database no longer has until the user signs in again:
+
+  ```bash
+  compose run --rm -T api-server python manage.py shell <<'EOF'
+  print(RefreshToken.objects.all().delete())
+  EOF
+  ```
+
+- **Step 5:** Do these again if you did them after the backup:
+  - Deleted an account, with `User.objects.get(email="{EMAIL}").delete()` in `python manage.py shell`.
+  - [Added or removed a superuser](#managing-superusers).
+  - [Added or removed a user on the whitelist](#managing-the-standard-whitelist).
+
+- **Step 6:** Add the payments and the stopped renewals that came after the backup. On ECPay's [vendor website](https://vendor.ecpay.com.tw), list the credit card periodic orders (信用卡定期定額) whose first payment succeeded after the backup, and put their `MerchantTradeNo` (特店訂單編號) in `TRADE_NOS`, oldest first. Leave the list empty if there are none, and still run the script, because a user may have stopped an older subscription:
+
+  ```bash
+  compose run --rm -T api-server python manage.py shell <<'EOF'
+  import json
+  from main.billing.services.ecpay import EcpayClient, parse_payment_date
+  from main.billing.services.subscription import STANDARD_PRICES, record_payment_result, stop_auto_renewal
+
+  TRADE_NOS = ["{MERCHANT_TRADE_NO}"]
+  client = EcpayClient()
+  price_to_interval = {price: interval for interval, price in STANDARD_PRICES.items()}
+
+  def stop_renewals_that_ecpay_stopped():
+      profiles = BillingProfile.objects.filter(subscription_status="active", cancel_at_period_end=False)
+      for profile in profiles.select_related("user", "initial_payment"):
+          trade_no = profile.initial_payment.provider_subscription_id
+          order = json.loads(client._post_cashier_request("QueryCreditCardPeriodInfo", {"MerchantTradeNo": trade_no}))
+          if order["ExecStatus"] == "0":
+              stop_auto_renewal(profile.user)
+              print("Stopped the renewal of", trade_no)
+
+  def add_payment(trade_no):
+      result = client.query_aio_trade(merchant_trade_no=trade_no)
+      if result.outcome != "paid":
+          print("Not paid, so not added:", trade_no)
+          return
+      user = User.objects.filter(pk=result.raw["CustomField1"]).first()
+      if user is None:
+          client.cancel_aio_periodic_order(merchant_trade_no=trade_no)
+          print("No such user. Ended the periodic order; refund it on the vendor website:", trade_no)
+          return
+      payment, created = SubscriptionPayment.objects.get_or_create(
+          provider_request_id=trade_no,
+          defaults={
+              "user": user,
+              "billing_interval": price_to_interval[int(result.amount)],
+              "amount": int(result.amount),
+              "status": "expired",
+          },
+      )
+      if created:
+          created_at = parse_payment_date(result.raw["TradeDate"])
+          SubscriptionPayment.objects.filter(pk=payment.pk).update(created_at=created_at)
+      record_payment_result(result, expected_merchant_id=client.config.merchant_id)
+      print("Added", trade_no)
+
+  # Before the payments too: a payment that is added while an older subscription still looks
+  # active counts as an extra one, and its periodic order is ended (BILL-R27).
+  stop_renewals_that_ecpay_stopped()
+  for trade_no in TRADE_NOS:
+      add_payment(trade_no)
+  stop_renewals_that_ecpay_stopped()
+  EOF
+  ```
+
+  Refund every payment that the script lists for a refund. Its user signed up after the backup, and gets a new account at the next sign-in. Renewal charges made after the backup need nothing here, because the daily job adds them (BILL-R22 in `docs/specs/capabilities/billing.md`).
+
+- **Step 7:** Start the containers, and check that you can sign in and see your records:
+
+  ```bash
+  make start
+  ```
+
+- **Step 8:** Fetch the closes since the backup. `{DATE}` is the date of the backup, or an earlier one if older closes are wrong too. The current prices catch up in the next trading session:
+
+  ```bash
+  compose run --rm api-server python manage.py correct_securities_history --since {DATE}
+  compose run --rm api-server python manage.py correct_market_indices_history --since {DATE}
+  ```
+
+- **Step 9:** If you copied the old volume in step 2, delete the copy once you are sure that the restored data is right. This cannot be undone:
+
+  ```bash
+  docker volume rm taigu_db_data_old
+  ```
+
+### Restore Drill
+
+A backup that uploads can still be impossible to restore, such as when the public key is wrong. Do a drill whenever the backup or restore scripts, a key, or the major version of PostgreSQL changes. Do it outside trading hours, because it adds load to the database in use.
+
+Run the commands at the start of [Restoring a Backup](#restoring-a-backup), and then:
+
+```bash
+compose run --rm backup bash backup.sh
+compose exec db sh -c 'createdb --username="$POSTGRES_USER" restored'
+# {BACKUP} is the name that the first command printed.
+restore {BACKUP} restored
+# Compares the number of rows of each table in the two databases. Only tables that were written
+# to since the backup may differ. {DB_NAME} is the value in .env.
+count_rows() {
+  compose exec -T db sh -c "psql --username=\"\$POSTGRES_USER\" --dbname=$1 --no-align --tuples-only" <<'EOF'
+SELECT table_name, (xpath('//count/text()', query_to_xml(format('SELECT count(*) FROM %I', table_name), true, true, '')))[1]
+FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name;
+EOF
+}
+diff --side-by-side <(count_rows {DB_NAME}) <(count_rows restored)
+# Check the name before you press Enter, because this cannot be undone.
+compose exec db sh -c 'dropdb --username="$POSTGRES_USER" restored'
 ```
 
 ## Managing the Standard Whitelist
@@ -282,4 +614,4 @@ make shell-api-server
 
 ## Environment Variable Management
 
-`example.env` lists the variables that `.env` must define. Merging a pull request deploys it, so before you merge, add each new variable to `.env` on the EC2 instance. Delete a removed variable only after the deploy succeeds, because a failed deploy goes back to the previous version, which still needs it.
+`example.env` lists the variables that `.env` must define, and `example.env.backup` the ones that `.env.backup` must define. Merging a pull request deploys it, so before you merge, add each new variable to that file on the EC2 instance. Delete a removed variable only after the deploy succeeds, because a failed deploy goes back to the previous version, which still needs it.

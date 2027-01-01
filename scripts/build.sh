@@ -24,12 +24,17 @@ if [ "$target_env" == "prod" ]; then
     docker build -t "$DOCKER_USERNAME/scheduler:$tag" --target final \
         --build-arg DOCKER_USERNAME="$DOCKER_USERNAME" \
         --build-arg API_SERVER_IMAGE_TAG="$tag" --platform linux/amd64 ./scheduler
+
+    echo "Building backup..."
+    docker build -t "$DOCKER_USERNAME/backup:$tag" --target final \
+        --platform linux/amd64 ./backup
 else
     # Made before building anything, so that a Dockerfile that print_dev_image_inputs cannot
     # read stops the build before it starts.
     api_server_inputs_hash="$(set -e; make_dev_image_inputs_hash api-server)"
     frontend_inputs_hash="$(set -e; make_dev_image_inputs_hash frontend)"
     scheduler_inputs_hash="$(set -e; make_dev_image_inputs_hash scheduler)"
+    backup_inputs_hash="$(set -e; make_dev_image_inputs_hash backup)"
     # A build argument read from a file must also be listed in print_dev_image_inputs in
     # scripts/common.sh, so that changing the file rebuilds the image.
     node_version="$(cat frontend/.node-version)"
@@ -49,6 +54,11 @@ else
         --label "$DEV_IMAGE_INPUTS_LABEL=$scheduler_inputs_hash" \
         --build-arg DOCKER_USERNAME="$DOCKER_USERNAME" \
         --build-arg API_SERVER_IMAGE_TAG="$target_env" --platform "$platform" ./scheduler
+
+    echo "Building backup..."
+    docker build -t "$DOCKER_USERNAME/backup:$target_env" --target final \
+        --label "$DEV_IMAGE_INPUTS_LABEL=$backup_inputs_hash" \
+        --platform "$platform" ./backup
 fi
 
 print_in_color "$GREEN" " ✔ All images built"
