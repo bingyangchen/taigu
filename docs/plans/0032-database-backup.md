@@ -167,7 +167,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
   - 用 B2 的 CLI 建立兩個只能用在這個 bucket 的 key。給 EC2 的 key 有 `listFiles`、`readFiles` 與 `writeFiles` 權限，給 Worker 的 key 只有 `listFiles` 權限。B2 的網頁只能選唯讀、唯寫或讀寫，不能指定個別的權限。
 - `age`：
   - 產生 key pair。
-  - 把私鑰存在密碼管理器。
+  - 把 `AGE-SECRET-KEY-` 開頭的那一行私鑰存在密碼管理器，不要存 `age-keygen` 產生的註解，因為還原的程式只讀取一行。
   - 另外離線保存一份私鑰。
   - 用 `age-keygen -y` 從兩份私鑰各算出公鑰。
   - 確認算出來的兩把公鑰相同。
@@ -203,8 +203,8 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 - 用 `rclone` 限制上傳的速度。
 - `rclone` 用 `b2` backend，不用 B2 的 S3 相容 API，因為 S3 相容 API 還需要 `listAllBucketNames` 權限。
 - 還原的程式從 stdin 讀取私鑰，不從參數或環境變數讀取，否則私鑰會留在 shell 的歷史紀錄或 container 的設定裡。用 Debian 的 `age` 1.1.1 實測，可以用 Bash 的 process substitution 把變數裡的私鑰傳給 `age`，不用寫成檔案。
-- 用 Bash 的 `read -rs` 讀取私鑰，因為 `-s` 會關掉 terminal 的 echo。實測時，如果沒有加 `-s`，貼上的私鑰會出現在 `docker logs`。
-- 啟動還原用的 container 時要加 `--rm`，container 結束之後才不會留在 EC2 上。
+- 用 Bash 的 `read -rs` 讀取私鑰，貼上的私鑰才不會顯示在 terminal 上。
+- 把還原用的 container 的 logging driver 設成 `none`，貼上的私鑰才不會寫進 container 的 log。實測時，只用 `read -rs` 還不夠，因為在程式開始讀取之前就貼上的私鑰，仍然會出現在 `docker logs`。
 - 還原時把 `rclone cat`、`age -d` 與 `pg_restore` 用 pipe 接起來，其中一個指令失敗時，還原的程式的 exit code 不能是 0。實測時，如果備份只下載到一半，`age` 與 `pg_restore` 都會失敗。
 - 還原與備份的程式用相同的 CPU 與記憶體上限。在開發者的電腦用 prod 的備份實測，在 0.25 個 CPU、128 MB 記憶體的上限內，還原一份備份約 3 秒。
 - 只有備份與還原用的 container 會讀 `.env.backup`。其他 container 都會讀 `.env`，所以 B2 的 key 不能寫在 `.env`。
@@ -238,7 +238,8 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 `docs/guides/operations.md` 的還原步驟照 backup.md 的「還原」寫，另外注意以下幾點：
 
-- 說明怎麼看每一份備份的上傳時間，以及怎麼列出並還原隱藏的備份。有人用 EC2 上的 key 隱藏備份時，B2 的檔案列表預設不會顯示那些備份。
+- 說明怎麼看 B2 記錄的上傳時間（`uploadTimestamp`）。不能看 `rclone lsl` 顯示的時間，因為那是上傳的人自己填的修改時間，入侵者可以造假。
+- 說明怎麼列出並還原隱藏的備份。有人用 EC2 上的 key 隱藏備份時，B2 的檔案列表預設不會顯示那些備份。
 - 用 `pg_restore --exit-on-error` 還原到新的空資料庫。不能用 `pg_restore --clean` 直接還原到正在使用的資料庫，因為實測時，如果備份之後的 migration 新增了 table，而且它的 foreign key 指向備份裡已經有的 table，就會還原失敗。
 - 只還原部分資料時，用 `manage.py shell` 寫回交易紀錄，並呼叫 `append_data_change_log`。不能像要刪除的「Restoring a Pre-Deploy Backup」那樣用 `psql` 直接複製資料，因為這樣不會產生新的 revision。
 - 還原整個資料庫時：
@@ -249,7 +250,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
   - 向綠界[查詢訂單](https://developers.ecpay.com.tw/2890/)，從 `CustomField1` 找出是誰付的款。後端建立訂單時，會把使用者的 ID 存在這個欄位。
   - 先確認兩個資料庫都沒有連線，再用 `ALTER DATABASE ... RENAME TO` 交換它們的名稱，讓後端改用還原出來的資料庫。資料庫還有連線時，PostgreSQL 不允許改名稱。
 
-寫完之後，在 dev 環境照步驟把兩種做法各做一次，過程中不用修改步驟才算通過。輸入私鑰之後，在還原用的 container 結束之前，確認 `docker logs` 的輸出沒有私鑰。規劃時已經用 dev 的資料實測過這兩種做法，但是跟 B2 與綠界有關的步驟還沒有實測。
+寫完之後，在 dev 環境照步驟把兩種做法各做一次，過程中不用修改步驟才算通過。規劃時已經用 dev 的資料實測過這兩種做法，但是跟 B2 與綠界有關的步驟還沒有實測。
 
 ### 部署流程執行備份時的限制
 

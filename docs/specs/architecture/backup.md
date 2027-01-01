@@ -177,6 +177,7 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 做完以下任何一件事之後，開發者都要確認備份可以還原：
 
 - 在 EC2 上設定或更換 `age` 的公鑰。公鑰填錯時，備份仍然會成功，但是開發者的私鑰不能解密這些備份。
+- 在 EC2 上設定或更換 B2 的 key。Key 沒有 `readFiles` 權限時，備份仍然會成功，但是還原時不能下載備份。
 - 修改備份或還原的程式。
 - 升級 PostgreSQL 的 major version。
 
