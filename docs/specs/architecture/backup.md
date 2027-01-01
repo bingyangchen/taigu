@@ -59,8 +59,6 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 - 建立兩個只能用在這個 bucket 的 key：
   - EC2 上的 key 只有 `writeFiles` 權限，可以上傳備份，但不能列出、下載或刪除備份。只有 `backup` container 拿得到這個 key。
   - Cloudflare Worker 的 key 只有 `listFiles` 權限，可以列出備份，但不能下載備份。
-- 用 Object Lock 把每一份備份鎖住 14 天，防止入侵 EC2 的人用隱藏檔案的方式提早刪除備份。有 `writeFiles` 權限的 key 可以隱藏檔案，而 lifecycle rule 會刪除隱藏滿 1 天的檔案（見「保留期間」）。
-- Object Lock 使用 governance mode，讓登入 B2 的開發者可以刪除還鎖著的檔案。
 - B2 的帳號要開啟兩步驟驗證，因為登入 B2 的人可以刪除所有的備份。
 - B2 的帳號不要綁定付款方式，並把儲存空間的費用上限設成 0 美元，才不會意外產生費用。超過免費的 10 GB 時，B2 會拒絕上傳。
 
@@ -70,9 +68,15 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 > - Amazon S3：要收費，而且備份跟 EC2 在同一個 AWS 帳號裡，AWS 帳號出問題時，資料庫與備份會一起遺失。
 > - GitHub 的 private repo：Git 會保留每一份刪掉的檔案，所以過期的備份不會真的刪除，GitHub 的文件也說明 Git 不是備份工具。
 >
-> Object Lock 沒有使用 compliance mode，因為使用這個模式的話，連開發者也不能刪除還鎖著的檔案。如果有人用 EC2 上的 key 上傳大量的檔案占滿 10 GB，要等那些檔案的鎖定到期之後，才能再存新的備份。
->
 > 完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+
+### 用 Object Lock 鎖住備份
+
+Bucket 要開啟 Object Lock，把每一份備份鎖住 14 天，防止入侵 EC2 的人用隱藏檔案的方式提早刪除備份。EC2 上的 key 可以隱藏檔案，而 lifecycle rule 會刪除隱藏滿 1 天的檔案（見「保留期間」）。
+
+Object Lock 使用 governance mode，讓登入 B2 的開發者可以刪除還鎖著的檔案。
+
+> 設計理由：沒有使用 compliance mode，因為使用這個模式的話，連開發者也不能刪除還鎖著的檔案。如果有人用 EC2 上的 key 上傳大量的檔案占滿 10 GB，要等那些檔案的 Object Lock 到期之後，才能再存新的備份。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 ## 加密
 
@@ -132,6 +136,8 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 ## 還原
 
 還原的步驟寫在 [`docs/guides/operations.md`](../../guides/operations.md)。EC2 上的 key 不能下載備份，私鑰也不能放在 EC2，所以還原 prod 的資料時，開發者要登入 B2 下載備份，在本機解密，再把解密的結果直接傳給 EC2 上的 `pg_restore`。
+
+資料庫故障而且不能馬上還原時，要先停用 bucket 的 lifecycle rule，等還原完成並恢復定時備份之後再啟用。沒有新的備份時，lifecycle rule 仍然會刪除舊的備份，約 15 天後就一份都不剩。
 
 以下情況要從 B2 下載一份備份，在本機實際還原一次，確認備份可以用：
 
