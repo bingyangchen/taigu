@@ -17,8 +17,8 @@ flowchart LR
     scheduler --> redis
     backup("backup<br/>備份資料庫") --> db
   end
-  backup --> r2[("Cloudflare R2<br/>資料庫備份")]
-  monitor("Cloudflare Worker<br/>檢查有沒有新的備份") --> r2
+  backup --> b2[("Backblaze B2<br/>資料庫備份")]
+  monitor("Cloudflare Worker<br/>檢查有沒有新的備份") --> b2
 ```
 
 ### Dev 環境
