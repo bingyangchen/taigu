@@ -68,7 +68,7 @@ Object Lock 使用 governance mode，讓登入 B2 的開發者可以刪除還鎖
 
 ## 加密
 
-備份用 [age](https://github.com/FiloSottile/age) 的公鑰加密，所以登入 B2 的人不能讀取備份的內容。EC2 上只有公鑰，所以入侵者就算拿到 EC2 上的 B2 key，也不能解密備份。
+備份用 [age](https://github.com/FiloSottile/age) 的公鑰加密，所以登入 B2 的人不能讀取備份的內容。EC2 上只有公鑰，所以入侵者就算拿到 EC2 上的 B2 key，也不能解密備份。但是開發者還原備份時會在 EC2 上輸入私鑰，如果當時 EC2 已經被入侵，入侵者就可能拿到私鑰。
 
 私鑰由開發者保管，不能存在 EC2、GitHub、Cloudflare 或 B2，還原備份時才輸入（見「還原」）。
 
@@ -120,7 +120,7 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 開發者在 EC2 上還原備份，步驟寫在 [`docs/guides/operations.md`](../../guides/operations.md)。還原時用 `backup` 的 image 另外啟動一個 container，執行 image 裡還原備份的程式。開發者輸入私鑰之後，這個程式從 B2 下載備份並解密，再交給 `pg_restore`。
 
-私鑰只能在程式執行時輸入，不能留在 EC2 上的檔案、環境變數或 shell 的歷史紀錄裡。解密後的備份也不能存成檔案。
+私鑰只能在程式執行時輸入，不能留在 EC2 上的檔案、環境變數、shell 的歷史紀錄或 container 的 log 裡。解密後的備份也不能存成檔案。
 
 > 設計理由：在 EC2 上還原，就不用把使用者的資料下載到開發者的電腦，少一個可能外洩的地方。私鑰不能一直放在 EC2 上，否則入侵者拿到私鑰與 EC2 上的 B2 key 之後，就算不能再進入 EC2，也能繼續從外部下載並解密新的備份。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
@@ -136,6 +136,7 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 - 如果 EC2 被入侵，開始還原之前要先做好這些準備：
   - 換到新的 EC2，因為入侵者可能在原本的 EC2 上留下惡意程式。
   - 換掉 EC2 上所有的 key 與密碼，因為入侵者可能已經拿到舊的。
+  - 更換加密備份的 key pair。開發者如果在原本的 EC2 上輸入過私鑰，入侵者也可能已經拿到私鑰。
   - 選擇入侵之前上傳的備份。上傳的時間要看 B2 的紀錄，不能看檔名，因為入侵者可以用 EC2 上的 key 上傳假的備份。
 - 把備份還原到另一個新的空資料庫。這樣選錯備份或還原失敗時，prod 正在使用的資料庫不受影響，可以重來。
 - 確認資料都沒問題之後，刪除不再需要的資料庫：
