@@ -180,6 +180,8 @@ docker logs --since 1h taigu-api-server-1
 docker logs --since 1h taigu-scheduler-1
 ```
 
+If you later change the token of the bot or the chat, also give the new value to `backup-monitor`, as [Changing a Secret of the Worker](#changing-a-secret-of-the-worker) describes. Otherwise nobody is notified when the backups stop.
+
 ## Setting Up the Database Backups
 
 The `backup` container backs up the database to Backblaze B2, and the Cloudflare Worker `backup-monitor` sends a Telegram message when no new backup arrives ([`backup.md`](../specs/architecture/backup.md)). Finish steps 1 to 4 before you deploy a version with the `backup` container, because a deploy fails when `.env.backup` does not exist.
@@ -266,6 +268,12 @@ docker compose -f compose.prod.yaml up -d backup
 
 Then delete the old key on the "Application Keys" page of B2, and do a [restore drill](#restore-drill).
 
+### Changing a Secret of the Worker
+
+Open the same container as in step 5 above, and run the commands up to `npx wrangler login`, and then the `npx wrangler secret put` command of each secret that changed. The Worker uses the new value right away.
+
+To replace the B2 key `backup-monitor`, first create a new one with the `b2 account authorize` and `b2 key create` commands in step 1 above, and delete the old one on the "Application Keys" page of B2 once the Worker has the new ID and key.
+
 ## Deploying a New Version
 
 Merging into `main` deploys the backend. The "Deploy backend" workflow does not run for a push that changes only files in the `paths-ignore` list of `.github/workflows/deploy-backend.yaml`, so such a commit has no images and cannot be deployed. To deploy the latest commit on `main` anyway, run the workflow by hand from the Actions tab.
@@ -283,7 +291,9 @@ Unlike the workflow, a deploy by hand also deploys a commit that was merged befo
 
 ## When No New Backup Arrives
 
-When `backup-monitor` reports that no backup was uploaded in the last 7 hours, read the log of the container on the EC2 instance, fix the cause, and back up by hand, because the container does not make up for a missed backup:
+When `backup-monitor` reports that it could not read the backups on B2, the reason is at the end of the message. HTTP 401 means that B2 refuses its key, so replace the key as [Changing a Secret of the Worker](#changing-a-secret-of-the-worker) describes. For any other reason, wait for the next check, because B2 is probably down.
+
+When it reports that no backup was uploaded in the last 7 hours, read the log of the container on the EC2 instance, fix the cause, and back up by hand, because the container does not make up for a missed backup:
 
 ```bash
 docker logs --since 24h taigu-backup-1
@@ -294,7 +304,7 @@ docker compose -f compose.prod.yaml run --rm backup bash backup.sh
 
 The backup runs in a container of its own, and prints the name of the file it uploaded.
 
-If B2 refuses uploads because the bucket has reached 10 GB, someone may be uploading files with the key of the EC2 instance. Sign in to B2 and look for files that are not backups, or that are far larger than the others. If there are any, treat the instance as broken into: delete the key and those files, and create a new key as [Replacing the B2 Key of the EC2 Instance](#replacing-the-b2-key-of-the-ec2-instance) describes.
+If B2 refuses uploads because the bucket has reached 10 GB, someone may be uploading files with the key of the EC2 instance. Sign in to B2 and look for files that are not backups, or that are far larger than the others. If there are any, treat the instance as broken into: delete the key and those files, and move to a new instance, which gets a new key, as [Restoring a Backup](#restoring-a-backup) describes. Never put a new key on the old instance.
 
 ## Restoring a Backup
 
@@ -303,7 +313,7 @@ Which of these to follow depends on the state of the database ("還原" in [`bac
 - The database works, but some of its data is wrong or gone: [Restoring Part of the Data](#restoring-part-of-the-data).
 - The database cannot be used, or the instance is lost or was broken into: [Restoring the Whole Database](#restoring-the-whole-database).
 
-If a bug or a migration caused the damage, deploy the fix first. If the instance was broken into, move to a new one first, and replace every key and password that was on the old one and the key pair that encrypts the backups. Keep the old private key until the last backup it encrypted is deleted.
+If a bug or a migration caused the damage, deploy the fix first. If the instance was broken into, move to a new one first, and replace every key and password that was on the old one and the key pair that encrypts the backups. The Worker also has the token of the Telegram bot ([Changing a Secret of the Worker](#changing-a-secret-of-the-worker)). Keep the old private key until the last backup it encrypted is deleted.
 
 Both start with the commands below on the EC2 instance. Keep the shell open, because the later steps use `compose` and `restore`:
 

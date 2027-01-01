@@ -193,6 +193,8 @@ When you upgrade ESLint or one of its plugins, read the changelog for rules that
 
 ## Environment Variable Management
 
+A variable that only the `backup` container uses goes into `example.env.backup` and `.env.backup` instead, and if it is required, into the check at the start of `main` in `backup/schedule.sh`. For any other variable:
+
 - **Step 1:** Add the variable, without a value, to `example.env`.
 - **Step 2:** Add the variable, with its value, to `.env`.
 - **Step 3:** If the API server uses it, add it to `api-server/main/env.py`, without a default value if it is required.
