@@ -20,7 +20,7 @@ cd ~/taigu
 git checkout --detach {FULL_SHA_OF_A_COMMIT_THE_WORKFLOW_DEPLOYED}
 cp example.env .env
 cp example.env.backup .env.backup
-chmod 600 .env.backup
+chmod 600 .env .env.backup
 
 # [ACTION REQUIRED] Update ~/taigu/.env
 # [ACTION REQUIRED] Update ~/taigu/.env.backup, with a new B2 key (see below)
