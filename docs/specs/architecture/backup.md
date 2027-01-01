@@ -15,7 +15,7 @@ Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它每 6 
 只有 prod 正在使用的資料庫可以備份到 prod 的 bucket。如果裡面有其他資料庫的備份，檢查備份的 Cloudflare Worker 會把它當成 prod 的新備份，這樣 prod 停止備份時，開發者就不會收到通知。所以要遵守以下規則：
 
 - 開發者在 dev 環境測試時，不能把備份存到這個 bucket。
-- 換到新的 EC2 時，要建立新的 B2 key，並刪除舊的 EC2 使用的 key，因為舊的 EC2 重新開機之後會自動繼續備份。
+- 換到新的 EC2 時，要建立新的 B2 key，並刪除舊的 EC2 使用的 key，否則舊的 EC2 重新開機之後，會繼續備份到這個 bucket。
 
 ### 備份的頻率
 
