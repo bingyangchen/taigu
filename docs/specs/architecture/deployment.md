@@ -39,10 +39,10 @@ flowchart LR
 
 兩個常數不一樣，就表示後端還在支援舊版前端。
 
-> 設計理由：不相容的修改要分成三個 PR，因為把其中兩步放在同一個 PR 會有以下問題：
+> 設計理由：不相容的修改要分成三個 PR，否則會有一段時間，使用者正在用的前端跟後端不相容。
 >
-> - 前兩步放在一起：前端比後端早上線，中間有一兩分鐘是新版前端呼叫舊版後端，這段時間新的用法還不存在。改成後端部署成功之後才上線前端，可以避免這個問題，但是後端部署失敗時，前端就不能上線；revert 時也會有一兩分鐘是新版前端呼叫舊版後端。
-> - 後兩步放在一起：新版前端上線一兩分鐘之後，後端就開始拒絕舊版前端，還沒換頁的使用者儲存時都會失敗。Revert 時也會有一兩分鐘是舊版前端呼叫已經刪掉舊用法的後端。
+> - 前兩步放在同一個 PR：前端比後端早上線，中間有一兩分鐘是新版前端呼叫舊版後端，這段時間新的用法還不存在。改成後端部署成功之後才上線前端，可以避免這個問題，但是後端部署失敗時，前端就不能上線；revert 時也會有一兩分鐘是新版前端呼叫舊版後端。
+> - 後兩步放在同一個 PR：新版前端上線一兩分鐘之後，後端就開始拒絕舊版前端，還沒換頁的使用者儲存時都會失敗。Revert 時也會有一兩分鐘是舊版前端呼叫已經刪掉舊用法的後端。
 >
 > 完整討論見 [0030](../../plans/archive/0030-auto-update-frontend.md)。
 
@@ -56,7 +56,7 @@ flowchart LR
 
 前端把 API 版本號放在 `Accept` header 的參數，例如 `Accept: application/json; version=1`。每個送給後端的 request 都要帶。
 
-> 設計理由：API 版本號放在 `Accept`，因為其他做法有以下問題：
+> 設計理由：API 版本號放在 `Accept`，版本號加一時就不用換網址，讀取資料時瀏覽器也不會多送 preflight。其他做法都只做得到其中一點。
 >
 > - 寫在網址裡，例如 `/api/v2/`：版本號每加一次，連沒有修改的 endpoint 也要換網址。只對特定網址生效的設定，也要涵蓋每個版本號的網址，例如 `reverse-proxy/nginx.conf` 替 `google-login` 與 `refresh-token` 另外設定的 rate limit。
 > - 用自訂的 header：prod 的前端與後端不同網域，所以瀏覽器在讀取資料之前也要先送 preflight，每個網址都多一次往返。
@@ -135,12 +135,11 @@ flowchart TD
 - 在 EC2 上手動部署時不跳過比目前部署的 commit 早 merge 進 `main` 的 commit，所以開發者指定這樣的 commit，就能手動回到那個版本，但 migration 一樣不倒回。「上線順序與 Migration」只要求資料庫的修改讓上一個部署的 commit 正常運作，所以要回到比上一個部署的 commit 更早 merge 進 `main` 的 commit 之前，開發者要確認那個版本跟目前的資料庫結構相容。
 - 盤中部署時，重啟 container 的期間使用者的 request 會失敗，scheduler 也不會更新即時行情。
 
-> 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，因為其他做法有以下問題：
+> 設計理由：GitHub Actions 透過 SSM Run Command 讓 EC2 部署，因為用 SSH 連進 EC2 的話，要把 SSH port 開給 GitHub-hosted runner，也要在 GitHub 存長期有效的 SSH key。其他做法也各有缺點。
 >
-> - SSH 連進 EC2：EC2 的 SSH port 要開給 GitHub-hosted runner 的 IP 範圍，GitHub 也要存長期有效的 SSH key。
 > - 在 EC2 上跑 self-hosted runner：別人從 fork 開 PR 時，可以改 workflow，讓 job 跑在這個 runner 上，PR 裡的程式碼就會在 prod 的 EC2 上執行。
-> - 讓 EC2 自己定時檢查新版本（例如 Watchtower）：不會在換 container 之前執行 migration，部署失敗也不會出現在 GitHub 上。
-> - AWS CodeDeploy：要多一個放 revision 的 S3 bucket 與 EC2 上的 agent，而且「比目前部署的 commit 早 merge 進 `main` 時跳過」這條規則與 migration 前的備份，仍然要自己寫成 hook 腳本。
+> - 讓 EC2 自己定時檢查新版本：部署失敗不會出現在 GitHub 上。用 Watchtower 的話，也不會在換 container 之前執行 migration。
+> - AWS CodeDeploy：要在 EC2 上多裝一個 agent，而且「比目前部署的 commit 早 merge 進 `main` 時跳過」這條規則與 migration 前的備份，仍然要自己寫成 hook 腳本。
 >
 > 完整討論見 [0025](../../plans/archive/0025-backend-auto-deploy.md)。
 
@@ -190,12 +189,11 @@ Scheduler 重新啟動時（例如部署），正在執行的 cron job 會中斷
 
 抓即時行情的 cron job（MKT-R1）執行的 management command 跟其他 cron job 不同，啟動之後一直執行到 14:00 才結束。週一到週五 09:00 到 13:59，scheduler 每分鐘檢查這個 command 有沒有在執行，沒有就啟動它，所以 scheduler 重新啟動（例如部署）或這個 command 中途結束之後，scheduler 會在一分鐘內再啟動這個 command；scheduler 停止時也結束這個 command。
 
-> 設計理由：由 scheduler 啟動這個 command，並讓它一直執行到 14:00，因為其他做法有以下問題：
+> 設計理由：由 scheduler 檢查並啟動這個 command，抓即時行情的時間就能跟其他 cron job 一樣寫在 `scheduler/jobs.py` 裡。另外開一個 container 執行的話，要靠 Docker 的 restart policy 重新啟動這個 command，而 restart policy 沒辦法設定交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情。
 >
-> - 另外開一個 container 執行這個 command：Docker 的 restart policy 沒辦法設定交易時段，所以這個 command 得整天執行，自己判斷什麼時候開始與停止抓行情。抓即時行情的時間也就沒辦法跟其他 cron job 一起寫在 `scheduler/jobs.py` 裡。
-> - 跟其他 cron job 一樣，每分鐘執行一次這個 command，並用 APScheduler 的 `max_instances` 略過上一次還沒結束的情況：APScheduler 每略過一次就記一筆 WARNING，一天會多出約 300 筆不需要處理的 log。而且其他 cron job 最多執行 2 小時，這個 command 卻要一直執行到 14:00。
+> 沒有讓 scheduler 每分鐘直接執行這個 command，因為上一次還沒結束時，APScheduler 會略過這一次，並記一筆 WARNING，一天會多出約 300 筆不需要處理的 log。
 >
-> 完整討論見 [plan 0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
+> 完整討論見 [0027](../../plans/archive/0027-realtime-quotes-every-30-seconds.md)。
 
 這個 command 沒有執行時間的上限，卡住時 scheduler 不會結束它，也不會通知開發者。所以它送 request 給證交所與讀取 Redis 時都設了 timeout，之後加上會等待其他服務的步驟時，也要設 timeout。寫入資料庫時沒有設，因為後端沒有任何程式會長時間鎖住行情的資料。
 

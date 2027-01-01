@@ -50,10 +50,10 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 - B2 的帳號要開啟兩步驟驗證，因為登入 B2 的人可以刪除所有的備份。
 - B2 的帳號不要綁定付款方式，並把儲存空間的費用上限設成 0 美元，才不會意外產生費用。超過免費的 10 GB 時，B2 會拒絕上傳。
 
-> 設計理由：選擇 B2，因為它不用綁定付款方式，也可以建立只能上傳的 key，代價是要多管理一個服務的帳號。其他服務則有以下問題：
+> 設計理由：選擇 B2，因為它不用綁定付款方式，也可以建立只能上傳的 key，代價是要多管理一個服務的帳號。其他服務各有缺點。
 >
 > - Cloudflare R2：要綁定付款方式才能啟用，超過 10 GB 就會收費，也不能設定用量的上限。能上傳的 key 同時也能讀取備份。
-> - Amazon S3：要收費，而且 AWS 帳號出問題時，資料庫與備份會一起遺失。
+> - Amazon S3：要收費，而且備份跟 EC2 在同一個 AWS 帳號裡，帳號被停用或被盜用時，資料庫與備份可能一起遺失。
 > - GitHub 的 private repo：Git 會保留刪掉的檔案，所以過期的備份不會真的刪除。
 >
 > 完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
@@ -110,10 +110,7 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 - Root directory：`backup-monitor/`。
 - Build watch paths：`backup-monitor/*`。
 
-修改以下設定時，EC2 與 Worker 兩邊要一起改：
-
-- 備份的時間：`backup` container 與 Worker 由不同的流程部署，不會同時上線，所以改完之後，開發者可能會收到一次不必要的通知。
-- Telegram bot 的 token 與 chat ID：後端使用 EC2 上 `.env` 裡的值，Worker 使用存在 Cloudflare 的 secret。
+修改備份的時間時，`backup` container 與 Worker 兩邊要一起改。兩邊由不同的流程部署，不會同時上線，所以改完之後，開發者可能會收到一次不必要的通知。
 
 > 設計理由：由 EC2 以外的程式檢查，因為 EC2 故障時，EC2 上的程式不能送出通知。沒有用 Healthchecks.io 這類服務，因為要多依賴一個服務，而且不能確認備份真的在 B2 上。也沒有用 GitHub Actions 的 cron job，因為 public repo 超過 60 天沒有活動時，GitHub 會停用 cron job。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
@@ -149,9 +146,7 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 從還原出來的資料庫找出正確的資料，再寫回 prod 的資料庫。有些資料由前端用 revision 同步，如果寫回時沒有產生新的 revision，前端就不會收到改正之後的資料。這些資料要用以下方式寫回：
 
-- 交易紀錄：遇到以下任一種情況，都要替受影響的每一筆紀錄新增 `DataChangeLog`（見 [data-model.md](data-model.md) 的「交易紀錄的變動」），而且要跟寫回的資料在同一個 transaction 裡寫入：
-  - 改正、補回或刪除了交易紀錄。
-  - 改正了證券的名稱。
+- 交易紀錄：改正、補回或刪除了交易紀錄，或改正了證券的名稱時，替受影響的每一筆交易紀錄新增 `DataChangeLog`（見 [data-model.md](data-model.md) 的「交易紀錄的變動」）。`DataChangeLog` 要跟寫回的資料在同一個 transaction 裡寫入。
 - 收盤指數：用 `_store_market_index_closes` 寫入（見 [frontend-data.md](frontend-data.md) 的「歷史收盤指數的同步」）。
 
 ### 還原整個資料庫

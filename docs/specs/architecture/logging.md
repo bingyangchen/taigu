@@ -18,7 +18,9 @@ Prod 的後端記 ERROR 時會通知開發者，所以記 log 時要遵守以下
 >
 > 也沒有採用 Sentry 這種現成的服務，因為它的免費方案只能用 email 通知，要付費才能接 Telegram。它的 SDK 預設還會把程式裡變數的值傳給 Sentry，這些值可能有使用者的資料。
 
-錯誤通知送到開發者與 bot 的私人聊天室裡專用的 topic。之後新增其他種類的通知時，每一種也要用不同的 topic，開發者才能分開查看。沒有新的備份時，Cloudflare Worker 也用同一個 bot 送通知（見 [backup.md](backup.md)）。
+錯誤通知送到開發者與 bot 的私人聊天室，並使用專用的 topic。之後新增其他種類的通知時，每一種也要用不同的 topic，開發者才能分開查看。
+
+Cloudflare Worker 也用同一個 bot 與聊天室，在沒有新的備份時通知開發者（見 [backup.md](backup.md)）。更換 bot 的 token 或聊天室時，要一起更新 Worker 在 Cloudflare 的 secret，否則 Worker 的通知會送不出去，或送到舊的聊天室。
 
 通知的內容有 logger 的名稱、log 的訊息、exception 的類別與程式碼的位置。開發者可以依出錯的情況，從不同的內容看出是哪裡出錯：
 
