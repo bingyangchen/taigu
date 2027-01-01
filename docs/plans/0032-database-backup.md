@@ -210,7 +210,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 - 還原用的 container 不要配置 TTY（`docker compose run` 要加 `-T`），否則貼上的私鑰會出現在 container 的輸出，也會寫進 log。
 - 還原時把 `rclone cat`、`age -d` 與 `pg_restore` 用 pipe 接起來。實測時，如果備份不完整、私鑰錯誤或找不到備份，還原的程式都會回報失敗。
 - 還原與備份的程式用相同的 CPU 與記憶體上限。在開發者的電腦用 prod 的備份實測，在 0.25 個 CPU、128 MB 記憶體的上限內，還原一份備份約 3 秒。
-- 只有備份與還原用的 container 會讀 `.env.backup`。其他 container 都會讀 `.env`，所以 B2 的 key 不能寫在 `.env`。
+- B2 的 key 寫在 `.env.backup`，只有備份與還原用的 container 會讀這個檔案。不能寫在 `.env`，否則 `api-server`、`scheduler` 與 `db` 也會拿到 B2 的 key，因為 `compose.prod.yaml` 用 `env_file` 把整個 `.env` 傳給這三個 container。
 - 把 `.env.backup` 加進 `.gitignore`，因為 repo 是公開的。
 - 刪掉 `.gitignore` 裡的 `Backup*/`。這條規則是給 Visual Studio 用的，但是在 macOS 上也會忽略 `backup-monitor/` 這類名稱以 `backup` 開頭的目錄，新增的檔案就不會進到 commit。
 - 新增 `example.env.backup`，列出需要的環境變數。
