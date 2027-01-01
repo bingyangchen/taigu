@@ -1,5 +1,22 @@
 # 資料庫備份
 
+備份、檢查備份與還原的流程如下，箭頭是資料流動的方向：
+
+```mermaid
+flowchart LR
+  subgraph backing_up ["Prod 的 EC2（備份時）"]
+    db[("資料庫")] -->|匯出| backup("backup container<br/>用公鑰加密")
+  end
+  backup -->|上傳| b2[("Backblaze B2<br/>加密的備份")]
+  b2 -->|備份的清單| worker("Cloudflare Worker<br/>檢查有沒有新的備份")
+  worker -->|沒有新的備份時通知| telegram("Telegram")
+  b2 -->|下載| restore
+  subgraph restoring ["Prod 的 EC2（還原時）"]
+    restore("還原用的 container<br/>用私鑰解密") -->|還原| new_db[("新的空資料庫")]
+  end
+  developer("開發者") -->|輸入私鑰| restore
+```
+
 ## 備份的流程
 
 Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它每 6 小時備份一次，部署流程在執行 migration 之前也會用它備份（見 [deployment.md](deployment.md) 的「後端的自動部署」）。
