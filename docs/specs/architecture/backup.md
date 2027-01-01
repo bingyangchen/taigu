@@ -108,6 +108,8 @@ Cloudflare Worker 每 3 小時檢查一次 B2 上的備份。遇到以下任一�
 
 如果停止的是 Worker，就沒有任何程式會通知開發者。
 
+> 設計理由：由 EC2 以外的程式檢查，因為 EC2 故障時，EC2 上的程式不能送出通知。沒有用 Healthchecks.io 這類服務，因為要多依賴一個服務，而且不能確認備份真的在 B2 上。也沒有用 GitHub Actions 的 cron job，因為 public repo 超過 60 天沒有活動時，GitHub 會停用 cron job。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+
 Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Builds 部署。以下設定不在 repo 裡：
 
 - 只部署 `main` 分支。
@@ -115,8 +117,6 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 - Build watch paths：`backup-monitor/*`。
 
 `backup-monitor/package.json` 用 `overrides` 換掉 `wrangler` 帶的 `ws`，因為那個版本有已知的漏洞。升級 `wrangler` 時，如果新版帶的 `ws` 已經修正，就刪掉這項設定。
-
-> 設計理由：由 EC2 以外的程式檢查，因為 EC2 故障時，EC2 上的程式不能送出通知。沒有用 Healthchecks.io 這類服務，因為要多依賴一個服務，而且不能確認備份真的在 B2 上。也沒有用 GitHub Actions 的 cron job，因為 public repo 超過 60 天沒有活動時，GitHub 會停用 cron job。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 ## 還原
 

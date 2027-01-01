@@ -180,6 +180,17 @@ When you upgrade Ruff, also change its version in the `lint-python` job in `.git
 
 When you upgrade ESLint or one of its plugins, read the changelog for rules that the new version deprecates and that `frontend/eslint.config.js` still uses. ESLint prints no warning for them, so no check catches them.
 
+### Backup Monitor
+
+- **Step 2-1:** Run this from the repo root to add or upgrade a dependency. It only updates `package.json` and the lock file:
+
+  ```bash
+  docker run --rm -v "$PWD/backup-monitor:/app" -w /app node:22.14.0-slim \
+    npm install {DEPENDENCY}@{VERSION} --save-dev --save-exact --package-lock-only
+  ```
+
+- **Step 2-2:** When you upgrade `wrangler`, check whether the override of `ws` in `package.json` is still needed ("沒有新的備份時通知開發者" in [`backup.md`](../specs/architecture/backup.md)).
+
 ## Environment Variable Management
 
 - **Step 1:** Add the variable, without a value, to `example.env`.
