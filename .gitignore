@@ -140,6 +140,8 @@ celerybeat.pid
 # Environments
 .env
 .env.backup
+.dev.vars*
+.wrangler/
 .venv
 env/
 venv/
