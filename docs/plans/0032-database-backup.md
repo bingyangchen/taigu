@@ -197,46 +197,64 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 ### 還原的步驟
 
-`docs/guides/operations.md` 照 backup.md 的「還原」，分別寫「只還原部分資料」與「還原整個資料庫」的步驟。
+在 `docs/guides/operations.md` 照 backup.md 的「還原」，寫出只還原部分資料與還原整個資料庫的步驟。實作時，照寫好的步驟在 dev 環境把兩種做法各跑一次，步驟不用修改就能完成才算通過。
 
-下載備份的步驟要包含怎麼列出隱藏的備份，以及怎麼看上傳時間。EC2 被入侵時，入侵者可以用 EC2 上的 key 隱藏備份，而 B2 的檔案列表預設不會顯示隱藏的備份。這時也只能用入侵之前上傳的備份，所以要看上傳時間。
+兩種做法都要注意以下幾點：
 
-還原備份時，要用 `pg_restore --exit-on-error`，沒有錯誤才能繼續下一步。
+- 下載備份的步驟要包含怎麼列出隱藏的備份，以及怎麼看上傳時間。EC2 被入侵時，入侵者可以用 EC2 上的 key 隱藏備份，而 B2 的檔案列表預設不會顯示隱藏的備份。這時也只能用入侵之前上傳的備份，所以要看上傳時間。
+- 還原備份時用 `pg_restore --exit-on-error`，沒有錯誤才能繼續下一步。
 
-只還原部分資料時，用 `manage.py shell` 寫回交易紀錄，並呼叫 `append_data_change_log`。不能像現在的「Restoring a Pre-Deploy Backup」那樣用 `psql` 直接複製資料，因為這樣不會產生新的 revision，前端就不會收到改正之後的紀錄。
+#### 只還原部分資料
 
-還原整個資料庫時，依照以下順序：
+用 `manage.py shell` 寫回交易紀錄，並呼叫 `append_data_change_log`。不能像 `docs/guides/operations.md` 現在的「Restoring a Pre-Deploy Backup」那樣用 `psql` 直接複製資料，因為這樣不會產生新的 revision，前端就不會收到改正之後的紀錄。
+
+#### 還原整個資料庫
+
+依照以下順序：
 
 1. 在 GitHub 停用「Deploy backend」workflow。
 2. 確認沒有部署正在執行。
 3. 停止 `api-server`、`scheduler` 與 `backup`。
-4. 如果 PostgreSQL 不能啟動，保留舊的 volume，換成新的 volume。
-5. 把備份還原到新的空資料庫。
-6. 完成 backup.md 規定在啟動這三個 container 之前要做的事。用環境變數 `DB_NAME` 可以讓 `manage.py` 連到還原出來的資料庫。
-7. 確認沒有程式連線到舊的資料庫，否則不能改名稱。
-8. 用 `ALTER DATABASE ... RENAME TO` 把舊的資料庫改成別的名稱。
-9. 用同樣的方式，把還原出來的資料庫改成後端使用的名稱。
-10. 啟動這三個 container。
-11. 如果換到新的 EC2，更新 `deploy-backend.yaml` 與 `aws/github-actions-deploy-role-policy.json` 裡的 instance ID。
-12. 重新啟用「Deploy backend」workflow。
+4. 如果要換到新的 EC2，把 repo 裡所有舊的 instance ID 改成新的。否則下一步執行的 `allow-only-cloudflare.sh` 會去改舊的 EC2 的防火牆規則。
+5. 如果要換到新的 EC2，照 `docs/guides/operations.md` 的「One-Time Setup」設定新的 EC2。
+6. 如果 PostgreSQL 不能啟動，保留舊的 volume，換成新的 volume。
+7. 把備份還原到新的空資料庫。
+8. 完成 backup.md 規定在啟動這三個 container 之前要做的每一件事。實作時要注意以下幾點：
+   - 執行 `manage.py`：用環境變數 `DB_NAME` 連到還原出來的資料庫。
+   - 更新 `MarketIndexHistory` 的 `revision`：用 `_store_market_index_closes` 把全部的收盤指數寫回一次。
+   - 補上付款與停止自動續訂的紀錄：做法見下一個小節。
+9. 確認沒有程式連線到舊的資料庫，否則下一步不能改它的名稱。
+10. 用 `ALTER DATABASE ... RENAME TO` 把舊的資料庫改成別的名稱。
+11. 用同樣的方式，把還原出來的資料庫改成後端使用的名稱。
+12. 啟動這三個 container。
+13. 重新啟用「Deploy backend」workflow。
+14. 用回補資料的 command 補上備份之後的股票收盤價與收盤指數。
 
-第 6 步更新 `MarketIndexHistory` 的 `revision` 時，用 `_store_market_index_closes` 把全部的收盤指數寫回一次。
+#### 補上付款與停止自動續訂的紀錄
 
-第 6 步補上付款紀錄時，用以下方式找出是誰付的款：
+用以下方式找出備份之後的付款，以及是誰付的款：
 
-1. 下載[綠界的對帳檔](https://developers.ecpay.com.tw/2896/)，日期從備份的那一天開始。
+1. 下載[綠界的對帳檔](https://developers.ecpay.com.tw/2896/)，日期從備份的那一天到還原的那一天。
 2. 把對帳檔的「廠商訂單編號」當成 `MerchantTradeNo`，逐筆[查詢訂單](https://developers.ecpay.com.tw/2890/)。
 3. 從查詢結果的 `CustomField1` 取得使用者的 ID。後端建立訂單時，會把使用者的 ID 存在這個欄位。
 
-綠界的文件沒有寫明「廠商訂單編號」就是 `MerchantTradeNo`，也沒有寫明查詢到的 `CustomField1` 跟建立訂單時存的值相同，所以實作時要在綠界的測試環境確認。
+要找出誰停止了自動續訂，就針對還原出來的資料庫裡每一份自動續訂中的訂閱，向綠界[查詢定期扣款](https://developers.ecpay.com.tw/2892/)。`ExecStatus` 是 `0` 時，代表定期扣款已經終止。
 
-規劃時用臨時的 `postgres:16.8` container 與 dev 的資料，在本機實測了還原的做法，結果如下：
+綠界的文件沒有寫明以下幾點，所以實作時要在綠界的測試環境確認：
+
+- 「廠商訂單編號」就是 `MerchantTradeNo`。
+- 查詢到的 `CustomField1` 跟建立訂單時存的值相同。
+- 下載對帳檔的那一天新增的訂單，也會出現在對帳檔裡。如果不會，步驟要改成從特店後台找出那一天的訂單。
+
+#### 規劃時的實測結果
+
+用臨時的 `postgres:16.8` container 與 dev 的資料，在本機實測了還原的做法，結果如下：
 
 - 只還原部分資料：改錯 50 筆並刪除 5 筆交易紀錄之後，可以用備份全部改正並補回，使用者後來新增的紀錄也還在。
-- 還原整個資料庫：改名稱之後，後端的 health check 正常，也能新增紀錄。
+- 還原整個資料庫：把還原出來的資料庫改成後端使用的名稱之後，後端的 health check 正常，也能新增紀錄。
 - 用 `pg_restore --clean` 直接還原到正在使用的資料庫會失敗。備份之後的 migration 新增了參照舊 table 的 table，所以 `pg_restore` 不能刪除舊的 table。
 
-從 B2 下載備份、把解密的結果傳給 EC2、補上付款紀錄，以及重做開發者在備份之後做過的修改（例如刪除帳號），都還沒有實測。實作時，照寫好的步驟在 dev 環境把兩種做法各跑一次，步驟不用修改就能完成才算通過。
+從 B2 下載備份、把解密的結果傳給 EC2、補上付款紀錄，以及重做開發者在備份之後做過的修改（例如刪除帳號），都還沒有實測。
 
 ### 部署流程執行備份時的限制
 
