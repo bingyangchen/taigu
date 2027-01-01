@@ -27,14 +27,14 @@ Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它用 `p
 - 沒有加密的資料不能寫進磁碟，所以 `pg_dump` 的輸出要直接交給加密的程式。
 - `pg_dump` 與加密的程式都成功結束之後，才能開始上傳。邊匯出邊上傳的話，`pg_dump` 中途失敗時會留下不完整的備份，而 R2 的 bucket lock 會讓這份備份在到期之前都不能刪除。
 - 匯出、加密或上傳失敗時，exit code 不能是 0，部署流程才會在執行 migration 之前停止（見 [deployment.md](deployment.md)）。
-- 輸出與錯誤訊息不能有 key 或 bucket 的網址，因為部署流程執行備份時，這些內容會出現在公開的 GitHub Actions log。
+- 輸出與錯誤訊息不能有 key，也不能有 bucket 的網址，因為部署流程執行備份時，這些內容會出現在公開的 GitHub Actions log。
 - 每一次備份的時限要短於 30 分鐘。沒有時限的話，備份卡住之後，下一次備份就不會執行；時限太長的話，備份還沒完成，開發者就會收到沒有新備份的通知（見「沒有新的備份時通知開發者」）。
 
 Dev 環境不會定時備份。開發者在 dev 環境測試備份時，要用另外的 bucket 與 key，否則 dev 的備份會混進 prod 的備份，prod 沒有新的備份時，開發者也不會收到通知。
 
 ### 備份的頻率
 
-`backup` container 在台灣時間每天的 02:30、08:30、14:30 與 20:30 備份，避開抓即時行情的時間，也避開其他 cron job 開始執行的時間。一份備份約 17 MB，保留 30 天總共約 2 GB。改變頻率或保留期間時，全部的備份要放得進 R2 免費的 10 GB，並留下資料成長的空間。
+`backup` container 在台灣時間每天的 02:30、08:30、14:30 與 20:30 備份，避開抓即時行情的時間，也避開其他 cron job 開始執行的時間。一份備份約 17 MB，保留 15 天總共約 1 GB。改變頻率或保留期間時，全部的備份要放得進 R2 免費的 10 GB，並留下資料成長的空間。
 
 > 設計理由：沒有採用以下做法：
 >
@@ -56,7 +56,7 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 
 備份存在 R2 的 private bucket。Bucket 與 key 不是由 repo 裡的檔案設定，建立的步驟寫在 [`docs/guides/operations.md`](../../guides/operations.md)，設定時要符合以下規則：
 
-- 用 bucket lock 把每一份備份鎖住 29 天，防止入侵 EC2 的人用 EC2 上的 key 刪除或覆蓋備份。
+- 用 bucket lock 把每一份備份鎖住 14 天，防止入侵 EC2 的人用 EC2 上的 key 刪除或覆蓋備份。
 - Key 的權限設成「Object Read & Write」，而且只能用在這個 bucket。這是 R2 能上傳檔案的最小權限，但是也能下載備份，所以備份一定要加密。
 - 只有 `backup` container 拿得到這個 key。
 - 在 Cloudflare 設定 budget alert，開始產生費用時用 email 通知開發者，因為 R2 超過 10 GB 就會收費，而且不能設定用量的上限。
@@ -79,18 +79,19 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 
 ## 保留期間
 
-每一份備份保留 30 天，到期之後由 bucket 的 lifecycle rule 自動刪除，不用另外寫程式刪除。已經刪除的帳號在備份裡的資料，也會跟著備份一起刪除。為了讓過期的備份真的刪除，要遵守以下規則：
+每一份備份保留 15 天，到期之後由 bucket 的 lifecycle rule 自動刪除。已經刪除的帳號在備份裡的資料，也會跟著備份一起刪除。隱私權政策也寫了 15 天，所以改變保留期間時，要一起改 lifecycle rule、bucket lock 的天數與隱私權政策。
 
-- 隱私權政策也寫了 30 天，所以改變保留期間時，要一起改 lifecycle rule、bucket lock 的天數與隱私權政策。
+為了讓過期的備份真的刪除，要遵守以下規則：
+
 - Bucket lock 的天數要比 lifecycle rule 的天數少，因為 lifecycle rule 不能刪除還鎖著的備份。
 - 不要在 R2 以外的地方長期保存備份，因為 lifecycle rule 不會刪除那些備份。
 - 為了練習還原或查資料而下載的備份，以及從備份還原出來的資料庫，用完之後都要刪除。
 
-> 設計理由：執行 migration 之前的備份也存到 R2，這樣只需要維護一種備份與一種還原的步驟。原本的做法是存在 EC2 上，並刪除最近 3 份以外的備份，這樣不能保證備份在 30 天之後刪除。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+> 設計理由：執行 migration 之前的備份也存到 R2，這樣只需要維護一種備份與一種還原的步驟。原本的做法是存在 EC2 上，並刪除最近 3 份以外的備份，這樣不能保證備份在 15 天之後刪除。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 ## 沒有新的備份時通知開發者
 
-每次定時備份開始的 30 分鐘之後，Cloudflare Worker 檢查 R2 上的備份。遇到以下任一種情況，Worker 就用後端的 Telegram bot 通知開發者，並送到專用的 topic：
+每次定時備份開始的 30 分鐘之後，Cloudflare Worker 檢查 R2 上的備份。遇到以下任一種情況，Worker 就用後端的 Telegram bot 把通知送到備份專用的 topic：
 
 - 從這次定時備份開始到檢查時，R2 上沒有新的備份。
 - Worker 讀取 R2 失敗。
@@ -101,7 +102,7 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 
 部署會重建 container，所以在備份的時間部署時，那一次備份會中斷，之後也不會補執行。開發者收到通知之後，要手動備份一次。
 
-Worker 自己停止時，沒有任何程式會通知開發者。
+如果停止的是 Worker，就沒有任何程式會通知開發者。
 
 Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Builds 部署。Workers Builds 的設定不在 repo 裡，設定如下：
 
@@ -133,28 +134,29 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 ### 還原整個資料庫
 
-Prod 的資料庫會回到備份的時間點，但後端的程式、使用者的瀏覽器與綠界不會。啟動 `api-server` 與 `scheduler` 之前，要先做以下處理：
+Prod 的資料庫會回到備份的時間點，但後端的程式、使用者的瀏覽器與綠界不會。啟動 `api-server` 與 `scheduler` 之前，要先完成以下步驟：
 
-- 執行 migration，讓資料庫的結構符合現在部署的後端。如果是因為 migration 改錯資料才要還原，就先部署已經修正 migration 的 commit。
+- 如果是因為 migration 改錯資料才要還原，先換成已經修正 migration 的 commit。
+- 執行 migration，讓資料庫的結構符合現在部署的後端。
 - 刪除所有的 `RefreshToken`，讓所有使用者重新登入，原因如下：
   - 備份之後才失效的 refresh token，還原之後會變回有效。
-  - 瀏覽器裡的交易紀錄可能跟還原之後的不同，而前端只會向後端要有變動的部分（見 [frontend-data.md](frontend-data.md) 的「交易紀錄的同步」）。登入失效時，前端會清除瀏覽器裡的交易紀錄（ACCT-R17），重新登入之後再讀取全部的紀錄。
+  - 瀏覽器裡的交易紀錄可能跟還原之後的資料庫不同，而前端只會向後端讀取有變動的部分（見 [frontend-data.md](frontend-data.md) 的「交易紀錄的同步」）。登入失效時，前端會清除瀏覽器裡的交易紀錄（ACCT-R17），重新登入之後再讀取全部的紀錄。
 - 把所有 `MarketIndexHistory` 的 revision 改成目前的時間，前端才會重新讀取全部的收盤指數，因為登入失效時，前端不會清除收盤指數。
 - 重做開發者在備份之後做過的這些修改：
   - 刪除帳號。
   - 新增或移除 superuser。
   - 新增或移除白名單裡的使用者。
 
-啟動之後，要補上備份之後的這些資料：
+啟動 `api-server` 與 `scheduler` 之後，要補上備份之後的這些資料：
 
-- 使用者付款或停止自動續訂：對照綠界的特店後台補上。
+- 付款紀錄與停止自動續訂的紀錄：對照綠界的特店後台補上。
 - 股票收盤價與大盤的收盤指數：用回補資料的 command 補上（見 [deployment.md](deployment.md) 的「回補資料」）。
 
-使用者在備份之後新增、修改或刪除的資料不能還原。
+使用者在備份之後新增或修改的資料會遺失，刪除的資料則會重新出現，這些都沒有辦法補救。
 
 ### 只還原部分資料
 
-把備份還原到另一個資料庫，再把需要的資料寫回 prod 的資料庫。有些資料由前端用 revision 同步，如果寫回時沒有產生新的 revision，前端就不會收到改正之後的資料。寫回這些資料時要照以下方式：
+把備份還原到另一個資料庫，再把需要的資料寫回 prod 的資料庫。有些資料由前端用 revision 同步，如果寫回時沒有產生新的 revision，前端就不會收到改正之後的資料。這些資料要用以下方式寫回：
 
-- 交易紀錄：替每一筆改正、補回或刪除的紀錄新增 `DataChangeLog`，並跟寫回交易紀錄放在同一個 transaction。
+- 交易紀錄：替每一筆改正、補回或刪除的紀錄新增 `DataChangeLog`，而且要跟交易紀錄在同一個 transaction 裡寫入。
 - 收盤指數：用 `_store_market_index_closes` 寫入（見 [frontend-data.md](frontend-data.md) 的「歷史收盤指數的同步」）。
