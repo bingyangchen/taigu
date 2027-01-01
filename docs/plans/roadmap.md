@@ -528,6 +528,15 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - PR 還是 draft 時，CI 不會跑，而 review 通常在這段期間進行。所以修改如果弄壞了其他地方，要等 PR 標成 ready 之後才會發現。
 - CI 不跑後端 `tests/integration/` 的測試。
 
+### 讓 CI 的 Job 名稱符合檢查的範圍
+
+從 CI 的 job 名稱就看得出它檢查哪些程式。`lint-and-test.yaml` 有兩個 job 的名稱只寫出一部分的檢查範圍：
+
+- 「Frontend tests」也檢查 `backup-monitor`，要改成「Frontend and backup monitor tests」。
+- 「Backend unit tests」也測試 scheduler 與 `backup` container，要改成「Backend, scheduler, and backup tests」。
+
+`main` 的 ruleset 用 job 名稱指定哪些檢查要通過才能 merge，所以開發者 merge 改名的 PR 之前，要先到 GitHub 把 ruleset 裡的舊名稱換成新名稱。這個 PR merge 之後，其他 open PR 都要更新分支，才能通過新名稱的檢查。
+
 ### 統一 API 錯誤回應的欄位
 
 後端回應錯誤時，`market/` 底下的 API 把錯誤訊息放在 `error` 欄位，其他 API 放在 `message` 欄位。目標是都放在 `message`。
