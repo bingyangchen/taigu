@@ -27,6 +27,7 @@ Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它用 `p
 - 沒有加密的資料不能寫進磁碟，所以 `pg_dump` 的輸出要直接交給加密的程式。
 - `pg_dump` 與加密的程式都成功結束之後，才能開始上傳。邊匯出邊上傳的話，`pg_dump` 中途失敗時會留下不完整的備份，而 R2 的 bucket lock 會讓這份備份在到期之前都不能刪除。
 - 匯出、加密或上傳失敗時，exit code 不能是 0，部署流程才會在執行 migration 之前停止（見 [deployment.md](deployment.md)）。
+- 輸出與錯誤訊息不能有 key 或 bucket 的網址，因為部署流程執行備份時，這些內容會出現在公開的 GitHub Actions log。
 - 每一次備份的時限要短於 30 分鐘。沒有時限的話，備份卡住之後，下一次備份就不會執行；時限太長的話，備份還沒完成，開發者就會收到沒有新備份的通知（見「沒有新的備份時通知開發者」）。
 
 Dev 環境不會定時備份。開發者在 dev 環境測試備份時，要用另外的 bucket 與 key，否則 dev 的備份會混進 prod 的備份，prod 沒有新的備份時，開發者也不會收到通知。
@@ -70,9 +71,11 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 
 ## 加密
 
-備份用 [age](https://github.com/FiloSottile/age) 的公鑰加密，EC2 上只有公鑰。私鑰由開發者保管，不能放在 EC2、GitHub 或 Cloudflare，所以有人登入 Cloudflare 的帳號時，也讀不到使用者的資料。
+備份用 [age](https://github.com/FiloSottile/age) 的公鑰加密，EC2 上只有公鑰。私鑰由開發者保管，不能放在 EC2、GitHub 或 Cloudflare。
 
 私鑰遺失之後，備份都不能還原，所以私鑰要存在兩個不同的地方。更換 key pair 之後，要等更換之前的備份都刪除了，才能刪掉舊的私鑰，因為那些備份只能用舊的私鑰解密。
+
+> 設計理由：沒有只用 R2 預設的加密，因為從 R2 下載的檔案已經由 R2 解密，拿到 R2 的 key 或登入 Cloudflare 帳號的人都能讀取全部使用者的資料。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 ## 保留期間
 
@@ -87,10 +90,9 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 
 ## 沒有新的備份時通知開發者
 
-每次定時備份開始的 30 分鐘之後，Cloudflare Worker 檢查 R2 上最新的備份。遇到以下任一種情況，Worker 就用後端的 Telegram bot 通知開發者，並送到專用的 topic：
+每次定時備份開始的 30 分鐘之後，Cloudflare Worker 檢查 R2 上的備份。遇到以下任一種情況，Worker 就用後端的 Telegram bot 通知開發者，並送到專用的 topic：
 
-- 最新的備份是 6 小時以前上傳的。
-- R2 上沒有任何備份。
+- 從這次定時備份開始到檢查時，R2 上沒有新的備份。
 - Worker 讀取 R2 失敗。
 
 在問題解決之前，Worker 每次檢查都會通知。
@@ -100,6 +102,17 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 部署會重建 container，所以在備份的時間部署時，那一次備份會中斷，之後也不會補執行。開發者收到通知之後，要手動備份一次。
 
 Worker 自己停止時，沒有任何程式會通知開發者。
+
+Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Builds 部署。Workers Builds 的設定不在 repo 裡，設定如下：
+
+- 只部署 `main` 分支。
+- Root directory：`backup-monitor/`。
+- Build watch paths：`backup-monitor/*`，所以只有 `backup-monitor/` 底下的檔案改變時才部署。
+
+修改以下設定時，EC2 與 Worker 兩邊要一起改：
+
+- 備份的時間：`backup` container 與 Worker 由不同的流程部署，不會同時上線，所以改完之後，開發者可能會收到一次不必要的通知。
+- Telegram bot 的 token：後端使用 EC2 上 `.env` 裡的 token，Worker 使用存在 Cloudflare 的 secret。
 
 > 設計理由：由 EC2 以外的程式檢查，因為 EC2 故障時，EC2 上的程式不能送出通知。沒有採用以下做法：
 >
@@ -120,14 +133,24 @@ Worker 自己停止時，沒有任何程式會通知開發者。
 
 ### 還原整個資料庫
 
-Prod 的資料庫會回到備份的時間點，但後端的程式、前端與外部服務不會，所以要遵守以下規則：
+Prod 的資料庫會回到備份的時間點，但後端的程式、使用者的瀏覽器與綠界不會。啟動 `api-server` 與 `scheduler` 之前，要先做以下處理：
 
-- 啟動 `api-server` 與 `scheduler` 之前，先執行 migration，讓資料庫的結構符合現在部署的後端。如果是因為 migration 改錯資料才要還原，就先部署已經修正 migration 的 commit。
-- 有些資料由前端用 revision 同步，後端在還原之後產生的 revision，要比還原之前的都大，否則有些裝置會漏掉還原之後的變動（見 [frontend-data.md](frontend-data.md) 的「交易紀錄的同步」）。
-- 開發者要補上備份之後的這些變動：
-  - 使用者付款或停止自動續訂：對照綠界的特店後台補上。
-  - 開發者刪除的帳號：再刪除一次。
-  - 股票收盤價與大盤的收盤指數：用回補資料的 command 補上（見 [deployment.md](deployment.md) 的「回補資料」）。
+- 執行 migration，讓資料庫的結構符合現在部署的後端。如果是因為 migration 改錯資料才要還原，就先部署已經修正 migration 的 commit。
+- 刪除所有的 `RefreshToken`，讓所有使用者重新登入，原因如下：
+  - 備份之後才失效的 refresh token，還原之後會變回有效。
+  - 瀏覽器裡的交易紀錄可能跟還原之後的不同，而前端只會向後端要有變動的部分（見 [frontend-data.md](frontend-data.md) 的「交易紀錄的同步」）。登入失效時，前端會清除瀏覽器裡的交易紀錄（ACCT-R17），重新登入之後再讀取全部的紀錄。
+- 把所有 `MarketIndexHistory` 的 revision 改成目前的時間，前端才會重新讀取全部的收盤指數，因為登入失效時，前端不會清除收盤指數。
+- 重做開發者在備份之後做過的這些修改：
+  - 刪除帳號。
+  - 新增或移除 superuser。
+  - 新增或移除白名單裡的使用者。
+
+啟動之後，要補上備份之後的這些資料：
+
+- 使用者付款或停止自動續訂：對照綠界的特店後台補上。
+- 股票收盤價與大盤的收盤指數：用回補資料的 command 補上（見 [deployment.md](deployment.md) 的「回補資料」）。
+
+使用者在備份之後新增、修改或刪除的資料不能還原。
 
 ### 只還原部分資料
 

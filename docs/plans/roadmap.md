@@ -105,13 +105,13 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 
 ### Prod 出問題時的通知
 
-Prod 出問題時，開發者會收到通知，不必等使用者回報。現在 `api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止時，沒有人會收到通知；EC2 故障時，開發者要等到超過 6 小時沒有新的備份才會知道。目標是由 EC2 以外的服務定時檢查後端是否正常，不正常時在幾分鐘內通知開發者。
+Prod 出問題時，開發者會收到通知，不必等使用者回報。現在 `api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止時，沒有人會收到通知；EC2 故障時，開發者要等到 Cloudflare Worker 下一次檢查備份時才會知道。目標是由 EC2 以外的服務定時檢查後端是否正常，不正常時在幾分鐘內通知開發者。
 
 ### 保留 Prod 的 Log
 
 Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 container 都用 Docker 的 `json-file` logging driver 記 log，每個 container 最多留 2 MB。
 
-- 部署時每個 container 都會重建，而 container 一被刪掉，它的 log 也跟著消失，所以部署一完成，之前的 log 就都查不到了。Api-server 與 scheduler 是因為換成新 commit 的 image 而重建，reverse-proxy、db 與 redis 則是因為 `scripts/prod/deploy.sh` 用了 `--force-recreate`。
+- 部署時每個 container 都會重建，而 container 一被刪掉，它的 log 也跟著消失，所以部署一完成，之前的 log 就都查不到了。Api-server、scheduler 與 backup 是因為換成新 commit 的 image 而重建，reverse-proxy、db 與 redis 則是因為 `scripts/prod/deploy.sh` 用了 `--force-recreate`。
 
   目標：部署不會清掉 log。
 - 每個 container 的 log 寫滿 2 MB 之後，舊的 log 就會被蓋掉，所以 container 寫的 log 越多，能往回查的時間就越短。
@@ -298,7 +298,7 @@ Prod 出問題之後，開發者還查得到事發當時的 log。Prod 的 conta
 - 後端每處理一個 request 就重新連線到 PostgreSQL。實測沿用連線之後，處理一個小的 request 從 4.4 ms 降到 0.8 ms，用的 CPU 時間也少了約七成。
 
   目標：Worker 沿用資料庫連線，並開啟 `CONN_HEALTH_CHECKS`，讓資料庫重新啟動之後的第一個 request 不會失敗。
-- Container 沒有設定記憶體上限，所以某個 container 用掉太多記憶體時，被系統終止的可能是資料庫。
+- 除了 `backup` 以外，container 都沒有設定記憶體上限，所以某個 container 用掉太多記憶體時，被系統終止的可能是資料庫。
 
   目標：api-server 與 scheduler 有記憶體上限，超過時不會影響其他 container。
 - Nginx 在連線閒置 65 秒後就關閉連線，而 Cloudflare 最多會保留 900 秒，所以下一個 request 可能要重新連線，實測多花約 0.5 秒。

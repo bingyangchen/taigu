@@ -5,9 +5,7 @@ status: draft
 specs:
   - docs/specs/architecture.md
   - docs/specs/architecture/backup.md
-  - docs/specs/architecture/data-model.md
   - docs/specs/architecture/deployment.md
-  - docs/specs/architecture/frontend-data.md
   - docs/specs/architecture/logging.md
 depends_on: []
 ---
@@ -16,7 +14,7 @@ depends_on: []
 
 ## 目標
 
-Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別處的備份還原資料庫，最多遺失約 6 小時的資料。EC2 重新開機之後，備份會自動繼續執行，備份時也不會讓 API 變慢。備份都經過加密。在 30 天的保留期間內，入侵 EC2 的人不能刪除備份，到期之後備份會自動刪除。沒有新的備份時，開發者會收到通知。這些功能只用到 Cloudflare 與 Telegram 這兩個已經在用的服務，用量也都在免費額度內。
+Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別處的備份還原資料庫，最多遺失約 6 小時的資料。EC2 重新開機之後，備份會自動繼續執行，備份時也不會讓 API 變慢。備份都經過加密。備份上傳之後的 29 天內，入侵 EC2 的人也不能刪除，滿 30 天之後會自動刪除。沒有新的備份時，開發者會收到通知。這些功能只用到 Cloudflare 與 Telegram 這兩個已經在用的服務，用量也都在免費額度內。
 
 ## 範圍
 
@@ -25,7 +23,6 @@ Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別
 - 新增 `backup` container 與它的 image，照 [backup.md](../specs/architecture/backup.md) 定時備份資料庫，把備份存到 Cloudflare R2（以下簡稱 R2）。Build、push、pull image 的 script 與 GitHub Actions 的 workflow 也要加上這個 image。
 - 新增 Cloudflare Worker `backup-monitor`，沒有新的備份時用 Telegram 通知開發者。
 - `scripts/prod/deploy.sh` 在執行 migration 之前改用 `backup` container 備份，不再把備份存在 `~/deploy-backups/`。
-- 後端改用寫入的時間產生 `DataChangeLog` 的 `revision`，原因與做法見 [frontend-data.md](../specs/architecture/frontend-data.md) 的「交易紀錄的同步」。
 - 隱私權政策的「個人資料之保存期間」加上備份的保存期間，條文見「做法要點」。
 - `docs/guides/operations.md`：
   - 新增設定 R2、`age` 與 `backup-monitor` 的步驟。
@@ -104,11 +101,13 @@ Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別
 - 選項：
   1. 確認 R2 上的備份可以還原，而且定時備份成功一次之後，全部刪除。
   2. 等 R2 上的備份累積滿 30 天之後，全部刪除。
-  3. 確認 R2 上的備份可以還原，而且定時備份成功一次之後，先刪除超過 30 天的備份。其他備份加密之後留在開發者的電腦，等最舊的一份滿 30 天時全部刪除。
+  3. 確認 R2 上的備份可以還原，而且定時備份成功一次之後，只把最近 14 天的備份加密並留在開發者的電腦，其他的都刪除。等留下來的備份中最舊的一份滿 30 天時，再全部刪除。
+  4. 跟選項 3 一樣，但是留下所有未滿 30 天的備份，每一份滿 30 天時各自刪除。
 - 取捨：
   - 選 1 刪除之後，只能還原到開始使用 R2 之後的時間點。如果程式在開始使用 R2 之前就改錯資料，而開發者在刪除之後才發現，就不能還原成正確的資料。
   - 選 2 會讓超過 30 天的備份多留一個月，跟隱私權政策不符。
-  - 選 3 要分兩次刪除，開發者要記得第二次。
+  - 選 3 要分兩次刪除，開發者要記得第二次。第二次刪除時，R2 上大約有 16 天的備份，所以開發者要在這 16 天內發現開始使用 R2 之前改錯的資料。
+  - 選 4 可以多留約兩週，但是開發者要連續一個月每天刪除一份，漏掉就跟隱私權政策不符。
 - 結論：選 3。第二次刪除的日期記在開發者電腦上的 `docs/plans/secret_roadmap.md`。
 
 ### 怎麼發現備份停止了
@@ -192,13 +191,8 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以 m
 `docs/guides/operations.md` 的還原步驟照 backup.md 的「還原」寫，另外注意以下幾點：
 
 - 還原整個資料庫之前，先停止 `api-server`、`scheduler` 與 `backup`，後端才不會在還原期間寫入資料，也不會備份到還原一半的資料庫。
+- 還原整個資料庫之後要執行的指令都寫進步驟，包括刪除所有的 `RefreshToken`，以及更新所有 `MarketIndexHistory` 的 `revision`。
 - 只還原部分交易紀錄時，用 `manage.py shell` 寫回資料並呼叫 `append_data_change_log`。現在的步驟用 `psql` 直接複製資料，前端不會收到改正之後的紀錄。
-
-### `DataChangeLog` 的 `revision`
-
-- `MarketIndexHistory` 已經用寫入的時間產生 `revision`（`api-server/main/market/services/market_index_history.py`），`DataChangeLog` 用同樣的方式。
-- `get_changes_since` 現在用兩個 `revision` 相減來判斷前端落後幾筆，改用時間之後要改成計算實際的筆數。
-- 不用 migration。已經存在的 `revision` 都比目前的時間小，所以前端可以直接從舊的 `revision` 繼續同步。
 
 ### 部署流程執行備份時的限制
 
@@ -231,14 +225,14 @@ Merge 之後：
 5. 比對本機還原出來的資料庫與 prod 每個 table 的筆數。
 6. 刪除下載的備份，以及本機還原出來的資料庫。
 7. 等定時備份成功一次之後，停掉現有的備份程式。
-8. 把現有的備份中未滿 30 天的用 `age` 的公鑰加密，存在開發者的電腦。
+8. 把現有的備份中最近 14 天的用 `age` 的公鑰加密，存在開發者的電腦。
 9. 解密並還原其中一份，確認加密的檔案可以用。
 10. 刪除解密的檔案，以及還原出來的資料庫。
 11. 以下東西刪除之後不能復原，所以確認第 5 步、第 7 步與第 9 步都沒有問題之後再刪除：
     - 現有的備份的每一份副本，第 8 步加密的檔案除外。
     - EC2 上的 `~/deploy-backups/`。
     - 現有的備份程式使用的 key。
-12. 第 8 步加密的檔案裡，最舊的一份滿 30 天時，刪除全部加密的檔案。刪除之前先確認 R2 上已經有將近 30 天的備份。
+12. 第 8 步加密的檔案裡，最舊的一份滿 30 天時，刪除全部加密的檔案。刪除之前先確認 R2 上大約有 16 天的備份。
 
 Repo 是公開的，所以現有的備份有哪些副本、要刪除哪個 key，只能寫在開發者電腦上的 `docs/plans/secret_roadmap.md`。實作時更新這個檔案：
 

@@ -33,7 +33,7 @@
 
 `DataChangeLog` 目前只記交易紀錄的變動，前端怎麼用它同步見 frontend-data.md 的「交易紀錄的同步」。這個 table 另有以下規則：
 
-- `revision` 在同一位使用者的同一種資料裡遞增，但不連續，因為後端用寫入的時間產生 `revision`（見 frontend-data.md 的「交易紀錄的同步」）。
+- `revision` 在同一位使用者的同一種資料裡從 1 開始遞增。
 - 使用者刪除交易紀錄時，後端也記一筆 `operation` 是 `delete` 的紀錄；證券改名時，後端也替這檔證券的交易紀錄記 `upsert`（MKT-R10）。
 - 每天的 cron job（`cleanup_data_change_logs`）刪掉超過 90 天的紀錄，但每位使用者的每一種資料，都留下最新的一筆變動紀錄。
 
