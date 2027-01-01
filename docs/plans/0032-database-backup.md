@@ -167,7 +167,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
   - 用 B2 的 CLI 建立兩個只能用在這個 bucket 的 key。給 EC2 的 key 有 `listFiles`、`readFiles` 與 `writeFiles` 權限，給 Worker 的 key 只有 `listFiles` 權限。B2 的網頁只能選唯讀、唯寫或讀寫，不能指定個別的權限。
 - `age`：
   - 產生 key pair。
-  - 把 `AGE-SECRET-KEY-` 開頭的那一行私鑰存在密碼管理器，不要存 `age-keygen` 產生的註解，因為還原的程式只讀取一行。
+  - 把私鑰存在密碼管理器。
   - 另外離線保存一份私鑰。
   - 用 `age-keygen -y` 從兩份私鑰各算出公鑰。
   - 確認算出來的兩把公鑰相同。
@@ -202,9 +202,8 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 - 用 Debian 的 `age` 與 `rclone` 套件，兩個都能裝在 `postgres:16.8` 的 image 裡。
 - 用 `rclone` 限制上傳的速度。
 - `rclone` 用 `b2` backend，不用 B2 的 S3 相容 API，因為 S3 相容 API 還需要 `listAllBucketNames` 權限。
-- 還原的程式從 stdin 讀取私鑰，不從參數或環境變數讀取，否則私鑰會留在 shell 的歷史紀錄或 container 的設定裡。用 Debian 的 `age` 1.1.1 實測，可以用 Bash 的 process substitution 把變數裡的私鑰傳給 `age`，不用寫成檔案。
-- 用 Bash 的 `read -rs` 讀取私鑰，貼上的私鑰才不會顯示在 terminal 上。
-- 把還原用的 container 的 logging driver 設成 `none`，貼上的私鑰才不會寫進 container 的 log。實測時，只用 `read -rs` 還不夠，因為在程式開始讀取之前就貼上的私鑰，仍然會出現在 `docker logs`。
+- 還原的程式從 stdin 讀取私鑰，不從參數或環境變數讀取，否則私鑰會留在 shell 的歷史紀錄或 container 的設定裡。用 Debian 的 `age` 1.1.1 實測，可以用 Bash 的 process substitution 把 stdin 傳給 `age`，不用寫成檔案。
+- 還原用的 container 不要配置 TTY（`docker compose run` 要加 `-T`），否則貼上的私鑰會出現在 container 的輸出，也會寫進 log。
 - 還原時把 `rclone cat`、`age -d` 與 `pg_restore` 用 pipe 接起來，其中一個指令失敗時，還原的程式的 exit code 不能是 0。實測時，如果備份只下載到一半，`age` 與 `pg_restore` 都會失敗。
 - 還原與備份的程式用相同的 CPU 與記憶體上限。在開發者的電腦用 prod 的備份實測，在 0.25 個 CPU、128 MB 記憶體的上限內，還原一份備份約 3 秒。
 - 只有備份與還原用的 container 會讀 `.env.backup`。其他 container 都會讀 `.env`，所以 B2 的 key 不能寫在 `.env`。
@@ -254,7 +253,6 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 ### 部署流程執行備份時的限制
 
-- 部署流程的 log 是公開的，所以備份的輸出與錯誤訊息都不能有 B2 的 key。
 - 部署時多花的備份時間，也要算進 deployment.md 規定的 SSM 執行時限。
 - 手動部署比這個 plan 更舊的 commit 時，`compose.prod.yaml` 裡沒有 `backup` container，但是舊的 commit 也不會有還沒套用的 migration，所以部署流程不會執行備份，不用另外處理。
 
