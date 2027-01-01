@@ -2,18 +2,11 @@
 
 ## 備份的流程
 
-```mermaid
-flowchart LR
-  schedule("每 6 小時") --> backup("backup container")
-  deploy("部署流程<br/>執行 migration 之前") --> backup
-  backup -->|上傳加密的備份| b2[("Backblaze B2")]
-  monitor("Cloudflare Worker") -->|檢查有沒有新的備份| b2
-  monitor -->|沒有新的備份時通知| telegram("開發者的 Telegram")
-```
+Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它每 6 小時備份一次，部署流程在執行 migration 之前也會用它備份（見 [deployment.md](deployment.md) 的「後端的自動部署」）。
 
-Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它用 `pg_dump` 匯出整個資料庫，加密之後上傳到 Backblaze B2（以下簡稱 B2）。每一份都是完整的備份，還原時只需要其中一份。
+每次備份時，`backup` container 先用 `pg_dump` 匯出整個資料庫，加密之後再上傳到 Backblaze B2（以下簡稱 B2）。每一份都是完整的備份，還原時只需要其中一份。
 
-`backup` container 的 image 以 `db` 使用的 PostgreSQL image 為基礎，所以升級 PostgreSQL 時，兩邊要一起改。`pg_dump` 不能匯出比自己新的 PostgreSQL，而比較新的 `pg_dump` 匯出的備份，不保證能還原到舊版的 PostgreSQL。
+`backup` container 的 image 以 `db` 使用的 PostgreSQL image 為基礎，所以升級 PostgreSQL 時，兩邊要一起改。`pg_dump` 不能匯出版本比自己新的 PostgreSQL 資料庫，而比較新的 `pg_dump` 匯出的備份，不保證能還原到舊版的 PostgreSQL。
 
 > 設計理由：由獨立的 container 執行備份，沒有採用以下做法：
 >
