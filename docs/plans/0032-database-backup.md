@@ -170,6 +170,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 - `rclone` 用 `b2` backend，不用 B2 的 S3 相容 API，因為 S3 相容 API 還需要 `listAllBucketNames` 權限。上傳時要加上 `--no-check-dest`，因為 EC2 上的 key 不能列出檔案。
 - 只有 `backup` container 會讀 `.env.backup`。其他 container 都會讀 `.env`，所以 B2 的 key 不能寫在 `.env`。
 - 把 `.env.backup` 加進 `.gitignore`，因為 repo 是公開的。
+- 刪掉 `.gitignore` 裡的 `Backup*/`。這條規則是給 Visual Studio 用的，但是在 macOS 上也會忽略 `backup-monitor/` 這類名稱以 `backup` 開頭的目錄，新增的檔案就不會進到 commit。
 - 新增 `example.env.backup`，列出需要的環境變數。
 - 自動測試把 `rclone` 的目的地換成本機的資料夾，用測試的資料完整執行一次從備份到還原的流程。
 
@@ -196,30 +197,46 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 ### 還原的步驟
 
-`docs/guides/operations.md` 的還原步驟照 backup.md 的「還原」寫。規劃時在本機用臨時的 `postgres:16.8` container 與 dev 的資料，實際跑過兩種還原的做法：
+`docs/guides/operations.md` 照 backup.md 的「還原」，分別寫「只還原部分資料」與「還原整個資料庫」的步驟。
+
+下載備份的步驟要包含怎麼列出隱藏的備份，以及怎麼看上傳時間。EC2 被入侵時，入侵者可以用 EC2 上的 key 隱藏備份，而 B2 的檔案列表預設不會顯示隱藏的備份。這時也只能用入侵之前上傳的備份，所以要看上傳時間。
+
+還原備份時，要用 `pg_restore --exit-on-error`，沒有錯誤才能繼續下一步。
+
+只還原部分資料時，用 `manage.py shell` 寫回交易紀錄，並呼叫 `append_data_change_log`。不能像現在的「Restoring a Pre-Deploy Backup」那樣用 `psql` 直接複製資料，因為這樣不會產生新的 revision，前端就不會收到改正之後的紀錄。
+
+還原整個資料庫時，依照以下順序：
+
+1. 在 GitHub 停用「Deploy backend」workflow。
+2. 確認沒有部署正在執行。
+3. 停止 `api-server`、`scheduler` 與 `backup`。
+4. 如果 PostgreSQL 不能啟動，保留舊的 volume，換成新的 volume。
+5. 把備份還原到新的空資料庫。
+6. 完成 backup.md 規定在啟動這三個 container 之前要做的事。用環境變數 `DB_NAME` 可以讓 `manage.py` 連到還原出來的資料庫。
+7. 確認沒有程式連線到舊的資料庫，否則不能改名稱。
+8. 用 `ALTER DATABASE ... RENAME TO` 把舊的資料庫改成別的名稱。
+9. 用同樣的方式，把還原出來的資料庫改成後端使用的名稱。
+10. 啟動這三個 container。
+11. 如果換到新的 EC2，更新 `deploy-backend.yaml` 與 `aws/github-actions-deploy-role-policy.json` 裡的 instance ID。
+12. 重新啟用「Deploy backend」workflow。
+
+第 6 步更新 `MarketIndexHistory` 的 `revision` 時，用 `_store_market_index_closes` 把全部的收盤指數寫回一次。
+
+第 6 步補上付款紀錄時，用以下方式找出是誰付的款：
+
+1. 下載[綠界的對帳檔](https://developers.ecpay.com.tw/2896/)，日期從備份的那一天開始。
+2. 把對帳檔的「廠商訂單編號」當成 `MerchantTradeNo`，逐筆[查詢訂單](https://developers.ecpay.com.tw/2890/)。
+3. 從查詢結果的 `CustomField1` 取得使用者的 ID。後端建立訂單時，會把使用者的 ID 存在這個欄位。
+
+綠界的文件沒有寫明「廠商訂單編號」就是 `MerchantTradeNo`，也沒有寫明查詢到的 `CustomField1` 跟建立訂單時存的值相同，所以實作時要在綠界的測試環境確認。
+
+規劃時用臨時的 `postgres:16.8` container 與 dev 的資料，在本機實測了還原的做法，結果如下：
 
 - 只還原部分資料：改錯 50 筆並刪除 5 筆交易紀錄之後，可以用備份全部改正並補回，使用者後來新增的紀錄也還在。
-- 還原整個資料庫：把備份還原到新的資料庫，執行 migration、刪除 `RefreshToken` 並更新 `MarketIndexHistory` 的 `revision`，再用 `ALTER DATABASE ... RENAME TO` 把這個資料庫改成後端使用的名稱。改名稱之後，後端的 health check 正常，也能新增紀錄。
+- 還原整個資料庫：改名稱之後，後端的 health check 正常，也能新增紀錄。
+- 用 `pg_restore --clean` 直接還原到正在使用的資料庫會失敗。備份之後的 migration 新增了參照舊 table 的 table，所以 `pg_restore` 不能刪除舊的 table。
 
-這次沒有測到從 B2 下載備份、把解密的結果傳給 EC2，以及重做開發者在備份之後做過的修改（例如刪除帳號）。
-
-實測時發現以下幾點，寫步驟時要注意：
-
-- 不能用 `pg_restore --clean` 直接還原到正在使用的資料庫。如果備份之後的 migration 新增了參照舊 table 的 table，`pg_restore` 就不能刪除舊的 table。
-- 資料庫還有連線時不能改名稱，所以要先停止所有會連線到資料庫的 container。
-- 用環境變數 `DB_NAME` 可以讓 `manage.py` 連到還原出來的資料庫，不用先改名稱。
-- 用 `_store_market_index_closes` 把全部的收盤指數寫回一次，就能更新所有 `MarketIndexHistory` 的 `revision`。
-
-另外還有以下幾點要寫進步驟：
-
-- `pg_restore` 要加上 `--exit-on-error`，沒有錯誤才能繼續下一步。
-- PostgreSQL 不能啟動時，不能在同一個 volume 建立新的資料庫，所以要寫怎麼換成新的 volume，並保留舊的 volume。
-- 還原整個資料庫時，先在 GitHub 停用「Deploy backend」workflow，並確認沒有部署正在執行。
-- 有人用 EC2 上的 key 隱藏備份時，B2 的檔案列表預設不會顯示那些備份，所以要寫怎麼列出並下載隱藏的備份。
-- EC2 被入侵時，要依上傳時間選擇備份，所以要寫怎麼看 B2 記錄的上傳時間。
-- 只還原部分交易紀錄時，用 `manage.py shell` 寫回資料並呼叫 `append_data_change_log`。不能像 `docs/guides/operations.md` 現在的「Restoring a Pre-Deploy Backup」那樣，用 `psql` 直接複製資料，因為這樣不會產生新的 revision，前端就不會收到改正之後的紀錄。
-
-實作時，照寫好的步驟在 dev 環境把兩種做法各跑一次，步驟不用修改就能完成才算通過。
+從 B2 下載備份、把解密的結果傳給 EC2、補上付款紀錄，以及重做開發者在備份之後做過的修改（例如刪除帳號），都還沒有實測。實作時，照寫好的步驟在 dev 環境把兩種做法各跑一次，步驟不用修改就能完成才算通過。
 
 ### 部署流程執行備份時的限制
 
