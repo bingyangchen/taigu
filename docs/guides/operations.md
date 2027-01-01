@@ -209,9 +209,9 @@ The `backup` container backs up the database to Backblaze B2, and the Cloudflare
   age-keygen -pq=false
   ```
 
-  Without `-pq=false`, newer versions of `age` create a post-quantum key pair, whose public key starts with `age1pq1`. The `age` in the `backup` image cannot encrypt with it, so every backup would fail.
+  Without `-pq=false`, `age` 1.4.0 and later create a post-quantum key pair, whose public key starts with `age1pq1`. The `age` in the `backup` image cannot encrypt with it, so every backup would fail. Versions before 1.3.0 do not have the option and do not need it.
 
-  The command prints the public key (`age1...`) and the private key (`AGE-SECRET-KEY-1...`). Without the private key no backup can be restored, so save it in two places: the password manager, and a copy that is kept offline. Then check both copies. Run this once for each, paste the private key from that copy, and press Enter. It must print the same public key both times:
+  The command prints the public key (`age1...`) and the private key (`AGE-SECRET-KEY-1...`). Without the private key, no backup can be restored, so save it in two places: the password manager, and a copy that is kept offline. Then check both copies. Run this once for each, paste the private key from that copy, and press Enter. Both times it must print the public key that `age-keygen` printed:
 
   ```bash
   (read -rs key && printf '%s\n' "$key") | age-keygen -y
