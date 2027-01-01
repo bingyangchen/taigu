@@ -198,9 +198,10 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 `docs/guides/operations.md` 的還原步驟照 backup.md 的「還原」寫，另外注意以下幾點：
 
-- 第一步寫不能馬上還原時，怎麼停用 lifecycle rule。最後一步寫恢復定時備份之後，怎麼重新啟用。
+- 第一步是在不能馬上還原時停用 lifecycle rule，最後一步是在恢復定時備份之後重新啟用 lifecycle rule。
 - 有人用 EC2 上的 key 隱藏備份時，B2 的檔案列表預設不會顯示那些備份，所以要寫怎麼列出並下載隱藏的備份。
-- 還原整個資料庫之前，先停止 `api-server`、`scheduler` 與 `backup`，還原期間才不會有資料寫入，`backup` 也不會在資料庫只還原一半時備份。
+- EC2 被入侵時，要依上傳時間選擇備份，所以要寫怎麼看 B2 記錄的上傳時間。
+- 還原整個資料庫之前，先停止 `api-server` 與 `scheduler`，資料庫還讀得到就再備份一次，然後停止 `backup`。這樣還原期間才不會有資料寫入，`backup` 也不會在資料庫只還原一半時備份。
 - 還原整個資料庫之後，要用指令刪除所有的 `RefreshToken`，並更新所有 `MarketIndexHistory` 的 `revision`。這些指令要直接寫在步驟裡。
 - 只還原部分交易紀錄時，用 `manage.py shell` 寫回資料並呼叫 `append_data_change_log`。不能照現在的步驟用 `psql` 直接複製資料，因為這樣不會產生新的 revision，前端就不會收到改正之後的紀錄。
 
