@@ -105,7 +105,7 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 
 ### Prod 出問題時的通知
 
-Prod 出問題時，開發者會收到通知，不必等使用者回報。現在 `api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止時，沒有人會收到通知；EC2 故障時，開發者要等到 Cloudflare Worker 下一次檢查備份時才會知道。目標是由 EC2 以外的服務定時檢查後端是否正常，不正常時在幾分鐘內通知開發者。
+Prod 出問題時，開發者會收到通知，不必等使用者回報。現在 `api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止時，沒有人會收到通知；EC2 故障時，要等到超過 7 小時沒有新的備份，Cloudflare Worker 才會通知開發者。目標是由 EC2 以外的服務定時檢查後端是否正常，不正常時在幾分鐘內通知開發者。
 
 ### 保留 Prod 的 Log
 

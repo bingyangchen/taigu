@@ -128,15 +128,17 @@ Prod 的資料庫每 6 小時備份一次，加密之後存到 Backblaze B2（�
   - 選 3 時，全部使用者的資料會出現在開發者的電腦，多一個可能外洩的地方。還原時的手動步驟也比較多，緊急時容易出錯。
 - 結論：選 1。私鑰只有在還原時才會出現在 EC2 上，外洩的機會比選 2 小。開發者也很少需要還原備份，所以每次多輸入私鑰的影響不大。
 
-### Object Lock 使用哪一種模式
+### 怎麼防止入侵者提早刪除備份
+
+EC2 上的 key 沒有刪除的權限，但是可以隱藏備份，而 lifecycle rule 會刪除隱藏的備份。B2 從備份隱藏的時候開始計算天數。
 
 - 選項：
-  1. Governance mode。
-  2. Compliance mode。
+  1. Lifecycle rule 在備份隱藏 14 天之後才刪除。
+  2. Lifecycle rule 在備份隱藏 1 天之後刪除，再用 B2 的 Object Lock 鎖住備份 14 天。
 - 取捨：
-  - 選 1 時，開發者登入 B2 之後可以刪除還鎖著的檔案，但是拿到 B2 帳號的人也可以刪除。
-  - 選 2 時，鎖定期間沒有人可以刪除檔案。有人用 EC2 上的 key 上傳大量的檔案占滿 10 GB 時，開發者也不能刪除，所以在那些檔案到期之前，都不能存新的備份。
-- 結論：選 1，並開啟兩步驟驗證來保護 B2 帳號。
+  - 選 1 時，入侵者隱藏備份之後，備份還會再保留 14 天，所以只要設定 lifecycle rule。但是上傳超過 1 天的備份都是隱藏的，列出時要多加一個參數。
+  - 選 2 時，入侵者隱藏備份之後，lifecycle rule 要等 Object Lock 到期才能刪除備份。就算權限設錯，讓 EC2 上的 key 可以刪除備份，備份也不會提早刪除。但是要多設定與測試一個功能。
+- 結論：選 1。兩種做法都能讓備份至少保留 14 天，選 1 比較簡單。
 
 ### 怎麼發現備份停止了
 
@@ -158,22 +160,18 @@ Prod 的資料庫每 6 小時備份一次，加密之後存到 Backblaze B2（�
 
 EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以實作時先把詳細的步驟寫進 `docs/guides/operations.md`，再請開發者在 merge 之前完成以下設定：
 
-- B2：
-  - 註冊帳號，region 選 US West，因為從台灣連線實測，它的延遲最低（約 150 ms）。Region 註冊之後就不能改。
-  - 開啟兩步驟驗證。
-  - 不要綁定付款方式，並在「Caps & Alerts」把儲存空間的費用上限設成 0 美元。
-  - 建立開啟 Object Lock 的 private bucket，預設用 governance mode 鎖住 14 天。
-  - 在 bucket 設定 lifecycle rule，上傳 14 天之後隱藏檔案，再過 1 天刪除。
-  - 用 B2 的 CLI 建立兩個只能用在這個 bucket 的 key。給 EC2 的 key 有 `listFiles`、`readFiles` 與 `writeFiles` 權限，給 Worker 的 key 只有 `listFiles` 權限。B2 的網頁只能選唯讀、唯寫或讀寫，不能指定個別的權限。
+- B2：照 backup.md 的「備份存在哪裡」與「保留期間」設定帳號、bucket 與兩個 key。
+  - Region 選 US West，因為從台灣連線實測，它的延遲最低（約 150 ms）。Region 註冊之後就不能改。
+  - 用 B2 的 CLI 建立 key，因為 B2 的網頁只能選唯讀、唯寫或讀寫，不能指定個別的權限。
 - `age`：
   - 產生 key pair。
   - 把私鑰存在密碼管理器。
   - 另外離線保存一份私鑰。
   - 用 `age-keygen -y` 從兩份私鑰各算出公鑰。
-  - 確認算出來的兩把公鑰相同。
+  - 確認算出來的公鑰都跟原本的公鑰相同。
 - Telegram：建立備份專用的 topic。
 - EC2：
-  - 把給 EC2 的 key 與 `age` 的公鑰寫進 `.env.backup`。
+  - 把 EC2 用的 B2 key 與 `age` 的公鑰寫進 `.env.backup`。
   - 把 `.env.backup` 的權限設成 600。
 
 ### 費用
@@ -204,7 +202,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 - `rclone` 用 `b2` backend，不用 B2 的 S3 相容 API，因為 S3 相容 API 還需要 `listAllBucketNames` 權限。
 - 還原的程式從 stdin 讀取私鑰，不從參數或環境變數讀取，否則私鑰會留在 shell 的歷史紀錄或 container 的設定裡。用 Debian 的 `age` 1.1.1 實測，可以用 Bash 的 process substitution 把 stdin 傳給 `age`，不用寫成檔案。
 - 還原用的 container 不要配置 TTY（`docker compose run` 要加 `-T`），否則貼上的私鑰會出現在 container 的輸出，也會寫進 log。
-- 還原時把 `rclone cat`、`age -d` 與 `pg_restore` 用 pipe 接起來，其中一個指令失敗時，還原的程式的 exit code 不能是 0。實測時，如果備份只下載到一半，`age` 與 `pg_restore` 都會失敗。
+- 還原時把 `rclone cat`、`age -d` 與 `pg_restore` 用 pipe 接起來。實測時，如果備份不完整、私鑰錯誤或找不到備份，還原的程式都會回報失敗。
 - 還原與備份的程式用相同的 CPU 與記憶體上限。在開發者的電腦用 prod 的備份實測，在 0.25 個 CPU、128 MB 記憶體的上限內，還原一份備份約 3 秒。
 - 只有備份與還原用的 container 會讀 `.env.backup`。其他 container 都會讀 `.env`，所以 B2 的 key 不能寫在 `.env`。
 - 把 `.env.backup` 加進 `.gitignore`，因為 repo 是公開的。
@@ -216,8 +214,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 - 用 Workers Builds 連接 GitHub 的 repo，push 到 `main` 時自動部署，跟 Cloudflare Pages 部署前端的方式一樣。
 - `deploy-backend.yaml` 的 `paths-ignore` 要加上 `backup-monitor/`，因為只改到 `backup-monitor` 時不用部署後端。
-- 用 B2 的 `b2_list_file_names` 列出備份，key 只需要 `listFiles` 權限。
-- Cloudflare 的 cron job 用 UTC，所以檢查的時間要換算。
+- 用 B2 的 `b2_list_file_names` 列出沒有隱藏的備份，key 只需要 `listFiles` 權限。
 - 關掉 Worker 的 `workers.dev` 網址，因為 Worker 不需要接收 request。
 - 測試與 lint 盡量加進 `lint-and-test.yaml` 既有的 job。如果新增了 job，要請開發者把它加進 `main` 的 ruleset，否則這個 job 失敗時 PR 仍然可以 merge。
 
@@ -225,10 +222,9 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 先建立測試用的 bucket 與 key，測完之後刪除。結果跟 backup.md 不同時，照 sdd skill 的 `references/implement.md` 處理。
 
-- `rclone` 可以用 EC2 上的 key 上傳、列出與下載備份，但不能刪除備份。
-- 用這個 key 隱藏或覆蓋備份之後，原本的備份在 Object Lock 到期之前不會刪除，也還可以下載。
-- Lifecycle rule 會刪除 Object Lock 已經到期的備份。在測試用的 bucket 把 Object Lock 設成 1 天，lifecycle rule 設成 1 天後隱藏、再過 1 天刪除，幾天內就能看到結果，也能確認實際上會晚幾天刪除。
-- 登入 B2 的開發者可以刪除 Object Lock 還沒到期的檔案。
+- `rclone` 可以用 EC2 上的 key 上傳、列出、下載與隱藏備份，但不能刪除備份。
+- 備份被隱藏或覆蓋之後，還原的程式仍然可以用 EC2 上的 key 還原原本的備份。
+- Lifecycle rule 從備份隱藏的時候開始計算刪除的時間。在測試用的 bucket 把 lifecycle rule 設成上傳 1 天之後隱藏，再過 2 天刪除，幾天內就能看到結果，也能確認實際上會晚幾天刪除。
 - 「Caps & Alerts」的儲存空間費用上限可以設成 0 美元，而且設定之後仍然可以上傳。
 - `backup-monitor` 可以用 Worker 的 key（只有 `listFiles` 權限）列出備份，但不能下載備份。
 - `backup-monitor` 可以把通知送到指定的 topic。
@@ -237,24 +233,16 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 `docs/guides/operations.md` 的還原步驟照 backup.md 的「還原」寫，另外注意以下幾點：
 
-- 說明怎麼看 B2 記錄的上傳時間（`uploadTimestamp`）。不能看 `rclone lsl` 顯示的時間，因為那是上傳的人自己填的修改時間，入侵者可以造假。
-- 說明怎麼列出並還原隱藏的備份。有人用 EC2 上的 key 隱藏備份時，B2 的檔案列表預設不會顯示那些備份。
-- 用 `pg_restore --exit-on-error` 還原到新的空資料庫。不能用 `pg_restore --clean` 直接還原到正在使用的資料庫，因為實測時，如果備份之後的 migration 新增了 table，而且它的 foreign key 指向備份裡已經有的 table，就會還原失敗。
-- 只還原部分資料時，用 `manage.py shell` 寫回交易紀錄，並呼叫 `append_data_change_log`。不能像要刪除的「Restoring a Pre-Deploy Backup」那樣用 `psql` 直接複製資料，因為這樣不會產生新的 revision。
+- 用 `rclone` 列出備份時要加 `--b2-versions`，否則不會顯示隱藏的備份。
+- 說明怎麼看 B2 記錄的上傳時間。隱藏的備份在 `rclone` 顯示的檔名後面有這個時間，還沒隱藏的備份要看 `uploadTimestamp`。不能看 `rclone lsl` 顯示的時間，因為那是上傳的人自己填的，入侵者可以造假。
+- 用 `pg_restore --exit-on-error` 還原。
+- 只還原部分資料時，把備份還原到同一個 PostgreSQL 裡另外建立的資料庫，再用 `manage.py shell` 寫回交易紀錄，並呼叫 `append_data_change_log`。用完之後刪除這個資料庫。
 - 還原整個資料庫時：
-  - 先在 GitHub 停用「Deploy backend」workflow，還原期間才不會部署。
-  - 如果 PostgreSQL 不能啟動，就保留舊的 volume，換成新的 volume 再還原。
-  - 執行 migration 與其他 `manage.py` 的 command 時，用環境變數 `DB_NAME` 指定還原出來的資料庫。
-  - 用 `_store_market_index_closes` 把全部的收盤指數寫回一次，更新它們的 `revision`。
+  - 一律還原到新的空 volume，這樣換到新的 EC2 與留在原本的 EC2 都用同一套步驟。留在原本的 EC2 時，先把舊的 volume 複製一份保留下來，確認還原出來的資料都沒問題之後，再刪除複製出來的 volume。
   - 向綠界[查詢訂單](https://developers.ecpay.com.tw/2890/)，從 `CustomField1` 找出是誰付的款。後端建立訂單時，會把使用者的 ID 存在這個欄位。
-  - 先確認兩個資料庫都沒有連線，再用 `ALTER DATABASE ... RENAME TO` 交換它們的名稱，讓後端改用還原出來的資料庫。資料庫還有連線時，PostgreSQL 不允許改名稱。
+  - 回補收盤價與收盤指數時，`--since` 填備份的日期。如果更早的資料也有錯，就填更早的日期。
 
-寫完之後，在 dev 環境照步驟把兩種做法各做一次，過程中不用修改步驟才算通過。規劃時已經用 dev 的資料實測過這兩種做法，但是跟 B2 與綠界有關的步驟還沒有實測。
-
-### 部署流程執行備份時的限制
-
-- 部署時多花的備份時間，也要算進 deployment.md 規定的 SSM 執行時限。
-- 手動部署比這個 plan 更舊的 commit 時，`compose.prod.yaml` 裡沒有 `backup` container，但是舊的 commit 也不會有還沒套用的 migration，所以部署流程不會執行備份，不用另外處理。
+寫完之後，在 dev 環境照步驟把兩種做法各做一次，過程中不用修改步驟才算通過。規劃時已經實測過怎麼寫回部分資料、怎麼換成新的 volume，以及還原整個資料庫時要怎麼修改資料，但是還沒有實測跟 B2 與綠界有關的步驟。
 
 ### 隱私權政策的條文
 
@@ -262,13 +250,9 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 > 本網站會定期備份資料庫，每份備份保留約 15 天後自動刪除。您的帳號刪除之後，備份中的帳號資料也會隨著備份到期而刪除。
 
-條文寫「約」，是因為 B2 一天只執行一次 lifecycle rule，不會剛好在滿 15 天時刪除。
-
 ### 換到 B2 的順序
 
 以下步驟由開發者執行，實作時要寫進 PR 內文。
-
-現有的備份也要保留到約滿 15 天。已經超過 15 天的備份直接刪除，其他備份加密之後上傳到暫時的 bucket，到期時由 lifecycle rule 自動刪除。現有的備份不能放進定時備份用的 bucket，因為那個 bucket 的 Object Lock 會再鎖住 14 天，滿 15 天時就不能刪除。
 
 Merge 之前：
 
@@ -286,23 +270,19 @@ Merge 之後，先確認新的備份可以用：
 5. 刪除還原出來的資料庫。
 6. 等定時備份成功一次之後，停掉現有的備份程式。
 
-接著處理現有的備份：
+接著處理現有的備份，未滿 15 天的先留在 EC2 上，到期再刪除：
 
-1. 建立一個暫時的 bucket，不開啟 Object Lock。
-2. 建立一個只能用在暫時的 bucket 的 key，權限跟 EC2 上的 key 一樣。
-3. 在暫時的 bucket 替 `0/` 到 `13/` 這 14 個資料夾各設定一條 lifecycle rule，讓每個資料夾裡的備份都在約滿 15 天時刪除。資料夾的名稱是備份上傳時已經保留的天數，例如 `5/` 裡的備份在上傳 9 天之後隱藏，再過 1 天刪除。
-4. 從現有的備份中選出未滿 15 天的備份。
-5. 用 `age` 的公鑰加密這些備份。
-6. 把加密的備份上傳到對應的資料夾。已經保留 14 天的備份放在 `13/`，因為 lifecycle rule 從上傳到刪除最短是 2 天。
-7. 在交易時段以外，用暫時的 bucket 的 key 在 EC2 上還原其中一份備份，確認備份可以用。
-8. 刪除還原出來的資料庫。
-9. 以下東西刪除之後不能復原。確認定時備份成功過，而且兩個 bucket 裡的備份都可以還原之後，再刪除：
-   - 現有的備份，包括每一個地方的副本，但是保留暫時的 bucket 裡的備份。
-   - EC2 上的 `~/deploy-backups/`。
-   - 現有的備份程式使用的 key。
-10. 上傳大約 17 天之後，確認暫時的 bucket 已經沒有備份，再刪除這個 bucket 與它的 key。
+1. 把未滿 15 天的備份移到 EC2 上的 `~/old-backups/`，包括 `~/deploy-backups/` 裡的。要用 `mv` 移動，檔案的修改時間才不會改變。
+2. 在 EC2 的 crontab 加上一行，每天執行 `find ~/old-backups -type f -mtime +14 -delete`。實測時，這個指令只會刪除滿 15 天的檔案。
+3. 以下東西刪除之後不能復原。確認定時備份成功過，而且 B2 上的備份可以還原之後，再刪除：
+   - 現有的備份，包括每一個地方的副本，但是保留 `~/old-backups/`。
+   - `~/deploy-backups/`。
+   - 現有的備份程式與它使用的 key。
+4. 大約 15 天之後，確認 `~/old-backups/` 已經沒有檔案。
+5. 刪除 `~/old-backups/`。
+6. 刪除 crontab 裡的那一行。
 
 Repo 是公開的，所以現有的備份有哪些副本、要刪除哪個 key，只能寫在開發者電腦上的 `docs/plans/secret_roadmap.md`。實作時更新這個檔案：
 
-- 「可靠的資料庫備份」小節：刪掉已經完成的內容，並寫上可以刪除暫時的 bucket 的日期。開發者刪除這個 bucket 之後，刪掉整個小節。
+- 「可靠的資料庫備份」小節：刪掉已經完成的內容，並寫上可以刪除 `~/old-backups/` 的日期。開發者刪除這個資料夾之後，刪掉整個小節。
 - 「加強 Prod 的安全設定」小節：刪掉跟備份有關的前提。
