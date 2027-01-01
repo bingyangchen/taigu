@@ -13,7 +13,12 @@ const ENV: Env = {
 };
 const AUTHORIZATION = {
   authorizationToken: "session-token",
-  apiInfo: { storageApi: { apiUrl: "https://api004.example", bucketId: "bucket-id" } },
+  apiInfo: {
+    storageApi: {
+      apiUrl: "https://api004.example",
+      allowed: { buckets: [{ id: "bucket-id" }] },
+    },
+  },
 };
 
 type Handler = () => Response | Promise<Response>;

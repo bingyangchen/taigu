@@ -1,9 +1,14 @@
+# Not Debian's rclone: 1.73.0 is the first version that can use a key that the b2 command-line
+# tool creates for a single bucket, because B2 accepts such a key only from version 4 of its API.
+FROM rclone/rclone:1.76.1 AS rclone
+
 # The version must match `db` in compose.prod.yaml and compose.dev.yaml ("備份的流程" in
 # docs/specs/architecture/backup.md).
 FROM postgres:16.8 AS final
 RUN apt-get update && \
-    apt-get install --yes --no-install-recommends age ca-certificates rclone && \
+    apt-get install --yes --no-install-recommends age ca-certificates && \
     rm -rf /var/lib/apt/lists/*
+COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 ENV TZ=Asia/Taipei
 # Read "備份的流程" in docs/specs/architecture/backup.md before raising it.
 ENV BACKUP_TIME_LIMIT_SECONDS=300

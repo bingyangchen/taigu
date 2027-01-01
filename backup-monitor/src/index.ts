@@ -11,8 +11,8 @@ export interface Env {
 
 interface B2Authorization {
   authorizationToken: string;
-  // B2 returns the bucket that the key is restricted to.
-  apiInfo: { storageApi: { apiUrl: string; bucketId: string } };
+  // B2 returns the buckets that the key is restricted to, and this key has only one.
+  apiInfo: { storageApi: { apiUrl: string; allowed: { buckets: [{ id: string }] } } };
 }
 
 interface B2FileNames {
@@ -22,7 +22,9 @@ interface B2FileNames {
 // An hour more than the interval of BACKUP_TIMES in backup/schedule.sh.
 const MAX_BACKUP_AGE_HOURS = 7;
 const MS_PER_HOUR = 60 * 60 * 1000;
-const B2_AUTHORIZE_URL = "https://api.backblazeb2.com/b2api/v3/b2_authorize_account";
+// The oldest version that accepts a key that the b2 command-line tool creates for a bucket.
+const B2_API_PATH = "b2api/v4";
+const B2_AUTHORIZE_URL = `https://api.backblazeb2.com/${B2_API_PATH}/b2_authorize_account`;
 // The most that one b2_list_file_names call returns at no extra charge. Backups are hidden a day
 // after their upload, so far fewer are listed.
 const MAX_FILE_COUNT = 1000;
@@ -61,10 +63,11 @@ async function getLatestUploadTime(env: Env): Promise<number | null> {
     B2_AUTHORIZE_URL,
     `Basic ${credentials}`,
   );
-  const { apiUrl, bucketId } = apiInfo.storageApi;
+  const { apiUrl, allowed } = apiInfo.storageApi;
+  const bucketId = allowed.buckets[0].id;
   const query = new URLSearchParams({ bucketId, maxFileCount: String(MAX_FILE_COUNT) });
   const { files } = await requestB2<B2FileNames>(
-    `${apiUrl}/b2api/v3/b2_list_file_names?${query}`,
+    `${apiUrl}/${B2_API_PATH}/b2_list_file_names?${query}`,
     authorizationToken,
   );
   const uploadTimes = files

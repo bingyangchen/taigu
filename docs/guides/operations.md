@@ -325,7 +325,7 @@ compose run --rm -T backup bash -c 'rclone lsl --b2-versions "backups:$BACKUP_BU
 
 The time at the start of a name, such as `taigu-2027-01-01-023012.age`, is when the backup was made, in Taiwan time. B2 hides a backup a day after its upload, and the list then shows it with its upload time in UTC added, such as `taigu-2027-01-01-023012-v2027-01-01-183013-345.age`. Use the name exactly as the list shows it.
 
-**If the instance was broken into**, do not choose a backup from that list, because the intruder can upload a fake backup under any name and with any time. Only the upload time that B2 itself records can be trusted. On your own computer, list the backups with that time in their names, and choose the last one from before the break-in:
+**If the instance was broken into**, do not choose a backup from that list, because the intruder can upload a fake backup under any name and with any time. Only the upload time that B2 itself records can be trusted. On your own computer, print that time, in UTC, and the name of each backup. Choose by the time the last one from before the break-in, and use its name exactly as printed:
 
 ```bash
 docker run --rm -it --entrypoint bash backblazeit/b2:5.0.4
@@ -334,12 +334,18 @@ docker run --rm -it --entrypoint bash backblazeit/b2:5.0.4
     b2 ls --json --versions b2://{BUCKET} | python3 -c '
 import json, sys
 from datetime import datetime, timezone
-for file in json.load(sys.stdin):
+seen = set()
+for file in json.load(sys.stdin):  # the newest version of each name first
+    name = file["fileName"]
+    is_newest = name not in seen
+    seen.add(name)
     if file["action"] == "upload":
         seconds, milliseconds = divmod(file["uploadTimestamp"], 1000)
         uploaded_at = datetime.fromtimestamp(seconds, timezone.utc)
-        name, extension = file["fileName"].rsplit(".", 1)
-        print(f"{name}-v{uploaded_at:%Y-%m-%d-%H%M%S}-{milliseconds:03d}.{extension}")
+        if not is_newest:  # rclone needs the time in the name of a hidden or replaced file only
+            stem, dot, extension = name.rpartition(".")
+            name = f"{stem}-v{uploaded_at:%Y-%m-%d-%H%M%S}-{milliseconds:03d}{dot}{extension}"
+        print(f"{uploaded_at:%Y-%m-%d %H:%M:%S}", name)
 '
     exit
 ```

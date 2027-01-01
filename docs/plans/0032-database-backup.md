@@ -198,7 +198,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 ### `backup` Container
 
-- 用 Debian 的 `age` 與 `rclone` 套件，兩個都能裝在 `postgres:16.8` 的 image 裡。
+- `age` 用 Debian 的套件，`rclone` 從官方的 image 複製到 `backup` 的 image。不能用 Debian 的 `rclone` 1.60.1，因為 B2 的 CLI 建立的 key 只能搭配 B2 第 4 版的 API 使用，而 `rclone` 從 1.73.0 開始才支援。
 - 備份的程式要遵守以下規則。這些規則只跟備份的程式有關，所以實作時寫成程式裡的註解，不寫進 backup.md。
   - 沒有加密的資料不能寫進磁碟，所以 `pg_dump` 的輸出要直接交給加密的程式。
   - `pg_dump` 與加密的程式都成功結束之後，才能開始上傳。邊匯出邊上傳的話，`pg_dump` 中途失敗時會留下不完整的備份。EC2 上的 key 不能刪除這份備份，`backup-monitor` 也會把它當成新的備份。
@@ -220,7 +220,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 - 用 Workers Builds 連接 GitHub 的 repo，push 到 `main` 時自動部署，跟 Cloudflare Pages 部署前端的方式一樣。
 - `deploy-backend.yaml` 的 `paths-ignore` 要加上 `backup-monitor/`，因為只改到 `backup-monitor` 時不用部署後端。
-- 用 B2 的 `b2_list_file_names` 列出沒有隱藏的備份，key 只需要 `listFiles` 權限。
+- 用 B2 的 `b2_list_file_names` 列出沒有隱藏的備份，key 只需要 `listFiles` 權限。API 要用第 4 版，原因跟 `rclone` 的版本一樣。
 - 備份上傳 1 天之後就會隱藏，所以備份停止之後，Worker 會列不到任何備份。這時也要通知開發者，而且自動測試要包含這種情況。
 - 關掉 Worker 的 `workers.dev` 網址，因為 Worker 不需要接收 request。
 - 測試與 lint 盡量加進 `lint-and-test.yaml` 既有的 job。如果新增了 job，要請開發者把它加進 `main` 的 ruleset，否則這個 job 失敗時 PR 仍然可以 merge。
@@ -247,9 +247,9 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
   1. 呼叫 B2 的 API `b2_list_file_versions`。
   2. 用回傳的 `uploadTimestamp` 找出入侵之前上傳的備份。
   3. 把 `uploadTimestamp` 換算成 UTC 時間。
-  4. 還原時加上 `--b2-versions`，並在輸入的檔名裡加上這個時間，例如 `example.age` 要寫成 `example-v2027-01-01-023012-345.age`。
+  4. 還原時加上 `--b2-versions`。如果這份備份已經被隱藏或覆蓋，還要在輸入的檔名裡加上這個時間，例如 `example.age` 要寫成 `example-v2027-01-01-023012-345.age`。還沒有被隱藏或覆蓋的備份只能寫原本的檔名，加上時間的話 `rclone` 會找不到。
 
-  從 Debian 的 `rclone` 1.60.1 的程式碼來看，`rclone` 會找出上傳時間跟檔名裡的時間完全相同的備份。如果只寫原本的檔名，`rclone` 會下載最新的那一份。
+  用 `rclone` 1.76.1 實測，`rclone` 會找出上傳時間跟檔名裡的時間完全相同的備份。如果只寫原本的檔名，`rclone` 會下載最新的那一份。
 - 用 `pg_restore --exit-on-error` 還原。
 
 只還原部分資料的步驟如下：
