@@ -348,7 +348,6 @@ Prod 現在用 AWS 新加坡 region 的 `t2.micro`，開發者買的 `t2` 的 1 
 - Region 與 instance ID 寫在 `.github/workflows/deploy-backend.yaml`、`scripts/prod/allow-only-cloudflare.sh`、`aws/` 與 `docs/guides/operations.md`，要一起改。
 - 現在的 security group 也套用在另一個專案的 EC2 上（見 architecture/deployment.md 的「只接受經過 Cloudflare 的連線」），換主機之後不能刪掉。
 - `docs/guides/operations.md` 的「One-Time Setup」沒有寫怎麼安裝 `reverse-proxy` 的 TLS 憑證，也沒有寫要把 `api.taigu.tw` 的 DNS 紀錄改到新的主機，要一起補上。
-- 換完之後要停掉舊主機上的 `backup` container。否則它會繼續把舊的資料庫備份到同一個 bucket，新主機的備份失敗時，開發者也不會收到通知。
 
 ### 開啟 Taigu 時減少依序送出的 Request
 

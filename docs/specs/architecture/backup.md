@@ -18,7 +18,10 @@ Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它每 6 
 - 輸出與錯誤訊息不能有 B2 的 key，因為部署流程執行備份時，這些內容會出現在公開的 GitHub Actions log。
 - 每一次備份都要設定時限，否則備份卡住之後，下一次備份就不會執行。加長時限之前，開發者要確認 SSM 的執行時限仍然夠長，因為部署流程要等備份完成才能繼續（見 [deployment.md](deployment.md) 的「後端的自動部署」）。
 
-Dev 環境不會定時備份。開發者在 dev 環境測試時，不能把備份存到 prod 的 bucket，否則檢查備份的 Cloudflare Worker 會把它當成 prod 的新備份，prod 停止備份時就不會通知開發者。
+只有 prod 正在使用的資料庫可以備份到 prod 的 bucket。如果裡面有其他資料庫的備份，檢查備份的 Cloudflare Worker 會把它當成 prod 的新備份，prod 停止備份時就不會通知開發者。所以要遵守以下規則：
+
+- Dev 環境不會自動備份。開發者在 dev 環境測試時，不能把備份存到這個 bucket。
+- 換到新的 EC2 時，要建立新的 B2 key，並刪除舊的 EC2 使用的 key，因為舊的 EC2 重新開機之後會自動繼續備份。
 
 ### 備份的頻率
 

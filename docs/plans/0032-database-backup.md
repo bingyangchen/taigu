@@ -41,7 +41,7 @@ Prod 的資料庫每 6 小時備份一次，加密之後存到 Backblaze B2（�
   - 新增設定 B2、`age` 與 `backup-monitor` 的步驟。
   - 新增還原的步驟，分成還原整個資料庫，以及只還原部分資料。
   - 修改「One-Time Setup」：
-    - 加上建立 `.env.backup` 的步驟。
+    - 加上建立 `.env.backup` 的步驟，包括換到新的 EC2 時要換掉 B2 的 key。
     - 把匯入 `backup.sql` 的步驟換成還原 B2 的備份，而且還原之後才啟動 `api-server`、`scheduler` 與 `backup`。
   - 刪除「Restoring a Pre-Deploy Backup」。
 - 確認 B2 上的備份可以還原之後，停掉現有的備份程式，並刪除現有的備份，順序見「做法要點」。
@@ -225,8 +225,8 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 - `rclone` 可以用 EC2 上的 key 上傳、列出、下載與隱藏備份，但不能刪除備份。
 - 備份被隱藏之後，還原的程式仍然可以用 EC2 上的 key 還原這份備份。
-- 用相同的檔名上傳另一份備份之後，還原的程式仍然可以用 EC2 上的 key 還原原本那一份。
-- Lifecycle rule 從備份隱藏的時候開始計算刪除的時間，而且最多晚 2 天刪除。測試時把 lifecycle rule 設成上傳 1 天之後隱藏，再過 2 天刪除，不用等 15 天就能看到結果。
+- 用相同的檔名上傳另一份備份之後，還原的程式仍然可以用 EC2 上的 key 還原先上傳的那一份。
+- Lifecycle rule 從備份隱藏的時候開始計算刪除的時間。測試時把 lifecycle rule 設成上傳 1 天之後隱藏，隱藏 2 天之後刪除，備份應該會在第 3 到 5 天之間刪除。
 - 「Caps & Alerts」的儲存空間費用上限可以設成 0 美元，而且設定之後仍然可以上傳。
 - `backup-monitor` 可以用 Worker 的 key（只有 `listFiles` 權限）列出備份，但不能下載備份。
 - `backup-monitor` 可以把通知送到指定的 topic。
@@ -239,27 +239,29 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 - EC2 被入侵時，入侵者可以用相同的檔名上傳假的備份，也可以偽造 `rclone` 顯示的檔名與時間，所以要照以下步驟指定備份：
   1. 呼叫 B2 的 API `b2_list_file_versions`。
   2. 用回傳的 `uploadTimestamp` 找出入侵之前上傳的備份。
-  3. 把 `uploadTimestamp` 換算成 `rclone` 使用的 UTC 時間格式，加在副檔名前面，例如 `-v2027-01-01-023012-345`。
-  4. 加上 `--b2-versions`，用這個檔名還原。
+  3. 把 `uploadTimestamp` 換算成 UTC 時間。
+  4. 還原時加上 `--b2-versions`，並在輸入的檔名裡加上這個時間，例如 `example.age` 要寫成 `example-v2027-01-01-023012-345.age`。
 
-  從 Debian 的 `rclone` 1.60.1 的程式碼來看，這樣會下載上傳時間完全相同的那一份。如果只寫原本的檔名，`rclone` 會下載最新的那一份。
+  從 Debian 的 `rclone` 1.60.1 的程式碼來看，`rclone` 會找出上傳時間跟檔名裡的時間完全相同的備份。如果只寫原本的檔名，`rclone` 會下載最新的那一份。
 - 用 `pg_restore --exit-on-error` 還原。
 
 只還原部分資料的步驟如下：
 
 1. 在同一個 PostgreSQL 裡另外建立一個資料庫。
-2. 把備份還原到這個資料庫。
-3. 用 `manage.py shell` 寫回交易紀錄，並呼叫 `append_data_change_log`。
-4. 刪除這個資料庫。
+2. 把備份還原到新建立的資料庫。
+3. 用 `manage.py shell` 把正確的資料寫回 prod 的資料庫。改到交易紀錄時，要用 `append_data_change_log` 新增 `DataChangeLog`。
+4. 確認資料庫的名稱是新建立的那一個，再刪除它。
 
 還原整個資料庫時，要注意以下幾點：
 
 - 一律還原到新的空 volume，這樣不管有沒有換 EC2，都用同一套步驟。
 - 沒有換 EC2 時，`db` 原本的 volume 會換成空的，所以要先複製一份。確認還原出來的資料都沒問題之後，才能刪除複製的那一份。
-- 向綠界[查詢訂單](https://developers.ecpay.com.tw/2890/)，從 `CustomField1` 找出是誰付的款。後端建立訂單時，會把使用者的 ID 存在這個欄位。
-- 回補收盤價與收盤指數時，`--since` 填備份的日期。如果更早的資料也有錯，就填更早的日期。
+- 補上付款紀錄時，用綠界的[查詢訂單](https://developers.ecpay.com.tw/2890/) API 回傳的 `CustomField1` 找出是誰付的款。後端建立訂單時，會把使用者的 ID 存在這個欄位。
+- 用 `correct_securities_history` 與 `correct_market_indices_history` 回補收盤價與收盤指數時，`--since` 填備份的日期。如果更早的資料也有錯，就填更早的日期。
 
-寫完之後，在 dev 環境照步驟各做一次「只還原部分資料」與「還原整個資料庫」，過程中不用修改步驟才算通過。規劃時已經實測過怎麼寫回部分資料、怎麼換成新的 volume，以及還原整個資料庫時要怎麼修改資料，但是還沒有實測跟 B2 與綠界有關的步驟。
+還原的步驟寫進 `docs/guides/operations.md` 之後，在 dev 環境照步驟各做一次「只還原部分資料」與「還原整個資料庫」，過程中不用修改步驟才算通過。
+
+規劃時已經實測過怎麼寫回部分資料、怎麼換成新的 volume，以及還原整個資料庫時要怎麼修改資料，但是還沒有實測跟 B2 與綠界有關的步驟。
 
 ### 隱私權政策的條文
 
