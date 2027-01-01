@@ -44,9 +44,9 @@ make pull-images-prod
 sudo timedatectl set-timezone Asia/Taipei
 ```
 
-When you move to a new instance, never reuse the old instance's B2 key. Create a new one for `.env.backup`, as [Replacing the B2 Key of the EC2 Instance](#replacing-the-b2-key-of-the-ec2-instance) describes, and delete the old one. Otherwise the old instance would keep backing up its own database to the same bucket whenever it runs, and nobody would notice that the backups of the new one stopped.
+When you move to a new instance, never reuse the old instance's B2 key. Create a new one with the `b2 account authorize` and `b2 key create ... ec2` commands in step 1 of [Setting Up the Database Backups](#setting-up-the-database-backups), put it in `.env.backup`, and delete the old one on the "Application Keys" page of B2. Otherwise the old instance would keep backing up its own database to the same bucket whenever it runs, and nobody would notice that the backups of the new one stopped.
 
-Restore the latest backup as [Restoring the Whole Database](#restoring-the-whole-database) describes, which also starts the containers. Do not run `make start` before that.
+Restore the latest backup as [Restoring the Whole Database](#restoring-the-whole-database) describes, which also starts the containers. Until the restore is done, do not run `make start` or `make restart`, start the `backup` container, or back up by hand, because a backup of the empty database would become the latest one in the bucket.
 
 Then, on a machine with AWS CLI credentials that can manage EC2, let only Cloudflare's published IP ranges reach ports 80 and 443 ("只接受經過 Cloudflare 的連線" in [`deployment.md`](../specs/architecture/deployment.md)). Run the same command again whenever Cloudflare changes its ranges:
 
@@ -319,8 +319,8 @@ restore() {
   (read -rsp "Private key: " key && printf '%s\n' "$key") |
     compose run --rm -T backup bash restore.sh "$1" "$2"
 }
-# Lists the backups with their sizes, upload times, and names.
-compose run --rm -T backup bash -c 'rclone lsl --b2-versions "backups:$BACKUP_BUCKET" | sort -k 4'
+# Lists the backups with their sizes, upload times, and names. Works without the database.
+compose run --rm --no-deps -T backup bash -c 'rclone lsl --b2-versions "backups:$BACKUP_BUCKET" | sort -k 4'
 ```
 
 The time at the start of a name, such as `taigu-2027-01-01-023012.age`, is when the backup was made, in Taiwan time. B2 hides a backup a day after its upload, and the list then shows it with its upload time in UTC added, such as `taigu-2027-01-01-023012-v2027-01-01-183013-345.age`. Use the name exactly as the list shows it.
@@ -418,12 +418,20 @@ The database goes back to the time of the backup, so the steps below also redo w
   compose stop api-server scheduler backup
   ```
 
-- **Step 2:** If this instance already has a database, copy its volume, check that the copy is as large as the original, and then replace the volume with an empty one. Skip this step on a new instance:
+- **Step 2:** If this instance already has a database, replace its volume with an empty one. Skip this step on a new instance. Copy the volume first:
 
   ```bash
   compose rm --stop --force db
   docker run --rm -v taigu_db_data:/from:ro -v taigu_db_data_old:/to postgres:16.8 \
-    sh -c 'cp -a /from/. /to/ && du -s /from /to'
+    sh -c 'if [ -n "$(ls -A /to)" ]; then echo "taigu_db_data_old is not empty" >&2; exit 1; fi
+      cp -a /from/. /to/ && du -s /from /to'
+  ```
+
+  If the copy fails partway, fix the cause, such as a full disk, delete `taigu_db_data_old` with `docker volume rm`, and copy again. If `taigu_db_data_old` was not empty, find out first whether it is the only copy of an original database.
+
+  Delete the original only if the command above printed no error and the same size for both, because this cannot be undone:
+
+  ```bash
   docker volume rm taigu_db_data
   ```
 
@@ -433,6 +441,13 @@ The database goes back to the time of the backup, so the steps below also redo w
   compose up -d --wait db redis
   restore {BACKUP} {DB_NAME}
   make migrate-prod
+  ```
+
+  If the restore fails, or you find out later that you chose the wrong backup, do not repeat step 2, because the original database is now only in `taigu_db_data_old`. Repeat step 1, delete the restored database with the commands below, and repeat this step and the ones after it:
+
+  ```bash
+  compose rm --stop --force db
+  docker volume rm taigu_db_data
   ```
 
 - **Step 4:** Sign every user out. Refresh tokens that were revoked after the backup are valid again, and browsers keep trade records that the database no longer has until the user signs in again:
@@ -505,10 +520,10 @@ The database goes back to the time of the backup, so the steps below also redo w
 
   Refund every payment that the script lists for a refund. Its user signed up after the backup, and gets a new account at the next sign-in. Renewal charges made after the backup need nothing here, because the daily job adds them (BILL-R22 in `docs/specs/capabilities/billing.md`).
 
-- **Step 7:** Start the containers, and check that you can sign in and see your records:
+- **Step 7:** Start the containers, and check that you can sign in and see your records. Not with `make start`, which leaves `reverse-proxy` running with the old IP address of `api-server`:
 
   ```bash
-  make start
+  make restart
   ```
 
 - **Step 8:** Fetch the closes since the backup. `{DATE}` is the date of the backup, or an earlier one if older closes are wrong too. The current prices catch up in the next trading session:
