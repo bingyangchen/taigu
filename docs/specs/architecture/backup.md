@@ -146,7 +146,10 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 - 一發現需要還原，就先停用 bucket 的 lifecycle rule，等資料都還原並確認沒問題之後再啟用。否則還沒還原完，lifecycle rule 就可能刪除需要的備份。
 - 如果是程式或 migration 改錯資料，先部署修正過的版本，再開始還原。否則還原之後，同樣的錯誤會再發生一次。
-- 如果 EC2 被入侵，只能用入侵之前上傳的備份。上傳的時間要看 B2 的紀錄，不能看檔名，因為入侵者可以用 EC2 上的 key 上傳假的備份。
+- 如果 EC2 被入侵，開始還原之前要先做好這些準備：
+  - 換到新的 EC2，因為入侵者可能在原本的 EC2 上留下惡意程式。
+  - 換掉所有的 key 與密碼，因為入侵者可能已經拿到舊的。
+  - 選擇入侵之前上傳的備份。上傳的時間要看 B2 的紀錄，不能看檔名，因為入侵者可以用 EC2 上的 key 上傳假的備份。
 - 把備份還原到另一個新的空資料庫。這樣選錯備份或還原失敗時，prod 正在使用的資料庫不受影響，可以重來。
 - 確認資料都沒問題之後，刪除以下東西：
   - 下載的備份。
@@ -162,7 +165,9 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 從還原出來的資料庫找出正確的資料，再寫回 prod 的資料庫。有些資料由前端用 revision 同步，如果寫回時沒有產生新的 revision，前端就不會收到改正之後的資料。這些資料要用以下方式寫回：
 
-- 交易紀錄：替每一筆改正、補回或刪除的紀錄新增 `DataChangeLog`，而且要跟交易紀錄在同一個 transaction 裡寫入。
+- 交易紀錄：遇到以下任一種情況，都要替受影響的每一筆紀錄新增 `DataChangeLog`（見 [data-model.md](data-model.md) 的「交易紀錄的變動」），而且要跟寫回的資料在同一個 transaction 裡寫入：
+  - 改正、補回或刪除了交易紀錄。
+  - 改正了證券的名稱。
 - 收盤指數：用 `_store_market_index_closes` 寫入（見 [frontend-data.md](frontend-data.md) 的「歷史收盤指數的同步」）。
 
 ### 還原整個資料庫
