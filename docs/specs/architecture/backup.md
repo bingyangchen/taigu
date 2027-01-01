@@ -167,7 +167,7 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 ### 還原整個資料庫
 
-還原期間要停止 `api-server`、`scheduler` 與 `backup`，避免使用者與 cron job 寫入資料，也避免 `backup` 在還原完成之前就執行備份。部署流程會啟動這三個 container，所以還原期間也不能部署。
+還原期間要停止 `api-server`、`scheduler` 與 `backup`，避免使用者與 cron job 寫入資料，也避免 `backup` 在還原完成之前就執行備份。換到新的 EC2 時，也要等還原完成之後才能啟動這三個 container。部署流程會啟動全部的 container，所以還原期間也不能部署。
 
 還原出來的資料庫會回到備份的時間點，但後端的程式、使用者的瀏覽器與綠界不會。完成以下步驟之後，才能讓後端改用還原出來的資料庫，並啟動這三個 container：
 
@@ -187,7 +187,7 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 備份之後才註冊的使用者不在還原出來的資料庫裡，重新登入時會得到新的使用者 ID，跟綠界訂單上的不同，所以不能在啟動這三個 container 之前補上他們的付款紀錄。處理方式要看舊的資料庫還能不能讀取：
 
 - 可以讀取：從舊的資料庫查出付款的使用者的 email，等這位使用者重新登入之後，再補上付款紀錄。
-- 不能讀取：沒有辦法知道是誰付的款，所以在綠界終止那筆訂單的定期扣款，並且退款。
+- 不能讀取：沒有辦法知道是誰付的款，所以對於找不到使用者的訂單，要在綠界終止定期扣款並退款。
 
 使用者在備份之後新增、修改或刪除過的其他資料，都會變回備份時的樣子。
 
@@ -195,8 +195,13 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 除了「還原整個資料庫」的步驟，還要遵守以下規則：
 
+- 一發現被入侵，就不能再讓使用者的 request 送到這台 EC2，因為入侵者可以從 request 取得使用者的登入 cookie。
 - 還原到新的 EC2，因為被入侵的 EC2 上可能還有入侵者留下的程式。
-- 啟動 container 之前，換掉 `.env` 與 `.env.backup` 裡所有的 key 與密碼，以及 TLS 憑證的私鑰。只刪除 `RefreshToken` 不夠，因為入侵者可以用舊的 `SECRET_KEY` 產生任何使用者的 access token。
-- 換掉之後，撤銷舊的 key。
-- 撤銷舊的 key 之後，重新 build 並 push 要部署的 image，因為入侵者可能改過 Docker Hub 上的 image。
 - 只用入侵之前上傳的備份，因為入侵之後的備份可能包含入侵者改過的資料。備份是什麼時候上傳的，要看 B2 記錄的上傳時間，不能看檔名，因為入侵者可以用 EC2 上的 key 與 age 的公鑰，以任何檔名上傳假的備份。
+
+在新的 EC2 上 pull `api-server`、`scheduler` 與 `backup` 的 image 之前，開發者要依序完成以下步驟：
+
+1. 換掉 `.env` 與 `.env.backup` 裡所有的 key 與密碼，以及 TLS 憑證的私鑰。只刪除 `RefreshToken` 不夠，因為入侵者可以用舊的 `SECRET_KEY` 產生任何使用者的 access token。
+2. 撤銷舊的 key 與密碼。
+3. 刪除 Docker Hub 上這三個 container 所有的 image，因為入侵者可能改過任何一個版本的 image。
+4. 重新 build 並 push 要部署的 image。
