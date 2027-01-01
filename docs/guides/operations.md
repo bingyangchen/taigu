@@ -180,7 +180,7 @@ docker logs --since 1h taigu-api-server-1
 docker logs --since 1h taigu-scheduler-1
 ```
 
-If you later change the token of the bot or the chat, also give the new value to `backup-monitor`, as [Changing a Secret of the Worker](#changing-a-secret-of-the-worker) describes. Otherwise nobody is notified when the backups stop.
+If you later change the token of the bot or the chat, also give the new value to `backup-monitor`, as [Changing a Secret of the Worker](#changing-a-secret-of-the-worker) describes. Otherwise nobody is notified when the backups stop. A topic exists only in its own chat, so after you change the chat or move to another bot, also create both topics again and replace `TELEGRAM_ERROR_TOPIC_ID` and the Worker's `TELEGRAM_BACKUP_TOPIC_ID`.
 
 ## Setting Up the Database Backups
 
