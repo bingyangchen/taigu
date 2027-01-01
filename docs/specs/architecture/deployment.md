@@ -12,7 +12,13 @@ flowchart LR
   hub --> ec2
 ```
 
-前端在 Cloudflare Pages build 完就自動上線（設定見 frontend-build.md 的「Cloudflare Pages 專案的設定」）。後端的 container（`api-server` 與 `scheduler`）和 `backup` container 則要等 GitHub Actions build 完 image 之後才部署（見「後端的自動部署」）。前端與後端的新版本不會同時上線，所以修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。檢查備份的 Cloudflare Worker 由 Workers Builds 部署，設定見 [backup.md](backup.md) 的「沒有新的備份時通知開發者」。
+各個部分的上線方式如下：
+
+- 前端：Cloudflare Pages build 完就自動上線，設定見 frontend-build.md 的「Cloudflare Pages 專案的設定」。
+- 後端的 container（`api-server` 與 `scheduler`）與 `backup` container：GitHub Actions build 完 image 之後才部署，流程見「後端的自動部署」。
+- 檢查備份的 Cloudflare Worker：由 Workers Builds 部署，設定見 [backup.md](backup.md) 的「沒有新的備份時通知開發者」。
+
+前端與後端的新版本不會同時上線，所以修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。
 
 部署時先執行 migration 再重啟 container。部署失敗時，container 會回到上一個部署的 commit，但 migration 不會倒回，舊版後端就會用新的資料庫結構執行。所以修改資料庫時，也要讓舊版後端能正常運作。唯一的例外是新版後端也會拒絕的資料，例如超過新字數上限的文字，舊版後端儲存這種資料時可以失敗。
 
@@ -90,7 +96,7 @@ GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失
 - Push 到 `main`，而且改到影響後端或 `backup` container 的檔案時，GitHub Actions build image 並部署這個 commit。
 - Push 只改到其他檔案時，GitHub Actions 不 build image 也不部署。
 - 開發者在 `main` 上手動觸發這個 workflow 時，不管 `main` 最新的 commit 改到哪些檔案，GitHub Actions 都會 build 這個 commit 並交給 EC2 部署。
-- 這個 workflow 不在 `main` 以外的分支執行。
+- 這個 workflow 只在 `main` 分支執行。
 
 > 設計理由：手動觸發這個 workflow 時不能指定 commit，因為要回到舊版時，開發者 revert 有問題的 PR，讓 `main` 與 prod 維持同一個版本；只把 prod 換回舊版的話，`main` 上有問題的修改會在下一次 merge 時再部署出去。急著回到舊版、等不及 build 時，開發者在 EC2 上手動部署。完整討論見 [0025](../../plans/archive/0025-backend-auto-deploy.md)。
 

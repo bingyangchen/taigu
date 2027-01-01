@@ -94,7 +94,7 @@ Cloudflare Worker 每 3 小時檢查一次 B2 上的備份。遇到以下任一�
 
 如果停止的是 Worker，就沒有任何程式會通知開發者。
 
-Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Builds 部署。Workers Builds 的設定不在 repo 裡，設定如下：
+Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Builds 部署。以下設定不在 repo 裡：
 
 - 只部署 `main` 分支。
 - Root directory：`backup-monitor/`。
