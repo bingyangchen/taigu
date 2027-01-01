@@ -116,7 +116,7 @@
 
 ## Validation
 
-Run `make test` to check spelling, that the backend accepts the frontend's API version, formatting, lint (including the GitHub Actions workflows and the shell scripts), frontend types, backend tests, frontend Vitest tests, the backup and restore scripts, the backup monitor (its formatting, lint, types, and tests), and spec scenario coverage in Docker. Frontend tests run once without watch mode and also run in CI on a PR that is not a draft, when frontend files or the lint-and-test workflow change. CI also builds the frontend, which `make test` does not.
+`make test` runs the tests, linters, and other checks of the whole repo in Docker. CI runs most of them again on a pull request that is not a draft, and also builds the frontend for production, which `make test` does not.
 
 To run some of the checks, list them, separated by commas, in `ONLY` or `SKIP`, but not both:
 
@@ -125,7 +125,7 @@ make test ONLY=pytest,vitest
 make test SKIP=eslint,prettier
 ```
 
-The checks are `codespell`, `api-versions`, `ruff`, `prettier`, `stylelint`, `tsc`, `vitest`, `pytest`, `backup`, `backup-monitor`, `scenarios`, `eslint`, `actionlint`, `zizmor`, and `shellcheck`.
+`CHECKS` in `scripts/dev/test.sh` lists the names of the checks, and `make test` prints them when you give it a name that does not exist.
 
 `make test` goes through the checks one at a time and prints one line for each:
 
