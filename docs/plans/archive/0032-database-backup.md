@@ -227,15 +227,20 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 
 ### Merge 之前要實測的事
 
-先建立測試用的 bucket 與 key，測完之後刪除。結果跟 backup.md 不同時，照 sdd skill 的 `references/implement.md` 處理。
+先建立測試用的 bucket 與 key，等下一節的事也確認完再刪除。結果跟 backup.md 不同時，照 sdd skill 的 `references/implement.md` 處理。
 
 - `rclone` 可以用 EC2 上的 key 上傳、列出、下載與隱藏備份，但不能刪除備份。
 - 備份被隱藏之後，還原的程式仍然可以用 EC2 上的 key 還原這份備份。
 - 用相同的檔名上傳另一份備份之後，還原的程式仍然可以用 EC2 上的 key 還原先上傳的那一份。
-- Lifecycle rule 從備份隱藏的時候開始計算刪除的時間。測試時把 lifecycle rule 設成上傳 1 天之後隱藏，隱藏 2 天之後刪除，備份應該會在第 3 到 5 天之間刪除。
 - 「Caps & Alerts」的儲存空間費用上限可以設成 0 美元，而且設定之後仍然可以上傳。
 - `backup-monitor` 可以用 Worker 的 key（只有 `listFiles` 權限）列出備份，但不能下載備份。
 - `backup-monitor` 可以把通知送到指定的 topic。
+
+### Merge 之後要確認的事
+
+Lifecycle rule 從備份隱藏的時候開始計算刪除的時間。測試時把 lifecycle rule 設成上傳 1 天之後隱藏，隱藏 2 天之後刪除，備份應該會在第 3 到 5 天之間刪除。
+
+這項不用在 merge 之前確認，因為 prod 的備份大約兩週之後才會開始刪除，在那之前就會有結果。結果跟預期不同時，調整 bucket 的 lifecycle rule。確認之後，再刪除現有的備份，以及測試用的 bucket 與 key。
 
 ### 還原的步驟
 
@@ -299,7 +304,7 @@ Merge 之後，先確認新的備份可以用：
 
 1. 把未滿 15 天的備份移到 EC2 上的 `~/old-backups/`，包括 `~/deploy-backups/` 裡的。要用 `mv` 移動，檔案的修改時間才不會改變。
 2. 在 EC2 的 crontab 加上一行，每天執行 `find ~/old-backups -type f -mtime +14 -delete`。實測時，這個指令只會刪除滿 15 天的檔案。
-3. 以下東西刪除之後不能復原。確認定時備份成功過，而且 B2 上的備份可以還原之後，再刪除：
+3. 以下東西刪除之後不能復原。確認定時備份成功過、B2 上的備份可以還原，而且 B2 會照預期自動刪除備份之後，再刪除：
    - 現有的備份，包括每一個地方的副本，但是保留 `~/old-backups/`。
    - `~/deploy-backups/`。
    - 現有的備份程式與它使用的 key。
