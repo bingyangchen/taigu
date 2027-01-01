@@ -8,14 +8,14 @@ Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它每 6 
 
 `backup` container 的 image 以 `db` 使用的 PostgreSQL image 為基礎，所以升級 PostgreSQL 時，兩邊要一起改。`pg_dump` 不能匯出版本比自己新的 PostgreSQL 資料庫，而比較新的 `pg_dump` 匯出的備份，不保證能還原到舊版的 PostgreSQL。
 
-> 設計理由：用獨立的 container 備份，才能單獨限制備份使用的 CPU 與記憶體，也不會讓後端的 container 拿到 B2 的 key 與備份的私鑰。由 scheduler 執行的話，這兩點都做不到；由 EC2 的 systemd timer 執行的話，systemd 的設定不會跟著部署更新。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+> 設計理由：用獨立的 container 備份，才能單獨限制備份使用的 CPU 與記憶體，也不會讓後端的 container 拿到 B2 的 key。由 scheduler 執行的話，這兩點都做不到；由 EC2 的 systemd timer 執行的話，systemd 的設定不會跟著部署更新。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 備份的程式要遵守以下規則：
 
 - 沒有加密的資料不能寫進磁碟，所以 `pg_dump` 的輸出要直接交給加密的程式。
 - `pg_dump` 與加密的程式都成功結束之後，才能開始上傳。邊匯出邊上傳的話，`pg_dump` 中途失敗時會留下不完整的備份。EC2 上的 key 不能刪除這份備份，檢查備份的 Cloudflare Worker 也會把它當成新的備份。
 - 匯出、加密或上傳失敗時，exit code 不能是 0，部署流程才會在執行 migration 之前停止（見 [deployment.md](deployment.md)）。
-- 輸出與錯誤訊息不能有 B2 的 key 或私鑰，因為部署流程執行備份時，這些內容會出現在公開的 GitHub Actions log。
+- 輸出與錯誤訊息不能有 B2 的 key，因為部署流程執行備份時，這些內容會出現在公開的 GitHub Actions log。
 - 每一次備份都要設定時限，否則備份卡住之後，下一次備份就不會執行。
 
 時限只要夠完成一次備份就好。加長時限之前，開發者要確認：
@@ -68,13 +68,13 @@ Object Lock 使用 governance mode，讓登入 B2 的開發者可以刪除還鎖
 
 ## 加密
 
-備份用 [age](https://github.com/FiloSottile/age) 加密，登入 B2 的人就不能讀取備份的內容。
+備份用 [age](https://github.com/FiloSottile/age) 的公鑰加密，所以登入 B2 的人不能讀取備份的內容。EC2 上只有公鑰，所以入侵者就算拿到 EC2 上的 B2 key，也不能解密備份。
 
-`backup` container 從私鑰算出加密用的公鑰，所以 EC2 上只設定私鑰。如果另外設定公鑰，公鑰填錯時備份仍然會成功，但是私鑰不能解密。
+私鑰由開發者保管，不能存在 EC2、GitHub、Cloudflare 或 B2，還原備份時才輸入（見「還原」）。
 
-私鑰遺失之後，備份都不能還原，所以 EC2 與開發者的密碼管理器要各存一份，EC2 故障時才有私鑰可以用。EC2 上的私鑰要從密碼管理器複製，兩份才會相同。私鑰不能放在 GitHub、Cloudflare 或 B2。
+私鑰遺失之後，備份都不能還原，所以私鑰要在密碼管理器存一份，再離線保存一份，避免同時遺失。
 
-更換私鑰之後，密碼管理器要保留舊的私鑰，直到之前的備份都刪除為止，因為那些備份不能用新的私鑰解密。
+更換 key pair 之後，舊的私鑰要留到之前的備份都刪除為止，因為那些備份不能用新的私鑰解密。
 
 > 設計理由：只靠 B2 的伺服器端加密不夠，因為 B2 會在下載時解密，登入 B2 的人就能讀取全部使用者的資料。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
@@ -118,9 +118,11 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 ## 還原
 
-開發者在 EC2 上還原備份，步驟寫在 [`docs/guides/operations.md`](../../guides/operations.md)。還原時用 `backup` 的 image 另外啟動一個 container，執行 image 裡還原備份的程式。這個程式從 B2 下載備份並解密，再交給 `pg_restore`。解密後的資料不能存成檔案。
+開發者在 EC2 上還原備份，步驟寫在 [`docs/guides/operations.md`](../../guides/operations.md)。還原時用 `backup` 的 image 另外啟動一個 container，執行 image 裡還原備份的程式。開發者輸入私鑰之後，這個程式從 B2 下載備份並解密，再交給 `pg_restore`。
 
-> 設計理由：讓 EC2 可以讀取備份，還原時就不用把使用者的資料下載到開發者的電腦，少一個可能外洩的地方。禁止 EC2 讀取備份也幾乎沒有保護效果，因為入侵 EC2 的人本來就能讀取 prod 的資料庫，備份裡多出來的只有最近約 15 天內修改或刪除的資料。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+私鑰只能在程式執行時輸入，不能留在 EC2 上的檔案、環境變數或 shell 的歷史紀錄裡。解密後的備份也不能存成檔案。
+
+> 設計理由：在 EC2 上還原，就不用把使用者的資料下載到開發者的電腦，少一個可能外洩的地方。私鑰不能一直放在 EC2 上，否則入侵者拿到私鑰與 EC2 上的 B2 key 之後，就算不能再進入 EC2，也能繼續從外部下載並解密新的備份。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 依 prod 現在的資料庫還能不能用，選擇以下其中一種做法：
 
@@ -133,17 +135,12 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 - 如果是程式或 migration 改錯資料，先部署修正過的版本，再開始還原。否則還原之後，同樣的錯誤會再發生一次。
 - 如果 EC2 被入侵，開始還原之前要先做好這些準備：
   - 換到新的 EC2，因為入侵者可能在原本的 EC2 上留下惡意程式。
-  - 換掉備份的私鑰以外的所有 key 與密碼，因為入侵者可能已經拿到舊的。備份的私鑰要等還原之後再換，因為入侵之前的備份要用舊的私鑰解密。
+  - 換掉 EC2 上所有的 key 與密碼，因為入侵者可能已經拿到舊的。
   - 選擇入侵之前上傳的備份。上傳的時間要看 B2 的紀錄，不能看檔名，因為入侵者可以用 EC2 上的 key 上傳假的備份。
 - 把備份還原到另一個新的空資料庫。這樣選錯備份或還原失敗時，prod 正在使用的資料庫不受影響，可以重來。
 - 確認資料都沒問題之後，刪除不再需要的資料庫：
   - 只還原部分資料時，刪除從備份還原出來的資料庫。
   - 還原整個資料庫時，刪除換下來的舊資料庫。
-
-遇到以下情況時，開發者要在部署之後避開交易時段，用一份新的備份實際還原一次，確認備份可以用，再刪除還原出來的資料庫：
-
-- 修改了備份或還原的程式。
-- 升級了 PostgreSQL 的 major version。
 
 ### 只還原部分資料
 
@@ -173,3 +170,13 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 啟動這三個 container 之後，用回補資料的 command 補上備份之後的股票收盤價與收盤指數（見 [deployment.md](deployment.md) 的「回補資料」）。
 
 除了上面補上的資料，使用者在備份之後新增的資料會消失，修改或刪除過的資料則會變回備份時的樣子。
+
+### 確認備份可以還原
+
+做完以下任何一件事之後，開發者都要確認備份可以還原：
+
+- 在 EC2 上設定或更換 `age` 的公鑰。公鑰填錯時，備份仍然會成功，但是開發者的私鑰不能解密這些備份。
+- 修改備份或還原的程式。
+- 升級 PostgreSQL 的 major version。
+
+確認時先重新備份一次，再把這份備份還原到新的空資料庫。還原會增加 prod 資料庫的負擔，所以要在交易時段以外還原。確認備份可以用之後，刪除還原出來的資料庫。
