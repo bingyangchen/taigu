@@ -81,13 +81,18 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 
 每一份備份保留 15 天，到期之後由 bucket 的 lifecycle rule 自動刪除。已經刪除的帳號在備份裡的資料，也會跟著備份一起刪除。隱私權政策也寫了 15 天，所以改變保留期間時，要一起改 lifecycle rule、bucket lock 的天數與隱私權政策。
 
-為了讓過期的備份真的刪除，要遵守以下規則：
+為了讓到期的備份真的刪除，要遵守以下規則：
 
 - Bucket lock 的天數要比 lifecycle rule 的天數少，因為 lifecycle rule 不能刪除還鎖著的備份。
 - 不要在 R2 以外的地方長期保存備份，因為 lifecycle rule 不會刪除那些備份。
 - 為了練習還原或查資料而下載的備份，以及從備份還原出來的資料庫，用完之後都要刪除。
 
-> 設計理由：執行 migration 之前的備份也存到 R2，這樣只需要維護一種備份與一種還原的步驟。原本的做法是存在 EC2 上，並刪除最近 3 份以外的備份，這樣不能保證備份在 15 天之後刪除。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
+> 設計理由：
+>
+> - 只保留 15 天，不保留 30 天，因為使用者刪除帳號之後，帳號的資料還會留在備份裡，直到備份到期。代價是程式改錯資料時，開發者要在 15 天內發現，才能用備份改正。
+> - 執行 migration 之前的備份也存到 R2，這樣只需要維護一種備份與一種還原的步驟。原本的做法是存在 EC2 上，並刪除最近 3 份以外的備份，所以不能保證備份在 15 天之後刪除。
+>
+> 完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
 ## 沒有新的備份時通知開發者
 
@@ -98,9 +103,9 @@ Prod 的 container 都在同一台 EC2 上（見 [deployment.md](deployment.md) 
 
 在問題解決之前，Worker 每次檢查都會通知。
 
-不管是備份失敗、`backup` container 停止，還是 EC2 故障，結果都是沒有新的備份，所以 `backup` container 失敗時只要記 log，不用自己通知開發者。
+不管是備份失敗、`backup` container 停止，還是 EC2 故障，結果都是沒有新的備份，所以備份失敗時，`backup` container 只要記 log，不用自己通知開發者。
 
-部署會重建 container，所以在備份的時間部署時，那一次備份會中斷，之後也不會補執行。開發者收到通知之後，要手動備份一次。
+`backup` container 重新啟動時（例如部署或 EC2 重新開機），正在執行的備份會中斷，這段時間錯過的備份也不會補執行。開發者收到通知之後，要手動備份一次。
 
 如果停止的是 Worker，就沒有任何程式會通知開發者。
 
@@ -108,7 +113,7 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 - 只部署 `main` 分支。
 - Root directory：`backup-monitor/`。
-- Build watch paths：`backup-monitor/*`，所以只有 `backup-monitor/` 底下的檔案改變時才部署。
+- Build watch paths：`backup-monitor/*`。
 
 修改以下設定時，EC2 與 Worker 兩邊要一起改：
 
@@ -117,8 +122,8 @@ Worker 的程式在 repo 的 `backup-monitor/`，由 Cloudflare 的 Workers Buil
 
 > 設計理由：由 EC2 以外的程式檢查，因為 EC2 故障時，EC2 上的程式不能送出通知。沒有採用以下做法：
 >
-> - Healthchecks.io 這類接收定時回報的服務：要多依賴一個服務，而且只能確認備份的程式回報了成功，不能確認備份真的在 R2 上。
-> - GitHub Actions 的 cron job：public repo 超過 60 天沒有活動時，GitHub 會停用 cron job，而且 GitHub 要多存一個能讀取 bucket 的 key。Worker 用 binding 讀取 bucket，不需要 key。
+> - Healthchecks.io 這類服務：備份的程式每次成功後回報給它，它太久沒有收到回報時就通知開發者。這樣要多依賴一個服務，而且不能確認備份真的在 R2 上。
+> - GitHub Actions 的 cron job：public repo 超過 60 天沒有活動時，GitHub 會停用 cron job，而且要在 GitHub 多存一個能讀取 bucket 的 key。Worker 用 binding 讀取 bucket，不需要 key。
 >
 > 完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 

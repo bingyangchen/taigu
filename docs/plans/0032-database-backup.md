@@ -23,11 +23,15 @@ Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別
 - 新增 `backup` container 與它的 image，照 [backup.md](../specs/architecture/backup.md) 定時備份資料庫，把備份存到 Cloudflare R2（以下簡稱 R2）。Build、push、pull image 的 script 與 GitHub Actions 的 workflow 也要加上這個 image。
 - 新增 Cloudflare Worker `backup-monitor`，沒有新的備份時用 Telegram 通知開發者。
 - `scripts/prod/deploy.sh` 在執行 migration 之前改用 `backup` container 備份，不再把備份存在 `~/deploy-backups/`。
-- 隱私權政策的「個人資料之保存期間」加上備份的保存期間，條文見「做法要點」。
+- 隱私權政策的「個人資料之保存期間」加上備份的保留期間，條文見「做法要點」。
+- `make test` 與 PR 的檢查涵蓋 `backup` container 與 `backup-monitor` 的程式。
+- `docs/guides/development.md` 的目錄表加上新的目錄。
 - `docs/guides/operations.md`：
   - 新增設定 R2、`age` 與 `backup-monitor` 的步驟。
   - 新增還原的步驟，分成還原整個資料庫，以及只還原部分資料。
-  - 改正「One-Time Setup」的還原步驟，並刪除「Restoring a Pre-Deploy Backup」。
+  - 「One-Time Setup」加上建立 `.env.backup` 的步驟。
+  - 「One-Time Setup」裡匯入 `backup.sql` 的步驟，改成從 R2 的備份還原。
+  - 刪除「Restoring a Pre-Deploy Backup」。
 - 確認 R2 上的備份可以還原之後，停掉現有的備份程式，並刪除現有的備份，順序見「做法要點」。
 
 ### 刻意不做的事
@@ -111,14 +115,12 @@ Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別
 - 選項：
   1. 確認 R2 上的備份可以還原，而且定時備份成功一次之後，全部刪除。
   2. 等 R2 上的備份累積滿 15 天之後，全部刪除。
-  3. 分兩次刪除。確認 R2 上的備份可以還原，而且定時備份成功一次之後，先刪除超過 7 天的備份，其他備份加密之後留在開發者的電腦。大約 8 天後，留下的備份中最舊的一份滿 15 天，這時再全部刪除。
-  4. 跟選項 3 一樣，但是第一次只刪除超過 15 天的備份，留下的備份在滿 15 天時各自刪除。
+  3. 確認 R2 上的備份可以還原，而且定時備份成功一次之後，把未滿 15 天的備份加密並上傳到另一個 R2 bucket，由 lifecycle rule 在每一份滿 15 天時刪除，其他的全部刪除。
 - 取捨：
   - 選 1 刪除之後，只能還原到開始使用 R2 之後的時間點。如果程式在開始使用 R2 之前就改錯資料，而開發者在刪除之後才發現，就不能還原成正確的資料。
   - 選 2 會讓超過 15 天的備份多留約兩週，跟隱私權政策不符。
-  - 選 3 時，開發者要記得做第二次刪除。如果程式在開始使用 R2 之前就改錯資料，開發者也要在第二次刪除之前發現，才能還原成正確的資料。
-  - 選 4 的舊備份比選 3 多留約一週，但是開發者要連續兩週每天刪除一次，漏掉就跟隱私權政策不符。
-- 結論：選 3。第二次刪除的日期記在開發者電腦上的 `docs/plans/secret_roadmap.md`。
+  - 選 3 要多建立一個暫時的 bucket，並替每一份備份設定刪除的日期。
+- 結論：選 3，每一份備份都保留 15 天，開發者也不用記得在到期時刪除備份。另外建立 bucket，是因為定時備份用的 bucket 有 bucket lock，上傳進去的備份會再鎖住 14 天，滿 15 天時就不能刪除。
 
 ### 怎麼發現備份停止了
 
@@ -138,10 +140,11 @@ Prod 的 EC2、資料庫或 AWS 帳號出問題時，開發者可以用存在別
 
 ### 開發者在 Merge 之前要完成的設定
 
-EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以 merge 之前，開發者要先完成以下設定。實作時先把詳細的步驟寫進 `docs/guides/operations.md`，再請開發者照著做：
+EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以實作時先把詳細的步驟寫進 `docs/guides/operations.md`，再請開發者在 merge 之前完成以下設定：
 
 - Cloudflare：
-  - 綁定付款方式並啟用 R2。
+  - 綁定付款方式。
+  - 啟用 R2。
   - 設定 budget alert。
   - 建立 bucket。
   - 在 bucket 設定 bucket lock。
@@ -149,9 +152,9 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以 m
   - 建立只能用在這個 bucket 的 key，權限選「Object Read & Write」。
 - `age`：
   - 產生 key pair。
-  - 把私鑰存在密碼管理器，以及另一個離線的地方。
+  - 把私鑰存在密碼管理器，再另外存一份在離線的地方。
 - Telegram：建立備份專用的 topic。
-- EC2：把 R2 的 key 與 `age` 的公鑰寫進 `.env.backup`。
+- EC2：把 R2 的 key 與 `age` 的公鑰寫進 `.env.backup`，檔案的權限設成 600。
 
 ### 費用
 
@@ -170,7 +173,8 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以 m
 
 - `backup` container 的上限先設成 0.25 個 CPU、128 MB 記憶體，上傳的速度限制在每秒 1 MB，部署之後再依 prod 的情況調整。
 - 在開發者的電腦用 prod 的備份實測，限制成 0.25 個 CPU 時，匯出與加密從 1 秒變成 4 秒，記憶體最多用到約 40 MB。Prod 的 CPU 比較慢，所以時間會更長。
-- `pg_dump` 用 `zstd` 壓縮。在 prod 不限制 CPU 實測，用 `zstd` 花 1.8 秒，用預設的 `gzip` 花 4.2 秒，備份都是約 17 MB。
+- 備份的時限先設成 5 分鐘。一次備份預計不到 1 分鐘，而部署流程也要等備份完成，所以時限不能太長。
+- `pg_dump` 用 `zstd` 壓縮。在 prod 實測，不限制 CPU 時，用 `zstd` 花 1.8 秒，用預設的 `gzip` 花 4.2 秒，備份都是約 17 MB。
 
 ### `backup` Container
 
@@ -179,6 +183,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以 m
 - `rclone` 的設定要加上 `no_check_bucket`，因為 R2 的 key 不能讀取 bucket 的設定。
 - 只有 `backup` container 會讀 `.env.backup`。其他 container 都會讀 `.env`，所以 R2 的 key 不能寫在 `.env`。
 - 把 `.env.backup` 加進 `.gitignore`，因為 repo 是公開的。
+- 新增 `example.env.backup`，列出需要的環境變數。
 - 自動測試把 `rclone` 的目的地換成本機的資料夾，用測試的資料完整執行一次從備份到還原的流程。
 
 ### `backup-monitor`
@@ -187,21 +192,23 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以 m
 - `deploy-backend.yaml` 的 `paths-ignore` 要加上 `backup-monitor/`，因為只改到 `backup-monitor` 時不用部署後端。
 - Cloudflare 的 cron job 用 UTC，所以檢查的時間要換算。
 - 關掉 Worker 的 `workers.dev` 網址，因為 Worker 不需要接收 request。
+- 測試與 lint 盡量加進 `lint-and-test.yaml` 既有的 job。如果新增了 job，要請開發者把它加進 `main` 的 ruleset，否則這個 job 失敗時 PR 仍然可以 merge。
 
 ### Merge 之前要實測的事
 
-用測試用的 bucket 與 key 實測以下幾點，測完之後刪除這個 bucket 與 key。實測結果跟 backup.md 不同時，照 sdd skill 的 `references/implement.md` 處理：
+實測時用測試用的 bucket 與 key，測完之後刪除。結果跟 backup.md 不同時，照 sdd skill 的 `references/implement.md` 處理。要實測的事如下：
 
 - 權限是「Object Read & Write」的 key 可以上傳備份，但不能刪除或覆蓋 bucket lock 還沒到期的備份，也不能修改 bucket lock。
 - Lifecycle rule 會刪除 bucket lock 已經到期的備份。在測試用的 bucket 把 bucket lock 設成 1 天，lifecycle rule 設成 2 天，幾天內就能看到結果。
+- 用檔名與日期指定的 lifecycle rule，會在那個日期之後刪除指定的備份，不會刪除其他備份。
 - `backup-monitor` 可以把通知送到指定的 topic。
 
 ### 還原的步驟
 
 `docs/guides/operations.md` 的還原步驟照 backup.md 的「還原」寫，另外注意以下幾點：
 
-- 還原整個資料庫之前，先停止 `api-server`、`scheduler` 與 `backup`，後端才不會在還原期間寫入資料，也不會備份到還原一半的資料庫。
-- 還原整個資料庫之後要執行的指令都寫進步驟，包括刪除所有的 `RefreshToken`，以及更新所有 `MarketIndexHistory` 的 `revision`。
+- 還原整個資料庫之前，先停止 `api-server`、`scheduler` 與 `backup`，還原期間才不會有資料寫入，`backup` 也不會備份到還原一半的資料庫。
+- 還原整個資料庫之後，要用指令刪除所有的 `RefreshToken`，並更新所有 `MarketIndexHistory` 的 `revision`。這些指令要直接寫在步驟裡。
 - 只還原部分交易紀錄時，用 `manage.py shell` 寫回資料並呼叫 `append_data_change_log`。現在的步驟用 `psql` 直接複製資料，前端不會收到改正之後的紀錄。
 
 ### 部署流程執行備份時的限制
@@ -224,7 +231,8 @@ Merge 之前：
 
 1. 完成「開發者在 Merge 之前要完成的設定」。
 2. 用 `wrangler` 從這個分支手動部署 `backup-monitor`。
-3. 等 `backup-monitor` 檢查一次，確認收到 Telegram 通知，因為這時 R2 上還沒有備份。
+3. 把 Telegram bot 的 token、chat ID 與備份專用 topic 的 ID 存成 `backup-monitor` 的 secret。
+4. 等 `backup-monitor` 檢查一次。這時 R2 上還沒有備份，所以應該會收到 Telegram 通知。
 
 Merge 之後：
 
@@ -235,17 +243,20 @@ Merge 之後：
 5. 比對本機還原出來的資料庫與 prod 每個 table 的筆數。
 6. 刪除下載的備份，以及本機還原出來的資料庫。
 7. 等定時備份成功一次之後，停掉現有的備份程式。
-8. 從現有的備份中選出最近 7 天的備份，用 `age` 的公鑰加密之後存在開發者的電腦。
-9. 解密其中一份。
-10. 在本機還原解密的檔案，確認第 8 步加密的檔案可以用。
-11. 刪除解密的檔案，以及還原出來的資料庫。
-12. 以下東西刪除之後不能復原，所以確認第 5 步、第 7 步與第 10 步都沒有問題之後再刪除：
-    - 現有的備份的每一份副本，第 8 步加密的檔案除外。
+8. 建立一個暫時的 bucket，不設定 bucket lock。
+9. 從現有的備份中選出未滿 15 天的備份，用 `age` 的公鑰加密。
+10. 把加密的備份上傳到暫時的 bucket。
+11. 用 `wrangler r2 bucket lifecycle add` 的 `--expire-date`，替每一份備份設定滿 15 天時刪除的 lifecycle rule。
+12. 從暫時的 bucket 下載其中一份備份。
+13. 照 `docs/guides/operations.md` 在本機還原這份備份，確認備份可以用。
+14. 刪除下載的備份，以及本機還原出來的資料庫。
+15. 以下東西刪除之後不能復原，所以確認第 5 步、第 7 步與第 13 步都沒有問題之後再刪除：
+    - 現有的備份的每一份副本，暫時的 bucket 裡的除外。
     - EC2 上的 `~/deploy-backups/`。
     - 現有的備份程式使用的 key。
-13. 第 8 步加密的檔案刪除之後也不能復原。等其中最舊的一份滿 15 天，並確認 R2 上大約有 8 天的備份之後，再全部刪除。
+16. 大約 15 天後，確認暫時的 bucket 已經沒有備份，再刪除這個 bucket。
 
 Repo 是公開的，所以現有的備份有哪些副本、要刪除哪個 key，只能寫在開發者電腦上的 `docs/plans/secret_roadmap.md`。實作時更新這個檔案：
 
-- 「可靠的資料庫備份」小節：刪掉已經完成的內容，並寫上 merge 之後第 13 步的日期。開發者做完這一步之後，刪掉整個小節。
+- 「可靠的資料庫備份」小節：刪掉已經完成的內容，並寫上 merge 之後第 16 步的日期。開發者做完這一步之後，刪掉整個小節。
 - 「加強 Prod 的安全設定」小節：刪掉跟備份有關的前提。
