@@ -215,6 +215,7 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 - 用 Workers Builds 連接 GitHub 的 repo，push 到 `main` 時自動部署，跟 Cloudflare Pages 部署前端的方式一樣。
 - `deploy-backend.yaml` 的 `paths-ignore` 要加上 `backup-monitor/`，因為只改到 `backup-monitor` 時不用部署後端。
 - 用 B2 的 `b2_list_file_names` 列出沒有隱藏的備份，key 只需要 `listFiles` 權限。
+- 備份上傳 1 天之後就會隱藏，所以備份停止之後，Worker 會列不到任何備份。這時也要通知開發者，而且自動測試要包含這種情況。
 - 關掉 Worker 的 `workers.dev` 網址，因為 Worker 不需要接收 request。
 - 測試與 lint 盡量加進 `lint-and-test.yaml` 既有的 job。如果新增了 job，要請開發者把它加進 `main` 的 ruleset，否則這個 job 失敗時 PR 仍然可以 merge。
 
@@ -223,7 +224,8 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 先建立測試用的 bucket 與 key，測完之後刪除。結果跟 backup.md 不同時，照 sdd skill 的 `references/implement.md` 處理。
 
 - `rclone` 可以用 EC2 上的 key 上傳、列出、下載與隱藏備份，但不能刪除備份。
-- 備份被隱藏或覆蓋之後，還原的程式仍然可以用 EC2 上的 key 還原原本的備份。
+- 備份被隱藏之後，還原的程式仍然可以用 EC2 上的 key 還原這份備份。
+- 用相同的檔名上傳另一份備份之後，還原的程式仍然可以用 EC2 上的 key 還原原本那一份。
 - Lifecycle rule 從備份隱藏的時候開始計算刪除的時間。在測試用的 bucket 把 lifecycle rule 設成上傳 1 天之後隱藏，再過 2 天刪除，幾天內就能看到結果，也能確認實際上會晚幾天刪除。
 - 「Caps & Alerts」的儲存空間費用上限可以設成 0 美元，而且設定之後仍然可以上傳。
 - `backup-monitor` 可以用 Worker 的 key（只有 `listFiles` 權限）列出備份，但不能下載備份。
@@ -234,7 +236,8 @@ EC2 上缺少 `backup` container 的環境變數時，部署會失敗，所以�
 `docs/guides/operations.md` 的還原步驟照 backup.md 的「還原」寫，另外注意以下幾點：
 
 - 用 `rclone` 列出備份時要加 `--b2-versions`，否則不會顯示隱藏的備份。
-- 說明怎麼看 B2 記錄的上傳時間。隱藏的備份在 `rclone` 顯示的檔名後面有這個時間，還沒隱藏的備份要看 `uploadTimestamp`。不能看 `rclone lsl` 顯示的時間，因為那是上傳的人自己填的，入侵者可以造假。
+- EC2 被入侵時，用 B2 記錄的上傳時間選擇備份，也就是 B2 的 API `b2_list_file_versions` 回傳的 `uploadTimestamp`。不能看 `rclone` 顯示的檔名或時間，因為入侵者上傳假的備份時，兩者都可以造假。
+- 說明怎麼用 `uploadTimestamp` 指定要還原哪一份備份。入侵者可以用相同的檔名上傳假的備份，而只把檔名交給 `rclone` 時，`rclone` 會下載最新的那一份。
 - 用 `pg_restore --exit-on-error` 還原。
 - 只還原部分資料時，把備份還原到同一個 PostgreSQL 裡另外建立的資料庫，再用 `manage.py shell` 寫回交易紀錄，並呼叫 `append_data_change_log`。用完之後刪除這個資料庫。
 - 還原整個資料庫時：

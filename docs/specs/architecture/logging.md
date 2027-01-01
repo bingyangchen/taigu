@@ -35,7 +35,7 @@ Cloudflare Worker 也用同一個 bot 與聊天室，在沒有新的備份時通
 
 以下情況後端送不出通知：
 
-- EC2 故障：超過 7 小時沒有新的備份時，Cloudflare Worker 才會通知開發者（見 [backup.md](backup.md)）。
+- EC2 故障：Cloudflare Worker 發現沒有新的備份之後，才會通知開發者（見 [backup.md](backup.md)）。
 - `api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止：沒有任何程式會通知開發者。
 
 部署時，開發者可能會收到連不上資料庫或 Redis 的通知，這不表示新版本有問題。用 Docker Compose v5.5.0 實測，資料庫與 Redis 的 container 會比 `api-server` 與 `scheduler` 的 container 早停止。在後兩個 container 也停止之前，API 與 cron job 會連不上資料庫或 Redis，就可能記 ERROR。

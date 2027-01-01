@@ -12,7 +12,7 @@ flowchart LR
   hub --> ec2
 ```
 
-前端在 Cloudflare Pages build 完就自動上線（設定見 frontend-build.md 的「Cloudflare Pages 專案的設定」），後端（`api-server`、scheduler 與 `backup` 的 container）則要等 GitHub Actions build 完 image 之後才部署（見「後端的自動部署」），所以前端與後端的新版本不會同時上線，修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。檢查備份的 Cloudflare Worker 由 Workers Builds 部署，設定見 [backup.md](backup.md) 的「沒有新的備份時通知開發者」。
+前端在 Cloudflare Pages build 完就自動上線（設定見 frontend-build.md 的「Cloudflare Pages 專案的設定」）。後端的 container（`api-server` 與 `scheduler`）和 `backup` container 則要等 GitHub Actions build 完 image 之後才部署（見「後端的自動部署」）。前端與後端的新版本不會同時上線，所以修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。檢查備份的 Cloudflare Worker 由 Workers Builds 部署，設定見 [backup.md](backup.md) 的「沒有新的備份時通知開發者」。
 
 部署時先執行 migration 再重啟 container。部署失敗時，container 會回到上一個部署的 commit，但 migration 不會倒回，舊版後端就會用新的資料庫結構執行。所以修改資料庫時，也要讓舊版後端能正常運作。唯一的例外是新版後端也會拒絕的資料，例如超過新字數上限的文字，舊版後端儲存這種資料時可以失敗。
 
@@ -87,8 +87,8 @@ Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 
 
 GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/deploy-backend.yaml`）的規則如下：
 
-- Push 到 `main`，而且改到影響後端的檔案時，GitHub Actions build image 並部署這個 commit。
-- Push 只改到不影響後端的檔案時，GitHub Actions 不 build image 也不部署。
+- Push 到 `main`，而且改到影響後端或 `backup` container 的檔案時，GitHub Actions build image 並部署這個 commit。
+- Push 只改到其他檔案時，GitHub Actions 不 build image 也不部署。
 - 開發者在 `main` 上手動觸發這個 workflow 時，不管 `main` 最新的 commit 改到哪些檔案，GitHub Actions 都會 build 這個 commit 並交給 EC2 部署。
 - 這個 workflow 不在 `main` 以外的分支執行。
 
