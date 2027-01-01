@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# Backs up the database that the PG* variables name to the rclone remote `backups`. See
-# docs/specs/architecture/backup.md.
+# See docs/specs/architecture/backup.md.
 #
 # The deploy runs this script and its log is public, so never print the B2 key, and never use
 # `set -x` or rclone's `-vv`. The deploy also relies on the exit code: it must not be 0 unless
@@ -32,7 +31,6 @@ status=0
 timeout --kill-after="$KILL_AFTER_SECONDS" "$BACKUP_TIME_LIMIT_SECONDS" \
     bash -euo pipefail -c make_backup || status=$?
 if [ "$status" -ne 0 ]; then
-    # 124 is how `timeout` reports that the time limit was reached.
     echo "✗ Backup failed with exit code $status." >&2
     exit 1
 fi

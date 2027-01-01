@@ -1,6 +1,5 @@
 // See「沒有新的備份時通知開發者」in docs/specs/architecture/backup.md.
 
-// The secrets, set as docs/guides/operations.md describes.
 export interface Env {
   B2_KEY_ID: string;
   B2_APPLICATION_KEY: string;
@@ -22,7 +21,6 @@ interface B2FileNames {
 // An hour more than the interval of BACKUP_TIMES in backup/schedule.sh.
 const MAX_BACKUP_AGE_HOURS = 7;
 const MS_PER_HOUR = 60 * 60 * 1000;
-// The oldest version that accepts a key that the b2 command-line tool creates for a bucket.
 const B2_API_PATH = "b2api/v4";
 const B2_AUTHORIZE_URL = `https://api.backblazeb2.com/${B2_API_PATH}/b2_authorize_account`;
 // The most that one b2_list_file_names call returns at no extra charge. Backups are hidden a day
@@ -101,7 +99,6 @@ async function sendNotification(text: string, env: Env): Promise<void> {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     },
   );
-  // Cloudflare then shows the run as failed.
   if (!response.ok) throw new Error(`Telegram returned HTTP ${response.status}`);
 }
 

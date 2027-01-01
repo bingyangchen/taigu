@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-#
-# Runs backup.sh at each of BACKUP_TIMES. backup-monitor notifies the developer when the
-# backups stop, so a failed backup is only logged here.
 
 set -euo pipefail
 
-# In the time zone that TZ sets. "備份的頻率" in docs/specs/architecture/backup.md says why
-# these times, and MAX_BACKUP_AGE_HOURS in backup-monitor/src/index.ts depends on the interval.
+# "備份的頻率" in docs/specs/architecture/backup.md says why these times, and
+# MAX_BACKUP_AGE_HOURS in backup-monitor/src/index.ts depends on the interval.
 readonly BACKUP_TIMES=(02:30 08:30 14:30 20:30)
 
-# Prints the first backup time after the given one. Both are in seconds since the epoch.
 get_next_backup_time() {
     local now="$1"
     local today
@@ -39,6 +35,7 @@ main() {
         next_text="$(date --date="@$next" '+%F %T')"
         echo "Next backup: $next_text"
         sleep "$((next - now))"
+        # backup-monitor notifies the developer when the backups stop, so only log a failure.
         bash "$(dirname "$0")/backup.sh" || true
     done
 }

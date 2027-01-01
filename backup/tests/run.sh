@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-#
-# Tests the scripts in backup/ against a temporary PostgreSQL server and a local directory in
-# place of B2. Runs in the backup image:
-#   bash tests/run.sh
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -19,7 +15,7 @@ expect_equal() {
     [ "$1" = "$2" ] || fail "${FUNCNAME[1]}: expected '$2', got '$1'"
 }
 
-# Runs a command that has to fail. `if` turns `set -e` off in functions, so pass only commands.
+# `if` turns `set -e` off in functions, so pass only commands.
 expect_failure() {
     if "$@" > "$work/output" 2>&1; then
         fail "${FUNCNAME[1]}: expected a failure from: $*"
@@ -93,7 +89,6 @@ test_stops_a_backup_that_hangs() {
     local locked
     local processes
     local held_lock="SELECT pid FROM pg_locks WHERE mode = 'AccessExclusiveLock' AND relation = 'memo'::regclass"
-    # pg_dump waits for this lock.
     psql --quiet --command="BEGIN; LOCK TABLE memo; SELECT pg_sleep(60)" > /dev/null 2>&1 &
     locked=false
     until [ "$locked" = t ]; do

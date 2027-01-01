@@ -1,9 +1,7 @@
-// "沒有新的備份時通知開發者" in docs/specs/architecture/backup.md describes this Worker.
 {
   "name": "backup-monitor",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-15",
-  // It takes no requests.
   "workers_dev": false,
   "preview_urls": false,
   "triggers": { "crons": ["0 */3 * * *"] },
