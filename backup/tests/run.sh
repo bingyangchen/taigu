@@ -175,6 +175,8 @@ initdb --pgdata="$work/data" --username=postgres --encoding=UTF8 --locale=C.UTF-
 pg_ctl --pgdata="$work/data" --options="-c listen_addresses= -c unix_socket_directories=$work" \
     --log="$work/server.log" --wait start > /dev/null
 createdb
+# Enough rows for a backup of several 64 KiB chunks, which age decrypts one by one. Then an
+# incomplete backup fails only after pg_restore has received data, as a real one would.
 psql --quiet --set=ON_ERROR_STOP=1 --set=memo="$SECRET_MEMO" <<'SQL'
 CREATE TABLE memo (id bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY, body text NOT NULL);
 INSERT INTO memo (body) SELECT md5(i::text) FROM generate_series(1, 20000) AS i;
