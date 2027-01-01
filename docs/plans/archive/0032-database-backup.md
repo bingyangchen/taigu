@@ -1,7 +1,7 @@
 ---
 id: "0032"
 title: database-backup
-status: approved
+status: done
 specs:
   - docs/specs/architecture.md
   - docs/specs/architecture/backup.md
