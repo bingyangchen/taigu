@@ -192,7 +192,7 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 新版發布多久之後 Dependabot 才開 PR，以及它在每週檢查時略過哪些套件、image 與版本，都寫在 `.github/dependabot.yml`。
 
-遇到以下情況時，開發者要自己升級：
+遇到以下情況時，要不要升級、什麼時候升級，都由開發者自己判斷，不能等 PR：
 
 - 表上寫「沒有通知」，或 Dependabot 略過的項目有新版或漏洞。Image 有嚴重的漏洞時也一樣，因為 Dependabot 每週才檢查一次。
 - GitHub 發了 alert，Dependabot 卻沒有開 PR。在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。
@@ -203,7 +203,7 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 Python 與 PostgreSQL 的 image tag 都要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `postgres:16.8` 用的是 bookworm，`postgres:16.16` 用的卻是 trixie。
 
-Dependabot 只會升級到 Debian 版本相同的 image，而官方只替最近兩個 Debian 版本提供 image。例如 Debian 14 推出之後，官方就不再提供用 Debian 12（bookworm）的新 image，Python 與 PostgreSQL 也就收不到安全性修正。所以每次有新的 Debian 要推出時，開發者都要先把快要停止提供的版本換掉。
+Dependabot 只會升級到 Debian 版本相同的 image，而官方只替最近兩個 Debian 版本提供 image。例如 Debian 13（trixie）推出時，官方就停止更新用 Debian 11（bullseye）的 image。停止更新之後，Python 與 PostgreSQL 都收不到安全性修正，所以新的 Debian 版本推出之前，開發者要先換掉即將停止更新的版本。
 
 替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，但是資料庫裡既有的 index 仍然維持原本的順序，所以查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
 
