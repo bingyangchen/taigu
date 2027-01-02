@@ -93,9 +93,6 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 
 安全性更新公布之後，prod 很快就會套用。
 
-- Django 5.2.19 有已經公布的安全漏洞，5.2.20 已經修正。Taigu 的程式碼目前沒有用到受影響的功能，但之後新增的程式碼可能會用到。
-
-  目標：升級到 5.2 的最新版本。
 - Dependabot 從 2025 年 7 月之後就沒有替 Python 套件開過 PR，查得到的執行紀錄都是失敗，所以有安全性更新時只有 GitHub 的 alert，沒有 PR。原因是 `api-server/pyproject.toml` 的 `requires-python` 寫死成 `==3.13.3`，而 Dependabot 用的是比較新的 3.13 版。
 
   目標：`requires-python` 改成接受 3.13 的每個版本，並確認 Dependabot 能開 PR。
