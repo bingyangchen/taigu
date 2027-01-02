@@ -181,20 +181,28 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 ## 升級套件與 Image
 
-Dependabot 每週依 `.github/dependabot.yml` 的設定，檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者看過 release notes 之後，決定要不要 merge。Python 套件的每個大版本各開一個 PR。不想升級時，要在那個 PR 留言 `@dependabot ignore this major version`，否則這個套件不會再收到小版本的更新。
+Dependabot 每週依 `.github/dependabot.yml` 的設定，檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image。有新版時，Dependabot 會開 PR，由開發者看過 release notes，再決定要不要 merge。
 
-> 設計理由：`db`、`redis`、nginx 與 Dockerfile 用的官方 image 只固定 tag，不固定 digest。官方會定期用同一個 tag 重新發布最新小版本的 image，換上修好漏洞的系統套件，所以 GitHub Actions 每次部署後端時，都會自動用到這些修正。固定 digest 的話，就要等開發者 merge PR 才用得到。代價是重新發布的內容不會先等 7 天才採用，而且 `db`、`redis` 或 nginx 的新內容有問題時，rollback 換不回原本的內容。
+Python 套件的小版本更新每週合併成一個 PR，每個大版本則各開一個 PR。在開發者處理大版本的 PR 之前，每週的 PR 不會包含同一個套件的小版本更新。所以不想升級時，不能放著不管，要在那個 PR 留言 `@dependabot ignore this major version`。
 
 遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
 
-- 套件有漏洞時，GitHub 不一定會發 alert。就算發了 alert，Dependabot 也不一定會開 PR。在這個 repo 的紀錄裡，有些 alert 建立之後，Dependabot 沒有執行更新，也沒有留下錯誤訊息，而 GitHub 的文件沒有說明什麼情況會這樣。
-- Image 有漏洞時，GitHub 不會發 alert，修正漏洞的新版也要發布滿 7 天，Dependabot 才會開 PR。官方用同一個 tag 發布修正時，則要等 GitHub Actions 下一次部署後端，或由開發者手動觸發，才會用到。
+- 套件有漏洞時，GitHub 不一定會發 alert。就算發了 alert，Dependabot 也不一定會開 PR。在這個 repo 的紀錄裡，有幾次發了 alert 之後，Dependabot 沒有執行更新，也沒有留下錯誤訊息，而 GitHub 的文件沒有說明什麼情況會這樣。
+- Image 有漏洞時，GitHub 不會發 alert，Dependabot 也要等修好的新版發布滿 7 天才會開 PR。
+
+### 官方重新發布的 Image
+
+官方會定期重新發布最新小版本的 image。Tag 不變，但是裡面的系統套件會換成修好漏洞的版本。GitHub Actions 每次部署後端時，都會用到重新發布的 image。急著修正時，開發者可以手動觸發部署後端的 workflow。
+
+> 設計理由：`db`、`redis`、nginx 與 Dockerfile 用的官方 image 只固定 tag，不固定 digest。固定 digest 的話，要等開發者 merge PR，才會用到重新發布的 image。只固定 tag 也有代價：重新發布的 image 不經過 PR 就會用到 prod，有問題時，rollback 也不一定換得回原本的 image。
+
+### Image 使用的 Debian 版本
 
 PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
 
-Dependabot 只會換成 Debian 版本相同的 tag，而官方只替最近兩個 Debian 版本發布 Python 與 PostgreSQL 的 image。所以下一個 Debian 版本推出之前，開發者要先把這兩種 image 換成較新的 Debian 版本，否則之後不會再收到它們的新版 PR。
+替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，既有的 index 卻維持原本的順序，所以沒有重建的話，查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
 
-替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index，因為不同版本的 Debian 排序文字的結果可能不同，既有的 index 卻維持原本的順序。沒有重建的話，查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
+官方只替最近兩個 Debian 版本發布 Python 與 PostgreSQL 的 image，而 Dependabot 不會自己換 Debian 版本。所以 Debian 推出新版本之前，開發者要先換掉這兩種 image 用的舊版本，例如在 trixie 的下一版推出之前，先把 bookworm 換成 trixie。否則之後不會再收到它們的新版 PR。
 
 ## Scheduler 執行的 Cron Job
 
