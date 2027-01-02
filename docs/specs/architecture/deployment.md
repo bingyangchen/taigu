@@ -183,12 +183,12 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 Dependabot 每週依 `.github/dependabot.yml` 的設定，檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者看過 release notes 之後，決定要不要 merge。Python 套件的每個大版本各開一個 PR。不想升級時，要在那個 PR 留言 `@dependabot ignore this major version`，否則這個套件不會再收到小版本的更新。
 
-> 設計理由：`db`、`redis`、nginx 與 Dockerfile 用的官方 image 只固定 tag，不固定 digest。官方會定期用同一個 tag 重新發布最新小版本的 image，換上修好漏洞的系統套件，所以 GitHub Actions 每次部署後端時，都會自動用到這些修正。固定 digest 的話，就要等開發者 merge PR 才用得到。代價是重新發布的內容有問題時，rollback 換不回原本的內容。
+> 設計理由：`db`、`redis`、nginx 與 Dockerfile 用的官方 image 只固定 tag，不固定 digest。官方會定期用同一個 tag 重新發布最新小版本的 image，換上修好漏洞的系統套件，所以 GitHub Actions 每次部署後端時，都會自動用到這些修正。固定 digest 的話，就要等開發者 merge PR 才用得到。代價是重新發布的內容不會先等 7 天才採用，而且 `db`、`redis` 或 nginx 的新內容有問題時，rollback 換不回原本的內容。
 
 遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
 
 - 套件有漏洞時，GitHub 不一定會發 alert。就算發了 alert，Dependabot 也不一定會開 PR。在這個 repo 的紀錄裡，有些 alert 建立之後，Dependabot 沒有執行更新，也沒有留下錯誤訊息，而 GitHub 的文件沒有說明什麼情況會這樣。
-- Image 有漏洞時，GitHub 不會發 alert。官方用同一個 tag 發布修正後，也要等 GitHub Actions 下一次部署後端，或由開發者手動觸發，才會用到。
+- Image 有漏洞時，GitHub 不會發 alert，修正漏洞的新版也要發布滿 7 天，Dependabot 才會開 PR。官方用同一個 tag 發布修正時，則要等 GitHub Actions 下一次部署後端，或由開發者手動觸發，才會用到。
 
 PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
 
