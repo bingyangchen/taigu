@@ -83,8 +83,14 @@ export async function openSidebarMenuItem(
   return screen.findByRole("dialog");
 }
 
-/** Opens a page from the narrow layout's 「新增或搜尋」 button, without its bounce. */
-export async function openFromSpeedDial(user: UserEvent, label: string): Promise<void> {
+/**
+ * Opens the narrow layout's 「新增或搜尋」 menu and clicks an option, whose page opens
+ * once the option's bounce ends.
+ */
+export async function clickSpeedDialOption(
+  user: UserEvent,
+  label: string,
+): Promise<HTMLElement> {
   const trigger = await screen.findByRole("button", { name: "新增或搜尋" });
   await user.click(trigger);
   // The page may have a button of the same name, such as on a stock's details page,
@@ -97,6 +103,12 @@ export async function openFromSpeedDial(user: UserEvent, label: string): Promise
   if (!speedDial) throw new Error(`「新增或搜尋」 has no option 「${label}」`);
   const option = within(speedDial).getByRole("button", { name: label });
   await user.click(option);
+  return option;
+}
+
+/** Opens a page from the narrow layout's 「新增或搜尋」 menu. */
+export async function openFromSpeedDial(user: UserEvent, label: string): Promise<void> {
+  const option = await clickSpeedDialOption(user, label);
   act(() => endAnimation(option));
 }
 

@@ -8,7 +8,7 @@ import {
   renderAppWithRecords,
   waitForMainToLoad,
 } from "../../../testing/accountRecords";
-import { endRipples } from "../../../testing/animation";
+import { endAnimation, endRipples } from "../../../testing/animation";
 import { reloadApp } from "../../../testing/appEnvironment";
 import {
   type FetchStub,
@@ -18,6 +18,7 @@ import {
 } from "../../../testing/fetch";
 import {
   chooseStock,
+  clickSpeedDialOption,
   expandStep,
   field,
   findSidebar,
@@ -635,9 +636,11 @@ describe("from the stock details page", () => {
     });
     await waitForMainToLoad();
 
-    await openFromSpeedDial(user, "新增現金股利");
+    const option = await clickSpeedDialOption(user, "新增現金股利");
+    expect(getCurrentPath()).toBe("/market/2330");
 
-    await waitFor(() => expect(getCurrentPath()).toBe("/records/cash-dividend/new"));
+    act(() => endAnimation(option));
+    expect(getCurrentPath()).toBe("/records/cash-dividend/new");
     expect(window.location.search).toBe("?sid=2330");
     await waitFor(() => expect(summaryOf("股票")).toContain("2330 台積電"));
   });
