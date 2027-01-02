@@ -180,7 +180,7 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 ## 升級套件與 Image
 
-Dependabot 每週檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者決定要不要 merge。新版發布多久之後才開 PR，以及哪些項目不在檢查範圍內，都寫在 `.github/dependabot.yml`。
+Dependabot 每週檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者看過 release notes 之後，決定要不要 merge。新版發布多久之後才開 PR，以及哪些項目不在檢查範圍內，都寫在 `.github/dependabot.yml`。
 
 遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
 
