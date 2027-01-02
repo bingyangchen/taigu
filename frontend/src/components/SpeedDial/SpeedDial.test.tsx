@@ -145,6 +145,22 @@ test("an option opens its page once its bounce ends, and a second option does no
   expect(currentPath).toBe("/plans/new");
 });
 
+test("a second tap on 「搜尋」 during its bounce leaves the keyboard to the search page", async () => {
+  // The keyboard stays open only while a field has focus.
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "搜尋" });
+
+  await user.click(option);
+  const keyboardOpener = document.activeElement;
+  expect(keyboardOpener).toBeInstanceOf(HTMLInputElement);
+  await user.click(option);
+  expect(keyboardOpener).toHaveFocus();
+
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/search");
+});
+
 test("an option held until its bounce ends opens its page on release", async () => {
   // The user has seen the bounce by then, so a second one would only delay the page.
   renderSpeedDial();
@@ -232,14 +248,16 @@ const waitForHistory = (): Promise<void> =>
 const backdrop = (): HTMLElement =>
   document.querySelector('[class*="background"]') as HTMLElement;
 
-async function expectMenuToCloseInOneMove(close: () => void): Promise<void> {
+async function expectMenuToCloseInOneMove(
+  close: () => void | Promise<void>,
+): Promise<void> {
   await renderRecordsAfterMarket();
   await user.click(trigger());
   trigger().focus();
   expect(getCurrentLocation().hash).toBe("#@");
   const go = vi.spyOn(window.history, "go");
 
-  close();
+  await close();
   await waitForHistory();
 
   // A browser makes every move it is asked for, while jsdom makes one move of two that
@@ -249,11 +267,9 @@ async function expectMenuToCloseInOneMove(close: () => void): Promise<void> {
   expect(getCurrentLocation().hash).toBe("");
 }
 
-test("[REC-R10.6] a tap on the backdrop, which also takes focus out of the menu, closes the menu and keeps the page", () =>
-  expectMenuToCloseInOneMove(() => {
-    act(() => screen.getByRole("main").focus());
-    fireEvent.click(backdrop());
-  }));
+test("[REC-R10.6] a tap on the backdrop closes the menu and keeps the page", () =>
+  // The tap's press would take focus to the page before its click.
+  expectMenuToCloseInOneMove(() => userEvent.click(backdrop(), { delay: null })));
 
 test.each([
   ["a double click on the backdrop", () => fireEvent.click(backdrop())],

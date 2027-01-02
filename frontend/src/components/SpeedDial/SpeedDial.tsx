@@ -111,9 +111,8 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   /**
    * Opens or closes the menu by `move`, unless an earlier move has yet to show. The
    * screen follows the history only after the browser has moved, and until then a second
-   * request would move it again: a tap on the backdrop can ask to close the menu twice,
-   * once as focus leaves the menu and once by its click, and the second would leave the
-   * page.
+   * request, such as the second click of a double click, would move it again: closing the
+   * menu twice would leave the page.
    */
   const moveHistoryOnce = useCallback((move: () => void): void => {
     if (isHistoryMovingRef.current) return;
@@ -186,6 +185,13 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     const nextFocus = event.relatedTarget;
     if (nextFocus instanceof Node && !event.currentTarget.contains(nextFocus)) hide();
   };
+
+  // A press on an option or the backdrop leaves focus where it is. It would otherwise
+  // move focus to the page's content, which `handleBlur` takes for tabbing out: on the
+  // backdrop by touch in Chrome 159, where one tap then closed the menu twice, and on an
+  // option in Safari on the iOS 26.2 simulator, which gives a pressed button no focus, so
+  // a second tap on 「搜尋」 closed the menu before the search page opened.
+  const keepFocus = (event: MouseEvent): void => event.preventDefault();
 
   const handleOptionPress = (name: AddOrSearchModalName): void => {
     if (!bouncingOption?.isClicked) setBouncingOption({ name, isClicked: false });
@@ -277,7 +283,12 @@ function NarrowSpeedDial({ defaultSid }: Props) {
             </span>
           </button>
         </Tooltip>
-        <div className={styles.button_container} ref={optionsRef} inert={!isActive}>
+        <div
+          className={styles.button_container}
+          ref={optionsRef}
+          inert={!isActive}
+          onMouseDown={keepFocus}
+        >
           <input
             ref={keyboardOpenerRef}
             className={styles.keyboard_opener}
@@ -306,7 +317,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
           ))}
         </div>
       </div>
-      <div className={styles.background} onClick={hide} />
+      <div className={styles.background} onMouseDown={keepFocus} onClick={hide} />
     </RemoveScroll>
   );
 }
