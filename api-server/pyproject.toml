@@ -21,7 +21,7 @@ dependencies = [
     "google-auth (==2.63.7)",
     "google-auth-oauthlib (==1.6.0)",
     "google-auth-httplib2 (==0.4.4)",
-    "redis (==5.0.8)",
+    "redis (==8.2.1)",
     "pydantic (==2.14.4)",
     "psycopg[binary] (==3.3.11)",
     "urllib3 (==2.8.1)",
