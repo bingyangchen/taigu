@@ -206,10 +206,12 @@ The `backup` container backs up the database to Backblaze B2, and the Cloudflare
 - **Step 2:** On your own computer, create the key pair that encrypts the backups, with [age](https://github.com/FiloSottile/age#installation):
 
   ```bash
-  age-keygen
+  age-keygen -pq=false
   ```
 
-  It prints the public key (`age1...`) and the private key (`AGE-SECRET-KEY-1...`). Without the private key no backup can be restored, so save it in two places: the password manager, and a copy that is kept offline. Then check both copies. Run this once for each, paste the private key from that copy, and press Enter. It must print the same public key both times:
+  Without `-pq=false`, `age` 1.4.0 and later create a post-quantum key pair, whose public key starts with `age1pq1`. The `age` in the `backup` image cannot encrypt with it, so every backup would fail. Versions before 1.3.0 do not have the option and do not need it.
+
+  The command prints the public key (`age1...`) and the private key (`AGE-SECRET-KEY-1...`). Without the private key, no backup can be restored, so save it in two places: the password manager, and a copy that is kept offline. Then check both copies. Run this once for each, paste the private key from that copy, and press Enter. Both times it must print the public key that `age-keygen` printed:
 
   ```bash
   (read -rs key && printf '%s\n' "$key") | age-keygen -y
@@ -326,8 +328,10 @@ compose() {
 # restore <backup> <database> asks for the age private key. Paste it from the password manager
 # and press Enter. It is not shown, and it stays out of the shell history.
 restore() {
-  (read -rsp "Private key: " key && printf '%s\n' "$key") |
-    compose run --rm -T backup bash restore.sh "$1" "$2"
+  local key
+  # Not in the same pipe as compose, whose output would cover the prompt.
+  read -rsp "Private key: " key && echo &&
+    printf '%s\n' "$key" | compose run --rm -T backup bash restore.sh "$1" "$2"
 }
 # Lists the backups with their sizes, upload times, and names. Works without the database.
 compose run --rm --no-deps -T backup bash -c 'rclone lsl --b2-versions "backups:$BACKUP_BUCKET" | sort -k 4'
