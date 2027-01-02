@@ -79,7 +79,7 @@ jobs:
       DOCUMENT_NAME: TaiguDeployBackend
     steps:
       - name: Get AWS credentials
-        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           # A secret, so that the public run log shows *** instead of the AWS account ID, which
           # the repo also keeps out of aws/.
