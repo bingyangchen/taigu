@@ -370,34 +370,42 @@ $drop-overshoot-control-ys: (1.6, 1.42, 1.34, 1.3);
 // The bounce of a pressed button. The button and the shape under it scale about the same
 // point, so they move as one.
 .bouncing {
-  // How far the press squeezes the button, as a share of its size.
-  --bounce-depth: 0.14;
-
   transform-box: fill-box;
   transform-origin: center;
-  animation: bounce $trigger-bounce-duration ease-in-out;
+  animation: trigger-bounce $trigger-bounce-duration ease-in-out;
 
-  // An option is wider than the trigger, so a smaller share moves its edges about as far.
-  // Its page waits for the bounce to end, so the bounce is shorter too.
+  // An option's page waits for the bounce to end, so the option stops after one swing, at
+  // the trigger's pace. The trigger's two swings in this shorter time looked like a
+  // shake.
   &.option_drop,
   &.button {
-    --bounce-depth: 0.1;
-
-    animation-duration: var(--duration-slow);
+    animation: option-bounce var(--duration-slow) ease-in-out;
   }
 }
 
-@keyframes bounce {
+@keyframes trigger-bounce {
   20% {
-    scale: calc(1 - var(--bounce-depth));
+    scale: 0.86;
   }
 
   50% {
-    scale: calc(1 + var(--bounce-depth) * 0.6);
+    scale: 1.08;
   }
 
   75% {
-    scale: calc(1 - var(--bounce-depth) * 0.2);
+    scale: 0.97;
+  }
+}
+
+// The width scales less than the height, so that every edge moves about as far, as the
+// round trigger's does. The same scale for both looked like a zoom.
+@keyframes option-bounce {
+  33% {
+    scale: 0.96 0.9;
+  }
+
+  70% {
+    scale: 1.025 1.06;
   }
 }
 
