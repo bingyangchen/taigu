@@ -230,7 +230,7 @@ describe("adding plans", () => {
     await openFromSpeedDial(user, "新增買賣計畫");
     expect(getCurrentPath()).toBe("/plans/new");
     expect(router.state.location.search).toBe("?sid=2330");
-    expect(summaryOf("股票")).toContain("2330 台積電");
+    await waitFor(() => expect(summaryOf("股票")).toContain("2330 台積電"));
     await fillTarget();
     await user.click(screen.getByRole("button", { name: "新增買進計畫" }));
     await user.click(await screen.findByRole("button", { name: "完成" }));

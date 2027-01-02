@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   MemoryRouter,
@@ -6,8 +6,15 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
+import { endAnimation } from "../../testing/animation";
+import {
+  getCurrentLocation,
+  getCurrentPath,
+  pressBack,
+  renderInBrowserRouter,
+} from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import SpeedDial from "./SpeedDial";
 
@@ -16,11 +23,12 @@ const user = userEvent.setup();
 beforeEach(() => mockViewport(PHONE_PORTRAIT));
 
 let navigate: NavigateFunction = () => {};
+let currentPath = "";
 let currentHash = "";
 
 function RouterCapture(): null {
   navigate = useNavigate();
-  currentHash = useLocation().hash;
+  ({ pathname: currentPath, hash: currentHash } = useLocation());
   return null;
 }
 
@@ -121,4 +129,170 @@ test("tabbing between the trigger and the options keeps the menu open", async ()
 
   expect(screen.getByRole("button", { name: "新增交易紀錄" })).toHaveFocus();
   expect(currentHash).toBe("#@");
+});
+
+test("an option opens its page once its bounce ends, and a second option does nothing", async () => {
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+
+  await user.click(option);
+  await user.click(screen.getByRole("button", { name: "新增現金股利" }));
+  expect(currentPath).toBe("/records");
+
+  act(() => endAnimation(option));
+
+  expect(currentPath).toBe("/plans/new");
+});
+
+test("a second tap on 「搜尋」 during its bounce leaves the keyboard to the search page", async () => {
+  // The keyboard stays open only while a field has focus.
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "搜尋" });
+
+  await user.click(option);
+  const keyboardOpener = document.activeElement;
+  expect(keyboardOpener).toBeInstanceOf(HTMLInputElement);
+  await user.click(option);
+  expect(keyboardOpener).toHaveFocus();
+
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/search");
+});
+
+test("an option held until its bounce ends opens its page on release", async () => {
+  // The user has seen the bounce by then, so a second one would only delay the page.
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+
+  await user.pointer({ keys: "[MouseLeft>]", target: option });
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/records");
+
+  await user.pointer({ keys: "[/MouseLeft]", target: option });
+  expect(currentPath).toBe("/plans/new");
+});
+
+test("an option chosen with the keyboard opens its page once its bounce ends", async () => {
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+  option.focus();
+
+  await user.keyboard("{Enter}");
+  expect(currentPath).toBe("/records");
+
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/plans/new");
+});
+
+test("a press on an option that does not become a click keeps the page", async () => {
+  // A drag that starts on an option scrolls the list of a short viewport.
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+
+  fireEvent.pointerDown(option);
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/records");
+
+  await user.click(option);
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/plans/new");
+});
+
+test("[REC-R10.5] closing the menu during an option's bounce keeps the page", async () => {
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+  await user.click(option);
+
+  act(() => navigate(-1));
+  act(() => endAnimation(option));
+
+  expect(currentPath).toBe("/records");
+  expect(currentHash).toBe("");
+
+  // The option works again the next time the menu opens.
+  await user.click(trigger());
+  await user.click(option);
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/plans/new");
+});
+
+// The screen follows the browser's history only after the browser has moved, so a second
+// request can come while the menu still shows its old state.
+async function renderRecordsAfterMarket(): Promise<void> {
+  const router = renderInBrowserRouter(
+    [
+      { path: "/market", element: null },
+      {
+        path: "/records",
+        element: (
+          <main tabIndex={-1}>
+            <SpeedDial />
+          </main>
+        ),
+      },
+    ],
+    { initialPath: "/market" },
+  );
+  await act(() => router.navigate("/records"));
+}
+
+const waitForHistory = (): Promise<void> =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+
+const backdrop = (): HTMLElement =>
+  document.querySelector('[class*="background"]') as HTMLElement;
+
+async function expectMenuToCloseInOneMove(
+  close: () => void | Promise<void>,
+): Promise<void> {
+  await renderRecordsAfterMarket();
+  await user.click(trigger());
+  trigger().focus();
+  expect(getCurrentLocation().hash).toBe("#@");
+  const go = vi.spyOn(window.history, "go");
+
+  await close();
+  await waitForHistory();
+
+  // A browser makes every move it is asked for, while jsdom makes one move of two that
+  // are asked for together, so the page alone would not show the second.
+  expect(go.mock.calls).toEqual([[-1]]);
+  expect(getCurrentPath()).toBe("/records");
+  expect(getCurrentLocation().hash).toBe("");
+}
+
+test("[REC-R10.6] a tap on the backdrop closes the menu and keeps the page", () =>
+  // The tap's press would take focus to the page before its click.
+  expectMenuToCloseInOneMove(() => userEvent.click(backdrop(), { delay: null })));
+
+test.each([
+  ["a double click on the backdrop", () => fireEvent.click(backdrop())],
+  ["a double click on the trigger", () => fireEvent.click(trigger())],
+  ["pressing Escape twice", () => fireEvent.keyDown(window, { key: "Escape" })],
+])("%s closes the menu and keeps the page", (_, requestClose) =>
+  expectMenuToCloseInOneMove(() => {
+    requestClose();
+    requestClose();
+  }),
+);
+
+test("a double click on the trigger opens the menu once", async () => {
+  await renderRecordsAfterMarket();
+
+  act(() => {
+    trigger().click();
+    trigger().click();
+  });
+  await waitForHistory();
+  expect(getCurrentLocation().hash).toBe("#@");
+
+  await pressBack();
+  expect(getCurrentPath()).toBe("/records");
+  expect(getCurrentLocation().hash).toBe("");
 });

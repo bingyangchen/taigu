@@ -6,8 +6,12 @@ $shadow: (
   lg: 0 12px 30px rgba($-shadow-color, 0.12),
 );
 
-// For `filter`, which follows the shape of a transparent image.
+// For `filter`, which follows the shape of a transparent image or an SVG. Its blur
+// length is a standard deviation, which is half of the blur radius `box-shadow` takes,
+// so `sm` and `md` look the same as the shadows above.
 $drop-shadow: (
+  sm: drop-shadow(0 2px 4px rgba($-shadow-color, 0.08)),
+  md: drop-shadow(0 8px 10px rgba($-shadow-color, 0.09)),
   image: drop-shadow(0 24px 44px rgba($-shadow-color, 0.14)),
 );
 
