@@ -179,6 +179,16 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 
 PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時，ruleset 會把 draft 期間被跳過的檢查當成通過（用 `main` 的 ruleset 實測），所以不要讓 auto-merge 或 bot 在這時 merge。
 
+## Python 套件與 Image 的更新
+
+Dependabot 每週檢查 `api-server/pyproject.toml` 列出的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者決定要不要 merge。哪些新版不會自動提出，寫在 `.github/dependabot.yml`。
+
+Dependabot 只提出發布滿 7 天的版本，因為有人在新版裡植入惡意程式時，通常幾天內就會被發現並下架。Python 套件的安全性更新不受這個限制。Image 有漏洞時，GitHub 不會發 alert，Dependabot 也不會提早開 PR，所以遇到嚴重的漏洞時，開發者要自己升級 image。
+
+PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級 PostgreSQL 的小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
+
+換 Debian 的版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，但是資料庫裡既有的 index 仍然照舊的順序排列，所以查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
+
 ## Scheduler 執行的 Cron Job
 
 Scheduler 沒有自己的 cron job 程式：它的 image 以同一個 tag 的 `api-server` image 為基礎，每個 cron job 都執行後端的一個 management command。

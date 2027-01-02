@@ -23,7 +23,7 @@ Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它每 6 
 
 每次備份時，`backup` container 先用 `pg_dump` 匯出整個資料庫，加密之後再上傳到 Backblaze B2（以下簡稱 B2）。每一份都是完整的備份，還原時只需要其中一份。
 
-`backup` container 的 image 以 `db` 使用的 PostgreSQL image 為基礎。升級 PostgreSQL 時兩邊要一起改，因為 `pg_dump` 不能匯出版本比自己新的 PostgreSQL 資料庫。
+`backup` container 的 image 以 `db` 使用的 PostgreSQL image 為基礎。升級 PostgreSQL 時兩邊要一起改，因為 `pg_dump` 不能匯出大版本比自己新的 PostgreSQL 資料庫。
 
 > 設計理由：用獨立的 container 備份，才能單獨限制備份使用的 CPU 與記憶體，也不會讓後端的 container 拿到 B2 的 key。由 scheduler 執行的話，這兩點都做不到；由 EC2 的 systemd timer 執行的話，systemd 的設定不會跟著部署更新。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
