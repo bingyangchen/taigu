@@ -216,7 +216,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
               style={makeOptionStyle(label, index)}
               onClick={makeNavigationHandler(name)}
             >
-              <Icon sideLength="20" />
+              <Icon />
               <span className={styles.label}>{label}</span>
             </button>
           ))}
