@@ -36,11 +36,16 @@ dependencies = [
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.poetry.group.dev.dependencies]
-poetry = "2.5.2"
-codespell = "2.4.1"
-ruff = "0.17.7"
-pytest-django = "4.8.0"
+# Do not add a [tool.poetry] table or any of its subtables: with one, Dependabot does not update
+# the versions in [project]. Delete this comment when Dependabot fixes that:
+# https://github.com/dependabot/dependabot-core/issues/17430
+[dependency-groups]
+dev = [
+    "poetry (==2.5.2)",
+    "codespell (==2.4.1)",
+    "ruff (==0.17.7)",
+    "pytest-django (==4.8.0)",
+]
 
 [tool.pytest.ini_options]
 python_files = "test_*.py"
