@@ -181,16 +181,14 @@ function NarrowSpeedDial({ defaultSid }: Props) {
             </feMerge>
           </filter>
           <g filter={`url(#${gooFilterId})`}>
-            <g>
-              {OPTIONS.map(({ label, name }, index) => (
-                <rect
-                  key={name}
-                  className={styles.option_drop}
-                  style={makeOptionStyle(label, index)}
-                />
-              ))}
-            </g>
             <circle cx="50%" cy="50%" r="50%" />
+            {OPTIONS.map(({ label, name }, index) => (
+              <rect
+                key={name}
+                className={styles.option_drop}
+                style={makeOptionStyle(label, index)}
+              />
+            ))}
           </g>
         </svg>
         <Tooltip content="新增或搜尋" side="left">
