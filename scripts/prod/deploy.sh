@@ -147,8 +147,9 @@ roll_back() {
         exit 1
     fi
     # A deploy that failed before "Restarting containers" may have replaced db and redis already,
-    # because `docker compose run` does that when their images changed (tested with Docker Compose
-    # v5.5.0). Without --force-recreate, `up` leaves the containers that did not change running.
+    # because `docker compose run` does that when their image or configuration changed (tested
+    # with Docker Compose v5.5.0). Without --force-recreate, `up` leaves the containers that did
+    # not change running.
     local recreate_option=()
     if $containers_replaced; then
         recreate_option=(--force-recreate)

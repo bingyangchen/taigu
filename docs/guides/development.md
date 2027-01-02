@@ -172,7 +172,7 @@ To add or remove a dependency in step 2 of the development workflow:
 
 When you upgrade Ruff, also change its version in the `lint-python` job in `.github/workflows/lint-and-test.yaml`, and read the changelog for linters and rules that became stable. Rules of a linter that `ruff.toml` already selects apply at once; add each new linter to `select` there, or to its "Linters left out" comment with the reason.
 
-Dependabot does not upgrade Ruff, codespell, pytest, or Poetry, because their versions are also written outside `pyproject.toml` and `poetry.lock`. When you upgrade codespell or pytest, also change its version in `.github/workflows/lint-and-test.yaml`. When you upgrade Poetry, also change its version in `api-server/Dockerfile`.
+Dependabot opens PRs for Ruff, codespell, pytest, and Poetry only to fix a vulnerability, because their versions are also written outside `pyproject.toml` and `poetry.lock`. When you upgrade codespell or pytest, also change its version in `.github/workflows/lint-and-test.yaml`. When you upgrade Poetry, also change its version in `api-server/Dockerfile`.
 
 ### Frontend
 
