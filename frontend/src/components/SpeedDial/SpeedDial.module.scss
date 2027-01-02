@@ -408,14 +408,14 @@ $drop-overshoot-control-ys: (1.6, 1.42, 1.34, 1.3);
 .bouncing {
   transform-box: fill-box;
   transform-origin: center;
-  animation: trigger-bounce $trigger-bounce-duration ease-in-out;
+  animation: trigger-bounce $trigger-bounce-duration var(--ease-in-out);
 
   // An option's page waits for the bounce to end, so the option stops after one swing, at
   // the trigger's pace. The trigger's two swings in this shorter time looked like a
   // shake.
   &.option_drop,
   .button > & {
-    animation: option-bounce var(--duration-slow) ease-in-out;
+    animation: option-bounce var(--duration-slow) var(--ease-in-out);
   }
 }
 

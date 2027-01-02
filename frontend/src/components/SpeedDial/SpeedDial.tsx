@@ -1,5 +1,4 @@
 import {
-  type AnimationEvent,
   type CSSProperties,
   type FocusEvent,
   type MouseEvent,
@@ -61,18 +60,6 @@ function isFromKeyboard(event: MouseEvent): boolean {
   return event.detail === 0;
 }
 
-/**
- * Ends a button's bounce by `clear`, which takes `.bouncing` off, and has both React and
- * the browser apply it at once. The next click or press can come within the same frame:
- * the click has to know that the bounce is over, and the press plays the animation again
- * only if the browser has seen the button without the class.
- */
-function endBounce(button: HTMLElement, clear: () => void): void {
-  flushSync(clear);
-  // Reading the layout makes the browser apply the styles.
-  void button.offsetWidth;
-}
-
 /** Whether the add button's menu is open, which the menu keeps in the URL's hash. */
 export function useIsSpeedDialOpen(): boolean {
   return useLocation().hash === SPEED_DIAL_HASH;
@@ -92,6 +79,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   const optionsRef = useRef<HTMLDivElement>(null);
   const keyboardOpenerRef = useRef<HTMLInputElement>(null);
   const lastHashRef = useRef(location.hash);
+  const isHistoryMovingRef = useRef(false);
   const gooFilterId = useId();
 
   // The button recoils when the menu closes, but not when the page first shows it.
@@ -100,7 +88,9 @@ function NarrowSpeedDial({ defaultSid }: Props) {
 
   // A press bounces a button once, and a click from the keyboard, which has no press,
   // does too. A clicked option opens its page once its bounce is over, unless the menu
-  // closes first.
+  // closes first. The end of a bounce renders at once, with `flushSync`: React leaves the
+  // updates of `animationend` to a later task, and a press or click before that task
+  // would count on a bounce that has already ended.
   const [isTriggerBouncing, setIsTriggerBouncing] = useState(false);
   const [bouncingOption, setBouncingOption] = useState<{
     name: AddOrSearchModalName;
@@ -118,19 +108,41 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     !isActive &&
     (optionsRef.current?.contains(document.activeElement) ?? false);
 
+  /**
+   * Opens or closes the menu by `move`, unless an earlier move has yet to show. The
+   * screen follows the history only after the browser has moved, and until then a second
+   * request would move it again: a tap on the backdrop can ask to close the menu twice,
+   * once as focus leaves the menu and once by its click, and the second would leave the
+   * page.
+   */
+  const moveHistoryOnce = useCallback((move: () => void): void => {
+    if (isHistoryMovingRef.current) return;
+    isHistoryMovingRef.current = true;
+    move();
+  }, []);
+
+  useLayoutEffect(() => {
+    isHistoryMovingRef.current = false;
+  }, [location]);
+
   const hide = useCallback((): void => {
-    const { isActive: latestIsActive, location: latestLocation } =
-      latestRenderRef.current;
+    const {
+      isActive: latestIsActive,
+      location: latestLocation,
+      navigate: latestNavigate,
+    } = latestRenderRef.current;
     if (!latestIsActive) return;
-    if (latestLocation.state?.speedDialOpen === true) {
-      latestRenderRef.current.navigate(-1);
-    } else {
-      latestRenderRef.current.navigate(
-        { search: latestLocation.search, hash: "" },
-        { replace: true, state: latestLocation.state },
-      );
-    }
-  }, [latestRenderRef]);
+    moveHistoryOnce(() => {
+      if (latestLocation.state?.speedDialOpen === true) {
+        latestNavigate(-1);
+      } else {
+        latestNavigate(
+          { search: latestLocation.search, hash: "" },
+          { replace: true, state: latestLocation.state },
+        );
+      }
+    });
+  }, [latestRenderRef, moveHistoryOnce]);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent): void => {
@@ -155,21 +167,21 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   });
 
   const toggle = (event: MouseEvent): void => {
-    event.stopPropagation();
     if (isFromKeyboard(event)) setIsTriggerBouncing(true);
     if (isActive) {
       hide();
       return;
     }
-    navigate(
-      { search: location.search, hash: SPEED_DIAL_HASH },
-      { state: { ...location.state, speedDialOpen: true } },
+    moveHistoryOnce(() =>
+      navigate(
+        { search: location.search, hash: SPEED_DIAL_HASH },
+        { state: { ...location.state, speedDialOpen: true } },
+      ),
     );
   };
 
   // Tabbing out of the open menu closes it, as a menu button's menu does, instead of
-  // focusing the page under the backdrop. A tap on the backdrop moves focus nowhere,
-  // so it leaves this to the backdrop's own click handler.
+  // focusing the page under the backdrop.
   const handleBlur = (event: FocusEvent<HTMLDivElement>): void => {
     const nextFocus = event.relatedTarget;
     if (nextFocus instanceof Node && !event.currentTarget.contains(nextFocus)) hide();
@@ -184,7 +196,6 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     openAddOrSearchPage(name, { replace: true });
 
   const handleOptionClick = (event: MouseEvent, name: AddOrSearchModalName): void => {
-    event.stopPropagation();
     if (bouncingOption?.isClicked) return;
     // The search page focuses its field too late for iOS to open the keyboard, so a
     // field here opens it during the click and the search page's field takes it over
@@ -197,8 +208,8 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     }
   };
 
-  const handleOptionBounceEnd = (event: AnimationEvent<HTMLElement>): void => {
-    endBounce(event.currentTarget, () => setBouncingOption(null));
+  const handleOptionBounceEnd = (): void => {
+    flushSync(() => setBouncingOption(null));
     if (bouncingOption?.isClicked) openOptionPage(bouncingOption.name);
   };
 
@@ -256,9 +267,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
             aria-label="新增或搜尋"
             aria-expanded={isActive}
             onPointerDown={() => setIsTriggerBouncing(true)}
-            onAnimationEnd={(event) =>
-              endBounce(event.currentTarget, () => setIsTriggerBouncing(false))
-            }
+            onAnimationEnd={() => flushSync(() => setIsTriggerBouncing(false))}
             onClick={toggle}
           >
             <span

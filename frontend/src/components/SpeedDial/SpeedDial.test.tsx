@@ -6,9 +6,15 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 
 import { endAnimation } from "../../testing/animation";
+import {
+  getCurrentLocation,
+  getCurrentPath,
+  pressBack,
+  renderInBrowserRouter,
+} from "../../testing/router";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import SpeedDial from "./SpeedDial";
 
@@ -198,4 +204,79 @@ test("[REC-R10.5] closing the menu during an option's bounce keeps the page", as
   await user.click(option);
   act(() => endAnimation(option));
   expect(currentPath).toBe("/plans/new");
+});
+
+// The screen follows the browser's history only after the browser has moved, so a second
+// request can come while the menu still shows its old state.
+async function renderRecordsAfterMarket(): Promise<void> {
+  const router = renderInBrowserRouter(
+    [
+      { path: "/market", element: null },
+      {
+        path: "/records",
+        element: (
+          <main tabIndex={-1}>
+            <SpeedDial />
+          </main>
+        ),
+      },
+    ],
+    { initialPath: "/market" },
+  );
+  await act(() => router.navigate("/records"));
+}
+
+const waitForHistory = (): Promise<void> =>
+  act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+
+const backdrop = (): HTMLElement =>
+  document.querySelector('[class*="background"]') as HTMLElement;
+
+async function expectMenuToCloseInOneMove(close: () => void): Promise<void> {
+  await renderRecordsAfterMarket();
+  await user.click(trigger());
+  trigger().focus();
+  expect(getCurrentLocation().hash).toBe("#@");
+  const go = vi.spyOn(window.history, "go");
+
+  close();
+  await waitForHistory();
+
+  // A browser makes every move it is asked for, while jsdom makes one move of two that
+  // are asked for together, so the page alone would not show the second.
+  expect(go.mock.calls).toEqual([[-1]]);
+  expect(getCurrentPath()).toBe("/records");
+  expect(getCurrentLocation().hash).toBe("");
+}
+
+test("[REC-R10.6] a tap on the backdrop, which also takes focus out of the menu, closes the menu and keeps the page", () =>
+  expectMenuToCloseInOneMove(() => {
+    act(() => screen.getByRole("main").focus());
+    fireEvent.click(backdrop());
+  }));
+
+test.each([
+  ["a double click on the backdrop", () => fireEvent.click(backdrop())],
+  ["a double click on the trigger", () => fireEvent.click(trigger())],
+  ["pressing Escape twice", () => fireEvent.keyDown(window, { key: "Escape" })],
+])("%s closes the menu and keeps the page", (_, requestClose) =>
+  expectMenuToCloseInOneMove(() => {
+    requestClose();
+    requestClose();
+  }),
+);
+
+test("a double click on the trigger opens the menu once", async () => {
+  await renderRecordsAfterMarket();
+
+  act(() => {
+    trigger().click();
+    trigger().click();
+  });
+  await waitForHistory();
+  expect(getCurrentLocation().hash).toBe("#@");
+
+  await pressBack();
+  expect(getCurrentPath()).toBe("/records");
+  expect(getCurrentLocation().hash).toBe("");
 });
