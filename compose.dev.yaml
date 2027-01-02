@@ -102,7 +102,7 @@ services:
     logging: *logging
   # A profile, so `make start` does not open the dev environment to the internet.
   cloudflared:
-    image: cloudflare/cloudflared:2026.12.0
+    image: cloudflare/cloudflared:2026.12.2
     profiles: [tunnel]
     environment:
       - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}
