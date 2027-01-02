@@ -1,4 +1,5 @@
 import {
+  type AnimationEvent,
   type CSSProperties,
   type FocusEvent,
   type MouseEvent,
@@ -8,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { RemoveScroll } from "react-remove-scroll";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -52,6 +54,18 @@ const GOO_MARGIN_PERCENT = 41;
 
 function makeOptionStyle(label: string, index: number): CSSProperties {
   return { "--option-index": index, "--label-length": label.length } as CSSProperties;
+}
+
+/**
+ * Ends a button's bounce by `clear`, which takes `.bouncing` off. Holding the button
+ * until its bounce ends can put the click, which bounces it again, within the same
+ * frame. The browser plays the animation again only if it has seen the button without
+ * the class in between, and without an animation no end comes to open an option's page.
+ */
+function endBounce(button: HTMLElement, clear: () => void): void {
+  flushSync(clear);
+  // Reading the layout makes the browser apply the change at once.
+  void button.offsetWidth;
 }
 
 /** Whether the add button's menu is open, which the menu keeps in the URL's hash. */
@@ -170,8 +184,8 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     if (name === "search") keyboardOpenerRef.current?.focus({ preventScroll: true });
   };
 
-  const handleOptionBounceEnd = (): void => {
-    setBouncingOption(null);
+  const handleOptionBounceEnd = (event: AnimationEvent<HTMLElement>): void => {
+    endBounce(event.currentTarget, () => setBouncingOption(null));
     // Replaces the open menu's history entry, so Back from the page skips the menu.
     if (bouncingOption?.isClicked) {
       openAddOrSearchPage(bouncingOption.name, { replace: true });
@@ -227,15 +241,21 @@ function NarrowSpeedDial({ defaultSid }: Props) {
         <Tooltip content="新增或搜尋" side="left">
           <button
             type="button"
-            className={`${styles.trigger} ${isTriggerBouncing ? styles.bouncing : ""}`}
+            className={styles.trigger}
             ref={triggerRef}
             aria-label="新增或搜尋"
             aria-expanded={isActive}
             onPointerDown={() => setIsTriggerBouncing(true)}
-            onAnimationEnd={() => setIsTriggerBouncing(false)}
+            onAnimationEnd={(event) =>
+              endBounce(event.currentTarget, () => setIsTriggerBouncing(false))
+            }
             onClick={toggle}
           >
-            <Icons.IconPlus sideLength="26" />
+            <span
+              className={`${styles.face} ${isTriggerBouncing ? styles.bouncing : ""}`}
+            >
+              <Icons.IconPlus sideLength="26" />
+            </span>
           </button>
         </Tooltip>
         <div className={styles.button_container} ref={optionsRef} inert={!isActive}>
@@ -249,16 +269,20 @@ function NarrowSpeedDial({ defaultSid }: Props) {
             <button
               key={name}
               type="button"
-              className={`${styles.button} ${
-                bouncingOption?.name === name ? styles.bouncing : ""
-              }`}
+              className={styles.button}
               style={makeOptionStyle(label, index)}
               onPointerDown={() => handleOptionPress(name)}
               onAnimationEnd={handleOptionBounceEnd}
               onClick={(event) => handleOptionClick(event, name)}
             >
-              <Icon />
-              <span className={styles.label}>{label}</span>
+              <span
+                className={`${styles.face} ${
+                  bouncingOption?.name === name ? styles.bouncing : ""
+                }`}
+              >
+                <Icon />
+                <span className={styles.label}>{label}</span>
+              </span>
             </button>
           ))}
         </div>
