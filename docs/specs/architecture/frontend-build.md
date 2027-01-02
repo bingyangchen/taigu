@@ -85,6 +85,11 @@ Service worker 啟用時，以及前端請 service worker 清除帳號資料時�
 
 > 設計理由：不把字型檔放進 precache，因為 precache 會在安裝 service worker 時下載全部 118 個字型檔，共約 17 MB，瀏覽器就不能再依 `unicode-range` 只下載頁面用到的字型檔。後台的 chunk 為了避免舊版頁面載入失敗而留在 precache（見「後台的 Chunk」），但字型檔不必留在 precache，因為字型套件升版之後，舊版頁面要求的舊字型檔即使已經不在 Cloudflare Pages 上，也只是這些舊字型檔涵蓋的字改用系統字型顯示。
 
+`vite-plugin-pwa` 用 `workbox-build` 產生 precache 清單，`workbox-build` 再用 `glob` 找出要放進清單的檔案。`frontend/package.json` 用 `overrides` 換掉 `workbox-build` 帶的 `glob`，因為那個版本有已知的漏洞：
+
+- 升級 `vite-plugin-pwa` 時，如果新版帶的 `glob` 已經修正這些漏洞，就刪掉這項設定。
+- 把 `glob` 換成另一個大版本時，要比對升級前後的 precache 清單，因為換上的版本不在 `workbox-build` 宣告支援的範圍內。如果兩者不相容，build 可能照樣成功，清單卻多了或少了檔案。
+
 #### 後台的 Chunk
 
 前端的後台頁面用 lazy load 載入，所以一般使用者開啟其他頁面時不會載入或執行後台的程式碼；不過 service worker 照常 precache 後台的 chunk。
