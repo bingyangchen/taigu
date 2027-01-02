@@ -192,7 +192,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
                 />
               ))}
             </g>
-            <circle className={styles.trigger_drop} cx="50%" cy="50%" r="50%" />
+            <circle cx="50%" cy="50%" r="50%" />
           </g>
         </svg>
         <Tooltip content="新增或搜尋" side="left">

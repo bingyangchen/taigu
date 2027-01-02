@@ -201,6 +201,7 @@ $drop-overshoot-peaks: (1.6, 1.42, 1.34, 1.3);
     width: 100%;
     height: 100%;
     overflow: visible;
+    fill: var(--color-bg-surface);
     pointer-events: none;
 
     // Only sizes the filter's area, which is in ems. The area also has to hold lengths
@@ -216,17 +217,12 @@ $drop-overshoot-peaks: (1.6, 1.42, 1.34, 1.3);
     }
   }
 
-  .trigger_drop {
-    fill: var(--color-bg-surface);
-  }
-
   .option_drop {
     x: calc(var(--layout-speed-dial-size) - #{$drop-height});
     y: calc((var(--layout-speed-dial-size) - #{$drop-height}) / 2);
     width: $drop-height;
     height: $drop-height;
     rx: calc($drop-height / 2);
-    fill: var(--color-bg-subtle);
     transition:
       translate var(--duration-slow) var(--ease-standard),
       x var(--duration-base) var(--ease-out),
@@ -333,7 +329,7 @@ $drop-overshoot-peaks: (1.6, 1.42, 1.34, 1.3);
   .button {
     min-height: 44px;
     border: 0.1px solid var(--color-border-default);
-    background-color: var(--color-bg-subtle);
+    background-color: var(--color-bg-surface);
     box-shadow: var(--shadow-sm);
     scale: 0.8;
     transform-origin: bottom right;
