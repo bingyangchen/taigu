@@ -41,11 +41,12 @@ const GOO_BLUR = 7;
 const GOO_ALPHA_CONTRAST = 18;
 const GOO_ALPHA_OFFSET = -8;
 
-// The area the filter draws: up past every option's height and gap, left past the longest
-// label, with room for both to overshoot, and a margin of three times the blur on each
-// side. On the iOS 26.2 simulator, a margin the blur reached past gave the shapes pointed
-// sides. The browser filters the whole area on every frame, so it is no larger than it
-// has to be. Percentages are of the button's size, and ems are of the labels' font size.
+// The area the filter draws, measured from the button's top left corner: up past every
+// option's height and gap, left past the longest label, and right past the button. Each
+// side has room for the overshoot and a margin of three times the blur. On the iOS 26.2
+// simulator, a margin the blur reached past gave the shapes pointed sides. The browser
+// filters the whole area on every frame, so it is no larger than it has to be.
+// Percentages are of the button's size, and ems are of the labels' font size.
 const GOO_MARGIN_PERCENT = 35;
 const GOO_REACH_UP_PERCENT = OPTIONS.length * 120 + GOO_MARGIN_PERCENT;
 const GOO_REACH_LEFT_EM = Math.max(...OPTIONS.map(({ label }) => label.length)) + 3;
