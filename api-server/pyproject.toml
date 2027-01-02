@@ -13,7 +13,7 @@ dependencies = [
     "django (==5.2.20)",
     "gunicorn (==26.0.0)",
     "requests (==2.34.2)",
-    "pyquery (==1.4.3)",
+    "pyquery (==2.1.0)",
     "django-cors-headers (==4.9.0)",
     "django-csp (==3.8)",
     "python-dateutil (==2.8.2)",
