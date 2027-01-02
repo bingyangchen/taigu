@@ -56,15 +56,20 @@ function makeOptionStyle(label: string, index: number): CSSProperties {
   return { "--option-index": index, "--label-length": label.length } as CSSProperties;
 }
 
+/** A press already bounced the button, unless the click came from Enter or Space. */
+function isFromKeyboard(event: MouseEvent): boolean {
+  return event.detail === 0;
+}
+
 /**
- * Ends a button's bounce by `clear`, which takes `.bouncing` off. Holding the button
- * until its bounce ends can put the click, which bounces it again, within the same
- * frame. The browser plays the animation again only if it has seen the button without
- * the class in between, and without an animation no end comes to open an option's page.
+ * Ends a button's bounce by `clear`, which takes `.bouncing` off, and has both React and
+ * the browser apply it at once. The next click or press can come within the same frame:
+ * the click has to know that the bounce is over, and the press plays the animation again
+ * only if the browser has seen the button without the class.
  */
 function endBounce(button: HTMLElement, clear: () => void): void {
   flushSync(clear);
-  // Reading the layout makes the browser apply the change at once.
+  // Reading the layout makes the browser apply the styles.
   void button.offsetWidth;
 }
 
@@ -93,9 +98,9 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   const [hasOpened, setHasOpened] = useState(isActive);
   if (isActive && !hasOpened) setHasOpened(true);
 
-  // A button bounces from the press on, or from the click when no press came before it,
-  // as with the keyboard. An option clicked by the time its bounce ends then opens its
-  // page, unless the menu closes first.
+  // A press bounces a button once, and a click from the keyboard, which has no press,
+  // does too. A clicked option opens its page once its bounce is over, unless the menu
+  // closes first.
   const [isTriggerBouncing, setIsTriggerBouncing] = useState(false);
   const [bouncingOption, setBouncingOption] = useState<{
     name: AddOrSearchModalName;
@@ -151,7 +156,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
 
   const toggle = (event: MouseEvent): void => {
     event.stopPropagation();
-    setIsTriggerBouncing(true);
+    if (isFromKeyboard(event)) setIsTriggerBouncing(true);
     if (isActive) {
       hide();
       return;
@@ -174,22 +179,27 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     if (!bouncingOption?.isClicked) setBouncingOption({ name, isClicked: false });
   };
 
+  // Replaces the open menu's history entry, so Back from the page skips the menu.
+  const openOptionPage = (name: AddOrSearchModalName): void =>
+    openAddOrSearchPage(name, { replace: true });
+
   const handleOptionClick = (event: MouseEvent, name: AddOrSearchModalName): void => {
     event.stopPropagation();
     if (bouncingOption?.isClicked) return;
-    setBouncingOption({ name, isClicked: true });
     // The search page focuses its field too late for iOS to open the keyboard, so a
     // field here opens it during the click and the search page's field takes it over
     // (「螢幕鍵盤」 in docs/specs/architecture/frontend-ui.md).
     if (name === "search") keyboardOpenerRef.current?.focus({ preventScroll: true });
+    if (bouncingOption || isFromKeyboard(event)) {
+      setBouncingOption({ name, isClicked: true });
+    } else {
+      openOptionPage(name);
+    }
   };
 
   const handleOptionBounceEnd = (event: AnimationEvent<HTMLElement>): void => {
     endBounce(event.currentTarget, () => setBouncingOption(null));
-    // Replaces the open menu's history entry, so Back from the page skips the menu.
-    if (bouncingOption?.isClicked) {
-      openAddOrSearchPage(bouncingOption.name, { replace: true });
-    }
+    if (bouncingOption?.isClicked) openOptionPage(bouncingOption.name);
   };
 
   return (

@@ -139,6 +139,33 @@ test("an option opens its page once its bounce ends, and a second option does no
   expect(currentPath).toBe("/plans/new");
 });
 
+test("an option held until its bounce ends opens its page on release", async () => {
+  // The user has seen the bounce by then, so a second one would only delay the page.
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+
+  await user.pointer({ keys: "[MouseLeft>]", target: option });
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/records");
+
+  await user.pointer({ keys: "[/MouseLeft]", target: option });
+  expect(currentPath).toBe("/plans/new");
+});
+
+test("an option chosen with the keyboard opens its page once its bounce ends", async () => {
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+  option.focus();
+
+  await user.keyboard("{Enter}");
+  expect(currentPath).toBe("/records");
+
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/plans/new");
+});
+
 test("a press on an option that does not become a click keeps the page", async () => {
   // A drag that starts on an option scrolls the list of a short viewport.
   renderSpeedDial();
