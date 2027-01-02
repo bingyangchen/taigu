@@ -95,15 +95,15 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 
 ### 套件與 Base Image 的安全性更新
 
-Prod、前端的 build 與開發環境用的套件與 image 都還在維護期間內，公布的漏洞也很快就會修正。
+不管是 prod、前端 build 還是開發環境，用到的套件與 image 都還在維護期間內，公布的漏洞也很快就會修正。
 
-- 前端 build 與 lint 用的 `minimatch`、`glob` 與 `js-yaml` 一共還有 7 個已經公布的漏洞。`minimatch` 11.0.33、`glob` 15.0.21 與 `js-yaml` 4.4.1 才修正了全部的漏洞。為了避免裝到被植入惡意程式的新版本，這次只採用發布滿 7 天的版本，所以還沒有升級。這些漏洞目前不影響 Taigu，不過 GitHub 的 advisory database 還沒有收錄，不會有 alert 提醒我們升級。
+- 前端 build 與 lint 用的 `minimatch`、`glob` 與 `js-yaml` 一共還有 7 個已經公布的漏洞。`minimatch` 11.0.33、`glob` 15.0.21 與 `js-yaml` 4.4.1 才修正了全部的漏洞。為了避免裝到被植入惡意程式的新版本，這三個版本要等到發布滿 7 天才能採用，所以還沒有升級。這些漏洞目前不影響 Taigu，不過 GitHub 的 advisory database 還沒有收錄，不會有 alert 提醒開發者升級。
 
   目標：2027-01-09 之後，升級到這三個版本或更新的版本。
 - Node 固定在 22.14.0（寫在 `frontend/.node-version`），本機、CI 與 Cloudflare Pages 都用這個版本 build 前端，但是沒有工具會提醒開發者升級。Node 22 已經出到 22.24.0，而且只維護到 2027-04-30。
 
   目標：升級到維護期間更長的大版本，之後有新版時，開發者會收到提醒。
-- Python 與 PostgreSQL 的 image 用的是 Debian 12（bookworm）。官方的 image 只提供最近兩個 Debian 版本，所以 Debian 14 推出之後，就不會再有用 bookworm 的新版。Debian 14 預定 2027-05-15 進入 hard freeze，推出的日期還沒公布，推估是 2027 年下半年。
+- Python 與 PostgreSQL 的 image 用的是 Debian 12（bookworm）。官方的 image 只提供最近兩個 Debian 版本，所以 Debian 14 推出之後，官方就不會再發布 bookworm 的新版 image。Debian 14 預定 2027-05-15 進入 hard freeze，推出的日期還沒公布，推估是 2027 年下半年。
 
   目標：在 Debian 14 推出之前，把兩個 image 都換成 Debian 13（trixie）。PostgreSQL 換成 trixie 之前，要先規劃怎麼重建 index，原因見 [deployment.md](../specs/architecture/deployment.md) 的「升級套件與 Image」。
 
