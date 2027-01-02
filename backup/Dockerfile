@@ -4,7 +4,7 @@ FROM rclone/rclone:1.76.1 AS rclone
 
 # The version must match `db` in compose.prod.yaml and compose.dev.yaml ("備份的流程" in
 # docs/specs/architecture/backup.md).
-FROM postgres:16.8 AS final
+FROM postgres:16.16-bookworm AS final
 RUN apt-get update && \
     apt-get install --yes --no-install-recommends age ca-certificates && \
     rm -rf /var/lib/apt/lists/*

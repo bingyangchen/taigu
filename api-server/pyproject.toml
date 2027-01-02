@@ -6,7 +6,9 @@ authors = [
     {name = "Bing-Yang Chen",email = "bryan.chen.429@gmail.com"}
 ]
 readme = "README.md"
-requires-python = "==3.13.3"
+# A range, because Dependabot runs Poetry on its own 3.13 patch release, and Poetry refuses to
+# run on a version that this leaves out.
+requires-python = ">=3.13,<3.14"
 dependencies = [
     "django (==5.2.20)",
     "gunicorn (==26.0.0)",

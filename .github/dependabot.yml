@@ -1,4 +1,16 @@
 version: 2
+
+multi-ecosystem-groups:
+  # One PR for the images in the Dockerfiles and the Compose files, because `db` and `backup`
+  # must move to a new PostgreSQL version together ("備份的流程" in
+  # docs/specs/architecture/backup.md).
+  images:
+    schedule:
+      interval: weekly
+
+# Every entry proposes only releases at least a week old, so that a malicious release has time
+# to be found and pulled first. Security updates do not wait. For an image, the week starts at
+# the last push of its tag, and only Docker Hub tells Dependabot when that was.
 updates:
   # Workflows pin every action to a commit SHA, which zizmor requires; this keeps the pins
   # and their version comments up to date.
@@ -6,11 +18,90 @@ updates:
     directory: /
     schedule:
       interval: monthly
-    # Proposes only releases at least a week old, so that a malicious release has time to be
-    # found and pulled first.
     cooldown:
       default-days: 7
     groups:
       github-actions:
         patterns:
           - "*"
+
+  # The ignore conditions below use update-types, which do not hold back security updates.
+  - package-ecosystem: pip
+    directory: /api-server
+    schedule:
+      interval: weekly
+    # By default, Dependabot checks only the packages that pyproject.toml lists.
+    allow:
+      - dependency-type: all
+    cooldown:
+      default-days: 7
+    groups:
+      python-packages:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+      # Each of these versions is also pinned in a file that this entry does not update: Ruff and
+      # codespell in .github/workflows/lint-and-test.yaml, Poetry in api-server/Dockerfile.
+      - dependency-name: ruff
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: codespell
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: poetry
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+
+  # Dependabot cannot read a version from a build argument, so nothing updates the Node version
+  # in frontend/.node-version. Nor does anything update apscheduler in scheduler/Dockerfile.
+  - package-ecosystem: docker
+    directories:
+      - /api-server
+      - /backup
+    multi-ecosystem-group: images
+    patterns:
+      - "*"
+    cooldown:
+      default-days: 7
+    ignore:
+      # requires-python in api-server/pyproject.toml allows only 3.13.
+      - dependency-name: python
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+      # A new major version cannot read the data files of the old one.
+      - dependency-name: postgres
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: docker-compose
+    directory: /
+    multi-ecosystem-group: images
+    patterns:
+      - "*"
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: postgres
+        update-types:
+          - version-update:semver-major
+      # A major version can drop or change commands that the backend uses.
+      - dependency-name: redis
+        update-types:
+          - version-update:semver-major
+      # An odd minor version is the mainline branch. Only even ones are stable releases.
+      - dependency-name: nginx
+        versions:
+          - "~> 1.31.0"
+          - "~> 1.33.0"
+      # It is on ghcr.io, so Dependabot would propose a new release on its first day.
+      - dependency-name: zizmorcore/zizmor

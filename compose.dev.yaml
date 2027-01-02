@@ -76,13 +76,13 @@ services:
         aliases: [frontend]
     logging: *logging
   design-server:
-    image: nginx:1.30.7-alpine
+    image: nginx:1.30.9-alpine
     volumes:
       - ./design:/usr/share/nginx/html:ro
     restart: unless-stopped
     logging: *logging
   reverse-proxy:
-    image: nginx:1.30.7-alpine
+    image: nginx:1.30.9-alpine
     ports:
       - "80:80"
       - "443:443"
@@ -128,7 +128,7 @@ services:
       - .:/repo:ro
     working_dir: /repo
   redis:
-    image: redis:7.4.4-alpine
+    image: redis:7.4.12-alpine
     ports:
       - "6380:6379"
     volumes:
@@ -142,7 +142,7 @@ services:
     restart: unless-stopped
     logging: *logging
   db:
-    image: postgres:16.8
+    image: postgres:16.16-bookworm
     ports:
       - "5433:5432"
     volumes:

@@ -170,14 +170,18 @@ git checkout --quiet --detach "$target"
 log "==> Pulling images"
 compose_at "$target" pull --quiet
 
-migration_plan="$(set -e; compose_at "$target" run --rm api-server python manage.py showmigrations --plan)"
+# Without --no-deps, `run` would already replace db and redis when their images changed. If
+# the new ones then failed to start, roll_back would not bring the old ones back, because
+# containers_replaced is still false (tested with Docker Compose v5.5.0).
+compose_at "$target" up --detach --no-recreate --wait db redis
+migration_plan="$(set -e; compose_at "$target" run --rm --no-deps api-server python manage.py showmigrations --plan)"
 if grep -q '^\[ \]' <<<"$migration_plan"; then
     log "==> Backing up the database"
-    compose_at "$target" run --rm backup bash backup.sh
+    compose_at "$target" run --rm --no-deps backup bash backup.sh
 fi
 
 log "==> Applying migrations"
-compose_at "$target" run --rm api-server python manage.py migrate --noinput
+compose_at "$target" run --rm --no-deps api-server python manage.py migrate --noinput
 
 log "==> Restarting containers"
 containers_replaced=true
