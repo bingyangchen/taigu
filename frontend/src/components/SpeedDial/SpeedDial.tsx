@@ -3,8 +3,10 @@ import {
   type FocusEvent,
   type MouseEvent,
   useCallback,
+  useId,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import { RemoveScroll } from "react-remove-scroll";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -31,6 +33,28 @@ const OPTIONS = [
   { label: "搜尋", Icon: Icons.IconMagnifier, name: "search" },
 ] as const;
 
+// The blur decides how far apart two drops still join, and the contrast turns the
+// blurred edge back into a sharp one. The offset puts that edge where the blurred alpha
+// is about 0.47, just inside a lone shape's own edge, so only the bridges between shapes
+// show and a shape at rest keeps its exact size.
+const GOO_BLUR = 7;
+const GOO_ALPHA_CONTRAST = 18;
+const GOO_ALPHA_OFFSET = -8;
+
+// The area the filter draws: up past every option's height and gap, left past the longest
+// label, with room for both to overshoot, and a margin of three times the blur on each
+// side. On the iOS 26.2 simulator, a margin the blur reached past gave the shapes pointed
+// sides. The browser filters the whole area on every frame, so it is no larger than it
+// has to be. Percentages are of the button's size, and ems are of the labels' font size.
+const GOO_MARGIN_PERCENT = 35;
+const GOO_REACH_UP_PERCENT = OPTIONS.length * 120 + GOO_MARGIN_PERCENT;
+const GOO_REACH_LEFT_EM = Math.max(...OPTIONS.map(({ label }) => label.length)) + 3;
+const GOO_REACH_RIGHT_EM = 6;
+
+function makeOptionStyle(label: string, index: number): CSSProperties {
+  return { "--option-index": index, "--label-length": label.length } as CSSProperties;
+}
+
 /** Whether the add button's menu is open, which the menu keeps in the URL's hash. */
 export function useIsSpeedDialOpen(): boolean {
   return useLocation().hash === SPEED_DIAL_HASH;
@@ -49,6 +73,11 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
   const lastHashRef = useRef(location.hash);
+  const gooFilterId = useId();
+
+  // The button recoils when the menu closes, but not when the page first shows it.
+  const [hasOpened, setHasOpened] = useState(isActive);
+  if (isActive && !hasOpened) setHasOpened(true);
 
   const latestRenderRef = useLatestRef({ isActive, location, navigate });
 
@@ -127,9 +156,45 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   return (
     <RemoveScroll enabled={isActive} allowPinchZoom className={styles.scroll_lock}>
       <div
-        className={`${styles.main} ${isActive ? styles.active : ""}`}
+        className={`${styles.main} ${isActive ? styles.active : ""} ${
+          hasOpened && !isActive ? styles.recoiling : ""
+        }`}
+        style={{ "--option-count": OPTIONS.length } as CSSProperties}
         onBlur={handleBlur}
       >
+        <svg className={styles.liquid} aria-hidden="true">
+          <filter
+            id={gooFilterId}
+            filterUnits="userSpaceOnUse"
+            x={`-${GOO_REACH_LEFT_EM}em`}
+            y={`-${GOO_REACH_UP_PERCENT}%`}
+            width={`${GOO_REACH_LEFT_EM + GOO_REACH_RIGHT_EM}em`}
+            height={`${GOO_REACH_UP_PERCENT + 100 + GOO_MARGIN_PERCENT}%`}
+            colorInterpolationFilters="sRGB"
+          >
+            <feGaussianBlur stdDeviation={GOO_BLUR} />
+            <feColorMatrix
+              values={`1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${GOO_ALPHA_CONTRAST} ${GOO_ALPHA_OFFSET}`}
+              result="goo"
+            />
+            <feMerge>
+              <feMergeNode in="goo" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <g filter={`url(#${gooFilterId})`}>
+            <g>
+              {OPTIONS.map(({ label, name }, index) => (
+                <rect
+                  key={name}
+                  className={styles.option_drop}
+                  style={makeOptionStyle(label, index)}
+                />
+              ))}
+            </g>
+            <circle className={styles.trigger_drop} cx="50%" cy="50%" r="50%" />
+          </g>
+        </svg>
         <Tooltip content="新增或搜尋" side="left">
           <button
             type="button"
@@ -142,22 +207,17 @@ function NarrowSpeedDial({ defaultSid }: Props) {
             <Icons.IconPlus sideLength="26" />
           </button>
         </Tooltip>
-        <div
-          className={styles.button_container}
-          ref={optionsRef}
-          inert={!isActive}
-          style={{ "--option-count": OPTIONS.length } as CSSProperties}
-        >
+        <div className={styles.button_container} ref={optionsRef} inert={!isActive}>
           {OPTIONS.map(({ label, Icon, name }, index) => (
             <button
               key={name}
               type="button"
               className={styles.button}
-              style={{ "--option-index": index } as CSSProperties}
+              style={makeOptionStyle(label, index)}
               onClick={makeNavigationHandler(name)}
             >
               <Icon sideLength="20" />
-              <span className={styles.hint_text}>{label}</span>
+              <span className={styles.label}>{label}</span>
             </button>
           ))}
         </div>

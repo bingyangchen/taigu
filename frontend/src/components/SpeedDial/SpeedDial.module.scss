@@ -1,34 +1,42 @@
+@use "sass:list";
+
 @use "styles" as ds;
 
 // Up to this viewport height, such as a phone held sideways, the open menu turns into
 // a scrolling list so every action stays reachable.
 $short-viewport-max-height: 450px;
 
-// The gap between two options' start times: the option nearest the trigger moves first
-// when the menu opens, and the farthest one first when it closes.
-$option-stagger: 30ms;
+// The gap between two options' start times when the menu opens: the option nearest the
+// trigger moves first. In the scrolling list the farthest one also closes first.
+$drop-stagger: 40ms;
+$list-stagger: 30ms;
+
+$option-icon-size: 20px;
+
+// An option leaves the trigger as a round drop, and stretches to the left into a pill
+// once it has parted from the other drops. Stretching from the start would join all of
+// them into one wide lump.
+$drop-height: 52px;
+$drop-open-duration: 550ms;
+$drop-stretch-delay: 180ms;
+$drop-stretch-duration: 380ms;
+$drop-stretch-ease: cubic-bezier(0.34, 1.3, 0.64, 1);
+
+// The icon shows once the option has left the trigger's own icon, and the label once the
+// pill has room for it. Both are gone before the options meet again.
+$drop-icon-delay: 100ms;
+$drop-label-delay: 280ms;
+$drop-content-hide-duration: 80ms;
+
+// The peak of each option's curve, from the option nearest the trigger to the farthest.
+// A curve overshoots by a share of the distance, so a farther option needs a lower peak
+// for every option to overshoot by about 8px.
+$drop-overshoot-peaks: (1.6, 1.42, 1.34, 1.3);
 
 // The lock's wrapper stays out of the layout, since the pages place this component
 // inside their flex and grid containers.
 .scroll_lock {
   display: contents;
-}
-
-.trigger {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-
-  & > svg {
-    transition: rotate var(--duration-base) var(--ease-out);
-  }
 }
 
 .main {
@@ -39,123 +47,93 @@ $option-stagger: 30ms;
   right: calc(
     var(--layout-speed-dial-inset-inline-end) + var(--removed-body-scroll-bar-size, 0px)
   );
-  border: 0.1px solid var(--color-border-default);
-  border-radius: var(--radius-pill);
   height: var(--layout-speed-dial-size);
   width: var(--layout-speed-dial-size);
-  background-color: var(--color-bg-surface);
-  box-shadow: var(--shadow-sm);
   z-index: var(--z-speed-dial);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  transition: box-shadow var(--duration-base);
-  &.active {
-    // The plus turns into a close mark.
-    & .trigger > svg {
-      rotate: 45deg;
-    }
-    & > .button_container > .button {
-      visibility: visible;
-      opacity: 1;
-      scale: 1;
-      translate: 0;
-      transition-delay: calc(
-        (var(--option-count, 1) - 1 - var(--option-index, 0)) * #{$option-stagger}
-      );
-    }
-    & + .background {
-      visibility: visible;
-      opacity: 1;
-      pointer-events: auto;
-    }
+}
+
+.trigger {
+  // Above the options, which start from under it, so a quick second tap closes the
+  // menu instead of picking an option that has not left yet.
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  & > svg {
+    transition: rotate var(--duration-base) var(--ease-out);
   }
+
+  // The plus turns into a close mark.
+  .active & > svg {
+    rotate: 45deg;
+  }
+}
+
+.button_container {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.option_drop,
+.button {
+  // Counted from the trigger, whose nearest option is 0.
+  --option-order: calc(var(--option-count, 1) - 1 - var(--option-index, 0));
+
+  font-size: var(--font-size-button);
+}
+
+.button {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  padding: 0 var(--space-200);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-primary);
+  cursor: pointer;
+
+  // Closed options stay in the layout, so closing can animate too. The container's
+  // `inert` keeps them out of reach while they leave, so they can take back the pointer
+  // events the container passes through.
+  pointer-events: auto;
+  visibility: hidden;
+  opacity: 0;
+
+  .active & {
+    visibility: visible;
+    opacity: 1;
+  }
+
   @media (hover: hover) {
     &:hover {
-      box-shadow: var(--shadow-md);
-      &:not(.active) {
-        cursor: pointer;
-      }
+      // A layer over the option's own color, which is see-through on its own.
+      background-image: linear-gradient(var(--color-bg-hover), var(--color-bg-hover));
     }
   }
-  & > .button_container {
-    position: absolute;
-    bottom: calc(100% + var(--space-200));
-    left: 50%;
-    translate: -50% 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-200);
-    z-index: var(--z-speed-dial);
-    pointer-events: none;
-    & > .button {
-      position: relative;
-      flex: none;
-      height: var(--layout-speed-dial-size);
-      width: var(--layout-speed-dial-size);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      border-radius: var(--radius-pill);
-      border: 0.1px solid var(--color-border-default);
-      background-color: var(--color-bg-subtle);
-      color: var(--color-text-primary);
-      box-shadow: var(--shadow-sm);
-      overflow: hidden;
-      cursor: pointer;
-      padding: 0;
+}
 
-      // Closed options stay in the layout, so closing can animate too. The
-      // container's `inert` keeps them out of reach while they fade out, so they
-      // can take back the pointer events the container passes through.
-      pointer-events: auto;
-      visibility: hidden;
-      opacity: 0;
-      scale: 0.8;
-      translate: 0 var(--space-200);
-      transform-origin: bottom center;
-      transition: var(--duration-base) var(--ease-out);
-      transition-property: opacity, scale, translate, visibility;
-      transition-delay: calc(var(--option-index, 0) * #{$option-stagger});
-      & > .hint_text {
-        position: absolute;
-        top: 50%;
+.button > svg {
+  flex: none;
+}
 
-        // The same gap as the trigger's tooltip (`sideOffset` in Tooltip.tsx).
-        right: calc(100% + var(--space-100));
-        transform: translateY(-50%);
-        opacity: 0;
-        width: max-content;
-        @include ds.tooltip-box;
-      }
-      @media (hover: hover) {
-        &:hover {
-          overflow: visible;
-          & > .hint_text {
-            opacity: 1;
-            transition: opacity var(--duration-base) var(--duration-base);
-          }
-        }
-      }
-
-      &:focus-visible {
-        overflow: visible;
-
-        & > .hint_text {
-          opacity: 1;
-        }
-      }
-
-      @media (hover: none) {
-        overflow: visible;
-
-        & > .hint_text {
-          opacity: 1;
-        }
-      }
-    }
-  }
+.label {
+  white-space: nowrap;
+  letter-spacing: var(--letter-spacing-base);
 }
 
 .background {
@@ -171,15 +149,160 @@ $option-stagger: 30ms;
   transition:
     opacity var(--duration-slow) var(--ease-standard),
     visibility var(--duration-slow);
+
+  .active + & {
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (height > #{$short-viewport-max-height}) {
+  // An option's button and the drop under it are two elements that move as one. The
+  // button moves with `top`, not `translate`: browsers run an HTML element's `translate`
+  // on the compositor but an SVG shape's on the main thread, and on the iOS 26.2
+  // simulator the icons arrived while the drops were still halfway.
+  .option_drop,
+  .button {
+    // From the middle of the trigger to the middle of the option.
+    --drop-distance: calc(
+      (var(--layout-speed-dial-size) + #{$drop-height}) / 2 + var(--space-200) +
+        var(--option-order) * (#{$drop-height} + var(--space-200))
+    );
+    --drop-delay: calc(var(--option-order) * #{$drop-stagger});
+    --drop-stretch-delay: calc(var(--drop-delay) + #{$drop-stretch-delay});
+
+    // An SVG shape cannot take its width from the button's text, so both elements work
+    // the pill's width out from the label: each of its Chinese characters is 1em wide.
+    --pill-width: calc(
+      2 * var(--space-200) + #{$option-icon-size} + var(--space-100) +
+        var(--label-length, 0) * (1em + var(--letter-spacing-base))
+    );
+
+    @each $peak in $drop-overshoot-peaks {
+      &:nth-last-child(#{list.index($drop-overshoot-peaks, $peak)}) {
+        --drop-ease: cubic-bezier(0.34, #{$peak}, 0.64, 1);
+      }
+    }
+  }
+
+  // The surface of the trigger and the options: shapes that flow into each other when
+  // they come close. The icons and labels are in the buttons above, where the filter
+  // does not blur them.
+  .liquid {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+
+    // Only sizes the filter's area, which is in ems. The area also has to hold lengths
+    // that do not shrink with the browser's font size, so it stops shrinking at 14px.
+    font-size: max(var(--font-size-button), 14px);
+    filter: drop-shadow(0 0 0.5px var(--color-border-medium)) var(--drop-shadow-sm);
+    transition: filter var(--duration-base);
+
+    @media (hover: hover) {
+      .main:hover > & {
+        filter: drop-shadow(0 0 0.5px var(--color-border-medium)) var(--drop-shadow-md);
+      }
+    }
+  }
+
+  .trigger_drop {
+    fill: var(--color-bg-surface);
+  }
+
+  .option_drop {
+    x: calc(var(--layout-speed-dial-size) - #{$drop-height});
+    y: calc((var(--layout-speed-dial-size) - #{$drop-height}) / 2);
+    width: $drop-height;
+    height: $drop-height;
+    rx: calc($drop-height / 2);
+    fill: var(--color-bg-subtle);
+    transition:
+      translate var(--duration-slow) var(--ease-standard),
+      x var(--duration-base) var(--ease-out),
+      width var(--duration-base) var(--ease-out);
+
+    .active & {
+      x: calc(var(--layout-speed-dial-size) - var(--pill-width));
+      width: var(--pill-width);
+      translate: 0 calc(-1 * var(--drop-distance));
+      transition:
+        translate $drop-open-duration var(--drop-ease) var(--drop-delay),
+        x $drop-stretch-duration $drop-stretch-ease var(--drop-stretch-delay),
+        width $drop-stretch-duration $drop-stretch-ease var(--drop-stretch-delay);
+    }
+  }
+
+  .button_container {
+    bottom: calc(100% + var(--space-200));
+    right: 0;
+    gap: var(--space-200);
+  }
+
+  .button {
+    top: var(--drop-distance);
+    width: $drop-height;
+    height: $drop-height;
+    overflow: hidden;
+    transition:
+      top var(--duration-slow) var(--ease-standard),
+      width var(--duration-base) var(--ease-out),
+      opacity $drop-content-hide-duration,
+      visibility $drop-content-hide-duration;
+
+    .active & {
+      top: 0;
+      width: var(--pill-width);
+      transition:
+        top $drop-open-duration var(--drop-ease) var(--drop-delay),
+        width $drop-stretch-duration $drop-stretch-ease var(--drop-stretch-delay),
+        opacity var(--duration-base) calc(var(--drop-delay) + #{$drop-icon-delay});
+    }
+  }
+
+  .label {
+    opacity: 0;
+
+    .active & {
+      opacity: 1;
+      transition: opacity var(--duration-base)
+        calc(var(--drop-delay) + #{$drop-label-delay});
+    }
+  }
+
+  // Lands as the returning options reach the trigger.
+  .recoiling {
+    animation: recoil 700ms var(--ease-out);
+  }
 }
 
 @media (height <= #{$short-viewport-max-height}) {
-  .main > .button_container {
+  .liquid {
+    display: none;
+  }
+
+  .main {
+    border: 0.1px solid var(--color-border-default);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-bg-surface);
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow var(--duration-base);
+
+    @media (hover: hover) {
+      &:hover {
+        box-shadow: var(--shadow-md);
+      }
+    }
+  }
+
+  .button_container {
     bottom: calc(100% + 8px);
     right: -4px;
-    left: auto;
-    translate: none;
-    align-items: stretch;
     gap: var(--space-075);
     max-height: calc(
       100dvh - var(--layout-footer-height) - env(safe-area-inset-bottom) - 88px
@@ -191,34 +314,37 @@ $option-stagger: 30ms;
     // has faded out.
     visibility: hidden;
     transition: visibility 0s
-      calc(var(--duration-base) + (var(--option-count, 1) - 1) * #{$option-stagger});
+      calc(var(--duration-base) + (var(--option-count, 1) - 1) * #{$list-stagger});
 
-    & > .button {
-      justify-content: flex-start;
-      gap: var(--space-100);
-      min-height: 44px;
-      height: auto;
-      width: 100%;
-      padding: var(--space-050) var(--space-150);
-      transform-origin: bottom right;
-
-      // A moving row would stretch the list's scroll area and flash a scrollbar.
-      translate: none;
-
-      & > .hint_text {
-        position: static;
-        transform: none;
-        opacity: 1;
-        padding: 0;
-        background: transparent;
-        color: inherit;
-      }
+    .active & {
+      visibility: visible;
+      transition-delay: 0s;
+      pointer-events: auto;
     }
   }
 
-  .main.active > .button_container {
-    visibility: visible;
-    transition-delay: 0s;
-    pointer-events: auto;
+  // The row does not move, since that would stretch the list's scroll area and flash a
+  // scrollbar.
+  .button {
+    min-height: 44px;
+    border: 0.1px solid var(--color-border-default);
+    background-color: var(--color-bg-subtle);
+    box-shadow: var(--shadow-sm);
+    scale: 0.8;
+    transform-origin: bottom right;
+    transition: var(--duration-base) var(--ease-out);
+    transition-property: opacity, scale, visibility;
+    transition-delay: calc(var(--option-index, 0) * #{$list-stagger});
+
+    .active & {
+      scale: 1;
+      transition-delay: calc(var(--option-order) * #{$list-stagger});
+    }
+  }
+}
+
+@keyframes recoil {
+  30% {
+    translate: 0 5px;
   }
 }
