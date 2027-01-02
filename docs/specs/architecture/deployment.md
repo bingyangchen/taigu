@@ -183,7 +183,7 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 Dependabot 每週依 `.github/dependabot.yml` 的設定，檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image。有新版時，Dependabot 會開 PR，由開發者看過 release notes，再決定要不要 merge。
 
-Python 套件的小版本更新每週合併成一個 PR，每個大版本則各開一個 PR。在開發者處理大版本的 PR 之前，每週的 PR 不會包含同一個套件的小版本更新。所以不想升級時，不能放著不管，要在那個 PR 留言 `@dependabot ignore this major version`。
+Python 套件的小版本更新每週合併成一個 PR，每個大版本則各開一個 PR。在開發者升級到那個大版本，或在它的 PR 留言 `@dependabot ignore this major version` 之前，每週的 PR 不會包含同一個套件的小版本更新。所以不想升級時，一定要留言。
 
 遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
 
@@ -192,9 +192,9 @@ Python 套件的小版本更新每週合併成一個 PR，每個大版本則各�
 
 ### 官方重新發布的 Image
 
-官方會定期重新發布最新小版本的 image。Tag 不變，但是裡面的系統套件會換成修好漏洞的版本。GitHub Actions 每次部署後端時，都會用到重新發布的 image。急著修正時，開發者可以手動觸發部署後端的 workflow。
+官方會定期重新發布最新小版本的 image。Tag 不變，但是裡面的系統套件會換成修好漏洞的版本。GitHub Actions 每次部署後端時，都會用到重新發布的 image。急著修漏洞時，開發者可以手動觸發部署後端的 workflow。
 
-> 設計理由：`db`、`redis`、nginx 與 Dockerfile 用的官方 image 只固定 tag，不固定 digest。固定 digest 的話，要等開發者 merge PR，才會用到重新發布的 image。只固定 tag 也有代價：重新發布的 image 不經過 PR 就會用到 prod，有問題時，rollback 也不一定換得回原本的 image。
+> 設計理由：Compose 檔裡 PostgreSQL、Redis 與 nginx 的 image，以及 Dockerfile 用的官方 image，都只固定 tag，不固定 digest。固定 digest 的話，要等開發者 merge PR，才會用到重新發布的 image。只固定 tag 也有代價：重新發布的 image 不經過 PR 就會部署到 prod，有問題時，rollback 也不一定換得回原本的 image。
 
 ### Image 使用的 Debian 版本
 
@@ -202,7 +202,7 @@ PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookwo
 
 替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，既有的 index 卻維持原本的順序，所以沒有重建的話，查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
 
-官方只替最近兩個 Debian 版本發布 Python 與 PostgreSQL 的 image，而 Dependabot 不會自己換 Debian 版本。所以 Debian 推出新版本之前，開發者要先換掉這兩種 image 用的舊版本，例如在 trixie 的下一版推出之前，先把 bookworm 換成 trixie。否則之後不會再收到它們的新版 PR。
+官方只替最近兩個 Debian 版本發布 Python 與 PostgreSQL 的 image，而 Dependabot 不會自己換 Debian 版本。所以 Debian 推出新版本之前，開發者要先換掉這兩種 image 用的舊版本，例如在 trixie 的下一版推出之前，先把 bookworm 換成 trixie。否則 Dependabot 之後不會再替這兩種 image 開 PR。
 
 ## Scheduler 執行的 Cron Job
 

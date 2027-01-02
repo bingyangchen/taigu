@@ -71,9 +71,8 @@ updates:
           - version-update:semver-minor
           - version-update:semver-patch
 
-  # Nothing updates the Node version in frontend/.node-version, because the build argument that
-  # passes it to frontend/Dockerfile has no default value for Dependabot to read. Nor does
-  # anything update apscheduler in scheduler/Dockerfile.
+  # Nothing updates the Node version in frontend/.node-version, a file that Dependabot does not
+  # update, or apscheduler in scheduler/Dockerfile.
   - package-ecosystem: docker
     directories:
       - /api-server
