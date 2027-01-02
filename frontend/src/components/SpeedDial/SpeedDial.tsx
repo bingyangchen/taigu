@@ -71,12 +71,23 @@ function NarrowSpeedDial({ defaultSid }: Props) {
   const isActive = useIsSpeedDialOpen();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
+  const keyboardOpenerRef = useRef<HTMLInputElement>(null);
   const lastHashRef = useRef(location.hash);
   const gooFilterId = useId();
 
   // The button recoils when the menu closes, but not when the page first shows it.
   const [hasOpened, setHasOpened] = useState(isActive);
   if (isActive && !hasOpened) setHasOpened(true);
+
+  // A button bounces from the press on, or from the click when no press came before it,
+  // as with the keyboard. An option clicked by the time its bounce ends then opens its
+  // page, unless the menu closes first.
+  const [isTriggerBouncing, setIsTriggerBouncing] = useState(false);
+  const [bouncingOption, setBouncingOption] = useState<{
+    name: AddOrSearchModalName;
+    isClicked: boolean;
+  } | null>(null);
+  if (!isActive && bouncingOption) setBouncingOption(null);
 
   const latestRenderRef = useLatestRef({ isActive, location, navigate });
 
@@ -126,6 +137,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
 
   const toggle = (event: MouseEvent): void => {
     event.stopPropagation();
+    setIsTriggerBouncing(true);
     if (isActive) {
       hide();
       return;
@@ -144,13 +156,27 @@ function NarrowSpeedDial({ defaultSid }: Props) {
     if (nextFocus instanceof Node && !event.currentTarget.contains(nextFocus)) hide();
   };
 
-  // Replaces the open menu's history entry, so Back from the page skips the menu.
-  const makeNavigationHandler =
-    (name: AddOrSearchModalName) =>
-    (e: MouseEvent): void => {
-      e.stopPropagation();
-      openAddOrSearchPage(name, { replace: isActive });
-    };
+  const handleOptionPress = (name: AddOrSearchModalName): void => {
+    if (!bouncingOption?.isClicked) setBouncingOption({ name, isClicked: false });
+  };
+
+  const handleOptionClick = (event: MouseEvent, name: AddOrSearchModalName): void => {
+    event.stopPropagation();
+    if (bouncingOption?.isClicked) return;
+    setBouncingOption({ name, isClicked: true });
+    // The search page focuses its field too late for iOS to open the keyboard, so a
+    // field here opens it during the click and the search page's field takes it over
+    // (「螢幕鍵盤」 in docs/specs/architecture/frontend-ui.md).
+    if (name === "search") keyboardOpenerRef.current?.focus({ preventScroll: true });
+  };
+
+  const handleOptionBounceEnd = (): void => {
+    setBouncingOption(null);
+    // Replaces the open menu's history entry, so Back from the page skips the menu.
+    if (bouncingOption?.isClicked) {
+      openAddOrSearchPage(bouncingOption.name, { replace: true });
+    }
+  };
 
   return (
     <RemoveScroll enabled={isActive} allowPinchZoom className={styles.scroll_lock}>
@@ -181,11 +207,18 @@ function NarrowSpeedDial({ defaultSid }: Props) {
             </feMerge>
           </filter>
           <g filter={`url(#${gooFilterId})`}>
-            <circle cx="50%" cy="50%" r="50%" />
+            <circle
+              className={isTriggerBouncing ? styles.bouncing : ""}
+              cx="50%"
+              cy="50%"
+              r="50%"
+            />
             {OPTIONS.map(({ label, name }, index) => (
               <rect
                 key={name}
-                className={styles.option_drop}
+                className={`${styles.option_drop} ${
+                  bouncingOption?.name === name ? styles.bouncing : ""
+                }`}
                 style={makeOptionStyle(label, index)}
               />
             ))}
@@ -194,23 +227,36 @@ function NarrowSpeedDial({ defaultSid }: Props) {
         <Tooltip content="新增或搜尋" side="left">
           <button
             type="button"
-            className={styles.trigger}
+            className={`${styles.trigger} ${isTriggerBouncing ? styles.bouncing : ""}`}
             ref={triggerRef}
             aria-label="新增或搜尋"
             aria-expanded={isActive}
+            onPointerDown={() => setIsTriggerBouncing(true)}
+            onAnimationEnd={() => setIsTriggerBouncing(false)}
             onClick={toggle}
           >
             <Icons.IconPlus sideLength="26" />
           </button>
         </Tooltip>
         <div className={styles.button_container} ref={optionsRef} inert={!isActive}>
+          <input
+            ref={keyboardOpenerRef}
+            className={styles.keyboard_opener}
+            aria-hidden
+            tabIndex={-1}
+            autoComplete="off"
+          />
           {OPTIONS.map(({ label, Icon, name }, index) => (
             <button
               key={name}
               type="button"
-              className={styles.button}
+              className={`${styles.button} ${
+                bouncingOption?.name === name ? styles.bouncing : ""
+              }`}
               style={makeOptionStyle(label, index)}
-              onClick={makeNavigationHandler(name)}
+              onPointerDown={() => handleOptionPress(name)}
+              onAnimationEnd={handleOptionBounceEnd}
+              onClick={(event) => handleOptionClick(event, name)}
             >
               <Icon />
               <span className={styles.label}>{label}</span>

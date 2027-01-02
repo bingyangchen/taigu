@@ -28,6 +28,7 @@ $drop-icon-delay: 100ms;
 $drop-label-delay: 280ms;
 
 $recoil-duration: 700ms;
+$trigger-bounce-duration: 500ms;
 
 // The y of the first control point of each option's curve, from the option nearest the
 // trigger to the farthest. It is not the curve's highest point, which is 1.11 for 1.6. A
@@ -93,6 +94,10 @@ $drop-overshoot-control-ys: (1.6, 1.42, 1.34, 1.3);
   flex-direction: column;
   align-items: flex-end;
   pointer-events: none;
+}
+
+.keyboard_opener {
+  @include ds.visually-hidden;
 }
 
 .option_drop,
@@ -300,9 +305,8 @@ $drop-overshoot-control-ys: (1.6, 1.42, 1.34, 1.3);
     display: none;
   }
 
-  .main {
+  .trigger {
     border: 0.1px solid var(--color-border-default);
-    border-radius: var(--radius-pill);
     background-color: var(--color-bg-surface);
     box-shadow: var(--shadow-sm);
     transition: box-shadow var(--duration-base);
@@ -360,6 +364,40 @@ $drop-overshoot-control-ys: (1.6, 1.42, 1.34, 1.3);
       scale: 1;
       transition-delay: calc(var(--option-order) * #{$list-stagger});
     }
+  }
+}
+
+// The bounce of a pressed button. The button and the shape under it scale about the same
+// point, so they move as one.
+.bouncing {
+  // How far the press squeezes the button, as a share of its size.
+  --bounce-depth: 0.14;
+
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bounce $trigger-bounce-duration ease-in-out;
+
+  // An option is wider than the trigger, so a smaller share moves its edges about as far.
+  // Its page waits for the bounce to end, so the bounce is shorter too.
+  &.option_drop,
+  &.button {
+    --bounce-depth: 0.1;
+
+    animation-duration: var(--duration-slow);
+  }
+}
+
+@keyframes bounce {
+  20% {
+    scale: calc(1 - var(--bounce-depth));
+  }
+
+  50% {
+    scale: calc(1 + var(--bounce-depth) * 0.6);
+  }
+
+  75% {
+    scale: calc(1 - var(--bounce-depth) * 0.2);
   }
 }
 

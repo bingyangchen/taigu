@@ -1,8 +1,9 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { computeAccessibleName } from "dom-accessibility-api";
 
 import type { CashDividendRecord, TradeRecord } from "../types";
+import { endAnimation } from "./animation";
 
 // The four records of REC-R15.1.
 export const BUY_2330: TradeRecord = {
@@ -82,7 +83,7 @@ export async function openSidebarMenuItem(
   return screen.findByRole("dialog");
 }
 
-/** Opens a page from the narrow layout's 「新增或搜尋」 button. */
+/** Opens a page from the narrow layout's 「新增或搜尋」 button, without its bounce. */
 export async function openFromSpeedDial(user: UserEvent, label: string): Promise<void> {
   const trigger = await screen.findByRole("button", { name: "新增或搜尋" });
   await user.click(trigger);
@@ -94,7 +95,9 @@ export async function openFromSpeedDial(user: UserEvent, label: string): Promise
     speedDial = speedDial.parentElement;
   }
   if (!speedDial) throw new Error(`「新增或搜尋」 has no option 「${label}」`);
-  await user.click(within(speedDial).getByRole("button", { name: label }));
+  const option = within(speedDial).getByRole("button", { name: label });
+  await user.click(option);
+  act(() => endAnimation(option));
 }
 
 const compact = (text: string | null | undefined): string =>

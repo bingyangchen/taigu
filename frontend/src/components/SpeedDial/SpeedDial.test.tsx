@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   MemoryRouter,
@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { beforeEach, expect, test } from "vitest";
 
+import { endAnimation } from "../../testing/animation";
 import { mockViewport, PHONE_PORTRAIT } from "../../testing/viewport";
 import SpeedDial from "./SpeedDial";
 
@@ -16,11 +17,12 @@ const user = userEvent.setup();
 beforeEach(() => mockViewport(PHONE_PORTRAIT));
 
 let navigate: NavigateFunction = () => {};
+let currentPath = "";
 let currentHash = "";
 
 function RouterCapture(): null {
   navigate = useNavigate();
-  currentHash = useLocation().hash;
+  ({ pathname: currentPath, hash: currentHash } = useLocation());
   return null;
 }
 
@@ -121,4 +123,52 @@ test("tabbing between the trigger and the options keeps the menu open", async ()
 
   expect(screen.getByRole("button", { name: "新增交易紀錄" })).toHaveFocus();
   expect(currentHash).toBe("#@");
+});
+
+test("an option opens its page once its bounce ends, and a second option does nothing", async () => {
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+
+  await user.click(option);
+  await user.click(screen.getByRole("button", { name: "新增現金股利" }));
+  expect(currentPath).toBe("/records");
+
+  act(() => endAnimation(option));
+
+  expect(currentPath).toBe("/plans/new");
+});
+
+test("a press on an option that does not become a click keeps the page", async () => {
+  // A drag that starts on an option scrolls the list of a short viewport.
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+
+  fireEvent.pointerDown(option);
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/records");
+
+  await user.click(option);
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/plans/new");
+});
+
+test("[REC-R10.5] closing the menu during an option's bounce keeps the page", async () => {
+  renderSpeedDial();
+  await user.click(trigger());
+  const option = screen.getByRole("button", { name: "新增買賣計畫" });
+  await user.click(option);
+
+  act(() => navigate(-1));
+  act(() => endAnimation(option));
+
+  expect(currentPath).toBe("/records");
+  expect(currentHash).toBe("");
+
+  // The option works again the next time the menu opens.
+  await user.click(trigger());
+  await user.click(option);
+  act(() => endAnimation(option));
+  expect(currentPath).toBe("/plans/new");
 });

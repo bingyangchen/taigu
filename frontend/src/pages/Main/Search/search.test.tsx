@@ -5,10 +5,11 @@ import { beforeEach, expect, test } from "vitest";
 import dollarSignStyles from "../../../components/DollarSign/DollarSign.module.scss";
 import skeletonStyles from "../../../components/Skeleton/Skeleton.module.scss";
 import { TEST_ACCOUNT } from "../../../testing/account";
-import { endRipples } from "../../../testing/animation";
+import { endAnimation, endRipples } from "../../../testing/animation";
 import { renderApp } from "../../../testing/app";
 import type { FetchStub } from "../../../testing/fetch";
 import { stubAppBackend } from "../../../testing/mainStartup";
+import { openFromSpeedDial } from "../../../testing/recordPages";
 import { getCurrentPath, pressBack } from "../../../testing/router";
 import { makeStockInfo } from "../../../testing/stockInfo";
 import { DESKTOP, mockViewport, PHONE_PORTRAIT } from "../../../testing/viewport";
@@ -65,8 +66,7 @@ const getResultRows = (): string[] =>
   screen.getAllByRole("option").map((option) => option.textContent ?? "");
 
 async function openSearchPage(): Promise<void> {
-  await user.click(await screen.findByRole("button", { name: "新增或搜尋" }));
-  await user.click(screen.getByRole("button", { name: "搜尋" }));
+  await openFromSpeedDial(user, "搜尋");
   await waitFor(() => expect(getCurrentPath()).toBe("/search"));
 }
 
@@ -147,14 +147,6 @@ test("[MKT-R17.1] opens the chosen stock in place of the search page", async () 
 
 const searchPageOpeners: { from: string; findButton: () => Promise<HTMLElement> }[] = [
   {
-    from: "the add button's menu",
-    findButton: async () => {
-      renderApp("/");
-      await user.click(await screen.findByRole("button", { name: "新增或搜尋" }));
-      return screen.getByRole("button", { name: "搜尋" });
-    },
-  },
-  {
     from: "the onboarding card",
     findButton: async () => {
       renderApp("/");
@@ -187,6 +179,27 @@ test.each(searchPageOpeners)(
     expect(getCurrentPath()).toBe("/search");
   },
 );
+
+test("focuses a field during the click on the add button's menu, before the search page opens", async () => {
+  // iOS opens the keyboard only for a field that takes focus during the click, and keeps
+  // it open for the search field that takes focus from it.
+  mockViewport(PHONE_PORTRAIT);
+  renderApp("/");
+  await user.click(await screen.findByRole("button", { name: "新增或搜尋" }));
+  const option = screen.getByRole("button", { name: "搜尋" });
+
+  act(() => {
+    option.click();
+
+    expect(document.activeElement).toBeInstanceOf(HTMLInputElement);
+  });
+  expect(getCurrentPath()).toBe("/");
+
+  act(() => endAnimation(option));
+
+  expect(getCurrentPath()).toBe("/search");
+  expect(screen.getByRole("combobox")).toHaveFocus();
+});
 
 test("[MKT-R18.1] puts the 11th stock first and drops the oldest", async () => {
   mockViewport(DESKTOP);
