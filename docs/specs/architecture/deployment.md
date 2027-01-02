@@ -133,7 +133,7 @@ flowchart TD
 圖上沒畫出來的規則：
 
 - 部署流程把既有的 `api-server` container 的 image tag 當成目前部署的 commit，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有既有的 `api-server` container 時（例如 EC2 剛架設好時），部署流程照常部署，失敗時只回報部署失敗。
-- `db` 或 `redis` 的 image 或設定改變時（`db` 的設定包括整份 `.env`），部署流程在檢查 migration 時就會換掉那個 container，不會等到「重啟 container」。換的時候，使用者的 request 會短暫失敗。如果部署在「重啟 container」之前失敗，已經換掉的 container 不會自動換回來，開發者要手動部署上一個 commit。
+- `db` 或 `redis` 的 image 或設定改變時（`db` 的設定包括整份 `.env`），部署流程在檢查 migration 時就會換掉那個 container，不會等到「重啟 container」。換的時候，使用者的 request 會短暫失敗。如果部署在「重啟 container」之前失敗，已經換掉的 container 不會自動換回來。
 - 「備份資料庫」用 `backup` container 把備份存到 Backblaze B2（見 [backup.md](backup.md)）。Backblaze B2 故障時，有 migration 的部署會失敗，要等它恢復之後再部署。
 - 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。
 - 圖上的「api-server 與 scheduler 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
@@ -183,12 +183,12 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 Dependabot 每週依 `.github/dependabot.yml` 的設定，檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者看過 release notes 之後，決定要不要 merge。Python 套件的每個大版本各開一個 PR。不想升級時，要在那個 PR 留言 `@dependabot ignore this major version`，否則這個套件不會再收到小版本的更新。
 
-> 設計理由：`db`、`redis`、nginx 與 Dockerfile 用的官方 image 只固定 tag，不固定 digest。官方會定期用同一個 tag 重新發布 image，換上修好漏洞的系統套件，所以 GitHub Actions 每次部署後端時，都會自動用到這些修正。固定 digest 的話，就要等開發者 merge PR 才用得到。
+> 設計理由：`db`、`redis`、nginx 與 Dockerfile 用的官方 image 只固定 tag，不固定 digest。官方會定期用同一個 tag 重新發布最新小版本的 image，換上修好漏洞的系統套件，所以 GitHub Actions 每次部署後端時，都會自動用到這些修正。固定 digest 的話，就要等開發者 merge PR 才用得到。代價是重新發布的內容有問題時，rollback 換不回原本的內容。
 
 遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
 
 - 套件有漏洞時，GitHub 不一定會發 alert。就算發了 alert，Dependabot 也不一定會開 PR。在這個 repo 的紀錄裡，有些 alert 建立之後，Dependabot 沒有執行更新，也沒有留下錯誤訊息，而 GitHub 的文件沒有說明什麼情況會這樣。
-- Image 有漏洞時，GitHub 不會發 alert。官方用同一個 tag 發布修正後，也要等 GitHub Actions 下一次部署後端才會用到。
+- Image 有漏洞時，GitHub 不會發 alert。官方用同一個 tag 發布修正後，也要等 GitHub Actions 下一次部署後端，或由開發者手動觸發，才會用到。
 
 PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
 
