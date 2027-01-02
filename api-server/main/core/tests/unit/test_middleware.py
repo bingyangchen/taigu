@@ -5,7 +5,7 @@ import pytest
 from django.conf import settings as django_settings
 from django.http import HttpResponse
 from django.test import Client
-from pytest_django.fixtures import SettingsWrapper
+from pytest_django import Settings
 
 from main.account import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, OAuthOrganization
 from main.account.models import RefreshToken, User
@@ -52,7 +52,7 @@ def browser(user: User) -> Client:
 class TestCheckApiVersionMiddleware:
     @pytest.mark.scenario("UPDATE-R3.1")
     def test_too_old_frontend_saves_nothing_and_stays_logged_in(
-        self, browser: Client, user: User, settings: SettingsWrapper
+        self, browser: Client, user: User, settings: Settings
     ) -> None:
         settings.MIN_API_VERSION = 2
         Security.objects.create(id="2330", name="台積電", market=Market.TSE)
@@ -100,7 +100,7 @@ class TestCheckApiVersionMiddleware:
         ],
     )
     def test_request_without_integer_version_counts_as_version_0(
-        self, browser: Client, settings: SettingsWrapper, accept: str | None
+        self, browser: Client, settings: Settings, accept: str | None
     ) -> None:
         headers = {} if accept is None else {"accept": accept}
 
@@ -112,7 +112,7 @@ class TestCheckApiVersionMiddleware:
 
     @pytest.mark.scenario("UPDATE-R3.3")
     def test_version_equal_to_the_minimum_is_accepted(
-        self, browser: Client, user: User, settings: SettingsWrapper
+        self, browser: Client, user: User, settings: Settings
     ) -> None:
         settings.MIN_API_VERSION = 2
 
@@ -121,9 +121,7 @@ class TestCheckApiVersionMiddleware:
         assert response.status_code == 200
         assert response.json()["email"] == user.email
 
-    def test_rejects_before_checking_the_csrf_token(
-        self, settings: SettingsWrapper
-    ) -> None:
+    def test_rejects_before_checking_the_csrf_token(self, settings: Settings) -> None:
         """
         The frontend answers a CSRF failure by getting a new token and trying again,
         which cannot help a frontend that is too old.
@@ -137,9 +135,7 @@ class TestCheckApiVersionMiddleware:
 
         _assert_rejected(response)
 
-    def test_rejection_can_be_read_across_origins(
-        self, settings: SettingsWrapper
-    ) -> None:
+    def test_rejection_can_be_read_across_origins(self, settings: Settings) -> None:
         settings.MIN_API_VERSION = 2
 
         response = Client().get(
@@ -152,7 +148,7 @@ class TestCheckApiVersionMiddleware:
 
     @pytest.mark.scenario("UPDATE-R3.5")
     def test_deleted_endpoint_rejects_too_old_frontend(
-        self, settings: SettingsWrapper
+        self, settings: Settings
     ) -> None:
         settings.MIN_API_VERSION = 2
 
@@ -162,7 +158,7 @@ class TestCheckApiVersionMiddleware:
         _assert_rejected(too_old)
         assert current.status_code == 404
 
-    def test_health_check_needs_no_version(self, settings: SettingsWrapper) -> None:
+    def test_health_check_needs_no_version(self, settings: Settings) -> None:
         settings.MIN_API_VERSION = 1
 
         assert Client().get("/api/health/").status_code == 200
