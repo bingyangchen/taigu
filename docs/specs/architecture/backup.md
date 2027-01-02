@@ -23,7 +23,7 @@ Prod 的 EC2 上有一個專門備份資料庫的 `backup` container。它每 6 
 
 每次備份時，`backup` container 先用 `pg_dump` 匯出整個資料庫，加密之後再上傳到 Backblaze B2（以下簡稱 B2）。每一份都是完整的備份，還原時只需要其中一份。
 
-`backup` container 的 image 以 `db` 使用的 PostgreSQL image 為基礎。升級 PostgreSQL 時兩邊要一起改，因為 `pg_dump` 不能匯出大版本比自己新的 PostgreSQL 資料庫，而小版本也會修正 `pg_dump` 與 `pg_restore` 的漏洞。
+`backup` container 的 image 以 `db` 使用的 PostgreSQL image 為基礎。升級 PostgreSQL 時兩邊要一起改，因為 `pg_dump` 不能匯出大版本比自己新的 PostgreSQL 資料庫。
 
 > 設計理由：用獨立的 container 備份，才能單獨限制備份使用的 CPU 與記憶體，也不會讓後端的 container 拿到 B2 的 key。由 scheduler 執行的話，這兩點都做不到；由 EC2 的 systemd timer 執行的話，systemd 的設定不會跟著部署更新。完整討論見 [0032](../../plans/archive/0032-database-backup.md)。
 
@@ -163,12 +163,6 @@ Prod 的資料庫不能用時（例如資料庫讀不到、EC2 故障或被入�
 
 ### 還原演練
 
-備份成功，不代表可以還原。例如公鑰填錯，或 EC2 上的 B2 key 不能下載備份時，備份仍然會成功。所以以下任何一項改變之後，開發者都要演練一次，也就是重新備份，再把這份備份還原到新的空資料庫：
-
-- 備份與還原的腳本。
-- Rclone。
-- 加密用的公鑰與私鑰，以及 B2 的 key。
-- PostgreSQL 的大版本。
-- `backup` 的 image 用的 Debian 版本，因為加密與解密用的 age 也會跟著換。
+備份成功，不代表可以還原。例如公鑰填錯，或 EC2 上的 B2 key 不能下載備份時，備份仍然會成功。所以備份與還原用到的程式、key 或 PostgreSQL 的 major version 改變之後，開發者都要演練一次：重新備份，再把這份備份還原到新的空資料庫。
 
 演練會增加 prod 資料庫的負擔，所以要在交易時段以外進行。確認備份可以用之後，刪除演練用的資料庫。
