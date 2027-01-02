@@ -1,7 +1,5 @@
 @use "sass:list";
 
-@use "styles" as ds;
-
 // Up to this viewport height, such as a phone held sideways, the open menu turns into
 // a scrolling list so every action stays reachable.
 $short-viewport-max-height: 450px;
@@ -28,6 +26,8 @@ $drop-icon-delay: 100ms;
 $drop-label-delay: 280ms;
 $drop-content-hide-duration: 80ms;
 
+$recoil-duration: 700ms;
+
 // The peak of each option's curve, from the option nearest the trigger to the farthest.
 // A curve overshoots by a share of the distance, so a farther option needs a lower peak
 // for every option to overshoot by about 8px. Options past the end of the list share its
@@ -42,7 +42,9 @@ $drop-overshoot-peaks: (1.6, 1.42, 1.34, 1.3);
 
 .main {
   position: fixed;
-  bottom: calc(var(--layout-footer-height) + env(safe-area-inset-bottom) + 16px);
+  bottom: calc(
+    var(--layout-footer-height) + env(safe-area-inset-bottom) + var(--space-200)
+  );
   // While an overlay locks the page's scroll, the body's scrollbar is gone, so the
   // button would shift sideways by its width without this.
   right: calc(
@@ -176,7 +178,7 @@ $drop-overshoot-peaks: (1.6, 1.42, 1.34, 1.3);
     --drop-stretch-delay: calc(var(--drop-delay) + #{$drop-stretch-delay});
 
     // An SVG shape cannot take its width from the button's text, so both elements work
-    // the pill's width out from the label: each of its Chinese characters is 1em wide.
+    // the pill's width out from the label's length.
     --pill-width: calc(
       2 * var(--space-200) + #{$option-icon-size} + var(--space-100) +
         var(--label-length, 0) * (1em + var(--letter-spacing-base))
@@ -203,10 +205,6 @@ $drop-overshoot-peaks: (1.6, 1.42, 1.34, 1.3);
     overflow: visible;
     fill: var(--color-bg-surface);
     pointer-events: none;
-
-    // Only sizes the filter's area, which is in ems. The area also has to hold lengths
-    // that do not shrink with the browser's font size, so it stops shrinking at 14px.
-    font-size: max(var(--font-size-button), 14px);
     filter: drop-shadow(0 0 0.5px var(--color-border-medium)) var(--drop-shadow-sm);
     transition: filter var(--duration-base);
 
@@ -278,7 +276,7 @@ $drop-overshoot-peaks: (1.6, 1.42, 1.34, 1.3);
 
   // Lands as the returning options reach the trigger.
   .recoiling {
-    animation: recoil 700ms var(--ease-out);
+    animation: recoil $recoil-duration var(--ease-out);
   }
 }
 
@@ -302,11 +300,17 @@ $drop-overshoot-peaks: (1.6, 1.42, 1.34, 1.3);
   }
 
   .button_container {
-    bottom: calc(100% + 8px);
-    right: -4px;
+    bottom: calc(100% + var(--space-100));
+    right: calc(-1 * var(--space-050));
     gap: var(--space-075);
+
+    // Up to just under the viewport's top, above everything below the list.
     max-height: calc(
-      100dvh - var(--layout-footer-height) - env(safe-area-inset-bottom) - 88px
+      100dvh -
+        (
+          var(--layout-footer-height) + env(safe-area-inset-bottom) + var(--space-200) +
+            var(--layout-speed-dial-size) + var(--space-100) + var(--space-050)
+        )
     );
     padding: var(--space-050);
     overflow-y: auto;

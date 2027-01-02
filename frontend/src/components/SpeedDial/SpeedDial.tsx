@@ -26,6 +26,9 @@ interface Props {
   defaultSid?: string;
 }
 
+// Labels are in Chinese characters only: a pill's width is worked out from the label's
+// length, at one full-width character each, so letters, digits and spaces would leave a
+// gap on the right.
 const OPTIONS = [
   { label: "新增交易紀錄", Icon: Icons.IconPencilSquare, name: "createTradeRecord" },
   { label: "新增現金股利", Icon: Icons.IconCoin, name: "createCashDividendRecord" },
@@ -34,23 +37,18 @@ const OPTIONS = [
 ] as const;
 
 // The blur decides how far apart two drops still join, and the contrast turns the
-// blurred edge back into a sharp one. The offset puts that edge where the blurred alpha
-// is about 0.47, just inside a lone shape's own edge, so only the bridges between shapes
-// show and a shape at rest keeps its exact size.
+// blurred edge back into a sharp one. An offset of minus half the contrast starts the
+// goo where the blurred alpha is 0.5, which is where a lone shape's straight edge is, so
+// only the bridges between shapes show and a shape at rest keeps its exact size.
 const GOO_BLUR = 7;
 const GOO_ALPHA_CONTRAST = 18;
-const GOO_ALPHA_OFFSET = -8;
+const GOO_ALPHA_OFFSET = -GOO_ALPHA_CONTRAST / 2;
 
-// The area the filter draws, measured from the button's top left corner: up past every
-// option's height and gap, left past the longest label, and right past the button. Each
-// side has room for the overshoot and a margin of three times the blur. On the iOS 26.2
-// simulator, a margin the blur reached past gave the shapes pointed sides. The browser
-// filters the whole area on every frame, so it is no larger than it has to be.
-// Percentages are of the button's size, and ems are of the labels' font size.
+// The room for the blur around the shapes, as a percentage of their bounding box. The
+// box is never smaller than the 60px button, so this is at least three times the blur.
+// On the iOS 26.2 simulator, a margin the blur reached past gave the shapes pointed
+// sides.
 const GOO_MARGIN_PERCENT = 35;
-const GOO_REACH_UP_PERCENT = OPTIONS.length * 120 + GOO_MARGIN_PERCENT;
-const GOO_REACH_LEFT_EM = Math.max(...OPTIONS.map(({ label }) => label.length)) + 3;
-const GOO_REACH_RIGHT_EM = 6;
 
 function makeOptionStyle(label: string, index: number): CSSProperties {
   return { "--option-index": index, "--label-length": label.length } as CSSProperties;
@@ -166,11 +164,10 @@ function NarrowSpeedDial({ defaultSid }: Props) {
         <svg className={styles.liquid} aria-hidden="true">
           <filter
             id={gooFilterId}
-            filterUnits="userSpaceOnUse"
-            x={`-${GOO_REACH_LEFT_EM}em`}
-            y={`-${GOO_REACH_UP_PERCENT}%`}
-            width={`${GOO_REACH_LEFT_EM + GOO_REACH_RIGHT_EM}em`}
-            height={`${GOO_REACH_UP_PERCENT + 100 + GOO_MARGIN_PERCENT}%`}
+            x={`-${GOO_MARGIN_PERCENT}%`}
+            y={`-${GOO_MARGIN_PERCENT}%`}
+            width={`${100 + 2 * GOO_MARGIN_PERCENT}%`}
+            height={`${100 + 2 * GOO_MARGIN_PERCENT}%`}
             colorInterpolationFilters="sRGB"
           >
             <feGaussianBlur stdDeviation={GOO_BLUR} />

@@ -27,9 +27,8 @@ $layout: (
       var(--layout-footer-height) + env(safe-area-inset-bottom) +
         var(--layout-speed-dial-clearance)
     ),
-  // The speed dial's size, shared by its trigger and its options, and its distance
-  // from the right edge. A viewport narrower than the `sm` breakpoint takes the
-  // distance from $layout-below-sm.
+  // The speed dial button's size and its distance from the right edge. A viewport
+  // narrower than the `sm` breakpoint takes the distance from $layout-below-sm.
   speed-dial-size: $-speed-dial-size,
   speed-dial-inset-inline-end: 24px,
   // The widest a list, such as the records or the market page's stocks, grows on a
