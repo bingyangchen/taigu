@@ -161,7 +161,7 @@ function NarrowSpeedDial({ defaultSid }: Props) {
         style={{ "--option-count": OPTIONS.length } as CSSProperties}
         onBlur={handleBlur}
       >
-        <svg className={styles.liquid} aria-hidden="true">
+        <svg className={styles.liquid}>
           <filter
             id={gooFilterId}
             x={`-${GOO_MARGIN_PERCENT}%`}
