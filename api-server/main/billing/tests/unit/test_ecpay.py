@@ -6,7 +6,7 @@ import requests
 from django.http import HttpResponse
 from django.test import Client, RequestFactory
 from django.utils import timezone
-from pytest_django.fixtures import SettingsWrapper
+from pytest_django import Settings
 
 from main.account import OAuthOrganization
 from main.account.models import User
@@ -127,7 +127,7 @@ def test_periodic_checkout_uses_aio_periodic_fields() -> None:
 @pytest.mark.usefixtures("stage_config")
 class TestApiVersionCheckIsSkipped:
     @pytest.fixture(autouse=True)
-    def require_api_version(self, settings: SettingsWrapper) -> None:
+    def require_api_version(self, settings: Settings) -> None:
         settings.MIN_API_VERSION = 1
 
     @pytest.mark.scenario("UPDATE-R3.4")
