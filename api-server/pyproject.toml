@@ -28,7 +28,7 @@ dependencies = [
     "pyjwt (==2.15.1)",
     # google-auth verifies Google ID tokens with cryptography when it is installed and
     # otherwise falls back to the pure-Python rsa package.
-    "cryptography (==50.0.2)",
+    "cryptography (==51.0.1)",
     "lxml (==6.2.1)",
 ]
 
