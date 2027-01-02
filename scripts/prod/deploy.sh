@@ -146,8 +146,15 @@ roll_back() {
         log "✗ Could not switch the repo back to $previous."
         exit 1
     fi
+    # A deploy that failed before "Restarting containers" may have replaced db and redis already,
+    # because `docker compose run` does that when their images changed (tested with Docker Compose
+    # v5.5.0). Without --force-recreate, `up` leaves the containers that did not change running.
+    local recreate_option=()
+    if $containers_replaced; then
+        recreate_option=(--force-recreate)
+    fi
     # shellcheck disable=SC2310 # roll_back has already turned set -e off.
-    if $containers_replaced && ! compose_at "$previous" up --detach --force-recreate \
+    if ! compose_at "$previous" up --detach "${recreate_option[@]}" \
         --wait --wait-timeout "$UP_WAIT_SECONDS"; then
         log "✗ Could not start the containers of $previous."
         exit 1
@@ -170,18 +177,14 @@ git checkout --quiet --detach "$target"
 log "==> Pulling images"
 compose_at "$target" pull --quiet
 
-# Without --no-deps, `run` would already replace db and redis when their images changed. If
-# the new ones then failed to start, roll_back would not bring the old ones back, because
-# containers_replaced is still false (tested with Docker Compose v5.5.0).
-compose_at "$target" up --detach --no-recreate --wait db redis
-migration_plan="$(set -e; compose_at "$target" run --rm --no-deps api-server python manage.py showmigrations --plan)"
+migration_plan="$(set -e; compose_at "$target" run --rm api-server python manage.py showmigrations --plan)"
 if grep -q '^\[ \]' <<<"$migration_plan"; then
     log "==> Backing up the database"
-    compose_at "$target" run --rm --no-deps backup bash backup.sh
+    compose_at "$target" run --rm backup bash backup.sh
 fi
 
 log "==> Applying migrations"
-compose_at "$target" run --rm --no-deps api-server python manage.py migrate --noinput
+compose_at "$target" run --rm api-server python manage.py migrate --noinput
 
 log "==> Restarting containers"
 containers_replaced=true

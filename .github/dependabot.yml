@@ -25,27 +25,28 @@ updates:
         patterns:
           - "*"
 
-  # The conditions below use update-types, which do not hold back security updates.
+  # The ignore conditions below use update-types, which do not hold back security updates.
   - package-ecosystem: pip
     directory: /api-server
     schedule:
       interval: weekly
-    # A major version can break the code that calls the package, and our code calls the packages
-    # that pyproject.toml lists (direct). The others need no such limit, because the packages that
-    # depend on them already limit their versions. Some of them, such as certifi, also start
-    # their version with the year, so the limit would stop their updates every January.
+    # By default, Dependabot checks only the packages that pyproject.toml lists.
     allow:
-      - dependency-type: direct
-        update-types:
-          - version-update:semver-minor
-          - version-update:semver-patch
-      - dependency-type: indirect
+      - dependency-type: all
     cooldown:
       default-days: 7
+    # A major version gets a PR of its own, so that one that breaks the tests does not hold back
+    # the other updates. To stay on the old one, comment "@dependabot ignore this major version":
+    # until that PR is merged or ignored, the package gets no minor or patch updates.
     groups:
       python-packages:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch
+    # At the default limit of 5, open PRs for major versions would block the weekly group.
+    open-pull-requests-limit: 30
     ignore:
       # Each of these versions is also pinned in a file that this entry does not update: Ruff,
       # codespell, and pytest in .github/workflows/lint-and-test.yaml, Poetry in

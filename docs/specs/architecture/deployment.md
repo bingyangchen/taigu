@@ -133,6 +133,7 @@ flowchart TD
 圖上沒畫出來的規則：
 
 - 部署流程把既有的 `api-server` container 的 image tag 當成目前部署的 commit，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有既有的 `api-server` container 時（例如 EC2 剛架設好時），部署流程照常部署，失敗時只回報部署失敗。
+- PostgreSQL 或 Redis 的 image 改變時，`db` 或 `redis` 的 container 會在檢查有沒有還沒套用的 migration 時先換成新的 image，比「重啟 container」早，使用者的 request 也會短暫失敗。
 - 「備份資料庫」用 `backup` container 把備份存到 Backblaze B2（見 [backup.md](backup.md)）。Backblaze B2 故障時，有 migration 的部署會失敗，要等它恢復之後再部署。
 - 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。
 - 圖上的「api-server 與 scheduler 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
