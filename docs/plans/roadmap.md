@@ -89,23 +89,23 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 
 ## 問題與改善
 
-### 套件與 Base Image 的安全性更新
-
-安全性更新公布之後，prod 很快就會套用。
-
-- Dependabot 從 2025 年 7 月之後就沒有替 Python 套件開過 PR，查得到的執行紀錄都是失敗，所以有安全性更新時只有 GitHub 的 alert，沒有 PR。原因是 `api-server/pyproject.toml` 的 `requires-python` 寫死成 `==3.13.3`，而 Dependabot 用的是比較新的 3.13 版。另外，GitHub 在 2026-12-12 建立 Django 5.2.19 的 alert 之後，查不到 Dependabot 執行更新的紀錄，原因還不清楚。
-
-  目標：`requires-python` 改成接受 3.13 的每個版本，並確認 Python 套件有新的 alert 時，Dependabot 會執行更新並開 PR。
-- Python、PostgreSQL、Redis 與 nginx 的 image 都固定在某個版本，沒有工具提醒開發者更新，現在用的都不是最新的修正版本，例如 PostgreSQL 用 16.8，而 16 版已經出到 16.16。
-
-  目標：都更新到最新的修正版本，之後由 Dependabot 定期開 PR，這要在 `.github/dependabot.yml` 加上 Docker 的設定。更新 Python 的 image 之前，要先改好 `requires-python`。
-- 前端 build 與 lint 用的 `minimatch`、`glob` 與 `js-yaml` 一共還有 7 個已經公布的漏洞。`minimatch` 11.0.33、`glob` 15.0.21 與 `js-yaml` 4.4.1 才修正了全部的漏洞。為了避免裝到被植入惡意程式的新版本，這次只採用發布滿 7 天的版本，所以還沒有升級。這些漏洞目前不影響 Taigu，不過 GitHub 的 advisory database 還沒有收錄，不會有 alert 提醒我們升級。
-
-  目標：2027-01-09 之後，升級到這三個版本或更新的版本。
-
 ### Prod 出問題時的通知
 
 `api-server`、`reverse-proxy` 或 `scheduler` 的 container 停止，或 EC2 故障時，開發者會在幾分鐘內收到通知，不必等使用者回報。現在這些 container 停止時不會有任何通知；EC2 故障時，要等 Cloudflare Worker 發現沒有新的備份，開發者才會收到通知。所以要由 EC2 以外的服務定時檢查後端是否正常。
+
+### 套件與 Base Image 的安全性更新
+
+不管是 prod、前端 build 還是開發環境，用到的套件與 image 都還在維護期間內，公布的漏洞也很快就會修正。
+
+- 前端 build 與 lint 用的 `minimatch`、`glob` 與 `js-yaml` 一共還有 7 個已經公布的漏洞。`minimatch` 11.0.33、`glob` 15.0.21 與 `js-yaml` 4.4.1 才修正了全部的漏洞。為了避免裝到被植入惡意程式的新版本，這三個版本要等到發布滿 7 天才能採用，所以還沒有升級。這些漏洞目前不影響 Taigu，不過 GitHub 的 advisory database 還沒有收錄，不會有 alert 提醒開發者升級。
+
+  目標：2027-01-09 之後，升級到這三個版本或更新的版本。
+- Node 固定在 22.14.0（寫在 `frontend/.node-version`），本機、CI 與 Cloudflare Pages 都用這個版本 build 前端，但是沒有工具會提醒開發者升級。Node 22 已經出到 22.24.0，而且只維護到 2027-04-30。
+
+  目標：升級到維護期間更長的大版本，之後有新版時，開發者會收到提醒。
+- Python 與 PostgreSQL 的 image 用的是 Debian 12（bookworm）。官方的 image 只提供最近兩個 Debian 版本，所以 Debian 14 推出之後，官方就不會再發布 bookworm 的新版 image。Debian 14 預定 2027-05-15 進入 hard freeze，推出的日期還沒公布，推估是 2027 年下半年。
+
+  目標：在 Debian 14 推出之前，把兩個 image 都換成 Debian 13（trixie）。PostgreSQL 換成 trixie 之前，要先規劃怎麼重建 index，原因見 [deployment.md](../specs/architecture/deployment.md) 的「升級套件與 Image」。
 
 ### 保留 Prod 的 Log
 

@@ -27,7 +27,7 @@ services:
         max-size: "2m"
         max-file: "1"
   reverse-proxy:
-    image: nginx:1.30.7
+    image: nginx:1.30.9
     ports:
       - "80:80"
       - "443:443"
@@ -46,7 +46,7 @@ services:
         max-size: "2m"
         max-file: "1"
   redis:
-    image: redis:7.4.4-alpine
+    image: redis:7.4.12-alpine
     expose:
       - "6379"
     volumes:
@@ -64,7 +64,7 @@ services:
         max-size: "2m"
         max-file: "1"
   db:
-    image: postgres:16.8
+    image: postgres:16.16-bookworm
     expose:
       - "5432"
     volumes:

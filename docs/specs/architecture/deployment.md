@@ -93,8 +93,7 @@ Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 
 
 GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/deploy-backend.yaml`）的規則如下：
 
-- Push 到 `main`，而且改到影響後端或 `backup` container 的檔案時，GitHub Actions build image 並部署這個 commit。
-- Push 只改到其他檔案時，GitHub Actions 不 build image 也不部署。
+- Push 到 `main` 時，GitHub Actions build image 並部署這個 commit。只改到 workflow 的 `paths-ignore` 列出的檔案時例外，不 build image 也不部署。
 - 開發者在 `main` 上手動觸發這個 workflow 時，不管 `main` 最新的 commit 改到哪些檔案，GitHub Actions 都會 build 這個 commit 並交給 EC2 部署。
 - 這個 workflow 只在 `main` 分支執行。
 
@@ -134,6 +133,7 @@ flowchart TD
 圖上沒畫出來的規則：
 
 - 部署流程把既有的 `api-server` container 的 image tag 當成目前部署的 commit，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有既有的 `api-server` container 時（例如 EC2 剛架設好時），部署流程照常部署，失敗時只回報部署失敗。
+- `db` 或 `redis` 的 image 或設定改變時（`db` 的設定包括整份 `.env`），部署流程在檢查 migration 時就會換掉那個 container，不會等到「重啟 container」。換的時候，使用者的 request 會短暫失敗。如果部署在「重啟 container」之前失敗，已經換掉的 container 不會自動換回來。
 - 「備份資料庫」用 `backup` container 把備份存到 Backblaze B2（見 [backup.md](backup.md)）。Backblaze B2 故障時，有 migration 的部署會失敗，要等它恢復之後再部署。
 - 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。
 - 圖上的「api-server 與 scheduler 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
@@ -151,7 +151,7 @@ flowchart TD
 
 SSM 送達指令與執行指令的時限加起來，要比 workflow 的部署 job 的時限短，也要比這個 job 用 OIDC 取得的 AWS credential 的有效時間（1 小時）短，job 才讀得到部署的結果。
 
-部署流程要到「重啟 container」這一步才把 container 換成要部署的 commit，所以 SSM 在這之前中止部署腳本時，prod 仍然執行上一個部署的 commit。從這一步開始的步驟（包含 rollback）都有時限。SSM 的執行時限要比以下時間加起來長，否則 SSM 可能在 rollback 完成之前中止部署腳本：
+除了 `db` 與 `redis`，部署流程要到「重啟 container」這一步才把 container 換成要部署的 commit。所以 SSM 在這之前中止部署腳本時，後端仍然執行上一個部署的 commit，但是 `db` 與 `redis` 可能已經換掉了。從「重啟 container」開始的步驟（包含 rollback）都有時限。SSM 的執行時限要比以下時間加起來長，否則 SSM 可能在 rollback 完成之前中止部署腳本：
 
 - 等鎖的時間。
 - 備份的時限。
@@ -178,6 +178,31 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 > 設計理由：不用 pre-push hook 跑檢查，因為開發者能用 `--no-verify` 跳過 hook，沒在自己的 clone 裝 hook 的開發者 push 時也不會跑檢查，所以 hook 擋不住沒通過檢查的程式碼進到 PR，卻讓每次 push 都要等全部檢查跑完。PR 不是 draft 時，CI 在每次 PR 更新時會跑同樣的檢查，並且 build 前端，不過不跑 `tests/integration/`。後端與前端的檢查，各自只在 PR 改到會影響那一邊的檔案時才跑。
 
 PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時，ruleset 會把 draft 期間被跳過的檢查當成通過（用 `main` 的 ruleset 實測），所以不要讓 auto-merge 或 bot 在這時 merge。
+
+## 升級套件與 Image
+
+Dependabot 每週依 `.github/dependabot.yml` 的設定，檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image。有新版時，Dependabot 會開 PR，由開發者看過 release notes，再決定要不要 merge。
+
+Python 套件的小版本更新每週合併成一個 PR，每個大版本則各開一個 PR。在開發者升級到那個大版本，或在它的 PR 留言 `@dependabot ignore this major version` 之前，每週的 PR 不會包含同一個套件的小版本更新。所以不想升級時，一定要留言。
+
+遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
+
+- 套件有漏洞時，GitHub 不一定會發 alert。就算發了 alert，Dependabot 也不一定會開 PR。在這個 repo 的紀錄裡，有幾次發了 alert 之後，Dependabot 沒有執行更新，也沒有留下錯誤訊息，而 GitHub 的文件沒有說明什麼情況會這樣。
+- Image 有漏洞時，GitHub 不會發 alert，Dependabot 也要等修好的新版發布滿 7 天才會開 PR。
+
+### 官方重新發布的 Image
+
+官方會定期重新發布最新小版本的 image。Tag 不變，但是裡面的系統套件會換成修好漏洞的版本。GitHub Actions 每次部署後端時，都會用到重新發布的 image。急著修漏洞時，開發者可以手動觸發部署後端的 workflow。
+
+> 設計理由：Compose 檔裡 PostgreSQL、Redis 與 nginx 的 image，以及 Dockerfile 用的官方 image，都只固定 tag，不固定 digest。固定 digest 的話，要等開發者 merge PR，才會用到重新發布的 image。只固定 tag 也有代價：重新發布的 image 不經過 PR 就會部署到 prod，有問題時，rollback 也不一定換得回原本的 image。
+
+### Image 使用的 Debian 版本
+
+PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
+
+替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，既有的 index 卻維持原本的順序，所以沒有重建的話，查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
+
+官方只替最近兩個 Debian 版本發布 Python 與 PostgreSQL 的 image，而 Dependabot 不會自己換 Debian 版本。所以 Debian 推出新版本之前，開發者要先換掉這兩種 image 用的舊版本，例如在 trixie 的下一版推出之前，先把 bookworm 換成 trixie。否則 Dependabot 之後不會再替這兩種 image 開 PR。
 
 ## Scheduler 執行的 Cron Job
 

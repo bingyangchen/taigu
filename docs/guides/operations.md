@@ -436,7 +436,7 @@ The database goes back to the time of the backup, so the steps below also redo w
 
   ```bash
   compose rm --stop --force db
-  docker run --rm -v taigu_db_data:/from:ro -v taigu_db_data_old:/to postgres:16.8 \
+  docker run --rm -v taigu_db_data:/from:ro -v taigu_db_data_old:/to "$(compose config --images db)" \
     sh -c 'if [ -n "$(ls -A /to)" ]; then echo "taigu_db_data_old is not empty" >&2; exit 1; fi
       cp -a /from/. /to/ && du -s /from /to'
   ```

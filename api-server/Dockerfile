@@ -1,7 +1,7 @@
 # Options for this argument: prod, dev
 ARG ENVIRONMENT="dev"
 
-FROM python:3.13.3-slim-bookworm AS python-base
+FROM python:3.13.18-slim-bookworm AS python-base
 
 ########################################################################################
 
