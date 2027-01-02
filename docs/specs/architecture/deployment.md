@@ -15,7 +15,7 @@ flowchart LR
 各個部分的上線方式如下：
 
 - 前端：Cloudflare Pages build 完就自動上線，設定見 frontend-build.md 的「Cloudflare Pages 專案的設定」。
-- 後端的 container（`api-server` 與 `scheduler`）與 `backup` container：GitHub Actions build 完 image 之後才部署，流程見「後端的自動部署」。
+- EC2 上的 container：GitHub Actions build 完 `api-server`、`scheduler` 與 `backup` 的 image 之後才部署，流程見「後端的自動部署」。`reverse-proxy`、`db` 與 `redis` 用的是官方的 image，也在同一次部署裡更新。
 - 檢查備份的 Cloudflare Worker：由 Workers Builds 部署，設定見 [backup.md](backup.md) 的「沒有新的備份時通知開發者」。
 
 前端與後端的新版本不會同時上線，所以修改 API 或資料庫時，要讓 prod 上的前端在後端部署前後都能正常運作。
@@ -93,7 +93,7 @@ Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 
 
 GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/deploy-backend.yaml`）的規則如下：
 
-- Push 到 `main`，而且改到影響後端或 `backup` container 的檔案時，GitHub Actions build image 並部署這個 commit。
+- Push 到 `main`，而且改到影響 EC2 上任何一個 container 的檔案時，GitHub Actions build image 並部署這個 commit。例如只改了 `compose.prod.yaml` 裡 nginx 的版本，也會部署並重啟所有的 container。
 - Push 只改到其他檔案時，GitHub Actions 不 build image 也不部署。
 - 開發者在 `main` 上手動觸發這個 workflow 時，不管 `main` 最新的 commit 改到哪些檔案，GitHub Actions 都會 build 這個 commit 並交給 EC2 部署。
 - 這個 workflow 只在 `main` 分支執行。
@@ -179,26 +179,37 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 
 PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時，ruleset 會把 draft 期間被跳過的檢查當成通過（用 `main` 的 ruleset 實測），所以不要讓 auto-merge 或 bot 在這時 merge。
 
-## 升級 Python 套件與 Image
+## 升級套件與 Image
 
-Dependabot 每週檢查後端的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者決定要不要 merge。新版發布多久之後 Dependabot 才開 PR，以及它略過哪些套件、image 與版本，都寫在 `.github/dependabot.yml`。略過的項目要由開發者自己升級，例如 Node 與 rclone。
+有新版或漏洞時，開發者會不會收到 PR 或 alert，要看是哪一種項目：
 
-遇到以下情況時，開發者也要自己升級，不能等 Dependabot 開 PR：
+| 項目 | 有新版時 | 有已公布的漏洞時 |
+| --- | --- | --- |
+| `api-server/pyproject.toml` 列出的 Python 套件 | Dependabot 每週檢查並開 PR | GitHub 發 alert，Dependabot 開 PR |
+| 這些 Python 套件的 dependency，以及 npm 套件 | 沒有通知 | GitHub 發 alert，Dependabot 開 PR |
+| Dockerfile 與 Compose 檔裡的 image | Dependabot 每週檢查並開 PR | 沒有通知 |
+| `frontend/.node-version` 的 Node，以及 `scheduler/Dockerfile` 的 `apscheduler` | 沒有通知 | 沒有通知 |
 
-- GitHub 發了 Python 套件的 alert，Dependabot 卻沒有開 PR。在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。Dependabot 每週檢查時也不一定會升級這個套件，因為它只檢查 `api-server/pyproject.toml` 列出的套件，不檢查這些套件的 dependency。
-- Image 有嚴重的漏洞。GitHub 不會替 image 的漏洞發 alert，Dependabot 也只會在每週檢查時開 PR。
+新版發布多久之後 Dependabot 才開 PR，以及它在每週檢查時略過哪些套件、image 與版本，都寫在 `.github/dependabot.yml`。
+
+遇到以下情況時，開發者要自己升級：
+
+- 表上寫「沒有通知」，或 Dependabot 略過的項目有新版或漏洞。Image 有嚴重的漏洞時也一樣，因為 Dependabot 每週才檢查一次。
+- GitHub 發了 alert，Dependabot 卻沒有開 PR。在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。
+
+官方有時會用同一個 tag 重新發布 image，例如只更新裡面的 Debian 套件。這時開發者不用改 tag，只要手動觸發部署後端的 workflow，prod 就會換成重新發布的 image。
 
 ### Image 的 Debian 版本
 
 Python 與 PostgreSQL 的 image tag 都要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `postgres:16.8` 用的是 bookworm，`postgres:16.16` 用的卻是 trixie。
 
-Dependabot 只會升級到 Debian 版本相同的 image，而官方只替最近兩個 Debian 版本提供 image。所以下一個 Debian 版本推出之前，開發者要先確認 image 用的不是這兩個版本裡比較舊的那一個，否則之後就收不到 Python 與 PostgreSQL 的安全性修正。
+Dependabot 只會升級到 Debian 版本相同的 image，而官方只替最近兩個 Debian 版本提供 image。例如 Debian 14 推出之後，官方就不再提供用 Debian 12（bookworm）的新 image，Python 與 PostgreSQL 也就收不到安全性修正。所以每次有新的 Debian 要推出時，開發者都要先把快要停止提供的版本換掉。
 
-替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，但是資料庫裡既有的 index 仍然照舊的順序排列，所以查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
+替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，但是資料庫裡既有的 index 仍然維持原本的順序，所以查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
 
 ### 升級 PostgreSQL 的小版本
 
-Merge 升級 PostgreSQL 的 PR 之前，開發者要先看 release notes 的「Migration to Version」。有些小版本升級之後，開發者還要手動檢查或重建 index，而 CI 檢查不出 index 有沒有問題。
+Merge 升級 PostgreSQL 的 PR 之前，開發者要先看 release notes 的「Migration to Version」。有些小版本升級之後，開發者還要手動調整設定、清理資料或重建 index，而 CI 檢查不出這些事有沒有做。
 
 ## Scheduler 執行的 Cron Job
 
