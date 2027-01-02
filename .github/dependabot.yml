@@ -43,14 +43,20 @@ updates:
       - dependency-name: "*"
         update-types:
           - version-update:semver-major
-      # Each of these versions is also pinned in a file that this entry does not update: Ruff and
-      # codespell in .github/workflows/lint-and-test.yaml, Poetry in api-server/Dockerfile.
+      # Each of these versions is also pinned in a file that this entry does not update: Ruff,
+      # codespell, and pytest in .github/workflows/lint-and-test.yaml, Poetry in
+      # api-server/Dockerfile.
       - dependency-name: ruff
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
           - version-update:semver-patch
       - dependency-name: codespell
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: pytest
         update-types:
           - version-update:semver-major
           - version-update:semver-minor

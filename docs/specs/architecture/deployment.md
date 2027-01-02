@@ -184,8 +184,8 @@ Dependabot 每週檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 D
 
 遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
 
-- GitHub 收錄了 lockfile 裡套件的漏洞之後，才會發 alert，Dependabot 再依 alert 開 PR。但是在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。
-- Image 有漏洞時，GitHub 不會發 alert，Dependabot 也只會在每週檢查時開 PR。
+- 套件有漏洞時，GitHub 不一定會發 alert。就算發了 alert，Dependabot 也不一定會開 PR。在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。
+- Image 有漏洞時，GitHub 不會發 alert。如果官方用同一個 tag 重新發布修正後的 image，Dependabot 也不會開 PR，要重新部署才會換上。
 
 PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
 
