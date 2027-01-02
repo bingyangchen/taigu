@@ -3,6 +3,7 @@
   "build": {
     "dockerfile": "Dockerfile",
     "options": [
+      "--tag=taigutw/devcontainer:dev",
       // "Rebuild Container Without Cache" passes --pull, which fails because the dev
       // images exist only locally. This option comes after it and overrides it.
       "--pull=false"
