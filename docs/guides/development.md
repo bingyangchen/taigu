@@ -180,7 +180,7 @@ When you upgrade Ruff, also change its version in the `lint-python` job in `.git
 
 When you upgrade ESLint or one of its plugins, read the changelog for rules that the new version deprecates and that `frontend/eslint.config.js` still uses. ESLint prints no warning for them, so no check catches them.
 
-Before you upgrade `vite-plugin-pwa` or change the override of `glob` in `package.json`, read "Precache 的檔案" in [`frontend-build.md`](../specs/architecture/frontend-build.md). It says when to remove the override and what to check when you change it.
+When you upgrade `vite-plugin-pwa`, check whether the override of `glob` in `package.json` is still needed ("Precache 的檔案" in [`frontend-build.md`](../specs/architecture/frontend-build.md)).
 
 ### Backup Monitor
 
