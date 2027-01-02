@@ -2095,19 +2095,22 @@ files = [
 
 [[package]]
 name = "pyquery"
-version = "1.4.3"
+version = "2.1.0"
 description = "A jquery-like library for python"
 optional = false
 python-versions = "*"
 groups = ["main"]
 files = [
-    {file = "pyquery-1.4.3-py3-none-any.whl", hash = "sha256:1fc33b7699455ed25c75282bc8f80ace1ac078b0dda5a933dacbd8b1c1f83963"},
-    {file = "pyquery-1.4.3.tar.gz", hash = "sha256:a388eefb6bc4a55350de0316fbd97cda999ae669b6743ae5b99102ba54f5aa72"},
+    {file = "pyquery-2.1.0-py3-none-any.whl", hash = "sha256:74c9e65ea0cfbcf644a8c3fd438a3dedbcbbd497b9cb366a4f360dba72f8aebb"},
+    {file = "pyquery-2.1.0.tar.gz", hash = "sha256:75238388750fc6e254b7a52f771027b9beb3a6202b88048bef52a00b0abeadbb"},
 ]
 
 [package.dependencies]
-cssselect = ">0.7.9"
+cssselect = ">=1.5.0"
 lxml = ">=2.1"
+
+[package.extras]
+test = ["pytest", "pytest-cov", "requests", "webob", "webtest"]
 
 [[package]]
 name = "pytest"
@@ -2662,4 +2665,4 @@ test = ["pytest"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13,<3.14"
-content-hash = "cddfc9b4288a10aded83f268b2c403e039e1d2b0a9248514e1478dd2e6dfac43"
+content-hash = "d2086bbcb2938a30bad5a26abd4f1c3eb725dd4e9c8319eca9fd024615f7cde0"
