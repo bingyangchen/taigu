@@ -16,7 +16,7 @@ dependencies = [
     "pyquery (==1.4.3)",
     "django-cors-headers (==4.9.0)",
     "django-csp (==3.8)",
-    "python-dateutil (==2.8.2)",
+    "python-dateutil (==4.0.0)",
     "google-api-python-client (==2.204.1)",
     "google-auth (==2.63.7)",
     "google-auth-oauthlib (==1.6.0)",
