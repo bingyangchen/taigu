@@ -180,6 +180,8 @@ When you upgrade Ruff, also change its version in the `lint-python` job in `.git
 
 When you upgrade ESLint or one of its plugins, read the changelog for rules that the new version deprecates and that `frontend/eslint.config.js` still uses. ESLint prints no warning for them, so no check catches them.
 
+When you upgrade `vite-plugin-pwa`, check whether the override of `glob` in `package.json` is still needed. It replaces the version that `workbox-build` asks for, which has known vulnerabilities.
+
 ### Backup Monitor
 
 - **Step 2-1:** Run this from the repo root to add or upgrade a dependency. It only updates `package.json` and the lock file:
