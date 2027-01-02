@@ -102,7 +102,7 @@ App 會直接呼叫後端的 API，所以要等[資料驗證與資料處理修�
 - Python、PostgreSQL、Redis 與 nginx 的 image 都固定在某個版本，沒有工具提醒開發者更新，現在用的都不是最新的修正版本，例如 PostgreSQL 用 16.8，而 16 版已經出到 16.16。
 
   目標：都更新到最新的修正版本，之後由 Dependabot 定期開 PR，這要在 `.github/dependabot.yml` 加上 Docker 的設定。更新 Python 的 image 之前，要先改好 `requires-python`。
-- 前端 build 與 lint 用的 `minimatch`、`glob` 與 `js-yaml` 一共還有 7 個已經公布的漏洞。`minimatch` 11.0.33、`glob` 15.0.21 與 `js-yaml` 4.4.1 才修正了全部的漏洞，但這三個版本發布還不滿 7 天，為了避免裝到被植入惡意程式的新版本，還沒有採用。這些漏洞目前不影響 Taigu，但 GitHub 的 advisory database 還沒有收錄，所以不會有 alert 提醒我們升級。
+- 前端 build 與 lint 用的 `minimatch`、`glob` 與 `js-yaml` 一共還有 7 個已經公布的漏洞。`minimatch` 11.0.33、`glob` 15.0.21 與 `js-yaml` 4.4.1 才修正了全部的漏洞。為了避免裝到被植入惡意程式的新版本，我們只採用發布滿 7 天的版本，所以還沒有升級。這些漏洞目前不影響 Taigu，不過 GitHub 的 advisory database 還沒有收錄，不會有 alert 提醒我們升級。
 
   目標：2027-01-09 之後，升級到這三個版本或更新的版本。
 
