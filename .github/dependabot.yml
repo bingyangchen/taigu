@@ -36,8 +36,7 @@ updates:
     cooldown:
       default-days: 7
     # A major version gets a PR of its own, so that one that breaks the tests does not hold back
-    # the other updates. To stay on the old one, comment "@dependabot ignore this major version":
-    # until that PR is merged or ignored, the package gets no minor or patch updates.
+    # the other updates.
     groups:
       python-packages:
         patterns:
