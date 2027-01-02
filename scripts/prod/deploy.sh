@@ -146,16 +146,8 @@ roll_back() {
         log "✗ Could not switch the repo back to $previous."
         exit 1
     fi
-    # A deploy that failed before "Restarting containers" may have replaced db and redis already,
-    # because `docker compose run` does that when their image or configuration changed (tested
-    # with Docker Compose v5.5.0). Without --force-recreate, `up` leaves the containers that did
-    # not change running.
-    local recreate_option=()
-    if $containers_replaced; then
-        recreate_option=(--force-recreate)
-    fi
     # shellcheck disable=SC2310 # roll_back has already turned set -e off.
-    if ! compose_at "$previous" up --detach "${recreate_option[@]}" \
+    if $containers_replaced && ! compose_at "$previous" up --detach --force-recreate \
         --wait --wait-timeout "$UP_WAIT_SECONDS"; then
         log "✗ Could not start the containers of $previous."
         exit 1

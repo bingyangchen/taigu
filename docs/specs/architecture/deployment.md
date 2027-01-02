@@ -133,7 +133,7 @@ flowchart TD
 圖上沒畫出來的規則：
 
 - 部署流程把既有的 `api-server` container 的 image tag 當成目前部署的 commit，不看 EC2 上的 repo 在哪個 commit，因為開發者可以手動切換 repo 所在的 commit。沒有既有的 `api-server` container 時（例如 EC2 剛架設好時），部署流程照常部署，失敗時只回報部署失敗。
-- `db` 或 `redis` 的 image 或設定改變時（`db` 的設定包括整份 `.env`），部署流程在檢查 migration 時就會換掉它的 container，不會等到「重啟 container」。換的時候，使用者的 request 會短暫失敗。
+- `db` 或 `redis` 的 image 或設定改變時（`db` 的設定包括整份 `.env`），部署流程在檢查 migration 時就會換掉那個 container，不會等到「重啟 container」。換的時候，使用者的 request 會短暫失敗。如果部署在「重啟 container」之前失敗，已經換掉的 container 不會自動換回來，開發者要手動部署上一個 commit。
 - 「備份資料庫」用 `backup` container 把備份存到 Backblaze B2（見 [backup.md](backup.md)）。Backblaze B2 故障時，有 migration 的部署會失敗，要等它恢復之後再部署。
 - 部署流程把 repo 切到要部署的 commit，因為 `compose.prod.yaml` 與 reverse-proxy 的設定檔都從 repo 讀取。
 - 圖上的「api-server 與 scheduler 都正常執行」指的是經過 reverse-proxy 的 `/api/health/` 回 200，而且 scheduler 的 container 重啟之後持續執行，沒有被 Docker 再重啟。
@@ -151,7 +151,7 @@ flowchart TD
 
 SSM 送達指令與執行指令的時限加起來，要比 workflow 的部署 job 的時限短，也要比這個 job 用 OIDC 取得的 AWS credential 的有效時間（1 小時）短，job 才讀得到部署的結果。
 
-除了 `db` 與 `redis`，部署流程要到「重啟 container」這一步才把 container 換成要部署的 commit。所以 SSM 在這之前中止部署腳本時，後端仍然執行上一個部署的 commit，但是 `db` 與 `redis` 可能已經換掉了。從這一步開始的步驟（包含 rollback）都有時限。SSM 的執行時限要比以下時間加起來長，否則 SSM 可能在 rollback 完成之前中止部署腳本：
+除了 `db` 與 `redis`，部署流程要到「重啟 container」這一步才把 container 換成要部署的 commit。所以 SSM 在這之前中止部署腳本時，後端仍然執行上一個部署的 commit，但是 `db` 與 `redis` 可能已經換掉了。從「重啟 container」開始的步驟（包含 rollback）都有時限。SSM 的執行時限要比以下時間加起來長，否則 SSM 可能在 rollback 完成之前中止部署腳本：
 
 - 等鎖的時間。
 - 備份的時限。
@@ -181,18 +181,20 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 ## 升級套件與 Image
 
-Dependabot 每週依 `.github/dependabot.yml` 的設定，檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者看過 release notes 之後，決定要不要 merge。不想升級某個 Python 套件的大版本時，要在 PR 留言 `@dependabot ignore this major version`，否則這個套件不會再收到小版本的更新。
+Dependabot 每週依 `.github/dependabot.yml` 的設定，檢查 `api-server/poetry.lock` 裡的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者看過 release notes 之後，決定要不要 merge。Python 套件的每個大版本各開一個 PR。不想升級時，要在那個 PR 留言 `@dependabot ignore this major version`，否則這個套件不會再收到小版本的更新。
+
+> 設計理由：`db`、`redis`、nginx 與 Dockerfile 用的官方 image 只固定 tag，不固定 digest。官方會定期用同一個 tag 重新發布 image，換上修好漏洞的系統套件，所以 GitHub Actions 每次部署後端時，都會自動用到這些修正。固定 digest 的話，就要等開發者 merge PR 才用得到。
 
 遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
 
-- 套件有漏洞時，GitHub 不一定會發 alert。就算發了 alert，Dependabot 也不一定會開 PR。在這個 repo 實測，有些 alert 建立之後，Dependabot 沒有執行更新，也沒有留下錯誤訊息，而 GitHub 的文件沒有說明什麼情況會這樣。
-- Image 有漏洞時，GitHub 不會發 alert。如果官方用同一個 tag 重新發布修正後的 image，Dependabot 也不會開 PR，開發者要手動觸發部署後端的 workflow，重新 build 並部署，才會換上。
+- 套件有漏洞時，GitHub 不一定會發 alert。就算發了 alert，Dependabot 也不一定會開 PR。在這個 repo 的紀錄裡，有些 alert 建立之後，Dependabot 沒有執行更新，也沒有留下錯誤訊息，而 GitHub 的文件沒有說明什麼情況會這樣。
+- Image 有漏洞時，GitHub 不會發 alert。官方用同一個 tag 發布修正後，也要等 GitHub Actions 下一次部署後端才會用到。
 
 PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
 
-Dependabot 只會換成 Debian 版本相同的 tag，而官方只替最近兩個 Debian 版本發布 Python 與 PostgreSQL 的 image。所以下一個 Debian 版本推出之前，開發者要先換掉比較舊的那個版本，否則之後不會再收到新版的 PR。
+Dependabot 只會換成 Debian 版本相同的 tag，而官方只替最近兩個 Debian 版本發布 Python 與 PostgreSQL 的 image。所以下一個 Debian 版本推出之前，開發者要先把這兩種 image 換成較新的 Debian 版本，否則之後不會再收到它們的新版 PR。
 
-替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，既有的 index 卻維持原本的順序。沒有重建的話，查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
+替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index，因為不同版本的 Debian 排序文字的結果可能不同，既有的 index 卻維持原本的順序。沒有重建的話，查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
 
 ## Scheduler 執行的 Cron Job
 
