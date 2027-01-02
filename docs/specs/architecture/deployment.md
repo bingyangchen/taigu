@@ -179,18 +179,26 @@ GitHub 不存 AWS 的 access key，GitHub Actions 每次部署時用 OIDC 取得
 
 PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時，ruleset 會把 draft 期間被跳過的檢查當成通過（用 `main` 的 ruleset 實測），所以不要讓 auto-merge 或 bot 在這時 merge。
 
-## Python 套件與 Image 的更新
+## 升級 Python 套件與 Image
 
-Dependabot 每週檢查 `api-server/pyproject.toml` 列出的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者決定要不要 merge。`.github/dependabot.yml` 裡列出了 Dependabot 不會開 PR 的版本，例如 PostgreSQL 的大版本。
+Dependabot 每週檢查後端的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者決定要不要 merge。新版發布多久之後 Dependabot 才開 PR，以及它略過哪些套件、image 與版本，都寫在 `.github/dependabot.yml`。略過的項目要由開發者自己升級，例如 Node 與 rclone。
 
-新版發布滿 7 天之後，Dependabot 才會開 PR，因為新版如果被植入惡意程式，通常幾天內就會被發現並下架。有兩種情況要另外注意：
+遇到以下情況時，開發者也要自己升級，不能等 Dependabot 開 PR：
 
-- Python 套件的安全性更新不用等 7 天。
-- Image 有漏洞時，GitHub 不會發 alert，Dependabot 也不會提早開 PR，所以遇到嚴重的漏洞時，開發者要自己升級 image。
+- GitHub 發了 Python 套件的 alert，Dependabot 卻沒有開 PR。在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。Dependabot 每週檢查時也不一定會升級這個套件，因為它只檢查 `api-server/pyproject.toml` 列出的套件，不檢查這些套件的 dependency。
+- Image 有嚴重的漏洞。GitHub 不會替 image 的漏洞發 alert，Dependabot 也只會在每週檢查時開 PR。
 
-PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級 PostgreSQL 的小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
+### Image 的 Debian 版本
+
+Python 與 PostgreSQL 的 image tag 都要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `postgres:16.8` 用的是 bookworm，`postgres:16.16` 用的卻是 trixie。
+
+Dependabot 只會升級到 Debian 版本相同的 image，而官方只替最近兩個 Debian 版本提供 image。所以下一個 Debian 版本推出之前，開發者要先確認 image 用的不是這兩個版本裡比較舊的那一個，否則之後就收不到 Python 與 PostgreSQL 的安全性修正。
 
 替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，但是資料庫裡既有的 index 仍然照舊的順序排列，所以查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
+
+### 升級 PostgreSQL 的小版本
+
+Merge 升級 PostgreSQL 的 PR 之前，開發者要先看 release notes 的「Migration to Version」。有些小版本升級之後，開發者還要手動檢查或重建 index，而 CI 檢查不出 index 有沒有問題。
 
 ## Scheduler 執行的 Cron Job
 
