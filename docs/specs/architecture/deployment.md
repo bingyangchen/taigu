@@ -93,8 +93,7 @@ Prod 的所有 container 都在同一台 EC2 上執行。這台 EC2 只有 1 GB 
 
 GitHub Actions 觸發部署時，會等 EC2 上的部署流程跑完，部署失敗時把這次的 workflow run 標成失敗。部署後端的 workflow（`.github/workflows/deploy-backend.yaml`）的規則如下：
 
-- Push 到 `main`，而且改到影響 EC2 上任何一個 container 的檔案時，GitHub Actions build image 並部署這個 commit。
-- Push 只改到其他檔案時，GitHub Actions 不 build image 也不部署。
+- Push 到 `main` 時，GitHub Actions build image 並部署這個 commit。只改到 workflow 的 `paths-ignore` 列出的檔案時例外，不 build image 也不部署。
 - 開發者在 `main` 上手動觸發這個 workflow 時，不管 `main` 最新的 commit 改到哪些檔案，GitHub Actions 都會 build 這個 commit 並交給 EC2 部署。
 - 這個 workflow 只在 `main` 分支執行。
 
@@ -185,10 +184,12 @@ Dependabot 每週檢查後端的 Python 套件，以及 Dockerfile 與 Compose �
 
 遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
 
-- 套件有漏洞時，GitHub 會發 alert，Dependabot 再依 alert 開 PR。但是在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。
+- Lockfile 裡的套件有漏洞時，GitHub 會發 alert，Dependabot 再依 alert 開 PR。但是在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。
 - Image 有漏洞時，GitHub 不會發 alert，Dependabot 也只會在每週檢查時開 PR。
 
 PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
+
+Dependabot 只會換成 Debian 版本相同的 tag，而官方只替最近兩個 Debian 版本發布 Python 與 PostgreSQL 的 image。所以下一個 Debian 版本推出之前，開發者要先換掉比較舊的那個版本，否則之後不會再收到新版的 PR。
 
 替 PostgreSQL 的 image 換 Debian 版本之前，開發者必須先規劃怎麼重建 index。不同版本的 Debian 排序文字的結果可能不同，既有的 index 卻維持原本的順序。沒有重建的話，查詢可能漏掉資料，unique constraint 也可能擋不住重複的資料。
 
