@@ -180,11 +180,11 @@ PR 剛轉成 ready for review、新的 `lint-and-test.yaml` run 還沒開始時�
 
 ## 升級套件與 Image
 
-Dependabot 每週檢查後端的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者決定要不要 merge。新版發布多久之後才開 PR，以及哪些項目不在檢查範圍內，都寫在 `.github/dependabot.yml`。
+Dependabot 每週檢查 `api-server/pyproject.toml` 列出的 Python 套件，以及 Dockerfile 與 Compose 檔裡的 image，有新版時開 PR，由開發者決定要不要 merge。新版發布多久之後才開 PR，以及哪些項目不在檢查範圍內，都寫在 `.github/dependabot.yml`。
 
 遇到嚴重的漏洞時，開發者要自己升級，不能只等 Dependabot 開 PR，原因如下：
 
-- Lockfile 裡的套件有漏洞時，GitHub 會發 alert，Dependabot 再依 alert 開 PR。但是在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。
+- GitHub 收錄了 lockfile 裡套件的漏洞之後，才會發 alert，Dependabot 再依 alert 開 PR。但是在這個 repo 實測，有些 alert 建立之後，Dependabot 並沒有執行，原因不明。
 - Image 有漏洞時，GitHub 不會發 alert，Dependabot 也只會在每週檢查時開 PR。
 
 PostgreSQL 的 image tag 一定要寫出 Debian 的版本，例如 `16.16-bookworm`。沒有寫的話，升級小版本時可能會連 Debian 一起換掉，例如 `16.8` 用的是 bookworm，`16.16` 用的卻是 trixie。
