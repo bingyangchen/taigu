@@ -21,11 +21,20 @@ $drop-open-duration: 550ms;
 $drop-stretch-delay: 180ms;
 $drop-stretch-ease: cubic-bezier(0.34, 1.3, 0.64, 1);
 
+// How far a closed drop is from every side of the trigger it hides under. The trigger
+// bounces down to about the drop's size, so a drop that is off center would show on one
+// side of it.
+$drop-inset: calc((var(--layout-speed-dial-size) - #{$drop-height}) / 2);
+
 // The icon shows once the option has left the trigger's own icon, and the label once the
 // pill has room for it. When the menu closes, the label goes at once, since the pill
 // shrinks past it, and the icon fades out before the returning icons would overlap.
 $drop-icon-delay: 100ms;
 $drop-label-delay: 280ms;
+
+// Stands in for the border, which shapes that join cannot have. Only the outer half of a
+// blurred line shows, so its color is darker than a border's.
+$liquid-outline: drop-shadow(0 0 0.5px var(--color-border-medium));
 
 $recoil-duration: 700ms;
 $trigger-bounce-duration: 500ms;
@@ -225,19 +234,19 @@ $drop-overshoot-control-ys: (1.6, 1.42, 1.34, 1.3);
     overflow: visible;
     fill: var(--color-bg-surface);
     pointer-events: none;
-    filter: drop-shadow(0 0 0.5px var(--color-border-medium)) var(--drop-shadow-sm);
+    filter: $liquid-outline var(--drop-shadow-sm);
     transition: filter var(--duration-base);
 
     @media (hover: hover) {
       .main:hover > & {
-        filter: drop-shadow(0 0 0.5px var(--color-border-medium)) var(--drop-shadow-md);
+        filter: $liquid-outline var(--drop-shadow-md);
       }
     }
   }
 
   .option_drop {
-    x: calc(var(--layout-speed-dial-size) - #{$drop-height});
-    y: calc((var(--layout-speed-dial-size) - #{$drop-height}) / 2);
+    x: $drop-inset;
+    y: $drop-inset;
     width: $drop-height;
     height: $drop-height;
     rx: calc($drop-height / 2);
@@ -265,20 +274,24 @@ $drop-overshoot-control-ys: (1.6, 1.42, 1.34, 1.3);
 
   .button {
     top: var(--drop-distance);
+    right: $drop-inset;
     width: $drop-height;
     height: $drop-height;
     overflow: hidden;
     transition:
       top var(--duration-slow) var(--ease-standard),
+      right var(--duration-base) var(--ease-out),
       width var(--duration-base) var(--ease-out),
       opacity var(--duration-fast),
       visibility var(--duration-fast);
 
     .active & {
       top: 0;
+      right: 0;
       width: var(--pill-width);
       transition:
         top $drop-open-duration var(--drop-ease) var(--drop-delay),
+        right var(--duration-slow) $drop-stretch-ease var(--drop-stretch-delay),
         width var(--duration-slow) $drop-stretch-ease var(--drop-stretch-delay),
         opacity var(--duration-base) calc(var(--drop-delay) + #{$drop-icon-delay});
     }
@@ -367,8 +380,10 @@ $drop-overshoot-control-ys: (1.6, 1.42, 1.34, 1.3);
   }
 }
 
-// The bounce of a pressed button. The button and the shape under it scale about the same
-// point, so they move as one.
+// The bounce of a pressed button, which the button and the shape under it run about the
+// same point. On the iOS 26.2 simulator the shape runs two or three frames behind, as it
+// would with `translate` (see the note on `top` above). The bounce is too small for that
+// to show: the icon and the label end up about 2px off in the shape at most.
 .bouncing {
   transform-box: fill-box;
   transform-origin: center;

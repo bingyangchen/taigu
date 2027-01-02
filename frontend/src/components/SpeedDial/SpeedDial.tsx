@@ -45,10 +45,10 @@ const GOO_ALPHA_CONTRAST = 18;
 const GOO_ALPHA_OFFSET = -GOO_ALPHA_CONTRAST / 2;
 
 // The room for the blur around the shapes, as a percentage of their bounding box. The
-// box is never smaller than the 60px button, so this is at least three times the blur.
-// On the iOS 26.2 simulator, a margin the blur reached past gave the shapes pointed
-// sides.
-const GOO_MARGIN_PERCENT = 35;
+// box is never smaller than the 52px drops, which the closed menu's button bounces down
+// to, so this is at least three times the blur. On the iOS 26.2 simulator, a margin the
+// blur reached past gave the shapes pointed sides.
+const GOO_MARGIN_PERCENT = 41;
 
 function makeOptionStyle(label: string, index: number): CSSProperties {
   return { "--option-index": index, "--label-length": label.length } as CSSProperties;
@@ -242,7 +242,6 @@ function NarrowSpeedDial({ defaultSid }: Props) {
           <input
             ref={keyboardOpenerRef}
             className={styles.keyboard_opener}
-            aria-hidden
             tabIndex={-1}
             autoComplete="off"
           />
